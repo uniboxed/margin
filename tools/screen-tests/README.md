@@ -127,6 +127,8 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
   in that order and every copy's window in Margin's Space; a picture of each drag held, in the logs. 9 passed on the real
   screen, 2026-11-28. Since step 3 (a split's tree, four copies built): Chameleon 4's row near 2's bottom edge, the two
   stacked in 2's place, each one's window at its pane's box in Margin's Space; 11 passed, 2026-11-28.
+  Then the split's keys (step 4): ⌃⌥↑ and ⌃⌥← posted (Margin.app's hot keys) move the focus to 2, then 1; ⌃⌥⇧→ trades
+  1 and 2's places, each window at its box; every modifier checked released after each. 14 passed, 2026-11-28.
 - `real-apps` (opt-in, `--real-apps`): Maps, Phone, Messages, Mail, WhatsApp, Safari, Notes, Calculator (the list at the
   top of `suite/RealApps.swift`; skipped if not installed). Recorded first (running, pid, windows, saved-state defaults
   keys, Margin's library items); each hosted through the dev hook only and its desired state held 30 s; a switch to

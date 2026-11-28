@@ -555,7 +555,7 @@ else is ignored and logged.
 - Split View: `split.focus` (a pane's tab: the split shown with it focused), `split.add` (also `split.addPane`: a tab into the
   split of the item in front, or split with it), `split.open` (a split's id: shown), `split.remove` (a pane out, the rest
   shown), `split.breakOut` (a pane out, shown alone), `split.closePane` (its tab closed: the split goes on), `split.swap`
-  and `split.toggleAxis` (a split's id). `split.resize` is Margin's own (its dividers), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
+  and `split.toggleAxis` (a split's id). `split.resize`, `split.drop`, `split.swapPanes` and `split.arrange` are Margin's own (its dividers, a row dropped on the page, its split keys and its menus' layouts: docs/FLEX-SPLIT.md), never a button's. `split.new` (a new Split View as Margin.app's ⌃⇧= makes one: only where the host can).
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too),
   `today.clear`.

@@ -27,7 +27,7 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
     'theme:choice', 'pickerFeedback:choice', 'engine:info', 'favoritesScope:choice', 'archiveAfterHours:number', 'sleepAfterHours:number', 'neverSleepSites:list',
     'blockGestures:toggle', 'swipeNavigation:toggle', 'pullToRefresh:toggle', 'frameWhenHidden:toggle', 'autoPeekPins:toggle', 'newTabHint:toggle',
     'shortcuts:group', 'sidebarShortcut:shortcut', 'nextTab:shortcut', 'prevTab:shortcut', 'nextSpace:shortcut', 'prevSpace:shortcut',
-    'appShortcuts:group', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'resetShortcuts:button',
+    'appShortcuts:group', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'paneFocus:shortcut', 'paneMove:shortcut', 'resetShortcuts:button',
   ]);
   const f = byId(fields);
   assert.deepEqual(f.theme.options.map((o) => [o.id, o.label, o.selected]), [['arcadia', 'Arcadia', true], ['neubrutalism', 'Neubrutalism', false], ['pixel', 'Pixel', false], ['liquid-glass', 'Liquid Glass', false], ['material', 'Material', false]]);
@@ -148,7 +148,7 @@ test('the Settings page\'s categories (Tirth, 2026-11-20): Appearance, Tabs, Bro
   assert.equal(appearance.find((f) => f.id === 'unlinkTheme:mine')!.label, 'Unlink “Mine”');
   assert.deepEqual(ids('tabs'), ['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
   assert.deepEqual(ids('browsing'), ['engine', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'autoPeekPins', 'newTabHint']);
-  assert.deepEqual(ids('keyboard'), ['sidebarShortcut', 'nextTab', 'prevTab', 'nextSpace', 'prevSpace', 'appShortcuts', 'focusAddress', 'copyUrl', 'togglePin', 'reopenArchived', 'littleArc', 'addSplit', 'spaceDigits', 'itemDigits', 'resetShortcuts'], 'its own heading goes: the page says Keyboard');
+  assert.deepEqual(ids('keyboard'), ['sidebarShortcut', 'nextTab', 'prevTab', 'nextSpace', 'prevSpace', 'appShortcuts', 'focusAddress', 'copyUrl', 'togglePin', 'reopenArchived', 'littleArc', 'addSplit', 'spaceDigits', 'itemDigits', 'paneFocus', 'paneMove', 'resetShortcuts'], 'its own heading goes: the page says Keyboard');
   const shown = new Set(SETTINGS_CATEGORY_IDS.flatMap((c) => fieldsIn(all, c as any).map((f) => f.id)));
   assert.deepEqual(all.map((f) => f.id).filter((id) => !shown.has(id)), ['shortcuts'], 'no field lost');
   assert.equal(categoryOf('anything-new'), 'appearance', 'a field not listed still shows');
@@ -232,6 +232,14 @@ test('Settings: Margin.app\'s own keys (⌘L, ⌘D, ⌃1–9, ⌘1–9…) can b
   assert.deepEqual(keys['space-3'], ['Ctrl+Digit3']);
   const none = keyBindings({ appKeys: { spaceDigits: '' } });
   assert.deepEqual(Array.from({ length: 9 }, (_, i) => none[`space-${i + 1}`]), Array(9).fill([]));
+  // A split's keys (docs/FLEX-SPLIT.md step 4): a combination with an arrow, its modifiers for the four arrows.
+  assert.deepEqual([f.paneFocus.value, f.paneMove.value], ['⌃⌥ ←→↑↓', '⌃⌥⇧ ←→↑↓']);
+  assert.equal((saveField(f.paneFocus, 'Alt+Meta+ArrowUp', {}) as Saved).payload.patch.appKeys.paneFocus, 'Alt+Meta+ArrowLeft');
+  assert.equal(saveField(f.paneFocus, 'Ctrl+Alt+KeyP', {}), null, 'an arrow key needs an arrow');
+  assert.deepEqual(['left', 'right', 'up', 'down'].map((d) => keys[`focus-pane-${d}`]), [['Ctrl+Alt+ArrowLeft'], ['Ctrl+Alt+ArrowRight'], ['Ctrl+Alt+ArrowUp'], ['Ctrl+Alt+ArrowDown']]);
+  assert.deepEqual(keys['move-pane-down'], ['Ctrl+Alt+Shift+ArrowDown']);
+  assert.match(shortcutTaken('copyUrl', 'Ctrl+Alt+ArrowDown', {})!, /Go to the pane beside/, 'its four combinations count');
+  assert.deepEqual(['left', 'right', 'up', 'down'].map((d) => keyBindings({ appKeys: { paneMove: '' } })[`move-pane-${d}`]), Array(4).fill([]), 'off: none');
 });
 
 test('Settings › Apps: a split\'s pane opens to fit its app on hover (the default) or on a click; only where panes are laid out', () => {

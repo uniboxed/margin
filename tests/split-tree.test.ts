@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as L from '../app/shared/library/library.ts';
 import * as M from '../extension/state/model.ts';
-import { areaShares, besideLeaf, canonical, leavesOf, MAX_SPLIT_PANES, pathOf, storedOf, storedTree, treeOf, turned, type SplitNode } from '../extension/shared/split-tree.ts';
+import { areaShares, besideLeaf, canonical, leavesOf, MAX_SPLIT_PANES, pathOf, presetTree, storedOf, storedTree, treeOf, turned, type SplitNode } from '../extension/shared/split-tree.ts';
 
 const NOW = 1_000_000;
 
@@ -157,4 +157,36 @@ test('split tree, library: a split holds up to 16 panes (the room is the real li
   assert.equal(more.ok, false);
   assert.match(more.error!, /16 panes at most/);
   assert.equal(M.MAX_SPLIT_PANES, 16);
+});
+
+// ---- step 4: layouts ----------------------------------------------------------------------------------------------
+
+test('split tree: layouts: columns, rows, a grid, a main pane beside the rest stacked', () => {
+  const four = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(presetTree(four, 'columns'), { axis: 'horizontal', kids: four, ratios: [0.25, 0.25, 0.25, 0.25] });
+  assert.deepEqual(presetTree(four, 'rows'), { axis: 'vertical', kids: four, ratios: [0.25, 0.25, 0.25, 0.25] });
+  assert.deepEqual(presetTree(four, 'grid'), { axis: 'vertical', kids: [{ axis: 'horizontal', kids: ['a', 'b'], ratios: [0.5, 0.5] }, { axis: 'horizontal', kids: ['c', 'd'], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] });
+  assert.deepEqual(presetTree(['a', 'b', 'c'], 'grid'), { axis: 'vertical', kids: [{ axis: 'horizontal', kids: ['a', 'b'], ratios: [0.5, 0.5] }, 'c'], ratios: [0.5, 0.5] }, 'the last row what\'s left');
+  assert.deepEqual(presetTree(['a', 'b'], 'grid'), { axis: 'horizontal', kids: ['a', 'b'], ratios: [0.5, 0.5] }, 'two: one row');
+  assert.deepEqual(presetTree(four, 'main', 'c'), { axis: 'horizontal', kids: ['c', { axis: 'vertical', kids: ['a', 'b', 'd'], ratios: [0.3333, 0.3333, 0.3333] }], ratios: [0.6, 0.4] });
+  assert.deepEqual(presetTree(['a', 'b'], 'main'), { axis: 'horizontal', kids: ['a', 'b'], ratios: [0.6, 0.4] }, 'no main named: the first');
+  assert.equal(presetTree(['a'], 'columns'), null);
+  assert.equal(presetTree(four, 'diagonal'), null);
+});
+
+test('split tree, library: arranged as a layout, shown again; its panes as they were', () => {
+  const lib = library();
+  const [a, b, c, d] = ['https://a.example/', 'https://b.example/', 'https://c.example/', 'https://d.example/'].map(lib.web);
+  const sp = lib.act('createSplit', { panes: [a, b, c, d], windowId: 1 }).result.splitId;
+  const grid = lib.act('arrangeSplit', { splitId: sp, preset: 'grid', windowId: 1 });
+  assert.equal(grid.ok, true);
+  assert.deepEqual(grid.requests.filter((r) => r.type === 'showSplit').map((r) => r.panes.map((x: any) => x.item)), [[a, b, c, d]]);
+  assert.equal((lib.values.splits[sp] as any).tree.axis, 'vertical');
+  assert.deepEqual(lib.values.splits[sp].panes, [a, b, c, d]);
+  lib.act('arrangeSplit', { splitId: sp, preset: 'main', main: c, windowId: 1 });
+  assert.deepEqual(lib.values.splits[sp].panes, [c, a, b, d], 'the main pane first');
+  lib.act('arrangeSplit', { splitId: sp, preset: 'columns', windowId: 1 });
+  assert.deepEqual(lib.values.splits[sp], { spaceId: 'a', axis: 'horizontal', panes: [c, a, b, d], ratios: [0.25, 0.25, 0.25, 0.25] }, 'columns: flat again');
+  assert.equal(lib.act('arrangeSplit', { splitId: sp, preset: 'diagonal', windowId: 1 }).ok, false);
+  assert.equal(lib.act('arrangeSplit', { splitId: 'nope', preset: 'rows', windowId: 1 }).ok, false);
 });

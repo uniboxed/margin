@@ -12328,3 +12328,16 @@ docs/FLEX-SPLIT.md step 3: panes split in any direction, up to 16.
 - **Not done: more panes than fit, folded.** A split keeps only what fits at 220 per pane both ways. Middle panes' windows would cross their neighbours'. Tirth asked to finish without more questions, so this is the conservative choice.
 - **The real screen:** split-drop, now with four Chameleon copies, passes 11 of 11 (a row dropped below a pane: the two stacked, each window at its box). cut-panes passes 13 of 13.
 
+## A split's layouts, keys and moves (`feat/split-moves`, 2026-11-28)
+
+docs/FLEX-SPLIT.md step 4.
+
+- **Layouts:** `presetTree` (columns, rows, a grid, a main pane at 0.6 beside a stack) in the shared tree module. The library's `arrangeSplit` is in both copies and the extension's handlers, with the vectors re-recorded (the known `createSpace` gap is now 20; the library has 58 actions). They're offered in a pane's menu from three panes.
+- **While there: the extension's split handlers** now take step 3's `path` and `beside`/`side`, and `replace`/`at`, so a browser-extension split changes as Margin.app's does.
+- **Keys:** eight margin-core commands, `focus-pane-*` (⌃⌥ + arrow) and `move-pane-*` (⌃⌥⇧ + arrow).
+  - Not browser-only, no repeat, the Mac's only for now.
+  - The page picks the pane beside by the panes' boxes (`paneToward`). A move trades places through `swapSplit`.
+  - Settings has one field each (`paneFocus`, `paneMove`), arrow groups like the numbered keys.
+- **Not done: dragging a pane within the split.** A split is one row in the sidebar, so a pane has no row to drag; its keys and layouts move it.
+- **The real screen:** split-drop passes 14 of 14, with real ⌃⌥ and ⌃⌥⇧ arrows posted to Margin.app's hot keys (focus moves, two panes trade places and their windows follow) and every modifier released after.
+

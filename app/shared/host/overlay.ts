@@ -937,6 +937,12 @@ function onMessage(msg: any) {
       // app's command, keeps its first name).
       else if (msg.name === 'little-arc') runtime?.card.openLittleArc();
       else if (msg.name === 'add-split') addSplitPane();
+      // A split's panes (docs/FLEX-SPLIT.md step 4): the pane beside the focused one, or the focused one moved there.
+      else if (typeof msg.name === 'string' && /^(focus|move)-pane-(left|right|up|down)$/.test(msg.name)) {
+        const [, verb, way] = /^(focus|move)-pane-(left|right|up|down)$/.exec(msg.name)!;
+        const dir = way === 'up' ? 'top' : way === 'down' ? 'bottom' : way as 'left' | 'right';
+        if (verb === 'focus') runtime?.splitPanes.focus(dir); else runtime?.splitPanes.move(dir);
+      }
       else if (msg.name === 'space-index' && Number.isInteger(msg.index)) {
         const sp = runtime?.vm?.spaces?.[msg.index - 1];
         if (sp) runtime?.dispatch('space.switch', sp.id, 'behavior');

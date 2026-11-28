@@ -50,8 +50,15 @@ for (const [name, engine] of ENGINES) {
         await frames();
 
         // Pressed on a row and moved past the drag's start, then to a point; the mark there (eventually: a redraw).
+        // (The row's box read until it holds over two frames: the sidebar just drawn again may still be moving its rows.)
         const drag = async (tab: number, x: number, y: number) => {
-          const row = (await ev((i) => T.rtRowBox(i), tab))!;
+          let row = (await ev((i) => T.rtRowBox(i), tab))!;
+          for (let i = 0; i < 20; i++) {
+            await frames();
+            const again = (await ev((i) => T.rtRowBox(i), tab))!;
+            if (Math.abs(again.x - row.x) < 0.5 && Math.abs(again.y - row.y) < 0.5) break;
+            row = again;
+          }
           await page.mouse.move(row.x, row.y);
           await page.mouse.down();
           await page.mouse.move(row.x + 4, row.y + 12, { steps: 4 });
@@ -65,7 +72,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(box.width > 400, `the page's box: ${JSON.stringify(box)}`);
         await ev(() => T.rtSentClear());
         await drag(tabs[1], box.right - 30, box.y);
-        // (Its box glides to where it goes: waited for.)
+        // (Where it's placed, its glide there aside: a loaded machine's engine may run the glide late.)
         const side = await eventually(async () => {
           const z = await ev(() => T.rtDropZone());
           assert.equal(z?.kind, 'side');
@@ -111,6 +118,9 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.up();
         await eventually(async () => assert.deepEqual(await sentAdd(), [{ tabId: tabs[2], windowId: 1, splitId: 'spv-1', replace: String(tabs[1]) }]));
         // (Dropped near its bottom edge this time: below it.)
+        // (Each drop from the split as set: the one before asks the host things a busy engine may answer late.)
+        await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
+        await frames();
         await ev(() => T.rtSentClear());
         await drag(tabs[2], low.x, low.y);
         await eventually(async () => assert.equal((await ev(() => T.rtDropZone()))?.kind, 'beside'));
@@ -118,6 +128,9 @@ for (const [name, engine] of ENGINES) {
         await eventually(async () => assert.deepEqual(await sentAdd(), [{ tabId: tabs[2], windowId: 1, splitId: 'spv-1', beside: String(tabs[1]), side: 'bottom' }]));
         // (The gap between the two: beside the nearer pane, on its side facing the gap.)
         const gap = p.dividers[0];
+        // (Each drop from the split as set: the one before asks the host things a busy engine may answer late.)
+        await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
+        await frames();
         await ev(() => T.rtSentClear());
         await drag(tabs[2], gap.x - 1, gap.y);
         await eventually(async () => assert.equal((await ev(() => T.rtDropZone()))?.kind, 'beside'));

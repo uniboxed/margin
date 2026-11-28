@@ -854,8 +854,8 @@ const withRuntime = Object.assign(T, {
   // Split View (split-view.test.ts): a split of these tabs (the browser's ids, as a pane can be named), the first in
   // front; what Margin laid out in <m-page> (its panes, by id, with their boxes; the dividers) and the last layout's
   // panes as the host was told them; the panes' windows' minimums as Margin.app says them (`paneMin`).
-  rtSplit(tabs: number[], { axis = 'horizontal', ratios = null as number[] | null, id = 'spv-1', tree = null as unknown } = {}) {
-    const front = tabs[0];
+  rtSplit(tabs: number[], { axis = 'horizontal', ratios = null as number[] | null, id = 'spv-1', tree = null as unknown, front: first = null as number | null } = {}) {
+    const front = first ?? tabs[0];
     rt.mock.state = {
       ...rt.mock.state,
       tabs: Object.fromEntries(Object.entries(rt.mock.state.tabs).map(([k, t]) => [k, { ...t, active: Number(k) === front ? true : (t.windowId === 1 ? false : t.active) }])),
@@ -876,6 +876,13 @@ const withRuntime = Object.assign(T, {
       panes: [...(page?.querySelectorAll('m-pane') ?? [])].map((p) => ({ id: p.getAttribute('m-pane-id'), index: p.getAttribute('m-index'), clip: getComputedStyle(p, '::before').clipPath, ...box(p) })),
       layout: (rt.host.layouts.at(-1) as { split?: string, panes?: { id: string, rect: number[] }[] } | undefined)?.panes ?? null,
     };
+  },
+  // A split's key as Margin.app's runs it (docs/FLEX-SPLIT.md step 4): the pane beside the focused one toward `dir`
+  // focused, or the focused one moved there; whether it did, and what the host was asked.
+  rtSplitKey(verb: 'focus' | 'move', dir: 'left' | 'right' | 'top' | 'bottom') {
+    rt.host.sent.length = 0;
+    const did = rt.runtime!.splitPanes[verb](dir);
+    return { did, sent: rt.host.sent.map((s): [string, any] => [s.type, s.payload]) };
   },
   rtNoSplit() { rt.mock.state = { ...rt.mock.state, splits: [] } as typeof rt.mock.state; rt.host.setState(rt.mock.state); },
   rtPanes() {
@@ -982,7 +989,10 @@ const withRuntime = Object.assign(T, {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     const st = getComputedStyle(el);
-    return { kind: el.getAttribute('m-kind'), left: r.left, top: r.top, width: r.width, height: r.height, background: st.backgroundColor, events: st.pointerEvents, shown: st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) > 0 };
+    // (Where it's placed: its own box as set, whatever its glide there has reached; a page's zoom is 1 here.)
+    const s = (el as HTMLElement).style;
+    const to = { left: parseFloat(s.left), top: parseFloat(s.top), width: parseFloat(s.width), height: parseFloat(s.height) };
+    return { kind: el.getAttribute('m-kind'), ...to, drawn: { left: r.left, top: r.top, width: r.width, height: r.height }, background: st.backgroundColor, events: st.pointerEvents, shown: st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) > 0 };
   },
   // The page's box (<m-page>) and the launcher's, with the launcher's background (Margin.app's empty window).
   rtEmptyPage() {

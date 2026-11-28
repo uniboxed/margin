@@ -6,7 +6,7 @@
 //! - [`values`]: the state back to stored values (`valuesOf`) and the changes between two (`diff`).
 //! - [`snapshot`]: what the UI draws, as its text.
 //! - [`model`]: model.ts's rules on the typed state.
-//! - [`actions`]: the 57 actions and `perform` over them.
+//! - [`actions`]: the 58 actions and `perform` over them.
 //! - [`import`]: each profile's set into the library once.
 //! - [`object`]: the library object ([`Library`]): the store, the state kept per revision, perform, the import once,
 //!   the host's env and observers, the session as the requests' sink; and library.js's entry ([`object::call`]).

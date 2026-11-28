@@ -158,6 +158,10 @@ export const ACTIONS = Object.freeze({
   'split.toggleAxis': 'split',
   // A divider let go (ui/split-panes.ts): the split's panes' ratios, one each, saved.
   'split.resize': Object.freeze({ split: 'split', ratios: 'ratios', path: 'path' }),
+  // Two of a split's panes trading places (by their index among its panes: a pane moved by its key, docs/FLEX-SPLIT.md
+  // step 4), and a split arranged as a layout (`main`: the main pane's tab, for 'main').
+  'split.swapPanes': Object.freeze({ split: 'split', a: 'pane-index', b: 'pane-index' }),
+  'split.arrange': Object.freeze({ split: 'split', preset: Object.freeze(['columns', 'rows', 'grid', 'main']), main: 'tab?' }),
   'window.close': 'none',
   'window.minimise': 'none',
   'window.fullscreen': 'none',
@@ -552,6 +556,8 @@ export const ACTION_MAP = Object.freeze({
   'split.swap': 'swapSplit',
   'split.toggleAxis': 'toggleSplitAxis',
   'split.resize': 'resizeSplit',
+  'split.swapPanes': 'swapSplit',
+  'split.arrange': 'arrangeSplit',
   'window.close': 'host',
   'window.minimise': 'host',
   'window.fullscreen': 'toggleFullscreen | host',
@@ -691,6 +697,12 @@ export function requestFor(name: string, arg: any, { state, ui, platform, row }:
     case 'split.closePane': return send('closeSplitPane', { tabId: arg, windowId });
     case 'split.swap': return send('swapSplit', { splitId: arg, windowId });
     case 'split.toggleAxis': return send('toggleSplitAxis', { splitId: arg, windowId });
+    case 'split.swapPanes': return send('swapSplit', { splitId: arg.split, a: arg.a, b: arg.b, windowId });
+    case 'split.arrange': {
+      // (The main pane by its item: an open row's `mid`, else the item named.)
+      const main = arg.main == null ? undefined : typeof arg.main === 'number' ? state?.tabs?.[arg.main]?.mid ?? undefined : arg.main;
+      return send('arrangeSplit', { splitId: arg.split, preset: arg.preset, ...(main ? { main } : {}), windowId });
+    }
     case 'split.resize': return send('resizeSplit', { splitId: arg.split, ratios: arg.ratios, ...(arg.path?.length ? { path: arg.path } : {}), windowId });
     default: return { kind: 'none', reason: `${name}: no mapping` };
   }

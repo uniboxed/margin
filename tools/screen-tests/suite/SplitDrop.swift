@@ -127,3 +127,67 @@ enum RowDrop: Equatable {
   case between(Int, Int)    // the gap between two copies' panes
   case below(Int)           // near that copy's pane's bottom edge (a pane split across its node)
 }
+
+// ---- a split's keys (docs/FLEX-SPLIT.md step 4): Margin.app's hot keys, ⌃⌥ + arrow and ⌃⌥⇧ + arrow ----
+
+// One press of ⌃⌥ (⇧ with `shift`) and an arrow, as a hand does it (each modifier down first, each up after), then
+// every modifier checked released. False: one still reads held.
+func pressPaneKey(_ arrow: UInt16, shift: Bool) -> Bool {
+  controlPosted = true
+  fnPosted = true
+  var held: CGEventFlags = []
+  let mods: [(UInt16, CGEventFlags)] = [(59, .maskControl), (58, .maskAlternate)] + (shift ? [(56, .maskShift)] : [])
+  for (code, flag) in mods {
+    held.insert(flag)
+    let now = held
+    post { let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true); e?.type = .flagsChanged; e?.flags = now; return e }
+    spin(0.04)
+  }
+  let flags = held.union([.maskNumericPad, .maskSecondaryFn])
+  for down in [true, false] { post { let e = CGEvent(keyboardEventSource: nil, virtualKey: arrow, keyDown: down); e?.flags = flags; return e }; spin(0.04) }
+  for (code, flag) in mods.reversed() where flag != .maskControl {
+    held.remove(flag)
+    let now = held
+    post { let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false); e?.type = .flagsChanged; e?.flags = now; return e }
+    spin(0.04)
+  }
+  return releaseModifiers()
+}
+
+// The arrows' virtual keys by name.
+let arrowKeys: [String: UInt16] = ["left": 123, "right": 124, "down": 125, "up": 126]
+
+extension Runner {
+  // ⌃⌥ + `dir` with the split shown: copy `expect`'s pane focused after (Margin's layout's word).
+  func paneFocusKey(_ dir: String, expect: Int) {
+    let title = "split keys: ⌃⌥\(dir == "left" ? "←" : dir == "right" ? "→" : dir == "up" ? "↑" : "↓") (Margin.app's hot key) focuses the pane beside the focused one: Chameleon \(expect)'s"
+    guard canPost else { return skip(title, "this suite can't post events (give the terminal Accessibility to run them)") }
+    gate("a split's key")
+    guard let arrow = arrowKeys[dir], paneItems[expect] != nil else { return step(title, false, "no such arrow or copy (\(paneItems))") }
+    let before = focusedCopy()
+    let mark = LogMark()
+    let released = pressPaneKey(arrow, shift: false)
+    var now: Int?
+    spin(5) { now = focusedCopy(); return now == expect }
+    step(title, now == expect && released, "focused Chameleon \(before.map(String.init) ?? "?") → \(now.map(String.init) ?? "?"); modifiers released \(released); Margin: \(mark.since("focus-pane-").last.map { String($0.suffix(120)) } ?? "no key said")")
+  }
+
+  // ⌃⌥⇧ + `dir` with copy `from` focused: it and copy `to` trade places (`from`'s pane where `to`'s was).
+  func paneMoveKey(_ dir: String, from: Int, to: Int) {
+    let title = "split keys: ⌃⌥⇧ + \(dir) moves the focused pane (Chameleon \(from)) there: it and Chameleon \(to) trade places"
+    guard canPost else { return skip(title, "this suite can't post events (give the terminal Accessibility to run them)") }
+    gate("a split's key")
+    guard let arrow = arrowKeys[dir], let was = paneRect(to), let mine = paneRect(from) else { return step(title, false, "the panes aren't known") }
+    let released = pressPaneKey(arrow, shift: true)
+    var now: CGRect?
+    let moved = spin(8) { now = paneRect(from); return now.map { abs($0.minX - was.minX) <= 2 && abs($0.minY - was.minY) <= 2 } ?? false }
+    spin(1)
+    let other = paneRect(to)
+    let windows = [from, to].compactMap { c -> Bool? in
+      guard let r = paneRect(c), let pid = copyApp(c)?.processIdentifier else { return nil }
+      return windowsOf(pid).contains { $0.layer == 0 && $0.on && $0.spaces == [marginSpace] && abs($0.r.minX - r.minX) <= 2 && abs($0.r.minY - r.minY) <= 2 && abs($0.r.width - r.width) <= 2 && abs($0.r.height - r.height) <= 2 }
+    }
+    step(title, moved && released && (other.map { abs($0.minX - mine.minX) <= 2 && abs($0.minY - mine.minY) <= 2 } ?? false) && windows == [true, true],
+         "Chameleon \(from) \(rect(mine)) → \(now.map(rect) ?? "?"), Chameleon \(to) \(rect(was)) → \(other.map(rect) ?? "?"); each window at its box \(windows); modifiers released \(released)")
+  }
+}

@@ -2,6 +2,7 @@ import { openKept } from './kept.ts';
 // What pages ask the background for: runtime messages { type, ...payload },
 // answered { ok, result } or { ok: false, error } (background.ts routes
 // them). types/margin.d.ts derives the protocol's types from this object.
+import { pathOf } from '../shared/split-tree.ts';
 import type { State, TabRecord } from '../../types/margin';
 import { capabilities } from '../shared/capabilities.ts';
 import * as M from '../state/model.ts';
@@ -689,10 +690,13 @@ export const handlers = {
     });
     return { splitId: id };
   },
-  async addToSplit({ tabId, splitId, windowId }: { tabId: number | string, splitId?: string, windowId?: number }, sender: BrowserMessageSender) {
+  async addToSplit({ tabId, splitId, windowId, beside, side, replace, at }: { tabId: number | string, splitId?: string, windowId?: number, beside?: string, side?: string, replace?: string, at?: number }, sender: BrowserMessageSender) {
     const id = newId();
     await mutate((s) => {
-      if (splitId) return M.addToSplit(s, splitId, tabId);
+      // (A row dropped on the page, docs/FLEX-SPLIT.md steps 2, 3: in a pane's place, beside it, or at a place.)
+      if (splitId && typeof replace === 'string') return M.replaceInSplit(s, splitId, replace, tabId);
+      if (splitId && typeof beside === 'string' && (side === 'left' || side === 'right' || side === 'top' || side === 'bottom')) return M.besideInSplit(s, splitId, beside, side, tabId);
+      if (splitId) return M.addToSplit(s, splitId, tabId, at);
       const win = windowId ?? sender?.tab?.windowId;
       const spaceId = typeof tabId === 'string' ? s.keptTabs[tabId]?.spaceId : s.tabSpace[tabId];
       if (!spaceId) return s;
@@ -738,11 +742,14 @@ export const handlers = {
   async swapSplit({ splitId, a = 0, b = 1 }: { splitId: string, a?: number, b?: number }) {
     await mutate((s) => M.swapSplitPanes(s, splitId, a, b));
   },
-  async resizeSplit({ splitId, ratios }: { splitId: string, ratios: number[] }) {
-    await mutate((s) => M.resizeSplit(s, splitId, ratios));
+  async resizeSplit({ splitId, ratios, path }: { splitId: string, ratios: number[], path?: unknown }) {
+    await mutate((s) => M.resizeSplit(s, splitId, ratios, pathOf(path)));
   },
-  async toggleSplitAxis({ splitId }: { splitId: string }) {
-    await mutate((s) => M.toggleSplitAxis(s, splitId));
+  async toggleSplitAxis({ splitId, path }: { splitId: string, path?: unknown }) {
+    await mutate((s) => M.toggleSplitAxis(s, splitId, pathOf(path)));
+  },
+  async arrangeSplit({ splitId, preset, main }: { splitId: string, preset: unknown, main?: unknown }) {
+    await mutate((s) => M.arrangeSplit(s, splitId, preset, main));
   },
   // A space shown in the window (its tab most used there to the front); `bringTab: false`: only
   // the sidebar's space, the page in front stays. Answers which tab is in front now.

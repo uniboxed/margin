@@ -111,6 +111,57 @@ pub fn canonical(k: &SplitKid) -> Option<SplitKid> {
     }
 }
 
+/// `presetTree(panes, preset, main)` (docs/FLEX-SPLIT.md step 4): `panes` (in order) laid out as `columns`, `rows`, a
+/// `grid` (rows of `Math.ceil(Math.sqrt(n))` columns, the last row what's left, a row of one its pane), or a `main` pane
+/// (`main` when it's a string that's one of them, else the first) at 0.6 beside the rest stacked; canonical. None:
+/// fewer than 2 panes, or `preset` not one of those strings.
+pub fn preset_tree(panes: &[Str], preset: Option<&Value>, main: Option<&Value>) -> Option<SplitNode> {
+    let n = panes.len();
+    if n < 2 {
+        return None;
+    }
+    let equal = |k: usize| vec![1.0; k];
+    let leaf = |s: &Str| SplitKid::Leaf(s.clone());
+    let node = match preset.and_then(Value::as_str)? {
+        "columns" => SplitNode { axis: Axis::Horizontal, kids: panes.iter().map(leaf).collect(), ratios: equal(n) },
+        "rows" => SplitNode { axis: Axis::Vertical, kids: panes.iter().map(leaf).collect(), ratios: equal(n) },
+        "grid" => {
+            let c = (n as f64).sqrt().ceil() as usize;
+            let rows: Vec<SplitKid> = panes
+                .chunks(c.max(1))
+                .map(|row| {
+                    if row.len() == 1 {
+                        leaf(&row[0])
+                    } else {
+                        SplitKid::Node(SplitNode {
+                            axis: Axis::Horizontal,
+                            kids: row.iter().map(leaf).collect(),
+                            ratios: equal(row.len()),
+                        })
+                    }
+                })
+                .collect();
+            SplitNode { axis: Axis::Vertical, ratios: equal(rows.len()), kids: rows }
+        }
+        "main" => {
+            let named = main.and_then(Value::as_str).and_then(|m| panes.iter().find(|p| ***p == *m));
+            let m = named.unwrap_or(&panes[0]).clone();
+            let mut rest: Vec<SplitKid> = panes.iter().filter(|p| **p != m).map(leaf).collect();
+            let second = if rest.len() == 1 {
+                rest.remove(0)
+            } else {
+                SplitKid::Node(SplitNode { axis: Axis::Vertical, ratios: equal(rest.len()), kids: rest })
+            };
+            SplitNode { axis: Axis::Horizontal, kids: vec![SplitKid::Leaf(m), second], ratios: vec![0.6, 0.4] }
+        }
+        _ => return None,
+    };
+    match canonical(&SplitKid::Node(node))? {
+        SplitKid::Node(n) => Some(n),
+        SplitKid::Leaf(_) => None,
+    }
+}
+
 /// `storedTree(tree, panes)` for a payload's (or the store's) JSON: the tree when it's one for `panes` (every node a
 /// known axis other than its parent's, 2 kids or more, a positive finite number a kid as its ratio, every leaf a string
 /// that isn't empty; its leaves `panes` in order; a kid of its root a node), kept as `copyTree` keeps it (its axes,

@@ -198,6 +198,29 @@ export function dropPlace(boxes: DropBox[], alone: boolean, x: number, y: number
   return { kind: 'beside', pane: j, side, rect: half(b, side) };
 }
 
+/**
+ * The pane beside pane `from` toward `dir` (docs/FLEX-SPLIT.md step 4; the panes' boxes, page pixels): of those past its
+ * edge that way whose span across it overlaps its own, the nearest, then the one overlapping most, then the first. -1:
+ * none.
+ */
+export function paneToward(boxes: DropBox[], from: number, dir: SplitSide): number {
+  const b = boxes[from];
+  if (!b) return -1;
+  const across = dir === 'left' || dir === 'right';
+  let best = -1, bestGap = Infinity, bestOverlap = 0;
+  boxes.forEach((c, i) => {
+    if (i === from) return;
+    const gap = dir === 'right' ? c.left - (b.left + b.width) : dir === 'left' ? b.left - (c.left + c.width)
+      : dir === 'bottom' ? c.top - (b.top + b.height) : b.top - (c.top + c.height);
+    if (gap < -1) return;
+    const overlap = across ? Math.min(b.top + b.height, c.top + c.height) - Math.max(b.top, c.top)
+      : Math.min(b.left + b.width, c.left + c.width) - Math.max(b.left, c.left);
+    if (overlap <= 0) return;
+    if (gap < bestGap - 0.5 || (Math.abs(gap - bestGap) <= 0.5 && overlap > bestOverlap)) { best = i; bestGap = gap; bestOverlap = overlap; }
+  });
+  return best;
+}
+
 /** Equal ratios for `n` kids. */
 export const equalRatios = (n: number) => Array.from({ length: n }, () => 1 / n);
 
@@ -1003,8 +1026,42 @@ export function installSplit(rt: Rt) {
     return fits(tree, urls, true) ? null : arg.side === 'middle' ? 'Not enough room for this pane' : 'Not enough room for another pane';
   }
 
+  // ---- keys: the pane beside the focused one (docs/FLEX-SPLIT.md step 4) ----
+
+  // The focused pane's index among the split's panes and its neighbour's toward `dir` (by their boxes), else null.
+  function neighbour(dir: SplitSide): { split: Split, from: number, to: number } | null {
+    const split = shown();
+    const el = page();
+    if (!split || !el || drag) return null;
+    const leaves = leavesIn(treeOfSplit(split));
+    const panes = allPanes(el).sort((a, b) => Number(a.getAttribute('m-index')) - Number(b.getAttribute('m-index')));
+    const focused = split.panes.find((p) => p.active);
+    const at = focused ? leaves.indexOf(String(focused.id)) : -1;
+    if (at < 0) return null;
+    const next = paneToward(panes.map(boxOf), at, dir);
+    if (next < 0) return null;
+    const from = split.panes.findIndex((p) => String(p.id) === leaves[at]);
+    const to = split.panes.findIndex((p) => String(p.id) === leaves[next]);
+    return from >= 0 && to >= 0 ? { split, from, to } : null;
+  }
+  /** The pane beside the focused one toward `dir` focused (its tab: `split.focus`). Whether there was one. */
+  function focusToward(dir: SplitSide) {
+    const n = neighbour(dir);
+    if (!n) return false;
+    rt.dispatch('split.focus', n.split.panes[n.to].tabId, 'behavior');
+    return true;
+  }
+  /** The focused pane moved toward `dir`: it and the pane there trade places (`split.swapPanes`). Whether it moved. */
+  function moveToward(dir: SplitSide) {
+    const n = neighbour(dir);
+    if (!n) return false;
+    return !!rt.dispatch('split.swapPanes', { split: n.split.id, a: n.from, b: n.to }, 'behavior');
+  }
+
   return {
     afterRender(vm: ViewModel) { if (!drag) sync(vm); },
+    focusToward,
+    moveToward,
     dropAt,
     onPage,
     markDrop,

@@ -79,6 +79,9 @@ enum AppCommand: String, CaseIterable {
     case space6 = "space-6", space7 = "space-7", space8 = "space-8", space9 = "space-9"
     case item1 = "item-1", item2 = "item-2", item3 = "item-3", item4 = "item-4", item5 = "item-5"
     case item6 = "item-6", item7 = "item-7", item8 = "item-8", item9 = "item-9"
+    // A split's pane beside the focused one, and the focused one moved there (docs/FLEX-SPLIT.md step 4).
+    case focusPaneLeft = "focus-pane-left", focusPaneRight = "focus-pane-right", focusPaneUp = "focus-pane-up", focusPaneDown = "focus-pane-down"
+    case movePaneLeft = "move-pane-left", movePaneRight = "move-pane-right", movePaneUp = "move-pane-up", movePaneDown = "move-pane-down"
 
     // The number in a numbered key's name (space-1…9, item-1…9), for the page's `space-index` and `item-index`.
     var spaceNumber: Int? { rawValue.hasPrefix("space-") ? Int(rawValue.dropFirst(6)) : nil }

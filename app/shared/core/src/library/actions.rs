@@ -1,4 +1,4 @@
-//! The library's 57 actions and `perform` (docs/CORE-REFACTOR.md step 4 part 4): library.ts's `ACTIONS` (LT:283-807),
+//! The library's 58 actions and `perform` (docs/CORE-REFACTOR.md step 4 part 4): library.ts's `ACTIONS` (LT:283-807),
 //! `ACTION_NAMES` (LT:810), `perform` (LT:816-832) and the helpers they share (LT:177-281: `win`, `windowSpace`,
 //! `frontOf`, `spaceTarget`, `used`, `pinOfItem`, `addItem`, `archiveItem`, `splitRefusal`, `splitShown`, `splitNext`),
 //! each one Rust function with LT's name and its body LT's line by line, over the model's rules ([`super::model`]).
@@ -35,12 +35,13 @@ use super::values::{Change, diff};
 
 /// The actions the library takes (LT:810 `ACTION_NAMES`: `Object.keys(ACTIONS).sort()`, UTF-16 order); any other name
 /// is refused (`unsupported`).
-pub const ACTION_NAMES: [&str; 57] = [
+pub const ACTION_NAMES: [&str; 58] = [
     "activateTab",
     "addAirTrafficRule",
     "addFavorite",
     "addItem",
     "addToSplit",
+    "arrangeSplit",
     "breakOutSplit",
     "clearToday",
     "closeSplitPane",
@@ -273,6 +274,7 @@ fn act(s: &LibState, action: &str, cx: &mut Cx) -> Option<Done> {
         "swapSplit" => swap_split(s, cx),
         "resizeSplit" => resize_split(s, cx),
         "toggleSplitAxis" => toggle_split_axis(s, cx),
+        "arrangeSplit" => arrange_split(s, cx),
         "createFolder" => create_folder(s, cx),
         "renameFolder" => done(order::rename_folder(s, cx.arg("folderId"), cx.arg("name"))),
         "setFolderOpen" => done(order::set_folder_open(s, cx.arg("folderId"), cx.arg("open").truthy())),
@@ -1555,6 +1557,23 @@ fn toggle_split_axis(s: &LibState, cx: &mut Cx) -> Done {
     if let Some(after) = next.splits.iter().find(|g| *g.id == *group.id) {
         let request = split_shown(&next, after, None, cx);
         cx.push(request);
+    }
+    done(next)
+}
+
+/// LT `arrangeSplit` (docs/FLEX-SPLIT.md step 4): the split arranged as a layout (`preset`, `main`), shown again.
+fn arrange_split(s: &LibState, cx: &mut Cx) -> Done {
+    let Some(group) = split_given(s, cx) else { return refuse("no such split") };
+    // (`SPLIT_PRESETS.includes(p?.preset)`: one of the strings.)
+    if !matches!(cx.str("preset"), Some("columns" | "rows" | "grid" | "main")) {
+        return refuse("no such layout");
+    }
+    let next = splits::arrange_split(s, &group.id, cx.get("preset"), cx.get("main"));
+    if !next.same(s) {
+        if let Some(after) = next.splits.iter().find(|g| *g.id == *group.id) {
+            let request = split_shown(&next, after, None, cx);
+            cx.push(request);
+        }
     }
     done(next)
 }

@@ -208,6 +208,7 @@ export const FIELDS: Record<string, string[]> = {
   swapSplit: ['splitId', 'a', 'b'],
   resizeSplit: ['splitId', 'ratios', 'path'],
   toggleSplitAxis: ['splitId', 'path'],
+  arrangeSplit: ['splitId', 'preset', 'main', 'windowId'],
   createFolder: ['tabId', 'parentId', 'spaceId', 'pinIds', 'beforeId', 'name', 'windowId'],
   renameFolder: ['folderId', 'name'],
   setFolderOpen: ['folderId', 'open'],
@@ -257,7 +258,8 @@ export function field(r: Rand, values: any, name: string): unknown {
     case 'enabled': case 'open': case 'front': return r.pick([true, false, true, 1, 0]);
     case 'a': case 'b': return r.pick([0, 1, 2, 3, 1.5, -1, '1']);
     case 'at': return r.pick([0, 1, 2, 3, 4, 1.5, -1, '0', null]);
-    case 'replace': case 'beside': return some('tabs', 't');
+    case 'replace': case 'beside': case 'main': return some('tabs', 't');
+    case 'preset': return r.pick(['columns', 'rows', 'grid', 'main', 'main', 'diagonal']);
     case 'path': return r.pick([[], [0], [1], [1, 0], [0, 1, 0], [-1], [0.5], '0', null]);
     default: return null;
   }

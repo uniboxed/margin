@@ -10,7 +10,7 @@
 // log (development diagnostics). Pure: runs in Node.
 import * as S from '../../../extension/shared/search.ts';
 import * as shortcuts from '../../../extension/shared/shortcuts.ts';
-import { APP_KEYS, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
+import { APP_KEYS, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
 import { siteList } from '../../../extension/shared/sleep.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES, USER_THEME_ID } from './themes/packages.ts';
 import { settingValueOk } from './theme-schema.ts';
@@ -54,6 +54,8 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
   addSplit: 'Add a split view',
   spaceDigits: 'Go to space 1–9',
   itemDigits: 'Go to favorite, pin or tab 1–9',
+  paneFocus: 'Go to the pane beside, in a split view',
+  paneMove: 'Move the pane, in a split view',
 });
 const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command palette)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
 export const SHORTCUT_HELP = 'Click a field, then press a key with ⌘, ⌥, ⌃ or ⇧. Esc cancels; Delete turns off one of Margin.app’s keys. If a combination shows nothing when you press it, Safari or macOS keeps it for itself (⌘⌥← / ⌘⌥→ switch Safari\'s tabs), so pick another.';
@@ -205,7 +207,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { recordin
   for (const [id, label] of Object.entries(APP_SHORTCUT_FIELDS)) {
     const recording = ui.recording === id;
     const combo = app[id as keyof typeof app];
-    list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : formatAppKey(id, combo), recording, placeholder: recording ? (isDigitKey(id) ? 'Press keys with a digit…' : 'Press keys…') : 'Off' }));
+    list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : formatAppKey(id, combo), recording, placeholder: recording ? (isDigitKey(id) ? 'Press keys with a digit…' : isArrowKey(id) ? 'Press keys with an arrow…' : 'Press keys…') : 'Off' }));
   }
   list.push(field({ id: 'resetShortcuts', kind: 'button', label: 'Reset shortcuts', status: status.shortcuts?.text ?? SHORTCUT_HELP, error: !!status.shortcuts?.error }));
   return list;

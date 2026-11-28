@@ -188,6 +188,40 @@ export function turned(k: SplitKid): SplitKid {
   return { axis: k.axis === 'vertical' ? 'horizontal' : 'vertical', kids: k.kids.map(turned), ratios: k.ratios };
 }
 
+/** The layouts a split can be arranged in (docs/FLEX-SPLIT.md step 4). */
+export const SPLIT_PRESETS = Object.freeze(['columns', 'rows', 'grid', 'main'] as const);
+export type SplitPreset = typeof SPLIT_PRESETS[number];
+
+/**
+ * A layout of `panes` (in order) as a tree: side by side (`columns`), stacked (`rows`), a `grid` (rows of as many
+ * columns as the square root, rounded up, the last row taking what's left), or a `main` pane (`main` when it's one of
+ * them, else the first) at 0.6 of the width beside the rest stacked. Canonical; null: fewer than 2 panes or not a
+ * layout.
+ */
+export function presetTree(panes: readonly string[], preset: unknown, main?: unknown): SplitNode | null {
+  const n = panes.length;
+  if (n < 2) return null;
+  const equal = (k: number) => Array.from({ length: k }, () => 1);
+  let node: SplitNode;
+  if (preset === 'columns') node = { axis: 'horizontal', kids: [...panes], ratios: equal(n) };
+  else if (preset === 'rows') node = { axis: 'vertical', kids: [...panes], ratios: equal(n) };
+  else if (preset === 'grid') {
+    const c = Math.ceil(Math.sqrt(n));
+    const rows: SplitKid[] = [];
+    for (let i = 0; i < n; i += c) {
+      const row = panes.slice(i, i + c);
+      rows.push(row.length === 1 ? row[0] : { axis: 'horizontal', kids: row, ratios: equal(row.length) });
+    }
+    node = { axis: 'vertical', kids: rows, ratios: equal(rows.length) };
+  } else if (preset === 'main') {
+    const m = typeof main === 'string' && panes.includes(main) ? main : panes[0];
+    const rest = panes.filter((p) => p !== m);
+    node = { axis: 'horizontal', kids: [m, rest.length === 1 ? rest[0] : { axis: 'vertical', kids: rest, ratios: equal(rest.length) }], ratios: [0.6, 0.4] };
+  } else return null;
+  const c = canonical(node);
+  return c && typeof c !== 'string' ? c : null;
+}
+
 /** A node path as a payload gives it: an array of whole numbers 0 or more; null: not one. */
 export function pathOf(v: unknown): number[] | null {
   return Array.isArray(v) && v.length <= MAX_SPLIT_PANES && v.every((i) => typeof i === 'number' && Number.isInteger(i) && i >= 0) ? v as number[] : null;
