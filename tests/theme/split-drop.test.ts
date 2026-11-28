@@ -65,7 +65,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(box.width > 400, `the page's box: ${JSON.stringify(box)}`);
         await ev(() => T.rtSentClear());
         await drag(tabs[1], box.right - 30, box.y);
-        // (Its box glides to where it goes: waited for.)
+        // (Where it's placed, its glide there aside: a loaded machine's engine may run the glide late.)
         const side = await eventually(async () => {
           const z = await ev(() => T.rtDropZone());
           assert.equal(z?.kind, 'side');

@@ -989,7 +989,10 @@ const withRuntime = Object.assign(T, {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     const st = getComputedStyle(el);
-    return { kind: el.getAttribute('m-kind'), left: r.left, top: r.top, width: r.width, height: r.height, background: st.backgroundColor, events: st.pointerEvents, shown: st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) > 0 };
+    // (Where it's placed: its own box as set, whatever its glide there has reached; a page's zoom is 1 here.)
+    const s = (el as HTMLElement).style;
+    const to = { left: parseFloat(s.left), top: parseFloat(s.top), width: parseFloat(s.width), height: parseFloat(s.height) };
+    return { kind: el.getAttribute('m-kind'), ...to, drawn: { left: r.left, top: r.top, width: r.width, height: r.height }, background: st.backgroundColor, events: st.pointerEvents, shown: st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) > 0 };
   },
   // The page's box (<m-page>) and the launcher's, with the launcher's background (Margin.app's empty window).
   rtEmptyPage() {
