@@ -12341,3 +12341,11 @@ docs/FLEX-SPLIT.md step 4.
 - **Not done: dragging a pane within the split.** A split is one row in the sidebar, so a pane has no row to drag; its keys and layouts move it.
 - **The real screen:** split-drop passes 14 of 14, with real ⌃⌥ and ⌃⌥⇧ arrows posted to Margin.app's hot keys (focus moves, two panes trade places and their windows follow) and every modifier released after.
 
+
+## A launch with nothing selected in the space reopens the newest used item (`fix/resume-without-selection`, 2026-11-28)
+
+On the real screen (18:15), Margin opened to its empty page: nothing in the window's space was marked selected, so the start rule (core/session/start.rs `last_item`) found no item to show again. The screen suite had hosted its test copies in the person's library and removed them after, taking the space's selected item with them. Any removal of a space's selected item without another chosen can do the same.
+
+- **The rule:** the selected item as before; with none selected, the newest used item of the space (the smallest id at a tie). There's still no item for an empty space, or when that item can't be hosted.
+- **Tests:** a core test and a Swift check of `lastItem(ofWindow:)`, both failing first.
+- **Not this:** the two split rows that looked highlighted were Arcadia's own split-row background. Neither split was shown then, so neither had the brighter look of the one shown.

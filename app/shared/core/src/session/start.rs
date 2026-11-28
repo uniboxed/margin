@@ -82,6 +82,7 @@ pub fn loader_app(target: &Target) -> Option<&str> {
 }
 
 /// One item of a space, as `last_item` weighs it: its id, its stored value, its target (none: it has none).
+#[derive(Clone)]
 pub struct Candidate<'a> {
     pub id: &'a str,
     pub value: &'a Value,
@@ -99,22 +100,29 @@ pub struct LastItem {
 }
 
 /// The item a Margin window showed last, of its space's items: the selected one (the newest used if several; among
-/// equal ones the smallest id), if it can be hosted (a web item: Safari's only, for now).
+/// equal ones the smallest id), else, none selected, the newest used of them all; if it can be hosted (a web item:
+/// Safari's only, for now).
 pub fn last_item<'a>(items: impl IntoIterator<Item = Candidate<'a>>) -> Option<LastItem> {
     // (Swift's `selected as? Bool == true`, `num(lastUsed) ?? 0`, and `.max` with the ids compared the other way.)
     let used = |c: &Candidate<'_>| json::num(c.value.get("lastUsed")).unwrap_or(0.0);
+    // (The newest of each: the selected ones, and every one, for a space with none selected: its selected item removed
+    // without another chosen (the real screen, 2026-11-28 18:15: a launch showed nothing).)
+    let newer = |best: &Option<(Candidate<'a>, f64)>, c: &Candidate<'a>, at: f64| match best {
+        None => true,
+        Some((b, b_at)) => *b_at < at || (*b_at == at && c.id < b.id),
+    };
     let mut best: Option<(Candidate<'a>, f64)> = None;
-    for c in items.into_iter().filter(|c| json::flag(c.value.get("selected")) == Some(true)) {
+    let mut newest: Option<(Candidate<'a>, f64)> = None;
+    for c in items {
         let at = used(&c);
-        let better = match &best {
-            None => true,
-            Some((b, b_at)) => *b_at < at || (*b_at == at && c.id < b.id),
-        };
-        if better {
-            best = Some((c, at));
+        if json::flag(c.value.get("selected")) == Some(true) && newer(&best, &c, at) {
+            best = Some((c.clone(), at));
+        }
+        if newer(&newest, &c, at) {
+            newest = Some((c, at));
         }
     }
-    let (last, _) = best?;
+    let (last, _) = best.or(newest)?;
     let target = last.target?;
     let title = json::string(last.value.get("title")).filter(|t| !t.is_empty());
     let (name, app) = match &target {
@@ -772,5 +780,29 @@ mod tests {
             Some("Docs".into())
         );
         assert_eq!(last_item(Vec::new()), None);
+    }
+
+    #[test]
+    fn none_selected_the_newest_used() {
+        // (Nothing selected in the space (its selected item removed: the real screen, 2026-11-28 18:15, a test's items
+        // forgotten): the item used last, not an empty window.)
+        let (a, b, c) = (
+            json!({"lastUsed":50,"title":"A"}),
+            json!({"selected":false,"lastUsed":90,"title":"B"}),
+            json!({"lastUsed":90,"title":"C"}),
+        );
+        let last = last_item([
+            Candidate { id: "t-a", value: &a, target: web() },
+            Candidate { id: "t-c", value: &c, target: web() },
+            Candidate { id: "t-b", value: &b, target: web() },
+        ]);
+        assert_eq!(last.map(|l| l.item), Some("t-b".into()), "the newest, the smallest id at a tie");
+        // (One selected: that one, newer ones or not.)
+        let s = json!({"selected":true,"lastUsed":10,"title":"S"});
+        let last = last_item([
+            Candidate { id: "t-b", value: &b, target: web() },
+            Candidate { id: "t-s", value: &s, target: web() },
+        ]);
+        assert_eq!(last.map(|l| l.item), Some("t-s".into()));
     }
 }

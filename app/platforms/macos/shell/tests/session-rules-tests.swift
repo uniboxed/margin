@@ -214,11 +214,13 @@ private func lastItemTests() {
         ["collection": "spaces", "id": "s3", "value": ["name": "Three", "order": 2]],
         ["collection": "spaces", "id": "s4", "value": ["name": "Four", "order": 3]],
         ["collection": "spaces", "id": "s5", "value": ["name": "Five", "order": 4]],
+        ["collection": "spaces", "id": "s6", "value": ["name": "Six", "order": 5]],
         ["collection": "windows", "id": "2", "value": ["spaceId": "s2"]],
         ["collection": "windows", "id": "3", "value": ["spaceId": "s3"]],
         ["collection": "windows", "id": "4", "value": ["spaceId": "s4"]],
         ["collection": "windows", "id": "5", "value": ["spaceId": "s5"]],
         ["collection": "windows", "id": "6", "value": ["spaceId": "nowhere"]],
+        ["collection": "windows", "id": "7", "value": ["spaceId": "s6"]],
         // s1 (a window with no space of its own: the first space): two selected at the same time, the smallest id wins.
         ["collection": "tabs", "id": "t-b", "value": tab("s1", true, 50, "B")],
         ["collection": "tabs", "id": "t-a", "value": tab("s1", true, 50, "A")],
@@ -231,6 +233,9 @@ private func lastItemTests() {
         ["collection": "tabs", "id": "v-a", "value": tab("s3", true, 3, target: ItemTarget.app(bundleId: "com.example.Unnamed", name: "").json)],
         ["collection": "tabs", "id": "w-a", "value": tab("s4", true, 3, target: ItemTarget.web(browser: "chrome", profile: nil).json)],
         ["collection": "tabs", "id": "x-a", "value": tab("s5", true, 3, "", target: ItemTarget.margin(page: "settings").json)],
+        // s6: none selected (its selected item removed): the newest used.
+        ["collection": "tabs", "id": "y-a", "value": tab("s6", nil, 40, "Older")],
+        ["collection": "tabs", "id": "y-b", "value": tab("s6", false, 80, "Newer")],
     ]
     let library = Library.open(dataRoot: dataRoot, background: false)
     library.store(entries, at: 1000)
@@ -245,6 +250,7 @@ private func lastItemTests() {
     check("last item: another browser's item: none (not hosted yet)", last(4) == nil)
     check("last item: Margin's page with no title: Margin", last(5) == "x-a Margin", "\(String(describing: last(5)))")
     check("last item: a window whose space has no items: none", last(6) == nil)
+    check("last item: none selected in its space: the newest used (a launch never shows nothing for it)", last(7) == "y-b Newer", "\(String(describing: last(7)))")
     check("loader app: an app's own, Safari for a web item, none for Margin's page",
           HostedSession.loaderApp(.app(bundleId: "com.apple.Notes", name: "Notes")) == "com.apple.Notes" && HostedSession.loaderApp(.web(browser: "chrome", profile: "p")) == safariIdentifier
           && HostedSession.loaderApp(.margin(page: "settings")) == nil)
