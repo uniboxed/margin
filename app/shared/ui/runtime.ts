@@ -1309,6 +1309,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     emptySpot: () => emptySpot(view, container as unknown as { elementFromPoint(x: number, y: number): Element | null }, win.innerHeight),
     showToast,
     /** The preview card (behaviors/card.ts): the app's word on it (null: gone), Quick Tab opened by the app's key. */
+    /** A split's panes by Margin.app's keys (docs/FLEX-SPLIT.md step 4): the pane beside the focused one toward a side
+     *  focused, or the focused one moved there. Whether it did. */
+    splitPanes: {
+      focus: (dir: 'left' | 'right' | 'top' | 'bottom') => !!behaviors.split?.focusToward?.(dir),
+      move: (dir: 'left' | 'right' | 'top' | 'bottom') => !!behaviors.split?.moveToward?.(dir),
+    },
     card: {
       show: (peek: unknown) => behaviors.card.show(peek),
       openLittleArc: () => behaviors.card.openLittleArc(),

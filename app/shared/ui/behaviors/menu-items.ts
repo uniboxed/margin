@@ -125,6 +125,13 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
         item('Break Out of Split View', 'split.breakOut', tabId);
         item('Swap Panes', 'split.swap', inSplit.id);
         item(inSplit.axis === 'vertical' ? 'Side by Side' : 'Stacked', 'split.toggleAxis', inSplit.id);
+        // (Its layouts, docs/FLEX-SPLIT.md step 4: from three panes a grid, and this pane as the main one.)
+        if (inSplit.panes.length >= 3) {
+          item('Arrange in Columns', 'split.arrange', { split: inSplit.id, preset: 'columns', main: null });
+          item('Arrange in Rows', 'split.arrange', { split: inSplit.id, preset: 'rows', main: null });
+          item('Arrange in a Grid', 'split.arrange', { split: inSplit.id, preset: 'grid', main: null });
+          item('Make This the Main Pane', 'split.arrange', { split: inSplit.id, preset: 'main', main: tabId });
+        }
       } else if (!/^margin:/i.test(url)) {
         item('Add to Split View', 'split.add', tabId);
       }

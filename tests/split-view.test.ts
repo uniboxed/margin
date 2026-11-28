@@ -9,7 +9,7 @@ import * as L from '../app/shared/library/library.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, topPanes, treeMin, paneFloors, panesFit, PANE_FLOOR, PANE_FOLD, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, paneFloors, panesFit, PANE_FLOOR, PANE_FOLD, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import * as M from '../extension/state/model.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
@@ -238,6 +238,46 @@ test('split view, UI: a pane\'s menu has Remove, Break Out, Swap, Stacked; anoth
   assert.ok(other.some(([l, a]) => l === 'Add to Split View' && a === 'split.add'));
   const stacked = M.toggleSplitAxis(s, 'sp');
   assert.ok(menuItems({ kind: 'tab', id: 2 }, { state: stacked, space: vm.space }).some((i) => i.label === 'Side by Side'));
+});
+
+test('split view, UI: layouts and moves (docs/FLEX-SPLIT.md step 4): a split of three\'s menu arranges it; swapPanes and arrange are checked and sent', () => {
+  const two = splitState();
+  const vm2 = buildViewModel({ state: two, ui: { windowId: 1, tabId: 1 } });
+  assert.equal(menuItems({ kind: 'tab', id: 2 }, { state: two, space: vm2.space }).some((i) => i.action === 'split.arrange'), false, 'two panes: no layouts');
+  const s = M.addToSplit(two, 'sp', 3);
+  const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 } });
+  const items = menuItems({ kind: 'tab', id: 2 }, { state: s, space: vm.space }).filter((i) => i.action === 'split.arrange').map((i) => [i.label, i.arg]);
+  assert.deepEqual(items, [
+    ['Arrange in Columns', { split: 'sp', preset: 'columns', main: null }],
+    ['Arrange in Rows', { split: 'sp', preset: 'rows', main: null }],
+    ['Arrange in a Grid', { split: 'sp', preset: 'grid', main: null }],
+    ['Make This the Main Pane', { split: 'sp', preset: 'main', main: 2 }],
+  ]);
+  const ctx = contextFromState(s);
+  for (const [, arg] of items) assert.equal(checkAction('split.arrange', arg, ctx).ok, true, JSON.stringify(arg));
+  assert.equal(checkAction('split.arrange', { split: 'sp', preset: 'diagonal', main: null }, ctx).ok, false);
+  const mid = s.tabs[2].mid;
+  assert.deepEqual(requestFor('split.arrange', { split: 'sp', preset: 'main', main: 2 }, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'arrangeSplit', payload: { splitId: 'sp', preset: 'main', main: mid, windowId: 1 } });
+  assert.deepEqual(requestFor('split.arrange', { split: 'sp', preset: 'grid', main: null }, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'arrangeSplit', payload: { splitId: 'sp', preset: 'grid', windowId: 1 } });
+  assert.equal(checkAction('split.swapPanes', { split: 'sp', a: 0, b: 2 }, ctx).ok, true);
+  for (const bad of [{ split: 'sp', a: -1, b: 0 }, { split: 'sp', a: 0, b: 16 }, { split: 'sp', a: 0.5, b: 1 }, { split: 'nope', a: 0, b: 1 }]) assert.equal(checkAction('split.swapPanes', bad, ctx).ok, false, JSON.stringify(bad));
+  assert.deepEqual(requestFor('split.swapPanes', { split: 'sp', a: 0, b: 2 }, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'swapSplit', payload: { splitId: 'sp', a: 0, b: 2, windowId: 1 } });
+});
+
+test('split view, UI: the pane beside a pane toward a side, by their boxes (a key\'s, docs/FLEX-SPLIT.md step 4)', () => {
+  // a | b over c: from a, right is b (the nearer of the two overlapping it the most: both at 404, b first); from c, up
+  // is b, left is a; from b, down is c; none past the edges.
+  const boxes = [{ left: 0, top: 0, width: 400, height: 808 }, { left: 408, top: 0, width: 400, height: 400 }, { left: 408, top: 408, width: 400, height: 400 }];
+  assert.equal(paneToward(boxes, 0, 'right'), 1);
+  assert.equal(paneToward(boxes, 2, 'top'), 1);
+  assert.equal(paneToward(boxes, 2, 'left'), 0);
+  assert.equal(paneToward(boxes, 1, 'bottom'), 2);
+  assert.equal(paneToward(boxes, 0, 'left'), -1);
+  assert.equal(paneToward(boxes, 1, 'top'), -1);
+  assert.equal(paneToward(boxes, 5, 'top'), -1);
+  // (The one overlapping most when two are as near: a's right half lower than b's.)
+  const tall = [{ left: 0, top: 300, width: 400, height: 508 }, ...boxes.slice(1)];
+  assert.equal(paneToward(tall, 0, 'right'), 2);
 });
 
 test('split view, UI: a divider moves the two panes beside it, each stopping at Arc\'s 220, snapping even within 14', () => {
