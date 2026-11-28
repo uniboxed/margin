@@ -238,7 +238,48 @@ later is a room-check change.
 - **Screen suite (`split-drop`, four copies):** Chameleon 4's row dropped near Chameleon 2's bottom edge, the two
   stacked in its place, each window at its pane's box in Margin's Space. 11 of 11 on the real screen.
 
-## Step 4
+## Step 4: layouts, keys and moves
 
-Presets from the tree, keys to move between panes and move panes, and swapping panes, with a pane dragged within the
-split (a pane of the split shown takes no drop today).
+Built 2026-11-28 on feat/split-moves.
+
+### Layouts
+
+- **The layouts** are a rule in extension/shared/split-tree.ts, `presetTree(panes, preset, main)`:
+  - `columns`: side by side.
+  - `rows`: stacked.
+  - `grid`: rows of ⌈√n⌉ columns, the last row what's left.
+  - `main`: a main pane at 0.6 beside the rest stacked; the pane named, else the first.
+- **The library's `arrangeSplit`** (`splitId`, `preset`, `main`) applies it to the split's panes, in both copies and the
+  extension's handlers, then shows the split again. The vectors were re-recorded.
+- **The split's menu** (a pane's row) offers them from three panes: Arrange in Columns, in Rows, in a Grid, and Make
+  This the Main Pane. `split.arrange` is behavior-only.
+
+### Keys (Margin.app's hot keys, margin-core's commands)
+
+- **The commands:** `focus-pane-left|right|up|down` (default ⌃⌥ + arrow) shows the pane beside the focused one.
+  `move-pane-*` (⌃⌥⇧ + arrow) moves the focused pane there; it trades places with that pane through `swapSplit` (a flat
+  split's ratios move with their panes; a tree's places keep their sizes).
+- **Where they run:** over any hosted app (not browser-only), once a press (no repeat). The Mac's only, for now, like
+  Margin's other later keys.
+- **The neighbour:** the pane beside is the page's rule, `paneToward`. Of the panes past the focused one's edge that
+  way and overlapping its span, it's the nearest, then the one overlapping most, then the first.
+- **Settings:** each set is one field (`paneFocus`, `paneMove` in shared/app-keys.ts), as the numbered keys are. The
+  combination is taken with an arrow and stands for all four; its four combinations count when a key is checked for
+  being taken.
+
+### Not done
+
+Dragging a pane within the split: a split's panes are one row in the sidebar, so there's no pane row to drag, and a
+pane of the split shown takes no drop. Moving a pane is its key or its menu's layouts.
+
+### Tests
+
+- **Unit:**
+  - `presetTree` and `arrangeSplit` in sequence (tests/split-tree.test.ts, recorded into the vectors).
+  - `paneToward`, the menu's layouts, and the two actions' checks and requests (split-view.test.ts).
+  - The keys' Settings fields and bindings (settings-form.test.ts).
+  - The core's 39 commands and their defaults.
+- **Theme tests (both engines, every built-in theme, tests/theme/split-moves.test.ts):** in a pane beside a column of
+  two, the pane beside toward each side, none past the edges, and a move sending `swapSplit`.
+- **Screen suite (`split-drop`):** real ⌃⌥↑, ⌃⌥← and ⌃⌥⇧→ posted to Margin.app's hot keys. The focus follows
+  Margin's layout, and Chameleon 1 and 2 trade places, each window at its box. 14 of 14 on the real screen.
