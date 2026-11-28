@@ -48,7 +48,7 @@ fn every_vector_through_the_entry_with_the_macs_sorter() {
 #[test]
 fn the_ffi_entry_is_library_js() {
     assert_eq!(rules(std::ptr::null(), "nope", &json!([])), json!({ "error": "no function nope" }));
-    assert_eq!(rules(std::ptr::null(), "actions", &json!([]))["value"].as_array().map(Vec::len), Some(57));
+    assert_eq!(rules(std::ptr::null(), "actions", &json!([]))["value"].as_array().map(Vec::len), Some(58));
     // Ties by the person's sorter (en-US here): `a` < `A` < `b`, `_` before `-`.
     let values =
         json!({ "spaces": { "b": { "name": "B" }, "A": { "name": "A" }, "a": { "name": "a" }, "x_1": {}, "x-1": {} } });
@@ -263,7 +263,7 @@ fn the_library_object_through_the_ffi_called_back_into() {
     assert_eq!(appearance(l, 1), 0, "automatic: the system's");
     set(json!(null));
     assert_eq!(appearance(l, 1), 0, "none again");
-    assert_eq!(lib_call(l, json!({ "type": "actions" }))["actions"].as_array().map(Vec::len), Some(57));
+    assert_eq!(lib_call(l, json!({ "type": "actions" }))["actions"].as_array().map(Vec::len), Some(58));
     let refused = lib_call(l, json!({ "type": "perform", "action": "renameSpace", "payload": { "spaceId": "none" } }));
     assert_eq!((refused["ok"].clone(), refused["error"].clone()), (json!(false), json!("no such space")));
     // The stored rev and the values (Library.swift's reads: all, or one collection's).

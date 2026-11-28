@@ -20,7 +20,7 @@
 // action returns a request (`requests`) for the hosting (in the core, the library object gives each to the session,
 // its sink), with the item and its target resolved.
 import * as M from '../../../extension/state/model.ts';
-import { copyTree, pathOf, storedTree } from '../../../extension/shared/split-tree.ts';
+import { copyTree, pathOf, SPLIT_PRESETS, storedTree } from '../../../extension/shared/split-tree.ts';
 import { frontItemOf } from '../../../extension/shared/front-item.ts';
 import { matchAirTrafficRule } from '../../../extension/shared/air-traffic.ts';
 import { fingerprint } from '../../../extension/shared/data-set.ts';
@@ -782,6 +782,17 @@ const ACTIONS: Record<string, Handler> = {
     const group = (s.splits ?? []).find((g) => g.id === p?.splitId);
     if (!group) return fail(s, 'no such split');
     return { s: M.resizeSplit(s, group.id, p?.ratios, pathOf(p?.path)) as LibState };
+  },
+  // Arranged as a layout (docs/FLEX-SPLIT.md step 4: `preset` columns, rows, grid or main; `main` the main pane's
+  // item), shown again.
+  arrangeSplit({ s, p, requests }) {
+    const group = (s.splits ?? []).find((g) => g.id === p?.splitId);
+    if (!group) return fail(s, 'no such split');
+    if (!SPLIT_PRESETS.includes(p?.preset)) return fail(s, 'no such layout');
+    const next = M.arrangeSplit(s, group.id, p.preset, p?.main) as LibState;
+    const after = (next.splits ?? []).find((g) => g.id === group.id);
+    if (after && next !== s) requests.push(splitShown(next, after, null, p));
+    return { s: next };
   },
   toggleSplitAxis({ s, p, requests }) {
     const group = (s.splits ?? []).find((g) => g.id === p?.splitId);

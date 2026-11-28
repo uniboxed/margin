@@ -128,3 +128,24 @@ fn turned_paths_and_nodes() {
     assert_eq!(with_node_at(&n, &[0], |x| x.clone()), None);
     assert_eq!(MAX_SPLIT_PANES, 16);
 }
+
+#[test]
+fn layouts_as_preset_tree_makes_them() {
+    let four: Vec<Str> = ["a", "b", "c", "d"].iter().map(|s| Str::from(*s)).collect();
+    let leaves = |n: &SplitNode| leaves_of_node(n).iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let cols = preset_tree(&four, Some(&json!("columns")), None).unwrap();
+    assert_eq!((cols.axis, cols.ratios.clone()), (Axis::Horizontal, vec![0.25; 4]));
+    let grid = preset_tree(&four, Some(&json!("grid")), None).unwrap();
+    assert_eq!(grid.axis, Axis::Vertical);
+    assert_eq!(grid.kids.len(), 2);
+    assert_eq!(leaves(&grid), ["a", "b", "c", "d"]);
+    let main = preset_tree(&four, Some(&json!("main")), Some(&json!("c"))).unwrap();
+    assert_eq!(leaves(&main), ["c", "a", "b", "d"]);
+    assert_eq!(main.ratios, vec![0.6, 0.4]);
+    let three = &four[..3];
+    let g3 = preset_tree(three, Some(&json!("grid")), None).unwrap();
+    assert!(matches!(&g3.kids[1], SplitKid::Leaf(s) if &**s == "c"), "the last row what's left");
+    assert!(preset_tree(&four, Some(&json!("diagonal")), None).is_none());
+    assert!(preset_tree(&four, Some(&json!(1)), None).is_none());
+    assert!(preset_tree(&four[..1], Some(&json!("rows")), None).is_none());
+}

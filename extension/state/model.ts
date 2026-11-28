@@ -13,7 +13,7 @@ import { FAVORITES_CAP, MAX_FOLDER_DEPTH, boundElsewhere, favoriteScopeOf, folde
 import { backgroundOf } from '../shared/space-background.ts';
 export { BG_APPEARANCES, BG_FITS, BG_TEXTURES, BG_WHEELS, backgroundOf } from '../shared/space-background.ts';
 import type { AirTrafficRule, ArchiveEntry, KeptTab, SplitGroup, State, TabRecord } from '../../types/margin';
-import { MAX_SPLIT_PANES, besideLeaf, mapLeaves, normalizeRatios, storedOf, storedTree, turned, withNodeAt, type SplitKid, type SplitNode, type SplitSide } from '../shared/split-tree.ts';
+import { MAX_SPLIT_PANES, besideLeaf, mapLeaves, normalizeRatios, presetTree, storedOf, storedTree, turned, withNodeAt, type SplitKid, type SplitNode, type SplitSide } from '../shared/split-tree.ts';
 // A kept tab lost with its window: where it was (a window that comes back takes it back).
 type KeptFrom = KeptTab & { from: NonNullable<KeptTab['from']> };
 
@@ -1881,6 +1881,15 @@ function toggleSplitAxis(state: State, splitId: string, path?: number[] | null) 
   return { ...state, splits: list.map((g) => (g.id === splitId ? { ...g, axis } : g)) };
 }
 
+// Split `splitId` arranged as `preset` (docs/FLEX-SPLIT.md step 4: shared/split-tree.ts presetTree; `mainId` the main
+// pane's item for 'main'), its panes in their order. The state itself for no such split or no such layout.
+function arrangeSplit(state: State, splitId: string, preset: unknown, mainId?: unknown) {
+  const group = (state.splits ?? []).find((g) => g.id === splitId);
+  if (!group) return state;
+  const tree = presetTree(group.panes, preset, mainId);
+  return tree ? remadeSplit(state, splitId, fromTree(group, tree)) : state;
+}
+
 // ---- archive --------------------------------------------------------------
 
 // Newest first, one entry per URL, capped.
@@ -2028,6 +2037,7 @@ export {
   swapSplitPanes,
   resizeSplit,
   toggleSplitAxis,
+  arrangeSplit,
   archiveTab,
   removeArchived,
   rememberFavicon,

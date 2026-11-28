@@ -464,6 +464,16 @@ pub fn resize_split(s: &LibState, split_id: &str, ratios: Option<&[Value]>, path
 /// M:1773 `toggleSplitAxis(state, splitId, path)`: side by side ↔ stacked (the first split of the id decides, every one
 /// of it takes it); the state itself for no such split. Nested: the node at `path` (none: the root) turned with all
 /// that's in it (split_tree.rs `turned`), the split remade; no node there: the state itself. Flat, a path past its
+/// M `arrangeSplit(state, splitId, preset, mainId)` (docs/FLEX-SPLIT.md step 4): the split arranged as
+/// [`split_tree::preset_tree`] lays its panes out, in their order. The state itself for no such split or no such
+/// layout.
+pub fn arrange_split(s: &LibState, split_id: &str, preset: Option<&Value>, main: Option<&Value>) -> LibState {
+    let Some(group) = split_of(s, split_id) else { return s.clone() };
+    let Some(tree) = split_tree::preset_tree(&group.panes, preset, main) else { return s.clone() };
+    let next = from_tree(group, Some(SplitKid::Node(tree)));
+    remade_split(s, split_id, next)
+}
+
 /// root: the state itself.
 pub fn toggle_split_axis(s: &LibState, split_id: &str, path: Option<&[usize]>) -> LibState {
     let Some(group) = split_of(s, split_id) else { return s.clone() };
