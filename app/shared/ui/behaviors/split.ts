@@ -332,8 +332,10 @@ export function installSplit(rt: Rt) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let laidOut = '';
   let shape = '';
-  // A pane opened to fit its app (docs/FLEX-SPLIT.md step 1): the split's id and the pane's item; null: none.
-  let opened: { split: string, item: string } | null = null;
+  // A pane opened to fit its app (docs/FLEX-SPLIT.md step 1): the split's id, the pane's item, and its app's minimum
+  // when it opened (kept while it's open: an app may say a smaller one once it's wide, Reminders 570 narrow, 350 at 570,
+  // which folded it back and opened it again: the real screen, 2026-11-28 17:33); null: none.
+  let opened: { split: string, item: string, need: [number, number] | null } | null = null;
   // The move to or from it under way: each node's kids' sizes from and to (px, by the node's key), the panes folded at
   // its end, when it began (the page's clock, ms).
   let motion: { split: string, from: Map<string, number[]>, to: Map<string, number[]>, folded: Set<string>, t0: number, frame: number, timer: ReturnType<typeof setTimeout> | null } | null = null;
@@ -464,7 +466,13 @@ export function installSplit(rt: Rt) {
   const mode = () => ((rt.state as any)?.settings?.splitExpand === 'click' ? 'click' : 'hover');
   const clock = () => rt.win.performance?.now?.() ?? Date.now();
   // A pane's app minimum along `axis` (Margin.app's `paneMin`, by its item), null: not known.
-  const needOf = (id: string, axis: Axis) => { const m = host().paneMinimums?.[id]; return m ? (axis === 'horizontal' ? m[0] : m[1]) : null; };
+  const needOf = (id: string, axis: Axis) => {
+    const m = host().paneMinimums?.[id];
+    const now = m ? (axis === 'horizontal' ? m[0] : m[1]) : null;
+    // (The open pane's: at least what it opened with.)
+    const kept = opened && opened.item === id && opened.need ? (axis === 'horizontal' ? opened.need[0] : opened.need[1]) : null;
+    return now == null ? kept : kept == null ? now : Math.max(now, kept);
+  };
   // A node's kids' sizes at its own ratios in the room they have now (px).
   const restOf = (split: Split, key: string, node: SplitNode) => {
     const room = sizesOf(key, node.axis).reduce((a, b) => a + b, 0);
@@ -527,7 +535,8 @@ export function installSplit(rt: Rt) {
       from.set(key, sizesOf(key, node.axis));
       to.set(key, target?.sizes.get(key) ?? restOf(split, key, node));
     }
-    opened = item ? { split: split.id, item } : null;
+    const m = item ? host().paneMinimums?.[item] : null;
+    opened = item ? { split: split.id, item, need: m ? [m[0], m[1]] : null } : null;
     const folded = target ? target.folded : new Set<string>();
     if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); }
     const told = !!motion;
@@ -583,6 +592,10 @@ export function installSplit(rt: Rt) {
     // (The cut pane Margin.app says the pointer is over, a folded one too: the window server's word, over the page's.)
     const hover = host().paneHover ?? null;
     const cutItem = hover == null ? null : Object.entries(host().paneCuts ?? {}).find(([, c]) => c.window === hover)?.[0] ?? null;
+    // (Over a cut pane, the pointer is in its hole: where WebKit last saw it, on Margin's UI before it went in, is stale
+    // until WebKit sees it again. Else, the pane opened and no longer cut, that stale place read as the sidebar and
+    // folded it back at once: the real screen, 2026-11-28 17:33.)
+    if (cutItem != null) { realOver = null; realAt = null; }
     const place = cutItem != null ? null : pointerPlace(el);
     const want = cutItem ?? (place && place !== 'page' && place !== 'ui' ? place : null);
     // (What resting there does: opens it; a folded pane that fits at the split's own sizes, the split back to them.)
