@@ -76,10 +76,20 @@ pub enum AppCommand {
     Item7,
     Item8,
     Item9,
+    /// A split's pane beside the focused one, focused (docs/FLEX-SPLIT.md step 4).
+    FocusPaneLeft,
+    FocusPaneRight,
+    FocusPaneUp,
+    FocusPaneDown,
+    /// The focused pane of a split moved there: it and the pane there trade places.
+    MovePaneLeft,
+    MovePaneRight,
+    MovePaneUp,
+    MovePaneDown,
 }
 
 impl AppCommand {
-    pub const ALL: [AppCommand; 31] = [
+    pub const ALL: [AppCommand; 39] = [
         AppCommand::NextTab,
         AppCommand::PrevTab,
         AppCommand::NextSpace,
@@ -111,6 +121,14 @@ impl AppCommand {
         AppCommand::Item7,
         AppCommand::Item8,
         AppCommand::Item9,
+        AppCommand::FocusPaneLeft,
+        AppCommand::FocusPaneRight,
+        AppCommand::FocusPaneUp,
+        AppCommand::FocusPaneDown,
+        AppCommand::MovePaneLeft,
+        AppCommand::MovePaneRight,
+        AppCommand::MovePaneUp,
+        AppCommand::MovePaneDown,
     ];
 
     /// Its name in the `keys` message and the overlay's `command` push.
@@ -147,6 +165,14 @@ impl AppCommand {
             AppCommand::Item7 => "item-7",
             AppCommand::Item8 => "item-8",
             AppCommand::Item9 => "item-9",
+            AppCommand::FocusPaneLeft => "focus-pane-left",
+            AppCommand::FocusPaneRight => "focus-pane-right",
+            AppCommand::FocusPaneUp => "focus-pane-up",
+            AppCommand::FocusPaneDown => "focus-pane-down",
+            AppCommand::MovePaneLeft => "move-pane-left",
+            AppCommand::MovePaneRight => "move-pane-right",
+            AppCommand::MovePaneUp => "move-pane-up",
+            AppCommand::MovePaneDown => "move-pane-down",
         }
     }
 
@@ -445,6 +471,14 @@ pub fn default_for(command: AppCommand, os: Os) -> Option<&'static str> {
         (Os::MacOs, C::Item7) => "Meta+Digit7",
         (Os::MacOs, C::Item8) => "Meta+Digit8",
         (Os::MacOs, C::Item9) => "Meta+Digit9",
+        (Os::MacOs, C::FocusPaneLeft) => "Ctrl+Alt+ArrowLeft",
+        (Os::MacOs, C::FocusPaneRight) => "Ctrl+Alt+ArrowRight",
+        (Os::MacOs, C::FocusPaneUp) => "Ctrl+Alt+ArrowUp",
+        (Os::MacOs, C::FocusPaneDown) => "Ctrl+Alt+ArrowDown",
+        (Os::MacOs, C::MovePaneLeft) => "Ctrl+Alt+Shift+ArrowLeft",
+        (Os::MacOs, C::MovePaneRight) => "Ctrl+Alt+Shift+ArrowRight",
+        (Os::MacOs, C::MovePaneUp) => "Ctrl+Alt+Shift+ArrowUp",
+        (Os::MacOs, C::MovePaneDown) => "Ctrl+Alt+Shift+ArrowDown",
         (Os::Windows, C::NextTab) => "Ctrl+Alt+ArrowDown",
         (Os::Windows, C::PrevTab) => "Ctrl+Alt+ArrowUp",
         (Os::Windows, C::NextSpace) => "Ctrl+Alt+ArrowRight",
@@ -1178,7 +1212,12 @@ mod tests {
             assert_eq!(AppCommand::parse(command.name()), Some(command));
         }
         assert!(AppCommand::NextSpace.repeats() && !AppCommand::Palette.repeats() && !AppCommand::NewWindow.repeats());
-        assert_eq!(AppCommand::ALL.len(), 31);
+        assert_eq!(AppCommand::ALL.len(), 39);
+        assert_eq!(AppCommand::parse("move-pane-down"), Some(AppCommand::MovePaneDown));
+        assert!(
+            !AppCommand::FocusPaneLeft.browser_only() && !AppCommand::FocusPaneLeft.repeats(),
+            "a split's keys: over any app, once"
+        );
         assert_eq!(AppCommand::Space3.space_number(), Some(3));
         assert_eq!(AppCommand::Item9.item_number(), Some(9));
         assert_eq!(AppCommand::Space1.item_number(), None);
@@ -1221,9 +1260,9 @@ mod tests {
     #[test]
     fn the_defaults() {
         let mac = default_bindings(Os::MacOs);
-        assert_eq!(mac.len(), 31, "every command a key by default on the Mac");
+        assert_eq!(mac.len(), 39, "every command a key by default on the Mac");
         assert_eq!(mac.get(&c("Meta+KeyN")), Some(&AppCommand::NewWindow));
-        assert_eq!(mac.values().collect::<HashSet<_>>().len(), 31);
+        assert_eq!(mac.values().collect::<HashSet<_>>().len(), 39);
         // The Mac app's own, exactly.
         for (command, text) in [
             (AppCommand::CopyUrl, "Shift+Meta+KeyC"),
@@ -1236,6 +1275,10 @@ mod tests {
             (AppCommand::Space9, "Ctrl+Digit9"),
             (AppCommand::Item1, "Meta+Digit1"),
             (AppCommand::Item9, "Meta+Digit9"),
+            (AppCommand::FocusPaneLeft, "Ctrl+Alt+ArrowLeft"),
+            (AppCommand::FocusPaneDown, "Ctrl+Alt+ArrowDown"),
+            (AppCommand::MovePaneRight, "Ctrl+Alt+Shift+ArrowRight"),
+            (AppCommand::MovePaneUp, "Ctrl+Alt+Shift+ArrowUp"),
         ] {
             assert_eq!(mac.get(&c(text)), Some(&command), "{text}");
         }
