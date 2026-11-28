@@ -111,6 +111,9 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.up();
         await eventually(async () => assert.deepEqual(await sentAdd(), [{ tabId: tabs[2], windowId: 1, splitId: 'spv-1', replace: String(tabs[1]) }]));
         // (Dropped near its bottom edge this time: below it.)
+        // (Each drop from the split as set: the one before asks the host things a busy engine may answer late.)
+        await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
+        await frames();
         await ev(() => T.rtSentClear());
         await drag(tabs[2], low.x, low.y);
         await eventually(async () => assert.equal((await ev(() => T.rtDropZone()))?.kind, 'beside'));
@@ -118,6 +121,9 @@ for (const [name, engine] of ENGINES) {
         await eventually(async () => assert.deepEqual(await sentAdd(), [{ tabId: tabs[2], windowId: 1, splitId: 'spv-1', beside: String(tabs[1]), side: 'bottom' }]));
         // (The gap between the two: beside the nearer pane, on its side facing the gap.)
         const gap = p.dividers[0];
+        // (Each drop from the split as set: the one before asks the host things a busy engine may answer late.)
+        await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
+        await frames();
         await ev(() => T.rtSentClear());
         await drag(tabs[2], gap.x - 1, gap.y);
         await eventually(async () => assert.equal((await ev(() => T.rtDropZone()))?.kind, 'beside'));
