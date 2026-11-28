@@ -50,8 +50,15 @@ for (const [name, engine] of ENGINES) {
         await frames();
 
         // Pressed on a row and moved past the drag's start, then to a point; the mark there (eventually: a redraw).
+        // (The row's box read until it holds over two frames: the sidebar just drawn again may still be moving its rows.)
         const drag = async (tab: number, x: number, y: number) => {
-          const row = (await ev((i) => T.rtRowBox(i), tab))!;
+          let row = (await ev((i) => T.rtRowBox(i), tab))!;
+          for (let i = 0; i < 20; i++) {
+            await frames();
+            const again = (await ev((i) => T.rtRowBox(i), tab))!;
+            if (Math.abs(again.x - row.x) < 0.5 && Math.abs(again.y - row.y) < 0.5) break;
+            row = again;
+          }
           await page.mouse.move(row.x, row.y);
           await page.mouse.down();
           await page.mouse.move(row.x + 4, row.y + 12, { steps: 4 });
