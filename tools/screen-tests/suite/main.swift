@@ -43,7 +43,7 @@ func plan(_ p: Part) {
     print("    touched ONLY through Margin's dev hook (host, show); no click or key is posted in this part at all; none of their windows or tabs closed by the suite")
     print("    after: apps that weren't running quit politely (never forced); apps that were left running; every changed saved-state key written back, read again, differences reported; Margin's items removed only for apps that had none before")
   } else {
-    print("  events posted: clicks and plain keys only on its own Chameleon copies and on Margin's own window (checked on the window list first), Escape; ⌃←/⌃→ (Mission Control's move-a-Space keys, only if they're the default and only Desktops are between), Control and Fn checked released after each")
+    print("  events posted: clicks and plain keys only on its own Chameleon copies and on Margin's own window (checked on the window list first), Escape; ⌃←/⌃→ (Mission Control's move-a-Space keys, only if they're the default and only Desktops are between); ⌃⌥ and ⌃⌥⇧ + arrows (Margin.app's split keys, split-drop), Control, Option, Shift and Fn checked released after each")
   }
   print("  window-server writes: none, except making Margin's Space or the starting Space current again (as check10)")
   for s in p.scenarios {

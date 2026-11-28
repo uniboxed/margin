@@ -98,6 +98,8 @@ enum Step: Equatable {
   case foldedCardOpens(Int, other: Int, minWidth: CGFloat) // the pointer resting on a folded pane's card: that one opened
   // a sidebar row dropped on the page (SplitDrop.swift; docs/FLEX-SPLIT.md step 2)
   case rowDrop(Int, RowDrop, expect: [Int])       // that copy's row dragged from the sidebar and dropped there: the split then
+  case paneFocusKey(String, expect: Int)           // ⌃⌥ + arrow: the pane beside the focused one focused
+  case paneMoveKey(String, from: Int, to: Int)     // ⌃⌥⇧ + arrow: the focused pane and the one there trade places
   // every pane of a split draws active (PanesActive.swift; Margin's PanesActive.swift)
   case panesActive(Int, Int)                      // both copies active, each its pane's window key; the focused one the front app
   case panesActiveFlips(Int, Int, times: Int)     // clicks back and forth: both active after each, the inactive gaps timed
@@ -159,6 +161,8 @@ enum Step: Equatable {
     case .paneOpens(let n, let o, let w): return "split opens: the pointer resting on Chameleon \(n)'s cut pane (in its hole, the copy's): after the pause Margin's page opens it to its app's minimum (\(Int(w))), its window at its pane now (no longer cut), Chameleon \(o)'s pane folded with its window at its own minimum and blurred behind its card (Margin's `folded panes blurred`), both in Margin's Space"
     case .paneBack(let n, let o): return "split back: the pointer moved onto Margin's sidebar: after its pause the split goes back to its own sizes (Chameleon \(n)'s and \(o)'s panes even again), no pane folded (Margin's `no pane folded`)"
     case .foldedCardOpens(let n, let o, let w): return "split opens: the pointer resting on Chameleon \(n)'s folded card (Margin's to take: no hole there): that pane opens to its app's minimum (\(Int(w))), Chameleon \(o)'s folds and is blurred"
+    case .paneFocusKey(let d, let e): return "split keys: ⌃⌥ + \(d) (Margin.app's hot key, posted): Chameleon \(e)'s pane focused (Margin's layout), every modifier released after"
+    case .paneMoveKey(let d, let f, let t): return "split keys: ⌃⌥⇧ + \(d): Chameleon \(f)'s pane and Chameleon \(t)'s trade places, each window at its box"
     case .rowDrop(let n, let k, let e): return "split drop: Chameleon \(n)'s row pressed in Margin's sidebar, dragged over the page (the pointer Margin's over the holes while held) and let go \(k): the split then \(e) left to right, each copy's window in Margin's Space"
     case .paneClickTimes(let a, let b, let t): return "pane click times: \(t) grid clicks back and forth between Chameleon \(a) and \(b), each in the pane without the keys: every one delivered, Margin's key time (median, most; under the 120 ms cap) and the press's post to the copy's click; then a click in the pane with the keys: straight through, Margin says nothing"
     case .panesActive(let a, let b): return "panes active: Chameleon \(a) and \(b) each asked its state (its notification: AppKit's own word): both active, each its pane's window key, the focused one the window server's front app"
@@ -403,7 +407,8 @@ let cutPanes = Scenario(name: "cut-panes", title: "a split whose pane at the dis
 
 // A sidebar row dropped on the page (SplitDrop.swift; docs/FLEX-SPLIT.md steps 2, 3): Chameleon 2's row on the right
 // edge of Chameleon 1 shown alone (a new split), 3's on 2's pane (in its place), 2's on the gap between 1 and 3 (beside
-// the nearer: between them), 4's near 2's bottom edge (2 and 4 stacked in 2's place: the split's tree).
+// the nearer: between them), 4's near 2's bottom edge (2 and 4 stacked in 2's place: the split's tree); then the split's
+// keys (docs/FLEX-SPLIT.md step 4): the pane beside the focused one, and a pane moved.
 let splitDrop = Scenario(name: "split-drop", title: "sidebar rows dropped on the page: beside the page shown (a new split), on a pane (in its place), between two panes, below a pane (a tree)",
                          copies: [1, 2, 3, 4], steps: [
   .setSwitches(1, [:]), .setSwitches(2, [:]), .setSwitches(3, [:]), .setSwitches(4, [:]),
@@ -412,8 +417,10 @@ let splitDrop = Scenario(name: "split-drop", title: "sidebar rows dropped on the
   .rowDrop(3, .over(2), expect: [1, 3]),
   .rowDrop(2, .between(1, 3), expect: [1, 2, 3]),
   .rowDrop(4, .below(2), expect: [1, 3]),
+  // (1 | 2 over 4 | 3, 4 focused: up is 2, left of 2 is 1; 1 moved right trades places with 2, the nearer of the two.)
+  .paneFocusKey("up", expect: 2), .paneFocusKey("left", expect: 1), .paneMoveKey("right", from: 1, to: 2),
   .marginQuitTiles([1, 2, 3, 4]),
-], estimate: 150)
+], estimate: 170)
 
 // Every pane of a split draws active (PanesActive.swift; Margin's PanesActive.swift): a split of Chameleon 1 and 2, both
 // active, clicks back and forth, a key after a click, another app in front, the split hidden, Margin's quit; then, from a
