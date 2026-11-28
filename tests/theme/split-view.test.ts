@@ -193,6 +193,32 @@ for (const [name, engine] of ENGINES) {
         folds = await ev(() => T.rtPaneFolds());
         assert.ok(near(folds[0].width, folds[1].width, 3) && folds.every((f) => !f.folded && !f.card), `the pointer on the sidebar: back at its ratios: ${JSON.stringify(folds)}`);
         assert.deepEqual((await ev(() => T.rtSent())).filter(([t]) => t === 'resizeSplit').length, 0, 'opening never saves the ratios');
+        // Steady while the pointer rests in it (the real screen, 2026-11-28 17:33: it opened and folded back every second):
+        // WebKit last saw the pointer on the sidebar, then the pointer went into the cut pane's hole (Margin.app's
+        // `paneHover`), which opened; open, it's no longer cut, so Margin.app says no cut pane is under the pointer. It
+        // stays open: nothing says the pointer is on Margin's UI. Its app saying a smaller minimum once it's wide
+        // (Reminders: 570 narrow, 350 at 570) keeps it open too. A real move on the sidebar puts it back.
+        await page.mouse.move(40, 420);
+        await frames();
+        await ev(() => T.rtPaneHover(20));
+        await page.waitForTimeout(800);
+        await frames();
+        folds = await ev(() => T.rtPaneFolds());
+        assert.ok(near(folds[1].width, need, 2), `opened again: ${folds.map((f) => f.width)}`);
+        await ev(() => T.rtPaneCuts({}));
+        await ev(() => T.rtPaneHover(null));
+        await ev((m) => T.rtPaneMin(m), { [cutId]: [Math.round(room / 2) - 80, 300], [otherId]: [Math.round(room / 2) + 60, 300] });
+        await page.waitForTimeout(1100);
+        await frames();
+        folds = await ev(() => T.rtPaneFolds());
+        assert.ok(near(folds[1].width, need, 2) && folds[0].folded, `still open, the pointer resting in it: ${folds.map((f) => f.width)}`);
+        await ev((m) => T.rtPaneMin(m), { [cutId]: [need, 300], [otherId]: [Math.round(room / 2) + 60, 300] });
+        await ev((c) => T.rtPaneCuts(c), { [cutId]: { window: 20 } });
+        await page.mouse.move(40, 440, { steps: 2 });
+        await page.waitForTimeout(900);
+        await frames();
+        folds = await ev(() => T.rtPaneFolds());
+        assert.ok(near(folds[0].width, folds[1].width, 3) && folds.every((f) => !f.folded), `a real move on the sidebar: back: ${folds.map((f) => f.width)}`);
         // Opened again; the pointer resting on the folded card opens that one (its app's minimum), the first folding.
         await ev(() => T.rtPaneHover(20));
         await page.waitForTimeout(800);
