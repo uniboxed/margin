@@ -12349,3 +12349,14 @@ On the real screen (18:15), Margin opened to its empty page: nothing in the wind
 - **The rule:** the selected item as before; with none selected, the newest used item of the space (the smallest id at a tie). There's still no item for an empty space, or when that item can't be hosted.
 - **Tests:** a core test and a Swift check of `lastItem(ofWindow:)`, both failing first.
 - **Not this:** the two split rows that looked highlighted were Arcadia's own split-row background. Neither split was shown then, so neither had the brighter look of the one shown.
+
+## A split's pane opens to fit its app by its arrow only (`feat/split-arrow-open`, 2026-11-28)
+
+Tirth, after using hover-to-open: a pane shouldn't resize by itself, and no blur. Instead, an arrow on the pane with an option to open it to its app's minimum. He chose (asked): the others just get narrower, and the arrow on the edge the app is cut at.
+
+- **The arrow:** `<m-pane-open m-edge>` on a pane that opening would widen or lengthen, on its cut edge by `layout::cut`'s rule (at the page's end: past it; else before it), pointing out. It takes the pointer (`hitRects`). Pressed, the pane opens (and is focused); its arrow points back (`m-opened`), and pressed again the split is back.
+- **Gone:** the hover dwell and leave, opening on a press into the pane, the folded cards, the `splitExpand` setting. Settings › Apps now shows only with the Dock setting.
+- **Sizes:** `expandSizes` takes a floor per kid (each kid's `floorOf`), none below it; no 64 pt fold.
+- **Arrow always shown, not only on hover:** the pointer over a pane is in its hole (the app's), and Margin.app says it only for cut panes, never for the opened one. Kept small (22×44) and on the edge.
+- **Kept idle:** the native fold (margin-core's page `folded`, Margin.app's `WindowBlurView`): nothing reports a pane folded now. To remove, or reuse, later.
+- **Parked (his call):** Safari's own sidebar kept open to narrow a Safari pane's page below 574, branch `feat/safari-sidebar-strip` (docs/SAFARI-SIDEBAR-STRIP.md there): blocked by window order between two Safari panes.

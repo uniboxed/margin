@@ -186,7 +186,7 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
     for (const child of (el.children as any) as Element[]) {
       if (child.localName === 'template') continue;
       if (child.localName === 'm-page') {
-        // (Nothing of the page's place takes the pointer but a split's dividers and a folded pane's card, Margin's own:
+        // (Nothing of the page's place takes the pointer but a split's dividers and a pane's arrow, Margin's own:
         // docs/PEEK-SPLIT.md §4, docs/FLEX-SPLIT.md step 1; none while the preview card is up over it, `m-card-clip`: its
         // page is the card's, the dim around it Margin's.)
         if (child.hasAttribute?.('m-card-clip')) continue;
@@ -198,7 +198,7 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
             if (d.localName === 'm-split-group') { inSplit(d); continue; }
             if (d.localName !== 'm-pane') continue;
             for (const a of (d.children as any) as Element[]) {
-              if (a.localName !== 'm-pane-card' || !d.hasAttribute('m-folded')) continue;
+              if (a.localName !== 'm-pane-open') continue;
               const st = getStyle(a);
               if (st.pointerEvents !== 'none' && st.visibility !== 'hidden') add(a.getBoundingClientRect());
             }

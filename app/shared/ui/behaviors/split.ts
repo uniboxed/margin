@@ -31,17 +31,15 @@
 // - A pane whose window is opening beside the panes shown (Margin.app's `paneLoading`: its item): `<m-pane m-loading>`
 //   with Margin's loader in it (`<m-pane-loader>`: a spinner, "Opening …"), over that pane's box only; the other panes
 //   stay shown and usable (never the page card's loader over the whole page area).
-// - A cut pane (Margin.app's `paneCut`: its window wider or taller than its box, at its own minimum, the rest past the
-//   display's edge, under the sidebar or under the pane beside it, docs/PEEK-SPLIT.md §4b) opens to fit its app
-//   (docs/FLEX-SPLIT.md step 1): after the pointer rests on it EXPAND_DWELL (Margin.app's `paneHover`, said as the
-//   pointer enters and leaves a cut pane), or at once when it's pressed (it becomes the focused pane); Settings'
-//   `splitExpand` 'click': on a press only. In each node on its way from the root, its kid gets its app's minimum along
-//   that node's axis (`expandSizes`), the others fold (`m-pane[m-folded]`, each with Margin's `<m-pane-card>`:
-//   `<m-pane-icon>` and `<m-pane-name>`, over the app's window blurred behind it by Margin.app), moving there over
-//   EXPAND_TIME through the drag's own path (`split.resizing`). A folded card takes the pointer (`hitRects`): resting on
-//   one opens it, pressing one opens and focuses it. The pointer resting on Margin's own UI outside the page
-//   EXPAND_LEAVE puts the split back (hover only); a press on a pane that fits puts it back (click only); a divider
-//   dragged keeps the sizes shown. The ratios are never saved for it.
+// - A pane narrower or lower than its app (its window at its own minimum, the rest past the display's edge, under the
+//   sidebar or under the pane before it, docs/PEEK-SPLIT.md §4b) has Margin's arrow on the edge it's cut at
+//   (`<m-pane-open m-edge>`: left, right, top or bottom, by `layout::cut`'s rule: a pane at the page's end is cut past
+//   it, any other before it), pointing out; it takes the pointer (`hitRects`). Pressed, the pane opens to fit its app
+//   (docs/FLEX-SPLIT.md step 1, Tirth 2026-11-28: never by itself, no hover, no folding): in each node on its way from
+//   the root its kid gets its app's minimum along that node's axis (`expandSizes`), the others just narrower, none
+//   below its own floor, moving there over EXPAND_TIME through the drag's own path (`split.resizing`). Its arrow then
+//   points back (`m-opened`); pressed, the split is back at its sizes. A divider dragged keeps the sizes shown. The
+//   ratios are never saved for it.
 // - Adding a pane that can't fit (every pane's least size and the gaps, bands counted, more than the page area, either
 //   way): refused with a toast before anything is opened (`refusesAdd`, `refusesDrop`, runtime.ts dispatch); so is
 //   turning the split (`refusesAxis`). The sidebar's edge stops where the panes would no longer fit (`floor`,
@@ -55,14 +53,6 @@ import { checkIconUrl } from '../sanitize.ts';
 /** The smallest a pane is laid out (Margin's points): Arc's split view's `minimumPaneWidth`, 220, its least height
  *  stacked too (read from Arc 1.174.0's binary, 2026-11-21). */
 export const PANE_FLOOR = Object.freeze({ width: 220, height: 220 });
-/** A folded pane's least size along its node's axis while another pane is opened to fit its app (pt): room for its
- *  card's icon and a short name (docs/FLEX-SPLIT.md step 1). */
-export const PANE_FOLD = 64;
-/** How long the pointer rests on a cut pane (or a folded one) before it opens (ms; the prototype's, Arc's kind of
- *  pause: the person's intent, no state waited on). */
-export const EXPAND_DWELL = 300;
-/** How long the pointer rests on Margin's own UI outside the page before an opened pane folds back (ms). */
-export const EXPAND_LEAVE = 450;
 /** A pane's opening or the split's going back, eased out (ms). */
 export const EXPAND_TIME = 200;
 /** A divider dragged within this of an even split of its two kids: even (Arc's, pt). */
@@ -77,7 +67,6 @@ export const SPLIT_GAP = 8;
  *  writes the core's constants out for the UI. */
 export const SAFARI_TOOLBAR = 52;
 const STEP = 0.02;
-type PaneCut = { window: number };
 const BIG_STEP = 0.1;
 
 type Split = NonNullable<ViewModel['split']>;
@@ -117,16 +106,18 @@ export function dragRatios(sizes: number[], floors: number[], index: number, del
 
 /**
  * Each kid's size with kid `index` opened to fit its app (docs/FLEX-SPLIT.md step 1): it gets its app's minimum along
- * the axis (`needs`, null: not known), at most the room less PANE_FOLD for each other kid; the others share what's
- * left by their sizes now, none below PANE_FOLD. `sizes`: each kid's size now (px, the gaps not counted). Nothing
- * changes when it fits already, its need isn't known, or there's nothing to share.
+ * the axis (`needs`, null: not known), at most the room less each other kid's floor (`floors`, one a kid, or one for
+ * all: PANE_FLOOR's); the others share what's left by their sizes now, none below its floor. `sizes`: each kid's size
+ * now (px, the gaps not counted). Nothing changes when it fits already, its need isn't known, or there's nothing to
+ * share.
  */
-export function expandSizes(sizes: number[], needs: (number | null | undefined)[], index: number, fold = PANE_FOLD): number[] {
+export function expandSizes(sizes: number[], needs: (number | null | undefined)[], index: number, floors: number | number[] = PANE_FLOOR.width): number[] {
   const n = sizes.length;
   const total = sizes.reduce((a, b) => a + b, 0);
   const need = needs[index];
   if (n < 2 || index < 0 || index >= n || !(total > 0) || need == null || !(need > 0)) return [...sizes];
-  const want = Math.min(need, total - fold * (n - 1));
+  const floorAt = (i: number) => Math.max(0, (Array.isArray(floors) ? floors[i] : floors) ?? 0);
+  const want = Math.min(need, total - sizes.reduce((a, _, i) => a + (i === index ? 0 : floorAt(i)), 0));
   if (sizes[index] >= want - 0.5) return [...sizes];
   const out = [...sizes];
   out[index] = want;
@@ -136,10 +127,10 @@ export function expandSizes(sizes: number[], needs: (number | null | undefined)[
   for (;;) {
     const weight = free.reduce((a, i) => a + Math.max(0, sizes[i]), 0);
     const share = (i: number) => (weight > 0 ? rest * Math.max(0, sizes[i]) / weight : rest / free.length);
-    const low = free.filter((i) => share(i) < fold);
+    const low = free.filter((i) => share(i) < floorAt(i));
     if (!low.length) { for (const i of free) out[i] = share(i); return out; }
-    for (const i of low) out[i] = fold;
-    rest -= fold * low.length;
+    for (const i of low) out[i] = floorAt(i);
+    rest -= low.reduce((a, i) => a + floorAt(i), 0);
     free = free.filter((i) => !low.includes(i));
     if (!free.length) return out;
   }
@@ -332,24 +323,15 @@ export function installSplit(rt: Rt) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let laidOut = '';
   let shape = '';
-  // A pane opened to fit its app (docs/FLEX-SPLIT.md step 1): the split's id, the pane's item, and its app's minimum
-  // when it opened (kept while it's open: an app may say a smaller one once it's wide, Reminders 570 narrow, 350 at 570,
-  // which folded it back and opened it again: the real screen, 2026-11-28 17:33); null: none.
-  let opened: { split: string, item: string, need: [number, number] | null } | null = null;
-  // The move to or from it under way: each node's kids' sizes from and to (px, by the node's key), the panes folded at
-  // its end, when it began (the page's clock, ms).
-  let motion: { split: string, from: Map<string, number[]>, to: Map<string, number[]>, folded: Set<string>, t0: number, frame: number, timer: ReturnType<typeof setTimeout> | null } | null = null;
-  // The pane the pointer rests on, waiting EXPAND_DWELL to open; the wait to fold back once it's on Margin's own UI.
-  let dwell: { item: string, timer: ReturnType<typeof setTimeout> } | null = null;
-  let leave: ReturnType<typeof setTimeout> | null = null;
-  // The split's focused pane as last seen (a change: a press, ⌘-click, a key: it opens when it's cut).
-  let focusedSeen: { split: string, item: string | null } | null = null;
-  // The element WebKit last dispatched a real pointer move over (the panel key: WebKit's own hover), null: none.
-  let realOver: Element | null = null;
-  let realAt: { x: number, y: number } | null = null;
-  let hoverSeen: number | null = null;
+  // A pane opened to fit its app by its arrow (docs/FLEX-SPLIT.md step 1): the split's id, the pane's item, its app's
+  // minimum when it opened (kept while it's open: an app may say a smaller one once it's wide, Reminders 570 narrow, 350
+  // at 570: the real screen, 2026-11-28 17:33) and the edge its arrow was on (it stays there, pointing back); null: none.
+  let opened: { split: string, item: string, need: [number, number] | null, edge: SplitSide } | null = null;
+  // The move to or from it under way: each node's kids' sizes from and to (px, by the node's key), when it began (the
+  // page's clock, ms).
+  let motion: { split: string, from: Map<string, number[]>, to: Map<string, number[]>, t0: number, frame: number, timer: ReturnType<typeof setTimeout> | null } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, paneCuts?: Record<string, PaneCut>, paneHover?: number | null, note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -463,7 +445,6 @@ export function installSplit(rt: Rt) {
   // ---- a pane opened to fit its app (docs/FLEX-SPLIT.md step 1) ----
 
   // How a pane opens: on the pointer's rest (the default) or on a press only (Settings' `splitExpand`).
-  const mode = () => ((rt.state as any)?.settings?.splitExpand === 'click' ? 'click' : 'hover');
   const clock = () => rt.win.performance?.now?.() ?? Date.now();
   // A pane's app minimum along `axis` (Margin.app's `paneMin`, by its item), null: not known.
   const needOf = (id: string, axis: Axis) => {
@@ -480,34 +461,35 @@ export function installSplit(rt: Rt) {
     const sum = r.reduce((a, b) => a + b, 0) || 1;
     return node.kids.map((_, i) => room * (r[i] ?? 0) / sum);
   };
-  // The sizes with `item` opened, by node (those that change), and the panes folded (smaller than their app needs along
-  // a node's axis, beside it); null: it can't be opened (not a pane, its need not known, or it fits already).
-  function openedSizes(split: Split, item: string): { sizes: Map<string, number[]>, folded: Set<string> } | null {
+  // The sizes with `item` opened, by node (those that change), and the axis it's opened along first (its first node
+  // that changes, from the root); null: it can't be opened (not a pane, its need not known, it fits already, or the
+  // others are at their floors).
+  function openedSizes(split: Split, item: string): { sizes: Map<string, number[]>, axis: Axis } | null {
     const tree = treeOfSplit(split);
     const chain = chainTo(tree, item);
-    if (!chain) return null;
+    const el = page();
+    if (!chain || !el) return null;
+    const gap = gapOf(el);
     const sizes = new Map<string, number[]>();
-    const folded = new Set<string>();
+    let axis: Axis | null = null;
     for (const { key, node, index } of chain) {
       const rest = restOf(split, key, node);
-      const to = expandSizes(rest, node.kids.map((_, i) => (i === index ? needOf(item, node.axis) : null)), index);
+      const floors = node.kids.map((k) => floorOf(split, k, node.axis, gap));
+      const to = expandSizes(rest, node.kids.map((_, i) => (i === index ? needOf(item, node.axis) : null)), index, floors);
       if (to.every((v, i) => Math.abs(v - rest[i]) < 0.5)) continue;
       sizes.set(key, to);
-      node.kids.forEach((k, i) => {
-        if (i === index) return;
-        for (const q of leavesIn(k)) { const n = needOf(q, node.axis); if (n != null && to[i] < n - 1) folded.add(q); }
-      });
+      axis ??= node.axis;
     }
-    return sizes.size ? { sizes, folded } : null;
+    return sizes.size && axis ? { sizes, axis } : null;
   }
   // What's drawn now instead of the ratios: the move's frame, else the opened pane's sizes; null: the ratios.
-  function openView(split: Split): { sizes: Map<string, number[]>, folded: Set<string> } | null {
+  function openView(split: Split): { sizes: Map<string, number[]> } | null {
     if (motion && motion.split === split.id) {
       const k = Math.min(1, Math.max(0, (clock() - motion.t0) / EXPAND_TIME));
       const e = 1 - Math.pow(1 - k, 3);
       const sizes = new Map<string, number[]>();
       for (const [key, to] of motion.to) { const from = motion.from.get(key) ?? to; sizes.set(key, from.map((f, i) => f + ((to[i] ?? f) - f) * e)); }
-      return { sizes, folded: motion.folded };
+      return { sizes };
     }
     if (!opened || opened.split !== split.id || drag) return null;
     const o = openedSizes(split, opened.item);
@@ -515,8 +497,7 @@ export function installSplit(rt: Rt) {
     return o;
   }
   // Opens `item` (null: the split back at its ratios), moving there over EXPAND_TIME, the windows following each frame.
-  function openPane(item: string | null) {
-    cancelDwell();
+  function openPane(item: string | null, edge: SplitSide = 'right') {
     const split = shown();
     if (!split || !page() || drag) return;
     const was = opened && opened.split === split.id ? opened.item : null;
@@ -536,11 +517,10 @@ export function installSplit(rt: Rt) {
       to.set(key, target?.sizes.get(key) ?? restOf(split, key, node));
     }
     const m = item ? host().paneMinimums?.[item] : null;
-    opened = item ? { split: split.id, item, need: m ? [m[0], m[1]] : null } : null;
-    const folded = target ? target.folded : new Set<string>();
+    opened = item ? { split: split.id, item, need: m ? [m[0], m[1]] : null, edge } : null;
     if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); }
     const told = !!motion;
-    motion = { split: split.id, from, to, folded, t0: clock(), frame: 0, timer: null };
+    motion = { split: split.id, from, to, t0: clock(), frame: 0, timer: null };
     if (!told) tell(true);
     const said = [...to.entries()].map(([key, t]) => `${key || 'root'} ${(from.get(key) ?? []).map(Math.round).join('/')} → ${t.map(Math.round).join('/')}`).join('; ');
     host().note?.(`split: ${item ? `${item} opened to fit its app` : 'back at its sizes'} (${said})`);
@@ -565,97 +545,47 @@ export function installSplit(rt: Rt) {
     m.frame = rt.win.requestAnimationFrame(step);
     m.timer = rt.later(step, 50);
   }
-  const cancelDwell = () => { if (dwell) { rt.cancel(dwell.timer); dwell = null; } };
-  const cancelLeave = () => { if (leave) { rt.cancel(leave); leave = null; } };
-  // Whether the pointer is over `e`: Margin's hover marks (the panel not key: host/overlay.ts), or WebKit's own real
-  // moves (never WebKit's :hover alone: it stays where it last was once the pointer goes through into a hole).
-  const lit = (e: Element) => e.hasAttribute('m-hover') || (!!realOver && e.contains(realOver));
-  // Where the pointer is as the page sees it: a folded pane's card (its item), the page's place, Margin's own UI
-  // elsewhere ('ui'), else null (through a hole into an app, or out of the window).
-  function pointerPlace(el: HTMLElement): string | null {
-    for (const p of allPanes(el)) if (p.hasAttribute('m-folded') && lit(p)) return p.getAttribute('m-pane-id');
-    if (lit(el)) return 'page';
-    // (Over the page's place, whatever is under it there: its panes and the page take no pointer, so the element a real
-    // move names is the theme's under them. Chromium names one under a still pointer as a pane opens beneath it.)
-    if (realOver && realAt) { const b = el.getBoundingClientRect(); if (realAt.x >= b.left && realAt.x < b.right && realAt.y >= b.top && realAt.y < b.bottom) return 'page'; }
-    const over = realOver ?? rt.container.querySelector('[m-hover]');
-    return over && rt.container.contains(over) ? 'ui' : null;
+  // The edge a pane's arrow is on (`layout::cut`'s rule along the axis it opens on first: a pane at the page's end is
+  // cut past it, any other before it).
+  function edgeOf(item: string, axis: Axis): SplitSide {
+    const el = page();
+    const p = paneEl(item)?.getBoundingClientRect();
+    // (At the page's end: no pane past it along that axis. The page's own box has the theme's border and padding.)
+    const past = (q: DOMRect) => (axis === 'horizontal' ? q.left >= p!.right - 1 : q.top >= p!.bottom - 1);
+    const atEnd = !!p && !!el && !allPanes(el).some((q) => q.getAttribute('m-pane-id') !== item && past(q.getBoundingClientRect()));
+    return axis === 'horizontal' ? (atEnd ? 'right' : 'left') : (atEnd ? 'bottom' : 'top');
   }
-  // The pointer's place considered (hover only): resting on a cut or folded pane opens it after EXPAND_DWELL; resting
-  // on Margin's own UI outside the page folds the opened one back after EXPAND_LEAVE.
-  function consider() {
+  // Each pane's arrow as it is now: on a pane that opening would widen (or lengthen), on its cut edge; on the one opened,
+  // on the edge it was on, pointing back. Read again after each layout (the panes' sizes are the page's).
+  function arrows() {
     const split = shown();
     const el = page();
-    // (Nor while a sidebar row is dragged over the page: its drop's place is read from the panes as they are.)
-    if (!split || !el || drag || mode() !== 'hover' || rt.behaviors.drag?.active?.()) { cancelDwell(); cancelLeave(); return; }
-    const isOpen = !!opened && opened.split === split.id;
-    // (The cut pane Margin.app says the pointer is over, a folded one too: the window server's word, over the page's.)
-    const hover = host().paneHover ?? null;
-    const cutItem = hover == null ? null : Object.entries(host().paneCuts ?? {}).find(([, c]) => c.window === hover)?.[0] ?? null;
-    // (Over a cut pane, the pointer is in its hole: where WebKit last saw it, on Margin's UI before it went in, is stale
-    // until WebKit sees it again. Else, the pane opened and no longer cut, that stale place read as the sidebar and
-    // folded it back at once: the real screen, 2026-11-28 17:33.)
-    if (cutItem != null) { realOver = null; realAt = null; }
-    const place = cutItem != null ? null : pointerPlace(el);
-    const want = cutItem ?? (place && place !== 'page' && place !== 'ui' ? place : null);
-    // (What resting there does: opens it; a folded pane that fits at the split's own sizes, the split back to them.)
-    const to = want && want !== (isOpen ? opened!.item : null) ? goesTo(split, want) : undefined;
-    if (to !== undefined) {
-      const key = to ?? '';
-      if (dwell?.item !== key) { cancelDwell(); dwell = { item: key, timer: rt.later(() => { dwell = null; openPane(to); }, EXPAND_DWELL) }; }
-    } else cancelDwell();
-    if (isOpen && place === 'ui' && cutItem == null) { if (!leave) leave = rt.later(() => { leave = null; openPane(null); }, EXPAND_LEAVE); } else cancelLeave();
+    if (!el) return;
+    for (const p of allPanes(el)) {
+      const id = p.getAttribute('m-pane-id') ?? '';
+      const pane = split ? paneById(split, id) : null;
+      let at: { edge: SplitSide, back: boolean } | null = null;
+      if (split && pane && !drag) {
+        if (opened && opened.split === split.id && opened.item === id) at = { edge: opened.edge, back: true };
+        else if (!motion) { const o = openedSizes(split, id); if (o) at = { edge: edgeOf(id, o.axis), back: false }; }
+      }
+      arrow(p, pane, at);
+    }
   }
-  // A folded pane's card: Margin's own elements (the item's icon, else its letter; its name), never markup of the
-  // item's; `on` false: none.
-  function card(p: HTMLElement, pane: Split['panes'][number], on: boolean) {
-    let c = [...p.children].find((x) => x.localName === 'm-pane-card') as HTMLElement | undefined;
-    if (on !== p.hasAttribute('m-folded')) { if (on) p.setAttribute('m-folded', ''); else p.removeAttribute('m-folded'); }
-    if (!on) { c?.remove(); return; }
+  // A pane's arrow (`<m-pane-open>`, Margin's own element, never markup of the item's): `at` null, none.
+  function arrow(p: HTMLElement, pane: Split['panes'][number] | null, at: { edge: SplitSide, back: boolean } | null) {
+    let a = [...p.children].find((x) => x.localName === 'm-pane-open') as HTMLElement | undefined;
+    if (!at || !pane) { a?.remove(); return; }
+    if (!a) {
+      a = doc.createElement('m-pane-open');
+      a.setAttribute('role', 'button');
+      p.appendChild(a);
+    }
+    if (a.getAttribute('m-edge') !== at.edge) a.setAttribute('m-edge', at.edge);
+    if (at.back !== a.hasAttribute('m-opened')) { if (at.back) a.setAttribute('m-opened', ''); else a.removeAttribute('m-opened'); }
     const name = pane.title || pane.host || '';
-    if (!c) {
-      c = doc.createElement('m-pane-card');
-      c.setAttribute('role', 'button');
-      c.appendChild(doc.createElement('m-pane-icon'));
-      c.appendChild(doc.createElement('m-pane-name'));
-      p.appendChild(c);
-    }
-    const label = name ? `Open ${name}` : 'Open this pane';
-    if (c.getAttribute('aria-label') !== label) { c.setAttribute('aria-label', label); c.setAttribute('title', label); }
-    const icon = c.querySelector('m-pane-icon') as HTMLElement;
-    const src = checkIconUrl(pane.icon) ? pane.icon : null;
-    const img = icon.querySelector('img');
-    if (src) {
-      if (!img || img.getAttribute('src') !== src) { icon.textContent = ''; const i = doc.createElement('img'); i.setAttribute('alt', ''); i.setAttribute('src', src); icon.appendChild(i); }
-      if (icon.hasAttribute('m-letter')) icon.removeAttribute('m-letter');
-    } else {
-      if (img || icon.textContent !== (pane.letter || '?')) icon.textContent = pane.letter || '?';
-      if (!icon.hasAttribute('m-letter')) icon.setAttribute('m-letter', '');
-      const bg = /^#[0-9a-f]{3,8}$/i.test(pane.color ?? '') ? pane.color : '';
-      if (icon.style.getPropertyValue('--m-letter-color') !== bg) { if (bg) icon.style.setProperty('--m-letter-color', bg); else icon.style.removeProperty('--m-letter-color'); }
-    }
-    const n = c.querySelector('m-pane-name')!;
-    if (n.textContent !== name) n.textContent = name;
-  }
-  // The split's focused pane changed (a press on a pane, a key): it opens when it can; in click mode, one that fits
-  // puts the split back.
-  function focusChanged(split: Split) {
-    const item = split.panes.find((p) => p.active)?.id;
-    const id = item == null ? null : String(item);
-    if (!focusedSeen || focusedSeen.split !== split.id) { focusedSeen = { split: split.id, item: id }; return; }
-    if (focusedSeen.item === id) return;
-    focusedSeen.item = id;
-    if (!id || !page() || drag) return;
-    const to = goesTo(split, id);
-    // (After this render: the move draws through sync.)
-    if (to !== undefined) queueMicrotask(() => openPane(to));
-    else if (mode() === 'click' && opened?.split === split.id) queueMicrotask(() => openPane(null));
-  }
-  // What a pane the pointer rests on or a press focuses does: opens (its item), or, folded now and fitting at the split's
-  // own sizes, puts the split back to them (null); undefined: nothing (it fits, and isn't folded).
-  function goesTo(split: Split, item: string): string | null | undefined {
-    if (openedSizes(split, item)) return item;
-    return opened?.split === split.id && paneEl(item)?.hasAttribute('m-folded') ? null : undefined;
+    const label = at.back ? 'Back to the split’s sizes' : name ? `Open to fit ${name}` : 'Open to fit its app';
+    if (a.getAttribute('aria-label') !== label) { a.setAttribute('aria-label', label); a.setAttribute('title', label); }
   }
 
   // ---- drawn ----
@@ -699,8 +629,6 @@ export function installSplit(rt: Rt) {
     const split = shown(vm);
     if (!split) {
       if (opened || motion) { if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); motion = null; tell(false); } opened = null; }
-      cancelDwell();
-      cancelLeave();
       if (el.hasAttribute('m-split')) {
         el.removeAttribute('m-split');
         el.removeAttribute('m-split-id');
@@ -712,9 +640,9 @@ export function installSplit(rt: Rt) {
       return;
     }
     if (opened && opened.split !== split.id) opened = null;
-    focusChanged(split);
-    const hover = host().paneHover ?? null;
-    if (hover !== hoverSeen) { hoverSeen = hover; queueMicrotask(consider); }
+    // (The arrows read after the layout this makes, whether or not anything below changes: an app's minimum may.)
+    watch();
+    arrowsSoon();
     const tree = treeOfSplit(split);
     const nodes = nodesOf(tree);
     const opening = host().paneLoading ?? null;
@@ -723,7 +651,7 @@ export function installSplit(rt: Rt) {
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
     const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening,
-      open ? [[...open.sizes], [...open.folded]] : null]);
+      open ? [...open.sizes] : null]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);
@@ -778,7 +706,6 @@ export function installSplit(rt: Rt) {
       if (p.getAttribute('m-pane-id') !== id) p.setAttribute('m-pane-id', id);
       if (pane.active) { if (!p.hasAttribute('m-focused')) p.setAttribute('m-focused', ''); } else if (p.hasAttribute('m-focused')) p.removeAttribute('m-focused');
       loader(p, opening && opening.item === id ? opening.name : null);
-      card(p, pane, !!open?.folded.has(id));
       const clip = maskClip(edges.get(id) ?? { top: true, right: true, bottom: true, left: true });
       if (p.style.getPropertyValue('--m-pane-clip') !== clip) p.style.setProperty('--m-pane-clip', clip);
     }
@@ -812,27 +739,32 @@ export function installSplit(rt: Rt) {
   };
   const nodeOf = (split: Split, path: number[]) => nodesOf(treeOfSplit(split)).find((n) => n.key === keyOf(path))?.node ?? null;
 
-  // A folded pane's card pressed: it opens now and its pane is focused (`split.focus`, its tab).
+  // A pane's arrow pressed: it opens to fit its app, and its pane is focused (`split.focus`, its tab); the opened one's,
+  // the split back at its sizes.
   rt.listen(rt.container, 'pointerdown', (e: PointerEvent) => {
-    const c = (e.target as Element | null)?.closest?.('m-pane-card');
-    const p = c?.parentElement;
+    const a = (e.target as Element | null)?.closest?.('m-pane-open');
+    const p = a?.parentElement;
     const split = shown();
-    if (e.button !== 0 || !c || !p || p.localName !== 'm-pane' || !page()?.contains(p) || !p.hasAttribute('m-folded') || !split) return;
+    if (e.button !== 0 || !a || !p || p.localName !== 'm-pane' || !page()?.contains(p) || !split || drag) return;
     e.preventDefault();
     e.stopPropagation();
     const item = p.getAttribute('m-pane-id') ?? '';
     const pane = paneById(split, item);
     if (!pane) return;
-    const to = goesTo(split, item);
-    if (to !== undefined) openPane(to);
-    rt.dispatch('split.focus', pane.tabId, 'behavior');
+    if (a.hasAttribute('m-opened')) { openPane(null); return; }
+    openPane(item, (a.getAttribute('m-edge') as SplitSide | null) ?? 'right');
+    if (!pane.active) rt.dispatch('split.focus', pane.tabId, 'behavior');
   }, true);
-  // The pointer's place, as WebKit's own moves say it (the panel key) and as Margin's hover marks change (it isn't).
-  rt.listen(rt.container, 'pointerover', (e: PointerEvent) => { if (e.isTrusted) { realOver = e.target as Element; realAt = { x: e.clientX, y: e.clientY }; consider(); } });
-  rt.listen(rt.container, 'pointermove', (e: PointerEvent) => { if (e.isTrusted && realOver) realAt = { x: e.clientX, y: e.clientY }; }, { passive: true });
-  rt.listen(rt.container, 'pointerout', (e: PointerEvent) => { if (e.isTrusted && !e.relatedTarget) { realOver = null; realAt = null; consider(); } });
-  const marks = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (opened || shown()) consider(); }) : null;
-  marks?.observe(rt.container, { subtree: true, attributes: true, attributeFilter: ['m-hover'] });
+  // The arrows read again once the page has laid out (one frame at most, never more than one asked).
+  let arrowsFrame = 0;
+  function arrowsSoon() {
+    if (arrowsFrame) return;
+    arrowsFrame = rt.win.requestAnimationFrame(() => { arrowsFrame = 0; arrows(); });
+  }
+  // (The page area resized, by the sidebar's edge or the window: the panes' sizes change without the state's.)
+  const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => arrowsSoon()) : null;
+  let watched: Element | null = null;
+  const watch = () => { const el = page(); if (el && el !== watched) { if (watched) sized?.unobserve(watched); sized?.observe(el); watched = el; } };
   rt.listen(rt.container, 'pointerdown', (e: PointerEvent) => {
     if (e.button !== 0 || drag) return;
     const at = dividerAt(e.target);
@@ -847,8 +779,6 @@ export function installSplit(rt: Rt) {
     // (A pane opened: the drag starts from the sizes shown, and those are what it saves.)
     if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); motion = null; }
     opened = null;
-    cancelDwell();
-    cancelLeave();
     const index = Number(at.d.getAttribute('m-index'));
     const now = sizesOf(at.key, node.axis);
     const total = now.reduce((a, b) => a + b, 0) || 1;
@@ -1156,9 +1086,8 @@ export function installSplit(rt: Rt) {
     destroy() {
       if (frame) { rt.win.cancelAnimationFrame(frame); rt.cancel(timer); }
       if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); motion = null; }
-      cancelDwell();
-      cancelLeave();
-      marks?.disconnect();
+      if (arrowsFrame) rt.win.cancelAnimationFrame(arrowsFrame);
+      sized?.disconnect();
       markDrop(null);
     },
   };

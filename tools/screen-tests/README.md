@@ -116,10 +116,10 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
 - `cut-panes` (docs/PEEK-SPLIT.md §4b: a pane narrower than its window, `suite/CutPanes.swift`): Chameleon 1 (its
   `minSize` 800×300) added beside Chameleon 2 as pane-clicks does, at the page area's end: its window 800 wide from its
   pane's start, the rest past the display's edge, read every 0.5 s for 6 s (never moved, never out of its tile, nothing
-  of it over Chameleon 2's pane, Margin's `cut panes` telling the page it's cut); since 2026-11-28 (the arrows and their
-  slide removed, docs/FLEX-SPLIT.md step 1) the pointer resting on it opens it to fit its app, Chameleon 2's pane folded
-  and blurred; the sidebar puts the split back; the pointer resting on the folded card opens that one; Margin's idle cost
-  with it up. 13 passed on the real screen, 2026-11-28.
+  of it over Chameleon 2's pane, Margin's `cut panes` telling the page it's cut); the pointer resting in it opens nothing;
+  a real click on its arrow (on its right edge) opens it to fit its app, Chameleon 2's pane just narrower (nothing
+  folded), held 2.5 s; a click again puts the split back; then Chameleon 2 by its arrow on its left edge, and back
+  (docs/FLEX-SPLIT.md step 1, the arrow since 2026-11-28 evening); Margin's idle cost with it up.
 - `split-drop` (docs/FLEX-SPLIT.md step 2: a sidebar row dropped on the page, `suite/SplitDrop.swift`): Chameleon 3, 2
   and 1 hosted, 1 shown; real presses on a row in Margin's sidebar (its middle from the dev hook `say: row`) dragged over
   the page area, held a moment and let go: Chameleon 2's on the right edge of 1's page (a new split, 1 then 2), 3's on

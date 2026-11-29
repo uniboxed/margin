@@ -93,9 +93,9 @@ enum Step: Equatable {
   case paneClick(Int, PaneClickKind)              // a first click of that kind in that copy's pane without the keys
   case paneClickTimes(Int, Int, times: Int)       // grid clicks back and forth, timed; then one in the pane with the keys
   case cutPaneEdge(Int, other: Int, minWidth: CGFloat, seconds: Double) // a cut pane at the display's edge: past it, held
-  case paneOpens(Int, other: Int, minWidth: CGFloat) // the pointer resting on a cut pane: opened to fit its app, the other folded
-  case paneBack(Int, other: Int)                  // the pointer on the sidebar: the split back at its sizes
-  case foldedCardOpens(Int, other: Int, minWidth: CGFloat) // the pointer resting on a folded pane's card: that one opened
+  case paneRests(Int)                             // the pointer resting in a cut pane: nothing opens by itself
+  case arrowOpens(Int, other: Int, minWidth: CGFloat, right: Bool) // a click on a pane's arrow: opened to fit its app, held
+  case arrowBack(Int, other: Int, right: Bool)    // a click on the opened pane's arrow: the split back at its sizes
   // a sidebar row dropped on the page (SplitDrop.swift; docs/FLEX-SPLIT.md step 2)
   case rowDrop(Int, RowDrop, expect: [Int])       // that copy's row dragged from the sidebar and dropped there: the split then
   case paneFocusKey(String, expect: Int)           // ⌃⌥ + arrow: the pane beside the focused one focused
@@ -158,9 +158,9 @@ enum Step: Equatable {
       }
       return "pane click (\(kind.rawValue)): a first click in Chameleon \(n)'s pane while the other has the keys (the other's grid clicked first if needed), only where the window list says Margin's panel then the copy are under the point: \(what); its window key, Margin's focus on it, Margin's `a click in its pane … the click delivered` line"
     case .cutPaneEdge(let n, let o, let w, let s): return "cut pane: Chameleon \(n)'s window at its minimum (\(Int(w))) from its pane's start, the rest past the display's edge, in Margin's Space, nothing of it over Chameleon \(o)'s pane, its right its one arrow (Margin's `cut panes`); held \(Int(s)) s, a read every 0.5 s: never moved, never out of its tile"
-    case .paneOpens(let n, let o, let w): return "split opens: the pointer resting on Chameleon \(n)'s cut pane (in its hole, the copy's): after the pause Margin's page opens it to its app's minimum (\(Int(w))), its window at its pane now (no longer cut), Chameleon \(o)'s pane folded with its window at its own minimum and blurred behind its card (Margin's `folded panes blurred`), both in Margin's Space"
-    case .paneBack(let n, let o): return "split back: the pointer moved onto Margin's sidebar: after its pause the split goes back to its own sizes (Chameleon \(n)'s and \(o)'s panes even again), no pane folded (Margin's `no pane folded`)"
-    case .foldedCardOpens(let n, let o, let w): return "split opens: the pointer resting on Chameleon \(n)'s folded card (Margin's to take: no hole there): that pane opens to its app's minimum (\(Int(w))), Chameleon \(o)'s folds and is blurred"
+    case .paneRests(let n): return "split rests: the pointer from Margin's sidebar into Chameleon \(n)'s cut pane, resting 2 s: nothing opens (no `opened to fit its app`), its pane as it was"
+    case .arrowOpens(let n, let o, let w, let r): return "split opens: a real click on Chameleon \(n)'s arrow (Margin's, 17 pt in from its \(r ? "right" : "left") edge, in the middle): Margin's page opens it to its app's minimum (\(Int(w))), its window at its pane (no longer cut), Chameleon \(o)'s pane just narrower (220 at least, nothing folded or blurred) with its window at its own minimum, both in Margin's Space; held 2.5 s"
+    case .arrowBack(let n, let o, _): return "split back: a real click on Chameleon \(n)'s arrow again (pointing back): the split back at its sizes (Chameleon \(n)'s and \(o)'s panes even)"
     case .paneFocusKey(let d, let e): return "split keys: ⌃⌥ + \(d) (Margin.app's hot key, posted): Chameleon \(e)'s pane focused (Margin's layout), every modifier released after"
     case .paneMoveKey(let d, let f, let t): return "split keys: ⌃⌥⇧ + \(d): Chameleon \(f)'s pane and Chameleon \(t)'s trade places, each window at its box"
     case .rowDrop(let n, let k, let e): return "split drop: Chameleon \(n)'s row pressed in Margin's sidebar, dragged over the page (the pointer Margin's over the holes while held) and let go \(k): the split then \(e) left to right, each copy's window in Margin's Space"
@@ -391,16 +391,16 @@ let paneClicks = Scenario(name: "pane-clicks", title: "a split of two copies: a 
 // A cut pane (CutPanes.swift; docs/PEEK-SPLIT.md §4b): Chameleon 1 (its minimum 800 wide) beside Chameleon 2 at the
 // page area's end: past the display's edge and held; slid under Chameleon 2's pane by its arrow, a click into it
 // delivered without a raise, slid back; Margin's idle cost with it up.
-let cutPanes = Scenario(name: "cut-panes", title: "a split whose pane at the display's edge is narrower than its window: the window past the edge, held; the pointer resting on it opens it to fit its app, the other folded and blurred; the sidebar puts it back; resting on the folded card opens that one",
+let cutPanes = Scenario(name: "cut-panes", title: "a split whose pane at the display's edge is narrower than its window: the window past the edge, held; resting in it opens nothing; its arrow opens it to fit its app, the other just narrower, and puts it back; the other's arrow on its left edge the same",
                         copies: [1, 2], steps: [
   .setSwitches(1, ["minSize": "800x300"]), .setSwitches(2, ["minSize": "700x300"]),
   .openMargin, .host(.copy(1)), .host(.copy(2)), .splitWith(2, adding: 1),
   .cutPaneEdge(1, other: 2, minWidth: 800, seconds: 6),
-  .paneOpens(1, other: 2, minWidth: 800),
-  .paneBack(1, other: 2),
-  .paneOpens(1, other: 2, minWidth: 800),
-  .foldedCardOpens(2, other: 1, minWidth: 700),
-  .paneBack(2, other: 1),
+  .paneRests(1),
+  .arrowOpens(1, other: 2, minWidth: 800, right: true),
+  .arrowBack(1, other: 2, right: true),
+  .arrowOpens(2, other: 1, minWidth: 700, right: false),
+  .arrowBack(2, other: 1, right: false),
   .idleCost("a split up, a cut pane past the display's edge", seconds: 20),
   .marginQuitTiles([1, 2]),
 ], estimate: 120)

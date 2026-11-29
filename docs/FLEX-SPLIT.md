@@ -3,9 +3,10 @@
 Tirth's ask (2026-11-28), after the prototype: three changes to the split view (docs/PEEK-SPLIT.md §4, §4b), in
 this order.
 
-1. **A pane opens to fit its app.** This replaces the cut pane's arrows. The pane under the pointer opens to at least
-   its app's minimum size after a short pause. A click works too. The other panes fold into cards: the app is still
-   visible behind a blur, with its icon and name over it. Hover is the default; "on click" is a setting.
+1. **A pane opens to fit its app, by its arrow** (changed 2026-11-28, Tirth: never by itself). A pane narrower or
+   lower than its app has an arrow on the edge it's cut at; pressed, the pane opens to its app's minimum and the
+   others just get narrower. Pressed again, the split is back at its sizes. (First built as hover-to-open with the
+   others folded into blurred cards; see "Before: hover and folded cards" below.)
 2. **Drag from the sidebar into the page.** A row dropped on a pane's edge splits that pane on that side. Dropped in
    its middle, it replaces the pane. Dropped between two panes, it goes between them.
 3. **A split tree.** Panes can be split in any direction (rows inside columns inside rows), with no limit of four.
@@ -27,88 +28,52 @@ attributes and Margin's own elements, styled by CSS.
 
 ## Step 1: a pane opens to fit its app
 
-### The rule (split.ts, pure, unit-tested)
+### The rule (split.ts `expandSizes`, pure, unit-tested)
 
-`expandSizes(sizes, needs, floors, index, room)` returns each pane's size along the split's axis.
+- The opened pane gets its app's minimum along each node's axis on its way from the root, capped at the room less
+  each other kid's floor (`floorOf`: PANE_FLOOR's 220, a node's own panes and gaps, a Safari pane's band).
+- The others share what's left by their sizes now. None goes below its floor: they just get narrower, nothing folds.
+- A pane that already fits, or whose neighbours are at their floors already, has nothing to open: no arrow.
+- The ratios are never saved. A divider dragged while a pane is open saves the sizes shown then and ends the open
+  state.
 
-- `needs`: each pane's app minimum along the axis. `floors`: each pane's least size. `index`: the opened pane.
-- The opened pane gets its need, capped at `room` minus the other panes' floors.
-- The others share what's left by their ratios. None goes below `PANE_FOLD`.
-- An opened pane that already fits changes nothing.
-- When no pane is cut at the split's own ratios, there is nothing to open, so hover does nothing.
+### The arrow
 
-`PANE_FOLD` is 64 pt: room for an icon and a short name. The ratios are never saved. Opening a pane is a passing
-view of the split. A divider dragged while a pane is open saves the sizes shown then, and that ends the open state.
-
-### When a pane opens
-
-The setting is `splitExpand`, `'hover'` (the default) or `'click'`. It sits in Settings next to the other split
-options.
-
-**Hover:** the pane under the pointer opens after `EXPAND_DWELL` (0.3 s, the prototype's). This pause is a choice of
-intent, like Arc's hover: no state is being waited on, so the no-fixed-delays rule doesn't apply. Two sources tell
-the page where the pointer is:
-
-- At rest, a cut pane is a hole: the pointer goes to its app. Margin.app's `paneHover` says when the pointer enters
-  and leaves a cut pane. This already exists, from the arrows (the core's `hover_cut`).
-- Once a pane is open, the folded panes are Margin's own (no hole). The page sees the pointer over their cards
-  itself, through WebKit's hover or Margin's `m-hover` marks (host/overlay.ts).
-
-When the pointer rests on Margin's own UI outside the page (the sidebar, the frame) for `EXPAND_LEAVE` (0.45 s), the
-split goes back to its ratios. The pointer leaving for the open app, or leaving the window, keeps the pane open.
-
-**Click, and any press:** a pane that becomes the focused one through a press opens at once, in both modes. A press
-on a folded card opens it and focuses its app. In click mode nothing opens on hover, and an open pane stays open until
-another pane is pressed.
+- `<m-pane-open m-edge>` in the pane, Margin's own element: a theme styles it (themes/README.md) but can't write it.
+- Its edge is where the app is cut, by `layout::cut`'s rule along the axis it opens on first: a pane at the page's end
+  (no pane past it) is cut past it (`right`, `bottom`), any other before it (`left`, `top`). Its chevron points out.
+- It takes the pointer (host-app.ts `hitRects`), so a press reaches Margin, not the app under it.
+- Pressed: the pane opens and its pane is focused. Its arrow stays on that edge with `m-opened`, pointing back; pressed,
+  the split is back at its sizes.
+- Read again after each layout (a frame after `sync`, and when the page area resizes): the panes' sizes and the apps'
+  minimums decide it.
+- Nothing opens by itself: no hover, no press into the pane, no setting (`splitExpand` removed). Settings › Apps is
+  offered only where it has the Dock setting.
 
 ### The motion
 
 The split moves from its sizes to the new ones over `EXPAND_TIME` (0.2 s, eased out), one frame each, through the
 divider drag's own path: `split.resizing` on, the page measured each frame, the windows following live, then off.
-Margin.app has no new motion code. The opened pane's window was cut at its minimum and now gets its box. The
-folded panes' windows go to their minimums, cut and tucked, exactly as cut panes are today (`layout::cut`,
-`tucked_order`).
+The opened pane's window was cut at its minimum and now gets its box; the others' windows are cut at their minimums
+where they're narrower (`layout::cut`, `tucked_order`), with their own arrows.
 
-### A folded pane
+### Before: hover and folded cards (built 2026-11-28, replaced the same day)
 
-The page marks a pane `m-folded` once it opens below its app's minimum while another pane is open. Inside it, the
-page adds `<m-pane-card>` with `<m-pane-icon>` (the item's icon, or its letter) and `<m-pane-name>`. These are
-Margin's own elements: a theme styles them but can't write them. The pane report (`View.measure` `panes`) carries
-`folded: true` for that pane.
+The pane under the pointer opened after 0.3 s (or at a press, or on click by a setting), and the others folded into
+64 pt cards over their app's window blurred by Margin.app. Tirth found it opening by itself, unsteady, and the blur
+unwanted. The native side of the fold (a folded pane left out of the slot and the holes, cut out of the ground, one
+behind-window blur per folded rect: margin-core's page `folded`, `WindowBlurView`) is kept but idle: the page no longer
+reports a pane folded.
 
-A folded pane is not a hole:
+### Tests
 
-- **The pointer:** its rect is left out of the slot, so the pointer there is Margin's. This is what lets the card see
-  the hover, and what lets a press open the pane rather than reach a sliver of the app.
-- **The ground:** it is cut out there, like a hole. A behind-window blur fills that cut-out (Margin.app: one
-  `NSVisualEffectView` per folded rect, blending behind the window, under the web view), so the app's window shows
-  through, blurred. The theme's card is drawn over it in the web view.
-- **The theme's control:** a theme can tint the blur (a translucent card background) or hide it (an opaque one).
-- **Why native:** no CSS can see another app's pixels. A behind-window blur is the window server's, needs no
-  permission, and costs nothing per frame. It is mechanism, like the ground and the holes. It is the one native drawn
-  piece, kept because Tirth asked for the blurred app. Windows: an acrylic backdrop, later.
-
-The pane click tap and the core's `hover_cut` skip folded panes, since they're Margin's.
-
-### The arrows go
-
-`<m-pane-arrow>`, `m-cut-hover` and their CSS are removed from the page and themes, and `split.slide` from the
-page's API. The engine's slide was removed once the on-screen check passed (2026-11-28, refactor/remove-pane-slide:
-`HostEngine.slide`, `slideFor`, `slide_step`, `Slide`, the cut pane's sides). The page is told only which panes are
-cut, each by its window.
-
-### Tests, written to fail first
-
-- **split.ts (unit):** `expandSizes` (two, three and four panes; both axes; bands; floors pushed past the room;
-  already fits; nothing cut). Also the state machine with a fake clock: dwell, leave, press, click mode, a drag
-  ending it.
-- **Theme tests (both engines):** the card is drawn in each built-in theme. A folded pane reports `folded`. The arrows
-  are gone.
-- **margin-core (page):** a folded pane is no hole for the slot or the pane holes, is cut out of the ground, and is
-  listed for the blur. `hover_cut` skips it.
-- **App tests (glue):** the folded rects reach the blur views. The pane click tap leaves a folded pane to Margin.
-- **Screen suite:** a two-pane split of test apps, one cut. Hover it: it opens, the other folds (blur view in place,
-  windows at their minimums). Leave to the sidebar: the split goes back.
+- **split.ts (unit):** `expandSizes` (two, three and four panes, a floor each, past the room, already fits).
+- **Theme tests (both engines, every built-in theme):** the arrow on the cut edge (right at the page's end, left
+  otherwise, top in a column), readable, taking the pointer; nothing opens as the pointer rests; pressed, open to the
+  app's minimum, the other narrower, nothing folded, the move through the drag's path; pressed back; capped at the
+  other's floor; no arrow where every app fits.
+- **Settings:** no opening setting; no Apps category without the Dock setting.
+- **Screen suite (`cut-panes`):** a real click on the arrow opens the pane; held steady; a click back.
 
 ## Step 2: drag from the sidebar into the page
 
