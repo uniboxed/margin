@@ -864,6 +864,30 @@ const withRuntime = Object.assign(T, {
     rt.host.setState(rt.mock.state);
     return rt.runtime!.vm!.split ? { id: rt.runtime!.vm!.split.id, panes: rt.runtime!.vm!.split.panes.map((p) => p.id) } : null;
   },
+  // The sidebar's first split row and its first tab row as drawn (Arc's split row, 2026-11-29): each one's box and
+  // look, the line between the split's panes (its second pane's ::before), the pane in front's look.
+  rtSplitRow() {
+    const look = (el: Element | null) => {
+      if (!el) return null;
+      const st = getComputedStyle(el), b = el.getBoundingClientRect();
+      return { height: b.height, width: b.width, background: st.backgroundColor, shadow: st.boxShadow, radius: st.borderTopLeftRadius, fontSize: st.fontSize };
+    };
+    const row = rt.target.querySelector('.split-row');
+    const second = row?.querySelectorAll('.split-pane-btn')[1] ?? null;
+    const line = second ? getComputedStyle(second, '::before') : null;
+    const firstIcon = row?.querySelector('.split-pane-btn .avatar')?.getBoundingClientRect() ?? null;
+    const tab = rt.target.querySelector('.margin-sidebar .tab:not(.active)');
+    const tabIcon = tab?.querySelector('.avatar')?.getBoundingClientRect() ?? null;
+    return {
+      active: !!row?.classList.contains('active'),
+      row: look(row), tab: look(tab), activeTab: look(rt.target.querySelector('.margin-sidebar .tab.active')),
+      title: row ? getComputedStyle(row.querySelector('.split-pane-btn .title')!).fontSize : null,
+      line: line && second ? { content: line.content, width: line.width, height: second.getBoundingClientRect().height - (parseFloat(line.top) || 0) - (parseFloat(line.bottom) || 0), background: line.backgroundColor } : null,
+      iconLeft: firstIcon && row ? firstIcon.left - row.getBoundingClientRect().left : null,
+      tabIconLeft: tabIcon && tab ? tabIcon.left - tab.getBoundingClientRect().left : null,
+      paneFront: look(row?.querySelector('.split-pane-btn.active') ?? null),
+    };
+  },
   // A split's tree as drawn (docs/FLEX-SPLIT.md step 3): its groups (each node below the root), dividers and panes, each
   // with its box; the layout last sent.
   rtSplitTree() {
