@@ -477,6 +477,10 @@ impl Ports for Reentrant {
         let m: Vec<Value> = m.iter().map(|(i, s)| json!([i, s.width, s.height])).collect();
         self.0.act(json!(["setPaneMinimums", window, m]));
     }
+    fn set_panes_unopened(&self, window: i64, items: &[String]) {
+        self.reenter("setPanesUnopened");
+        self.0.act(json!(["setPanesUnopened", window, items]));
+    }
     fn follows_page(&self, window: i64, on: bool) {
         self.reenter("followsPage");
         self.0.act(json!(["followsPage", window, on]));

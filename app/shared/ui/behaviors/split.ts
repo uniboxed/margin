@@ -31,6 +31,11 @@
 // - A pane whose window is opening beside the panes shown (Margin.app's `paneLoading`: its item): `<m-pane m-loading>`
 //   with Margin's loader in it (`<m-pane-loader>`: a spinner, "Opening …"), over that pane's box only; the other panes
 //   stay shown and usable (never the page card's loader over the whole page area).
+// - A pane kept in the split whose window didn't open (Margin.app's `paneUnopened`: Safari slow at a launch, its app not
+//   starting; Tirth 2026-11-29: a slow window never ends a split made): `<m-pane m-unopened>` with Margin's word in it
+//   (`<m-pane-unopened>`: "Couldn’t open …" and a Try Again button, `<m-pane-retry>`), which takes the pointer
+//   (`hitRects`). Pressed (or Enter, Space), the pane is picked (`split.focus`): the split shown again, its window asked
+//   again under its own loader. The other panes stay at their boxes, shown and usable.
 // - A pane narrower or lower than its app (its window at its own minimum, the rest past the display's edge, under the
 //   sidebar or under the pane before it, docs/PEEK-SPLIT.md §4b) has Margin's arrow on the edge it's cut at
 //   (`<m-pane-open m-edge>`: left, right, top or bottom, by `layout::cut`'s rule: a pane at the page's end is cut past
@@ -363,7 +368,7 @@ export function installSplit(rt: Rt) {
   let placedKey = '';
   let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -453,6 +458,32 @@ export function installSplit(rt: Rt) {
     }
     const label = el.querySelector('m-pane-label')!;
     const text = name ? `Opening ${name}…` : 'Opening…';
+    if (label.textContent !== text) label.textContent = text;
+  }
+
+  // A pane kept in the split whose window didn't open (`name`: its title or app; null: it opened, or is opening):
+  // Margin's word in its box and a Try Again button (Margin's elements, its words, never markup of the item's).
+  function unopened(p: HTMLElement, name: string | null) {
+    let el = [...p.children].find((c) => c.localName === 'm-pane-unopened') as HTMLElement | undefined;
+    if (name == null) {
+      if (p.hasAttribute('m-unopened')) p.removeAttribute('m-unopened');
+      el?.remove();
+      return;
+    }
+    if (!p.hasAttribute('m-unopened')) p.setAttribute('m-unopened', '');
+    if (!el) {
+      el = doc.createElement('m-pane-unopened');
+      el.setAttribute('role', 'status');
+      el.appendChild(doc.createElement('m-pane-label'));
+      const retry = doc.createElement('m-pane-retry');
+      retry.setAttribute('role', 'button');
+      retry.setAttribute('tabindex', '0');
+      retry.textContent = 'Try Again';
+      el.appendChild(retry);
+      p.appendChild(el);
+    }
+    const label = el.querySelector('m-pane-label')!;
+    const text = name ? `Couldn’t open “${name}”` : 'Couldn’t open this pane';
     if (label.textContent !== text) label.textContent = text;
   }
 
@@ -619,7 +650,9 @@ export function installSplit(rt: Rt) {
     const key = `${split.id}:${panes.map((p) => p.getAttribute('m-pane-id')).join(',')}`;
     if (key === placedKey) return set(false);
     const c = (rt.container as { host?: Element }).host?.getBoundingClientRect?.() ?? { left: 0, top: 0 };
-    const boxes = panes.map((p) => { const b = p.getBoundingClientRect(); return { left: b.left - c.left, top: b.top - c.top, right: b.right - c.left, bottom: b.bottom - c.top }; });
+    // (A pane kept whose window didn't open has none to wait for: its box is Margin's word.)
+    const kept = host().panesUnopened ?? [];
+    const boxes = panes.filter((p) => !kept.includes(p.getAttribute('m-pane-id') ?? '')).map((p) => { const b = p.getBoundingClientRect(); return { left: b.left - c.left, top: b.top - c.top, right: b.right - c.left, bottom: b.bottom - c.top }; });
     if (boxes.every((b) => b.right > b.left && b.bottom > b.top) && placedIn(boxes, frames)) return done(key);
     set(true);
     if (movingFor?.key !== key) {
@@ -702,12 +735,13 @@ export function installSplit(rt: Rt) {
     const tree = treeOfSplit(split);
     const nodes = nodesOf(tree);
     const opening = host().paneLoading ?? null;
+    const kept = host().panesUnopened ?? [];
     const treeShape = JSON.stringify(shapeOf(tree));
     const sameShape = treeShape === shape && !!el.querySelector('m-pane');
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
     const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening,
-      open ? [...open.sizes] : null]);
+      kept, open ? [...open.sizes] : null]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);
@@ -761,7 +795,9 @@ export function installSplit(rt: Rt) {
       if (!pane || id == null) continue;
       if (p.getAttribute('m-pane-id') !== id) p.setAttribute('m-pane-id', id);
       if (pane.active) { if (!p.hasAttribute('m-focused')) p.setAttribute('m-focused', ''); } else if (p.hasAttribute('m-focused')) p.removeAttribute('m-focused');
-      loader(p, opening && opening.item === id ? opening.name : null);
+      const loading = !!opening && opening.item === id;
+      loader(p, loading ? opening.name : null);
+      unopened(p, !loading && kept.includes(id) ? (pane.title || pane.host || '') : null);
       const clip = maskClip(edges.get(id) ?? { top: true, right: true, bottom: true, left: true });
       if (p.style.getPropertyValue('--m-pane-clip') !== clip) p.style.setProperty('--m-pane-clip', clip);
     }
@@ -903,6 +939,29 @@ export function installSplit(rt: Rt) {
     e.stopPropagation();
     set(split, at.path, equalRatios(node.kids.length));
   });
+  // A kept pane's Try Again: the pane picked, the split shown again (its window asked again).
+  const retryOf = (target: EventTarget | null) => {
+    const r = (target as Element | null)?.closest?.('m-pane-retry');
+    const p = r?.parentElement?.parentElement;
+    const split = shown();
+    if (!r || !p || p.localName !== 'm-pane' || !page()?.contains(p) || !split) return null;
+    return paneById(split, p.getAttribute('m-pane-id') ?? '');
+  };
+  rt.listen(rt.container, 'click', (e: MouseEvent) => {
+    const pane = e.button === 0 ? retryOf(e.target) : null;
+    if (!pane) return;
+    e.preventDefault();
+    e.stopPropagation();
+    rt.dispatch('split.focus', pane.tabId, 'behavior');
+  }, true);
+  rt.listen(rt.container, 'keydown', (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const pane = retryOf(e.target);
+    if (!pane) return;
+    e.preventDefault();
+    e.stopPropagation();
+    rt.dispatch('split.focus', pane.tabId, 'behavior');
+  }, true);
   rt.listen(rt.container, 'keydown', (e: KeyboardEvent) => {
     const at = dividerAt(e.target);
     const split = shown();

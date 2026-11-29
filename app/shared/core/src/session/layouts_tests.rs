@@ -158,6 +158,55 @@ fn a_pane_that_didnt_come_leaves_the_split_the_one_with_the_keys_keeps_them() {
 }
 
 #[test]
+fn a_pane_whose_window_didnt_open_stays_in_the_split_its_box_says_so_tried_again_when_shown() {
+    let (s, world, lib) = session();
+    split_world(&s, &world, &lib);
+    lib.put("splits", "sp", json!({ "panes": ["w1", "a2"] }));
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("w1".into(), Rect::new(260.0, 8.0, 618.0, 933.0)), ("a2".into(), Rect::new(886.0, 8.0, 618.0, 933.0))],
+    ));
+    let show = || {
+        s.input(&json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "a2", "windowId": 1 } }))
+    };
+    // (The real screen, 2026-11-29 03:35:41: a Safari pane at Margin's launch, no full-screen Space within 6 s.)
+    let why = "no full-screen Space of its own within 6 s";
+    let seen = pump(&s, &world, show(), &mut laid_out(&[("app:com.b", why)]));
+    let a = acts(&world);
+    assert!(named(&a, "perform").is_empty(), "never out of the split: {:?}", named(&a, "perform"));
+    assert!(
+        !named(&a, "push").iter().any(|p| p[2].as_str().is_some_and(|t| t.contains("toast"))),
+        "no toast: its box says so"
+    );
+    assert_eq!(named(&a, "setPanesUnopened"), [json!(["setPanesUnopened", 1, ["a2"]])]);
+    assert!(
+        s.done().contains(&format!(
+            "split sp: a2: kept in the split (it didn't open: {why}); its box says so, tried again when it's shown"
+        )),
+        "{:?}",
+        s.done()
+    );
+    let l = s.core().layout_of(1).expect("the split still this window's layout");
+    assert_eq!((l.main.as_str(), l.focused.as_str(), l.split.as_deref()), ("w1", "w1", Some("sp")));
+    assert_eq!(l.main_rect, Some(Rect::new(260.0, 8.0, 618.0, 933.0)), "main at its pane's rect");
+    assert!(l.extras.is_empty());
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("w1"), "the keys main's");
+    // (Shown as the split: never the item picked alone after it.)
+    assert!(!kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
+    // Shown again (its row, the box's Try again): tried again; it comes, the box no longer says so.
+    let _ = pump(&s, &world, show(), &mut laid_out(&[]));
+    assert_eq!(named(&acts(&world), "setPanesUnopened"), [json!(["setPanesUnopened", 1, []])]);
+    let l = s.core().layout_of(1).expect("a layout");
+    assert_eq!((l.extras.len(), l.split.as_deref()), (1, Some("sp")));
+    // Failed again, then something else shown in the window alone: forgotten.
+    let _ = pump(&s, &world, show(), &mut laid_out(&[("app:com.b", why)]));
+    assert_eq!(named(&acts(&world), "setPanesUnopened"), [json!(["setPanesUnopened", 1, ["a2"]])]);
+    s.core().set_layout_of(1, None);
+    assert_eq!(named(&acts(&world), "setPanesUnopened"), [json!(["setPanesUnopened", 1, []])]);
+    // No room still leaves: a pane below its window's minimum is out of the split (the test above).
+}
+
+#[test]
 fn a_profiles_fourth_pane_not_laid_out_its_panes_in_their_roles() {
     let (s, world, lib) = session();
     world.profiles.borrow_mut().push("s-default".into());

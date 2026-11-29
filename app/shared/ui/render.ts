@@ -59,6 +59,12 @@ m-pane-loader>m-pane-spinner{display:block;flex:none;width:20px;height:20px;box-
 m-pane-loader>m-pane-label{display:block;max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.72}
 @keyframes m-pane-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){m-pane-loader>m-pane-spinner{animation-duration:2.4s}}
+m-pane>m-pane-unopened{position:absolute;inset:0;z-index:1;display:flex;background:Canvas;color:CanvasText;color-scheme:light dark;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:hidden;pointer-events:auto!important;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+m-pane-unopened>m-pane-label{display:block;max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.72}
+m-pane-unopened>m-pane-retry{display:block;flex:none;padding:5px 14px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);cursor:default;outline:none}
+m-pane-unopened>m-pane-retry:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
+m-pane-unopened>m-pane-retry:active{background:color-mix(in srgb,currentColor 22%,transparent)}
+m-pane-unopened>m-pane-retry:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 45%,transparent)}
 /* A pane's arrow (docs/FLEX-SPLIT.md step 1): on the edge its app is cut at, pointing out; pressed, the pane opens to
    fit its app, and its arrow points back. Over the app's window, Margin's to take the pointer. */
 m-pane>m-pane-open{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:44px;top:calc(50% - 22px);border-radius:11px;background:color-mix(in srgb,Canvas 86%,transparent);color:CanvasText;color-scheme:light dark;box-shadow:0 0 0 .5px color-mix(in srgb,CanvasText 22%,transparent),0 2px 8px rgb(0 0 0/.22);pointer-events:auto!important;cursor:pointer;opacity:.82;transition:opacity .12s ease-out,transform .12s ease-out}

@@ -9,9 +9,9 @@
 //!   window, the next ones `#pane1`…`#pane3` (a fourth refused). A web item whose window is there already gets its
 //!   tab in front first, out of sight.
 //! - A split's panes' rects are the page's `<m-pane>`s, waited for; room is checked before any window moves (the
-//!   newcomers leave first, main never: layout.rs `no_room`); panes that didn't come leave the split (the library's
-//!   `removeFromSplit`, the person told by a toast); the pane that had the keys keeps them when the one asked for
-//!   failed.
+//!   newcomers leave first, main never: layout.rs `no_room`); panes without room leave the split (the library's
+//!   `removeFromSplit`, the person told by a toast), panes whose window didn't open stay in it (their boxes say so,
+//!   `set_panes_unopened`); the pane that had the keys keeps them when the one asked for failed.
 //! - Margin's window is made ready first (`prepare`): one window hosts at a time (the other's item parked, pictured
 //!   and drawn there as a card), in full screen, its page's full-screen layout, hosting, its page area measured.
 
@@ -41,6 +41,9 @@ pub(crate) struct PaneOpens {
     item: BTreeMap<String, String>,
     pub(crate) address_for: BTreeMap<(String, Role), String>,
     pub(crate) item_for: BTreeMap<(String, Role), String>,
+    /// By Margin window: the split shown there and its panes kept in it whose window didn't open (their boxes say so),
+    /// as last told to the window (`set_panes_unopened`).
+    unopened: BTreeMap<i64, (String, Vec<String>)>,
 }
 
 /// One part of a layout (HostedSession `LayoutPart`).
@@ -91,6 +94,41 @@ impl Core {
             Some(l) => s.layouts.insert(w, l),
             None => s.layouts.remove(&w),
         });
+        self.unopened_follow_layouts();
+    }
+
+    /// A split's panes kept in it whose window didn't open, in `w` (`split`'s; none: `[]`): told to the window when
+    /// it changes.
+    fn set_unopened(&self, w: i64, split: &str, items: Vec<String>) {
+        let next = (!items.is_empty()).then(|| (split.to_string(), items));
+        let changed = {
+            let mut p = self.panes.borrow_mut();
+            let was = p.unopened.get(&w).cloned();
+            match &next {
+                Some(n) => p.unopened.insert(w, n.clone()),
+                None => p.unopened.remove(&w),
+            };
+            was.map(|(_, i)| i) != next.as_ref().map(|(_, i)| i.clone())
+        };
+        if changed {
+            self.ports.set_panes_unopened(w, next.as_ref().map_or(&[][..], |(_, i)| i.as_slice()));
+        }
+    }
+
+    /// The panes marked unopened in a window whose layout is no longer that split's: forgotten, the window told.
+    fn unopened_follow_layouts(&self) {
+        let stale: Vec<i64> = {
+            let p = self.panes.borrow();
+            p.unopened
+                .iter()
+                .filter(|(w, (split, _))| self.layout_of(**w).and_then(|l| l.split).as_deref() != Some(split.as_str()))
+                .map(|(w, _)| *w)
+                .collect()
+        };
+        for w in stale {
+            self.panes.borrow_mut().unopened.remove(&w);
+            self.ports.set_panes_unopened(w, &[]);
+        }
     }
 
     /// The Margin windows whose layout has the item (`layout.filter { $0.value.items.contains(item) }`).
@@ -518,6 +556,9 @@ impl Core {
         }
         let main_failed_why = results.get(&first.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());
         if !shown_items.iter().any(|i| i == main) {
+            if let Some((split_id, _)) = split {
+                self.set_unopened(w, split_id, Vec::new());
+            }
             // (A split's main that found no room beside the panes coming in: they go, so main is laid out again alone.)
             if let Some((split_id, _)) = split
                 && main_failed_why.as_deref().is_some_and(is_no_room)
@@ -541,14 +582,31 @@ impl Core {
         }
         let focus =
             focused.filter(|f| shown_items.iter().any(|i| i == f)).map_or_else(|| main.to_string(), str::to_string);
-        // (A split's pane that didn't come: out of it, the rest laid out again: `leave_split`.)
+        // (A split's pane that didn't come. No room for it: out of the split, the rest laid out again: `leave_split`.
+        // Its window didn't open (Safari slow at a launch, its app not starting): kept in the split, its box saying so
+        // with a way to try again (the page's `<m-pane-unopened>`), tried again whenever the split is shown; main keeps
+        // its pane's rect (the engine's `layout_end_alone`), never stretched over the box. Tirth, 2026-11-29: a slow
+        // window never ends a split made.)
+        let mut unopened: Vec<String> = Vec::new();
         if let Some((split_id, _)) = split {
-            // (The ones coming in first: a pane shown before that failed only beside a newcomer goes back to its rect
-            // once the newcomer is out.)
+            let why_of = |p: &Part| results.get(&p.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());
             let failed: Vec<&Part> =
                 parts[1..].iter().filter(|p| p.role == HostRole::Pane && !shown_items.contains(&p.item)).collect();
-            let new: Vec<&Part> = failed.iter().copied().filter(|p| !had_items.contains(&p.item)).collect();
-            let out = if new.is_empty() { failed } else { new };
+            let (room, kept): (Vec<&Part>, Vec<&Part>) =
+                failed.iter().copied().partition(|p| why_of(p).as_deref().is_some_and(is_no_room));
+            for p in &kept {
+                let why = why_of(p).unwrap_or_else(|| "not laid out".into());
+                self.note(format!(
+                    "split {split_id}: {}: kept in the split (it didn't open: {why}); its box says so, tried again when it's shown",
+                    p.item
+                ));
+                unopened.push(p.item.clone());
+            }
+            self.set_unopened(w, split_id, unopened.clone());
+            // (The ones coming in first: a pane shown before that failed only beside a newcomer goes back to its rect
+            // once the newcomer is out.)
+            let new: Vec<&Part> = room.iter().copied().filter(|p| !had_items.contains(&p.item)).collect();
+            let out = if new.is_empty() { room } else { new };
             // (The pane that had the keys before keeps them, when the one asked to have them is what failed.)
             let asked_failed = focused.is_some_and(|f| out.iter().any(|p| p.item == f));
             let keep = if asked_failed {
@@ -557,18 +615,14 @@ impl Core {
                 focus.clone()
             };
             if !out.is_empty() {
-                let failed: Vec<(String, Option<String>)> = out
-                    .iter()
-                    .map(|p| {
-                        let why = results.get(&p.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());
-                        (p.item.clone(), why)
-                    })
-                    .collect();
+                let failed: Vec<(String, Option<String>)> = out.iter().map(|p| (p.item.clone(), why_of(p))).collect();
                 self.leave_split(split_id, &failed, &keep, w).await;
             }
         }
         let others: Vec<&Part> = parts[1..].iter().filter(|p| shown_items.contains(&p.item)).collect();
-        let layout = (!others.is_empty()).then(|| Layout {
+        // (A split with a pane kept unopened is still this window's split, main alone at its pane's rect: its rects
+        // follow the page's panes, its row shows it again.)
+        let layout = (!others.is_empty() || (split.is_some() && !unopened.is_empty())).then(|| Layout {
             main: main.to_string(),
             main_rect: first.rect,
             extras: others
@@ -665,10 +719,10 @@ impl Core {
         true
     }
 
-    /// Panes of a split shown in `w` that didn't come (their window refused its rect, below its app's minimum; or it
-    /// didn't open): out of the split at once, in the library (its `removeFromSplit`: the page lays out the library's
-    /// split, so a pane only marked failed would stay an empty box), the person told why (a toast), the rest laid out
-    /// again by the show the removal asks for, `focus` keeping the keys.
+    /// Panes of a split shown in `w` that didn't come for want of room (below a pane's least or its window's minimum,
+    /// past the page area; one whose window didn't open stays in the split, `apply_layout_in`): out of the split at
+    /// once, in the library (its `removeFromSplit`), the person told why (a toast), the rest laid out again by the show
+    /// the removal asks for, `focus` keeping the keys.
     async fn leave_split(&self, split: &str, failed: &[(String, Option<String>)], focus: &str, w: i64) {
         let mut room = false;
         let mut names: Vec<String> = Vec::new();
@@ -720,6 +774,7 @@ impl Core {
                 s.layouts.remove(&w);
             }
         });
+        self.unopened_follow_layouts();
     }
 
     // ---- Margin's window ready to host ----

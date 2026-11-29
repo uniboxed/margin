@@ -115,6 +115,8 @@ final class FakeHostedWindow: HostedWindow {
     func setPaneLoading(_ item: String?, label: String?, app: String?) { paneLoadingsSaid.append((item, label, app)); onPaneLoading?() }
     var paneMinimumsSaid: [[String: CGSize]] = [] // each setPaneMinimums, in order
     func setPaneMinimums(_ minimums: [String: CGSize]) { paneMinimumsSaid.append(minimums) }
+    var panesUnopenedSaid: [[String]] = [] // each setPanesUnopened, in order
+    func setPanesUnopened(_ items: [String]) { panesUnopenedSaid.append(items) }
     var appMinimums: [String: CGSize] = [:] // setAppMinimums: every app's known minimum, as the page names them
     func setAppMinimums(_ minimums: [String: CGSize]) { appMinimums = minimums }
     var visibleSaid: [[HostShownWindow]] = [] // each setVisibleHosts, in order

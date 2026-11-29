@@ -655,7 +655,9 @@ impl HostModel {
     }
 
     /// A layout's end: no longer applied; the layout what's visible of it; one left of several asked: it alone, at
-    /// the page area (its host to place there again).
+    /// the page area (its host to place there again), unless it's main: main keeps the rect it was asked at (a split's
+    /// pane: the panes that didn't come stay in the split, their boxes drawn by Margin's page, saying so; one taken out
+    /// of the split is laid out again by the show that follows).
     pub fn layout_end_alone(&mut self) -> Option<Handle> {
         self.applying = false;
         self.held.clear();
@@ -671,7 +673,7 @@ impl HostModel {
         let id = self.layout.keys().next()?.clone();
         let h = self.listed(&id)?;
         let s = self.get(h)?;
-        if s.rect.is_none() && s.role == Role::Main {
+        if s.role == Role::Main {
             return None;
         }
         self.layout_set(&id, Some(Visible::MAIN));

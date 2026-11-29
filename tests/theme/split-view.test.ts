@@ -307,6 +307,46 @@ for (const [name, engine] of ENGINES) {
         loaders = await ev(() => T.rtPaneLoaders());
         assert.deepEqual(loaders.map((l) => [l.loading, l.text]), [[false, null], [false, null]], 'in place: gone');
 
+        // A pane kept whose window didn't open (Margin's launch, Safari slow: Tirth 2026-11-29): its box says so with a
+        // Try Again that takes the pointer; a new split's drawing waits only for the windows that came; pressed, the pane
+        // picked (the split shown again); opening again, its loader over it instead; opened, gone.
+        const pk = (await ev(() => T.rtPanes())).panes;
+        const first = { left: pk[0].left, top: pk[0].top, right: pk[0].left + pk[0].width, bottom: pk[0].top + pk[0].height };
+        await ev((w) => T.rtHostedFrames([{ role: 'main', box: w }]), first);
+        await ev((t) => T.rtSplit(t, { id: 'spv-kept' }), tabs.slice(0, 2));
+        await eventually(async () => assert.ok((await ev(() => T.rtPanes())).moving, 'one window, two panes: held back'));
+        await ev((item) => T.rtPanesUnopened([item]), String(tabs[1]));
+        await eventually(async () => assert.ok(!(await ev(() => T.rtPanes())).moving, 'the kept pane has no window to wait for'));
+        let words = await ev(() => T.rtPaneWords());
+        assert.deepEqual(words.map((w) => w.unopened), [false, true], `only the kept pane says so: ${JSON.stringify(words)}`);
+        assert.ok(words[1].visible && words[1].inside && /^Couldn’t open “.+”$/.test(words[1].text ?? '') && words[1].retry === 'Try Again' && words[1].role === 'button', `its words in its box: ${JSON.stringify(words[1])}`);
+        assert.ok(words[1].background !== 'rgba(0, 0, 0, 0)' && words[1].color !== words[1].background, `readable on its own ground: ${words[1].color} on ${words[1].background}`);
+        assert.equal(words[1].pointer, 'auto', 'it takes the pointer');
+        assert.equal(words[0].text, null, 'the other pane: nothing over it');
+        const kb = (await ev(() => T.rtPanes())).panes[1];
+        const kHits = await ev(() => T.rtPageHits());
+        assert.ok(kHits.some(([x, y, w, h]) => Math.abs(x - kb.left) <= 1 && Math.abs(y - kb.top) <= 1 && Math.abs(w - kb.width) <= 1 && Math.abs(h - kb.height) <= 1), `its box Margin's to press: ${JSON.stringify(kHits)}`);
+        await ev(() => T.rtSentClear());
+        await page.mouse.click(words[1].x, words[1].y);
+        await frames();
+        const picked = (await ev(() => T.rtSent())).filter(([type]) => type === 'activateTab');
+        assert.deepEqual(picked.map(([, p]) => p.tabId), [tabs[1]], `Try Again: the pane picked: ${JSON.stringify(await ev(() => T.rtSent()))}`);
+        await ev((item) => T.rtPaneLoading({ item, name: 'Notes' }), String(tabs[1]));
+        await frames();
+        words = await ev(() => T.rtPaneWords());
+        assert.ok(words[1].loading && !words[1].unopened && words[1].text === null, `opening again: its loader, not its words: ${JSON.stringify(words[1])}`);
+        await ev(() => T.rtPaneLoading(null));
+        await ev(() => T.rtPanesUnopened([]));
+        await frames();
+        words = await ev(() => T.rtPaneWords());
+        assert.deepEqual(words.map((w) => [w.unopened, w.text]), [[false, null], [false, null]], 'opened: gone');
+        // (Back to the split before, its windows in place.)
+        await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
+        await frames();
+        await ev(() => T.rtHostedFrames('atPanes'));
+        await eventually(async () => assert.ok(!(await ev(() => T.rtPanes())).moving));
+        assert.equal(errors.length, 0, errors.join('\n'));
+
         // A double-click: equal sizes again.
         await ev(() => T.rtSentClear());
         await page.mouse.dblclick(p.dividers[0].x, p.dividers[0].y);

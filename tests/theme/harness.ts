@@ -990,6 +990,24 @@ const withRuntime = Object.assign(T, {
       return { id: p.getAttribute('m-pane-id'), left: pb.left, top: pb.top, width: pb.width, height: pb.height, arrow };
     });
   },
+  // A split's panes kept whose window didn't open (Margin.app's `paneUnopened`): their items. What each pane draws then:
+  // whether it says so, its words, its Try Again (its middle, inside the pane), its colours and whether it takes the
+  // pointer.
+  rtPanesUnopened(items: string[]) { Object.assign(rt.host, { panesUnopened: items }); rt.host.setState(rt.mock.state); },
+  rtPaneWords() {
+    const page = rt.target.querySelector('m-page');
+    return [...(page?.querySelectorAll(':scope > m-pane') ?? [])].map((p) => {
+      const u = p.querySelector(':scope > m-pane-unopened');
+      const r = u?.querySelector('m-pane-retry');
+      const pb = p.getBoundingClientRect();
+      const st = u ? getComputedStyle(u) : null, b = u?.getBoundingClientRect(), rb = r?.getBoundingClientRect();
+      return { id: p.getAttribute('m-pane-id'), unopened: p.hasAttribute('m-unopened'), text: u?.querySelector('m-pane-label')?.textContent ?? null,
+        retry: r?.textContent ?? null, role: r?.getAttribute('role') ?? null, visible: !!st && st.visibility === 'visible' && !!b && b.width > 0,
+        inside: !!b && b.left >= pb.left - 0.5 && b.right <= pb.right + 0.5 && b.top >= pb.top - 0.5 && b.bottom <= pb.bottom + 0.5,
+        x: rb ? rb.left + rb.width / 2 : 0, y: rb ? rb.top + rb.height / 2 : 0, pointer: st?.pointerEvents ?? null,
+        background: st?.backgroundColor ?? null, color: st?.color ?? null, loading: p.hasAttribute('m-loading') };
+    });
+  },
   rtPaneLoading(pane: { item: string, name: string } | null) { Object.assign(rt.host, { paneLoading: pane ? { ...pane, bundleId: null } : null }); rt.host.setState(rt.mock.state); },
   rtPaneLoaders() {
     const page = rt.target.querySelector('m-page');

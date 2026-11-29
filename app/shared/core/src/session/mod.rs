@@ -198,6 +198,9 @@ pub trait Ports {
     fn set_hosted(&self, window: i64, number: Option<i64>);
     fn set_app_minimums(&self, window: i64, minimums: &[(String, Size)]);
     fn set_pane_minimums(&self, window: i64, minimums: &[(String, Size)]);
+    /// A split's panes kept in it whose window didn't open (`HostedWindow.setPanesUnopened`): their boxes say so, with a
+    /// way to try again; none: `[]`.
+    fn set_panes_unopened(&self, window: i64, items: &[String]);
     fn follows_page(&self, window: i64, on: bool);
     fn hosted_moved(&self, window: i64);
     /// The engine's: a Margin window's full-screen Space, every app's windows' known minimum (by bundle id), a host's

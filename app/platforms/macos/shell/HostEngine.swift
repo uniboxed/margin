@@ -730,8 +730,9 @@ final class HostEngine {
     // A host coming in beside the ones shown (a split's new pane: opened, or unparked): the ones shown keep their rects
     // and stay shown until it's in place (under its own loader meanwhile), then they're laid out again all at once, a
     // tile's rects sent in one go (the real screen, 2026-11-21 13:26:01: main shrunk at once, an empty box beside it for
-    // the 1.4 s the new pane took). One that doesn't come leaves them as they were. Whenever the layout ends with one host
-    // visible, that one is at the page area (never left at a pane's rect: 13:27, main at 775 wide, the rest blank).
+    // the 1.4 s the new pane took). One that doesn't come: they're laid out as asked all the same (a pane whose window
+    // didn't open stays in its split, its box Margin's word, 2026-11-29). Main left alone keeps its pane's rect; anything
+    // else left alone goes to the page area.
     private func applyLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?) async -> [HostID: HostResult] {
         var results: [HostID: HostResult] = [:]
         // (One in the layout twice, and a card below its app's known minimum: refused before anything is made for it, a
@@ -795,14 +796,16 @@ final class HostEngine {
             }
         }
         // The ones shown, laid out again now the others are in: every tile's rect sent in one go, then waited for together.
-        // (One that didn't come: they stay as they were; the session lays out what's left, or one alone at the page area.)
+        // (One that didn't come too: the session keeps a pane whose window didn't open in its split, its box Margin's
+        // word, so the ones shown take their rects beside it, never left over it (Tirth, 2026-11-29); one without room
+        // leaves the split and the show its removal asks for lays out the rest.)
         let cameIn = arriving.allSatisfy { if case .shown? = results[$0] { return true }; return false }
-        if !held.isEmpty, cameIn {
+        if !held.isEmpty {
             let list = core.layoutRelayHeld().compactMap { byHandle[$0] }
             let t1 = sys.now()
             await placeTogether(list)
             for h in list { results[h.id] = .shown(h.id, placed: isVisible(h.id)) }
-            Diagnostics.note("host: layout: \(list.map(\.id.description).joined(separator: ", ")) laid out again with \(arriving.map(\.description).joined(separator: ", ")) in \(ms(since: t1)) ms, once \(arriving.count == 1 ? "it was" : "they were") in place")
+            Diagnostics.note("host: layout: \(list.map(\.id.description).joined(separator: ", ")) laid out again with \(arriving.map(\.description).joined(separator: ", ")) in \(ms(since: t1)) ms, \(cameIn ? "once \(arriving.count == 1 ? "it was" : "they were") in place" : arriving.count == 1 ? "though it didn't come" : "though not all of them came")")
         }
         // What's no longer in the layout: parked (a member as it is, a window-mode window at its frame).
         for h in before where roles[h.id] == nil && h.phase == .shown && hosts[h.id] === h {

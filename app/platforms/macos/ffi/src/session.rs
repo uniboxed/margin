@@ -636,6 +636,9 @@ impl Ports for SwiftPorts {
     fn set_pane_minimums(&self, window: i64, minimums: &[(String, Size)]) {
         self.ask(json!({ "port": "setPaneMinimums", "window": window, "minimums": Self::sizes(minimums) }));
     }
+    fn set_panes_unopened(&self, window: i64, items: &[String]) {
+        self.ask(json!({ "port": "setPanesUnopened", "window": window, "items": items }));
+    }
     fn follows_page(&self, window: i64, on: bool) {
         self.ask(json!({ "port": "followsPage", "window": window, "on": on }));
     }
