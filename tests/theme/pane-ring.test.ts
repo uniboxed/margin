@@ -4,7 +4,11 @@
 // ring Margin draws in the gap around the focused pane is what says where the keys go: on the focused pane only, at
 // least 2 px wide, and its outer edge at least 3:1 against the gap it's drawn over (WCAG 2.1's 1.4.11, non-text
 // contrast), its alpha composited over the gap's colour (Arcadia's frame takes the space's colour: an accent ring alone
-// fell to 1.9:1 there, so its ring has an edge in the frame's own text colour). `npm run test:theme`.
+// fell to 1.9:1 there, so its ring had an edge in the frame's own text colour). A ring drawn inside the focused pane,
+// over its app's edge (Arcadia's since 2026-11-28, Arc's own: Tirth's ask), is checked as Arc draws it instead: inset,
+// at least 2 px, on the focused pane only, in the space's own colour (`--space-shown`); the 3:1 rule is the outside
+// rings'. (Arc's look over Arcadia's frame: about 3:1 light, 2.5:1 dark, the frame being the space's colour mixed.)
+// `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
@@ -59,7 +63,8 @@ for (const [name, engine] of ENGINES) {
             };
             const p = T.rtPanes();
             const focused = p.panes.find((x) => x.focused);
-            const shadow = focused?.ring ?? 'none';
+            const inside = !!focused && focused.inner !== 'none';
+            const shadow = (inside ? focused?.inner : focused?.ring) ?? 'none';
             // (Each shadow of the ring: split at the commas between them, never inside a colour's parentheses.)
             const parts: string[] = [];
             let depth = 0, from = 0;
@@ -77,14 +82,23 @@ for (const [name, engine] of ENGINES) {
             return {
               shadow,
               rings,
+              inside,
+              space: p.spaceColor ? rgba(p.spaceColor) : null,
               gap: p.dividers[0] ? rgba(p.dividers[0].background) : null,
-              others: p.panes.filter((x) => x !== focused).map((x) => x.ring),
+              others: p.panes.filter((x) => x !== focused).map((x) => (inside ? x.inner : x.ring)),
             };
           });
           assert.ok(look.rings.length && look.gap, `${scheme}: a ring and a gap: ${JSON.stringify(look)}`);
           // (An unfocused pane has its own card's edge since 2026-11-27, never the focused one's ring.)
           assert.ok(look.others.every((s) => s !== look.shadow), `${scheme}: the ring on the focused pane only: ${look.others}`);
           assert.ok(Math.max(...look.rings.map((r) => r.spread)) >= 2, `${scheme}: the ring at least 2 px wide: ${look.shadow}`);
+          if (look.inside) {
+            // (Arc's: inset over the app's edge, in the space's own colour.)
+            assert.ok(/inset/.test(look.shadow), `${scheme}: drawn inside the pane: ${look.shadow}`);
+            assert.ok(look.others.every((s) => s === 'none'), `${scheme}: none inside the other panes: ${look.others}`);
+            assert.ok(!!look.space && look.rings.every((r) => String(r.color) === String(look.space)), `${scheme}: in the space's colour ${look.space}: ${look.shadow}`);
+            continue;
+          }
           const gap = look.gap!;
           assert.equal(gap[3], 255, `${scheme}: the gap is opaque (the ring is measured over it): ${gap}`);
           // (Its outer edge meets the gap: the shadow with the widest spread, at least 3:1 against the gap, its alpha
