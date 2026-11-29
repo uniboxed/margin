@@ -12373,3 +12373,7 @@ Tirth saw four full-screen Spaces named "Fullscreen" in Mission Control. Read on
 ## The cut-pane and hover messages removed (`refactor/remove-pane-cut-hover`, 2026-11-28)
 
 Tirth's OK: nothing read them once the arrow replaced hover-to-open. Gone: the page's `paneCuts`/`paneHover` (host-app.ts) and the hello's `paneCut`; Margin.app's `setPaneCuts`, `sayCuts`, `sayHover`, `paneCutsJSON` and `HostShownWindow.cut`; the core pointer's `set_cuts`/`hover_cut` and `Pointer::hover`, margin-ffi's `MarginCut`, `margin_page_set_cuts` and `MarginPointer`'s hover fields; and the session's `swift` port, whose only call was `paneCuts`. The engine's own cut panes (`is_cut`, `lying_under`, the tucked order) are untouched.
+
+## Arcadia's focused pane ring inside, in the space's colour (`fix/arc-pane-ring`, 2026-11-28)
+
+Tirth, from Arc: the active split pane's border is inside the pane, over its content's edge, in the theme's solid colour; Arcadia drew a 2 px accent ring with a 1 px foreground line outside it, in the gap. Now `m-pane[m-focused]::after`: an inset 2 px `box-shadow` in `--space-shown` (the space's colour as shown), the card's corners, never taking the pointer (the hole stays the app's). The other themes keep their own rings. The theme guide allows this one thing inside a pane. Theme test: inside the focused pane only, in the space's colour, nothing outside but the card's shadow (failed first).
