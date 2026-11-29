@@ -279,7 +279,7 @@ func multiHostTests() {
               h.map { e.isCut($0) } == true && w.bounds(window: n) == start, "\(String(describing: w.bounds(window: n)))")
         let first = told.last?.first { $0.window == n }
         check("cut pane: …told with its pane the hole, its window's frame apart, under no pane (not tucked), cut",
-              first?.rect == right && first?.frame == start && first?.tucked == false && first?.cut == true, "\(String(describing: first))")
+              first?.rect == right && first?.frame == start && first?.tucked == false && first.map { $0.frame.width > $0.rect.width + 0.5 } == true, "\(String(describing: first))")
         let calls0 = w.activeCalls.count
         _ = hostRun { await e.focus(notes.id, fronted: false) }
         check("cut pane: under no pane, focused: as any pane (no focus without a raise)",
@@ -297,7 +297,7 @@ func multiHostTests() {
         let under = CGRect(x: 392, y: 41, width: 700, height: 933)
         let second = told.last?.first { $0.window == n }
         check("cut pane: the middle of three: its window's rest under the first pane (392…1092), told tucked, ordered behind it",
-              w.bounds(window: n) == under && second?.tucked == true && second?.cut == true && w.inFront(n, of: edit) == false,
+              w.bounds(window: n) == under && second?.tucked == true && second.map { $0.frame.width > $0.rect.width + 0.5 } == true && w.inFront(n, of: edit) == false,
               "\(String(describing: w.bounds(window: n))) \(String(describing: second)) \(w.raised)")
         let calls1 = w.activeCalls.count
         _ = hostRun { await e.focus(notes.id, fronted: false) }
@@ -356,7 +356,7 @@ func multiHostTests() {
         _ = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
         let third = told.last?.first { $0.window == n }
         check("cut pane: at the page's end again: its window's start at its pane's (past the display's edge), under no pane",
-              w.bounds(window: n) == start && third?.cut == true && third?.tucked == false, "\(String(describing: w.bounds(window: n))) \(String(describing: third))")
+              w.bounds(window: n) == start && third.map { $0.frame.width > $0.rect.width + 0.5 } == true && third?.tucked == false, "\(String(describing: w.bounds(window: n))) \(String(describing: third))")
         // A new layout (a divider moved): the pane's new rect, away from the other panes.
         let narrower = CGRect(x: 914, y: 41, width: 590, height: 933)
         _ = layout(e, textEdit, CGRect(x: 276, y: 41, width: 630, height: 933), [HostExtra(target: notes, role: .pane, rect: narrower)])

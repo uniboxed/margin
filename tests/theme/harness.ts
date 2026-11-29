@@ -932,9 +932,6 @@ const withRuntime = Object.assign(T, {
   },
   // A split pane's window opening (Margin.app's `paneLoading`): its item (the pane's id) and name; null: none. What each
   // pane draws then: whether it's loading, its loader's box, words and spinner.
-  // A split's cut panes as Margin.app says them (`paneCut`: docs/PEEK-SPLIT.md §4b), and the one the pointer is over
-  // (`paneHover`: its window, null: none): it opens to fit its app (docs/FLEX-SPLIT.md step 1).
-  rtPaneCuts(cuts: Record<string, any>) { Object.assign(rt.host, { paneCuts: cuts }); rt.host.setState(rt.mock.state); },
   // What takes the pointer over the page's place, as Margin.app is told it (host-app.ts hitRects over m-page's box).
   rtPageHits() {
     const root = rt.target.querySelector('m-page')?.closest('[m-theme-root], .m-root') ?? rt.target.firstElementChild ?? rt.target;

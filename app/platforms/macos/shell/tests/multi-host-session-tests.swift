@@ -79,22 +79,14 @@ func multiHostSessionTests() {
           session.layout[1] == HostedLayout(main: aItem, mainRect: left, extras: [HostedLayout.Extra(item: editItem, role: .pane, rect: right)], focused: aItem) && session.shown[1] == aItem
           && session.open[editItem]?.host == HostTarget.app("com.apple.TextEdit").id, "\(String(describing: session.layout[1]))")
     check("multi-host session: …Margin's window told both hosted windows (its holes)", window.hosted == mainWindow && told.last?.map(\.window) == [mainWindow, editWindow], "\(told)")
-    check("multi-host session: …no pane cut: the page told none", (window.paneCutsSaid.last ?? "{}") == "{}", "\(window.paneCutsSaid)")
-    // TextEdit's window at least 700 wide in its 618 pane: shown cut, the page told its item and window (the page opens
-    // it to fit its app on hover, docs/FLEX-SPLIT.md). (The page's side only: the window's cut frame is the engine's,
-    // multi-host-tests' "cut pane" checks with tiles on.)
+    // (A pane narrower than its window's minimum: laid out as any; the page is told only the panes' minimums, its arrow
+    // its own, docs/FLEX-SPLIT.md step 1.)
     let editHost = HostTarget.app("com.apple.TextEdit").id
     engine.hosts[editHost]?.minSize = CGSize(width: 700, height: 300)
     run { await session.setLayout(window: 1, main: aItem, mainRect: left, extras: [HostedLayout.Extra(item: editItem, role: .pane, rect: right)]) }
-    check("multi-host session: a pane narrower than its window's minimum: shown cut, the page told its item and window",
-          window.paneCutsSaid.last == #"{"\#(editItem)":{"window":\#(editWindow)}}"#, "\(window.paneCutsSaid)")
-    check("multi-host session: the page told a cut pane, never one that isn't",
-          session.paneCutsJSON([HostShownWindow(window: editWindow, rect: right, role: .pane, z: 0, focused: false, frame: right, tucked: false, cut: true),
-                                HostShownWindow(window: mainWindow, rect: left, role: .main, z: 1, focused: true, frame: left, tucked: false, cut: false)])
-          == #"{"\#(editItem)":{"window":\#(editWindow)}}"#)
+    check("multi-host session: a pane narrower than its window's minimum: still shown in its layout", engine.visible.count == 2, "\(engine.visible)")
     engine.hosts[editHost]?.minSize = nil
     run { await session.setLayout(window: 1, main: aItem, mainRect: left, extras: [HostedLayout.Extra(item: editItem, role: .pane, rect: right)]) }
-    check("multi-host session: …its minimum gone: no longer cut, the page told none", window.paneCutsSaid.last == "{}", "\(window.paneCutsSaid)")
     let live = drawnState(session)
     let tabs = ((live["openTabs"] as? JSONObject)?["tabs"] as? JSONObject) ?? [:]
     func tab(_ item: String) -> JSONObject? { tabs[String(session.number(ofItem: item))] as? JSONObject }

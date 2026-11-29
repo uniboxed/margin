@@ -2389,7 +2389,7 @@ final class HostEngine {
             let under = tucked(h, at: window)
             let placed = core.layout(h.id)
             return HostShownWindow(window: h.window, rect: rect, role: placed?.role ?? h.role, z: placed?.z ?? 0, focused: h.id == shown,
-                                   frame: window, tucked: under, cut: live == nil && isCut(h))
+                                   frame: window, tucked: under)
         } : []
         guard now != hostedWindowsSaid else { return }
         hostedWindowsSaid = now

@@ -209,7 +209,6 @@ fn commit_nines_calls_cost() {
         pane_min: bytes("{}"),
         app_min: bytes("{}"),
         pane_loading: bytes("null"),
-        pane_cut: bytes("{}"),
         picture: MarginBytes { ptr: std::ptr::null(), len: 0 },
         hosted_frame: bytes("null"),
         hosted_frames: bytes("[]"),

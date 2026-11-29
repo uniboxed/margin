@@ -512,10 +512,6 @@ impl Ports for SwiftPorts {
         }
         self.ask(json!({ "port": "log", "warn": warn, "text": text }));
     }
-    fn swift(&self, call: &str, args: Value) -> Value {
-        // (The rare ones left, by JSON: none a show asks.)
-        self.ask(json!({ "port": "swift", "call": call, "args": args })).get("value").cloned().unwrap_or(Value::Null)
-    }
     fn settings(&self) -> Value {
         // (A UI request's, rare: JSON.)
         self.ask(json!({ "port": "settings" })).get("settings").cloned().unwrap_or(Value::Null)

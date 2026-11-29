@@ -590,7 +590,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // Every visible host's window while more than one is (HostEngine `hostedWindows`), back to front, each at its rect;
     // empty: one host, `hosted` alone, as before.
-    private(set) var visibleHosts: [HostShownWindow] = [] { didSet { sayCuts() } }
+    private(set) var visibleHosts: [HostShownWindow] = []
     // (Their bounds by the window server, read as they're told or moved: the core's, `readVisible`.)
     // The holes: each visible host's frame inside its rect, once it's in place (one host: `hole` alone). The core's.
     var holes: [CGRect] { core.holes }
@@ -608,28 +608,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if !followingPage { sayHostedFrames() }
         updateHole()
         if changed { keepFront() }
-    }
-
-    // A split's cut panes (docs/PEEK-SPLIT.md §4b; the page opens one to fit its app): pushed when it changes, and in
-    // each hello.
-    private(set) var paneCuts = "{}"
-    func setPaneCuts(_ json: String) {
-        guard json != paneCuts else { return }
-        paneCuts = json
-        Diagnostics.note("Margin's window \(id): cut panes \(json == "{}" ? "none" : json)")
-        cutWindows = Set((try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: [String: Any]])?.values.compactMap { $0["window"] as? Int } ?? [])
-        push(#"{"type":"paneCut","panes":"# + json + "}")
-        sayCuts()
-    }
-    // The cut panes' windows; the one the pointer is over is the core's (`PageCore`: said to the page as it enters and
-    // leaves one, nothing per move, nothing at all while none is cut), told the visible hosts as they change.
-    private var cutWindows: Set<Int> = []
-    private func sayCuts() {
-        let forgot = core.setCuts(cutting: !cutWindows.isEmpty, visibleHosts.map { ($0.window, $0.rect, cutWindows.contains($0.window)) })
-        if forgot { sayHover(nil) }
-    }
-    private func sayHover(_ over: Int?) {
-        push(#"{"type":"paneHover","window":\#(over.map(String.init) ?? "null")}"#)
     }
 
     // ---- a split's panes (docs/PEEK-SPLIT.md §4) ----
@@ -1077,7 +1055,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let out = core.moved(at, content: contentFrame, buttonsDown: buttonsDown, now: Diagnostics.now())
         setIgnoring(out.pass)
         hover(at, inside: out.inside, buttonsDown: buttonsDown)
-        if let over = out.hover { sayHover(over) }
         barAtEdge(at, buttonsDown: buttonsDown)
         switch out.push {
         case .at(let x, let y): push(#"{"type":"pointer","x":\#(x),"y":\#(y)}"#)
@@ -1793,7 +1770,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
         return core.hello(windowId: id, pageMinimum: pageMinimum, texts: [
             owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, minimumsJSON(appMinimums), paneLoadingJSON,
-            paneCuts, elsewherePicture, hostedFrameSent, frames, theme,
+            elsewherePicture, hostedFrameSent, frames, theme,
         ])
     }
 

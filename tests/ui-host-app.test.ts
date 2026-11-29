@@ -233,24 +233,14 @@ test("the app host in Margin's own window: a split pane's loader (`paneLoading`)
   over.receive({ type: 'paneLoading', pane: { item: 't-a', label: 'Notes' } });
   assert.equal(over.paneLoading, null, 'over a browser: none');
 });
-test("the app host in Margin's own window: a split's cut panes (`paneCut`): each one's window, checked; the one the pointer is over (`paneHover`); no slide any more", () => {
+test("the app host in Margin's own window: no word of cut panes or the pointer over one (the arrow opens a pane: docs/FLEX-SPLIT.md step 1); no slide", () => {
   const b = bridge();
-  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
-  host.receive({ type: 'paneCut', panes: { 't-notes1': { window: 20, right: 'slide', left: 'reveal', revealed: true }, '<b>': { window: 3, left: 'slide' } } });
-  assert.deepEqual(host.paneCuts, { 't-notes1': { window: 20 } }, 'its window only, no other word kept; an item id that isn\'t one: none');
-  // The arrows' slide is gone (a cut pane opens to fit its app instead: docs/FLEX-SPLIT.md step 1).
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post }) as any;
+  host.receive({ type: 'paneCut', panes: { 't-notes1': { window: 20 } } });
+  host.receive({ type: 'paneHover', window: 20 });
+  assert.equal(host.paneCuts, undefined);
+  assert.equal(host.paneHover, undefined);
   assert.equal(host.perform('split.slide', { item: 't-notes1', side: 'right' }), false);
-  assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]), []);
-  host.receive({ type: 'paneHover', window: 20 });
-  assert.equal(host.paneHover, 20);
-  host.receive({ type: 'paneHover', window: 21 });
-  assert.equal(host.paneHover, null, 'a window that isn\'t a cut pane\'s: none');
-  host.receive({ type: 'paneHover', window: 20 });
-  host.receive({ type: 'paneCut', panes: {} });
-  assert.deepEqual([host.paneCuts, host.paneHover], [{}, null], 'none cut: none hovered');
-  const over = createAppHost({ hello: hello(), post: b.post });
-  over.receive({ type: 'paneCut', panes: { 't-a': { window: 2, right: 'slide' } } });
-  assert.deepEqual(over.paneCuts, {}, 'over a browser: none');
 });
 
 test("the app host in Margin's own window: every app's known minimum (`appMin`, `web` for Safari's pages), checked; in its hello; none over a browser", () => {

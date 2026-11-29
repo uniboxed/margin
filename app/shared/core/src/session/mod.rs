@@ -158,9 +158,6 @@ pub trait Ports {
     fn safari_run(&self) -> Option<restart::SafariRun>;
     /// A line for the app's log (Diagnostics), said at once.
     fn log(&self, warn: bool, text: &str);
-    /// The one Swift step left that the core calls by name, synchronously: `paneCuts` `{ window }` (a split's cut panes
-    /// said again, from the engine's visible windows: the Mac's list, kept Swift).
-    fn swift(&self, call: &str, args: Value) -> Value;
     /// The profile's settings as Margin's windows draw them (`DataSetWindowSource.drawnSettings`: each theme's own under
     /// `themes`, what was changed in the UI over them), null: none: a search's engine, the favorites' scope. Rare (a UI
     /// request's), JSON.
@@ -1345,11 +1342,6 @@ impl Core {
     pub(crate) async fn waker(&self, op: &str, args: Value) -> Value {
         let command = Command::Waker { op: op.to_string(), args: object(args) };
         self.exec.command(command).await
-    }
-
-    /// The Swift step called by name, synchronous (`Ports::swift`: `paneCuts`).
-    pub(crate) fn swift(&self, call: &str, args: Value) -> Value {
-        self.ports.swift(call, args)
     }
 
     /// A sleep (HostedSession `sleep`): a deadline the caller's timer ticks.
