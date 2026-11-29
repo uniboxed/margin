@@ -132,7 +132,7 @@ final class PageCore {
 
     // The page's hello (the core's: its fields, their order, its card's state and words): `texts` in
     // MarginHelloFacts' order (browser, mode, state, windows, themes, apps, marginPage, paneMin, appMin, paneLoading,
-    // paneCut, picture, hostedFrame, hostedFrames, theme; nil: none).
+    // picture, hostedFrame, hostedFrames, theme; nil: none).
     func hello(windowId: Int, pageMinimum: CGFloat?, texts: [String?]) -> String {
         var all: [UInt8] = [0]
         var spans: [(Int, Int)?] = []
@@ -148,8 +148,8 @@ final class PageCore {
             }
             var f = MarginHelloFacts(window_id: Int64(windowId), page_minimum: pageMinimum.map(Double.init) ?? .nan,
                                      browser: b(0), mode: b(1), state: b(2), windows: b(3), themes: b(4), apps: b(5), margin_page: b(6),
-                                     pane_min: b(7), app_min: b(8), pane_loading: b(9), pane_cut: b(10), picture: b(11),
-                                     hosted_frame: b(12), hosted_frames: b(13), theme: b(14))
+                                     pane_min: b(7), app_min: b(8), pane_loading: b(9), picture: b(10),
+                                     hosted_frame: b(11), hosted_frames: b(12), theme: b(13))
             var len = 0
             guard let p = margin_page_hello(page, &f, &len) else { return "null" }
             defer { margin_buffer_free(p, len) }
@@ -400,27 +400,19 @@ final class PageCore {
 
     func setWant(_ want: PointerWant) { margin_page_set_want(page, want.code, want.bits, Double(want.zone)) }
 
-    // The visible hosts' windows (back to front), each marked when it's a cut pane, and whether any is cut. True: the
-    // cut pane the pointer was over is forgotten, to be said.
-    func setCuts(cutting: Bool, _ list: [(window: Int, rect: CGRect, cut: Bool)]) -> Bool {
-        let cuts = list.map { MarginCut(window: Int64($0.window), rect: $0.rect.raw, cut: $0.cut) }
-        return cuts.withUnsafeBufferPointer { margin_page_set_cuts(page, cutting, $0.baseAddress, $0.count) }
-    }
-
     // What a pointer event decided: its way (`pass`: the panel lets it through), whether it's over the content, the
-    // cut pane it's over when that changed (`hover`: .some(nil) none now), the position its page is told.
+    // position its page is told.
     struct Moved {
         enum Push: Equatable { case at(Double, Double), left(Double, Double) }
         var pass: Bool
         var inside: Bool
-        var hover: Int??
         var push: Push?
     }
     func moved(_ at: CGPoint, content: CGRect, buttonsDown: Bool, now: TimeInterval) -> Moved {
         var out = MarginPointer()
         margin_page_pointer(page, at.margin, content.raw, buttonsDown, now, &out)
         let push: Moved.Push? = out.push == 1 ? .at(out.x, out.y) : out.push == 2 ? .left(out.x, out.y) : nil
-        return Moved(pass: out.pass, inside: out.inside, hover: out.hover_said ? .some(out.has_hover ? Int(out.hover) : nil) : nil, push: push)
+        return Moved(pass: out.pass, inside: out.inside, push: push)
     }
     func again(_ at: CGPoint, content: CGRect) -> Bool { margin_page_pointer_again(page, at.margin, content.raw) }
     func gets(_ at: CGPoint) -> Bool { margin_page_gets(page, at.margin) }

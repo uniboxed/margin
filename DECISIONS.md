@@ -12369,3 +12369,7 @@ Tirth saw four full-screen Spaces named "Fullscreen" in Mission Control. Read on
 - **At a launch (after the crash recovery):** every full-screen Space with no owner, never Margin's or a host's or the person's own, whose tiles hold no live window: its tiles destroyed, then the Space (`destroyDeadSpaces`). One with a live window in a tile is kept and said.
 - **The old check missed them:** `ownerlessFullScreenSpaces` counts only Spaces with no tiles. The new read (`unownedFullScreenSpaces`) has the tiled ones too; a window's owner is read from the window list (`windowOwner`).
 - **Tests (failing first):** a stray placeholder tile in Margin's Space at quit; at launch a dead Space destroyed, one with a live window and the person's own kept.
+
+## The cut-pane and hover messages removed (`refactor/remove-pane-cut-hover`, 2026-11-28)
+
+Tirth's OK: nothing read them once the arrow replaced hover-to-open. Gone: the page's `paneCuts`/`paneHover` (host-app.ts) and the hello's `paneCut`; Margin.app's `setPaneCuts`, `sayCuts`, `sayHover`, `paneCutsJSON` and `HostShownWindow.cut`; the core pointer's `set_cuts`/`hover_cut` and `Pointer::hover`, margin-ffi's `MarginCut`, `margin_page_set_cuts` and `MarginPointer`'s hover fields; and the session's `swift` port, whose only call was `paneCuts`. The engine's own cut panes (`is_cut`, `lying_under`, the tucked order) are untouched.

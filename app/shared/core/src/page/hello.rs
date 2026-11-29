@@ -27,12 +27,10 @@ pub struct HelloFacts<'a> {
     /// Its own page shown (a string; None: null), its page's minimum width (None: null).
     pub margin_page: Option<&'a str>,
     pub page_minimum: Option<f64>,
-    /// Said only when there are some (`{}`, `null`: none): the panes' and the apps' minimums, a pane's loader, the cut
-    /// panes.
+    /// Said only when there are some (`{}`, `null`: none): the panes' and the apps' minimums, a pane's loader.
     pub pane_min: &'a str,
     pub app_min: &'a str,
     pub pane_loading: &'a str,
-    pub pane_cut: &'a str,
     /// Its card's picture while it shows an item elsewhere (a string).
     pub picture: Option<&'a str>,
     pub hosted_frame: &'a str,
@@ -103,12 +101,9 @@ impl Page {
             }
             _ => o.push_str("null"),
         }
-        for (key, v, none) in [
-            ("paneMin", f.pane_min, "{}"),
-            ("appMin", f.app_min, "{}"),
-            ("paneLoading", f.pane_loading, "null"),
-            ("paneCut", f.pane_cut, "{}"),
-        ] {
+        for (key, v, none) in
+            [("paneMin", f.pane_min, "{}"), ("appMin", f.app_min, "{}"), ("paneLoading", f.pane_loading, "null")]
+        {
             if !v.is_empty() && v != none {
                 let _ = write!(o, ",\"{key}\":{v}");
             }
@@ -173,7 +168,6 @@ mod tests {
             pane_min: "{}",
             app_min: "{\"web\":[1,2]}",
             pane_loading: "null",
-            pane_cut: "{}",
             picture: Some("data:image/png;base64,AA"),
             hosted_frame: "null",
             hosted_frames: "[]",

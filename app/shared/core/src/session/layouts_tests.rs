@@ -195,16 +195,7 @@ fn prepare_parks_the_other_windows_item_and_waits_for_full_screen_and_the_page_a
     let seen = pump(&s, &world, out, &mut usual);
     assert_eq!(kinds(&seen), ["engine parkShown", "engine open"]);
     let a = acts(&world);
-    let order: Vec<String> = a
-        .iter()
-        .map(|v| {
-            if v[0] == json!("swift") {
-                v[1].as_str().unwrap_or("").to_string()
-            } else {
-                v[0].as_str().unwrap_or("").to_string()
-            }
-        })
-        .collect();
+    let order: Vec<String> = a.iter().map(|v| v[0].as_str().unwrap_or("").to_string()).collect();
     let at = |n: &str| order.iter().position(|o| o == n).unwrap_or(usize::MAX);
     assert!(at("setHosted") < at("setElsewhere") && at("toFullScreen") < at("setAppMinimums"), "{order:?}");
     assert_eq!(named(&a, "setHosting"), [json!(["setHosting", 2, false]), json!(["setHosting", 1, true])]);

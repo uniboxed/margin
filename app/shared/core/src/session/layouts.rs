@@ -608,9 +608,6 @@ impl Core {
         }
         self.ports.changed();
         self.note(format!("layout: {} item(s) shown in Margin's window {w}, {focus} focused", shown_items.len()));
-        if self.hosting() == Some(w) {
-            self.swift("paneCuts", json!({ "window": w }));
-        }
     }
 
     fn is_card_item(&self, item: &str) -> bool {
