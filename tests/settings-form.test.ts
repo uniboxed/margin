@@ -242,25 +242,12 @@ test('Settings: Margin.app\'s own keys (⌘L, ⌘D, ⌃1–9, ⌘1–9…) can b
   assert.deepEqual(['left', 'right', 'up', 'down'].map((d) => keyBindings({ appKeys: { paneMove: '' } })[`move-pane-${d}`]), Array(4).fill([]), 'off: none');
 });
 
-test('Settings › Apps: a split\'s pane opens to fit its app on hover (the default) or on a click; only where panes are laid out', () => {
+test('Settings: no setting for how a split\'s pane opens to fit its app (its arrow only, docs/FLEX-SPLIT.md step 1)', () => {
   const state = { ...smallState(), settings: { ...smallState().settings, theme: 'arcadia' } };
-  const vm = (settings: Record<string, unknown>, features: Record<string, unknown>) => buildViewModel({ state: { ...state, settings: { ...state.settings, ...settings } }, ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'apps' }, platform: { browser: 'safari', os: 'mac', features } });
-  const app = vm({}, { ...SAFARI, appDock: true, splitPanes: true });
-  const f = app.settingsForm!.fields.find((x) => x.id === 'splitExpand')!;
-  assert.equal(f.kind, 'choice');
-  assert.match(f.label, /split view/i);
-  assert.equal(f.value, 'hover', 'hover by default');
-  assert.deepEqual(f.options.map((o) => [o.id, o.selected]), [['hover', true], ['click', false]]);
-  assert.equal(vm({ splitExpand: 'click' }, { ...SAFARI, appDock: true, splitPanes: true }).settingsForm!.fields.find((x) => x.id === 'splitExpand')!.value, 'click');
-  assert.equal(vm({ splitExpand: 'other' }, { ...SAFARI, appDock: true, splitPanes: true }).settingsForm!.fields.find((x) => x.id === 'splitExpand')!.value, 'hover', 'anything else: hover');
-  assert.deepEqual((saveField(f, 'click', {}) as { payload: { patch: unknown } }).payload.patch, { splitExpand: 'click' });
-  assert.equal(saveField(f, 'sideways', {}), null);
-  assert.equal(categoryOf('splitExpand'), 'apps');
-  // Panes laid out without the Dock setting (Margin.app elsewhere than the Mac): the Apps category still, with it alone.
-  const elsewhere = vm({}, { ...SAFARI, splitPanes: true });
-  assert.ok(elsewhere.settingsTab!.categories.some((c) => c.id === 'apps'));
-  assert.deepEqual(elsewhere.settingsForm!.fields.map((x) => x.id), ['splitExpand']);
-  // A browser's Settings: never.
+  const vm = (features: Record<string, unknown>) => buildViewModel({ state, ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'apps' }, platform: { browser: 'safari', os: 'mac', features } });
+  assert.ok(!vm({ ...SAFARI, appDock: true, splitPanes: true }).settingsForm!.fields.some((x) => x.id === 'splitExpand'));
+  // Panes laid out without the Dock setting (Margin.app elsewhere than the Mac): no Apps category, nothing in it.
+  assert.ok(!vm({ ...SAFARI, splitPanes: true }).settingsTab!.categories.some((c) => c.id === 'apps'));
   assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'splitExpand'));
 });
 

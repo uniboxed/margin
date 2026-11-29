@@ -3,8 +3,8 @@
 // a pane beside a column of two (`<m-split-group m-split="column">` in `<m-page m-split="row">`), each laid out by its
 // node's ratios, the dividers each its node's way (`m-axis`, the cursor), every pane reported with its box, each
 // pane's corner masks where it meets another (the page card's own corners left alone); the column's divider dragged
-// saves that node's ratios (`path`); a pane in the column opened to fit its app along the column, the one beside it
-// folded. `npm run test:theme`.
+// saves that node's ratios (`path`); a pane in the column opened to fit its app along the column by its arrow, the
+// one beside it just shorter. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
@@ -88,17 +88,29 @@ for (const [name, engine] of ENGINES) {
         });
         assert.ok(near((await ev(() => T.rtSplitTree())).panes[0].width, pa.width, 1), 'the pane beside the column as it was');
 
-        // b opened to fit its app along the column (taller than its half), c folded beside it; a as it was.
-        await ev(({ b, c }) => T.rtPaneMin({ [b]: [300, 600], [c]: [300, 300] }), { b, c });
-        await ev(({ b }) => T.rtPaneCuts({ [b]: { window: 20 } }), { b });
-        await ev(() => T.rtPaneHover(20));
-        await eventually(async () => {
-          const f = await ev(() => T.rtPaneFolds());
-          const fb = f.find((x) => x.id === b)!, fc = f.find((x) => x.id === c)!;
-          assert.ok(near(fb.height, 600, 3), `b opened to its app's 600: ${JSON.stringify(fb)}`);
-          assert.ok(fc.folded && fc.card?.shown, `c folded: ${JSON.stringify(fc)}`);
-          assert.ok(!f.find((x) => x.id === a)!.folded);
+        // b, taller than its half, has its arrow on its top edge (not at the page's bottom: cut before it); pressed, it
+        // opens to fit its app along the column, c just shorter (nothing folded); a as it was.
+        const before = await ev(() => T.rtPaneArrows());
+        const hb = before.find((x) => x.id === b)!.height, hc = before.find((x) => x.id === c)!.height;
+        const need = Math.round(hb + 40);
+        await ev(({ b, c, need }) => T.rtPaneMin({ [b]: [300, need], [c]: [300, 200] }), { b, c, need });
+        const arrow = await eventually(async () => {
+          const f = await ev(() => T.rtPaneArrows());
+          const ab = f.find((x) => x.id === b)!.arrow;
+          assert.ok(ab && ab.edge === 'top' && !ab.opened && f.filter((x) => x.arrow).length === 1, `b's arrow on its top edge only: ${JSON.stringify(f)}`);
+          return ab;
         });
+        await page.mouse.move(arrow.x, arrow.y);
+        await page.mouse.down();
+        await page.mouse.up();
+        await eventually(async () => {
+          await frames();
+          const f = await ev(() => T.rtPaneArrows());
+          const fb = f.find((x) => x.id === b)!, fc = f.find((x) => x.id === c)!;
+          assert.ok(near(fb.height, need, 3), `b opened to its app's ${need}: ${JSON.stringify(fb)}`);
+          assert.ok(near(fb.height + fc.height, hb + hc, 3) && fb.arrow?.opened, `c just shorter, b's arrow pointing back: ${JSON.stringify([fb, fc])}`);
+        });
+        assert.equal(await page.evaluate(() => document.querySelectorAll('m-pane[m-folded], m-pane-card').length), 0);
         assert.ok(near((await ev(() => T.rtSplitTree())).panes[0].width, pa.width, 1), 'a not moved: b fits its width');
         assert.deepEqual(errors, []);
       } finally {

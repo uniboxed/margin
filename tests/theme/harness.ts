@@ -928,21 +928,20 @@ const withRuntime = Object.assign(T, {
     const p = rt.target.querySelector('m-page')!.getBoundingClientRect();
     return hitRects(root as Element, { left: p.left, top: p.top, right: p.right, bottom: p.bottom }).rects;
   },
-  rtPaneHover(window: number | null) { Object.assign(rt.host, { paneHover: window }); rt.host.setState(rt.mock.state); },
-  // Each pane: its box, whether it's folded (docs/FLEX-SPLIT.md step 1), and its card: shown, taking the pointer, inside
-  // its box, its icon (an image's source, else the letter), its name, label and colours.
-  rtPaneFolds() {
+  // Each pane: its box and its arrow (docs/FLEX-SPLIT.md step 1): on which edge, pointing back or not, shown, taking the
+  // pointer, inside its box, its middle, its label and colours.
+  rtPaneArrows() {
     return [...rt.target.querySelectorAll('m-page m-pane')].map((p) => {
       const pb = p.getBoundingClientRect();
-      const c = p.querySelector(':scope > m-pane-card');
-      const card = c ? (() => {
-        const st = getComputedStyle(c), b = c.getBoundingClientRect();
-        const icon = c.querySelector('m-pane-icon');
-        return { shown: st.visibility === 'visible' && b.width > 0, pointer: st.pointerEvents, inside: b.left >= pb.left - 0.5 && b.right <= pb.right + 0.5 && b.top >= pb.top - 0.5 && b.bottom <= pb.bottom + 0.5,
-          x: b.left + b.width / 2, y: b.top + b.height / 2, img: icon?.querySelector('img')?.getAttribute('src') ?? null, letter: icon?.hasAttribute('m-letter') ? icon.textContent : null,
-          name: c.querySelector('m-pane-name')?.textContent ?? null, label: c.getAttribute('aria-label'), color: st.color, background: st.backgroundColor };
+      const a = p.querySelector(':scope > m-pane-open');
+      const arrow = a ? (() => {
+        const st = getComputedStyle(a), b = a.getBoundingClientRect();
+        return { edge: a.getAttribute('m-edge'), opened: a.hasAttribute('m-opened'), shown: st.visibility === 'visible' && b.width > 0 && Number(st.opacity) > 0.5, pointer: st.pointerEvents,
+          inside: b.left >= pb.left - 0.5 && b.right <= pb.right + 0.5 && b.top >= pb.top - 0.5 && b.bottom <= pb.bottom + 0.5,
+          x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left - pb.left, right: pb.right - b.right, top: b.top - pb.top, bottom: pb.bottom - b.bottom,
+          label: a.getAttribute('aria-label'), color: st.color, background: st.backgroundColor };
       })() : null;
-      return { id: p.getAttribute('m-pane-id'), folded: p.hasAttribute('m-folded'), left: pb.left, top: pb.top, width: pb.width, height: pb.height, card };
+      return { id: p.getAttribute('m-pane-id'), left: pb.left, top: pb.top, width: pb.width, height: pb.height, arrow };
     });
   },
   rtPaneLoading(pane: { item: string, name: string } | null) { Object.assign(rt.host, { paneLoading: pane ? { ...pane, bundleId: null } : null }); rt.host.setState(rt.mock.state); },

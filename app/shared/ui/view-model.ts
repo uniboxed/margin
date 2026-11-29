@@ -865,9 +865,9 @@ function fresh(input: ViewModelInput): ViewModel {
   // Settings as its own page: its categories, the one shown.
   let settingsTab: ViewModel['settingsTab'] = null;
   // (Themes, the theme store, only where Margin.app offers it: `features.themeStore`; Apps only in Margin.app's window:
-  // `features.appDock` on the Mac, `features.splitPanes` wherever it lays out a split's panes.)
+  // `features.appDock` on the Mac.)
   const fx = input.platform?.features;
-  const offered = SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!fx?.themeStore) && (c.id !== 'apps' || !!fx?.appDock || !!fx?.splitPanes));
+  const offered = SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!fx?.themeStore) && (c.id !== 'apps' || !!fx?.appDock));
   const named = categoryNamed(ui.settingsCategory);
   const category = offered.some((c) => c.id === named) ? named : offered[0].id;
   if (launcher && ui.settingsPage) {

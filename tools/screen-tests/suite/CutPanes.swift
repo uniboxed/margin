@@ -1,8 +1,9 @@
 // A cut pane (docs/PEEK-SPLIT.md §4b; Margin's HostEngine `isCut`): a split of two Chameleon copies, the one
 // at the page area's end with a minimum wider than its pane. Its window at that minimum from its pane's start, the rest
 // past the display's edge (macOS keeps a full-screen tile there), held (never taken out of its tile); the pointer
-// resting on it opens it to fit its app, the other pane folded and blurred (docs/FLEX-SPLIT.md step 1); the sidebar puts
-// the split back; the pointer resting on a folded card opens that one; Margin's idle cost with a cut pane up.
+// resting on it opens nothing; a real click on its arrow (Margin's, on the edge it's cut at) opens it to fit its app, the
+// other pane just narrower (docs/FLEX-SPLIT.md step 1), held; a click on it again puts the split back; the same for the
+// other pane by its arrow on its left edge; Margin's idle cost with a cut pane up.
 import AppKit
 
 extension Runner {
@@ -69,90 +70,74 @@ extension Runner {
          "its pane \(rect(pane)), its window #\(w.n) \(rect(w.r)) (past the display's \(Int(screen.maxX)) by \(Int(w.r.maxX - screen.maxX))), on screen \(w.on), Spaces \(w.spaces) (Margin's \(marginSpace)); over Chameleon \(other)'s pane \(overOther); \(reads) reads, changes \(moved.isEmpty ? "none" : moved.joined(separator: "; ")); told cut \(told.map { "\($0)" } ?? "not said"); Margin: \(ejected.map { String($0.suffix(140)) })")
   }
 
-  // The pointer resting on copy `n`'s cut pane (its hole: the copy's): after the page's pause it opens to its app's
-  // minimum (`minWidth`), its window at its pane (no longer cut); copy `other`'s pane folded, its window at its own
-  // minimum, blurred behind its card (Margin's `folded panes blurred`); both in Margin's Space (docs/FLEX-SPLIT.md step 1).
-  func paneOpens(_ n: Int, other: Int, minWidth: CGFloat) {
-    let title = "split opens: the pointer resting on Chameleon \(n)'s cut pane opens it to its app's minimum (\(Int(minWidth))), Chameleon \(other)'s folded and blurred"
+  // Where copy `n`'s pane's arrow is (Margin's `<m-pane-open>`, render.ts: 22 wide, 6 in from the edge, in the middle
+  // along it): on its right edge at the page area's end, else on its left (`layout::cut`'s rule).
+  func arrowPoint(_ n: Int, right: Bool) -> CGPoint? {
+    guard let pane = paneRect(n) else { return nil }
+    return CGPoint(x: right ? pane.maxX - 17 : pane.minX + 17, y: pane.midY)
+  }
+
+  // The pointer resting in copy `n`'s cut pane (its hole: the copy's) for 2 s, from Margin's sidebar as a hand comes:
+  // nothing opens by itself (docs/FLEX-SPLIT.md step 1, Tirth 2026-11-28).
+  func paneRests(_ n: Int) {
+    let title = "split rests: the pointer resting in Chameleon \(n)'s cut pane opens nothing by itself"
     guard canPost else { return skip(title, "this suite can't post events (give the terminal Accessibility to run them)") }
-    gate("a pane opening to fit its app")
-    guard let item = paneItems[n], let pid = copyApp(n)?.processIdentifier, let opid = copyApp(other)?.processIdentifier, let pane = paneRect(n) else { return step(title, false, "the panes aren't known (\(layoutLine().map { String($0.suffix(220)) } ?? "no layout"))") }
-    // (From Margin's sidebar, as a hand comes: the page last sees the pointer there before it goes into the pane's hole.)
-    let side = CGPoint(x: 100, y: pane.midY + 120)
-    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: side, mouseButton: .left) }
+    gate("the pointer resting in a cut pane")
+    guard let pane = paneRect(n) else { return step(title, false, "the panes aren't known") }
+    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: 100, y: pane.midY + 120), mouseButton: .left) }
     spin(0.3)
     let mark = LogMark()
-    let into = CGPoint(x: pane.midX, y: pane.midY + 120)
-    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: into, mouseButton: .left) }
+    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: pane.midX, y: pane.midY + 120), mouseButton: .left) }
+    let opened = spin(2) { mark.since("opened to fit its app").last != nil }
+    let same = paneRect(n).map { abs($0.width - pane.width) <= 1 } ?? false
+    step(title, !opened && same, "its pane \(rect(pane)) → \(paneRect(n).map(rect) ?? "?"); opened said: \(opened)")
+  }
+
+  // A real click on copy `n`'s arrow (`right`: its right edge): it opens to its app's minimum (`minWidth`), its window at
+  // its pane (no longer cut); copy `other`'s pane just narrower (none folded), its window at its own minimum; both in
+  // Margin's Space; held 2.5 s (the pointer left on the arrow).
+  func arrowOpens(_ n: Int, other: Int, minWidth: CGFloat, right: Bool) {
+    let title = "split opens: a click on Chameleon \(n)'s arrow (its \(right ? "right" : "left") edge) opens it to its app's minimum (\(Int(minWidth))), Chameleon \(other)'s just narrower, held"
+    guard canPost else { return skip(title, "this suite can't post events (give the terminal Accessibility to run them)") }
+    gate("a pane's arrow pressed")
+    guard let item = paneItems[n], let pid = copyApp(n)?.processIdentifier, let opid = copyApp(other)?.processIdentifier, let pane = paneRect(n), let at = arrowPoint(n, right: right) else { return step(title, false, "the panes aren't known (\(layoutLine().map { String($0.suffix(220)) } ?? "no layout"))") }
+    let mark = LogMark()
+    click(at)
     var opened: String?
     spin(4) { opened = mark.since("split: \(item) opened to fit its app").last; return opened != nil }
     var now = paneRect(n)
     spin(3) { now = paneRect(n); return now.map { $0.width >= minWidth - 2 } ?? false }
     spin(0.6)
     now = paneRect(n)
-    let folded = paneRect(other)
+    let narrower = paneRect(other)
     let w = placedWindow(pid, minWidth: 300, minHeight: 300), ow = placedWindow(opid, minWidth: 300, minHeight: 300)
-    let blurred = mark.since("folded panes blurred").last
-    // (A picture of the page area as it is, to see the folded card over the blurred window: in the logs.)
-    let shot = "\(buildDir)/logs/split-open-\(n)-\(Int(Date().timeIntervalSince1970)).png"
-    if let f = folded, let p = now { let r = f.union(p); sh("/usr/sbin/screencapture", ["-x", "-R", "\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))", shot]) }
+    let shot = "\(buildDir)/logs/split-arrow-\(n)-\(Int(Date().timeIntervalSince1970)).png"
+    if let f = narrower, let p = now { let r = f.union(p); sh("/usr/sbin/screencapture", ["-x", "-R", "\(Int(r.minX)),\(Int(r.minY)),\(Int(r.width)),\(Int(r.height))", shot]) }
     let fits = now.map { abs($0.width - minWidth) <= 2 } ?? false
     let atPane = now.flatMap { p in w.map { abs($0.r.minX - p.minX) <= 1 && abs($0.r.width - p.width) <= 1 } } ?? false
-    let foldedOK = folded.map { $0.width < 700 - 1 && $0.width >= 63 } ?? false
+    let otherOK = narrower.map { $0.width >= 219 && $0.width < pane.width + 1 } ?? false
     let otherMin = ow.map { $0.r.width >= 699 } ?? false
     let spaces = (w?.spaces ?? []) == [marginSpace] && (ow?.spaces ?? []) == [marginSpace]
-    // (Held open while the pointer rests in it: never folded back on its own (the real screen, 2026-11-28 17:33: it
-    // folded back 0.46 s after each opening, again and again).)
+    let folded = mark.since("folded panes blurred").last
     let back = spin(2.5) { mark.since("split: back at its sizes").last != nil }
     let still = paneRect(n).map { abs($0.width - minWidth) <= 2 } ?? false
-    step(title, opened != nil && fits && atPane && foldedOK && otherMin && blurred != nil && spaces && !back && still,
-         "held open 2.5 s: \(!back && still) (\(paneRect(n).map(rect) ?? "?")); Margin's page: \(opened.map { String($0.suffix(120)) } ?? "no opening said"); its pane \(rect(pane)) → \(now.map(rect) ?? "?"), its window \(w.map { rect($0.r) } ?? "?") (at its pane \(atPane)); Chameleon \(other)'s pane \(folded.map(rect) ?? "?"), its window \(ow.map { rect($0.r) } ?? "?"); \(blurred.map { String($0.suffix(120)) } ?? "no blur said"); Spaces \(w?.spaces ?? []) / \(ow?.spaces ?? []) (Margin's \(marginSpace)); picture \(shot)")
+    step(title, opened != nil && fits && atPane && otherOK && otherMin && folded == nil && spaces && !back && still,
+         "held 2.5 s: \(!back && still) (\(paneRect(n).map(rect) ?? "?")); Margin's page: \(opened.map { String($0.suffix(120)) } ?? "no opening said"); its pane \(rect(pane)) → \(now.map(rect) ?? "?"), its window \(w.map { rect($0.r) } ?? "?") (at its pane \(atPane)); Chameleon \(other)'s pane \(narrower.map(rect) ?? "?"), its window \(ow.map { rect($0.r) } ?? "?"); folded said \(folded != nil); Spaces \(w?.spaces ?? []) / \(ow?.spaces ?? []) (Margin's \(marginSpace)); picture \(shot)")
   }
 
-  // The pointer moved onto Margin's sidebar (left of the page area): after the page's pause the split goes back to its
-  // own sizes, no pane folded.
-  func paneBack(_ n: Int, other: Int) {
-    let title = "split back: the pointer on Margin's sidebar puts the split back at its sizes (Chameleon \(n)'s and \(other)'s panes even), no pane folded"
+  // A real click on copy `n`'s arrow again (opened: pointing back, on the same edge): the split back at its sizes.
+  func arrowBack(_ n: Int, other: Int, right: Bool) {
+    let title = "split back: a click on Chameleon \(n)'s arrow again puts the split back at its sizes (Chameleon \(n)'s and \(other)'s panes even)"
     guard canPost else { return skip(title, "this suite can't post events (give the terminal Accessibility to run them)") }
     gate("the split back at its sizes")
-    guard let a = paneRect(n), let b = paneRect(other) else { return step(title, false, "the panes aren't known") }
+    guard let at = arrowPoint(n, right: right) else { return step(title, false, "the panes aren't known") }
     let mark = LogMark()
-    let on = CGPoint(x: min(a.minX, b.minX) - 110, y: (a.midY + b.midY) / 2)
-    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: on, mouseButton: .left) }
-    spin(0.1)
-    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: on.x + 4, y: on.y + 4), mouseButton: .left) }
+    click(at)
     var back: String?
     spin(4) { back = mark.since("split: back at its sizes").last; return back != nil }
     var pa = paneRect(n), pb = paneRect(other)
     spin(3) { pa = paneRect(n); pb = paneRect(other); return pa.flatMap { x in pb.map { abs(x.width - $0.width) <= 4 } } ?? false }
     let even = pa.flatMap { x in pb.map { abs(x.width - $0.width) <= 4 } } ?? false
-    let unfolded = mark.since("no pane folded").last
-    step(title, back != nil && even && unfolded != nil,
-         "Margin's page: \(back.map { String($0.suffix(120)) } ?? "nothing said"); the panes \(pa.map(rect) ?? "?") and \(pb.map(rect) ?? "?"); \(unfolded.map { String($0.suffix(80)) } ?? "no unfold said")")
-  }
-
-  // The pointer resting on copy `n`'s folded card (Margin's own: no hole there): that pane opens to its app's minimum,
-  // copy `other`'s folds and is blurred.
-  func foldedCardOpens(_ n: Int, other: Int, minWidth: CGFloat) {
-    let title = "split opens: the pointer resting on Chameleon \(n)'s folded card opens that pane to its app's minimum (\(Int(minWidth))), Chameleon \(other)'s folded and blurred"
-    guard canPost else { return skip(title, "this suite can't post events (give the terminal Accessibility to run them)") }
-    gate("a folded card")
-    guard let item = paneItems[n], let card = paneRect(n) else { return step(title, false, "the panes aren't known") }
-    guard card.width < minWidth - 1 else { return step(title, false, "Chameleon \(n)'s pane \(rect(card)) isn't folded") }
-    let at = CGPoint(x: card.midX, y: card.midY)
-    let mark = LogMark()
-    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: at, mouseButton: .left) }
-    spin(0.1)
-    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: at.x + 2, y: at.y + 6), mouseButton: .left) }
-    var opened: String?
-    spin(4) { opened = mark.since("split: \(item) opened to fit its app").last; return opened != nil }
-    var now = paneRect(n)
-    spin(3) { now = paneRect(n); return now.map { $0.width >= minWidth - 2 } ?? false }
-    spin(0.6)
-    now = paneRect(n)
-    let folded = paneRect(other)
-    let blurred = mark.since("folded panes blurred").last
-    step(title, opened != nil && (now.map { abs($0.width - minWidth) <= 2 } ?? false) && (folded.map { $0.width < 800 - 1 } ?? false) && blurred != nil,
-         "Margin's page: \(opened.map { String($0.suffix(120)) } ?? "no opening said"); its pane \(rect(card)) → \(now.map(rect) ?? "?"); Chameleon \(other)'s \(folded.map(rect) ?? "?"); \(blurred.map { String($0.suffix(120)) } ?? "no blur said")")
+    step(title, back != nil && even, "Margin's page: \(back.map { String($0.suffix(120)) } ?? "nothing said"); the panes \(pa.map(rect) ?? "?") and \(pb.map(rect) ?? "?")")
   }
 }

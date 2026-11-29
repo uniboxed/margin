@@ -59,18 +59,21 @@ m-pane-loader>m-pane-spinner{display:block;flex:none;width:20px;height:20px;box-
 m-pane-loader>m-pane-label{display:block;max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.72}
 @keyframes m-pane-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){m-pane-loader>m-pane-spinner{animation-duration:2.4s}}
-/* A folded pane's card (docs/FLEX-SPLIT.md step 1): over its app's window, which Margin.app blurs behind it. A theme
-   tints the blur (a translucent background, this one's) or covers it (an opaque one). It takes the pointer. */
-m-pane>m-pane-card{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;padding:12px 6px;overflow:hidden;border-radius:inherit;background:color-mix(in srgb,Canvas 22%,transparent);color:CanvasText;color-scheme:light dark;pointer-events:auto!important;cursor:pointer;font:500 12px/1.25 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;animation:m-pane-fold .18s ease-out both}
-m-pane>m-pane-card:hover,m-pane>m-pane-card[m-hover]{background:color-mix(in srgb,Canvas 34%,transparent)}
-m-pane-card>m-pane-icon{display:flex;flex:none;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;overflow:hidden;background:var(--m-letter-color,color-mix(in srgb,CanvasText 30%,transparent));color:#fff;font:600 15px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-shadow:0 1px 3px rgb(0 0 0/.25)}
-m-pane-card>m-pane-icon:not([m-letter]){background:none;box-shadow:none}
-m-pane-icon>img{display:block;width:100%;height:100%;object-fit:contain}
-m-pane-card>m-pane-name{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.86}
-m-page[m-split="row"]>m-pane>m-pane-card>m-pane-name{writing-mode:vertical-rl;max-width:none;max-height:calc(100% - 66px)}
-m-page[m-split="column"]>m-pane>m-pane-card{flex-direction:row}
-@keyframes m-pane-fold{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){m-pane>m-pane-card{animation:none}}
+/* A pane's arrow (docs/FLEX-SPLIT.md step 1): on the edge its app is cut at, pointing out; pressed, the pane opens to
+   fit its app, and its arrow points back. Over the app's window, Margin's to take the pointer. */
+m-pane>m-pane-open{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:44px;top:calc(50% - 22px);border-radius:11px;background:color-mix(in srgb,Canvas 86%,transparent);color:CanvasText;color-scheme:light dark;box-shadow:0 0 0 .5px color-mix(in srgb,CanvasText 22%,transparent),0 2px 8px rgb(0 0 0/.22);pointer-events:auto!important;cursor:pointer;opacity:.82;transition:opacity .12s ease-out,transform .12s ease-out}
+m-pane>m-pane-open[m-edge="left"]{left:6px}
+m-pane>m-pane-open[m-edge="right"]{right:6px}
+m-pane>m-pane-open:is([m-edge="top"],[m-edge="bottom"]){width:44px;height:22px;top:auto;left:calc(50% - 22px)}
+m-pane>m-pane-open[m-edge="top"]{top:6px}
+m-pane>m-pane-open[m-edge="bottom"]{bottom:6px}
+m-pane>m-pane-open:hover,m-pane>m-pane-open[m-hover]{opacity:1;transform:scale(1.06)}
+m-pane-open::before{content:"";display:block;width:7px;height:7px;box-sizing:border-box;border:solid currentColor;border-width:2px 2px 0 0;--m-turn:45deg;transform:rotate(var(--m-turn))}
+m-pane-open[m-edge="left"]::before{--m-turn:225deg}
+m-pane-open[m-edge="top"]::before{--m-turn:-45deg}
+m-pane-open[m-edge="bottom"]::before{--m-turn:135deg}
+m-pane-open[m-opened]::before{transform:rotate(calc(var(--m-turn) + 180deg))}
+@media (prefers-reduced-motion:reduce){m-pane>m-pane-open{transition:none}}
 m-drop-zone{position:fixed;z-index:2147483600;display:block;box-sizing:border-box;pointer-events:none!important;border-radius:10px;background:rgb(10 132 255/.16);box-shadow:inset 0 0 0 2px rgb(10 132 255/.75);transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out}
 @media (prefers-reduced-motion:reduce){m-drop-zone{transition:none}}
 m-divider>m-band-title{position:absolute;left:12px;right:calc(50% + 34px);top:50%;transform:translateY(-50%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;opacity:.72;pointer-events:none;-webkit-user-select:none;user-select:none}
@@ -1148,8 +1151,7 @@ export class View {
         panes: paneEls.map((p) => {
           const b = p.getBoundingClientRect();
           const rect = [round(b.left - c.left), round(b.top - c.top), round(b.width), round(b.height)];
-          // (Folded beside a pane opened to fit its app: Margin.app blurs its window there, docs/FLEX-SPLIT.md step 1.)
-          return p.hasAttribute('m-folded') ? { id: p.getAttribute('m-pane-id') ?? '', rect, folded: true as const } : { id: p.getAttribute('m-pane-id') ?? '', rect };
+          return { id: p.getAttribute('m-pane-id') ?? '', rect };
         }),
       } : {}),
     };

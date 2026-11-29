@@ -20,6 +20,13 @@ const EDGELESS = new Set(['material']);
 const script = harnessScript();
 const near = (a: number, b: number, e = 2) => Math.abs(a - b) <= e;
 
+async function eventually<R>(check: () => Promise<R>, ms = 3000): Promise<R> {
+  const end = Date.now() + ms;
+  for (;;) {
+    try { return await check(); } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 30)); }
+  }
+}
+
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
     test(`${id}: split view's panes and dividers in ${name}`, async () => {
@@ -148,125 +155,94 @@ for (const [name, engine] of ENGINES) {
         assert.equal(haptics, 0, 'a fast drag: no haptic');
         p = await ev(() => T.rtPanes());
 
-        // A cut pane opens to fit its app (docs/FLEX-SPLIT.md step 1): its window wider than its box. The pointer resting
-        // on it (Margin.app's `paneHover`) opens it after the pause to its app's minimum; the other folds into a card (its
-        // name and icon, readable, Margin's to take the pointer), the move through the drag's path (`split.resizing`),
-        // the folded pane reported. The pointer on the sidebar puts it back; resting on the folded card opens that one;
-        // pressing a folded card opens it at once and focuses it (`split.focus`). Click mode: no opening on hover.
+        // A pane narrower than its app (docs/FLEX-SPLIT.md step 1, never opened by itself): Margin's arrow on the edge it's
+        // cut at (the pane at the page's end: past it; any other: before it), pointing out, readable, Margin's to take the
+        // pointer. Nothing opens as the pointer rests or the time passes. Pressed: the pane opens to its app's minimum,
+        // the other just narrower (no card, nothing folded), through the drag's path (`split.resizing`), its pane focused,
+        // the ratios never saved; its arrow points back, and pressed, the split is back at its sizes. Never below a
+        // pane's floor.
         const cutId = String(tabs[1]), otherId = String(tabs[0]);
-        await ev((s) => T.rtSettings(s), { splitExpand: 'hover' });
         p = await ev(() => T.rtPanes());
         const room = p.panes[0].width + p.panes[1].width;
-        const need = Math.round(room - 120);
-        await ev((m) => T.rtPaneMin(m), { [cutId]: [need, 300], [otherId]: [Math.round(room / 2) + 60, 300] });
-        await ev((c) => T.rtPaneCuts(c), { [cutId]: { window: 20 } });
+        const need = Math.round(room - 300);
+        const fits = Math.round(room / 2) - 60;
+        await ev((m) => T.rtPaneMin(m), { [cutId]: [need, 300], [otherId]: [fits, 300] });
         const performedBefore = (await ev(() => T.rtPerformedFull())).length;
         await ev(() => T.rtSentClear());
-        await frames();
-        let folds = await ev(() => T.rtPaneFolds());
-        assert.ok(folds.every((f) => !f.folded && !f.card), `at rest: nothing folded, no card: ${JSON.stringify(folds)}`);
-        assert.ok((await ev(() => T.rtPerformedFull())).every(([n]) => n !== 'split.slide'), 'no arrows, no slides');
-        await ev(() => T.rtPaneHover(20));
-        await page.waitForTimeout(120);
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[1].width, folds[0].width, 3), `not yet: the pause first (${folds.map((f) => f.width)})`);
-        await page.waitForTimeout(600);
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[1].width, need, 2), `opened to its app's minimum: ${folds[1].width} of ${need}`);
-        assert.ok(near(folds[0].width, room - need, 2) && folds[0].folded && !folds[1].folded, `the other folded: ${JSON.stringify(folds)}`);
-        const fc = folds[0].card!;
-        assert.ok(fc.shown && fc.pointer === 'auto' && fc.inside, `its card shown in its box, taking the pointer: ${JSON.stringify(fc)}`);
-        assert.ok((fc.img ?? fc.letter ?? '').length > 0 && (fc.name ?? '').length > 0 && /^Open /.test(fc.label ?? ''), `its icon (or letter) and name: ${JSON.stringify(fc)}`);
-        assert.ok(fc.color !== fc.background, `readable: ${fc.color} on ${fc.background}`);
-        const moved = (await ev(() => T.rtPerformedFull())).slice(performedBefore).filter(([n]) => n === 'split.resizing').map(([, a]) => (a as { on: boolean }).on);
-        assert.deepEqual([moved[0], moved.at(-1)], [true, false], `the move through the drag's path: ${JSON.stringify(moved)}`);
-        let lay = (await ev(() => T.rtPanes())).layout!;
-        assert.deepEqual(lay.map((x: any) => [x.id, !!x.folded]), [[otherId, true], [cutId, false]], `the folded pane reported: ${JSON.stringify(lay)}`);
+        let arrows = await eventually(async () => {
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(a[1].arrow && !a[0].arrow, `an arrow on the cut pane only: ${JSON.stringify(a)}`);
+          return a;
+        });
+        const ar = arrows[1].arrow!;
+        assert.equal(ar.edge, 'right', 'the pane at the page\'s end: cut past it');
+        assert.ok(!ar.opened && ar.shown && ar.pointer === 'auto' && ar.inside && ar.right < 20, `shown on its edge, taking the pointer: ${JSON.stringify(ar)}`);
+        assert.match(ar.label ?? '', /^Open to fit /);
+        assert.ok(ar.color !== ar.background, `readable: ${ar.color} on ${ar.background}`);
         const inHits = (hits: number[][], a: { x: number, y: number }) => hits.some(([x, y, w, h]) => a.x >= x && a.x <= x + w && a.y >= y && a.y <= y + h);
-        assert.ok(inHits(await ev(() => T.rtPageHits()), fc), 'the folded card is Margin\'s to take the pointer (hitRects)');
-        // The pointer leaves the pane for the sidebar: back at its sizes after a pause.
-        await ev(() => T.rtPaneHover(null));
-        await page.mouse.move(40, 400);
-        await page.waitForTimeout(900);
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[0].width, folds[1].width, 3) && folds.every((f) => !f.folded && !f.card), `the pointer on the sidebar: back at its ratios: ${JSON.stringify(folds)}`);
-        assert.deepEqual((await ev(() => T.rtSent())).filter(([t]) => t === 'resizeSplit').length, 0, 'opening never saves the ratios');
-        // Steady while the pointer rests in it (the real screen, 2026-11-28 17:33: it opened and folded back every second):
-        // WebKit last saw the pointer on the sidebar, then the pointer went into the cut pane's hole (Margin.app's
-        // `paneHover`), which opened; open, it's no longer cut, so Margin.app says no cut pane is under the pointer. It
-        // stays open: nothing says the pointer is on Margin's UI. Its app saying a smaller minimum once it's wide
-        // (Reminders: 570 narrow, 350 at 570) keeps it open too. A real move on the sidebar puts it back.
-        await page.mouse.move(40, 420);
-        await frames();
-        await ev(() => T.rtPaneHover(20));
-        await page.waitForTimeout(800);
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[1].width, need, 2), `opened again: ${folds.map((f) => f.width)}`);
-        await ev(() => T.rtPaneCuts({}));
-        await ev(() => T.rtPaneHover(null));
-        await ev((m) => T.rtPaneMin(m), { [cutId]: [Math.round(room / 2) - 80, 300], [otherId]: [Math.round(room / 2) + 60, 300] });
-        await page.waitForTimeout(1100);
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[1].width, need, 2) && folds[0].folded, `still open, the pointer resting in it: ${folds.map((f) => f.width)}`);
-        await ev((m) => T.rtPaneMin(m), { [cutId]: [need, 300], [otherId]: [Math.round(room / 2) + 60, 300] });
-        await ev((c) => T.rtPaneCuts(c), { [cutId]: { window: 20 } });
-        await page.mouse.move(40, 440, { steps: 2 });
-        await page.waitForTimeout(900);
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[0].width, folds[1].width, 3) && folds.every((f) => !f.folded), `a real move on the sidebar: back: ${folds.map((f) => f.width)}`);
-        // Opened again; the pointer resting on the folded card opens that one (its app's minimum), the first folding.
-        await ev(() => T.rtPaneHover(20));
-        await page.waitForTimeout(800);
-        await ev(() => T.rtPaneHover(null));
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(folds[0].folded, 'opened again');
-        await page.mouse.move(folds[0].card!.x, folds[0].card!.y, { steps: 3 });
-        await page.waitForTimeout(900);
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[0].width, Math.round(room / 2) + 60, 2) && folds[1].folded, `resting on the folded card: it opens, the other folds: ${JSON.stringify(folds)}`);
-        // A press on the folded card: open at once, its pane focused.
-        await ev(() => T.rtSentClear());
-        const press = folds[1].card!;
-        await page.mouse.move(press.x, press.y);
-        await page.mouse.down();
-        await page.mouse.up();
-        await page.waitForTimeout(400);
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[1].width, need, 2) && folds[0].folded, `pressed: open at once: ${JSON.stringify(folds)}`);
-        const focused = (await ev(() => T.rtSent())).filter(([t]) => t === 'activateTab').map(([, a]) => a.tabId);
-        assert.deepEqual(focused, [tabs[1]], `and its pane focused (split.focus): ${JSON.stringify(focused)}`);
-        // A folded pane that fits at the split's own sizes (its app's minimum less than its share): resting on its card
-        // puts the split back to them.
-        await ev((m) => T.rtPaneMin(m), { [cutId]: [need, 300], [otherId]: [Math.round(room / 2) - 60, 300] });
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(folds[0].folded && !folds[1].folded, `still open, the other folded: ${JSON.stringify(folds)}`);
-        await page.mouse.move(folds[0].card!.x, folds[0].card!.y, { steps: 2 });
-        await page.waitForTimeout(900);
-        await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[0].width, folds[1].width, 3) && folds.every((f) => !f.folded), `resting on a folded pane that fits: the split back at its sizes: ${JSON.stringify(folds)}`);
-        // Click mode: resting doesn't open (a new split shown: at its ratios).
-        await ev((s) => T.rtSettings(s), { splitExpand: 'click' });
-        await ev((t) => T.rtSplit(t, { id: 'spv-click' }), tabs.slice(0, 2));
-        await ev(() => T.rtPaneHover(20));
+        assert.ok(inHits(await ev(() => T.rtPageHits()), ar), 'the arrow is Margin\'s to take the pointer (hitRects)');
+        // (Resting over the pane: nothing opens by itself.)
+        await page.mouse.move(arrows[1].left + arrows[1].width / 2, arrows[1].top + 120, { steps: 3 });
         await page.waitForTimeout(700);
         await frames();
-        folds = await ev(() => T.rtPaneFolds());
-        assert.ok(near(folds[0].width, folds[1].width, 3) && folds.every((f) => !f.folded), `click mode: the pointer's rest opens nothing: ${JSON.stringify(folds)}`);
-        await ev(() => T.rtPaneHover(null));
-        await ev((c) => T.rtPaneCuts(c), {});
-        await ev((m) => T.rtPaneMin(m), {});
-        await ev((s) => T.rtSettings(s), { splitExpand: 'hover' });
-        await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
+        arrows = await ev(() => T.rtPaneArrows());
+        assert.ok(near(arrows[0].width, arrows[1].width, 3), `nothing opens by itself: ${arrows.map((a) => a.width)}`);
+        // Pressed: opened to its app's minimum, the other just narrower.
+        await page.mouse.move(ar.x, ar.y);
+        await page.mouse.down();
+        await page.mouse.up();
+        arrows = await eventually(async () => {
+          await frames();
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(near(a[1].width, need, 2) && near(a[0].width, room - need, 2), `opened to its app's minimum, the other narrower: ${a.map((x) => x.width)} of ${need}`);
+          assert.ok(a[1].arrow?.opened && a[1].arrow.edge === 'right' && /^Back /.test(a[1].arrow.label ?? ''), `its arrow pointing back: ${JSON.stringify(a[1].arrow)}`);
+          return a;
+        });
+        assert.equal(await page.evaluate(() => document.querySelectorAll('m-pane-card, m-pane[m-folded]').length), 0, 'no card, nothing folded');
+        await eventually(async () => {
+          const moved = (await ev(() => T.rtPerformedFull())).slice(performedBefore).filter(([n]) => n === 'split.resizing').map(([, a]) => (a as { on: boolean }).on);
+          assert.deepEqual([moved[0], moved.at(-1)], [true, false], `the move through the drag's path: ${JSON.stringify(moved)}`);
+        });
+        const focused = (await ev(() => T.rtSent())).filter(([t]) => t === 'activateTab').map(([, a]) => a.tabId);
+        assert.ok(focused.every((x) => x === tabs[1]), `its pane focused, if it wasn't: ${JSON.stringify(focused)}`);
+        // Resting, then pressed back: the split at its sizes.
+        await page.waitForTimeout(600);
         await frames();
+        arrows = await ev(() => T.rtPaneArrows());
+        assert.ok(near(arrows[1].width, need, 2), 'it stays open');
+        await page.mouse.move(arrows[1].arrow!.x, arrows[1].arrow!.y);
+        await page.mouse.down();
+        await page.mouse.up();
+        arrows = await eventually(async () => {
+          await frames();
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(near(a[0].width, a[1].width, 3) && a[1].arrow && !a[1].arrow.opened, `back at its sizes, its arrow pointing out again: ${JSON.stringify(a.map((x) => [x.width, x.arrow?.opened]))}`);
+          return a;
+        });
+        assert.deepEqual((await ev(() => T.rtSent())).filter(([t]) => t === 'resizeSplit').length, 0, 'opening never saves the ratios');
+        // The left pane cut (not at the page's end): its arrow on its left edge; pressed, it opens. Its need past the room
+        // less the other's floor: as much as that leaves, the other at its floor.
+        await ev((m) => T.rtPaneMin(m), { [otherId]: [room, 300], [cutId]: [fits, 300] });
+        arrows = await eventually(async () => {
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(a[0].arrow && !a[1].arrow && a[0].arrow.edge === 'left' && a[0].arrow.left < 20, `the left pane's arrow on its left edge: ${JSON.stringify(a)}`);
+          return a;
+        });
+        await page.mouse.move(arrows[0].arrow!.x, arrows[0].arrow!.y);
+        await page.mouse.down();
+        await page.mouse.up();
+        await eventually(async () => {
+          await frames();
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(near(a[1].width, 220, 2) && near(a[0].width, room - 220, 2), `as much as the other's floor leaves: ${a.map((x) => x.width)}`);
+        });
+        await page.mouse.move(arrows[0].arrow!.x, arrows[0].arrow!.y);
+        await page.mouse.down();
+        await page.mouse.up();
+        await eventually(async () => { await frames(); const a = await ev(() => T.rtPaneArrows()); assert.ok(near(a[0].width, a[1].width, 3), 'back'); });
+        // Both fit: no arrow.
+        await ev((m) => T.rtPaneMin(m), {});
+        await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow where every app fits'); });
         assert.equal(errors.length, 0, errors.join('\n'));
 
         // A pane's window opening beside the one shown (Notes added): its loader over its own box only, the other pane
