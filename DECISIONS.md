@@ -12369,3 +12369,7 @@ Tirth saw four full-screen Spaces named "Fullscreen" in Mission Control. Read on
 - **At a launch (after the crash recovery):** every full-screen Space with no owner, never Margin's or a host's or the person's own, whose tiles hold no live window: its tiles destroyed, then the Space (`destroyDeadSpaces`). One with a live window in a tile is kept and said.
 - **The old check missed them:** `ownerlessFullScreenSpaces` counts only Spaces with no tiles. The new read (`unownedFullScreenSpaces`) has the tiled ones too; a window's owner is read from the window list (`windowOwner`).
 - **Tests (failing first):** a stray placeholder tile in Margin's Space at quit; at launch a dead Space destroyed, one with a live window and the person's own kept.
+
+## Arcadia's focused pane ring inside, in the space's colour (`fix/arc-pane-ring`, 2026-11-28)
+
+Tirth, from Arc: the active split pane's border is inside the pane, over its content's edge, in the theme's solid colour; Arcadia drew a 2 px accent ring with a 1 px foreground line outside it, in the gap. Now `m-pane[m-focused]::after`: an inset 2 px `box-shadow` in `--space-shown` (the space's colour as shown), the card's corners, never taking the pointer (the hole stays the app's). The other themes keep their own rings. The theme guide allows this one thing inside a pane. Theme test: inside the focused pane only, in the space's colour, nothing outside but the card's shadow (failed first).

@@ -69,7 +69,15 @@ for (const [name, engine] of ENGINES) {
         assert.ok(p.dividers[0].width >= 6 && p.dividers[0].width <= 16, `the theme's gap: ${p.dividers[0].width}`);
         assert.equal(p.dividers[0].band, false, 'side by side: no toolbar band (Safari\'s toolbars rest under Margin\'s top frame)');
         assert.equal(p.dividers[0].cursor, 'col-resize');
-        assert.ok(p.panes[0].ring !== 'none' && p.panes[0].ring !== p.panes[1].ring, `the focused pane's ring: ${p.panes[0].ring} / ${p.panes[1].ring}`);
+        const look = (x: { ring: string, inner: string }) => `${x.ring}|${x.inner}`;
+        assert.ok(look(p.panes[0]) !== look(p.panes[1]) && (p.panes[0].ring !== 'none' || p.panes[0].inner !== 'none'), `the focused pane's ring: ${look(p.panes[0])} / ${look(p.panes[1])}`);
+        if (id === 'arcadia') {
+          // Arc's: inside the focused pane (an inset ring over its window's edge), in the space's own colour; nothing
+          // outside it but the card's shadow every pane has.
+          assert.ok(/inset/.test(p.panes[0].inner) && /2px/.test(p.panes[0].inner) && p.panes[1].inner === 'none', `inside the focused pane only: ${p.panes[0].inner} / ${p.panes[1].inner}`);
+          assert.equal(p.panes[0].ring, p.panes[1].ring, 'no ring outside it (the card shadow only)');
+          assert.ok(!!p.spaceColor && p.panes[0].inner.includes(p.spaceColor), `in the space's colour (${p.spaceColor}): ${p.panes[0].inner}`);
+        }
         // Each pane a card of its own (2026-11-27): its edge on every side (the card's, where the card has one), the
         // gap's too, painted above the gap with the grip above it; the card's corners, the inner ones masked over its
         // window in the theme's ground, the outer ones left to the page card's.

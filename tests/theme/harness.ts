@@ -892,11 +892,24 @@ const withRuntime = Object.assign(T, {
       axis: page?.getAttribute('m-split') ?? null,
       split: page?.getAttribute('m-split-id') ?? null,
       panes: [...(page?.querySelectorAll(':scope > m-pane') ?? [])].map((p) => {
-        const st = getComputedStyle(p), mask = getComputedStyle(p, '::before');
+        const st = getComputedStyle(p), mask = getComputedStyle(p, '::before'), inner = getComputedStyle(p, '::after');
+        // (`ring`: its own shadows outside it; `inner`: one drawn inside it, over its window's edge, Arc's.)
         return { id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), ...box(p), ring: st.boxShadow, z: st.zIndex,
+          inner: inner.content && inner.content !== 'none' ? inner.boxShadow : 'none',
           radii: [st.borderTopLeftRadius, st.borderTopRightRadius, st.borderBottomRightRadius, st.borderBottomLeftRadius].map((v) => parseFloat(v) || 0),
           mask: { clip: mask.clipPath, shadow: mask.boxShadow, radius: parseFloat(mask.borderTopLeftRadius) || 0 } };
       }),
+      // (The theme's space colour, `--space-shown`, as a computed colour (none: the theme has none).)
+      spaceColor: (() => {
+        const v = page ? getComputedStyle(page).getPropertyValue('--space-shown').trim() : '';
+        if (!page || !v) return null;
+        const d = document.createElement('i');
+        d.style.color = v;
+        page.appendChild(d);
+        const c = getComputedStyle(d).color;
+        d.remove();
+        return c;
+      })(),
       // (The page card's corner inside its border: what a pane's corners match.)
       pageRadius: page ? Math.max(0, (parseFloat(getComputedStyle(page).borderTopLeftRadius) || 0) - (parseFloat(getComputedStyle(page).borderTopWidth) || 0)) : 0,
       dividers: [...(page?.querySelectorAll(':scope > m-divider') ?? [])].map((d) => ({ ...box(d), background: getComputedStyle(d).backgroundColor, gripZ: getComputedStyle(d, '::after').zIndex, cursor: getComputedStyle(d).cursor, grip: `${getComputedStyle(d, '::after').backgroundColor}|${getComputedStyle(d, '::after').backgroundImage}`, role: d.getAttribute('role'),
