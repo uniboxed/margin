@@ -610,6 +610,28 @@ test('view.cycleTab: sidebar order (open pins, then tabs), wrapping', () => {
   assert.equal(view.cycleTab(lone, 1, 2, 1), null, 'only one tab: stay');
 });
 
+test('view.cycleTab: a split is one row (its panes are never stops of their own), landing on its pane used last', () => {
+  let s = M.defaultState();
+  for (const id of [1, 2, 3, 4]) s = M.upsertTab(s, tab(id, 1, `https://t${id}.com`, { index: id }), 0);
+  s = M.createSplit(s, { id: 'sp', spaceId: 'personal', panes: [2, 3] });
+  s = M.activateTab(s, 3, 1, 10);
+  s = M.activateTab(s, 2, 1, 20); // (2 used last, in front)
+  // (The sidebar draws the split's row before today's tabs, its panes out of them.)
+  const rest = view.sidebar(s, 1, 2).tabs.map((t) => t.id).filter((id) => id !== 2 && id !== 3);
+  assert.equal(rest.length, 2);
+  assert.equal(view.cycleTab(M.activateTab(s, rest[0], 1, 30), 1, rest[0], -1), 2, 'left for another row: back onto its pane used last');
+  assert.equal(view.cycleTab(s, 1, 2, 1), rest[0], 'from a pane: the row after the split, never its other pane');
+  assert.equal(view.cycleTab(s, 1, 3, 1), rest[0], 'from its other pane: the same');
+  assert.equal(view.cycleTab(s, 1, 2, -1), rest[1], 'back from it: the row before (wrapping)');
+  assert.equal(view.cycleTab(s, 1, rest[0], -1), 2, 'onto the split: its pane used last');
+  assert.equal(view.cycleTab(s, 1, rest[1], 1), 2, 'onto it from the last row (wrapping)');
+  const other = M.activateTab(M.activateTab(s, 3, 1, 40), rest[0], 1, 50);
+  assert.equal(view.cycleTab(other, 1, rest[0], -1), 3, 'its other pane used last: that one');
+  // Only the split in the space: nowhere else to go.
+  const alone = M.removeTab(M.removeTab(s, 1), 4);
+  assert.equal(view.cycleTab(alone, 1, 2, 1), null, 'the split alone: stay');
+});
+
 test('view.cycleSpace: next/previous space per window, wrapping', () => {
   let s = M.defaultState();
   assert.equal(view.cycleSpace(s, 1, 1), null, 'one space');

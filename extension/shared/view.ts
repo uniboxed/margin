@@ -359,10 +359,10 @@ function revealZone({ outerWidth, outerHeight, screenWidth, screenHeight }: { ou
   return fullScreen ? FULLSCREEN_EDGE_PX : EDGE_PX;
 }
 
-// ⌘⌥↓ / ⌘⌥↑: the next/previous tab in the order the sidebar shows them
-// (open/saved pinned tabs in the rows shown, then the space's open and saved tabs), wrapping around. From a tab
-// that isn't in the list, ↓ goes to the first and ↑ to the last. null if
-// there's nowhere to go.
+// ⌘⌥↓ / ⌘⌥↑: the next/previous row in the order the sidebar shows them (open/saved pinned tabs in the rows shown,
+// then the space's splits, each one row, then its other open and saved tabs), wrapping around. A split is one stop:
+// from any of its panes the next row is the one after the split, and landing on it goes to its pane used last (Arc's).
+// From a tab that isn't in the list, ↓ goes to the first and ↑ to the last. null if there's nowhere to go.
 function cycleTab(state: State, windowId: number, currentTabId: number | string | null, dir: number) {
   const resolved = currentTabId == null ? null : liveTabId(state, currentTabId) ?? currentTabId;
   const v = sidebar(state, windowId, typeof resolved === 'number' ? resolved : null, { switchingTo: typeof resolved === 'string' ? resolved : null });
@@ -372,12 +372,29 @@ function cycleTab(state: State, windowId: number, currentTabId: number | string 
   // The actual rows, including saved tabs: only the chosen missing tab is reopened.
   const keptByUrl = new Map(Object.values(state.keptTabs ?? {}).filter((k) => k.spaceId === v.spaceId).map((k) => [normalizeUrl(k.url), k.id]));
   const pins = rows.map((p) => p.tabId ?? keptByUrl.get(normalizeUrl(p.url))).filter((id): id is number | string => id != null);
-  const order: (number | string)[] = [...pins, ...v.tabs.map((t) => t.id)];
+  // The space's splits (the sidebar's rows of them, in its order): each pane by its tab (open: its id; saved: its own),
+  // a split of fewer than two found not one (the sidebar draws none).
+  // (Its pane used last: the one in front in this window, else the latest `lastActive`; a tab left gets the same time
+  // as the one it was left for.)
+  const used = (id: number | string) => {
+    if (typeof id === 'number') { const t = state.tabs[id]; return t?.active && t.windowId === windowId ? Infinity : Number(t?.lastActive) || 0; }
+    return Number(state.keptTabs?.[id]?.lastActive) || 0;
+  };
+  const splits = (state.splits ?? []).filter((g) => g.spaceId === v.spaceId && Array.isArray(g.panes)).map((g) => g.panes
+    .map((key) => (/^\d+$/.test(String(key)) && state.tabs[Number(key)] ? Number(key) : liveTabId(state, key) ?? (state.keptTabs?.[key] ? key : null)))
+    .filter((id): id is number | string => id != null)).filter((panes) => panes.length >= 2);
+  const inSplit = new Set(splits.flat().map(String));
+  // Each row: the ids it stands for, and where a press lands (a split: its pane used last).
+  const order: { ids: (number | string)[], to: number | string }[] = [
+    ...pins.map((id) => ({ ids: [id], to: id })),
+    ...splits.map((panes) => ({ ids: panes, to: panes.reduce((a, b) => (used(b) > used(a) ? b : a)) })),
+    ...v.tabs.filter((t) => !inSplit.has(String(t.id))).map((t) => ({ ids: [t.id], to: t.id })),
+  ];
   if (!order.length) return null;
-  const at = order.indexOf(currentTabId as number | string); // (no tab: -1)
-  if (at < 0) return dir > 0 ? order[0] : order[order.length - 1];
+  const at = order.findIndex((r) => r.ids.includes(currentTabId as number | string)); // (no tab: -1)
+  if (at < 0) return dir > 0 ? order[0].to : order[order.length - 1].to;
   const next = order[(at + dir + order.length) % order.length];
-  return next === currentTabId ? null : next;
+  return next === order[at] ? null : next.to;
 }
 
 function liveTabId(state: State, id: number | string) {
