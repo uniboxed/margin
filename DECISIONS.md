@@ -12377,3 +12377,13 @@ Tirth's OK: nothing read them once the arrow replaced hover-to-open. Gone: the p
 ## Arcadia's focused pane ring inside, in the space's colour (`fix/arc-pane-ring`, 2026-11-28)
 
 Tirth, from Arc: the active split pane's border is inside the pane, over its content's edge, in the theme's solid colour; Arcadia drew a 2 px accent ring with a 1 px foreground line outside it, in the gap. Now `m-pane[m-focused]::after`: an inset 2 px `box-shadow` in `--space-shown` (the space's colour as shown), the card's corners, never taking the pointer (the hole stays the app's). The other themes keep their own rings. The theme guide allows this one thing inside a pane. Theme test: inside the focused pane only, in the space's colour, nothing outside but the card's shadow (failed first).
+
+## Switching between split rows: one stop each, nothing of one split over the other (`fix/split-switching`, 2026-11-29)
+
+Tirth's recording (1:02 AM): switching fast between two split rows showed a divider across the windows, and ⌘⌥↑/↓ went to the other pane of the same split.
+
+- **The keys:** `cycleTab` (shared/view.ts, the copy's and Margin.app's overlay's one rule) takes the sidebar's rows: pinned rows, then the space's splits (one stop each, as the themes draw them before today's tabs), then the other tabs. From any pane of a split, the next row is the one after it. Landing on a split goes to its pane used last (the one in front in the window, else the latest `lastActive`).
+- **What was seen, read frame by frame:** a new split's dividers over the windows before (the page lays the new split out first: its pane boxes are what Margin.app places the windows by), and Margin's ground of the split before across a window that had come in (the windows move one by one, the holes said at the layout's end).
+- **The page:** a split whose panes changed holds its own drawing back (`<m-page m-moving>`: dividers, panes' shadows, rings, corner masks, arrows hidden and out of the hits) until a window is in each pane (`placedIn`: one each, holding it or centred in it, never a card's), from the windows Margin.app says (the overlay's `hostedFrames`, now told to the page host), or 1.5 s on.
+- **Margin.app:** a switch to another layout whose windows all exist (parked or shown) runs under one freeze from the first window's move until Margin's window has the new holes (`announceHosted`). A window opened for it never holds the screen (its own loader).
+- **On the real screen:** fast switches between the Reminders+Music and Safari splits recorded: every frame one whole split. ⌘⌥↓/↑ posted as real presses: from a split to the next row and back, then on, every modifier released.
