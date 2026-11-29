@@ -999,6 +999,10 @@ final class FakeHostWorld: HostSystem {
             && !(tiles[space] ?? []).contains(where: { placeholders.contains($0) }) }.sorted()
     }
     func listedFullScreenSpaces() -> [UInt64]? { tiles.keys.sorted() }
+    // (No owner, its tiles or not; never the person's own.)
+    func unownedFullScreenSpaces() -> [UInt64]? { tiles.keys.filter { owner[$0] == nil && !theirSpaces.contains($0) }.sorted() }
+    // (A placeholder's window is no app's: not listed here, as the window server's own isn't a running app's.)
+    func windowOwner(_ window: Int) -> pid_t? { wins[window]?.pid }
     func destroyFullScreenSpace(_ space: UInt64) -> Bool {
         calls.append("destroy \(space)")
         guard !fail.contains("destroy") else { return true }

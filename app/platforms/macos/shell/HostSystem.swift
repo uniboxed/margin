@@ -129,6 +129,11 @@ protocol HostSystem: AnyObject {
     func setCurrentSpace(_ space: UInt64) -> Bool
     func desktop(onDisplayOf space: UInt64) -> UInt64?
     func ownerlessFullScreenSpaces() -> [UInt64]?
+    // Every full-screen Space with no owner (no pid), its tiles or not: an emptied one, or one whose tiles hold only
+    // windows nobody owns any more. Nil: unread.
+    func unownedFullScreenSpaces() -> [UInt64]?
+    // The pid owning a window (the window server's own for a placeholder of a closed one); nil: not listed.
+    func windowOwner(_ window: Int) -> pid_t?
     // Every full-screen Space the managed displays list (SLSCopyManagedDisplaySpaces: what Mission Control shows). Nil: unread.
     func listedFullScreenSpaces() -> [UInt64]?
     // ...each with its owner's pid (0: none, Margin's or an emptied one). A window asked into full screen gets its new
@@ -221,6 +226,9 @@ extension HostSystem {
     func frontmost(pid: pid_t) async -> Bool { false }
     func frontApp() -> pid_t? { nil }
     func focusPage(pid: pid_t, window: Int) async -> Bool { false }
+    // (A stand-in that doesn't play it: unread.)
+    func unownedFullScreenSpaces() -> [UInt64]? { nil }
+    func windowOwner(_ window: Int) -> pid_t? { nil }
     func pointer() -> CGPoint? { nil }
     // (A stand-in that doesn't play it: none.)
     func focusedWindow(pid: pid_t) async -> Int? { nil }
@@ -1048,6 +1056,24 @@ final class RealHostSystem: HostSystem {
             }
         }
         return out
+    }
+
+    func unownedFullScreenSpaces() -> [UInt64]? {
+        guard let raw = sky.managedDisplaySpaces() else { return nil }
+        var out: [UInt64] = []
+        for d in raw {
+            for s in (d["Spaces"] as? [[String: Any]]) ?? [] {
+                guard (s["type"] as? NSNumber)?.intValue == ManagedSpace.fullScreenType, let id = (s["id64"] as? NSNumber)?.uint64Value, s["pid"] == nil else { continue }
+                out.append(id)
+            }
+        }
+        return out
+    }
+
+    func windowOwner(_ window: Int) -> pid_t? {
+        guard window > 0, let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window)) as? [[String: Any]],
+              let d = info.first(where: { ($0[kCGWindowNumber as String] as? Int) == window }) else { return nil }
+        return (d[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
     }
 
     func listedFullScreenSpaces() -> [UInt64]? { readDisplays()?.flatMap(\.fullScreen) }

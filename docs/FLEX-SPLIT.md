@@ -61,9 +61,8 @@ where they're narrower (`layout::cut`, `tucked_order`), with their own arrows.
 
 The pane under the pointer opened after 0.3 s (or at a press, or on click by a setting), and the others folded into
 64 pt cards over their app's window blurred by Margin.app. Tirth found it opening by itself, unsteady, and the blur
-unwanted. The native side of the fold (a folded pane left out of the slot and the holes, cut out of the ground, one
-behind-window blur per folded rect: margin-core's page `folded`, `WindowBlurView`) is kept but idle: the page no longer
-reports a pane folded.
+unwanted. Its native side (one behind-window blur per folded rect: margin-core's `PagePane::folded` and `Page::blurs`,
+`margin_page_blurs`, Margin.app's `WindowBlurView`) was removed the same evening (fix/dead-fullscreen-spaces).
 
 ### Tests
 

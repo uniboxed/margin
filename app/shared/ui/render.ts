@@ -877,9 +877,8 @@ type Edges ={ left: number, top: number, right: number, bottom: number };
 // Where the page goes (View.measure).
 export type Layout = {
   insets: Edges, radius: number, radii: number[], outer: Edges & { radius: number }, container: { width: number, height: number },
-  /** A split's panes laid out in `<m-page>` (ui/behaviors/split.ts): the split's id, each `<m-pane>`'s box by its item,
-   *  `folded` when it's folded beside a pane opened to fit its app (docs/FLEX-SPLIT.md step 1). */
-  split?: string, panes?: { id: string, rect: number[], folded?: true }[],
+  /** A split's panes laid out in `<m-page>` (ui/behaviors/split.ts): the split's id, each `<m-pane>`'s box by its item. */
+  split?: string, panes?: { id: string, rect: number[] }[],
 };
 
 export type ViewOptions = {
