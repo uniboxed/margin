@@ -1364,37 +1364,46 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
 .pin.muted .avatar, .tab.muted .avatar, .favorite-tile.muted .avatar { opacity: 0.65; }
 
 .split-row {
+  /* Arc's split row (2026-11-29, Tirth's picture): a tab row's own size and look, its panes side by side: nothing
+     behind it until the pointer is over it (the row lit as a tab's) or it's in front (the tab's pill, its focused
+     pane marked), a short line between its panes. */
+  position: relative;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin: 1px 0;
+  gap: 0;
+  height: 36px;
   padding: 2px;
-  border-radius: 8px;
-  background: var(--field);
-  box-shadow: inset 0 0 0 1px var(--border);
+  box-sizing: border-box;
+  border-radius: 11.5px;
+  background: var(--row, none);
+  font-size: 13.5px;
+  font-weight: 450;
+  line-height: 19px;
 }
-.split-row.active { background: var(--active); box-shadow: var(--active-shadow); }
+.split-row:hover { --row: var(--hover); }
+.split-row.active { --row: var(--active); box-shadow: var(--active-shadow); }
 .split-pane-btn {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 7px;
+  gap: 9px;
+  height: 32px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 9.5px;
   background: transparent;
   color: var(--fg);
   font: inherit;
-  font-size: 12.5px;
   text-align: left;
   cursor: default;
 }
-.split-pane-btn + .split-pane-btn { box-shadow: -1px 0 0 var(--border); }
-.split-pane-btn:hover { background: var(--hover); }
-.split-pane-btn.active { background: color-mix(in srgb, var(--fg) 8%, transparent); font-weight: 500; }
-.split-pane-btn .avatar { width: 14px; height: 14px; flex: none; }
+.split-pane-btn + .split-pane-btn::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; border-radius: 0.5px; background: color-mix(in srgb, var(--active) 85%, transparent); pointer-events: none; }
+.split-row.active .split-pane-btn + .split-pane-btn::before { background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.split-row.active .split-pane-btn.active { background: color-mix(in srgb, var(--fg) 7%, transparent); font-weight: 500; }
+.split-pane-btn .avatar { width: 16px; height: 16px; flex: none; }
 .split-pane-btn .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .split-row .split-swap {
   flex: none;
