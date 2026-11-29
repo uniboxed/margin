@@ -118,11 +118,10 @@ extension Runner {
     let otherOK = narrower.map { $0.width >= 219 && $0.width < pane.width + 1 } ?? false
     let otherMin = ow.map { $0.r.width >= 699 } ?? false
     let spaces = (w?.spaces ?? []) == [marginSpace] && (ow?.spaces ?? []) == [marginSpace]
-    let folded = mark.since("folded panes blurred").last
     let back = spin(2.5) { mark.since("split: back at its sizes").last != nil }
     let still = paneRect(n).map { abs($0.width - minWidth) <= 2 } ?? false
-    step(title, opened != nil && fits && atPane && otherOK && otherMin && folded == nil && spaces && !back && still,
-         "held 2.5 s: \(!back && still) (\(paneRect(n).map(rect) ?? "?")); Margin's page: \(opened.map { String($0.suffix(120)) } ?? "no opening said"); its pane \(rect(pane)) → \(now.map(rect) ?? "?"), its window \(w.map { rect($0.r) } ?? "?") (at its pane \(atPane)); Chameleon \(other)'s pane \(narrower.map(rect) ?? "?"), its window \(ow.map { rect($0.r) } ?? "?"); folded said \(folded != nil); Spaces \(w?.spaces ?? []) / \(ow?.spaces ?? []) (Margin's \(marginSpace)); picture \(shot)")
+    step(title, opened != nil && fits && atPane && otherOK && otherMin && spaces && !back && still,
+         "held 2.5 s: \(!back && still) (\(paneRect(n).map(rect) ?? "?")); Margin's page: \(opened.map { String($0.suffix(120)) } ?? "no opening said"); its pane \(rect(pane)) → \(now.map(rect) ?? "?"), its window \(w.map { rect($0.r) } ?? "?") (at its pane \(atPane)); Chameleon \(other)'s pane \(narrower.map(rect) ?? "?"), its window \(ow.map { rect($0.r) } ?? "?"); Spaces \(w?.spaces ?? []) / \(ow?.spaces ?? []) (Margin's \(marginSpace)); picture \(shot)")
   }
 
   // A real click on copy `n`'s arrow again (opened: pointing back, on the same edge): the split back at its sizes.

@@ -309,6 +309,45 @@ func liveResizeTests() {
               "\(String(describing: w.tiles[FakeHostWorld.marginSpace])) \(w.calls.suffix(10))")
     }
 
+    // ---- a quit: a tile left in Margin's Space with no live window that no host knew as gone (a closed Safari window's
+    // placeholder, its copy reloaded by an update: the real Mac, 2026-11-28) destroyed, so Margin's Space goes with its window ----
+    do {
+        let (w, e, _) = world()
+        _ = open(e, textEdit)
+        let stray: UInt64 = 7001
+        w.tiles[FakeHostWorld.marginSpace, default: []].append(stray)
+        w.tileWindow[stray] = 99001 // (listed by no app)
+        w.placeholders.insert(stray)
+        hostRun { await e.quitAll() }
+        let left = (w.tiles[FakeHostWorld.marginSpace] ?? []).filter { $0 != FakeHostWorld.marginTile }
+        check("dead tiles: at a quit, a tile in Margin's Space with no live window that no host knew as gone is destroyed: nothing but Margin's own tile left in its Space",
+              left.isEmpty && w.calls.contains("destroyTile \(stray)"), "\(String(describing: w.tiles[FakeHostWorld.marginSpace])) \(w.calls.suffix(8))")
+    }
+
+    // ---- a launch: full-screen Spaces nobody owns whose tiles hold no live window (four "Fullscreen" in Mission Control,
+    // the real Mac 2026-11-28) destroyed with their tiles; one with a live window in it, or the person's own, kept ----
+    do {
+        let (w, e, _) = world()
+        _ = open(e, textEdit)
+        let edit = window(w, "com.apple.TextEdit") // (TextEdit still running: its window a live one)
+        let dead: UInt64 = 8001, alive: UInt64 = 8002, theirs: UInt64 = 8003
+        w.tiles[dead] = [8101, 8102]
+        w.tileWindow[8101] = 99101
+        w.tileWindow[8102] = 99102
+        w.placeholders.formUnion([8101, 8102])
+        w.tiles[alive] = [8201]
+        w.tileWindow[8201] = edit // (a window whose app still runs: never taken for dead)
+        w.tiles[theirs] = [8301]
+        w.theirSpaces.insert(theirs)
+        let again = HostEngine(system: w, marker: nil, pid: 2)
+        again.options.privateRetire = 0
+        _ = hostRun { await again.recover(); return true }
+        check("dead Spaces: at launch an unowned full-screen Space whose tiles hold only closed windows' placeholders is destroyed, its tiles first",
+              w.tiles[dead] == nil && w.calls.contains("destroyTile 8101") && w.calls.contains("destroy \(dead)"), "\(w.calls.suffix(10))")
+        check("dead Spaces: one with a live window in a tile, and the person's own, kept",
+              w.tiles[alive] != nil && w.tiles[theirs] != nil && !w.calls.contains("destroy \(alive)") && !w.calls.contains("destroy \(theirs)"), "\(w.calls.suffix(10))")
+    }
+
     // ---- the fallback: no tiles, a limit that doesn't take, a rect that doesn't take: today's way, said once ----
     do {
         let (w, e, _) = world(tiles: false)

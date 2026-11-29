@@ -12358,5 +12358,14 @@ Tirth, after using hover-to-open: a pane shouldn't resize by itself, and no blur
 - **Gone:** the hover dwell and leave, opening on a press into the pane, the folded cards, the `splitExpand` setting. Settings › Apps now shows only with the Dock setting.
 - **Sizes:** `expandSizes` takes a floor per kid (each kid's `floorOf`), none below it; no 64 pt fold.
 - **Arrow always shown, not only on hover:** the pointer over a pane is in its hole (the app's), and Margin.app says it only for cut panes, never for the opened one. Kept small (22×44) and on the edge.
-- **Kept idle:** the native fold (margin-core's page `folded`, Margin.app's `WindowBlurView`): nothing reports a pane folded now. To remove, or reuse, later.
+- **Removed after (his ask):** the native fold's blur (margin-core's `PagePane::folded`, `Page::blurs`, `margin_page_blurs`, Margin.app's `WindowBlurView`), on `fix/dead-fullscreen-spaces`.
 - **Parked (his call):** Safari's own sidebar kept open to narrow a Safari pane's page below 574, branch `feat/safari-sidebar-strip` (docs/SAFARI-SIDEBAR-STRIP.md there): blocked by window order between two Safari panes.
+
+## Dead "Fullscreen" Spaces after Margin quits (`fix/dead-fullscreen-spaces`, 2026-11-28)
+
+Tirth saw four full-screen Spaces named "Fullscreen" in Mission Control. Read on his Mac: four Spaces with no owner, each with tiles holding only windows owned by the window server itself (closed Safari windows' placeholders), nothing else. 5398 had been Margin's own Space at 20:38. Each was a Margin Space left by a quit (the evening's installs). Safari's copy had closed and replaced its windows under the tiles (an update reloads it), and those tiles weren't on Margin's list of gone tiles, so the quit left them, and the Space outlived Margin's window.
+
+- **At a quit:** after the gone tiles and the anchors, every other tile in Margin's Space with no live window (none, or one whose owner isn't a running app) is destroyed (`dropDeadTiles`).
+- **At a launch (after the crash recovery):** every full-screen Space with no owner, never Margin's or a host's or the person's own, whose tiles hold no live window: its tiles destroyed, then the Space (`destroyDeadSpaces`). One with a live window in a tile is kept and said.
+- **The old check missed them:** `ownerlessFullScreenSpaces` counts only Spaces with no tiles. The new read (`unownedFullScreenSpaces`) has the tiled ones too; a window's owner is read from the window list (`windowOwner`).
+- **Tests (failing first):** a stray placeholder tile in Margin's Space at quit; at launch a dead Space destroyed, one with a live window and the person's own kept.

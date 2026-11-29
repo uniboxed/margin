@@ -1114,6 +1114,10 @@ final class HostEngine {
                 await self.dropAnchors()
                 self.releaseFreeze(frozen)
             }
+            // (Any other tile left with no live window: a placeholder of a window its app closed under it that no host knew
+            // as gone (Safari's, its copy reloaded by an update, 2026-11-28): kept, Margin's Space outlives Margin's window,
+            // an empty "Fullscreen" in Mission Control.)
+            await self.dropDeadTiles(in: self.marginSpace, keeping: Set([self.marginTile].compactMap { $0 }))
             await self.closeLeftSafariWindows()
             // (An app a row's close asked to quit and still running `quitWait` later didn't quit: Margin's again, asked
             // again below; one still finishing isn't asked twice, kept in the marker as asked.)
@@ -2246,7 +2250,10 @@ final class HostEngine {
 
     // At launch, before anything is hosted: a crashed Margin's windows given back, its apps quit, its Spaces given back.
     func recover() async {
-        await serial { await self.recoverNow() }
+        await serial {
+            await self.recoverNow()
+            await self.destroyDeadSpaces("at launch")
+        }
     }
 
     // The host shown, its app in front and its window raised (a press in Margin's page area around it: the app keeps
@@ -6341,6 +6348,46 @@ final class HostEngine {
         guard let list = sys.ownerlessFullScreenSpaces(), !list.isEmpty else { return }
         Diagnostics.warn("host: \(list.count) ownerless full-screen Space\(list.count == 1 ? "" : "s") \(when): \(list.map(String.init).joined(separator: ", "))")
         emit(.orphans(list))
+    }
+
+    // ---- dead tiles and Spaces ----
+
+    // A window someone still owns: listed, its owner a running app (a closed window's placeholder is the window
+    // server's own, and no running app's).
+    private func liveWindow(_ window: Int?) -> Bool {
+        guard let window, let owner = sys.windowOwner(window) else { return false }
+        return sys.app(pid: owner) != nil
+    }
+
+    // The tiles of `space` holding no live window (none, or a closed one's placeholder), but `keeping`, destroyed through
+    // the bridge. True: none of them left (or none there).
+    @discardableResult private func dropDeadTiles(in space: UInt64, keeping: Set<UInt64>) async -> Bool {
+        guard space > 0, let list = sys.tiles(of: space) else { return true }
+        let dead = list.filter { !keeping.contains($0) && !liveWindow(sys.tileWindow($0)) }
+        guard !dead.isEmpty else { return true }
+        for t in dead { _ = sys.destroyTile(t) }
+        let gone = await wait(options.destroyWait, every: options.tileEvery) { !(self.sys.tiles(of: space) ?? []).contains(where: { dead.contains($0) }) }
+        Diagnostics.note("host: \(dead.count) tile\(dead.count == 1 ? "" : "s") with no live window in Space \(space) (\(dead.map(String.init).joined(separator: ", "))) \(gone ? "destroyed" : "NOT all destroyed")")
+        return gone
+    }
+
+    // Full-screen Spaces nobody owns any more whose tiles hold no live window (a Margin Space a quit or a crash left
+    // listed: the real Mac, 2026-11-28, four "Fullscreen" in Mission Control, each with closed Safari windows'
+    // placeholders and nothing else), never Margin's own or a host's: their tiles destroyed, then each Space.
+    private func destroyDeadSpaces(_ when: String) async {
+        guard let unowned = sys.unownedFullScreenSpaces(), !unowned.isEmpty else { return }
+        let ours = Set([marginSpace] + hosts.values.compactMap(\.fullScreenSpace) + Array(ownSpaces))
+        var destroyed: [UInt64] = [], kept: [UInt64] = []
+        for space in unowned.sorted() where !ours.contains(space) {
+            let tiles = sys.tiles(of: space) ?? []
+            if tiles.contains(where: { liveWindow(sys.tileWindow($0)) }) { kept.append(space); continue }
+            await dropDeadTiles(in: space, keeping: [])
+            if let desktop = sys.desktop(onDisplayOf: space), sys.currentSpace(onDisplayOf: space) == space { _ = sys.setCurrentSpace(desktop) }
+            if sys.destroyFullScreenSpace(space), await wait(options.destroyWait, { self.sys.spaceExists(space) == false }) { destroyed.append(space) } else { kept.append(space) }
+        }
+        if !destroyed.isEmpty || !kept.isEmpty {
+            Diagnostics.note("host: unowned full-screen Spaces \(when): \(destroyed.count) with no live window destroyed (\(destroyed.map(String.init).joined(separator: ", ")))\(kept.isEmpty ? "" : "; kept \(kept.map(String.init).joined(separator: ", ")) (a live window in it, or the destroy didn't take)")")
+        }
     }
 
     // ---- Mission Control ----
