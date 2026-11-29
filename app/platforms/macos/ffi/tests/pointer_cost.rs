@@ -28,7 +28,6 @@ fn the_pointers_calls_cost() {
     let hits = [r(886.0, 8.0, 8.0, 933.0), r(400.0, 100.0, 480.0, 300.0), r(1300.0, 20.0, 40.0, 40.0)];
     let (left, right) = (r(276.0, 41.0, 610.0, 933.0), r(894.0, 41.0, 610.0, 933.0));
     let holes = [left, right];
-    let cuts = [MarginCut { window: 41, rect: left, cut: false }, MarginCut { window: 42, rect: right, cut: true }];
     let page = margin_page_new();
     let geometry = br#"{"insets":{"left":276,"top":8,"right":8,"bottom":8},"radius":12,"container":{"width":1512,"height":949},"mode":"fullscreen","pageHosted":true}"#;
     let shown = [
@@ -61,7 +60,6 @@ fn the_pointers_calls_cost() {
     unsafe {
         margin_page_set_pointer_every(page, 1.0 / 30.0);
         margin_page_set_want(page, 1, 1, 24.0);
-        margin_page_set_cuts(page, true, cuts.as_ptr(), 2);
     }
     place(0.0);
     let at = |i: u32| MarginPoint { x: 10.0 + f64::from(i % 380) * 3.9, y: 40.0 + f64::from(i % 89) * 10.0 };

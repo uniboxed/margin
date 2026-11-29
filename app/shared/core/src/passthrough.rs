@@ -628,16 +628,6 @@ impl EdgeGuard {
     }
 }
 
-/// A visible host's window for the cut panes' arrows (MarginWindowController `hoverCut`): its window, its rect, and
-/// whether it's one of the cut panes. (repr(C): margin-ffi's MarginCut has its layout.)
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-#[repr(C)]
-pub struct Cut {
-    pub window: i64,
-    pub rect: Rect,
-    pub cut: bool,
-}
-
 /// What a pointer event pushes into the Margin window's page (the positions it wants: `pointer`, `pointerLeft`), in
 /// its content's coordinates (top left).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -654,14 +644,12 @@ pub struct Pointer {
     pub pass: bool,
     /// The pointer is over the window's content.
     pub inside: bool,
-    /// The cut pane it's over changed: the new one (None: none), said to the page.
-    pub hover: Option<Option<i64>>,
     pub push: Push,
 }
 
 /// One of the Mac's Margin windows' pointer (MarginWindowController's pointer and its slot): what its slot and catch
-/// region are, the theme's window buttons, the positions its page wants, which cut pane the pointer is over and
-/// whether the panel lets the pointer through now. Owned by margin-ffi's page object (the Page of
+/// region are, the theme's window buttons, the positions its page wants and whether the panel lets the pointer
+/// through now. Owned by margin-ffi's page object (the Page of
 /// docs/CORE-REFACTOR.md step 3 part 11 from its commit 3). Nothing allocated per pointer event, nor per placing once
 /// its buffers are as large as they get.
 #[derive(Clone, Debug)]
@@ -677,9 +665,6 @@ pub struct PagePointer {
     ignoring: bool,
     inside: bool,
     last_push: f64,
-    cutting: bool,
-    cuts: Vec<Cut>,
-    hovered: Option<i64>,
 }
 
 impl Default for PagePointer {
@@ -696,9 +681,6 @@ impl Default for PagePointer {
             ignoring: false,
             inside: false,
             last_push: 0.0,
-            cutting: false,
-            cuts: Vec::new(),
-            hovered: None,
         }
     }
 }
@@ -753,19 +735,6 @@ impl PagePointer {
         self.want = want;
     }
 
-    /// The visible hosts' windows, back to front, each marked when it's a cut pane, and whether any pane is cut. True
-    /// when the cut pane the pointer was over is forgotten (none cut any more): said to the page.
-    pub fn set_cuts(&mut self, cutting: bool, cuts: &[Cut]) -> bool {
-        self.cutting = cutting;
-        self.cuts.clear();
-        self.cuts.extend_from_slice(cuts);
-        if !cutting && self.hovered.is_some() {
-            self.hovered = None;
-            return true;
-        }
-        false
-    }
-
     /// Whether the panel lets the pointer through now.
     pub fn ignoring(&self) -> bool {
         self.ignoring
@@ -794,14 +763,12 @@ impl PagePointer {
     }
 
     /// A pointer event at `at` (the window server's coordinates, top left) over a window whose content is at
-    /// `content`: its way (a held button keeps it), the cut pane it's over (with no button held), and the positions
-    /// its page wants (at most every `every` seconds of `now`, and its leaving).
+    /// `content`: its way (a held button keeps it) and the positions its page wants (at most every `every` seconds of `now`, and its leaving).
     pub fn moved(&mut self, at: Point, content: Rect, buttons_down: bool, now: f64) -> Pointer {
         let c = Cg::standard(&content);
         let local = Point::new(at.x - c.min_x(), at.y - c.min_y());
         self.ignoring = if buttons_down { self.ignoring } else { self.passes(at, content) };
         let inside = Cg::contains(&content, at);
-        let hover = if buttons_down { None } else { self.hover_cut(at) };
         let push = if inside {
             self.inside = true;
             if self.want.wants(local, content.width, content.height) && now - self.last_push >= self.every {
@@ -816,21 +783,7 @@ impl PagePointer {
         } else {
             Push::None
         };
-        Pointer { pass: self.ignoring, inside, hover, push }
-    }
-
-    // The cut pane the pointer is over (the frontmost), said as it enters and leaves one: nothing per move, nothing
-    // at all while none is cut.
-    fn hover_cut(&mut self, at: Point) -> Option<Option<i64>> {
-        if !self.cutting {
-            return None;
-        }
-        let over = self.cuts.iter().rev().find(|c| c.cut && Cg::contains(&c.rect, at)).map(|c| c.window);
-        if over == self.hovered {
-            return None;
-        }
-        self.hovered = over;
-        Some(over)
+        Pointer { pass: self.ignoring, inside, push }
     }
 }
 
@@ -1139,26 +1092,6 @@ mod tests {
             Push::Left(p(1512.0, 467.0)),
             "the max edge is out"
         );
-    }
-
-    #[test]
-    fn the_cut_pane_under_the_pointer_said_as_it_changes() {
-        let content = Rect::new(0.0, 33.0, 1512.0, 949.0);
-        let mut ptr = PagePointer::default();
-        let cuts = [Cut { window: 7, rect: LEFT, cut: false }, Cut { window: 8, rect: RIGHT, cut: true }];
-        assert!(!ptr.set_cuts(false, &cuts));
-        assert_eq!(ptr.moved(p(1000.0, 500.0), content, false, 1.0).hover, None, "nothing while none is cut");
-        assert!(!ptr.set_cuts(true, &cuts));
-        assert_eq!(ptr.moved(p(1000.0, 500.0), content, false, 1.0).hover, Some(Some(8)), "entered the cut pane");
-        assert_eq!(ptr.moved(p(1001.0, 500.0), content, false, 1.0).hover, None, "nothing per move");
-        assert_eq!(ptr.moved(p(500.0, 500.0), content, true, 1.0).hover, None, "a button held: nothing");
-        assert_eq!(ptr.moved(p(500.0, 500.0), content, false, 1.0).hover, Some(None), "left it for one not cut");
-        // Overlapping: the frontmost.
-        let over = [Cut { window: 7, rect: PAGE, cut: true }, Cut { window: 9, rect: CARD, cut: true }];
-        ptr.set_cuts(true, &over);
-        assert_eq!(ptr.moved(p(CARD.mid_x(), CARD.mid_y()), content, false, 1.0).hover, Some(Some(9)));
-        assert!(ptr.set_cuts(false, &over), "none cut any more: the one it was over forgotten, said");
-        assert!(!ptr.set_cuts(false, &over), "once");
     }
 
     #[test]

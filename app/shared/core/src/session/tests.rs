@@ -402,11 +402,6 @@ impl Ports for Reentrant {
         self.reenter("log");
         self.0.lines.borrow_mut().push(Line { warn, text: text.to_string() });
     }
-    fn swift(&self, call: &str, args: Value) -> Value {
-        self.reenter("swift");
-        self.0.act(json!(["swift", call, args]));
-        Value::Null
-    }
     fn settings(&self) -> Value {
         self.reenter("settings");
         self.0.settings.borrow().clone()

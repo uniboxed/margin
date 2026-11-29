@@ -18,9 +18,7 @@ use margin_core::page::front::{FrontCounts, FrontOp, Mechanism};
 use margin_core::page::holes::{self, Piece};
 use margin_core::page::press::{self, PressWay};
 use margin_core::page::{Ground, GroundHole, HostedSaid, Pace, Page, PageState, Settled, Shown, area};
-use margin_core::passthrough::{
-    CatchBuf, CatchRef, Cg, Cut, Edges, PassThrough, Push, SlotInsets, SlotRef, Want, WantMode,
-};
+use margin_core::passthrough::{CatchBuf, CatchRef, Cg, Edges, PassThrough, Push, SlotInsets, SlotRef, Want, WantMode};
 use margin_core::protocol::MAX_PANES;
 
 use crate::session::MarginBytes;
@@ -28,14 +26,9 @@ use crate::session_rules::{MarginPageLayout, MarginText, write_layout};
 use crate::{MarginPlacement, MarginRect};
 
 // (MarginRect and margin-core's Rect have one layout, both repr(C): a C array of one is read as the other in place.)
-// (So do MarginCut and Cut.)
 const _: () = assert!(
     std::mem::size_of::<MarginRect>() == std::mem::size_of::<Rect>()
         && std::mem::align_of::<MarginRect>() == std::mem::align_of::<Rect>()
-        && std::mem::size_of::<MarginCut>() == std::mem::size_of::<Cut>()
-        && std::mem::align_of::<MarginCut>() == std::mem::align_of::<Cut>()
-        && std::mem::offset_of!(MarginCut, rect) == std::mem::offset_of!(Cut, rect)
-        && std::mem::offset_of!(MarginCut, cut) == std::mem::offset_of!(Cut, cut)
 );
 
 /// A point in points, top-left origin.
@@ -129,26 +122,13 @@ impl Default for MarginCatchView {
     }
 }
 
-/// A visible host's window for the cut panes' arrows: its window number, its rect, whether it's a cut pane.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MarginCut {
-    pub window: i64,
-    pub rect: MarginRect,
-    pub cut: bool,
-}
-
 /// What a pointer event decided: `pass` the panel lets the pointer through (ignores the mouse); `inside` over the
-/// content; `hover_said` the cut pane it's over changed (`has_hover` and `hover`: the new one's window, or none);
-/// `push` 0 nothing, 1 the position (`pointer`), 2 it left (`pointerLeft`), at `x`, `y` in the content (top left).
+/// content; `push` 0 nothing, 1 the position (`pointer`), 2 it left (`pointerLeft`), at `x`, `y` in the content (top left).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MarginPointer {
     pub pass: bool,
     pub inside: bool,
-    pub hover_said: bool,
-    pub has_hover: bool,
-    pub hover: i64,
     pub push: u8,
     pub x: f64,
     pub y: f64,
@@ -168,16 +148,6 @@ unsafe fn rects<'a>(ptr: *const MarginRect, len: usize) -> &'a [Rect] {
     }
     // SAFETY: the caller's contract; MarginRect and Rect have one layout (the assert above).
     unsafe { std::slice::from_raw_parts(ptr.cast::<Rect>(), len) }
-}
-
-/// # Safety
-/// `ptr` null or `len` readable cuts.
-unsafe fn cuts<'a>(ptr: *const MarginCut, len: usize) -> &'a [Cut] {
-    if ptr.is_null() || len == 0 {
-        return &[];
-    }
-    // SAFETY: the caller's contract; MarginCut and Cut have one layout (the assert above).
-    unsafe { std::slice::from_raw_parts(ptr.cast::<Cut>(), len) }
 }
 
 /// # Safety
@@ -340,24 +310,6 @@ pub unsafe extern "C" fn margin_page_set_want(page: *mut MarginPage, mode: u8, e
     }
 }
 
-/// The visible hosts' windows, back to front, each marked when it's a cut pane, and whether any pane is cut. True:
-/// the cut pane the pointer was over is forgotten (none cut any more), said to the page.
-///
-/// # Safety
-/// `page` null or a live page (one thread at a time); `list` null or `len` readable.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_page_set_cuts(
-    page: *mut MarginPage,
-    cutting: bool,
-    list: *const MarginCut,
-    len: usize,
-) -> bool {
-    // SAFETY: the contract above.
-    let Some(p) = (unsafe { page.as_mut() }) else { return false };
-    // SAFETY: the contract above.
-    p.page.pointer.set_cuts(cutting, unsafe { cuts(list, len) })
-}
-
 /// A pointer event at `at` (the window server's coordinates, top left; `buttons_down` a button held) over a window
 /// whose content is at `content`, at `now` (seconds, monotonic): what it decided into `out`.
 ///
@@ -380,16 +332,7 @@ pub unsafe extern "C" fn margin_page_pointer(
         Push::At(l) => (1, l),
         Push::Left(l) => (2, l),
     };
-    let r = MarginPointer {
-        pass: d.pass,
-        inside: d.inside,
-        hover_said: d.hover.is_some(),
-        has_hover: d.hover.flatten().is_some(),
-        hover: d.hover.flatten().unwrap_or(0),
-        push,
-        x: local.x,
-        y: local.y,
-    };
+    let r = MarginPointer { pass: d.pass, inside: d.inside, push, x: local.x, y: local.y };
     // SAFETY: the contract above.
     unsafe { put(out, r) };
 }
@@ -1862,7 +1805,6 @@ pub struct MarginHelloFacts {
     pub pane_min: MarginBytes,
     pub app_min: MarginBytes,
     pub pane_loading: MarginBytes,
-    pub pane_cut: MarginBytes,
     pub picture: MarginBytes,
     pub hosted_frame: MarginBytes,
     pub hosted_frames: MarginBytes,
@@ -1899,7 +1841,6 @@ pub unsafe extern "C" fn margin_page_hello(
         pane_min: f.pane_min.text().unwrap_or(""),
         app_min: f.app_min.text().unwrap_or(""),
         pane_loading: f.pane_loading.text().unwrap_or(""),
-        pane_cut: f.pane_cut.text().unwrap_or(""),
         picture: f.picture.text(),
         hosted_frame: f.hosted_frame.text().unwrap_or("null"),
         hosted_frames: f.hosted_frames.text().unwrap_or("[]"),

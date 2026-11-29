@@ -337,9 +337,6 @@ protocol HostedWindow: AnyObject {
     func push(_ json: String)
     // Every visible host's window while more than one is (docs/PEEK-SPLIT.md §1: its holes), [] when one is again.
     func setVisibleHosts(_ list: [HostShownWindow])
-    // A split's cut panes (docs/PEEK-SPLIT.md §4b), told to its page (it opens one to fit its app, docs/FLEX-SPLIT.md):
-    // `{ <item>: { window } }` (JSON), `{}` for none. Said only when it changes.
-    func setPaneCuts(_ json: String)
     // Where its page draws the preview card page (the theme's <m-preview-page>, top-left screen points), nil: none drawn.
     var cardRect: CGRect? { get }
     // A split shown (docs/PEEK-SPLIT.md §4): the panes its page laid out in `<m-page>`, each by its item with its box on
@@ -372,7 +369,6 @@ extension HostedWindow {
     func setStartupStuck(_ why: String?) {}
     func setMarginPage(_ page: String?) {}
     func setVisibleHosts(_ list: [HostShownWindow]) {}
-    func setPaneCuts(_ json: String) {}
     var cardRect: CGRect? { nil }
     var paneLayout: (split: String, panes: [PagePane])? { nil }
     func setPaneMinimums(_ minimums: [String: CGSize]) {}
@@ -868,7 +864,6 @@ final class HostedSession {
         case "dragging": return ["follows": engine.dragging(ask["on"] as? Bool == true)]
         case "shownFillsPage": return ["fills": engine.shownFillsPage]
         case "liveFollowers": let n = engine.liveFollowers(); return ["follow": n.follow, "visible": n.visible]
-        case "swift": return ["value": swiftCall(ask["call"] as? String ?? "", ask["args"] as? JSONObject ?? [:]) ?? NSNull()]
         case "setCopySlow": held(int(ask["window"]))?.setCopySlow(ask["on"] as? Bool == true); return [:]
         case "settings": return ["settings": uiSettings() ?? NSNull()]
         case "linkSlow": return links.slow(of: ask["profile"] as? String ?? "").map { ["secs": $0] } ?? [:]
@@ -959,17 +954,6 @@ final class HostedSession {
     private func held(_ id: Int?) -> HostedWindow? {
         guard let id else { return nil }
         return window(id) ?? seen[id] ?? (opened?.id == id ? opened : nil)
-    }
-
-    // The one Swift step the core calls by name (session/mod.rs `Ports::swift`): a split's cut panes said again, from the
-    // engine's last visible list (`shownList`, the Mac's windows: kept Swift).
-    private func swiftCall(_ call: String, _ a: JSONObject) -> Any? {
-        let w = held(int(a["window"]))
-        switch call {
-        case "paneCuts": if let w { w.setPaneCuts(paneCutsJSON(shownList)) }
-        default: Diagnostics.warn("hosted: the core asked for \(call), which isn't a Swift flow")
-        }
-        return nil
     }
 
     // A flow of the core's called from Swift (session/hosting.rs `call_flow`): run now, as the Swift call ran its first
@@ -1264,23 +1248,6 @@ final class HostedSession {
     func hostedWindows(_ list: [HostShownWindow]) {
         guard let id = hostingWindow, let w = window(id) else { return }
         w.setVisibleHosts(list)
-        shownList = list
-        w.setPaneCuts(paneCutsJSON(list))
-    }
-
-    // The engine's last word on the visible windows (`hostedWindows`): its cut panes told again once a layout's new items
-    // are known (the engine says it at the layout's end, before the session has the items of the windows it opened).
-    private var shownList: [HostShownWindow] = []
-
-    // A split's cut panes by their items, each its window (docs/PEEK-SPLIT.md §4b; the page opens one to fit its app,
-    // docs/FLEX-SPLIT.md): `{}` for none.
-    func paneCutsJSON(_ list: [HostShownWindow]) -> String {
-        var out: [String] = []
-        for s in list {
-            guard s.cut, let target = engine.target(ofWindow: s.window), let item = open.first(where: { $0.value.host == target.id })?.key, let key = jsonString(item) else { continue }
-            out.append(#"\#(key):{"window":\#(s.window)}"#)
-        }
-        return "{" + out.sorted().joined(separator: ",") + "}"
     }
 
     // The one shown's own minimum width (HostEngine `onMinimum`; nil: none): told to the Margin window hosting it.

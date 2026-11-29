@@ -497,13 +497,12 @@ fn the_live_pump_allocates_nothing() {
     unsafe { margin_host_free(core) };
 }
 
-/// A split of two panes and a card, its page's hits over it, the second pane cut (the pointer's world, docs/CORE-REFACTOR.md
+/// A split of two panes and a card, its page's hits over it (the pointer's world, docs/CORE-REFACTOR.md
 /// step 3 part 12).
 struct PointerWorld {
     content: MarginRect,
     hits: [MarginRect; 3],
     holes: [MarginRect; 3],
-    cuts: [MarginCut; 3],
 }
 
 fn pointer_world() -> PointerWorld {
@@ -514,11 +513,6 @@ fn pointer_world() -> PointerWorld {
         content: r(0.0, 33.0, 1512.0, 949.0),
         hits: [r(886.0, 8.0, 8.0, 933.0), r(400.0, 100.0, 480.0, 300.0), r(1300.0, 20.0, 40.0, 40.0)],
         holes: [left, right, card],
-        cuts: [
-            MarginCut { window: 41, rect: left, cut: false },
-            MarginCut { window: 42, rect: right, cut: true },
-            MarginCut { window: 43, rect: card, cut: false },
-        ],
     }
 }
 
@@ -582,7 +576,6 @@ fn the_pointer_allocates_nothing() {
         for several in [true, false, true, false] {
             place_world(page, &w, several, 0.0);
         }
-        margin_page_set_cuts(page, true, w.cuts.as_ptr(), 3);
     }
     let mut out = MarginPointer::default();
     let mut view = MarginSlotView::default();
@@ -600,10 +593,9 @@ fn the_pointer_allocates_nothing() {
                 std::hint::black_box(margin_page_ignoring(page));
                 std::hint::black_box(margin_page_gets(page, at));
                 if i % 50 == 0 {
-                    // (The slot changed under a still pointer; a drag's frame: placed again, the cuts told again.)
+                    // (The slot changed under a still pointer; a drag's frame: placed again.)
                     std::hint::black_box(margin_page_pointer_again(page, at, w.content));
                     std::hint::black_box(place_world(page, &w, i % 100 == 0, f64::from(i % 3)));
-                    std::hint::black_box(margin_page_set_cuts(page, true, w.cuts.as_ptr(), 3));
                 }
                 // (The tap's: the same rules over a slot it holds, here the page's own; a press's way too.)
                 if margin_page_slot(page, &mut view) {

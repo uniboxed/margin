@@ -101,7 +101,6 @@ nonisolated struct HostShownWindow: Equatable, Sendable {
     // Cut and lying under another pane: kept behind it (a press on it delivered to its window without a raise:
     // PaneClickTap.swift).
     var tucked = false
-    var cut = false // a split's pane narrower or lower than its window (docs/PEEK-SPLIT.md §4b)
 }
 
 nonisolated enum HostStep: String, Sendable, Codable {

@@ -248,18 +248,9 @@ typedef struct MarginCatchView {
     size_t holes_len;
 } MarginCatchView;
 
-typedef struct MarginCut {
-    int64_t window;
-    MarginRect rect;
-    bool cut; // one of the cut panes
-} MarginCut;
-
 typedef struct MarginPointer {
     bool pass;       // the panel lets the pointer through (ignores the mouse)
     bool inside;     // over the content
-    bool hover_said; // the cut pane under it changed: has_hover and hover the new one's window
-    bool has_hover;
-    int64_t hover;
     uint8_t push;    // 0 nothing, 1 the position (pointer), 2 it left (pointerLeft), at x, y in the content
     double x;
     double y;
@@ -273,7 +264,6 @@ bool margin_page_slot(const MarginPage *page, MarginSlotView *out); // false: no
 void margin_page_catch(const MarginPage *page, MarginCatchView *out);
 void margin_page_set_buttons(MarginPage *page, const MarginRect *controls, bool full_screen); // controls in the content, NULL: none
 void margin_page_set_want(MarginPage *page, uint8_t mode, uint8_t edges, double zone); // mode 0 none, 1 edges, 2 all; edges' bits 1 left, 2 right, 4 top, 8 bottom
-bool margin_page_set_cuts(MarginPage *page, bool cutting, const MarginCut *list, size_t len); // true: the hovered cut pane forgotten
 void margin_page_pointer(MarginPage *page, MarginPoint at, MarginRect content, bool buttons_down, double now, MarginPointer *out);
 bool margin_page_pointer_again(MarginPage *page, MarginPoint at, MarginRect content);
 bool margin_page_gets(const MarginPage *page, MarginPoint at);
@@ -749,7 +739,7 @@ typedef struct MarginSaid { uint8_t kind; bool flag; bool flag2; bool has_rect; 
 typedef struct MarginHelloFacts {
     int64_t window_id; double page_minimum;
     MarginBytes browser; MarginBytes mode; MarginBytes state; MarginBytes windows; MarginBytes themes; MarginBytes apps;
-    MarginBytes margin_page; MarginBytes pane_min; MarginBytes app_min; MarginBytes pane_loading; MarginBytes pane_cut;
+    MarginBytes margin_page; MarginBytes pane_min; MarginBytes app_min; MarginBytes pane_loading;
     MarginBytes picture; MarginBytes hosted_frame; MarginBytes hosted_frames; MarginBytes theme;
 } MarginHelloFacts;
 uint8_t margin_page_said(MarginPage *page, const uint8_t *op, size_t op_len, const uint8_t *body, size_t body_len, MarginRect content, MarginSaid *out);

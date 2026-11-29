@@ -588,7 +588,7 @@ fn hosting_settled_and_the_launcher() {
     world.windows.borrow_mut().clear();
     s.settle();
     assert_eq!((s.core().hosting(), s.core().shown_in(1).as_deref()), (None, Some("m")));
-    assert_eq!(acts(&world).iter().filter(|v| v[0] != json!("swift") && v[0] != json!("changed")).count(), 0);
+    assert_eq!(acts(&world).iter().filter(|v| v[0] != json!("changed")).count(), 0);
     // The launcher asked for: Settings performed at once, said; Archive parks, settles, leaves Margin's page.
     world.windows.borrow_mut().push(1);
     acts(&world);
