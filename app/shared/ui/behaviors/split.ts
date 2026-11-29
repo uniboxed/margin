@@ -40,6 +40,13 @@
 //   below its own floor, moving there over EXPAND_TIME through the drag's own path (`split.resizing`). Its arrow then
 //   points back (`m-opened`); pressed, the split is back at its sizes. A divider dragged keeps the sizes shown. The
 //   ratios are never saved for it.
+// - Another split shown (a switch to its row, a pane added or taken out), Margin's own window: the windows on screen
+//   are the ones before until Margin.app has placed the new ones, and the page lays the new split out first (its panes'
+//   boxes are what Margin.app places them by). Meanwhile its own drawing over them (the dividers, the panes' shadows,
+//   corner masks and rings, the arrows) is held back (`<m-page m-moving>`, render.ts: hidden, taking no pointer), so the
+//   new dividers never cross the windows before (Tirth's recording, 2026-11-29): the ground Margin.app draws around the
+//   windows shown is the frame until then. Over once a window is in each pane (`placedIn`: the host's `hostedFrames`,
+//   one each, holding the pane or inside it), or MOVING_MAX_MS on.
 // - Adding a pane that can't fit (every pane's least size and the gaps, bands counted, more than the page area, either
 //   way): refused with a toast before anything is opened (`refusesAdd`, `refusesDrop`, runtime.ts dispatch); so is
 //   turning the split (`refusesAxis`). The sidebar's edge stops where the panes would no longer fit (`floor`,
@@ -55,6 +62,27 @@ import { checkIconUrl } from '../sanitize.ts';
 export const PANE_FLOOR = Object.freeze({ width: 220, height: 220 });
 /** A pane's opening or the split's going back, eased out (ms). */
 export const EXPAND_TIME = 200;
+/** The longest a new split's own drawing waits for its windows (a pane that never shows: drawn anyway), ms. */
+export const MOVING_MAX_MS = 1500;
+
+/**
+ * Whether a window is in each pane (`panes`, `frames`: boxes in one space, top left): each pane its own window (one
+ * window never two panes), one that holds the pane (a cut pane's window is wider) or lies inside it centred (a
+ * window-mode app's, `layout::inside`), within `e`. A card's window never counts.
+ */
+export function placedIn(panes: Box4[], frames: { role: string, box: Box4 }[], e = 2): boolean {
+  const holds = (a: Box4, b: Box4) => a.left <= b.left + e && a.top <= b.top + e && a.right >= b.right - e && a.bottom >= b.bottom - e;
+  const centred = (outer: Box4, inner: Box4) => Math.abs((inner.left - outer.left) - (outer.right - inner.right)) <= 2 * e
+    && Math.abs((inner.top - outer.top) - (outer.bottom - inner.bottom)) <= 2 * e;
+  const free = frames.filter((f) => f.role !== 'card').map((f) => f.box);
+  for (const p of panes) {
+    const i = free.findIndex((f) => holds(f, p) || (holds(p, f) && centred(p, f)));
+    if (i < 0) return false;
+    free.splice(i, 1);
+  }
+  return true;
+}
+type Box4 = { left: number, top: number, right: number, bottom: number };
 /** A divider dragged within this of an even split of its two kids: even (Arc's, pt). */
 export const SNAP = 14;
 /** The fastest a drag snaps with the haptic (Arc's, pt/s). */
@@ -330,8 +358,12 @@ export function installSplit(rt: Rt) {
   // The move to or from it under way: each node's kids' sizes from and to (px, by the node's key), when it began (the
   // page's clock, ms).
   let motion: { split: string, from: Map<string, number[]>, to: Map<string, number[]>, t0: number, frame: number, timer: ReturnType<typeof setTimeout> | null } | null = null;
+  // The panes (the split's id and its panes, in order) whose windows were last seen in place: another, `m-moving` until
+  // its windows are; the fallback's timer and the panes it's for.
+  let placedKey = '';
+  let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -558,6 +590,7 @@ export function installSplit(rt: Rt) {
   // Each pane's arrow as it is now: on a pane that opening would widen (or lengthen), on its cut edge; on the one opened,
   // on the edge it was on, pointing back. Read again after each layout (the panes' sizes are the page's).
   function arrows() {
+    moving();
     const split = shown();
     const el = page();
     if (!el) return;
@@ -572,6 +605,29 @@ export function installSplit(rt: Rt) {
       arrow(p, pane, at);
     }
   }
+  // A new split's own drawing held back until its windows are in place (`m-moving`; the header's "Another split
+  // shown"). Only in Margin's own window, once it has said its windows (never over a browser, nor in a page that hasn't
+  // heard them); never for a divider dragged or a pane opening (the same panes: windows following).
+  function moving() {
+    const el = page();
+    const split = shown();
+    const frames = host().hostedFrames;
+    const set = (on: boolean) => { if (el && on !== el.hasAttribute('m-moving')) { if (on) el.setAttribute('m-moving', ''); else el.removeAttribute('m-moving'); } };
+    const done = (key: string) => { placedKey = key; if (movingFor) { rt.cancel(movingFor.timer); movingFor = null; } set(false); };
+    if (!el || !split || !host().appWindow || !frames) { if (movingFor) { rt.cancel(movingFor.timer); movingFor = null; } set(false); return; }
+    const panes = allPanes(el);
+    const key = `${split.id}:${panes.map((p) => p.getAttribute('m-pane-id')).join(',')}`;
+    if (key === placedKey) return set(false);
+    const c = (rt.container as { host?: Element }).host?.getBoundingClientRect?.() ?? { left: 0, top: 0 };
+    const boxes = panes.map((p) => { const b = p.getBoundingClientRect(); return { left: b.left - c.left, top: b.top - c.top, right: b.right - c.left, bottom: b.bottom - c.top }; });
+    if (boxes.every((b) => b.right > b.left && b.bottom > b.top) && placedIn(boxes, frames)) return done(key);
+    set(true);
+    if (movingFor?.key !== key) {
+      if (movingFor) rt.cancel(movingFor.timer);
+      movingFor = { key, timer: rt.later(() => { if (movingFor?.key === key) { host().note?.(`split: ${split.id}: its windows not in place in ${MOVING_MAX_MS} ms: drawn anyway`); done(key); } }, MOVING_MAX_MS) };
+    }
+  }
+
   // A pane's arrow (`<m-pane-open>`, Margin's own element, never markup of the item's): `at` null, none.
   function arrow(p: HTMLElement, pane: Split['panes'][number] | null, at: { edge: SplitSide, back: boolean } | null) {
     let a = [...p.children].find((x) => x.localName === 'm-pane-open') as HTMLElement | undefined;
@@ -1087,6 +1143,7 @@ export function installSplit(rt: Rt) {
       if (frame) { rt.win.cancelAnimationFrame(frame); rt.cancel(timer); }
       if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); motion = null; }
       if (arrowsFrame) rt.win.cancelAnimationFrame(arrowsFrame);
+      if (movingFor) rt.cancel(movingFor.timer);
       sized?.disconnect();
       markDrop(null);
     },

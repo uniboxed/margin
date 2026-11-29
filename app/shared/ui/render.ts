@@ -74,6 +74,10 @@ m-pane-open[m-edge="top"]::before{--m-turn:-45deg}
 m-pane-open[m-edge="bottom"]::before{--m-turn:135deg}
 m-pane-open[m-opened]::before{transform:rotate(calc(var(--m-turn) + 180deg))}
 @media (prefers-reduced-motion:reduce){m-pane>m-pane-open{transition:none}}
+/* Another split shown whose windows aren't in place yet (behaviors/split.ts, m-moving): none of its own drawing over
+   the windows before (its dividers, the panes' shadows, rings and corner masks, the arrows); a pane's loader stays. */
+m-page[m-moving] m-divider,m-page[m-moving] m-pane::before,m-page[m-moving] m-pane::after,m-page[m-moving] m-pane-open{visibility:hidden!important}
+m-page[m-moving] m-pane{box-shadow:none!important}
 m-drop-zone{position:fixed;z-index:2147483600;display:block;box-sizing:border-box;pointer-events:none!important;border-radius:10px;background:rgb(10 132 255/.16);box-shadow:inset 0 0 0 2px rgb(10 132 255/.75);transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out}
 @media (prefers-reduced-motion:reduce){m-drop-zone{transition:none}}
 m-divider>m-band-title{position:absolute;left:12px;right:calc(50% + 34px);top:50%;transform:translateY(-50%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;opacity:.72;pointer-events:none;-webkit-user-select:none;user-select:none}
