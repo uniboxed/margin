@@ -758,6 +758,14 @@ final class HostEngine {
         let begun = core.layoutBegin(main: main.id, mainRect: mainRect, extras: accepted)
         let before = begun.before.compactMap { byHandle[$0] }
         let was = Set(before.map(\.id))
+        // (A switch to another layout whose windows all exist already (shown or parked: another split's row, a split to
+        // one of its own items alone): under one freeze from the first window's move until Margin's window has the new
+        // ones' holes (`announceHosted`), so no frame shows a window of one layout in the other's holes, or Margin's
+        // ground of the one before across a window come in (Tirth's recording, 2026-11-29). A window opened for it
+        // (its own loader, seconds) never holds the screen.)
+        let switching = !was.isEmpty && order.allSatisfy { hosts[$0.id] != nil } && was != Set(order.map(\.id))
+        let switchFrozen = switching ? holdFreeze() : false
+        defer { releaseFreeze(switchFrozen) }
         let arriving = begun.arriving
         let held = Set(begun.held)
         let t0 = sys.now()

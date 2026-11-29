@@ -40,6 +40,27 @@ func multiHostTests() {
     // The bridge's moves of a window into anything but Margin's Space since `mark` (a park of it).
     func parked(_ w: FakeHostWorld, _ n: Int, since mark: Int) -> Bool { w.calls.dropFirst(mark).contains { $0.hasPrefix("move \(n) ") && $0 != "move \(n) \(FakeHostWorld.marginSpace)" } }
 
+    // ---- a switch to another split whose windows all exist: under one freeze until Margin's window has the new ones
+    // (Tirth's recording, 2026-11-29: a window of one split in the other's holes, the ground before across it) ----
+    do {
+        let (w, e) = world()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        _ = open(e, faceTime)
+        _ = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        var saidFrozen: [Bool] = []
+        e.hostedWindows = { list in if !list.isEmpty { saidFrozen.append(w.frozen) } }
+        let mark = w.freezes
+        let r = layout(e, faceTime, left, [HostExtra(target: textEdit, role: .pane, rect: right)])
+        check("multi-host: a switch to another split whose windows exist: its windows said to Margin's window while the screen is still frozen, revealed after",
+              shown(r[faceTime.id]) && shown(r[textEdit.id]) && w.freezes > mark && saidFrozen.last == true && !w.frozen,
+              "freezes \(w.freezes - mark), said frozen \(saidFrozen), frozen now \(w.frozen)")
+        // (The same layout laid out again (nothing switched): no freeze of its own.)
+        let again = w.freezes
+        _ = layout(e, faceTime, left, [HostExtra(target: textEdit, role: .pane, rect: right)])
+        check("multi-host: the same split laid out again: no freeze for it", w.freezes == again, "\(w.freezes - again)")
+    }
+
     // ---- identity: a card's and a pane's ids, logged with their role; main's as before ----
     do {
         let main = HostTarget.safariWindow("Work").id, cardId = HostTarget.safariWindow("Work", .card).id, pane = HostTarget.safariWindow(nil, .pane(2)).id
