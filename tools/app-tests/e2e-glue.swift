@@ -781,11 +781,13 @@ func glueScenario() async {
   // ---- Margin's menu bar over an app with a Dock icon (2026-11-28): Margin made active at the top edge, so macOS brings
   // Margin's bar down (its Space's front app again); once per visit to the top ----
   do {
-    let wasActive = c.appActive, wasDock = c.isDockApp
+    let wasActive = c.appActive, wasDock = c.isDockApp, wasOwner = c.menuBarOwner
     let takes = c.barTakes, acts = c.activations.count
     let top = (c.window.screen ?? NSScreen.main).map { ScreenGeometry.appKitRect($0.frame) } ?? display
+    let me = ProcessInfo.processInfo.processIdentifier
     c.appActive = { false }
     c.isDockApp = { _ in true }
+    c.menuBarOwner = { me + 1 }
     c.pointerMoved(CGPoint(x: top.minX + 400, y: top.minY), buttonsDown: false)
     c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY + 1), buttonsDown: false)
     check("menu bar over an app with a Dock icon (Calculator stood in): the pointer at the display's top edge makes Margin the active app, once while it stays at the top",
@@ -799,16 +801,27 @@ func glueScenario() async {
     c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY), buttonsDown: false)
     check("menu bar over an app with a Dock icon: left the band and back to the edge: once more", c.barTakes == takes + 2 && c.activations.count == acts + 2)
     c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY + 300), buttonsDown: false)
-    c.isDockApp = { _ in false }
+    c.menuBarOwner = { me }
     c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY), buttonsDown: false)
     c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY + 300), buttonsDown: false)
-    c.isDockApp = { _ in true }
+    c.menuBarOwner = { me + 1 }
     c.appActive = { true }
     c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY), buttonsDown: false)
-    check("menu bar: an app with no Dock icon shown (macOS's bar already Margin's), or Margin in front already: nothing", c.barTakes == takes + 2 && c.activations.count == acts + 2)
+    check("menu bar: macOS's bar Margin's already, or Margin in front already: nothing", c.barTakes == takes + 2 && c.activations.count == acts + 2)
+    c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY + 300), buttonsDown: false)
+    // (An app with no Dock icon shown, the bar still the one before's (Music's after a split of it, the real Mac
+    // 2026-11-29): taken.)
+    c.appActive = { false }
+    c.isDockApp = { _ in false }
+    c.menuBarOwner = { me + 1 }
+    let takesNow = c.barTakes, actsNow = c.activations.count
+    c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY), buttonsDown: false)
+    check("menu bar: an app with no Dock icon shown while macOS's bar is still another app's: taken for Margin", c.barTakes == takesNow + 1 && c.activations.count == actsNow + 1,
+          "\(c.barTakes - takesNow)")
     c.pointerMoved(CGPoint(x: top.minX + 500, y: top.minY + 300), buttonsDown: false)
     c.appActive = wasActive
     c.isDockApp = wasDock
+    c.menuBarOwner = wasOwner
   }
   if let spot = await emptySidebarSpot(c.webView) {
     let handsBefore = c.handBacks.count
