@@ -251,19 +251,27 @@ fn duplicates_and_a_card_below_its_minimum_refused_first() {
 }
 
 #[test]
-fn one_left_alone_at_the_page_area_and_the_focus_falls_back() {
+fn one_left_keeps_its_rect_and_the_focus_falls_back() {
     let mut m = model();
     let a = host(&mut m, "app:a", true);
     m.set_shown(Some("app:a"), 1.0);
     m.layout_begin("app:a", Some(LEFT), &[extra("app:n", Role::Pane, RIGHT)]);
-    // The newcomer failed: out of the layout; main alone at the page area.
+    // The newcomer failed: out of the layout; main keeps its pane's rect (the pane stays in the split, its box
+    // Margin's), never stretched over the box beside it.
     m.layout_set("app:n", None);
-    assert_eq!(m.layout_end_alone(), Some(a));
+    assert_eq!(m.layout_end_alone(), None);
     let s = m.get(a).unwrap();
-    assert_eq!((s.rect, s.role), (None, Role::Main));
-    assert_eq!(m.layout_get("app:a"), Some(Visible::MAIN));
+    assert_eq!((s.rect, s.role), (Some(LEFT), Role::Main));
+    assert_eq!(m.layout_get("app:a"), Some(Visible { rect: Some(LEFT), role: Role::Main, z: 0 }));
+    assert!(!m.alone("app:a"), "at a pane's rect: not the one-host way");
     assert_eq!(m.layout_focus(Some("app:n"), "app:a"), ShownSet::Keep, "the focus asked gone: main, shown");
     assert_eq!(m.focus_wanted(), None, "one visible: none asked");
+    // A card over a pane that failed beside it: the pane left (at its rect, a pane, not main): alone at the page area.
+    let p = host(&mut m, "app:p", true);
+    m.layout_begin("app:q", None, &[extra("app:p", Role::Pane, RIGHT)]);
+    m.layout_set("app:q", None);
+    assert_eq!(m.layout_end_alone(), Some(p), "not main: at the page area, as main");
+    assert_eq!(m.get(p).map(|s| (s.rect, s.role)), Some((None, Role::Main)));
     // Main failed: the frontmost left.
     let b = host(&mut m, "app:b", true);
     let c = host(&mut m, "app:c", true);

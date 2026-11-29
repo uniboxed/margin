@@ -740,7 +740,7 @@ typedef struct MarginHelloFacts {
     int64_t window_id; double page_minimum;
     MarginBytes browser; MarginBytes mode; MarginBytes state; MarginBytes windows; MarginBytes themes; MarginBytes apps;
     MarginBytes margin_page; MarginBytes pane_min; MarginBytes app_min; MarginBytes pane_loading;
-    MarginBytes picture; MarginBytes hosted_frame; MarginBytes hosted_frames; MarginBytes theme;
+    MarginBytes picture; MarginBytes hosted_frame; MarginBytes hosted_frames; MarginBytes theme; MarginBytes pane_unopened;
 } MarginHelloFacts;
 uint8_t margin_page_said(MarginPage *page, const uint8_t *op, size_t op_len, const uint8_t *body, size_t body_len, MarginRect content, MarginSaid *out);
 size_t margin_page_said_rects(const MarginPage *page, MarginRect *out, size_t cap);

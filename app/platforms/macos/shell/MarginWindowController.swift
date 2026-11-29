@@ -639,6 +639,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return #"{"item":"# + item + #","label":"# + label + #","bundleId":"# + (p.app.flatMap { jsonString($0) } ?? "null") + "}"
     }
     var paneMinimumsJSON: String { minimumsJSON(paneMinimums) }
+    // A split's panes kept in it whose window didn't open (their items): its page draws that in their boxes, with a
+    // way to try again (behaviors/split.ts). Said when it changes, and in each hello.
+    private(set) var panesUnopened: [String] = []
+    func setPanesUnopened(_ items: [String]) {
+        guard items != panesUnopened else { return }
+        panesUnopened = items
+        push(#"{"type":"paneUnopened","items":"# + panesUnopenedJSON + "}")
+    }
+    var panesUnopenedJSON: String { "[" + panesUnopened.compactMap { jsonString($0) }.joined(separator: ",") + "]" }
     func minimumsJSON(_ minimums: [String: CGSize]) -> String {
         let items = minimums.keys.sorted().compactMap { k -> String? in
             guard let v = minimums[k], let key = jsonString(k) else { return nil }
@@ -1777,7 +1786,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
         return core.hello(windowId: id, pageMinimum: pageMinimum, texts: [
             owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, minimumsJSON(appMinimums), paneLoadingJSON,
-            elsewherePicture, hostedFrameSent, frames, theme,
+            elsewherePicture, hostedFrameSent, frames, theme, panesUnopenedJSON,
         ])
     }
 

@@ -188,8 +188,8 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
     for (const child of (el.children as any) as Element[]) {
       if (child.localName === 'template') continue;
       if (child.localName === 'm-page') {
-        // (Nothing of the page's place takes the pointer but a split's dividers and a pane's arrow, Margin's own:
-        // docs/PEEK-SPLIT.md §4, docs/FLEX-SPLIT.md step 1; none while the preview card is up over it, `m-card-clip`: its
+        // (Nothing of the page's place takes the pointer but a split's dividers, a pane's arrow and a kept pane's word
+        // (its window didn't open: its Try Again), Margin's own: docs/PEEK-SPLIT.md §4, docs/FLEX-SPLIT.md step 1; none while the preview card is up over it, `m-card-clip`: its
         // page is the card's, the dim around it Margin's.)
         // (Nor while a new split's own drawing waits for its windows, `m-moving`: none of it is drawn.)
         if (child.hasAttribute?.('m-card-clip') || child.hasAttribute?.('m-moving')) continue;
@@ -201,7 +201,7 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
             if (d.localName === 'm-split-group') { inSplit(d); continue; }
             if (d.localName !== 'm-pane') continue;
             for (const a of (d.children as any) as Element[]) {
-              if (a.localName !== 'm-pane-open') continue;
+              if (a.localName !== 'm-pane-open' && a.localName !== 'm-pane-unopened') continue;
               const st = getStyle(a);
               if (st.pointerEvents !== 'none' && st.visibility !== 'hidden') add(a.getBoundingClientRect());
             }
@@ -348,7 +348,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesUnopened: string[], readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -399,6 +399,15 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     return { item: v.item, name: typeof v.label === 'string' ? v.label.slice(0, 120) : '', bundleId: isBundleId(v.bundleId) ? v.bundleId : null };
   };
   let paneLoading = paneLoadingOf(hello?.paneLoading);
+  // A split's panes kept in it whose window didn't open (their items, Margin.app's `paneUnopened`): their boxes say so,
+  // with a way to try again (behaviors/split.ts). Margin's own window only; at most a split's panes.
+  const panesUnopenedOf = (v: any): string[] => {
+    if (!appWindow || !Array.isArray(v)) return [];
+    const out: string[] = [];
+    for (const x of v) if (typeof x === 'string' && /^[A-Za-z0-9_.:-]{1,256}$/.test(x) && !out.includes(x) && out.length < 8) out.push(x);
+    return out;
+  };
+  let panesUnopened = panesUnopenedOf(hello?.paneUnopened);
   // The hosted windows on screen in Margin's own window (the overlay's, from Margin.app's `hostedFrame` and `hostedFrames`:
   // overlay.ts), each one's box in the page's coordinates (the content's top left); undefined: never said (over a
   // browser, or not yet). A split drawn waits for them before its own drawing shows (behaviors/split.ts).
@@ -559,6 +568,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       }).catch(() => {});
     },
     get paneLoading() { return paneLoading; },
+    get panesUnopened() { return panesUnopened; },
     get hostedFrames() { return hostedFrames; },
     setHostedFrames(list: HostedWindowFrame[]) {
       if (!appWindow) return;
@@ -827,6 +837,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = paneLoadingOf(msg.pane);
           if (JSON.stringify(next) === JSON.stringify(paneLoading)) return;
           paneLoading = next;
+          return emit();
+        }
+        case 'paneUnopened': {
+          const next = panesUnopenedOf(msg.items);
+          if (next.join('\n') === panesUnopened.join('\n')) return;
+          panesUnopened = next;
           return emit();
         }
         case 'pageState': {

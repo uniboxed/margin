@@ -36,6 +36,8 @@ pub struct HelloFacts<'a> {
     pub hosted_frame: &'a str,
     pub hosted_frames: &'a str,
     pub theme: Option<&'a str>,
+    /// A split's panes kept in it whose window didn't open (`[]`: none, not said).
+    pub pane_unopened: &'a str,
 }
 
 /// A string as JSONSerialization writes it, quoted.
@@ -101,9 +103,12 @@ impl Page {
             }
             _ => o.push_str("null"),
         }
-        for (key, v, none) in
-            [("paneMin", f.pane_min, "{}"), ("appMin", f.app_min, "{}"), ("paneLoading", f.pane_loading, "null")]
-        {
+        for (key, v, none) in [
+            ("paneMin", f.pane_min, "{}"),
+            ("appMin", f.app_min, "{}"),
+            ("paneLoading", f.pane_loading, "null"),
+            ("paneUnopened", f.pane_unopened, "[]"),
+        ] {
             if !v.is_empty() && v != none {
                 let _ = write!(o, ",\"{key}\":{v}");
             }
@@ -172,6 +177,7 @@ mod tests {
             hosted_frame: "null",
             hosted_frames: "[]",
             theme: None,
+            pane_unopened: "[]",
         };
         let h = p.hello(&f);
         let v: serde_json::Value = serde_json::from_str(&h).unwrap_or_default();
@@ -180,6 +186,10 @@ mod tests {
         assert_eq!(v["pageMinWidth"], 400);
         assert_eq!(v["appMin"]["web"][1], 2);
         assert!(v.get("paneMin").is_none() && v.get("pagePicture").is_none() && v.get("pageStarting").is_none());
+        assert!(v.get("paneUnopened").is_none(), "none kept unopened: not said");
+        let kept = HelloFacts { pane_unopened: "[\"t-2\"]", ..f.clone() };
+        let k: serde_json::Value = serde_json::from_str(&p.hello(&kept)).unwrap_or_default();
+        assert_eq!(k["paneUnopened"], serde_json::json!(["t-2"]), "a split's pane kept unopened: said");
         assert_eq!(v["pageState"], "empty");
         assert!(h.ends_with(",\"hostedFrame\":null,\"hostedFrames\":[],\"theme\":null}"));
         assert_eq!(v["pageSlides"], true, "Margin's own page slides past the window's edge");

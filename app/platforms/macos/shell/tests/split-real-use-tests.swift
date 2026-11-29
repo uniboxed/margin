@@ -6,7 +6,8 @@
 //    Space taken by the early path; main keeps its rect and stays shown until the pane is in place, then both laid out;
 // 2. a pane that can't fit (Safari's minimum known from its main window, before the pane's window exists): refused
 //    before any window is made, out of the split, a toast; the minimum kept per app version in minimums.json;
-// 3. a pane whose window never comes: out of the split, the rest laid out again; one left goes to the page area;
+// 3. a pane whose window never comes: kept in the split (Tirth, 2026-11-29), its box saying so, main at its pane's rect;
+//    shown again, tried again;
 // 4. a new pane's window that its raise can't bring in front, side by side: nothing chased (they don't overlap), its keys;
 // 5. a divider dragged between two windows, one slower than the other: each sent its frames on its own (none waiting);
 // 6. the shell's engine forwards what the session asks of it (the drag's followers, showsAlone).
@@ -219,12 +220,29 @@ private func splitRealUseSessionTests() {
     lines = []
     run { _ = library.perform("createSplit", ["windowId": 1, "panes": [a, d]]) }
     noNewWindow = false
-    check("split real use 3: a pane whose window never came: out of the split (it ends at one), said; the one left alone at the page area, shown",
-          library.split(ofItem: a) == nil && engine.visible.count == 1 && engine.shown == safari && bounds(safari) == page && engine.visible[safari]?.rect == nil
-          && session.shown[1] == a && window.pushed.dropFirst(pushes2).contains { $0.contains("couldn't open in Split View") },
-          "\(String(describing: library.split(ofItem: a))) \(engine.visible) \(String(describing: bounds(safari))) \(window.pushed.dropFirst(pushes2).filter { $0.contains("toast") }) \(lines.filter { $0.contains("pane1") || $0.contains("idle") || $0.contains("Safari window") || $0.contains("layout") }.suffix(14))")
-    check("split real use 3: …main never left at a pane's rect meanwhile (it kept the page area: the pane never came in)",
-          !lines.contains { $0.contains("host: \(safari): its tile sized to the page area") && !$0.contains(r(page)) }, "\(lines.filter { $0.contains("tile sized") })")
+    let sp3 = library.split(ofItem: a)?.id ?? ""
+    let rects3 = panes()
+    check("split real use 3: a pane whose window never came: kept in the split (a slow window never ends a split), no toast; its box says so",
+          library.split(ofItem: a)?.panes == [a, d] && !sp3.isEmpty && session.layout[1]?.split == sp3
+          && window.panesUnopenedSaid.last == [d] && !window.pushed.dropFirst(pushes2).contains { $0.contains("toast") }
+          && lines.contains { $0.contains("split \(sp3): \(d): kept in the split (it didn't open") },
+          "\(String(describing: library.split(ofItem: a)?.panes)) \(window.panesUnopenedSaid) \(window.pushed.dropFirst(pushes2).filter { $0.contains("toast") }) \(lines.filter { $0.contains("split") || $0.contains("layout") }.suffix(14))")
+    check("split real use 3: …main alone at its pane's rect (never stretched over the box beside it), shown, with the keys",
+          engine.visible.count == 1 && engine.shown == safari && rects3[a] != nil && bounds(safari) == rects3[a] && engine.visible[safari]?.rect == rects3[a]
+          && session.shown[1] == a,
+          "\(engine.visible) \(String(describing: bounds(safari))) \(rects3) \(String(describing: session.shown[1]))")
+    // (Its box's Try again: the pane picked, the split shown again; Safari makes the window this time.)
+    lines = []
+    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": d]) }
+    let rects3b = panes()
+    check("split real use 3: …shown again: tried again, its window came; both at their panes, the box no longer says so",
+          engine.visible.count == 2 && bounds(safari) == rects3b[a] && bounds(pane1) == rects3b[d] && window.panesUnopenedSaid.last == []
+          && library.split(ofItem: a)?.panes == [a, d],
+          "\(engine.visible) \(String(describing: bounds(safari))) \(String(describing: bounds(pane1))) \(rects3b) \(window.panesUnopenedSaid) \(lines.filter { $0.contains("layout") || $0.contains("split") }.suffix(10))")
+    // (As 7 has it: a alone again.)
+    run { _ = library.perform("removeFromSplit", ["windowId": 1, "tabId": d, "focus": a]) }
+    check("split real use 3: (d out: a shown alone at the page area)", library.split(ofItem: a) == nil && engine.visible.count == 1 && bounds(safari) == page && session.shown[1] == a,
+          "\(engine.visible) \(String(describing: bounds(safari))) \(String(describing: session.shown[1]))")
 
     // ---- 7. a pane laid out past the page area (the real screen, 2026-11-21 19:32:02: Notes' 701 beside a Safari tab's 574
     // in 1264 pt, Safari's pane at 949…1523): refused before any window moves, no full screen asked, the newcomer out of

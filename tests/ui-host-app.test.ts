@@ -233,6 +233,29 @@ test("the app host in Margin's own window: a split pane's loader (`paneLoading`)
   over.receive({ type: 'paneLoading', pane: { item: 't-a', label: 'Notes' } });
   assert.equal(over.paneLoading, null, 'over a browser: none');
 });
+test("the app host in Margin's own window: a split's panes kept whose window didn't open (`paneUnopened`): their items, checked; none over a browser", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.deepEqual(host.panesUnopened, []);
+  host.receive({ type: 'paneUnopened', items: ['t-notes1'] });
+  assert.deepEqual(host.panesUnopened, ['t-notes1']);
+  assert.equal(emits, 1);
+  host.receive({ type: 'paneUnopened', items: ['t-notes1'] });
+  assert.equal(emits, 1, 'said again as it is: nothing drawn again');
+  host.receive({ type: 'paneUnopened', items: ['<b>', 't-a', 't-a', 7, ...Array.from({ length: 20 }, (_, i) => `t-${i}`)] });
+  assert.deepEqual(host.panesUnopened, ['t-a', 't-0', 't-1', 't-2', 't-3', 't-4', 't-5', 't-6'], 'ids checked, once each, a split\'s at most');
+  host.receive({ type: 'paneUnopened', items: [] });
+  assert.deepEqual(host.panesUnopened, []);
+  host.receive({ type: 'paneUnopened', items: 'nope' });
+  assert.deepEqual(host.panesUnopened, [], 'not a list: none');
+  const again = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', paneUnopened: ['t-b'] }), post: b.post });
+  assert.deepEqual(again.panesUnopened, ['t-b'], 'a page loaded again: its hello has them');
+  const over = createAppHost({ hello: hello({ paneUnopened: ['t-b'] }), post: b.post });
+  over.receive({ type: 'paneUnopened', items: ['t-a'] });
+  assert.deepEqual(over.panesUnopened, [], 'over a browser: none');
+});
 test("the app host in Margin's own window: no word of cut panes or the pointer over one (the arrow opens a pane: docs/FLEX-SPLIT.md step 1); no slide", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post }) as any;

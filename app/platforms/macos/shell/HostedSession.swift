@@ -349,6 +349,9 @@ protocol HostedWindow: AnyObject {
     // A split's pane whose window is opening beside the panes shown (its item, its name, the app whose icon its loader
     // shows), nil: none: its page draws a loader over that pane's box only, the others stay shown and usable.
     func setPaneLoading(_ item: String?, label: String?, app: String?)
+    // A split's panes kept in it whose window didn't open (their items; []: none): their boxes say so on its page, with a
+    // way to try again (the core's, session/layouts.rs).
+    func setPanesUnopened(_ items: [String])
     // Its page in the core (Margin's own window's PageCore) with its content's and display's frames now: what the
     // session reads at each frame of a drag, typed (docs/CORE-REFACTOR.md step 3 part 7). Nil: a window with no page in
     // the core (a test's), read through `hostedPlacement` and `paneLayout`.
@@ -374,6 +377,7 @@ extension HostedWindow {
     func setPaneMinimums(_ minimums: [String: CGSize]) {}
     func setAppMinimums(_ minimums: [String: CGSize]) {}
     func setPaneLoading(_ item: String?, label: String?, app: String?) {}
+    func setPanesUnopened(_ items: [String]) {}
 }
 
 
@@ -858,6 +862,7 @@ final class HostedSession {
         case "toFullScreen": held(int(ask["window"]))?.toFullScreen(); return [:]
         case "setHosted": held(int(ask["window"]))?.setHosted(int(ask["number"])); return [:]
         case "setPaneMinimums": held(int(ask["window"]))?.setPaneMinimums(Self.sizes(ask["minimums"])); return [:]
+        case "setPanesUnopened": held(int(ask["window"]))?.setPanesUnopened((ask["items"] as? [Any] ?? []).compactMap { $0 as? String }); return [:]
         case "followsPage": held(int(ask["window"]))?.followsPage(ask["on"] as? Bool == true); return [:]
         case "hostedMoved": held(int(ask["window"]))?.hostedMoved(); return [:]
         case "minimum": return engine.minimum(of: HostID(raw: ask["host"] as? String ?? "")).map { ["size": [Double($0.width), Double($0.height)]] } ?? [:]

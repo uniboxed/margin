@@ -123,8 +123,10 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   pane's window needs: a divider stops there (and snaps to an even split within 14 pt, Arc's, with the alignment
   haptic on a slow drag), a pane that can't have 220 isn't added, nor an axis toggled that wouldn't fit (a toast says
   so; Margin.app checks again before any window moves). A pane narrower than its window can be is shown cut (§4b).
-  A pane that still fails (open or place) leaves the split at once (a toast), the rest laid out again;
-  one left goes to the page area. A new pane comes in beside the panes shown, which keep their rects until it's in
+  A pane that still finds no room leaves the split at once (a toast), the rest laid out again. A pane whose
+  window didn't open (Safari slow at a launch, its app not starting) stays in the split (Tirth, 2026-11-29): its box
+  says so with a Try Again (`paneUnopened`, `<m-pane-unopened>`), the other panes keep their rects, and it's tried
+  again whenever the split is shown. A new pane comes in beside the panes shown, which keep their rects until it's in
   place, then all are laid out at once.
 - **Dividers:** dragged in the page: the ratios change per frame, the panes are measured and sent, the windows follow
   live (tiles and window mode; a plain member re-placed at release under its loader). Release: `split.resize` saves
