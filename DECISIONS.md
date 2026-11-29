@@ -12387,3 +12387,11 @@ Tirth's recording (1:02 AM): switching fast between two split rows showed a divi
 - **The page:** a split whose panes changed holds its own drawing back (`<m-page m-moving>`: dividers, panes' shadows, rings, corner masks, arrows hidden and out of the hits) until a window is in each pane (`placedIn`: one each, holding it or centred in it, never a card's), from the windows Margin.app says (the overlay's `hostedFrames`, now told to the page host), or 1.5 s on.
 - **Margin.app:** a switch to another layout whose windows all exist (parked or shown) runs under one freeze from the first window's move until Margin's window has the new holes (`announceHosted`). A window opened for it never holds the screen (its own loader).
 - **On the real screen:** fast switches between the Reminders+Music and Safari splits recorded: every frame one whole split. ⌘⌥↓/↑ posted as real presses: from a split to the next row and back, then on, every modifier released.
+
+## Margin's menu bar at the top edge whenever macOS's bar isn't Margin's (`fix/menu-bar-owner`, 2026-11-29)
+
+Tirth: sometimes, after moving to a split, the top edge showed no menu bar. Read on his Mac: after a split of Reminders and Music, the Safari split in front left macOS's menu bar with Music (an app with no Dock icon, as Margin starts Safari, never takes the bar; it stays with the last app with one made active), and Margin had turned Music's own bar off, so nothing came down. The top-edge rule asked only whether the app shown has a Dock icon (Safari: no, so nothing was done).
+
+- **The rule:** the pointer at the top edge (full screen, an app shown, no field of Margin's wanting the keys, Margin not in front, no button held), and macOS's menu bar owned by any app but Margin (`NSWorkspace.menuBarOwningApplication`, read only at the edge): Margin is made the front app, and macOS brings Margin's bar down. The bar Margin's already: nothing (macOS brings it down itself). Owner unread: the app shown's Dock icon, as before.
+- **Tests:** glue: an app with no Dock icon shown while the bar is another app's: taken (failed first with the old rule); the bar Margin's already: nothing.
+- **On the real screen:** Music split, then the Safari split (bar still Music's), the pointer pushed at the top edge: Margin's bar down over the Safari split, the keys back to Safari after.
