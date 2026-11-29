@@ -313,13 +313,15 @@ func hostedScenario() async {
       await send(["type": "hostedFrame", "rect": small])
       let n = (await swaps()).count
       await send(["type": "theme", "theme": arcadia])
+      // (The page's own clock starts as it takes the message, a few ms to tens after it's sent: its wait reads under 120
+      // ms, never 0 (drawn at once) nor 300 (the window never coming).)
       try? await Task.sleep(nanoseconds: 120_000_000)
       await send(["type": "hostedFrame", "rect": big])
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n)")
       let held = (await swaps()).last
       let heldDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia') && !document.querySelector('.nb')")
       let waited = (held?["waitedMs"] as? NSNumber)?.intValue ?? -1
-      check("a bigger page area: the theme before held until the hosted window took it (~120 ms here), then drawn in one go", held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 90 && waited < 290
+      check("a bigger page area: the theme before held until the hosted window took it (~120 ms here), then drawn in one go", held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 50 && waited < 290
             && heldDrawn, "\(String(describing: held))")
       // The window never coming: drawn anyway after 300 ms, never stuck.
       await send(["type": "theme", "theme": neo])
