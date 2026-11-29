@@ -7,7 +7,7 @@
 // hidden with and without the frame, peek, the width setting); never paints
 // over the page's box (checked on screen, pixel by pixel); caps the palette
 // and drives it from the keyboard; draws every part with Margin's words only;
-// and blinks only while its setting is on and motion is allowed.
+// and keeps its cursors still (no blink: 2026-11-29).
 // `npm run test:theme`. (Its loading, gestures, notices and behaviors run in
 // feedback.test.ts and behaviors.test.ts with the other themes.)
 import { test } from 'node:test';
@@ -332,19 +332,13 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtVisible('.toolbar')), false, 'in a page, the browser\'s toolbar stays');
       });
 
-      await t.test('blinking: the cursor and the address\'s block blink in steps while the setting is on, never with reduced motion', async () => {
+      await t.test('the cursors stand still: the address\'s block, the active row\'s ▶, a notice\'s ▼ (no blink, no setting for one)', async () => {
         await mount();
-        assert.ok((await ev(() => T.rtClasses('.pixel')))!.includes('blink'));
-        assert.equal(await ev(() => T.rtComputed('.address .caret', 'animation-name')), 'px-blink');
-        assert.match((await ev(() => T.rtComputed('.address .caret', 'animation-timing-function')))!, /steps\(1/);
-        await mount({ settings: { themes: { pixel: { blink: false } } } });
         assert.equal((await ev(() => T.rtClasses('.pixel')))!.includes('blink'), false);
-        assert.equal(await ev(() => T.rtComputed('.address .caret', 'animation-name')), 'none');
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        await mount();
+        assert.equal(await ev(() => T.rtShown('.address .caret')), true, 'the address\'s block, shown');
         assert.equal(await ev(() => T.rtComputed('.address .caret', 'animation-name')), 'none');
         assert.equal(await ev(() => T.rtComputed('.tab.on .cursor .now', 'animation-name')), 'none');
-        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        assert.deepEqual(await ev(() => T.rtAnimations().filter((a) => a.name === 'px-blink')), [], 'nothing blinks');
       });
 
       await t.test('one look, dark, in both system modes', async () => {
@@ -371,11 +365,11 @@ for (const [name, engine] of ENGINES) {
 
       // Pixel's own page loader (Margin.app, while an item opens): the night ground, a meter of eight cells that
       // fills in steps in the space's color, over it an hourglass (an icon: the words there are Margin's, guarded),
-      // Margin's words in the pixel type and a blinking block cursor.
+      // Margin's words in the pixel type and a block cursor, still.
       await pageLoaderChecks(t, browser, {
         id: 'pixel', dir: PIXEL, script,
         label: '.opening-label', mark: '.opening-frame',
-        animations: ['px-blink', 'px-fill', 'px-glass'],
+        animations: ['px-fill', 'px-glass'],
         icon: { size: 32, rendering: 'pixelated' },
         skeleton: [['.space-name', ''], ['.today', '::before']],
         starting: ['px-fill', 'px-wait'],
@@ -389,7 +383,7 @@ for (const [name, engine] of ENGINES) {
           assert.equal(a.upper, 'uppercase');
           assert.equal(await ev(() => document.fonts.check('12px "Press Start 2P"')), true, 'its bundled font');
           assert.equal(a.glass, 2, 'an hourglass, drawn (an svg: no words of the theme\'s in a guarded part)');
-          assert.equal(a.caret, 'px-blink', 'a blinking block cursor (the theme\'s setting is on)');
+          assert.equal(a.caret, 'none', 'a block cursor, still');
           assert.match(a.timing ?? '', /^steps\(/, 'the meter fills in steps');
           assert.deepEqual([a.frame.width, a.frame.height, a.radius], [246, 28, '0px'], 'the meter\'s frame: eight cells, square');
           assert.equal((a.border ?? '').split('rgb').length - 1, 4, 'a notched pixel border (four hard shadows)');
@@ -407,10 +401,6 @@ for (const [name, engine] of ENGINES) {
           }
           assert.deepEqual([...widths].filter((w) => w % 30 !== 0 || w > 240), [], `whole cells only (${[...widths]})`);
           assert.ok(widths.size >= 4, `… and filling (${[...widths]})`);
-          // "Blinking cursor" off: its cursor stands still, the meter still fills.
-          await ev(() => T.rtSettings({ themes: { pixel: { blink: false } } }));
-          assert.deepEqual(await ev(() => [T.rtComputed('.opening-caret', 'animation-name'), T.rtComputed('.opening-fill', 'animation-name')]), ['none', 'px-fill']);
-          await ev(() => T.rtSettings({ themes: { pixel: { blink: true } } }));
         },
         looks: [
           ['a light system mode: the same look', { colorScheme: 'light' }, async (_page, ev) => {

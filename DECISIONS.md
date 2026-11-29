@@ -12399,3 +12399,11 @@ Tirth: sometimes, after moving to a split, the top edge showed no menu bar. Read
 ## Arcadia's split row as Arc's (`fix/arc-split-row`, 2026-11-29)
 
 Tirth's picture of Arc's sidebar: a split row not in front is drawn like any tab row (nothing behind it, the same size, type and icon place) with a short light line between its panes; Arcadia drew it as a field with a 1 px edge, smaller, at 12.5 px. Now the row is a tab row's (36 high, the 11.5 corner, 13.5 px at 450, the first icon 10 in), lit on hover as a tab's, the tab's pill in front with its pane in front marked; the line between panes 1 px, 14 high, light (the pill's colour) out of front and a faint dark one in it. Theme test (both engines, light and dark): failed first on the old field and edge.
+
+## Pixel's cursors stand still (`fix/pixel-no-blink`, 2026-11-29)
+
+Tirth: Pixel shouldn't have a blinking cursor. Measured the same day (the real runtime and themes over the theme tests' mock state, one 1512 × 982 Retina window, every WebKit process counted by `footprint`): with the blink, Pixel's window cost 170 MB, its GPU process 70 MB against 13 MB for the other themes; the blink alone held about 57 MB there (the sidebar repainted every second, its buffers kept). Without it: 109 MB, as the other themes.
+
+- **Gone:** `px-blink` and the theme's "Blinking cursor" setting (`blink`, `.pixel.blink`). The address's block, the active row's and palette row's `▶`, a notice's `▼`, the page card's block and Settings' chosen category's `▶` are drawn as before, still. A stored `blink` value is left unread.
+- **Kept:** what moves while something happens (a loading tab's icon box, the equaliser, the load bar, the page card's meter and hourglass, the skeleton while starting), which stops when it's over.
+- **Tests:** pixel.test.ts: the cursors shown with no animation, nothing named `px-blink` running; the page card's own animations are its meter's and hourglass's only.
