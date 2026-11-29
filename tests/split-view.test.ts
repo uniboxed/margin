@@ -9,7 +9,7 @@ import * as L from '../app/shared/library/library.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, paneFloors, panesFit, PANE_FLOOR, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, paneFloors, panesFit, placedIn, PANE_FLOOR, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import * as M from '../extension/state/model.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
@@ -337,6 +337,22 @@ test('split view, UI: a pane opened to fit its app (docs/FLEX-SPLIT.md step 1): 
     assert.ok(Math.abs(out.reduce((a, b) => a + b, 0) - s.reduce((a, b) => a + b, 0)) < 1e-6, `${s} keeps its room`);
     assert.ok(out.every((x, j) => j === i || x >= PANE_FLOOR.width - 1e-6), `${s}: none below the floor`);
   }
+});
+
+test('split view, UI: a window in each pane (`placedIn`): one each, holding it (cut) or inside it (window mode); a card never', () => {
+  const box = (left: number, right: number, top = 0, bottom = 900) => ({ left, top, right, bottom });
+  const panes = [box(270, 883), box(891, 1504)];
+  const w = (b: ReturnType<typeof box>, role = 'pane') => ({ role, box: b });
+  assert.equal(placedIn(panes, [w(box(270, 883)), w(box(891, 1504))]), true, 'one at each');
+  assert.equal(placedIn(panes, [w(box(891, 1504)), w(box(270, 883))]), true, 'in any order');
+  assert.equal(placedIn(panes, [w(box(-30, 883)), w(box(891, 1504))]), true, 'a cut pane\'s window, wider');
+  assert.equal(placedIn(panes, [w(box(401, 752, 100, 800)), w(box(891, 1504))]), true, 'a window-mode window centred in its pane');
+  assert.equal(placedIn(panes, [w(box(270, 700)), w(box(891, 1504))]), false, 'one inside it but not centred: another split\'s');
+  assert.equal(placedIn(panes, [w(box(270, 1504), 'main')]), false, 'one window over both (a tab shown alone before): never two panes');
+  assert.equal(placedIn(panes, [w(box(270, 700)), w(box(708, 1504))]), false, 'the windows of a split of other sizes');
+  assert.equal(placedIn(panes, [w(box(270, 883)), w(box(891, 1504), 'card')]), false, 'a card\'s window never a pane\'s');
+  assert.equal(placedIn(panes, [w(box(271, 882)), w(box(892, 1503))]), true, 'within 2 px');
+  assert.equal(placedIn(panes, []), false, 'none');
 });
 
 test('split view, UI: where a row dropped on the page goes (docs/FLEX-SPLIT.md steps 2, 3): a page\'s nearest edge, a pane\'s four edges and middle, a gap', () => {

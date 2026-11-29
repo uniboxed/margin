@@ -617,7 +617,7 @@ test('view.cycleTab: a split is one row (its panes are never stops of their own)
   s = M.activateTab(s, 3, 1, 10);
   s = M.activateTab(s, 2, 1, 20); // (2 used last, in front)
   // (The sidebar draws the split's row before today's tabs, its panes out of them.)
-  const rest = view.sidebar(s, 1, 2).tabs.map((t) => t.id).filter((id) => id !== 2 && id !== 3);
+  const rest = view.sidebar(s, 1, 2).tabs.map((t) => t.id).filter((id): id is number => typeof id === 'number' && id !== 2 && id !== 3);
   assert.equal(rest.length, 2);
   assert.equal(view.cycleTab(M.activateTab(s, rest[0], 1, 30), 1, rest[0], -1), 2, 'left for another row: back onto its pane used last');
   assert.equal(view.cycleTab(s, 1, 2, 1), rest[0], 'from a pane: the row after the split, never its other pane');

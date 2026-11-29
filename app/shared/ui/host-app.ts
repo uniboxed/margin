@@ -117,6 +117,8 @@ export const modeOf = (w: any) => (w?.state === 'fullscreen' ? 'fullscreen' : 'w
 const PICTURE_MAX = 8 * 1024 * 1024;
 
 /** The computed style `hitRects` reads (only the first two are needed: a missing one is its initial value). */
+/** A hosted window on screen in Margin's own window: its role and its box (the content's coordinates, top left). */
+export type HostedWindowFrame = { role: 'main' | 'pane' | 'card', box: { left: number, top: number, right: number, bottom: number } };
 export type HitStyle = {
   pointerEvents: string, visibility: string, position?: string, overflowX?: string, overflowY?: string, contain?: string,
   transform?: string, translate?: string, rotate?: string, scale?: string, perspective?: string, filter?: string,
@@ -189,7 +191,8 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
         // (Nothing of the page's place takes the pointer but a split's dividers and a pane's arrow, Margin's own:
         // docs/PEEK-SPLIT.md §4, docs/FLEX-SPLIT.md step 1; none while the preview card is up over it, `m-card-clip`: its
         // page is the card's, the dim around it Margin's.)
-        if (child.hasAttribute?.('m-card-clip')) continue;
+        // (Nor while a new split's own drawing waits for its windows, `m-moving`: none of it is drawn.)
+        if (child.hasAttribute?.('m-card-clip') || child.hasAttribute?.('m-moving')) continue;
         const add = (b: DOMRect) => { if (b.width > 0 && b.height > 0 && b.left < slot.right && b.right > slot.left && b.top < slot.bottom && b.bottom > slot.top) found.push(box(b.left, b.top, b.right, b.bottom)); };
         // (Through a split's groups too: its tree, docs/FLEX-SPLIT.md step 3.)
         const inSplit = (g: Element) => {
@@ -345,7 +348,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -396,6 +399,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     return { item: v.item, name: typeof v.label === 'string' ? v.label.slice(0, 120) : '', bundleId: isBundleId(v.bundleId) ? v.bundleId : null };
   };
   let paneLoading = paneLoadingOf(hello?.paneLoading);
+  // The hosted windows on screen in Margin's own window (the overlay's, from Margin.app's `hostedFrame` and `hostedFrames`:
+  // overlay.ts), each one's box in the page's coordinates (the content's top left); undefined: never said (over a
+  // browser, or not yet). A split drawn waits for them before its own drawing shows (behaviors/split.ts).
+  let hostedFrames: HostedWindowFrame[] | undefined;
   // The page card's state (Margin's own window only), and the name of what's opening while it's `loading`.
   const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' ? v : 'empty');
   // (Its item's name and app said while it opens, and while it's in another Margin window: its card.)
@@ -552,6 +559,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       }).catch(() => {});
     },
     get paneLoading() { return paneLoading; },
+    get hostedFrames() { return hostedFrames; },
+    setHostedFrames(list: HostedWindowFrame[]) {
+      if (!appWindow) return;
+      if (hostedFrames && JSON.stringify(list) === JSON.stringify(hostedFrames)) return;
+      hostedFrames = list.map((f) => ({ role: f.role, box: { ...f.box } }));
+      emit();
+    },
     /** The page card's state (Margin's own window; undefined over a browser: its page is always there). */
     get pageState() { return appWindow ? pageState : undefined; },
     get pageOpening() { return pageOpening; },

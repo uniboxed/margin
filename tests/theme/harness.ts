@@ -912,11 +912,23 @@ const withRuntime = Object.assign(T, {
       })(),
       // (The page card's corner inside its border: what a pane's corners match.)
       pageRadius: page ? Math.max(0, (parseFloat(getComputedStyle(page).borderTopLeftRadius) || 0) - (parseFloat(getComputedStyle(page).borderTopWidth) || 0)) : 0,
-      dividers: [...(page?.querySelectorAll(':scope > m-divider') ?? [])].map((d) => ({ ...box(d), background: getComputedStyle(d).backgroundColor, gripZ: getComputedStyle(d, '::after').zIndex, cursor: getComputedStyle(d).cursor, grip: `${getComputedStyle(d, '::after').backgroundColor}|${getComputedStyle(d, '::after').backgroundImage}`, role: d.getAttribute('role'),
+      // (A new split's own drawing held back until its windows are in place: behaviors/split.ts.)
+      moving: !!page?.hasAttribute('m-moving'),
+      dividers: [...(page?.querySelectorAll(':scope > m-divider') ?? [])].map((d) => ({ ...box(d), visibility: getComputedStyle(d).visibility, background: getComputedStyle(d).backgroundColor, gripZ: getComputedStyle(d, '::after').zIndex, cursor: getComputedStyle(d).cursor, grip: `${getComputedStyle(d, '::after').backgroundColor}|${getComputedStyle(d, '::after').backgroundImage}`, role: d.getAttribute('role'),
         band: d.hasAttribute('m-band'), label: d.querySelector('m-band-title')?.textContent ?? null, labelBox: (() => { const l = d.querySelector('m-band-title'); return l ? box(l) : null; })(), labelColor: (() => { const l = d.querySelector('m-band-title'); return l ? getComputedStyle(l).color : null; })() })),
       layout: (rt.host.layouts.at(-1) as { split?: string, panes?: { id: string, rect: number[] }[] } | undefined)?.panes ?? null,
       layoutSplit: (rt.host.layouts.at(-1) as { split?: string } | undefined)?.split ?? null,
     };
+  },
+  // The hosted windows on screen as Margin.app says them (`hostedFrames`, the overlay's: host-app.ts setHostedFrames),
+  // each box in the content's coordinates; `atPanes`: one window at each pane drawn now.
+  rtHostedFrames(list: { role: string, box: { left: number, top: number, right: number, bottom: number } }[] | 'atPanes') {
+    const c = ((rt.target.getRootNode?.() as ShadowRoot | Document) as { host?: Element }).host?.getBoundingClientRect?.() ?? { left: 0, top: 0 };
+    const frames = list === 'atPanes'
+      ? [...rt.target.querySelectorAll('m-page m-pane')].map((p) => { const b = p.getBoundingClientRect(); return { role: 'pane', box: { left: b.left - c.left, top: b.top - c.top, right: b.right - c.left, bottom: b.bottom - c.top } }; })
+      : list;
+    Object.assign(rt.host, { hostedFrames: frames });
+    rt.host.setState(rt.mock.state);
   },
   rtPaneMin(items: Record<string, readonly [number, number]>) { Object.assign(rt.host, { paneMinimums: items }); rt.host.setState(rt.mock.state); },
   // Every app's windows' known minimum as Margin.app says them (`appMin`: `web` for the web pages Safari hosts), whether

@@ -627,6 +627,12 @@ function hostedFramesSaid(list: unknown) {
     return [{ role, focused: f.focused === true, box: { left: r[0], top: r[1], right: r[0] + r[2], bottom: r[1] + r[3] } }];
   });
 }
+/** The windows on screen told to the page (a split waits for them before its own drawing shows: behaviors/split.ts):
+ *  every visible host's when several are, else the one hosted. */
+function tellHostedFrames() {
+  const list = hostedBoxes.length ? hostedBoxes.map((f) => ({ role: f.role, box: f.box })) : hostedBox ? [{ role: 'main' as const, box: hostedBox }] : [];
+  host?.setHostedFrames?.(list);
+}
 /** The page slot as the theme drawn now lays it out (the layout reported to the app). */
 function slotBox(): Box | null {
   const g = host?.layout;
@@ -1087,10 +1093,10 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
     if (msg?.type === 'hoverAt') { hoverAt(msg.x, msg.y); return; }
     // The hosted window's bounds in this page, as they change (MarginWindowController.readHosted): a theme with a bigger
     // page area waits for them (swapTheme).
-    if (msg?.type === 'hostedFrame') { hostedFrameSaid(msg.rect); return; }
+    if (msg?.type === 'hostedFrame') { hostedFrameSaid(msg.rect); tellHostedFrames(); return; }
     // Every visible host's window while several are (MarginWindowController.sayHostedFrames): kept for the preview card and
     // split view's panes (docs/PEEK-SPLIT.md §2-§4).
-    if (msg?.type === 'hostedFrames') { hostedFramesSaid(msg.frames); return; }
+    if (msg?.type === 'hostedFrames') { hostedFramesSaid(msg.frames); tellHostedFrames(); return; }
     // The trackpad's phases over Margin's UI (MarginWindowController.wheelPhase): for the space swipe (ui/behaviors/
     // swipe.ts), which web pages' wheel events don't tell.
     if (msg?.type === 'wheelPhase') {
@@ -1221,6 +1227,7 @@ async function start() {
   hostedFrameSaid(hello?.hostedFrame);
   // (Several visible as it starts: the preview card, a split's panes. `hostedFrames` pushes keep it as they change.)
   hostedFramesSaid(hello?.hostedFrames);
+  tellHostedFrames();
   host.onState(() => { followPage(); followSplitPick(); });
   // What the copy pushed for this window before this page was there (a
   // notice, the tabs loading: an app that holds them says so in its hello's `held`), as if it came now.

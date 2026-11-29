@@ -20,6 +20,8 @@ const EDGELESS = new Set(['material']);
 const script = harnessScript();
 const near = (a: number, b: number, e = 2) => Math.abs(a - b) <= e;
 
+const layoutHas = (s: { layout: { id: string }[] | null, layoutSplit: string | null }, split: string) => s.layoutSplit === split && (s.layout?.length ?? 0) > 1;
+
 async function eventually<R>(check: () => Promise<R>, ms = 3000): Promise<R> {
   const end = Date.now() + ms;
   for (;;) {
@@ -251,6 +253,43 @@ for (const [name, engine] of ENGINES) {
         // Both fit: no arrow.
         await ev((m) => T.rtPaneMin(m), {});
         await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow where every app fits'); });
+
+        // Another split shown (a switch to its row, Tirth's recording 2026-11-29): its own drawing held back (`m-moving`:
+        // its dividers hidden, taking no pointer) until a window is in each of its panes, never over the windows before.
+        await ev(() => T.rtHostedFrames('atPanes'));
+        await eventually(async () => { const s = await ev(() => T.rtPanes()); assert.ok(!s.moving && s.dividers.every((d) => d.visibility === 'visible'), `its windows in place: drawn: ${JSON.stringify(s.dividers.map((d) => d.visibility))}`); });
+        const sizesBefore = (await ev(() => T.rtPanes())).panes.map((x) => ({ left: x.left, right: x.left + x.width }));
+        await ev((t) => T.rtSplit(t, { id: 'spv-other', ratios: [0.7, 0.3] }), tabs.slice(0, 2));
+        const moved = await eventually(async () => {
+          const s = await ev(() => T.rtPanes());
+          assert.ok(s.split === 'spv-other' && s.moving, `another split, its windows still the ones before: held back: ${JSON.stringify([s.split, s.moving])}`);
+          return s;
+        });
+        assert.ok(!near(moved.panes[0].width, sizesBefore[0].right - sizesBefore[0].left, 20), 'its panes laid out anew (other sizes)');
+        assert.ok(moved.dividers.every((d) => d.visibility === 'hidden'), `its dividers hidden: ${JSON.stringify(moved.dividers.map((d) => d.visibility))}`);
+        const hits = await ev(() => T.rtPageHits());
+        assert.ok(!moved.dividers.some((d) => hits.some(([x, y, w, h]) => d.x >= x && d.x <= x + w && d.y >= y && d.y <= y + h)), 'none of it takes the pointer meanwhile');
+        assert.ok(layoutHas(moved, 'spv-other'), 'its panes still reported (Margin.app places the windows by them)');
+        // (Still the windows before, a little later: still held.)
+        await page.waitForTimeout(200);
+        assert.ok((await ev(() => T.rtPanes())).moving);
+        // A window in each pane now: drawn.
+        await ev(() => T.rtHostedFrames('atPanes'));
+        await eventually(async () => { const s = await ev(() => T.rtPanes()); assert.ok(!s.moving && s.dividers.every((d) => d.visibility === 'visible'), 'in place: drawn'); });
+        // One window over the whole page (a tab shown alone before) never stands for two panes: held back.
+        const pg = (await ev(() => T.rtPanes())).panes;
+        const whole = { left: Math.min(...pg.map((x) => x.left)) - 1, top: Math.min(...pg.map((x) => x.top)) - 1, right: Math.max(...pg.map((x) => x.left + x.width)) + 1, bottom: Math.max(...pg.map((x) => x.top + x.height)) + 1 };
+        await ev((w) => T.rtHostedFrames([{ role: 'main', box: w }]), whole);
+        await ev((t) => T.rtSplit(t, { id: 'spv-third', ratios: [0.4, 0.6] }), tabs.slice(0, 2));
+        await eventually(async () => { const s = await ev(() => T.rtPanes()); assert.ok(s.split === 'spv-third' && s.moving, 'one window, two panes: held back'); });
+        // Its windows never coming: drawn anyway after MOVING_MAX_MS.
+        await page.waitForTimeout(1700);
+        assert.ok(!(await ev(() => T.rtPanes())).moving, 'its windows never in place: drawn after the longest wait');
+        // (Back to the split before, its windows in place.)
+        await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
+        await frames();
+        await ev(() => T.rtHostedFrames('atPanes'));
+        await eventually(async () => assert.ok(!(await ev(() => T.rtPanes())).moving));
         assert.equal(errors.length, 0, errors.join('\n'));
 
         // A pane's window opening beside the one shown (Notes added): its loader over its own box only, the other pane
