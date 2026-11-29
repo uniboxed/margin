@@ -1347,15 +1347,21 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Margin not in front already, Margin is made the active app: its Space's front app again, so macOS brings Margin's
     // bar down as for any other app, and the watch above gives the keys back once the bar is up (`becameActive`). Once
     // per visit to the top: again only after the pointer has left the band.
+    // Decided by who owns macOS's menu bar, not by the app shown (2026-11-29): an app with no Dock icon in front (Safari
+    // as Margin starts it) leaves the bar with the last app with one made active, Music after a split of Reminders and
+    // Music on the real Mac, whose own bar Margin turned off: the top edge showed nothing over a split of Safari's. The bar
+    // not Margin's: taken; Margin's: macOS brings it down itself. Unread: the app shown's Dock icon, as before.
     nonisolated static let barEdge: CGFloat = 2 // points from the display's top: the pointer pushing at the edge
     // The decision, on its own (tests/margin-window-tests.swift). Top-left coordinates (the pointer watch's).
-    nonisolated static func takesBarAtEdge(fullScreen: Bool, appShown: Bool, dockApp: Bool, fieldWantsKeys: Bool, marginFront: Bool,
+    nonisolated static func takesBarAtEdge(fullScreen: Bool, appShown: Bool, barElsewhere: Bool, fieldWantsKeys: Bool, marginFront: Bool,
                                            buttonsDown: Bool, pointer: CGPoint, screen: CGRect) -> Bool {
-        fullScreen && appShown && dockApp && !fieldWantsKeys && !marginFront && !buttonsDown
+        fullScreen && appShown && barElsewhere && !fieldWantsKeys && !marginFront && !buttonsDown
             && pointer.y >= screen.minY && pointer.y <= screen.minY + barEdge && pointer.x >= screen.minX && pointer.x <= screen.maxX
     }
     // Whether an app has a Dock icon (a regular one).
     var isDockApp: (pid_t) -> Bool = { NSRunningApplication(processIdentifier: $0)?.activationPolicy == .regular }
+    // The app owning macOS's menu bar now (its pid; nil: unread), read only at the top edge.
+    var menuBarOwner: () -> pid_t? = { NSWorkspace.shared.menuBarOwningApplication?.processIdentifier }
     private var barTaken = false
     private(set) var barTakes = 0 // the bar taken at the top edge (the tests read it)
     private func barAtEdge(_ at: CGPoint, buttonsDown: Bool) {
@@ -1364,14 +1370,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Out of the band: armed again. In it: the window's app read only now, never per move elsewhere.)
         guard at.y <= screen.minY + Self.barBand, at.x >= screen.minX, at.x <= screen.maxX else { barTaken = false; return }
         guard !barTaken, let hosted, pageState == .shown, let pid = hostedPid(hosted) else { return }
-        guard Self.takesBarAtEdge(fullScreen: isFullScreen, appShown: true, dockApp: isDockApp(pid), fieldWantsKeys: pageWantsKeyboard,
+        let elsewhere = menuBarOwner().map { $0 != ProcessInfo.processInfo.processIdentifier } ?? isDockApp(pid)
+        guard Self.takesBarAtEdge(fullScreen: isFullScreen, appShown: true, barElsewhere: elsewhere, fieldWantsKeys: pageWantsKeyboard,
                                   marginFront: appActive(), buttonsDown: buttonsDown, pointer: at, screen: screen) else { return }
         barTaken = true
         barTakes += 1
         // (The window server's front process, as a click would make it: AppKit's own activation is refused here, Margin
         // not being the active app, seen on screen 2026-11-28; it's the fallback. MenuBarAgent then brings Margin's bar
         // down at the pointer's next move, as a hand pushing at the edge makes.)
-        let why = "the pointer at the top edge over an app with a Dock icon: macOS brings Margin's menu bar down (the keys back to it once the bar is up)"
+        let why = "the pointer at the top edge, macOS's menu bar another app's: macOS brings Margin's menu bar down (the keys back to the app shown once the bar is up)"
         activations.append(why)
         if activations.count > 50 { activations.removeFirst(activations.count - 50) }
         guard !options.harness else { return }
