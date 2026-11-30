@@ -135,6 +135,8 @@ mod win {
         /// The hosted window's caption buttons, held to its frame: read once when it's hosted and when the scale changes.
         buttons: Cell<Option<crate::hosting::caption::Anchored>>,
         caption_tx: crate::queue::UiSender<(i64, Option<crate::hosting::caption::Anchored>)>,
+        /// Move-size loops begun (true) or ended on a window, as the events said, for the next look.
+        move_sizes: RefCell<Vec<(isize, bool)>>,
     }
 
     fn rect(p: &PxRect) -> Rect {
@@ -284,6 +286,15 @@ mod win {
                 let mut hosting = self.hosting.borrow_mut();
                 let mut driver = self.driver.borrow_mut();
                 hosting.at(now);
+                // The person's move-size loops on the hosted window since the last look, in order: the core's fact.
+                // (Taken first: the sink's cell borrowed only for the take, never across the driver's calls.)
+                let moves = std::mem::take(&mut *self.move_sizes.borrow_mut());
+                for (hwnd, on) in moves {
+                    if hosting.hosts.iter().any(|h| h.id == HOST && h.window as isize == hwnd) {
+                        driver.move_size(HOST, on);
+                        done.push(format!("the person {} moving it", if on { "began" } else { "stopped" }));
+                    }
+                }
                 hosting.observe();
                 let restacked = hosting.keep_order(person_just_acted());
                 if restacked > 0 {
@@ -465,6 +476,7 @@ mod win {
             records: RefCell::new(Vec::new()),
             buttons: Cell::new(None),
             caption_tx,
+            move_sizes: RefCell::new(Vec::new()),
             msg: msg.clone(),
             app,
         });
@@ -519,6 +531,10 @@ mod win {
             }
         });
         let weak = Rc::downgrade(&check);
+        // The rule for every WindowEvents sink: it never borrows what a look holds; it records and wakes. A look's own
+        // cross-process SetWindowPos lets Windows deliver these events inside it, while it holds the hosting and the
+        // driver: a borrow of either here panics (0xc0000409, the person's move-size loop, 2026-11-30). What it may read
+        // is what no look holds (the program waited for), and what it learns waits in its own cell for the next look.
         let started = WindowEvents::start(move |e| {
             let Some(c) = weak.upgrade() else { return };
             let waiting = c.waiting.borrow().clone();
@@ -537,6 +553,12 @@ mod win {
                     }
                     Waited::Ignore => {}
                 }
+            }
+            // The person's move-size loop on a window (a drag by its caption, a resize by its edge): only recorded here,
+            // the next look telling the core (`Driver::move_size`). (This event can come while a look is placing the
+            // host: a SetWindowPos to its thread, busy in that very loop, lets it in; nothing a look holds is touched.)
+            if matches!(e.kind, WindowEventKind::MoveSizeStart | WindowEventKind::MoveSizeEnd) {
+                c.move_sizes.borrow_mut().push((e.hwnd, e.kind == WindowEventKind::MoveSizeStart));
             }
             c.soon();
         });
