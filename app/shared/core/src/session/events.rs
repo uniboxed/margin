@@ -95,6 +95,8 @@ impl Core {
         let preparing = self.read(|s| s.preparing_window);
         match kind {
             "hosted" | "hostedTile" | "hostedWindows" | "minimum" | "front" => hosting,
+            // (Margin's keys while hosting, and the rows its numbered keys count: app_keys.rs `key_window`.)
+            "keys" => self.key_window(),
             "cover" => hosting.or(preparing),
             "others" | "routeChanged" | "appAsking" => hosting.or(preparing).or_else(|| self.ports.window(None)),
             _ => None,

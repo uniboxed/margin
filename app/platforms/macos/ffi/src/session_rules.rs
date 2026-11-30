@@ -148,6 +148,58 @@ fn rule(req: &Object) -> Value {
             let theme = json::string(req.get("theme")).unwrap_or("");
             json!({ "uiThemes": window_source::update_theme_settings(&o("uiThemes"), theme, &o("patch")) })
         }
+        // The palette's installed apps (margin-core apps.rs): the ones listed, in the OS's name order (`order`: the names
+        // as the OS sorts them), their ids; and the page's JSON of a list with its icons.
+        "appsList" => {
+            let found: Vec<margin_core::apps::Found> = json::array(req.get("found"))
+                .into_iter()
+                .flatten()
+                .filter_map(|v| {
+                    Some(margin_core::apps::Found {
+                        id: json::string(v.get("id"))?.to_string(),
+                        name: json::string(v.get("name")).unwrap_or("").to_string(),
+                        hostable: v.get("hostable").and_then(Value::as_bool) == Some(true),
+                    })
+                })
+                .collect();
+            let order = strings(req.get("order"));
+            let rank = |n: &str| order.iter().position(|o| *o == n).unwrap_or(usize::MAX);
+            let listed = margin_core::apps::list(&found, json::string(req.get("own")).unwrap_or(""), &|a, b| {
+                rank(a).cmp(&rank(b))
+            });
+            json!({ "ids": listed.iter().map(|f| f.id.clone()).collect::<Vec<_>>() })
+        }
+        "appsJson" => {
+            let found: Vec<margin_core::apps::Found> = json::array(req.get("apps"))
+                .into_iter()
+                .flatten()
+                .filter_map(|v| {
+                    Some(margin_core::apps::Found {
+                        id: json::string(v.get("id"))?.to_string(),
+                        name: json::string(v.get("name")).unwrap_or("").to_string(),
+                        hostable: true,
+                    })
+                })
+                .collect();
+            let icons = json::object(req.get("icons")).cloned().unwrap_or_default();
+            let listed: Vec<&margin_core::apps::Found> = found.iter().collect();
+            let text = margin_core::apps::json(&listed, &|id| json::string(icons.get(id)).map(str::to_string));
+            json!({ "json": text })
+        }
+        "keysCopy" => {
+            let copies: Vec<(String, bool, bool)> = json::array(req.get("copies"))
+                .into_iter()
+                .flatten()
+                .filter_map(|v| {
+                    Some((
+                        json::string(v.get("key"))?.to_string(),
+                        v.get("up").and_then(Value::as_bool) == Some(true),
+                        v.get("hasKeys").and_then(Value::as_bool) == Some(true),
+                    ))
+                })
+                .collect();
+            json!({ "key": window_source::keys_copy(&copies) })
+        }
         "cleanSettings" => {
             json!({ "settings": window_source::clean_settings(&json::object(req.get("raw")).cloned().unwrap_or_default()) })
         }

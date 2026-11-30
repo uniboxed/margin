@@ -163,21 +163,26 @@ nonisolated enum AppCatalog {
     /// sorted by name as Finder sorts.
     static func scan(folders: [URL], extra: [String] = [], home: String, fm: FileManager = .default) -> [InstalledApp] {
         var paths = Set<String>()
-        var ids = Set<String>()
         var out: [InstalledApp] = []
         let found = folders.flatMap { bundles(in: $0, fm: fm) } + extra.filter { spotlightKept($0, home: home) }.sorted().map { URL(fileURLWithPath: $0, isDirectory: true) }
         for url in found {
-            guard paths.insert(url.standardizedFileURL.path).inserted, let app = read(url, fm: fm), ids.insert(app.bundleId.lowercased()).inserted else { continue }
+            guard paths.insert(url.standardizedFileURL.path).inserted, let app = read(url, fm: fm) else { continue }
             out.append(app)
         }
-        return out.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        // (Which are listed, one per id, and their order are the core's: apps.rs `list`; the names' order is Finder's.)
+        let order = Set(out.map(\.name)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let found_: [JSONObject] = out.map { ["id": $0.bundleId, "name": $0.name, "hostable": true] }
+        let listed = SessionRules.call(["rule": "appsList", "found": found_, "own": ownApp, "order": order])["ids"] as? [String] ?? []
+        var byId: [String: InstalledApp] = [:]
+        for app in out where byId[app.bundleId] == nil { byId[app.bundleId] = app }
+        return listed.compactMap { byId[$0] }
     }
 
     /// The overlays' list (docs/PROTOCOL.md "Installed apps"): `[{ bundleId, name, icon }]`, `icon` a data URL or null.
     static func json(_ apps: [InstalledApp], icons: [String: String]) -> String {
-        let list: [[String: Any]] = apps.map { ["bundleId": $0.bundleId, "name": $0.name, "icon": icons[$0.bundleId].map { $0 as Any } ?? NSNull()] }
-        guard let data = try? JSONSerialization.data(withJSONObject: list, options: [.sortedKeys, .withoutEscapingSlashes]) else { return "[]" }
-        return String(decoding: data, as: UTF8.self)
+        // (The page's JSON is the core's: apps.rs `json`, JSONSerialization's sorted keys and unescaped slashes.)
+        let list: [JSONObject] = apps.map { ["id": $0.bundleId, "name": $0.name] }
+        return SessionRules.call(["rule": "appsJson", "apps": list, "icons": icons])["json"] as? String ?? "[]"
     }
 
     /// An app's icon as Finder draws it, `pixels` square, as a PNG. A link's (Safari's) is its app's, without the

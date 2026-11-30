@@ -12567,3 +12567,15 @@ has no surface of its own to paint under DirectComposition).
 - **Seen on the PC:** a first launch said the system's colour (255, 255, 255 in light mode), then the core's ground
   rgb(201, 196, 239) once the page laid out; the next launch started from that, and with the page hidden the web view
   showed it, opaque, at every corner and the middle.
+
+## The session's rules out of the Mac's Swift, wave 2: clicks and keys (`refactor/core-session-wave2`, 2026-11-30)
+
+The second wave of moving the rules both OSes need out of the Mac's Swift (wave 1's section has why).
+
+- **Margin's keys while hosting** (core/session/app_keys.rs, `runKey { name, repeat }`): the window they go to (the one hosting, else in front), never while the start screen is up, each key as its page's command in the bytes the Mac wrote (`{"type":"command","name":…}` with `repeat` or `index`), a new window, the tab keys' picks a cycle's. The window their rows are counted in, and whose key settings they follow (`keys_copy`: the first linked copy by key that sent some).
+- **A hosted app's own window keys** (`appKey { key, at }`): by which of its windows has the keys, ⌘W closes the preview card (never the item under it) or is Margin's Close Tab in the hosted window, closes or minimizes another of its windows through the OS, and does nothing where it would take the app out of Margin.
+- **A press on Margin's window** (core page/press.rs `press_route`, `press_outside`): only in the page area, never on what the page draws over it, while shown with no field's keys and the window on screen; several visible: around a card caught, else the pane tap's or its host's; one: its host's. And what it then does (core/session/presses.rs): the shown app given the keys (`activateShown`, never a click), another visible host focused with its item the window's shown (`focus`), the card closed; the keys back to the shown app once a field lets go.
+- **The installed apps' list** (core apps.rs, from the Windows session's branch): listed when hostable or Margin itself, one per id, the OS's name order (Finder's on the Mac), and the page's JSON in JSONSerialization's bytes (pinned by a Swift check). Finding apps and judging them hostable stay each OS's.
+- **The Mac:** each one input or rule call to the core; the engine runs `activateShown` and `focus` when asked. Behaviour unchanged (Swift suite, plus on screen). **Tests:** core keys_tests.rs (keys' window, start screen, the command table and its bytes, the window keys' table, a press's meaning, the card), page/press.rs (the routing).
+- **Left in Swift on purpose:** the Mac's 80 ms settle before the keys go back after a press (AppKit's activation), the menu bar, the pane click tap, the press taps: Mac mechanism.
+

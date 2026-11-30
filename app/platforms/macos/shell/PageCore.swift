@@ -443,6 +443,18 @@ final class PageCore {
     }
     func again(_ at: CGPoint, content: CGRect) -> Bool { margin_page_pointer_again(page, at.margin, content.raw) }
     func gets(_ at: CGPoint) -> Bool { margin_page_gets(page, at.margin) }
+    // Where a press goes (the core's: page/press.rs `press_route`), and whether it tells the page it was outside.
+    enum PressRoute: UInt8 { case none = 0, caught = 1, tapOrHost = 2, host = 3 }
+    func pressRoute(_ at: CGPoint, onHits: Bool, pageArea: CGRect?, card: CGRect?, here: Bool) -> PressRoute {
+        var a = pageArea?.raw ?? MarginRect(), c = card?.raw ?? MarginRect()
+        let code = withUnsafePointer(to: &a) { ap in
+            withUnsafePointer(to: &c) { cp in
+                margin_page_press_route(page, at.margin, onHits, pageArea == nil ? nil : ap, card == nil ? nil : cp, here)
+            }
+        }
+        return PressRoute(rawValue: code) ?? .none
+    }
+    func pressOutside(_ at: CGPoint, inContent: Bool) -> Bool { margin_page_press_outside(page, at.margin, inContent) }
     var ignoring: Bool { margin_page_ignoring(page) }
 }
 

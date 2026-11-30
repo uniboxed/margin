@@ -39,6 +39,9 @@ pub mod shell;
 // the routes), sans IO: docs/ARCHITECTURE-PLAN.md.
 pub mod host;
 
+// The apps Margin offers in its palette (AppCatalog.swift's scan and json): one list by one rule, every OS.
+pub mod apps;
+
 // The windows a browser's copy makes and drives for the app (hosted.ts's requests), any browser, any OS.
 pub mod hosted_browser;
 

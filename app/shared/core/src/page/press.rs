@@ -60,7 +60,55 @@ pub fn press_way(
     if keys_stay { PressWay::Ui } else { PressWay::Routed }
 }
 
+/// What a press on Margin's window means for what it hosts (moved from the Mac's MarginWindowController `pressed`,
+/// 2026-11-30): nothing; caught by the preview card (a press on the page area around its content: the card closes);
+/// the pane click tap's to claim first, else a press for the host under it; a press for the host shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PressRoute {
+    None = 0,
+    Caught = 1,
+    TapOrHost = 2,
+    Host = 3,
+}
+
 impl Page {
+    /// Where a press at `at` goes (top left, the window server's coordinates): only in the page area (`page`, on the
+    /// screen; None: none), never on what the page draws over it (`on_hits`: a split's divider, a folded pane's card),
+    /// while the page card is shown, no field of Margin's has the keys and the window is where the person is (`here`:
+    /// visible on the current Space). Several visible: a card open catches a press outside its content (`card`, its
+    /// hole), else the tap's or its host's; one: its host's.
+    pub fn press_route(
+        &self,
+        at: Point,
+        on_hits: bool,
+        page: Option<Rect>,
+        card: Option<Rect>,
+        here: bool,
+    ) -> PressRoute {
+        let open = !on_hits
+            && self.state == PageState::Shown
+            && !self.field_keys
+            && here
+            && page.is_some_and(|p| Cg::contains(&p, at));
+        if !open {
+            return PressRoute::None;
+        }
+        if self.visible.len() > 1 {
+            return match card {
+                Some(c) if !Cg::contains(&c, at) => PressRoute::Caught,
+                _ => PressRoute::TapOrHost,
+            };
+        }
+        if self.hosted.is_some() { PressRoute::Host } else { PressRoute::None }
+    }
+
+    /// Whether a press at `at` tells the page it was outside what has the keys (a field of Margin's wants them, and
+    /// the press is off the window's content or on Margin's own UI): `pressOutside`.
+    pub fn press_outside(&self, at: Point, in_content: bool) -> bool {
+        self.field_keys && (!in_content || self.pointer.gets(at))
+    }
+
     /// A field of Margin's wants the keys, or let go (the page's `focus`: a field focused, a menu or prompt open).
     /// Whether one wanted them before.
     pub fn set_field_keys(&mut self, on: bool) -> bool {
@@ -96,6 +144,52 @@ mod tests {
     const CONTENT: Rect = Rect::new(0.0, 0.0, 1512.0, 982.0);
     const PAGE: Rect = Rect::new(248.0, 8.0, 1256.0, 966.0);
     const DOCKED: SlotInsets = SlotInsets { left: 248.0, top: 8.0, right: 8.0, bottom: 8.0, radius: 10.0 };
+
+    fn routed(page: &mut Page, visible: usize, hosted: bool) {
+        page.state = PageState::Shown;
+        page.hosted = hosted.then_some(7);
+        page.visible = (0..visible as i64)
+            .map(|i| super::super::Shown { window: i, rect: PAGE, z: i, role: 0, focused: false })
+            .collect();
+    }
+
+    #[test]
+    fn a_press_goes_to_the_card_the_tap_or_the_host_only_on_the_page_area_shown_with_no_field_keys() {
+        let mut page = Page::new(0.12, "");
+        let at = p(600.0, 400.0);
+        let card = Some(Rect::new(400.0, 200.0, 600.0, 500.0));
+        routed(&mut page, 1, true);
+        assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::Host);
+        assert_eq!(
+            page.press_route(at, true, Some(PAGE), None, true),
+            PressRoute::None,
+            "on Margin's own over the page area"
+        );
+        assert_eq!(page.press_route(at, false, Some(PAGE), None, false), PressRoute::None, "not where the person is");
+        assert_eq!(page.press_route(p(100.0, 400.0), false, Some(PAGE), None, true), PressRoute::None, "the sidebar");
+        assert_eq!(page.press_route(at, false, None, None, true), PressRoute::None, "no page area");
+        routed(&mut page, 1, false);
+        assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::None, "nothing hosted");
+        routed(&mut page, 2, true);
+        assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::TapOrHost);
+        assert_eq!(
+            page.press_route(p(300.0, 100.0), false, Some(PAGE), card, true),
+            PressRoute::Caught,
+            "around a card"
+        );
+        assert_eq!(
+            page.press_route(p(500.0, 300.0), false, Some(PAGE), card, true),
+            PressRoute::TapOrHost,
+            "on the card"
+        );
+        page.set_field_keys(true);
+        assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::None, "a field has the keys");
+        assert!(page.press_outside(p(-5.0, 10.0), false), "off the content, a field with the keys");
+        page.set_field_keys(false);
+        assert!(!page.press_outside(p(-5.0, 10.0), false), "no field: never");
+        page.state = PageState::Loading;
+        assert_eq!(page.press_route(at, false, Some(PAGE), None, true), PressRoute::None, "the page card not shown");
+    }
 
     #[test]
     fn the_keys_stay_only_while_an_app_is_shown_and_no_field_wants_them() {

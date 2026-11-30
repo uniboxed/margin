@@ -26,6 +26,7 @@
 
 #![deny(clippy::await_holding_refcell_ref)]
 
+pub mod app_keys;
 pub mod card;
 pub mod choice;
 pub mod elsewhere;
@@ -41,6 +42,7 @@ pub mod links;
 mod loading;
 mod navigate;
 mod page_area;
+mod presses;
 pub mod push;
 mod requests;
 pub mod restart;
@@ -557,6 +559,32 @@ pub enum Input {
         bundle: String,
         keys: Option<Vec<String>>,
     },
+    /// A key of Margin's pressed while it hosts, and a hosted app's own window key (app_keys.rs): answered.
+    RunKey {
+        name: String,
+        repeat: bool,
+    },
+    AppKey {
+        key: usize,
+        at: app_keys::KeyWindow,
+    },
+    /// A press's meaning for what a window hosts, once routed (presses.rs).
+    FieldClosed {
+        window: i64,
+    },
+    PagePressed {
+        window: i64,
+        at: Option<(f64, f64)>,
+        under: Option<String>,
+    },
+    CaughtPress {
+        window: i64,
+    },
+    PressedHost {
+        window: i64,
+        host: String,
+        fronted: bool,
+    },
     /// The library opened (first_run.rs), and a Margin window's page drawn.
     FirstRun,
     PageDrawn {
@@ -693,6 +721,29 @@ impl Input {
             "hostEvent" => Ok(Input::HostEvent {
                 kind: s("kind").ok_or("no kind")?.to_string(),
                 host: s("host").ok_or("no host")?.to_string(),
+            }),
+            "runKey" => Ok(Input::RunKey {
+                name: s("name").ok_or("no name")?.to_string(),
+                repeat: o.get("repeat").and_then(Value::as_bool) == Some(true),
+            }),
+            "appKey" => Ok(Input::AppKey {
+                key: o.get("key").and_then(Value::as_u64).ok_or("no key")? as usize,
+                at: app_keys::KeyWindow::read(o.get("at")),
+            }),
+            "fieldClosed" => Ok(Input::FieldClosed { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "pagePressed" => Ok(Input::PagePressed {
+                window: swift_int(o.get("window")).ok_or("no window")?,
+                at: o
+                    .get("at")
+                    .and_then(Value::as_array)
+                    .and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))),
+                under: s("under").map(str::to_string),
+            }),
+            "caughtPress" => Ok(Input::CaughtPress { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "pressedHost" => Ok(Input::PressedHost {
+                window: swift_int(o.get("window")).ok_or("no window")?,
+                host: s("host").ok_or("no host")?.to_string(),
+                fronted: o.get("fronted").and_then(Value::as_bool) == Some(true),
             }),
             "firstRun" => Ok(Input::FirstRun),
             "pageDrawn" => Ok(Input::PageDrawn { window: swift_int(o.get("window")).ok_or("no window")? }),
@@ -1134,10 +1185,7 @@ impl Core {
             Input::Edited => {}
             Input::Call { id, flow, args } => self.call_flow(id, &flow, args),
             Input::Overtaken { item, window } => return (Some(json!(self.overtaken(&item, window))), None),
-            Input::Cycled { window } => {
-                let now = self.ports.now();
-                self.edit(Field::CycledAt, |s| s.cycled_at.insert(window, now));
-            }
+            Input::Cycled { window } => self.cycled(window),
             Input::Peek { kind, args } => match self.peek_input(&kind, &args) {
                 Ok(reply) => return (reply, None),
                 Err(why) => {
@@ -1160,6 +1208,18 @@ impl Core {
                 self.page_rect_changed(window, &Frame::Ports);
             }
             Input::HostEvent { kind, host } => self.host_event(&kind, &host),
+            Input::RunKey { name, repeat } => return (Some(self.run_key(&name, repeat)), None),
+            Input::AppKey { key, at } => {
+                let reply = match crate::shortcuts::AppKey::ALL.get(key) {
+                    Some(k) => self.app_key(*k, &at),
+                    None => json!({ "done": "no such key: nothing" }),
+                };
+                return (Some(reply), None);
+            }
+            Input::FieldClosed { window } => self.field_closed(window),
+            Input::PagePressed { window, at, under } => self.page_pressed(window, at, under.as_deref()),
+            Input::CaughtPress { window } => self.caught_press(window),
+            Input::PressedHost { window, host, fronted } => self.pressed_host(window, &host, fronted),
             Input::FirstRun => self.first_run(),
             Input::PageDrawn { window } => self.first_space_edit(window),
             Input::PageAreaLeaving { window } => self.page_area_leaving(window),
