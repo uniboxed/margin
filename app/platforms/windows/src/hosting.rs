@@ -288,6 +288,20 @@ pub fn situation(h: &WinHost, f: &WindowFacts, area: &Rect) -> Situation {
     }
 }
 
+/// The hosting's options: how far its evidence-gathering goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Options {
+    /// A hosted window's caption read at most this many times while it's hosted, each again only on evidence that it
+    /// answers now (`caption::read_again`); then the hole is left whole.
+    pub caption_reads: u8,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { caption_reads: 3 }
+    }
+}
+
 /// The windows Margin hosts in one Margin window, and Windows' calls for them.
 pub struct Hosting<O: WinOs> {
     pub os: O,

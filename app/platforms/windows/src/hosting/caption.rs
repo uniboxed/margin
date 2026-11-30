@@ -111,6 +111,13 @@ impl Anchored {
     }
 }
 
+/// Whether a hosted window's caption is read again, on evidence that it answers now (it took a placement): its last
+/// read found no buttons and fewer than `cap` reads were made (the hosting's `Options::caption_reads`). A window just
+/// started answers nothing yet (Character Map, started by the check: no buttons read 52 ms in, 438 px once up).
+pub fn read_again(reads: u8, cap: u8, had: Option<&Anchored>) -> bool {
+    had.is_none() && reads < cap
+}
+
 #[cfg(windows)]
 pub use win::{frame, read};
 
@@ -213,6 +220,19 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_caption_not_read_is_read_again_on_evidence_up_to_the_cap() {
+        let had = Some(Anchored::new(PxRect::new(0, 0, 900, 600), PxRect::new(760, 0, 900, 40)));
+        // (A window just started answers nothing yet: read again once it takes a placement, up to the cap.)
+        assert!(read_again(1, 3, None));
+        assert!(read_again(2, 3, None));
+        assert!(!read_again(3, 3, None), "the cap: the hole left whole");
+        // (Read: never again on this evidence; the scale's change reads it again on its own.)
+        assert!(!read_again(1, 3, had.as_ref()));
+        // (No reads allowed: none.)
+        assert!(!read_again(0, 0, None));
+    }
 
     /// A window as the PC answered (physical pixels at 300 %, its frame (1000, 500)-(4000, 2000)): its caption band's
     /// height, its buttons from `buttons.0` to `buttons.1` down to `buttons_bottom` (frame-relative), and content
