@@ -21,15 +21,9 @@ struct ThemeSettingsKeeper {
         read: { clean(UserDefaults.standard.dictionary(forKey: key) ?? [:]) },
         write: { UserDefaults.standard.set(clean($0), forKey: key) })
 
-    // Only what a theme's settings are (numbers, strings up to 200 characters, switches), for at most 50 themes of 50 settings each.
+    // Only what a theme's settings are, within their limits: the core's (session/window_source.rs `clean_theme_settings`).
     static func clean(_ raw: [String: Any]) -> [String: JSONObject] {
-        var out: [String: JSONObject] = [:]
-        for (theme, values) in raw.sorted(by: { $0.key < $1.key }).prefix(50) {
-            guard theme.count <= 60, let values = values as? [String: Any] else { continue }
-            let kept = values.filter { $0.key.count <= 60 && ($0.value is NSNumber || ($0.value as? String).map { $0.count <= 200 } == true) }
-            if !kept.isEmpty { out[theme] = Dictionary(uniqueKeysWithValues: kept.sorted { $0.key < $1.key }.prefix(50).map { ($0.key, $0.value) }) }
-        }
-        return out
+        (SessionRules.call(["rule": "cleanThemeSettings", "raw": raw])["themes"] as? [String: JSONObject]) ?? [:]
     }
 }
 
@@ -45,18 +39,9 @@ struct SettingsKeeper {
         read: { clean(UserDefaults.standard.dictionary(forKey: key) ?? [:]) },
         write: { UserDefaults.standard.set(clean($0), forKey: key) })
 
-    // At most 100 settings: numbers and switches, strings up to 500 characters, lists of up to 500 such strings.
+    // The settings as they're kept, within their limits: the core's (session/window_source.rs `clean_settings`).
     static func clean(_ raw: [String: Any]) -> JSONObject {
-        var out: JSONObject = [:]
-        for (key, value) in raw.sorted(by: { $0.key < $1.key }).prefix(100) where key.count <= 60 && key != "themes" {
-            if value is NSNumber { out[key] = value }
-            else if let s = value as? String, s.count <= 500 { out[key] = s }
-            else if let list = value as? [Any] {
-                let strings = list.compactMap { $0 as? String }.filter { $0.count <= 500 }
-                if strings.count == list.count, strings.count <= 500 { out[key] = strings }
-            }
-        }
-        return out
+        (SessionRules.call(["rule": "cleanSettings", "raw": raw])["settings"] as? JSONObject) ?? [:]
     }
 }
 
@@ -164,22 +149,18 @@ final class DataSetWindowSource {
     // (The settings alone: a UI request's, a search's engine and the favorites' scope.)
     var drawnSettings: JSONObject { drawnSettings(pick()) }
     private func drawnSettings(_ p: DataProfile?) -> JSONObject {
-        var s: JSONObject = p.map { data.values("settings", of: $0) } ?? [:]
-        s["themes"] = p.map { data.values("themeSettings", of: $0) } ?? [:]
-        var out = overlaid(s)
+        let set: JSONObject = p.map { data.values("settings", of: $0) } ?? [:]
+        let themes: JSONObject = p.map { data.values("themeSettings", of: $0) } ?? [:]
+        var out = overlaid(set: set, themes: themes)
         // (As macOS says it now, whatever a set says.)
         out["defaultBrowser"] = isDefaultBrowser
         return out
     }
     // The settings changed in the UI over the set's (each theme's over its own).
-    private func overlaid(_ base: JSONObject) -> JSONObject {
-        guard !settings.isEmpty || !themeSettings.isEmpty else { return base }
-        var s = base
-        s.merge(settings) { _, new in new }
-        var themes = s["themes"] as? JSONObject ?? [:]
-        for (id, patch) in themeSettings { themes[id] = (themes[id] as? JSONObject ?? [:]).merging(patch) { _, new in new } }
-        s["themes"] = themes
-        return s
+    // (The core's: session/window_source.rs `drawn_settings`.)
+    private func overlaid(set: JSONObject, themes: JSONObject) -> JSONObject {
+        let r = SessionRules.call(["rule": "drawnSettings", "set": set, "setThemes": themes, "ui": settings, "uiThemes": themeSettings])
+        return r["settings"] as? JSONObject ?? set
     }
 
     // A settings request of the UI's (the core's `settings` route: core/session/ui.rs), kept and drawn again.
@@ -191,14 +172,17 @@ final class DataSetWindowSource {
                 defaultBrowser.set(on) { [weak self] in self?.readDefaultBrowser() }
             }
             guard !patch.isEmpty else { return nil }
-            settings.merge(patch.filter { $0.key != "themes" }) { _, new in new }
+            // (Over what was changed before, within the limits: the core's `update_settings`.)
+            settings = SessionRules.call(["rule": "updateSettings", "ui": settings, "patch": patch])["ui"] as? JSONObject ?? settings
             edits += 1
             settingsKeeper?.write(settings)
             onChange?()
             return nil
         }
         if type == "updateThemeSettings", let theme = payload["themeId"] as? String, let patch = payload["patch"] as? JSONObject, !patch.isEmpty {
-            themeSettings[theme, default: [:]].merge(patch) { _, new in new }
+            // (The core's `update_theme_settings`.)
+            let next = SessionRules.call(["rule": "updateThemeSettings", "uiThemes": themeSettings, "theme": theme, "patch": patch])["uiThemes"]
+            themeSettings = next as? [String: JSONObject] ?? themeSettings
             edits += 1
             keeper?.write(themeSettings)
             onChange?()
@@ -212,11 +196,12 @@ extension Shell {
     // The profile Margin's window shows: a linked copy's (the first, by its key), else one of the browser Margin
     // was last linked with, else any; only one with spaces in its set. Nil: none (Personal, empty).
     func hostedProfile() -> DataProfile? {
-        let withSpaces = data.profiles().filter { !data.values("spaces", of: $0).isEmpty }.sorted()
-        let linked = Set(links.values.filter { $0.connection.isUp }.map { DataProfile(browser: $0.connection.hello.browser, profile: $0.connection.hello.profile) })
-        if let p = withSpaces.first(where: linked.contains) { return p }
-        let last = options.lastBrowser()
-        return withSpaces.first { $0.browser == last } ?? withSpaces.first
+        // (The choice is the core's: session/window_source.rs `hosted_profile`.)
+        let sets: [JSONObject] = data.profiles().map { ["browser": $0.browser, "profile": $0.profile, "hasSpaces": !data.values("spaces", of: $0).isEmpty] }
+        let linked: [JSONObject] = links.values.filter { $0.connection.isUp }.map { ["browser": $0.connection.hello.browser, "profile": $0.connection.hello.profile] }
+        let r = SessionRules.call(["rule": "hostedProfile", "sets": sets, "linked": linked, "lastBrowser": options.lastBrowser()])
+        guard let p = r["profile"] as? JSONObject, let browser = p["browser"] as? String, let profile = p["profile"] as? String else { return nil }
+        return DataProfile(browser: browser, profile: profile)
     }
 
     // The theme Margin's window draws (a package's JSON): the one its settings choose (`hostedSettings`: what was
@@ -226,12 +211,16 @@ extension Shell {
     // (2026-11-20, Tirth: a theme per space), when Margin has that theme (an imported one removed since: the next one
     // down).
     func hostedTheme(spaceTheme own: String? = nil) -> String? {
-        if let own, let json = userThemes.store.message(own) ?? builtinThemes.message(own) { return json }
-        let chosen = hostedSettings?.chosenTheme ?? hostedProfile().flatMap { data.values("settings", of: $0)["theme"] as? String }
-        if let chosen, let json = userThemes.store.message(chosen) ?? builtinThemes.message(chosen) { return json }
-        // (Nothing chosen: Arcadia's own package, never nil while it's there: a window that drew another space's theme
-        // must be told to draw Arcadia again, and nil tells it nothing.)
-        return links.keys.sorted().lazy.compactMap { self.links[$0]?.theme }.first ?? builtinThemes.message("arcadia")
+        // (The choice is the core's: session/window_source.rs `hosted_theme`; its package read here.)
+        let message = { (id: String) in self.userThemes.store.message(id) ?? self.builtinThemes.message(id) }
+        let chosen = hostedSettings?.chosenTheme
+        let profile = hostedProfile().flatMap { data.values("settings", of: $0)["theme"] as? String }
+        let has = [own, chosen, profile].compactMap { $0 }.filter { message($0) != nil }
+        let linked: [JSONObject] = links.map { ["key": $0.key, "sent": $0.value.theme != nil] }
+        let r = SessionRules.call(["rule": "hostedTheme", "space": own ?? NSNull(), "chosen": chosen ?? NSNull(), "profile": profile ?? NSNull(), "has": has, "linked": linked])
+        if let id = r["has"] as? String { return message(id) }
+        if let key = r["linked"] as? String { return links[key]?.theme }
+        return builtinThemes.message("arcadia")
     }
 
     // Margin's windows, made once.

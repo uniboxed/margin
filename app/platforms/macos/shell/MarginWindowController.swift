@@ -176,7 +176,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard page != marginPage else { return }
         marginPage = page
         Diagnostics.note("Margin's window \(id): \(page.map { "Margin's \($0) page" } ?? "no page of Margin's") in its page area")
-        push(#"{"type":"marginPage","page":"# + (page.flatMap { jsonString($0) } ?? "null") + "}")
+        push(PageCore.marginPageMessage(page))
     }
     // A web item's page, as Safari showed it before it left for the other window (a data URL): the page draws it faded
     // under the card's words (`pagePicture`, sent apart from `pageState`: it's large). In memory only, never logged.
@@ -976,11 +976,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         keepFront()
     }
 
-    var pageStateJSON: String {
-        #"{"type":"pageState","state":"\#(pageState.rawValue)","label":"# + (loaderLabel.flatMap { jsonString($0) } ?? "null")
-            + (loaderApp.flatMap { jsonString($0) }.map { #","bundleId":"# + $0 } ?? "") + (starting ? #","starting":true"# : "")
-            + (starting ? startupStuck.flatMap { jsonString($0) }.map { #","stuck":"# + $0 } ?? "" : "") + (core.copySlow ? #","slow":true"# : "") + "}"
-    }
+    // (The core's: page/push.rs `state_message`, the same bytes as before.)
+    var pageStateJSON: String { core.stateMessage }
 
     // The browser's copy asked to show the item is slow, or no longer (the session's, docs/LINK-RESILIENCE.md §1 rule
     // 8): the loader at once, and its page told, which says "Safari is slow…" under it.
