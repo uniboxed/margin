@@ -127,8 +127,9 @@ pub struct WinHost {
     pub browser_window: Option<(String, i64)>,
     /// As it was before Margin touched it (None: Margin made it).
     pub kept: Option<Kept>,
-    /// Learned from what it holds: the smallest it was seen at when asked smaller; or, not resizable, its size.
+    /// Learned from what it holds: the smallest it was seen at when asked smaller.
     pub min: Option<Size>,
+    /// No sizing border: its own size, read when it was first hosted (outside the framed route).
     pub fixed: Option<Size>,
     placed: bool,
     taskbar_removed: bool,
@@ -229,17 +230,6 @@ fn near(a: &Rect, b: &Rect) -> bool {
         && (a.height - b.height).abs() <= 1.0
 }
 
-/// A window that can't be resized, centred in `rect` when it's smaller; else as `layout::fit` puts a window at its
-/// minimum (until margin-core has it: docs/HOSTED-WINDOWS-CHROMIUM.md §10 item 3).
-fn inside(rect: &Rect, size: Size, area: &Rect) -> Rect {
-    if size.width <= rect.width + 0.5 && size.height <= rect.height + 0.5 {
-        let x = (rect.x + (rect.width - size.width) / 2.0).round();
-        let y = (rect.y + (rect.height - size.height) / 2.0).round();
-        return Rect::new(x, y, size.width, size.height);
-    }
-    layout::fit(rect, Some(size), area)
-}
-
 /// Its frame's invisible borders: the window rect past its visible frame, each side (never negative).
 fn borders(f: &WindowFacts) -> Edges {
     if f.outer.width <= 0.0 || f.bounds.width <= 0.0 {
@@ -253,12 +243,13 @@ fn borders(f: &WindowFacts) -> Edges {
     }
 }
 
-/// Where a host's visible frame should be for its rect: outset by its own toolbar (the covered route), at its
-/// minimum or its fixed size within `area` (its monitor's work area).
+/// Where a host's visible frame should be for its rect: outset by its own toolbar (the covered route); a window that
+/// can't be resized at its own size centred in it, as margin-core's window mode puts one (`layout::inside`); else at
+/// its minimum within `area` (its monitor's work area).
 pub fn wanted(h: &WinHost, rect: &Rect, area: &Rect) -> Rect {
     let page = if h.route == WinRoute::Covered { h.insets.outset(rect) } else { *rect };
     match h.fixed {
-        Some(size) => inside(&page, size, area),
+        Some(size) => layout::inside(&page, size),
         None => layout::fit(&page, h.min, area),
     }
 }
@@ -352,6 +343,13 @@ impl<O: WinOs> Hosting<O> {
         }
         if !h.made_by_margin && h.kept.is_none() {
             h.kept = self.os.placement(h.window);
+        }
+        // Its own size, read before Margin first places it: SetWindowPos sizes any window, so one without a sizing
+        // border would read back at the page area's size and never be known as fixed. (Not on the framed route: a
+        // browser's own full screen has no sizing border either, and follows the page area.)
+        let f = self.os.facts(h.window, h.pid, self.margin);
+        if h.fixed.is_none() && h.route != WinRoute::Framed && f.exists && !f.resizable && f.bounds.width > 0.0 {
+            h.fixed = Some(Size::new(f.bounds.width, f.bounds.height));
         }
         self.hosts.push(h);
         Ok(())
@@ -495,24 +493,19 @@ impl<O: WinOs> Hosting<O> {
         let outer = borders(&f).outset(&visible);
         let ok = self.os.place(h.window, outer, margin, f.maximized || f.minimized);
         let removed = !h.taskbar_removed && ok && self.os.taskbar(h.window, false);
-        // What it holds now: larger than asked is its minimum; not the size asked and with no sizing border, its own size
-        // (a window without one that took the size asked, as a browser's own full screen, is sized as any).
+        // What it holds now: larger than asked is its minimum. (A window without a sizing border takes any size asked,
+        // so its own is read before its first placement, in `host`.)
         let after = self.os.facts(h.window, h.pid, margin);
-        let missed =
-            (after.bounds.width - visible.width).abs() > 1.0 || (after.bounds.height - visible.height).abs() > 1.0;
+        let larger = (after.bounds.width > visible.width + 1.0, after.bounds.height > visible.height + 1.0);
         let Some(h) = self.get_mut(id) else { return ok };
         h.placed = ok;
         h.taskbar_removed |= removed;
-        if ok && after.exists && missed && h.route != WinRoute::Framed {
-            if !after.resizable {
-                h.fixed = Some(Size::new(after.bounds.width, after.bounds.height));
-            } else if after.bounds.width > visible.width + 1.0 || after.bounds.height > visible.height + 1.0 {
-                let min = h.min.unwrap_or_default();
-                h.min = Some(Size::new(
-                    min.width.max(if after.bounds.width > visible.width + 1.0 { after.bounds.width } else { 0.0 }),
-                    min.height.max(if after.bounds.height > visible.height + 1.0 { after.bounds.height } else { 0.0 }),
-                ));
-            }
+        if ok && after.exists && h.route != WinRoute::Framed && (larger.0 || larger.1) {
+            let min = h.min.unwrap_or_default();
+            h.min = Some(Size::new(
+                min.width.max(if larger.0 { after.bounds.width } else { 0.0 }),
+                min.height.max(if larger.1 { after.bounds.height } else { 0.0 }),
+            ));
         }
         ok
     }

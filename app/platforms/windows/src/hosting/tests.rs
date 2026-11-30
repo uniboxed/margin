@@ -30,8 +30,6 @@ struct SimWin {
     above_margin: bool,
     taskbar: bool,
     desktop: bool,
-    /// No sizing border, yet sized by SetWindowPos all the same (a browser's own full screen: WS_POPUP).
-    sized_anyway: bool,
 }
 
 #[derive(Default)]
@@ -61,7 +59,6 @@ impl Sim {
                 above_margin: true,
                 taskbar: true,
                 desktop: true,
-                sized_anyway: false,
             },
         );
     }
@@ -102,13 +99,11 @@ impl WinOs for Sim {
         }
         w.visible = true;
         w.above_margin = false;
+        // SetWindowPos sizes any window, a sizing border or not (seen on Windows 11: Character Map, no WS_THICKFRAME,
+        // took the page area's size); only an app's own minimum holds it larger.
         let asked = BORDERS.inset(&outer);
-        w.bounds = if !w.resizable && !w.sized_anyway {
-            Rect::new(asked.x, asked.y, w.bounds.width, w.bounds.height)
-        } else {
-            let min = w.min.unwrap_or_default();
-            Rect::new(asked.x, asked.y, asked.width.max(min.width), asked.height.max(min.height))
-        };
+        let min = w.min.unwrap_or_default();
+        w.bounds = Rect::new(asked.x, asked.y, asked.width.max(min.width), asked.height.max(min.height));
         true
     }
     fn hide(&mut self, window: Hwnd) -> bool {
@@ -453,7 +448,6 @@ fn a_browsers_own_full_screen_has_no_sizing_border_and_still_follows_the_page_ar
     // fixed-size window would keep it at its first size when Margin's window is resized.)
     let mut sim = Sim::with(10, 42, AREA);
     sim.win(10).resizable = false;
-    sim.win(10).sized_anyway = true;
     let mut h = hosting(sim);
     h.host(WinHost::new("chrome:p-1", 10, 42, "chrome.exe", WinRoute::Framed)).unwrap_or_else(|e| panic!("{e:?}"));
     h.set_rect("chrome:p-1", Some(PAGE));
