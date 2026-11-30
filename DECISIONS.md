@@ -12579,3 +12579,17 @@ The second wave of moving the rules both OSes need out of the Mac's Swift (wave 
 - **The Mac:** each one input or rule call to the core; the engine runs `activateShown` and `focus` when asked. Behaviour unchanged (Swift suite, plus on screen). **Tests:** core keys_tests.rs (keys' window, start screen, the command table and its bytes, the window keys' table, a press's meaning, the card), page/press.rs (the routing).
 - **Left in Swift on purpose:** the Mac's 80 ms settle before the keys go back after a press (AppKit's activation), the menu bar, the pane click tap, the press taps: Mac mechanism.
 
+## Margin's first launch on Windows makes its first space (`feat/hosted-first-run`, step 6a, 2026-11-30)
+
+`--hosted` tells the session what the Mac's ShellHostedGlue tells it (margin-core session/first_run.rs, wave 1): the
+library open (`{ type: "firstRun" }`) before its window (`windowOpened`), and each window's page drawn (`{ type:
+"pageDrawn", window }`, on its page's first `ready`). With no space the core makes "Personal" and, once a window's page
+is drawn, opens its editor there, the first time only; with spaces, nothing. The order is `hosted::launch_inputs` and
+`hosted::page_drawn`, tested with margin-core's real session and library over a temporary folder (hosted/tests.rs).
+This ends the blank first launch (6a-1: the page draws only a state with a space).
+
+- **Seen on the PC** from an empty data folder: the core's line "the library is empty (nothing imported): a first space
+  made", the page drawn in the space's colour, and in the page the space editor's name field ("Personal") and emoji
+  field. Arcadia's sidebar, which holds the editor, stayed hidden in the windowed window: its reveal by the pointer at
+  the window's edge (the page's `pointerWant`) is carried out with the engine's pointer handling, step 6b; the editor
+  wasn't seen on screen.

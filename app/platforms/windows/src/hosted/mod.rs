@@ -9,6 +9,21 @@
 pub mod answers;
 pub mod ports;
 pub mod source;
+#[cfg(test)]
+mod tests;
 #[cfg(windows)]
 pub mod win32;
 pub mod window;
+
+use serde_json::{Value, json};
+
+/// What the session is told as Margin starts, in order (the Mac's ShellHostedGlue): the library open (the first run:
+/// with no space, one made to start in, margin-core session/first_run.rs), then its window, before its page loads.
+pub fn launch_inputs(window: i64) -> [Value; 2] {
+    [json!({ "type": "firstRun" }), json!({ "type": "windowOpened", "window": window })]
+}
+
+/// What it's told when a window's page is drawn (the first run's space's editor opened there, the first time).
+pub fn page_drawn(window: i64) -> Value {
+    json!({ "type": "pageDrawn", "window": window })
+}

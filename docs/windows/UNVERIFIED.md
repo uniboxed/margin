@@ -376,9 +376,9 @@ through the session (`its items stay open (parked)`) and Margin quits. With marg
 `updateSettings { theme: 'pixel' }` (sent the same way) draws Pixel at once, kept in `window-settings.json` and drawn again
 at the next launch.
 
-- **The first launch on an empty library draws nothing:** the page draws only a state with a space, and the first space
-  is made by a rule still in the Mac's Swift (ShellHostedGlue's `createSpace` "Personal"), moving into the core. Check
-  again once it's there: a first `--hosted` launch shows the launcher in a space named Personal.
+- **The first launch** (feat/hosted-first-run): **seen** the core making "Personal" and opening its editor in the page.
+  **Not yet:** the editor seen on screen: Arcadia's sidebar, which holds it, stays hidden in the windowed window until
+  the pointer reveals it at the window's edge (the page's `pointerWant`, carried out in step 6b).
 - **The window's own chrome:** the theme's window controls and drag regions (the page's `chrome` op, page coordinates
   times the scale) under the pointer: minimize, maximize, close, a drag by the title area, Windows 11's snap layouts on
   maximize. **Not yet** pressed on the PC.
