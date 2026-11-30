@@ -12744,3 +12744,19 @@ docs/HOST-ENGINE-CORE.md. Steps 1–5 here are what Windows needs to open and sh
 - **Tests:** each run's failing-first core tests (the order, each gate, each failure, a run with no events at all), the
   JSON doors' tests, and the Swift suite unchanged (2375 checks). **Windows:** drives the runs directly in Rust; its
   reads are feat/hosted-engine-ports (in main).
+
+## A Margin window that hosts as it is, windowed too (`feat/core-hosts-windowed`, for step 6b-2, 2026-11-30)
+
+The Mac hosts only in Margin's full-screen window, and margin-core's rules said so: the page area for a hosted window
+came only from a layout the page measured in full screen (page/area.rs `hosted_placement`), and a show asked for full
+screen and waited for a full-screen layout first (session/layouts.rs `prepare`). On Windows every Margin window hosts
+as it is, windowed or maximized: its themes hide the window's own buttons in full-screen mode, and Windows has no full
+screen of the Mac's kind to wait for. Two additions, the Mac unchanged:
+
+- **The page** (`Page::set_hosts_windowed`): a window that hosts as it is has its page area from its layout drawn
+  hosting (or with the sidebar alone) at the content's size, in any mode (area.rs `hosted_placement_as_it_is`). The
+  Mac's page never sets it: full screen only, as before.
+- **The session** (`Options::hosts_windowed`, `hostsWindowed`, off by default): a show never asks for full screen and
+  never waits the 1.5 s for a full-screen layout.
+- **Tests:** area.rs and page/tests.rs (the windowed page area, the Mac's still none), layouts_tests.rs (no full screen
+  asked or waited for with the option; asked without it).
