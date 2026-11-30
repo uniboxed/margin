@@ -1477,9 +1477,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // ---- the window ----
 
     var mode: String { isFullScreen ? "fullscreen" : "windowed" }
-    var windowsJSON: String {
-        jsonString([["windowId": id, "id": id, "state": isFullScreen ? "fullscreen" : "normal", "focused": window.isKeyWindow || panel.isKeyWindow]]) ?? "[]"
-    }
+    // (The core's: page/push.rs `windows_list`.)
+    var windowsJSON: String { PageCore.windowsList(window: id, fullScreen: isFullScreen, focused: window.isKeyWindow || panel.isKeyWindow) }
 
     func fullScreenChanged(_ on: Bool) {
         guard on != isFullScreen else { return }

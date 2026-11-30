@@ -12533,3 +12533,16 @@ profile, which theme, the drawn settings) and the session's flows still in Swift
   (`document.visibilityState` "hidden") and the page drew nothing. Its own user data folder (`WebView2Hosted`), since an
   environment's arguments are one per folder.
 - **Found for the core (MacPro):** the page draws nothing on an empty library until the first space is the core's.
+
+## The session's rules out of the Mac's Swift, wave 1 (`refactor/core-session-wave1`, 2026-11-30)
+
+Tirth, before the Windows port drives the core: every rule both OSes need lives in margin-core once; Swift (and Windows' code) only carries out what it says. An inventory of app/platforms/macos/shell found about 95 places still deciding in Swift, about 55 of them needed by any OS. They move in three waves, by when Windows needs them; this is the first (Windows' step 6b, the engine, needs it).
+
+- **The engine's events** (core/session/events.rs, input `hostEvent { kind, host }`, kinds unshown, revealed, quitByUser, windowClosed, closed): what a host parked, revealed or gone means for what's shown, open, laid out, its profile's windows and their panes, the card and the loading bar, then hosting settled in the queue. A profile's pane window given back (`closePaneWindow`), kept while a layout uses it again.
+- **Where the engine's notices go** (`notice { kind }` → the Margin window, and for a minimum whether a split's panes are told again): what a window shows to the one hosting; a window not shown yet to cover to the one hosting or being prepared; another app's window and a hosted app's notes to that window, else the one in front. A hosted app's notes (`hostNote`: route-simpler, app-asking), named as Margin's app list has it.
+- **Keys held as an app starts** (`keysHeld`): the window told is the one its open or layout is for (the core now knows, for each open and layout under way), else hosting, else told last, else in front; the one told before cleared.
+- **A window losing and getting back its page area while hosting** (`pageAreaLeaving`, `pageAreaGone`, `pageAreaBack`; the Mac: leaving and entering full screen): the one shown parked, nothing shown in it, its item hosted again once it's back unless another was picked.
+- **The first run** (core/session/first_run.rs, `firstRun`, `pageDrawn`): no space, "Personal" made; the first page drawn opens its editor, once. (Windows' first launch drew nothing without it.)
+- **Earlier the same day, from the same inventory:** which set, theme and settings Margin's window draws (session/window_source.rs), the page's state and Margin's page messages (page/push.rs), and the OS the page is told (HelloFacts.os).
+- **The Mac:** each of these now one input to the core; its behaviour unchanged (the Swift suite as before, plus on screen). **Tests:** core/session/events_tests.rs through the real library (each event, the notices' windows, the notes, keys held and the open's window, the page area gone and back, the first run).
+- **Next waves:** 2, clicks and keys (press routing, keys back to the shown app, Margin's keys' scope, ⌘W/⌘M, the tab keys); 3, idle pane windows' timing, the profile-names move, the quit summary, a window's close while hosting, the page out when hidden.

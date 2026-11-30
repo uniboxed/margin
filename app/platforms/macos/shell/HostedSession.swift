@@ -555,8 +555,13 @@ final class HostedSession {
         get { field(.requested) { Self.intText($0) } }
         set { setMap(.requested, old: requested, newValue) { CoreRow(i0: $0, s0: $1) } }
     }
-    // The first run's space (the library was empty), for the UI's editor once a window's page is drawn.
-    var firstSpace: String?
+    // The first run: with no space, one made to start in; a Margin window's page drawn: its editor opened there, the
+    // first time (the core's: core/session/first_run.rs).
+    func firstRun() { drive(core.input(["type": "firstRun"])) }
+    func pageDrawn(_ w: HostedWindow) {
+        hold(w)
+        drive(core.input(["type": "pageDrawn", "window": w.id]))
+    }
     // What was done, newest last (the tests read it; numbers, item ids and bundle ids only): the core's, the last 200.
     var done: [String] {
         let rev = core.rev(.done)
@@ -713,11 +718,9 @@ final class HostedSession {
                 let space = (args["space"] as? NSNumber)?.uint64Value ?? 0, item = args["item"] as? String ?? ""
                 let number = held(wid)?.number ?? -1
                 startNow {
-                    self.openingIn[target.id] = wid
                     let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, wanted: {
                         self.core.openWanted(window: wid, item: item)
                     })
-                    if self.openingIn[target.id] == wid { self.openingIn[target.id] = nil }
                     self.drive(self.core.answer(id, Self.json(result)))
                 }
             case "parkShown":
@@ -754,11 +757,8 @@ final class HostedSession {
                     guard let w = int(args["sessionWindow"]), let item = args["item"] as? String else { return nil }
                     return { self.core.openWanted(window: w, item: item) }
                 }()
-                let lw = int(args["sessionWindow"]), ids = [main.id] + extras.map(\.target.id)
                 startNow {
-                    if let lw { for i in ids { self.openingIn[i] = lw } }
                     let results = await self.engine.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement, marginWindow: number, marginSpace: space, wanted: wanted)
-                    if let lw { for i in ids where self.openingIn[i] == lw { self.openingIn[i] = nil } }
                     // (Each result as the Swift writes it too, for the layout's line.)
                     self.drive(self.core.answer(id, ["results": results.map { [$0.key.raw, Self.json($0.value), "\($0.value)"] }]))
                 }
@@ -1184,40 +1184,21 @@ final class HostedSession {
     // never asks): the one shown parked at once, while it's still in Margin's Space. Not queued behind the session's own
     // work: the engine takes it next.
     func leavingFullScreen(_ w: HostedWindow) {
-        guard w.id == hostingWindow, engine.shown != nil else { return }
-        note("Margin's window \(w.id) leaving full screen while hosting: the one shown parked")
-        Task { await self.engine.parkShown(why: "Margin's window left full screen") }
+        // (What a window losing its page area means is the core's: core/session/events.rs.)
+        drive(core.input(["type": "pageAreaLeaving", "window": w.id]))
     }
 
-    // Margin's window left full screen while hosting: the one shown parked (if leaving didn't already), nothing shown in
-    // it; it goes back into full screen by itself (always full screen), and the item shown is hosted again then.
+    // Margin's window left full screen while hosting: the one shown parked, nothing shown in it; it goes back into full
+    // screen by itself (always full screen), and the item shown is hosted again then (the core's).
     func leftFullScreen(_ w: HostedWindow) {
-        guard w.id == hostingWindow else { return }
-        note("Margin's window \(w.id) left full screen while hosting: nothing shown in it until it's back in full screen")
-        if engine.shown != nil { Task { await self.engine.parkShown(why: "Margin's window left full screen") } }
-        if let item = requested[w.id] ?? shown[w.id] { resume[w.id] = item }
-        hostingWindow = nil
-        w.setHosted(nil)
-        w.cover(nil)
-        w.setLoading(nil)
-        w.setShowing(nil)
-        w.setHosting(false)
-        shown[w.id] = nil
-        refreshLoading()
-        onChange?()
+        hold(w)
+        drive(core.input(["type": "pageAreaGone", "window": w.id]))
     }
 
-    // Margin's window in full screen again (after macOS took it out): the item it showed hosted again.
+    // Margin's window in full screen again (after macOS took it out): the item it showed hosted again (the core's).
     func enteredFullScreen(_ w: HostedWindow) {
-        guard let item = resume.removeValue(forKey: w.id) else { return }
-        note("Margin's window \(w.id) back in full screen: \(item) hosted again")
-        requested[w.id] = item
-        onChange?()
-        enqueue {
-            if self.overtaken(item, windowId: w.id) { return }
-            await self.show(item, url: nil, target: self.library.target(ofItem: item), windowId: w.id)
-            self.settleHosting()
-        }
+        hold(w)
+        drive(core.input(["type": "pageAreaBack", "window": w.id]))
     }
 
     // The engine's slow step for a host started (its first open, its placing again: nil when it's over): the hosting
@@ -1254,66 +1235,66 @@ final class HostedSession {
     // A window of the engine's in Margin's Space that isn't shown yet (HostEngine `cover`: a new app's, read; a
     // browser's made ready out of sight): told to the Margin window it's under.
     func cover(_ number: Int?) {
-        guard let id = hostingWindow ?? preparingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("cover") else { return }
         w.cover(number)
     }
 
+    // The Margin window an engine notice of `kind` goes to (none: dropped), and whether its split's panes' minimums are
+    // told again after it: the core's (core/session/events.rs `notice`).
+    private func notice(_ kind: String) -> (window: HostedWindow?, refreshPanes: Bool) {
+        let r = drive(core.input(["type": "notice", "kind": kind]))["reply"] as? JSONObject
+        return (int(r?["window"]).flatMap { window($0) }, r?["refreshPanes"] as? Bool == true)
+    }
+    private func noticeWindow(_ kind: String) -> HostedWindow? { notice(kind).window }
+
     // The engine's host shown (its window), or none: the hosting Margin window is in front of it, its page area the hole.
     func hosted(_ number: Int?) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("hosted") else { return }
         w.setHosted(number)
     }
 
     // Whether the window shown lies in a tile of Margin's Space (HostEngine `hostedTile`): told to the Margin window hosting.
     func hostedTile(_ on: Bool) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("hostedTile") else { return }
         w.setHostedTile(on)
     }
 
     // Every visible host's window (HostEngine `hostedWindows`), while more than one is: told to the Margin window hosting.
     func hostedWindows(_ list: [HostShownWindow]) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("hostedWindows") else { return }
         w.setVisibleHosts(list)
     }
 
     // The one shown's own minimum width (HostEngine `onMinimum`; nil: none): told to the Margin window hosting it.
     func minimum(_ width: CGFloat?) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        let n = notice("minimum")
+        guard let w = n.window else { return }
         w.setPageMinimum(width)
-        if layout[id]?.split != nil { refreshPaneMinimums(w) }
+        if n.refreshPanes { refreshPaneMinimums(w) }
     }
 
     // A hosted app moved to a safer way of hosting (HostEngine `onRoute`: the loop guard stopped it, its full screen failed):
     // the Margin window hosting it says so in its notice (shared/notices.ts `route-simpler`), the app's name filled in.
     func routeChanged(_ id: HostID, _ route: String) {
-        guard let w = window(hostingWindow ?? preparingWindow) else { return }
-        let bundle = id.raw.hasPrefix("app:") ? String(id.raw.dropFirst("app:".count)) : "com.apple.Safari"
-        let name = appName(bundle) ?? (bundle == "com.apple.Safari" ? "Safari" : bundle)
-        guard let data = try? JSONSerialization.data(withJSONObject: ["type": "hostNote", "kind": "route-simpler", "app": name, "route": route]),
-              let json = String(data: data, encoding: .utf8) else { return }
-        w.push(json)
+        drive(core.input(["type": "hostNote", "kind": "route-simpler", "host": id.raw, "route": route]))
     }
 
     // An app closed while it was asking something didn't quit (HostEngine `onAsking`): said in the sidebar.
     func appAsking(_ id: HostID) {
-        guard let w = window(hostingWindow ?? preparingWindow) ?? window(nil) else { return }
-        let bundle = id.raw.hasPrefix("app:") ? String(id.raw.dropFirst("app:".count)) : id.raw
-        guard let data = try? JSONSerialization.data(withJSONObject: ["type": "hostNote", "kind": "app-asking", "app": appName(bundle) ?? bundle]),
-              let json = String(data: data, encoding: .utf8) else { return }
-        w.push(json)
+        drive(core.input(["type": "hostNote", "kind": "app-asking", "host": id.raw]))
     }
 
     // Another app's normal window on screen in Margin's Space that came while nothing was being opened (HostEngine
     // `others`: a hosted app's Settings, a second document), or none any more: the Margin window there lets it in front.
     func others(_ number: Int?) {
-        guard let w = window(hostingWindow ?? preparingWindow) else { return }
+        guard let w = noticeWindow("others") else { return }
         w.yield(to: number)
     }
 
     // The engine's poll at rest: what the window server's on-screen list has of the hosting Margin window and the one
     // shown (HostEngine `front`): that window checks it's in front of it.
     func front(_ read: HostEngine.FrontRead) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("front") else { return }
         w.frontRead(read)
     }
 
@@ -1509,15 +1490,9 @@ final class HostedSession {
         }
         paneIdleSince = paneIdleSince.filter { safariWindows[$0.key] != nil }
     }
-    // A pane window given back (its copy closes it), in the session's queue; out of every layout first.
+    // A pane window given back (its copy closes it), in the session's queue: the core's (core/session/events.rs).
     private func closePaneWindow(_ k: SafariKey) {
-        let id = HostTarget.safariWindow(k.profile, k.role).id
-        enqueue {
-            if self.layout.values.contains(where: { $0.items.contains { self.open[$0]?.host == id } }) { return } // (in use again since)
-            if self.engine.isHosted(id) { await self.engine.close(id) }
-            if let n = self.safariWindows[k] { self.safariWindows[k] = nil; _ = await self.closeSafariWindow(k.profile, n) }
-            for (item, o) in self.open where o.host == id { self.open[item] = nil; self.safariTabs[item] = nil }
-        }
+        drive(core.input(["type": "closePaneWindow", "profile": k.profile, "role": k.role.description]))
     }
     // The profiles a window is being asked of right now, every Safari window Margin has made (the copies' ids): never
     // swept. (The core's, written by its window asks.)
@@ -1603,14 +1578,11 @@ final class HostedSession {
     // host/keys.rs: their symbols; nil: let go, or given up): told to the Margin window it's opened for (an open's or a
     // layout's, else the one hosting, else the one in front: the browser started at Margin's start), whose loader says
     // to let go of them, with the app's name (the catalog's).
-    private var openingIn: [HostID: Int] = [:]
-    private var keysTold: Int?
     func keysHeld(_ id: HostID?, bundle: String, _ keys: [String]?) {
-        let wid = id.flatMap { openingIn[$0] } ?? hostingWindow ?? keysTold ?? window(nil)?.id
-        if let was = keysTold, was != wid || keys == nil { held(was)?.setKeysHeld(nil, app: nil) }
-        keysTold = keys == nil ? nil : wid
-        guard let keys, let wid, let w = held(wid) else { return }
-        w.setKeysHeld(keys, app: appName(bundle))
+        // (Which window says so, and which is cleared, is the core's: core/session/events.rs `keys_held`.)
+        let r = drive(core.input(["type": "keysHeld", "host": id?.raw ?? NSNull(), "bundle": bundle, "keys": keys ?? NSNull()]))["reply"] as? JSONObject
+        if let was = int(r?["clear"]) { held(was)?.setKeysHeld(nil, app: nil) }
+        if let keys, let w = int(r?["window"]).flatMap({ held($0) }) { w.setKeysHeld(keys, app: r?["app"] as? String) }
     }
 
     // The engine's covers over what Safari draws over a host's window (HostEngine `onChrome`), nil: none: told to the
@@ -1635,38 +1607,17 @@ final class HostedSession {
 
     // What the engine says happened outside Margin: an app or its window gone, its items have no page any more.
     func hostEvent(_ event: HostEvent) {
+        // (What each means for the session is the core's: core/session/events.rs.)
+        let (kind, id): (String, HostID)
         switch event {
-        case .unshown(let id):
-            // Parked with nothing in its place (Margin's window left full screen, its window strayed): its items keep
-            // their page, none is shown.
-            for (w, i) in shown where open[i]?.host == id { shown[w] = nil }
-            forgetInLayouts(id)
-        case .revealed(let id):
-            // (Its window in place mid-way through its show: the item's name off the page card now, not when the show
-            // returns; the engine has told the window which window to open onto.)
-            if showing[id] != nil, let w = window(hostingWindow) { w.setShowing(nil) }
-            return
-        case .quitByUser(let id), .windowClosed(let id), .closed(let id):
-            // (A profile's main window gone: its pane windows go with it, docs/PEEK-SPLIT.md §4.)
-            for k in safariWindows.keys where k.role.isPane && HostTarget.safariWindow(k.profile).id == id {
-                note("Safari window of \(k.profile)'s \(k.role): closed with its profile's main window")
-                closePaneWindow(k)
-            }
-            // (Out of every layout first: it finds the layouts by their items' hosts, which go next. A layout whose main went
-            // is gone with it; before 2026-11-21 it was kept, its main with no page.)
-            forgetInLayouts(id)
-            let items = open.filter { $0.value.host == id }.map(\.key)
-            for item in items { open[item] = nil; safariTabs[item] = nil; safariAudio[item] = nil }
-            for (w, i) in shown where items.contains(i) { shown[w] = nil }
-            for k in safariWindows.keys where HostTarget.safariWindow(k.profile, k.role).id == id { safariWindows[k] = nil; if k.role == .main { drive(core.input(["type": "loadingForget", "profile": k.profile])) } }
-            cardHostGone(id)
-            refreshLoading()
-        default:
-            return
+        case .unshown(let h): (kind, id) = ("unshown", h)
+        case .revealed(let h): (kind, id) = ("revealed", h)
+        case .quitByUser(let h): (kind, id) = ("quitByUser", h)
+        case .windowClosed(let h): (kind, id) = ("windowClosed", h)
+        case .closed(let h): (kind, id) = ("closed", h)
+        default: return
         }
-        onChange?()
-        // (Whether Margin's window still hosts is settled once the engine is done: these come mid-operation.)
-        enqueue { self.settleHosting() }
+        drive(core.input(["type": "hostEvent", "kind": kind, "host": id.raw]))
     }
 
     // ---- the page area moved (the sidebar's width, another theme, another display) ----

@@ -29,7 +29,9 @@
 pub mod card;
 pub mod choice;
 pub mod elsewhere;
+pub mod events;
 mod exec;
+pub mod first_run;
 pub mod host_id;
 mod hosting;
 mod items;
@@ -544,6 +546,47 @@ pub enum Input {
         window: i64,
     },
     /// A host gone, or parked with nothing in its place: out of every layout.
+    /// An event of the hosting engine's (events.rs): its kind (`events::KINDS`), its host.
+    HostEvent {
+        kind: String,
+        host: String,
+    },
+    /// The keys an app reads as it starts held as the engine is to start it (events.rs `keys_held`): answered.
+    KeysHeld {
+        host: Option<String>,
+        bundle: String,
+        keys: Option<Vec<String>>,
+    },
+    /// The library opened (first_run.rs), and a Margin window's page drawn.
+    FirstRun,
+    PageDrawn {
+        window: i64,
+    },
+    /// Margin's window about to lose its page area, lost it, and has it again (events.rs).
+    PageAreaLeaving {
+        window: i64,
+    },
+    PageAreaGone {
+        window: i64,
+    },
+    PageAreaBack {
+        window: i64,
+    },
+    /// Which Margin window an engine notice goes to (events.rs `notice`): answered.
+    Notice {
+        kind: String,
+    },
+    /// A hosted app's note (events.rs `host_note`).
+    HostNote {
+        kind: String,
+        host: String,
+        route: Option<String>,
+    },
+    /// A profile's split-pane window given back (events.rs `close_pane_window`).
+    ClosePaneWindow {
+        profile: String,
+        role: String,
+    },
     ForgetInLayouts {
         host: String,
     },
@@ -647,6 +690,33 @@ impl Input {
             }),
             "pageRect" => Ok(Input::PageRect { window: swift_int(o.get("window")).ok_or("no window")? }),
             "forgetInLayouts" => Ok(Input::ForgetInLayouts { host: s("host").ok_or("no host")?.to_string() }),
+            "hostEvent" => Ok(Input::HostEvent {
+                kind: s("kind").ok_or("no kind")?.to_string(),
+                host: s("host").ok_or("no host")?.to_string(),
+            }),
+            "firstRun" => Ok(Input::FirstRun),
+            "pageDrawn" => Ok(Input::PageDrawn { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "pageAreaLeaving" => Ok(Input::PageAreaLeaving { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "pageAreaGone" => Ok(Input::PageAreaGone { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "pageAreaBack" => Ok(Input::PageAreaBack { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "notice" => Ok(Input::Notice { kind: s("kind").ok_or("no kind")?.to_string() }),
+            "keysHeld" => Ok(Input::KeysHeld {
+                host: s("host").map(str::to_string),
+                bundle: s("bundle").unwrap_or("").to_string(),
+                keys: o
+                    .get("keys")
+                    .and_then(Value::as_array)
+                    .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()),
+            }),
+            "hostNote" => Ok(Input::HostNote {
+                kind: s("kind").ok_or("no kind")?.to_string(),
+                host: s("host").ok_or("no host")?.to_string(),
+                route: s("route").map(str::to_string),
+            }),
+            "closePaneWindow" => Ok(Input::ClosePaneWindow {
+                profile: s("profile").ok_or("no profile")?.to_string(),
+                role: s("role").ok_or("no role")?.to_string(),
+            }),
             "refreshPaneMinimums" => {
                 Ok(Input::RefreshPaneMinimums { window: swift_int(o.get("window")).ok_or("no window")? })
             }
@@ -725,6 +795,12 @@ pub(crate) struct Core {
     link_routed: RefCell<Option<links::Routed>>,
     /// Whether Margin asked this start to be the default browser (links.rs).
     browser_asked: Cell<bool>,
+    /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
+    /// of keys held.
+    opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
+    keys_told: Cell<Option<i64>>,
+    /// The first run's space, until a window's page opens its editor (first_run.rs).
+    first_space: RefCell<Option<String>>,
 }
 
 /// The session: one per app. Every entry takes `&self` (re-entrant).
@@ -762,6 +838,9 @@ impl Session {
             suggest: RefCell::new(suggest::Suggest::default()),
             link_routed: RefCell::new(None),
             browser_asked: Cell::new(false),
+            opening_in: RefCell::new(std::collections::BTreeMap::new()),
+            keys_told: Cell::new(None),
+            first_space: RefCell::new(None),
         }))
     }
 
@@ -1080,6 +1159,21 @@ impl Core {
             Input::PageRect { window } => {
                 self.page_rect_changed(window, &Frame::Ports);
             }
+            Input::HostEvent { kind, host } => self.host_event(&kind, &host),
+            Input::FirstRun => self.first_run(),
+            Input::PageDrawn { window } => self.first_space_edit(window),
+            Input::PageAreaLeaving { window } => self.page_area_leaving(window),
+            Input::PageAreaGone { window } => self.page_area_gone(window),
+            Input::PageAreaBack { window } => self.page_area_back(window),
+            Input::Notice { kind } => return (Some(self.notice(&kind)), None),
+            Input::KeysHeld { host, bundle, keys } => {
+                return (Some(self.keys_held(host.as_deref(), &bundle, keys)), None);
+            }
+            Input::HostNote { kind, host, route } => self.host_note(&kind, &host, route.as_deref()),
+            Input::ClosePaneWindow { profile, role } => match state::role_named(&role) {
+                Some(r @ crate::hosted_browser::Role::Pane(_)) => self.close_pane_window(&profile, r),
+                _ => self.refused("closePaneWindow", &format!("not a pane's role: {role:?}")),
+            },
             Input::ForgetInLayouts { host } => {
                 self.forget_in_layouts(&host);
                 // (A host gone: a show waiting for its window's copy looks again.)

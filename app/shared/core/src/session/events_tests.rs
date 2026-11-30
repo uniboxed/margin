@@ -1,0 +1,294 @@
+//! The hosting engine's events (events.rs) through the session: what a host gone, parked or revealed means for the
+//! session's state, and a profile's pane window given back (moved from the Mac's HostedSession.swift, 2026-11-30).
+
+use super::requests_tests::{acts, kinds, named, pump, usual};
+use super::*;
+
+fn event(s: &Session, world: &World, kind: &str, host: &str) -> Vec<Command> {
+    let out = s.input(&json!({ "type": "hostEvent", "kind": kind, "host": host }));
+    pump(s, world, out, &mut usual)
+}
+
+#[test]
+fn a_host_gone_its_items_have_no_page_its_profiles_windows_and_panes_go_and_hosting_is_settled() {
+    let (s, world, _lib) = session();
+    world.profiles.borrow_mut().push("p".into());
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "shown": { "put": [[1, "a"]] },
+                "open": { "put": [["a", "safari:p", "p"], ["b", "safari:p#pane1", "p"], ["c", "app:com.x", null]] },
+                "safariWindows": { "put": [["p", "main", 90], ["p", "pane1", 92]] },
+                "safariTabs": { "put": [["a", 500], ["b", 600]] } }),
+    );
+    world.hosted.borrow_mut().push("safari:p#pane1".into());
+    acts(&world);
+    for kind in ["quitByUser", "windowClosed", "closed"] {
+        assert!(events::KINDS.contains(&kind));
+    }
+    let seen = event(&s, &world, "closed", "safari:p");
+    let st = |f: &dyn Fn(&state::State) -> bool| s.core().read(|x| f(x));
+    assert!(st(&|x| !x.open.contains_key("a") && !x.safari_tabs.contains_key("a")), "its item: no page, no tab");
+    assert!(st(&|x| !x.shown.contains_key(&1)), "nothing shown in its window");
+    assert!(st(&|x| x.open.contains_key("c")), "another host's item kept");
+    assert!(st(&|x| x.safari_windows.is_empty()), "its main window forgotten, its pane window closed with it");
+    assert!(st(&|x| !x.open.contains_key("b") && !x.safari_tabs.contains_key("b")), "the pane's item: no page either");
+    assert!(kinds(&seen).contains(&"engine close".to_string()), "the pane's host closed: {:?}", kinds(&seen));
+    assert!(
+        s.done().iter().any(|l| l == "Safari window of p's pane1: closed with its profile's main window"),
+        "{:?}",
+        s.done()
+    );
+    assert!(!named(&acts(&world), "changed").is_empty(), "drawn again");
+}
+
+#[test]
+fn a_host_parked_with_nothing_in_its_place_keeps_its_items_page_none_shown() {
+    let (s, world, _lib) = session();
+    set(&s, json!({ "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.x", null]] } }));
+    event(&s, &world, "unshown", "app:com.x");
+    assert!(s.core().read(|x| !x.shown.contains_key(&1) && x.open.contains_key("a")));
+}
+
+#[test]
+fn a_host_revealed_mid_show_takes_its_name_off_the_page_card_and_nothing_else() {
+    let (s, world, _lib) = session();
+    set(&s, json!({ "hostingWindow": { "put": [[1]] }, "showing": { "put": [["app:com.x", "a"]] } }));
+    acts(&world);
+    event(&s, &world, "revealed", "app:com.x");
+    let a = acts(&world);
+    assert_eq!(named(&a, "setShowing"), [json!(["setShowing", 1, null, null, "usual"])], "{a:?}");
+    assert!(named(&a, "changed").is_empty(), "nothing else drawn");
+    // Not being shown: nothing.
+    event(&s, &world, "revealed", "app:com.y");
+    assert!(named(&acts(&world), "setShowing").is_empty());
+}
+
+#[test]
+fn the_engines_other_events_are_its_own() {
+    let (s, world, _lib) = session();
+    set(&s, json!({ "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.x", null]] } }));
+    acts(&world);
+    for kind in ["opened", "shown", "failed", "promoted", "nonsense"] {
+        event(&s, &world, kind, "app:com.x");
+    }
+    assert!(s.core().read(|x| x.shown.contains_key(&1)));
+    assert!(named(&acts(&world), "changed").is_empty());
+}
+
+#[test]
+fn a_pane_window_in_a_layout_again_is_kept_and_given_back_once_its_not() {
+    let (s, world, _lib) = session();
+    world.profiles.borrow_mut().push("p".into());
+    let layout = json!({ "layouts": { "put": [[1, "a", null, [["b", "pane", [0, 0, 10, 10]]], "a", null]] } });
+    set(
+        &s,
+        json!({ "open": { "put": [["b", "safari:p#pane1", "p"]] }, "safariWindows": { "put": [["p", "pane1", 92]] } }),
+    );
+    set(&s, layout);
+    assert!(s.core().read(|x| !x.layouts.is_empty()), "the layout in place");
+    let pane = ("p".to_string(), crate::hosted_browser::Role::Pane(1));
+    let close = || {
+        let out = s.input(&json!({ "type": "closePaneWindow", "profile": "p", "role": "pane1" }));
+        pump(&s, &world, out, &mut usual)
+    };
+    close();
+    assert!(s.core().read(|x| x.safari_windows.contains_key(&pane) && x.open.contains_key("b")), "in a layout: kept");
+    s.core().set_layout_of(1, None);
+    close();
+    assert!(
+        s.core().read(|x| !x.safari_windows.contains_key(&pane) && !x.open.contains_key("b")),
+        "no longer: given back"
+    );
+    // Not a pane's role: refused, nothing closed.
+    set(&s, json!({ "safariWindows": { "put": [["p", "main", 90]] } }));
+    let n = s.done().len();
+    let refused = s.input(&json!({ "type": "closePaneWindow", "profile": "p", "role": "main" }));
+    pump(&s, &world, refused, &mut usual);
+    assert!(s.core().read(|x| x.safari_windows.contains_key(&("p".into(), crate::hosted_browser::Role::Main))));
+    assert!(s.done()[n..].iter().all(|l| !l.contains("closed")), "{:?}", &s.done()[n..]);
+}
+
+fn notice(s: &Session, kind: &str) -> Value {
+    s.input(&json!({ "type": "notice", "kind": kind })).reply.unwrap_or(Value::Null)
+}
+
+#[test]
+fn the_engines_notices_go_to_the_window_hosting_or_being_prepared_or_in_front() {
+    let (s, world, _lib) = session();
+    world.windows.borrow_mut().push(2);
+    // Nothing hosting or prepared: what it shows to none; another app's window and the notes to the one in front.
+    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "cover"] {
+        assert_eq!(notice(&s, kind)["window"], Value::Null, "{kind}");
+    }
+    assert_eq!(notice(&s, "others")["window"], json!(1), "the one in front");
+    set(&s, json!({ "preparingWindow": { "put": [[2]] } }));
+    assert_eq!(notice(&s, "cover")["window"], json!(2), "a browser made ready out of sight: the window prepared");
+    assert_eq!(notice(&s, "hosted")["window"], Value::Null, "what it shows: only the window hosting");
+    set(&s, json!({ "hostingWindow": { "put": [[1]] } }));
+    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "cover", "others", "appAsking"] {
+        assert_eq!(notice(&s, kind)["window"], json!(1), "{kind}: the window hosting first");
+    }
+    assert_eq!(notice(&s, "nonsense")["window"], Value::Null);
+    // The minimum: the split's panes told again only while the window hosting shows a split.
+    assert_eq!(notice(&s, "minimum")["refreshPanes"], json!(false));
+    set(&s, json!({ "layouts": { "put": [[1, "a", null, [["b", "pane", [0, 0, 10, 10]]], "a", "sp"]] } }));
+    assert_eq!(notice(&s, "minimum")["refreshPanes"], json!(true));
+    assert_eq!(notice(&s, "hosted")["refreshPanes"], json!(false), "only the minimum's");
+}
+
+#[test]
+fn a_hosted_apps_notes_named_as_margins_app_list_has_it_to_its_window() {
+    let (s, world, _lib) = session();
+    world.names.borrow_mut().insert("com.apple.Maps".into(), "Maps".into());
+    set(&s, json!({ "hostingWindow": { "put": [[1]] } }));
+    acts(&world);
+    let note = |kind: &str, host: &str, route: Option<&str>| {
+        let out = s.input(&json!({ "type": "hostNote", "kind": kind, "host": host, "route": route }));
+        pump(&s, &world, out, &mut usual);
+        named(&acts(&world), "push")
+            .into_iter()
+            .map(|p| (p[1].clone(), serde_json::from_str::<Value>(p[2].as_str().unwrap_or("")).unwrap_or_default()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        note("route-simpler", "app:com.apple.Maps", Some("window")),
+        [(json!(1), json!({ "type": "hostNote", "kind": "route-simpler", "app": "Maps", "route": "window" }))]
+    );
+    assert_eq!(note("route-simpler", "safari:p", Some("covered"))[0].1["app"], json!("Safari"), "a web item's: Safari");
+    assert_eq!(note("route-simpler", "app:com.x", None)[0].1["app"], json!("com.x"), "not in the list: its bundle id");
+    assert_eq!(
+        note("app-asking", "app:com.apple.Maps", None),
+        [(json!(1), json!({ "type": "hostNote", "kind": "app-asking", "app": "Maps" }))]
+    );
+    assert!(note("nonsense", "app:com.apple.Maps", None).is_empty(), "no such note: nothing said");
+}
+
+fn keys(s: &Session, host: Option<&str>, keys: Option<&[&str]>) -> Value {
+    let out = s.input(&json!({ "type": "keysHeld", "host": host, "bundle": "com.apple.Music", "keys": keys }));
+    out.reply.unwrap_or(Value::Null)
+}
+
+#[test]
+fn keys_held_told_to_the_window_the_open_is_for_else_hosting_else_told_last_else_in_front() {
+    let (s, world, _lib) = session();
+    world.windows.borrow_mut().push(2);
+    world.names.borrow_mut().insert("com.apple.Music".into(), "Music".into());
+    // An open under way for window 2: there, with the app's name.
+    s.core().opening(&["app:com.apple.Music".to_string()], Some(2));
+    let r = keys(&s, Some("app:com.apple.Music"), Some(&["⌥", "⌘"]));
+    assert_eq!((r["window"].clone(), r["clear"].clone(), r["app"].clone()), (json!(2), Value::Null, json!("Music")));
+    // Let go: nothing to tell, window 2 cleared.
+    let r = keys(&s, Some("app:com.apple.Music"), None);
+    assert_eq!((r["window"].clone(), r["clear"].clone()), (Value::Null, json!(2)));
+    s.core().opening(&["app:com.apple.Music".to_string()], None);
+    // No open known: the window hosting; then (nothing hosting) the one told last; else the one in front.
+    set(&s, json!({ "hostingWindow": { "put": [[2]] } }));
+    assert_eq!(keys(&s, None, Some(&["⌘"]))["window"], json!(2));
+    set(&s, json!({ "hostingWindow": { "del": [null] } }));
+    let r = keys(&s, None, Some(&["⌘"]));
+    assert_eq!((r["window"].clone(), r["clear"].clone()), (json!(2), Value::Null), "the one told last, not cleared");
+    keys(&s, None, None);
+    assert_eq!(keys(&s, None, Some(&["⌘"]))["window"], json!(1), "the one in front");
+    // Told for another window now: the one before cleared.
+    set(&s, json!({ "hostingWindow": { "put": [[2]] } }));
+    let r = keys(&s, None, Some(&["⌘"]));
+    assert_eq!((r["window"].clone(), r["clear"].clone()), (json!(2), json!(1)));
+}
+
+#[test]
+fn an_open_names_its_window_only_while_its_under_way() {
+    let (s, world, lib) = session();
+    super::requests_tests::item(
+        &lib,
+        "a1",
+        json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" }, "title": "X" }),
+    );
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } }));
+    let mut during = None;
+    pump(&s, &world, out, &mut |c: &Command| {
+        if matches!(c, Command::Engine { op, .. } if op == "open") {
+            during = s.core().opening_in.borrow().get("app:com.x").copied();
+        }
+        usual(c)
+    });
+    assert_eq!(during, Some(1), "while the engine opens it");
+    assert!(s.core().opening_in.borrow().is_empty(), "over: none");
+}
+
+#[test]
+fn a_hosting_window_that_loses_its_page_area_parks_and_hosts_its_item_again_once_back() {
+    let (s, world, lib) = session();
+    super::requests_tests::item(
+        &lib,
+        "a",
+        json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" }, "title": "X" }),
+    );
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.x", null]] } }),
+    );
+    *world.shown.borrow_mut() = Some("app:com.x".into());
+    acts(&world);
+    // Another window losing it: nothing.
+    let other = s.input(&json!({ "type": "pageAreaGone", "window": 2 }));
+    pump(&s, &world, other, &mut usual);
+    assert_eq!(s.core().hosting(), Some(1));
+    // Leaving: the one shown parked at once.
+    let leaving = s.input(&json!({ "type": "pageAreaLeaving", "window": 1 }));
+    assert!(kinds(&pump(&s, &world, leaving, &mut usual)).contains(&"engine parkShown".to_string()));
+    // Gone: nothing shown or hosted in it, its item kept to show again, its page card and covers cleared.
+    let gone = s.input(&json!({ "type": "pageAreaGone", "window": 1 }));
+    pump(&s, &world, gone, &mut usual);
+    assert_eq!(s.core().hosting(), None);
+    assert!(s.core().read(|x| !x.shown.contains_key(&1) && x.resume.get(&1).map(String::as_str) == Some("a")));
+    let a = acts(&world);
+    for (name, want) in [
+        ("setHosted", json!(["setHosted", 1, null])),
+        ("clearCover", json!(["clearCover", 1])),
+        ("setLoading", json!(["setLoading", 1, null, null])),
+    ] {
+        assert!(named(&a, name).contains(&want), "{name}: {:?}", named(&a, name));
+    }
+    assert!(named(&a, "setShowing").contains(&json!(["setShowing", 1, null, null, "usual"])));
+    // Back: asked for again and shown, in the queue.
+    *world.shown.borrow_mut() = None;
+    let back = s.input(&json!({ "type": "pageAreaBack", "window": 1 }));
+    let seen = pump(&s, &world, back, &mut usual);
+    assert!(s.core().read(|x| x.resume.is_empty()));
+    assert!(kinds(&seen).iter().any(|k| k == "engine open" || k == "engine show"), "{:?}", kinds(&seen));
+    assert!(s.done().iter().any(|l| l == "Margin's window 1 back in full screen: a hosted again"));
+    // Back again with nothing kept: nothing.
+    let again = s.input(&json!({ "type": "pageAreaBack", "window": 1 }));
+    assert!(pump(&s, &world, again, &mut usual).is_empty());
+}
+
+#[test]
+fn a_first_run_with_no_space_makes_personal_and_the_first_page_drawn_opens_its_editor_once() {
+    let (s, world, lib) = session();
+    assert!(s.core().spaces().is_empty());
+    let out = s.input(&json!({ "type": "firstRun" }));
+    pump(&s, &world, out, &mut usual);
+    let spaces = s.core().spaces();
+    assert_eq!(spaces.len(), 1);
+    let (id, v) = &spaces[0];
+    assert_eq!(
+        (v["name"].clone(), v["emoji"].clone(), v["color"].clone()),
+        (json!("Personal"), json!("🏠"), json!("#6c5ce7"))
+    );
+    acts(&world);
+    for _ in 0..2 {
+        let out = s.input(&json!({ "type": "pageDrawn", "window": 1 }));
+        pump(&s, &world, out, &mut usual);
+    }
+    let pushed = named(&acts(&world), "push");
+    assert_eq!(pushed.len(), 1, "once: {pushed:?}");
+    let msg: Value = serde_json::from_str(pushed[0][2].as_str().unwrap_or("")).unwrap_or_default();
+    assert_eq!(msg, json!({ "type": "command", "name": "edit-space", "spaceId": id }));
+    // A library with a space: nothing made.
+    let (s2, world2, lib2) = session();
+    super::requests_tests::space(&lib2, "home", 1);
+    let out = s2.input(&json!({ "type": "firstRun" }));
+    pump(&s2, &world2, out, &mut usual);
+    assert_eq!(s2.core().spaces().len(), 1);
+    let _ = lib;
+}

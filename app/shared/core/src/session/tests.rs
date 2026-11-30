@@ -883,6 +883,8 @@ mod card_tests;
 #[path = "routing_tests.rs"]
 mod routing_tests;
 
+#[path = "events_tests.rs"]
+mod events_tests;
 #[path = "layouts_tests.rs"]
 mod layouts_tests;
 #[path = "links_tests.rs"]

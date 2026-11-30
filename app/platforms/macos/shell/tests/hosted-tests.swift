@@ -2176,7 +2176,8 @@ func hostedShellTests() {
     let source = shell.makeHostedSource()
     check("hosted shell: Margin's windows draw the library, the session its requests' sink", source is LibraryWindowSource && shell.hosted != nil && shell.library.onRequests != nil)
     check("hosted shell: the first run with nothing to import: one space made, for the person to name in the editor",
-          shell.library.spaces().count == 1 && shell.hosted?.firstSpace == shell.library.spaces().first?.id)
+          shell.library.spaces().count == 1 && shell.library.spaces().first?.value["name"] as? String == "Personal"
+            && shell.hosted?.done.contains { $0.contains("a first space made, for the person to name") } == true)
     check("hosted shell: the engine's Safari windows are the copies'", shell.host?.requestSafariWindow != nil && shell.host?.closeSafariWindow != nil && shell.host?.safariFullScreen != nil && shell.host?.safariLinked != nil && shell.host?.loading != nil)
     check("hosted shell: Margin's window told the hosted window, and another app's window in its Space", shell.host?.hostedWindow != nil && shell.host?.others != nil)
     check("hosted shell: a palette pick goes to the session", shell.openApp != nil)
