@@ -17,6 +17,8 @@ use super::Page;
 #[derive(Clone, Debug, Default)]
 pub struct HelloFacts<'a> {
     pub window_id: i64,
+    /// The OS Margin runs on, as the page names it: `mac`, `windows` (the platform's, never empty).
+    pub os: &'a str,
     /// The browser (a string), the window's mode (a string).
     pub browser: &'a str,
     pub mode: &'a str,
@@ -80,7 +82,9 @@ impl Page {
         ns_string(&mut o, f.mode);
         o.push_str(",\"host\":\"app-window\",\"platform\":{\"browser\":");
         ns_string(&mut o, f.browser);
-        o.push_str(",\"os\":\"mac\",\"app\":true},\"state\":");
+        o.push_str(",\"os\":");
+        ns_string(&mut o, f.os);
+        o.push_str(",\"app\":true},\"state\":");
         o.push_str(f.state);
         o.push_str(",\"windows\":");
         o.push_str(f.windows);
@@ -161,6 +165,7 @@ mod tests {
     fn a_hello() {
         let p = Page::default();
         let f = HelloFacts {
+            os: "mac",
             window_id: 3,
             browser: "safari",
             mode: "fullscreen",
@@ -183,6 +188,9 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&h).unwrap_or_default();
         assert_eq!(v["windowId"], 3);
         assert_eq!(v["platform"]["os"], "mac");
+        let on_windows: serde_json::Value =
+            serde_json::from_str(&p.hello(&HelloFacts { os: "windows", ..f.clone() })).unwrap_or_default();
+        assert_eq!(on_windows["platform"]["os"], "windows", "the platform's own OS, never a fixed one");
         assert_eq!(v["pageMinWidth"], 400);
         assert_eq!(v["appMin"]["web"][1], 2);
         assert!(v.get("paneMin").is_none() && v.get("pagePicture").is_none() && v.get("pageStarting").is_none());

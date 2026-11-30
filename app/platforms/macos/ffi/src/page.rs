@@ -1831,6 +1831,7 @@ pub unsafe extern "C" fn margin_page_hello(
     }
     let facts = margin_core::page::hello::HelloFacts {
         window_id: f.window_id,
+        os: "mac",
         browser: f.browser.text().unwrap_or(""),
         mode: f.mode.text().unwrap_or(""),
         state: f.state.text().unwrap_or("null"),
