@@ -1137,7 +1137,8 @@ test('link: a req is acked before its handler resolves; a repeated id runs once,
     assert.ok(await app.next('ack', { from, test: (m) => m.id === 2 }), 'every req read is acked, even one refused');
     app.send({ k: 'tick', at: 1, seq: 4 });
     assert.equal((await app.next('tock', { from, test: (m) => m.seq != null }))!.seq, 4, 'the tick\'s number, echoed');
-    assert.ok(app.received.slice(from).some((m) => m.k === 'tock' && !('seq' in m)), 'an older app\'s tick: a tock with none');
+    app.send({ k: 'tick', at: 2 }); // (sent here: the 100 ms ticks needn't have come yet on a fast runner)
+    assert.ok(await app.next('tock', { from, test: (m) => !('seq' in m) }), 'an older app\'s tick: a tock with none');
   } finally {
     clearInterval(ticking);
     link.stop();
