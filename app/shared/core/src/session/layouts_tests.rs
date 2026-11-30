@@ -307,6 +307,30 @@ fn prepare_parks_the_other_windows_item_and_waits_for_full_screen_and_the_page_a
     assert_eq!(named(&acts(&world), "remeasure").len(), 62, "each of the wait's 62 looks");
 }
 
+#[test]
+fn an_os_that_hosts_in_a_windowed_window_never_asks_for_full_screen_or_waits_for_its_layout() {
+    // (Windows: every Margin window hosts as it is, windowed or maximized; its theme's own window buttons stay.)
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "hostsWindowed": true } }));
+    item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+    world.not_full_screen.borrow_mut().push(1);
+    *world.layout_mode.borrow_mut() = Some("windowed".into());
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } }));
+    let seen = pump(&s, &world, out, &mut usual);
+    assert_eq!(kinds(&seen), ["engine open"]);
+    let a = acts(&world);
+    assert!(named(&a, "toFullScreen").is_empty(), "never into full screen");
+    assert!(s.done().iter().all(|l| !l.contains("full screen") && !l.contains("full-screen layout")), "{:?}", s.done());
+    assert_eq!(named(&a, "setHosting"), [json!(["setHosting", 1, true])]);
+    // (The Mac's, unchanged: not in full screen, it's asked for.)
+    let (s, world, lib) = session();
+    item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+    world.not_full_screen.borrow_mut().push(1);
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } }));
+    pump(&s, &world, out, &mut usual);
+    assert_eq!(named(&acts(&world), "toFullScreen").len(), 1);
+}
+
 fn page_with_split() -> Page {
     let mut page = Page::default();
     page.set_hosting(true);

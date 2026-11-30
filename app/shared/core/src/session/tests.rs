@@ -206,6 +206,8 @@ struct World {
     pages: RefCell<BTreeMap<i64, Rect>>,
     // (Commit 6's: Margin's windows' facts, the engine's minimums and the drag.)
     not_full_screen: RefCell<Vec<i64>>,
+    // (Its page's last layout's mode: None, the full screen's.)
+    layout_mode: RefCell<Option<String>>,
     placement: RefCell<Option<Placement>>,
     panes: RefCell<Option<PaneLayout>>,
     minimums: RefCell<BTreeMap<String, Size>>,
@@ -441,7 +443,7 @@ impl Ports for Reentrant {
     }
     fn window_layout_mode(&self, _: i64) -> Option<String> {
         self.reenter("windowLayoutMode");
-        Some("fullscreen".into())
+        Some(self.0.layout_mode.borrow().clone().unwrap_or_else(|| "fullscreen".into()))
     }
     fn hosted_placement(&self, _: i64) -> Option<(Placement, i64)> {
         self.reenter("hostedPlacement");

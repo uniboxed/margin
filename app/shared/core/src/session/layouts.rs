@@ -819,7 +819,9 @@ impl Core {
             }
         }
         // (This window's own card stays until it hosts (below): cleared before, its launcher was drawn in between.)
-        if !self.ports.window_full_screen(w) {
+        // (A window that hosts as it is, windowed too: neither the full screen nor its layout waited for.)
+        let as_it_is = self.options.borrow().hosts_windowed;
+        if !as_it_is && !self.ports.window_full_screen(w) {
             let state = self.ports.window_full_screen_state(w);
             self.note(format!(
                 "Margin's window {w} not in full screen (it always is while hosting is on: {state}): asked"
@@ -832,7 +834,7 @@ impl Core {
                 return None;
             }
         }
-        if !self.wait(1.5, || self.ports.window_layout_mode(w).as_deref() == Some("fullscreen")).await {
+        if !as_it_is && !self.wait(1.5, || self.ports.window_layout_mode(w).as_deref() == Some("fullscreen")).await {
             let mode = self.ports.window_layout_mode(w).unwrap_or_else(|| "none".into());
             self.note(format!(
                 "Margin's window {w}: no full-screen layout from its page in 1.5 s ({mode}): its last one is used"

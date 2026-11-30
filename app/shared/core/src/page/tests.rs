@@ -410,6 +410,24 @@ fn kept_in_front_by_its_page() {
     assert_eq!(ops.len, 0);
 }
 
+// A window that hosts as it is (Windows: windowed or maximized, never the Mac's full screen): its page area from a
+// windowed layout drawn hosting; the Mac's page, unchanged, has none windowed.
+#[test]
+fn a_window_that_hosts_as_it_is_places_from_its_windowed_layout() {
+    let windowed = String::from_utf8(layout(true)).unwrap().replace("\"fullscreen\"", "\"windowed\"").into_bytes();
+    let mut mac = Page::default();
+    mac.set_layout_bytes(&windowed);
+    mac.set_hosting(true);
+    assert_eq!(mac.hosted_placement(C, None), None, "the Mac's: full screen only");
+    let mut p = Page::default();
+    p.set_hosts_windowed(true);
+    p.set_layout_bytes(&windowed);
+    assert_eq!(p.hosted_placement(C, None), None, "not hosting");
+    p.set_hosting(true);
+    assert_eq!(p.hosted_placement(C, None).map(|p| p.page), Some(PAGE));
+    assert_eq!(p.update_page(C, None), Some((Some(PAGE), 10.0)));
+}
+
 // Whether the page area may pass the window's edge (`page_slides`, the theme's `m-page-slides`): Margin's own page, or
 // a hosted window in a tile of Margin's Space; a window its own Space places can't, so the theme makes room instead.
 #[test]

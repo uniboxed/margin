@@ -66,6 +66,18 @@ pub fn hosted_placement(
     Some(Placement { page, area: content, display: display.unwrap_or(Rect::ZERO) })
 }
 
+/// Where the hosted window goes in a window that hosts as it is (Windows: windowed or maximized, its theme's own window
+/// buttons kept; there's no full screen of the Mac's kind to wait for): the page area from a layout its page measured
+/// hosting (or with the sidebar alone) at the content's size, in whatever mode. None until then.
+pub fn hosted_placement_as_it_is(hosting: bool, layout: Option<&PageLayout>, content: Rect) -> Option<Placement> {
+    let l = layout?;
+    if !hosting || !(l.hosted || l.outside) {
+        return None;
+    }
+    let page = page_rect(insets(l), l.width, l.height, content)?;
+    Some(Placement { page, area: content, display: Rect::ZERO })
+}
+
 /// The page area as its page draws it now, not hosting (`idlePlacement`: the launcher's layout), in full screen at its
 /// size: where a browser's window made ready out of sight is placed. None until measured.
 pub fn idle_placement(full_screen: bool, layout: Option<&PageLayout>, content: Rect) -> Option<Placement> {
@@ -130,5 +142,23 @@ mod tests {
             pane_rect(&Rect::new(0.4, 0.5, 620.4, 965.5), &Rect::new(248.0, 8.0, 1.0, 1.0)),
             Rect::new(248.0, 9.0, 621.0, 965.0)
         );
+    }
+
+    #[test]
+    fn a_window_that_hosts_as_it_is_has_its_page_area_in_any_mode() {
+        // (Windows: Margin's window hosts windowed or maximized, the theme's own window buttons kept.)
+        let windowed = Rect::new(0.0, 0.0, 1200.0, 800.0);
+        let l = PageLayout { mode: "windowed".into(), ..layout(260.0, 48.0, 8.0, 8.0, 1200.0, 800.0) };
+        assert_eq!(hosted_placement(true, false, Some(&l), windowed, None), None, "the Mac's: full screen only");
+        let p = hosted_placement_as_it_is(true, Some(&l), windowed);
+        assert_eq!(
+            p.map(|p| (p.page, p.area, p.display)),
+            Some((Rect::new(260.0, 48.0, 932.0, 744.0), windowed, Rect::ZERO))
+        );
+        assert_eq!(hosted_placement_as_it_is(false, Some(&l), windowed), None, "not hosting");
+        let launcher = PageLayout { hosted: false, ..l.clone() };
+        assert_eq!(hosted_placement_as_it_is(true, Some(&launcher), windowed), None, "the launcher's layout");
+        let before = Rect::new(0.0, 0.0, 1000.0, 800.0);
+        assert_eq!(hosted_placement_as_it_is(true, Some(&l), before), None, "measured at another size");
     }
 }

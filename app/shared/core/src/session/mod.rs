@@ -410,6 +410,9 @@ pub struct Options {
     /// At Margin's quit, how long after it began a copy's request an engine operation waits for may go unanswered (the
     /// engine's own `quitWait`, sent with these: none until it is, no bound then).
     pub quit_wait: Option<f64>,
+    /// Margin's windows host as they are, windowed or maximized (Windows: no full screen of the Mac's kind, the theme's
+    /// own window buttons kept): a show never asks for full screen or waits for a full-screen layout.
+    pub hosts_windowed: bool,
 }
 
 impl Default for Options {
@@ -431,6 +434,7 @@ impl Default for Options {
             prepare_window_wait: 30.0,
             slow_say: 3.0,
             quit_wait: None,
+            hosts_windowed: false,
         }
     }
 }
@@ -458,6 +462,7 @@ impl Options {
             prepare_window_wait: n("prepareWindowWait", was.prepare_window_wait),
             slow_say: n("slowSay", was.slow_say),
             quit_wait: json::num(v.get("quitWait")).filter(|w| w.is_finite() && *w >= 0.0).or(was.quit_wait),
+            hosts_windowed: b("hostsWindowed", was.hosts_windowed),
         }
     }
 }
