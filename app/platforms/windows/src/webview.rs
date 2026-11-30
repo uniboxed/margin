@@ -239,6 +239,21 @@ impl WebView {
         }
     }
 
+    /// What it shows where its page draws nothing (before its first frame, while it loads again): a colour (r, g, b),
+    /// opaque, or None: see-through (an overlay's, the default).
+    pub fn set_background(&self, rgb: Option<(u8, u8, u8)>) {
+        let colour = match rgb {
+            Some((r, g, b)) => COREWEBVIEW2_COLOR { A: 255, R: r, G: g, B: b },
+            None => COREWEBVIEW2_COLOR { A: 0, R: 0, G: 0, B: 0 },
+        };
+        // SAFETY: an open web view's controller, on this thread; a plain value.
+        if let Ok(c2) = self.0.controller.cast::<ICoreWebView2Controller2>()
+            && let Err(e) = unsafe { c2.SetDefaultBackgroundColor(colour) }
+        {
+            log::warn(format!("webview: its background wasn't set: {}", error_text(e)));
+        }
+    }
+
     /// Hands the page one message (`json`: its JSON text) as `marginApp.receive(json)`.
     pub fn receive(&self, json: &str) {
         if self.0.closed.get() {

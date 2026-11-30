@@ -12533,3 +12533,24 @@ profile, which theme, the drawn settings) and the session's flows still in Swift
   (`document.visibilityState` "hidden") and the page drew nothing. Its own user data folder (`WebView2Hosted`), since an
   environment's arguments are one per folder.
 - **Found for the core (MacPro):** the page draws nothing on an empty library until the first space is the core's.
+
+## Margin's window's ground before its page draws, on Windows (`feat/hosted-window-ground`, step 6a, 2026-11-30)
+
+`--hosted` shows its window at once (6a-1), so what shows before the page's first frame, and wherever it draws nothing,
+is the web view's background, opaque (`WebView::set_background`, WebView2's `DefaultBackgroundColor`; the window itself
+has no surface of its own to paint under DirectComposition).
+
+- **The colour is the core's:** the page's layout's corner fills, the colour most of them have (`page::fill::ground`,
+  the Mac's `PageFill`), read after each layout (`MarginWindow::said`), told to the web view when it changes; the last
+  one known stays.
+- **Kept across launches** in `window-settings.json` beside the changed settings, as `color(srgb r g b / a)` with each
+  component as Rust writes an f64, read back by the core's `fill::color` exactly: the next launch's first layout isn't
+  taken for a change (with whole bytes it was, and the file was written at every launch).
+- **Before the first layout ever** (a first launch, nothing kept): the system's own window colour, light or dark as
+  Windows says it (WinRT `UISettings` `Background`; the `windows` crate's `UI_ViewManagement`), as the Mac's window
+  background before its page draws. MacPro's call over see-through (it would look broken) and over a ground declared
+  in the theme's package (a format change: Tirth's, later, if wanted). Arcadia's package has no colour of its own: its
+  ground is its CSS painting the space's colour.
+- **Seen on the PC:** a first launch said the system's colour (255, 255, 255 in light mode), then the core's ground
+  rgb(201, 196, 239) once the page laid out; the next launch started from that, and with the page hidden the web view
+  showed it, opaque, at every corner and the middle.

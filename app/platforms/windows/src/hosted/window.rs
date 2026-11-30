@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 
 use margin_core::geometry::Rect;
 use margin_core::json::Object;
+use margin_core::page::fill::{self, Rgba};
 use margin_core::page::hello::HelloFacts;
 use margin_core::page::said::Said;
 use margin_core::page::{Pace, Page, Settled, push};
@@ -30,6 +31,9 @@ pub trait Surface {
     fn keyboard(&self, on: bool);
     /// The page's grace runs until this time (the session's clock; None: none): its timer then calls `grace_over`.
     fn grace(&self, until: Option<f64>);
+    /// The theme's ground, as the core reads it from the page's layout: what the window shows where the page draws
+    /// nothing yet (before its first frame, while it loads again).
+    fn ground(&self, colour: Rgba);
 }
 
 /// What an op of its page leaves for the caller.
@@ -43,6 +47,8 @@ pub enum Heard {
     Ask { name: String, arg: Object },
     /// A line for the log.
     Log { warn: bool, text: String },
+    /// Its ground changed (the layout's fills, the core's `fill::ground`): told to its surface, to be kept.
+    Ground(Rgba),
 }
 
 /// The facts the hello reads that aren't the window's own: the library's state, the themes, the apps (JSON), the
@@ -64,6 +70,8 @@ pub struct MarginWindow<S: Surface> {
     asked: Cell<bool>,
     /// The theme's package its page was last told (MarginWindowController `themeSent`).
     theme_sent: RefCell<Option<String>>,
+    /// The theme's ground last known (its page's last layout, or kept from before it).
+    ground: Cell<Option<Rgba>>,
     margin_page: RefCell<Option<String>>,
 }
 
@@ -77,12 +85,23 @@ impl<S: Surface> MarginWindow<S> {
             ready: Cell::new(false),
             asked: Cell::new(false),
             theme_sent: RefCell::new(None),
+            ground: Cell::new(None),
             margin_page: RefCell::new(None),
         }
     }
 
     pub fn ready(&self) -> bool {
         self.ready.get()
+    }
+
+    /// The ground known before its page's first layout (kept from the last run).
+    pub fn with_ground(self, colour: Option<Rgba>) -> Self {
+        self.ground.set(colour);
+        self
+    }
+
+    pub fn ground(&self) -> Option<Rgba> {
+        self.ground.get()
     }
 
     /// The windows' list its page reads (this one).
@@ -151,6 +170,18 @@ impl<S: Surface> MarginWindow<S> {
                 Heard::Ask { name, arg }
             }
             Said::Log { warn, text } => Heard::Log { warn, text },
+            // (The page area kept by the core; its ground, the colour most of its corners have, the last one known.)
+            Said::Layout(_) => {
+                let colour = self.page.borrow().layout().and_then(|l| fill::ground(&l.fills));
+                match colour {
+                    Some(c) if Some(c) != self.ground.get() => {
+                        self.ground.set(Some(c));
+                        self.surface.ground(c);
+                        Heard::Ground(c)
+                    }
+                    _ => Heard::Done,
+                }
+            }
             // (The page area, the hits, the pointer, the sidebar's drag, the full screen, a haptic tick, the card's
             // rect: kept by the core, carried out with the engine, step 6b.)
             _ => Heard::Done,
@@ -266,6 +297,7 @@ mod tests {
         chrome: RefCell<Option<(Option<Rect>, Vec<Rect>)>>,
         keys: RefCell<Vec<bool>>,
         grace: Cell<Option<f64>>,
+        grounds: RefCell<Vec<Rgba>>,
     }
 
     impl Surface for Fake {
@@ -292,6 +324,9 @@ mod tests {
         }
         fn grace(&self, until: Option<f64>) {
             self.grace.set(until);
+        }
+        fn ground(&self, colour: Rgba) {
+            self.grounds.borrow_mut().push(colour);
         }
     }
 
@@ -389,6 +424,33 @@ mod tests {
         let themes: Vec<String> =
             w.surface.pushed.borrow().iter().filter(|m| m.starts_with("{\"type\":\"theme\"")).cloned().collect();
         assert_eq!(themes, vec![r#"{"type":"theme","theme":{"id":"pixel"}}"#.to_string()], "the hello's said it first");
+    }
+
+    fn layout(fills: &str) -> Value {
+        serde_json::from_str(&format!(
+            r#"{{"json":"{{\"insets\":{{\"left\":248,\"top\":8,\"right\":8,\"bottom\":8}},\"radius\":10,\"container\":{{\"width\":1100,\"height\":680}},\"mode\":\"windowed\",\"fills\":{fills}}}"}}"#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn its_ground_is_the_cores_from_the_layouts_fills_told_once_each_change() {
+        let w = window();
+        let cream = r#"[\"rgb(240, 236, 228)\",\"rgb(240, 236, 228)\",\"rgb(17, 17, 17)\",\"rgb(240, 236, 228)\"]"#;
+        let said = |v: Value| w.said("layout", v["json"].as_str().unwrap().as_bytes());
+        let c = Rgba { r: 240.0 / 255.0, g: 236.0 / 255.0, b: 228.0 / 255.0, a: 1.0 };
+        assert_eq!(said(layout(cream)), Heard::Ground(c), "the colour most corners have: the core's");
+        assert_eq!(said(layout(cream)), Heard::Done, "the same: not again");
+        assert_eq!(said(layout(r#"[]"#)), Heard::Done, "none said: the last one known stays");
+        assert_eq!(*w.surface.grounds.borrow(), vec![c]);
+        assert_eq!(w.ground(), Some(c));
+    }
+
+    #[test]
+    fn a_ground_known_before_its_first_layout_is_its_own_until_then() {
+        let c = Rgba { r: 0.1, g: 0.2, b: 0.3, a: 1.0 };
+        let w = MarginWindow::new(1, Fake::default(), "Getting you started").with_ground(Some(c));
+        assert_eq!(w.ground(), Some(c));
     }
 
     #[test]

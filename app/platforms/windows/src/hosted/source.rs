@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use margin_core::data::store::{DataProfile, DataStore, write_atomically};
 use margin_core::data::themes::{BuiltinThemes, ThemeStore};
 use margin_core::json::Object;
+use margin_core::page::fill::{self, Rgba};
 use margin_core::session::window_source::{self as ws, SetProfile, ThemePick};
 use serde_json::{Map, Value, json};
 
@@ -20,6 +21,8 @@ pub struct Source {
     kept: PathBuf,
     ui: Object,
     ui_themes: Map<String, Value>,
+    /// The theme's ground last known (kept beside the settings, as CSS the core's `fill::color` reads back exactly).
+    ground: Option<Rgba>,
     themes: ThemeStore,
     builtin: BuiltinThemes,
 }
@@ -31,11 +34,13 @@ impl Source {
             std::fs::read(&kept).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
         let ui = read.get("settings").and_then(Value::as_object).map(ws::clean_settings).unwrap_or_default();
         let ui_themes = read.get("themes").map(ws::clean_theme_settings).unwrap_or_default();
+        let ground = read.get("ground").and_then(Value::as_str).and_then(fill::color);
         Source {
             sets: DataStore::new(data),
             kept,
             ui,
             ui_themes,
+            ground,
             themes: ThemeStore::new(themes),
             builtin: BuiltinThemes::new(builtin),
         }
@@ -134,11 +139,31 @@ impl Source {
             }
             _ => return false,
         }
-        let text = json!({ "settings": self.ui, "themes": self.ui_themes }).to_string();
-        if let Err(e) = write_atomically(text.as_bytes(), &self.kept) {
-            say(&format!("the settings changed in Margin weren't kept: {e}"));
-        }
+        self.keep(say);
         true
+    }
+
+    /// The theme's ground last known, from the last run (None: none known yet, a first launch).
+    pub fn kept_ground(&self) -> Option<Rgba> {
+        self.ground
+    }
+
+    /// The theme's ground as the core read it from the page's layout: kept for the next launch.
+    pub fn keep_ground(&mut self, colour: Rgba, say: &dyn Fn(&str)) {
+        self.ground = Some(colour);
+        self.keep(say);
+    }
+
+    /// The file written whole: the changed settings, and the ground.
+    fn keep(&self, say: &dyn Fn(&str)) {
+        let mut o = json!({ "settings": self.ui, "themes": self.ui_themes });
+        // (As `color(srgb r g b / a)`, each component as Rust writes an f64: read back by `fill::color` exactly.)
+        if let Some(c) = self.ground {
+            o["ground"] = Value::String(format!("color(srgb {} {} {} / {})", c.r, c.g, c.b, c.a));
+        }
+        if let Err(e) = write_atomically(o.to_string().as_bytes(), &self.kept) {
+            say(&format!("what Margin's window keeps wasn't written: {e}"));
+        }
     }
 }
 
@@ -196,6 +221,20 @@ mod tests {
         let again = source(dir.path());
         assert_eq!(again.ui, s.ui, "kept across launches");
         assert_eq!(again.ui_themes, s.ui_themes);
+    }
+
+    #[test]
+    fn the_last_ground_kept_across_launches_beside_the_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = source(dir.path());
+        assert_eq!(s.kept_ground(), None, "nothing known on a first launch");
+        // (Not whole bytes: read back exactly, so the next launch's first layout isn't taken for a change.)
+        let c = margin_core::page::fill::Rgba { r: 0.788_235_294_117_647_1, g: 0.123_456_789, b: 0.937_254_9, a: 1.0 };
+        s.keep_ground(c, &|_| {});
+        s.perform("updateSettings", &obj(json!({ "patch": { "theme": "pixel" } })), &|_| {});
+        let again = source(dir.path());
+        assert_eq!(again.kept_ground(), Some(c), "read back by the core's own colour reader");
+        assert_eq!(again.ui, obj(json!({ "theme": "pixel" })), "the settings kept beside it");
     }
 
     #[test]
