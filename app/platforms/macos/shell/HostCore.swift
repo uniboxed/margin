@@ -1063,6 +1063,16 @@ nonisolated extension HostCore {
         call(["type": "launchNext", "run": run, "now": now, "live": live.map(Int.init), "held": held, "wanted": wanted, "asked": asked.map { $0 as Any } ?? NSNull()])
     }
     func launchEnd(_ run: UInt64) { _ = call(["type": "launchEnd", "run": run]) }
+    // An open's window found (core host/acquire.rs): its run begun with the engine's waits, then a read's next step.
+    func acquireBegin(isApp: Bool, personal: Bool, checksWanted: Bool, waits o: HostEngine.Options, now: Double) -> UInt64 {
+        (call(["type": "acquireBegin", "of": ["isApp": isApp, "personal": personal, "checksWanted": checksWanted],
+               "waits": ["window": o.windowWait, "personWindow": o.personWindowWait, "serverAfter": o.serverAfter, "unhide": o.unhideWait,
+                         "reopenAfter": o.reopenAfter, "reopen": o.reopenWait, "every": o.every],
+               "now": now])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func acquireNext(_ run: UInt64, facts: [String: Any]) -> [String: Any] {
+        call(["type": "acquireNext", "run": run, "facts": facts])
+    }
     // An app said to have quit (core host/gone.rs): kept (its process runs; `say` the first time while it's ours), or
     // quit with its hosts forgotten unless an operation is under way (`forget`).
     func saidQuit(pid: pid_t, runs: Bool, ours: Bool, busy: Bool) -> (kept: Bool, say: Bool, forget: Bool) {

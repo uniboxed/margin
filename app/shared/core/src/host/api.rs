@@ -322,6 +322,29 @@ pub enum Request {
     LaunchEnd {
         run: u64,
     },
+    /// An open's window to be found (acquire.rs): its run begun now. Answers its run's number.
+    AcquireBegin {
+        of: super::acquire::AcquireFor,
+        waits: super::acquire::AcquireWaits,
+        now: f64,
+    },
+    /// Its next step from a read's facts (`AcquireFacts`); a run's last step forgets it.
+    AcquireNext {
+        run: u64,
+        facts: AcquireFactsIn,
+    },
+    AcquireEnd {
+        run: u64,
+    },
+    /// The window a browser's copy made (acquire.rs `new_browser_window`).
+    NewBrowserWindow {
+        server: Vec<CandidateIn>,
+        pid: u32,
+        before: BTreeSet<i64>,
+        hosted: BTreeSet<i64>,
+        #[serde(default)]
+        near: Option<Rect>,
+    },
     /// Heard from outside about a host's process (gone.rs `heard`): `openRequest` or `typeChanged`.
     #[serde(rename_all = "camelCase")]
     Heard {
@@ -366,6 +389,96 @@ fn role_name(r: Role) -> &'static str {
     }
 }
 
+/// A read's facts as the shells send them (acquire.rs `AcquireFacts`).
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AcquireFactsIn {
+    now: f64,
+    wanted: bool,
+    runs: bool,
+    candidates: Vec<CandidateIn>,
+    hidden: Option<bool>,
+    owners_known: bool,
+    listed: Option<Vec<(i64, bool)>>,
+    main: Option<i64>,
+    focused: Option<i64>,
+    /// `ReadOne`'s answer: absent (not read), null (unread), or whether it's minimized.
+    #[serde(default, deserialize_with = "some_option")]
+    one: Option<Option<bool>>,
+    unhid: Option<bool>,
+    reopened: Option<bool>,
+}
+
+/// (A field present as null: Some(None); absent: None.)
+fn some_option<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<bool>>, D::Error> {
+    Ok(Some(Option::<bool>::deserialize(d)?))
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CandidateIn {
+    number: i64,
+    pid: u32,
+    layer: i32,
+    bounds: Rect,
+    on_screen: bool,
+    alpha: f64,
+    order: usize,
+    in_space: bool,
+    own_full_screen: bool,
+}
+
+impl CandidateIn {
+    fn window(self) -> crate::system::ServerWindow {
+        crate::system::ServerWindow {
+            number: self.number,
+            pid: self.pid,
+            layer: self.layer,
+            bounds: self.bounds,
+            on_screen: self.on_screen,
+            alpha: self.alpha,
+            order: self.order,
+        }
+    }
+}
+
+impl AcquireFactsIn {
+    fn facts(self) -> super::acquire::AcquireFacts {
+        use super::acquire::{AcquireFacts, Candidate};
+        use crate::system::ServerWindow;
+        AcquireFacts {
+            now: self.now,
+            wanted: self.wanted,
+            runs: self.runs,
+            candidates: self
+                .candidates
+                .into_iter()
+                .map(|c| Candidate {
+                    window: ServerWindow {
+                        number: c.number,
+                        pid: c.pid,
+                        layer: c.layer,
+                        bounds: c.bounds,
+                        on_screen: c.on_screen,
+                        alpha: c.alpha,
+                        order: c.order,
+                    },
+                    in_space: c.in_space,
+                    own_full_screen: c.own_full_screen,
+                })
+                .collect(),
+            hidden: self.hidden,
+            owners_known: self.owners_known,
+            listed: self.listed,
+            main: self.main,
+            focused: self.focused,
+            one: self.one,
+            unhid: self.unhid,
+            reopened: self.reopened,
+        }
+    }
+}
+
 /// The hosting core's state across calls: the loop (its guard, the routes, the corrections' tries), the causes, and
 /// the hosts' model (read and written by typed calls: margin-ffi's `margin_model_*`).
 #[derive(Debug, Default)]
@@ -380,6 +493,8 @@ pub struct HostCore {
     pub doubts: super::gone::Doubts,
     /// The apps being made ready (launch.rs), by run number.
     pub launches: BTreeMap<u64, super::launch::LaunchRun>,
+    /// The opens' windows being found (acquire.rs), by run number.
+    pub acquires: BTreeMap<u64, super::acquire::AcquireRun>,
     pub next_run: u64,
 }
 
@@ -622,6 +737,53 @@ impl HostCore {
                         LaunchFail::NoProcess => "noProcess",
                     } }),
                 }
+            }
+            Request::AcquireBegin { of, waits, now } => {
+                self.next_run += 1;
+                self.acquires.insert(self.next_run, super::acquire::AcquireRun::new(of, waits, now));
+                json!({ "run": self.next_run })
+            }
+            Request::AcquireNext { run, facts } => {
+                use super::acquire::{AcquireStep, Found};
+                let Some(r) = self.acquires.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&facts.facts());
+                let reopened = r.reopened();
+                if r.is_done() {
+                    self.acquires.remove(&run);
+                }
+                match step {
+                    AcquireStep::ReadListed => json!({ "step": "readListed" }),
+                    AcquireStep::ReadOne(n) => json!({ "step": "readOne", "window": n }),
+                    AcquireStep::Unhide => json!({ "step": "unhide" }),
+                    AcquireStep::LadderUnhide => json!({ "step": "unhide", "ladder": true, "reopened": reopened }),
+                    AcquireStep::Reopen { ladder } => {
+                        json!({ "step": "reopen", "ladder": ladder, "reopened": reopened })
+                    }
+                    AcquireStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    AcquireStep::Found { number, how } => {
+                        json!({ "step": "found", "window": number, "rule": match how {
+                        Found::FullScreen => "fullScreen".to_string(),
+                        Found::Choice(r) => serde_json::to_value(r).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
+                    } })
+                    }
+                    AcquireStep::GivenUp => json!({ "step": "givenUp" }),
+                    AcquireStep::NoWindow { minimized_only } => {
+                        json!({ "step": "noWindow", "minimizedOnly": minimized_only })
+                    }
+                }
+            }
+            Request::NewBrowserWindow { server, pid, before, hosted, near } => {
+                let server: Vec<crate::system::ServerWindow> = server.into_iter().map(CandidateIn::window).collect();
+                let (window, fresh) = super::acquire::new_browser_window(&server, pid, &before, &hosted, near);
+                let numbers: Vec<i64> = super::acquire::fresh_browser_windows(&server, pid, &before, &hosted)
+                    .iter()
+                    .map(|w| w.number)
+                    .collect();
+                json!({ "window": window, "fresh": fresh, "freshWindows": numbers })
+            }
+            Request::AcquireEnd { run } => {
+                self.acquires.remove(&run);
+                json!({})
             }
             Request::LaunchEnd { run } => {
                 self.launches.remove(&run);

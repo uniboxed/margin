@@ -15,12 +15,14 @@
 //! - `front`: which window of the hosted app the person opened is let in front of Margin's window.
 //! - `close`: a host's close: what's given back, whether its app is quit, what the marker keeps of an unfinished one.
 //! - `gone`: an app or its window gone: quit, doubted, its window closed, heard from outside.
+//! - `acquire`: the window an app is hosted by, found (the evidence's order and its time gates, the reopen ladder).
 //! - `launch`: an app made ready: its running instance reused, or started once its held keys are let go.
 //! - `exits`: an app's exit and its pid used again (the same launch), the apps a row's close asked to quit.
 //! - `driver`: the reconcile loop against an OS's adapter (`HostAdapter`): what every OS shares of the steady state.
 //! - `waits`: how long the engine waits for each thing it asks of the OS (caps, never sleeps).
 //! - `api`: the whole of it behind one JSON call, for shells that aren't Rust.
 
+pub mod acquire;
 pub mod api;
 pub mod causes;
 pub mod choice;

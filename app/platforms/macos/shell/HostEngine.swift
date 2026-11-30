@@ -2938,105 +2938,92 @@ final class HostEngine {
         if case .app = target { isApp = true }
         var info: HostWindow?
         var minimizedOnly = false
-        var unhidden = false
         var rule: HostWindowChoice.Rule?
-        var looking = sys.now()
         // (When the window server first listed a window of it, and Accessibility first did: said with its window's time.)
         var serverSeenAt: Double?, axSeenAt: Double?
-        var reopened = 0
         // (Given up for another item picked meanwhile: an app's own open only, never while made ready out of sight.)
         var givenUp = false
         let wanted = isApp && !preparing ? openWanted : nil
-        func lookForWindow(_ seconds: Double) async -> Bool {
-            await wait(seconds) {
-                if let wanted, !wanted() { givenUp = true; return true }
-                // (An app Margin started: Accessibility asked only once the window server lists a window of it. A launching
-                // app can't answer Accessibility yet, and each read waits up to 1 s for it: Mail took 1.7 s to its window
-                // through Margin and 1.1 s opened normally, Maps up to 2.1 s against 0.85-1.2 s (step 0, 2026-11-18).)
-                let serverHas = personal || !isApp
-                    || !HostWindowChoice.candidates(self.serverList(pid: app.pid) ?? [], pid: app.pid, excluded: { self.isHosted(window: $0) }).isEmpty
-                if serverHas, !personal, serverSeenAt == nil { serverSeenAt = self.sys.now() }
-                let listed = serverHas ? (await self.sys.windows(pid: app.pid) ?? []).filter { !self.isHosted(window: $0.number) } : []
-                if !listed.isEmpty, axSeenAt == nil { axSeenAt = self.sys.now() }
-                let usable = listed.filter { !$0.minimized }
-                minimizedOnly = !listed.isEmpty && usable.isEmpty
-                // (An app Margin started that's still hidden lists nothing to Accessibility: the window server's window at
-                // once, unhidden in `take`. One with no window at all while hidden, unhidden now: some make theirs only then.)
-                let hidden = !personal && (unhidden || self.sys.isHidden(pid: app.pid) == true)
-                var serverAllowed = isApp && !minimizedOnly && (personal || hidden || self.sys.now() - looking >= self.options.serverAfter)
-                // (None Accessibility lists as a standard window, and the window server has one in a Space or on screen that
-                // Accessibility finds by its number, whatever its subrole: that one, at once. A window that can't go full
-                // screen in an app with no Dock icon reads AXDialog and was found only 3 s on: Calculator, the Phone,
-                // Chameleon's noFullScreen, 2026-11-17.)
-                var found: HostWindow?
-                if isApp, !serverAllowed, usable.isEmpty, !minimizedOnly {
-                    let placed = HostWindowChoice.candidates(self.serverList(pid: app.pid) ?? [], pid: app.pid) { self.isHosted(window: $0) }
-                        .filter { $0.onScreen || !(self.sys.spaces(window: $0.number) ?? []).isEmpty }
-                    if placed.count == 1, let w = await self.sys.window(pid: app.pid, number: placed[0].number), !w.minimized {
-                        found = w
-                        serverAllowed = true
-                    }
-                }
-                // (An app Margin started with exactly one window already in a full-screen Space of its own (it reopened so,
-                // or put it there itself as it launched): that one, at once. It's already as Margin wants it; Accessibility
-                // can't see it there (not the current Space), and its main window can swap between windows mid-launch:
-                // restore-code, 2026-11-19, hosted the other one, which macOS then wouldn't take into full screen beside it;
-                // Maps, Messages, WhatsApp: 0.4-0.6 s from the window server's listing to the choice.)
-                if serverHas, !personal, isApp, usable.isEmpty, let owners = self.sys.fullScreenSpaceOwners() {
-                    let inOwn = HostWindowChoice.candidates(self.serverList(pid: app.pid) ?? [], pid: app.pid, excluded: { self.isHosted(window: $0) }).filter { w in
-                        (self.sys.spaces(window: w.number) ?? []).contains { $0 != self.marginSpace && owners[$0] == app.pid }
-                    }
-                    if inOwn.count == 1 {
-                        number = inOwn[0].number
-                        rule = .fullScreen
-                        return true
-                    }
-                }
-                if serverHas, let chosen = await self.chooseWindow(pid: app.pid, listed: listed, serverAllowed: serverAllowed) {
-                    number = chosen.number
-                    rule = chosen.rule
-                    info = usable.first { $0.number == chosen.number } ?? (found?.number == chosen.number ? found : nil)
-                    return true
-                }
-                if isApp, hidden, !unhidden, self.sys.now() - looking >= self.options.unhideWait, self.sys.unhide(pid: app.pid) {
-                    unhidden = true
-                    Diagnostics.note("host: \(id): its app hidden with no window yet: unhidden")
-                }
-                // (No window at all `reopenAfter` into an app Margin started: a Dock-icon click, once.)
-                if isApp, !personal, reopened == 0, self.sys.now() - looking >= self.options.reopenAfter,
-                   HostWindowChoice.candidates(self.serverList(pid: app.pid) ?? [], pid: app.pid, excluded: { self.isHosted(window: $0) }).isEmpty {
-                    reopened += 1
-                    let sent = self.sys.reopen(pid: app.pid)
-                    Diagnostics.note("host: \(id): running with no window \(self.ms(since: looking)) ms into its open → reopen\(sent ? "" : " (not sent)") (\(HostReconciler.budget(of: .reopen) - reopened) left)")
-                }
-                return false
-            }
-        }
         // (Its reads wait 0.2 s at most while its first window is waited for: Mail's window, listed by the window server
         // at 1.0 s, was chosen at 2.0 s, Accessibility's reads of the still-launching app each waiting their 1 s.)
         if startedNow { sys.launching(pid: app.pid, for: options.windowWait) }
         defer { if startedNow { sys.launching(pid: app.pid, for: 0) } }
-        _ = await lookForWindow(personal ? options.personWindowWait : options.windowWait)
-        // Running with no window Margin can host (the person's app with none, its Dock icon there: Maps, 2026-11-17 15:19;
-        // one of Margin's that made none): reopened as a Dock-icon click would, then looked at again, within the budget.
-        while number == nil, !givenUp, isApp, !minimizedOnly, sys.processRuns(pid: app.pid), reopened < HostReconciler.budget(of: .reopen) {
-            var s = HostSituation()
-            s.hidden = sys.isHidden(pid: app.pid)
-            s.launchedByMargin = !personal
-            s.tries = ["reopen": reopened]
-            guard let c = HostReconciler.step(s, .shown(placement)).first, c == .reopen || c == .unhide else { break }
-            reopened += 1
-            let sent = c == .unhide ? sys.unhide(pid: app.pid) : sys.reopen(pid: app.pid)
-            Diagnostics.note("host: \(id): \(s.text) → \(c.text)\(sent ? "" : " (not sent)") (\(HostReconciler.budget(of: c) - reopened) left)")
-            guard sent else { break }
-            looking = sys.now() - options.serverAfter // (the window server's word at once from here: it was asked)
-            if await lookForWindow(options.reopenWait) { break }
+        // The order of the evidence, its time gates and the reopen ladder after the wait: the core's (host/acquire.rs);
+        // what's read and done: here.
+        let run = core.acquireBegin(isApp: isApp, personal: personal, checksWanted: wanted != nil, waits: options, now: sys.now())
+        let looked = sys.now()
+        reading: while true {
+            let pid = app.pid
+            let candidates = HostWindowChoice.candidates(serverList(pid: pid) ?? [], pid: pid, excluded: { self.isHosted(window: $0) })
+            if !candidates.isEmpty, !personal, serverSeenAt == nil { serverSeenAt = sys.now() }
+            let owners = isApp && !personal ? sys.fullScreenSpaceOwners() : nil
+            var facts: [String: Any] = [
+                "now": sys.now(), "wanted": wanted?() ?? true, "runs": sys.processRuns(pid: pid), "hidden": coreOptional(sys.isHidden(pid: pid)),
+                "ownersKnown": owners != nil,
+                "candidates": candidates.map { w -> [String: Any] in
+                    let spaces = sys.spaces(window: w.number) ?? []
+                    var j = w.coreJSON
+                    j["inSpace"] = !spaces.isEmpty
+                    j["ownFullScreen"] = owners.map { o in spaces.contains { $0 != self.marginSpace && o[$0] == pid } } ?? false
+                    return j
+                },
+            ]
+            var listed: [HostWindow] = []
+            var one: HostWindow?
+            while true {
+                let step = core.acquireNext(run, facts: facts)
+                switch step["step"] as? String {
+                case "readListed":
+                    listed = (await sys.windows(pid: pid) ?? []).filter { !self.isHosted(window: $0.number) }
+                    if !listed.isEmpty, axSeenAt == nil { axSeenAt = sys.now() }
+                    let main = await sys.mainWindow(pid: pid)
+                    facts["listed"] = listed.map { [$0.number, $0.minimized] as [Any] }
+                    facts["main"] = coreOptional(main)
+                    facts["focused"] = coreOptional(main == nil ? await sys.focusedWindow(pid: pid) : nil)
+                case "readOne":
+                    let n = (step["window"] as? NSNumber)?.intValue ?? 0
+                    one = await sys.window(pid: pid, number: n)
+                    facts["one"] = coreOptional(one?.minimized)
+                case "unhide":
+                    let taken = sys.unhide(pid: pid)
+                    facts["unhid"] = taken
+                    if step["ladder"] as? Bool == true {
+                        Diagnostics.note("host: \(id): no window it can host → unhide\(taken ? "" : " (not sent)") (\(HostReconciler.budget(of: .unhide) - 1 - ((step["reopened"] as? NSNumber)?.intValue ?? 0)) left)")
+                    } else if taken {
+                        Diagnostics.note("host: \(id): its app hidden with no window yet: unhidden")
+                    }
+                case "reopen":
+                    let sent = sys.reopen(pid: pid)
+                    facts["reopened"] = sent
+                    let left = HostReconciler.budget(of: .reopen) - 1 - ((step["reopened"] as? NSNumber)?.intValue ?? 0)
+                    if step["ladder"] as? Bool == true {
+                        Diagnostics.note("host: \(id): no window it can host → reopen\(sent ? "" : " (not sent)") (\(left) left)")
+                    } else {
+                        Diagnostics.note("host: \(id): running with no window \(ms(since: looked)) ms into its open → reopen\(sent ? "" : " (not sent)") (\(left) left)")
+                    }
+                case "wait":
+                    await sys.sleep((step["every"] as? NSNumber)?.doubleValue ?? options.every)
+                    continue reading
+                case "found":
+                    number = (step["window"] as? NSNumber)?.intValue
+                    let r = step["rule"] as? String ?? ""
+                    rule = r == "fullScreen" ? .fullScreen : HostWindowChoice.Rule(core: r)
+                    info = listed.first { $0.number == number && !$0.minimized } ?? (one?.number == number ? one : nil)
+                    break reading
+                case "givenUp":
+                    givenUp = true
+                    break reading
+                default: // ("noWindow")
+                    minimizedOnly = step["minimizedOnly"] as? Bool == true
+                    break reading
+                }
+            }
         }
         // Another item picked while its window was awaited (or just as it was found): given up, nothing hosted. An app
         // Margin started for it, with nothing of it hosted, is asked to quit and not waited for (Tirth, 2026-11-20: an
         // app only passed over holds no memory), as a row's close asks it: the next open goes on at once, and an open of
         // this app meanwhile waits for that exit (`makeReady`). The person's own app is left as it is.
-        if givenUp || (wanted.map { !$0() } ?? false) {
+        if givenUp {
             let quits = launchedByMargin && !hosts.values.contains(where: { $0.pid == app.pid })
             if quits { askQuitWatched(app.pid, bundle: bundle, id: id) }
             Diagnostics.note("host: \(id): its open given up \(ms(since: started)) ms in: another item was picked\(quits ? " (pid \(app.pid) asked to quit, not waited for)" : "")")
@@ -3089,19 +3076,21 @@ final class HostEngine {
     // The window a copy made, by the window server (every Space): a layer-0 window of Safari's pid, at least 200×200,
     // that wasn't there before the ask and isn't hosted; of several, the one at the copy's bounds. (window, how many new)
     private func newSafariWindow(pid: pid_t, before: Set<Int>, near: CGRect?) -> (Int?, Int) {
-        let fresh = (serverList(pid: pid) ?? []).filter {
-            $0.pid == pid && $0.layer == 0 && $0.bounds.width >= 200 && $0.bounds.height >= 200 && !before.contains($0.number) && !isHosted(window: $0.number)
+        // (The rule: the core's, host/acquire.rs `new_browser_window`.)
+        let server = (serverList(pid: pid) ?? []).filter { $0.pid == pid }
+        let hosted = server.map(\.number).filter { isHosted(window: $0) }
+        let a = core.call(["type": "newBrowserWindow", "server": server.map(\.coreJSON), "pid": Int(pid), "before": before.sorted(), "hosted": hosted,
+                           "near": near.map(\.coreJSON) ?? NSNull()])
+        let window = (a["window"] as? NSNumber)?.intValue
+        let fresh = (a["fresh"] as? NSNumber)?.intValue ?? 0
+        // (Told apart from others by the copy's bounds: said, with them. 2026-11-20 13:45: a window chosen so at a launch
+        // was gone a moment later, likely one Safari had restored and Margin was closing.)
+        if let window, fresh > 1 {
+            let freshWindows = Set((a["freshWindows"] as? [NSNumber] ?? []).map(\.intValue))
+            let others = server.filter { $0.number != window && freshWindows.contains($0.number) }
+            Diagnostics.note("host: Safari's new window \(window) told apart by the copy's bounds from \(others.map { "\($0.number) \(r($0.bounds))" }.joined(separator: ", "))")
         }
-        if let near {
-            let at = fresh.filter { HostLayout.near($0.bounds, near, within: 4) }
-            if at.count == 1 {
-                // (Told apart from others by the copy's bounds: said, with them. 2026-11-20 13:45: a window chosen so at a
-                // launch was gone a moment later, likely one Safari had restored and Margin was closing.)
-                if fresh.count > 1 { Diagnostics.note("host: Safari's new window \(at[0].number) told apart by the copy's bounds from \(fresh.filter { $0.number != at[0].number }.map { "\($0.number) \(r($0.bounds))" }.joined(separator: ", "))") }
-                return (at[0].number, fresh.count)
-            }
-        }
-        return (fresh.count == 1 ? fresh[0].number : nil, fresh.count)
+        return (window, fresh)
     }
 
     // Which of an app's windows to host (HostWindowChoice: Accessibility's main or focused window, else the window

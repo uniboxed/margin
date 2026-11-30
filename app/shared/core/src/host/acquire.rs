@@ -1,0 +1,590 @@
+//! The window an app is hosted by, found (HostEngine `openNew`'s `lookForWindow` and the reopen ladder after it), the
+//! same on every OS. A run the shell drives: each read it gives what it read now, and the run says what to read more
+//! of, what to do, or what it found. A read's facts start afresh; within one read the shell adds what was asked for
+//! (`ReadListed`, `ReadOne`) and the answer of what it did (`Unhide`, `Reopen`), and calls `next` again.
+//!
+//! The order of a read (each a step of the Mac's, measured there):
+//! 1. Given up when another item was picked (an app's own open; never while it's made ready out of sight).
+//! 2. The OS's accessibility asked only once the window server lists a window of it (a launching app can't answer it
+//!    yet, and each read waits for it): an app the person opened, or a browser's, at once.
+//! 3. The window server's word alone is taken for an app that's hidden (it lists nothing to accessibility), the
+//!    person's, or `server_after` into the wait; and at once for the one window placed (on screen or in a desktop)
+//!    that accessibility reads by its number but doesn't list as standard (a window that can't go full screen: the
+//!    Calculator, the Phone). Only minimized windows: never.
+//! 4. An app Margin started with exactly one window already in its own full-screen desktop (the Mac): that one.
+//! 5. The choice (choice.rs).
+//! 6. Hidden with no window yet, `unhide` in: unhidden (some apps make their window only then).
+//! 7. No window at all `reopen_after` in, an app Margin started: reopened once (a Dock-icon click).
+//!
+//! After the wait (`window`, or `person_window` for the person's app): still none, its process running and not only
+//! minimized windows, the reconciler's next correction (unhide or reopen, within its budget) and `reopen` more, from
+//! then the window server's word at once.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use super::choice::{ChoiceRule, choose};
+use super::reconciler::{Correction, Desired, Situation, step};
+use crate::system::ServerWindow;
+
+/// The waits a run reads (the shell's options).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AcquireWaits {
+    pub window: f64,
+    pub person_window: f64,
+    pub server_after: f64,
+    pub unhide: f64,
+    pub reopen_after: f64,
+    pub reopen: f64,
+    pub every: f64,
+}
+
+impl Default for AcquireWaits {
+    fn default() -> Self {
+        let w = super::waits::Waits::default();
+        AcquireWaits {
+            window: w.window,
+            person_window: w.person_window,
+            server_after: w.server_after,
+            unhide: w.unhide,
+            reopen_after: w.reopen_after,
+            reopen: w.reopen,
+            every: w.every,
+        }
+    }
+}
+
+/// What the run is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AcquireFor {
+    /// An app's window (false: a browser's window, made by its copy).
+    pub is_app: bool,
+    /// The person's own app (running before Margin asked for it).
+    pub personal: bool,
+    /// Given up when another item is picked (an app's own open).
+    pub checks_wanted: bool,
+}
+
+/// One of the app's windows the window server lists (not hosted), with what the shell read of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Candidate {
+    pub window: ServerWindow,
+    /// In a desktop (a Space) now.
+    pub in_space: bool,
+    /// In a full-screen desktop of its own app's.
+    pub own_full_screen: bool,
+}
+
+/// What the shell read now (a read's facts; `listed`, `main`, `focused`, `one`, `unhid`, `reopened` added when asked).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AcquireFacts {
+    pub now: f64,
+    pub wanted: bool,
+    /// Its process runs.
+    pub runs: bool,
+    pub candidates: Vec<Candidate>,
+    pub hidden: Option<bool>,
+    /// The OS knows which apps own full-screen desktops (the Mac: read; elsewhere false).
+    pub owners_known: bool,
+    /// Accessibility's windows of it (not hosted): (number, minimized). None: not read in this read.
+    pub listed: Option<Vec<(i64, bool)>>,
+    pub main: Option<i64>,
+    pub focused: Option<i64>,
+    /// `ReadOne`'s answer: Some(Some(minimized)) read, Some(None) unread.
+    pub one: Option<Option<bool>>,
+    /// `Unhide`'s answer (taken), `Reopen`'s (sent).
+    pub unhid: Option<bool>,
+    pub reopened: Option<bool>,
+}
+
+/// How the window was found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    Choice(ChoiceRule),
+    /// Already in its own full-screen desktop.
+    FullScreen,
+}
+
+/// What the shell does now.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AcquireStep {
+    /// Read accessibility's windows of the app (not hosted), its main and focused window; then `next` again.
+    ReadListed,
+    /// Read this window by its number (whether it's minimized); then `next` again.
+    ReadOne(i64),
+    /// Unhide the app; give whether it took (`unhid`).
+    Unhide,
+    /// Reopen the app (a Dock-icon click); give whether it was sent (`reopened`). `ladder`: after the wait, the
+    /// reconciler's correction.
+    Reopen { ladder: bool },
+    /// The reconciler's unhide after the wait; give whether it took (`unhid`).
+    LadderUnhide,
+    /// Read again `every` (or at the next event), `until` at the latest.
+    Wait { until: f64, every: f64 },
+    /// This window.
+    Found { number: i64, how: Found },
+    /// Another item was picked.
+    GivenUp,
+    /// No window Margin can host (`minimized_only`: it has only minimized ones).
+    NoWindow { minimized_only: bool },
+}
+
+impl AcquireStep {
+    pub fn is_last(&self) -> bool {
+        matches!(self, AcquireStep::Found { .. } | AcquireStep::GivenUp | AcquireStep::NoWindow { .. })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Phase {
+    /// Looking, until then.
+    Look {
+        until: f64,
+    },
+    /// The wait over: the ladder's next correction asked of the shell.
+    Ladder,
+    Done,
+}
+
+/// One open's run.
+#[derive(Clone, Debug)]
+pub struct AcquireRun {
+    of: AcquireFor,
+    waits: AcquireWaits,
+    phase: Phase,
+    /// Since when the window server's word is counted (moved back at a ladder's correction: taken at once then).
+    looking: f64,
+    unhidden: bool,
+    reopened: u32,
+    minimized_only: bool,
+    /// The ladder's correction under way.
+    ladder: Option<Correction>,
+}
+
+impl AcquireRun {
+    pub fn new(of: AcquireFor, waits: AcquireWaits, now: f64) -> Self {
+        let first = if of.personal { waits.person_window } else { waits.window };
+        AcquireRun {
+            of,
+            waits,
+            phase: Phase::Look { until: now + first },
+            looking: now,
+            unhidden: false,
+            reopened: 0,
+            minimized_only: false,
+            ladder: None,
+        }
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.phase == Phase::Done
+    }
+
+    /// How many reopens and unhides were sent (the reopen budget's count).
+    pub fn reopened(&self) -> u32 {
+        self.reopened
+    }
+
+    fn end(&mut self, s: AcquireStep) -> AcquireStep {
+        self.phase = Phase::Done;
+        s
+    }
+
+    pub fn next(&mut self, f: &AcquireFacts) -> AcquireStep {
+        match self.phase {
+            Phase::Done => AcquireStep::Wait { until: f.now, every: self.waits.every },
+            Phase::Ladder => self.ladder(f),
+            Phase::Look { until } => self.read(f, until),
+        }
+    }
+
+    fn read(&mut self, f: &AcquireFacts, until: f64) -> AcquireStep {
+        let (of, w) = (self.of, self.waits);
+        if of.checks_wanted && !f.wanted {
+            return self.end(AcquireStep::GivenUp);
+        }
+        let server_has = of.personal || !of.is_app || !f.candidates.is_empty();
+        let listed: &[(i64, bool)] = if server_has {
+            match &f.listed {
+                None => return AcquireStep::ReadListed,
+                Some(l) => l,
+            }
+        } else {
+            &[]
+        };
+        let usable: Vec<i64> = listed.iter().filter(|(_, m)| !m).map(|(n, _)| *n).collect();
+        let minimized_only = !listed.is_empty() && usable.is_empty();
+        self.minimized_only = minimized_only;
+        let hidden = !of.personal && (self.unhidden || f.hidden == Some(true));
+        let mut server_allowed =
+            of.is_app && !minimized_only && (of.personal || hidden || f.now - self.looking >= w.server_after);
+        if of.is_app && !server_allowed && usable.is_empty() && !minimized_only {
+            let placed: Vec<&Candidate> = f.candidates.iter().filter(|c| c.window.on_screen || c.in_space).collect();
+            if let [one] = placed.as_slice() {
+                match f.one {
+                    None => return AcquireStep::ReadOne(one.window.number),
+                    Some(Some(false)) => server_allowed = true,
+                    Some(_) => {}
+                }
+            }
+        }
+        if server_has && !of.personal && of.is_app && usable.is_empty() && f.owners_known {
+            let own: Vec<&Candidate> = f.candidates.iter().filter(|c| c.own_full_screen).collect();
+            if let [one] = own.as_slice() {
+                let number = one.window.number;
+                return self.end(AcquireStep::Found { number, how: Found::FullScreen });
+            }
+        }
+        if server_has {
+            let minimized: BTreeSet<i64> = listed.iter().filter(|(_, m)| *m).map(|(n, _)| *n).collect();
+            let candidates: Vec<ServerWindow> = f
+                .candidates
+                .iter()
+                .filter(|c| !minimized.contains(&c.window.number))
+                .map(|c| c.window.clone())
+                .collect();
+            let in_space: BTreeSet<i64> = f.candidates.iter().filter(|c| c.in_space).map(|c| c.window.number).collect();
+            let main = f.main.filter(|n| !minimized.contains(n));
+            let focused = if f.main.is_none() { f.focused.filter(|n| !minimized.contains(n)) } else { None };
+            if let Some((number, rule)) = choose(&candidates, &in_space, main, focused, &usable, server_allowed) {
+                return self.end(AcquireStep::Found { number, how: Found::Choice(rule) });
+            }
+        }
+        if of.is_app && hidden && !self.unhidden && f.now - self.looking >= w.unhide {
+            match f.unhid {
+                None => return AcquireStep::Unhide,
+                Some(taken) => self.unhidden = taken,
+            }
+        }
+        if of.is_app
+            && !of.personal
+            && self.reopened == 0
+            && f.now - self.looking >= w.reopen_after
+            && f.candidates.is_empty()
+        {
+            match f.reopened {
+                None => return AcquireStep::Reopen { ladder: false },
+                Some(_) => self.reopened += 1,
+            }
+        }
+        if f.now >= until {
+            self.phase = Phase::Ladder;
+            return self.ladder(f);
+        }
+        AcquireStep::Wait { until, every: w.every }
+    }
+
+    fn ladder(&mut self, f: &AcquireFacts) -> AcquireStep {
+        let (of, w) = (self.of, self.waits);
+        if let Some(c) = self.ladder.take() {
+            let sent = if c == Correction::Unhide { f.unhid } else { f.reopened };
+            match sent {
+                None => {
+                    self.ladder = Some(c.clone());
+                    return if c == Correction::Unhide {
+                        AcquireStep::LadderUnhide
+                    } else {
+                        AcquireStep::Reopen { ladder: true }
+                    };
+                }
+                Some(false) => {
+                    self.reopened += 1;
+                    return self.no_window(f);
+                }
+                Some(true) => {
+                    self.reopened += 1;
+                    if c == Correction::Unhide {
+                        self.unhidden = true;
+                    }
+                    self.looking = f.now - w.server_after;
+                    let until = f.now + w.reopen;
+                    self.phase = Phase::Look { until };
+                    return AcquireStep::Wait { until, every: w.every };
+                }
+            }
+        }
+        if !of.is_app || self.minimized_only || !f.runs || self.reopened >= Correction::Reopen.budget() {
+            return self.no_window(f);
+        }
+        let s = Situation {
+            hidden: f.hidden,
+            launched_by_margin: !of.personal,
+            tries: [("reopen".to_string(), self.reopened)].into_iter().collect(),
+            ..Situation::default()
+        };
+        match step(&s, Desired::Shown).first() {
+            Some(c @ (Correction::Reopen | Correction::Unhide)) => {
+                self.ladder = Some(c.clone());
+                if *c == Correction::Unhide { AcquireStep::LadderUnhide } else { AcquireStep::Reopen { ladder: true } }
+            }
+            _ => self.no_window(f),
+        }
+    }
+
+    fn no_window(&mut self, f: &AcquireFacts) -> AcquireStep {
+        if self.of.checks_wanted && !f.wanted {
+            return self.end(AcquireStep::GivenUp);
+        }
+        let minimized_only = self.minimized_only;
+        self.end(AcquireStep::NoWindow { minimized_only })
+    }
+}
+
+/// An open given up for another item: its app asked to quit (not waited for) when Margin started it and nothing of it
+/// is hosted (Tirth, 2026-11-20: an app only passed over holds no memory). The person's own is left as it is.
+pub fn quits_given_up(launched_by_margin: bool, pid_hosted: bool) -> bool {
+    launched_by_margin && !pid_hosted
+}
+
+/// No window found: its app quit when this open started it, or when Margin started it and nothing of it is hosted.
+pub fn quits_no_window(started_now: bool, launched_by_margin: bool, is_app: bool, pid_hosted: bool) -> bool {
+    started_now || (launched_by_margin && is_app && !pid_hosted)
+}
+
+/// The window a browser's copy made (the window server's, every desktop): a layer-0 window of its process, at least
+/// 200×200, that wasn't there before the ask and isn't hosted; of several, the one within 4 pt of the bounds the copy
+/// gave. (The window, how many new ones there were.)
+pub fn new_browser_window(
+    server: &[ServerWindow],
+    pid: u32,
+    before: &BTreeSet<i64>,
+    hosted: &BTreeSet<i64>,
+    near: Option<crate::geometry::Rect>,
+) -> (Option<i64>, usize) {
+    let fresh = fresh_browser_windows(server, pid, before, hosted);
+    if let Some(near) = near {
+        let at: Vec<&&ServerWindow> = fresh.iter().filter(|w| super::layout::near(&w.bounds, &near, 4.0)).collect();
+        if let [one] = at.as_slice() {
+            return (Some(one.number), fresh.len());
+        }
+    }
+    (if let [one] = fresh.as_slice() { Some(one.number) } else { None }, fresh.len())
+}
+
+/// The new windows `new_browser_window` chooses among.
+pub fn fresh_browser_windows<'a>(
+    server: &'a [ServerWindow],
+    pid: u32,
+    before: &BTreeSet<i64>,
+    hosted: &BTreeSet<i64>,
+) -> Vec<&'a ServerWindow> {
+    server
+        .iter()
+        .filter(|w| {
+            w.pid == pid
+                && w.layer == 0
+                && w.bounds.width >= 200.0
+                && w.bounds.height >= 200.0
+                && !before.contains(&w.number)
+                && !hosted.contains(&w.number)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::Rect;
+
+    fn win(number: i64, on_screen: bool) -> ServerWindow {
+        ServerWindow {
+            number,
+            pid: 9,
+            layer: 0,
+            bounds: Rect::new(0.0, 0.0, 800.0, 600.0),
+            on_screen,
+            alpha: 1.0,
+            order: number as usize,
+        }
+    }
+    fn cand(number: i64, on_screen: bool, in_space: bool) -> Candidate {
+        Candidate { window: win(number, on_screen), in_space, own_full_screen: false }
+    }
+    const MARGINS: AcquireFor = AcquireFor { is_app: true, personal: false, checks_wanted: true };
+    fn facts(now: f64) -> AcquireFacts {
+        AcquireFacts { now, wanted: true, runs: true, ..AcquireFacts::default() }
+    }
+
+    #[test]
+    fn accessibility_asked_only_once_the_window_server_lists_one_then_the_choice() {
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        assert_eq!(r.next(&facts(0.1)), AcquireStep::Wait { until: 12.0, every: 0.02 }, "none listed: nothing read");
+        let mut f = AcquireFacts { candidates: vec![cand(5, true, true)], ..facts(0.5) };
+        assert_eq!(r.next(&f), AcquireStep::ReadListed);
+        f.listed = Some(vec![(5, false)]);
+        f.main = Some(5);
+        assert_eq!(r.next(&f), AcquireStep::Found { number: 5, how: Found::Choice(ChoiceRule::Main) });
+        assert!(r.is_done());
+    }
+
+    #[test]
+    fn the_one_placed_window_accessibility_reads_by_number_taken_at_once() {
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        let mut f = AcquireFacts { candidates: vec![cand(7, false, true)], ..facts(0.2) };
+        assert_eq!(r.next(&f), AcquireStep::ReadListed);
+        f.listed = Some(vec![]);
+        assert_eq!(r.next(&f), AcquireStep::ReadOne(7));
+        f.one = Some(Some(false));
+        let found = r.next(&f);
+        assert!(matches!(found, AcquireStep::Found { number: 7, .. }), "{found:?}");
+        // (Minimized: not taken; the window server's word waited for.)
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        let f = AcquireFacts {
+            candidates: vec![cand(7, false, true)],
+            listed: Some(vec![]),
+            one: Some(Some(true)),
+            ..facts(0.2)
+        };
+        assert_eq!(r.next(&f), AcquireStep::Wait { until: 12.0, every: 0.02 });
+    }
+
+    #[test]
+    fn the_window_servers_word_alone_after_server_after_never_for_only_minimized() {
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        let two = vec![cand(5, false, false), cand(6, false, false)];
+        let f = AcquireFacts { candidates: two.clone(), listed: Some(vec![]), ..facts(1.0) };
+        assert_eq!(r.next(&f), AcquireStep::Wait { until: 12.0, every: 0.02 }, "not yet");
+        let f = AcquireFacts { candidates: two, listed: Some(vec![]), ..facts(3.0) };
+        assert!(matches!(r.next(&f), AcquireStep::Found { .. }), "3 s in: the window server's");
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        let f = AcquireFacts { candidates: vec![cand(5, true, true)], listed: Some(vec![(5, true)]), ..facts(5.0) };
+        assert_eq!(r.next(&f), AcquireStep::Wait { until: 12.0, every: 0.02 }, "only minimized: never");
+    }
+
+    #[test]
+    fn its_own_full_screen_window_taken_as_it_is() {
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        let mut c = cand(8, false, true);
+        c.own_full_screen = true;
+        let f = AcquireFacts { candidates: vec![c], listed: Some(vec![]), owners_known: true, ..facts(0.1) };
+        // (One placed: read by number first; unread, then its own full screen.)
+        assert_eq!(r.next(&f), AcquireStep::ReadOne(8));
+        let f = AcquireFacts { one: Some(None), ..f };
+        assert_eq!(r.next(&f), AcquireStep::Found { number: 8, how: Found::FullScreen });
+    }
+
+    #[test]
+    fn hidden_unhidden_at_half_a_second_reopened_once_at_one_and_a_half() {
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        let hidden = |now: f64| AcquireFacts { hidden: Some(true), ..facts(now) };
+        assert_eq!(r.next(&hidden(0.4)), AcquireStep::Wait { until: 12.0, every: 0.02 });
+        assert_eq!(r.next(&hidden(0.5)), AcquireStep::Unhide);
+        assert_eq!(
+            r.next(&AcquireFacts { unhid: Some(true), ..hidden(0.5) }),
+            AcquireStep::Wait { until: 12.0, every: 0.02 }
+        );
+        assert_eq!(r.next(&facts(1.5)), AcquireStep::Reopen { ladder: false });
+        assert_eq!(
+            r.next(&AcquireFacts { reopened: Some(true), ..facts(1.5) }),
+            AcquireStep::Wait { until: 12.0, every: 0.02 }
+        );
+        assert_eq!(r.next(&facts(2.0)), AcquireStep::Wait { until: 12.0, every: 0.02 }, "once");
+        assert_eq!(r.reopened(), 1);
+        // (The person's app: never unhidden or reopened in the wait; 2 s.)
+        let mut r = AcquireRun::new(AcquireFor { personal: true, ..MARGINS }, AcquireWaits::default(), 0.0);
+        let f = AcquireFacts { listed: Some(vec![]), hidden: Some(true), ..facts(1.9) };
+        assert_eq!(r.next(&f), AcquireStep::Wait { until: 2.0, every: 0.02 });
+    }
+
+    #[test]
+    fn after_the_wait_the_ladder_within_the_budget_then_no_window() {
+        let w = AcquireWaits::default();
+        let mut r = AcquireRun::new(MARGINS, w, 0.0);
+        // (Reopened once in the wait already.)
+        r.next(&facts(1.5));
+        r.next(&AcquireFacts { reopened: Some(true), ..facts(1.5) });
+        assert_eq!(r.next(&facts(12.0)), AcquireStep::Reopen { ladder: true });
+        assert_eq!(
+            r.next(&AcquireFacts { reopened: Some(true), ..facts(12.0) }),
+            AcquireStep::Wait { until: 14.0, every: 0.02 }
+        );
+        // (From then the window server's word at once.)
+        let f = AcquireFacts {
+            candidates: vec![cand(5, false, false), cand(6, false, false)],
+            listed: Some(vec![]),
+            ..facts(12.1)
+        };
+        assert!(matches!(r.next(&f), AcquireStep::Found { .. }));
+        // (The budget spent: no window.)
+        let mut r = AcquireRun::new(MARGINS, w, 0.0);
+        r.next(&facts(1.5));
+        r.next(&AcquireFacts { reopened: Some(true), ..facts(1.5) });
+        r.next(&facts(12.0));
+        r.next(&AcquireFacts { reopened: Some(true), ..facts(12.0) });
+        assert_eq!(r.next(&facts(14.0)), AcquireStep::NoWindow { minimized_only: false });
+        // (Its process gone, or only minimized windows: no ladder.)
+        let mut r = AcquireRun::new(MARGINS, w, 0.0);
+        let f = AcquireFacts {
+            runs: false,
+            candidates: vec![cand(5, true, true)],
+            listed: Some(vec![(5, true)]),
+            ..facts(12.0)
+        };
+        assert_eq!(r.next(&f), AcquireStep::NoWindow { minimized_only: true });
+        // (A reopen not sent: no window.)
+        let mut r = AcquireRun::new(MARGINS, w, 0.0);
+        r.next(&facts(1.5));
+        r.next(&AcquireFacts { reopened: Some(false), ..facts(1.5) });
+        assert_eq!(r.next(&facts(12.0)), AcquireStep::Reopen { ladder: true });
+        assert_eq!(
+            r.next(&AcquireFacts { reopened: Some(false), ..facts(12.0) }),
+            AcquireStep::NoWindow { minimized_only: false }
+        );
+    }
+
+    #[test]
+    fn given_up_for_another_item_and_who_is_quit() {
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        assert_eq!(r.next(&AcquireFacts { wanted: false, ..facts(0.1) }), AcquireStep::GivenUp);
+        // (Made ready out of sight: never given up.)
+        let mut r = AcquireRun::new(AcquireFor { checks_wanted: false, ..MARGINS }, AcquireWaits::default(), 0.0);
+        assert_eq!(
+            r.next(&AcquireFacts { wanted: false, ..facts(0.1) }),
+            AcquireStep::Wait { until: 12.0, every: 0.02 }
+        );
+        assert!(quits_given_up(true, false) && !quits_given_up(true, true) && !quits_given_up(false, false));
+        assert!(quits_no_window(true, false, true, true));
+        assert!(quits_no_window(false, true, true, false) && !quits_no_window(false, true, true, true));
+        assert!(!quits_no_window(false, true, false, false) && !quits_no_window(false, false, true, false));
+    }
+
+    #[test]
+    fn a_browsers_window_waits_only_for_the_choice() {
+        let of = AcquireFor { is_app: false, personal: false, checks_wanted: false };
+        let mut r = AcquireRun::new(of, AcquireWaits::default(), 0.0);
+        assert_eq!(r.next(&facts(0.1)), AcquireStep::ReadListed, "a browser's: accessibility at once");
+        let f = AcquireFacts { listed: Some(vec![]), hidden: Some(true), ..facts(5.0) };
+        assert_eq!(r.next(&f), AcquireStep::Wait { until: 12.0, every: 0.02 }, "never unhidden or reopened");
+        assert_eq!(
+            r.next(&AcquireFacts { listed: Some(vec![]), ..facts(12.0) }),
+            AcquireStep::NoWindow { minimized_only: false }
+        );
+    }
+
+    #[test]
+    fn a_browsers_new_window_the_one_not_there_before_told_apart_by_its_bounds() {
+        let w = |n: i64, x: f64, size: f64, layer: i32| ServerWindow {
+            number: n,
+            pid: 9,
+            layer,
+            bounds: Rect::new(x, 0.0, size, size),
+            on_screen: true,
+            alpha: 1.0,
+            order: 0,
+        };
+        let none = BTreeSet::new();
+        let before: BTreeSet<i64> = [1].into_iter().collect();
+        let server = vec![w(1, 0.0, 500.0, 0), w(2, 100.0, 500.0, 0), w(3, 0.0, 150.0, 0), w(4, 0.0, 500.0, 3)];
+        assert_eq!(new_browser_window(&server, 9, &before, &none, None), (Some(2), 1), "new, big enough, layer 0");
+        let two = vec![w(2, 100.0, 500.0, 0), w(5, 300.0, 500.0, 0)];
+        assert_eq!(new_browser_window(&two, 9, &none, &none, None), (None, 2), "two: none told apart");
+        let near = Some(Rect::new(302.0, 0.0, 500.0, 500.0));
+        assert_eq!(new_browser_window(&two, 9, &none, &none, near), (Some(5), 2), "by the copy's bounds");
+        let hosted: BTreeSet<i64> = [5].into_iter().collect();
+        assert_eq!(new_browser_window(&two, 9, &none, &hosted, None), (Some(2), 1), "a hosted one isn't new");
+        assert_eq!(new_browser_window(&two, 8, &none, &none, None), (None, 0), "another process's");
+    }
+}
