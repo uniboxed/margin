@@ -118,6 +118,13 @@ pub fn button_command(down: Hit, up: Hit, maximized: bool) -> Option<ButtonComma
     }
 }
 
+/// After a press on Margin's window while the keyboard stays with what it hosts (margin-core's `page::press::keys_stay`,
+/// `stay_with` the shown host's window then): the window to give the keyboard back to, when the press moved it. A press
+/// on another thread's window moves the foreground even when that window answers `MA_NOACTIVATE`: none is left in front.
+pub fn hand_back(stay_with: Option<isize>, foreground: isize) -> Option<isize> {
+    stay_with.filter(|host| *host != foreground)
+}
+
 /// Where the theme draws the window's controls and its drag regions (the page's `chrome` op, ui/host-app.ts
 /// `chromeRects`), in client pixels.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -256,6 +263,15 @@ pub fn first_place(width: f64, height: f64, scale: f64, work: PxRect) -> PxRect 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_press_while_the_keys_stay_gives_them_back_to_the_host_when_it_lost_them() {
+        // Seen on Windows 11: a press on Margin's window left no foreground window at all (0).
+        assert_eq!(hand_back(Some(0x1700e2), 0), Some(0x1700e2));
+        assert_eq!(hand_back(Some(0x1700e2), 0x2905f8), Some(0x1700e2), "Margin's own window in front");
+        assert_eq!(hand_back(Some(0x1700e2), 0x1700e2), None, "the host has them still");
+        assert_eq!(hand_back(None, 0), None, "keys not staying (a field of Margin's wants them, nothing hosted)");
+    }
 
     #[test]
     fn the_themes_window_controls_act_on_a_press_and_release_on_the_same_one() {
