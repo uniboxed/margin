@@ -19,9 +19,9 @@ pub struct WinApps {
     keys: HashMap<String, Option<AppKey>>,
 }
 
-/// The Windows id of an app's id as Margin has it (super::apps `token`), or the id as it is.
+/// The Windows id of an app's id as Margin has it (margin-core `app_token`'s), or the id as it is.
 fn windows_id(app: &str) -> String {
-    super::apps::id_of(app).unwrap_or_else(|| app.to_string())
+    margin_core::apps::app_id(app).unwrap_or_else(|| app.to_string())
 }
 
 impl WinApps {

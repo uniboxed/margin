@@ -1223,7 +1223,7 @@ pub fn run() -> i32 {
         let t0 = std::time::Instant::now();
         let made = super::apps_win32::read().map(|items| {
             let found = super::apps::found(&items);
-            let own = super::apps::token(super::apps::OWN).unwrap_or_default();
+            let own = margin_core::apps::app_token(super::apps::OWN).unwrap_or_default();
             let json = margin_core::apps::catalog(&found, &own, &super::apps_win32::by_name, &|_| None);
             let targets: std::collections::HashMap<String, Option<String>> =
                 items.iter().map(|i| (i.id.clone(), i.target.clone())).collect();
