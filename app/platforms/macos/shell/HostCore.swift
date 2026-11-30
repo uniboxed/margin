@@ -965,8 +965,8 @@ nonisolated enum HostExits {
     static func sameMarkedLaunch(_ then: Double?, _ now: Double?) -> Bool { margin_exits_same_marked_launch(then ?? .nan, now ?? .nan) }
 }
 
-// ---- a host's close (host/close.rs: docs/CORE-REFACTOR.md step 2 part 7): its decisions by point, the host's facts as
-// they are at that point (a step before may have changed them), as bits. Pure: no core, nothing allocated. ----
+// ---- a host's close (host/close.rs, host/closing.rs): the host's facts as they are at each point of its close (a step
+// before may have changed them), as bits, and the close's kind. Its run asks close.rs's decisions with them. ----
 
 nonisolated enum HostClose {
     // The facts (host/close.rs `Facts`, in its order).
@@ -981,35 +981,6 @@ nonisolated enum HostClose {
     }
     // How the close waits: a failed open (waited), a row closed (watched), Margin's quit.
     enum Exit: UInt8 { case waited = 0, watched, atQuit }
-    private static func ask(_ point: UInt8, _ exit: Exit = .waited, _ f: Facts, quits: Bool = false, flag: Bool = false) -> UInt8 {
-        margin_close_decide(point, exit.rawValue, f.rawValue, quits, flag)
-    }
-    // A row closed while its app is asking something: asked to quit at once, its window where it is.
-    static func quitAtOnce(_ exit: Exit, _ f: Facts) -> Bool { ask(0, exit, f) == 1 }
-    // Its giving back is seen: under the freeze.
-    static func freeze(_ f: Facts) -> Bool { ask(1, .waited, f) == 1 }
-    enum GiveBack { case nothing, frame, outOfFullScreen }
-    static func giveBack(_ f: Facts) -> GiveBack { switch ask(2, .waited, f) { case 1: return .frame; case 2: return .outOfFullScreen; default: return .nothing } }
-    // Its app quits: one Margin started that no other host shares.
-    static func quits(_ f: Facts) -> Bool { ask(3, .waited, f) == 1 }
-    // Its close button maybe pressed before the quit: asked of its app (does it keep its windows across a quit).
-    static func closeFirstAsks(quits: Bool, _ f: Facts) -> Bool { ask(4, .waited, f, quits: quits) == 1 }
-    static func homeAfter(closed: Bool, _ f: Facts) -> Bool { ask(5, .waited, f, flag: closed) == 1 }
-    // Where its window is before the quit matters (read whether it's in Margin's Space then).
-    static func beforeQuitAsks(quits: Bool, closed: Bool, _ f: Facts) -> Bool { ask(6, .waited, f, quits: quits, flag: closed) == 1 }
-    enum BeforeQuit { case nothing, home, outOfSight }
-    static func beforeQuit(_ exit: Exit, inMargin: Bool, _ f: Facts) -> BeforeQuit {
-        switch ask(7, exit, f, flag: inMargin) { case 1: return .home; case 2: return .outOfSight; default: return .nothing }
-    }
-    // A copy's window its copy didn't close: on the Desktop meanwhile.
-    static func copyWindowToDesktop(closed: Bool, quits: Bool, _ exit: Exit, _ f: Facts) -> Bool { ask(8, exit, f, quits: quits, flag: closed) == 1 }
-    // A Safari window not a copy's for Margin: left to the person on the Desktop.
-    static func leftToThePerson(_ f: Facts) -> Bool { ask(9, .waited, f) == 1 }
-    // What Margin's quit couldn't finish, for the marker: nil done; else kept (`asMember`: its exit not confirmed).
-    struct Kept { let asMember: Bool }
-    static func unfinished(inMargin: Bool, _ f: Facts) -> Kept? {
-        switch ask(10, .waited, f, flag: inMargin) { case 1: return Kept(asMember: false); case 2: return Kept(asMember: true); default: return nil }
-    }
 }
 
 // ---- the apps a row's close asked to quit (host/exits.rs), in the engine's core: read typed (the poll's overdue, the
@@ -1115,6 +1086,38 @@ nonisolated extension HostCore {
     }
     func acquireNext(_ run: UInt64, facts: [String: Any]) -> [String: Any] {
         call(["type": "acquireNext", "run": run, "facts": facts])
+    }
+    // A host's close (core host/closing.rs `CloseRun`): its run begun with its kind and the engine's waits, then each
+    // step from the host's facts now and the answer to the step asked last. A run's last step forgets it.
+    func closeBegin(_ exit: HostClose.Exit, waits o: HostEngine.Options) -> UInt64 {
+        let kind = exit == .watched ? "watched" : exit == .atQuit ? "atQuit" : "waited"
+        return (call(["type": "closeBegin", "exit": kind,
+                      "waits": ["quit": o.quitWait, "close": o.closeWait, "closePress": o.closePressWait, "every": o.every, "lookEvery": o.lookEvery]])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func closeNext(_ run: UInt64, now: Double, facts: HostClose.Facts, answer: Bool?) -> [String: Any] {
+        call(["type": "closeNext", "run": run, "now": now, "facts": facts.rawValue, "answer": answer.map { $0 as Any } ?? NSNull()])
+    }
+    func closeEnd(_ run: UInt64) { _ = call(["type": "closeEnd", "run": run]) }
+    // An app's quit waited for (core host/closing.rs `QuitRun`): asked, its exit read until `quitWait`.
+    func quitAppBegin(quitWait: Double, every: Double) -> UInt64 {
+        (call(["type": "quitAppBegin", "quitWait": quitWait, "every": every])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func quitAppNext(_ run: UInt64, now: Double, answer: Bool?, privateSpace: Bool) -> [String: Any] {
+        call(["type": "quitAppNext", "run": run, "now": now, "answer": answer.map { $0 as Any } ?? NSNull(), "privateSpace": privateSpace])
+    }
+    // Margin's quit (core host/closing.rs `QuitAllRun`): held by the operation under way `quitHeld` at most, every host
+    // closed at once in the core's order, then the apps not asked yet asked.
+    func quitAllBegin(quitHeld: Double, every: Double) -> UInt64 {
+        (call(["type": "quitAllBegin", "quitHeld": quitHeld, "every": every])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func quitAllNext(_ run: UInt64, now: Double, aheadOver: Bool, shown: HostID?, hosts: [HostID], launched: [pid_t], asked: [pid_t]) -> [String: Any] {
+        call(["type": "quitAllNext", "run": run, "now": now, "aheadOver": aheadOver, "shown": shown.map { $0.raw as Any } ?? NSNull(),
+              "hosts": hosts.map(\.raw), "launched": launched.map(Int.init), "asked": asked.map(Int.init)])
+    }
+    // A host closed while its app was asking something, looked at now (core host/closing.rs `prompt_holds`): "nothing",
+    // "askRuns" (read whether its process runs and ask again with it) or "say".
+    func promptHolds(askedAt: Double, said: Bool, now: Double, quitWait: Double, runs: Bool?) -> String {
+        call(["type": "promptHolds", "askedAt": askedAt, "said": said, "now": now, "quitWait": quitWait, "runs": runs.map { $0 as Any } ?? NSNull()])["hold"] as? String ?? "nothing"
     }
     // An app said to have quit (core host/gone.rs): kept (its process runs; `say` the first time while it's ours), or
     // quit with its hosts forgotten unless an operation is under way (`forget`).
