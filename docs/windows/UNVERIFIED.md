@@ -387,5 +387,6 @@ through the session (`its items stay open (parked)`) and Margin quits.
 - **Chromium's occlusion check off** (`--disable-features=CalculateNativeWinOcclusion`, `--hosted`'s environment only, in
   its own user data folder `%LOCALAPPDATA%\Margin\WebView2Hosted`): with it on, the shown window's page was `hidden` and
   drew nothing. With it off, nothing pauses Margin's page when it's covered or minimized: its idle CPU then, **not yet**
-  measured.
-- **The budgets at rest** (`typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60`, private memory): **not yet**.
+  measured (step 6f). If the page never learns it's hidden it may keep animating behind other windows: then the window
+  tells it itself, on `WM_SIZE` minimized and when it's cloaked (another virtual desktop), through the core's page-out
+  and `visible` facts, as the Mac's `pageOut` rule does.- **The budgets at rest** (`typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60`, private memory): **not yet**.
