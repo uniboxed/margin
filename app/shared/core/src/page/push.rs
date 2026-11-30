@@ -1,12 +1,14 @@
 //! What Margin's window pushes to its page (MarginWindowController.swift's pushes, their bytes): the page card's state,
-//! and the envelopes around the texts the session and the window already make (the library's state, the windows, the
-//! theme, the themes, Margin's own page). Only the ones Windows' hosted window sends yet; the rest come with the branch
-//! that needs each.
+//! the envelopes around the texts the session and the window already make (the library's state, the windows, the
+//! theme, the themes, Margin's own page), whether the page area hosts and may slide, the hosted windows' frames, and
+//! the pointer's (where it is and left, its hover, a press outside), numbers as Swift writes a `Double`. Only the ones
+//! Windows' hosted window sends; the rest come with the branch that needs each.
 //!
-//! The Mac's MarginWindowController builds these in Swift until it switches (refactor/core-window-source).
+//! The Mac's MarginWindowController builds the pointer's and the hosted frames' in Swift until it switches (wave 3).
 
-use super::Page;
 use super::hello::ns_string;
+use super::{Page, role};
+use crate::geometry::Rect;
 
 impl Page {
     /// The page card's state for its page (MarginWindowController `pageStateJSON`): its state, the loader's words
@@ -90,10 +92,97 @@ pub fn margin_page(page: Option<&str>) -> String {
     o
 }
 
+/// A `Double` as Swift's string interpolation writes it (its `description`): the shortest text that reads back as it,
+/// with `.0` on a whole number, in exponent form (`1e-05`, `1e+16`) below 1e-4 and from 1e16, `nan`, `inf`.
+pub fn swift_double(x: f64) -> String {
+    if x.is_nan() {
+        return "nan".into();
+    }
+    if x.is_infinite() {
+        return if x > 0.0 { "inf" } else { "-inf" }.into();
+    }
+    let a = x.abs();
+    if a == 0.0 || (1e-4..1e16).contains(&a) {
+        // (Rust's shortest text that reads back as it, never in exponent form: Swift's digits.)
+        let s = format!("{x}");
+        return if s.contains('.') { s } else { s + ".0" };
+    }
+    let e = format!("{x:e}");
+    let (mantissa, exp) = e.split_once('e').unwrap_or((&e, "0"));
+    let exp: i32 = exp.parse().unwrap_or(0);
+    format!("{mantissa}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs())
+}
+
+/// Whether the page area is hosting (MarginWindowController l.538) and whether it may pass the window's edge (l.554).
+pub fn page_hosted(on: bool) -> String {
+    format!("{{\"type\":\"pageHosted\",\"on\":{on}}}")
+}
+pub fn page_slides(on: bool) -> String {
+    format!("{{\"type\":\"pageSlides\",\"on\":{on}}}")
+}
+
+/// Where the pointer is, in the page's coordinates, while the page wants it (l.1133), and where it left (l.1134).
+pub fn pointer(x: f64, y: f64) -> String {
+    format!("{{\"type\":\"pointer\",\"x\":{},\"y\":{}}}", swift_double(x), swift_double(y))
+}
+pub fn pointer_left(x: f64, y: f64) -> String {
+    format!("{{\"type\":\"pointerLeft\",\"x\":{},\"y\":{}}}", swift_double(x), swift_double(y))
+}
+
+/// Where the pointer hovers over what's under the page (l.1176), None: nowhere any more (l.1180).
+pub fn hover_at(at: Option<(f64, f64)>) -> String {
+    match at {
+        Some((x, y)) => format!("{{\"type\":\"hoverAt\",\"x\":{},\"y\":{}}}", swift_double(x), swift_double(y)),
+        None => "{\"type\":\"hoverAt\"}".into(),
+    }
+}
+
+/// A press outside the page (l.1222): its menus and fields let go.
+pub fn press_outside() -> String {
+    "{\"type\":\"pressOutside\"}".into()
+}
+
+impl Page {
+    /// The hosted window's frame in the page's coordinates (l.1013: `[x, y, w, h]` rounded, from the content's top
+    /// left), `null`: none hosted. Its push is `envelope("hostedFrame", "rect", …)`.
+    pub fn hosted_frame_json(&self, content: Rect) -> String {
+        self.hosted_frame().map_or_else(|| "null".into(), |f| frame_rect(f, content))
+    }
+
+    /// Every visible host's window while several are (l.741: role, focused, z, rect as the hosted frame's, each one's
+    /// frame read, else its rect). Its push is `envelope("hostedFrames", "frames", …)`.
+    pub fn hosted_frames_json(&self, content: Rect) -> String {
+        let items: Vec<String> = self
+            .visible()
+            .iter()
+            .map(|v| {
+                let f = self.frame(v.window).unwrap_or(v.rect);
+                let role = match v.role {
+                    role::PANE => "pane",
+                    role::CARD => "card",
+                    _ => "main",
+                };
+                format!(
+                    "{{\"role\":\"{role}\",\"focused\":{},\"z\":{},\"rect\":{}}}",
+                    v.focused,
+                    v.z,
+                    frame_rect(f, content)
+                )
+            })
+            .collect();
+        format!("[{}]", items.join(","))
+    }
+}
+
+/// A frame in the page's coordinates, `[x, y, w, h]`, each rounded as Swift's `rounded()` (half away from zero).
+fn frame_rect(f: Rect, c: Rect) -> String {
+    let n = |v: f64| v.round() as i64;
+    format!("[{},{},{},{}]", n(f.x - c.x), n(f.y - c.y), n(f.width), n(f.height))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::page::{Pace, PageState};
+    use crate::page::{Pace, PageState, Shown};
 
     // Each vector is the text MarginWindowController's line makes for the same facts (its `jsonString`:
     // JSONSerialization with `.fragmentsAllowed`, which writes `/` as `\/` and keeps other letters as they are).
@@ -164,6 +253,79 @@ mod tests {
         p.set_showing(Some("A \"quoted\"\tname\\"), None, Pace::Slow);
         p.settle(1.0);
         assert_eq!(p.state_message(), r#"{"type":"pageState","state":"loading","label":"A \"quoted\"\tname\\"}"#);
+    }
+
+    #[test]
+    fn doubles_as_swift_writes_them() {
+        // (Swift's `"\(x)"` for a Double: these are its outputs.)
+        for (x, s) in [
+            (12.0, "12.0"),
+            (12.5, "12.5"),
+            (-3.0, "-3.0"),
+            (0.0, "0.0"),
+            (-0.0, "-0.0"),
+            (0.1, "0.1"),
+            (467.25, "467.25"),
+            (0.0001, "0.0001"),
+            (0.00001, "1e-05"),
+            (1.5e-7, "1.5e-07"),
+            (9_007_199_254_740_992.0, "9007199254740992.0"),
+            (1e16, "1e+16"),
+            (1.25e20, "1.25e+20"),
+            (f64::NAN, "nan"),
+            (f64::INFINITY, "inf"),
+            (f64::NEG_INFINITY, "-inf"),
+        ] {
+            assert_eq!(swift_double(x), s, "{x:?}");
+        }
+    }
+
+    #[test]
+    fn the_pointer_and_page_pushes_as_the_swift_writes_them() {
+        assert_eq!(page_hosted(true), r#"{"type":"pageHosted","on":true}"#);
+        assert_eq!(page_slides(false), r#"{"type":"pageSlides","on":false}"#);
+        assert_eq!(pointer(10.0, 467.5), r#"{"type":"pointer","x":10.0,"y":467.5}"#);
+        assert_eq!(pointer_left(-1.0, 0.0), r#"{"type":"pointerLeft","x":-1.0,"y":0.0}"#);
+        assert_eq!(hover_at(Some((3.0, 4.25))), r#"{"type":"hoverAt","x":3.0,"y":4.25}"#);
+        assert_eq!(hover_at(None), r#"{"type":"hoverAt"}"#);
+        assert_eq!(press_outside(), r#"{"type":"pressOutside"}"#);
+    }
+
+    #[test]
+    fn the_hosted_frames_in_the_pages_coordinates_rounded() {
+        let content = Rect { x: 100.0, y: 50.0, width: 1200.0, height: 800.0 };
+        let mut p = hosting();
+        assert_eq!(p.hosted_frame_json(content), "null", "none hosted");
+        p.set_hosted_frame(Some(Rect { x: 360.5, y: 58.4, width: 931.5, height: 783.49 }));
+        // (Swift's `rounded()`: half away from zero.)
+        assert_eq!(p.hosted_frame_json(content), "[261,8,932,783]");
+        assert_eq!(
+            envelope("hostedFrame", "rect", &p.hosted_frame_json(content)),
+            r#"{"type":"hostedFrame","rect":[261,8,932,783]}"#
+        );
+        assert_eq!(p.hosted_frames_json(content), "[]", "none visible");
+        p.set_visible(&[
+            Shown {
+                window: 7,
+                rect: Rect { x: 360.0, y: 58.0, width: 400.0, height: 780.0 },
+                z: 0,
+                role: crate::page::role::PANE,
+                focused: false,
+            },
+            Shown {
+                window: 8,
+                rect: Rect { x: 770.0, y: 58.0, width: 520.0, height: 780.0 },
+                z: 1,
+                role: crate::page::role::CARD,
+                focused: true,
+            },
+        ]);
+        // (A frame read wins over the rect; one not read: its rect.)
+        p.set_frames([(7, Rect { x: 361.0, y: 59.0, width: 398.0, height: 778.0 })]);
+        assert_eq!(
+            p.hosted_frames_json(content),
+            r#"[{"role":"pane","focused":false,"z":0,"rect":[261,9,398,778]},{"role":"card","focused":true,"z":1,"rect":[670,8,520,780]}]"#
+        );
     }
 
     #[test]
