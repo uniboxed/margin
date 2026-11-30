@@ -51,6 +51,7 @@ pub mod target;
 mod tests;
 pub mod ui;
 pub(crate) mod unicode;
+pub mod window_source;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, VecDeque};

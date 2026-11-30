@@ -14,6 +14,7 @@ use margin_core::session::card::{self, WebAddress};
 use margin_core::session::layout::{self, PaneRoom};
 use margin_core::session::start::{self, Candidate};
 use margin_core::session::target::Target;
+use margin_core::session::window_source::{self, SetProfile, ThemePick};
 use margin_core::session::{choice, push, ui};
 use serde_json::{Value, json};
 
@@ -85,6 +86,73 @@ fn rule(req: &Object) -> Value {
         "defaultBrowser" => {
             let (name, bundle, supported) = choice::default_browser(json::string(req.get("setting")));
             json!({ "name": name, "bundleId": bundle, "supported": supported })
+        }
+        // What Margin's own window draws from (margin-core session/window_source.rs).
+        "hostedProfile" => {
+            let sets: Vec<SetProfile> = json::array(req.get("sets"))
+                .into_iter()
+                .flatten()
+                .filter_map(|v| {
+                    Some(SetProfile {
+                        browser: json::string(v.get("browser"))?.to_string(),
+                        profile: json::string(v.get("profile"))?.to_string(),
+                        has_spaces: v.get("hasSpaces").and_then(Value::as_bool) == Some(true),
+                    })
+                })
+                .collect();
+            let linked: Vec<(String, String)> = json::array(req.get("linked"))
+                .into_iter()
+                .flatten()
+                .filter_map(|v| {
+                    Some((json::string(v.get("browser"))?.to_string(), json::string(v.get("profile"))?.to_string()))
+                })
+                .collect();
+            let p = window_source::hosted_profile(&sets, &linked, json::string(req.get("lastBrowser")));
+            json!({ "profile": p.map(|p| json!({ "browser": p.browser, "profile": p.profile })) })
+        }
+        "hostedTheme" => {
+            let has = strings(req.get("has"));
+            let linked: Vec<(String, bool)> = json::array(req.get("linked"))
+                .into_iter()
+                .flatten()
+                .filter_map(|v| {
+                    Some((
+                        json::string(v.get("key"))?.to_string(),
+                        v.get("sent").and_then(Value::as_bool) == Some(true),
+                    ))
+                })
+                .collect();
+            let pick = window_source::hosted_theme(
+                json::string(req.get("space")),
+                json::string(req.get("chosen")),
+                json::string(req.get("profile")),
+                &|t| has.contains(&t),
+                &linked,
+            );
+            match pick {
+                ThemePick::Has(id) => json!({ "has": id }),
+                ThemePick::Linked(key) => json!({ "linked": key }),
+                ThemePick::Arcadia => json!({ "arcadia": true }),
+            }
+        }
+        "drawnSettings" => {
+            let o = |k: &str| json::object(req.get(k)).cloned().unwrap_or_default();
+            json!({ "settings": window_source::drawn_settings(&o("set"), &o("setThemes"), &o("ui"), &o("uiThemes")) })
+        }
+        "updateSettings" => {
+            let o = |k: &str| json::object(req.get(k)).cloned().unwrap_or_default();
+            json!({ "ui": window_source::update_settings(&o("ui"), &o("patch")) })
+        }
+        "updateThemeSettings" => {
+            let o = |k: &str| json::object(req.get(k)).cloned().unwrap_or_default();
+            let theme = json::string(req.get("theme")).unwrap_or("");
+            json!({ "uiThemes": window_source::update_theme_settings(&o("uiThemes"), theme, &o("patch")) })
+        }
+        "cleanSettings" => {
+            json!({ "settings": window_source::clean_settings(&json::object(req.get("raw")).cloned().unwrap_or_default()) })
+        }
+        "cleanThemeSettings" => {
+            json!({ "themes": window_source::clean_theme_settings(req.get("raw").unwrap_or(&Value::Null)) })
         }
         other => json!({ "error": format!("no such rule: {other}") }),
     }
