@@ -33,18 +33,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CS_DBLCLKS, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
     GetWindowLongPtrW, GetWindowRect, HCURSOR, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTCLOSE,
     HTLEFT, HTMAXBUTTON, HTMINBUTTON, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, IDC_ARROW, IsZoomed, LoadCursorW,
-    MA_NOACTIVATE, NCCALCSIZE_PARAMS, RegisterClassExW, SIZE_MAXIMIZED, SIZE_MINIMIZED, SM_CXPADDEDBORDER,
-    SM_CXSIZEFRAME, SM_CYSIZEFRAME, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER,
-    SetCursor, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
-    WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_ERASEBKGND, WM_EXITSIZEMOVE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_PAINT, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN,
-    WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW,
+    MA_NOACTIVATE, NCCALCSIZE_PARAMS, PostMessageW, RegisterClassExW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE,
+    SIZE_MAXIMIZED, SIZE_MINIMIZED, SM_CXPADDEDBORDER, SM_CXSIZEFRAME, SM_CYSIZEFRAME, SW_MAXIMIZE, SW_MINIMIZE,
+    SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SetCursor, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_ERASEBKGND,
+    WM_EXITSIZEMOVE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST,
+    WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_PAINT, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    WM_SETCURSOR, WM_SIZE, WM_SYSCOMMAND, WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW,
     WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{HSTRING, w};
 
-use crate::hole::{Chrome, Hit, chrome_hit};
+use crate::hole::{ButtonCommand, Chrome, Hit, button_command, chrome_hit};
 use crate::overlay::{MouseSink, Pointer, WM_MOUSELEAVE, mouse};
 use crate::screens::PxRect;
 use crate::win::error_text;
@@ -90,6 +91,8 @@ struct State {
     chrome: RefCell<Chrome>,
     /// A window is hosted in it: a click never takes the keyboard.
     hosting: Cell<bool>,
+    /// The theme's window control pressed, until it's let go.
+    pressed: Cell<Option<Hit>>,
     /// The resize border's width (pixels at its scale), none while full screen.
     full_screen: Cell<bool>,
     /// GDI's colour for a window without a web view (`--host-check`).
@@ -355,6 +358,16 @@ fn hit_code(h: Hit) -> u32 {
     }
 }
 
+/// The theme's window control a `WM_NCLBUTTON*`'s hit code names, if it's one.
+fn control(code: usize) -> Option<Hit> {
+    match code as u32 {
+        HTMINBUTTON => Some(Hit::Minimize),
+        HTMAXBUTTON => Some(Hit::Maximize),
+        HTCLOSE => Some(Hit::Close),
+        _ => None,
+    }
+}
+
 unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // SAFETY: USERDATA is 0 or the pointer `create` stored, valid until WM_NCDESTROY takes it back.
     let raw = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const State;
@@ -409,6 +422,31 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             let sizable = !zoomed && !state.full_screen.get();
             let hit = chrome_hit(p.x, p.y, r.right, r.bottom, border, sizable, &state.chrome.borrow());
             LRESULT(hit_code(hit) as isize)
+        }
+        // The theme's window controls: Windows runs none of them for a window whose client is the whole window (a
+        // press on HTMINBUTTON and the others does nothing), so Margin's window does, as a button: a press, then its
+        // release on the same control.
+        WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if control(wparam.0).is_some() => {
+            state.pressed.set(control(wparam.0));
+            LRESULT(0)
+        }
+        WM_NCLBUTTONUP if state.pressed.get().is_some() => {
+            let down = state.pressed.take();
+            // SAFETY: our window.
+            let zoomed = unsafe { IsZoomed(hwnd) }.as_bool();
+            if let (Some(down), Some(up)) = (down, control(wparam.0))
+                && let Some(c) = button_command(down, up, zoomed)
+            {
+                let sc = match c {
+                    ButtonCommand::Minimize => SC_MINIMIZE,
+                    ButtonCommand::Maximize => SC_MAXIMIZE,
+                    ButtonCommand::Restore => SC_RESTORE,
+                    ButtonCommand::Close => SC_CLOSE,
+                };
+                // SAFETY: our window; the command as the system's own buttons send it.
+                let _ = unsafe { PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(sc as usize), LPARAM(0)) };
+            }
+            LRESULT(0)
         }
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONUP
         | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_MBUTTONDBLCLK | WM_XBUTTONDOWN | WM_XBUTTONUP

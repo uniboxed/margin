@@ -93,6 +93,31 @@ pub enum Hit {
     BottomRight,
 }
 
+/// What a press on the theme's window controls does (`WM_SYSCOMMAND`'s): Windows runs none of them itself for a
+/// window whose client is the whole window, so Margin's window does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonCommand {
+    Minimize,
+    Maximize,
+    Restore,
+    Close,
+}
+
+/// A press (`down`) and its release (`up`) on Margin's window: the command when both are on the same control, as a
+/// button does (let go elsewhere: nothing). Maximize while maximized restores.
+pub fn button_command(down: Hit, up: Hit, maximized: bool) -> Option<ButtonCommand> {
+    if down != up {
+        return None;
+    }
+    match down {
+        Hit::Minimize => Some(ButtonCommand::Minimize),
+        Hit::Maximize if maximized => Some(ButtonCommand::Restore),
+        Hit::Maximize => Some(ButtonCommand::Maximize),
+        Hit::Close => Some(ButtonCommand::Close),
+        _ => None,
+    }
+}
+
 /// Where the theme draws the window's controls and its drag regions (the page's `chrome` op, ui/host-app.ts
 /// `chromeRects`), in client pixels.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -231,6 +256,18 @@ pub fn first_place(width: f64, height: f64, scale: f64, work: PxRect) -> PxRect 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_themes_window_controls_act_on_a_press_and_release_on_the_same_one() {
+        use ButtonCommand::*;
+        assert_eq!(button_command(Hit::Minimize, Hit::Minimize, false), Some(Minimize));
+        assert_eq!(button_command(Hit::Maximize, Hit::Maximize, false), Some(Maximize));
+        assert_eq!(button_command(Hit::Maximize, Hit::Maximize, true), Some(Restore));
+        assert_eq!(button_command(Hit::Close, Hit::Close, true), Some(Close));
+        assert_eq!(button_command(Hit::Close, Hit::Maximize, false), None, "let go on another control");
+        assert_eq!(button_command(Hit::Minimize, Hit::Caption, false), None, "dragged off it");
+        assert_eq!(button_command(Hit::Caption, Hit::Caption, false), None, "not a control");
+    }
 
     #[test]
     fn the_region_is_in_the_windows_own_coordinates_also_when_maximized() {
