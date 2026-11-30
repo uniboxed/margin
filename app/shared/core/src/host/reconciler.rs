@@ -235,6 +235,9 @@ pub struct Situation {
     pub tile: bool,
     pub tile_stale: bool,
     pub dragging: bool,
+    /// The person is moving or sizing the host's own window (its OS's move-size loop, Windows' caption drag): it's left
+    /// where they take it until they let go. The driver's to fill (`Driver::move_size`); the Mac never sets it.
+    pub person_moving: bool,
     pub full_screen: Option<bool>,
     pub can_full_screen: Option<bool>,
     pub own_full_screen_space: Option<u64>,
@@ -271,6 +274,7 @@ impl Default for Situation {
             tile: false,
             tile_stale: false,
             dragging: false,
+            person_moving: false,
             full_screen: None,
             can_full_screen: None,
             own_full_screen_space: None,
@@ -478,7 +482,9 @@ pub fn step(s: &Situation, d: Desired) -> Vec<Correction> {
         Phase::Parked => return out,
         Phase::Shown => {
             if s.margin_current {
-                if s.place != WindowPlace::Margin && s.place != WindowPlace::Unread {
+                if s.person_moving {
+                    // (The person is moving its window: nothing of its place until they let go.)
+                } else if s.place != WindowPlace::Margin && s.place != WindowPlace::Unread {
                     add(&mut out, Correction::PutBack);
                 } else if s.place == WindowPlace::Margin && s.off_screen_reads >= OFF_SCREEN_AFTER {
                     let rung = Forward::ALL.into_iter().find(|f| s.tried(&Correction::BringForward { rung: *f }) < 1);
