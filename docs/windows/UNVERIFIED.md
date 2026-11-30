@@ -372,7 +372,9 @@ yet**. Windows 10 and Arm: not on this PC (untested).
 hello) and, once the library has a space, draws Arcadia, bundled with the page, in the space's colour with the launcher.
 A request the page sends (`createSpace`, sent through its own bridge over the web view's debugging port) goes through
 the core's route (`ui`) to the library, which makes the space; the page draws it without a reload. Closing the window goes
-through the session (`its items stay open (parked)`) and Margin quits.
+through the session (`its items stay open (parked)`) and Margin quits. With margin-core's window source: Settings'
+`updateSettings { theme: 'pixel' }` (sent the same way) draws Pixel at once, kept in `window-settings.json` and drawn again
+at the next launch.
 
 - **The first launch on an empty library draws nothing:** the page draws only a state with a space, and the first space
   is made by a rule still in the Mac's Swift (ShellHostedGlue's `createSpace` "Personal"), moving into the core. Check

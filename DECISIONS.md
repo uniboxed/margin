@@ -12514,10 +12514,17 @@ profile, which theme, the drawn settings) and the session's flows still in Swift
   web view, the library over margin-core's `DataStore` (written in the background, `%LOCALAPPDATA%\Margin\data\app`, as
   the Mac's `data/app`), the session driven as HostedSession drives it (each answer's commands answered in order, then
   `tick`), one timer at the session's next deadline, never a fixed tick.
-- **Neutral until the core has it:** no profile picked, the drawn settings `{}`, no theme sent (Arcadia, bundled with the
-  page), no apps; the session's `resumesLast` and `preparesBrowser` off (nothing to show or prepare without the engine
-  and the links). A UI request routed to `settings` or `theme` is said in the log, not kept.
-- **Its page told once it asked** (the Mac's `asked`, not once drawn): a page with no space draws only once told a state
+- **What it draws from: margin-core's window source** (`session::window_source`, `hosted/source.rs`): the profile whose
+  set the settings come from (the sets under the data root; no copy linked on Windows yet, nor a browser last linked
+  with), the drawn settings (the set's, with what was changed in Margin's Settings over them), the theme (a space's own,
+  else the one chosen, else the profile's, when Margin has it: imported, or built in beside the page; else Arcadia's
+  package). The changed settings are kept in `%LOCALAPPDATA%\Margin\window-settings.json` (`{ settings, themes }`,
+  written by the core's `write_atomically`, read back through `clean_settings` and `clean_theme_settings`), as the
+  Mac keeps them in its defaults. `defaultBrowser` (macOS's own setting) is left out of a change, said. The theme's
+  package is told again when it changes (the Mac's `themeSent`). The hello says `os: "windows"`.
+- **Neutral until the core or a later step has it:** no apps; the session's `resumesLast` and `preparesBrowser` off
+  (nothing to show or prepare without the engine and the links). A UI request routed to `theme` is said in the log, not
+  carried out.- **Its page told once it asked** (the Mac's `asked`, not once drawn): a page with no space draws only once told a state
   that has one.
 - **Shown at once,** not once its page says it's drawn as the Mac's is: a window not shown, or cloaked by DWM, has its
   web view's frames paused by Chromium, and the page says it's drawn after its next frame.
@@ -12525,5 +12532,4 @@ profile, which theme, the drawn settings) and the session's flows still in Swift
   `create_with`; the overlay shell's arguments unchanged): on the PC it took Margin's shown window for hidden
   (`document.visibilityState` "hidden") and the page drew nothing. Its own user data folder (`WebView2Hosted`), since an
   environment's arguments are one per folder.
-- **Found for the core (MacPro):** the page draws nothing on an empty library until the first space is the core's; the
-  hello's `"os":"mac"` (HelloFacts `os`, on refactor/core-window-source: passed here once it's in main).
+- **Found for the core (MacPro):** the page draws nothing on an empty library until the first space is the core's.

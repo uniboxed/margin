@@ -62,6 +62,8 @@ pub struct MarginWindow<S: Surface> {
     ready: Cell<bool>,
     /// Its page asked for its hello (MarginWindowController `asked`): told from then on.
     asked: Cell<bool>,
+    /// The theme's package its page was last told (MarginWindowController `themeSent`).
+    theme_sent: RefCell<Option<String>>,
     margin_page: RefCell<Option<String>>,
 }
 
@@ -74,6 +76,7 @@ impl<S: Surface> MarginWindow<S> {
             page: RefCell::new(Page::new(margin_core::page::LOADER_GRACE, startup_label)),
             ready: Cell::new(false),
             asked: Cell::new(false),
+            theme_sent: RefCell::new(None),
             margin_page: RefCell::new(None),
         }
     }
@@ -90,11 +93,13 @@ impl<S: Surface> MarginWindow<S> {
     /// The reply to its page's `{ op: 'hello' }` (a page loaded, or loaded again: its state comes with it).
     pub fn hello(&self, f: &Facts) -> String {
         self.asked.set(true);
+        *self.theme_sent.borrow_mut() = f.theme.map(str::to_owned);
         let windows = self.windows_json();
         let margin_page = self.margin_page.borrow();
         let facts = HelloFacts {
             window_id: self.id,
             browser: f.browser,
+            os: "windows",
             mode: if self.surface.full_screen() { "fullscreen" } else { "windowed" },
             state: f.state,
             windows: &windows,
@@ -152,10 +157,18 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
-    /// What it draws: the library's state (the session's `state_text`).
-    pub fn draw(&self, state: &str) {
-        if self.asked.get() {
-            self.surface.push(&push::state(state, &self.windows_json()));
+    /// What it draws: the library's state (the session's `state_text`), and its theme's package again if that changed
+    /// (another chosen, or a space with its own: MarginWindowController `stateChanged`).
+    pub fn draw(&self, state: &str, theme: Option<&str>) {
+        if !self.asked.get() {
+            return;
+        }
+        self.surface.push(&push::state(state, &self.windows_json()));
+        if let Some(theme) = theme
+            && self.theme_sent.borrow().as_deref() != Some(theme)
+        {
+            *self.theme_sent.borrow_mut() = Some(theme.to_owned());
+            self.surface.push(&push::envelope("theme", "theme", theme));
         }
     }
 
@@ -298,6 +311,7 @@ mod tests {
         let v: Value = serde_json::from_str(&w.hello(&FACTS)).unwrap();
         assert_eq!(v["windowId"], 1);
         assert_eq!(v["host"], "app-window");
+        assert_eq!(v["platform"]["os"], "windows");
         assert_eq!(v["mode"], "windowed");
         assert_eq!(v["state"], json!({ "spaces": [] }));
         assert_eq!(v["windows"], json!([{ "windowId": 1, "id": 1, "state": "normal", "focused": true }]));
@@ -346,7 +360,7 @@ mod tests {
     fn its_page_told_once_it_asked_and_each_change_once() {
         let w = window();
         w.set_margin_page(Some("settings"));
-        w.draw("{}");
+        w.draw("{}", None);
         assert!(w.surface.pushed.borrow().is_empty(), "no page yet: its hello says it");
         let v: Value = serde_json::from_str(&w.hello(&FACTS)).unwrap();
         assert_eq!(v["marginPage"], "settings");
@@ -354,7 +368,7 @@ mod tests {
         // the state that has one.)
         w.set_margin_page(Some("settings"));
         w.set_margin_page(None);
-        w.draw("{\"spaces\":[]}");
+        w.draw("{\"spaces\":[]}", None);
         assert_eq!(
             *w.surface.pushed.borrow(),
             vec![
@@ -363,6 +377,18 @@ mod tests {
                     .to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn its_theme_told_again_only_when_it_changed() {
+        let w = window();
+        w.hello(&Facts { theme: Some("{\"id\":\"arcadia\"}"), ..FACTS });
+        w.draw("{}", Some("{\"id\":\"arcadia\"}"));
+        w.draw("{}", Some("{\"id\":\"pixel\"}"));
+        w.draw("{}", Some("{\"id\":\"pixel\"}"));
+        let themes: Vec<String> =
+            w.surface.pushed.borrow().iter().filter(|m| m.starts_with("{\"type\":\"theme\"")).cloned().collect();
+        assert_eq!(themes, vec![r#"{"type":"theme","theme":{"id":"pixel"}}"#.to_string()], "the hello's said it first");
     }
 
     #[test]

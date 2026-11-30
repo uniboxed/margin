@@ -2,8 +2,8 @@
 //! library over margin-core's data store (written in the background, `%LOCALAPPDATA%\Margin\data\app`), and the session
 //! (margin-core session/) driven as the Mac's HostedSession drives it: each answer carried out (its log lines said,
 //! its commands answered at once in order, `tick`), one timer at the session's next deadline, never a fixed tick.
-//! What isn't here yet is answered by `super::answers`, and the profile's settings and theme are none (Arcadia,
-//! bundled with the page) until margin-core's window source is in main.
+//! Its settings and theme are margin-core's window source's (`super::source`); what isn't here yet is answered by
+//! `super::answers`.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::BTreeSet;
@@ -11,7 +11,6 @@ use std::rc::{Rc, Weak};
 
 use margin_core::data::library::LibraryStore;
 use margin_core::data::store::DataStore;
-use margin_core::data::themes::ThemeStore;
 use margin_core::geometry::Rect;
 use margin_core::library::actions::Env;
 use margin_core::library::{Library, LibraryHost};
@@ -23,6 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::PostQuitMessage;
 
 use super::answers;
 use super::ports::{Desk, WinPorts};
+use super::source::{KEPT, Source};
 use super::window::{Facts, Heard, MarginWindow, Surface};
 use crate::appwindow::{AppEvent, AppWindow, Shown};
 use crate::hole::Chrome;
@@ -44,9 +44,6 @@ const DEADLINE_TIMER: usize = 1;
 const GRACE_TIMER: usize = 2;
 /// The first Margin window's id.
 const WINDOW: i64 = 1;
-/// What each draw splices into the library's state: the profile's settings and site icons (none until margin-core's
-/// window source is in main).
-const TAIL: &str = "\"settings\":{},\"favicons\":{}";
 
 /// Margin's window as the core's `MarginWindow` sees it.
 struct WinSurface {
@@ -160,7 +157,8 @@ struct Runner {
     desk: Rc<Desk<WinSurface>>,
     library: Rc<Library>,
     session: OnceCell<Session>,
-    themes: ThemeStore,
+    /// What it draws from: the profiles' sets, the settings changed in Margin, the themes Margin has.
+    source: RefCell<Source>,
     msg: Rc<MessageWindow>,
     tick_queued: Cell<bool>,
 }
@@ -232,16 +230,31 @@ impl Runner {
     /// What every window draws, again (once the session's or the library's call is over).
     fn draw(&self) {
         self.desk.dirty.set(false);
-        let state = self.session().state_text(&self.library, TAIL);
+        let (tail, theme) = self.drawn(WINDOW);
+        let state = self.session().state_text(&self.library, &tail);
         for w in self.desk.windows.borrow().clone() {
-            w.draw(&state);
+            w.draw(&state, theme.as_deref());
         }
     }
 
+    /// What a window's draw takes from the source: the settings and icons spliced into the state, and the theme's
+    /// package for the space it shows (the source let go before the session is read).
+    fn drawn(&self, window: i64) -> (String, Option<String>) {
+        let space = self.library.space_theme(window);
+        let mut s = self.source.borrow_mut();
+        (s.tail(), s.theme(space.as_deref()))
+    }
+
+    /// The settings the session reads (its `settings` port), again.
+    fn settings_changed(&self) {
+        *self.desk.settings.borrow_mut() = Value::Object(self.source.borrow_mut().settings());
+    }
+
     fn hello(&self, w: &MarginWindow<WinSurface>) -> String {
-        let state = self.session().state_text(&self.library, TAIL);
-        let themes = serde_json::to_string(&self.themes.list()).unwrap_or_else(|_| "[]".into());
-        w.hello(&Facts { state: &state, themes: &themes, apps: "[]", theme: None, browser: "" })
+        let (tail, theme) = self.drawn(w.id);
+        let state = self.session().state_text(&self.library, &tail);
+        let themes = self.source.borrow().themes_list();
+        w.hello(&Facts { state: &state, themes: &themes, apps: "[]", theme: theme.as_deref(), browser: "" })
     }
 
     /// A request the UI makes (its `send`, or an ask of its source), routed by the core (session/ui.rs) and carried
@@ -279,7 +292,13 @@ impl Runner {
                 }
             }
             Some("settings") => {
-                log::note(format!("hosted: {kind}: the profile's settings aren't kept on Windows yet"));
+                let kind = reply.get("kind").and_then(Value::as_str).unwrap_or(kind).to_owned();
+                let payload = reply.get("payload").and_then(Value::as_object).cloned().unwrap_or_default();
+                let changed = self.source.borrow_mut().perform(&kind, &payload, &|t| log::note(format!("hosted: {t}")));
+                if changed {
+                    self.settings_changed();
+                    self.draw();
+                }
                 Value::Null
             }
             Some("theme") => {
@@ -386,7 +405,12 @@ pub fn run() -> i32 {
         desk: desk.clone(),
         library: library.clone(),
         session: OnceCell::new(),
-        themes: ThemeStore::new(paths.themes.clone()),
+        source: RefCell::new(Source::open(
+            &paths.data,
+            paths.root.join(KEPT),
+            &paths.themes,
+            Some(crate::paths::overlay_dir(&std::env::current_exe().unwrap_or_default())),
+        )),
         msg: msg.clone(),
         tick_queued: Cell::new(false),
     });
@@ -395,6 +419,7 @@ pub fn run() -> i32 {
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));
     let _ = runner.session.set(session);
+    runner.settings_changed();
 
     let surface = WinSurface {
         app: app.clone(),

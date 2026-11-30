@@ -28,6 +28,8 @@ pub struct Desk<S: Surface> {
     pub front: Cell<Option<i64>>,
     /// What the windows draw changed: drawn again once the session's call is over.
     pub dirty: Cell<bool>,
+    /// The settings the windows draw (the session's `settings` port), kept by the runner as they change.
+    pub settings: RefCell<Value>,
     started: Instant,
     /// The runner asked for a turn (to draw what changed).
     wake: Box<dyn Fn()>,
@@ -40,6 +42,7 @@ impl<S: Surface> Desk<S> {
             windows: RefCell::new(Vec::new()),
             front: Cell::new(None),
             dirty: Cell::new(false),
+            settings: RefCell::new(json!({})),
             started: Instant::now(),
             wake: Box::new(wake),
             log: Box::new(log),
@@ -180,9 +183,9 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn log(&self, warn: bool, text: &str) {
         self.0.say(warn, text);
     }
-    // (The profile's settings: margin-core's window source, once it's in main; none until then.)
+    // (The settings the windows draw: margin-core's window source's, kept by the runner.)
     fn settings(&self) -> Value {
-        json!({})
+        self.0.settings.borrow().clone()
     }
     fn card_rect(&self, _window: i64) -> Option<Rect> {
         None
