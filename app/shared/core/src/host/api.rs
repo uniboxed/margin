@@ -367,6 +367,75 @@ pub enum Request {
         is_app: bool,
         preparing: bool,
     },
+    /// A read of the shown window in Margin's place (evidence.rs `off_screen_count`): its count after it.
+    #[serde(rename_all = "camelCase")]
+    OffScreenCount {
+        prev: u32,
+        at_rest: bool,
+        listed: bool,
+        own_on_screen: bool,
+        minimized: bool,
+        #[serde(default)]
+        reads_final: bool,
+    },
+    /// A read of a shown window's place against its page area (evidence.rs `off_page_count`).
+    #[serde(rename_all = "camelCase")]
+    OffPageCount {
+        prev: u32,
+        readable: bool,
+        at_frame: bool,
+        #[serde(default)]
+        reads_final: bool,
+    },
+    /// A look at a visible host against Margin's window (evidence.rs `back_on_screen`): its count, and whether to bring
+    /// it back on screen now.
+    #[serde(rename_all = "camelCase")]
+    BackOnScreen {
+        prev: u32,
+        window_mode_at_rest: bool,
+        readable: bool,
+        margin_on: bool,
+        host_on: bool,
+        own_on_screen: bool,
+        fresh: bool,
+        #[serde(default)]
+        reads_final: bool,
+    },
+    /// Whether Margin's window opens onto a window being shown now (evidence.rs `reveal_now`).
+    #[serde(rename_all = "camelCase")]
+    RevealNow {
+        early: bool,
+        preparing: bool,
+        later: bool,
+        revealed: bool,
+        in_place: bool,
+    },
+    /// Whether the poll comes back soon (evidence.rs `pending`).
+    #[serde(rename_all = "camelCase")]
+    PollPending {
+        busy: bool,
+        finishing: bool,
+        late_watch: bool,
+        to_confirm: bool,
+    },
+    /// A window asked to move or resize, its bounds read until settled (evidence.rs `SettleRun`), with the shell's
+    /// waits. Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    SettleBegin {
+        want: Rect,
+        from: Rect,
+        now: f64,
+        window_place: f64,
+        place_settle: f64,
+        tolerance: f64,
+        every: f64,
+    },
+    SettleNext {
+        run: u64,
+        now: f64,
+        #[serde(default)]
+        bounds: Option<Rect>,
+    },
     /// The window a browser's copy made (acquire.rs `new_browser_window`).
     NewBrowserWindow {
         server: Vec<CandidateIn>,
@@ -524,6 +593,8 @@ pub struct HostCore {
     pub doubts: super::gone::Doubts,
     /// The apps being made ready (launch.rs), by run number.
     pub launches: BTreeMap<u64, super::launch::LaunchRun>,
+    /// The windows settling after a move (evidence.rs), by run number.
+    pub settles: BTreeMap<u64, super::evidence::SettleRun>,
     /// The window-mode shows under way (show.rs), by run number.
     pub shows: BTreeMap<u64, super::show::ShowRun>,
     /// The opens' windows being found (acquire.rs), by run number.
@@ -837,6 +908,61 @@ impl HostCore {
                 "showPrevious": super::show::show_previous_after_open(superseded, previous_ready),
                 "fallsBack": super::show::falls_back_to_window(is_app, preparing),
             }),
+            Request::OffScreenCount { prev, at_rest, listed, own_on_screen, minimized, reads_final } => {
+                use super::evidence::{OffScreenRead, off_screen_count};
+                let r = OffScreenRead { at_rest, listed, own_on_screen, minimized };
+                json!({ "count": off_screen_count(prev, r, reads_final) })
+            }
+            Request::OffPageCount { prev, readable, at_frame, reads_final } => {
+                use super::evidence::{OffPageRead, off_page_count};
+                json!({ "count": off_page_count(prev, OffPageRead { readable, at_frame }, reads_final) })
+            }
+            Request::BackOnScreen {
+                prev,
+                window_mode_at_rest,
+                readable,
+                margin_on,
+                host_on,
+                own_on_screen,
+                fresh,
+                reads_final,
+            } => {
+                use super::evidence::{ScreenLook, back_on_screen};
+                let l = ScreenLook { window_mode_at_rest, readable, margin_on, host_on, own_on_screen, fresh };
+                let (count, act) = back_on_screen(prev, l, reads_final);
+                json!({ "count": count, "act": act })
+            }
+            Request::RevealNow { early, preparing, later, revealed, in_place } => {
+                use super::evidence::{RevealRead, reveal_now};
+                json!({ "reveal": reveal_now(RevealRead { early, preparing, later, revealed, in_place }) })
+            }
+            Request::PollPending { busy, finishing, late_watch, to_confirm } => {
+                use super::evidence::{Pending, pending};
+                json!({ "pending": pending(Pending { busy, finishing, late_watch, to_confirm }) })
+            }
+            Request::SettleBegin { want, from, now, window_place, place_settle, tolerance, every } => {
+                let waits = super::waits::Waits {
+                    window_place,
+                    place_settle,
+                    tolerance,
+                    every,
+                    ..super::waits::Waits::default()
+                };
+                self.next_run += 1;
+                self.settles.insert(self.next_run, super::evidence::SettleRun::new(want, from, now, &waits));
+                json!({ "run": self.next_run })
+            }
+            Request::SettleNext { run, now, bounds } => {
+                use super::evidence::Settle;
+                let Some(r) = self.settles.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                match r.next(now, bounds) {
+                    Settle::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    Settle::Done(b) => {
+                        self.settles.remove(&run);
+                        json!({ "step": "done", "bounds": { "x": b.x, "y": b.y, "width": b.width, "height": b.height } })
+                    }
+                }
+            }
             Request::NewBrowserWindow { server, pid, before, hosted, near } => {
                 let server: Vec<crate::system::ServerWindow> = server.into_iter().map(CandidateIn::window).collect();
                 let (window, fresh) = super::acquire::new_browser_window(&server, pid, &before, &hosted, near);
@@ -923,6 +1049,30 @@ mod tests {
 
     fn call(core: &mut HostCore, v: Value) -> Value {
         serde_json::from_str(&core.call(&v.to_string())).unwrap()
+    }
+
+    #[test]
+    fn the_evidence_through_the_json_door() {
+        let mut core = HostCore::new();
+        let off = json!({ "type": "offScreenCount", "prev": 1, "atRest": true, "listed": false, "ownOnScreen": false, "minimized": false });
+        assert_eq!(call(&mut core, off)["count"], json!(2));
+        let final_ = json!({ "type": "offScreenCount", "prev": 0, "atRest": true, "listed": false, "ownOnScreen": false, "minimized": false, "readsFinal": true });
+        assert_eq!(call(&mut core, final_)["count"], json!(2));
+        let look = json!({ "type": "backOnScreen", "prev": 1, "windowModeAtRest": false, "readable": true, "marginOn": false, "hostOn": false, "ownOnScreen": false, "fresh": false });
+        assert_eq!(call(&mut core, look), json!({ "count": 0, "act": true }));
+        let run = call(&mut core, json!({ "type": "settleBegin", "want": { "x": 0, "y": 0, "width": 10, "height": 10 }, "from": { "x": 5, "y": 5, "width": 1, "height": 1 }, "now": 0, "windowPlace": 0.6, "placeSettle": 0.1, "tolerance": 1, "every": 0.02 }))["run"].clone();
+        let done = call(
+            &mut core,
+            json!({ "type": "settleNext", "run": run, "now": 0.01, "bounds": { "x": 0, "y": 0, "width": 10, "height": 10 } }),
+        );
+        assert_eq!(done["step"], json!("done"));
+        assert_eq!(
+            call(
+                &mut core,
+                json!({ "type": "pollPending", "busy": false, "finishing": false, "lateWatch": true, "toConfirm": false })
+            )["pending"],
+            json!(true)
+        );
     }
 
     #[test]
