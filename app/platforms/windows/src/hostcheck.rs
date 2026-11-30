@@ -137,6 +137,14 @@ mod win {
         caption_tx: crate::queue::UiSender<(i64, Option<crate::hosting::caption::Anchored>)>,
         /// Move-size loops begun (true) or ended on a window, as the events said, for the next look.
         move_sizes: RefCell<Vec<(isize, bool)>>,
+        /// The hosting's options (its caption's reads).
+        options: crate::hosting::Options,
+        /// The hosted window's caption reads since it was hosted (or the scale changed), and whether the next placement
+        /// it takes reads it again (its last read found none).
+        caption_reads: Cell<u8>,
+        caption_again: Cell<bool>,
+        /// It took a placement since its last read began (that read may have come too early to see the answer).
+        placed_since_read: Cell<bool>,
     }
 
     fn rect(p: &PxRect) -> Rect {
@@ -214,10 +222,16 @@ mod win {
         /// 370 ms in all for Paint's), never on the UI thread or a switch: when hosted and when the scale changes.
         fn read_caption(&self, window: i64) {
             let tx = self.caption_tx.clone();
+            let n = self.caption_reads.get().saturating_add(1);
+            self.caption_reads.set(n);
+            self.placed_since_read.set(false);
             std::thread::spawn(move || {
                 let t0 = Instant::now();
                 let read = crate::hosting::caption::read(window);
-                log::note(format!("host check: caption buttons {read:?} read in {} µs", t0.elapsed().as_micros()));
+                log::note(format!(
+                    "host check: caption buttons {read:?} read in {} µs (read {n})",
+                    t0.elapsed().as_micros()
+                ));
                 tx.send((window, read));
             });
         }
@@ -282,6 +296,7 @@ mod win {
             let t0 = Instant::now();
             let now = self.now();
             let mut done = Vec::new();
+            let mut placed = false;
             {
                 let mut hosting = self.hosting.borrow_mut();
                 let mut driver = self.driver.borrow_mut();
@@ -302,6 +317,7 @@ mod win {
                 }
                 for _ in 0..8 {
                     let Some((host, c, applied)) = driver.reconcile(now, &mut *hosting) else { break };
+                    placed |= host == HOST && applied == margin_core::host::driver::Applied::Done;
                     done.push(format!("{host}: {} → {applied:?}", c.text()));
                 }
                 for line in hosting.said.drain(..) {
@@ -351,6 +367,16 @@ mod win {
             let stay =
                 margin_core::page::press::keys_stay(true, shown.is_some(), margin_core::page::PageState::Shown, false);
             self.app.set_keys_stay(shown.filter(|_| stay));
+            // (It took a placement: it answers now. A caption that read none is read again, the borrows over.)
+            if placed {
+                self.placed_since_read.set(true);
+            }
+            if placed
+                && self.caption_again.replace(false)
+                && let Some(w) = self.hosting.borrow().hosts.iter().find(|h| h.id == HOST).map(|h| h.window)
+            {
+                self.read_caption(w);
+            }
             self.cut_holes();
             self.keep_marker();
             if !done.is_empty() {
@@ -401,6 +427,8 @@ mod win {
             host.made_by_margin = made;
             // Its caption buttons, read off the UI thread (`read_caption`); the hole cut when they come.
             self.buttons.set(None);
+            self.caption_reads.set(0);
+            self.caption_again.set(false);
             self.read_caption(hwnd as i64);
             let hosted = self.hosting.borrow_mut().host(host);
             match hosted {
@@ -477,6 +505,10 @@ mod win {
             buttons: Cell::new(None),
             caption_tx,
             move_sizes: RefCell::new(Vec::new()),
+            options: crate::hosting::Options::default(),
+            caption_reads: Cell::new(0),
+            caption_again: Cell::new(false),
+            placed_since_read: Cell::new(false),
             msg: msg.clone(),
             app,
         });
@@ -490,6 +522,23 @@ mod win {
                 if Some(window) == hosted {
                     c.buttons.set(read);
                     c.cut_holes();
+                    // (None found: read again once it takes a placement, the evidence it answers now; up to the cap.)
+                    let (reads, cap) = (c.caption_reads.get(), c.options.caption_reads);
+                    let again = crate::hosting::caption::read_again(reads, cap, read.as_ref());
+                    if again && c.placed_since_read.get() {
+                        // (It took a placement while this read ran: it answers now, read again at once.)
+                        log::note(format!(
+                            "host check: no caption buttons yet, placed since: read again ({reads} of {cap})"
+                        ));
+                        c.read_caption(window);
+                    } else if again {
+                        c.caption_again.set(true);
+                        log::note(format!(
+                            "host check: no caption buttons yet: read again once it's placed ({reads} of {cap})"
+                        ));
+                    } else if read.is_none() {
+                        log::note(format!("host check: no caption buttons after {reads} reads: the hole left whole"));
+                    }
                 }
             }
         });
@@ -514,6 +563,8 @@ mod win {
                     // (The host follows Margin's window to its monitor: its caption read again at the new scale.)
                     let host = c.hosting.borrow().hosts.iter().find(|x| x.id == HOST).map(|x| x.window);
                     if let Some(w) = host {
+                        // (Its own evidence: the reads counted afresh.)
+                        c.caption_reads.set(0);
                         c.read_caption(w);
                     }
                     c.layout();
