@@ -977,7 +977,7 @@ mod tests {
             call(
                 core,
                 json!({ "type": "leftovers", "hostedMain": false, "gone": false, "marginCurrent": true, "keeps": keeps,
-                    "mains": [{ "number": 7, "place": "nowhere" }, { "number": 8, "place": "desktop", "onScreen": true }],
+                    "mains": [{ "number": 8, "place": "desktop", "onScreen": true }, { "number": 7, "place": "nowhere" }],
                     "leftovers": [
                         { "number": 3, "place": "margin", "onScreen": true, "madeBefore": true, "accessible": true },
                         { "number": 4, "place": "margin", "madeBefore": true, "accessible": true, "woken": true },

@@ -100,7 +100,9 @@ pub fn replacement(hosted_main: bool, gone: bool, mains: &[Main]) -> Option<i64>
     if hosted_main && !gone {
         return None;
     }
-    mains.iter().find(|m| m.place.placed() || m.on_screen == Some(true)).map(|m| m.number)
+    // (The first other main window, as the app's model lists them, and only if it's placed or on screen: never one
+    // further down the list, as HostEngine's `situation` always chose.)
+    mains.first().filter(|m| m.place.placed() || m.on_screen == Some(true)).map(|m| m.number)
 }
 
 #[cfg(test)]
@@ -199,13 +201,13 @@ mod tests {
     }
 
     #[test]
-    fn a_replaced_or_gone_window_is_replaced_by_the_first_placed_main() {
+    fn a_replaced_or_gone_window_is_replaced_by_the_first_main_when_its_placed() {
         let mains = [
-            main(7, WindowPlace::Nowhere, None),
             main(8, WindowPlace::Desktop, None),
+            main(7, WindowPlace::Nowhere, None),
             main(9, WindowPlace::Margin, None),
         ];
-        assert_eq!(replacement(false, false, &mains), Some(8), "not main any more: the first placed one");
+        assert_eq!(replacement(false, false, &mains), Some(8), "not main any more: the first, placed");
         assert_eq!(replacement(true, true, &mains), Some(8), "gone");
         assert_eq!(replacement(true, false, &mains), None, "still its app's main window");
         let unplaced_on_screen = [main(7, WindowPlace::Unread, Some(true))];
@@ -213,5 +215,13 @@ mod tests {
         let none = [main(7, WindowPlace::Unread, Some(false)), main(8, WindowPlace::Nowhere, None)];
         assert_eq!(replacement(false, true, &none), None, "none placed nor on screen");
         assert_eq!(replacement(false, true, &[]), None);
+    }
+
+    #[test]
+    fn the_replacement_is_the_first_other_main_window_only_never_one_further_down() {
+        let unplaced = Main { number: 5, place: WindowPlace::Unread, on_screen: Some(false) };
+        let placed = Main { number: 6, place: WindowPlace::Margin, on_screen: Some(true) };
+        assert_eq!(replacement(false, true, &[placed, unplaced]), Some(6));
+        assert_eq!(replacement(false, true, &[unplaced, placed]), None, "the first isn't placed: none");
     }
 }
