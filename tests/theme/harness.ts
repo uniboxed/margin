@@ -994,6 +994,37 @@ const withRuntime = Object.assign(T, {
   // whether it says so, its words, its Try Again (its middle, inside the pane), its colours and whether it takes the
   // pointer.
   rtPanesUnopened(items: string[]) { Object.assign(rt.host, { panesUnopened: items }); rt.host.setState(rt.mock.state); },
+  // Margin's covers over Safari's own chrome (Margin.app's `hostChrome`, behaviors/chrome.ts), by item, and the host's
+  // `chromeAction` recorded as a request; what each `<m-chrome>` draws: its box, its parts, their words and colours,
+  // its buttons' middles.
+  rtHostChrome(map: Record<string, any>) {
+    const h = rt.host as any;
+    Object.assign(h, { hostChrome: map, chromeAction: (item: string, action: string, title?: string) => { h.sent.push({ type: 'chromeAction', payload: title == null ? { item, action } : { item, action, title } }); } });
+    rt.host.setState(rt.mock.state);
+  },
+  rtChromeCovers() {
+    return [...rt.target.querySelectorAll('m-page m-chrome')].map((c) => {
+      const box = c.parentElement!;
+      const bb = box.getBoundingClientRect();
+      const part = (sel: string) => {
+        const e = c.querySelector(sel);
+        if (!e) return null;
+        const b = e.getBoundingClientRect(), st = getComputedStyle(e);
+        return { left: b.left, top: b.top, width: b.width, height: b.height, visible: st.visibility === 'visible' && b.width > 0 && b.height > 0,
+          pointer: st.pointerEvents, background: st.backgroundColor, color: st.color, text: e.textContent,
+          inside: b.left >= bb.left - 0.5 && b.right <= bb.right + 0.5 && b.top >= bb.top - 0.5 && b.bottom <= bb.bottom + 0.5 };
+      };
+      const buttons = [...c.querySelectorAll('m-chrome-button')].map((b) => {
+        const r = b.getBoundingClientRect();
+        return { title: b.getAttribute('m-title'), find: b.getAttribute('m-find'), text: b.textContent, def: b.hasAttribute('m-default'), role: b.getAttribute('role'), x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      return { item: c.getAttribute('m-item'), inPane: box.localName === 'm-pane', box: { left: bb.left, top: bb.top, width: bb.width, height: bb.height },
+        bar: part('m-chrome-bar'), find: part('m-chrome-find'), field: part('m-chrome-field'), dialog: part('m-chrome-dialog'), card: part('m-chrome-card'),
+        from: c.querySelector('m-chrome-from')?.textContent ?? null, message: c.querySelector('m-chrome-message')?.textContent ?? null,
+        title: c.querySelector('m-chrome-title')?.textContent ?? null, matches: c.querySelector('m-chrome-matches')?.textContent ?? null,
+        kind: c.querySelector('m-chrome-dialog')?.getAttribute('m-kind') ?? null, buttons };
+    });
+  },
   rtPaneWords() {
     const page = rt.target.querySelector('m-page');
     return [...(page?.querySelectorAll(':scope > m-pane') ?? [])].map((p) => {

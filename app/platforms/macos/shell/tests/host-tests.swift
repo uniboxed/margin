@@ -170,6 +170,24 @@ final class FakeHostWorld: HostSystem {
         if !unraisable.contains(window) { raised.removeAll { $0 == window }; raised.insert(window, at: 0) }
         return true
     }
+    // Safari's own chrome (SafariChrome.swift) as the stand-in plays it: what a window shows when told (`chromeShows`),
+    // else its keys in its address field while its toolbar is out (a window Safari made), in its page once it rests; the
+    // acts on it and the apps watched, recorded.
+    var chromeShows: [Int: HostChromeRead] = [:]
+    var layers: [Int: Int] = [:] // a window's layer when not 0 (a sheet raises Safari's to the modal panels' 8)
+    var chromeActs: [String] = []
+    var chromeWatched: [pid_t: () -> Void] = [:]
+    func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? {
+        guard wins[window]?.pid == pid else { return nil }
+        if let shown = chromeShows[window] { return shown }
+        return HostChromeRead(focus: isToolbarOut(window) ? "address" : "page", sheet: false, dialog: nil, find: nil)
+    }
+    func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool {
+        chromeActs.append("\(window) \(action)")
+        return wins[window]?.pid == pid
+    }
+    func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool { chromeWatched[pid] = heard; return true }
+    func unwatchChrome(pid: pid_t) { chromeWatched[pid] = nil }
     // How long an app takes to answer the raise (Accessibility's, at each activation: Messages 79 ms, 2026-11-17).
     var activateLag = 0.0
     func hiddenInFullScreen(_ n: Int) -> Bool {
@@ -893,7 +911,7 @@ final class FakeHostWorld: HostSystem {
         guard !fail.contains("server") else { return nil }
         let own = wins.keys.sorted().compactMap { n -> ServerWindow? in
             guard let w = wins[n], w.pid == pid, serverMade(n), let b = bounds(window: n) else { return nil }
-            return ServerWindow(number: n, pid: pid, bounds: b, onScreen: onCurrent(n) && !orderedOut.contains(n) && !hiddenInFullScreen(n))
+            return ServerWindow(number: n, pid: pid, layer: layers[n] ?? 0, bounds: b, onScreen: onCurrent(n) && !orderedOut.contains(n) && !hiddenInFullScreen(n))
         }
         return own + serverExtra.filter { $0.pid == pid }
     }

@@ -256,6 +256,51 @@ test("the app host in Margin's own window: a split's panes kept whose window did
   over.receive({ type: 'paneUnopened', items: ['t-a'] });
   assert.deepEqual(over.panesUnopened, [], 'over a browser: none');
 });
+test("the app host in Margin's own window: Margin's covers over Safari's own chrome (`hostChrome`): checked by item; a cover's action sent only for an item covered", async () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.deepEqual(host.hostChrome, {});
+  const confirm = { kind: 'confirm', from: 'From “example.com”:', message: 'Delete?', value: 'ignored', buttons: ['Cancel', 'OK'], coverable: true };
+  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 }, 't-b': { dialog: confirm }, 't-c': { find: { value: 'x', matches: '1 match', height: 43 } } } });
+  assert.deepEqual(host.hostChrome, {
+    't-a': { bar: 52, dialog: null, find: null },
+    't-b': { bar: null, dialog: { kind: 'confirm', from: 'From “example.com”:', message: 'Delete?', value: null, buttons: ['Cancel', 'OK'], rect: null }, find: null },
+    't-c': { bar: null, dialog: null, find: { value: 'x', matches: '1 match', height: 43 } },
+  }, 'a value only for a prompt');
+  assert.equal(emits, 1);
+  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 }, 't-b': { dialog: confirm }, 't-c': { find: { value: 'x', matches: '1 match', height: 43 } } } });
+  assert.equal(emits, 1, 'said again as it is: nothing drawn again');
+  // (Checked: ids, kinds, a dialog with no button, sizes, every word bounded, at most 8 items.)
+  host.receive({ type: 'hostChrome', items: {
+    '<b>': { bar: 52 }, 't-x': { dialog: { kind: 'evil', buttons: ['OK'] } }, 't-y': { dialog: { kind: 'alert', buttons: [] } },
+    't-z': { bar: -3 }, 't-big': { bar: 9999, dialog: { kind: 'prompt', from: 'f'.repeat(900), message: 'm', value: 'v'.repeat(9000), buttons: ['A', 'B', 'C', 'D', 'E', 7] } },
+  } });
+  assert.deepEqual(Object.keys(host.hostChrome), ['t-big'], 'bad ids, kinds and empty covers dropped');
+  const big = host.hostChrome['t-big'];
+  assert.equal(big.bar, 120, 'a size bounded');
+  assert.equal(big.dialog?.from.length, 300);
+  assert.equal(big.dialog?.value?.length, 4000);
+  assert.deepEqual(big.dialog?.buttons, ['A', 'B', 'C', 'D'], 'at most 4 buttons, strings only');
+  host.receive({ type: 'hostChrome', items: { 't-r': { dialog: { kind: 'alert', buttons: ['Close'], rect: [397, 417, 440, 99] } }, 't-s': { dialog: { kind: 'alert', buttons: ['Close'], rect: [0, 0, -1, 9] } } } });
+  assert.deepEqual([host.hostChrome['t-r'].dialog?.rect, host.hostChrome['t-s'].dialog?.rect], [[397, 417, 440, 99], null], 'Safari\'s dialog\'s box, sane, or none');
+  host.receive({ type: 'hostChrome', items: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`t-${i}`, { bar: 52 }])) });
+  assert.equal(Object.keys(host.hostChrome).length, 8, 'at most 8 items');
+  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
+  b.posts.length = 0;
+  host.chromeAction('t-a', 'press', 'OK');
+  host.chromeAction('t-a', 'findNext');
+  host.chromeAction('t-a', 'click');
+  host.chromeAction('t-other', 'findNext');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeAction', { item: 't-a', action: 'press', title: 'OK' }], ['chromeAction', { item: 't-a', action: 'findNext' }]], 'only a known action, only for an item covered');
+  host.receive({ type: 'hostChrome', items: [] });
+  assert.deepEqual(host.hostChrome, {}, 'not an object: none');
+  const over = createAppHost({ hello: hello(), post: b.post });
+  over.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
+  assert.deepEqual(over.hostChrome, {}, 'over a browser: none');
+});
 test("the app host in Margin's own window: no word of cut panes or the pointer over one (the arrow opens a pane: docs/FLEX-SPLIT.md step 1); no slide", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post }) as any;

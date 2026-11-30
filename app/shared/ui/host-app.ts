@@ -78,6 +78,40 @@ function engineOf(v: any): { id: string, name: string } | null {
 }
 
 /** The engine's suggestions as the app gives them (its `suggestions` push, a `search.suggest` answer), checked: null if not that. */
+// Margin's covers over Safari's own chrome (behaviors/chrome.ts): as Margin.app says them, checked.
+export type HostChromeDialog = { kind: 'alert' | 'confirm' | 'prompt' | 'leave', from: string, message: string, value: string | null, buttons: string[], rect: [number, number, number, number] | null };
+export type HostChromeFind = { value: string, matches: string, height: number };
+export type HostChromeCovers = { bar: number | null, dialog: HostChromeDialog | null, find: HostChromeFind | null };
+export const CHROME_ACTIONS = new Set(['press', 'focusField', 'findPrevious', 'findNext', 'findDone', 'focusFind']);
+const ITEM_ID = /^[A-Za-z0-9_.:-]{1,256}$/;
+const words = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+// Safari's own dialog's box from its window's top left (x, y, width, height, pt), sane; null: none said.
+const rectOf = (v: unknown): [number, number, number, number] | null => {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const [x, y, w, h] = v as number[];
+  return w > 0 && h > 0 && w <= 4000 && h <= 4000 && x >= -100 && y >= -100 && x <= 6000 && y <= 6000 ? [x, y, w, h] : null;
+};
+const pt = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(v, max) : null);
+export function hostChromeOf(appWindow: boolean, v: any): Record<string, HostChromeCovers> {
+  const out: Record<string, HostChromeCovers> = {};
+  if (!appWindow || !v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [item, c] of Object.entries(v as Record<string, any>)) {
+    if (!ITEM_ID.test(item) || !c || typeof c !== 'object' || Object.keys(out).length >= 8) continue;
+    const d = c.dialog;
+    const kind = d && ['alert', 'confirm', 'prompt', 'leave'].includes(d.kind) ? d.kind : null;
+    const buttons = kind && Array.isArray(d.buttons) ? d.buttons.filter((b: unknown) => typeof b === 'string' && b !== '').slice(0, 4).map((b: string) => b.slice(0, 64)) : [];
+    const dialog: HostChromeDialog | null = kind && buttons.length
+      ? { kind, from: words(d.from, 300), message: words(d.message, 4000), value: kind === 'prompt' ? words(d.value, 4000) : null, buttons, rect: rectOf(d.rect) }
+      : null;
+    const f = c.find;
+    const find: HostChromeFind | null = f && typeof f === 'object' ? { value: words(f.value, 1000), matches: words(f.matches, 64), height: pt(f.height, 120) ?? 43 } : null;
+    const bar = pt(c.bar, 120);
+    if (bar == null && !dialog && !find) continue;
+    out[item] = { bar, dialog, find };
+  }
+  return out;
+}
+
 export function suggestionsOf(v: any): SearchSuggestions | null {
   if (!v || typeof v.query !== 'string' || v.query.length > 400 || !Array.isArray(v.items)) return null;
   const items = v.items.filter((s: unknown): s is string => typeof s === 'string' && s.length > 0 && s.length <= 200 && !/[\u0000-\u001f\u007f]/.test(s)).slice(0, 8);
@@ -194,12 +228,25 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
         // (Nor while a new split's own drawing waits for its windows, `m-moving`: none of it is drawn.)
         if (child.hasAttribute?.('m-card-clip') || child.hasAttribute?.('m-moving')) continue;
         const add = (b: DOMRect) => { if (b.width > 0 && b.height > 0 && b.left < slot.right && b.right > slot.left && b.top < slot.bottom && b.bottom > slot.top) found.push(box(b.left, b.top, b.right, b.bottom)); };
+        // (Margin's covers over Safari's own chrome, behaviors/chrome.ts: its bar, a dialog's card, its find bar, in the
+        // page area's box or a pane's: they take the pointer, Safari's own under them never.)
+        const chromeIn = (box: Element) => {
+          for (const c of (box.children as any) as Element[]) {
+            if (c.localName !== 'm-chrome') continue;
+            for (const a of (c.children as any) as Element[]) {
+              const st = getStyle(a);
+              if (st.pointerEvents !== 'none' && st.visibility !== 'hidden') add(a.getBoundingClientRect());
+            }
+          }
+        };
+        chromeIn(child);
         // (Through a split's groups too: its tree, docs/FLEX-SPLIT.md step 3.)
         const inSplit = (g: Element) => {
           for (const d of (g.children as any) as Element[]) {
             if (d.localName === 'm-divider') { add(d.getBoundingClientRect()); continue; }
             if (d.localName === 'm-split-group') { inSplit(d); continue; }
             if (d.localName !== 'm-pane') continue;
+            chromeIn(d);
             for (const a of (d.children as any) as Element[]) {
               if (a.localName !== 'm-pane-open' && a.localName !== 'm-pane-unopened') continue;
               const st = getStyle(a);
@@ -348,7 +395,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesUnopened: string[], readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -408,6 +455,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     return out;
   };
   let panesUnopened = panesUnopenedOf(hello?.paneUnopened);
+  // Margin's covers over what Safari draws over an item's window (Margin.app's `hostChrome`, margin-core
+  // host/chrome.rs): its toolbar's bar (its height), a page dialog's card, the find bar; by item (behaviors/chrome.ts).
+  // Margin's own window only; at most 8 items, every word bounded.
+  let hostChrome = hostChromeOf(appWindow, hello?.hostChrome);
   // The hosted windows on screen in Margin's own window (the overlay's, from Margin.app's `hostedFrame` and `hostedFrames`:
   // overlay.ts), each one's box in the page's coordinates (the content's top left); undefined: never said (over a
   // browser, or not yet). A split drawn waits for them before its own drawing shows (behaviors/split.ts).
@@ -569,6 +620,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     },
     get paneLoading() { return paneLoading; },
     get panesUnopened() { return panesUnopened; },
+    get hostChrome() { return hostChrome; },
+    // One of those covers acted on (its item; "press" a dialog's button by its title, "focusField", "findPrevious",
+    // "findNext", "findDone", "focusFind"): Safari's own control under it, through Margin.app.
+    chromeAction(item: string, action: string, title?: string) {
+      if (!appWindow || !CHROME_ACTIONS.has(action) || !(item in hostChrome)) return;
+      void send('chromeAction', title == null ? { item, action } : { item, action, title });
+    },
     get hostedFrames() { return hostedFrames; },
     setHostedFrames(list: HostedWindowFrame[]) {
       if (!appWindow) return;
@@ -837,6 +895,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = paneLoadingOf(msg.pane);
           if (JSON.stringify(next) === JSON.stringify(paneLoading)) return;
           paneLoading = next;
+          return emit();
+        }
+        case 'hostChrome': {
+          const next = hostChromeOf(appWindow, msg.items);
+          if (JSON.stringify(next) === JSON.stringify(hostChrome)) return;
+          hostChrome = next;
           return emit();
         }
         case 'paneUnopened': {

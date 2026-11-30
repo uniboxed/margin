@@ -143,6 +143,7 @@ final class LateHostEngine: HostedEngine {
     var knownAppMinimums: [String: CGSize] { resolve()?.knownAppMinimums ?? [:] }
     func toolbarsRest(_ ids: [HostID]) async -> String? { await resolve()?.toolbarsRest(ids) }
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
+    func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { await resolve()?.chromeAct(id, action) ?? false }
 }
 
 extension Shell {
@@ -169,6 +170,7 @@ extension Shell {
         host.front = { [weak session] read in session?.front(read) }
         host.onRoute = { [weak session] id, route in session?.routeChanged(id, route) }
         host.onAsking = { [weak session] id in session?.appAsking(id) }
+        host.onChrome = { [weak session] id, json in session?.chromeChanged(id, json) }
         // (All panes active: the apps kept active, for the pane click tap.)
         host.onKeptActive = { [weak self] pids in self?.marginWindows?.keptActiveChanged(pids) }
         let before = host.onEvent

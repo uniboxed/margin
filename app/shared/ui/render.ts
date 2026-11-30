@@ -65,6 +65,31 @@ m-pane-unopened>m-pane-retry{display:block;flex:none;padding:5px 14px;border-rad
 m-pane-unopened>m-pane-retry:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
 m-pane-unopened>m-pane-retry:active{background:color-mix(in srgb,currentColor 22%,transparent)}
 m-pane-unopened>m-pane-retry:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 45%,transparent)}
+m-chrome{position:absolute;inset:0;z-index:3;pointer-events:none;color-scheme:light dark;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+m-chrome>*{pointer-events:auto!important}
+m-chrome-bar{position:absolute;left:0;right:0;top:0;z-index:2;height:calc(var(--m-chrome-bar,52px) - var(--m-chrome-edge,0px));display:flex;align-items:center;gap:8px;padding:0 16px;box-sizing:border-box;background:Canvas;color:CanvasText;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+m-chrome-title{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+m-chrome-host{flex:none;white-space:nowrap;opacity:.6}
+m-chrome-host:empty,m-chrome-matches:empty{display:none}
+m-chrome-find{position:absolute;left:0;right:0;top:0;z-index:1;height:calc(var(--m-chrome-find,43px) - var(--m-chrome-edge,0px));display:flex;align-items:center;gap:6px;padding:0 10px;box-sizing:border-box;background:Canvas;color:CanvasText;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+m-chrome-field{display:flex;align-items:center;flex:1;min-width:0;height:26px;padding:0 9px;box-sizing:border-box;border-radius:7px;background:color-mix(in srgb,currentColor 8%,transparent);overflow:hidden;white-space:pre;cursor:text}
+m-chrome-find>m-chrome-field{max-width:420px}
+m-chrome-caret{display:inline-block;flex:none;width:1.5px;height:15px;margin-left:1px;background:currentColor;animation:m-chrome-caret 1s steps(1) infinite}
+@keyframes m-chrome-caret{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){m-chrome-caret{animation:none}}
+m-chrome-matches{flex:none;white-space:nowrap;opacity:.6;font-variant-numeric:tabular-nums}
+m-chrome-button{display:block;flex:none;padding:5px 12px;border-radius:7px;background:color-mix(in srgb,currentColor 10%,transparent);cursor:default}
+m-chrome-button:hover{background:color-mix(in srgb,currentColor 16%,transparent)}
+m-chrome-button:active{background:color-mix(in srgb,currentColor 22%,transparent)}
+m-chrome-button[m-default]{background:AccentColor;color:AccentColorText}
+m-chrome-dialog{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;background:transparent}
+m-chrome-dialog[m-kind=leave]{background:rgba(0,0,0,.2)}
+m-chrome-card[m-at]{position:absolute;transform:translate(-50%,-50%);max-width:92%}
+m-chrome-card{display:flex;flex-direction:column;gap:10px;width:min(420px,86%);max-height:80%;padding:18px 20px 16px;box-sizing:border-box;border-radius:14px;background:Canvas;color:CanvasText;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+m-chrome-from{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;opacity:.6}
+m-chrome-message{overflow:auto;white-space:pre-wrap;word-break:break-word;font-weight:400}
+m-chrome-card>m-chrome-field{flex:none;height:28px}
+m-chrome-buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:auto;padding-top:4px}
 /* A pane's arrow (docs/FLEX-SPLIT.md step 1): on the edge its app is cut at, pointing out; pressed, the pane opens to
    fit its app, and its arrow points back. Over the app's window, Margin's to take the pointer. */
 m-pane>m-pane-open{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:44px;top:calc(50% - 22px);border-radius:11px;background:color-mix(in srgb,Canvas 86%,transparent);color:CanvasText;color-scheme:light dark;box-shadow:0 0 0 .5px color-mix(in srgb,CanvasText 22%,transparent),0 2px 8px rgb(0 0 0/.22);pointer-events:auto!important;cursor:pointer;opacity:.82;transition:opacity .12s ease-out,transform .12s ease-out}

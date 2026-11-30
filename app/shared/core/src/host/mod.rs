@@ -21,6 +21,7 @@
 pub mod api;
 pub mod causes;
 pub mod choice;
+pub mod chrome;
 pub mod close;
 pub mod docked;
 pub mod driver;
