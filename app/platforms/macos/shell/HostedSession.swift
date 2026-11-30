@@ -1489,25 +1489,10 @@ final class HostedSession {
 
     // ---- a split's pane windows (docs/PEEK-SPLIT.md §4) ----
 
-    // A profile's pane windows (`#pane1`…`#pane3`) in no Margin window's layout: since when (the shell's poll). One unused
-    // `paneIdle` (15 minutes) is closed by its copy, its tabs with it (an item of it shown again opens its page in the
-    // window it's shown in). Margin's own windows all the same: never counted as the person's, never swept.
-    private(set) var paneIdleSince: [SafariKey: Double] = [:]
+    // A profile's pane windows (`#pane1`…`#pane3`) in no Margin window's layout for `paneIdle` (15 minutes): given back
+    // by their copies, their tabs with them (the shell's poll; the core's, core/session/events.rs `sweep_pane_windows`).
     func closeIdlePaneWindows() {
-        let used = Set(layout.values.flatMap(\.items).compactMap { open[$0]?.host })
-        for k in safariWindows.keys where k.role.isPane {
-            if used.contains(HostTarget.safariWindow(k.profile, k.role).id) { paneIdleSince[k] = nil; continue }
-            guard let since = paneIdleSince[k] else { paneIdleSince[k] = now(); continue }
-            guard now() - since >= options.paneIdle else { continue }
-            paneIdleSince[k] = nil
-            note("Safari window of \(k.profile)'s \(k.role) unused for \(Int(options.paneIdle / 60)) minutes: closed")
-            closePaneWindow(k)
-        }
-        paneIdleSince = paneIdleSince.filter { safariWindows[$0.key] != nil }
-    }
-    // A pane window given back (its copy closes it), in the session's queue: the core's (core/session/events.rs).
-    private func closePaneWindow(_ k: SafariKey) {
-        drive(core.input(["type": "closePaneWindow", "profile": k.profile, "role": k.role.description]))
+        drive(core.input(["type": "sweepPaneWindows"]))
     }
     // The profiles a window is being asked of right now, every Safari window Margin has made (the copies' ids): never
     // swept. (The core's, written by its window asks.)
@@ -1526,27 +1511,11 @@ final class HostedSession {
     private(set) lazy var waker = SafariWaker(session: self)
     var wokenByMenu: [String: [Int]] { waker.wokenByMenu }
     var unopenable: Set<String> { waker.unopenable }
+    // Safari's profile names readable now: the waker's own look, and the web items held in the default profile only
+    // because theirs couldn't be opened moved into their own (the core's, core/session/hosting.rs `profile_names_known`).
     func profileNamesChanged() {
         waker.namesChanged()
-        // Its web items open in the default profile only because theirs couldn't be (profileFallback, before the
-        // folder grant): moved into their own now, as the note's Allow says (2026-11-19: the tab stayed in the default
-        // profile's window until it was closed). Each one's tab there closed, and one shown in a Margin window shown
-        // again (its own profile woken by Safari's menu now that its name is known).
-        let fallback = Self.defaultSafariProfile
-        let moved = open.compactMap { item, o -> String? in
-            guard o.profile == fallback, case .web(let browser, let profile)? = library.target(ofItem: item), browser == "safari", resolve(profile) != fallback else { return nil }
-            return item
-        }.sorted()
-        guard !moved.isEmpty else { return }
-        note("Safari's profile names readable: \(moved.count) item(s) open in the default profile moved into their own")
-        enqueue {
-            for item in moved where self.open[item]?.profile == fallback {
-                let windows = self.shown.filter { $0.value == item }.map(\.key).sorted()
-                await self.close(item, target: nil)
-                if let w = windows.first, self.requested[w] == nil { await self.show(item, url: nil, target: nil, windowId: w) }
-            }
-            self.settleHosting()
-        }
+        drive(core.input(["type": "profileNamesKnown"]))
     }
 
     // The profile a web item of `space` opens in: `p` when it's linked or can be woken; else the default one, said in the

@@ -1380,3 +1380,39 @@ fn a_web_item_of_a_prepared_window_refused_lets_the_page_go() {
     assert_eq!(hosting.last(), Some(&json!(["setHosting", 1, false])), "let go again: {hosting:?}");
     assert_eq!(s.core().hosting(), None);
 }
+
+#[test]
+fn profile_names_readable_moves_items_held_in_the_default_profile_into_their_own() {
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().extend(["s-default".to_string(), "s-work".to_string()]);
+    let web = |p: Value| json!({ "target": { "kind": "web", "browser": "safari", "profile": p }, "url": "https://e.example/", "title": "E" });
+    item(&lib, "w1", web(json!("s-work")));
+    item(&lib, "w2", web(Value::Null));
+    item(&lib, "w3", web(json!("s-work")));
+    set(
+        &s,
+        json!({
+            "open": { "put": [["w1", "safari:s-default", "s-default"], ["w2", "safari:s-default", "s-default"], ["w3", "safari:s-work", "s-work"]] },
+            "shown": { "put": [[1, "w1"]] },
+            "safariWindows": { "put": [["s-default", "main", 90], ["s-work", "main", 91]] },
+        }),
+    );
+    let n = s.done().len();
+    let out = s.input(&json!({ "type": "profileNamesKnown" }));
+    pump(&s, &world, out, &mut usual);
+    let said = &s.done()[n..];
+    assert!(
+        said.iter().any(|l| l
+            .contains("Safari's profile names readable: 1 item(s) open in the default profile moved into their own")),
+        "{said:?}"
+    );
+    // Its own profile's now, shown again in the window it was shown in; the one whose own is the default stays.
+    assert_eq!(s.core().read(|x| x.open.get("w1").and_then(|o| o.profile.clone())).as_deref(), Some("s-work"));
+    assert_eq!(s.core().read(|x| x.shown.get(&1).cloned()).as_deref(), Some("w1"));
+    assert_eq!(s.core().read(|x| x.open.get("w2").and_then(|o| o.profile.clone())).as_deref(), Some("s-default"));
+    // Nothing held in the default profile: nothing said, nothing done.
+    let n = s.done().len();
+    let out = s.input(&json!({ "type": "profileNamesKnown" }));
+    let seen = pump(&s, &world, out, &mut usual);
+    assert!(seen.is_empty() && s.done()[n..].iter().all(|l| !l.contains("moved into their own")), "{seen:?}");
+}

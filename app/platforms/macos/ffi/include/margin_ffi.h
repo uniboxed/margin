@@ -750,6 +750,8 @@ uint8_t *margin_page_hello(const MarginPage *page, const MarginHelloFacts *facts
 uint8_t *margin_page_state_message(const MarginPage *page, size_t *out_len); // freed with margin_buffer_free
 uint8_t *margin_page_margin_page_message(const uint8_t *page, size_t len, size_t *out_len); // page null: the launcher
 uint8_t *margin_page_windows_list(int64_t window, bool full_screen, bool focused, size_t *out_len); // freed with margin_buffer_free
+uint8_t *margin_page_push_message(uint8_t kind, bool on, double x, double y, size_t *out_len); // 0 pageHosted, 1 pageSlides, 2 pointer, 3 pointerLeft, 4 hoverAt (x NaN: none), 5 pressOutside
+uint8_t *margin_page_hosted_frames_text(const MarginPage *page, uint8_t which, MarginRect content, size_t *out_len); // 0 hostedFrame's rect, 1 hostedFrames' list
 void margin_page_pointer_want(const uint8_t *body, size_t len, uint8_t *mode, uint8_t *bits, double *zone); // mode 0 none, 1 edges, 2 all
 size_t margin_page_holes(const MarginPage *page, MarginRect *out, size_t cap);
 size_t margin_page_pane_holes(const MarginPage *page, MarginPaneHole *out, size_t cap);

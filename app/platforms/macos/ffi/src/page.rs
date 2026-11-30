@@ -1926,6 +1926,56 @@ pub unsafe extern "C" fn margin_page_windows_list(
     Box::into_raw(text) as *mut u8
 }
 
+fn bytes_out(text: String, out_len: *mut usize) -> *mut u8 {
+    if out_len.is_null() {
+        return std::ptr::null_mut();
+    }
+    let text = text.into_bytes().into_boxed_slice();
+    // SAFETY: the caller's contract: writable.
+    unsafe { *out_len = text.len() };
+    Box::into_raw(text) as *mut u8
+}
+
+/// One of the page's plain pushes as the core builds them (margin-core page/push.rs), its bytes freed with
+/// `margin_buffer_free`: `kind` 0 pageHosted (`on`), 1 pageSlides (`on`), 2 pointer (`x`, `y`), 3 pointerLeft, 4 hoverAt
+/// (`x` NaN: none), 5 pressOutside; else null.
+///
+/// # Safety
+/// `out_len` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_push_message(kind: u8, on: bool, x: f64, y: f64, out_len: *mut usize) -> *mut u8 {
+    use margin_core::page::push;
+    let text = match kind {
+        0 => push::page_hosted(on),
+        1 => push::page_slides(on),
+        2 => push::pointer(x, y),
+        3 => push::pointer_left(x, y),
+        4 => push::hover_at((!x.is_nan()).then_some((x, y))),
+        5 => push::press_outside(),
+        _ => return std::ptr::null_mut(),
+    };
+    bytes_out(text, out_len)
+}
+
+/// The hosted window's frame (`[x,y,w,h]` from the content's top left, or null) and every visible host's, as the page
+/// is told them (page/push.rs `hosted_frame_json`, `hosted_frames_json`): `which` 0 the one, 1 every visible host's.
+///
+/// # Safety
+/// `page` null or a live page; `out_len` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_hosted_frames_text(
+    page: *const MarginPage,
+    which: u8,
+    content: MarginRect,
+    out_len: *mut usize,
+) -> *mut u8 {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_ref() }) else { return std::ptr::null_mut() };
+    let text =
+        if which == 0 { p.page.hosted_frame_json(content.into()) } else { p.page.hosted_frames_json(content.into()) };
+    bytes_out(text, out_len)
+}
+
 /// Margin's own page in the page area as its page is told it (margin-core page/push.rs `margin_page`; `page` none: the
 /// launcher), its bytes freed with `margin_buffer_free`.
 ///

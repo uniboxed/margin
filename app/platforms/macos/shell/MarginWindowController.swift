@@ -172,7 +172,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // the launcher. The page draws it (ui/host-app.ts `marginPage`); hosting covers it as it covers the launcher.
     private(set) var marginPage: String?
     func setMarginPage(_ page: String?) {
-        let page = page.flatMap { ItemTarget.marginPages.contains($0) ? $0 : nil }
+        let page = SessionRules.call(["rule": "marginPage", "page": page ?? NSNull()])["page"] as? String
         guard page != marginPage else { return }
         marginPage = page
         Diagnostics.note("Margin's window \(id): \(page.map { "Margin's \($0) page" } ?? "no page of Margin's") in its page area")
@@ -535,7 +535,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             hostDisplay = nil
             Diagnostics.note("Margin's window \(id): hosting nothing: its launcher in the page area again")
         }
-        push(#"{"type":"pageHosted","on":\#(on)}"#)
+        push(PageCore.pushMessage(.pageHosted, on: on))
         saySlides()
         updatePage()
         settlePage()
@@ -551,7 +551,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // or makes room. Said only when it changed since the page was told: the hello says it first.)
     private func saySlides() {
         guard let on = core.slidesChange() else { return }
-        push(#"{"type":"pageSlides","on":\#(on)}"#)
+        push(PageCore.pushMessage(.pageSlides, on: on))
     }
 
     // A host's first open, or its placing again (the app's name; nil: over): the page card opaque with the loader at
@@ -638,10 +638,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // below it and its divider stops there. Said when it changes, and in each hello.
     private(set) var paneMinimums: [String: CGSize] = [:]
     func setPaneMinimums(_ minimums: [String: CGSize]) {
-        let m = minimums.mapValues { CGSize(width: $0.width.rounded(.up), height: $0.height.rounded(.up)) }
+        let (m, text) = Self.minimums(minimums)
         guard m != paneMinimums else { return }
         paneMinimums = m
-        push(#"{"type":"paneMin","items":"# + paneMinimumsJSON + "}")
+        paneMinimumsJSON = text
+        push(#"{"type":"paneMin","items":"# + text + "}")
     }
     // A split's pane whose window is opening beside the panes shown (HostedSession `paneLoadingStep`): its page draws a
     // loader over that pane's box only (behaviors/split.ts), the others shown. Said when it changes, and in each hello.
@@ -656,7 +657,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard let p = paneLoading, let item = jsonString(p.item), let label = jsonString(p.label) else { return "null" }
         return #"{"item":"# + item + #","label":"# + label + #","bundleId":"# + (p.app.flatMap { jsonString($0) } ?? "null") + "}"
     }
-    var paneMinimumsJSON: String { minimumsJSON(paneMinimums) }
+    private(set) var paneMinimumsJSON = "{}"
     // A split's panes kept in it whose window didn't open (their items): its page draws that in their boxes, with a
     // way to try again (behaviors/split.ts). Said when it changes, and in each hello.
     private(set) var panesUnopened: [String] = []
@@ -715,22 +716,25 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
         return #"{"type":"hostChrome","items":{"# + items.joined(separator: ",") + "}}"
     }
-    func minimumsJSON(_ minimums: [String: CGSize]) -> String {
-        let items = minimums.keys.sorted().compactMap { k -> String? in
-            guard let v = minimums[k], let key = jsonString(k) else { return nil }
-            return "\(key):[\(Int(v.width)),\(Int(v.height))]"
+    // A window's known minimums rounded up to whole points, and as its page reads them (the core's, core/page/push.rs).
+    static func minimums(_ minimums: [String: CGSize]) -> (rounded: [String: CGSize], json: String) {
+        let out = SessionRules.call(["rule": "minimums", "minimums": minimums.mapValues { [Double($0.width), Double($0.height)] }])
+        let rounded = (out["rounded"] as? [String: [NSNumber]] ?? [:]).compactMapValues { v -> CGSize? in
+            v.count == 2 ? CGSize(width: v[0].doubleValue, height: v[1].doubleValue) : nil
         }
-        return "{" + items.joined(separator: ",") + "}"
+        return (rounded, out["json"] as? String ?? "{}")
     }
     // Every app's windows' known minimum (its bundle id; `web`: the web pages Safari hosts), told to the page whether a
     // window of it is open or not (docs/PEEK-SPLIT.md §4): no pane laid out below its app's, a pane that can't fit
     // refused before anything is opened (behaviors/split.ts). Said when it changes, and in each hello.
     private(set) var appMinimums: [String: CGSize] = [:]
+    private(set) var appMinimumsJSON = "{}"
     func setAppMinimums(_ minimums: [String: CGSize]) {
-        let m = minimums.mapValues { CGSize(width: $0.width.rounded(.up), height: $0.height.rounded(.up)) }
+        let (m, text) = Self.minimums(minimums)
         guard m != appMinimums else { return }
         appMinimums = m
-        push(#"{"type":"appMin","apps":"# + minimumsJSON(m) + "}")
+        appMinimumsJSON = text
+        push(#"{"type":"appMin","apps":"# + text + "}")
     }
     private func readVisible() {
         var frames: [Int: CGRect] = [:]
@@ -740,14 +744,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // ...said to the page as they change (`hostedFrames`, in its coordinates), and once ([]) when it's one again.
     private var hostedFramesSent: String?
     // (Also in each hello: a page that starts, or starts again, while several are visible knows them at once.)
-    var hostedFramesJSON: String {
-        let c = contentFrame
-        let items = visibleHosts.map { v -> String in
-            let f = core.frame(of: v.window) ?? v.rect
-            return #"{"role":"\#(v.role.rawValue)","focused":\#(v.focused),"z":\#(v.z),"rect":[\#(Int((f.minX - c.minX).rounded())),\#(Int((f.minY - c.minY).rounded())),\#(Int(f.width.rounded())),\#(Int(f.height.rounded()))]}"#
-        }
-        return "[" + items.joined(separator: ",") + "]"
-    }
+    // (The core's: page/push.rs `hosted_frames_json`, each visible host's frame read or rect from the content's top left.)
+    var hostedFramesJSON: String { core.hostedFramesText(every: true, content: contentFrame) }
     private func sayHostedFrames() {
         let json = hostedFramesJSON
         guard asked, json != hostedFramesSent, hostedFramesSent != nil || !visibleHosts.isEmpty else { return }
@@ -1005,11 +1003,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // ...and said to the page as they change, in its coordinates (top left in the content; null: none hosted): a theme
     // with a bigger page area waits for the hosted window to take it before it shows (overlay.ts swapTheme).
     private var hostedFrameSent: String?
-    private var hostedFrameJSON: String {
-        guard let f = hostedFrame else { return "null" }
-        let c = contentFrame
-        return "[\(Int((f.minX - c.minX).rounded())),\(Int((f.minY - c.minY).rounded())),\(Int(f.width.rounded())),\(Int(f.height.rounded()))]"
-    }
+    // (The core's: page/push.rs `hosted_frame_json`.)
+    private var hostedFrameJSON: String { core.hostedFramesText(every: false, content: contentFrame) }
     private func sayHostedFrame() {
         let json = hostedFrameJSON
         guard asked, json != hostedFrameSent else { return }
@@ -1130,8 +1125,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         hover(at, inside: out.inside, buttonsDown: buttonsDown)
         barAtEdge(at, buttonsDown: buttonsDown)
         switch out.push {
-        case .at(let x, let y): push(#"{"type":"pointer","x":\#(x),"y":\#(y)}"#)
-        case .left(let x, let y): push(#"{"type":"pointerLeft","x":\#(x),"y":\#(y)}"#)
+        case .at(let x, let y): push(PageCore.pushMessage(.pointer, x: x, y: y))
+        case .left(let x, let y): push(PageCore.pushMessage(.pointerLeft, x: x, y: y))
         case nil: break
         }
     }
@@ -1173,11 +1168,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if let p = hoverPending {
             hoverLit = true
             hoverPushes += 1
-            pushHover(#"{"type":"hoverAt","x":\#(Double(p.x)),"y":\#(Double(p.y))}"#)
+            pushHover(PageCore.pushMessage(.hoverAt, x: Double(p.x), y: Double(p.y)))
         } else if hoverLit {
             hoverLit = false
             hoverPushes += 1
-            pushHover(#"{"type":"hoverAt"}"#)
+            pushHover(PageCore.pushMessage(.hoverAt))
         }
     }
     private(set) var hoverPushes = 0 // where the pointer is, said to the page (the tests read it)
@@ -1221,7 +1216,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // window server has done that.)
         if mechanism == .order, hosted != nil { DispatchQueue.main.async { [weak self] in self?.keepFront() } }
         guard core.pressOutside(at, inContent: contentFrame.contains(at)) else { return }
-        push(#"{"type":"pressOutside"}"#)
+        push(PageCore.pushMessage(.pressOutside))
     }
 
     // (What the core decided, carried out: `ignoring` is the core's.)
@@ -1758,11 +1753,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     // Its window's visibility changed (or its page was drawn): back in at once if it's visible, out a while later if not.
+    // (The rule: the core's, core/page/hidden.rs; the timer and the web view's move: this window's.)
     func visibilityChanged(_ why: String) {
         pageOutTimer?.invalidate()
         pageOutTimer = nil
-        if visible() { return pageIn(why) }
-        guard let after = options.pageOutAfter, !isClosed, !pageOut else { return }
+        let step = SessionRules.call(["rule": "pageHidden", "visible": visible(), "out": pageOut, "closed": isClosed, "after": options.pageOutAfter ?? NSNull()])
+        if step["step"] as? String == "in" { return pageIn(why) }
+        guard step["step"] as? String == "later", let after = (step["after"] as? NSNumber)?.doubleValue else { return }
         pageOutTimer = Timer.scheduledTimer(withTimeInterval: after, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.takePageOut(after: after) }
         }
@@ -1770,7 +1767,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     private func takePageOut(after: TimeInterval) {
         pageOutTimer = nil
-        guard !isClosed, !pageOut, isReady, !visible(), !hasKeys, !pageWantsKeyboard, !pageResizing else { return }
+        let due = SessionRules.call(["rule": "pageHidden", "due": true, "closed": isClosed, "out": pageOut, "ready": isReady, "visible": visible(),
+                                     "hasKeys": hasKeys, "wantsKeyboard": pageWantsKeyboard, "resizing": pageResizing])
+        guard due["takeOut"] as? Bool == true else { return }
         webView.removeFromSuperview()
         pageOut = true
         pageOuts += 1
@@ -1908,7 +1907,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
         return core.hello(windowId: id, pageMinimum: pageMinimum, texts: [
-            owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, minimumsJSON(appMinimums), paneLoadingJSON,
+            owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, appMinimumsJSON, paneLoadingJSON,
             elsewherePicture, hostedFrameSent, frames, theme, panesUnopenedJSON,
         ])
     }
@@ -2105,7 +2104,9 @@ final class MarginWindows {
 
     // 30 s hidden: a quick look at another Space and back keeps it in. `defaults write com.unibox.margin
     // MarginPageOutWhenHidden -bool NO`: never.
-    nonisolated static var pageOutAfter: TimeInterval? { UserDefaults.standard.object(forKey: "MarginPageOutWhenHidden") as? Bool ?? true ? 30 : nil }
+    nonisolated static var pageOutAfter: TimeInterval? {
+        UserDefaults.standard.object(forKey: "MarginPageOutWhenHidden") as? Bool ?? true ? (SessionRules.constants["pageOutAfter"] as? NSNumber)?.doubleValue ?? 30 : nil
+    }
 
     let pages: OverlayPages
     let source: MarginWindowSource

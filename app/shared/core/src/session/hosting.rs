@@ -436,6 +436,55 @@ impl Core {
 
     /// A flow Swift called: started now, as the Swift call ran its first part at once; its answer, for a caller that
     /// awaits it (`id`), a `Reply`.
+    /// Safari's profile names readable now (the folder grant, after `profile_fallback` opened web items in the default
+    /// profile only because theirs couldn't be): each such item moved into its own, as the fallback note's Allow says
+    /// (2026-11-19: the tab stayed in the default profile's window until it was closed). Its tab there closed, and one
+    /// shown in a Margin window shown there again (its own profile woken now that its name is known), unless another
+    /// item was asked for in that window since.
+    pub(crate) fn profile_names_known(&self) {
+        let open: Vec<String> = self.read(|s| {
+            s.open
+                .iter()
+                .filter(|(_, o)| o.profile.as_deref() == Some(DEFAULT_PROFILE))
+                .map(|(i, _)| i.clone())
+                .collect()
+        });
+        let moved: Vec<String> = open
+            .into_iter()
+            .filter(|item| match self.target_of(item) {
+                Some(Target::Web { browser, profile }) => {
+                    browser == "safari" && self.resolve(profile.as_deref()) != DEFAULT_PROFILE
+                }
+                _ => false,
+            })
+            .collect();
+        if moved.is_empty() {
+            return;
+        }
+        self.note(format!(
+            "Safari's profile names readable: {} item(s) open in the default profile moved into their own",
+            moved.len()
+        ));
+        let Some(c) = self.rc() else { return };
+        self.exec.enqueue(async move {
+            for item in moved {
+                if c.read(|s| s.open.get(&item).map(|o| o.profile.as_deref() != Some(DEFAULT_PROFILE)).unwrap_or(true))
+                {
+                    continue;
+                }
+                let windows: Vec<i64> =
+                    c.read(|s| s.shown.iter().filter(|(_, i)| **i == item).map(|(w, _)| *w).collect());
+                c.close(&item, None).await;
+                if let Some(&w) = windows.first()
+                    && c.read(|s| !s.requested.contains_key(&w))
+                {
+                    c.show(&item, None, None, Some(w)).await;
+                }
+            }
+            c.settle_hosting();
+        });
+    }
+
     pub(crate) fn call_flow(&self, id: Option<u64>, flow: &str, args: json::Object) {
         const FLOWS: &[&str] = &[
             "show",

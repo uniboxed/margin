@@ -6,6 +6,22 @@ import AppKit
 import Foundation
 
 func marginWindowTests() {
+
+    // The page's plain pushes are the core's (page/push.rs): the bytes the Swift wrote before, numbers as Swift's
+    // `\(Double)` writes them (whole ones with .0, the shortest digits, the exponent form from 1e16 and below 1e-4).
+    do {
+        let old = { (x: Double, y: Double) in #"{"type":"pointer","x":\#(x),"y":\#(y)}"# }
+        let values: [Double] = [0, 12, 12.5, -3.25, 0.1, 1.0 / 3.0, 1e-5, 1.5e-7, 9007199254740992, 1e16, 1234.5678]
+        let same = values.allSatisfy { v in PageCore.pushMessage(.pointer, x: v, y: -v) == old(v, -v) }
+        check("page pushes: the pointer's bytes as the Swift wrote them", same, values.map { PageCore.pushMessage(.pointer, x: $0, y: -$0) + " vs " + old($0, -$0) }.joined(separator: "; "))
+        check("page pushes: pointerLeft, hoverAt and none, pageHosted, pageSlides, pressOutside",
+              PageCore.pushMessage(.pointerLeft, x: 3, y: 4.5) == #"{"type":"pointerLeft","x":3.0,"y":4.5}"#
+                && PageCore.pushMessage(.hoverAt, x: 10, y: 20) == #"{"type":"hoverAt","x":10.0,"y":20.0}"#
+                && PageCore.pushMessage(.hoverAt) == #"{"type":"hoverAt"}"#
+                && PageCore.pushMessage(.pageHosted, on: true) == #"{"type":"pageHosted","on":true}"#
+                && PageCore.pushMessage(.pageSlides, on: false) == #"{"type":"pageSlides","on":false}"#
+                && PageCore.pushMessage(.pressOutside) == #"{"type":"pressOutside"}"#)
+    }
     func layout(_ l: Double, _ t: Double, _ r: Double, _ b: Double, w: Double, h: Double, radius: Double = 0) -> PageLayout {
         PageLayout(left: l, top: t, right: r, bottom: b, radius: radius, radii: [radius, radius, radius, radius], width: w, height: h, mode: "windowed")
     }

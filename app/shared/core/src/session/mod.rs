@@ -44,6 +44,7 @@ mod navigate;
 mod page_area;
 mod presses;
 pub mod push;
+pub mod quit;
 mod requests;
 pub mod restart;
 pub mod route;
@@ -385,6 +386,9 @@ pub struct Options {
     /// this long before it's started.
     pub cycle_window: f64,
     pub cycle_hold: f64,
+    /// A split's pane window of a profile in no Margin window's layout this long: closed by its copy
+    /// (docs/PEEK-SPLIT.md §4, events.rs `sweep_pane_windows`).
+    pub pane_idle: f64,
     /// Safari's bundle ids (an app picked that is one: a new web item).
     pub safari_bundles: Vec<String>,
     /// Margin's window into full screen; its page area measured; a placing again that left the window out of full
@@ -415,6 +419,7 @@ impl Default for Options {
             link_say_every: 5.0,
             cycle_window: 1.0,
             cycle_hold: 0.35,
+            pane_idle: 900.0,
             safari_bundles: vec![SAFARI_BUNDLE.into(), "com.apple.SafariTechnologyPreview".into()],
             full_screen_wait: 6.0,
             page_wait: 3.0,
@@ -439,6 +444,7 @@ impl Options {
             link_say_every: n("linkSayEvery", was.link_say_every),
             cycle_window: n("cycleWindow", was.cycle_window),
             cycle_hold: n("cycleHold", was.cycle_hold),
+            pane_idle: n("paneIdle", was.pane_idle),
             safari_bundles: json::array(v.get("safariBundles"))
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_else(|| was.safari_bundles.clone()),
@@ -615,6 +621,11 @@ pub enum Input {
         profile: String,
         role: String,
     },
+    /// The shell's poll: the pane windows unused for `pane_idle` closed (events.rs `sweep_pane_windows`).
+    SweepPaneWindows,
+    /// Safari's profile names readable now: web items held in the default profile moved into their own (hosting.rs
+    /// `profile_names_known`).
+    ProfileNamesKnown,
     ForgetInLayouts {
         host: String,
     },
@@ -768,6 +779,8 @@ impl Input {
                 profile: s("profile").ok_or("no profile")?.to_string(),
                 role: s("role").ok_or("no role")?.to_string(),
             }),
+            "sweepPaneWindows" => Ok(Input::SweepPaneWindows),
+            "profileNamesKnown" => Ok(Input::ProfileNamesKnown),
             "refreshPaneMinimums" => {
                 Ok(Input::RefreshPaneMinimums { window: swift_int(o.get("window")).ok_or("no window")? })
             }
@@ -850,6 +863,9 @@ pub(crate) struct Core {
     /// of keys held.
     opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
     keys_told: Cell<Option<i64>>,
+    /// Each pane window of Safari's in no Margin window's layout: since when, on the caller's clock (events.rs
+    /// `sweep_pane_windows`).
+    pane_idle_since: RefCell<std::collections::BTreeMap<(String, crate::hosted_browser::Role), f64>>,
     /// The first run's space, until a window's page opens its editor (first_run.rs).
     first_space: RefCell<Option<String>>,
 }
@@ -891,6 +907,7 @@ impl Session {
             browser_asked: Cell::new(false),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
+            pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
             first_space: RefCell::new(None),
         }))
     }
@@ -1234,6 +1251,8 @@ impl Core {
                 Some(r @ crate::hosted_browser::Role::Pane(_)) => self.close_pane_window(&profile, r),
                 _ => self.refused("closePaneWindow", &format!("not a pane's role: {role:?}")),
             },
+            Input::SweepPaneWindows => self.sweep_pane_windows(),
+            Input::ProfileNamesKnown => self.profile_names_known(),
             Input::ForgetInLayouts { host } => {
                 self.forget_in_layouts(&host);
                 // (A host gone: a show waiting for its window's copy looks again.)
