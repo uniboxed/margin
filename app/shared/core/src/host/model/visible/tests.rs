@@ -397,3 +397,26 @@ fn a_page_area_change_moves_a_laid_out_rect() {
     m.remove(a);
     assert_eq!(m.listed("app:a"), None);
 }
+
+#[test]
+fn the_host_speaking_for_its_apps_leftovers_is_read_from_the_model() {
+    let mut m = model();
+    // Two hosts of one app (pid 7), one of another (pid 8).
+    for (id, pid) in [("b", 7), ("a", 7), ("c", 8)] {
+        let h = m.add(id, "x", 1, pid);
+        m.list(id, Some(h));
+    }
+    assert!(m.speaks("a") && !m.speaks("b"), "none visible: the lowest id");
+    assert!(m.speaks("c"), "alone in its app");
+    let b = m.listed("b").unwrap();
+    m.set_int(b, Field::Phase, 1);
+    m.set_shown(Some("b"), 1.0);
+    assert!(m.speaks("b") && !m.speaks("a"), "the one shown");
+    // Shown is the one focused and shown: focused but parked, it's the visible one that speaks.
+    let a = m.listed("a").unwrap();
+    m.set_int(a, Field::Phase, 1);
+    m.layout_begin("a", None, &[extra("b", Role::Pane, RIGHT)]);
+    m.set_int(b, Field::Phase, 2);
+    assert!(m.speaks("a") && !m.speaks("b"));
+    assert!(!m.speaks("nobody"), "a host the engine doesn't hold");
+}

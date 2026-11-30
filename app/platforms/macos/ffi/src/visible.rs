@@ -250,6 +250,18 @@ pub unsafe extern "C" fn margin_model_is_visible(core: *mut HostCore, id_ptr: *c
     with_core!(core, false, |c| c.model.is_visible(i))
 }
 
+/// Whether the host held as `id` speaks for its app's leftovers and strips (margin-core host/leftovers.rs `speaker`:
+/// the one shown, else the visible one with the lowest id, else the lowest id).
+///
+/// # Safety
+/// `core` null or a live core (one thread at a time); `id` null or `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_model_speaks(core: *mut HostCore, id_ptr: *const u8, len: usize) -> bool {
+    // SAFETY: the contract above.
+    let Some(i) = (unsafe { id(id_ptr, len) }) else { return false };
+    with_core!(core, false, |c| c.model.speaks(i))
+}
+
 /// The visible hosts back to front into `out` (`cap` of them at most): how many there are.
 ///
 /// # Safety
@@ -550,6 +562,8 @@ mod tests {
             assert_eq!(margin_model_visible(core, out.as_mut_ptr(), out.len()), 2);
             assert_eq!(&out[..2], &[ha, hb]);
             assert!(margin_model_is_visible(core, b.as_ptr(), b.len()));
+            assert!(margin_model_speaks(core, a.as_ptr(), a.len()), "one app's: the one shown speaks");
+            assert!(!margin_model_speaks(core, b.as_ptr(), b.len()));
             assert_eq!(margin_model_rank(core, a.as_ptr(), a.len()), 0);
             assert_eq!(margin_model_main_host(core), ha);
             assert_eq!(margin_model_before(core, b.as_ptr(), b.len()), MARGIN_MODEL_NONE);
@@ -574,6 +588,8 @@ mod tests {
             // Bad input, a null core: nothing, no harm.
             assert_eq!(margin_model_layout_count(std::ptr::null_mut()), 0);
             assert!(!margin_model_is_visible(core, std::ptr::null(), 0));
+            assert!(!margin_model_speaks(core, std::ptr::null(), 0));
+            assert!(!margin_model_speaks(std::ptr::null_mut(), b.as_ptr(), b.len()));
             let bad = [0xff_u8];
             assert!(!margin_model_is_visible(core, bad.as_ptr(), 1));
             margin_host_free(core);

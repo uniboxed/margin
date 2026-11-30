@@ -161,6 +161,7 @@ void margin_model_placement(MarginHostCore *core, MarginPlacement *out);
 void margin_model_set_placement(MarginHostCore *core, const MarginPlacement *p);
 bool margin_model_applying(MarginHostCore *core);
 bool margin_model_is_visible(MarginHostCore *core, const uint8_t *id, size_t len);
+bool margin_model_speaks(MarginHostCore *core, const uint8_t *id, size_t len); // for its app's leftovers and strips (one host per app)
 size_t margin_model_visible(MarginHostCore *core, uint32_t *out, size_t cap); // back to front; the count, `cap` written at most
 uint32_t margin_model_main_host(MarginHostCore *core);
 bool margin_model_alone(MarginHostCore *core, const uint8_t *id, size_t len);
