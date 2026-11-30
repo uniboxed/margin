@@ -408,3 +408,12 @@ at the next launch.
   Margin in front. **Not yet:** with a hosted app in front (step 6b), where Alt+F4 needs the hot key and another program
   on this PC already holds it (which one, and whether a low-level keyboard hook should stand in, is open); its look in
   dark mode; a note of three lines.
+- **Which program holds Alt+F4 on this PC** (RegisterHotKey: "already registered"): not named. Windows has no API that
+  says a hot key's owner, and naming it for sure means quitting programs or hooking into them. The candidates in the
+  session: Deskflow (`deskflow-core`, user-set hot keys: the first suspect), Lenovo's `FnHotkeyUtility` and
+  `FnHotkeyCapsLKNumLK`, `sw2_tray`, `SmartSenseController`, `AutoModeDetect`, and the Claude desktop app. **The check
+  (Tirth's, one at a time):** quit one, start `margin.exe --hosted`, and look in hosted.log: when "Alt+vk0x73 didn't
+  register … already registered" is gone, that one held it.
+- **The runs' reads** (feat/hosted-engine-ports): **seen** Calculator (packaged, UWP) and Character Map. **Not yet:** an
+  app with several windows (`main`, `focused`), a minimized one, a desktop app whose shortcut names its executable
+  (Chrome's), a second process started by a reopen.

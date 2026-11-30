@@ -75,6 +75,25 @@ pub fn parent(pid: u32) -> Option<(u32, String)> {
     None
 }
 
+/// Every process's id now (one snapshot), with its executable's file name.
+pub fn all() -> Vec<(u32, String)> {
+    let mut out = Vec::new();
+    // SAFETY: a process snapshot; the handle is owned by the Handle and closed when it drops.
+    let Some(snapshot) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok().and_then(|h| Handle::new(h)) })
+    else {
+        return out;
+    };
+    let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+    // SAFETY: `entry` is a PROCESSENTRY32W with dwSize set, as Process32FirstW/NextW require.
+    let mut ok = unsafe { Process32FirstW(snapshot.raw(), &mut entry) }.is_ok();
+    while ok {
+        out.push((entry.th32ProcessID, from_wide(&entry.szExeFile).to_lowercase()));
+        // SAFETY: as above.
+        ok = unsafe { Process32NextW(snapshot.raw(), &mut entry) }.is_ok();
+    }
+    out
+}
+
 /// The nearest ancestor of `pid` whose executable isn't one of `skip` (lowercase file names), at most
 /// `depth` levels up: Chrome starts its native hosts through `cmd.exe /d /c`, so the connector's parent is
 /// `cmd.exe` and the browser is its parent. Each ancestor must have started before its child, or its pid was
