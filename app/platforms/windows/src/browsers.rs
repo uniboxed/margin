@@ -29,12 +29,13 @@ use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, 
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
     CHILDID_SELF, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
-    EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND,
-    EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART,
-    EnumWindows, GA_ROOT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow,
-    GetLayeredWindowAttributes, GetShellWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
-    IsIconic, IsWindowVisible, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED,
+    EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND,
+    EVENT_SYSTEM_MOVESIZESTART, EnumWindows, GA_ROOT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW,
+    GetDesktopWindow, GetForegroundWindow, GetLayeredWindowAttributes, GetShellWindow, GetWindow, GetWindowLongPtrW,
+    GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA,
+    OBJID_CLIENT, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST,
 };
 use windows::core::BOOL;
 
@@ -367,6 +368,8 @@ pub enum WindowEventKind {
     MoveSizeEnd,
     Cloaked,
     Uncloaked,
+    /// The top-level windows' order changed by a watched process (its window raised or lowered); no window of its own.
+    Reordered,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -395,6 +398,19 @@ fn kind_of(event: u32) -> Option<WindowEventKind> {
     })
 }
 
+/// Which of the hooks' events are heard, from their numbers: a top-level window's own (OBJID_WINDOW, CHILDID_SELF), and
+/// the top-level windows' order changed (EVENT_OBJECT_REORDER on the desktop's client, from a watched process: a click
+/// into a host that has the keyboard already raises it with no foreground change, and no other event says so).
+fn heard(event: u32, id_object: i32, id_child: i32) -> Option<WindowEventKind> {
+    if event == EVENT_OBJECT_REORDER {
+        return (id_object == OBJID_CLIENT.0 && id_child == CHILDID_SELF as i32).then_some(WindowEventKind::Reordered);
+    }
+    if id_object != OBJID_WINDOW.0 || id_child != CHILDID_SELF as i32 {
+        return None;
+    }
+    kind_of(event)
+}
+
 struct Hooks {
     sink: Box<dyn FnMut(WindowEvent)>,
 }
@@ -416,8 +432,17 @@ unsafe extern "system" fn on_event(
     _thread: u32,
     _time: u32,
 ) {
-    let Some(kind) = kind_of(event) else { return };
-    if hwnd.is_invalid() || id_object != OBJID_WINDOW.0 || id_child != CHILDID_SELF as i32 {
+    let Some(kind) = heard(event, id_object, id_child) else { return };
+    if hwnd.is_invalid() {
+        return;
+    }
+    if kind == WindowEventKind::Reordered {
+        // The desktop's children (the top-level windows), reordered by a watched process: only the per-process hooks
+        // carry this event, so it's that process's; no window of its own to name (pid 0: past the watched-pid filter).
+        // SAFETY: a plain read.
+        if hwnd == unsafe { GetDesktopWindow() } {
+            dispatch(WindowEvent { kind, hwnd: 0, pid: 0 });
+        }
         return;
     }
     // SAFETY: plain reads of a window that may be gone (then 0s, and the event is dropped below).
@@ -540,6 +565,16 @@ mod tests {
     use std::rc::Rc;
 
     use super::*;
+
+    #[test]
+    fn a_reorder_of_the_top_level_windows_is_heard_and_a_windows_own_events_as_before() {
+        use windows::Win32::UI::WindowsAndMessaging::{EVENT_OBJECT_REORDER, OBJID_CLIENT};
+        assert_eq!(heard(EVENT_OBJECT_REORDER, OBJID_CLIENT.0, 0), Some(WindowEventKind::Reordered));
+        assert_eq!(heard(EVENT_OBJECT_REORDER, OBJID_WINDOW.0, 0), None, "a window's own children reordered");
+        assert_eq!(heard(EVENT_OBJECT_SHOW, OBJID_WINDOW.0, 0), Some(WindowEventKind::Shown));
+        assert_eq!(heard(EVENT_OBJECT_SHOW, OBJID_CLIENT.0, 0), None, "not a window itself");
+        assert_eq!(heard(EVENT_OBJECT_SHOW, OBJID_WINDOW.0, 3), None, "a child element");
+    }
 
     #[test]
     fn a_pid_watched_from_the_sink_has_its_next_events_heard() {
