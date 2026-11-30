@@ -823,8 +823,8 @@ const withRuntime = Object.assign(T, {
   },
   rtComputed(selector: string, prop: string) { const el = rt.target.querySelector(selector); return el ? getComputedStyle(el).getPropertyValue(prop) : null; },
   // Whether an element is drawn: in the layout, not hidden, not transparent.
-  // Drawn, whatever its opacity this instant: for what blinks (Pixel's cursors), which rtVisible would call hidden
-  // in the half of the blink it's faded out.
+  // Drawn, whatever its opacity this instant: for what blinks or fades, which rtVisible would call hidden in the moment
+  // it's faded out.
   rtShown(selector: string) {
     const el = rt.target.querySelector(selector);
     if (!el) return false;

@@ -12453,3 +12453,9 @@ With one process for every window, WebKit's own hiding of an occluded page let g
 - **Off:** `defaults write com.unibox.margin MarginPageOutWhenHidden -bool NO`.
 - **Not measured on the real screen:** a Space's slide in with the page out (the suite in `tools/screen-tests` needs the Mac idle with nobody at it). What's expected: the occlusion change comes as the slide starts, the page drawn a frame or two after.
 - **Tests:** end to end (hosted): out only after its time, never if shown again before; out, the source's change still reaches the page and a resize lays it out at the new size; back on top at its size when visible, when a field wants the keys (the palette), when shown; never out while the field has the keys; closed while out.
+
+## The dev checks on Windows (`fix/windows-dev-checks`, 2026-11-29)
+
+Made on the Windows laptop, reviewed and merged here. Paths in the tests and `build.ts`'s own "run directly" check by `fileURLToPath` / `pathToFileURL` (a URL's `pathname` is `/C:/…` on Windows); the signing check's tests skipped where there's no `/bin/sh` (it's `npm run safari`'s, Mac only); margin-ffi's collation linked against libicucore and CoreFoundation on the Mac only, elsewhere no collator (code points' order, as when ICU can't open one) and its JSC-order tests Mac-only. The link's judging waits (extension/background/link.ts) call a wait late only past both 1.5× its time and its time + 50 ms: Windows' 15.6 ms timer ticks never read as a pause. Every judging wait is 400 ms or more, so on the Mac nothing changes.
+
+Merged with Pixel's still cursors: the covers over Safari's chrome (behaviors/chrome.ts) keep Pixel's caret still too (chrome.test.ts checks it).

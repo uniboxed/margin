@@ -156,6 +156,12 @@ for (const [name, engine] of ENGINES) {
           }
         }
         await page.emulateMedia({ colorScheme: 'light' });
+        // (Pixel's cursors stand still, its covers' too: fix/pixel-no-blink.)
+        if (id === 'pixel') {
+          await ev((m) => T.rtHostChrome(m), { [one]: { bar: null, dialog: null, find: { value: 'margin', matches: '', height: 43 } } });
+          await frames();
+          assert.equal(await ev(() => T.rtComputed('m-chrome-caret', 'animation-name')), 'none', 'Pixel\'s cover caret, still');
+        }
 
         // Nothing said: nothing drawn.
         await ev((m) => T.rtHostChrome(m), {});
