@@ -60,6 +60,16 @@ pub fn region(width: i32, height: i32, holes: &[PxRect], radius: i32) -> Vec<PxR
     parts
 }
 
+/// The region as `SetWindowRgn` takes it, in the window's own coordinates (from its window rect's top left), for a
+/// window whose window rect and client rect on the screen are `window` and `client`, the holes in client pixels:
+/// maximized, Windows lets the window overhang the monitor and the client starts inside it.
+pub fn window_region(window: PxRect, client: PxRect, holes: &[PxRect], radius: i32) -> Vec<PxRect> {
+    let (dx, dy) = (client.left - window.left, client.top - window.top);
+    let moved: Vec<PxRect> =
+        holes.iter().map(|h| PxRect::new(h.left + dx, h.top + dy, h.right + dx, h.bottom + dy)).collect();
+    region(window.width(), window.height(), &moved, radius)
+}
+
 /// Whether a point is in the region.
 pub fn contains(parts: &[PxRect], x: i32, y: i32) -> bool {
     parts.iter().any(|p| x >= p.left && x < p.right && y >= p.top && y < p.bottom)
@@ -81,6 +91,38 @@ pub enum Hit {
     TopRight,
     BottomLeft,
     BottomRight,
+}
+
+/// What a press on the theme's window controls does (`WM_SYSCOMMAND`'s): Windows runs none of them itself for a
+/// window whose client is the whole window, so Margin's window does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonCommand {
+    Minimize,
+    Maximize,
+    Restore,
+    Close,
+}
+
+/// A press (`down`) and its release (`up`) on Margin's window: the command when both are on the same control, as a
+/// button does (let go elsewhere: nothing). Maximize while maximized restores.
+pub fn button_command(down: Hit, up: Hit, maximized: bool) -> Option<ButtonCommand> {
+    if down != up {
+        return None;
+    }
+    match down {
+        Hit::Minimize => Some(ButtonCommand::Minimize),
+        Hit::Maximize if maximized => Some(ButtonCommand::Restore),
+        Hit::Maximize => Some(ButtonCommand::Maximize),
+        Hit::Close => Some(ButtonCommand::Close),
+        _ => None,
+    }
+}
+
+/// After a press on Margin's window while the keyboard stays with what it hosts (margin-core's `page::press::keys_stay`,
+/// `stay_with` the shown host's window then): the window to give the keyboard back to, when the press moved it. A press
+/// on another thread's window moves the foreground even when that window answers `MA_NOACTIVATE`: none is left in front.
+pub fn hand_back(stay_with: Option<isize>, foreground: isize) -> Option<isize> {
+    stay_with.filter(|host| *host != foreground)
 }
 
 /// Where the theme draws the window's controls and its drag regions (the page's `chrome` op, ui/host-app.ts
@@ -221,6 +263,43 @@ pub fn first_place(width: f64, height: f64, scale: f64, work: PxRect) -> PxRect 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_press_while_the_keys_stay_gives_them_back_to_the_host_when_it_lost_them() {
+        // Seen on Windows 11: a press on Margin's window left no foreground window at all (0).
+        assert_eq!(hand_back(Some(0x1700e2), 0), Some(0x1700e2));
+        assert_eq!(hand_back(Some(0x1700e2), 0x2905f8), Some(0x1700e2), "Margin's own window in front");
+        assert_eq!(hand_back(Some(0x1700e2), 0x1700e2), None, "the host has them still");
+        assert_eq!(hand_back(None, 0), None, "keys not staying (a field of Margin's wants them, nothing hosted)");
+    }
+
+    #[test]
+    fn the_themes_window_controls_act_on_a_press_and_release_on_the_same_one() {
+        use ButtonCommand::*;
+        assert_eq!(button_command(Hit::Minimize, Hit::Minimize, false), Some(Minimize));
+        assert_eq!(button_command(Hit::Maximize, Hit::Maximize, false), Some(Maximize));
+        assert_eq!(button_command(Hit::Maximize, Hit::Maximize, true), Some(Restore));
+        assert_eq!(button_command(Hit::Close, Hit::Close, true), Some(Close));
+        assert_eq!(button_command(Hit::Close, Hit::Maximize, false), None, "let go on another control");
+        assert_eq!(button_command(Hit::Minimize, Hit::Caption, false), None, "dragged off it");
+        assert_eq!(button_command(Hit::Caption, Hit::Caption, false), None, "not a control");
+    }
+
+    #[test]
+    fn the_region_is_in_the_windows_own_coordinates_also_when_maximized() {
+        let hole = PxRect::new(840, 144, 3810, 1986);
+        // Windowed: the client is the whole window, both the same.
+        let at = PxRect::new(270, 0, 3570, 2016);
+        assert_eq!(window_region(at, at, &[hole], 30), region(3300, 2016, &[hole], 30));
+        // Maximized on a 3840 × 2016 work area at 300 %: the window overhangs it by 18 px each side.
+        let window = PxRect::new(-18, -18, 3858, 2034);
+        let client = PxRect::new(0, 0, 3840, 2016);
+        let parts = window_region(window, client, &[hole], 30);
+        assert_eq!(parts, region(3876, 2052, &[PxRect::new(858, 162, 3828, 2004)], 30));
+        assert!(contains(&parts, 3875, 1000), "the window's right edge, past the hole: Margin's");
+        assert!(!contains(&parts, 2000, 1000), "the page area: the hole");
+        assert!(contains(&parts, 845, 1000), "the sidebar's edge, left of the hole: Margin's");
+    }
 
     #[test]
     fn margins_window_opens_its_size_in_points_on_its_monitor_centred_in_the_work_area() {

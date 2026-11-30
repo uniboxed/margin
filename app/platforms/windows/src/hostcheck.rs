@@ -280,7 +280,11 @@ mod win {
                     _ => {}
                 }
             }
-            self.app.set_hosting(self.hosting.borrow().hosts.iter().any(|h| h.rect.is_some()));
+            // (The check's page is always shown, with no field of Margin's: the core's rule says the rest.)
+            let shown = self.hosting.borrow().hosts.iter().find(|h| h.rect.is_some()).map(|h| h.window as isize);
+            let stay =
+                margin_core::page::press::keys_stay(true, shown.is_some(), margin_core::page::PageState::Shown, false);
+            self.app.set_keys_stay(shown.filter(|_| stay));
             self.keep_marker();
             if !done.is_empty() {
                 log::note(format!("host check: {} in {} µs", done.join("; "), t0.elapsed().as_micros()));
