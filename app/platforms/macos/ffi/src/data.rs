@@ -655,6 +655,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+// (With the Mac's sorter, libicucore's: on the Mac.)
+#[cfg(all(test, target_os = "macos"))]
 #[path = "library_tests.rs"]
 mod library_tests;

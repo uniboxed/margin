@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { deflateRawSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 import { packageFromFiles, packageFromZip, checkImport, missingWaysOut, readThemeFile, removedSummary, crc32, type ReadResult } from '../app/shared/ui/theme-import.ts';
 import type { ThemePackage } from '../app/shared/ui/theme-loader.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
@@ -16,7 +17,7 @@ import { packTheme, zipFiles, folderFiles } from '../scripts/pack-theme.ts';
 import { readTheme } from './theme/package.ts';
 
 const enc = (s: string) => new TextEncoder().encode(s);
-const THEMES = new URL('../app/shared/ui/themes/', import.meta.url).pathname;
+const THEMES = fileURLToPath(new URL('../app/shared/ui/themes/', import.meta.url));
 const WAYS_OUT = '<div class="r"><m-page></m-page><m-launcher></m-launcher><m-prompt></m-prompt><m-notice></m-notice>'
   + '<template m-part="launcher"><main><m-settings></m-settings></main></template>'
   + '<template m-part="settings"><div></div></template><template m-part="prompt"><div></div></template><template m-part="notice"><div></div></template></div>';
