@@ -284,6 +284,10 @@ pub enum Request {
     Chrome {
         facts: Vec<super::chrome::Facts>,
     },
+    /// The held keys that hold an app's start (keys.rs `holding`), by their names.
+    LaunchKeys {
+        held: Vec<String>,
+    },
 }
 
 fn exiting_json(e: &super::exits::Exiting) -> Value {
@@ -536,6 +540,7 @@ impl HostCore {
             Request::Chrome { facts } => {
                 json!({ "chrome": facts.iter().map(super::chrome::decide).collect::<Vec<_>>() })
             }
+            Request::LaunchKeys { held } => json!({ "keys": super::keys::holding(&held) }),
             Request::Constants => {
                 use reconciler::{Correction as C, Forward};
                 let budgets: BTreeMap<String, u32> = [
@@ -589,6 +594,14 @@ mod tests {
 
     fn call(core: &mut HostCore, v: Value) -> Value {
         serde_json::from_str(&core.call(&v.to_string())).unwrap()
+    }
+
+    #[test]
+    fn launch_keys_say_which_held_keys_hold_a_start() {
+        let mut core = HostCore::new();
+        let got = call(&mut core, json!({ "type": "launchKeys", "held": ["command", "option", "fn"] }));
+        assert_eq!(got["keys"], json!(["⌥", "⌘"]));
+        assert_eq!(call(&mut core, json!({ "type": "launchKeys", "held": [] }))["keys"], json!([]));
     }
 
     #[test]

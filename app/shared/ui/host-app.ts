@@ -82,6 +82,8 @@ function engineOf(v: any): { id: string, name: string } | null {
 export type HostChromeDialog = { kind: 'alert' | 'confirm' | 'prompt' | 'leave', from: string, message: string, value: string | null, buttons: string[], rect: [number, number, number, number] | null };
 export type HostChromeFind = { value: string, matches: string, height: number };
 export type HostChromeCovers = { bar: number | null, dialog: HostChromeDialog | null, find: HostChromeFind | null };
+// The keys that hold an app's start, in macOS's order (margin-core host/keys.rs `ORDER`).
+const HELD_KEYS = ['⌃', '⌥', '⇧', '⌘'];
 export const CHROME_ACTIONS = new Set(['press', 'focusField', 'findPrevious', 'findNext', 'findDone', 'focusFind']);
 const ITEM_ID = /^[A-Za-z0-9_.:-]{1,256}$/;
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -395,7 +397,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -446,6 +448,16 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     return { item: v.item, name: typeof v.label === 'string' ? v.label.slice(0, 120) : '', bundleId: isBundleId(v.bundleId) ? v.bundleId : null };
   };
   let paneLoading = paneLoadingOf(hello?.paneLoading);
+  // The keys an app reads as it starts still held as Margin.app is to start it (margin-core host/keys.rs: ⌥ ⌘ held
+  // open Music in safe mode): their symbols, the app's name; the loader says to let go of them (view-model.ts
+  // `letGoWords`), the start waits for them. Margin's own window only; only those four symbols, in their order.
+  const keysHeldOf = (v: any): { keys: string[], app: string | null } | null => {
+    if (!appWindow || !v || typeof v !== 'object' || !Array.isArray(v.keys)) return null;
+    const keys = HELD_KEYS.filter((k) => v.keys.includes(k));
+    if (!keys.length) return null;
+    return { keys, app: typeof v.app === 'string' && v.app ? v.app.slice(0, 120) : null };
+  };
+  let keysHeld = keysHeldOf(hello?.keysHeld);
   // A split's panes kept in it whose window didn't open (their items, Margin.app's `paneUnopened`): their boxes say so,
   // with a way to try again (behaviors/split.ts). Margin's own window only; at most a split's panes.
   const panesUnopenedOf = (v: any): string[] => {
@@ -619,6 +631,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       }).catch(() => {});
     },
     get paneLoading() { return paneLoading; },
+    get keysHeld() { return keysHeld; },
     get panesUnopened() { return panesUnopened; },
     get hostChrome() { return hostChrome; },
     // One of those covers acted on (its item; "press" a dialog's button by its title, "focusField", "findPrevious",
@@ -895,6 +908,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = paneLoadingOf(msg.pane);
           if (JSON.stringify(next) === JSON.stringify(paneLoading)) return;
           paneLoading = next;
+          return emit();
+        }
+        case 'keysHeld': {
+          const next = keysHeldOf(msg.held);
+          if (JSON.stringify(next) === JSON.stringify(keysHeld)) return;
+          keysHeld = next;
           return emit();
         }
         case 'hostChrome': {

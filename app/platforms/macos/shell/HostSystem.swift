@@ -100,6 +100,9 @@ protocol HostSystem: AnyObject {
     // events (the focused element, a window or sheet created, a followed field's value) heard on the main thread while
     // watched (true: watched).
     func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead?
+    // The modifier keys held now, by name ("control", "option", "shift", "command"; margin-core host/keys.rs): an app
+    // started while some are held reads them as it starts (Music's safe mode with ⌥⌘).
+    func heldModifierKeys() -> [String]
     func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool
     func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool
     func unwatchChrome(pid: pid_t)
@@ -234,6 +237,8 @@ extension HostSystem {
     func frontmost(pid: pid_t) async -> Bool { false }
     func frontApp() -> pid_t? { nil }
     func focusPage(pid: pid_t, window: Int) async -> Bool { false }
+    // (A stand-in that doesn't play the keyboard: nothing held.)
+    func heldModifierKeys() -> [String] { [] }
     // (A stand-in that doesn't play Safari's chrome: unread, never taken, never watched.)
     func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? { nil }
     func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool { false }
@@ -984,6 +989,12 @@ final class RealHostSystem: HostSystem {
     func focusPage(pid: pid_t, window: Int) async -> Bool {
         guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
         return await ax.focusPage(pid: pid, window: window)
+    }
+    func heldModifierKeys() -> [String] {
+        // (The session's state: what apps read as they start, the window server's own keys included.)
+        let f = CGEventSource.flagsState(.combinedSessionState)
+        return [(CGEventFlags.maskControl, "control"), (.maskAlternate, "option"), (.maskShift, "shift"), (.maskCommand, "command")]
+            .filter { f.contains($0.0) }.map(\.1)
     }
     private let chrome = SafariChromeAX()
     func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? {

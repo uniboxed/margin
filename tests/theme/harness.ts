@@ -535,10 +535,11 @@ const withRuntime = Object.assign(T, {
   // Margin.app's own window: the page card's state as the app says it (ui/host-app.ts pageState), drawn again.
   // `empty`: nothing hosted (the launcher); `loading`: an item opening (`name`; `bundleId`: the app whose icon the
   // loader shows, looked up in the state's `apps`: rtApps); `shown`: a hosted window shows through.
-  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere', name: string | null = null, bundleId: string | null = null) {
+  // (`held`: the keys an app reads as it starts still held, Margin.app's `keysHeld`: the loader says to let go of them.)
+  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null) {
     const named = state === 'loading' || state === 'elsewhere';
     // (`elsewhere`: not hosting, its item in another Margin window: its card, the sidebar still docked, no launcher.)
-    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty' });
+    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held });
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();
     const loader = root?.querySelector('m-page-loader');
@@ -548,8 +549,9 @@ const withRuntime = Object.assign(T, {
   // up with `stuck` (host.pageStuck; null: not), drawn again. Answers `<m-startup>`'s box, what's on top at a few points
   // (whether each is it or inside it), its words, its buttons' labels and boxes, the root's `m-startup`, its own
   // spinner's display, and whether its `::before` and `::after` draw (a theme's marks); null for the element if none.
-  rtStartup(stuck: string | null) {
-    Object.assign(rt.host, { pageState: 'loading', pageOpening: 'Getting you started', pageOpeningBundleId: 'com.apple.Safari', pageStarting: true, pageStuck: stuck, pageHosted: true, sidebarDocked: true, launcher: false });
+  // (`held`: the keys an app reads as it starts still held, Margin.app's `keysHeld`: its words under the marks, `keys`.)
+  rtStartup(stuck: string | null, held: { keys: string[], app: string | null } | null = null) {
+    Object.assign(rt.host, { pageState: 'loading', pageOpening: 'Getting you started', pageOpeningBundleId: 'com.apple.Safari', pageStarting: true, pageStuck: stuck, pageHosted: true, sidebarDocked: true, launcher: false, keysHeld: held });
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement() as HTMLElement | null;
     const el = root?.querySelector(':scope > m-startup') as HTMLElement | null;
@@ -564,7 +566,15 @@ const withRuntime = Object.assign(T, {
       el: { left: r.left, top: r.top, width: r.width, height: r.height },
       attr: root?.hasAttribute('m-startup') ?? null,
       onTop: [[40, h / 2], [w / 2, h / 2], [w - 10, 10], [10, h - 10], [w - 10, h - 10]].map(([x, y]) => at(x, y)),
-      text: (el.querySelector('[m-startup-text]')?.textContent ?? '').trim(),
+      text: (el.querySelector('[m-startup-stuck] [m-startup-text]')?.textContent ?? '').trim(),
+      keys: (() => {
+        const k = el.querySelector('[m-startup-keys]') as HTMLElement | null;
+        if (!k) return null;
+        const kr = k.getBoundingClientRect(), sr = el.querySelector('[m-startup-stuck]')?.getBoundingClientRect() ?? null;
+        const c = getComputedStyle(k);
+        return { text: (k.textContent ?? '').trim(), inside: kr.left >= 0 && kr.top >= 0 && kr.right <= w && kr.bottom <= h && kr.width > 0 && kr.height > 0,
+          onTop: at(kr.left + kr.width / 2, kr.top + kr.height / 2), apartFromStuck: !sr || kr.bottom <= sr.top || kr.top >= sr.bottom, color: c.color, visible: c.visibility === 'visible' && parseFloat(c.opacity) > 0.5 };
+      })(),
       allText: (el.textContent ?? '').trim(),
       buttons: [...el.querySelectorAll('[m-startup-action]')].map((b) => { const br = b.getBoundingClientRect(); return { label: (b.textContent ?? '').trim(), action: b.getAttribute('m-startup-action'), x: br.left + br.width / 2, y: br.top + br.height / 2, inside: br.left >= 0 && br.top >= 0 && br.right <= w && br.bottom <= h && br.width > 0 && br.height > 0 }; }),
       spin: spin ? getComputedStyle(spin).display : null,

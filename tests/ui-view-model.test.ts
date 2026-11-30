@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as V from '../extension/shared/view.ts';
-import { buildViewModel, paletteItems, abbreviate, VM_VERSION, type FolderRow, type UiState, type ViewModel, type ViewModelInput } from '../app/shared/ui/view-model.ts';
+import { buildViewModel, paletteItems, abbreviate, letGoWords, VM_VERSION, type FolderRow, type UiState, type ViewModel, type ViewModelInput } from '../app/shared/ui/view-model.ts';
 import { smallState, icon, W } from './ui/fixtures.ts';
 import type { ArchiveEntry, State } from '../types/margin.d.ts';
 import { bigState, WINDOW, type MockStored } from './theme/view-model.ts';
@@ -378,6 +378,18 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', elsewhere: true }), { name: 'Notes', label: 'Notes is in another window. Click to show it here.', icon: notes },
     'its item in another Margin window: its card\'s words, the app\'s icon');
   assert.equal(loader({ name: 'Notes', bundleId: 'com.apple.Notes' }, { ...state, apps: [{ bundleId: 'com.apple.Notes', name: 'Notes', icon: 'data:text/html;base64,PHA+' }] })?.icon, null, 'never anything but a data: image');
+  // The keys an app reads as it starts still held (Margin.app's `keysHeld`, margin-core host/keys.rs): to let go of them.
+  const held = (pageOpening: UiState['pageOpening'], keysHeld: UiState['keysHeld']) => build(state, { pageOpening, keysHeld }).pageLoader;
+  assert.deepEqual(held({ name: 'Music', bundleId: 'com.apple.Notes' }, { keys: ['⌥', '⌘'], app: 'Music' }), { name: 'Music', label: 'Let go of ⌥ ⌘ to open Music', icon: notes }, 'keys held: to let go of them, its icon kept');
+  assert.equal(held({ name: 'Notes' }, { keys: ['⇧'], app: null })?.label, 'Let go of ⇧ to open Notes', "the app's name unknown: the item's");
+  assert.equal(held({ name: 'Notes' }, { keys: [], app: 'Notes' })?.label, 'Opening Notes…', 'none held: its usual words');
+  assert.equal(held({ name: 'Notes' }, null)?.label, 'Opening Notes…');
+  assert.equal(held(null, { keys: ['⌘'], app: 'Music' }), null, 'not loading: no loader');
+  assert.equal(held({ name: 'Notes', elsewhere: true }, { keys: ['⌘'], app: 'Notes' })?.label, 'Notes is in another window. Click to show it here.', "another window's card: its own words");
+  assert.equal(held({ name: 'Getting you started', starting: true }, { keys: ['⌘'], app: 'Safari' })?.label, 'Let go of ⌘ to open Safari', "Margin's start: its browser waits for them too");
+  assert.equal(held({ name: 'Getting you started', starting: true }, null)?.label, 'Getting you started…', "...else its own words");
+  assert.equal(letGoWords({ keys: ['⌃', '⌥'], app: 'Photos' }, ''), 'Let go of ⌃ ⌥ to open Photos');
+  assert.equal(letGoWords({ keys: ['⌘'], app: null }, ''), 'Let go of ⌘ to open it');
 });
 
 // A space with its icon removed (M2.10: `emoji` ''; Arc draws it as a dot): `iconless`, on its chip and as the space.

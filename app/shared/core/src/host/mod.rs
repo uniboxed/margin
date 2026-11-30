@@ -28,6 +28,7 @@ pub mod driver;
 pub mod exits;
 pub mod front;
 pub mod guard;
+pub mod keys;
 pub mod kinds;
 pub mod layout;
 pub mod minimums;

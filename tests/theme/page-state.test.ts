@@ -105,6 +105,13 @@ for (const [engineName, engine] of ENGINES) {
           assert.equal(await ev(() => document.elementsFromPoint(900, 450).length > 0), true);
           const renamed = await ev(() => T.rtPageState('loading', 'Notes'));
           assert.equal(renamed.loader?.text.trim(), 'Opening Notes…', `${id}: another item opening: its name`);
+          // (The keys an app reads as it starts still held, Margin.app's `keysHeld`: the same loader says to let go of them.)
+          const held = await ev(() => T.rtPageState('loading', 'Music', null, { keys: ['⌥', '⌘'], app: 'Music' }));
+          assert.equal(held.loader?.text.trim(), 'Let go of ⌥ ⌘ to open Music', `${id}: keys held as its app starts: the loader says to let go of them`);
+          const heldBox = (await ev(() => T.rtLoader()))!;
+          assert.deepEqual([heldBox.opacity, heldBox.visibility], [1, 'visible'], `${id}: keys held: the loader still drawn`);
+          const letGo = await ev(() => T.rtPageState('loading', 'Music'));
+          assert.equal(letGo.loader?.text.trim(), 'Opening Music…', `${id}: let go: its usual words again`);
 
           // ---- back to shown: faded out within 150 ms, the hole again ----
           await ev(() => T.rtPageState('shown'));
@@ -295,8 +302,16 @@ for (const [engineName, engine] of ENGINES) {
           for (const b of held.buttons!) await page.mouse.click(b.x, b.y);
           assert.deepEqual((await ev(() => T.rtPerformed())).filter((n) => n.startsWith('startup.')), ['startup.retry', 'startup.skip'], `${id}: each choice asked of the host`);
 
+          // (Its default browser waiting for the keys an app reads as it starts: Margin's words under the marks.)
+          const keys = await ev(() => T.rtStartup(null, { keys: ['⌥', '⌘'], app: 'Safari' }));
+          assert.equal(keys.keys?.text, 'Let go of ⌥ ⌘ to open Safari', `${id}: keys held at the start: to let go of them`);
+          assert.ok(keys.keys?.inside && keys.keys.onTop && keys.keys.visible, `${id}: those words in the window, seen (${JSON.stringify(keys.keys)})`);
+          const both = await ev((w) => T.rtStartup(w, { keys: ['⌘'], app: 'Safari' }), why);
+          assert.ok(both.keys?.apartFromStuck && both.text === why, `${id}: held up as well: the two never over each other (${JSON.stringify(both.keys)})`);
+
           const again = await ev(() => T.rtStartup(null));
           assert.equal(again.text, '', `${id}: no longer held up: the words and choices gone`);
+          assert.equal(again.keys, null, `${id}: let go: those words gone`);
           assert.equal(again.buttons!.length, 0);
           const after = await ev(() => T.rtPageState('shown'));
           assert.equal(after.attr, 'shown');

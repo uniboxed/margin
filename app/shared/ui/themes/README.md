@@ -220,7 +220,12 @@ The loader is the `page-loader` part, shown in `<m-page-loader>` while the
 state is `loading` (place the slot yourself: a sibling of `<m-page>` laid
 over it). It's one of Margin's guarded parts: only Margin's words show in it,
 `{{pageLoader.label}}` ("Opening Safari…") and `{{pageLoader.name}}` (the
-app's or the item's name); shapes and icons are yours.
+app's or the item's name); shapes and icons are yours. While an app waits for
+the keys it reads as it starts to be let go (⌥ ⌘ held open Music in safe
+mode), the label says so instead ("Let go of ⌥ ⌘ to open Music"): keep it
+on one line or let it wrap, it can be longer than "Opening …". On the start
+screen the same words are Margin's own `<m-startup> [m-startup-keys]` under
+your marks.
 
 `{{pageLoader.icon}}` is the icon of what's opening: the app's own for an
 app, the hosted browser's (Safari's) for a web page, a 64 px PNG `data:`

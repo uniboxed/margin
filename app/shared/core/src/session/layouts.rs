@@ -64,12 +64,15 @@ pub(crate) struct Result {
     pub(crate) shown: bool,
     pub(crate) why: Option<String>,
     pub(crate) said: String,
+    /// Its open given up for another item picked meanwhile (HostEngine `openWanted`: an app waiting for keys let go).
+    pub(crate) superseded: bool,
 }
 
 impl Result {
     pub(crate) fn read(v: &Value) -> Result {
         let shown = v.get("shown").and_then(Value::as_str).is_some();
-        Result { shown, why: v.get("why").and_then(Value::as_str).map(str::to_string), said: String::new() }
+        let superseded = v.get("failed").and_then(Value::as_str) == Some("superseded");
+        Result { shown, why: v.get("why").and_then(Value::as_str).map(str::to_string), said: String::new(), superseded }
     }
 }
 
@@ -523,9 +526,18 @@ impl Core {
             "placement": placement_json(&placement, token),
             "window": self.ports.window_number(w),
             "space": space,
+            // (The item picked in that window as this began: its apps' opens given up once another is picked, HostEngine
+            // `openWanted`, an app held for the keys an app reads as it starts (host/keys.rs).)
+            "sessionWindow": w,
+            "item": self.read(|s| s.requested.get(&w).cloned()),
         });
         let answer = self.engine("setLayout", args).await;
         let results = read_results(&answer);
+        // (Given up for the item picked since: nothing of this layout kept or said; that item's own show lays it out.)
+        if results.values().any(|r| r.superseded) {
+            self.note(format!("layout: {main}: given up for the item picked since"));
+            return;
+        }
         let mut shown_items: Vec<String> = Vec::new();
         for part in &parts {
             let r = results.get(&part.target.id());

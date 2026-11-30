@@ -60,9 +60,11 @@ func chromeTests() {
     links.onCloseWindow = { id in if let n = copyWindows.removeValue(forKey: id) { w.closeWindow(n) } }
     links.onFocusWindow = { _ in }
     func run(_ body: @escaping () async -> Void) { hostRun { await body(); await session.idle() } }
-    // (One look: the poll's, or the watch's word; then until it's done.)
+    // (One look: the poll's, or the watch's word; then until it's done. A poll is held off while an operation of the
+    // engine's is under way (the show before still settling): it waits for that first, or no look happens.)
     func look(heard: Bool = false) {
         hostRun {
+            while engine.busy { await Task.yield() }
             if heard, let pid = w.running(bundleId: "com.apple.Safari").first?.pid { w.chromeWatched[pid]?() } else { engine.poll() }
             while engine.chromeBusy { await Task.yield() }
         }
@@ -185,4 +187,15 @@ func chromeTests() {
           HostChromeAction(page: ["action": "press", "title": "OK"]) == .press("OK") && HostChromeAction(page: ["action": "findNext"]) == .findNext
             && HostChromeAction(page: ["action": "press"]) == nil && HostChromeAction(page: ["action": "press", "title": ""]) == nil
             && HostChromeAction(page: ["action": "click"]) == nil && HostChromeAction(page: [:]) == nil)
+
+    // F. (Not Safari's chrome: the same window's other word from the engine.) The keys an app reads as it starts held as
+    // the engine is to start it (HostEngine `onKeysHeld`, margin-core host/keys.rs): told to the window hosting, with
+    // the app's name (the catalog's; none found: nil); cleared once let go.
+    session.appName = { $0 == "com.apple.TextEdit" ? "TextEdit" : nil }
+    session.keysHeld(nil, bundle: "com.apple.TextEdit", ["⌥", "⌘"])
+    session.keysHeld(nil, bundle: "com.example.not-installed", ["⌘"])
+    session.keysHeld(nil, bundle: "com.example.not-installed", nil)
+    check("keys: the window hosting told the keys held and the app's name, then nothing",
+          window.keysSaid.map { $0.keys } == [["⌥", "⌘"], ["⌘"], nil] && window.keysSaid.first?.app == "TextEdit" && window.keysSaid[1].app == nil,
+          "\(window.keysSaid)")
 }

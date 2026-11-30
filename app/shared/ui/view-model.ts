@@ -94,6 +94,11 @@ export type UiState = {
    * loader; `bundleId`: the app whose icon it shows (the app's own, the browser's for a web item), from the state's `apps`.
    * */
   pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean } | null,
+  /**
+   * Margin.app's own window: the keys an app reads as it starts still held as it's to be started (their symbols, the
+   * app's name): the loader says to let go of them (`letGoWords`).
+   * */
+  keysHeld?: { keys: string[], app: string | null } | null,
   /** Margin.app's own window hosting another app's window beside it: no page area here (ui/host-app.ts pageOutside). */
   pageOutside?: boolean,
   /** The host keeps the sidebar docked (Margin.app's window hosting: a tile beside it, or an app's window in its page area). */
@@ -364,6 +369,17 @@ function usable(raw: any): State | null {
 // Rows.
 
 /** A space's short name for a chip: two letters, from its first two words or its first word. */
+/**
+ * The loader's words while keys an app reads as it starts are held (Margin.app's `keysHeld`, margin-core host/keys.rs:
+ * ⌥ ⌘ held open Music in safe mode): "Let go of ⌥ ⌘ to open Music"; null: none held. `name`: what's opening, when
+ * the app's name isn't known.
+ */
+export function letGoWords(held: { keys: string[], app: string | null } | null | undefined, name: string): string | null {
+  if (!held || !Array.isArray(held.keys) || !held.keys.length) return null;
+  const what = (held.app || name || '').slice(0, 120);
+  return `Let go of ${held.keys.join(' ')} to open ${what || 'it'}`;
+}
+
 export function abbreviate(name: string) {
   const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return '';
@@ -521,7 +537,10 @@ function fresh(input: ViewModelInput): ViewModel {
   // takes it back.)
   const loadingLabel = ui.pageOpening?.elsewhere === true ? `${loadingName || 'This tab'} is in another window. Click to show it here.`
     : ui.pageOpening?.starting === true ? 'Getting you started…' : loadingName ? `Opening ${loadingName}…` : 'Opening…';
-  const pageLoader = ui.pageOpening ? { name: loadingName, label: loadingLabel, icon: checkIconUrl(loadingIcon) ? loadingIcon : null } : null;
+  // (The keys an app reads as it starts held: its loader says to let go of them, its start waits for them.)
+  // (Margin's start too: its default browser waits for them as any app; its name, never "Getting you started".)
+  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
+  const pageLoader = ui.pageOpening ? { name: loadingName, label: held ?? loadingLabel, icon: checkIconUrl(loadingIcon) ? loadingIcon : null } : null;
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,

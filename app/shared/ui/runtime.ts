@@ -22,7 +22,7 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import { View } from './render.ts';
 import { createBackground } from './background.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
-import { buildViewModel, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
+import { buildViewModel, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { resolveSettings } from './theme-loader.ts';
 import { menuItems } from './behaviors/menu-items.ts';
@@ -297,6 +297,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Margin.app's own window, an item opening in the page area: the page card's loader, with its name.
     pageOpening: host.pageState === 'loading' || host.pageState === 'elsewhere'
       ? { name: host.pageOpening ?? '', bundleId: host.pageOpeningBundleId ?? null, starting: host.pageStarting === true, elsewhere: host.pageState === 'elsewhere' } : null,
+    // ...the keys an app reads as it starts held meanwhile: the loader says to let go of them.
+    keysHeld: (host as { keysHeld?: { keys: string[], app: string | null } | null }).keysHeld ?? null,
     // Margin.app's own window hosting another app's window beside it: no page area here (ui/host-app.ts).
     pageOutside: !!(host as { pageOutside?: boolean }).pageOutside,
     // The sidebar kept docked by the host (Margin.app hosting: beside a tile, or under an app's window in window mode).
@@ -619,6 +621,20 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         const action = button?.getAttribute('m-startup-action');
         if (action === 'retry' || action === 'skip') host.perform?.(action === 'retry' ? 'startup.retry' : 'startup.skip');
       });
+    }
+    // (Its default browser waiting for the keys an app reads as it starts to be let go: words of Margin's under the
+    // marks, as the stuck block's, "Let go of ⌥ ⌘ to open Safari".)
+    const keys = letGoWords((host as { keysHeld?: { keys: string[], app: string | null } | null }).keysHeld, '');
+    let keysSaid = startup.querySelector('[m-startup-keys]');
+    if (!keys) keysSaid?.remove();
+    else {
+      if (!keysSaid) {
+        keysSaid = doc.createElement('p');
+        keysSaid.setAttribute('m-startup-keys', '');
+        keysSaid.setAttribute('m-startup-text', '');
+        startup.append(keysSaid);
+      }
+      if (keysSaid.textContent !== keys) keysSaid.textContent = keys;
     }
     const stuck = host.pageStuck ?? null;
     let said = startup.querySelector('[m-startup-stuck]');
