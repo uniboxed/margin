@@ -955,6 +955,14 @@ func hostedTests() {
     let editNumber = session.number(ofItem: editItem)
     check("hosted: the theme's loading bar for the app's item while it opened (the page's `loading`), none once it's shown", window.loadingTabsSaid == [[editNumber], []], "\(window.loadingTabsSaid)")
 
+    // ---- a link from another app (Margin the default browser): a new item of the window's space, refused when not http(s) ----
+    let linksBefore = library.items(space: home).count
+    run { session.openLink("javascript:alert(1)", windowId: 1) }
+    check("hosted: a link from another app that isn't http(s): never opened", library.items(space: home).count == linksBefore)
+    run { session.openLink("https://example.org/from-mail", windowId: 1) }
+    check("hosted: a link from another app: an item of the window's space (no rule)",
+          library.items(space: home).contains { $0.value["url"] as? String == "https://example.org/from-mail" }, "\(library.items(space: home).map { $0.value["url"] ?? "" })")
+
     // ---- the same app picked again: its item, no second launch ----
     run { session.openApp("com.apple.TextEdit", windowId: 1) }
     check("hosted: picked again: the item it has, nothing launched twice", library.items(space: home).filter { $0.value["url"] as? String == "app://com.apple.TextEdit" }.count == 1

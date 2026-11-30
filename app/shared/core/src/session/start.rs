@@ -226,6 +226,8 @@ impl Core {
         }
         self.set_start(|st| st.startup = Startup::Done);
         self.ports.changed();
+        // (Its start over: the one question about links from other apps, if it's due: links.rs.)
+        self.ask_default_browser(None);
     }
 
     /// Until the browser is ready, Continue without Safari is picked, or another item is asked for: `startupWait`,

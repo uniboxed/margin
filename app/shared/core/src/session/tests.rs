@@ -885,6 +885,8 @@ mod routing_tests;
 
 #[path = "layouts_tests.rs"]
 mod layouts_tests;
+#[path = "links_tests.rs"]
+mod links_tests;
 #[path = "restart_tests.rs"]
 mod restart_tests;
 #[path = "start_tests.rs"]

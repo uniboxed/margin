@@ -103,6 +103,20 @@ final class Shell: ExtensionLinkDelegate {
     var appsJSON: String? // the list last read, as Margin's windows get it
     /// An app picked in the palette, by its bundle id: the session opens it in the page area.
     var openApp: ((String) -> Void)?
+    /// A link another app opened, with Margin the default browser (docs/LINK-ROUTING.md): the session opens it
+    /// (margin-core session/links.rs). The links that come before the session (one that started Margin) wait for it.
+    var openLink: ((String) -> Void)? { didSet { takeLinks() } }
+    private var linksWaiting: [String] = []
+    func openLinks(_ urls: [String]) {
+        linksWaiting.append(contentsOf: urls.prefix(20))
+        takeLinks()
+    }
+    private func takeLinks() {
+        guard let openLink, !linksWaiting.isEmpty else { return }
+        let links = linksWaiting
+        linksWaiting = []
+        links.forEach(openLink)
+    }
 
     // ---- private calls (PrivateCalls.swift) ----
     var privateCalls = PrivateCalls.Availability.off // what the launch check found

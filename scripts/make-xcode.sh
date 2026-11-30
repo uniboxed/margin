@@ -84,6 +84,33 @@ rm -rf "$ICONSET"
 cp -R brand/margin-logo/macos/AppIcon.appiconset "$ICONSET"
 python3 scripts/xcode-add-sources.py "$PROJECT" .
 
+# Margin.app as a web browser (docs/LINK-ROUTING.md): it takes http and https addresses and HTML documents, as a
+# browser declares them, so macOS lists it as a default browser and hands it the links other apps open once it is one.
+# (Into the app's own Info.plist, which Xcode merges with the keys it generates.)
+PLIST="$APP_DIR/Margin/Info.plist"
+[ -f "$PLIST" ] || { echo "make-xcode.sh: the converter made no Margin/Info.plist (has its project changed?)" >&2; exit 1; }
+PB=/usr/libexec/PlistBuddy
+$PB -c 'Delete :CFBundleURLTypes' "$PLIST" 2>/dev/null || true
+$PB -c 'Delete :CFBundleDocumentTypes' "$PLIST" 2>/dev/null || true
+$PB -c 'Add :CFBundleURLTypes array' \
+    -c 'Add :CFBundleURLTypes:0 dict' \
+    -c 'Add :CFBundleURLTypes:0:CFBundleURLName string Web site URL' \
+    -c 'Add :CFBundleURLTypes:0:CFBundleTypeRole string Viewer' \
+    -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' \
+    -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string http' \
+    -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:1 string https' \
+    -c 'Add :CFBundleDocumentTypes array' \
+    -c 'Add :CFBundleDocumentTypes:0 dict' \
+    -c 'Add :CFBundleDocumentTypes:0:CFBundleTypeName string HTML document' \
+    -c 'Add :CFBundleDocumentTypes:0:CFBundleTypeRole string Viewer' \
+    -c 'Add :CFBundleDocumentTypes:0:LSHandlerRank string Alternate' \
+    -c 'Add :CFBundleDocumentTypes:0:LSItemContentTypes array' \
+    -c 'Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string public.html' \
+    -c 'Add :CFBundleDocumentTypes:0:LSItemContentTypes:1 string public.xhtml' \
+    "$PLIST"
+[ "$($PB -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:1' "$PLIST")" = https ] \
+  || { echo "make-xcode.sh: the web browser's keys didn't go into Margin/Info.plist" >&2; exit 1; }
+
 # The container app looks up the extension by ID (e.g. ViewController.swift),
 # the extension handler the app (SafariWebExtensionHandler.swift).
 grep -rl 'extensionBundleIdentifier\|marginAppIdentifier' "$APP_DIR" --include='*.swift' | while read -r f; do

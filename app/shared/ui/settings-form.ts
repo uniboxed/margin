@@ -167,6 +167,15 @@ export function settingsFields(settings: any, features: any = {}, ui: { recordin
     list.push(field({ id: 'fullscreenOnly', kind: 'toggle', label: 'Use Margin only in full screen (in a window, it offers full screen instead)', checked: s.fullscreenOnly !== false }));
   }
   list.push(field({ id: 'frameWhenHidden', kind: 'toggle', label: 'With the sidebar hidden, keep the frame around pages', checked: s.frameWhenHidden !== false }));
+  // Margin.app as the Mac's default browser (`features.defaultBrowser`; margin-core session/links.rs): macOS's own
+  // setting, as Margin.app reads it, changed by Margin.app (macOS asks to confirm).
+  if (f.defaultBrowser) {
+    list.push(field({
+      id: 'defaultBrowser', kind: 'toggle', label: 'Open links from other apps in Margin',
+      help: 'Margin becomes your default browser: links from Mail, Messages and other apps open in Margin, in the space a link rule picks, else the space you’re in. macOS asks you to confirm. Turned off, Safari opens them again.',
+      checked: s.defaultBrowser === true,
+    }));
+  }
   list.push(field({ id: 'autoPeekPins', kind: 'toggle', label: 'Open external links from Pinned tabs and Favorites in a preview', checked: s.autoPeekPins !== false }));
   if (f.newTabHint) list.push(field({ id: 'newTabHint', kind: 'toggle', label: 'Tell me when a new tab seems to open Safari’s homepage instead of Margin (Safari Settings › General › “New tabs open with” should be Margin)', checked: s.newTabHint !== false }));
   list.push(...airTrafficFields(ui.airTraffic ?? null));
@@ -220,7 +229,7 @@ export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
 const TABS_FIELDS = new Set(['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
-const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'autoPeekPins', 'newTabHint']);
+const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'autoPeekPins', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);
 

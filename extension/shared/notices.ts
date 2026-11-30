@@ -88,6 +88,25 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     tab: false,
     local: true,
   },
+  // Margin.app (margin-core session/links.rs, docs/LINK-ROUTING.md): a link from another app a link rule opened in
+  // another space than the one it was opened from. `{space}`: the rule's space's name; `{rule}`: the rule's pattern.
+  'link-routed': {
+    text: 'Opened in {space}: a link rule sends {rule} there.',
+    actions: [{ id: 'here', label: 'Open Here Instead' }, { id: 'ok', label: 'OK', primary: true }],
+    ms: 8000,
+    tab: false,
+    local: true,
+  },
+  // Margin.app's question, asked once (margin-core session/links.rs): whether it should be the default browser, so links
+  // from other apps reach it. Every answer goes back (Not now too, its time out: `expires`): it's never asked again.
+  'default-browser': {
+    text: 'Open links from other apps in Margin? Links from Mail, Messages and other apps then open here, in the space your link rules pick. macOS asks you to confirm. You can change this in Settings › Browsing.',
+    actions: [{ id: 'use', label: 'Use Margin', primary: true }, { id: 'later', label: 'Not Now' }],
+    ms: 30000,
+    tab: false,
+    local: true,
+    expires: 'later',
+  },
   // Margin.app's question (margin-core session/restart.rs, Tirth 2026-11-26): a Safari the person opened has its own
   // menu bar in Margin's Space; restarted by Margin it's Margin's Safari (no Dock icon, the windows it restores closed,
   // quit with Margin), so its own windows close, said plainly. Unanswered (its time out, closed, another notice in its
@@ -107,7 +126,9 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
 export function fillNotice(text: string, values: Record<string, unknown> = {}): string {
   const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) : '');
   // (`{space}`: a space's name as the person typed it.)
-  return text.replace(/\{app\}/g, clean(values.app) || 'An app').replace(/\{space\}/g, clean(values.space) || 'this space');
+  // (`{rule}`: a link rule's site pattern, as the person made it.)
+  return text.replace(/\{app\}/g, clean(values.app) || 'An app').replace(/\{space\}/g, clean(values.space) || 'this space')
+    .replace(/\{rule\}/g, clean(values.rule) || 'this site');
 }
 
 /** Whether `kind` is one of Margin's notices. */

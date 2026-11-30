@@ -251,6 +251,17 @@ test('Settings: no setting for how a split\'s pane opens to fit its app (its arr
   assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'splitExpand'));
 });
 
+test('Settings › Browsing (Margin.app on the Mac): open links from other apps in Margin, as macOS says it; nowhere else', () => {
+  const f = (settings: Record<string, unknown>) => settingsFields(settings, { ...SAFARI, defaultBrowser: true }).find((x) => x.id === 'defaultBrowser');
+  assert.equal(f({})!.kind, 'toggle');
+  assert.equal(f({})!.checked, false, 'not said: off');
+  assert.equal(f({ defaultBrowser: true })!.checked, true, 'macOS says Margin is the default');
+  assert.match(f({})!.label, /Open links from other apps in Margin/);
+  assert.deepEqual((saveField(f({})!, true, {}) as { payload: { patch: unknown } }).payload.patch, { defaultBrowser: true });
+  assert.equal(categoryOf('defaultBrowser'), 'browsing');
+  assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'defaultBrowser'), 'a browser\'s Settings: never');
+});
+
 test('Settings › Apps (Margin.app\'s window on the Mac): hide apps from the Dock, on unless turned off; nowhere else', () => {
   const state = { ...smallState(), settings: { ...smallState().settings, theme: 'arcadia' } };
   const vm = (settings: Record<string, unknown>, features: Record<string, unknown>) => buildViewModel({ state: { ...state, settings: { ...state.settings, ...settings } }, ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'apps' }, platform: { browser: 'safari', os: 'mac', features } });

@@ -966,6 +966,15 @@ mod tests {
         gate.1.notify_all();
     }
 
+    /// Until the writer thread has ended (its last wake passed): a gate shut while it's still between a write and its wake
+    /// would hold it there with `running` set, and the next save would queue behind a thread that never comes back.
+    fn writer_idle(store: &DataStore) {
+        let w = store.writer.as_ref().expect("a writer");
+        while w.shared.0.lock().unwrap_or_else(|e| e.into_inner()).running {
+            std::thread::yield_now();
+        }
+    }
+
     fn queued(store: &DataStore) -> Vec<Vec<Ticket>> {
         let w = store.writer.as_ref().expect("a writer");
         let s = w.shared.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -991,6 +1000,8 @@ mod tests {
             .save(&q, Stored::new(set_of(&[change("spaces", "s9", 1.0, Some(space("Nine")))]), 0.0), None)
             .expect("saved");
         let writes_before = store.writes();
+        // (The set-up's writer gone before the gate shuts: under load it can still be at its wake after the last write.)
+        writer_idle(&store);
         set_gate(&gate, false);
         let mut set = store.load(&p).cloned().expect("in memory").set;
         let mut tickets = Vec::new();
@@ -1067,6 +1078,7 @@ mod tests {
             .save(&p, Stored::new(set_of(&[change("spaces", "s1", 1.0, Some(space("One")))]), 0.0), None)
             .expect("saved");
         store.crash_after_writes = Some(1000);
+        writer_idle(&store);
         set_gate(&gate, false);
         let mut set = store.load(&p).cloned().expect("in memory").set;
         let changed: BTreeSet<String> = ["tabs".to_string()].into();

@@ -532,6 +532,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   (platform.features as any).appSearch = appWindow;
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
+  // Margin.app as the Mac's default browser (Settings › Browsing; margin-core session/links.rs).
+  (platform.features as any).defaultBrowser = appWindow && platform.os === 'mac';
   // A split's panes laid out in Margin.app's own window (behaviors/split.ts): Settings › Apps offers how a pane opens to
   // fit its app (docs/FLEX-SPLIT.md step 1).
   (platform.features as any).splitPanes = appWindow;

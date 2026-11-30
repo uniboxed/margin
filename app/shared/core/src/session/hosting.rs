@@ -439,6 +439,8 @@ impl Core {
             "close",
             "profileFallback",
             "openApp",
+            "openLink",
+            "askDefaultBrowser",
             "requestWindow",
             "closeWindow",
             "safariFullScreen",
@@ -477,6 +479,18 @@ impl Core {
                     if let Some(bundle) = s("bundle") {
                         c.open_app(&bundle, window).await;
                     }
+                    Value::Null
+                }
+                // (A link another app handed over, and the question whether Margin should be the default browser:
+                // links.rs.)
+                "openLink" => {
+                    if let Some(url) = s("url") {
+                        c.open_link(&url, window);
+                    }
+                    Value::Null
+                }
+                "askDefaultBrowser" => {
+                    c.ask_default_browser(window);
                     Value::Null
                 }
                 "requestWindow" => {
