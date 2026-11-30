@@ -12758,5 +12758,12 @@ screen of the Mac's kind to wait for. Two additions, the Mac unchanged:
   Mac's page never sets it: full screen only, as before.
 - **The session** (`Options::hosts_windowed`, `hostsWindowed`, off by default): a show never asks for full screen and
   never waits the 1.5 s for a full-screen layout.
+- **An OS's own app id as an app's id** (apps.rs `app_token`, `app_id`; MacPro's call, 2026-11-30): Windows' ids
+  (`Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`, `{GUID}\charmap.exe`, a path) aren't app ids as the library, the
+  session and the page take them (letters, digits, `.` and `-`), so none reached the palette. Such an id is stored as
+  `win.` and the id, each other byte written `-` and two hex digits (`win.Microsoft.WindowsCalculator-5f8wekyb3d8bbwe-21App`);
+  `app_id` reads it back. The shared grammar stays as strict as it is; the format has this one copy, readable by any
+  part of Margin.
 - **Tests:** area.rs and page/tests.rs (the windowed page area, the Mac's still none), layouts_tests.rs (no full screen
-  asked or waited for with the option; asked without it).
+  asked or waited for with the option; asked without it), apps.rs (every token passes the library's and the session's
+  grammar and reads back; a Mac bundle id, a cut or non-hex escape, an empty or too long id are none).
