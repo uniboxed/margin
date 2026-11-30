@@ -6,11 +6,11 @@
 //! The engine tells its events (the Mac: HostEngine `onEvent`, the `hostEvent` input); every choice of what's
 //! forgotten, closed or drawn again is here.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::hosting::HostTarget;
 use super::state::role_name;
-use super::{Core, Field};
+use super::{Core, Field, SAFARI_BUNDLE};
 use crate::hosted_browser::Role;
 use crate::page::Pace;
 
@@ -84,6 +84,58 @@ impl Core {
         }
         self.card_host_gone(host);
         self.refresh_loading();
+    }
+
+    /// Which Margin window an engine notice goes to (None: none, dropped): what it shows and whether it's in front
+    /// (`hosted`, `hostedTile`, `hostedWindows`, `minimum`, `front`) to the window hosting; a window not shown yet to
+    /// cover (`cover`) to the window hosting or being prepared; another app's window let in front and a hosted app's
+    /// notes (`others`, `routeChanged`, `appAsking`) to that window, else the one in front.
+    pub(crate) fn notice_window(&self, kind: &str) -> Option<i64> {
+        let hosting = self.hosting();
+        let preparing = self.read(|s| s.preparing_window);
+        match kind {
+            "hosted" | "hostedTile" | "hostedWindows" | "minimum" | "front" => hosting,
+            "cover" => hosting.or(preparing),
+            "others" | "routeChanged" | "appAsking" => hosting.or(preparing).or_else(|| self.ports.window(None)),
+            _ => None,
+        }
+    }
+
+    /// The engine's notice of `kind`: the Margin window it goes to, and (its `minimum`) whether that window's split
+    /// panes' minimums are told again after it.
+    pub(crate) fn notice(&self, kind: &str) -> Value {
+        let window = self.notice_window(kind);
+        let panes = kind == "minimum"
+            && window.is_some_and(|w| self.read(|s| s.layouts.get(&w).is_some_and(|l| l.split.is_some())));
+        json!({ "window": window, "refreshPanes": panes })
+    }
+
+    /// A hosted app's note to its Margin window's notice (shared/notices.ts): moved to a safer way of hosting
+    /// (`route-simpler`, its route) or closed while it was asking something (`app-asking`); the app's name as Margin's
+    /// list has it (a web item's host: Safari).
+    pub(crate) fn host_note(&self, kind: &str, host: &str, route: Option<&str>) {
+        let (window, note) = match kind {
+            "route-simpler" => {
+                let bundle = host.strip_prefix("app:").unwrap_or(SAFARI_BUNDLE);
+                let name = self
+                    .ports
+                    .app_name(bundle)
+                    .unwrap_or_else(|| if bundle == SAFARI_BUNDLE { "Safari".to_string() } else { bundle.to_string() });
+                (
+                    self.notice_window("routeChanged"),
+                    json!({ "type": "hostNote", "kind": kind, "app": name, "route": route.unwrap_or("") }),
+                )
+            }
+            "app-asking" => {
+                let bundle = host.strip_prefix("app:").unwrap_or(host);
+                let name = self.ports.app_name(bundle).unwrap_or_else(|| bundle.to_string());
+                (self.notice_window("appAsking"), json!({ "type": "hostNote", "kind": kind, "app": name }))
+            }
+            _ => return self.refused("hostNote", &format!("no such note: {kind:?}")),
+        };
+        if let Some(w) = window {
+            self.ports.push(w, &note.to_string());
+        }
     }
 
     /// A profile's split-pane window given back, in the session's queue (in use again since: kept): its host closed, the

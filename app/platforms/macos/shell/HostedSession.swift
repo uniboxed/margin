@@ -1254,66 +1254,66 @@ final class HostedSession {
     // A window of the engine's in Margin's Space that isn't shown yet (HostEngine `cover`: a new app's, read; a
     // browser's made ready out of sight): told to the Margin window it's under.
     func cover(_ number: Int?) {
-        guard let id = hostingWindow ?? preparingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("cover") else { return }
         w.cover(number)
     }
 
+    // The Margin window an engine notice of `kind` goes to (none: dropped), and whether its split's panes' minimums are
+    // told again after it: the core's (core/session/events.rs `notice`).
+    private func notice(_ kind: String) -> (window: HostedWindow?, refreshPanes: Bool) {
+        let r = drive(core.input(["type": "notice", "kind": kind]))["reply"] as? JSONObject
+        return (int(r?["window"]).flatMap { window($0) }, r?["refreshPanes"] as? Bool == true)
+    }
+    private func noticeWindow(_ kind: String) -> HostedWindow? { notice(kind).window }
+
     // The engine's host shown (its window), or none: the hosting Margin window is in front of it, its page area the hole.
     func hosted(_ number: Int?) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("hosted") else { return }
         w.setHosted(number)
     }
 
     // Whether the window shown lies in a tile of Margin's Space (HostEngine `hostedTile`): told to the Margin window hosting.
     func hostedTile(_ on: Bool) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("hostedTile") else { return }
         w.setHostedTile(on)
     }
 
     // Every visible host's window (HostEngine `hostedWindows`), while more than one is: told to the Margin window hosting.
     func hostedWindows(_ list: [HostShownWindow]) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("hostedWindows") else { return }
         w.setVisibleHosts(list)
     }
 
     // The one shown's own minimum width (HostEngine `onMinimum`; nil: none): told to the Margin window hosting it.
     func minimum(_ width: CGFloat?) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        let n = notice("minimum")
+        guard let w = n.window else { return }
         w.setPageMinimum(width)
-        if layout[id]?.split != nil { refreshPaneMinimums(w) }
+        if n.refreshPanes { refreshPaneMinimums(w) }
     }
 
     // A hosted app moved to a safer way of hosting (HostEngine `onRoute`: the loop guard stopped it, its full screen failed):
     // the Margin window hosting it says so in its notice (shared/notices.ts `route-simpler`), the app's name filled in.
     func routeChanged(_ id: HostID, _ route: String) {
-        guard let w = window(hostingWindow ?? preparingWindow) else { return }
-        let bundle = id.raw.hasPrefix("app:") ? String(id.raw.dropFirst("app:".count)) : "com.apple.Safari"
-        let name = appName(bundle) ?? (bundle == "com.apple.Safari" ? "Safari" : bundle)
-        guard let data = try? JSONSerialization.data(withJSONObject: ["type": "hostNote", "kind": "route-simpler", "app": name, "route": route]),
-              let json = String(data: data, encoding: .utf8) else { return }
-        w.push(json)
+        drive(core.input(["type": "hostNote", "kind": "route-simpler", "host": id.raw, "route": route]))
     }
 
     // An app closed while it was asking something didn't quit (HostEngine `onAsking`): said in the sidebar.
     func appAsking(_ id: HostID) {
-        guard let w = window(hostingWindow ?? preparingWindow) ?? window(nil) else { return }
-        let bundle = id.raw.hasPrefix("app:") ? String(id.raw.dropFirst("app:".count)) : id.raw
-        guard let data = try? JSONSerialization.data(withJSONObject: ["type": "hostNote", "kind": "app-asking", "app": appName(bundle) ?? bundle]),
-              let json = String(data: data, encoding: .utf8) else { return }
-        w.push(json)
+        drive(core.input(["type": "hostNote", "kind": "app-asking", "host": id.raw]))
     }
 
     // Another app's normal window on screen in Margin's Space that came while nothing was being opened (HostEngine
     // `others`: a hosted app's Settings, a second document), or none any more: the Margin window there lets it in front.
     func others(_ number: Int?) {
-        guard let w = window(hostingWindow ?? preparingWindow) else { return }
+        guard let w = noticeWindow("others") else { return }
         w.yield(to: number)
     }
 
     // The engine's poll at rest: what the window server's on-screen list has of the hosting Margin window and the one
     // shown (HostEngine `front`): that window checks it's in front of it.
     func front(_ read: HostEngine.FrontRead) {
-        guard let id = hostingWindow, let w = window(id) else { return }
+        guard let w = noticeWindow("front") else { return }
         w.frontRead(read)
     }
 

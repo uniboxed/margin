@@ -550,6 +550,16 @@ pub enum Input {
         kind: String,
         host: String,
     },
+    /// Which Margin window an engine notice goes to (events.rs `notice`): answered.
+    Notice {
+        kind: String,
+    },
+    /// A hosted app's note (events.rs `host_note`).
+    HostNote {
+        kind: String,
+        host: String,
+        route: Option<String>,
+    },
     /// A profile's split-pane window given back (events.rs `close_pane_window`).
     ClosePaneWindow {
         profile: String,
@@ -661,6 +671,12 @@ impl Input {
             "hostEvent" => Ok(Input::HostEvent {
                 kind: s("kind").ok_or("no kind")?.to_string(),
                 host: s("host").ok_or("no host")?.to_string(),
+            }),
+            "notice" => Ok(Input::Notice { kind: s("kind").ok_or("no kind")?.to_string() }),
+            "hostNote" => Ok(Input::HostNote {
+                kind: s("kind").ok_or("no kind")?.to_string(),
+                host: s("host").ok_or("no host")?.to_string(),
+                route: s("route").map(str::to_string),
             }),
             "closePaneWindow" => Ok(Input::ClosePaneWindow {
                 profile: s("profile").ok_or("no profile")?.to_string(),
@@ -1100,6 +1116,8 @@ impl Core {
                 self.page_rect_changed(window, &Frame::Ports);
             }
             Input::HostEvent { kind, host } => self.host_event(&kind, &host),
+            Input::Notice { kind } => return (Some(self.notice(&kind)), None),
+            Input::HostNote { kind, host, route } => self.host_note(&kind, &host, route.as_deref()),
             Input::ClosePaneWindow { profile, role } => match state::role_named(&role) {
                 Some(r @ crate::hosted_browser::Role::Pane(_)) => self.close_pane_window(&profile, r),
                 _ => self.refused("closePaneWindow", &format!("not a pane's role: {role:?}")),
