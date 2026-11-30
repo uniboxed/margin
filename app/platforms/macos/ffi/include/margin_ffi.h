@@ -126,7 +126,6 @@ uint8_t margin_watch_off_screen(MarginHostCore *core, uint32_t handle, double no
 // the Desktop, 9 left to the person, 10 the marker keeps it (0, 1, 2 as a member). The apps a row's close asked to
 // quit (host/exits.rs): their reads typed, their changes JSON.
 uint8_t margin_close_decide(uint8_t point, uint8_t exit, uint32_t facts, bool quits, bool flag);
-bool margin_exits_same_marked_launch(double then, double now); // NaN: unknown
 bool margin_exits_asked(MarginHostCore *core, int64_t pid, const uint8_t *bundle, size_t bundle_len, double launched_at, const uint8_t *id, size_t id_len, double at); // launched_at NaN: unknown
 bool margin_exits_exited(MarginHostCore *core, int64_t pid); // false: none asked
 uint8_t margin_exits_take_back(MarginHostCore *core, int64_t pid, bool running, const uint8_t *bundle, size_t len, double launched_at); // 0 none, 1 exited unheard, 2 back

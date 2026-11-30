@@ -546,6 +546,33 @@ pub enum Request {
         #[serde(default)]
         keeps: Option<bool>,
     },
+    /// A crashed Margin's marker as facts (recovery.rs `plan`): which records are ours and each one's action.
+    RecoveryPlan {
+        marker: super::recovery::Marker,
+    },
+    /// A kept-active app still that launch: let go now (recovery.rs `releases_kept`)?
+    RecoveryKept {
+        front: bool,
+        #[serde(default)]
+        active: Option<bool>,
+    },
+    /// The apps a crashed Margin started, still that launch, quit together (recovery.rs `QuitRun`): its run begun.
+    /// Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    RecoveryQuitBegin {
+        pids: Vec<i64>,
+        quit_wait: f64,
+        every: f64,
+    },
+    /// Its next step from the run's pids still running now; its last step forgets it.
+    RecoveryQuitNext {
+        run: u64,
+        now: f64,
+        live: Vec<i64>,
+    },
+    RecoveryQuitEnd {
+        run: u64,
+    },
     /// Heard from outside about a host's process (gone.rs `heard`): `openRequest` or `typeChanged`.
     #[serde(rename_all = "camelCase")]
     Heard {
@@ -750,6 +777,8 @@ pub struct HostCore {
     pub closes: BTreeMap<u64, super::closing::CloseRun>,
     pub quits: BTreeMap<u64, super::closing::QuitRun>,
     pub quit_alls: BTreeMap<u64, super::closing::QuitAllRun>,
+    /// A crashed Margin's apps being quit together (recovery.rs), by run number.
+    pub recoveries: BTreeMap<u64, super::recovery::QuitRun>,
     pub next_run: u64,
 }
 
@@ -1252,6 +1281,32 @@ impl HostCore {
                     }),
                 }
             }
+            Request::RecoveryPlan { marker } => json!(super::recovery::plan(&marker)),
+            Request::RecoveryKept { front, active } => {
+                json!({ "release": super::recovery::releases_kept(front, active) })
+            }
+            Request::RecoveryQuitBegin { pids, quit_wait, every } => {
+                self.next_run += 1;
+                self.recoveries.insert(self.next_run, super::recovery::QuitRun::new(pids, quit_wait, every));
+                json!({ "run": self.next_run })
+            }
+            Request::RecoveryQuitNext { run, now, live } => {
+                use super::recovery::QuitStep;
+                let Some(r) = self.recoveries.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(now, &live);
+                if r.is_done() {
+                    self.recoveries.remove(&run);
+                }
+                match step {
+                    QuitStep::Quit(pids) => json!({ "step": "quit", "pids": pids }),
+                    QuitStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    QuitStep::Done { quit, running } => json!({ "step": "done", "quit": quit, "running": running }),
+                }
+            }
+            Request::RecoveryQuitEnd { run } => {
+                self.recoveries.remove(&run);
+                json!({})
+            }
             Request::LaunchKeys { held } => json!({ "keys": super::keys::holding(&held) }),
             Request::Constants => {
                 use reconciler::{Correction as C, Forward};
@@ -1452,6 +1507,53 @@ mod tests {
         let none =
             call(&mut core, json!({ "type": "leftovers", "hostedMain": true, "gone": false, "marginCurrent": true }));
         assert_eq!(none, json!({ "replacement": null, "leftovers": [] }));
+    }
+
+    #[test]
+    fn a_crashed_margins_marker_planned_and_its_apps_quit_together_through_the_json_door() {
+        let mut core = HostCore::new();
+        let marker = json!({
+            "pid": 1, "ownPid": 2, "ownBundle": "com.unibox.margin", "safariBundle": "com.apple.Safari",
+            "apps": [
+                { "pid": 10, "bundle": "com.apple.Notes", "launchedAt": 100.0, "now": { "bundle": "com.apple.Notes", "launchedAt": 100.5 } },
+                { "pid": 11, "bundle": "com.apple.Maps", "launchedAt": 100.0, "now": { "bundle": "com.apple.Maps", "launchedAt": 900.0 } },
+            ],
+            "windows": [
+                { "pid": 10, "windowMode": true, "frame": true, "now": { "bundle": "com.apple.Notes" } },
+                { "pid": 30, "copyWindow": true, "appLaunchedAt": 5.0, "now": { "bundle": "com.apple.Safari", "launchedAt": 5.0 } },
+            ],
+            "safariWindows": [{ "pid": 30, "appLaunchedAt": 5.0, "now": { "bundle": "com.apple.Safari", "launchedAt": 6.0 } }],
+            "kept": [{ "pid": 40 }],
+            "leftSpaces": 0, "tiles": 0,
+        });
+        let p = call(&mut core, json!({ "type": "recoveryPlan", "marker": marker }));
+        assert_eq!(p["anotherMargins"], json!(false));
+        assert_eq!(p["alive"], json!([10]), "{p}");
+        assert_eq!(p["kept"], json!([false]), "nothing runs as it");
+        assert_eq!(p["windows"][0]["giveBack"], json!(true));
+        assert_eq!(p["windows"][0]["restoreFrame"], json!(true));
+        assert_eq!(p["windows"][1]["closeLater"], json!(true));
+        assert_eq!(p["safariWindows"], json!([true]));
+        assert_eq!(p["cleanLastQuit"], json!(false));
+        assert_eq!(call(&mut core, json!({ "type": "recoveryKept", "front": false }))["release"], json!(true));
+        let run = call(
+            &mut core,
+            json!({ "type": "recoveryQuitBegin", "pids": [10, 12], "quitWait": 6.0, "every": 0.02 }),
+        )["run"]
+            .clone();
+        let next = |core: &mut HostCore, now: f64, live: Value| {
+            call(core, json!({ "type": "recoveryQuitNext", "run": run, "now": now, "live": live }))
+        };
+        assert_eq!(next(&mut core, 0.0, json!([10, 12])), json!({ "step": "quit", "pids": [10, 12] }));
+        assert_eq!(next(&mut core, 0.0, json!([10, 12])), json!({ "step": "wait", "until": 6.0, "every": 0.02 }));
+        assert_eq!(next(&mut core, 6.0, json!([12])), json!({ "step": "done", "quit": [10], "running": [12] }));
+        assert!(core.recoveries.is_empty(), "its last step forgets it");
+        assert!(next(&mut core, 7.0, json!([])).get("error").is_some());
+        let run = call(&mut core, json!({ "type": "recoveryQuitBegin", "pids": [1], "quitWait": 6.0, "every": 0.02 }))
+            ["run"]
+            .clone();
+        call(&mut core, json!({ "type": "recoveryQuitEnd", "run": run }));
+        assert!(core.recoveries.is_empty());
     }
 
     #[test]

@@ -7039,14 +7039,14 @@ final class HostEngine {
         Diagnostics.note("panes active: " + parts.joined(separator: "; ") + " (the keys: \(keys); \(actives.kept.count) kept)")
     }
 
-    // After a crash: each app the marker says was kept active, still that launch, not the front one, and still taking
-    // itself for the active app (AppKit's word; unread: taken as so), deactivated. Their count.
-    private func releaseCrashedActives(_ list: [HostMarker.Kept]) async -> Int {
+    // After a crash: each app the marker says was kept active, still that launch (`ours`: the core's recovery plan), not
+    // the front one, and still taking itself for the active app (AppKit's word; unread: taken as so), deactivated
+    // (host/recovery.rs `releases_kept`). Their count.
+    private func releaseCrashedActives(_ list: [HostMarker.Kept], ours: [Bool]) async -> Int {
         var n = 0
-        for k in list {
-            guard let now = sys.app(pid: k.pid), k.bundleId == nil || now.bundleId == k.bundleId else { continue }
-            if !HostExits.sameLaunch(k.launchedAt, now.launchedAt) { continue } // (its pid used again)
-            guard (sys.frontProcess() ?? sys.frontApp()) != k.pid, await sys.appActive(pid: k.pid) != false else { continue }
+        for (k, ours) in zip(list, ours) where ours {
+            let front = (sys.frontProcess() ?? sys.frontApp()) == k.pid
+            guard core.recoveryReleasesKept(front: front, active: front ? nil : await sys.appActive(pid: k.pid)) else { continue }
             sys.releaseActiveNow([PaneWindow(pid: k.pid, window: k.window)])
             n += 1
         }
@@ -7102,26 +7102,27 @@ final class HostEngine {
 
     private func recoverNow() async {
         guard let markerURL, let m = HostMarker.read(markerURL) else { return }
-        if m.pid != ownPid, let other = sys.app(pid: m.pid), other.bundleId == Bundle.main.bundleIdentifier { return } // another Margin's, running
         let started = sys.now()
-        func same(_ a: HostMarker.App) -> Bool {
-            guard let now = sys.app(pid: a.pid), now.bundleId == a.bundleId else { return false }
-            // (Marked with its launch time, the running one's unread: not taken for the same, unlike the others here.)
-            return HostExits.sameMarkedLaunch(a.launchedAt, now.launchedAt)
-        }
-        let alive = m.apps.filter(same)
-        let alivePids = Set(alive.map(\.pid))
-        let letGo = await releaseCrashedActives(m.keptActive ?? [])
-        // That Safari still running, the same launch (a pid used again by another Safari isn't it).
-        func sameSafari(_ pid: Int32, _ launchedAt: Double?) -> Bool {
-            guard let now = sys.app(pid: pid), now.bundleId == options.safariBundle else { return false }
-            return HostExits.sameLaunch(launchedAt, now.launchedAt)
-        }
-        // An app the person opened, still that launch (a pid used again by another app or launch isn't it).
-        func samePerson(_ w: HostMarker.Window) -> Bool {
-            guard w.personApp == true, let bundle = w.bundleId, let now = sys.app(pid: w.pid), now.bundleId == bundle else { return false }
-            return HostExits.sameLaunch(w.appLaunchedAt, now.launchedAt)
-        }
+        // (The marker's tiles: each hosted window's, those of hosts that went, the anchors, Margin's own.)
+        let tileIds = Set(m.windows.compactMap(\.tile) + (m.goneTiles ?? []) + (m.anchors ?? []) + [m.marginTile].compactMap { $0 })
+        // Which records are still ours and what's done about each (the core's host/recovery.rs): each record as facts,
+        // with what runs as its pid now (a pid used again by another app or launch is never taken for it).
+        func running(_ pid: Int32) -> Any { sys.app(pid: pid).map { ["bundle": $0.bundleId, "launchedAt": coreOptional($0.launchedAt)] as [String: Any] } ?? NSNull() }
+        let facts: [String: Any] = [
+            "pid": Int(m.pid), "writerNow": running(m.pid), "ownPid": Int(ownPid), "ownBundle": coreOptional(Bundle.main.bundleIdentifier), "safariBundle": options.safariBundle,
+            "apps": m.apps.map { ["pid": Int($0.pid), "bundle": $0.bundleId, "launchedAt": coreOptional($0.launchedAt), "quitAsked": $0.quitAsked == true, "now": running($0.pid)] as [String: Any] },
+            "windows": m.windows.map { w in
+                ["pid": Int(w.pid), "ownSafariWindow": w.ownSafariWindow, "copyWindow": w.safariWindow != nil, "personApp": w.personApp == true, "bundle": coreOptional(w.bundleId),
+                 "appLaunchedAt": coreOptional(w.appLaunchedAt), "windowMode": w.mode == .window, "frame": w.frame != nil, "frameChanged": coreOptional(w.frameChanged), "now": running(w.pid)] as [String: Any]
+            },
+            "safariWindows": (m.leftSafariWindows ?? []).map { ["pid": Int($0.pid), "appLaunchedAt": coreOptional($0.appLaunchedAt), "now": running($0.pid)] as [String: Any] },
+            "kept": (m.keptActive ?? []).map { ["pid": Int($0.pid), "bundle": coreOptional($0.bundleId), "launchedAt": coreOptional($0.launchedAt), "now": running($0.pid)] as [String: Any] },
+            "leftSpaces": m.leftSpaces.count, "tiles": tileIds.count,
+        ]
+        guard let plan = core.recoveryPlan(facts) else { Diagnostics.warn("host: recovery: the crash marker's facts were refused (kept for the next launch)"); return }
+        if plan.anotherMargins { return } // another Margin's, running
+        let alive = plan.alive
+        let letGo = await releaseCrashedActives(m.keptActive ?? [], ours: plan.kept)
         // The Space showing on that window's display (Accessibility acts only there).
         func current(_ w: HostMarker.Window) -> UInt64? {
             for s in [m.marginSpace, w.originalSpace, w.fullScreenSpace].compactMap({ $0 }) {
@@ -7130,11 +7131,8 @@ final class HostEngine {
             return nil
         }
         var outOfFullScreen = 0, givenBack = 0
-        for w in m.windows {
-            let person = samePerson(w)
-            let safariMade = w.safariWindow != nil && !alivePids.contains(w.pid) && sameSafari(w.pid, w.appLaunchedAt)
-            let ours = alivePids.contains(w.pid) || (w.ownSafariWindow && sameSafari(w.pid, w.appLaunchedAt)) || person
-            if ours, w.mode != .window, !safariMade {
+        for (w, act) in zip(m.windows, plan.windows) {
+            if act.outOfFullScreen {
                 // A member (or a window mid-way in its own Space): on the current Space first, where Accessibility acts.
                 if let cur = current(w), sys.spaces(window: w.number)?.contains(cur) != true, w.member == true || w.privateSpace != nil || sys.spaces(window: w.number) == [] {
                     if sys.move(window: w.number, to: cur) { _ = await wait(options.parkWait) { self.sys.spaces(window: w.number)?.contains(cur) == true } }
@@ -7146,30 +7144,45 @@ final class HostEngine {
             }
             // A window-mode window, or the person's own: back in its Space, its frame as it was (before its app is quit
             // below, if Margin started it, so the app saves that frame).
-            if ours, w.mode == .window || person, await giveBack(w, marginSpace: m.marginSpace) { givenBack += 1 }
-            if w.ownSafariWindow, sameSafari(w.pid, w.appLaunchedAt), w.privateSpace != nil || sys.spaces(window: w.number) == [],
+            if act.giveBack, await giveBack(w, restoreFrame: act.restoreFrame, marginSpace: m.marginSpace) { givenBack += 1 }
+            if act.toDesktop, w.privateSpace != nil || sys.spaces(window: w.number) == [],
                let space = m.marginSpace ?? w.fullScreenSpace ?? m.leftSpaces.first, let desktop = sys.desktop(onDisplayOf: space) {
                 _ = sys.move(window: w.number, to: desktop) // in no Space: on the Desktop until its copy closes it (normal first)
             }
             // A window a copy made for Margin in a Safari that keeps running: made normal and closed by that copy once it links.
-            if let ext = w.safariWindow, safariMade {
+            if let ext = w.safariWindow, act.closeLater {
                 leftSafariWindows.append(HostMarker.SafariWindow(safariWindow: ext, profile: w.profile, pid: w.pid, appLaunchedAt: w.appLaunchedAt, number: w.number))
             }
         }
-        for entry in m.leftSafariWindows ?? [] where !alivePids.contains(entry.pid) && sameSafari(entry.pid, entry.appLaunchedAt) && !leftSafariWindows.contains(entry) {
+        for (entry, keep) in zip(m.leftSafariWindows ?? [], plan.safariWindows) where keep && !leftSafariWindows.contains(entry) {
             leftSafariWindows.append(entry)
         }
-        // Asked all at once, then their exits waited for together (one wait, not one per app).
-        for a in alive { _ = sys.terminate(pid: a.pid) }
-        _ = await wait(options.quitWait) { alive.allSatisfy { self.sys.app(pid: $0.pid) == nil } }
-        let quit = alive.filter { sys.app(pid: $0.pid) == nil }.count
+        // Asked all at once, then their exits waited for together (one wait, not one per app: the core's run). One still
+        // running at the cap is left running (it didn't quit: unsaved work).
+        let run = core.recoveryQuitBegin(alive, quitWait: options.quitWait, every: options.every)
+        var quit = 0
+        exits: while true {
+            let step = core.recoveryQuitNext(run, now: sys.now(), live: alive.filter { sys.app(pid: $0) != nil })
+            switch step["step"] as? String {
+            case "quit":
+                for pid in (step["pids"] as? [NSNumber] ?? []).map(\.int32Value) { _ = sys.terminate(pid: pid) }
+            case "wait":
+                await sys.sleep((step["every"] as? NSNumber)?.doubleValue ?? options.every)
+            case "done":
+                quit = (step["quit"] as? [NSNumber])?.count ?? 0
+                break exits
+            default:
+                core.recoveryQuitEnd(run)
+                quit = alive.filter { sys.app(pid: $0) == nil }.count
+                break exits
+            }
+        }
         for w in m.windows { if let p = w.privateSpace { _ = sys.destroyPrivateSpace(p) } }
         // Live resize: hosted tiles left in Margin's old Space destroyed (a placeholder of an app that went with Margin, a
         // tile its window left), never one a window of the marker's is still in (its exit not confirmed: the person's to
         // see), so that Space is empty and goes below. Margin's own tile went with its process.
         // (Margin's own tile too: a killed Margin's stays in its old Space with no window, which keeps that Space from being
         // empty and ownerless: the real Mac, 2026-11-18 01:15, its old Space left listed.)
-        let tileIds = Set(m.windows.compactMap(\.tile) + (m.goneTiles ?? []) + (m.anchors ?? []) + [m.marginTile].compactMap { $0 })
         var tilesDestroyed = 0
         if let old = m.marginSpace, !tileIds.isEmpty, sys.spaceExists(old) == true {
             let stillIn = Set(m.windows.filter { sys.bounds(window: $0.number) != nil && sys.spaces(window: $0.number)?.contains(old) == true }.map(\.number))
@@ -7191,7 +7204,7 @@ final class HostEngine {
         if !leftSafariWindows.isEmpty { await closeLeftSafariWindows() }
         // (Only apps asked to quit at Margin's last quit, nothing else left: that quit was clean, they were still finishing.)
         let asked = m.apps.filter { $0.quitAsked == true }
-        if asked.count == m.apps.count, m.windows.isEmpty, m.leftSpaces.isEmpty, (m.leftSafariWindows ?? []).isEmpty, tileIds.isEmpty {
+        if plan.cleanLastQuit {
             Diagnostics.note("host: \(asked.count) app\(asked.count == 1 ? "" : "s") asked to quit at Margin's last quit: \(alive.count) still running (asked again, \(quit) quit), in \(ms(since: started)) ms")
             checkOrphans("after recovery")
             return
@@ -7207,13 +7220,13 @@ final class HostEngine {
     // A crashed run's window-mode window (or the person's own) back in its Space and at its recorded frame. Accessibility
     // sees only the current Space's windows: when its Space isn't current and the current one is a Desktop, it's set
     // there and then put back. True: in its Space, at its frame (or its frame never changed).
-    private func giveBack(_ w: HostMarker.Window, marginSpace: UInt64?) async -> Bool {
+    private func giveBack(_ w: HostMarker.Window, restoreFrame: Bool, marginSpace: UInt64?) async -> Bool {
         let display = w.originalSpace ?? marginSpace ?? w.fullScreenSpace
         guard let dest = home(w.originalSpace, display: display) else { return false }
         if sys.spaces(window: w.number) != [dest], sys.move(window: w.number, to: dest) {
             _ = await wait(options.parkWait) { self.sys.spaces(window: w.number)?.contains(dest) == true }
         }
-        guard w.mode == .window, w.frameChanged != false, let original = w.frame else { return true }
+        guard restoreFrame, let original = w.frame else { return true }
         func there() -> Bool { sys.bounds(window: w.number).map { HostLayout.near($0, original, within: options.tolerance) } ?? false }
         if there() { return true }
         let resizable = w.resizable ?? true

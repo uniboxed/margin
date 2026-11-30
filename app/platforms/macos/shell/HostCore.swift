@@ -963,9 +963,6 @@ nonisolated extension HostCore {
 nonisolated enum HostExits {
     // Whether a running app (launched `now`) is the launch known (`then`): within 2 s; either one unknown: the same.
     static func sameLaunch(_ then: Double?, _ now: Double?) -> Bool { margin_exits_same_launch(then ?? .nan, now ?? .nan) }
-    // The crash recovery's rule for an app the marker kept: also not the same when it was marked with its launch time
-    // and the running one's is unread.
-    static func sameMarkedLaunch(_ then: Double?, _ now: Double?) -> Bool { margin_exits_same_marked_launch(then ?? .nan, now ?? .nan) }
 }
 
 // ---- a host's close (host/close.rs, host/closing.rs): the host's facts as they are at each point of its close (a step
@@ -1204,4 +1201,46 @@ nonisolated extension HostCore {
         let m = out.withUnsafeMutableBufferPointer { margin_exits_overdue(core, now, quitWait, $0.baseAddress, n) }
         return out.prefix(min(n, m)).map { pid_t($0) }
     }
+}
+
+// ---- after a crash (host/recovery.rs): which of a marker's records are still ours and each one's action, the apps a
+// crashed Margin started quit together. The marker's file stays the Mac's: its records go in as plain facts. ----
+
+nonisolated extension HostCore {
+    struct RecoveryWindow: Equatable {
+        let ours: Bool, person: Bool, outOfFullScreen: Bool, giveBack: Bool, restoreFrame: Bool, toDesktop: Bool, closeLater: Bool
+    }
+    struct RecoveryPlan: Equatable {
+        let anotherMargins: Bool
+        let alive: [pid_t] // the apps Margin started still that launch: quit together (`recoveryQuit…`)
+        let kept: [Bool] // each kept-active app still that launch
+        let windows: [RecoveryWindow]
+        let safariWindows: [Bool] // each Safari window Margin asked for still that Safari's: closed later by its copy
+        let cleanLastQuit: Bool
+    }
+    // The marker's plan from its facts (host/recovery.rs `Marker`); nil: the core refused them (nothing done).
+    func recoveryPlan(_ marker: [String: Any]) -> RecoveryPlan? {
+        let a = call(["type": "recoveryPlan", "marker": marker])
+        guard a["error"] == nil, let alive = a["alive"] as? [NSNumber], let windows = a["windows"] as? [[String: Any]] else { return nil }
+        func bools(_ key: String) -> [Bool] { a[key] as? [Bool] ?? [] }
+        return RecoveryPlan(anotherMargins: a["anotherMargins"] as? Bool ?? false, alive: alive.map(\.int32Value), kept: bools("kept"),
+                            windows: windows.map { w in
+                                func on(_ k: String) -> Bool { w[k] as? Bool ?? false }
+                                return RecoveryWindow(ours: on("ours"), person: on("person"), outOfFullScreen: on("outOfFullScreen"), giveBack: on("giveBack"),
+                                                      restoreFrame: on("restoreFrame"), toDesktop: on("toDesktop"), closeLater: on("closeLater"))
+                            },
+                            safariWindows: bools("safariWindows"), cleanLastQuit: a["cleanLastQuit"] as? Bool ?? false)
+    }
+    // A kept-active app still that launch: let go when it isn't in front and still takes itself for active (nil: unread).
+    func recoveryReleasesKept(front: Bool, active: Bool?) -> Bool {
+        call(["type": "recoveryKept", "front": front, "active": coreOptional(active)])["release"] as? Bool ?? false
+    }
+    // The apps quit together: each asked at once, their exits waited for in one wait (`quitWait` at most).
+    func recoveryQuitBegin(_ pids: [pid_t], quitWait: Double, every: Double) -> UInt64 {
+        (call(["type": "recoveryQuitBegin", "pids": pids.map(Int.init), "quitWait": quitWait, "every": every])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func recoveryQuitNext(_ run: UInt64, now: Double, live: [pid_t]) -> [String: Any] {
+        call(["type": "recoveryQuitNext", "run": run, "now": now, "live": live.map(Int.init)])
+    }
+    func recoveryQuitEnd(_ run: UInt64) { _ = call(["type": "recoveryQuitEnd", "run": run]) }
 }
