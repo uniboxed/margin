@@ -84,6 +84,8 @@ pub struct Driver {
     /// Apps that go full screen only with their Dock icon (docked.rs), per version.
     pub docked: super::docked::DockedApps,
     tries: BTreeMap<String, BTreeMap<String, Vec<f64>>>,
+    /// The hosts whose window the person is moving or sizing now (`move_size`).
+    moving: std::collections::BTreeSet<String>,
 }
 
 impl Driver {
@@ -97,6 +99,23 @@ impl Driver {
         self.guard.person(Some(host));
     }
 
+    /// The person moved or sized `host`'s own window (its move-size loop ended): nothing they caused is a loop, so its
+    /// budgets and the guard's counts for it start again, and the next pass puts it back where it belongs once.
+    pub fn person_moved(&mut self, host: &str) {
+        self.tries.remove(host);
+        self.guard.person(Some(host));
+    }
+
+    /// The OS's fact that the person's move-size loop on `host`'s own window began (`on`) or ended: while it runs the
+    /// host is left where they take it (`Situation::person_moving`); its end is the person's move (`person_moved`).
+    pub fn move_size(&mut self, host: &str, on: bool) {
+        if on {
+            self.moving.insert(host.to_string());
+        } else if self.moving.remove(host) {
+            self.person_moved(host);
+        }
+    }
+
     /// Its budgets start again (a show of the engine's own, the guard's counts left as they are).
     pub fn reset_tries(&mut self, host: &str) {
         self.tries.remove(host);
@@ -106,6 +125,7 @@ impl Driver {
     /// of its own for a window out of its place), its tries filled in; None: nothing to do.
     pub fn decide(&mut self, now: f64, host: &str, mut s: Situation, d: Desired, put_back: bool) -> Option<Correction> {
         s.tries = self.counted(now, host);
+        s.person_moving = self.moving.contains(host);
         reconciler::step(&s, d).into_iter().find(|c| c.steady() || (put_back && *c == Correction::PutBack))
     }
 
@@ -143,6 +163,7 @@ impl Driver {
     /// `host` is gone (closed, its app quit): nothing kept of it.
     pub fn forget(&mut self, host: &str) {
         self.tries.remove(host);
+        self.moving.remove(host);
         self.guard.cleared(host);
     }
 
@@ -227,6 +248,7 @@ mod tests {
             let Some(h) = self.hosts.iter_mut().find(|h| h.0 == host) else { return Applied::Failed("gone".into()) };
             match c {
                 Correction::PutBack => h.1.place = WindowPlace::Margin,
+                Correction::FrameWindow => h.1.at_page = Some(true),
                 // (Its rect set; its app answers it by laying it out again: stale again at the next read.)
                 Correction::SizeTile => h.1.tile_stale = answers,
                 _ => {}
@@ -335,6 +357,54 @@ mod tests {
         assert_eq!(d.tried(100.0, "app:x", "bring forward activate"), 0, "others: within the budget's window");
         d.reset_tries("app:x");
         assert_eq!(d.tried(100.0, "app:x", &key), 0);
+    }
+
+    /// A window-mode host (Windows' every host) at its page area.
+    fn window(name: &str) -> (String, Situation, Route) {
+        let (n, mut s, _) = Sim::member(name, WindowPlace::Margin);
+        s.member = false;
+        s.mode = crate::host::reconciler::Mode::Window;
+        s.margin_current = true;
+        s.at_page = Some(true);
+        (n, s, Route::Window)
+    }
+
+    fn moved_off(sim: &mut Sim) {
+        sim.hosts[0].1.at_page = Some(false);
+    }
+
+    #[test]
+    fn an_app_moving_its_own_window_is_put_back_until_the_budget() {
+        let mut sim = Sim { hosts: vec![window("app:calc")], ..Sim::default() };
+        let mut d = Driver::new();
+        for i in 0..3 {
+            moved_off(&mut sim);
+            d.reconcile(i as f64 * 6.0, &mut sim);
+        }
+        let framed = sim.applied.iter().filter(|(_, c)| *c == Correction::FrameWindow).count();
+        assert_eq!(framed, 2, "two framings a show, then left: no fight");
+    }
+
+    #[test]
+    fn a_person_moving_a_window_is_put_back_each_time_once_let_go_never_during() {
+        let mut sim = Sim { hosts: vec![window("app:calc")], ..Sim::default() };
+        let mut d = Driver::new();
+        for i in 0..3 {
+            let t = i as f64 * 0.5; // (quick: within the guard's 5 s, and past the framing budget)
+            d.move_size("app:calc", true);
+            moved_off(&mut sim);
+            assert_eq!(d.reconcile(t, &mut sim), None, "never while the person moves it ({i})");
+            d.move_size("app:calc", false);
+            assert_eq!(
+                d.reconcile(t + 0.1, &mut sim),
+                Some(("app:calc".into(), Correction::FrameWindow, Applied::Done)),
+                "put back once let go ({i})"
+            );
+        }
+        assert!(sim.moved.is_empty(), "never taken for a loop");
+        // A move-size ended for another host: nothing of this one's.
+        d.move_size("app:other", false);
+        assert_eq!(d.tried(2.0, "app:calc", &Correction::FrameWindow.key()), 1);
     }
 
     #[test]
