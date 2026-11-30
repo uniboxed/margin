@@ -258,4 +258,52 @@ impl Core {
             c.edit(Field::SafariTabs, |s| s.safari_tabs.retain(|i, _| !items.contains(i)));
         });
     }
+
+    /// The shell's poll over Safari's pane windows (`#pane1`…`#pane3`): one in no Margin window's layout is timed from
+    /// the first poll that finds it so; unused for `pane_idle` (15 minutes), it's given back (`close_pane_window`: its
+    /// copy closes it, its tabs with it; an item of it shown again opens its page in the window it's shown in). One in
+    /// a layout again starts over; one gone is forgotten. Margin's own windows are never counted.
+    pub(crate) fn sweep_pane_windows(&self) {
+        let now = self.ports.now();
+        let idle = self.options.borrow().pane_idle;
+        let (panes, used) = self.read(|s| {
+            let used: std::collections::BTreeSet<String> = s
+                .layouts
+                .values()
+                .flat_map(|l| l.items())
+                .filter_map(|i| s.open.get(i).map(|o| o.host.clone()))
+                .collect();
+            let panes: Vec<(String, Role)> =
+                s.safari_windows.keys().filter(|(_, r)| matches!(r, Role::Pane(_))).cloned().collect();
+            (panes, used)
+        });
+        let mut closing = Vec::new();
+        {
+            let mut since = self.pane_idle_since.borrow_mut();
+            for k in &panes {
+                if used.contains(&HostTarget::Safari(k.0.clone(), k.1).id()) {
+                    since.remove(k);
+                    continue;
+                }
+                let Some(&t) = since.get(k) else {
+                    since.insert(k.clone(), now);
+                    continue;
+                };
+                if now - t < idle {
+                    continue;
+                }
+                since.remove(k);
+                closing.push(k.clone());
+            }
+            since.retain(|k, _| panes.contains(k));
+        }
+        for (profile, role) in closing {
+            self.note(format!(
+                "Safari window of {profile}'s {} unused for {} minutes: closed",
+                role_name(role),
+                (idle / 60.0) as i64
+            ));
+            self.close_pane_window(&profile, role);
+        }
+    }
 }

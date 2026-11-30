@@ -29,21 +29,9 @@ struct QuitSummary: Equatable {
     var apps = 0
     var kept = 0
 
+    // The prompt's words (the core's, core/session/quit.rs).
     var note: String {
-        func count(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? "1 \(one)" : "\(n) \(many)" }
-        var out: String
-        switch (tabs > 0, apps > 0) {
-        case (true, true):
-            out = "Margin will close \(count(tabs, "open tab", "open tabs")) and quit \(count(apps, "app", "apps")) it opened. Your tabs stay in their spaces, but unsaved work may be lost."
-        case (true, false):
-            out = "Margin will close \(count(tabs, "open tab", "open tabs")). \(tabs == 1 ? "It stays in its space" : "They stay in their spaces"), but unsaved work may be lost."
-        case (false, true):
-            out = "Margin will quit \(count(apps, "app", "apps")) it opened. Unsaved work may be lost."
-        case (false, false):
-            out = "Nothing Margin opened is running."
-        }
-        if kept > 0 { out += " \(count(kept, "app you opened yourself stays", "apps you opened yourself stay")) open." }
-        return out
+        SessionRules.call(["rule": "quitNote", "tabs": tabs, "apps": apps, "kept": kept])["note"] as? String ?? ""
     }
 }
 

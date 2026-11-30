@@ -292,3 +292,48 @@ fn a_first_run_with_no_space_makes_personal_and_the_first_page_drawn_opens_its_e
     assert_eq!(s2.core().spaces().len(), 1);
     let _ = lib;
 }
+
+#[test]
+fn a_pane_window_unused_for_fifteen_minutes_is_given_back_not_before() {
+    let (s, world, _lib) = session();
+    world.profiles.borrow_mut().push("p".into());
+    set(
+        &s,
+        json!({ "open": { "put": [["b", "safari:p#pane1", "p"]] }, "safariWindows": { "put": [["p", "pane1", 92], ["p", "main", 90]] } }),
+    );
+    set(&s, json!({ "layouts": { "put": [[1, "a", null, [["b", "pane", [0, 0, 10, 10]]], "a", null]] } }));
+    let pane = ("p".to_string(), crate::hosted_browser::Role::Pane(1));
+    let sweep = |at: f64| {
+        world.now.set(at);
+        let out = s.input(&json!({ "type": "sweepPaneWindows" }));
+        pump(&s, &world, out, &mut usual)
+    };
+    // In a layout: never timed.
+    sweep(10.0);
+    sweep(10_000.0);
+    assert!(s.core().pane_idle_since.borrow().is_empty());
+    assert!(s.core().read(|x| x.safari_windows.contains_key(&pane)));
+    // Out of it: timed from the first poll that finds it so; 15 minutes on, given back (not a second before).
+    s.core().set_layout_of(1, None);
+    sweep(20_000.0);
+    sweep(20_899.0);
+    assert!(s.core().read(|x| x.safari_windows.contains_key(&pane)), "not yet");
+    // In a layout again in between: starts over.
+    set(&s, json!({ "layouts": { "put": [[1, "a", null, [["b", "pane", [0, 0, 10, 10]]], "a", null]] } }));
+    sweep(20_899.5);
+    s.core().set_layout_of(1, None);
+    sweep(20_900.0);
+    sweep(21_799.0);
+    assert!(s.core().read(|x| x.safari_windows.contains_key(&pane)), "started over");
+    let n = s.done().len();
+    sweep(21_800.0);
+    assert!(s.core().read(|x| !x.safari_windows.contains_key(&pane) && !x.open.contains_key("b")), "given back");
+    assert!(
+        s.done()[n..].iter().any(|l| l.contains("Safari window of p's pane1 unused for 15 minutes: closed")),
+        "{:?}",
+        &s.done()[n..]
+    );
+    // The main window is never a pane's: kept; the one gone is forgotten.
+    assert!(s.core().read(|x| x.safari_windows.contains_key(&("p".into(), crate::hosted_browser::Role::Main))));
+    assert!(s.core().pane_idle_since.borrow().is_empty());
+}

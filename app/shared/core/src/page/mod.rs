@@ -26,6 +26,7 @@ pub mod area;
 pub mod fill;
 pub mod front;
 pub mod hello;
+pub mod hidden;
 pub mod holes;
 pub mod press;
 pub mod push;

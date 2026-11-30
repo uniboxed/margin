@@ -1749,11 +1749,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     // Its window's visibility changed (or its page was drawn): back in at once if it's visible, out a while later if not.
+    // (The rule: the core's, core/page/hidden.rs; the timer and the web view's move: this window's.)
     func visibilityChanged(_ why: String) {
         pageOutTimer?.invalidate()
         pageOutTimer = nil
-        if visible() { return pageIn(why) }
-        guard let after = options.pageOutAfter, !isClosed, !pageOut else { return }
+        let step = SessionRules.call(["rule": "pageHidden", "visible": visible(), "out": pageOut, "closed": isClosed, "after": options.pageOutAfter ?? NSNull()])
+        if step["step"] as? String == "in" { return pageIn(why) }
+        guard step["step"] as? String == "later", let after = (step["after"] as? NSNumber)?.doubleValue else { return }
         pageOutTimer = Timer.scheduledTimer(withTimeInterval: after, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.takePageOut(after: after) }
         }
@@ -1761,7 +1763,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     private func takePageOut(after: TimeInterval) {
         pageOutTimer = nil
-        guard !isClosed, !pageOut, isReady, !visible(), !hasKeys, !pageWantsKeyboard, !pageResizing else { return }
+        let due = SessionRules.call(["rule": "pageHidden", "due": true, "closed": isClosed, "out": pageOut, "ready": isReady, "visible": visible(),
+                                     "hasKeys": hasKeys, "wantsKeyboard": pageWantsKeyboard, "resizing": pageResizing])
+        guard due["takeOut"] as? Bool == true else { return }
         webView.removeFromSuperview()
         pageOut = true
         pageOuts += 1
@@ -2096,7 +2100,9 @@ final class MarginWindows {
 
     // 30 s hidden: a quick look at another Space and back keeps it in. `defaults write com.unibox.margin
     // MarginPageOutWhenHidden -bool NO`: never.
-    nonisolated static var pageOutAfter: TimeInterval? { UserDefaults.standard.object(forKey: "MarginPageOutWhenHidden") as? Bool ?? true ? 30 : nil }
+    nonisolated static var pageOutAfter: TimeInterval? {
+        UserDefaults.standard.object(forKey: "MarginPageOutWhenHidden") as? Bool ?? true ? (SessionRules.constants["pageOutAfter"] as? NSNumber)?.doubleValue ?? 30 : nil
+    }
 
     let pages: OverlayPages
     let source: MarginWindowSource

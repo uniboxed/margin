@@ -36,7 +36,31 @@ fn rule(req: &Object) -> Value {
             "startupLabel": start::STARTUP_LABEL,
             "startupSlow": start::STARTUP_SLOW,
             "startupNoLink": start::STARTUP_NO_LINK,
+            "pageOutAfter": margin_core::page::hidden::PAGE_OUT_AFTER,
         }),
+        // (A Margin window's page while its window is hidden: core/page/hidden.rs.)
+        "pageHidden" => {
+            let b = |k: &str| req.get(k).and_then(Value::as_bool) == Some(true);
+            use margin_core::page::hidden::{HiddenStep, OutFacts, may_take_out, visibility_changed};
+            if b("due") {
+                let f = OutFacts {
+                    closed: b("closed"),
+                    out: b("out"),
+                    ready: b("ready"),
+                    visible: b("visible"),
+                    has_keys: b("hasKeys"),
+                    wants_keyboard: b("wantsKeyboard"),
+                    resizing: b("resizing"),
+                };
+                json!({ "takeOut": may_take_out(f) })
+            } else {
+                match visibility_changed(b("visible"), b("out"), b("closed"), json::num(req.get("after"))) {
+                    HiddenStep::PageIn => json!({ "step": "in" }),
+                    HiddenStep::OutLater(a) => json!({ "step": "later", "after": a }),
+                    HiddenStep::Nothing => json!({ "step": "nothing" }),
+                }
+            }
+        }
         "resolve" => {
             let linked = strings(req.get("linked"));
             json!({ "profile": choice::resolve(json::string(req.get("profile")), &linked) })
@@ -205,6 +229,11 @@ fn rule(req: &Object) -> Value {
         }
         "cleanThemeSettings" => {
             json!({ "themes": window_source::clean_theme_settings(req.get("raw").unwrap_or(&Value::Null)) })
+        }
+        "quitNote" => {
+            let n = |k: &str| json::num(req.get(k)).filter(|n| *n >= 0.0).map_or(0, |n| n as usize);
+            let summary = margin_core::session::quit::QuitSummary { tabs: n("tabs"), apps: n("apps"), kept: n("kept") };
+            json!({ "note": summary.note() })
         }
         other => json!({ "error": format!("no such rule: {other}") }),
     }
@@ -513,6 +542,19 @@ mod tests {
         );
         assert_eq!(call(json!({"rule":"pushEmpty","type":"media"}))["push"], json!({"type":"media","sources":[]}));
         assert!(call(json!({"rule":"nope"}))["error"].is_string());
+        assert_eq!(call(json!({"rule":"constants"}))["pageOutAfter"], json!(30.0));
+        assert_eq!(
+            call(json!({"rule":"pageHidden","visible":false,"out":false,"closed":false,"after":30})),
+            json!({"step":"later","after":30.0})
+        );
+        assert_eq!(call(json!({"rule":"pageHidden","visible":true}))["step"], json!("in"));
+        assert_eq!(call(json!({"rule":"pageHidden","visible":false,"after":null}))["step"], json!("nothing"));
+        assert_eq!(call(json!({"rule":"pageHidden","due":true,"ready":true}))["takeOut"], json!(true));
+        assert_eq!(call(json!({"rule":"pageHidden","due":true,"ready":true,"hasKeys":true}))["takeOut"], json!(false));
+        assert_eq!(
+            call(json!({"rule":"quitNote","tabs":0,"apps":1,"kept":1}))["note"],
+            json!("Margin will quit 1 app it opened. Unsaved work may be lost. 1 app you opened yourself stays open.")
+        );
         assert!(call(json!([1]))["error"].is_string());
     }
 
