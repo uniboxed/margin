@@ -2,7 +2,7 @@
 // dist/app (beside the overlay's page). The choices' meaning is margin-core's (session/quit.rs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyChoice, choiceMessage, QUESTION } from '../app/shared/ui/quit-prompt.ts';
+import { keyChoice, choiceMessage, sizeMessage, QUESTION } from '../app/shared/ui/quit-prompt.ts';
 import { APP_FILES } from '../scripts/build.ts';
 
 test('Enter quits, Escape cancels, nothing else does anything', () => {
@@ -20,4 +20,9 @@ test('a choice told to the app by its word, the page never saying "left" (the wi
 test('the question as the Mac asks it, and the page built with the app', () => {
   assert.equal(QUESTION, 'Are you sure you want to quit Margin?');
   assert.ok(APP_FILES.includes('quit-prompt.html') && APP_FILES.includes('quit-prompt.js'));
+});
+
+test('its height told to the app, in whole CSS pixels up, so its window fits the card', () => {
+  assert.deepEqual(sizeMessage(171.2), { op: 'size', height: 172 });
+  assert.deepEqual(sizeMessage(206), { op: 'size', height: 206 });
 });

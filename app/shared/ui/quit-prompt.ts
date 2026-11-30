@@ -21,6 +21,11 @@ export function choiceMessage(choice: Choice): { op: 'quitChoice', choice: Choic
   return { op: 'quitChoice', choice };
 }
 
+/// Its card's height for the app (CSS pixels, whole, up): its window then fits the card, whatever the note's lines.
+export function sizeMessage(height: number): { op: 'size', height: number } {
+  return { op: 'size', height: Math.ceil(height) };
+}
+
 function button(label: string, badge: string | null, className: string, onPick: () => void): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
@@ -64,6 +69,7 @@ function draw(post: Post, note: string) {
   );
   card.append(title, text, row);
   document.body.replaceChildren(card);
+  void post(sizeMessage(card.getBoundingClientRect().height)).catch(() => {});
   document.addEventListener('keydown', (e) => {
     const choice = keyChoice(e.key);
     if (!choice) return;

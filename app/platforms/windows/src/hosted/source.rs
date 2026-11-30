@@ -23,6 +23,8 @@ pub struct Source {
     ui_themes: Map<String, Value>,
     /// The theme's ground last known (kept beside the settings, as CSS the core's `fill::color` reads back exactly).
     ground: Option<Rgba>,
+    /// Margin's quit asks first (the Mac's `MarginAskBeforeQuit`): on until Always quit is chosen.
+    ask_before_quit: bool,
     themes: ThemeStore,
     builtin: BuiltinThemes,
 }
@@ -35,12 +37,14 @@ impl Source {
         let ui = read.get("settings").and_then(Value::as_object).map(ws::clean_settings).unwrap_or_default();
         let ui_themes = read.get("themes").map(ws::clean_theme_settings).unwrap_or_default();
         let ground = read.get("ground").and_then(Value::as_str).and_then(fill::color);
+        let ask_before_quit = read.get("askBeforeQuit").and_then(Value::as_bool).unwrap_or(true);
         Source {
             sets: DataStore::new(data),
             kept,
             ui,
             ui_themes,
             ground,
+            ask_before_quit,
             themes: ThemeStore::new(themes),
             builtin: BuiltinThemes::new(builtin),
         }
@@ -154,9 +158,19 @@ impl Source {
         self.keep(say);
     }
 
-    /// The file written whole: the changed settings, and the ground.
+    pub fn asks_before_quit(&self) -> bool {
+        self.ask_before_quit
+    }
+
+    /// Always quit chosen: Margin's quit key quits at once from now on, kept.
+    pub fn stop_asking(&mut self, say: &dyn Fn(&str)) {
+        self.ask_before_quit = false;
+        self.keep(say);
+    }
+
+    /// The file written whole: the changed settings, the ground, and asking before quit.
     fn keep(&self, say: &dyn Fn(&str)) {
-        let mut o = json!({ "settings": self.ui, "themes": self.ui_themes });
+        let mut o = json!({ "settings": self.ui, "themes": self.ui_themes, "askBeforeQuit": self.ask_before_quit });
         // (As `color(srgb r g b / a)`, each component as Rust writes an f64: read back by `fill::color` exactly.)
         if let Some(c) = self.ground {
             o["ground"] = Value::String(format!("color(srgb {} {} {} / {})", c.r, c.g, c.b, c.a));
@@ -235,6 +249,16 @@ mod tests {
         let again = source(dir.path());
         assert_eq!(again.kept_ground(), Some(c), "read back by the core's own colour reader");
         assert_eq!(again.ui, obj(json!({ "theme": "pixel" })), "the settings kept beside it");
+    }
+
+    #[test]
+    fn asking_before_quit_on_until_always_quit_then_kept_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = source(dir.path());
+        assert!(s.asks_before_quit(), "on by default");
+        s.stop_asking(&|_| {});
+        assert!(!s.asks_before_quit());
+        assert!(!source(dir.path()).asks_before_quit(), "kept across launches");
     }
 
     #[test]

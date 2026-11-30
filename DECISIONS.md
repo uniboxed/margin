@@ -12657,3 +12657,32 @@ The third wave (wave 1's section has why). Each rule below now has one copy, in 
 - **Seen on the PC** (keys sent from PowerShell; the remote-control tool's own window took the focus and made the page
   hidden): Margin in front, its keys held, Ctrl+T opened the palette (drawn 24 ms after the key), "char" typed into it,
   Enter reached the session; Character Map in front, the keys let go, Ctrl+T there opened nothing in Margin.
+
+## Margin's quit prompt on Windows: Alt+F4 asks first (`feat/hosted-quit-prompt`, step 6d-1, 2026-11-30)
+
+Tirth's call: Alt+F4 while Margin or an app it hosts is in front asks Margin's quit first, as ⌘Q does on the Mac
+(Quit, Cancel, Always quit); never the hosted app's window alone, never Margin's tab.
+
+- **The rules are margin-core's** (session/quit.rs, added here, the Mac's ShellQuit to switch to them): `asks(by_key,
+  setting)` (only the person's quit key asks, and only with asking on), `QuitChoice { Quit, Always, Cancel, Left }`
+  (`parse`: the page's word) and `after(choice)`: Quit quits; Always quits and stops asking; Cancel gives the keys back
+  where they were; Left (the prompt lost the keys or the front) gives nothing back. Its words: `QuitSummary::note`
+  (wave 3); its counts are the engine's (none yet: step 6b-2).
+- **The prompt is a page of its own** (app/shared/ui/quit-prompt.html and .ts, OS-neutral, built into dist/app): the
+  question, the note as text, Always quit, Cancel (Escape), Quit (Enter, focused); its look the Mac's (a card, light or
+  dark as the system says, a red Quit). It tells the app its card's height, so its window fits the card.
+- **Its window** (Windows): an overlay window (overlay.rs: a popup, not in Alt+Tab), placed just above Margin's
+  window, so above whatever it hosts, centred a little above its middle, taking the keys. Losing the front is `Left`.
+  A choice is carried out on the next message, so the prompt's page is never let go inside its own callback. A web
+  view's page is its own now (`navigate_to`): the only navigation and the only source of messages it allows.
+- **Alt+F4 reaches the prompt two ways.** The quit guard's hot key (`quit_keys(Os::Windows)`, held behind
+  `guards_quit`), and, while Margin's page or the prompt's has the keyboard, WebView2's `AcceleratorKeyPressed`
+  (`catch_alt_f4`, `--hosted`'s only: an overlay's Alt+F4 is untouched). On the PC another program already holds Alt+F4
+  as a hot key (`RegisterHotKey`: "already registered"), so the web view's catch is what works there; the hot key is
+  for a hosted app in front (step 6b), where that other program will still hold it. The window's own close button
+  still quits without asking: only the person's quit key asks.
+- **Asking** (`askBeforeQuit`, on by default) is kept in window-settings.json; Always quit turns it off, and then Alt+F4
+  quits at once.
+- **Seen on the PC** (keys sent from PowerShell, only once Margin's or the prompt's window is in front): the prompt
+  drawn with the core's note; Escape: Cancel, Margin stays; Alt+F4 again: Quit; Always quit: quits, `askBeforeQuit`
+  false kept, and the next Alt+F4 quits at once; another app brought in front: Left, the prompt gone, Margin stays.

@@ -3,6 +3,7 @@
 //! (`RegisterHotKey`, hotkeys.rs), reads what's in front, tells the session each key as `runKey`, and carries out its
 //! answer. OS-neutral; the Win32 side is win32.rs's.
 
+use margin_core::session::quit::QuitChoice;
 use margin_core::shortcuts::{AppCommand, Combo, Front, HotKeyRegistrar, Run};
 use serde_json::{Value, json};
 
@@ -73,6 +74,25 @@ impl<K: Keys> HotKeyRegistrar for Registrar<'_, K> {
     }
 }
 
+/// What the quit key does now: the prompt up, its Quit chosen (the key again); asking off, Margin quits at once
+/// (margin-core `asks`); else the prompt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuitKey {
+    Choose(QuitChoice),
+    QuitNow,
+    Prompt,
+}
+
+pub fn quit_key(prompt_up: bool, asking: bool) -> QuitKey {
+    if prompt_up {
+        QuitKey::Choose(QuitChoice::Quit)
+    } else if margin_core::session::quit::asks(true, asking) {
+        QuitKey::Prompt
+    } else {
+        QuitKey::QuitNow
+    }
+}
+
 /// A command's name for the log.
 pub fn said(command: AppCommand) -> &'static str {
     command.name()
@@ -103,6 +123,13 @@ mod tests {
         fn unregister(&self, id: u32) {
             self.held.borrow_mut().remove(&id);
         }
+    }
+
+    #[test]
+    fn the_quit_key_chooses_quit_quits_or_asks() {
+        assert_eq!(quit_key(true, true), QuitKey::Choose(QuitChoice::Quit), "Alt+F4 again with the prompt up");
+        assert_eq!(quit_key(false, true), QuitKey::Prompt);
+        assert_eq!(quit_key(false, false), QuitKey::QuitNow, "Always quit chosen once");
     }
 
     #[test]
