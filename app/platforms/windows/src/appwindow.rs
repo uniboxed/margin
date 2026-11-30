@@ -247,7 +247,14 @@ impl AppWindow {
 
     /// The holes (client pixels) cut from its region, each one's corners (`radius`) kept; none: no region at all.
     pub fn set_holes(&self, holes: &[PxRect], radius: i32) -> bool {
-        if holes.is_empty() {
+        let pieces: Vec<(PxRect, [i32; 4])> = holes.iter().map(|h| (*h, [radius; 4])).collect();
+        self.set_hole_pieces(&pieces)
+    }
+
+    /// The holes as margin-core's page gives them (its `holes()` with each one's corners, client pixels): cut from its
+    /// region, each one's rounded corners kept as Margin's; none: no region at all.
+    pub fn set_hole_pieces(&self, pieces: &[(PxRect, [i32; 4])]) -> bool {
+        if pieces.is_empty() {
             // SAFETY: our window; no region (the whole window).
             return unsafe { SetWindowRgn(self.hwnd, None, true) } != 0;
         }
@@ -259,8 +266,7 @@ impl AppWindow {
         let parts = crate::hole::window_region(
             PxRect::new(at.left, at.top, at.right, at.bottom),
             PxRect::new(cx, cy, cx + w, cy + h),
-            holes,
-            radius,
+            pieces,
         );
         // SAFETY (the block): a region made from rectangles, owned by the system once SetWindowRgn takes it; the
         // pieces combined into it are deleted here.

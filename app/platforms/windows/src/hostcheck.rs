@@ -110,6 +110,8 @@ mod win {
     use crate::screens::PxRect;
 
     const LOOK: u32 = message_id(20);
+    /// A hosted window's caption buttons read on a worker thread: handed to the UI thread.
+    const CAPTION_READ: u32 = message_id(21);
     const DEADLINE: usize = 0x4843; // "HC"
     const HOST: &str = "app:check";
     /// A person's input this soon before a raise: theirs (a click in the hole), never a loop.
@@ -130,6 +132,9 @@ mod win {
         waiting_pids: RefCell<std::collections::HashSet<u32>>,
         looking: Cell<bool>,
         records: RefCell<Vec<crate::marker::Record>>,
+        /// The hosted window's caption buttons, held to its frame: read once when it's hosted and when the scale changes.
+        buttons: Cell<Option<crate::hosting::caption::Anchored>>,
+        caption_tx: crate::queue::UiSender<(i64, Option<crate::hosting::caption::Anchored>)>,
     }
 
     fn rect(p: &PxRect) -> Rect {
@@ -203,13 +208,63 @@ mod win {
             self.started.elapsed().as_secs_f64()
         }
 
+        /// Its caption buttons read on a worker thread (a capped message per point: an app starting up answers slowly,
+        /// 370 ms in all for Paint's), never on the UI thread or a switch: when hosted and when the scale changes.
+        fn read_caption(&self, window: i64) {
+            let tx = self.caption_tx.clone();
+            std::thread::spawn(move || {
+                let t0 = Instant::now();
+                let read = crate::hosting::caption::read(window);
+                log::note(format!("host check: caption buttons {read:?} read in {} µs", t0.elapsed().as_micros()));
+                tx.send((window, read));
+            });
+        }
+
+        /// The hole as margin-core's page cuts it (`page::holes::cut_buttons`, until margin.exe's own page drives it in
+        /// step 6): the hosted window's frame cut to the page area, less its caption buttons where they are now, each
+        /// piece with its corners; the page area while nothing is hosted. Into the window's region.
+        fn cut_holes(&self) {
+            let (w, h) = self.app.client_size();
+            let scale = self.app.scale();
+            let page = page_area(w, h, scale);
+            let radius = (10.0 * scale).round();
+            let (ox, oy) = self.app.client_origin();
+            let screen =
+                Rect::new((page.left + ox) as f64, (page.top + oy) as f64, page.width() as f64, page.height() as f64);
+            let window =
+                self.hosting.borrow().hosts.iter().find(|x| x.id == HOST && x.rect.is_some()).map(|x| x.window);
+            let frame = window.and_then(crate::hosting::caption::frame);
+            let hole = frame
+                .map(|f| Rect::new(f.left as f64, f.top as f64, f.width() as f64, f.height() as f64))
+                .and_then(|f| {
+                    <margin_core::passthrough::Cg as margin_core::passthrough::Edges>::intersection(&f, &screen)
+                })
+                .filter(|r| r.width >= 1.0 && r.height >= 1.0)
+                .unwrap_or(screen);
+            let buttons = frame.zip(self.buttons.get()).map(|(f, b)| {
+                let r = b.at(f);
+                Rect::new(r.left as f64, r.top as f64, r.width() as f64, r.height() as f64)
+            });
+            let mut pieces = Vec::new();
+            margin_core::page::holes::cut_buttons(&hole, buttons.as_ref(), &screen, &[radius; 4], &mut pieces);
+            let client: Vec<(PxRect, [i32; 4])> = pieces
+                .iter()
+                .map(|g| {
+                    let (x, y) = (g.rect.x.round() as i32 - ox, g.rect.y.round() as i32 - oy);
+                    let r = PxRect::new(x, y, x + g.rect.width.round() as i32, y + g.rect.height.round() as i32);
+                    (r, g.radii.map(|v| v.round() as i32))
+                })
+                .collect();
+            self.app.set_hole_pieces(&client);
+        }
+
         /// The page area from Margin's window as it is now: the hole cut, the host's rect set.
         fn layout(&self) {
             let (w, h) = self.app.client_size();
             let scale = self.app.scale();
             let page = page_area(w, h, scale);
             self.app.set_chrome(chrome(w, scale));
-            self.app.set_holes(&[page], (10.0 * scale).round() as i32);
+            self.cut_holes();
             let (ox, oy) = self.app.client_origin();
             let screen = PxRect::new(page.left + ox, page.top + oy, page.right + ox, page.bottom + oy);
             let mut hosting = self.hosting.borrow_mut();
@@ -285,6 +340,7 @@ mod win {
             let stay =
                 margin_core::page::press::keys_stay(true, shown.is_some(), margin_core::page::PageState::Shown, false);
             self.app.set_keys_stay(shown.filter(|_| stay));
+            self.cut_holes();
             self.keep_marker();
             if !done.is_empty() {
                 log::note(format!("host check: {} in {} µs", done.join("; "), t0.elapsed().as_micros()));
@@ -332,6 +388,9 @@ mod win {
             let exe = crate::process::image_path(pid).unwrap_or_default();
             let mut host = WinHost::new(HOST, hwnd as i64, pid, exe.clone(), WinRoute::Window);
             host.made_by_margin = made;
+            // Its caption buttons, read off the UI thread (`read_caption`); the hole cut when they come.
+            self.buttons.set(None);
+            self.read_caption(hwnd as i64);
             let hosted = self.hosting.borrow_mut().host(host);
             match hosted {
                 Ok(()) => {
@@ -393,6 +452,7 @@ mod win {
         app.set_paint((32, 33, 40));
         let margin = app.hwnd().0 as isize as i64;
         let area = rect(&app.work_area());
+        let (caption_tx, caption_rx) = crate::queue::ui_channel(msg.waker(CAPTION_READ));
         let check = Rc::new(Check {
             hosting: RefCell::new(Hosting::new(Win32::new(), margin, area)),
             driver: RefCell::new(Driver::new()),
@@ -403,10 +463,24 @@ mod win {
             waiting_pids: RefCell::new(Default::default()),
             looking: Cell::new(false),
             records: RefCell::new(Vec::new()),
+            buttons: Cell::new(None),
+            caption_tx,
             msg: msg.clone(),
             app,
         });
         let weak = Rc::downgrade(&check);
+        let read_by = Rc::downgrade(&check);
+        msg.on(CAPTION_READ, move |_, _| {
+            let Some(c) = read_by.upgrade() else { return };
+            let hosted = c.hosting.borrow().hosts.iter().find(|x| x.id == HOST).map(|x| x.window);
+            for (window, read) in caption_rx.drain() {
+                // (Only the window hosted now: a read of one given back since is dropped.)
+                if Some(window) == hosted {
+                    c.buttons.set(read);
+                    c.cut_holes();
+                }
+            }
+        });
         msg.on(LOOK, move |_, _| {
             if let Some(c) = weak.upgrade() {
                 c.look();
@@ -424,7 +498,16 @@ mod win {
                     }
                     c.soon();
                 }
-                AppEvent::Moved | AppEvent::Scale { .. } => {
+                AppEvent::Scale { .. } => {
+                    // (The host follows Margin's window to its monitor: its caption read again at the new scale.)
+                    let host = c.hosting.borrow().hosts.iter().find(|x| x.id == HOST).map(|x| x.window);
+                    if let Some(w) = host {
+                        c.read_caption(w);
+                    }
+                    c.layout();
+                    c.soon();
+                }
+                AppEvent::Moved => {
                     c.layout();
                     c.soon();
                 }
