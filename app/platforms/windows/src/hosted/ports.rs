@@ -12,9 +12,10 @@ use std::time::Instant;
 
 use margin_core::geometry::Rect;
 use margin_core::host::layout::{Placement, Size};
+use margin_core::library::Library;
 use margin_core::page::Pace;
-use margin_core::session::{PaneLayout, Ports, restart::SafariRun};
-use serde_json::{Value, json};
+use margin_core::session::{LibraryEdit, LibraryView, PaneLayout, Ports, restart::SafariRun};
+use serde_json::{Map, Value, json};
 
 use super::window::{MarginWindow, Surface};
 
@@ -67,6 +68,24 @@ impl<S: Surface> Desk<S> {
         if let Some(w) = self.window(id) {
             f(&w);
         }
+    }
+}
+
+/// The library as the session reads and edits it (margin-core's library object, shared with the runner).
+pub struct LibRef(pub Rc<Library>);
+
+impl LibraryView for LibRef {
+    fn item(&self, collection: &str, id: &str) -> Option<Value> {
+        self.0.item(collection, id)
+    }
+    fn collection(&self, collection: &str) -> Map<String, Value> {
+        self.0.live(collection)
+    }
+}
+
+impl LibraryEdit for LibRef {
+    fn perform(&self, action: &str, payload: &Map<String, Value>) -> margin_core::session::Performed {
+        LibraryEdit::perform(&*self.0, action, payload)
     }
 }
 

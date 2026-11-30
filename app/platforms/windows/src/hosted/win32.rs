@@ -15,14 +15,14 @@ use margin_core::geometry::Rect;
 use margin_core::library::actions::Env;
 use margin_core::library::{Library, LibraryHost};
 use margin_core::page::fill::Rgba;
-use margin_core::session::{LibraryEdit, LibraryView, Out, STARTUP_LABEL, Session};
+use margin_core::session::{Out, STARTUP_LABEL, Session};
 use serde_json::{Map, Value, json};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::PostQuitMessage;
 
 use super::answers;
-use super::ports::{Desk, WinPorts};
+use super::ports::{Desk, LibRef, WinPorts};
 use super::source::{KEPT, Source};
 use super::window::{Facts, Heard, MarginWindow, Surface};
 use crate::appwindow::{AppEvent, AppWindow, Shown};
@@ -131,24 +131,6 @@ fn system_ground() -> Option<(u8, u8, u8)> {
     use windows::UI::ViewManagement::{UIColorType, UISettings};
     let c = UISettings::new().and_then(|s| s.GetColorValue(UIColorType::Background)).ok()?;
     Some((c.R, c.G, c.B))
-}
-
-/// The library as the session reads and edits it.
-struct LibRef(Rc<Library>);
-
-impl LibraryView for LibRef {
-    fn item(&self, collection: &str, id: &str) -> Option<Value> {
-        self.0.item(collection, id)
-    }
-    fn collection(&self, collection: &str) -> Map<String, Value> {
-        self.0.live(collection)
-    }
-}
-
-impl LibraryEdit for LibRef {
-    fn perform(&self, action: &str, payload: &Map<String, Value>) -> margin_core::session::Performed {
-        LibraryEdit::perform(&*self.0, action, payload)
-    }
 }
 
 /// What the library asks around an edit: the time, fresh ids, and its observers (the windows draw again).
@@ -362,6 +344,7 @@ impl Runner {
                 match w.said(&op, &bytes) {
                     Heard::Ready => {
                         log::note(format!("hosted: Margin's window {}: its page drawn", w.id));
+                        let _ = self.input(super::page_drawn(w.id));
                         self.draw();
                     }
                     Heard::Ask { name, arg } => {
@@ -509,8 +492,10 @@ pub fn run() -> i32 {
         }
     });
 
-    // The session told of the window before its page loads (the start's, the item it showed last: none yet).
-    let _ = runner.input(json!({ "type": "windowOpened", "window": WINDOW }));
+    // The library open (the first run's space), then the window, before its page loads.
+    for input in super::launch_inputs(WINDOW) {
+        let _ = runner.input(input);
+    }
 
     // Its page: the overlay's files beside margin.exe, in one web view environment.
     let exe = std::env::current_exe().unwrap_or_default();

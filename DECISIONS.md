@@ -12567,3 +12567,18 @@ has no surface of its own to paint under DirectComposition).
 - **Seen on the PC:** a first launch said the system's colour (255, 255, 255 in light mode), then the core's ground
   rgb(201, 196, 239) once the page laid out; the next launch started from that, and with the page hidden the web view
   showed it, opaque, at every corner and the middle.
+
+## Margin's first launch on Windows makes its first space (`feat/hosted-first-run`, step 6a, 2026-11-30)
+
+`--hosted` tells the session what the Mac's ShellHostedGlue tells it (margin-core session/first_run.rs, wave 1): the
+library open (`{ type: "firstRun" }`) before its window (`windowOpened`), and each window's page drawn (`{ type:
+"pageDrawn", window }`, on its page's first `ready`). With no space the core makes "Personal" and, once a window's page
+is drawn, opens its editor there, the first time only; with spaces, nothing. The order is `hosted::launch_inputs` and
+`hosted::page_drawn`, tested with margin-core's real session and library over a temporary folder (hosted/tests.rs).
+This ends the blank first launch (6a-1: the page draws only a state with a space).
+
+- **Seen on the PC** from an empty data folder: the core's line "the library is empty (nothing imported): a first space
+  made", the page drawn in the space's colour, and in the page the space editor's name field ("Personal") and emoji
+  field. Arcadia's sidebar, which holds the editor, stayed hidden in the windowed window: its reveal by the pointer at
+  the window's edge (the page's `pointerWant`) is carried out with the engine's pointer handling, step 6b; the editor
+  wasn't seen on screen.
