@@ -404,3 +404,12 @@ at the next launch.
   Ctrl+T's palette, typing into it, Enter to the session. **Not yet:** a held tab key's repeats at the keyboard's rate; a
   key another app holds said once; Margin's window on another virtual desktop letting its keys go; a hosted app in
   front holding them (step 6b-2); Alt+F4's guard and Margin's quit prompt (wave 3's words).
+- **Which program holds Alt+F4 on this PC** (RegisterHotKey: "already registered"): not named. Windows has no API that
+  says a hot key's owner, and naming it for sure means quitting programs or hooking into them. The candidates in the
+  session: Deskflow (`deskflow-core`, user-set hot keys: the first suspect), Lenovo's `FnHotkeyUtility` and
+  `FnHotkeyCapsLKNumLK`, `sw2_tray`, `SmartSenseController`, `AutoModeDetect`, and the Claude desktop app. **The check
+  (Tirth's, one at a time):** quit one, start `margin.exe --hosted`, and look in hosted.log: when "Alt+vk0x73 didn't
+  register … already registered" is gone, that one held it.
+- **The runs' reads** (feat/hosted-engine-ports): **seen** Calculator (packaged, UWP) and Character Map. **Not yet:** an
+  app with several windows (`main`, `focused`), a minimized one, a desktop app whose shortcut names its executable
+  (Chrome's), a second process started by a reopen.

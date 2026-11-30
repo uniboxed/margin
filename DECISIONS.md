@@ -12657,3 +12657,29 @@ The third wave (wave 1's section has why). Each rule below now has one copy, in 
 - **Seen on the PC** (keys sent from PowerShell; the remote-control tool's own window took the focus and made the page
   hidden): Margin in front, its keys held, Ctrl+T opened the palette (drawn 24 ms after the key), "char" typed into it,
   Enter reached the session; Character Map in front, the keys let go, Ctrl+T there opened nothing in Margin.
+
+## What the hosting engine's runs read on Windows (`feat/hosted-engine-ports`, step 6b-2's ports, 2026-11-30)
+
+The hosting engine's flow is moving into margin-core as runs a shell drives (docs/HOST-ENGINE-CORE.md, MacPro's
+refactor/core-host-engine); Windows supplies only what each run reads. These are those reads, built ahead of the runs
+(hosting/apps.rs; MacPro's answers, 2026-11-30):
+
+- **An app's instances** (`LaunchFacts.live`): a packaged app's processes by its package family (the id before `!`,
+  `GetPackageFamilyName`), a desktop app's by its executable (its id when that's a path, a known folder's GUID resolved;
+  else its shortcut's target); oldest first, as the Mac's NSWorkspace gives them, since the first live one is reused.
+- **Its windows**: the window server's (`candidates`: its top-level windows, visible or minimized, hosted ones left out,
+  as `ServerWindow`, through browsers.rs's own reading) and what the Mac's accessibility gives (`listed`: unowned, with
+  a caption or the app window style, visible or minimized; `main` the frontmost; `focused` the window in front if it's
+  one of them). A UWP app's window is ApplicationFrameHost's: its frame is taken as the app's, by its `CoreWindow`'s
+  process. Windows has no app-wide hide (`hidden` always false), and a reopen is the app launched by its id again.
+- **The keys held**: Ctrl, Alt, Shift and the Windows key, by margin-core's names (control, option, shift, command).
+- **Exits**: each process waited on by the thread pool (`RegisterWaitForSingleObject`), its exit recorded and the UI
+  woken, never more (`ExitWatch`), not a window's Destroyed event.
+- **Seen on the PC** (an ignored test run by hand: `cargo test -p margin-windows real_apps -- --ignored`): Calculator
+  started by its id, its two processes found by family and its frame listed as its own; Character Map's process and
+  window; both closed by the test.
+
+## The quit prompt isn't themed (2026-11-30)
+
+Margin's quit prompt (app/shared/ui/quit-prompt.html) draws in its own look, light or dark as the system says, as the
+Mac's native panel does. It may take the theme's tokens later.

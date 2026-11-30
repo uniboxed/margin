@@ -75,28 +75,28 @@ pub struct BrowserWindow {
 }
 
 /// What a window is, read once per enumeration.
-struct Facts {
-    hwnd: HWND,
-    pid: u32,
-    visible: bool,
-    minimized: bool,
-    cloaked: bool,
-    ex_style: u32,
-    owned: bool,
+pub(crate) struct Facts {
+    pub(crate) hwnd: HWND,
+    pub(crate) pid: u32,
+    pub(crate) visible: bool,
+    pub(crate) minimized: bool,
+    pub(crate) cloaked: bool,
+    pub(crate) ex_style: u32,
+    pub(crate) owned: bool,
 }
 
 fn hwnd_value(h: HWND) -> isize {
     h.0 as isize
 }
 
-fn class_name(h: HWND) -> String {
+pub(crate) fn class_name(h: HWND) -> String {
     let mut buf = [0u16; 64];
     // SAFETY: `buf` is a live buffer of the length passed.
     let n = unsafe { GetClassNameW(h, &mut buf) };
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
-fn facts(h: HWND) -> Facts {
+pub(crate) fn facts(h: HWND) -> Facts {
     let mut pid = 0u32;
     let mut cloaked = 0u32;
     // SAFETY: plain reads of a window that may have gone since the enumeration: every call then fails or
@@ -161,7 +161,7 @@ unsafe extern "system" fn collect(h: HWND, data: LPARAM) -> BOOL {
 }
 
 /// Every top-level window, front to back.
-fn top_level() -> Vec<HWND> {
+pub(crate) fn top_level() -> Vec<HWND> {
     let mut out: Vec<HWND> = Vec::with_capacity(256);
     // SAFETY: the callback runs only during this call, with a pointer to `out`, which outlives it.
     let _ = unsafe { EnumWindows(Some(collect), LPARAM(&mut out as *mut Vec<HWND> as isize)) };
@@ -272,7 +272,7 @@ impl WinWindowSource {
         Some((hwnd_value(h), pid))
     }
 
-    fn server_window(screens: &ScreenMap, f: &Facts, order: usize) -> Option<ServerWindow> {
+    pub(crate) fn server_window(screens: &ScreenMap, f: &Facts, order: usize) -> Option<ServerWindow> {
         let px = frame_px(f.hwnd)?;
         let mut w = ServerWindow::new(hwnd_value(f.hwnd) as i64, f.pid, screens.to_dip(&px));
         w.layer = i32::from(f.ex_style & WS_EX_TOPMOST.0 != 0);
