@@ -96,6 +96,13 @@ func appsTests() {
 
     // ---- the overlays' JSON ----
     let json = AppCatalog.json(listed, icons: ["com.example.editor": "data:image/png;base64,AAAA"])
+    // (The core builds the page's JSON now: the same bytes JSONSerialization wrote with sorted keys and unescaped
+    // slashes, pinned here on names with quotes, a slash, an accent and a control character.)
+    let odd = [InstalledApp(bundleId: "com.example.odd", name: "Odd \"Q\" / é\tx\u{1}", path: "/x", stamp: 0)] + listed
+    let icons = ["com.example.odd": "data:image/png;base64,A/B+C=", "com.example.editor": "data:image/png;base64,AAAA"]
+    let mine: [[String: Any]] = odd.map { ["bundleId": $0.bundleId, "name": $0.name, "icon": icons[$0.bundleId].map { $0 as Any } ?? NSNull()] }
+    let theirs = (try? JSONSerialization.data(withJSONObject: mine, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) }
+    check("apps: the core's JSON the bytes JSONSerialization wrote", AppCatalog.json(odd, icons: icons) == theirs, "\(AppCatalog.json(odd, icons: icons)) vs \(theirs ?? "")")
     let parsed = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [[String: Any]]
     check("apps: the JSON: [{ bundleId, name, icon }], icon null when none", parsed?.count == 5 && parsed?[1]["bundleId"] as? String == "com.example.editor"
           && parsed?[1]["icon"] as? String == "data:image/png;base64,AAAA" && parsed?[0]["icon"] is NSNull && Set(parsed?[0].keys.map { $0 } ?? []) == ["bundleId", "name", "icon"]
