@@ -117,20 +117,21 @@ import AppKit
 import MarginCore
 
 final class HostEngine {
+    // (The OS-neutral waits' defaults: the core's, host/waits.rs; a test sets its own.)
     struct Options {
-        var launchWait = 10.0 // the app's process after it's asked to start
+        var launchWait = HostCore.wait("launchWait", 10.0) // the app's process after it's asked to start
         // While a hosted Safari window is visible and Safari's in front: its own toolbar window's place read this often
         // (Safari's chrome: a sheet brings it down, `chromeTicked`); nil: never (the stand-in's tests: the poll's alone).
         var chromeTick: Double? = PrivateCalls.inTests ? nil : 0.1
         // An app started only once the keys it would read as it starts are let go (margin-core host/keys.rs), looked at
         // this often while they're held, at most this long (a key the system holds down by mistake never blocks an app).
-        var keysEvery = 0.05
-        var keysWait = 30.0
+        var keysEvery = HostCore.wait("keysEvery", 0.05)
+        var keysWait = HostCore.wait("keysWait", 30.0)
         // An app given its Dock icon in place so its window can go full screen (docked.rs): a regular app by then, its
         // window's AXFullScreen settable by `dockReadWait` after that (each checked every `every`).
         var dockWait = 1.0
         var dockReadWait = 1.0
-        var windowWait = 12.0 // its first window (Safari restoring windows can take a while)
+        var windowWait = HostCore.wait("windowWait", 12.0) // its first window (Safari restoring windows can take a while)
         var fullScreenWait = 6.0
         var fullScreenAskAgain = 4.0 // a Safari copy's full screen asked once more if no Space came by then (as the kit did)
         // An app's full-screen ask with nothing to show for it this long after (no new full-screen Space of its app, its
@@ -156,12 +157,12 @@ final class HostEngine {
         // After a full-screen ask, macOS's own change can still finish once the engine is done: for `lateWatch` after
         // the ask, and after a show, the poll undoes a switch to a Space that wasn't listed before the ask, and acts
         // on a shown window that isn't on screen at its first read.
-        var lateWatch = 3.0
+        var lateWatch = HostCore.wait("lateWatch", 3.0)
         var memberWait = 0.6 // a window moved by the bridge (into Margin's Space, or parked): there by then
         var memberEvery = 0.005 // ...read this often (a switch is a move each way: well under 100 ms in all)
         // The visible hosts' order looked at after they're fronted, until the focused one is in front, for this long
         // (then the ones out of place raised once more: `frontVisible`).
-        var orderWait = 0.15
+        var orderWait = HostCore.wait("orderWait", 0.15)
         // A full-screen window's room above it for its own toolbar window (Safari's, resting just above its window:
         // 52 pt, measured on the real screen), counted in two visible hosts' overlap (`overlapping`). A stacked split's
         // band above a Safari pane is as tall (`SAFARI_TOOLBAR`): its toolbar meets the pane above, never overlaps it.
@@ -174,19 +175,19 @@ final class HostEngine {
         var toolbarEvery = 0.01
         var destroyWait = 1.5
         var placeWait = 1.5 // its own Space's reservation taking effect
-        var windowPlaceWait = 0.6 // a window-mode host's frame set by Accessibility: at most this long for the window server's bounds
-        var placeSettle = 0.1 // ...or as soon as its bounds changed and then held this long (the size it took: its own limits)
+        var windowPlaceWait = HostCore.wait("windowPlaceWait", 0.6) // a window-mode host's frame set by Accessibility: at most this long for the window server's bounds
+        var placeSettle = HostCore.wait("placeSettle", 0.1) // ...or as soon as its bounds changed and then held this long (the size it took: its own limits)
         var parkWait = 0.6 // two tries of 300 ms, as the parker
         var exitWait = 7.0 // out of full screen (an app animates it)
         // A failed open's close waits this long for the app's exit (an iPad app with a window open quits after its own
         // 5 s watchdog: seen out 6 ms after a 5 s wait). A row's close and Margin's quit never wait for an app's exit
         // (`close`, `quitAll`): a row's app still running this long after it was asked didn't quit (said, Margin's again).
-        var quitWait = 6.0
+        var quitWait = HostCore.wait("quitWait", 6.0)
         // Margin's quit waits this long at most for the operation under way (the longest seen: a placing by the slow path,
         // 5.3 s), then gives everything back without it (2026-11-26: the quit never started, Margin was force quit).
-        var quitHeldWait = 8.0
-        var closeWait = 0.6 // a window closed by its close button before its app's quit: gone by then (seen: 70-290 ms)
-        var closePressWait = 0.3 // ...its press retried this long when the window was just brought to the current Space (listed late)
+        var quitHeldWait = HostCore.wait("quitHeldWait", 8.0)
+        var closeWait = HostCore.wait("closeWait", 0.6) // a window closed by its close button before its app's quit: gone by then (seen: 70-290 ms)
+        var closePressWait = HostCore.wait("closePressWait", 0.3) // ...its press retried this long when the window was just brought to the current Space (listed late)
         var frameAskWait = 0.3 // a frame given back: asked again this long while Accessibility doesn't take it (listed late)
         var exitUnansweredWait = 0.5 // out of full screen: asked again this long while Accessibility neither takes nor reads it
         // A shown window found outside Margin's Space with Margin's window still in it is brought back at most this many
@@ -208,23 +209,23 @@ final class HostEngine {
         // The reconciler (HostReconciler.swift; its corrections' budgets are the core's, host/driver.rs): a reopen (a
         // Dock-icon click) waits `reopenWait` for a window; a rung of `bringForward` waits `forwardWait` for the window
         // on screen; an app Margin started with no window at all `reopenAfter` into its open is reopened once.
-        var reopenWait = 2.0
-        var forwardWait = 0.5
-        var reopenAfter = 1.5
-        var every = 0.02
-        var tolerance: CGFloat = 1
+        var reopenWait = HostCore.wait("reopenWait", 2.0)
+        var forwardWait = HostCore.wait("forwardWait", 0.5)
+        var reopenAfter = HostCore.wait("reopenAfter", 1.5)
+        var every = HostCore.wait("every", 0.02)
+        var tolerance: CGFloat = CGFloat(HostCore.wait("tolerance", 1))
         var safariBundle = safariIdentifier
         // (`-NSDisableAutomaticTermination YES`: an app Margin parks has no window in any user Space, which is when AppKit
         // and UIKit may end it on their own; Maps, 2026-11-17, `isAttemptingTermination` twice while parked. The argument
         // domain only: nothing of the app's own settings is written.)
         var appArguments = ["-NSMenuEnableMenuBarAgent", "NO", "-NSDisableAutomaticTermination", "YES"]
         var safariArguments = ["-NSMenuEnableMenuBarAgent", "NO", "-AutoShowToolbarInFullScreen", "YES", "-NSDisableAutomaticTermination", "YES"]
-        var personWindowWait = 2.0 // an app the person opened: its window (it has one already, or none)
+        var personWindowWait = HostCore.wait("personWindowWait", 2.0) // an app the person opened: its window (it has one already, or none)
         var lookWait = 2.0 // a window brought into Margin's Space to be read: Accessibility lists it (by its number)
         var lookEvery = 0.05
         var desktopLookWait = 1.0 // still unlisted: read once more with its Desktop made current (under the freeze)
-        var serverAfter = 3.0 // an app Margin started whose window Accessibility doesn't list by then: the window server's
-        var unhideWait = 0.5 // a hidden app unhidden: no longer hidden by then
+        var serverAfter = HostCore.wait("serverAfter", 3.0) // an app Margin started whose window Accessibility doesn't list by then: the window server's
+        var unhideWait = HostCore.wait("unhideWait", 0.5) // a hidden app unhidden: no longer hidden by then
         // A Safari Margin started (started hidden) unhidden before a window is made ready out of sight in it: its window
         // server's list settled (unchanged this long, at most `unhideSettleWait`) before the list the new window is told
         // apart from is read, so windows it orders in as it's unhidden are never taken for the new one.
@@ -241,7 +242,7 @@ final class HostEngine {
         // A window-mode window that couldn't be fitted covering at least this share of Margin's sidebar is never shown
         // over it. (What's let in front of Margin's window is the core's, host/front.rs: none reaching over the sidebar
         // more than 8 pt each way.)
-        var sidebarCover: CGFloat = 0.25
+        var sidebarCover: CGFloat = CGFloat(HostCore.wait("sidebarCover", 0.25))
         // Live resize (docs/HOSTING-CORE.md "Live resize: tiles in Margin's Space"): a hosted window's tile moved into
         // Margin's Space lands within `tileMoveWait`; a tile's rect set, its window is there within `tileWait` (the kit:
         // 10-26 ms, shown or parked); Margin's Space's tile limit read back within `tileLimitWait`. During a drag of the

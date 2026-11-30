@@ -16,6 +16,7 @@
 //! - `close`: a host's close: what's given back, whether its app is quit, what the marker keeps of an unfinished one.
 //! - `exits`: an app's exit and its pid used again (the same launch), the apps a row's close asked to quit.
 //! - `driver`: the reconcile loop against an OS's adapter (`HostAdapter`): what every OS shares of the steady state.
+//! - `waits`: how long the engine waits for each thing it asks of the OS (caps, never sleeps).
 //! - `api`: the whole of it behind one JSON call, for shells that aren't Rust.
 
 pub mod api;
@@ -36,3 +37,4 @@ pub mod model;
 pub mod reconciler;
 pub mod routes;
 pub mod schedule;
+pub mod waits;

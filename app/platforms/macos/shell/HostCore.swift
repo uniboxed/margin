@@ -68,6 +68,9 @@ nonisolated final class HostCore: @unchecked Sendable {
     }
 
     func constant(_ key: String) -> Double? { (constants[key] as? NSNumber)?.doubleValue }
+    // One of the engine's waits (the core's, host/waits.rs), by the name the Options field has.
+    func wait(_ key: String) -> Double? { ((constants["waits"] as? [String: Any])?[key] as? NSNumber)?.doubleValue }
+    static func wait(_ key: String, _ fallback: Double) -> Double { shared.wait(key) ?? fallback }
     func budget(_ family: String) -> Int? { ((constants["budgets"] as? [String: Any])?[family] as? NSNumber)?.intValue }
 
     // ---- the hosts' model (host/model.rs): each host's fields by its handle, typed (read dozens of times an operation

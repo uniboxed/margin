@@ -579,6 +579,7 @@ impl HostCore {
                     "stripMaxHeight": kinds::STRIP_MAX_HEIGHT,
                     "guardLimit": super::guard::LIMIT,
                     "guardWithin": super::guard::WITHIN,
+                    "waits": super::waits::Waits::default().json(),
                 })
             }
         }
