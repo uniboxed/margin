@@ -28,6 +28,8 @@ struct SimWin {
     resizable: bool,
     min: Option<Size>,
     above_margin: bool,
+    /// Another app's window between Margin's and it in the z-order.
+    between: bool,
     taskbar: bool,
     desktop: bool,
 }
@@ -57,6 +59,7 @@ impl Sim {
                 resizable: true,
                 min: None,
                 above_margin: true,
+                between: false,
                 taskbar: true,
                 desktop: true,
             },
@@ -83,6 +86,7 @@ impl WinOs for Sim {
             outer: BORDERS.outset(&w.bounds),
             resizable: w.resizable,
             above_margin: w.above_margin && w.visible,
+            under_margin: !w.above_margin && !w.between && w.visible,
             on_current_desktop: w.desktop,
         }
     }
@@ -99,6 +103,7 @@ impl WinOs for Sim {
         }
         w.visible = true;
         w.above_margin = false;
+        w.between = false;
         // SetWindowPos sizes any window, a sizing border or not (seen on Windows 11: Character Map, no WS_THICKFRAME,
         // took the page area's size); only an app's own minimum holds it larger.
         let asked = BORDERS.inset(&outer);
@@ -112,7 +117,13 @@ impl WinOs for Sim {
     }
     fn restack(&mut self, window: Hwnd, _margin: Hwnd) -> bool {
         self.count("restack");
-        self.windows.get_mut(&window).map(|w| w.above_margin = false).is_some()
+        self.windows
+            .get_mut(&window)
+            .map(|w| {
+                w.above_margin = false;
+                w.between = false;
+            })
+            .is_some()
     }
     fn taskbar(&mut self, window: Hwnd, shown: bool) -> bool {
         self.count(if shown { "taskbar on" } else { "taskbar off" });
@@ -238,6 +249,22 @@ fn a_click_in_the_hole_is_put_back_under_every_time_an_apps_own_raising_is_a_loo
     }
     assert_eq!(h.os.calls.get("restack"), Some(&8), "six clicks and two of the app's own, the third stopped");
     assert!(matches!(&h.events[..], [Event::Stopped { host, .. }] if host == "app:notepad"), "{:?}", h.events);
+}
+
+#[test]
+fn a_host_another_window_came_between_is_put_back_directly_under_margins() {
+    // Seen on Windows 11: Notepad's taskbar button raised it over Margin's window and the host, then Margin's own button
+    // raised only Margin's: Notepad stayed between them, the host hidden under it.
+    let mut h = hosting(Sim::with(10, 42, PAGE));
+    h.host(host("app:charmap", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:charmap", Some(PAGE));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    h.os.win(10).between = true;
+    h.at(10.0);
+    assert_eq!(h.keep_order(true), 1, "under Margin's window again, directly");
+    assert!(!h.os.windows[&10].between);
+    assert_eq!(h.keep_order(false), 0, "directly under it: nothing done");
 }
 
 #[test]

@@ -56,6 +56,8 @@ pub struct WindowFacts {
     pub resizable: bool,
     /// It's in front of Margin's window in the z-order (a click in the hole raised it).
     pub above_margin: bool,
+    /// Margin's window is the first shown window above it (none of another app between: they'd hide it).
+    pub under_margin: bool,
     /// On the virtual desktop shown now (IsWindowOnCurrentVirtualDesktop; true when it can't be read).
     pub on_current_desktop: bool,
 }
@@ -446,9 +448,10 @@ impl<O: WinOs> Hosting<O> {
         }
     }
 
-    /// Every shown host put back directly under Margin's window if something raised it over. `person`: the person's
-    /// input just came before (a click in the hole): never counted as a loop. Else the app raised its own window: the
-    /// loop guard's (three times within 5 s stops that host's restacks, said once).
+    /// Every shown host put back directly under Margin's window if something raised it over, or if another window came
+    /// between (Margin's window raised alone: its taskbar button, Alt+Tab, after another app's window had come over
+    /// both). `person`: the person's input just came before (a click in the hole): never counted as a loop. Else the
+    /// app raised its own window: the loop guard's (three times within 5 s stops that host's restacks, said once).
     pub fn keep_order(&mut self, person: bool) -> usize {
         let margin = self.margin;
         let mut done = 0;
@@ -457,7 +460,8 @@ impl<O: WinOs> Hosting<O> {
                 let h = &self.hosts[i];
                 (h.id.clone(), h.window, h.pid, h.rect.is_some() && h.placed && !self.minimized)
             };
-            if !shown || !self.os.facts(window, pid, margin).above_margin {
+            let f = self.os.facts(window, pid, margin);
+            if !shown || !f.exists || (!f.above_margin && f.under_margin) {
                 continue;
             }
             if person {

@@ -8,7 +8,7 @@ use std::cell::OnceCell;
 
 use margin_core::geometry::Rect;
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Shell::{ITaskbarList, IVirtualDesktopManager, TaskbarList, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -83,6 +83,35 @@ impl Win32 {
         }
         false
     }
+
+    /// Whether the first window above `w` that's shown (visible, not cloaked: windows of another virtual desktop are
+    /// visible but cloaked) is `margin`.
+    fn under(w: HWND, margin: HWND) -> bool {
+        let mut at = w;
+        for _ in 0..ORDER_WALK {
+            // SAFETY: plain z-order and state reads; an end of the list answers an error.
+            unsafe {
+                match GetWindow(at, GW_HWNDPREV) {
+                    Ok(prev) if prev == margin => return true,
+                    Ok(prev) => {
+                        let mut cloaked = 0u32;
+                        let _ = DwmGetWindowAttribute(
+                            prev,
+                            DWMWA_CLOAKED,
+                            &mut cloaked as *mut u32 as *mut core::ffi::c_void,
+                            size_of::<u32>() as u32,
+                        );
+                        if IsWindowVisible(prev).as_bool() && cloaked == 0 {
+                            return false;
+                        }
+                        at = prev;
+                    }
+                    Err(_) => return false,
+                }
+            }
+        }
+        false
+    }
 }
 
 impl WinOs for Win32 {
@@ -129,6 +158,7 @@ impl WinOs for Win32 {
                 outer: if read { rect(&outer) } else { Rect::ZERO },
                 resizable: style & WS_THICKFRAME.0 != 0,
                 above_margin: margin != 0 && Self::above(w, hwnd(margin)),
+                under_margin: margin != 0 && Self::under(w, hwnd(margin)),
                 on_current_desktop,
             }
         }
