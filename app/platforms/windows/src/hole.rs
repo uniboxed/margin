@@ -209,9 +209,31 @@ pub fn page_layout(body: &serde_json::Value, scale: f64) -> Option<PageLayout> {
     Some(PageLayout { page, radius: px(num(g.get("radius")).unwrap_or(0.0).clamp(0.0, 64.0)), panes })
 }
 
+/// Where Margin's window first opens: `width` × `height` points at its monitor's `scale`, no larger than the monitor's
+/// work area, centred in it (physical pixels).
+pub fn first_place(width: f64, height: f64, scale: f64, work: PxRect) -> PxRect {
+    let s = |pt: f64| (pt * scale).round() as i32;
+    let (w, h) = (s(width).min(work.width()), s(height).min(work.height()));
+    let (left, top) = (work.left + (work.width() - w) / 2, work.top + (work.height() - h) / 2);
+    PxRect::new(left, top, left + w, top + h)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn margins_window_opens_its_size_in_points_on_its_monitor_centred_in_the_work_area() {
+        let work = PxRect::new(0, 0, 3840, 2088);
+        assert_eq!(first_place(1000.0, 600.0, 3.0, work), PxRect::new(420, 144, 3420, 1944), "300 %: three times");
+        assert_eq!(first_place(1400.0, 900.0, 3.0, work), work, "larger than the work area: the work area");
+        assert_eq!(
+            first_place(1400.0, 900.0, 1.5, PxRect::new(-1920, 0, 0, 1040)),
+            PxRect::new(-1920, 0, 0, 1040),
+            "a monitor left of the primary"
+        );
+        assert_eq!(first_place(1000.0, 600.0, 1.25, PxRect::new(0, 0, 1920, 1032)), PxRect::new(335, 141, 1585, 891));
+    }
 
     #[test]
     fn the_pages_layout_in_client_pixels() {

@@ -56,6 +56,27 @@ pub fn chrome(width: i32, scale: f64) -> crate::hole::Chrome {
     crate::hole::Chrome { controls: Some(controls), drags: vec![PxRect::new(0, 0, controls.left, s(48.0))] }
 }
 
+/// What a window's event means while the check waits for the window of a program it started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Waited {
+    /// The program's window, ready: host it.
+    Adopt,
+    /// The program's, not ready yet: hear its process's events (its window being shown).
+    Watch,
+    Ignore,
+}
+
+/// `program` and `exe`: the started program's executable file name and the event's window's process's (lowercase);
+/// `hostable`: the window can be hosted as it is now.
+pub fn waited(program: &str, exe: Option<&str>, hostable: bool) -> Waited {
+    match (exe == Some(program), hostable) {
+        (true, true) => Waited::Adopt,
+        // (A window can come to the front before it's shown: only its process's events say when it is.)
+        (true, false) => Waited::Watch,
+        (false, _) => Waited::Ignore,
+    }
+}
+
 #[cfg(windows)]
 pub use win::run;
 
@@ -77,7 +98,7 @@ mod win {
         GetWindowThreadProcessId, IsWindowVisible, PostQuitMessage, WS_EX_TOOLWINDOW,
     };
 
-    use super::{Target, chrome, page_area};
+    use super::{Target, Waited, chrome, page_area, waited};
     use crate::appwindow::{AppEvent, AppWindow, Shown};
     use crate::browsers::{WindowEventKind, WindowEvents};
     use crate::hosting::win32::Win32;
@@ -104,6 +125,9 @@ mod win {
         root: std::path::PathBuf,
         /// Waiting for a started program's window: its executable's file name.
         waiting: RefCell<Option<String>>,
+        /// Meanwhile, the processes heard for their windows being shown: the one started, and any of the program's
+        /// whose window came to the front before it showed.
+        waiting_pids: RefCell<std::collections::HashSet<u32>>,
         looking: Cell<bool>,
         records: RefCell<Vec<crate::marker::Record>>,
     }
@@ -281,6 +305,24 @@ mod win {
             }
         }
 
+        /// While waiting: the processes to hear the program's window being shown from.
+        fn wait_on(&self, pid: u32) {
+            if pid != 0
+                && self.waiting_pids.borrow_mut().insert(pid)
+                && let Some(ev) = self.events.borrow_mut().as_mut()
+            {
+                ev.watch(&self.waiting_pids.borrow());
+            }
+        }
+
+        /// The started program's window found: the wait over, hosted.
+        fn adopt_waited(self: &Rc<Self>, hwnd: isize) {
+            *self.waiting.borrow_mut() = None;
+            self.waiting_pids.borrow_mut().clear();
+            self.msg.kill_timer(DEADLINE);
+            self.adopt(hwnd, true);
+        }
+
         fn adopt(self: &Rc<Self>, hwnd: isize, made: bool) {
             let pid = pid_of(hwnd);
             let exe = crate::process::image_path(pid).unwrap_or_default();
@@ -337,7 +379,7 @@ mod win {
                 return 1;
             }
         };
-        let app = match AppWindow::create("Margin (host check)", false, 1400, 900) {
+        let app = match AppWindow::create("Margin (host check)", false, 1100.0, 680.0) {
             Ok(a) => a,
             Err(e) => {
                 log::warn(format!("host check: Margin's window wasn't made: {e}"));
@@ -354,6 +396,7 @@ mod win {
             started: Instant::now(),
             root: paths.root.clone(),
             waiting: RefCell::new(None),
+            waiting_pids: RefCell::new(Default::default()),
             looking: Cell::new(false),
             records: RefCell::new(Vec::new()),
             msg: msg.clone(),
@@ -394,13 +437,19 @@ mod win {
             let waiting = c.waiting.borrow().clone();
             if let Some(name) = waiting
                 && matches!(e.kind, WindowEventKind::Foreground | WindowEventKind::Shown)
-                && hostable(e.hwnd)
-                && crate::process::image_path(e.pid).is_some_and(|p| crate::paths::file_name_lower(&p) == name)
             {
-                *c.waiting.borrow_mut() = None;
-                c.msg.kill_timer(DEADLINE);
-                c.adopt(e.hwnd, true);
-                return;
+                let exe = crate::process::image_path(e.pid).map(|p| crate::paths::file_name_lower(&p));
+                match waited(&name, exe.as_deref(), hostable(e.hwnd)) {
+                    Waited::Adopt => return c.adopt_waited(e.hwnd),
+                    Waited::Watch => {
+                        c.wait_on(e.pid);
+                        // (Shown between its event and the watch: no event will say so.)
+                        if hostable(e.hwnd) {
+                            return c.adopt_waited(e.hwnd);
+                        }
+                    }
+                    Waited::Ignore => {}
+                }
             }
             c.soon();
         });
@@ -414,9 +463,13 @@ mod win {
             Target::Program(program) => {
                 let name = crate::paths::file_name_lower(&program);
                 *check.waiting.borrow_mut() = Some(name.clone());
-                if let Err(e) = std::process::Command::new(&program).spawn() {
-                    log::warn(format!("host check: {program} didn't start: {e}"));
-                    return 1;
+                match std::process::Command::new(&program).spawn() {
+                    // (Its window may be shown without ever coming to the front: its process heard from the start.)
+                    Ok(child) => check.wait_on(child.id()),
+                    Err(e) => {
+                        log::warn(format!("host check: {program} didn't start: {e}"));
+                        return 1;
+                    }
                 }
                 // (Its window waited for on the window events, with one deadline: a timer only while waiting.)
                 let weak = Rc::downgrade(&check);
@@ -453,6 +506,15 @@ mod tests {
         assert_eq!(target("notepad"), Some(Target::Program("notepad".into())));
         assert_eq!(target("0"), Some(Target::Program("0".into())));
         assert_eq!(target("  "), None);
+    }
+
+    #[test]
+    fn a_started_programs_window_in_front_before_it_shows_has_its_process_watched() {
+        // Character Map on Windows 11: its window comes to the front still hidden, then is shown.
+        assert_eq!(waited("charmap.exe", Some("charmap.exe"), false), Waited::Watch);
+        assert_eq!(waited("charmap.exe", Some("charmap.exe"), true), Waited::Adopt);
+        assert_eq!(waited("charmap.exe", Some("notepad.exe"), true), Waited::Ignore, "another program's");
+        assert_eq!(waited("charmap.exe", None, true), Waited::Ignore, "a process that couldn't be read");
     }
 
     #[test]

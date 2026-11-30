@@ -397,12 +397,14 @@ fn kind_of(event: u32) -> Option<WindowEventKind> {
 
 struct Hooks {
     sink: Box<dyn FnMut(WindowEvent)>,
-    pids: HashSet<u32>,
 }
 
 thread_local! {
     // The one WindowEvents' state on the UI thread (the hooks' callbacks come on the thread that set them).
     static HOOKS: RefCell<Option<Hooks>> = const { RefCell::new(None) };
+    // The watched pids, apart from the sink: `watch` called from inside the sink (a window adopted on its event)
+    // changes them while HOOKS is borrowed for that call.
+    static WATCHED: RefCell<HashSet<u32>> = RefCell::new(HashSet::new());
 }
 
 unsafe extern "system" fn on_event(
@@ -428,15 +430,21 @@ unsafe extern "system" fn on_event(
     if kind != WindowEventKind::Destroyed && top != hwnd {
         return;
     }
+    dispatch(WindowEvent { kind, hwnd: hwnd_value(hwnd), pid });
+}
+
+/// A top-level window's event to the sink: foreground changes from every process, the rest from the watched pids.
+fn dispatch(e: WindowEvent) {
+    let WindowEvent { kind, pid, .. } = e;
+    if kind != WindowEventKind::Foreground && pid != 0 && !WATCHED.with(|w| w.borrow().contains(&pid)) {
+        return;
+    }
     HOOKS.with(|h| {
         // Busy: the sink itself is running (it pumped messages). The event is dropped; the next one, or the
         // shell's own polling, catches up.
         let Ok(mut h) = h.try_borrow_mut() else { return };
         let Some(h) = h.as_mut() else { return };
-        if kind != WindowEventKind::Foreground && !h.pids.contains(&pid) && pid != 0 {
-            return;
-        }
-        (h.sink)(WindowEvent { kind, hwnd: hwnd_value(hwnd), pid });
+        (h.sink)(e);
     });
 }
 
@@ -463,7 +471,8 @@ impl WindowEvents {
     /// Hooks foreground changes and the move/size and minimize events of every process (the latter filtered
     /// to the watched pids). Call on the UI thread; `sink` runs there.
     pub fn start(sink: impl FnMut(WindowEvent) + 'static) -> Result<Self, String> {
-        HOOKS.with(|h| *h.borrow_mut() = Some(Hooks { sink: Box::new(sink), pids: HashSet::new() }));
+        HOOKS.with(|h| *h.borrow_mut() = Some(Hooks { sink: Box::new(sink) }));
+        WATCHED.with(|w| w.borrow_mut().clear());
         let global: Vec<HWINEVENTHOOK> = [
             (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
             (EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND),
@@ -500,13 +509,7 @@ impl WindowEvents {
                     .collect();
             self.per_pid.insert(pid, hooks);
         }
-        HOOKS.with(|h| {
-            if let Ok(mut h) = h.try_borrow_mut()
-                && let Some(h) = h.as_mut()
-            {
-                h.pids = pids.clone();
-            }
-        });
+        WATCHED.with(|w| *w.borrow_mut() = pids.clone());
     }
 }
 
@@ -516,10 +519,54 @@ impl Drop for WindowEvents {
         for (_, hooks) in self.per_pid.drain() {
             hooks.into_iter().for_each(unhook);
         }
-        HOOKS.with(|h| {
+        // (`try_with`: dropped by the thread's own teardown, when a sink holds its WindowEvents, the locals may be
+        // gone already.)
+        let _ = HOOKS.try_with(|h| {
             if let Ok(mut h) = h.try_borrow_mut() {
                 *h = None;
             }
         });
+        let _ = WATCHED.try_with(|w| {
+            if let Ok(mut w) = w.try_borrow_mut() {
+                w.clear();
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::*;
+
+    #[test]
+    fn a_pid_watched_from_the_sink_has_its_next_events_heard() {
+        // The host check adopts a window from inside the sink and watches its process there: the watch must hold.
+        let events: Rc<RefCell<Option<WindowEvents>>> = Rc::new(RefCell::new(None));
+        let seen: Rc<RefCell<Vec<WindowEvent>>> = Rc::new(RefCell::new(Vec::new()));
+        let (e2, s2) = (events.clone(), seen.clone());
+        let started = WindowEvents::start(move |e| {
+            s2.borrow_mut().push(e);
+            if e.kind == WindowEventKind::Foreground
+                && let Some(ev) = e2.borrow_mut().as_mut()
+            {
+                ev.watch(&[e.pid].into());
+            }
+        })
+        .expect("hooks");
+        *events.borrow_mut() = Some(started);
+        let pid = 0x7ff0_0001;
+        dispatch(WindowEvent { kind: WindowEventKind::Foreground, hwnd: 1, pid });
+        dispatch(WindowEvent { kind: WindowEventKind::Shown, hwnd: 1, pid });
+        dispatch(WindowEvent { kind: WindowEventKind::Shown, hwnd: 2, pid: pid + 1 });
+        events.borrow_mut().take();
+        let kinds: Vec<(WindowEventKind, u32)> = seen.borrow().iter().map(|e| (e.kind, e.pid)).collect();
+        assert_eq!(
+            kinds,
+            [(WindowEventKind::Foreground, pid), (WindowEventKind::Shown, pid)],
+            "the shown event of the pid watched heard; an unwatched pid's left out"
+        );
     }
 }
