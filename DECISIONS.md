@@ -12630,3 +12630,30 @@ The third wave (wave 1's section has why). Each rule below now has one copy, in 
 - **Margin's own pages and the windows' known minimums** (core page/push.rs `known_margin_page`, `round_minimum`, `minimums_json`; rules `marginPage`, `minimums`): the Swift's own list of pages is gone; minimums are rounded up to whole points and written in key order.
 - **Tests:** core events_tests.rs (the pane sweep, its restart), requests_tests.rs (the profile move), quit.rs, page/hidden.rs, page/push.rs, and the FFI's rule tests. The Swift suite unchanged (2374 checks).
 - **Looked at and left in Swift on purpose (Mac mechanism, no rule to share):** closing Margin's window while it hosts waits for what it shows to be parked, capped by `closeWait` (an AppKit close hold); a display change acted on only when the display's frame changed (macOS says it several times); `MarginWindows.front` (the window server's order); `updateHostedKeys`'s "on the current Space" read (its three key gates were already the core's); the menu bar during the start screen (it reads the core's `start_screen`).
+
+## Margin's keys on Windows (`feat/hosted-keys`, step 6d-1, 2026-11-30)
+
+- **The rules are margin-core's** (`shortcuts`): Windows' default bindings, `AppShortcuts` holding and letting go,
+  `hosted_active` saying when, and the session's `runKey` saying what each key does and where (wave 2's app_keys.rs).
+  Windows registers them (`RegisterHotKey`, hotkeys.rs's new per-id `register_one`/`unregister_one`; the overlay shell's
+  set-based calls unchanged) through the core's `HotKeyRegistrar` (`hosted/keys.rs`'s `Registrar`), every key
+  repeatable at the keyboard's rate: the core drops the repeats of a command that doesn't repeat (`os_repeat`).
+- **What's in front** (`Front`): the foreground window's process from the foreground event (its sink records and wakes,
+  never more), Margin's own from its window's activation (the event hook skips Margin's own process), whether a Margin
+  window is open, and whether it's on the virtual desktop shown (`IsWindowOnCurrentVirtualDesktop`). No hosted window
+  is in front yet (step 6b-2's engine says which are).
+- **A key told and done:** `{ type: "runKey", name, repeat }`; the answer carried out: its text to that window's page,
+  "not now" said, a new window said ("one Margin window on Windows yet").
+- **The web view given the keyboard** when Margin's window gets it (`WM_SETFOCUS` → `MoveFocus`, WebView2's way when
+  it's hosted as a visual: `AppEvent::Focused`), when its page is drawn (a focus moved before it loaded is lost), and
+  when a field of the page wants the keys (`take_keyboard`, then the web view's focus, as the overlay shell's).
+  Without it the page's fields never hear they're focused (Chromium sends no `focusin` to an unfocused document), and
+  nothing typed reaches them.
+- **Alt+F4** (Tirth, 2026-11-30): Windows' quit guard. While Margin or an app it hosts is in front it asks Margin's
+  quit first (Quit, Cancel, Always quit), as ⌘Q does on the Mac: never the hosted app's window alone, never Margin's
+  tab. margin-core's `quit_keys(Os::Windows)` and `AppShortcuts::with_quit_keys` (the Mac's table unchanged, its
+  default). The guard is held only once the prompt is here with the core's words (wave 3's `QuitSummary`); until then
+  Alt+F4 is the window's own Close, which quits Margin.
+- **Seen on the PC** (keys sent from PowerShell; the remote-control tool's own window took the focus and made the page
+  hidden): Margin in front, its keys held, Ctrl+T opened the palette (drawn 24 ms after the key), "char" typed into it,
+  Enter reached the session; Character Map in front, the keys let go, Ctrl+T there opened nothing in Margin.

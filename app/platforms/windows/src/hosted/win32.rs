@@ -16,17 +16,27 @@ use margin_core::library::actions::Env;
 use margin_core::library::{Library, LibraryHost};
 use margin_core::page::fill::Rgba;
 use margin_core::session::{Out, STARTUP_LABEL, Session};
+use margin_core::shortcuts::{AppShortcuts, KeyRepeat, Os, default_bindings, hosted_active};
 use serde_json::{Map, Value, json};
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
+use windows::Win32::System::Com::{
+    CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
+};
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::PostQuitMessage;
+use windows::Win32::UI::WindowsAndMessaging::{
+    SPI_GETKEYBOARDDELAY, SPI_GETKEYBOARDSPEED, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+};
 
 use super::answers;
+use super::keys::{KeyDo, Keys, Registrar};
 use super::ports::{Desk, LibRef, WinPorts};
 use super::source::{KEPT, Source};
 use super::window::{Facts, Heard, MarginWindow, Surface};
 use crate::appwindow::{AppEvent, AppWindow, Shown};
+use crate::browsers::{WindowEventKind, WindowEvents};
 use crate::hole::Chrome;
+use crate::hotkeys::{HotKeyHit, HotKeys};
 use crate::log;
 use crate::msgwin::{MessageWindow, message_id};
 use crate::paths::Paths;
@@ -42,6 +52,8 @@ const WRITTEN: u32 = message_id(41);
 const DRAW: u32 = message_id(42);
 /// The apps' list read (from its worker thread).
 const APPS: u32 = message_id(43);
+/// What's in front changed (the foreground event, recorded): Margin's keys held or let go.
+const KEYS: u32 = message_id(44);
 /// The session's next deadline, and a window's loader grace.
 const DEADLINE_TIMER: usize = 1;
 const GRACE_TIMER: usize = 2;
@@ -97,8 +109,13 @@ impl Surface for WinSurface {
         });
     }
     fn keyboard(&self, on: bool) {
+        // (A field of Margin's wants the keys: its window in front, then the web view given the focus, as the overlay
+        // shell's: under DirectComposition the web view gets no keys until it's moved there.)
         if on {
             self.app.take_keyboard();
+            if let Some(w) = self.web.borrow().as_ref() {
+                w.focus();
+            }
         }
     }
     fn ground(&self, colour: Rgba) {
@@ -125,6 +142,32 @@ impl Surface for WinSurface {
 fn rgb(c: Rgba) -> (u8, u8, u8) {
     let byte = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     (byte(c.r), byte(c.g), byte(c.b))
+}
+
+/// The OS's hot keys as margin-core's registrar reaches them.
+struct WinKeys(Rc<HotKeys>);
+
+impl Keys for WinKeys {
+    fn register(&self, id: u32, combo: &margin_core::shortcuts::Combo) -> Result<(), String> {
+        let text = combo.text();
+        let c = crate::keys::parse(&text).ok_or_else(|| format!("{text}: not a combination Windows has"))?;
+        self.0.register_one(id, c)
+    }
+    fn unregister(&self, id: u32) {
+        self.0.unregister_one(id);
+    }
+}
+
+/// The keyboard's repeat as Windows' settings have it.
+fn key_repeat() -> KeyRepeat {
+    let (mut delay, mut speed) = (1u32, 31u32);
+    // SAFETY: plain reads of two settings into u32s alive for the calls.
+    unsafe {
+        let none = SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0);
+        let _ = SystemParametersInfoW(SPI_GETKEYBOARDDELAY, 0, Some(&mut delay as *mut u32 as *mut _), none);
+        let _ = SystemParametersInfoW(SPI_GETKEYBOARDSPEED, 0, Some(&mut speed as *mut u32 as *mut _), none);
+    }
+    KeyRepeat::windows(delay, speed)
 }
 
 /// The system's own window colour, light or dark as Windows says it (WinRT `UISettings`' app background): what the
@@ -167,6 +210,13 @@ struct Runner {
     tick_queued: Cell<bool>,
     /// The palette's apps as the page reads them (margin-core's `apps::catalog`), `[]` until read.
     apps: RefCell<String>,
+    /// Margin's keys (margin-core's `AppShortcuts`), the OS's hot keys under them, the process in front last heard
+    /// (the foreground event, recorded by its sink), the window events, and the virtual desktops' manager.
+    keys: RefCell<AppShortcuts>,
+    hotkeys: OnceCell<Rc<HotKeys>>,
+    front_pid: Cell<Option<u32>>,
+    events: RefCell<Option<WindowEvents>>,
+    desktops: OnceCell<Option<IVirtualDesktopManager>>,
 }
 
 impl Runner {
@@ -317,6 +367,63 @@ impl Runner {
         }
     }
 
+    /// Margin's window on the virtual desktop shown (true when it can't be read).
+    fn on_desktop(&self) -> bool {
+        let Some(w) = self.desk.window(WINDOW) else { return false };
+        // SAFETY: COM on the UI thread (an apartment since launch); a window of ours, alive.
+        let manager = self.desktops.get_or_init(|| unsafe {
+            CoCreateInstance::<_, IVirtualDesktopManager>(&VirtualDesktopManager, None, CLSCTX_ALL).ok()
+        });
+        // SAFETY: as above.
+        manager
+            .as_ref()
+            .and_then(|m| unsafe { m.IsWindowOnCurrentVirtualDesktop(w.surface.app.hwnd()) }.ok())
+            .is_none_or(|b| b.as_bool())
+    }
+
+    /// Margin's keys held or let go by what's in front now (margin-core's `hosted_active`).
+    fn keys_front(&self) {
+        let Some(hotkeys) = self.hotkeys.get() else { return };
+        let open = !self.desk.windows.borrow().is_empty();
+        // (No hosted window yet: step 6b-2's engine says which are.)
+        let front = super::keys::front(self.front_pid.get(), std::process::id(), false, open, self.on_desktop());
+        let active = hosted_active(front);
+        let os = WinKeys(hotkeys.clone());
+        let mut registrar = Registrar { keys: &os, failed: Vec::new() };
+        let was = self.keys.borrow().is_active();
+        self.keys.borrow_mut().set_active(&mut registrar, active);
+        if was != active {
+            log::note(format!(
+                "hosted: Margin's keys {}",
+                if active { "held: Margin in front" } else { "let go: another app in front" }
+            ));
+        }
+        for why in registrar.failed {
+            log::warn(format!("hosted: {why}: another app's, not Margin's"));
+        }
+    }
+
+    /// One of Margin's keys pressed (or the keyboard's repeat of one): told to the session, its answer carried out.
+    fn key_hit(self: &Rc<Self>, hit: HotKeyHit) {
+        let now = self.desk.now();
+        let run = {
+            let mut keys = self.keys.borrow_mut();
+            if hit.repeat { keys.os_repeat(hit.id) } else { keys.hit(hit.id, now) }
+        };
+        let Some(run) = run else { return };
+        let out = self.input(super::keys::run_key(run));
+        match super::keys::reply(out.reply.as_ref().unwrap_or(&Value::Null)) {
+            KeyDo::Push { window, text } => {
+                if let Some(w) = self.desk.window(window) {
+                    w.tell(&text);
+                }
+            }
+            KeyDo::Refused(why) => log::note(format!("hosted: {} not now: {why}", run.command.name())),
+            KeyDo::NewWindow => log::note(format!("hosted: {}: one Margin window on Windows yet", run.command.name())),
+            KeyDo::Nothing => {}
+        }
+    }
+
     /// One op of the window's page.
     fn op(self: &Rc<Self>, w: &Rc<MarginWindow<WinSurface>>, op: IncomingOp) {
         let IncomingOp { op, body, reply } = op;
@@ -349,6 +456,10 @@ impl Runner {
                 match w.said(&op, &bytes) {
                     Heard::Ready => {
                         log::note(format!("hosted: Margin's window {}: its page drawn", w.id));
+                        // (Its page loaded: the keyboard given again, a focus moved before it loaded being lost.)
+                        if let Some(web) = w.surface.web.borrow().as_ref() {
+                            web.focus();
+                        }
                         let _ = self.input(super::page_drawn(w.id));
                         self.draw();
                     }
@@ -428,6 +539,13 @@ pub fn run() -> i32 {
         msg: msg.clone(),
         tick_queued: Cell::new(false),
         apps: RefCell::new("[]".into()),
+        // (Windows' quit guard is Alt+F4, margin-core's `quit_keys`; held only once Margin's quit prompt is here, with
+        // the core's words (wave 3's QuitSummary): until then Alt+F4 is the window's own Close, which quits Margin.)
+        keys: RefCell::new(AppShortcuts::new(default_bindings(Os::Windows), key_repeat()).with_quit_keys(Os::Windows)),
+        hotkeys: OnceCell::new(),
+        front_pid: Cell::new(None),
+        events: RefCell::new(None),
+        desktops: OnceCell::new(),
     });
     // (Nothing to prepare or show at launch until the engine and the links: the launcher.)
     let options = json!({ "resumesLast": false, "preparesBrowser": false });
@@ -500,6 +618,35 @@ pub fn run() -> i32 {
         }
     });
 
+    // Margin's keys: the OS's hot keys on the message window, each hit to the core's keys; held or let go by what's
+    // in front, heard from the foreground event. The rule for that sink, as every WindowEvents sink: it never borrows
+    // what a look holds; it records and wakes.
+    let weak = Rc::downgrade(&runner);
+    let hotkeys = Rc::new(HotKeys::new(&msg, move |hit| {
+        if let Some(r) = weak.upgrade() {
+            r.key_hit(hit);
+        }
+    }));
+    let _ = runner.hotkeys.set(hotkeys);
+    let weak = Rc::downgrade(&runner);
+    msg.on(KEYS, move |_, _| {
+        if let Some(r) = weak.upgrade() {
+            r.keys_front();
+        }
+    });
+    let weak = Rc::downgrade(&runner);
+    let started = WindowEvents::start(move |e| {
+        let Some(r) = weak.upgrade() else { return };
+        if e.kind == WindowEventKind::Foreground {
+            r.front_pid.set(Some(e.pid));
+            (r.msg.waker(KEYS))();
+        }
+    });
+    match started {
+        Ok(ev) => *runner.events.borrow_mut() = Some(ev),
+        Err(e) => log::warn(format!("hosted: no window events ({e}): Margin's keys follow only its own window")),
+    }
+
     let weak = Rc::downgrade(&runner);
     app.set_listener(move |e| {
         let Some(r) = weak.upgrade() else { return };
@@ -513,6 +660,11 @@ pub fn run() -> i32 {
                 }
             }
             AppEvent::Activated { on } => {
+                // (Margin's own window in front: its own process' foreground event isn't heard, this is.)
+                if on {
+                    r.front_pid.set(Some(std::process::id()));
+                    (r.msg.waker(KEYS))();
+                }
                 w.surface.focused.set(on);
                 r.desk.front.set(on.then_some(WINDOW));
                 if on {
@@ -526,6 +678,12 @@ pub fn run() -> i32 {
                 w.surface.app.destroy();
                 // SAFETY: ends this thread's message loop.
                 unsafe { PostQuitMessage(0) };
+            }
+            // (The keyboard came to the window itself, an activation's or a click's: on to its web view.)
+            AppEvent::Focused => {
+                if let Some(web) = w.surface.web.borrow().as_ref() {
+                    web.focus();
+                }
             }
             AppEvent::Moved | AppEvent::MoveLoop { .. } | AppEvent::Scale { .. } => {}
         }
@@ -606,6 +764,8 @@ pub fn run() -> i32 {
     });
 
     let code = crate::app::message_loop();
+    // (Its keys let go, its events stopped.)
+    runner.events.borrow_mut().take();
     let _ = runner.input(json!({ "type": "quitting" }));
     log::note("hosted: Margin quits");
     code

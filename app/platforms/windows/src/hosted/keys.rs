@@ -1,0 +1,152 @@
+//! Margin's keys in `--hosted` (step 6d-1; the rules are margin-core's: `shortcuts::AppShortcuts` holds and lets go,
+//! `hosted_active` says when, `session` app_keys.rs says what each does and where): Windows registers them
+//! (`RegisterHotKey`, hotkeys.rs), reads what's in front, tells the session each key as `runKey`, and carries out its
+//! answer. OS-neutral; the Win32 side is win32.rs's.
+
+use margin_core::shortcuts::{AppCommand, Combo, Front, HotKeyRegistrar, Run};
+use serde_json::{Value, json};
+
+/// What the session is told of a key (app_keys.rs `runKey`).
+pub fn run_key(run: Run) -> Value {
+    json!({ "type": "runKey", "name": run.command.name(), "repeat": run.is_repeat })
+}
+
+/// What `runKey`'s answer says to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeyDo {
+    /// Not now, and why (no such key, the start screen up).
+    Refused(String),
+    /// A new Margin window.
+    NewWindow,
+    /// This text to that window's page.
+    Push { window: i64, text: String },
+    /// An answer that isn't one of those.
+    Nothing,
+}
+
+pub fn reply(v: &Value) -> KeyDo {
+    if let Some(why) = v.get("refused") {
+        return KeyDo::Refused(why.as_str().map_or_else(|| why.to_string(), str::to_owned));
+    }
+    if v.get("newWindow").and_then(Value::as_bool) == Some(true) {
+        return KeyDo::NewWindow;
+    }
+    match (v.get("window").and_then(Value::as_i64), v.get("push")) {
+        (Some(window), Some(Value::String(text))) => KeyDo::Push { window, text: text.clone() },
+        (Some(window), Some(push)) if !push.is_null() => KeyDo::Push { window, text: push.to_string() },
+        _ => KeyDo::Nothing,
+    }
+}
+
+/// What's in front, as the core's gate reads it: the front window's process (None: unread), Margin's own, whether the
+/// front window is one Margin hosts (none until the engine: step 6b-2), whether a Margin window is open, and whether
+/// Margin's window is on the virtual desktop shown.
+pub fn front(front_pid: Option<u32>, own: u32, hosted: bool, window_open: bool, on_desktop: bool) -> Front {
+    Front { pid: front_pid, own, hosted, window_open, on_current_space: on_desktop }
+}
+
+/// The OS's side of registering: one combination by its id (hotkeys.rs's `register_one`, a test's).
+pub trait Keys {
+    fn register(&self, id: u32, combo: &Combo) -> Result<(), String>;
+    fn unregister(&self, id: u32);
+}
+
+/// The core's registrar over the OS's: each key repeatable at the keyboard's rate (the core drops the repeats of a
+/// command that doesn't repeat: `os_repeat`), what failed said.
+pub struct Registrar<'a, K: Keys> {
+    pub keys: &'a K,
+    pub failed: Vec<String>,
+}
+
+impl<K: Keys> HotKeyRegistrar for Registrar<'_, K> {
+    fn register(&mut self, combo: &Combo, id: u32) -> bool {
+        match self.keys.register(id, combo) {
+            Ok(()) => true,
+            Err(why) => {
+                self.failed.push(why);
+                false
+            }
+        }
+    }
+    fn unregister(&mut self, id: u32) {
+        self.keys.unregister(id);
+    }
+}
+
+/// A command's name for the log.
+pub fn said(command: AppCommand) -> &'static str {
+    command.name()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use margin_core::shortcuts::{AppShortcuts, KeyRepeat, Os, default_bindings, hosted_active};
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    #[derive(Default)]
+    struct Fake {
+        held: RefCell<BTreeMap<u32, String>>,
+        taken: Vec<String>,
+    }
+
+    impl Keys for Fake {
+        fn register(&self, id: u32, combo: &Combo) -> Result<(), String> {
+            let text = combo.text();
+            if self.taken.contains(&text) {
+                return Err(format!("{text} is another app's"));
+            }
+            self.held.borrow_mut().insert(id, text);
+            Ok(())
+        }
+        fn unregister(&self, id: u32) {
+            self.held.borrow_mut().remove(&id);
+        }
+    }
+
+    #[test]
+    fn a_key_told_to_the_session_and_its_answer_read() {
+        let run = Run { command: AppCommand::parse("palette").unwrap(), is_repeat: false };
+        assert_eq!(run_key(run), json!({ "type": "runKey", "name": "palette", "repeat": false }));
+        assert_eq!(
+            reply(&json!({ "refused": "the start screen is up" })),
+            KeyDo::Refused("the start screen is up".into())
+        );
+        assert_eq!(reply(&json!({ "newWindow": true })), KeyDo::NewWindow);
+        let push = json!({ "type": "command", "name": "palette" });
+        assert_eq!(reply(&json!({ "window": 1, "push": push })), KeyDo::Push { window: 1, text: push.to_string() });
+        assert_eq!(
+            reply(&json!({ "window": 2, "push": "{\"a\":1}" })),
+            KeyDo::Push { window: 2, text: "{\"a\":1}".into() }
+        );
+        assert_eq!(reply(&json!({})), KeyDo::Nothing);
+    }
+
+    #[test]
+    fn held_while_margin_is_in_front_let_go_for_another_app() {
+        let fake = Fake { taken: vec!["Ctrl+Shift+KeyL".into()], ..Fake::default() };
+        let mut keys = AppShortcuts::new(default_bindings(Os::Windows), KeyRepeat::windows(1, 31));
+        let own = 100;
+        let mut set = |f: Front| {
+            let mut r = Registrar { keys: &fake, failed: Vec::new() };
+            let taken = keys.set_active(&mut r, hosted_active(f));
+            (r.failed, taken.len())
+        };
+        // (Margin in front, its window open, on the desktop shown: every key but one another app holds.)
+        let (failed, taken) = set(front(Some(own), own, false, true, true));
+        assert!(!fake.held.borrow().is_empty());
+        assert_eq!(failed.len(), taken, "each one another app holds said");
+        let palette = fake.held.borrow().values().any(|c| c == "Ctrl+KeyT");
+        assert!(palette, "the palette's Ctrl+T held: {:?}", fake.held.borrow());
+        // (Another app in front, not hosted: every key let go, that app's own again.)
+        set(front(Some(200), own, false, true, true));
+        assert!(fake.held.borrow().is_empty());
+        // (Margin's window on another desktop: the keys aren't Margin's even with a hosted app in front.)
+        set(front(Some(200), own, true, true, false));
+        assert!(fake.held.borrow().is_empty());
+        // (Unread: none.)
+        set(front(None, own, false, true, true));
+        assert!(fake.held.borrow().is_empty());
+    }
+}
