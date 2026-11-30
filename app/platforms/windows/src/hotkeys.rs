@@ -162,6 +162,37 @@ impl HotKeys {
         self.inner.borrow().active
     }
 
+    /// One combination registered by its id, repeatable at the keyboard's rate (`--hosted`'s: margin-core's
+    /// `AppShortcuts` holds and lets go each key itself, and drops the repeats of a command that doesn't repeat). Not
+    /// used with `set`/`set_active`, the overlay shell's.
+    pub fn register_one(&self, id: u32, combo: Combo) -> Result<(), String> {
+        let Some(window) = self.window.upgrade() else { return Err("no message window".into()) };
+        if id >= MAX_ID {
+            return Err("an id out of range".into());
+        }
+        let vk = virtual_key(combo.key);
+        // SAFETY: our message window, on this thread; the id is in the application range.
+        match unsafe { RegisterHotKey(Some(window.hwnd()), id as i32, HOT_KEY_MODIFIERS(combo.modifiers), vk) } {
+            Ok(()) => {
+                self.inner.borrow_mut().registered.insert(id, vk);
+                Ok(())
+            }
+            Err(e) => Err(format!("{} didn't register: {}", describe(&combo), error_text(e))),
+        }
+    }
+
+    /// One combination let go by its id.
+    pub fn unregister_one(&self, id: u32) {
+        let was = self.inner.borrow_mut().registered.remove(&id).is_some();
+        if let (true, Some(window)) = (was, self.window.upgrade()) {
+            // SAFETY: an id this module registered on our window.
+            let _ = unsafe { UnregisterHotKey(Some(window.hwnd()), id as i32) };
+        }
+        let mut s = self.inner.borrow_mut();
+        if s.held.is_some_and(|(held, _)| held == id) {
+            s.held = None;
+        }
+    }
     fn register_all(&self) -> Vec<Failure> {
         let Some(window) = self.window.upgrade() else { return Vec::new() };
         let specs = self.inner.borrow().specs.clone();

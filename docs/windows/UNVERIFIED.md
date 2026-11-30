@@ -400,3 +400,20 @@ at the next launch.
   process' (Calculator, Settings: a UWP app's window is ApplicationFrameHost's), found by evidence (step 6b-2); a desktop
   app the shell starts without giving its process; the apps' icons (none sent yet); Margin listed as itself (needs a
   Start menu shortcut with `Unibox.Margin`).
+- **Margin's keys** (feat/hosted-keys): **seen** held with Margin in front and let go with another app in front,
+  Ctrl+T's palette, typing into it, Enter to the session. **Not yet:** a held tab key's repeats at the keyboard's rate; a
+  key another app holds said once; Margin's window on another virtual desktop letting its keys go; a hosted app in
+  front holding them (step 6b-2); Alt+F4's guard and Margin's quit prompt (wave 3's words).
+- **The quit prompt** (feat/hosted-quit-prompt): **seen** Alt+F4's prompt, Cancel, Quit, Always quit and Left with
+  Margin in front. **Not yet:** with a hosted app in front (step 6b), where Alt+F4 needs the hot key and another program
+  on this PC already holds it (which one, and whether a low-level keyboard hook should stand in, is open); its look in
+  dark mode; a note of three lines.
+- **Which program holds Alt+F4 on this PC** (RegisterHotKey: "already registered"): not named. Windows has no API that
+  says a hot key's owner, and naming it for sure means quitting programs or hooking into them. The candidates in the
+  session: Deskflow (`deskflow-core`, user-set hot keys: the first suspect), Lenovo's `FnHotkeyUtility` and
+  `FnHotkeyCapsLKNumLK`, `sw2_tray`, `SmartSenseController`, `AutoModeDetect`, and the Claude desktop app. **The check
+  (Tirth's, one at a time):** quit one, start `margin.exe --hosted`, and look in hosted.log: when "Alt+vk0x73 didn't
+  register … already registered" is gone, that one held it.
+- **The runs' reads** (feat/hosted-engine-ports): **seen** Calculator (packaged, UWP) and Character Map. **Not yet:** an
+  app with several windows (`main`, `focused`), a minimized one, a desktop app whose shortcut names its executable
+  (Chrome's), a second process started by a reopen.

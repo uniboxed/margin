@@ -672,6 +672,8 @@ impl<O: WinOs> HostAdapter for Hosting<O> {
 pub type Calls = BTreeMap<&'static str, u32>;
 
 // A hosted window's caption buttons, read from its hit-test answers.
+// What the hosting engine's runs read of an app (step 6b-2's ports).
+pub mod apps;
 pub mod caption;
 #[cfg(windows)]
 pub mod win32;

@@ -721,6 +721,18 @@ impl AppKey {
 /// The quit guard's two combinations, and whether each keeps the windows (⌥⌘Q, a browser's Quit and Keep Windows).
 pub const QUIT_KEYS: [(&str, bool); 2] = [("Meta+KeyQ", false), ("Alt+Meta+KeyQ", true)];
 
+/// Windows' quit guard: Alt+F4 (a window's own Close there) asks Margin's quit first while Margin or an app it hosts
+/// is in front, as ⌘Q does on the Mac (Tirth, 2026-11-30): never the hosted app's window alone, never Margin's tab.
+pub const WINDOWS_QUIT_KEYS: [(&str, bool); 1] = [("Alt+F4", false)];
+
+/// The quit guard's combinations on an OS, and whether each keeps the windows.
+pub fn quit_keys(os: Os) -> &'static [(&'static str, bool)] {
+    match os {
+        Os::Windows => &WINDOWS_QUIT_KEYS,
+        _ => &QUIT_KEYS,
+    }
+}
+
 /// Whether Margin's keys are the app's now (Swift `ShortcutSet.active`): a linked browser is the active app and
 /// its front window has Margin's overlay showing.
 pub fn active(front_pid: Option<u32>, linked_pids: &HashSet<u32>, front_window_has_overlay: bool) -> bool {
@@ -895,6 +907,8 @@ pub struct AppShortcuts {
     unavailable: Vec<Combo>,
     key_repeat: KeyRepeat,
     repeating: Option<Repeating>,
+    /// The quit guard's combinations (`quit_keys`): the Mac's unless told another OS's.
+    quit: &'static [(&'static str, bool)],
 }
 
 impl AppShortcuts {
@@ -916,7 +930,14 @@ impl AppShortcuts {
             unavailable: Vec::new(),
             key_repeat,
             repeating: None,
+            quit: &QUIT_KEYS,
         }
+    }
+
+    /// The quit guard's combinations of that OS (`quit_keys`) instead of the Mac's.
+    pub fn with_quit_keys(mut self, os: Os) -> Self {
+        self.quit = quit_keys(os);
+        self
     }
 
     pub fn bindings(&self) -> &[(Combo, AppCommand)] {
@@ -939,7 +960,7 @@ impl AppShortcuts {
             return Vec::new();
         }
         self.guards_quit = active;
-        let combos: Vec<Combo> = QUIT_KEYS.iter().filter_map(|(t, _)| Combo::parse(t)).collect();
+        let combos: Vec<Combo> = self.quit.iter().filter_map(|(t, _)| Combo::parse(t)).collect();
         Self::guard(registrar, active, Self::QUIT_ID_BASE, &combos)
     }
 
@@ -975,7 +996,7 @@ impl AppShortcuts {
             return self.guards_app_keys.then_some(Hit::AppKey(*key));
         }
         if id >= Self::QUIT_ID_BASE {
-            let (_, keep_windows) = QUIT_KEYS.get(usize::try_from(id - Self::QUIT_ID_BASE).ok()?)?;
+            let (_, keep_windows) = self.quit.get(usize::try_from(id - Self::QUIT_ID_BASE).ok()?)?;
             return self.guards_quit.then_some(Hit::Quit { keep_windows: *keep_windows });
         }
         self.hit(id, now).map(Hit::Command)
@@ -1437,6 +1458,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_quit_guard_by_the_oss_own_keys() {
+        // (Windows: Alt+F4 asks Margin's quit first, as ⌘Q does on the Mac: Tirth, 2026-11-30.)
+        assert_eq!(quit_keys(Os::Windows), &[("Alt+F4", false)]);
+        assert_eq!(quit_keys(Os::MacOs), &QUIT_KEYS[..], "the Mac's unchanged");
+        let mut fake = FakeRegistrar::default();
+        let mut keys_ =
+            AppShortcuts::new(default_bindings(Os::Windows), KeyRepeat::default()).with_quit_keys(Os::Windows);
+        assert!(keys_.set_quit_guard(&mut fake, true).is_empty());
+        assert_eq!(fake.held.values().copied().collect::<Vec<_>>(), vec![c("Alt+F4")], "Alt+F4 alone");
+        let id = fake.id("Alt+F4");
+        assert_eq!(keys_.press(id, 0.0), Some(Hit::Quit { keep_windows: false }));
+        assert_eq!(keys_.press(id + 1, 0.0), None, "no second quit key on Windows");
+        keys_.set_quit_guard(&mut fake, false);
+        assert!(fake.held.is_empty() && keys_.press(id, 0.0).is_none(), "let go: the front app's again");
+        // (Built without a table: the Mac's, as before.)
+        let mut mac = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
+        let mut fake = FakeRegistrar::default();
+        mac.set_quit_guard(&mut fake, true);
+        assert_eq!(fake.held.len(), 2);
+    }
     #[test]
     fn the_guards_held_apart() {
         let mut fake = FakeRegistrar::default();

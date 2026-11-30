@@ -12630,3 +12630,85 @@ The third wave (wave 1's section has why). Each rule below now has one copy, in 
 - **Margin's own pages and the windows' known minimums** (core page/push.rs `known_margin_page`, `round_minimum`, `minimums_json`; rules `marginPage`, `minimums`): the Swift's own list of pages is gone; minimums are rounded up to whole points and written in key order.
 - **Tests:** core events_tests.rs (the pane sweep, its restart), requests_tests.rs (the profile move), quit.rs, page/hidden.rs, page/push.rs, and the FFI's rule tests. The Swift suite unchanged (2374 checks).
 - **Looked at and left in Swift on purpose (Mac mechanism, no rule to share):** closing Margin's window while it hosts waits for what it shows to be parked, capped by `closeWait` (an AppKit close hold); a display change acted on only when the display's frame changed (macOS says it several times); `MarginWindows.front` (the window server's order); `updateHostedKeys`'s "on the current Space" read (its three key gates were already the core's); the menu bar during the start screen (it reads the core's `start_screen`).
+
+## Margin's keys on Windows (`feat/hosted-keys`, step 6d-1, 2026-11-30)
+
+- **The rules are margin-core's** (`shortcuts`): Windows' default bindings, `AppShortcuts` holding and letting go,
+  `hosted_active` saying when, and the session's `runKey` saying what each key does and where (wave 2's app_keys.rs).
+  Windows registers them (`RegisterHotKey`, hotkeys.rs's new per-id `register_one`/`unregister_one`; the overlay shell's
+  set-based calls unchanged) through the core's `HotKeyRegistrar` (`hosted/keys.rs`'s `Registrar`), every key
+  repeatable at the keyboard's rate: the core drops the repeats of a command that doesn't repeat (`os_repeat`).
+- **What's in front** (`Front`): the foreground window's process from the foreground event (its sink records and wakes,
+  never more), Margin's own from its window's activation (the event hook skips Margin's own process), whether a Margin
+  window is open, and whether it's on the virtual desktop shown (`IsWindowOnCurrentVirtualDesktop`). No hosted window
+  is in front yet (step 6b-2's engine says which are).
+- **A key told and done:** `{ type: "runKey", name, repeat }`; the answer carried out: its text to that window's page,
+  "not now" said, a new window said ("one Margin window on Windows yet").
+- **The web view given the keyboard** when Margin's window gets it (`WM_SETFOCUS` → `MoveFocus`, WebView2's way when
+  it's hosted as a visual: `AppEvent::Focused`), when its page is drawn (a focus moved before it loaded is lost), and
+  when a field of the page wants the keys (`take_keyboard`, then the web view's focus, as the overlay shell's).
+  Without it the page's fields never hear they're focused (Chromium sends no `focusin` to an unfocused document), and
+  nothing typed reaches them.
+- **Alt+F4** (Tirth, 2026-11-30): Windows' quit guard. While Margin or an app it hosts is in front it asks Margin's
+  quit first (Quit, Cancel, Always quit), as ⌘Q does on the Mac: never the hosted app's window alone, never Margin's
+  tab. margin-core's `quit_keys(Os::Windows)` and `AppShortcuts::with_quit_keys` (the Mac's table unchanged, its
+  default). The guard is held only once the prompt is here with the core's words (wave 3's `QuitSummary`); until then
+  Alt+F4 is the window's own Close, which quits Margin.
+- **Seen on the PC** (keys sent from PowerShell; the remote-control tool's own window took the focus and made the page
+  hidden): Margin in front, its keys held, Ctrl+T opened the palette (drawn 24 ms after the key), "char" typed into it,
+  Enter reached the session; Character Map in front, the keys let go, Ctrl+T there opened nothing in Margin.
+
+## Margin's quit prompt on Windows: Alt+F4 asks first (`feat/hosted-quit-prompt`, step 6d-1, 2026-11-30)
+
+Tirth's call: Alt+F4 while Margin or an app it hosts is in front asks Margin's quit first, as ⌘Q does on the Mac
+(Quit, Cancel, Always quit); never the hosted app's window alone, never Margin's tab.
+
+- **The rules are margin-core's** (session/quit.rs, added here, the Mac's ShellQuit to switch to them): `asks(by_key,
+  setting)` (only the person's quit key asks, and only with asking on), `QuitChoice { Quit, Always, Cancel, Left }`
+  (`parse`: the page's word) and `after(choice)`: Quit quits; Always quits and stops asking; Cancel gives the keys back
+  where they were; Left (the prompt lost the keys or the front) gives nothing back. Its words: `QuitSummary::note`
+  (wave 3); its counts are the engine's (none yet: step 6b-2).
+- **The prompt is a page of its own** (app/shared/ui/quit-prompt.html and .ts, OS-neutral, built into dist/app): the
+  question, the note as text, Always quit, Cancel (Escape), Quit (Enter, focused); its look the Mac's (a card, light or
+  dark as the system says, a red Quit). It tells the app its card's height, so its window fits the card.
+- **Its window** (Windows): an overlay window (overlay.rs: a popup, not in Alt+Tab), placed just above Margin's
+  window, so above whatever it hosts, centred a little above its middle, taking the keys. Losing the front is `Left`.
+  A choice is carried out on the next message, so the prompt's page is never let go inside its own callback. A web
+  view's page is its own now (`navigate_to`): the only navigation and the only source of messages it allows.
+- **Alt+F4 reaches the prompt two ways.** The quit guard's hot key (`quit_keys(Os::Windows)`, held behind
+  `guards_quit`), and, while Margin's page or the prompt's has the keyboard, WebView2's `AcceleratorKeyPressed`
+  (`catch_alt_f4`, `--hosted`'s only: an overlay's Alt+F4 is untouched). On the PC another program already holds Alt+F4
+  as a hot key (`RegisterHotKey`: "already registered"), so the web view's catch is what works there; the hot key is
+  for a hosted app in front (step 6b), where that other program will still hold it. The window's own close button
+  still quits without asking: only the person's quit key asks.
+- **Asking** (`askBeforeQuit`, on by default) is kept in window-settings.json; Always quit turns it off, and then Alt+F4
+  quits at once.
+- **Seen on the PC** (keys sent from PowerShell, only once Margin's or the prompt's window is in front): the prompt
+  drawn with the core's note; Escape: Cancel, Margin stays; Alt+F4 again: Quit; Always quit: quits, `askBeforeQuit`
+  false kept, and the next Alt+F4 quits at once; another app brought in front: Left, the prompt gone, Margin stays.
+
+## What the hosting engine's runs read on Windows (`feat/hosted-engine-ports`, step 6b-2's ports, 2026-11-30)
+
+The hosting engine's flow is moving into margin-core as runs a shell drives (docs/HOST-ENGINE-CORE.md, MacPro's
+refactor/core-host-engine); Windows supplies only what each run reads. These are those reads, built ahead of the runs
+(hosting/apps.rs; MacPro's answers, 2026-11-30):
+
+- **An app's instances** (`LaunchFacts.live`): a packaged app's processes by its package family (the id before `!`,
+  `GetPackageFamilyName`), a desktop app's by its executable (its id when that's a path, a known folder's GUID resolved;
+  else its shortcut's target); oldest first, as the Mac's NSWorkspace gives them, since the first live one is reused.
+- **Its windows**: the window server's (`candidates`: its top-level windows, visible or minimized, hosted ones left out,
+  as `ServerWindow`, through browsers.rs's own reading) and what the Mac's accessibility gives (`listed`: unowned, with
+  a caption or the app window style, visible or minimized; `main` the frontmost; `focused` the window in front if it's
+  one of them). A UWP app's window is ApplicationFrameHost's: its frame is taken as the app's, by its `CoreWindow`'s
+  process. Windows has no app-wide hide (`hidden` always false), and a reopen is the app launched by its id again.
+- **The keys held**: Ctrl, Alt, Shift and the Windows key, by margin-core's names (control, option, shift, command).
+- **Exits**: each process waited on by the thread pool (`RegisterWaitForSingleObject`), its exit recorded and the UI
+  woken, never more (`ExitWatch`), not a window's Destroyed event.
+- **Seen on the PC** (an ignored test run by hand: `cargo test -p margin-windows real_apps -- --ignored`): Calculator
+  started by its id, its two processes found by family and its frame listed as its own; Character Map's process and
+  window; both closed by the test.
+
+## The quit prompt isn't themed (2026-11-30)
+
+Margin's quit prompt (app/shared/ui/quit-prompt.html) draws in its own look, light or dark as the system says, as the
+Mac's native panel does. It may take the theme's tokens later.

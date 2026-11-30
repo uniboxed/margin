@@ -42,8 +42,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_ERASEBKGND, WM_EXITSIZEMOVE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN,
     WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCACTIVATE, WM_NCCALCSIZE,
     WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCPAINT, WM_PAINT,
-    WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_SYSCOMMAND, WM_XBUTTONDBLCLK,
-    WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
+    WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSCOMMAND,
+    WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOREDIRECTIONBITMAP,
+    WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{HSTRING, w};
 
@@ -82,6 +83,9 @@ pub enum AppEvent {
     },
     /// Closed by the person (its close button, Alt+F4): the shell gives every host back, then `destroy`s it.
     CloseAsked,
+    /// The keyboard came to the window itself (`WM_SETFOCUS`: an activation, a click): the shell moves it on to its
+    /// web view (WebView2's way when it's hosted as a visual), as a Mac window's web view is its first responder.
+    Focused,
 }
 
 type Listener = RefCell<Option<Box<dyn FnMut(AppEvent)>>>;
@@ -558,6 +562,10 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
         }
         WM_CLOSE => {
             tell(&state, AppEvent::CloseAsked);
+            LRESULT(0)
+        }
+        WM_SETFOCUS => {
+            tell(&state, AppEvent::Focused);
             LRESULT(0)
         }
         WM_ERASEBKGND => LRESULT(1),

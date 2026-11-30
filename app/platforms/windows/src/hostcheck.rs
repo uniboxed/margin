@@ -583,6 +583,7 @@ mod win {
                     log::note(format!("host check: Margin's window {}", if on { "being moved" } else { "moved" }))
                 }
                 AppEvent::Activated { .. } => c.soon(),
+                AppEvent::Focused => {}
                 AppEvent::CloseAsked => c.close(),
             }
         });

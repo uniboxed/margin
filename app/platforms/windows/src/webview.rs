@@ -24,11 +24,12 @@ use std::rc::{Rc, Weak};
 use serde_json::{Map, Value};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
-    CoreWebView2EnvironmentOptions, CreateCoreWebView2CompositionControllerCompletedHandler,
-    CreateCoreWebView2EnvironmentCompletedHandler, CursorChangedEventHandler, DownloadStartingEventHandler,
-    ExecuteScriptCompletedHandler, LaunchingExternalUriSchemeEventHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler,
-    ProcessFailedEventHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler, take_pwstr,
+    AcceleratorKeyPressedEventHandler, CoreWebView2EnvironmentOptions,
+    CreateCoreWebView2CompositionControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler,
+    CursorChangedEventHandler, DownloadStartingEventHandler, ExecuteScriptCompletedHandler,
+    LaunchingExternalUriSchemeEventHandler, NavigationCompletedEventHandler, NavigationStartingEventHandler,
+    NewWindowRequestedEventHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler,
+    WebMessageReceivedEventHandler, WebResourceRequestedEventHandler, take_pwstr,
 };
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::DirectComposition::{
@@ -38,7 +39,7 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::HCURSOR;
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, PWSTR};
 
-use crate::bridge::{is_page_source, parse_page_message, receive_script, reply_json};
+use crate::bridge::{is_source_of, parse_page_message, receive_script, reply_json};
 use crate::log;
 use crate::overlay::{MouseInput, MouseSink, Overlay};
 use crate::serve::{self, Answer, OverlayFiles};
@@ -118,6 +119,8 @@ pub enum WebViewEvent {
     Loaded { ok: bool },
     /// Its renderer (or the browser process) died: `kind` is COREWEBVIEW2_PROCESS_FAILED_KIND. Reload it.
     Crashed { kind: i32 },
+    /// Alt+F4 pressed while it has the keyboard, taken from it (only with `catch_alt_f4` on: `--hosted`'s quit key).
+    AltF4,
 }
 
 /// One message from the page, and the way to answer it.
@@ -188,6 +191,11 @@ struct Inner {
     on_event: Callback<WebViewEvent>,
     closed: Cell<bool>,
     refused: Cell<u64>,
+    /// Alt+F4 taken from the page and said (`WebViewEvent::AltF4`) instead of closing the window.
+    catch_alt_f4: Cell<bool>,
+    /// Its page's address (the overlay's, or another of Margin's own: `navigate_to`): the only navigation allowed and
+    /// the only source of messages heard.
+    page: RefCell<String>,
 }
 
 /// One overlay's web view. Dropping it closes it.
@@ -251,6 +259,23 @@ impl WebView {
             && let Err(e) = unsafe { c2.SetDefaultBackgroundColor(colour) }
         {
             log::warn(format!("webview: its background wasn't set: {}", error_text(e)));
+        }
+    }
+
+    /// Alt+F4 taken from the page while it has the keyboard, said as `WebViewEvent::AltF4` (on), or left to close its
+    /// window (off, the default: the overlay shell's).
+    pub fn catch_alt_f4(&self, on: bool) {
+        self.0.catch_alt_f4.set(on);
+    }
+
+    /// Loads another of Margin's own pages (`page`: a file of its folder, `quit-prompt.html`).
+    pub fn navigate_to(&self, page: &str) {
+        let address = format!("{}/{page}", serve::ORIGIN);
+        self.0.page.replace(address.clone());
+        let url = HSTRING::from(address);
+        // SAFETY: an open web view on this thread; a null-terminated URL.
+        if let Err(e) = unsafe { self.0.webview.Navigate(&url) } {
+            log::warn(format!("webview: Navigate failed: {}", error_text(e)));
         }
     }
 
@@ -384,11 +409,6 @@ fn tell(inner: &Weak<Inner>, event: WebViewEvent) {
     }
 }
 
-/// The overlay page, with or without a fragment or query: the only navigation allowed.
-fn is_page(uri: &str) -> bool {
-    is_page_source(uri)
-}
-
 fn setup(
     env: &Rc<WebViewEnv>,
     parent: HWND,
@@ -456,6 +476,8 @@ fn setup(
             on_event: RefCell::new(None),
             closed: Cell::new(false),
             refused: Cell::new(0),
+            catch_alt_f4: Cell::new(false),
+            page: RefCell::new(serve::PAGE.to_string()),
         });
         let mut token = 0i64;
 
@@ -507,12 +529,13 @@ fn setup(
             &mut token,
         )?;
 
-        // Navigations: only to the page.
+        // Navigations: only to its page.
+        let page_of = Rc::downgrade(&inner);
         webview.add_NavigationStarting(
-            &NavigationStartingEventHandler::create(Box::new(|_, args| {
-                let Some(args) = args else { return Ok(()) };
+            &NavigationStartingEventHandler::create(Box::new(move |_, args| {
+                let (Some(args), Some(inner)) = (args, page_of.upgrade()) else { return Ok(()) };
                 let uri = pwstr(|p| args.Uri(p))?;
-                if !is_page(&uri) {
+                if !is_source_of(&uri, &inner.page.borrow()) {
                     args.SetCancel(true)?;
                     log::note("webview: a navigation away from the overlay page cancelled");
                 }
@@ -577,7 +600,7 @@ fn setup(
             &WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
                 let (Some(args), Some(inner)) = (args, weak.upgrade()) else { return Ok(()) };
                 let source = pwstr(|p| args.Source(p))?;
-                if !is_page_source(&source) {
+                if !is_source_of(&source, &inner.page.borrow()) {
                     log::warn("webview: a message from something that isn't the overlay page dropped");
                     return Ok(());
                 }
@@ -640,6 +663,26 @@ fn setup(
                 }
                 log::warn(format!("webview: a WebView2 process failed (kind {})", kind.0));
                 tell(&weak, WebViewEvent::Crashed { kind: kind.0 });
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        // Alt+F4 while the page has the keyboard: the window's own close otherwise (WebView2 hands it to the window).
+        let weak = Rc::downgrade(&inner);
+        inner.controller.add_AcceleratorKeyPressed(
+            &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+                let (Some(args), Some(inner)) = (args, weak.upgrade()) else { return Ok(()) };
+                if !inner.catch_alt_f4.get() {
+                    return Ok(());
+                }
+                let mut kind = COREWEBVIEW2_KEY_EVENT_KIND(0);
+                let mut key = 0u32;
+                args.KeyEventKind(&mut kind)?;
+                args.VirtualKey(&mut key)?;
+                if kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN && key == 0x73 {
+                    args.SetHandled(true)?;
+                    tell(&weak, WebViewEvent::AltF4);
+                }
                 Ok(())
             })),
             &mut token,
