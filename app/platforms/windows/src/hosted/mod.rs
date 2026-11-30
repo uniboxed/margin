@@ -7,6 +7,9 @@
 //! copies' links, the Mac's jobs) answered neutrally and said in the log (`answers`).
 
 pub mod answers;
+pub mod apps;
+#[cfg(windows)]
+pub mod apps_win32;
 pub mod ports;
 pub mod source;
 #[cfg(test)]

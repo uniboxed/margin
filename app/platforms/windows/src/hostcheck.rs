@@ -20,16 +20,21 @@ use crate::screens::PxRect;
 pub enum Target {
     Window(i64),
     Program(String),
+    /// An app by its AppsFolder id (`app:<id>`), started as the palette starts it (hosted/apps_win32.rs `launch`).
+    App(String),
 }
 
 /// The flag.
 pub const FLAG: &str = "--host-check";
 
-/// The target as given (a number: a window; anything else: a program).
+/// The target as given (a number: a window; `app:<id>`: an app by its id; anything else: a program).
 pub fn target(arg: &str) -> Option<Target> {
     let a = arg.trim();
     if a.is_empty() {
         return None;
+    }
+    if let Some(id) = a.strip_prefix("app:") {
+        return (!id.is_empty()).then(|| Target::App(id.into()));
     }
     let number = match a.strip_prefix("0x").or_else(|| a.strip_prefix("0X")) {
         Some(hex) => i64::from_str_radix(hex, 16).ok(),
@@ -620,6 +625,35 @@ mod win {
         check.app.show();
         match target {
             Target::Window(hwnd) => check.adopt(hwnd as isize, false),
+            Target::App(id) => {
+                // (Started by its id; its window waited for as a program's, by its process' executable. A packaged app's
+                // window is ApplicationFrameHost's, not its own process': not found this way yet, step 6b-2.)
+                let pid = match crate::hosted::apps_win32::launch(&id) {
+                    Ok(pid) => pid,
+                    Err(e) => {
+                        log::warn(format!("host check: {e}"));
+                        return 1;
+                    }
+                };
+                let exe = pid.and_then(crate::process::image_path).map(|p| crate::paths::file_name_lower(&p));
+                log::note(format!("host check: {id} started: its process {pid:?}, {exe:?}"));
+                let Some((pid, name)) = pid.zip(exe) else {
+                    log::warn("host check: its process isn't known: nothing to wait for");
+                    return 1;
+                };
+                *check.waiting.borrow_mut() = Some(name);
+                check.wait_on(pid);
+                let weak = Rc::downgrade(&check);
+                check.msg.set_timer(DEADLINE, 10_000, move || {
+                    let Some(c) = weak.upgrade() else { return };
+                    c.msg.kill_timer(DEADLINE);
+                    if c.waiting.borrow_mut().take().is_some() {
+                        log::warn("host check: no window of the app within 10 s");
+                        // SAFETY: ends this thread's message loop.
+                        unsafe { PostQuitMessage(1) };
+                    }
+                });
+            }
             Target::Program(program) => {
                 let name = crate::paths::file_name_lower(&program);
                 *check.waiting.borrow_mut() = Some(name.clone());
@@ -666,6 +700,12 @@ mod tests {
         assert_eq!(target("notepad"), Some(Target::Program("notepad".into())));
         assert_eq!(target("0"), Some(Target::Program("0".into())));
         assert_eq!(target("  "), None);
+        // (An app by its id, as the palette starts it: `app:` and its AppsFolder id.)
+        assert_eq!(
+            target("app:Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"),
+            Some(Target::App("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App".into()))
+        );
+        assert_eq!(target("app:"), None);
     }
 
     #[test]

@@ -395,3 +395,8 @@ at the next launch.
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first
   launch, then the core's ground, kept). **Not yet:** dark mode's first launch (the system's colour should be dark),
   and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.
+- **The apps** (feat/hosted-apps): **seen** the palette's list in the hello (124 hostable of the shell's 146, Explorer's
+  order) and Character Map and Notepad started by their ids and hosted. **Not yet:** an app whose window isn't its own
+  process' (Calculator, Settings: a UWP app's window is ApplicationFrameHost's), found by evidence (step 6b-2); a desktop
+  app the shell starts without giving its process; the apps' icons (none sent yet); Margin listed as itself (needs a
+  Start menu shortcut with `Unibox.Margin`).
