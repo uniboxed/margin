@@ -14,6 +14,7 @@
 //! - `schedule`: when the engine looks again (events first, the poll as fast as the moment needs).
 //! - `front`: which window of the hosted app the person opened is let in front of Margin's window.
 //! - `close`: a host's close: what's given back, whether its app is quit, what the marker keeps of an unfinished one.
+//! - `closing`: a host's close and Margin's quit as runs (each step's decision at its point, every host at once).
 //! - `gone`: an app or its window gone: quit, doubted, its window closed, heard from outside.
 //! - `acquire`: the window an app is hosted by, found (the evidence's order and its time gates, the reopen ladder).
 //! - `launch`: an app made ready: its running instance reused, or started once its held keys are let go.
@@ -29,6 +30,7 @@ pub mod causes;
 pub mod choice;
 pub mod chrome;
 pub mod close;
+pub mod closing;
 pub mod docked;
 pub mod driver;
 pub mod exits;

@@ -336,6 +336,70 @@ pub enum Request {
     AcquireEnd {
         run: u64,
     },
+    /// A host's close (closing.rs `CloseRun`): its run begun with its kind (`waited`, `watched`, `atQuit`) and the
+    /// shell's waits. Answers its run's number.
+    CloseBegin {
+        exit: String,
+        waits: super::closing::CloseWaits,
+    },
+    /// Its next step from the host's facts now (close.rs `Facts` as bits) and the answer to the step asked last; a
+    /// run's last step forgets it.
+    CloseNext {
+        run: u64,
+        now: f64,
+        facts: u32,
+        #[serde(default)]
+        answer: Option<bool>,
+    },
+    CloseEnd {
+        run: u64,
+    },
+    /// An app's quit waited for (closing.rs `QuitRun`). Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    QuitAppBegin {
+        quit_wait: f64,
+        every: f64,
+    },
+    #[serde(rename_all = "camelCase")]
+    QuitAppNext {
+        run: u64,
+        now: f64,
+        #[serde(default)]
+        answer: Option<bool>,
+        #[serde(default)]
+        private_space: bool,
+    },
+    /// Margin's quit of every host (closing.rs `QuitAllRun`). Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    QuitAllBegin {
+        quit_held: f64,
+        every: f64,
+    },
+    #[serde(rename_all = "camelCase")]
+    QuitAllNext {
+        run: u64,
+        now: f64,
+        ahead_over: bool,
+        #[serde(default)]
+        shown: Option<String>,
+        #[serde(default)]
+        hosts: Vec<String>,
+        #[serde(default)]
+        launched: Vec<i64>,
+        #[serde(default)]
+        asked: Vec<i64>,
+    },
+    /// A host closed while its app was asking something, looked at now (closing.rs `prompt_holds`).
+    #[serde(rename_all = "camelCase")]
+    PromptHolds {
+        #[serde(default)]
+        asked_at: Option<f64>,
+        said: bool,
+        now: f64,
+        quit_wait: f64,
+        #[serde(default)]
+        runs: Option<bool>,
+    },
     /// A window-mode show (show.rs): its run begun. Answers its run's number.
     #[serde(rename_all = "camelCase")]
     ShowBegin {
@@ -384,6 +448,49 @@ pub enum Request {
         launched_by_margin: bool,
         promoted: bool,
     },
+}
+
+fn quit_end_json(end: super::closing::QuitEnd) -> Value {
+    use super::closing::QuitEnd;
+    match end {
+        QuitEnd::NotListed => json!({ "step": "quitEnd", "end": "notListed" }),
+        QuitEnd::Gone => json!({ "step": "quitEnd", "end": "gone" }),
+        QuitEnd::NotQuit { to_desktop } => json!({ "step": "quitEnd", "end": "notQuit", "toDesktop": to_desktop }),
+    }
+}
+
+fn close_step_json(step: super::closing::CloseStep) -> Value {
+    use super::close::GiveBack;
+    use super::closing::CloseStep as S;
+    let plain = |name: &str| json!({ "step": name });
+    match step {
+        S::Read(what) => json!({ "step": "read", "what": what.name() }),
+        S::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+        S::QuitAtOnce => plain("quitAtOnce"),
+        S::Freeze => plain("freeze"),
+        S::GiveBack(g) => json!({ "step": "giveBack", "what": match g {
+            GiveBack::Nothing => "nothing",
+            GiveBack::Frame => "frame",
+            GiveBack::OutOfFullScreen => "outOfFullScreen",
+        } }),
+        S::CloseFirst => plain("closeFirst"),
+        S::Bring => plain("bring"),
+        S::Press => plain("press"),
+        S::ClosedFirst(end) => json!({ "step": "closedFirst", "end": end.name() }),
+        S::Home => plain("home"),
+        S::HomeBeforeQuit => plain("homeBeforeQuit"),
+        S::OutOfSight => plain("outOfSight"),
+        S::ToNormal => plain("toNormal"),
+        S::CloseByCopy => plain("closeByCopy"),
+        S::ToDesktop(why) => json!({ "step": "toDesktop", "why": why.name() }),
+        S::ReleaseOthers => plain("releaseOthers"),
+        S::AskQuit => plain("askQuit"),
+        S::AskQuitWatched => plain("askQuitWatched"),
+        S::Terminate => plain("terminate"),
+        S::QuitEnd(end) => quit_end_json(end),
+        S::Unfinished { as_member } => json!({ "step": "unfinished", "asMember": as_member }),
+        S::Closed => plain("closed"),
+    }
 }
 
 fn exiting_json(e: &super::exits::Exiting) -> Value {
@@ -528,6 +635,11 @@ pub struct HostCore {
     pub shows: BTreeMap<u64, super::show::ShowRun>,
     /// The opens' windows being found (acquire.rs), by run number.
     pub acquires: BTreeMap<u64, super::acquire::AcquireRun>,
+    /// The hosts' closes under way (closing.rs: one run each, several at once at Margin's quit), the apps' quits
+    /// waited for, and Margin's quit, by run number.
+    pub closes: BTreeMap<u64, super::closing::CloseRun>,
+    pub quits: BTreeMap<u64, super::closing::QuitRun>,
+    pub quit_alls: BTreeMap<u64, super::closing::QuitAllRun>,
     pub next_run: u64,
 }
 
@@ -846,6 +958,76 @@ impl HostCore {
                     .collect();
                 json!({ "window": window, "fresh": fresh, "freshWindows": numbers })
             }
+            Request::CloseBegin { exit, waits } => {
+                use super::close::Exit;
+                let exit = match exit.as_str() {
+                    "watched" => Exit::Watched,
+                    "atQuit" => Exit::AtQuit,
+                    "waited" => Exit::Waited,
+                    other => return json!({ "error": format!("no such exit: {other}") }),
+                };
+                self.next_run += 1;
+                self.closes.insert(self.next_run, super::closing::CloseRun::new(exit, waits));
+                json!({ "run": self.next_run })
+            }
+            Request::CloseNext { run, now, facts, answer } => {
+                use super::closing::CloseFacts;
+                let Some(r) = self.closes.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&CloseFacts { now, host: super::close::Facts::from_bits(facts), answer });
+                if r.is_done() {
+                    self.closes.remove(&run);
+                }
+                close_step_json(step)
+            }
+            Request::CloseEnd { run } => {
+                self.closes.remove(&run);
+                json!({})
+            }
+            Request::QuitAppBegin { quit_wait, every } => {
+                self.next_run += 1;
+                self.quits.insert(self.next_run, super::closing::QuitRun::new(quit_wait, every));
+                json!({ "run": self.next_run })
+            }
+            Request::QuitAppNext { run, now, answer, private_space } => {
+                use super::closing::{QuitFacts, QuitStep};
+                let Some(r) = self.quits.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&QuitFacts { now, answer, private_space });
+                if r.is_done() {
+                    self.quits.remove(&run);
+                }
+                match step {
+                    QuitStep::Terminate => json!({ "step": "terminate" }),
+                    QuitStep::ReadRuns => json!({ "step": "read", "what": "runs" }),
+                    QuitStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    QuitStep::End(end) => quit_end_json(end),
+                }
+            }
+            Request::QuitAllBegin { quit_held, every } => {
+                self.next_run += 1;
+                self.quit_alls.insert(self.next_run, super::closing::QuitAllRun::new(quit_held, every));
+                json!({ "run": self.next_run })
+            }
+            Request::QuitAllNext { run, now, ahead_over, shown, hosts, launched, asked } => {
+                use super::closing::{QuitAllFacts, QuitAllStep};
+                let Some(r) = self.quit_alls.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&QuitAllFacts { now, ahead_over, shown, hosts, launched, asked });
+                if r.is_done() {
+                    self.quit_alls.remove(&run);
+                }
+                match step {
+                    QuitAllStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    QuitAllStep::Held { over, after } => json!({ "step": "held", "over": over, "after": after }),
+                    QuitAllStep::Close(ids) => json!({ "step": "close", "ids": ids }),
+                    QuitAllStep::Tidy => json!({ "step": "tidy" }),
+                    QuitAllStep::TakeBackOverdue => json!({ "step": "takeBackOverdue" }),
+                    QuitAllStep::AskQuit(pids) => json!({ "step": "askQuit", "pids": pids }),
+                    QuitAllStep::Finish => json!({ "step": "finish" }),
+                }
+            }
+            Request::PromptHolds { asked_at, said, now, quit_wait, runs } => {
+                let hold = super::closing::prompt_holds(asked_at, said, now, quit_wait, runs);
+                json!({ "hold": hold.name(), "due": asked_at.map(|a| a + quit_wait) })
+            }
             Request::AcquireEnd { run } => {
                 self.acquires.remove(&run);
                 json!({})
@@ -944,6 +1126,60 @@ mod tests {
         assert_eq!(h(&mut core, "openRequest"), json!("outsideOpen"));
         assert_eq!(h(&mut core, "typeChanged"), json!("readType"));
         assert_eq!(h(&mut core, "other"), json!("nothing"));
+    }
+
+    #[test]
+    fn a_close_a_waited_quit_and_margins_quit_through_the_json_door() {
+        let mut core = HostCore::new();
+        let waits = json!({ "quit": 6.0, "close": 0.6, "closePress": 0.3, "every": 0.02, "lookEvery": 0.05 });
+        // (A row closed: a window-mode app Margin started, shown; bits: launched 0, an app 4, shown 5, window mode 6.)
+        let facts = 1 | 1 << 4 | 1 << 5 | 1 << 6;
+        let run = call(&mut core, json!({ "type": "closeBegin", "exit": "watched", "waits": waits }))["run"].clone();
+        let next = |core: &mut HostCore, answer: Value| {
+            call(core, json!({ "type": "closeNext", "run": run, "now": 0.0, "facts": facts, "answer": answer }))
+        };
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "freeze" }));
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "giveBack", "what": "frame" }));
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "read", "what": "keepsWindows" }));
+        assert_eq!(next(&mut core, json!(true)), json!({ "step": "home" }));
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "read", "what": "inMargin" }));
+        assert_eq!(next(&mut core, json!(false)), json!({ "step": "releaseOthers" }));
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "askQuitWatched" }));
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "closed" }));
+        assert!(core.closes.is_empty(), "its last step forgets it");
+        assert_eq!(next(&mut core, Value::Null), json!({ "error": "no such run" }));
+        assert!(call(&mut core, json!({ "type": "closeBegin", "exit": "later", "waits": waits }))["error"].is_string());
+        // A waited quit, not gone within its wait.
+        let run = call(&mut core, json!({ "type": "quitAppBegin", "quitWait": 6.0, "every": 0.02 }))["run"].clone();
+        let q = |core: &mut HostCore, now: f64, answer: Value| {
+            call(core, json!({ "type": "quitAppNext", "run": run, "now": now, "answer": answer, "privateSpace": true }))
+        };
+        assert_eq!(q(&mut core, 0.0, Value::Null), json!({ "step": "terminate" }));
+        assert_eq!(q(&mut core, 0.0, json!(true)), json!({ "step": "read", "what": "runs" }));
+        assert_eq!(q(&mut core, 0.0, json!(true)), json!({ "step": "wait", "until": 6.0, "every": 0.02 }));
+        assert_eq!(q(&mut core, 6.0, json!(true)), json!({ "step": "quitEnd", "end": "notQuit", "toDesktop": true }));
+        assert!(core.quits.is_empty());
+        // Margin's quit, nothing under way.
+        let run = call(&mut core, json!({ "type": "quitAllBegin", "quitHeld": 8.0, "every": 0.02 }))["run"].clone();
+        let a = |core: &mut HostCore| {
+            call(
+                core,
+                json!({ "type": "quitAllNext", "run": run, "now": 0.0, "aheadOver": true, "shown": "app:b",
+                        "hosts": ["app:c", "app:b", "app:a"], "launched": [9, 3], "asked": [9] }),
+            )
+        };
+        assert_eq!(a(&mut core), json!({ "step": "held", "over": true, "after": 8.0 }));
+        assert_eq!(a(&mut core), json!({ "step": "close", "ids": ["app:b", "app:a", "app:c"] }));
+        assert_eq!(a(&mut core), json!({ "step": "tidy" }));
+        assert_eq!(a(&mut core), json!({ "step": "takeBackOverdue" }));
+        assert_eq!(a(&mut core), json!({ "step": "askQuit", "pids": [3] }));
+        assert_eq!(a(&mut core), json!({ "step": "finish" }));
+        assert!(core.quit_alls.is_empty());
+        let p = call(
+            &mut core,
+            json!({ "type": "promptHolds", "askedAt": 10.0, "said": false, "now": 16.0, "quitWait": 6.0 }),
+        );
+        assert_eq!(p, json!({ "hold": "askRuns", "due": 16.0 }));
     }
 
     #[test]

@@ -1120,36 +1120,66 @@ final class HostEngine {
     // took 5 s, its own watchdog, 2026-11-16): once every window is where it belongs and each app is asked, the quit
     // is done; the apps finish on their own. What isn't done stays in the marker for the next launch's recovery: a
     // window not given back (`leftWindows`), an app asked to quit and still running then (asked again if it still runs).
+    // The order, the hold and who's asked are the core's run (host/closing.rs `QuitAllRun`); each step done here.
     func quitAll() async {
         releaseActivesNow(why: "Margin quits")
         quitting = true
         if liveOn { dragging(false) }
         Diagnostics.note("host: quit: \(hosts.count) host\(hosts.count == 1 ? "" : "s") to give back" + (underWayLine.map { " (\($0): waited for, \(Int(options.quitHeldWait)) s at most)" } ?? ""))
-        await serial(heldAtMost: options.quitHeldWait) {
+        let run = core.quitAllBegin(quitHeld: options.quitHeldWait, every: options.every)
+        // (The operation under way waited for `quitHeldWait` at most: the run's hold, read as often as `every`.)
+        let held: (@escaping () -> Bool) async -> Double? = { over in
+            while true {
+                let next = self.core.quitAllNext(run, now: self.sys.now(), aheadOver: over(), shown: nil, hosts: [], launched: [], asked: [])
+                switch next["step"] as? String {
+                case "wait": await self.sys.sleep((next["every"] as? NSNumber)?.doubleValue ?? self.options.every)
+                case "held": return next["over"] as? Bool == true ? nil : (next["after"] as? NSNumber)?.doubleValue ?? self.options.quitHeldWait
+                default: return nil
+                }
+            }
+        }
+        await serial(held: held) {
             let started = self.sys.now()
             self.quitAsked = []
             self.leftWindows = []
-            let order = (self.shown.map { [$0] } ?? []) + self.hosts.keys.filter { $0 != self.shown }.sorted { $0.raw < $1.raw }
-            await self.closeAtOnce(order)
-            // (Live resize: a window out of full screen leaves its tile in Margin's Space, empty, until its app quits (the
-            // real Mac, 2026-11-17 23:32): destroyed now, under the freeze, or Margin's Space outlives Margin's window, listed
-            // with nothing in it.)
-            if !self.goneTiles.isEmpty || !self.anchorTiles.isEmpty {
-                let frozen = self.holdFreeze()
-                await self.dropGoneTiles()
-                await self.dropAnchors()
-                self.releaseFreeze(frozen)
+            var order: [HostID] = []
+            quitting: while true {
+                let next = self.core.quitAllNext(run, now: self.sys.now(), aheadOver: true, shown: self.shown, hosts: Array(self.hosts.keys),
+                                                 launched: Array(self.launched.keys), asked: Array(self.quitAsked))
+                switch next["step"] as? String {
+                case "held", "wait": continue quitting // (nothing was under way: no hold)
+                case "close":
+                    // (The one shown first, then the others by id, each in a run of its own, all at once.)
+                    order = (next["ids"] as? [String] ?? []).map { HostID(raw: $0) }
+                    await self.closeAtOnce(order)
+                case "tidy":
+                    // (Live resize: a window out of full screen leaves its tile in Margin's Space, empty, until its app quits
+                    // (the real Mac, 2026-11-17 23:32): destroyed now, under the freeze, or Margin's Space outlives Margin's
+                    // window, listed with nothing in it.)
+                    if !self.goneTiles.isEmpty || !self.anchorTiles.isEmpty {
+                        let frozen = self.holdFreeze()
+                        await self.dropGoneTiles()
+                        await self.dropAnchors()
+                        self.releaseFreeze(frozen)
+                    }
+                    // (Any other tile left with no live window: a placeholder of a window its app closed under it that no host
+                    // knew as gone (Safari's, its copy reloaded by an update, 2026-11-28): kept, Margin's Space outlives
+                    // Margin's window, an empty "Fullscreen" in Mission Control.)
+                    await self.dropDeadTiles(in: self.marginSpace, keeping: Set([self.marginTile].compactMap { $0 }))
+                    await self.closeLeftSafariWindows()
+                case "takeBackOverdue":
+                    // (An app a row's close asked to quit and still running `quitWait` later didn't quit: Margin's again, asked
+                    // again next; one still finishing isn't asked twice, kept in the marker as asked.)
+                    for pid in self.overdue() { if let back = self.takeBack(pid) { await self.sayNotQuit(back) } }
+                case "askQuit":
+                    // (An app asked already by its window's close isn't asked again: one polite quit each, never waited for.)
+                    for n in next["pids"] as? [NSNumber] ?? [] {
+                        let pid = pid_t(truncating: n)
+                        if let app = self.launched[pid] { self.askQuit(pid, bundle: app.bundleId) }
+                    }
+                default: break quitting // ("finish")
+                }
             }
-            // (Any other tile left with no live window: a placeholder of a window its app closed under it that no host knew
-            // as gone (Safari's, its copy reloaded by an update, 2026-11-28): kept, Margin's Space outlives Margin's window,
-            // an empty "Fullscreen" in Mission Control.)
-            await self.dropDeadTiles(in: self.marginSpace, keeping: Set([self.marginTile].compactMap { $0 }))
-            await self.closeLeftSafariWindows()
-            // (An app a row's close asked to quit and still running `quitWait` later didn't quit: Margin's again, asked
-            // again below; one still finishing isn't asked twice, kept in the marker as asked.)
-            for pid in self.overdue() { if let back = self.takeBack(pid) { await self.sayNotQuit(back) } }
-            // (An app asked already by its window's close isn't asked again: one polite quit each, never waited for.)
-            for (pid, app) in self.launched.sorted(by: { $0.key < $1.key }) where !self.quitAsked.contains(pid) { self.askQuit(pid, bundle: app.bundleId) }
             // (A reservation on Margin's own Space is never made now; one left by an older build is given back.)
             if self.marginSpace > 0, let r = self.sys.reserved(space: self.marginSpace), !r.isZero { _ = self.sys.reserve(.zero, space: self.marginSpace) }
             await self.destroyLeftSpaces()
@@ -1311,8 +1341,12 @@ final class HostEngine {
         // (An app a row's close asked to quit, still running `quitWait` later: it didn't quit, Margin's again.)
         for pid in overdue() { if let back = takeBack(pid) { Task { await self.sayNotQuit(back) } } }
         // (One closed while it was asking something, still running `quitWait` later: its prompt holds it. Kept, said once.)
+        // (When it's due and what's said: the core's, host/closing.rs `prompt_holds`; its process read only once it's due.)
         for host in hosts.values where !host.askingSaid {
-            guard let asked = host.quitAskedAt, sys.now() - asked >= options.quitWait, sys.processRuns(pid: host.pid) else { continue }
+            guard let asked = host.quitAskedAt else { continue }
+            var hold = core.promptHolds(askedAt: asked, said: host.askingSaid, now: sys.now(), quitWait: options.quitWait, runs: nil)
+            if hold == "askRuns" { hold = core.promptHolds(askedAt: asked, said: host.askingSaid, now: sys.now(), quitWait: options.quitWait, runs: sys.processRuns(pid: host.pid)) }
+            guard hold == "say" else { continue }
             host.askingSaid = true
             Diagnostics.warn("host: \(host.id): didn't quit within \(Int(options.quitWait)) s of its row's close: it's asking something (its sheet or alert holds it): kept in Margin, never on the Desktop")
             onAsking?(host.id)
@@ -2735,17 +2769,18 @@ final class HostEngine {
 
     // ---- one at a time ----
 
-    // `heldAtMost` (Margin's quit only): the operation before it waited for that long at most, then this one goes on
-    // without it, said with what held it; nil: waited for, however long.
-    private func serial<T: Sendable>(planned: Bool = false, heldAtMost: Double? = nil, what: String = #function, _ body: @escaping () async -> T) async -> T {
+    // `held` (Margin's quit only): the operation before it waited for as it says (given whether that one is over: nil,
+    // it was; else the seconds after which this one went on without it, said with what held it); nil: waited for,
+    // however long.
+    private func serial<T: Sendable>(planned: Bool = false, held: ((@escaping () -> Bool) async -> Double?)? = nil, what: String = #function, _ body: @escaping () async -> T) async -> T {
         let previous = tail
         let task = Task { () -> T in
             if let previous {
-                if let heldAtMost {
+                if let held {
                     let ahead = TurnOver()
                     Task { await previous.value; ahead.over = true }
-                    if await !self.wait(heldAtMost, { ahead.over }) {
-                        Diagnostics.warn("host: \(what): the operation before it (\(self.underWayLine ?? "none under way, its turn never came")) not over within \(Int(heldAtMost)) s: gone on without it")
+                    if let after = await held({ ahead.over }) {
+                        Diagnostics.warn("host: \(what): the operation before it (\(self.underWayLine ?? "none under way, its turn never came")) not over within \(Int(after)) s: gone on without it")
                     }
                 } else {
                     _ = await previous.value
@@ -6242,107 +6277,180 @@ final class HostEngine {
     // Given back: out of full screen (a member on the current Space by Accessibility, under the freeze: it's seen; a
     // Safari window parked first and out through its copy, unseen), a window-mode one its frame as it was, the windows
     // of the person's apps and window-mode ones back in their Space, then an app Margin started quit (after its frame
-    // is back, so it saves that one; its window closed first when that's harmless: `closesFirst`); an app the person
+    // is back, so it saves that one; its window closed first when that's harmless: `closeFirst`); an app the person
     // opened is never quit. Not waiting for its exit (`.watched`: a row closed; `.atQuit`: Margin quits, every host at
     // once): the app is asked to quit once, so its window is never left in a private Space (no one takes it out if the
     // app doesn't quit) but on its Desktop; at Margin's quit what isn't done is kept for the marker (`leftWindows`).
     // `.waited` (a failed open): its exit waited for. Each step's time is in the log line.
     enum CloseExit { case waited, watched, atQuit }
     // `quiet`: not said to the session (`closed`): its open goes on (a redock, docked.rs).
+    // The order and each decision are the core's run (host/closing.rs `CloseRun`, close.rs's decisions asked at their
+    // points with the host's facts as they are then: a step before may have changed them); each step done here.
+    // A row closed while its app is asking something (a sheet or an alert of its own on screen): a Mac app does nothing
+    // else until it's answered (Books, 2026-11-18 23:21: out of full screen not taken for 7 s, its close button refused,
+    // its quit refused, then left on the Desktop). Asked to quit at once with its window left where it is: one that quits
+    // is gone as any (the poll hears it); one its prompt holds stays Margin's, shown until something else is (a switch
+    // parks it then, as any), said in the sidebar once `quitWait` has passed (`prompt_holds`).
     private func closeNow(_ id: HostID, why: String, exit: CloseExit = .waited, quiet: Bool = false) async {
         guard let host = hosts[id] else { return }
-        // A row closed while its app is asking something (a sheet or an alert of its own on screen): a Mac app does nothing
-        // else until it's answered (Books, 2026-11-18 23:21: out of full screen not taken for 7 s, its close button
-        // refused, its quit refused, then left on the Desktop). Asked to quit at once with its window left where it is: one
-        // that quits is gone as any (the poll hears it); one its prompt holds stays Margin's, shown until something else is
-        // (a switch parks it then, as any), said in the sidebar once `quitWait` has passed. Each decision below is the
-        // core's (host/close.rs), asked at its point with the host's facts as they are then.
         let kind: HostClose.Exit = exit == .watched ? .watched : exit == .atQuit ? .atQuit : .waited
-        let isAsking = exit == .watched && host.launchedByMargin && host.safariWindow == nil && asking(host)
-        if HostClose.quitAtOnce(kind, closeFacts(host, sharesApp: isAsking && hosts.values.contains { $0.id != id && $0.pid == host.pid }, asking: isAsking)) {
-            host.quitAskedAt = sys.now()
-            host.askingSaid = false
-            let asked = sys.terminate(pid: host.pid)
-            Diagnostics.note("host: \(id): its row closed while its app is asking something: asked to quit with its window where it is\(asked ? "" : " (its quit ask not taken: macOS takes none from an app already quitting)"); kept in Margin if its prompt holds it")
-            return
-        }
-        let atQuit = exit == .atQuit
+        let run = core.closeBegin(kind, waits: options)
         let started = sys.now()
         var times: [String] = []
         var t0 = started
         func step(_ name: String) { times.append("\(name) \(ms(since: t0))"); t0 = sys.now() }
-        let frozen = HostClose.freeze(closeFacts(host)) ? holdFreeze() : false
+        var frozen = false
         defer { releaseFreeze(frozen) }
-        switch HostClose.giveBack(closeFacts(host)) {
-        case .frame:
-            await restoreFrame(host)
-            step("frame")
-            if shown == id { shown = nil }
-        case .outOfFullScreen:
-            // (Through its copy only a Safari window Margin asked for, mid-way in its own Space; a member: toNormal below.)
-            await backOut(host)
-            step("out of full screen")
-        case .nothing: break
-        }
-        if shown == id { shown = nil }
-        let sharesApp = hosts.values.contains { $0.id != id && $0.pid == host.pid }
-        let quits = HostClose.quits(closeFacts(host, sharesApp: sharesApp))
-        // Its window closed first (its frame back already), when that's harmless (`closesFirst`, asked of its app only
-        // when the core says it may be). Closed, there's nothing to take home; not closed, it goes home as any.
-        let tries = HostClose.closeFirstAsks(quits: quits, closeFacts(host)) && closesFirst(host)
-        let closed = tries ? await closeBeforeQuit(host) : false
-        if tries { step(closed ? "closed" : "close tried") }
-        if HostClose.homeAfter(closed: closed, closeFacts(host)) {
-            await returnHome(host)
-            step("home")
-        }
-        if HostClose.beforeQuitAsks(quits: quits, closed: closed, closeFacts(host)) {
-            let inMargin = sys.spaces(window: host.window)?.contains(marginSpace) == true
-            switch HostClose.beforeQuit(kind, inMargin: inMargin, closeFacts(host)) {
-            case .home:
+        // (Its close button: under the freeze from its start to its end; the current Space read once, at its start.)
+        var pressFrozen = false
+        defer { releaseFreeze(pressFrozen) }
+        var pressFrom = started
+        var current: UInt64?
+        var answer: Bool?
+        let bundle = { self.sys.app(pid: host.pid)?.bundleId ?? id.raw }
+        closing: while true {
+            let sharesApp = hosts.values.contains { $0.id != id && $0.pid == host.pid }
+            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: asking(host)), answer: answer)
+            answer = nil
+            switch next["step"] as? String {
+            case "read":
+                switch next["what"] as? String {
+                case "keepsWindows": answer = sys.keepsWindowsAtQuit(pid: host.pid) // (asked of its app only when the core says it may be closed first)
+                case "inMargin": answer = sys.spaces(window: host.window)?.contains(marginSpace) == true
+                case "pressable":
+                    // (Accessibility presses its close button on the current Space, where it reads windows.)
+                    current = sys.currentSpace(onDisplayOf: host.originalSpace ?? marginSpace)
+                    answer = current.map { sys.spaces(window: host.window)?.contains($0) == true } ?? false
+                case "open": answer = sys.bounds(window: host.window) != nil
+                default: answer = sys.processRuns(pid: host.pid) // ("runs")
+                }
+            case "wait":
+                await sys.sleep((next["every"] as? NSNumber)?.doubleValue ?? options.every)
+            case "quitAtOnce":
+                host.quitAskedAt = sys.now()
+                host.askingSaid = false
+                let asked = sys.terminate(pid: host.pid)
+                Diagnostics.note("host: \(id): its row closed while its app is asking something: asked to quit with its window where it is\(asked ? "" : " (its quit ask not taken: macOS takes none from an app already quitting)"); kept in Margin if its prompt holds it")
+                return
+            case "freeze":
+                frozen = holdFreeze()
+            case "giveBack":
+                switch next["what"] as? String {
+                case "frame":
+                    await restoreFrame(host)
+                    step("frame")
+                case "outOfFullScreen":
+                    // (Through its copy only a Safari window Margin asked for, mid-way in its own Space; a member: toNormal below.)
+                    await backOut(host)
+                    step("out of full screen")
+                default: break
+                }
+                if shown == id { shown = nil }
+            case "closeFirst":
+                // Its window closed by its close button before its app's quit (its frame back first: closing saves it as it
+                // is), when that's harmless: an app that doesn't keep its windows across a quit (macOS's default, "Close
+                // windows when quitting an application") discards that window at the quit anyway, so closing it first
+                // changes nothing it reopens; one that keeps them would lose the window it reopens: never closed, taken
+                // home instead. Closing first is what makes an iPad (UIKit) app's quit fast: its quit hides its windows first
+                // and, started with no Dock icon, waits out its own 5 s watchdog while one is ordered in on any Space
+                // (FaceTime, 2026-11-15; Phone closed first: out in 0.75 s, 2026-11-15 21:25). A window elsewhere is
+                // brought to the current Space first, under the freeze, and pressed again a moment (`closePressWait`: listed
+                // late); one already there is pressed once. Gone by the window server's reading within `closeWait`.
+                pressFrom = sys.now()
+                pressFrozen = holdFreeze()
+            case "bring":
+                guard let current else { answer = false; continue closing }
+                host.away = true
+                guard sys.move(window: host.window, to: current), await wait(options.parkWait, every: options.memberEvery, { self.sys.spaces(window: host.window)?.contains(current) == true }) else {
+                    Diagnostics.note("host: \(id): its window didn't come to the current Space to be closed: quit with it open")
+                    answer = false
+                    continue closing
+                }
+                if let priv = host.privateSpace { retirePrivate(priv); host.privateSpace = nil }
+                saveMarker()
+                answer = true
+            case "press":
+                answer = await sys.close(pid: host.pid, window: host.window)
+            case "closedFirst":
+                let end = next["end"] as? String
+                switch end {
+                case "closed":
+                    host.away = false
+                    saveMarker()
+                    Diagnostics.note("host: \(id): its window closed before its quit in \(ms(since: pressFrom)) ms")
+                case "notBrought": break // (said as it failed)
+                default:
+                    Diagnostics.note("host: \(id): its window didn't close by its close button in \(ms(since: pressFrom)) ms (\(end == "stillOpen" ? "pressed" : "not pressed")): quit with it open")
+                }
+                releaseFreeze(pressFrozen)
+                pressFrozen = false
+                step(end == "closed" ? "closed" : "close tried")
+            case "home":
+                await returnHome(host)
+                step("home")
+            case "homeBeforeQuit":
                 // Not waiting for the app (a row closed, Margin quits): on its Desktop before it's asked, out of Margin's
                 // Spaces; one that doesn't quit (unsaved work) is the person's there. (A private Space is destroyed below, or
                 // goes with Margin, and its window with it.)
                 host.away = true
                 await returnHome(host)
                 step("home")
-            case .outOfSight:
+            case "outOfSight":
                 // An app Margin quits whose window is still in Margin's Space (taken in to be read, its open failed): out of
                 // sight in a private Space until its quit is done, never standing on its own over Margin meanwhile (seen
                 // 2026-11-15: Dictionary's window over Margin while it quit). One that doesn't quit goes to the Desktop then.
                 if await parkMember(host, emitting: false) { Diagnostics.note("host: \(id): its window out of sight before its quit") }
-            case .nothing: break
+            case "toNormal":
+                // A window a copy made for Margin: a normal window first (a member parked and out of full screen through its
+                // copy, then out of its private Space onto the Desktop), then closed by that copy and confirmed (before its
+                // Safari is quit, if Margin started it: a window closed isn't one Safari restores). Seen 2026-11-15: asked to
+                // close while still parked or full screen, it wasn't.
+                await toNormal(host)
+                step("normal")
+            case "closeByCopy":
+                guard let ext = host.safariWindow else { answer = false; continue closing }
+                let closed = await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: why)
+                step(closed ? "closed by its copy" : "not closed by its copy")
+                answer = closed
+            case "toDesktop":
+                guard let desktop = sys.desktop(onDisplayOf: marginSpace) else { continue closing }
+                _ = sys.move(window: host.window, to: desktop)
+                if next["why"] as? String == "copyNotClosed" {
+                    Diagnostics.note("host: \(id): Safari's window wasn't closed by its extension: on the Desktop until its copy closes it") // (closed later)
+                } else {
+                    Diagnostics.note("host: \(id): Safari's window isn't one a copy made for Margin: left on the Desktop") // (not Margin's to close)
+                }
+            case "releaseOthers":
+                // (Its app's leftovers and strips the reconciler parked: on its Desktop before its app is asked to quit, so one
+                // that doesn't quit leaves them where the person finds them.)
+                await releaseOthers(host.pid)
+            case "askQuit":
+                askQuit(host.pid, bundle: bundle())
+                step("asked to quit")
+            case "askQuitWatched":
+                askQuitWatched(host.pid, bundle: bundle(), id: id)
+                step("asked to quit")
+            case "terminate":
+                answer = quitAsk(host.pid)
+            case "quitEnd":
+                await quitEnded(next, pid: host.pid, bundle: bundle(), parked: host)
+                step("quit")
+            case "unfinished":
+                // What Margin's quit couldn't finish for this host, for the marker: its frame not given back, its exit from
+                // full screen not confirmed, or its window (still open) left in Margin's Space or a private Space. The next
+                // launch's recovery finishes it while that app (the person's, or one of Margin's that didn't quit) still runs.
+                var w = markerWindow(host)
+                w.privateSpace = nil // (destroyed as Margin quits)
+                if next["asMember"] as? Bool == true { w.member = true } // (the next launch takes it out of full screen on the current Space)
+                leftWindows.append(w)
+            case "closed":
+                break closing
+            default:
+                core.closeEnd(run)
+                Diagnostics.warn("host: \(id): its close's run answered \(next): left as it is")
+                return
             }
         }
-        if let ext = host.safariWindow {
-            // A window a copy made for Margin: a normal window first (a member parked and out of full screen through its
-            // copy, then out of its private Space onto the Desktop), then closed by that copy and confirmed (before its
-            // Safari is quit, if Margin started it: a window closed isn't one Safari restores). Seen 2026-11-15: asked to
-            // close while still parked or full screen, it wasn't.
-            await toNormal(host)
-            step("normal")
-            let closed = await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: why)
-            step(closed ? "closed by its copy" : "not closed by its copy")
-            if HostClose.copyWindowToDesktop(closed: closed, quits: quits, kind, closeFacts(host)), let desktop = sys.desktop(onDisplayOf: marginSpace) {
-                _ = sys.move(window: host.window, to: desktop) // not closed yet: on the Desktop meanwhile, closed later
-                Diagnostics.note("host: \(id): Safari's window wasn't closed by its extension: on the Desktop until its copy closes it")
-            }
-        } else if HostClose.leftToThePerson(closeFacts(host, sharesApp: sharesApp)), let desktop = sys.desktop(onDisplayOf: marginSpace) {
-            _ = sys.move(window: host.window, to: desktop) // not Margin's to close: left to the person, on the Desktop
-            Diagnostics.note("host: \(id): Safari's window isn't one a copy made for Margin: left on the Desktop")
-        }
-        // (Its app's leftovers and strips the reconciler parked: on its Desktop before its app is asked to quit, so one that
-        // doesn't quit leaves them where the person finds them.)
-        if !sharesApp { await releaseOthers(host.pid) }
-        if quits {
-            let bundle = sys.app(pid: host.pid)?.bundleId ?? id.raw
-            switch exit {
-            case .atQuit: askQuit(host.pid, bundle: bundle); step("asked to quit")
-            case .watched: askQuitWatched(host.pid, bundle: bundle, id: id); step("asked to quit")
-            case .waited: await quitApp(host.pid, bundle: bundle, parked: host); step("quit")
-            }
-        }
-        if atQuit, let left = unfinished(host) { leftWindows.append(left) }
         if let priv = host.privateSpace { retirePrivate(priv) }
         setHost(id, nil)
         core.resetTries(host: id.raw)
@@ -6411,19 +6519,6 @@ final class HostEngine {
         return app.windows.values.contains { $0.kind == .dialog && ($0.place == .margin || $0.onScreen == true) }
     }
 
-    // What Margin's quit couldn't finish for this host, for the marker (nil: done): its frame not given back, its exit
-    // from full screen not confirmed, or its window (still open) left in Margin's Space or a private Space. The next launch's recovery finishes it while that
-    // app (the person's, or one of Margin's that didn't quit) still runs.
-    private func unfinished(_ host: Host) -> HostMarker.Window? {
-        guard sys.bounds(window: host.window) != nil else { return nil } // (closed, or gone with its app)
-        // (What's kept is the core's, host/close.rs `unfinished`.)
-        guard let keep = HostClose.unfinished(inMargin: sys.spaces(window: host.window)?.contains(marginSpace) == true, closeFacts(host)) else { return nil }
-        var w = markerWindow(host)
-        w.privateSpace = nil // (destroyed as Margin quits)
-        if keep.asMember { w.member = true } // (the next launch takes it out of full screen on the current Space)
-        return w
-    }
-
     // A Safari window Margin made, back to a normal window before its copy closes it: a member parked first (its exit
     // isn't seen) and taken out of full screen by its copy there, then out of its private Space onto its display's
     // Desktop; one still in full screen elsewhere out of it there, waited for until the window server has it on a Desktop.
@@ -6438,50 +6533,6 @@ final class HostEngine {
         guard (copy ? await copyFullScreen(host) : await isFullScreen(host)) == true else { return }
         _ = await setFullScreen(host, false)
         _ = await wait(options.exitWait) { (copy ? await self.copyFullScreen(host) : await self.isFullScreen(host)) == false }
-    }
-
-    // Whether an app Margin started has its hosted window closed (its close button) before it's asked to quit: whenever
-    // that's harmless for its next launch, decided by what the app does, not by what kind of app it is: an app that
-    // doesn't keep its windows across a quit (macOS's default, "Close windows when quitting an application") discards
-    // that window at the quit anyway, so closing it first changes nothing it reopens; one that keeps them (the person's
-    // setting, or the app's own) would lose the window it reopens: never closed, taken home instead. Closing first is
-    // what makes an iPad (UIKit) app's quit fast: its quit hides its windows first and, started with no Dock icon, waits
-    // out its own 5 s watchdog while one is ordered in on any Space (FaceTime, 2026-11-15; Phone closed first: out in
-    // 0.75 s, 2026-11-15 21:25). Not for a window Accessibility didn't take a frame for (it wouldn't press its button).
-    // (Its Accessibility refusal is the core's part of it: `HostClose.closeFirstAsks`.)
-    private func closesFirst(_ host: Host) -> Bool {
-        !sys.keepsWindowsAtQuit(pid: host.pid)
-    }
-
-    // A window of an app Margin started (never the person's) closed before Margin quits that app, its frame back first
-    // (closing saves it as it is). Accessibility presses its close button on the current Space (where it reads windows):
-    // a window elsewhere is brought there first, under the freeze, and pressed again a moment (`closePressWait`: listed
-    // late); one already there is pressed once. Gone by the window server's reading within `closeWait`: true.
-    private func closeBeforeQuit(_ host: Host) async -> Bool {
-        let t0 = sys.now()
-        let frozen = holdFreeze()
-        defer { releaseFreeze(frozen) }
-        guard let current = sys.currentSpace(onDisplayOf: host.originalSpace ?? marginSpace) else { return false }
-        var brought = false
-        if sys.spaces(window: host.window)?.contains(current) != true {
-            host.away = true
-            guard sys.move(window: host.window, to: current), await wait(options.parkWait, every: options.memberEvery, { self.sys.spaces(window: host.window)?.contains(current) == true }) else {
-                Diagnostics.note("host: \(host.id): its window didn't come to the current Space to be closed: quit with it open")
-                return false
-            }
-            if let priv = host.privateSpace { retirePrivate(priv); host.privateSpace = nil }
-            brought = true
-            saveMarker()
-        }
-        let pressed = await wait(brought ? options.closePressWait : 0, every: options.lookEvery) { await self.sys.close(pid: host.pid, window: host.window) }
-        guard pressed, await wait(options.closeWait, every: options.lookEvery, { self.sys.bounds(window: host.window) == nil }) else {
-            Diagnostics.note("host: \(host.id): its window didn't close by its close button in \(ms(since: t0)) ms (\(pressed ? "pressed" : "not pressed")): quit with it open")
-            return false
-        }
-        host.away = false
-        saveMarker()
-        Diagnostics.note("host: \(host.id): its window closed before its quit in \(ms(since: t0)) ms")
-        return true
     }
 
     // Margin quits: an app Margin started asked to quit (politely, once), not waited for: it finishes on its own (an iPad
@@ -6557,19 +6608,43 @@ final class HostEngine {
     }
 
 
-    // An app Margin started, quit (politely): once gone it's forgotten. One that doesn't quit (it may be asking about
-    // unsaved work) has its window put on the Desktop for the person.
-    private func quitApp(_ pid: pid_t, bundle: String, parked: Host? = nil) async {
-        guard sys.app(pid: pid) != nil else { launched[pid] = nil; saveMarker(); return }
+    // An app Margin started, quit (politely) and its exit waited for (core host/closing.rs `QuitRun`, the order a failed
+    // open's close waits by too): once gone it's forgotten. One that doesn't quit within `quitWait` (it may be asking
+    // about unsaved work) has its window put on the Desktop for the person, its host failed `quit`.
+    private func quitApp(_ pid: pid_t, bundle: String) async {
+        let run = core.quitAppBegin(quitWait: options.quitWait, every: options.every)
+        var answer: Bool?
+        while true {
+            let next = core.quitAppNext(run, now: sys.now(), answer: answer, privateSpace: false)
+            answer = nil
+            switch next["step"] as? String {
+            case "terminate": answer = quitAsk(pid)
+            case "read": answer = sys.processRuns(pid: pid) // ("runs")
+            case "wait": await sys.sleep((next["every"] as? NSNumber)?.doubleValue ?? options.every)
+            case "quitEnd": await quitEnded(next, pid: pid, bundle: bundle, parked: nil); return
+            default: return
+            }
+        }
+    }
+    // A waited quit asked (its `terminate`): false, forgotten, when no app runs as it.
+    private func quitAsk(_ pid: pid_t) -> Bool {
+        guard sys.app(pid: pid) != nil else { launched[pid] = nil; saveMarker(); return false }
         quitAsked.insert(pid)
         _ = sys.terminate(pid: pid)
-        if await wait(options.quitWait, { !self.sys.processRuns(pid: pid) }) {
+        return true
+    }
+    // A waited quit's end (`quitEnd`): gone, forgotten; not quit, said, its window on the Desktop when the core says so
+    // (it was in a private Space), its host failed `quit`; "notListed": forgotten already, nothing asked.
+    private func quitEnded(_ end: [String: Any], pid: pid_t, bundle: String, parked: Host?) async {
+        switch end["end"] as? String {
+        case "gone":
             launched[pid] = nil
             leftSafariWindows.removeAll { $0.pid == pid } // its windows went with it
-        } else {
-            if let parked, parked.privateSpace != nil, let desktop = sys.desktop(onDisplayOf: marginSpace) { _ = sys.move(window: parked.window, to: desktop) }
+        case "notQuit":
+            if end["toDesktop"] as? Bool == true, let parked, let desktop = sys.desktop(onDisplayOf: marginSpace) { _ = sys.move(window: parked.window, to: desktop) }
             Diagnostics.warn("host: \(bundle) (pid \(pid)) didn't quit within \(Int(options.quitWait)) s (\(await whyNotQuit(pid, hosted: parked))): left running, its window on the Desktop")
             emit(.failed(parked?.id ?? HostID(raw: "app:" + bundle), .quit, "didn't quit"))
+        default: return
         }
         saveMarker()
     }
@@ -7189,7 +7264,7 @@ final class HostEngine {
     }
 }
 
-// Whether the operation before one is over (`serial`'s `heldAtMost`: set by a task of its own, read by the wait).
+// Whether the operation before one is over (`serial`'s `held`: set by a task of its own, read by the hold).
 private final class TurnOver { var over = false }
 
 // (Once a wait is over: `capped`'s first answer taken, any later one dropped.)
