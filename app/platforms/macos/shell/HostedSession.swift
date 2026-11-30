@@ -723,6 +723,20 @@ final class HostedSession {
                     })
                     self.drive(self.core.answer(id, Self.json(result)))
                 }
+            // (The keyboard to the shown app, and a visible host focused: asked by the core's presses.rs.)
+            case "activateShown":
+                let at = (args["at"] as? [Double]).flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }
+                startNow {
+                    await self.engine.activateShown(at: at)
+                    self.drive(self.core.answer(id, [:]))
+                }
+            case "focus":
+                let host = HostID(raw: args["host"] as? String ?? "")
+                let fronted = args["fronted"] as? Bool == true
+                startNow {
+                    let focused = await self.engine.focus(host, fronted: fronted)
+                    self.drive(self.core.answer(id, ["focused": focused]))
+                }
             case "parkShown":
                 let why = args["why"] as? String ?? ""
                 startNow {
@@ -1309,42 +1323,30 @@ final class HostedSession {
 
     // A field of Margin's (the palette) let go of the keys with a host shown: that app has them again.
     func fieldClosed(_ w: HostedWindow) {
-        guard w.id == hostingWindow, engine.shownWindow != nil else { return }
-        Task { await self.engine.activateShown(at: nil) }
+        hold(w)
+        drive(core.input(["type": "fieldClosed", "window": w.id]))
     }
 
-    // A press in a Margin window's page area while a host is shown there (around its window: on it, the app has it
-    // already): that app given the keyboard (activated, its window raised), never a click.
-    // `point`: where (top-left coordinates): a press on the hosted window itself is the app's already.
+    // A press in a Margin window's page area while a host is shown there, and the visible host under it (the engine's
+    // read): what it does is the core's (core/session/presses.rs).
     func pagePressed(_ w: HostedWindow, at point: CGPoint? = nil) {
-        guard w.id == hostingWindow, engine.shownWindow != nil else { return }
-        // (Several visible: a press in another one's pane focuses it, docs/PEEK-SPLIT.md §1; never main raised over a card.)
-        if let point, layout[w.id] != nil, let id = engine.visibleHost(at: point), id != engine.shown {
-            return pressedHost(id, in: w)
-        }
-        Task { await self.engine.activateShown(at: point) }
+        hold(w)
+        let under = point.flatMap { engine.visibleHost(at: $0) }
+        let at: Any = point.map { [Double($0.x), Double($0.y)] } ?? NSNull()
+        drive(core.input(["type": "pagePressed", "window": w.id, "at": at, "under": under?.raw ?? NSNull()]))
     }
 
-    // A card open in Margin's window `w`: a press on the page area around its content (Margin's window caught it): the
-    // card closed (docs/PEEK-SPLIT.md §2); nothing else is done here.
+    // A card open in Margin's window `w`: a press on the page area around its content: the core's (presses.rs).
     func caughtPress(_ w: HostedWindow, at point: CGPoint) {
-        guard w.id == hostingWindow, layout[w.id]?.extras.contains(where: { $0.role == .card }) == true else { return }
-        note("Margin's window \(w.id): a press on the page around the card")
-        closeCard(windowId: w.id, why: "a press on the dimmed page around it")
+        hold(w)
+        drive(core.input(["type": "caughtPress", "window": w.id]))
     }
 
-    // A visible host pressed in Margin's window `w` (its window's own press, or one in its pane around a smaller window):
-    // focused, its item the window's item shown (the sidebar's highlight). `fronted`: its window has the keys already
-    // (the pane click tap's press): the engine fronts nothing (`focus(_:fronted:)`), the rest the same.
+    // A visible host pressed in Margin's window `w`: focused, its item the window's shown: the core's (presses.rs).
+    // `fronted`: its window has the keys already (the pane click tap's press).
     func pressedHost(_ id: HostID, in w: HostedWindow, fronted: Bool = false) {
-        guard w.id == hostingWindow, var l = layout[w.id], let item = l.items.first(where: { open[$0]?.host == id }) else { return }
-        Task {
-            guard await self.engine.focus(id, fronted: fronted), self.layout[w.id] != nil else { return }
-            l.focused = item
-            self.layout[w.id] = l
-            self.shown[w.id] = item
-            self.onChange?()
-        }
+        hold(w)
+        drive(core.input(["type": "pressedHost", "window": w.id, "host": id.raw, "fronted": fronted]))
     }
 
     // The pane click tap's word on a press in a pane without the keys (PaneClickTap.swift), one line each: its window made

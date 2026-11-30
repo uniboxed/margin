@@ -96,3 +96,70 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
         "a hosted one with no id: unread"
     );
 }
+
+fn input(s: &Session, world: &World, v: Value, focused: bool) -> Vec<Command> {
+    let out = s.input(&v);
+    super::requests_tests::pump(s, world, out, &mut |c: &Command| match c {
+        Command::Engine { op, .. } if op == "focus" => json!({ "focused": focused }),
+        c => super::requests_tests::usual(c),
+    })
+}
+
+fn engine_ops(seen: &[Command]) -> Vec<String> {
+    seen.iter().filter_map(|c| if let Command::Engine { op, .. } = c { Some(op.clone()) } else { None }).collect()
+}
+
+#[test]
+fn a_press_around_the_shown_app_gives_it_the_keys_and_one_in_another_pane_focuses_that_one() {
+    let (s, world, _lib) = session();
+    // Not hosting in that window, or nothing shown: nothing.
+    assert!(
+        engine_ops(&input(&s, &world, json!({ "type": "pagePressed", "window": 1, "at": [500, 300] }), true))
+            .is_empty()
+    );
+    set(&s, json!({ "hostingWindow": { "put": [[1]] } }));
+    *world.shown.borrow_mut() = Some("app:com.a".into());
+    assert_eq!(
+        engine_ops(&input(&s, &world, json!({ "type": "pagePressed", "window": 1, "at": [500, 300] }), true)),
+        ["activateShown"]
+    );
+    assert_eq!(engine_ops(&input(&s, &world, json!({ "type": "fieldClosed", "window": 1 }), true)), ["activateShown"]);
+    assert!(
+        engine_ops(&input(&s, &world, json!({ "type": "fieldClosed", "window": 2 }), true)).is_empty(),
+        "another window"
+    );
+    // A split: a press over the other pane's host focuses it, its item the window's shown.
+    set(
+        &s,
+        json!({ "open": { "put": [["a", "app:com.a", null], ["b", "app:com.b", null]] }, "shown": { "put": [[1, "a"]] },
+                "layouts": { "put": [[1, "a", null, [["b", "pane", [0, 0, 10, 10]]], "a", null]] } }),
+    );
+    let pressed = json!({ "type": "pagePressed", "window": 1, "at": [900, 300], "under": "app:com.b" });
+    assert_eq!(engine_ops(&input(&s, &world, pressed.clone(), false)), ["focus"]);
+    assert_eq!(
+        s.core().read(|x| x.shown.get(&1).cloned()).as_deref(),
+        Some("a"),
+        "not focused by the engine: nothing changed"
+    );
+    assert_eq!(engine_ops(&input(&s, &world, pressed, true)), ["focus"]);
+    assert_eq!(s.core().read(|x| x.shown.get(&1).cloned()).as_deref(), Some("b"));
+    assert_eq!(s.core().layout_of(1).map(|l| l.focused).as_deref(), Some("b"));
+    // Over the shown one's own: its keys, not a focus.
+    let own = json!({ "type": "pagePressed", "window": 1, "at": [500, 300], "under": "app:com.a" });
+    assert_eq!(engine_ops(&input(&s, &world, own, true)), ["activateShown"]);
+}
+
+#[test]
+fn a_press_around_the_card_closes_it_and_nothing_without_one() {
+    let (s, world, _lib) = session();
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "layouts": { "put": [[1, "a", null, [["c", "card", [0, 0, 10, 10]]], "a", null]] } }),
+    );
+    input(&s, &world, json!({ "type": "caughtPress", "window": 1 }), true);
+    assert!(s.done().iter().any(|l| l == "Margin's window 1: a press on the page around the card"), "{:?}", s.done());
+    let (s2, world2, _lib2) = session();
+    set(&s2, json!({ "hostingWindow": { "put": [[1]] } }));
+    input(&s2, &world2, json!({ "type": "caughtPress", "window": 1 }), true);
+    assert!(s2.done().iter().all(|l| !l.contains("around the card")));
+}
