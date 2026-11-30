@@ -400,3 +400,7 @@ at the next launch.
   process' (Calculator, Settings: a UWP app's window is ApplicationFrameHost's), found by evidence (step 6b-2); a desktop
   app the shell starts without giving its process; the apps' icons (none sent yet); Margin listed as itself (needs a
   Start menu shortcut with `Unibox.Margin`).
+- **Margin's keys** (feat/hosted-keys): **seen** held with Margin in front and let go with another app in front,
+  Ctrl+T's palette, typing into it, Enter to the session. **Not yet:** a held tab key's repeats at the keyboard's rate; a
+  key another app holds said once; Margin's window on another virtual desktop letting its keys go; a hosted app in
+  front holding them (step 6b-2); Alt+F4's guard and Margin's quit prompt (wave 3's words).

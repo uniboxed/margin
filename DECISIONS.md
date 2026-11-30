@@ -12617,3 +12617,30 @@ This ends the blank first launch (6a-1: the page draws only a state with a space
   then found by evidence, as `--host-check` finds a program's (`--host-check app:<id>`). Seen on the PC: Character Map
   (`{…}\charmap.exe`) and Notepad (packaged) started by their ids, their windows hosted, their captions covered, both
   closed with the check.
+
+## Margin's keys on Windows (`feat/hosted-keys`, step 6d-1, 2026-11-30)
+
+- **The rules are margin-core's** (`shortcuts`): Windows' default bindings, `AppShortcuts` holding and letting go,
+  `hosted_active` saying when, and the session's `runKey` saying what each key does and where (wave 2's app_keys.rs).
+  Windows registers them (`RegisterHotKey`, hotkeys.rs's new per-id `register_one`/`unregister_one`; the overlay shell's
+  set-based calls unchanged) through the core's `HotKeyRegistrar` (`hosted/keys.rs`'s `Registrar`), every key
+  repeatable at the keyboard's rate: the core drops the repeats of a command that doesn't repeat (`os_repeat`).
+- **What's in front** (`Front`): the foreground window's process from the foreground event (its sink records and wakes,
+  never more), Margin's own from its window's activation (the event hook skips Margin's own process), whether a Margin
+  window is open, and whether it's on the virtual desktop shown (`IsWindowOnCurrentVirtualDesktop`). No hosted window
+  is in front yet (step 6b-2's engine says which are).
+- **A key told and done:** `{ type: "runKey", name, repeat }`; the answer carried out: its text to that window's page,
+  "not now" said, a new window said ("one Margin window on Windows yet").
+- **The web view given the keyboard** when Margin's window gets it (`WM_SETFOCUS` → `MoveFocus`, WebView2's way when
+  it's hosted as a visual: `AppEvent::Focused`), when its page is drawn (a focus moved before it loaded is lost), and
+  when a field of the page wants the keys (`take_keyboard`, then the web view's focus, as the overlay shell's).
+  Without it the page's fields never hear they're focused (Chromium sends no `focusin` to an unfocused document), and
+  nothing typed reaches them.
+- **Alt+F4** (Tirth, 2026-11-30): Windows' quit guard. While Margin or an app it hosts is in front it asks Margin's
+  quit first (Quit, Cancel, Always quit), as ⌘Q does on the Mac: never the hosted app's window alone, never Margin's
+  tab. margin-core's `quit_keys(Os::Windows)` and `AppShortcuts::with_quit_keys` (the Mac's table unchanged, its
+  default). The guard is held only once the prompt is here with the core's words (wave 3's `QuitSummary`); until then
+  Alt+F4 is the window's own Close, which quits Margin.
+- **Seen on the PC** (keys sent from PowerShell; the remote-control tool's own window took the focus and made the page
+  hidden): Margin in front, its keys held, Ctrl+T opened the palette (drawn 24 ms after the key), "char" typed into it,
+  Enter reached the session; Character Map in front, the keys let go, Ctrl+T there opened nothing in Margin.
