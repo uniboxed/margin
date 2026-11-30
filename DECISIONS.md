@@ -12744,3 +12744,20 @@ docs/HOST-ENGINE-CORE.md. Steps 1–5 here are what Windows needs to open and sh
 - **Tests:** each run's failing-first core tests (the order, each gate, each failure, a run with no events at all), the
   JSON doors' tests, and the Swift suite unchanged (2375 checks). **Windows:** drives the runs directly in Rust; its
   reads are feat/hosted-engine-ports (in main).
+
+## Which check a branch needs before main (`chore/merge-gate`, 2026-11-30)
+
+Tirth's call: the Mac session and the Windows session shouldn't queue behind one Mac's 27-minute gate when a change
+can't reach the Mac. `scripts/merge-gate.mts <base>...<branch>` decides it from the changed files (tests/merge-gate.test.ts):
+
+- **`ci`**: every file under app/platforms/windows/, docs/windows/, docs/HOSTED-WINDOWS-CHROMIUM.md, or documentation
+  (docs/*.md, a root *.md); Cargo.lock too when it moves with the Windows crate alone (the root Cargo.toml unchanged).
+  Merged through its pull request once every CI check is green: main's ruleset already requires Linux unit, Rust on
+  Linux (both Windows targets checked) and Rust on Windows, and the macOS jobs run the Mac app's Swift checks and the
+  WebKit host whenever app/ is touched (the repository's MACOS_CI is on).
+- **`local`**: anything else (the shared core, the Chromium crate, the extension, the Mac app, the UI, the build, the
+  tests, the workflows): `npm run gate` on a Mac, as before. Only a real Mac runs the app's 431 end-to-end checks
+  against macOS's window server. Branches ready together are merged into one candidate and gated once; other work goes
+  on meanwhile under `nice -n 15`.
+- Checked against the day's branches: feat/hosted-engine-ports would have been `ci`; feat/hosted-keys and
+  feat/hosted-quit-prompt (both changed the shared core) `local`, as gated.
