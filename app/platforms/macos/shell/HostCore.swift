@@ -68,6 +68,9 @@ nonisolated final class HostCore: @unchecked Sendable {
     }
 
     func constant(_ key: String) -> Double? { (constants[key] as? NSNumber)?.doubleValue }
+    // One of the engine's waits (the core's, host/waits.rs), by the name the Options field has.
+    func wait(_ key: String) -> Double? { ((constants["waits"] as? [String: Any])?[key] as? NSNumber)?.doubleValue }
+    static func wait(_ key: String, _ fallback: Double) -> Double { shared.wait(key) ?? fallback }
     func budget(_ family: String) -> Int? { ((constants["budgets"] as? [String: Any])?[family] as? NSNumber)?.intValue }
 
     // ---- the hosts' model (host/model.rs): each host's fields by its handle, typed (read dozens of times an operation
@@ -1049,6 +1052,51 @@ nonisolated extension HostCore {
         defer { lock.unlock() }
         let a = bundle.withUTF8 { margin_exits_take_back(core, Int64(pid), now != nil, $0.baseAddress, $0.count, now?.launchedAt ?? .nan) }
         return a == 2 ? .back(e) : a == 1 ? .exited(e) : .none
+    }
+    // An app made ready for hosting (core host/launch.rs): its run begun with the engine's waits, then each step from
+    // what was read now. A run's last step forgets it; `launchEnd` gives one up.
+    func launchBegin(_ bundle: String, quitWait: Double, keysWait: Double, keysEvery: Double, launchWait: Double, every: Double) -> UInt64 {
+        (call(["type": "launchBegin", "bundle": bundle, "quitWait": quitWait, "keysWait": keysWait, "keysEvery": keysEvery,
+               "launchWait": launchWait, "every": every])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func launchNext(_ run: UInt64, now: Double, live: [pid_t], held: [String], wanted: Bool, asked: Bool?) -> [String: Any] {
+        call(["type": "launchNext", "run": run, "now": now, "live": live.map(Int.init), "held": held, "wanted": wanted, "asked": asked.map { $0 as Any } ?? NSNull()])
+    }
+    func launchEnd(_ run: UInt64) { _ = call(["type": "launchEnd", "run": run]) }
+    // A window-mode show (core host/show.rs): its run begun, then each step from the answers so far.
+    func showBegin(isNew: Bool, retrying: Bool, hasPrevious: Bool) -> UInt64 {
+        (call(["type": "showBegin", "isNew": isNew, "retrying": retrying, "hasPrevious": hasPrevious])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func showNext(_ run: UInt64, _ answers: [String: Any]) -> [String: Any] {
+        var request = answers
+        request["type"] = "showNext"
+        request["run"] = run
+        return call(request)
+    }
+    // A failed first open's one before shown again; a failed full screen shown in window mode instead (host/show.rs).
+    func showRules(superseded: Bool, previousReady: Bool, isApp: Bool, preparing: Bool) -> (showPrevious: Bool, fallsBack: Bool) {
+        let a = call(["type": "showRules", "superseded": superseded, "previousReady": previousReady, "isApp": isApp, "preparing": preparing])
+        return (a["showPrevious"] as? Bool ?? false, a["fallsBack"] as? Bool ?? false)
+    }
+    // An open's window found (core host/acquire.rs): its run begun with the engine's waits, then a read's next step.
+    func acquireBegin(isApp: Bool, personal: Bool, checksWanted: Bool, waits o: HostEngine.Options, now: Double) -> UInt64 {
+        (call(["type": "acquireBegin", "of": ["isApp": isApp, "personal": personal, "checksWanted": checksWanted],
+               "waits": ["window": o.windowWait, "personWindow": o.personWindowWait, "serverAfter": o.serverAfter, "unhide": o.unhideWait,
+                         "reopenAfter": o.reopenAfter, "reopen": o.reopenWait, "every": o.every],
+               "now": now])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func acquireNext(_ run: UInt64, facts: [String: Any]) -> [String: Any] {
+        call(["type": "acquireNext", "run": run, "facts": facts])
+    }
+    // An app said to have quit (core host/gone.rs): kept (its process runs; `say` the first time while it's ours), or
+    // quit with its hosts forgotten unless an operation is under way (`forget`).
+    func saidQuit(pid: pid_t, runs: Bool, ours: Bool, busy: Bool) -> (kept: Bool, say: Bool, forget: Bool) {
+        let a = call(["type": "saidQuit", "pid": Int(pid), "runs": runs, "ours": ours, "busy": busy])
+        return (a["kept"] as? Bool ?? runs, a["say"] as? Bool ?? false, a["forget"] as? Bool ?? !busy)
+    }
+    // Heard from outside about a host's process (core host/gone.rs `heard`): "outsideOpen", "readType" or "nothing".
+    func heard(_ what: String, docked: Bool, launchedByMargin: Bool, promoted: Bool) -> String {
+        call(["type": "heard", "what": what, "docked": docked, "launchedByMargin": launchedByMargin, "promoted": promoted])["act"] as? String ?? "nothing"
     }
     // The pids of `bundle`'s instances still finishing, in pid order.
     func exitsDying(_ bundle: String) -> [pid_t] {

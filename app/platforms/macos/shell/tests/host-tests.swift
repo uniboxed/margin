@@ -4223,6 +4223,18 @@ func hostLayoutTests() {
 }
 
 func hostCallsTests() {
+    // The engine's OS-neutral waits: the core's (host/waits.rs), every one the Options' default.
+    do {
+        let o = HostEngine.Options()
+        let waits = HostCore.shared.constants["waits"] as? [String: NSNumber] ?? [:]
+        let mine: [String: Double] = ["launchWait": o.launchWait, "keysEvery": o.keysEvery, "keysWait": o.keysWait, "windowWait": o.windowWait,
+            "personWindowWait": o.personWindowWait, "serverAfter": o.serverAfter, "unhideWait": o.unhideWait, "reopenAfter": o.reopenAfter,
+            "reopenWait": o.reopenWait, "forwardWait": o.forwardWait, "quitWait": o.quitWait, "quitHeldWait": o.quitHeldWait, "closeWait": o.closeWait,
+            "closePressWait": o.closePressWait, "lateWatch": o.lateWatch, "orderWait": o.orderWait, "windowPlaceWait": o.windowPlaceWait,
+            "placeSettle": o.placeSettle, "sidebarCover": Double(o.sidebarCover), "every": o.every, "tolerance": Double(o.tolerance)]
+        check("host waits: the Options' OS-neutral defaults are the core's, all 21", waits.count == 21 && mine.allSatisfy { waits[$0.key]?.doubleValue == $0.value },
+              "\(waits) \(mine)")
+    }
     let base = PrivateCalls.evaluate(FakePrivateResolver())
     let all = HostCalls.evaluate(HostFakeResolver(), base: base)
     check("host calls: all there: the host and outside opens on", all.host && all.opens && all.missing.isEmpty && all.mismatched.isEmpty, "\(all)")

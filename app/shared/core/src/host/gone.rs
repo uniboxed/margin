@@ -1,0 +1,118 @@
+//! An app or its window gone, as every OS hears it (HostEngine `appQuit`, `windowGone`, `heard`): what Margin takes it
+//! for, and what's said. The engine's own cleanup (the Mac's tiles and Spaces) stays each OS's; the session maps every
+//! kind to its item closed (session/events.rs `host_gone`).
+
+use std::collections::BTreeSet;
+
+/// Why a host is gone, as the engine emits it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoneKind {
+    /// Its app quit, not by Margin.
+    QuitByUser,
+    /// Its window closed, its app still running.
+    WindowClosed,
+    /// Closed by Margin (a row's close, Margin's quit).
+    Closed,
+}
+
+impl GoneKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            GoneKind::QuitByUser => "quitByUser",
+            GoneKind::WindowClosed => "windowClosed",
+            GoneKind::Closed => "closed",
+        }
+    }
+}
+
+/// What an app said to have quit is taken for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaidQuit {
+    /// Its process still runs (a second, independent read): nothing changes, still hosted and still Margin's if it
+    /// was. `say`: the first time for this pid while it's ours (hosted or started by Margin).
+    Kept { say: bool },
+    /// Quit: its hosts forgotten (`forget`: none while an operation runs; that operation decides) and each emitted
+    /// `QuitByUser`.
+    Quit { forget: bool },
+}
+
+/// The pids said to have quit whose process still ran (each said once).
+#[derive(Clone, Debug, Default)]
+pub struct Doubts(BTreeSet<i64>);
+
+impl Doubts {
+    /// An app said to have quit (the OS's notice, or its process gone at a poll): `runs` the process read again,
+    /// `ours` whether a host or Margin's launch is that pid, `busy` whether an operation is under way. 2026-11-17, Maps
+    /// (UIKit's), parked with no window, attempted termination and ran on: taken for quit, it was later hosted as "an
+    /// app the person opened".
+    pub fn said_quit(&mut self, pid: i64, runs: bool, ours: bool, busy: bool) -> SaidQuit {
+        if runs {
+            return SaidQuit::Kept { say: ours && self.0.insert(pid) };
+        }
+        self.0.remove(&pid);
+        SaidQuit::Quit { forget: !busy }
+    }
+}
+
+/// What the OS heard from outside about a hosted app's process (the Mac: LaunchServices' notices).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heard {
+    /// Something asked it to open a document or itself (another app, Finder, a link).
+    OpenRequest,
+    /// Its application type changed (the Mac: it may have become a Dock app).
+    TypeChanged,
+}
+
+/// What's done about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeardDo {
+    /// Counted and said (`outsideOpen`): it stays hosted.
+    OutsideOpen,
+    /// Its type read now: a regular app's is promoted (it has its own Dock icon now), else said only.
+    ReadType,
+    Nothing,
+}
+
+/// A host's facts: given its own Dock icon by Margin (`docked`), started by Margin, already promoted.
+pub fn heard(what: Heard, docked: bool, launched_by_margin: bool, promoted: bool) -> HeardDo {
+    match what {
+        Heard::OpenRequest if !docked => HeardDo::OutsideOpen,
+        Heard::TypeChanged if launched_by_margin && !promoted && !docked => HeardDo::ReadType,
+        _ => HeardDo::Nothing,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_app_said_quit_whose_process_runs_is_kept_said_once_while_ours() {
+        let mut d = Doubts::default();
+        assert_eq!(d.said_quit(7, true, true, false), SaidQuit::Kept { say: true });
+        assert_eq!(d.said_quit(7, true, true, false), SaidQuit::Kept { say: false }, "said once");
+        assert_eq!(d.said_quit(8, true, false, false), SaidQuit::Kept { say: false }, "not ours: nothing said");
+        assert_eq!(d.said_quit(7, false, true, false), SaidQuit::Quit { forget: true });
+        assert_eq!(d.said_quit(7, true, true, false), SaidQuit::Kept { say: true }, "a new doubt after it's gone");
+        assert_eq!(
+            d.said_quit(9, false, true, true),
+            SaidQuit::Quit { forget: false },
+            "an operation under way decides"
+        );
+    }
+
+    #[test]
+    fn heard_from_outside_by_the_hosts_facts() {
+        assert_eq!(heard(Heard::OpenRequest, false, true, false), HeardDo::OutsideOpen);
+        assert_eq!(
+            heard(Heard::OpenRequest, true, true, false),
+            HeardDo::Nothing,
+            "its own Dock icon: its opens are its"
+        );
+        assert_eq!(heard(Heard::TypeChanged, false, true, false), HeardDo::ReadType);
+        assert_eq!(heard(Heard::TypeChanged, false, false, false), HeardDo::Nothing, "the person's app");
+        assert_eq!(heard(Heard::TypeChanged, false, true, true), HeardDo::Nothing, "promoted already");
+        assert_eq!(heard(Heard::TypeChanged, true, true, false), HeardDo::Nothing);
+        assert_eq!(GoneKind::QuitByUser.name(), "quitByUser");
+    }
+}

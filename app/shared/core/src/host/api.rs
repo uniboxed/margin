@@ -288,6 +288,102 @@ pub enum Request {
     LaunchKeys {
         held: Vec<String>,
     },
+    /// An app said to have quit (gone.rs `Doubts::said_quit`): its process read again, whether it's ours, whether an
+    /// operation is under way.
+    SaidQuit {
+        pid: i64,
+        runs: bool,
+        ours: bool,
+        busy: bool,
+    },
+    /// An app to be made ready (launch.rs): its run begun, over the instances a row's close asked to quit (exits.rs),
+    /// with the shell's waits. Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    LaunchBegin {
+        bundle: String,
+        quit_wait: f64,
+        keys_wait: f64,
+        keys_every: f64,
+        launch_wait: f64,
+        every: f64,
+    },
+    /// Its next step from what the shell read now (`LaunchFacts`); a run's last step forgets it.
+    LaunchNext {
+        run: u64,
+        now: f64,
+        live: Vec<i64>,
+        #[serde(default)]
+        held: Vec<String>,
+        wanted: bool,
+        #[serde(default)]
+        asked: Option<bool>,
+    },
+    /// A run given up by the shell (its operation ended otherwise).
+    LaunchEnd {
+        run: u64,
+    },
+    /// An open's window to be found (acquire.rs): its run begun now. Answers its run's number.
+    AcquireBegin {
+        of: super::acquire::AcquireFor,
+        waits: super::acquire::AcquireWaits,
+        now: f64,
+    },
+    /// Its next step from a read's facts (`AcquireFacts`); a run's last step forgets it.
+    AcquireNext {
+        run: u64,
+        facts: AcquireFactsIn,
+    },
+    AcquireEnd {
+        run: u64,
+    },
+    /// A window-mode show (show.rs): its run begun. Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    ShowBegin {
+        is_new: bool,
+        retrying: bool,
+        has_previous: bool,
+    },
+    /// Its next step from the answers so far; a run's last step forgets it.
+    #[serde(rename_all = "camelCase")]
+    ShowNext {
+        run: u64,
+        #[serde(default)]
+        retired: Option<bool>,
+        #[serde(default)]
+        moved_in: Option<bool>,
+        #[serde(default)]
+        placed: Option<bool>,
+        #[serde(default)]
+        covers_sidebar: bool,
+        #[serde(default)]
+        previous_ready: bool,
+    },
+    /// A failed first open: the one before shown again (show.rs `show_previous_after_open`); a full screen that
+    /// failed: shown in window mode instead (`falls_back_to_window`).
+    #[serde(rename_all = "camelCase")]
+    ShowRules {
+        superseded: bool,
+        previous_ready: bool,
+        is_app: bool,
+        preparing: bool,
+    },
+    /// The window a browser's copy made (acquire.rs `new_browser_window`).
+    NewBrowserWindow {
+        server: Vec<CandidateIn>,
+        pid: u32,
+        before: BTreeSet<i64>,
+        hosted: BTreeSet<i64>,
+        #[serde(default)]
+        near: Option<Rect>,
+    },
+    /// Heard from outside about a host's process (gone.rs `heard`): `openRequest` or `typeChanged`.
+    #[serde(rename_all = "camelCase")]
+    Heard {
+        what: String,
+        docked: bool,
+        launched_by_margin: bool,
+        promoted: bool,
+    },
 }
 
 fn exiting_json(e: &super::exits::Exiting) -> Value {
@@ -324,6 +420,96 @@ fn role_name(r: Role) -> &'static str {
     }
 }
 
+/// A read's facts as the shells send them (acquire.rs `AcquireFacts`).
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AcquireFactsIn {
+    now: f64,
+    wanted: bool,
+    runs: bool,
+    candidates: Vec<CandidateIn>,
+    hidden: Option<bool>,
+    owners_known: bool,
+    listed: Option<Vec<(i64, bool)>>,
+    main: Option<i64>,
+    focused: Option<i64>,
+    /// `ReadOne`'s answer: absent (not read), null (unread), or whether it's minimized.
+    #[serde(default, deserialize_with = "some_option")]
+    one: Option<Option<bool>>,
+    unhid: Option<bool>,
+    reopened: Option<bool>,
+}
+
+/// (A field present as null: Some(None); absent: None.)
+fn some_option<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<bool>>, D::Error> {
+    Ok(Some(Option::<bool>::deserialize(d)?))
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CandidateIn {
+    number: i64,
+    pid: u32,
+    layer: i32,
+    bounds: Rect,
+    on_screen: bool,
+    alpha: f64,
+    order: usize,
+    in_space: bool,
+    own_full_screen: bool,
+}
+
+impl CandidateIn {
+    fn window(self) -> crate::system::ServerWindow {
+        crate::system::ServerWindow {
+            number: self.number,
+            pid: self.pid,
+            layer: self.layer,
+            bounds: self.bounds,
+            on_screen: self.on_screen,
+            alpha: self.alpha,
+            order: self.order,
+        }
+    }
+}
+
+impl AcquireFactsIn {
+    fn facts(self) -> super::acquire::AcquireFacts {
+        use super::acquire::{AcquireFacts, Candidate};
+        use crate::system::ServerWindow;
+        AcquireFacts {
+            now: self.now,
+            wanted: self.wanted,
+            runs: self.runs,
+            candidates: self
+                .candidates
+                .into_iter()
+                .map(|c| Candidate {
+                    window: ServerWindow {
+                        number: c.number,
+                        pid: c.pid,
+                        layer: c.layer,
+                        bounds: c.bounds,
+                        on_screen: c.on_screen,
+                        alpha: c.alpha,
+                        order: c.order,
+                    },
+                    in_space: c.in_space,
+                    own_full_screen: c.own_full_screen,
+                })
+                .collect(),
+            hidden: self.hidden,
+            owners_known: self.owners_known,
+            listed: self.listed,
+            main: self.main,
+            focused: self.focused,
+            one: self.one,
+            unhid: self.unhid,
+            reopened: self.reopened,
+        }
+    }
+}
+
 /// The hosting core's state across calls: the loop (its guard, the routes, the corrections' tries), the causes, and
 /// the hosts' model (read and written by typed calls: margin-ffi's `margin_model_*`).
 #[derive(Debug, Default)]
@@ -334,6 +520,15 @@ pub struct HostCore {
     pub model: super::model::HostModel,
     /// The apps a row's close asked to quit (exits.rs).
     pub exits: super::exits::Exits,
+    /// The pids said to have quit whose process still ran (gone.rs).
+    pub doubts: super::gone::Doubts,
+    /// The apps being made ready (launch.rs), by run number.
+    pub launches: BTreeMap<u64, super::launch::LaunchRun>,
+    /// The window-mode shows under way (show.rs), by run number.
+    pub shows: BTreeMap<u64, super::show::ShowRun>,
+    /// The opens' windows being found (acquire.rs), by run number.
+    pub acquires: BTreeMap<u64, super::acquire::AcquireRun>,
+    pub next_run: u64,
 }
 
 impl HostCore {
@@ -540,6 +735,139 @@ impl HostCore {
             Request::Chrome { facts } => {
                 json!({ "chrome": facts.iter().map(super::chrome::decide).collect::<Vec<_>>() })
             }
+            Request::LaunchBegin { bundle, quit_wait, keys_wait, keys_every, launch_wait, every } => {
+                use super::launch::{LaunchRun, LaunchWaits};
+                let dying: Vec<(i64, f64)> =
+                    self.exits.dying(&bundle).filter_map(|p| self.exits.get(p).map(|e| (p, e.asked_at))).collect();
+                let waits = LaunchWaits { quit: quit_wait, keys: keys_wait, keys_every, launch: launch_wait, every };
+                self.next_run += 1;
+                self.launches.insert(self.next_run, LaunchRun::new(dying, waits));
+                json!({ "run": self.next_run })
+            }
+            Request::LaunchNext { run, now, live, held, wanted, asked } => {
+                use super::launch::{KeysEnd, LaunchFacts, LaunchFail, LaunchStep};
+                let Some(r) = self.launches.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&LaunchFacts { now, live, held, wanted, asked });
+                if r.is_done() {
+                    self.launches.remove(&run);
+                }
+                match step {
+                    LaunchStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    LaunchStep::Exited(pid) => json!({ "step": "exited", "pid": pid }),
+                    LaunchStep::TakeBack(pid) => json!({ "step": "takeBack", "pid": pid }),
+                    LaunchStep::Reuse(pid) => json!({ "step": "reuse", "pid": pid }),
+                    LaunchStep::KeysHeld(keys) => json!({ "step": "keysHeld", "keys": keys }),
+                    LaunchStep::KeysDone(end) => json!({ "step": "keysDone", "end": match end {
+                        KeysEnd::LetGo => "letGo",
+                        KeysEnd::StillHeld => "stillHeld",
+                        KeysEnd::GivenUp => "givenUp",
+                    } }),
+                    LaunchStep::Launch => json!({ "step": "launch" }),
+                    LaunchStep::Launched(pid) => json!({ "step": "launched", "pid": pid }),
+                    LaunchStep::Failed(why) => json!({ "step": "failed", "why": match why {
+                        LaunchFail::Superseded => "superseded",
+                        LaunchFail::NotStarted => "notStarted",
+                        LaunchFail::NoProcess => "noProcess",
+                    } }),
+                }
+            }
+            Request::AcquireBegin { of, waits, now } => {
+                self.next_run += 1;
+                self.acquires.insert(self.next_run, super::acquire::AcquireRun::new(of, waits, now));
+                json!({ "run": self.next_run })
+            }
+            Request::AcquireNext { run, facts } => {
+                use super::acquire::{AcquireStep, Found};
+                let Some(r) = self.acquires.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&facts.facts());
+                let reopened = r.reopened();
+                if r.is_done() {
+                    self.acquires.remove(&run);
+                }
+                match step {
+                    AcquireStep::ReadListed => json!({ "step": "readListed" }),
+                    AcquireStep::ReadOne(n) => json!({ "step": "readOne", "window": n }),
+                    AcquireStep::Unhide => json!({ "step": "unhide" }),
+                    AcquireStep::LadderUnhide => json!({ "step": "unhide", "ladder": true, "reopened": reopened }),
+                    AcquireStep::Reopen { ladder } => {
+                        json!({ "step": "reopen", "ladder": ladder, "reopened": reopened })
+                    }
+                    AcquireStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    AcquireStep::Found { number, how } => {
+                        json!({ "step": "found", "window": number, "rule": match how {
+                        Found::FullScreen => "fullScreen".to_string(),
+                        Found::Choice(r) => serde_json::to_value(r).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
+                    } })
+                    }
+                    AcquireStep::GivenUp => json!({ "step": "givenUp" }),
+                    AcquireStep::NoWindow { minimized_only } => {
+                        json!({ "step": "noWindow", "minimizedOnly": minimized_only })
+                    }
+                }
+            }
+            Request::ShowBegin { is_new, retrying, has_previous } => {
+                self.next_run += 1;
+                self.shows.insert(self.next_run, super::show::ShowRun::new(is_new, retrying, has_previous));
+                json!({ "run": self.next_run })
+            }
+            Request::ShowNext { run, retired, moved_in, placed, covers_sidebar, previous_ready } => {
+                use super::show::{ShowFacts, ShowStep};
+                let Some(r) = self.shows.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&ShowFacts {
+                    retired,
+                    moved_in,
+                    placed: placed.map(|p| (p, covers_sidebar)),
+                    previous_ready,
+                });
+                if r.is_done() {
+                    self.shows.remove(&run);
+                }
+                match step {
+                    ShowStep::Retire => json!({ "step": "retire" }),
+                    ShowStep::MoveIn => json!({ "step": "moveIn" }),
+                    ShowStep::Place => json!({ "step": "place" }),
+                    ShowStep::KeepOut { show_previous } => json!({ "step": "keepOut", "showPrevious": show_previous }),
+                    ShowStep::Shown { placed } => json!({ "step": "shown", "placed": placed }),
+                    ShowStep::GiveUp { step, close, show_previous } => {
+                        json!({ "step": "giveUp", "failed": step.name(), "close": close, "showPrevious": show_previous })
+                    }
+                }
+            }
+            Request::ShowRules { superseded, previous_ready, is_app, preparing } => json!({
+                "showPrevious": super::show::show_previous_after_open(superseded, previous_ready),
+                "fallsBack": super::show::falls_back_to_window(is_app, preparing),
+            }),
+            Request::NewBrowserWindow { server, pid, before, hosted, near } => {
+                let server: Vec<crate::system::ServerWindow> = server.into_iter().map(CandidateIn::window).collect();
+                let (window, fresh) = super::acquire::new_browser_window(&server, pid, &before, &hosted, near);
+                let numbers: Vec<i64> = super::acquire::fresh_browser_windows(&server, pid, &before, &hosted)
+                    .iter()
+                    .map(|w| w.number)
+                    .collect();
+                json!({ "window": window, "fresh": fresh, "freshWindows": numbers })
+            }
+            Request::AcquireEnd { run } => {
+                self.acquires.remove(&run);
+                json!({})
+            }
+            Request::LaunchEnd { run } => {
+                self.launches.remove(&run);
+                json!({})
+            }
+            Request::SaidQuit { pid, runs, ours, busy } => match self.doubts.said_quit(pid, runs, ours, busy) {
+                super::gone::SaidQuit::Kept { say } => json!({ "kept": true, "say": say }),
+                super::gone::SaidQuit::Quit { forget } => json!({ "kept": false, "forget": forget }),
+            },
+            Request::Heard { what, docked, launched_by_margin, promoted } => {
+                use super::gone::{Heard, HeardDo, heard};
+                let what = match what.as_str() {
+                    "openRequest" => Some(Heard::OpenRequest),
+                    "typeChanged" => Some(Heard::TypeChanged),
+                    _ => None,
+                };
+                let act = what.map_or(HeardDo::Nothing, |w| heard(w, docked, launched_by_margin, promoted));
+                json!({ "act": match act { HeardDo::OutsideOpen => "outsideOpen", HeardDo::ReadType => "readType", HeardDo::Nothing => "nothing" } })
+            }
             Request::LaunchKeys { held } => json!({ "keys": super::keys::holding(&held) }),
             Request::Constants => {
                 use reconciler::{Correction as C, Forward};
@@ -579,6 +907,7 @@ impl HostCore {
                     "stripMaxHeight": kinds::STRIP_MAX_HEIGHT,
                     "guardLimit": super::guard::LIMIT,
                     "guardWithin": super::guard::WITHIN,
+                    "waits": super::waits::Waits::default().json(),
                 })
             }
         }
@@ -594,6 +923,27 @@ mod tests {
 
     fn call(core: &mut HostCore, v: Value) -> Value {
         serde_json::from_str(&core.call(&v.to_string())).unwrap()
+    }
+
+    #[test]
+    fn an_app_said_quit_and_what_was_heard_through_the_json_door() {
+        let mut core = HostCore::new();
+        let q = |core: &mut HostCore, runs: bool, busy: bool| {
+            call(core, json!({ "type": "saidQuit", "pid": 7, "runs": runs, "ours": true, "busy": busy }))
+        };
+        assert_eq!(q(&mut core, true, false), json!({ "kept": true, "say": true }));
+        assert_eq!(q(&mut core, true, false), json!({ "kept": true, "say": false }));
+        assert_eq!(q(&mut core, false, true), json!({ "kept": false, "forget": false }));
+        let h = |core: &mut HostCore, what: &str| {
+            call(
+                core,
+                json!({ "type": "heard", "what": what, "docked": false, "launchedByMargin": true, "promoted": false }),
+            )["act"]
+                .clone()
+        };
+        assert_eq!(h(&mut core, "openRequest"), json!("outsideOpen"));
+        assert_eq!(h(&mut core, "typeChanged"), json!("readType"));
+        assert_eq!(h(&mut core, "other"), json!("nothing"));
     }
 
     #[test]
