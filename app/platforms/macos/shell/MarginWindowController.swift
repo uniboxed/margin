@@ -172,7 +172,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // the launcher. The page draws it (ui/host-app.ts `marginPage`); hosting covers it as it covers the launcher.
     private(set) var marginPage: String?
     func setMarginPage(_ page: String?) {
-        let page = page.flatMap { ItemTarget.marginPages.contains($0) ? $0 : nil }
+        let page = SessionRules.call(["rule": "marginPage", "page": page ?? NSNull()])["page"] as? String
         guard page != marginPage else { return }
         marginPage = page
         Diagnostics.note("Margin's window \(id): \(page.map { "Margin's \($0) page" } ?? "no page of Margin's") in its page area")
@@ -638,10 +638,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // below it and its divider stops there. Said when it changes, and in each hello.
     private(set) var paneMinimums: [String: CGSize] = [:]
     func setPaneMinimums(_ minimums: [String: CGSize]) {
-        let m = minimums.mapValues { CGSize(width: $0.width.rounded(.up), height: $0.height.rounded(.up)) }
+        let (m, text) = Self.minimums(minimums)
         guard m != paneMinimums else { return }
         paneMinimums = m
-        push(#"{"type":"paneMin","items":"# + paneMinimumsJSON + "}")
+        paneMinimumsJSON = text
+        push(#"{"type":"paneMin","items":"# + text + "}")
     }
     // A split's pane whose window is opening beside the panes shown (HostedSession `paneLoadingStep`): its page draws a
     // loader over that pane's box only (behaviors/split.ts), the others shown. Said when it changes, and in each hello.
@@ -656,7 +657,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard let p = paneLoading, let item = jsonString(p.item), let label = jsonString(p.label) else { return "null" }
         return #"{"item":"# + item + #","label":"# + label + #","bundleId":"# + (p.app.flatMap { jsonString($0) } ?? "null") + "}"
     }
-    var paneMinimumsJSON: String { minimumsJSON(paneMinimums) }
+    private(set) var paneMinimumsJSON = "{}"
     // A split's panes kept in it whose window didn't open (their items): its page draws that in their boxes, with a
     // way to try again (behaviors/split.ts). Said when it changes, and in each hello.
     private(set) var panesUnopened: [String] = []
@@ -715,22 +716,25 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
         return #"{"type":"hostChrome","items":{"# + items.joined(separator: ",") + "}}"
     }
-    func minimumsJSON(_ minimums: [String: CGSize]) -> String {
-        let items = minimums.keys.sorted().compactMap { k -> String? in
-            guard let v = minimums[k], let key = jsonString(k) else { return nil }
-            return "\(key):[\(Int(v.width)),\(Int(v.height))]"
+    // A window's known minimums rounded up to whole points, and as its page reads them (the core's, core/page/push.rs).
+    static func minimums(_ minimums: [String: CGSize]) -> (rounded: [String: CGSize], json: String) {
+        let out = SessionRules.call(["rule": "minimums", "minimums": minimums.mapValues { [Double($0.width), Double($0.height)] }])
+        let rounded = (out["rounded"] as? [String: [NSNumber]] ?? [:]).compactMapValues { v -> CGSize? in
+            v.count == 2 ? CGSize(width: v[0].doubleValue, height: v[1].doubleValue) : nil
         }
-        return "{" + items.joined(separator: ",") + "}"
+        return (rounded, out["json"] as? String ?? "{}")
     }
     // Every app's windows' known minimum (its bundle id; `web`: the web pages Safari hosts), told to the page whether a
     // window of it is open or not (docs/PEEK-SPLIT.md §4): no pane laid out below its app's, a pane that can't fit
     // refused before anything is opened (behaviors/split.ts). Said when it changes, and in each hello.
     private(set) var appMinimums: [String: CGSize] = [:]
+    private(set) var appMinimumsJSON = "{}"
     func setAppMinimums(_ minimums: [String: CGSize]) {
-        let m = minimums.mapValues { CGSize(width: $0.width.rounded(.up), height: $0.height.rounded(.up)) }
+        let (m, text) = Self.minimums(minimums)
         guard m != appMinimums else { return }
         appMinimums = m
-        push(#"{"type":"appMin","apps":"# + minimumsJSON(m) + "}")
+        appMinimumsJSON = text
+        push(#"{"type":"appMin","apps":"# + text + "}")
     }
     private func readVisible() {
         var frames: [Int: CGRect] = [:]
@@ -1903,7 +1907,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
         return core.hello(windowId: id, pageMinimum: pageMinimum, texts: [
-            owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, minimumsJSON(appMinimums), paneLoadingJSON,
+            owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, appMinimumsJSON, paneLoadingJSON,
             elsewherePicture, hostedFrameSent, frames, theme, panesUnopenedJSON,
         ])
     }

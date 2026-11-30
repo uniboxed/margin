@@ -92,6 +92,32 @@ pub fn margin_page(page: Option<&str>) -> String {
     o
 }
 
+/// One of Margin's own pages it has (library/state.rs `MARGIN_PAGES`), else none (the launcher drawn).
+pub fn known_margin_page(page: Option<&str>) -> Option<&str> {
+    page.filter(|p| crate::library::state::margin_page_title(p).is_some())
+}
+
+/// A window's known minimum (a split pane's, an app's), rounded up to whole points: what's kept and compared.
+pub fn round_minimum(width: f64, height: f64) -> (f64, f64) {
+    (width.ceil(), height.ceil())
+}
+
+/// The minimums its page reads (`{"<key>":[w,h],…}`, in key order, whole points), for `paneMin`'s `items`, `appMin`'s
+/// `apps` and the hello.
+pub fn minimums_json(minimums: &std::collections::BTreeMap<String, (f64, f64)>) -> String {
+    let mut o = String::with_capacity(2 + minimums.len() * 24);
+    o.push('{');
+    for (i, (k, (w, h))) in minimums.iter().enumerate() {
+        if i > 0 {
+            o.push(',');
+        }
+        ns_string(&mut o, k);
+        o.push_str(&format!(":[{},{}]", *w as i64, *h as i64));
+    }
+    o.push('}');
+    o
+}
+
 /// A `Double` as Swift's string interpolation writes it (its `description`): the shortest text that reads back as it,
 /// with `.0` on a whole number, in exponent form (`1e-05`, `1e+16`) below 1e-4 and from 1e16, `nan`, `inf`.
 pub fn swift_double(x: f64) -> String {
@@ -343,5 +369,23 @@ mod tests {
         assert_eq!(margin_page(Some("settings")), r#"{"type":"marginPage","page":"settings"}"#);
         assert_eq!(margin_page(None), r#"{"type":"marginPage","page":null}"#);
         assert_eq!(margin_page(Some("a/b")), r#"{"type":"marginPage","page":"a\/b"}"#);
+    }
+}
+
+#[cfg(test)]
+mod minimums_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn margin_pages_it_has_minimums_rounded_up_and_written_in_key_order() {
+        assert_eq!(known_margin_page(Some("settings")), Some("settings"));
+        assert_eq!(known_margin_page(Some("nope")), None);
+        assert_eq!(known_margin_page(None), None);
+        assert_eq!(round_minimum(220.2, 300.0), (221.0, 300.0));
+        let m: BTreeMap<String, (f64, f64)> =
+            [("b".to_string(), (221.0, 300.0)), ("a/\"x".to_string(), (500.0, 400.0))].into_iter().collect();
+        assert_eq!(minimums_json(&m), r#"{"a\/\"x":[500,400],"b":[221,300]}"#);
+        assert_eq!(minimums_json(&BTreeMap::new()), "{}");
     }
 }

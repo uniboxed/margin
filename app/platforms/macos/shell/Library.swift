@@ -29,8 +29,6 @@ enum ItemTarget: Hashable {
     case app(bundleId: String, name: String)
     case margin(page: String) // one of Margin's own pages (library.ts MARGIN_PAGES), drawn in Margin's window: nothing hosted
 
-    static let marginPages: Set<String> = ["settings"]
-
     // Read with the core's rules (session/target.rs: the default browser, an empty profile, the pages there are), from
     // the shape it writes back.
     init?(json: Any?) {

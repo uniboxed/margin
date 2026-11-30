@@ -38,6 +38,26 @@ fn rule(req: &Object) -> Value {
             "startupNoLink": start::STARTUP_NO_LINK,
             "pageOutAfter": margin_core::page::hidden::PAGE_OUT_AFTER,
         }),
+        // (One of Margin's own pages it has, and a window's known minimums kept and written: core/page/push.rs.)
+        "marginPage" => json!({ "page": margin_core::page::push::known_margin_page(json::string(req.get("page"))) }),
+        "minimums" => {
+            use margin_core::page::push::{minimums_json, round_minimum};
+            let m: std::collections::BTreeMap<String, (f64, f64)> = json::object(req.get("minimums"))
+                .map(|o| {
+                    o.iter()
+                        .filter_map(|(k, v)| {
+                            let a = json::array(Some(v))?;
+                            let (w, h) = (json::num(a.first())?, json::num(a.get(1))?);
+                            Some((k.clone(), round_minimum(w, h)))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            json!({
+                "rounded": m.iter().map(|(k, (w, h))| (k.clone(), json!([w, h]))).collect::<serde_json::Map<_, _>>(),
+                "json": minimums_json(&m),
+            })
+        }
         // (A Margin window's page while its window is hidden: core/page/hidden.rs.)
         "pageHidden" => {
             let b = |k: &str| req.get(k).and_then(Value::as_bool) == Some(true);
@@ -543,6 +563,11 @@ mod tests {
         assert_eq!(call(json!({"rule":"pushEmpty","type":"media"}))["push"], json!({"type":"media","sources":[]}));
         assert!(call(json!({"rule":"nope"}))["error"].is_string());
         assert_eq!(call(json!({"rule":"constants"}))["pageOutAfter"], json!(30.0));
+        assert_eq!(call(json!({"rule":"marginPage","page":"settings"}))["page"], json!("settings"));
+        assert_eq!(call(json!({"rule":"marginPage","page":"x"}))["page"], Value::Null);
+        let m = call(json!({"rule":"minimums","minimums":{"b":[220.2,300],"a":[1,2]}}));
+        assert_eq!(m["json"], json!(r#"{"a":[1,2],"b":[221,300]}"#));
+        assert_eq!(m["rounded"]["b"], json!([221.0, 300.0]));
         assert_eq!(
             call(json!({"rule":"pageHidden","visible":false,"out":false,"closed":false,"after":30})),
             json!({"step":"later","after":30.0})
