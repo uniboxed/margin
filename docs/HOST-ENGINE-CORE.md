@@ -46,3 +46,8 @@ item through the core; 2 and 7 add close and quit.
 Windows implements only the ports each step names (start a process, list a process's windows, place and raise a
 window, press its close, quit a process, read held keys) and drives the runs from its events. Until a step lands,
 Windows doesn't write that flow itself.
+
+## Status (2026-11-30)
+
+All eleven steps are done: 1–5 merged first (DECISIONS.md "steps 1–5"), 6–10 together (DECISIONS.md "steps 6–11");
+step 11 needed nothing moved. Windows drives the runs from its events (its engine: feat/hosted-engine).

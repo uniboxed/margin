@@ -12767,3 +12767,35 @@ screen of the Mac's kind to wait for. Two additions, the Mac unchanged:
 - **Tests:** area.rs and page/tests.rs (the windowed page area, the Mac's still none), layouts_tests.rs (no full screen
   asked or waited for with the option; asked without it), apps.rs (every token passes the library's and the session's
   grammar and reads back; a Mac bundle id, a cut or non-hex escape, an empty or too long id are none).
+
+## The hosting engine's flow into margin-core, steps 6–11 (2026-11-30)
+
+The rest of docs/HOST-ENGINE-CORE.md's steps, done in parallel worktrees (one branch each) and gated together.
+
+- **6. The evidence a host is shown** (host/evidence.rs): the off-screen and off-page read counts, bringing a visible
+  host back on screen (two looks in a row; with Margin's window on screen, only within the late watch), when a show is
+  revealed, whether the poll comes back soon, and the window settling after a move (`SettleRun`: at its frame, or the
+  size it took once still `place_settle`, at most `window_place`). Each takes `reads_final`: a shell whose reads are
+  final (Windows) counts one read as all of them, which ends Windows' `READS` trick.
+- **7. A host's close and Margin's quit** (host/closing.rs): `CloseRun` (one per host, so the closes at Margin's quit
+  run interleaved; every decision close.rs's, asked at its point with the facts read then), `QuitRun` (a quit not gone
+  within `quit`: its window to the Desktop, `failed(.quit)`), `QuitAllRun` (the operation ahead waited for at most
+  `quit_held`, the shown one closed first then the rest by id, Margin's apps not yet asked asked), `prompt_holds`.
+- **8. Leftovers** (host/leftovers.rs): the one host speaking for an app's leftovers (shown, else the lowest visible id,
+  else the lowest id: `HostModel::speaks`, typed FFI), which leftover may be closed (made before the hosted window, in
+  Margin's place, Margin's place current, accessible, its app not keeping windows at quit; `made_before` an OS fact: the
+  Mac's window numbers rise, Windows' HWNDs don't), and the replacement (the first other main window, only when it's
+  placed or on screen; a review fix pinned this: never one further down the list).
+- **9. A layout applied** (host/layout_run.rs): the order of applyLayout (a switch under one freeze; main first, its
+  failure failing the rest; the held laid out again together; the dropped parked; one left alone and the focus;
+  fronted only for a layout of several).
+- **10. Recovery after a crash** (host/recovery.rs): `plan` (another Margin's marker left alone; which records are ours,
+  each one's action; the clean last quit) and `QuitRun` (the live apps Margin started quit together, one wait). The
+  marker's file stays each OS's.
+- **11. The off-screen ladder**: nothing to move. Its decision is the core's (`off_screen`); what's left is the Mac's
+  own (Margin's Space made current, the window moved into it, out of full screen and placed again).
+- **Left in Swift on purpose:** Spaces, full screen, the freeze, AX presses, tiles, the marker file, and building the
+  facts. Each step's report listed them.
+- **Also in this batch:** feat/core-hosts-windowed (the Windows session's): a Margin window that hosts as it is
+  (windowed or maximized: `Page::set_hosts_windowed`, `hosts_windowed`) and the `win.` app-id token in apps.rs.
+- **Tests:** each module's failing-first tests and door tests (margin-core 904), the Swift suite unchanged (2375).
