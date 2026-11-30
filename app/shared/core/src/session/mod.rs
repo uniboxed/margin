@@ -31,6 +31,7 @@ pub mod choice;
 pub mod elsewhere;
 pub mod events;
 mod exec;
+pub mod first_run;
 pub mod host_id;
 mod hosting;
 mod items;
@@ -556,6 +557,11 @@ pub enum Input {
         bundle: String,
         keys: Option<Vec<String>>,
     },
+    /// The library opened (first_run.rs), and a Margin window's page drawn.
+    FirstRun,
+    PageDrawn {
+        window: i64,
+    },
     /// Margin's window about to lose its page area, lost it, and has it again (events.rs).
     PageAreaLeaving {
         window: i64,
@@ -688,6 +694,8 @@ impl Input {
                 kind: s("kind").ok_or("no kind")?.to_string(),
                 host: s("host").ok_or("no host")?.to_string(),
             }),
+            "firstRun" => Ok(Input::FirstRun),
+            "pageDrawn" => Ok(Input::PageDrawn { window: swift_int(o.get("window")).ok_or("no window")? }),
             "pageAreaLeaving" => Ok(Input::PageAreaLeaving { window: swift_int(o.get("window")).ok_or("no window")? }),
             "pageAreaGone" => Ok(Input::PageAreaGone { window: swift_int(o.get("window")).ok_or("no window")? }),
             "pageAreaBack" => Ok(Input::PageAreaBack { window: swift_int(o.get("window")).ok_or("no window")? }),
@@ -791,6 +799,8 @@ pub(crate) struct Core {
     /// of keys held.
     opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
     keys_told: Cell<Option<i64>>,
+    /// The first run's space, until a window's page opens its editor (first_run.rs).
+    first_space: RefCell<Option<String>>,
 }
 
 /// The session: one per app. Every entry takes `&self` (re-entrant).
@@ -830,6 +840,7 @@ impl Session {
             browser_asked: Cell::new(false),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
+            first_space: RefCell::new(None),
         }))
     }
 
@@ -1149,6 +1160,8 @@ impl Core {
                 self.page_rect_changed(window, &Frame::Ports);
             }
             Input::HostEvent { kind, host } => self.host_event(&kind, &host),
+            Input::FirstRun => self.first_run(),
+            Input::PageDrawn { window } => self.first_space_edit(window),
             Input::PageAreaLeaving { window } => self.page_area_leaving(window),
             Input::PageAreaGone { window } => self.page_area_gone(window),
             Input::PageAreaBack { window } => self.page_area_back(window),

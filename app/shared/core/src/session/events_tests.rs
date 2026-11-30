@@ -261,3 +261,34 @@ fn a_hosting_window_that_loses_its_page_area_parks_and_hosts_its_item_again_once
     let again = s.input(&json!({ "type": "pageAreaBack", "window": 1 }));
     assert!(pump(&s, &world, again, &mut usual).is_empty());
 }
+
+#[test]
+fn a_first_run_with_no_space_makes_personal_and_the_first_page_drawn_opens_its_editor_once() {
+    let (s, world, lib) = session();
+    assert!(s.core().spaces().is_empty());
+    let out = s.input(&json!({ "type": "firstRun" }));
+    pump(&s, &world, out, &mut usual);
+    let spaces = s.core().spaces();
+    assert_eq!(spaces.len(), 1);
+    let (id, v) = &spaces[0];
+    assert_eq!(
+        (v["name"].clone(), v["emoji"].clone(), v["color"].clone()),
+        (json!("Personal"), json!("🏠"), json!("#6c5ce7"))
+    );
+    acts(&world);
+    for _ in 0..2 {
+        let out = s.input(&json!({ "type": "pageDrawn", "window": 1 }));
+        pump(&s, &world, out, &mut usual);
+    }
+    let pushed = named(&acts(&world), "push");
+    assert_eq!(pushed.len(), 1, "once: {pushed:?}");
+    let msg: Value = serde_json::from_str(pushed[0][2].as_str().unwrap_or("")).unwrap_or_default();
+    assert_eq!(msg, json!({ "type": "command", "name": "edit-space", "spaceId": id }));
+    // A library with a space: nothing made.
+    let (s2, world2, lib2) = session();
+    super::requests_tests::space(&lib2, "home", 1);
+    let out = s2.input(&json!({ "type": "firstRun" }));
+    pump(&s2, &world2, out, &mut usual);
+    assert_eq!(s2.core().spaces().len(), 1);
+    let _ = lib;
+}

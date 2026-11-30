@@ -555,8 +555,13 @@ final class HostedSession {
         get { field(.requested) { Self.intText($0) } }
         set { setMap(.requested, old: requested, newValue) { CoreRow(i0: $0, s0: $1) } }
     }
-    // The first run's space (the library was empty), for the UI's editor once a window's page is drawn.
-    var firstSpace: String?
+    // The first run: with no space, one made to start in; a Margin window's page drawn: its editor opened there, the
+    // first time (the core's: core/session/first_run.rs).
+    func firstRun() { drive(core.input(["type": "firstRun"])) }
+    func pageDrawn(_ w: HostedWindow) {
+        hold(w)
+        drive(core.input(["type": "pageDrawn", "window": w.id]))
+    }
     // What was done, newest last (the tests read it; numbers, item ids and bundle ids only): the core's, the last 200.
     var done: [String] {
         let rev = core.rev(.done)

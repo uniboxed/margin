@@ -227,12 +227,9 @@ extension Shell {
         if let host { wire(host, to: session); prepareBrowserOnce() }
         openApp = { [weak session] id in session?.openApp(id, windowId: nil) }
         openLink = { [weak session] url in session?.openLink(url, windowId: nil) }
-        // The first run, nothing imported: a space to start in, named by the person in the UI's editor.
-        if library.spaces().isEmpty {
-            let out = library.perform("createSpace", ["name": "Personal", "emoji": "🏠", "color": "#6c5ce7"])
-            session.firstSpace = (out.result as? JSONObject)?["spaceId"] as? String
-            Diagnostics.note("hosted: the library is empty (nothing imported): a first space made, for the person to name")
-        }
+        // The first run, nothing imported: a space to start in, named by the person in the UI's editor (the core's:
+        // core/session/first_run.rs).
+        session.firstRun()
         Diagnostics.note("Margin's window: the library's \(library.spaces().count) space(s), \(library.items().count) item(s); hosting \(host == nil ? "off (no host engine)" : "on")")
         let source = LibraryWindowSource(library: library, session: session, profileSource: profiles)
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }
@@ -272,11 +269,7 @@ extension Shell {
         }
         session.windowIds = { [weak windows] in windows?.controllers.map(\.id) ?? [] }
         windows.onPageRect = { [weak session] controller, _ in session?.pageRectChanged(controller) }
-        windows.onReady = { [weak session] controller in
-            guard let session, let space = session.firstSpace else { return }
-            session.firstSpace = nil
-            controller.push(#"{"type":"command","name":"edit-space","spaceId":"# + (jsonString(space) ?? "\"\"") + "}")
-        }
+        windows.onReady = { [weak session] controller in session?.pageDrawn(controller) }
         windows.onLeavingFullScreen = { [weak session] controller in session?.leavingFullScreen(controller) }
         windows.onLeftFullScreen = { [weak session] controller in session?.leftFullScreen(controller) }
         windows.onEnteredFullScreen = { [weak session] controller in session?.enteredFullScreen(controller) }
