@@ -2026,13 +2026,16 @@ final class HostEngine {
     // A window shown in Margin's Space (window mode, or a member after the show's late watch), the current one at rest,
     // missing from the on-screen list and off screen by its own read: counted (the reconciler brings it forward at the
     // second read in a row).
+    // (What a read means: the core's, host/evidence.rs `off_screen_count`; read in the order the Swift always read it,
+    // each later read only when the earlier ones leave it counted.)
     private func noteOffScreen(_ host: Host) {
-        guard let list = steadyScreen(), sys.spaces(window: host.window) == [marginSpace], !sys.screenAway(), sys.isHidden(pid: ownPid) != true else { host.offScreenReads = 0; return }
-        if list.contains(where: { $0.number == host.window }) { host.offScreenReads = 0; return }
-        if let own = sys.windowOnScreen(host.window), own.onScreen, own.alpha > 0 { host.offScreenReads = 0; return }
+        let list = steadyScreen()
+        let atRest = list != nil && sys.spaces(window: host.window) == [marginSpace] && !sys.screenAway() && sys.isHidden(pid: ownPid) != true
+        let listed = atRest && list!.contains(where: { $0.number == host.window })
+        let ownOn = atRest && !listed && (sys.windowOnScreen(host.window).map { $0.onScreen && $0.alpha > 0 } ?? false)
         // (Minimized, by Accessibility: the person's doing, left as it is.)
-        if observer.model.apps[host.pid]?.windows[host.window]?.ax?.minimized == true { host.offScreenReads = 0; return }
-        host.offScreenReads += 1
+        let minimized = atRest && !listed && !ownOn && observer.model.apps[host.pid]?.windows[host.window]?.ax?.minimized == true
+        host.offScreenReads = core.offScreenCount(host.offScreenReads, atRest: atRest, listed: listed, ownOnScreen: ownOn, minimized: minimized)
     }
 
     // A member shown in Margin's Space, the current one at rest, whose bounds aren't the page area it was placed for
@@ -2046,15 +2049,16 @@ final class HostEngine {
             // until it's shown (sized then, out of sight): sizing a parked tile makes its app draw a window in Margin's
             // Space, whose close lays the first two tiles out again: a loop, seen as blinking (Weather, 2026-11-18).)
             if host.phase == .parked { host.offPageReads = 0; return }
-            guard !liveOn, let placed = host.placedPage, HostLayout.near(placed, pageOf(host), within: options.tolerance), let b = sys.bounds(window: host.window),
-                  host.phase == .parked ? sys.spaces(window: host.window) == [] : sys.spaces(window: host.window) == [marginSpace] else { host.offPageReads = 0; return }
-            host.offPageReads = HostLayout.near(b, frame(host), within: options.tolerance) ? 0 : host.offPageReads + 1
+            var b: CGRect?
+            if !liveOn, let placed = host.placedPage, HostLayout.near(placed, pageOf(host), within: options.tolerance) { b = sys.bounds(window: host.window) }
+            let readable = b != nil && (host.phase == .parked ? sys.spaces(window: host.window) == [] : sys.spaces(window: host.window) == [marginSpace])
+            host.offPageReads = core.offPageCount(host.offPageReads, readable: readable, atFrame: b.map { HostLayout.near($0, frame(host), within: options.tolerance) } ?? false)
             return
         }
-        guard sys.now() - shownAt > options.lateWatch, sys.spaces(window: host.window) == [marginSpace],
-              sys.currentSpace(onDisplayOf: marginSpace) == marginSpace, let b = sys.bounds(window: host.window),
-              let placed = host.placedPage, HostLayout.near(placed, pageOf(host), within: options.tolerance) else { host.offPageReads = 0; return }
-        host.offPageReads = HostLayout.near(b, pageOf(host), within: options.tolerance) ? 0 : host.offPageReads + 1
+        var b: CGRect?
+        if sys.now() - shownAt > options.lateWatch, sys.spaces(window: host.window) == [marginSpace], sys.currentSpace(onDisplayOf: marginSpace) == marginSpace { b = sys.bounds(window: host.window) }
+        let readable = b != nil && host.placedPage.map { HostLayout.near($0, pageOf(host), within: options.tolerance) } == true
+        host.offPageReads = core.offPageCount(host.offPageReads, readable: readable, atFrame: b.map { HostLayout.near($0, pageOf(host), within: options.tolerance) } ?? false)
     }
 
     // One correction, through the engine's own steps, its line in the log (what was observed, what's done, the budget
@@ -2446,26 +2450,24 @@ final class HostEngine {
     // flag and alpha, `windowOnScreen`): on screen by that, nothing. Later than `lateWatch` after its show, with Margin's
     // window on screen, a missing hosted window is its app's own doing (minimized): said by the poll's read, left alone.
     // Every visible host is looked at so (docs/PEEK-SPLIT.md §1), each counting its own reads; the one shown as before.
+    // (What a look means: the core's, host/evidence.rs `back_on_screen`; read here as the Swift always read it.)
+    private func screenLookFacts(_ host: Host, fresh: Bool, look: (margin: Bool, host: Bool)?) -> (windowModeAtRest: Bool, readable: Bool, marginOn: Bool, hostOn: Bool, ownOn: Bool, fresh: Bool) {
+        // (A window-mode window off screen in Margin's Space, at rest: the reconciler's `bringForward`, `noteOffScreen`.)
+        let atRest = host.mode == .window && look?.margin == true && sys.spaces(window: host.window) == [marginSpace] && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace
+        // (Not a window gone or unread: its item's grace is the reconciler's; placed again, it would fail and be parked.)
+        let readable = !host.gone && host.unread == 0 && look != nil
+        let ownOn = !atRest && readable && look?.margin == true && look?.host != true && (sys.windowOnScreen(host.window).map { $0.onScreen && $0.alpha > 0 } ?? false)
+        return (atRest, readable, look?.margin ?? false, look?.host ?? false, ownOn, fresh)
+    }
     private func lookOnScreen() {
         defer { lookOnScreenOthers() }
-        // (A window-mode window off screen in Margin's Space, at rest: the reconciler's `bringForward`, `noteOffScreen`.)
-        if let id = shown, let host = hosts[id], host.mode == .window, sys.spaces(window: host.window) == [marginSpace],
-           sys.currentSpace(onDisplayOf: marginSpace) == marginSpace, screenLook(screenList())?.margin == true {
-            offReads = 0
-            return
-        }
-        // (Not a window gone or unread: its item's grace is the reconciler's; placed again, it would fail and be parked.)
-        guard let id = shown, let host = hosts[id], !host.gone, host.unread == 0, let look = screenLook(screenList()), !(look.margin && look.host) else {
-            offReads = 0
-            if let id = shown, screenLook(screenList()) != nil { hosts[id]?.offSaid = false }
-            return
-        }
-        if look.margin, let own = sys.windowOnScreen(host.window), own.onScreen, own.alpha > 0 { offReads = 0; return }
-        offReads += 1
-        let fresh = sys.now() - shownAt < options.lateWatch
-        guard offReads >= 2, look.margin ? fresh : true else { return }
-        offReads = 0
-        Task { await serial { await self.backOnScreen(id) } }
+        guard let id = shown, let host = hosts[id] else { offReads = 0; return }
+        let look = screenLook(screenList())
+        let f = screenLookFacts(host, fresh: sys.now() - shownAt < options.lateWatch, look: look)
+        let (count, act) = core.backOnScreen(offReads, f)
+        offReads = count
+        if !f.windowModeAtRest, !(f.readable && !(f.marginOn && f.hostOn)), look != nil { host.offSaid = false }
+        if act { Task { await serial { await self.backOnScreen(id) } } }
     }
     // The other visible hosts (a card, panes): the same look, each its own count. Nothing while only one is visible.
     private var offReadsOf: [HostID: Int] = [:]
@@ -2473,16 +2475,15 @@ final class HostEngine {
         let others = visibleHosts.filter { $0.id != shown }
         offReadsOf = offReadsOf.filter { id, _ in others.contains { $0.id == id } }
         for host in others {
-            if host.mode == .window, sys.spaces(window: host.window) == [marginSpace], sys.currentSpace(onDisplayOf: marginSpace) == marginSpace,
-               screenLook(screenList(), of: host)?.margin == true { offReadsOf[host.id] = 0; continue }
-            guard !host.gone, host.unread == 0, let look = screenLook(screenList(), of: host), !(look.margin && look.host) else { offReadsOf[host.id] = 0; host.offSaid = false; continue }
-            if look.margin, let own = sys.windowOnScreen(host.window), own.onScreen, own.alpha > 0 { offReadsOf[host.id] = 0; continue }
-            let n = (offReadsOf[host.id] ?? 0) + 1
-            offReadsOf[host.id] = n
-            guard n >= 2, look.margin ? sys.now() - host.visibleAt < options.lateWatch : true else { continue }
-            offReadsOf[host.id] = 0
-            let id = host.id
-            Task { await serial { await self.backOnScreen(id) } }
+            let look = screenLook(screenList(), of: host)
+            let f = screenLookFacts(host, fresh: sys.now() - host.visibleAt < options.lateWatch, look: look)
+            let (count, act) = core.backOnScreen(offReadsOf[host.id] ?? 0, f)
+            offReadsOf[host.id] = count
+            if !f.windowModeAtRest, !(f.readable && !(f.marginOn && f.hostOn)) { host.offSaid = false }
+            if act {
+                let id = host.id
+                Task { await serial { await self.backOnScreen(id) } }
+            }
         }
     }
 
@@ -2642,9 +2643,12 @@ final class HostEngine {
     // loading again (giveUp, fallBack). Never for a window made ready out of sight (`preparing`: covered, then parked).
     private func revealNow(_ host: Host) {
         // (Not Safari's: its own sidebar is hidden after this point, `settleSidebar`; revealed then, as before.)
-        guard options.revealEarly, !preparing, !isSafari(host), revealed != host.id, sys.spaces(window: host.window) == [marginSpace],
-              sys.currentSpace(onDisplayOf: marginSpace) == marginSpace,
-              sys.bounds(window: host.window).map({ HostLayout.near($0, frame(host), within: options.tolerance) }) == true else { return }
+        // (Whether: the core's, host/evidence.rs `reveal_now`; its place read only when the rest allows it.)
+        let early = options.revealEarly, later = isSafari(host), already = revealed == host.id
+        let inPlace = early && !preparing && !later && !already && sys.spaces(window: host.window) == [marginSpace]
+            && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace
+            && sys.bounds(window: host.window).map({ HostLayout.near($0, frame(host), within: options.tolerance) }) == true
+        guard core.revealNow(early: early, preparing: preparing, later: later, revealed: already, inPlace: inPlace) else { return }
         if freezeHolds == 1 {
             freezeHolds = 0
             sys.reveal()
@@ -3436,15 +3440,14 @@ final class HostEngine {
     // limits; seen 2026-11-15: FaceTime at its own maximum waited out a fixed 1.5 s before it was centred), at most
     // `windowPlaceWait` (no change at all).
     private func settled(_ host: Host, at want: CGRect, from: CGRect) async -> CGRect {
-        var got = from, last = from
-        var still = sys.now()
-        _ = await wait(options.windowPlaceWait) {
-            got = self.sys.bounds(window: host.window) ?? got
-            if HostLayout.near(got, want, within: self.options.tolerance) { return true }
-            if !HostLayout.near(got, last, within: 0.5) { last = got; still = self.sys.now() }
-            return !HostLayout.near(got, from, within: 0.5) && self.sys.now() - still >= self.options.placeSettle
+        // (When it's settled: the core's run, host/evidence.rs `SettleRun`.)
+        let run = core.settleBegin(want: want, from: from, now: sys.now(), options: options)
+        while true {
+            switch core.settleNext(run, now: sys.now(), bounds: sys.bounds(window: host.window)) {
+            case .done(let b): return b
+            case .wait(let every): await sys.sleep(every)
+            }
         }
-        return got
     }
 
     // A window-mode host's frame given back as it was recorded, through Accessibility, which sees only the current
@@ -7160,11 +7163,12 @@ final class HostEngine {
     }
     // Something not settled: a read to confirm, an exit or a retry due, a drag, an operation running or queued, the late
     // watch after a show. The poll comes every 0.25 s until it is.
+    // (Whether: the core's, host/evidence.rs `pending`; each fact read here.)
     var pollPending: Bool {
-        if busy || liveOn || reconcileQueued || preparing || quitting { return true }
-        if core.exitsCount() > 0 || !woken.isEmpty || !leftSafariWindows.isEmpty || !leftSpaces.isEmpty || !goneTiles.isEmpty || !retired.isEmpty { return true }
-        if shown != nil, sys.now() - shownAt < options.lateWatch { return true }
-        return hosts.values.contains { $0.unread > 0 || $0.strays > 0 || $0.offScreenReads > 0 || $0.offPageReads > 0 || $0.gone || $0.phase == .preparing }
+        core.pollPending(busy: busy || liveOn || reconcileQueued || preparing || quitting,
+                         finishing: core.exitsCount() > 0 || !woken.isEmpty || !leftSafariWindows.isEmpty || !leftSpaces.isEmpty || !goneTiles.isEmpty || !retired.isEmpty,
+                         lateWatch: shown != nil && sys.now() - shownAt < options.lateWatch,
+                         toConfirm: hosts.values.contains { $0.unread > 0 || $0.strays > 0 || $0.offScreenReads > 0 || $0.offPageReads > 0 || $0.gone || $0.phase == .preparing })
     }
     // Seconds until its next look (nil: none until an event), with `links` (a browser copy linked: the shell's keys).
     func nextPoll(links: Bool) -> Double? {

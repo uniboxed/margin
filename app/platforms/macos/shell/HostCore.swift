@@ -1063,6 +1063,34 @@ nonisolated extension HostCore {
         call(["type": "launchNext", "run": run, "now": now, "live": live.map(Int.init), "held": held, "wanted": wanted, "asked": asked.map { $0 as Any } ?? NSNull()])
     }
     func launchEnd(_ run: UInt64) { _ = call(["type": "launchEnd", "run": run]) }
+    // The evidence that a host is shown where it should be, and the reads that say it isn't (core host/evidence.rs).
+    func offScreenCount(_ prev: Int, atRest: Bool, listed: Bool, ownOnScreen: Bool, minimized: Bool) -> Int {
+        (call(["type": "offScreenCount", "prev": max(0, prev), "atRest": atRest, "listed": listed, "ownOnScreen": ownOnScreen, "minimized": minimized])["count"] as? NSNumber)?.intValue ?? 0
+    }
+    func offPageCount(_ prev: Int, readable: Bool, atFrame: Bool) -> Int {
+        (call(["type": "offPageCount", "prev": max(0, prev), "readable": readable, "atFrame": atFrame])["count"] as? NSNumber)?.intValue ?? 0
+    }
+    func backOnScreen(_ prev: Int, _ f: (windowModeAtRest: Bool, readable: Bool, marginOn: Bool, hostOn: Bool, ownOn: Bool, fresh: Bool)) -> (count: Int, act: Bool) {
+        let a = call(["type": "backOnScreen", "prev": max(0, prev), "windowModeAtRest": f.windowModeAtRest, "readable": f.readable, "marginOn": f.marginOn,
+                      "hostOn": f.hostOn, "ownOnScreen": f.ownOn, "fresh": f.fresh])
+        return ((a["count"] as? NSNumber)?.intValue ?? 0, a["act"] as? Bool ?? false)
+    }
+    func revealNow(early: Bool, preparing: Bool, later: Bool, revealed: Bool, inPlace: Bool) -> Bool {
+        call(["type": "revealNow", "early": early, "preparing": preparing, "later": later, "revealed": revealed, "inPlace": inPlace])["reveal"] as? Bool ?? false
+    }
+    func pollPending(busy: Bool, finishing: Bool, lateWatch: Bool, toConfirm: Bool) -> Bool {
+        call(["type": "pollPending", "busy": busy, "finishing": finishing, "lateWatch": lateWatch, "toConfirm": toConfirm])["pending"] as? Bool ?? true
+    }
+    enum SettleStep { case wait(Double), done(CGRect) }
+    func settleBegin(want: CGRect, from: CGRect, now: Double, options o: HostEngine.Options) -> UInt64 {
+        (call(["type": "settleBegin", "want": want.coreJSON, "from": from.coreJSON, "now": now, "windowPlace": o.windowPlaceWait, "placeSettle": o.placeSettle,
+               "tolerance": Double(o.tolerance), "every": o.every])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func settleNext(_ run: UInt64, now: Double, bounds: CGRect?) -> SettleStep {
+        let a = call(["type": "settleNext", "run": run, "now": now, "bounds": bounds.map(\.coreJSON) ?? NSNull()])
+        if a["step"] as? String == "wait" { return .wait((a["every"] as? NSNumber)?.doubleValue ?? 0.02) }
+        return .done(CGRect(coreJSON: a["bounds"]) ?? bounds ?? .zero)
+    }
     // A window-mode show (core host/show.rs): its run begun, then each step from the answers so far.
     func showBegin(isNew: Bool, retrying: Bool, hasPrevious: Bool) -> UInt64 {
         (call(["type": "showBegin", "isNew": isNew, "retrying": retrying, "hasPrevious": hasPrevious])["run"] as? NSNumber)?.uint64Value ?? 0
