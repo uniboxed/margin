@@ -12712,3 +12712,35 @@ refactor/core-host-engine); Windows supplies only what each run reads. These are
 
 Margin's quit prompt (app/shared/ui/quit-prompt.html) draws in its own look, light or dark as the system says, as the
 Mac's native panel does. It may take the theme's tokens later.
+
+## The hosting engine's flow into margin-core, steps 1–5 (`refactor/core-host-engine`, 2026-11-30)
+
+Tirth's call (2026-11-30): the hosting engine's OS-independent flow moves out of the Mac's HostEngine.swift into
+margin-core before Windows builds its engine (step 6b-2), so both OSes drive one copy. The plan and its 11 steps:
+docs/HOST-ENGINE-CORE.md. Steps 1–5 here are what Windows needs to open and show an app.
+
+- **The shape: runs.** Each flow is a core run the shell drives: `next(facts) -> step`. A step is a read asked for
+  (`ReadListed`, `ReadOne`), an action whose answer goes in the next facts (`Launch`, `Unhide`, `Reopen`, `Retire`,
+  `MoveIn`, `Place`), `Wait { until, every }`, or a last step. A wait is a cap tied to evidence, never a sleep: the Mac
+  reads again `every` (as its `wait` did), Windows at its events, and `until` is always the next moment something is
+  due (a time gate or the cap), so a shell that reads only at its events misses nothing.
+- **1. The waits** (host/waits.rs `Waits`, `constants.waits`): the 21 OS-neutral caps. The Mac's Options take their
+  defaults from it (a Swift check pins all 21).
+- **2. An app gone** (host/gone.rs): an app said to have quit whose process still runs is kept, said once while it's
+  ours (`Doubts::said_quit`); quit, its hosts are forgotten unless an operation is under way. What's heard from outside
+  (`heard`: an open request, a type change) by the host's facts. The engine's own cleanup stays each OS's.
+- **3. An app made ready** (host/launch.rs `LaunchRun`): each instance a row's close asked to quit waited for in pid
+  order and taken back at its cap; a running one reused; else started once its held keys are let go (given up if the
+  open isn't wanted any more), its process listed within the launch wait. The Mac's openNew, start and Safari restart
+  all drive it (`makeReady`).
+- **4. Its window found** (host/acquire.rs `AcquireRun`): the evidence's order and time gates (accessibility only once
+  the window server lists one; the window server's word alone when hidden, the person's, `server_after` in, or the one
+  placed window read by number; its own full-screen window; the choice; unhide at `unhide`; one reopen at
+  `reopen_after`), then the reconciler's ladder within the reopen budget. `new_browser_window` picks a copy's new
+  window. Who's quit when an open is given up or finds no window: `quits_given_up`, `quits_no_window`.
+- **5. A window-mode show** (host/show.rs `ShowRun`): the one before parked, its window moved in, placed, kept out of
+  sight when unfitted over the sidebar, shown; a failure closes a first open or parks another, and shows the one before
+  again when it may. `show_previous_after_open`, `falls_back_to_window`. The Mac's full-screen show stays its own.
+- **Tests:** each run's failing-first core tests (the order, each gate, each failure, a run with no events at all), the
+  JSON doors' tests, and the Swift suite unchanged (2375 checks). **Windows:** drives the runs directly in Rust; its
+  reads are feat/hosted-engine-ports (in main).
