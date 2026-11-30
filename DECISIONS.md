@@ -12593,3 +12593,16 @@ This ends the blank first launch (6a-1: the page draws only a state with a space
   field. Arcadia's sidebar, which holds the editor, stayed hidden in the windowed window: its reveal by the pointer at
   the window's edge (the page's `pointerWant`) is carried out with the engine's pointer handling, step 6b; the editor
   wasn't seen on screen.
+
+## The session's rules out of the Mac's Swift, wave 3: pushes, sweeps and words (`refactor/core-session-wave3`, 2026-11-30)
+
+The third wave (wave 1's section has why). Each rule below now has one copy, in margin-core; the Mac's Swift asks it.
+
+- **The page's pointer, hover, hosted and slides pushes, and the hosted frames** (core page/push.rs, from the Windows session's `feat/core-page-pointer-pushes`): `margin_page_push_message` and `margin_page_hosted_frames_text`, written in the bytes the Mac wrote (a Swift check pins doubles such as 1e16 and 1e-5).
+- **A split's idle pane windows** (core session/events.rs `sweep_pane_windows`, `{ type: "sweepPaneWindows" }` on the shell's poll): a profile's pane window in no Margin window's layout is timed from the first poll that finds it so; unused for `paneIdle` (15 minutes, an option) its copy closes it, its tabs with it. Back in a layout: timed again from zero. Gone: forgotten.
+- **The quit prompt's words** (core session/quit.rs `QuitSummary::note`, rule `quitNote`): counts only, never a title, an address or an app's name. The counts stay the shell's (its engine knows which apps it started).
+- **Web items moved out of the default profile once Safari's profile names are readable** (core session/hosting.rs `profile_names_known`, `{ type: "profileNamesKnown" }`): each item held in the default profile only because its own couldn't be opened is closed there and shown again in the window it was shown in, unless another item was asked for there since.
+- **A hidden window's page taken out** (core page/hidden.rs, rule `pageHidden`; `PAGE_OUT_AFTER` 30 s in `constants`): visible means back in now; hidden means out 30 s later, but only if, then, it's drawn, still hidden, no field of Margin's has the keys, and the sidebar's edge isn't being dragged. The timer and moving the web view stay the Mac's; Windows can use the same rule with WebView2's own suspension.
+- **Margin's own pages and the windows' known minimums** (core page/push.rs `known_margin_page`, `round_minimum`, `minimums_json`; rules `marginPage`, `minimums`): the Swift's own list of pages is gone; minimums are rounded up to whole points and written in key order.
+- **Tests:** core events_tests.rs (the pane sweep, its restart), requests_tests.rs (the profile move), quit.rs, page/hidden.rs, page/push.rs, and the FFI's rule tests. The Swift suite unchanged (2374 checks).
+- **Looked at and left in Swift on purpose (Mac mechanism, no rule to share):** closing Margin's window while it hosts waits for what it shows to be parked, capped by `closeWait` (an AppKit close hold); a display change acted on only when the display's frame changed (macOS says it several times); `MarginWindows.front` (the window server's order); `updateHostedKeys`'s "on the current Space" read (its three key gates were already the core's); the menu bar during the start screen (it reads the core's `start_screen`).
