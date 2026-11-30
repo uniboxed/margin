@@ -2,7 +2,7 @@
 // .margintheme zip into a package, with every zip, folder and path payload
 // of docs/phase6-themes.md §4 refused; and a round trip of every built-in
 // through npm run theme:pack and the reader.
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -55,7 +55,16 @@ test('a folder: missing texts, two top folders, Theme.json beside theme.json, to
   assert.match(await errorsOf(packageFromFiles(Object.fromEntries(Array.from({ length: 71 }, (_, i) => [`n${i}.txt`, enc('x')])))), /more than 70 files/);
 });
 
-test('a folder from disk (as Margin.app reads one): a link to a file outside refused, a hidden .git/ left out', () => {
+// Windows lets only an administrator, or Developer Mode, make a symbolic link: there the link's part is skipped, saying so.
+function linked(t: TestContext, target: string, path: string): boolean {
+  try { symlinkSync(target, path); return true; } catch (e) {
+    if (process.platform !== 'win32' || (e as NodeJS.ErrnoException).code !== 'EPERM') throw e;
+    t.skip('no symbolic links here (Windows: an administrator or Developer Mode only): the link\'s part not run');
+    return false;
+  }
+}
+
+test('a folder from disk (as Margin.app reads one): a link to a file outside refused, a hidden .git/ left out', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'margin-theme-'));
   try {
     for (const [k, v] of Object.entries(MINE)) writeFileSync(join(dir, k), v);
@@ -64,8 +73,7 @@ test('a folder from disk (as Margin.app reads one): a link to a file outside ref
     const { files, left } = folderFiles(dir);
     assert.deepEqual(left, ['.git/']);
     assert.equal(packageFromFiles(files).ok, true);
-    symlinkSync('/etc/hosts', join(dir, 'hosts.txt'));
-    assert.throws(() => folderFiles(dir), /a link/);
+    if (linked(t, '/etc/hosts', join(dir, 'hosts.txt'))) assert.throws(() => folderFiles(dir), /a link/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
