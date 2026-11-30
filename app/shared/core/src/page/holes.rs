@@ -70,9 +70,121 @@ pub fn ground_holes(list: &[Rect], out: &mut Vec<Piece>, scratch: &mut [Vec<Rect
     }
 }
 
+/// A hole less its window's own caption buttons (`cutButtons`, docs/windows/HOST-CAPTION-RESEARCH.md): Margin covers
+/// them, its ground drawn over them as a notch. Into `out` (cleared first) the pieces the window shows through, never
+/// overlapping, each with its corners (top-left, top-right, bottom-right, bottom-left): up to three, left of the buttons
+/// at the hole's full height, below them at their width, right of them at the hole's full height. The buttons count only
+/// where they touch the hole's top edge (within 2 pt) and share some of it with a size; else the hole whole, its corners
+/// `hole_radii`'s. Corners: a piece's corner that is the hole's own keeps the hole's; the notch's convex corners follow
+/// the hole's top corner on the buttons' side (rounded only if it is: a square window gets a square notch); every corner
+/// inside the shape (the notch's inner ones, where two pieces meet) square.
+pub fn cut_buttons(hole: &Rect, buttons: Option<&Rect>, page: &Rect, radii: &[f64], out: &mut Vec<super::GroundHole>) {
+    out.clear();
+    let [tl, tr, br, bl] = hole_radii(hole, page, radii);
+    let h = Cg::standard(hole);
+    let cut = buttons
+        .and_then(|b| Cg::intersection(b, hole))
+        .map(|b| Cg::standard(&b))
+        .filter(|b| b.width > 0.5 && b.height > 0.5 && b.height < h.height - 0.5)
+        .filter(|b| (b.min_y() - h.min_y()).abs() <= 2.0);
+    let Some(b) = cut else {
+        out.push(super::GroundHole { rect: *hole, radii: [tl, tr, br, bl], has_radii: true });
+        return;
+    };
+    // The notch's convex corners: the hole's top corner on the buttons' side.
+    let n = if b.min_x() + b.width / 2.0 >= h.min_x() + h.width / 2.0 { tr } else { tl };
+    let (left, right) = (b.min_x() - h.min_x() > 0.5, h.max_x() - b.max_x() > 0.5);
+    let mut piece = |rect: Rect, radii: [f64; 4]| out.push(super::GroundHole { rect, radii, has_radii: true });
+    if left {
+        piece(Rect::new(h.min_x(), h.min_y(), b.min_x() - h.min_x(), h.height), [tl, n, 0.0, bl]);
+    }
+    piece(
+        Rect::new(b.min_x(), b.max_y(), b.width, h.max_y() - b.max_y()),
+        [
+            if left { 0.0 } else { n },
+            if right { 0.0 } else { n },
+            if right { 0.0 } else { br },
+            if left { 0.0 } else { bl },
+        ],
+    );
+    if right {
+        piece(Rect::new(b.max_x(), h.min_y(), h.max_x() - b.max_x(), h.height), [n, tr, br, 0.0]);
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::super::GroundHole;
     use super::*;
+
+    fn cut(hole: Rect, buttons: Option<Rect>, page: Rect, radii: &[f64]) -> Vec<(Rect, [f64; 4])> {
+        let mut out = Vec::new();
+        cut_buttons(&hole, buttons.as_ref(), &page, radii, &mut out);
+        assert!(out.iter().all(|g: &GroundHole| g.has_radii));
+        out.iter().map(|g| (g.rect, g.radii)).collect()
+    }
+
+    #[test]
+    fn a_hole_less_its_windows_caption_buttons() {
+        let page = Rect::new(840.0, 144.0, 2430.0, 1842.0);
+        let r = [30.0; 4];
+        // None, or none inside it, or not touching its top edge: the hole whole, with the card's corners.
+        assert_eq!(cut(page, None, page, &r), vec![(page, r)]);
+        assert_eq!(cut(page, Some(Rect::new(0.0, 0.0, 100.0, 50.0)), page, &r), vec![(page, r)]);
+        assert_eq!(cut(page, Some(Rect::new(2800.0, 400.0, 416.0, 86.0)), page, &r), vec![(page, r)], "below its top");
+        // The buttons at the top right (Paint, Notepad, Calculator): left of them and below them; the notch's convex
+        // corners the card's (the hole's top-right is), its inner corner and the seam square.
+        let buttons = Rect::new(2854.0, 144.0, 416.0, 86.0);
+        assert_eq!(
+            cut(page, Some(buttons), page, &r),
+            vec![
+                (Rect::new(840.0, 144.0, 2014.0, 1842.0), [30.0, 30.0, 0.0, 30.0]),
+                (Rect::new(2854.0, 230.0, 416.0, 1756.0), [0.0, 30.0, 30.0, 0.0]),
+            ]
+        );
+        // A right-to-left app (the buttons at the top left): below them and right of them.
+        let rtl = Rect::new(840.0, 144.0, 416.0, 86.0);
+        assert_eq!(
+            cut(page, Some(rtl), page, &r),
+            vec![
+                (Rect::new(840.0, 230.0, 416.0, 1756.0), [30.0, 0.0, 0.0, 30.0]),
+                (Rect::new(1256.0, 144.0, 2014.0, 1842.0), [30.0, 30.0, 30.0, 0.0]),
+            ]
+        );
+        // Short of the right edge (a window clipped, something after them): three pieces, never overlapping.
+        let mid = Rect::new(2600.0, 144.0, 416.0, 86.0);
+        let three = cut(page, Some(mid), page, &r);
+        assert_eq!(
+            three,
+            vec![
+                (Rect::new(840.0, 144.0, 1760.0, 1842.0), [30.0, 30.0, 0.0, 30.0]),
+                (Rect::new(2600.0, 230.0, 416.0, 1756.0), [0.0, 0.0, 0.0, 0.0]),
+                (Rect::new(3016.0, 144.0, 254.0, 1842.0), [30.0, 30.0, 30.0, 0.0]),
+            ]
+        );
+        for (i, a) in three.iter().enumerate() {
+            for b in &three[i + 1..] {
+                assert!(Cg::intersection(&a.0, &b.0).is_none_or(|x| x.width * x.height < 0.01), "{a:?} over {b:?}");
+            }
+        }
+        // Over the hole's whole width: the part below them, its top corners the notch's.
+        let wide = Rect::new(800.0, 144.0, 2600.0, 86.0);
+        assert_eq!(
+            cut(page, Some(wide), page, &r),
+            vec![(Rect::new(840.0, 230.0, 2430.0, 1756.0), [30.0, 30.0, 30.0, 30.0])]
+        );
+    }
+
+    #[test]
+    fn a_square_window_gets_a_square_notch() {
+        // Character Map, centred in the page area away from the card's corners: its hole square, so its notch too.
+        let page = Rect::new(840.0, 144.0, 2430.0, 1842.0);
+        let charmap = Rect::new(1340.0, 425.0, 1431.0, 1280.0);
+        let buttons = Rect::new(2555.0, 425.0, 216.0, 84.0);
+        let out = cut(charmap, Some(buttons), page, &[30.0; 4]);
+        assert_eq!(out.len(), 2);
+        assert!(out.iter().all(|(_, r)| *r == [0.0; 4]), "{out:?}");
+    }
 
     fn pieces(list: &[Rect]) -> Vec<Piece> {
         let mut out = Vec::new();
