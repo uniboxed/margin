@@ -232,29 +232,61 @@ docs/HOSTED-WINDOWS-CHROMIUM.md §4. Compile- and clippy-checked for `x86_64-pc-
 (the normal app) first. A window handle for `<window>` comes from Spy++ or `Get-Process | ? MainWindowTitle | ft Id,
 MainWindowHandle` (decimal is fine).
 
+**First real-PC run (2026-11-30):** Windows 11 build 26300, one display 3840 × 2160 at 300 % (29 Hz), x64; the checks
+by computer use (screenshots, clicks, keys) and Win32 reads (DWM's frame bounds, `GetWindowRgnBox`, z-order,
+`WM_NCHITTEST` asked at points, the foreground window). Marked below: **Seen**, **Fixed** (with its branch), **Not
+yet**. Windows 10 and Arm: not on this PC (untested).
+
 ### Margin's own window (appwindow.rs)
 
 - **The frame drawn by the theme.** `WM_NCCALCSIZE` gives the client the whole window; DWM's shadow from a 1 px
   extended frame. Check: `margin.exe --host-check C:\Windows\System32\charmap.exe`: a dark window with no white title
   bar, a shadow, rounded corners on Windows 11; no 1 px light line along its top on Windows 10 (if there is, extend the
   frame by 0 and draw the top line in the page instead).
+  **Seen:** with the hole's window region, DWM draws no frame at all for the window (no shadow, square corners) and
+  DefWindowProc painted its classic caption (icon, title, square buttons) and a light border over the theme; the same
+  window without a region is dark with Windows 11's rounded corners and border. **Fixed** (`fix/app-window-frame`):
+  `WM_NCACTIVATE` with lParam -1 and `WM_NCPAINT` left unpainted: no caption through activation, maximize, restore,
+  minimize. No DWM shadow or rounded corners while a region is set: the theme's frame is all of it (DECISIONS.md "The
+  hole on Windows is the window region"). Also **fixed** (`fix/host-check-window-shown`): the window opened at its size in
+  pixels (1400 × 900 px, a third of it at 300 %); its size is in points now, centred in the work area.
 - **Its hit test.** The top band drags it (`HTCAPTION`), double-click maximizes; the rightmost 138 pt of the band are
   minimize, maximize, close (thirds); the edges resize it (8 pt). Check each, and hover the maximize third on Windows
   11: the snap layouts flyout comes. Maximized: no resize edges, and nothing of the window past the monitor (the
   overhang trimmed in `WM_NCCALCSIZE`).
+  **Seen:** `WM_NCHITTEST` right at each point (caption 2, minimize 8, maximize 9, close 20, left 10, right 11, bottom
+  15, client 1); a double-click on the band maximizes and restores; the snap layouts flyout comes on the maximize third;
+  maximized, the client is the work area (3840 × 2016) in a window overhanging it by 18 px. But a press on the three
+  controls did nothing (Windows runs none of them for a window whose client is the whole window): **fixed**
+  (`fix/app-window-frame`, `hole::button_command`): minimize, maximize, restore and close each seen working.
 - **Per-monitor DPI.** Drag it to a monitor of another scale: it takes Windows' suggested size (no jump), the page area
   is laid out again at the new scale and the hosted window follows.
+  **Not yet:** one display on this PC (a second needs the laptop's lid open: Tirth's).
 
 ### The hole (hole.rs, `SetWindowRgn`)
 
 - **Clicks in the page area reach the hosted window; the rest of Margin's window is Margin's.** Check: in the check's
   window, click, type and scroll in the hosted app; click the sidebar's room: nothing reaches the app. The 10 pt squares
   at the page area's corners are Margin's (a click there does nothing): that's expected.
+  **Seen:** clicks and typing reach Character Map through the hole; a click in the sidebar's room reaches nothing of it.
+  But that click left **no** foreground window (`GetForegroundWindow` 0, the keys reaching nothing): `MA_NOACTIVATE`
+  keeps Margin's window from activating, not the foreground from moving to its thread. **Fixed** (`fix/app-window-frame`):
+  while margin-core's `page::press::keys_stay` says the keys stay, the press is followed by `SetForegroundWindow` of the
+  shown host (`hole::hand_back`); typed keys after sidebar clicks reach the host. Maximized, the region was in client
+  coordinates (the hole 18 px up and left of the page area, an 18 px strip of the desktop showing through the window's
+  right and bottom): **fixed** (`hole::window_region`, the window's own coordinates).
 - **The region over DirectComposition content** (the real app, with its web view, `WS_EX_NOREDIRECTIONBITMAP`): the
   check paints with GDI instead, so this one waits for the session's step (docs/HOSTED-WINDOWS-CHROMIUM.md §11 step 6).
   What to look for then: the page's transparent pixels show the hosted window, the theme's rounded corners are smooth,
   clicks in the hole reach the hosted window. If the region clips the composition wrongly, the fallback is
   `WS_EX_TRANSPARENT` toggled from the pointer's place (the overlays' way).
+  **Tried instead of the region (2026-11-30, GDI-painted check window):** a layered window keeps DWM's frame (shadow,
+  rounded corners), but `WS_EX_TRANSPARENT` turned on and off from `EVENT_OBJECT_LOCATIONCHANGE`/`OBJID_CURSOR` sent
+  clicks near the hole's edge to the wrong side: Windows makes the cursor's event as it processes input, not as the
+  pointer moves, so a pointer at rest can hold the old state until the click itself (a click into the hole after 0.3 s
+  at rest went to Margin, its toggle 4 ms after the press); without `SWP_FRAMECHANGED` after each toggle, even clicks
+  200 ms after arriving landed wrong. 4 of 9 wrong in the last sweep, with the host in front. Not taken: DECISIONS.md "The
+  hole on Windows is the window region".
 
 ### The hosted window (hosting.rs, hosting/win32.rs)
 
@@ -262,25 +294,41 @@ MainWindowHandle` (decimal is fine).
   Notepad, its visible edges line up with the page area (Windows' invisible borders outside it: compare
   `DWMWA_EXTENDED_FRAME_BOUNDS` with the page area in the log's placement line); Margin's window's sidebar is never
   covered.
+  **Seen:** Character Map's visible frame equals the page area to the pixel at 300 % (windowed and maximized), Margin's
+  window directly above it. `--host-check <program>` never hosted it at first (its window comes to the front before it's
+  shown, and the shown event of a process not yet watched isn't heard): **fixed** (`fix/host-check-window-shown`), as
+  was a watch set from inside the window events' sink, which did nothing.
 - **Its taskbar button goes while it's hosted, and comes back when given back** (`ITaskbarList::DeleteTab` on another
   process's window). Check: the taskbar shows only Margin's button while hosting; close Margin's window: the app's
   button is back.
+  **Seen:** only Margin's button while Character Map is hosted. (The app Margin started is closed when given back, so
+  its button coming back is the adopted-window check's, **not yet**.)
 - **A click in the hole raises it over Margin's window; it's put back under at once** (the foreground event, then
   `SetWindowPos` after Margin's window, the keyboard kept). Check: click into the app 10 times quickly: the app keeps
   the keyboard, the log says `restacked 1` each time and never `left in front`; look for a frame where the app covers
   Margin's frame (record the screen at 120 fps if you can): none, or one frame at most.
+  **Seen:** 10 of 10 `restacked 1` (each look 3.6–5.6 ms), never `left in front`, the app keeping the keyboard. A frame
+  of the app over Margin's: **not yet** (no 120 fps recording; the display runs at 29 Hz).
 - **An app that raises its own window again and again** is stopped at the third time in 5 s (`restack 3 times within
   5 s: left in front`). Hard to make on purpose; note it if the log ever says so.
 - **Alt+Tab.** Margin's window and the hosted window are both listed (decision 1 in the plan). Pick the hosted one: it
   comes in front with the keyboard and Margin's window goes back over it (`restacked 1`). Pick Margin: its window, the
   hosted one under it.
+  **Seen:** Alt+Tab from the hosted app to Margin: Margin's window in front, the app under it. Picking the hosted app's
+  own entry: **not yet** (it needs Alt held through several Tabs).
 - **Minimize, restore, maximize.** Minimize Margin's window (its button, Win+↓, the taskbar): the hosted window is
   hidden with it; restore: both back, the app at the page area. Win+↓ while the app has the keyboard: Margin's window
   minimizes too (`MinimizeMargin`). Win+↑ while the app has it: Margin's window maximizes (`MaximizeMargin`) and the
   app is placed at the new page area. Win+D, then Win+D: both back, in order.
+  **Seen:** minimize (the theme's button, once fixed) parks the app and Margin's taskbar button brings both back;
+  maximize and restore place the app at the new page area (2.6–4.2 ms); Win+D hides both (`park again`) and Margin's
+  taskbar button brings both back. Win+↓/Win+↑ with the app's keys and a second Win+D: **not yet**.
 - **A window that can't be resized** (charmap): centred in the page area at its own size. A window with a minimum wider
   than the page area (make the check window narrow): at its minimum, its right edge at the page area's, the rest under
   the sidebar's room; never a fight (the log settles after one look).
+  **Seen, wrong:** Character Map (no sizing border, 1461 × 1295 of its own) is stretched to the page area (2430 × 1842):
+  `SetWindowPos` resizes any window, so the read-back never shows it can't be resized. To fix with margin-core's
+  `layout::window_frame` and the window's own size from before its first placement (its own branch).
 - **Its window closed by the person** (the app's own close, Alt+F4 into it): the check ends (`closeItem` after 1 s).
 - **An elevated app.** Start Notepad as administrator, then `--host-check <its window>`: `not hosted: Elevated`, nothing
   moved. Also check `process::integrity` reads a normal app as 0x2000 and the elevated one as 0x3000 (or fails: then
@@ -295,6 +343,9 @@ MainWindowHandle` (decimal is fine).
 - **The budgets.** At rest with a window hosted: `typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60` reads 0
   (no timer runs at rest; only window events wake it); Task Manager's private memory for margin.exe in the check is a
   few MB. A look's time in the log (µs) after a click in the hole or a move of Margin's window: under 16 ms (16000 µs).
+  **Seen:** a restack 3.6–5.6 ms, a placement after maximize or restore 2.4–4.2 ms, a park 4.7–9.7 ms; but the first
+  placement of a window 44–56 ms and showing it again after a park 18–31 ms, over the budget: which call costs is
+  **not yet** timed. The idle CPU and memory: **not yet**.
 
 ### Chrome and Edge for the hosted design (chromium.rs, browsers.rs `candidates`, the extension's `newWindow { mark }`)
 
