@@ -288,6 +288,22 @@ pub enum Request {
     LaunchKeys {
         held: Vec<String>,
     },
+    /// An app said to have quit (gone.rs `Doubts::said_quit`): its process read again, whether it's ours, whether an
+    /// operation is under way.
+    SaidQuit {
+        pid: i64,
+        runs: bool,
+        ours: bool,
+        busy: bool,
+    },
+    /// Heard from outside about a host's process (gone.rs `heard`): `openRequest` or `typeChanged`.
+    #[serde(rename_all = "camelCase")]
+    Heard {
+        what: String,
+        docked: bool,
+        launched_by_margin: bool,
+        promoted: bool,
+    },
 }
 
 fn exiting_json(e: &super::exits::Exiting) -> Value {
@@ -334,6 +350,8 @@ pub struct HostCore {
     pub model: super::model::HostModel,
     /// The apps a row's close asked to quit (exits.rs).
     pub exits: super::exits::Exits,
+    /// The pids said to have quit whose process still ran (gone.rs).
+    pub doubts: super::gone::Doubts,
 }
 
 impl HostCore {
@@ -540,6 +558,20 @@ impl HostCore {
             Request::Chrome { facts } => {
                 json!({ "chrome": facts.iter().map(super::chrome::decide).collect::<Vec<_>>() })
             }
+            Request::SaidQuit { pid, runs, ours, busy } => match self.doubts.said_quit(pid, runs, ours, busy) {
+                super::gone::SaidQuit::Kept { say } => json!({ "kept": true, "say": say }),
+                super::gone::SaidQuit::Quit { forget } => json!({ "kept": false, "forget": forget }),
+            },
+            Request::Heard { what, docked, launched_by_margin, promoted } => {
+                use super::gone::{Heard, HeardDo, heard};
+                let what = match what.as_str() {
+                    "openRequest" => Some(Heard::OpenRequest),
+                    "typeChanged" => Some(Heard::TypeChanged),
+                    _ => None,
+                };
+                let act = what.map_or(HeardDo::Nothing, |w| heard(w, docked, launched_by_margin, promoted));
+                json!({ "act": match act { HeardDo::OutsideOpen => "outsideOpen", HeardDo::ReadType => "readType", HeardDo::Nothing => "nothing" } })
+            }
             Request::LaunchKeys { held } => json!({ "keys": super::keys::holding(&held) }),
             Request::Constants => {
                 use reconciler::{Correction as C, Forward};
@@ -595,6 +627,27 @@ mod tests {
 
     fn call(core: &mut HostCore, v: Value) -> Value {
         serde_json::from_str(&core.call(&v.to_string())).unwrap()
+    }
+
+    #[test]
+    fn an_app_said_quit_and_what_was_heard_through_the_json_door() {
+        let mut core = HostCore::new();
+        let q = |core: &mut HostCore, runs: bool, busy: bool| {
+            call(core, json!({ "type": "saidQuit", "pid": 7, "runs": runs, "ours": true, "busy": busy }))
+        };
+        assert_eq!(q(&mut core, true, false), json!({ "kept": true, "say": true }));
+        assert_eq!(q(&mut core, true, false), json!({ "kept": true, "say": false }));
+        assert_eq!(q(&mut core, false, true), json!({ "kept": false, "forget": false }));
+        let h = |core: &mut HostCore, what: &str| {
+            call(
+                core,
+                json!({ "type": "heard", "what": what, "docked": false, "launchedByMargin": true, "promoted": false }),
+            )["act"]
+                .clone()
+        };
+        assert_eq!(h(&mut core, "openRequest"), json!("outsideOpen"));
+        assert_eq!(h(&mut core, "typeChanged"), json!("readType"));
+        assert_eq!(h(&mut core, "other"), json!("nothing"));
     }
 
     #[test]

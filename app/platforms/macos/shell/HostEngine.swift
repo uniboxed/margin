@@ -6598,18 +6598,18 @@ final class HostEngine {
     // its process is gone by a second, independent read (`processRuns`: kill(pid, 0)). 2026-11-17, Maps (UIKit's), parked
     // with no window in any user Space, attempted termination and went on running; Margin took it for quit by the person,
     // forgot it had started it, and at its next open hosted the same process as "an app the person opened". Its process
-    // still running: nothing changes (still hosted, still Margin's), said once.
-    private var quitDoubted: Set<pid_t> = []
+    // still running: nothing changes (still hosted, still Margin's), said once. (The core's, host/gone.rs.)
     private func appQuit(_ pid: pid_t) {
-        if !sys.processRuns(pid: pid) { versions[pid] = nil } // (its version read again for whatever runs as that pid next)
-        if sys.processRuns(pid: pid) {
-            let ids = hosts.values.filter { $0.pid == pid }.map(\.id.description).sorted()
-            if (!ids.isEmpty || launched[pid] != nil), quitDoubted.insert(pid).inserted {
+        let runs = sys.processRuns(pid: pid)
+        if !runs { versions[pid] = nil } // (its version read again for whatever runs as that pid next)
+        let ids = hosts.values.filter { $0.pid == pid }.map(\.id.description).sorted()
+        let said = core.saidQuit(pid: pid, runs: runs, ours: !ids.isEmpty || launched[pid] != nil, busy: busy)
+        if said.kept {
+            if said.say {
                 Diagnostics.note("host: \(ids.isEmpty ? "pid \(pid)" : ids.joined(separator: ", ")): its app was said to have quit, its process \(pid) still runs: kept\(launched[pid] != nil ? ", still Margin's" : "")")
             }
             return
         }
-        quitDoubted.remove(pid)
         exited(pid)
         if actives.kept[pid] != nil || actives.touched[pid] != nil { actives.gone(pid); onKeptActive?(Set(actives.kept.keys)) }
         let gone = hosts.values.filter { $0.pid == pid }
@@ -6617,7 +6617,7 @@ final class HostEngine {
         guard !gone.isEmpty || wasLaunched else { return }
         if let e = parkedOthers.removeValue(forKey: pid) { retirePrivate(e.space) }
         for host in gone {
-            if busy { continue } // the operation running decides (it quit it, or its waits fail)
+            if !said.forget { continue } // the operation running decides (it quit it, or its waits fail)
             if let tile = host.tile { goneTiles.insert(tile) } // (its tile, a placeholder now: destroyed at the next look)
             if let priv = host.privateSpace { retirePrivate(priv) }
             if let own = host.fullScreenSpace, sys.spaceExists(own) == true { leftSpaces.insert(own) }
@@ -6647,13 +6647,16 @@ final class HostEngine {
     }
 
     private func heard(_ code: Int32, pid: pid_t) {
+        let what = code == HostCalls.openRequestCode ? "openRequest" : code == HostCalls.promotedCode ? "typeChanged" : ""
+        guard !what.isEmpty else { return }
         for host in hosts.values where host.pid == pid {
-            switch code {
-            case HostCalls.openRequestCode where !host.docked:
+            // (What's done: the core's, host/gone.rs `heard`.)
+            switch core.heard(what, docked: host.docked, launchedByMargin: host.launchedByMargin, promoted: host.promoted) {
+            case "outsideOpen":
                 host.outsideOpens += 1
                 Diagnostics.note("host: \(host.id): opened from outside (LaunchServices \(code)): kept hosted")
                 emit(.outsideOpen(host.id))
-            case HostCalls.promotedCode where host.launchedByMargin && !host.promoted && !host.docked:
+            case "readType":
                 // (LaunchServices' 561 says its type changed, not to what: an iPad app quitting makes itself a background
                 // app first, seen 2026-11-15 with FaceTime, the Dock saying "App background type did not change". A
                 // promotion whose policy reads regular only later is the poll's.)

@@ -1053,6 +1053,16 @@ nonisolated extension HostCore {
         let a = bundle.withUTF8 { margin_exits_take_back(core, Int64(pid), now != nil, $0.baseAddress, $0.count, now?.launchedAt ?? .nan) }
         return a == 2 ? .back(e) : a == 1 ? .exited(e) : .none
     }
+    // An app said to have quit (core host/gone.rs): kept (its process runs; `say` the first time while it's ours), or
+    // quit with its hosts forgotten unless an operation is under way (`forget`).
+    func saidQuit(pid: pid_t, runs: Bool, ours: Bool, busy: Bool) -> (kept: Bool, say: Bool, forget: Bool) {
+        let a = call(["type": "saidQuit", "pid": Int(pid), "runs": runs, "ours": ours, "busy": busy])
+        return (a["kept"] as? Bool ?? runs, a["say"] as? Bool ?? false, a["forget"] as? Bool ?? !busy)
+    }
+    // Heard from outside about a host's process (core host/gone.rs `heard`): "outsideOpen", "readType" or "nothing".
+    func heard(_ what: String, docked: Bool, launchedByMargin: Bool, promoted: Bool) -> String {
+        call(["type": "heard", "what": what, "docked": docked, "launchedByMargin": launchedByMargin, "promoted": promoted])["act"] as? String ?? "nothing"
+    }
     // The pids of `bundle`'s instances still finishing, in pid order.
     func exitsDying(_ bundle: String) -> [pid_t] {
         guard exitsCount() > 0 else { return [] }
