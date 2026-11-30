@@ -745,6 +745,8 @@ typedef struct MarginHelloFacts {
 uint8_t margin_page_said(MarginPage *page, const uint8_t *op, size_t op_len, const uint8_t *body, size_t body_len, MarginRect content, MarginSaid *out);
 size_t margin_page_said_rects(const MarginPage *page, MarginRect *out, size_t cap);
 uint8_t *margin_page_hello(const MarginPage *page, const MarginHelloFacts *facts, size_t *out_len);
+uint8_t *margin_page_state_message(const MarginPage *page, size_t *out_len); // freed with margin_buffer_free
+uint8_t *margin_page_margin_page_message(const uint8_t *page, size_t len, size_t *out_len); // page null: the launcher
 void margin_page_pointer_want(const uint8_t *body, size_t len, uint8_t *mode, uint8_t *bits, double *zone); // mode 0 none, 1 edges, 2 all
 size_t margin_page_holes(const MarginPage *page, MarginRect *out, size_t cap);
 size_t margin_page_pane_holes(const MarginPage *page, MarginPaneHole *out, size_t cap);

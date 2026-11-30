@@ -1854,6 +1854,46 @@ pub unsafe extern "C" fn margin_page_hello(
     Box::into_raw(text) as *mut u8
 }
 
+/// The page card's state as its page is told it (margin-core page/push.rs `state_message`), its bytes freed with
+/// `margin_buffer_free`; null: no page.
+///
+/// # Safety
+/// `page` null or a page this library made; `out_len` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_state_message(page: *const MarginPage, out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_ref() }) else { return std::ptr::null_mut() };
+    if out_len.is_null() {
+        return std::ptr::null_mut();
+    }
+    let text = p.page.state_message().into_bytes().into_boxed_slice();
+    // SAFETY: writable (the contract).
+    unsafe { *out_len = text.len() };
+    Box::into_raw(text) as *mut u8
+}
+
+/// Margin's own page in the page area as its page is told it (margin-core page/push.rs `margin_page`; `page` none: the
+/// launcher), its bytes freed with `margin_buffer_free`.
+///
+/// # Safety
+/// `page` null or `len` readable bytes of UTF-8; `out_len` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_margin_page_message(page: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
+    if out_len.is_null() {
+        return std::ptr::null_mut();
+    }
+    let named = if page.is_null() {
+        None
+    } else {
+        // SAFETY: the contract above.
+        std::str::from_utf8(unsafe { std::slice::from_raw_parts(page, len) }).ok()
+    };
+    let text = margin_core::page::push::margin_page(named).into_bytes().into_boxed_slice();
+    // SAFETY: writable (the contract).
+    unsafe { *out_len = text.len() };
+    Box::into_raw(text) as *mut u8
+}
+
 /// The positions a page wants, read from its `pointerWant` body's JSON as the Mac reads it (page/said.rs
 /// `pointer_want`): its mode (0 none, 1 edges, 2 all), its edges' bits, its zone.
 ///

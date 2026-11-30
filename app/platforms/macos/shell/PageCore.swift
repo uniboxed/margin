@@ -133,6 +133,26 @@ final class PageCore {
     // The page's hello (the core's: its fields, their order, its card's state and words): `texts` in
     // MarginHelloFacts' order (browser, mode, state, windows, themes, apps, marginPage, paneMin, appMin, paneLoading,
     // picture, hostedFrame, hostedFrames, theme, paneUnopened; nil: none).
+    // The page card's state as its page is told it (margin-core page/push.rs `state_message`).
+    var stateMessage: String {
+        var len = 0
+        guard let p = margin_page_state_message(page, &len) else { return "null" }
+        defer { margin_buffer_free(p, len) }
+        return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
+    }
+    // Margin's own page in the page area as its page is told it (`margin_page`; nil: the launcher).
+    static func marginPageMessage(_ named: String?) -> String {
+        var len = 0
+        let made: UnsafeMutablePointer<UInt8>? = if let named {
+            Array(named.utf8).withUnsafeBufferPointer { margin_page_margin_page_message($0.baseAddress, $0.count, &len) }
+        } else {
+            margin_page_margin_page_message(nil, 0, &len)
+        }
+        guard let p = made else { return #"{"type":"marginPage","page":null}"# }
+        defer { margin_buffer_free(p, len) }
+        return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
+    }
+
     func hello(windowId: Int, pageMinimum: CGFloat?, texts: [String?]) -> String {
         var all: [UInt8] = [0]
         var spans: [(Int, Int)?] = []
