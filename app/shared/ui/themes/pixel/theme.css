@@ -96,10 +96,8 @@
 .grow { flex: 1; min-width: 0; }
 .left { text-align: left; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@keyframes px-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-/* What blinks: the address's block, the active row's cursor, the selected
-   palette row's, a notice's ▼; not while "Blinking cursor" is off. */
-.pixel.blink :is(.caret, .row.on .cursor .now, .palette-row.on .cursor .now, .more) { animation: px-blink 1s steps(1) infinite; }
+/* The cursors (the address's block, the active row's ▶, the selected palette row's, a notice's ▼) stand still: a
+   blink kept the sidebar repainting, and WebKit's GPU process held about 57 MB more for it (2026-11-29). */
 
 /* The sidebar */
 .sidebar { position: relative; z-index: 2; flex-shrink: 0; width: var(--sidebar); min-height: 0; display: flex; background: var(--side); }
@@ -305,7 +303,7 @@ img.fav.app { width: 22px; height: 22px; margin: -2px; box-shadow: none; backgro
 /* Its item in another Margin window (m-page-state="elsewhere"): the card, faded and still. */
 .pixel[m-page-state="elsewhere"] .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
 .pixel[m-page-state="elsewhere"] .opening-fill { animation: none; transform: scaleX(0); }
-.pixel[m-page-state="elsewhere"] .opening :is(.opening-glass, .opening-caret) { animation: none; } /* (over .pixel.blink's caret) */
+.pixel[m-page-state="elsewhere"] .opening .opening-glass { animation: none; }
 .pixel[m-page-state="elsewhere"] .opening-head { white-space: normal; } /* (its words whole: wrapped above the bar) */
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into the ground, the words in a box. */
 .pixel > m-page-picture { background: var(--ground); }
@@ -334,7 +332,6 @@ img.fav.app { width: 22px; height: 22px; margin: -2px; box-shadow: none; backgro
 @keyframes px-glass { 0%, 70% { transform: rotate(0deg); } 80% { transform: rotate(90deg); } 90%, 100% { transform: rotate(180deg); } }
 .opening-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: 1.5; text-transform: uppercase; color: var(--ink); }
 .opening-caret { flex-shrink: 0; width: 8px; height: 14px; margin-left: -6px; background: var(--green); }
-.pixel.blink .opening-caret { animation: px-blink 1s steps(1) infinite; }
 
 /* Starting (m-starting: the theme's first frame, before its data): the
    sidebar with nothing in it yet. The space's name as a block, three blank
@@ -571,20 +568,19 @@ img.fav.app { width: 22px; height: 22px; margin: -2px; box-shadow: none; backgro
 .settings-form .actions { display: flex; align-items: center; gap: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pixel.blink :is(.caret, .row.on .cursor .now, .palette-row.on .cursor .now, .more) { animation: none; }
   .tab.busy .fav, .eq i, .load-bar.on, .reload.loading .pix { animation: none; }
   .column.m-settling .swipes, .gesture, .load-bar { transition: none; }
   .gesture, .gesture .pix { animation: none !important; translate: none; }
-  /* The page card's meter stands half full, its hourglass and cursor still, the skeleton doesn't blink, the card goes at once. */
+  /* The page card's meter stands half full, its hourglass still, the skeleton doesn't blink, the card goes at once. */
   .opening-fill, .pixel[m-starting][m-page-state="empty"] .page-loader::before, .pixel > m-startup::before { animation: none; transform: scaleX(.5); }
-  .opening-glass, .pixel.blink .opening-caret, .pixel[m-starting] .today::before { animation: none; }
+  .opening-glass, .pixel[m-starting] .today::before { animation: none; }
   .pixel .page-loader { transition: none; }
 }
 
 /* ---- Settings as its own page (Margin.app's Settings tab, margin://settings) ----
    As macOS's System Settings, as a game's options screen: the categories in a
    menu on the sidebar's colour, each with a tile in the palette's colours,
-   the chosen one on the deep ground in yellow with a blinking cursor; beside
+   the chosen one on the deep ground in yellow with a cursor; beside
    it the category's settings in a pixel-bordered box on the dotted ground. */
 .settings-page { height: 100%; box-sizing: border-box; display: grid; grid-template-columns: clamp(180px, 32%, 250px) minmax(0, 1fr); background-color: var(--ground); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px; }
 .settings-nav { overflow-y: auto; padding: 22px 14px; background: var(--side); box-shadow: 3px 0 0 var(--ink); scrollbar-width: thin; scrollbar-color: var(--field) transparent; }
@@ -598,7 +594,6 @@ img.fav.app { width: 22px; height: 22px; margin: -2px; box-shadow: none; backgro
 .settings-category:focus-visible { outline: 2px solid var(--yellow); outline-offset: -2px; }
 .settings-category.selected { background: var(--deep); color: var(--yellow); }
 .settings-category.selected::before { background: var(--yellow); }
-.pixel.blink .settings-category.selected::before { animation: px-blink 1s steps(1) infinite; }
 .category-icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; color: var(--deep); background: var(--field); box-shadow: var(--pxs); }
 .category-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: square; stroke-linejoin: miter; }
 .settings-category[data-category="appearance"] .category-icon { background: #ff77a8; }
@@ -611,9 +606,6 @@ img.fav.app { width: 22px; height: 22px; margin: -2px; box-shadow: none; backgro
 .pane-title { margin: 0; font-family: 'Press Start 2P', monospace; font-size: 18px; font-weight: 400; line-height: 1.4; text-transform: uppercase; color: var(--ink); text-shadow: 3px 3px 0 var(--deep); }
 .pane-help { margin: 10px 0 22px; font-size: 16px; line-height: 1.3; color: var(--muted); }
 .settings-page .settings-form { margin: 3px; }
-@media (prefers-reduced-motion: reduce) {
-  .pixel.blink .settings-category.selected::before { animation: none; }
-}
 
 /* ---- Track 2: Favorites, nested folders, sticky pin reset, split rows, mini player, preview, toast ---- */
 .favorites {

@@ -12425,3 +12425,11 @@ Tirth: Safari's toolbar must never show (his picture: a split pane opened with i
 ## Each built-in theme's own look for the covers over Safari's chrome (`feat/chrome-cover-themes`, 2026-11-29)
 
 The covers (behaviors/chrome.ts) drew the neutral base look in every theme. Each built-in theme now styles them from its own parts, geometry left to the platform: Arcadia's bar is its frame (the page's title, its site in the address pill), its find bar the palette's search row, its card the palette with `.prompt`'s buttons; Liquid Glass solid (no glass: Safari's own must never show through) from `.preview-bar`, `.prompt`, `.pill`; Material's tonal bar, a filled field with its underline, `.prompt`'s text and filled buttons; Neubrutalism's ink edges and hard shadows, a yellow default, its sky "From" tag, paper in dark too as the theme is; Pixel's deep panels, its pixel fonts, green default and block caret. Theme test (all five, both engines, light and dark): each theme's CSS styles the parts; the bar, find bar and card at least 85% opaque (they hide Safari's own); words readable (contrast ≥ 4.5, buttons ≥ 3, over what's under them).
+
+## Pixel's cursors stand still (`fix/pixel-no-blink`, 2026-11-29)
+
+Tirth: Pixel shouldn't have a blinking cursor. Measured the same day (the real runtime and themes over the theme tests' mock state, one 1512 × 982 Retina window, every WebKit process counted by `footprint`): with the blink, Pixel's window cost 170 MB, its GPU process 70 MB against 13 MB for the other themes; the blink alone held about 57 MB there (the sidebar repainted every second, its buffers kept). Without it: 109 MB, as the other themes.
+
+- **Gone:** `px-blink` and the theme's "Blinking cursor" setting (`blink`, `.pixel.blink`). The address's block, the active row's and palette row's `▶`, a notice's `▼`, the page card's block and Settings' chosen category's `▶` are drawn as before, still. A stored `blink` value is left unread.
+- **Kept:** what moves while something happens (a loading tab's icon box, the equaliser, the load bar, the page card's meter and hourglass, the skeleton while starting), which stops when it's over.
+- **Tests:** pixel.test.ts: the cursors shown with no animation, nothing named `px-blink` running; the page card's own animations are its meter's and hourglass's only.

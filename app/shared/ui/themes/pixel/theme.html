@@ -1,9 +1,9 @@
-<div class="pixel" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-class:framed="{{window.frameWhenHidden}}" m-class:newtab="{{launcher}}" m-class:blink="{{settings.blink}}" m-style:--space="{{space.color}}">
+<div class="pixel" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-class:framed="{{window.frameWhenHidden}}" m-class:newtab="{{launcher}}" m-style:--space="{{space.color}}">
 
   <!-- Pixel: the "Sidebar · Pixel / 8-bit" board (Pixel.dc.html). The
        PICO-8 palette on a dotted night ground, notched pixel borders (four
        hard box-shadows), Press Start 2P for labels, Pixelify Sans for the
-       rest, a blinking cursor. Icons are pixel svgs (crisp edges). -->
+       rest, a ▶ cursor. Icons are pixel svgs (crisp edges). -->
 
   <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
 
@@ -37,7 +37,7 @@
         </button>
       </div>
 
-      <!-- The address: "> host" and a blinking block; opens the palette. -->
+      <!-- The address: "> host" and a block cursor; opens the palette. -->
       <button class="btn press address" aria-label="Address: {{tab.url}}. Open command bar" m-action="palette.open">
         <span class="chevron" aria-hidden="true">&gt;</span>
         <span class="host ellipsis">{{tab.host}}</span>
@@ -415,7 +415,7 @@
     </div>
   </template>
 
-  <!-- Margin's notices: the board's RPG text box, a blinking ▼ in its corner. -->
+  <!-- Margin's notices: the board's RPG text box, a ▼ in its corner. -->
   <!-- The page card's loader (Margin's words: guarded, so the game says it
        with an icon): an hourglass, the opening app's icon (Safari's for a web
        item, drawn pixel for pixel), "OPENING SAFARI…" and a block cursor over
