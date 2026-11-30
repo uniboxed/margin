@@ -1115,6 +1115,15 @@ final class HostedSession {
     // The next/previous-tab key pressed in Margin's window `windowId` (each press and repeat; the shell's runHosted).
     func cycled(windowId: Int) { drive(core.input(["type": "cycled", "window": windowId])) }
 
+    // A key of Margin's while hosting, and a hosted app's own window key: what each does is the core's
+    // (core/session/app_keys.rs), answered for the shell to carry out.
+    func runKey(_ name: String, isRepeat: Bool) -> JSONObject {
+        drive(core.input(["type": "runKey", "name": name, "repeat": isRepeat]))["reply"] as? JSONObject ?? [:]
+    }
+    func appKey(_ key: Int, at: JSONObject) -> JSONObject {
+        drive(core.input(["type": "appKey", "key": key, "at": at]))["reply"] as? JSONObject ?? [:]
+    }
+
     // ---- several visible items (docs/PEEK-SPLIT.md §1) ----
 
     // A whole layout of a Margin window's page area at once: `main` (at the page area, or `mainRect`: a split's pane),

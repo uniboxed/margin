@@ -347,66 +347,44 @@ extension Shell {
     // the next or previous space: overlay.ts), or a new Margin window.
     func runHosted(_ command: AppCommand, isRepeat: Bool) {
         guard let windows = marginWindows else { return }
-        let w = hosted?.hostingWindow.flatMap { id in windows.controllers.first { $0.id == id } } ?? windows.front
-        // (The start screen up: nothing of Margin's usable yet, its page ignores its keys too.)
-        if hosted?.startupShown == true { return Diagnostics.note("\(command.rawValue): not now, the start screen is up") }
         // (Each press said, never a held key's repeats: whether a key reached Margin at all is then in its log, 2026-11-19:
         // ⌥⌘↓ after Journal's Touch ID prompt did nothing and the log couldn't say whether Margin heard it.)
         if !isRepeat { Diagnostics.note("Margin's key: \(command.rawValue), the front app \(apps.frontPid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier } ?? "unread")") }
-        switch command {
-        case .newWindow:
-            windows.open()
-        case .palette:
-            Diagnostics.note("the palette's key: sent to Margin's window \(w?.id ?? 0)")
-            w?.push(#"{"type":"command","name":"palette"}"#)
-        case .toggleSidebar:
-            w?.push(#"{"type":"command","name":"toggle-sidebar"}"#)
-        case .nextTab, .prevTab, .nextSpace, .prevSpace:
-            // (Tab keys: the picks they make in that window are a cycle's, an app not running yet held a moment first.)
-            if command == .nextTab || command == .prevTab, let id = w?.id { hosted?.cycled(windowId: id) }
-            w?.push(#"{"type":"command","name":"\#(command.rawValue)","repeat":\#(isRepeat)}"#)
-        case .copyUrl, .focusAddress, .togglePin, .reopenArchived, .littleArc, .addSplit,
-             .focusPaneLeft, .focusPaneRight, .focusPaneUp, .focusPaneDown, .movePaneLeft, .movePaneRight, .movePaneUp, .movePaneDown:
-            w?.push(#"{"type":"command","name":"\#(command.rawValue)"}"#)
-        case .space1, .space2, .space3, .space4, .space5, .space6, .space7, .space8, .space9:
-            if let index = command.spaceNumber { w?.push(#"{"type":"command","name":"space-index","index":\#(index)}"#) }
-        case .item1, .item2, .item3, .item4, .item5, .item6, .item7, .item8, .item9:
-            if let index = command.itemNumber { w?.push(#"{"type":"command","name":"item-index","index":\#(index)}"#) }
-        }
-        w.map { hostedKeysRun.append("\(command.rawValue) → \($0.id)") }
+        // (Which window, what its page is told, and when not at all, is the core's: core/session/app_keys.rs.)
+        guard let r = hosted?.runKey(command.rawValue, isRepeat: isRepeat) else { return }
+        if r["refused"] != nil { return }
+        if r["newWindow"] as? Bool == true { windows.open(); return }
+        guard let id = int(r["window"]), let w = windows.controllers.first(where: { $0.id == id }), let push = r["push"] as? String else { return }
+        if command == .palette { Diagnostics.note("the palette's key: sent to Margin's window \(w.id)") }
+        w.push(push)
+        hostedKeysRun.append("\(command.rawValue) → \(w.id)")
         if hostedKeysRun.count > 50 { hostedKeysRun.removeFirst(hostedKeysRun.count - 50) }
     }
-
-    // A hosted app's own key Margin took (Shortcuts.swift AppKey), for the window of the front app that has its keys:
-    // the one Margin hosts gets what Margin's own menu does (⌘W: Close Tab, the item shown in that Margin window, as the
-    // sidebar's close does) or nothing (the rest would take it out of Margin, or close every tab of a Safari window);
-    // another window of its app's (a meeting, a draft, Safari's Settings) is closed by ⌘W and minimized by ⌘M as there.
-    // Its keyboard's window unread (Accessibility busy): nothing, said, rather than close what the person didn't mean.
     func runAppKey(_ key: AppKey) {
         guard let host, let pid = apps.frontPid, host.hosts.values.contains(where: { $0.pid == pid }) else { return }
         let started = Diagnostics.now()
         Task { @MainActor [weak self] in
             guard let self else { return }
             let target = await host.keyWindow(pid: pid)
-            var done: String
-            switch (key, target) {
-            case (.closeTab, .hosted(let id)) where id.safariRole == .card:
-                // (The preview card has the keys: the card closes, never the item under it, HostedPeek.swift.)
-                let w = self.hosted?.hostingWindow ?? self.marginWindows?.front?.id
-                done = self.hosted?.closeCardForKey(windowId: w) == true ? "the card closed in Margin's window \(w ?? 0)" : "the card's window, no card open: nothing"
-            case (.closeTab, .hosted(let id)):
-                let w = self.hosted?.hostingWindow.flatMap { n in self.marginWindows?.controllers.first { $0.id == n } } ?? self.marginWindows?.front
-                if let w { w.run(.closeTab); done = "Close Tab in Margin's window \(w.id) (\(id))" } else { done = "no Margin window: nothing" }
-            case (.closeTab, .other(let n)):
+            let at: JSONObject = switch target {
+            case .hosted(let id): ["kind": "hosted", "host": id.raw]
+            case .other(let n): ["kind": "other", "number": n]
+            case .unread: ["kind": "unread"]
+            }
+            // (What it does in that window is the core's: core/session/app_keys.rs; carried out here.)
+            let r = self.hosted?.appKey(key.rawValue, at: at) ?? ["done": "no session: nothing"]
+            var done = r["done"] as? String ?? ""
+            switch r["do"] as? String {
+            case "closeTab":
+                let w = int(r["window"]).flatMap { n in self.marginWindows?.controllers.first { $0.id == n } }
+                if let w { w.run(.closeTab); done = "Close Tab in Margin's window \(w.id) (\(at["host"] as? String ?? ""))" } else { done = "no Margin window: nothing" }
+            case "closeOther":
+                let n = int(r["number"]) ?? 0
                 done = await host.closeOther(pid: pid, window: n) ? "its window \(n) closed (its close button)" : "its window \(n) has no close button Accessibility can press: nothing"
-            case (.minimize, .other(let n)):
+            case "minimizeOther":
+                let n = int(r["number"]) ?? 0
                 done = await host.minimizeOther(pid: pid, window: n) ? "its window \(n) minimized" : "its window \(n) didn't minimize: nothing"
-            case (_, .unread):
-                done = "the window with its keys unread: nothing"
-            case (_, .hosted):
-                done = "in the window Margin hosts: nothing (it would take it out of Margin)"
-            case (_, .other(let n)):
-                done = "in its window \(n): nothing (it would take it out of Margin)"
+            default: break
             }
             Diagnostics.note("\(key.name) in a hosted app: \(done), \(Diagnostics.ms(since: started))")
             self.hostedKeysRun.append("\(key.name) → \(done)")

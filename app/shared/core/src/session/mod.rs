@@ -26,6 +26,7 @@
 
 #![deny(clippy::await_holding_refcell_ref)]
 
+pub mod app_keys;
 pub mod card;
 pub mod choice;
 pub mod elsewhere;
@@ -557,6 +558,15 @@ pub enum Input {
         bundle: String,
         keys: Option<Vec<String>>,
     },
+    /// A key of Margin's pressed while it hosts, and a hosted app's own window key (app_keys.rs): answered.
+    RunKey {
+        name: String,
+        repeat: bool,
+    },
+    AppKey {
+        key: usize,
+        at: app_keys::KeyWindow,
+    },
     /// The library opened (first_run.rs), and a Margin window's page drawn.
     FirstRun,
     PageDrawn {
@@ -693,6 +703,14 @@ impl Input {
             "hostEvent" => Ok(Input::HostEvent {
                 kind: s("kind").ok_or("no kind")?.to_string(),
                 host: s("host").ok_or("no host")?.to_string(),
+            }),
+            "runKey" => Ok(Input::RunKey {
+                name: s("name").ok_or("no name")?.to_string(),
+                repeat: o.get("repeat").and_then(Value::as_bool) == Some(true),
+            }),
+            "appKey" => Ok(Input::AppKey {
+                key: o.get("key").and_then(Value::as_u64).ok_or("no key")? as usize,
+                at: app_keys::KeyWindow::read(o.get("at")),
             }),
             "firstRun" => Ok(Input::FirstRun),
             "pageDrawn" => Ok(Input::PageDrawn { window: swift_int(o.get("window")).ok_or("no window")? }),
@@ -1134,10 +1152,7 @@ impl Core {
             Input::Edited => {}
             Input::Call { id, flow, args } => self.call_flow(id, &flow, args),
             Input::Overtaken { item, window } => return (Some(json!(self.overtaken(&item, window))), None),
-            Input::Cycled { window } => {
-                let now = self.ports.now();
-                self.edit(Field::CycledAt, |s| s.cycled_at.insert(window, now));
-            }
+            Input::Cycled { window } => self.cycled(window),
             Input::Peek { kind, args } => match self.peek_input(&kind, &args) {
                 Ok(reply) => return (reply, None),
                 Err(why) => {
@@ -1160,6 +1175,14 @@ impl Core {
                 self.page_rect_changed(window, &Frame::Ports);
             }
             Input::HostEvent { kind, host } => self.host_event(&kind, &host),
+            Input::RunKey { name, repeat } => return (Some(self.run_key(&name, repeat)), None),
+            Input::AppKey { key, at } => {
+                let reply = match crate::shortcuts::AppKey::ALL.get(key) {
+                    Some(k) => self.app_key(*k, &at),
+                    None => json!({ "done": "no such key: nothing" }),
+                };
+                return (Some(reply), None);
+            }
             Input::FirstRun => self.first_run(),
             Input::PageDrawn { window } => self.first_space_edit(window),
             Input::PageAreaLeaving { window } => self.page_area_leaving(window),
