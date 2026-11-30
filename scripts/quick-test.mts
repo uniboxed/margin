@@ -92,7 +92,7 @@ function reach(file: string): Set<string> { // every file `file` imports, direct
 // ---- the plan -----------------------------------------------------------------------------------
 const UNIT = readdirSync(join(ROOT, 'tests')).filter((n) => n.endsWith('.test.ts')).map((n) => join(ROOT, 'tests', n));
 // Tests next to what they test: each engine's and browser's own (extension/engines/**/tests/*.test.ts), run with the unit tests.
-UNIT.push(...walk(join(ROOT, 'extension/engines')).filter((f) => /\/tests\/[^/]+\.test\.ts$/.test(f)));
+UNIT.push(...walk(join(ROOT, 'extension/engines')).filter((f) => /\/tests\/[^/]+\.test\.ts$/.test(rel(f))));
 const SECURITY = existsSync(join(ROOT, 'tests/security')) ? readdirSync(join(ROOT, 'tests/security')).filter((n) => n.endsWith('.test.ts')).map((n) => join(ROOT, 'tests/security', n)) : [];
 const THEME = readdirSync(join(ROOT, 'tests/theme')).filter((n) => n.endsWith('.test.ts')).map((n) => join(ROOT, 'tests/theme', n));
 const E2E = readdirSync(join(ROOT, 'tests/e2e')).filter((n) => n.endsWith('.test.ts')).map((n) => join(ROOT, 'tests/e2e', n));
@@ -103,7 +103,7 @@ const abs = changed.map((f) => resolve(ROOT, f));
 const why = new Map<string, string>(); // test → the first reason it was picked
 const pick = (t: string, reason: string) => { if (!why.has(t)) why.set(t, reason); };
 
-const changedJs = abs.filter((f) => /\.m?[jt]s$/.test(f) && !f.includes('/tests/e2e/'));
+const changedJs = abs.filter((f) => /\.m?[jt]s$/.test(f) && !`/${rel(f)}`.includes('/tests/e2e/'));
 // Non-JS files the JS side loads: a theme's HTML and CSS, the new-tab page, manifests, fixtures
 // (never Swift or docs, which comments mention without testing them).
 const changedOther = abs.filter((f) => !/\.m?[jt]s$/.test(f) && /^(extension|app\/shared\/(host|ui)|tests\/fixtures)\//.test(rel(f)) && !/\.(swift|md)$/.test(f));
@@ -160,6 +160,17 @@ function step(label: string, cmd: string, cmdArgs: string[], env: Record<string,
   results.push({ label, ok, s: ((Date.now() - t0) / 1000).toFixed(1) });
   return ok;
 }
+// The steps that are POSIX sh scripts: run as they are where the OS runs them; on Windows through a sh (PATH's, else Git
+// for Windows' own), or not run, saying so. The Swift checks are macOS's only.
+const windows = process.platform === 'win32';
+const windowsSh = windows
+  ? ['sh', join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'sh.exe')].find((c) => spawnSync(c, ['-c', 'exit 0'], { stdio: 'ignore' }).status === 0) ?? null
+  : null;
+function script(label: string, path: string, scriptArgs: string[], env: Record<string, string> = {}) {
+  if (!windows) return step(label, path, scriptArgs, env);
+  if (!windowsSh) { notRun.push(`${label} (no sh here for ${rel(path)})`); return true; }
+  return step(label, windowsSh, [path, ...scriptArgs], env);
+}
 const node = process.execPath;
 const quiet = ['--test-reporter=dot'];
 let ok = step('build', node, [join(ROOT, 'scripts/build.ts')]);
@@ -167,8 +178,9 @@ ok = step('type check', node, [join(ROOT, 'node_modules/typescript/bin/tsc'), '-
 ok = step('type check (tests and tools)', node, [join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.tests.json']) && ok;
 if (plan.unit.length) ok = step(`unit (${plan.unit.length} files)`, node, ['--test', ...quiet, ...plan.unit.map(rel)]) && ok;
 if (plan.theme.length) ok = step(`theme (${plan.theme.length} files)`, node, ['--test', ...quiet, '--test-concurrency=2', ...plan.theme.map(rel)]) && ok;
-if (plan.swift) ok = step('Swift unit checks', join(ROOT, 'tools/app-tests/run.sh'), ['unit'], { WINDOW_RUNS: process.env.WINDOW_RUNS ?? '50', VISIBLE_RUNS: process.env.VISIBLE_RUNS ?? '80' }) && ok;
-if (plan.rust) ok = step('Rust checks', join(ROOT, 'scripts/rust-test.sh'), []) && ok;
+if (plan.swift && windows) notRun.push('the Swift unit checks (macOS only)');
+else if (plan.swift) ok = step('Swift unit checks', join(ROOT, 'tools/app-tests/run.sh'), ['unit'], { WINDOW_RUNS: process.env.WINDOW_RUNS ?? '50', VISIBLE_RUNS: process.env.VISIBLE_RUNS ?? '80' }) && ok;
+if (plan.rust) ok = script('Rust checks', join(ROOT, 'scripts/rust-test.sh'), []) && ok;
 if (plan.e2e.length) ok = step(`e2e (${plan.e2e.length} changed files)`, node, ['--test', ...quiet, '--test-concurrency=2', ...plan.e2e.map(rel)]) && ok;
 
 console.log('\n== quick tests: ' + (ok ? 'passed' : 'FAILED') + ` in ${((Date.now() - started) / 1000).toFixed(1)} s`);

@@ -31,18 +31,31 @@ test('theme:check: a usable folder passes with its words; what isn\'t a package\
   } finally { done(); }
 });
 
-test('theme:check: refused with why: a built-in\'s id, no ways out, a link, a broken theme.json', () => {
+test('theme:check: refused with why: a built-in\'s id, no ways out, a link, a broken theme.json', (t) => {
   const builtin = checkTheme(PIXEL);
   assert.equal(builtin.ok, false);
   assert.match(builtin.errors.join(' '), /built-in/);
+  // Windows lets only an administrator, or Developer Mode, make a symbolic link: there the link's case is skipped, saying so.
+  let noLinks = false;
+  const link = (d: string) => {
+    try { symlinkSync('/etc/hosts', join(d, 'hosts.txt')); } catch (e) {
+      if (process.platform !== 'win32' || (e as NodeJS.ErrnoException).code !== 'EPERM') throw e;
+      noLinks = true;
+    }
+  };
   const cases: [string, (d: string) => void, RegExp][] = [
     ['no Settings part', (d) => writeFileSync(join(d, 'theme.html'), readFileSync(join(d, 'theme.html'), 'utf8').replace(/<m-settings[^>]*><\/m-settings>/g, '')), /m-settings/],
-    ['a link', (d) => symlinkSync('/etc/hosts', join(d, 'hosts.txt')), /link/],
+    ['a link', link, /link/],
     ['a broken theme.json', (d) => writeFileSync(join(d, 'theme.json'), '{ "id": '), /theme\.json/],
   ];
   for (const [what, change, why] of cases) {
     const { dir, done } = copy(change);
     try {
+      if (noLinks) {
+        noLinks = false;
+        t.skip('no symbolic links here (Windows: an administrator or Developer Mode only): the link\'s case not run');
+        continue;
+      }
       const r = checkTheme(dir);
       assert.equal(r.ok, false, what);
       assert.match(r.errors.join(' '), why, `${what}: ${r.errors.join('; ')}`);
