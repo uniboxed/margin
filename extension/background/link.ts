@@ -196,8 +196,10 @@ const PROFILE = /^[A-Za-z0-9_.:-]{1,64}$/;
 export const SEEN_REQUESTS = 64;
 const KEPT_REPLY = 64 * 1024;
 // A timed wait that judges (gives up on something) and ran later than this many times what it asked for ran through a
-// pause: it judges nothing (§2 rule 6). The same evidence as a link check that ran late.
+// pause: it judges nothing (§2 rule 6). The same evidence as a link check that ran late. And over this much besides: a
+// timer's own lateness (Windows' 15.6 ms ticks) is never a pause.
 const LATE = 1.5;
+const TIMER_SLACK_MS = 50;
 // The window a `hostShow` is for (its payload's, else the req's): the newest show for a window wins (§1 rule 13).
 const showWindow = (m: Said) => {
   if (m?.type !== 'hostShow') return null;
@@ -437,7 +439,7 @@ export function createLink({
       w.timer = setTimeout(() => runWait(w), w.ms - gone);
       return;
     }
-    if (w.judges && gone > LATE * w.ms) {
+    if (w.judges && gone > Math.max(LATE * w.ms, w.ms + TIMER_SLACK_MS)) {
       lateInTry = true;
       note(`${w.judges}: its ${w.ms} ms wait ran late (${Math.round(gone)} ms): nothing judged, waited again from now`);
       arm(w);
