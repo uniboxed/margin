@@ -493,6 +493,32 @@ img.fav.app { width: 22px; height: 22px; margin: -2px; box-shadow: none; backgro
 .prompt-title { font-family: 'Press Start 2P', monospace; font-size: 11px; line-height: 1.5; color: var(--yellow); text-transform: uppercase; }
 .prompt-text { color: var(--ink); }
 
+/* Margin's covers over Safari's own chrome (behaviors/chrome.ts): drawn in the board's own parts. The bar over
+   Safari's toolbar band is the preview card's HUD bar (deep, an ink line under it); the find bar is the palette's
+   field row on the night ground; a page's alert, confirm, prompt or leave is the RPG text box (.prompt) with its
+   notched border and the picker's hard drop, its buttons the small press buttons (.small, the default .primary).
+   Square, no blur, the board's dark look in both system modes. Margin places and sizes every one: only looks here. */
+.pixel m-chrome { color-scheme: dark; font: 400 16px/1.3 'Pixelify Sans', ui-monospace, monospace; color: var(--ink); }
+.pixel m-chrome-bar { gap: 12px; padding: 0 14px; background: var(--deep); color: var(--ink); border-bottom: 3px solid var(--ink); }
+.pixel m-chrome-title { font-weight: 400; font-size: 16px; color: var(--ink); }
+.pixel m-chrome-host { opacity: 1; font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 8px; line-height: 1.4; text-transform: uppercase; color: var(--yellow); }
+.pixel m-chrome-find { gap: 8px; padding: 0 10px; background: var(--ground); color: var(--ink); border-bottom: 3px solid var(--ink); }
+.pixel m-chrome-field { height: 30px; padding: 0 10px; border-radius: 0; background: var(--deep); color: var(--ink); box-shadow: inset 0 0 0 2px var(--field); font-size: 16px; }
+.pixel m-chrome-caret { width: 8px; height: 14px; margin-left: 2px; background: var(--green); } /* (the address's block cursor; base blink) */
+.pixel m-chrome-matches { opacity: 1; font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 8px; color: var(--muted); }
+.pixel m-chrome-button { display: flex; align-items: center; justify-content: center; height: 28px; margin: 2px; padding: 0 12px; box-sizing: border-box; border-radius: 0; background: var(--hover); color: var(--ink); box-shadow: var(--pxs); font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 9px; line-height: 1; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.pixel m-chrome-button:hover { background: var(--field); }
+.pixel m-chrome-button:active { background: var(--field); transform: translate(0, 2px); }
+.pixel m-chrome-button:is([m-find="previous"], [m-find="next"]) { width: 28px; padding: 0; font-size: 12px; color: var(--yellow); }
+.pixel m-chrome-button[m-default] { background: var(--green); color: var(--deep); }
+.pixel m-chrome-button[m-default]:is(:hover, :active) { background: #4dff76; }
+.pixel m-chrome-dialog[m-kind=leave] { background: rgba(11, 10, 26, .45); }
+.pixel m-chrome-card { gap: 12px; padding: 18px 20px 20px; border-radius: 0; background: var(--ground); color: var(--ink); box-shadow: var(--pxb), 9px 9px 0 var(--deep); line-height: 1.35; }
+.pixel m-chrome-from { opacity: 1; font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 8px; line-height: 1.5; text-transform: uppercase; color: var(--blue); }
+.pixel m-chrome-message { font-size: 17px; color: var(--ink); scrollbar-width: thin; scrollbar-color: var(--field) transparent; }
+.pixel m-chrome-card > m-chrome-field { height: 36px; font-size: 17px; }
+.pixel m-chrome-buttons { flex-wrap: wrap; gap: 10px; padding-top: 6px; }
+
 /* Margin's new-tab page: a title screen in the page card, and Settings. */
 .launcher-slot { position: absolute; top: var(--gutter); right: var(--gutter); bottom: var(--gutter); left: var(--page-left); overflow: hidden; z-index: 2; }
 
