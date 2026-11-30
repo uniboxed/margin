@@ -12496,3 +12496,34 @@ Tirth picked candidate H of docs/windows/FRAME-RESEARCH.md: the window region (t
 ## The theme tests on Windows (`test/theme-tests-windows`, 2026-11-30)
 
 On the PC all 220 of the theme tests' browser cases failed at `engine.launch`: Playwright's WebKit and Chromium headless shell aren't installed there, and CLAUDE.md forbids `playwright install`. None failed from Windows itself (fonts, paths, pixels): none reached a page. `tests/theme/engines.ts`'s `absent(engine)` gives each browser case `{ skip }` with the reason ("no Playwright webkit on this PC … not run") only on Windows and only when the engine's executable isn't there, as the symbolic-link cases skip; anywhere else, or with the browser present, the case runs as before, and a missing browser on the Mac still fails. On the PC: 2 pass (no browser), 220 skipped saying so, none fail. What the cases would find in Windows' own WebKit and Chromium stays unverified until a PC has Playwright's browsers.
+
+## Margin's window driven by the core's session on Windows (`feat/hosted-window-page`, step 6a-1, 2026-11-30)
+
+`margin.exe --hosted` (args.rs; the default launch, the overlay shell, untouched: tested) is the first of
+docs/HOSTED-WINDOWS-CHROMIUM.md §11 step 6, split with MacPro in three: 6a-1 here; the Mac's window source (which
+profile, which theme, the drawn settings) and the session's flows still in Swift moved into margin-core on the Mac
+(refactor/core-window-source and the waves after it), then wired here.
+
+- **Where it is:** app/platforms/windows/src/hosted/. `window.rs` (OS-neutral): one Margin window owns margin-core's
+  `Page`, its page's ops read by the core (`Page::said`), its hello the core's (`Page::hello`), its pushes the core's
+  builders (`page::push`, from `feat/core-page-push`, with `windows_list` added for the window's list); nothing decided
+  there. `ports.rs` (OS-neutral): the session's ports over Margin's windows; the engine's, the copies' links', the
+  apps', IDNA, Safari's and the full-screen Spaces' answered as none. `answers.rs` (OS-neutral): the session's commands
+  Windows can't carry out yet answered at once as failures the session lives with (an engine's `open` `{ failed:
+  "window", why }`, a copy's request "not linked", a Mac job none), each said in the log. `win32.rs`: the window, its
+  web view, the library over margin-core's `DataStore` (written in the background, `%LOCALAPPDATA%\Margin\data\app`, as
+  the Mac's `data/app`), the session driven as HostedSession drives it (each answer's commands answered in order, then
+  `tick`), one timer at the session's next deadline, never a fixed tick.
+- **Neutral until the core has it:** no profile picked, the drawn settings `{}`, no theme sent (Arcadia, bundled with the
+  page), no apps; the session's `resumesLast` and `preparesBrowser` off (nothing to show or prepare without the engine
+  and the links). A UI request routed to `settings` or `theme` is said in the log, not kept.
+- **Its page told once it asked** (the Mac's `asked`, not once drawn): a page with no space draws only once told a state
+  that has one.
+- **Shown at once,** not once its page says it's drawn as the Mac's is: a window not shown, or cloaked by DWM, has its
+  web view's frames paused by Chromium, and the page says it's drawn after its next frame.
+- **Chromium's occlusion check off for `--hosted`** (`--disable-features=CalculateNativeWinOcclusion`, webview.rs
+  `create_with`; the overlay shell's arguments unchanged): on the PC it took Margin's shown window for hidden
+  (`document.visibilityState` "hidden") and the page drew nothing. Its own user data folder (`WebView2Hosted`), since an
+  environment's arguments are one per folder.
+- **Found for the core (MacPro):** the page draws nothing on an empty library until the first space is the core's; the
+  hello's `"os":"mac"` (HelloFacts `os`, on refactor/core-window-source: passed here once it's in main).

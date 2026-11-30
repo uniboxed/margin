@@ -15,6 +15,8 @@ pub mod chromium;
 // Margin's own window: the holes cut from it for the windows it hosts, and its frame's hit test.
 pub mod hole;
 pub mod host;
+// `--hosted`: Margin's window driven by margin-core's session (step 6).
+pub mod hosted;
 // Hosting on Windows: margin-core's reconcile driver with Windows's own calls (compile- and unit-checked only).
 pub mod hosting;
 // `--host-check`: the hosted mechanism on a real PC, before the session drives it.

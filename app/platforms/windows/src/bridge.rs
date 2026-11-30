@@ -10,6 +10,16 @@
 
 use serde_json::{Map, Value};
 
+/// The web view's browser arguments: nothing in the background (no component updates, no metrics, no field trials over
+/// the network), then `more` (`--hosted`'s; none for the overlay shell, whose arguments stay exactly these).
+pub fn browser_arguments(more: &str) -> String {
+    if more.is_empty() {
+        "--disable-background-networking".to_string()
+    } else {
+        format!("--disable-background-networking {more}")
+    }
+}
+
 /// A message from the page.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PageMessage {
@@ -71,6 +81,15 @@ pub fn is_page_source(source: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_overlay_shells_browser_arguments_unchanged_and_hosteds_after_them() {
+        assert_eq!(browser_arguments(""), "--disable-background-networking");
+        assert_eq!(
+            browser_arguments("--disable-features=CalculateNativeWinOcclusion"),
+            "--disable-background-networking --disable-features=CalculateNativeWinOcclusion"
+        );
+    }
     use serde_json::json;
 
     #[test]

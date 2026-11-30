@@ -57,6 +57,16 @@ impl WebViewEnv {
     /// Starts the environment; `done` runs on the UI thread once it's there (or failed: no WebView2
     /// Runtime, a user data folder that can't be used).
     pub fn create(user_data: &Path, files: OverlayFiles, done: impl FnOnce(Result<Rc<WebViewEnv>, String>) + 'static) {
+        Self::create_with(user_data, files, "", done);
+    }
+
+    /// As `create`, with more of the browser's arguments after its own (`--hosted`'s: see hosted/win32.rs).
+    pub fn create_with(
+        user_data: &Path,
+        files: OverlayFiles,
+        more: &str,
+        done: impl FnOnce(Result<Rc<WebViewEnv>, String>) + 'static,
+    ) {
         if !files.has_page() {
             log::warn("webview: no overlay.html among the overlay's files (dist/app beside margin.exe)");
         }
@@ -73,7 +83,8 @@ impl WebViewEnv {
         // SAFETY: plain setters of the options object, before it's handed over.
         unsafe {
             // Nothing in the background: no component updates, no metrics, no field trials over the network.
-            options.set_additional_browser_arguments("--disable-background-networking".to_string());
+            options.set_additional_browser_arguments(crate::bridge::browser_arguments(more));
+
             options.set_enable_tracking_prevention(true);
         }
         let options: ICoreWebView2EnvironmentOptions = options.into();
