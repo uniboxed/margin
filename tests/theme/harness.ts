@@ -1002,6 +1002,29 @@ const withRuntime = Object.assign(T, {
     Object.assign(h, { hostChrome: map, chromeAction: (item: string, action: string, title?: string) => { h.sent.push({ type: 'chromeAction', payload: title == null ? { item, action } : { item, action, title } }); } });
     rt.host.setState(rt.mock.state);
   },
+  // Each cover part's background and text colour as sRGB [r, g, b, a] (0-255, alpha 0-1, through a canvas: themes may
+  // use color-mix or oklch), for contrast checks.
+  rtChromeColors() {
+    const rgba = (c: string): number[] => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 1;
+      const x = cv.getContext('2d')!;
+      x.clearRect(0, 0, 1, 1);
+      x.fillStyle = '#000';
+      x.fillStyle = c;
+      x.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = x.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+    const of = (sel: string) => {
+      const e = rt.target.querySelector(`m-page m-chrome ${sel}`);
+      if (!e) return null;
+      const st = getComputedStyle(e);
+      return { bg: rgba(st.backgroundColor), fg: rgba(st.color), font: st.fontFamily };
+    };
+    return { bar: of('m-chrome-bar'), find: of('m-chrome-find'), field: of('m-chrome-field'), card: of('m-chrome-card'),
+      button: of('m-chrome-button:not([m-default])'), def: of('m-chrome-button[m-default]'), message: of('m-chrome-message') };
+  },
   rtChromeCovers() {
     return [...rt.target.querySelectorAll('m-page m-chrome')].map((c) => {
       const box = c.parentElement!;
