@@ -91,9 +91,80 @@ fn string(out: &mut String, s: &str) {
     out.push('"');
 }
 
+/// The prefix of an app's id made from an OS's own id (`app_token`).
+const TOKEN: &str = "win.";
+
+/// An OS's own app id as an app's id Margin's library and page take (library/state.rs `bundle_id_ok`, session/ui.rs
+/// `is_bundle_id`, extension/shared/apps.ts `isBundleId`: letters, digits, `.` and `-`, a letter or digit first, 255
+/// at most), for an OS whose ids aren't (Windows' AppsFolder ids: `Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`,
+/// `{1AC14E77-…}\charmap.exe`, a full path): `win.` and the id, each byte other than an ASCII letter, a digit or `.`
+/// written `-` and two lowercase hex digits. Stored in the library as any app's id; `app_id` reads it back. None: an
+/// empty id, or one too long for the grammar.
+pub fn app_token(os_id: &str) -> Option<String> {
+    if os_id.is_empty() {
+        return None;
+    }
+    let mut t = String::from(TOKEN);
+    for b in os_id.bytes() {
+        if b.is_ascii_alphanumeric() || b == b'.' {
+            t.push(char::from(b));
+        } else {
+            t.push_str(&format!("-{b:02x}"));
+        }
+    }
+    (t.len() <= 255).then_some(t)
+}
+
+/// The OS's own id an app's id names when it's an `app_token`; None: not one (a Mac bundle id, a token cut short).
+pub fn app_id(token: &str) -> Option<String> {
+    let rest = token.strip_prefix(TOKEN)?.as_bytes();
+    let mut out = Vec::with_capacity(rest.len());
+    let mut i = 0;
+    while i < rest.len() {
+        if rest[i] == b'-' {
+            let hex = std::str::from_utf8(rest.get(i + 1..i + 3)?).ok()?;
+            if !hex.bytes().all(|c| c.is_ascii_hexdigit()) {
+                return None;
+            }
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(rest[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok().filter(|s| !s.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_os_id_as_an_apps_id_the_library_and_page_take_and_back() {
+        // (Windows' AppsFolder ids: a packaged app's, a known folder's, a full path, one already plain, one not ASCII.)
+        for id in [
+            "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+            "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\charmap.exe",
+            "C:\\Program Files\\Some App\\app.exe",
+            "Unibox.Margin",
+            "Caf\u{e9}.exe",
+            "-leading-dash",
+        ] {
+            let t = app_token(id).unwrap();
+            assert!(crate::library::state::bundle_id_ok(&t), "the library's grammar: {t}");
+            assert!(crate::session::ui::is_bundle_id(&t), "the session's: {t}");
+            assert_eq!(app_id(&t).as_deref(), Some(id), "{t}");
+        }
+        assert_eq!(app_token("A!App").as_deref(), Some("win.A-21App"));
+        assert_eq!(app_token("x-y").as_deref(), Some("win.x-2dy"), "its own escape escaped");
+        assert_eq!(app_id("com.apple.Notes"), None, "a Mac bundle id: not a token");
+        assert_eq!(app_id("win.A-2"), None, "cut short");
+        assert_eq!(app_id("win.A-zz"), None, "not hex");
+        assert_eq!(app_id("win.-ff"), None, "not UTF-8");
+        assert_eq!(app_token(&"x".repeat(300)), None, "past the grammar's 255");
+        assert_eq!(app_token(""), None, "nothing to name");
+    }
 
     fn found(id: &str, name: &str, hostable: bool) -> Found {
         Found { id: id.into(), name: name.into(), hostable }

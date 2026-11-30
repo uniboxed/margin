@@ -187,6 +187,8 @@ pub struct Page {
     hits: Vec<Rect>,
     capture_all: bool,
     full_screen: bool,
+    /// It hosts as it is, windowed too (Windows): `set_hosts_windowed`.
+    hosts_windowed: bool,
     hosting: bool,
     hosted: Option<i64>,
     /// The hosted window lies in a tile of Margin's Space (the engine's word): it can be placed past the window's edge.
@@ -261,6 +263,7 @@ impl Page {
             hits: Vec::new(),
             capture_all: false,
             full_screen: false,
+            hosts_windowed: false,
             hosting: false,
             hosted: None,
             hosted_tile: false,
@@ -475,7 +478,15 @@ impl Page {
 
     /// Where the hosted window goes while hosting (area.rs `hosted_placement`).
     pub fn hosted_placement(&self, content: Rect, display: Option<Rect>) -> Option<Placement> {
+        if self.hosts_windowed && !self.full_screen {
+            return area::hosted_placement_as_it_is(self.hosting, self.layout.as_ref(), content);
+        }
         area::hosted_placement(self.hosting, self.full_screen, self.layout.as_ref(), content, display)
+    }
+
+    /// Its window hosts as it is, windowed or maximized (Windows): the page area from its windowed layout too.
+    pub fn set_hosts_windowed(&mut self, on: bool) {
+        self.hosts_windowed = on;
     }
 
     /// Where a browser's window made ready out of sight goes (area.rs `idle_placement`).
