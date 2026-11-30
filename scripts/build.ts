@@ -145,7 +145,9 @@ export const LIBRARY_FILE = 'library.js';
 // browser's copy, so choosing one in Margin's own Settings changed nothing (2026-11-19).
 export const BUILTIN_THEMES = ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material'];
 export const builtinThemeFile = (id: string) => `theme.${id}.json`;
-export const APP_FILES = ['overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile)];
+// Margin's quit prompt's page (app/shared/ui/quit-prompt.ts), for the window of its own the app shows it in.
+export const QUIT_PROMPT_FILES = ['quit-prompt.html', 'quit-prompt.js'];
+export const APP_FILES = ['overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
@@ -153,6 +155,9 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   // The page's entry and the extension's modules it imports, with the profile's engine's code.
   bundleScript(out, 'overlay', 'host', profile);
   cpSync(fileURLToPath(new URL('app/shared/host/overlay.html', root)), `${out}/overlay.html`);
+  // Margin's quit prompt's page, for the window of its own the app shows it in.
+  bundleScript(out, 'quit-prompt', 'ui', profile);
+  cpSync(fileURLToPath(new URL('app/shared/ui/quit-prompt.html', root)), `${out}/quit-prompt.html`);
   writeFileSync(`${out}/${FALLBACK_FILE}`, fallbackScript());
   for (const id of BUILTIN_THEMES) writeFileSync(`${out}/${builtinThemeFile(id)}`, JSON.stringify(themePackage(id)));
   return out;

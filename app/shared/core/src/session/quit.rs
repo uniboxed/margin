@@ -1,7 +1,8 @@
-//! What Margin's quit prompt says (the Mac's QuitPrompt; Windows' the same): what quitting closes, counted. Web items
-//! with a page (their browser windows closed, the items kept in their spaces), apps Margin started (quit), and apps the
-//! person had open themselves that Margin hosts (given back as they were, left open). Numbers and Margin's own words
-//! only: never a title, an address or an app's name.
+//! Margin's quit prompt (the Mac's QuitPrompt and ShellQuit; Windows' the same): when it asks, what each choice does,
+//! and what it says: what quitting closes, counted. Web items with a page (their browser windows closed, the items kept
+//! in their spaces), apps Margin started (quit), and apps the person had open themselves that Margin hosts (given back as
+//! they were, left open). Numbers and Margin's own words only: never a title, an address or an app's name. The Mac's
+//! ShellQuit decides the choices in Swift until it switches.
 
 /// The counts the prompt is made from (the shell's: its open items with a page, its engine's hosted apps).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -44,10 +45,86 @@ impl QuitSummary {
     }
 }
 
+/// What the person chose in the prompt (QuitPrompt.swift `QuitChoice`): Quit (its button, Return, the quit key again),
+/// Always quit, Cancel (Escape, its button, a press in one of Margin's windows), or `Left`: taken down because something
+/// else took the keys or the front (a press in another app's window, another app in front).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuitChoice {
+    Quit,
+    Always,
+    Cancel,
+    Left,
+}
+
+impl QuitChoice {
+    /// The prompt page's word for it (`quit`, `always`, `cancel`, `left`).
+    pub fn parse(word: &str) -> Option<QuitChoice> {
+        match word {
+            "quit" => Some(QuitChoice::Quit),
+            "always" => Some(QuitChoice::Always),
+            "cancel" => Some(QuitChoice::Cancel),
+            "left" => Some(QuitChoice::Left),
+            _ => None,
+        }
+    }
+}
+
+/// What a choice does (ShellQuit.swift): quit as Margin always does; stop asking (the setting off); the keys back where
+/// they were.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct QuitDo {
+    pub quit: bool,
+    pub stop_asking: bool,
+    pub keys_back: bool,
+}
+
+pub fn after(choice: QuitChoice) -> QuitDo {
+    match choice {
+        QuitChoice::Quit => QuitDo { quit: true, ..QuitDo::default() },
+        QuitChoice::Always => QuitDo { quit: true, stop_asking: true, ..QuitDo::default() },
+        QuitChoice::Cancel => QuitDo { keys_back: true, ..QuitDo::default() },
+        // (Nothing given back: what took the keys or the front has them.)
+        QuitChoice::Left => QuitDo::default(),
+    }
+}
+
+/// Whether a quit asks first: only the person's own quit key (`by_key`), with asking on (`setting`); a quit that isn't
+/// the key (the menu's, the Dock's, a new build, logging out) never asks.
+pub fn asks(by_key: bool, setting: bool) -> bool {
+    by_key && setting
+}
+
 #[cfg(test)]
 mod tests {
-    use super::QuitSummary;
+    use super::{QuitChoice, QuitDo, QuitSummary, after, asks};
 
+    #[test]
+    fn what_each_choice_does() {
+        // (ShellQuit.swift: Quit quits; Always quit quits and stops asking; Cancel gives the keys back where they were;
+        // taken down by something else, nothing is given back: what took the keys has them.)
+        assert_eq!(after(QuitChoice::Quit), QuitDo { quit: true, stop_asking: false, keys_back: false });
+        assert_eq!(after(QuitChoice::Always), QuitDo { quit: true, stop_asking: true, keys_back: false });
+        assert_eq!(after(QuitChoice::Cancel), QuitDo { quit: false, stop_asking: false, keys_back: true });
+        assert_eq!(after(QuitChoice::Left), QuitDo::default());
+    }
+
+    #[test]
+    fn only_the_persons_key_asks_and_only_with_asking_on() {
+        assert!(asks(true, true));
+        assert!(!asks(true, false), "Always quit chosen once: the key quits at once");
+        assert!(!asks(false, true), "the menu's quit, a new build, logging out: never asks");
+        assert!(!asks(false, false));
+    }
+
+    #[test]
+    fn the_pages_words() {
+        assert_eq!(QuitChoice::parse("quit"), Some(QuitChoice::Quit));
+        assert_eq!(QuitChoice::parse("always"), Some(QuitChoice::Always));
+        assert_eq!(QuitChoice::parse("cancel"), Some(QuitChoice::Cancel));
+        assert_eq!(QuitChoice::parse("left"), Some(QuitChoice::Left));
+        assert_eq!(QuitChoice::parse("Quit"), None);
+        assert_eq!(QuitChoice::parse(""), None);
+    }
     fn note(tabs: usize, apps: usize, kept: usize) -> String {
         QuitSummary { tabs, apps, kept }.note()
     }

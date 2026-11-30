@@ -536,6 +536,8 @@ mod win {
                         log::warn(format!("an overlay's web view process failed (kind {kind})"));
                         h.feed(Input::PageCrashed { id });
                     }
+                    // (Never caught on an overlay: Alt+F4 there is the window's own.)
+                    WebViewEvent::AltF4 => {}
                 }
             });
             let (w, hgt) = slot.overlay.client_size();

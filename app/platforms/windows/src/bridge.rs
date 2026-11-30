@@ -73,9 +73,12 @@ pub fn receive_script(json: &str) -> String {
 /// Whether a message came from Margin's page (WebView2's `Source` of the message): the page itself, at its
 /// origin, nothing else (a frame can't post to the top-level `WebMessageReceived`, and there are none: CSP).
 pub fn is_page_source(source: &str) -> bool {
-    source == crate::serve::PAGE
-        || source.starts_with(&format!("{}?", crate::serve::PAGE))
-        || source.starts_with(&format!("{}#", crate::serve::PAGE))
+    is_source_of(source, crate::serve::PAGE)
+}
+
+/// Whether `source` is `page` (one of Margin's own pages' address), its query or fragment aside.
+pub fn is_source_of(source: &str, page: &str) -> bool {
+    source == page || source.starts_with(&format!("{page}?")) || source.starts_with(&format!("{page}#"))
 }
 
 #[cfg(test)]
@@ -133,5 +136,10 @@ mod tests {
         assert!(is_page_source("https://margin.invalid/overlay.html#x"));
         assert!(!is_page_source("https://margin.invalid/overlay.html.evil"));
         assert!(!is_page_source("https://example.com/"));
+        // (Another of Margin's own pages, for a web view showing it: that one only.)
+        let prompt = "https://margin.invalid/quit-prompt.html";
+        assert!(is_source_of(prompt, prompt) && is_source_of("https://margin.invalid/quit-prompt.html?x", prompt));
+        assert!(!is_source_of("https://margin.invalid/overlay.html", prompt));
+        assert!(!is_source_of("https://margin.invalid/quit-prompt.html.evil", prompt));
     }
 }

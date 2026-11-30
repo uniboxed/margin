@@ -404,3 +404,7 @@ at the next launch.
   Ctrl+T's palette, typing into it, Enter to the session. **Not yet:** a held tab key's repeats at the keyboard's rate; a
   key another app holds said once; Margin's window on another virtual desktop letting its keys go; a hosted app in
   front holding them (step 6b-2); Alt+F4's guard and Margin's quit prompt (wave 3's words).
+- **The quit prompt** (feat/hosted-quit-prompt): **seen** Alt+F4's prompt, Cancel, Quit, Always quit and Left with
+  Margin in front. **Not yet:** with a hosted app in front (step 6b), where Alt+F4 needs the hot key and another program
+  on this PC already holds it (which one, and whether a low-level keyboard hook should stand in, is open); its look in
+  dark mode; a note of three lines.
