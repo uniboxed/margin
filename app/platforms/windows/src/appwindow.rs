@@ -93,6 +93,8 @@ struct State {
     keys_stay_with: Cell<Option<isize>>,
     /// The theme's window control pressed, until it's let go.
     pressed: Cell<Option<Hit>>,
+    /// LAB: the outer corners and edge line left out of the region (`set_outer_cut`).
+    outer_cut: Cell<(i32, i32)>,
     /// The resize border's width (pixels at its scale), none while full screen.
     full_screen: Cell<bool>,
     /// GDI's colour for a window without a web view (`--host-check`).
@@ -229,6 +231,23 @@ impl AppWindow {
         self.state.paint.set(Some(COLORREF(rgb.0 as u32 | (rgb.1 as u32) << 8 | (rgb.2 as u32) << 16)));
     }
 
+    /// LAB (research/windows-frame): its region also leaves out its outer corners (squares of `corner` px) and a line of
+    /// `edge` px all round, for a backdrop window under it to show its DWM-drawn corners and border there.
+    pub fn set_outer_cut(&self, corner: i32, edge: i32) {
+        self.state.outer_cut.set((corner, edge));
+    }
+
+    /// LAB: a window of Margin's that never activates, has no taskbar button and isn't in Alt+Tab.
+    pub fn make_backdrop(&self) {
+        use windows::Win32::UI::WindowsAndMessaging::{GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW};
+        // SAFETY: our window's extended style, before it's shown.
+        unsafe {
+            let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE) as u32;
+            let ex = (ex & !WS_EX_APPWINDOW.0) | WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0;
+            SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex as isize);
+        }
+    }
+
     /// The holes (client pixels) cut from its region, each one's corners (`radius`) kept; none: no region at all.
     pub fn set_holes(&self, holes: &[PxRect], radius: i32) -> bool {
         if holes.is_empty() {
@@ -260,6 +279,19 @@ impl AppWindow {
                 }
                 CombineRgn(Some(all), Some(all), Some(piece), RGN_OR);
                 let _ = DeleteObject(HGDIOBJ(piece.0));
+            }
+            let (corner, edge) = self.state.outer_cut.get();
+            if (corner > 0 || edge > 0) && !IsZoomed(self.hwnd).as_bool() {
+                use windows::Win32::Graphics::Gdi::{RGN_AND, RGN_DIFF};
+                let (ww, wh) = (at.right - at.left, at.bottom - at.top);
+                let inner = CreateRectRgn(edge, edge, ww - edge, wh - edge);
+                CombineRgn(Some(all), Some(all), Some(inner), RGN_AND);
+                let _ = DeleteObject(HGDIOBJ(inner.0));
+                for (x, y) in [(0, 0), (ww - corner, 0), (0, wh - corner), (ww - corner, wh - corner)] {
+                    let sq = CreateRectRgn(x, y, x + corner, y + corner);
+                    CombineRgn(Some(all), Some(all), Some(sq), RGN_DIFF);
+                    let _ = DeleteObject(HGDIOBJ(sq.0));
+                }
             }
             if SetWindowRgn(self.hwnd, Some(all), true) == 0 {
                 let _ = DeleteObject(HGDIOBJ(all.0));

@@ -130,6 +130,40 @@ mod win {
         waiting_pids: RefCell<std::collections::HashSet<u32>>,
         looking: Cell<bool>,
         records: RefCell<Vec<crate::marker::Record>>,
+        /// LAB (research/windows-frame, `MARGIN_FRAME=backdrop`): a window of Margin's under the host, at Margin's
+        /// window's rect, for DWM's shadow and rounded corners.
+        backdrop: Option<AppWindow>,
+    }
+
+    /// LAB: the backdrop at Margin's window's rect, under the host (else under Margin's window); hidden while Margin's
+    /// window is minimized or maximized (no shadow or corners then, as Windows' own).
+    fn follow_backdrop(c: &Check) {
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            IsIconic, IsZoomed, SW_HIDE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowPos, ShowWindow,
+        };
+        let Some(b) = &c.backdrop else { return };
+        let m = c.app.hwnd();
+        // SAFETY: our own two windows; the host's handle only as the z-order's reference.
+        unsafe {
+            if IsIconic(m).as_bool() || IsZoomed(m).as_bool() {
+                let _ = ShowWindow(b.hwnd(), SW_HIDE);
+                return;
+            }
+            let mut r = RECT::default();
+            let _ = GetWindowRect(m, &mut r);
+            let host = c.hosting.borrow().hosts.iter().find(|h| h.rect.is_some()).map(|h| h.window);
+            let after = host.map(|w| HWND(w as isize as *mut core::ffi::c_void)).unwrap_or(m);
+            let _ = SetWindowPos(
+                b.hwnd(),
+                Some(after),
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+        }
     }
 
     fn rect(p: &PxRect) -> Rect {
@@ -217,6 +251,8 @@ mod win {
             if hosting.hosts.iter().any(|x| x.id == HOST) {
                 hosting.set_rect(HOST, Some(rect(&screen)));
             }
+            drop(hosting);
+            follow_backdrop(self);
         }
 
         /// One look: what Windows says, every correction until settled, what to tell the person; timed.
@@ -286,6 +322,7 @@ mod win {
                 margin_core::page::press::keys_stay(true, shown.is_some(), margin_core::page::PageState::Shown, false);
             self.app.set_keys_stay(shown.filter(|_| stay));
             self.keep_marker();
+            follow_backdrop(self);
             if !done.is_empty() {
                 log::note(format!("host check: {} in {} µs", done.join("; "), t0.elapsed().as_micros()));
             }
@@ -383,7 +420,15 @@ mod win {
                 return 1;
             }
         };
-        let app = match AppWindow::create("Margin (host check)", false, 1100.0, 680.0) {
+        // (LAB: `MARGIN_CHECK_SIZE=width,height` in points.)
+        let (cw, ch) = std::env::var("MARGIN_CHECK_SIZE")
+            .ok()
+            .and_then(|s| {
+                let (a, b) = s.split_once(',')?;
+                Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
+            })
+            .unwrap_or((1100.0, 680.0));
+        let app = match AppWindow::create("Margin (host check)", false, cw, ch) {
             Ok(a) => a,
             Err(e) => {
                 log::warn(format!("host check: Margin's window wasn't made: {e}"));
@@ -391,6 +436,40 @@ mod win {
             }
         };
         app.set_paint((32, 33, 40));
+        let backdrop = if std::env::var("MARGIN_FRAME").as_deref() == Ok("backdrop") {
+            // (Windows 11's own corner radius is 8 px at 100 %; the edge line is DWM's border.)
+            let scale = app.scale();
+            app.set_outer_cut((8.0 * scale).round() as i32, 1);
+            match AppWindow::create("Margin backdrop", false, 1100.0, 680.0) {
+                Ok(b) => {
+                    b.make_backdrop();
+                    {
+                        use windows::Win32::Graphics::Dwm::{
+                            DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+                        };
+                        let pref = DWMWCP_ROUND;
+                        // SAFETY: our window; a DWM_WINDOW_CORNER_PREFERENCE read for the call.
+                        let _ = unsafe {
+                            DwmSetWindowAttribute(
+                                b.hwnd(),
+                                DWMWA_WINDOW_CORNER_PREFERENCE,
+                                &pref as *const _ as *const core::ffi::c_void,
+                                size_of_val(&pref) as u32,
+                            )
+                        };
+                    }
+                    b.set_paint((32, 33, 40));
+                    log::note("LAB frame: backdrop window made");
+                    Some(b)
+                }
+                Err(e) => {
+                    log::warn(format!("LAB frame: no backdrop: {e}"));
+                    None
+                }
+            }
+        } else {
+            None
+        };
         let margin = app.hwnd().0 as isize as i64;
         let area = rect(&app.work_area());
         let check = Rc::new(Check {
@@ -405,6 +484,7 @@ mod win {
             records: RefCell::new(Vec::new()),
             msg: msg.clone(),
             app,
+            backdrop,
         });
         let weak = Rc::downgrade(&check);
         msg.on(LOOK, move |_, _| {
