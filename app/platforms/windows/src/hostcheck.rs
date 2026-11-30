@@ -379,7 +379,7 @@ mod win {
                 return 1;
             }
         };
-        let app = match AppWindow::create("Margin (host check)", false, 1400, 900) {
+        let app = match AppWindow::create("Margin (host check)", false, 1100.0, 680.0) {
             Ok(a) => a,
             Err(e) => {
                 log::warn(format!("host check: Margin's window wasn't made: {e}"));

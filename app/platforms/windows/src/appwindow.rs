@@ -121,8 +121,9 @@ fn register_class() -> Result<windows::Win32::Foundation::HINSTANCE, String> {
 }
 
 impl AppWindow {
-    /// Margin's window, hidden until `show`. `web`: its content a web view's visual; else `paint`ed plainly.
-    pub fn create(title: &str, web: bool, width: i32, height: i32) -> Result<Self, String> {
+    /// Margin's window, hidden until `show`: `width` × `height` points, centred on its monitor's work area (no
+    /// larger). `web`: its content a web view's visual; else `paint`ed plainly.
+    pub fn create(title: &str, web: bool, width: f64, height: f64) -> Result<Self, String> {
         let instance = register_class()?;
         let ex = if web { WS_EX_APPWINDOW | WS_EX_NOREDIRECTIONBITMAP } else { WS_EX_APPWINDOW };
         // SAFETY: the class is registered above; a top-level window of this thread, hidden.
@@ -134,8 +135,9 @@ impl AppWindow {
                 WS_OVERLAPPEDWINDOW,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
-                width,
-                height,
+                // (Placed below once its monitor's scale is known.)
+                width as i32,
+                height as i32,
                 None,
                 None,
                 Some(instance),
@@ -154,24 +156,24 @@ impl AppWindow {
         if let Err(e) = unsafe { DwmExtendFrameIntoClientArea(hwnd, &margins) } {
             crate::log::note(format!("app window: DWM's frame not extended ({})", error_text(e)));
         }
-        // (The frame recalculated now that WM_NCCALCSIZE gives the client the whole window.)
-        // SAFETY: our window; no move, no size, no z-order change.
+        let window = Self { hwnd, state };
+        // Its size in points on the monitor Windows put it on (CreateWindowExW's size is physical pixels), centred
+        // in that monitor's work area; the frame recalculated now that WM_NCCALCSIZE gives the client the whole
+        // window.
+        let at = crate::hole::first_place(width, height, window.scale(), window.work_area());
+        // SAFETY: our window, hidden; no z-order change.
         let _ = unsafe {
             SetWindowPos(
                 hwnd,
                 None,
-                0,
-                0,
-                0,
-                0,
-                windows::Win32::UI::WindowsAndMessaging::SWP_FRAMECHANGED
-                    | windows::Win32::UI::WindowsAndMessaging::SWP_NOMOVE
-                    | windows::Win32::UI::WindowsAndMessaging::SWP_NOSIZE
-                    | SWP_NOZORDER
-                    | SWP_NOACTIVATE,
+                at.left,
+                at.top,
+                at.width(),
+                at.height(),
+                windows::Win32::UI::WindowsAndMessaging::SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE,
             )
         };
-        Ok(Self { hwnd, state })
+        Ok(window)
     }
 
     pub fn hwnd(&self) -> HWND {
