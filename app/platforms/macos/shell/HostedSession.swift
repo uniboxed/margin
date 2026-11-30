@@ -1509,15 +1509,9 @@ final class HostedSession {
         }
         paneIdleSince = paneIdleSince.filter { safariWindows[$0.key] != nil }
     }
-    // A pane window given back (its copy closes it), in the session's queue; out of every layout first.
+    // A pane window given back (its copy closes it), in the session's queue: the core's (core/session/events.rs).
     private func closePaneWindow(_ k: SafariKey) {
-        let id = HostTarget.safariWindow(k.profile, k.role).id
-        enqueue {
-            if self.layout.values.contains(where: { $0.items.contains { self.open[$0]?.host == id } }) { return } // (in use again since)
-            if self.engine.isHosted(id) { await self.engine.close(id) }
-            if let n = self.safariWindows[k] { self.safariWindows[k] = nil; _ = await self.closeSafariWindow(k.profile, n) }
-            for (item, o) in self.open where o.host == id { self.open[item] = nil; self.safariTabs[item] = nil }
-        }
+        drive(core.input(["type": "closePaneWindow", "profile": k.profile, "role": k.role.description]))
     }
     // The profiles a window is being asked of right now, every Safari window Margin has made (the copies' ids): never
     // swept. (The core's, written by its window asks.)
@@ -1635,38 +1629,17 @@ final class HostedSession {
 
     // What the engine says happened outside Margin: an app or its window gone, its items have no page any more.
     func hostEvent(_ event: HostEvent) {
+        // (What each means for the session is the core's: core/session/events.rs.)
+        let (kind, id): (String, HostID)
         switch event {
-        case .unshown(let id):
-            // Parked with nothing in its place (Margin's window left full screen, its window strayed): its items keep
-            // their page, none is shown.
-            for (w, i) in shown where open[i]?.host == id { shown[w] = nil }
-            forgetInLayouts(id)
-        case .revealed(let id):
-            // (Its window in place mid-way through its show: the item's name off the page card now, not when the show
-            // returns; the engine has told the window which window to open onto.)
-            if showing[id] != nil, let w = window(hostingWindow) { w.setShowing(nil) }
-            return
-        case .quitByUser(let id), .windowClosed(let id), .closed(let id):
-            // (A profile's main window gone: its pane windows go with it, docs/PEEK-SPLIT.md §4.)
-            for k in safariWindows.keys where k.role.isPane && HostTarget.safariWindow(k.profile).id == id {
-                note("Safari window of \(k.profile)'s \(k.role): closed with its profile's main window")
-                closePaneWindow(k)
-            }
-            // (Out of every layout first: it finds the layouts by their items' hosts, which go next. A layout whose main went
-            // is gone with it; before 2026-11-21 it was kept, its main with no page.)
-            forgetInLayouts(id)
-            let items = open.filter { $0.value.host == id }.map(\.key)
-            for item in items { open[item] = nil; safariTabs[item] = nil; safariAudio[item] = nil }
-            for (w, i) in shown where items.contains(i) { shown[w] = nil }
-            for k in safariWindows.keys where HostTarget.safariWindow(k.profile, k.role).id == id { safariWindows[k] = nil; if k.role == .main { drive(core.input(["type": "loadingForget", "profile": k.profile])) } }
-            cardHostGone(id)
-            refreshLoading()
-        default:
-            return
+        case .unshown(let h): (kind, id) = ("unshown", h)
+        case .revealed(let h): (kind, id) = ("revealed", h)
+        case .quitByUser(let h): (kind, id) = ("quitByUser", h)
+        case .windowClosed(let h): (kind, id) = ("windowClosed", h)
+        case .closed(let h): (kind, id) = ("closed", h)
+        default: return
         }
-        onChange?()
-        // (Whether Margin's window still hosts is settled once the engine is done: these come mid-operation.)
-        enqueue { self.settleHosting() }
+        drive(core.input(["type": "hostEvent", "kind": kind, "host": id.raw]))
     }
 
     // ---- the page area moved (the sidebar's width, another theme, another display) ----

@@ -29,6 +29,7 @@
 pub mod card;
 pub mod choice;
 pub mod elsewhere;
+pub mod events;
 mod exec;
 pub mod host_id;
 mod hosting;
@@ -544,6 +545,16 @@ pub enum Input {
         window: i64,
     },
     /// A host gone, or parked with nothing in its place: out of every layout.
+    /// An event of the hosting engine's (events.rs): its kind (`events::KINDS`), its host.
+    HostEvent {
+        kind: String,
+        host: String,
+    },
+    /// A profile's split-pane window given back (events.rs `close_pane_window`).
+    ClosePaneWindow {
+        profile: String,
+        role: String,
+    },
     ForgetInLayouts {
         host: String,
     },
@@ -647,6 +658,14 @@ impl Input {
             }),
             "pageRect" => Ok(Input::PageRect { window: swift_int(o.get("window")).ok_or("no window")? }),
             "forgetInLayouts" => Ok(Input::ForgetInLayouts { host: s("host").ok_or("no host")?.to_string() }),
+            "hostEvent" => Ok(Input::HostEvent {
+                kind: s("kind").ok_or("no kind")?.to_string(),
+                host: s("host").ok_or("no host")?.to_string(),
+            }),
+            "closePaneWindow" => Ok(Input::ClosePaneWindow {
+                profile: s("profile").ok_or("no profile")?.to_string(),
+                role: s("role").ok_or("no role")?.to_string(),
+            }),
             "refreshPaneMinimums" => {
                 Ok(Input::RefreshPaneMinimums { window: swift_int(o.get("window")).ok_or("no window")? })
             }
@@ -1080,6 +1099,11 @@ impl Core {
             Input::PageRect { window } => {
                 self.page_rect_changed(window, &Frame::Ports);
             }
+            Input::HostEvent { kind, host } => self.host_event(&kind, &host),
+            Input::ClosePaneWindow { profile, role } => match state::role_named(&role) {
+                Some(r @ crate::hosted_browser::Role::Pane(_)) => self.close_pane_window(&profile, r),
+                _ => self.refused("closePaneWindow", &format!("not a pane's role: {role:?}")),
+            },
             Input::ForgetInLayouts { host } => {
                 self.forget_in_layouts(&host);
                 // (A host gone: a show waiting for its window's copy looks again.)
