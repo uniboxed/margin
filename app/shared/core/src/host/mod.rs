@@ -18,6 +18,7 @@
 //! - `closing`: a host's close and Margin's quit as runs (each step's decision at its point, every host at once).
 //! - `gone`: an app or its window gone: quit, doubted, its window closed, heard from outside.
 //! - `acquire`: the window an app is hosted by, found (the evidence's order and its time gates, the reopen ladder).
+//! - `leftovers`: an app's other windows: the one host speaking for them, which may be closed, the replacement.
 //! - `launch`: an app made ready: its running instance reused, or started once its held keys are let go.
 //! - `exits`: an app's exit and its pid used again (the same launch), the apps a row's close asked to quit.
 //! - `driver`: the reconcile loop against an OS's adapter (`HostAdapter`): what every OS shares of the steady state.
@@ -43,6 +44,7 @@ pub mod keys;
 pub mod kinds;
 pub mod launch;
 pub mod layout;
+pub mod leftovers;
 pub mod minimums;
 pub mod model;
 pub mod reconciler;

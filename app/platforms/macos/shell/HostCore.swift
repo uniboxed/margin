@@ -320,6 +320,9 @@ nonisolated final class HostCore: @unchecked Sendable {
     }
     var applying: Bool { locked { margin_model_applying(core) } }
     func isVisible(_ id: HostID) -> Bool { locked { withID(id) { margin_model_is_visible(core, $0, $1) } } }
+    // Whether it speaks for its app's leftovers and strips (host/leftovers.rs `speaker`: one host per app). Typed (every
+    // poll asks, per host): no JSON.
+    func speaks(_ id: HostID) -> Bool { locked { withID(id) { margin_model_speaks(core, $0, $1) } } }
     // The visible hosts back to front, by handle.
     func visible() -> [UInt32] {
         locked {
@@ -1128,6 +1131,24 @@ nonisolated extension HostCore {
     // Heard from outside about a host's process (core host/gone.rs `heard`): "outsideOpen", "readType" or "nothing".
     func heard(_ what: String, docked: Bool, launchedByMargin: Bool, promoted: Bool) -> String {
         call(["type": "heard", "what": what, "docked": docked, "launchedByMargin": launchedByMargin, "promoted": promoted])["act"] as? String ?? "nothing"
+    }
+    // A host's other windows (core host/leftovers.rs): the replacement for its window (`hostedMain`: still its app's main
+    // one; `gone`: closed) among its app's other `mains` (each "number", "place", "onScreen"), and its `leftovers` (each
+    // "number", "place", "onScreen", "madeBefore", "accessible", "woken") with whether each may be closed, in the order
+    // given. `keeps` (its app keeps its windows at quit) read only when the core asks: a close turns on it. A refused
+    // request: none, nothing done.
+    func leftovers(hostedMain: Bool, gone: Bool, mains: [[String: Any]], leftovers: [[String: Any]], marginCurrent: Bool,
+                   keeps: () -> Bool) -> (replacement: Int?, leftovers: [(number: Int, closable: Bool)]) {
+        var request: [String: Any] = ["type": "leftovers", "hostedMain": hostedMain, "gone": gone, "mains": mains, "leftovers": leftovers, "marginCurrent": marginCurrent]
+        var a = call(request)
+        if a["askKeeps"] as? Bool == true {
+            request["keeps"] = keeps()
+            a = call(request)
+        }
+        let list = (a["leftovers"] as? [[String: Any]] ?? []).compactMap { d -> (number: Int, closable: Bool)? in
+            (d["number"] as? NSNumber).map { ($0.intValue, d["closable"] as? Bool ?? false) }
+        }
+        return ((a["replacement"] as? NSNumber)?.intValue, list)
     }
     // The pids of `bundle`'s instances still finishing, in pid order.
     func exitsDying(_ bundle: String) -> [pid_t] {

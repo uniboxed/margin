@@ -509,6 +509,21 @@ pub enum Request {
         #[serde(default)]
         near: Option<Rect>,
     },
+    /// A host's other windows (leftovers.rs): the replacement for its window (`hostedMain`: its window still its app's
+    /// main one; `gone`: closed) among its app's other `mains`, and its `leftovers` with whether each may be closed.
+    /// `keeps` (its app keeps its windows at quit) null: unread, asked for (`askKeeps`) only when a close turns on it.
+    #[serde(rename_all = "camelCase")]
+    Leftovers {
+        hosted_main: bool,
+        gone: bool,
+        #[serde(default)]
+        mains: Vec<super::leftovers::Main>,
+        #[serde(default)]
+        leftovers: Vec<super::leftovers::Leftover>,
+        margin_current: bool,
+        #[serde(default)]
+        keeps: Option<bool>,
+    },
     /// Heard from outside about a host's process (gone.rs `heard`): `openRequest` or `typeChanged`.
     #[serde(rename_all = "camelCase")]
     Heard {
@@ -1176,6 +1191,15 @@ impl HostCore {
                 let act = what.map_or(HeardDo::Nothing, |w| heard(w, docked, launched_by_margin, promoted));
                 json!({ "act": match act { HeardDo::OutsideOpen => "outsideOpen", HeardDo::ReadType => "readType", HeardDo::Nothing => "nothing" } })
             }
+            Request::Leftovers { hosted_main, gone, mains, leftovers, margin_current, keeps } => {
+                match super::leftovers::leftovers(&leftovers, margin_current, keeps) {
+                    Err(super::leftovers::AskKeeps) => json!({ "askKeeps": true }),
+                    Ok(list) => json!({
+                        "replacement": super::leftovers::replacement(hosted_main, gone, &mains),
+                        "leftovers": list.iter().map(|o| json!({ "number": o.number, "closable": o.closable })).collect::<Vec<_>>(),
+                    }),
+                }
+            }
             Request::LaunchKeys { held } => json!({ "keys": super::keys::holding(&held) }),
             Request::Constants => {
                 use reconciler::{Correction as C, Forward};
@@ -1330,6 +1354,32 @@ mod tests {
             json!({ "type": "promptHolds", "askedAt": 10.0, "said": false, "now": 16.0, "quitWait": 6.0 }),
         );
         assert_eq!(p, json!({ "hold": "askRuns", "due": 16.0 }));
+    }
+
+    #[test]
+    fn an_apps_leftovers_and_replacement_through_the_json_door() {
+        let mut core = HostCore::new();
+        let ask = |core: &mut HostCore, keeps: Value| {
+            call(
+                core,
+                json!({ "type": "leftovers", "hostedMain": false, "gone": false, "marginCurrent": true, "keeps": keeps,
+                    "mains": [{ "number": 8, "place": "desktop", "onScreen": true }, { "number": 7, "place": "nowhere" }],
+                    "leftovers": [
+                        { "number": 3, "place": "margin", "onScreen": true, "madeBefore": true, "accessible": true },
+                        { "number": 4, "place": "margin", "madeBefore": true, "accessible": true, "woken": true },
+                        { "number": 9, "place": "margin", "madeBefore": false, "accessible": true }
+                    ] }),
+            )
+        };
+        assert_eq!(ask(&mut core, Value::Null), json!({ "askKeeps": true }), "its app's own read only when needed");
+        assert_eq!(
+            ask(&mut core, json!(false)),
+            json!({ "replacement": 8, "leftovers": [{ "number": 3, "closable": true }, { "number": 9, "closable": false }] })
+        );
+        assert_eq!(ask(&mut core, json!(true))["leftovers"][0], json!({ "number": 3, "closable": false }));
+        let none =
+            call(&mut core, json!({ "type": "leftovers", "hostedMain": true, "gone": false, "marginCurrent": true }));
+        assert_eq!(none, json!({ "replacement": null, "leftovers": [] }));
     }
 
     #[test]

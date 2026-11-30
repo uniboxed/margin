@@ -1825,36 +1825,39 @@ final class HostEngine {
         let mine = app.windows[host.window]
         s.place = mine?.place ?? .unread
         s.onScreen = mine?.onScreen
-        // (Replaced: the model's main window is another, the hosted one replaced or gone. Never a window another host has.)
+        // (Never a window another host has.)
         var others = Set(hosts.values.filter { $0 !== host }.map(\.window))
         // (Live resize: a tile whose window closed keeps a placeholder window of its own, its app's, at the tile's rect
         // (the real Mac, 2026-11-18 01:19: Chameleon's windowless close, its placeholder 83816 at 260,8 1244×966 taken
         // for a replacement and adopted): never a replacement; the tile goes with its host.)
         for h in hosts.values { if let t = h.tile, let w = sys.tileWindow(t), w != h.window { others.insert(w) } }
-        if mine?.kind != .main || host.gone, let m = app.mains.first(where: { $0 != host.window && !others.contains($0) }), let w = app.windows[m], w.place.placed || w.onScreen == true {
-            s.replacement = m
-        }
         let parked = parkedOthers[host.pid]?.windows ?? []
-        // (Only one host of an app speaks for its leftovers and strips: the one shown, else the first.)
-        let sameApp = hosts.values.filter { $0.pid == host.pid }
-        let speaker = sameApp.first { $0.phase == .shown && shown == $0.id } ?? sameApp.filter { isVisible($0.id) }.min { $0.id.raw < $1.id.raw } ?? sameApp.min { $0.id.raw < $1.id.raw }
-        guard speaker === host else { return s }
-        var keepsRead: Bool?
-        func keeps() -> Bool { if let k = keepsRead { return k }; let k = sys.keepsWindowsAtQuit(pid: host.pid); keepsRead = k; return k } // (read only for a leftover)
+        // (Only one host of an app speaks for its leftovers and strips: the core's, host/leftovers.rs `speaker`.)
+        let speaks = core.speaks(host.id)
         // (A leftover or strip parked already is left alone while it stays parked; one its app took back out into a user
         // Space (restore-code, 2026-11-17: a leftover parked mid-way into its own full screen landed in that Space a
         // second later) is acted on again.)
         func stillParked(_ w: HostModelWindow) -> Bool { parked.contains(w.number) && [.parked, .nowhere, .unread].contains(w.place) }
-        for w in app.windows.values.sorted(by: { $0.number < $1.number }) where !stillParked(w) && !others.contains(w.number) && w.number != host.window {
+        let rest = speaks ? app.windows.values.sorted(by: { $0.number < $1.number }).filter { !stillParked($0) && !others.contains($0.number) && $0.number != host.window } : []
+        // (Replaced: another main window of its app's adopted when the hosted one is replaced or gone; its leftovers, each
+        // closed only when that's harmless: the core's, host/leftovers.rs. A window's number below the hosted one's: made
+        // before it, the Mac's window numbers rising as windows are made.)
+        let mains = app.mains.filter { $0 != host.window && !others.contains($0) }.compactMap { app.windows[$0] }
+        let lefts = rest.filter { $0.kind == .leftover }
+        if !mains.isEmpty || !lefts.isEmpty {
+            func on(_ w: HostModelWindow) -> Any { w.onScreen.map { $0 as Any } ?? NSNull() }
+            let a = core.leftovers(hostedMain: mine?.kind == .main, gone: host.gone,
+                                   mains: mains.map { ["number": $0.number, "place": $0.place.coreName, "onScreen": on($0)] },
+                                   leftovers: lefts.map { ["number": $0.number, "place": $0.place.coreName, "onScreen": on($0), "madeBefore": $0.number < host.window,
+                                                           "accessible": $0.ax != nil, "woken": app.woken.contains($0.number)] },
+                                   marginCurrent: s.marginCurrent, keeps: { self.sys.keepsWindowsAtQuit(pid: host.pid) })
+            s.replacement = a.replacement
+            s.leftovers = a.leftovers.compactMap { l in app.windows[l.number].map { HostOther(number: l.number, place: $0.place, onScreen: $0.onScreen, closable: l.closable) } }
+        }
+        guard speaks else { return s }
+        let sameApp = hosts.values.filter { $0.pid == host.pid }
+        for w in rest {
             switch w.kind {
-            case .leftover:
-                // (One Margin opened only to wake its app is its own close's: HostedSession closes it, parkWoken parks it.)
-                guard !app.woken.contains(w.number) else { continue }
-                // (Closed only when that's harmless and surely not the window the person wants: made before the one
-                // Margin hosts (restored), its app discarding windows at quit, read by Accessibility on the current Space.
-                // Any other is parked: a twin, a launch window, one that may be the app's real main window.)
-                s.leftovers.append(HostOther(number: w.number, place: w.place, onScreen: w.onScreen,
-                                             closable: w.number < host.window && w.place == .margin && s.marginCurrent && w.ax != nil && !keeps()))
             case .strip:
                 // (Its full-screen window's own toolbar is the app's: never parked, moved or reordered.)
                 // (Any of its app's hosts' own: a card's or a pane's toolbar is its own, as main's is.)

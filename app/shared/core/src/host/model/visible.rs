@@ -321,6 +321,22 @@ impl HostModel {
         self.layout.contains_key(id) && self.listed_state(id).is_some_and(|s| s.phase == Phase::Shown)
     }
 
+    /// Whether the host held as `id` speaks for its app's leftovers and strips (leftovers.rs `speaker`, over the hosts
+    /// of its app: the same process). One the engine doesn't hold: no.
+    pub fn speaks(&self, id: &str) -> bool {
+        let Some(pid) = self.listed_state(id).map(|s| s.pid) else { return false };
+        let shown = self.shown.as_deref();
+        let hosts = self.listed.iter().filter_map(|(i, h)| {
+            let s = self.slots.get(*h as usize)?.as_ref()?;
+            (s.pid == pid).then(|| crate::host::leftovers::Speaking {
+                id: i,
+                shown: s.phase == Phase::Shown && same(shown, i),
+                visible: self.is_visible(i),
+            })
+        });
+        crate::host::leftovers::speaker(hosts) == Some(id)
+    }
+
     /// The layout's ids back to front (`z`), the one shown last among equals, then by id.
     fn with_order<R>(&self, f: impl FnOnce(&[&str]) -> R) -> R {
         let shown = self.shown.as_deref();
