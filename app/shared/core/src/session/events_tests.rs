@@ -28,7 +28,7 @@ fn a_host_gone_its_items_have_no_page_its_profiles_windows_and_panes_go_and_host
     let seen = event(&s, &world, "closed", "safari:p");
     let st = |f: &dyn Fn(&state::State) -> bool| s.core().read(|x| f(x));
     assert!(st(&|x| !x.open.contains_key("a") && !x.safari_tabs.contains_key("a")), "its item: no page, no tab");
-    assert!(st(&|x| x.shown.get(&1).is_none()), "nothing shown in its window");
+    assert!(st(&|x| !x.shown.contains_key(&1)), "nothing shown in its window");
     assert!(st(&|x| x.open.contains_key("c")), "another host's item kept");
     assert!(st(&|x| x.safari_windows.is_empty()), "its main window forgotten, its pane window closed with it");
     assert!(st(&|x| !x.open.contains_key("b") && !x.safari_tabs.contains_key("b")), "the pane's item: no page either");
@@ -46,7 +46,7 @@ fn a_host_parked_with_nothing_in_its_place_keeps_its_items_page_none_shown() {
     let (s, world, _lib) = session();
     set(&s, json!({ "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.x", null]] } }));
     event(&s, &world, "unshown", "app:com.x");
-    assert!(s.core().read(|x| x.shown.get(&1).is_none() && x.open.contains_key("a")));
+    assert!(s.core().read(|x| !x.shown.contains_key(&1) && x.open.contains_key("a")));
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn the_engines_other_events_are_its_own() {
     for kind in ["opened", "shown", "failed", "promoted", "nonsense"] {
         event(&s, &world, kind, "app:com.x");
     }
-    assert!(s.core().read(|x| x.shown.get(&1).is_some()));
+    assert!(s.core().read(|x| x.shown.contains_key(&1)));
     assert!(named(&acts(&world), "changed").is_empty());
 }
 
