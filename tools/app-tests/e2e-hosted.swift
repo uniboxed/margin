@@ -246,8 +246,89 @@ func hostedScenario() async {
   check("File › New Window: a second window, off every display", windows.controllers.count == 2 && !NSScreen.screens.contains { $0.frame.intersects(windows.controllers[1].window.frame) })
   let second = windows.controllers[1]
   check("its page drawn too, its own id", await until(15, { second.isReady }) && second.id == c.id + 1)
+  // (One page process for Margin's windows: OverlayWebView.swift OverlaySharedProcess.)
+  let pidOf = { (v: WKWebView) in (v.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value ?? 0 }
+  if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+    check("its page in the first window's page process (one process for Margin's windows)", pidOf(second.webView) == pidOf(c.webView) && pidOf(c.webView) != 0,
+          "\(pidOf(second.webView)) \(pidOf(c.webView))")
+  }
   second.window.performClose(nil)
   check("closed: one window left", await until(3, { windows.controllers.count == 1 }), "\(windows.controllers.count)")
+
+  // ---- hidden a while: its page out of its window, its drawing let go; back as soon as it's visible, or a field of
+  // Margin's wants the keys (MarginWindowController `pageOut`, DECISIONS.md "Hidden Margin windows let go of their drawing") ----
+  check("Margin's own windows: a page out after 30 s hidden (MarginPageOutWhenHidden unset); a test's: never unless it asks",
+        MarginWindows.Options().pageOutAfter == 30 && MarginWindows.Options(harness: true).pageOutAfter == 30)
+  do {
+    c.visible = { false }
+    c.visibilityChanged("a test: hidden")
+    _ = await until(0.5, { false })
+    check("a test's window that didn't ask: never out", !c.pageOut && c.webView.superview === c.panel.contentView)
+    var o = MarginWindowController.Options()
+    o.pageOutAfter = 0.2
+    let w = windows.open(o)
+    defer { if windows.controllers.contains(where: { $0 === w }) { w.close(); windows.closed(w) } }
+    var shown = true
+    w.visible = { shown }
+    guard await until(15, { w.isReady }) else { return check("hidden: its page drawn", false) }
+    let content = w.panel.contentView
+    let order = content?.subviews.firstIndex { $0 === w.webView }
+    check("its page in its panel, over the ground and the catch fill", w.webView.superview === content && order == (content?.subviews.count ?? 0) - 1)
+    shown = false
+    w.visibilityChanged("a test: hidden")
+    check("hidden: still in until its time is up", !w.pageOut && w.webView.superview === content)
+    shown = true
+    w.visibilityChanged("a test: shown again")
+    _ = await until(0.4, { false })
+    check("shown again before its time: never taken out", !w.pageOut && w.pageOuts == 0)
+    shown = false
+    w.visibilityChanged("a test: hidden")
+    check("hidden for its time: its page out of its window, kept", await until(2, { w.pageOut }) && w.webView.superview == nil && w.webView.window == nil && w.pageOuts == 1)
+    // Out: the source's changes still reach its page; a resize still lays it out at the window's size.
+    var outPins = source.state["pins"] as? [JSONObject] ?? []
+    if !outPins.isEmpty { outPins[0]["title"] = "Changed While Out" }
+    source.state["pins"] = outPins
+    source.onChange?()
+    check("out: the source's change still reaches its page", await waitJS(w.webView, "return document.body.innerText.includes('Changed While Out')"))
+    let wider = CGRect(x: -20000, y: -20000, width: 1300, height: 860)
+    w.window.setFrame(ScreenGeometry.appKitRect(wider), display: false)
+    check("out: resized, its page at the window's new size", await until(3, { w.webView.frame.size == w.panel.contentView?.bounds.size && w.webView.frame.width == 1300 }), "\(w.webView.frame)")
+    // Visible again: back at once, where it was, at its size.
+    shown = true
+    w.visibilityChanged("a test: shown")
+    let back = w.panel.contentView
+    check("visible again: back in its panel at once, on top, at its size", !w.pageOut && w.webView.superview === back && back?.subviews.last === w.webView
+          && w.webView.window === w.panel && w.webView.frame == back?.bounds, "\(w.webView.frame) \(String(describing: back?.bounds))")
+    check("back: its page drawn as the source has it", await waitJS(w.webView, "return document.body.innerText.includes('Changed While Out')"))
+    // Out again, and a field of Margin's wants the keys (⌘T's palette): back first.
+    shown = false
+    w.visibilityChanged("a test: hidden")
+    _ = await until(2, { w.pageOut })
+    let asks = w.keyAsks
+    w.run(.newTab)
+    let paletteOpen = await waitJS(w.webView, "return marginApp.appWindow().palette === true")
+    let asked = await until(3, { w.keyAsks > asks })
+    check("out, a field of Margin's wants the keys (the palette): its page back first", paletteOpen && asked && !w.pageOut && w.webView.superview === w.panel.contentView,
+          "palette \(paletteOpen) asks \(w.keyAsks) out \(w.pageOut)")
+    _ = await until(0.5, { false })
+    check("… and never out while the field has the keys", !w.pageOut && w.pageOuts == 2)
+    w.run(.newTab)
+    _ = await waitJS(w.webView, "return marginApp.appWindow().palette === false")
+    // Shown (its window ordered in, opened again): back first.
+    w.visibilityChanged("a test: hidden")
+    _ = await until(2, { w.pageOut })
+    w.show()
+    check("out, then shown: back in its window", !w.pageOut && w.webView.superview === w.panel.contentView && w.pageOuts == 3, "\(w.pageOuts)")
+    // Closed while out: closed as any window.
+    w.visibilityChanged("a test: hidden")
+    _ = await until(2, { w.pageOut })
+    w.window.performClose(nil)
+    check("closed while its page is out: closed, one window left", await until(3, { windows.controllers.count == 1 }) && w.pageOut, "\(windows.controllers.count)")
+    var pinsBack = source.state["pins"] as? [JSONObject] ?? []
+    if !pinsBack.isEmpty { pinsBack[0]["title"] = "Renamed Site" }
+    source.state["pins"] = pinsBack
+    source.onChange?()
+  }
   check("nothing warned: the page drew the source's state as it is, and nothing asked for a display", warned.isEmpty, "\(warned.prefix(5))")
 
   // ---- a theme with the system's materials (Liquid Glass): the page asks before it makes the theme's sheet, the web

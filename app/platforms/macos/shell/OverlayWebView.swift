@@ -215,7 +215,8 @@ final class OverlayPages {
      {"trigger":{"url-filter":"^ftp:"},"action":{"type":"block"}}]
     """#
 
-    init(root: URL, backgrounds: BackgroundStore? = nil) {
+    init(root: URL, backgrounds: BackgroundStore? = nil, sharesProcess: Bool = OverlaySharedProcess.allowed) {
+        self.sharesProcess = sharesProcess
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.suppressesIncrementalRendering = true
@@ -258,8 +259,22 @@ final class OverlayPages {
     // The app's own copy of the page (scripts/xcode-add-sources.py puts dist/app there).
     static var appRoot: URL { Bundle.main.resourceURL!.appendingPathComponent("app", isDirectory: true) }
 
+    // Every Margin window's page in one web content process (OverlaySharedProcess): the web views made here and not let
+    // go of (`forget`), the one a new web view is related to picked among them. `sharesProcess` false (`defaults write
+    // com.unibox.margin MarginSharedPageProcess -bool NO`): a process each, as before.
+    let sharesProcess: Bool
+    private let live = NSHashTable<WKWebView>.weakObjects()
+
     func makeWebView(size: NSSize, configuration viewConfiguration: WKWebViewConfiguration? = nil) -> OverlayWebView {
-        let webView = OverlayWebView(frame: NSRect(origin: .zero, size: size), configuration: viewConfiguration ?? configuration)
+        var chosen = viewConfiguration ?? configuration
+        if viewConfiguration == nil, sharesProcess {
+            // (Any page not let go of: loaded or not yet, its process running or stopped, WebKit starts it for both.)
+            let (shared, said) = OverlaySharedProcess.configuration(configuration, relatedTo: live.allObjects.first)
+            if let shared { chosen = shared }
+            OverlaySharedProcess.note(said)
+        }
+        let webView = OverlayWebView(frame: NSRect(origin: .zero, size: size), configuration: chosen)
+        live.add(webView)
         webView.setValue(false, forKey: "drawsBackground")
         webView.underPageBackgroundColor = .clear
         webView.allowsMagnification = false
@@ -268,6 +283,53 @@ final class OverlayPages {
         webView.isInspectable = true
         #endif
         return webView
+    }
+
+    // A web view let go of (its window closed): never the one a new web view is related to.
+    func forget(_ webView: WKWebView) { live.remove(webView) }
+}
+
+// Every Margin window's page in one web content process (DECISIONS.md "One page process for Margin's windows"). WebKit
+// gives each web view a process of its own; each held about 85 MB for Margin's page, about 60 MB of it the page's
+// code, theme and data, which a window more brought again (measured 2026-11-29: 4 windows, about 395 MB with a process
+// each, about 310 MB in one). A web view made with another's `_relatedWebView` (a private switch on
+// WKWebViewConfiguration, docs/PRIVATE-APIS.md: what WebKit does for a page's `window.open`) goes in that one's
+// process. Its own page, its own state, its own bridge and appearance; only the process is shared (Margin's own page,
+// one origin, no theme script). If that process stops, every window's page loads again (each its own
+// `webViewWebContentProcessDidTerminate`), all in one new process (measured). Each step is checked, and anything
+// missing or different makes a web view with a process of its own, as before: never an exception (WebKit throws for a
+// related view of another data store or process pool, so both are checked to be the same).
+enum OverlaySharedProcess {
+    static let setter = "_setRelatedWebView:"
+    nonisolated static var allowed: Bool { UserDefaults.standard.object(forKey: "MarginSharedPageProcess") as? Bool ?? true }
+
+    /// A copy of `base` whose web view goes in `related`'s process, or nil and why not (said: "own process: …").
+    @MainActor static func configuration(_ base: WKWebViewConfiguration, relatedTo related: WKWebView?) -> (WKWebViewConfiguration?, String) {
+        guard let related else { return (nil, "the first page: a process of its own") }
+        let sel = NSSelectorFromString(setter)
+        // (An object argument: `v24@0:8@16`.)
+        guard let method = class_getInstanceMethod(WKWebViewConfiguration.self, sel),
+              method_getTypeEncoding(method).map({ String(cString: $0) }) == "v24@0:8@16" else {
+            return (nil, "own process: WebKit has no \(setter) here")
+        }
+        guard let copy = base.copy() as? WKWebViewConfiguration else { return (nil, "own process: the configuration didn't copy") }
+        let theirs = related.configuration
+        // (The pool read by its key: its property is deprecated, though WebKit still checks it for a related view.)
+        guard theirs.websiteDataStore === copy.websiteDataStore,
+              (theirs.value(forKey: "processPool") as AnyObject?) === (copy.value(forKey: "processPool") as AnyObject?) else {
+            return (nil, "own process: the related page's data store or process pool isn't this one's")
+        }
+        typealias Set = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+        unsafeBitCast(method_getImplementation(method), to: Set.self)(copy, sel, related)
+        return (copy, "shared: one process for Margin's windows")
+    }
+
+    // Logged when it changes, not for every window.
+    @MainActor private static var said = ""
+    @MainActor static func note(_ now: String) {
+        guard now != said, !now.hasPrefix("the first page") else { return }
+        said = now
+        Diagnostics.note("Margin's windows' page process: \(now)")
     }
 }
 

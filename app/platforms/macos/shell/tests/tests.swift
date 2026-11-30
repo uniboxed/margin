@@ -56,6 +56,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     layouts()
     frameRate()
     systemAppearance()
+    sharedPageProcess()
     spaceAppearanceTests() // space-appearance-tests.swift: a space's light or dark, its web view's appearance
     backgroundStoreTests() // background-store-tests.swift: spaces' pictures made, kept, found, pruned and served
     pointerKindTests() // pointer-kind-tests.swift: which device a gesture comes from (Edit Theme Color's ticks)
@@ -674,4 +675,62 @@ final class FakeRegistrar: HotKeyRegistrar {
     let kept = OverlaySystemAppearance.set(true, for: view, allowed: false)
     check("system appearance: MarginSystemAppearance NO keeps it off", kept.hasPrefix("off: "), kept)
     if on == "on" { check("system appearance: and says the defaults key did", kept == "off: MarginSystemAppearance is NO", kept) }
+}
+
+// Every Margin window's page in one web content process (OverlaySharedProcess): a second web view goes in the first's
+// process, made from a copy of the one configuration (the same bridge, data store, process pool, preferences and scheme);
+// a web view let go of (`forget`) is never related to; MarginSharedPageProcess NO makes a process each. The switch is
+// WebKit's own (private): if a macOS drops it, each web view gets its own process, which this lets through.
+@MainActor func sharedPageProcess() {
+    let site = FileManager.default.temporaryDirectory.appendingPathComponent("margin-shared-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: site) }
+    try? FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
+    try? Data("<!doctype html><title>t</title>".utf8).write(to: site.appendingPathComponent("t.html"))
+    func pid(_ view: WKWebView) -> Int32 { (view.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value ?? 0 }
+    // Loaded from Margin's scheme (its handler on the copy too), and the page's process.
+    func load(_ view: WKWebView) -> Bool {
+        view.load(URLRequest(url: URL(string: "margin-app://app/t.html")!))
+        var loaded = false
+        let until = Date().addingTimeInterval(10)
+        while !loaded, Date() < until {
+            view.evaluateJavaScript("document.readyState === 'complete' && document.title === 't'") { v, _ in loaded = (v as? Bool) == true }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        return loaded && pid(view) != 0
+    }
+
+    let (none, first) = OverlaySharedProcess.configuration(WKWebViewConfiguration(), relatedTo: nil)
+    check("shared process: the first page, nothing to relate it to: its own", none == nil && first.hasPrefix("the first page"), first)
+
+    let pages = OverlayPages(root: site, sharesProcess: true)
+    let a = pages.makeWebView(size: NSSize(width: 100, height: 100))
+    let b = pages.makeWebView(size: NSSize(width: 100, height: 100))
+    let (copy, said) = OverlaySharedProcess.configuration(pages.configuration, relatedTo: a)
+    check("shared process: related, or a reason it isn't", said == "shared: one process for Margin's windows" || said.hasPrefix("own process: "), said)
+    if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+        check("shared process: on macOS 26 and later, WebKit has the switch and the page is related", copy != nil && said.hasPrefix("shared"), said)
+    }
+    if let copy {
+        check("shared process: a copy of the one configuration, the same bridge, data store, process pool and preferences",
+              copy !== pages.configuration && copy.userContentController === pages.configuration.userContentController
+                && copy.websiteDataStore === pages.configuration.websiteDataStore
+                && (copy.value(forKey: "processPool") as AnyObject?) === (pages.configuration.value(forKey: "processPool") as AnyObject?)
+                && copy.preferences === pages.configuration.preferences && copy.urlSchemeHandler(forURLScheme: OverlaySchemeHandler.scheme) != nil)
+    }
+    let loadedA = load(a), loadedB = load(b)
+    check("shared process: both pages load from Margin's scheme", loadedA && loadedB)
+    if copy != nil { check("shared process: both in one process", pid(a) == pid(b) && pid(a) != 0, "\(pid(a)) \(pid(b))") }
+    // The first one let go of (its window closed): the next in the second's process.
+    pages.forget(a)
+    let c = pages.makeWebView(size: NSSize(width: 100, height: 100))
+    if copy != nil { check("shared process: one let go of, the next with the one left", load(c) && pid(c) == pid(b), "\(pid(c)) \(pid(b))") }
+    pages.forget(b)
+    pages.forget(c)
+    let d = pages.makeWebView(size: NSSize(width: 100, height: 100))
+    check("shared process: every one let go of: the next its own", load(d) && pid(d) != pid(b), "\(pid(d)) \(pid(b))")
+
+    let apart = OverlayPages(root: site, sharesProcess: false)
+    let e = apart.makeWebView(size: NSSize(width: 100, height: 100))
+    let f = apart.makeWebView(size: NSSize(width: 100, height: 100))
+    check("shared process: MarginSharedPageProcess NO: a process each", load(e) && load(f) && pid(e) != pid(f), "\(pid(e)) \(pid(f))")
 }

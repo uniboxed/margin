@@ -101,6 +101,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // Closed while it hosts: held at most this long for the one shown to be parked first (`windowShouldClose`).
         var closeWait: TimeInterval = 1.5
         var front = FrontMechanism.level // how it's kept in front of what it hosts (MarginWindows reads `MarginFront`)
+        // Hidden this long, its page is taken out of its window (`pageOut`); nil: never (a test's window, unless it asks;
+        // MarginWindows gives Margin's own windows `MarginWindows.pageOutAfter`).
+        var pageOutAfter: TimeInterval?
     }
 
     static let harnessFrame = CGRect(x: -20000, y: -20000, width: 1200, height: 800)
@@ -301,6 +304,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         panel.ignoresMouseEvents = false
         webView.navigationDelegate = self
         pages.bridge.register(webView, self)
+        // (Its panel's own visibility too: `visible`.)
+        panelOcclusion = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.isClosed else { return }
+                self.visibilityChanged(self.visible() ? "its UI on screen" : "its UI hidden")
+            }
+        }
     }
 
     // 1200 × 800 at most, inside the main display's visible part.
@@ -324,6 +334,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     func show() {
+        pageIn("shown")
         guard !options.harness, !isClosed else { return }
         // Always full screen: shown only once it's there. See-through, ordered in, taken to full screen as soon as macOS
         // would take it (`tryFullScreen`); drawn when it has entered (windowDidEnterFullScreen). Still not in after
@@ -382,6 +393,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // not itself, taken out and made its child again so it joins this window's Space (said: none of these is expected).
     func attachPanel(_ why: String) {
         defer { syncBackdrop(why) }
+        // (Its page out while it was hidden, and it's visible now: back in, whatever told it. The occlusion change does too.)
+        if pageOut, visible() { pageIn(why) }
         guard !isClosed, window.isVisible || options.harness else { return }
         let frame = window.frame
         if panel.frame != frame { panel.setFrame(frame, display: false) }
@@ -467,7 +480,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         isClosed = true
         barWatch?.invalidate()
         barWatch = nil
+        pageOutTimer?.invalidate()
+        pageOutTimer = nil
+        if let panelOcclusion { NotificationCenter.default.removeObserver(panelOcclusion) }
+        panelOcclusion = nil
         pages.bridge.unregister(webView)
+        pages.forget(webView)
         webView.navigationDelegate = nil
         webView.stopLoading()
         window.delegate = nil
@@ -1209,6 +1227,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // typing lost). Not shown yet (its first entry into full screen): made key once it is (`shownKeys`), never asked of
     // a panel off screen (the 13:05:34 last resort of that run).
     private func takeKeys() {
+        pageIn("a field of Margin's wants the keys")
         panel.allowKey = true
         if panel.firstResponder !== webView { panel.makeFirstResponder(webView) }
         guard options.harness || (isShown && panel.isVisible) else { return }
@@ -1606,6 +1625,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Margin became active (MarginWindows), or the current Space changed: macOS may take it now.
     func appBecameActive() { tryFullScreen("Margin active") }
     func spaceChanged() {
+        // (Its page out and its Space the current one: back in at once, then out again later only if it stays hidden.)
+        if pageOut, window.isOnActiveSpace { pageIn("its Space current"); visibilityChanged("its Space current") }
         core.spaceChanged(now: now())
         tryFullScreen("the Space changed")
         if isFullScreen, !options.harness, window.isOnActiveSpace { attachPanel("the Space changed") }
@@ -1690,6 +1711,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     func windowDidResize(_ notification: Notification) {
         if panel.frame != window.frame { panel.setFrame(window.frame, display: true) }
+        // (Out of its window, its page follows the size all the same: laid out at it when it's back.)
+        if pageOut, let content = panel.contentView, webView.frame != content.bounds { webView.frame = content.bounds }
         updatePage()
         placeButtons()
         // (Laid out as a split's half by a tile change in its Space that Margin didn't make: an app quit or crashed, its
@@ -1697,7 +1720,60 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if hosting, narrowed { owner?.onNarrowed?(self) }
     }
     func windowDidChangeOcclusionState(_ notification: Notification) {
+        visibilityChanged(visible() ? "its window on screen" : "its window hidden")
         if window.occlusionState.contains(.visible) { tryFullScreen("its window on screen") }
+    }
+
+    // ---- its page out of its window while it's hidden (DECISIONS.md "Hidden Margin windows let go of their drawing") ----
+
+    // Not visible on any display for `pageOutAfter` (another Space in front, the display asleep or locked, a window
+    // over all of it), its web view is taken out of the panel: kept, its page still running (pushes reach it and its
+    // state stays current), and WebKit lets go of what it drew, about 24 MB for a Retina display's whole screen (WebKit's
+    // own hiding of an occluded page keeps it while another page of the same process is on screen: every Margin window's
+    // is, OverlaySharedProcess). Put back as soon as the window is visible again (at the start of a Space's slide in), and
+    // before anything that needs it in its window: shown, a field of Margin's wanting the keys. WebKit draws it again
+    // within a frame or two (measured 2026-11-29 with Arcadia at 1512 × 982: drawn 8 ms after it was put back from 20 s
+    // out, 16 ms from 4 minutes). Never taken out before its page is drawn, while a field of Margin's has the keys, or
+    // while the sidebar's edge is dragged. `visible`: the window server's word, for its window or its panel (either
+    // seen counts: the panel, its child, lies over all of it; each one's change heard); a test's stand-in answers its own.
+    private(set) var pageOut = false
+    private(set) var pageOuts = 0
+    private var pageOutTimer: Timer?
+    private var panelOcclusion: NSObjectProtocol?
+    lazy var visible: () -> Bool = { [weak self] in
+        guard let self else { return false }
+        return self.window.occlusionState.contains(.visible) || self.panel.occlusionState.contains(.visible)
+    }
+
+    // Its window's visibility changed (or its page was drawn): back in at once if it's visible, out a while later if not.
+    func visibilityChanged(_ why: String) {
+        pageOutTimer?.invalidate()
+        pageOutTimer = nil
+        if visible() { return pageIn(why) }
+        guard let after = options.pageOutAfter, !isClosed, !pageOut else { return }
+        pageOutTimer = Timer.scheduledTimer(withTimeInterval: after, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.takePageOut(after: after) }
+        }
+    }
+
+    private func takePageOut(after: TimeInterval) {
+        pageOutTimer = nil
+        guard !isClosed, !pageOut, isReady, !visible(), !hasKeys, !pageWantsKeyboard, !pageResizing else { return }
+        webView.removeFromSuperview()
+        pageOut = true
+        pageOuts += 1
+        Diagnostics.note("Margin's window \(id): hidden \(Int(after)) s, its page out of its window (its drawing let go)")
+    }
+
+    // Its page back in its window, at its size, over the ground and the catch fill as it was. Nothing if it's in.
+    func pageIn(_ why: String) {
+        pageOutTimer?.invalidate()
+        pageOutTimer = nil
+        guard pageOut, !isClosed, let content = panel.contentView else { return }
+        webView.frame = content.bounds
+        content.addSubview(webView)
+        pageOut = false
+        Diagnostics.note("Margin's window \(id): its page back in its window (\(why))")
     }
     func windowDidMove(_ notification: Notification) { if panel.frame != window.frame { panel.setFrame(window.frame, display: false) }; updatePage() }
     func windowWillEnterFullScreen(_ notification: Notification) { willEnterAt = Date() }
@@ -1908,6 +1984,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             isReady = true
             Diagnostics.note("Margin's window \(id): its page drawn")
             show()
+            visibilityChanged("its page drawn")
             owner?.onReady?(self)
             tellProfiles()
             if !chromeCovers.isEmpty { push(chromeJSON) }
@@ -2008,7 +2085,14 @@ final class MarginWindows {
         var installsMenu = true
         var alwaysFullScreen = true // (Tirth, 2026-11-15) every Margin window full screen, never leaving it
         var front = FrontMechanism.level // how each window is kept in front of what it hosts
+        // Hidden this long, a window's page is taken out of it (MarginWindowController `pageOut`); nil: never. A test's
+        // windows never, unless one asks for it in its own options.
+        var pageOutAfter: TimeInterval? = MarginWindows.pageOutAfter
     }
+
+    // 30 s hidden: a quick look at another Space and back keeps it in. `defaults write com.unibox.margin
+    // MarginPageOutWhenHidden -bool NO`: never.
+    nonisolated static var pageOutAfter: TimeInterval? { UserDefaults.standard.object(forKey: "MarginPageOutWhenHidden") as? Bool ?? true ? 30 : nil }
 
     let pages: OverlayPages
     let source: MarginWindowSource
@@ -2218,6 +2302,7 @@ final class MarginWindows {
         o.harness = o.harness || options.harness
         o.alwaysFullScreen = o.alwaysFullScreen || options.alwaysFullScreen
         if windowOptions == nil { o.front = options.front }
+        if windowOptions == nil, !o.harness { o.pageOutAfter = options.pageOutAfter }
         let controller = MarginWindowController(id: nextId, pages: pages, options: o)
         nextId += 1
         controller.owner = self
