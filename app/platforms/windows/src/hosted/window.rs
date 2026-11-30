@@ -1,0 +1,408 @@
+//! One Margin window in `--hosted` (MarginWindowController.swift's part the core doesn't decide): it owns margin-core's
+//! `Page`, reads its page's ops through the core (`Page::said`), answers its hello with the core's (`Page::hello`),
+//! carries out what they say on its OS window (`Surface`), and tells its page what the core's builders write
+//! (`page::push`). Nothing is decided here. OS-neutral; the Win32 window is `super::win32`'s.
+//!
+//! Coordinates: the page's (CSS pixels, the window's content from 0,0), as the page measures.
+
+use std::cell::{Cell, RefCell};
+
+use margin_core::geometry::Rect;
+use margin_core::json::Object;
+use margin_core::page::hello::HelloFacts;
+use margin_core::page::said::Said;
+use margin_core::page::{Pace, Page, Settled, push};
+use serde_json::Value;
+
+/// What the OS's window does for it.
+pub trait Surface {
+    /// A message for its page (`marginApp.receive`).
+    fn push(&self, json: &str);
+    /// Shown (its page drawn).
+    fn show(&self);
+    /// Its content (page coordinates: 0,0 and its size).
+    fn content(&self) -> Rect;
+    fn full_screen(&self) -> bool;
+    fn focused(&self) -> bool;
+    /// The theme's window controls and drag regions (page coordinates).
+    fn set_chrome(&self, controls: Option<Rect>, drags: &[Rect]);
+    /// A field of Margin's wants the keys (true), or let go.
+    fn keyboard(&self, on: bool);
+    /// The page's grace runs until this time (the session's clock; None: none): its timer then calls `grace_over`.
+    fn grace(&self, until: Option<f64>);
+}
+
+/// What an op of its page leaves for the caller.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Heard {
+    /// Carried out here, or nothing to do.
+    Done,
+    /// Its page drawn for the first time.
+    Ready,
+    /// A request of its source (the session's UI request), its `windowId` set as the Mac's `ask` sets it.
+    Ask { name: String, arg: Object },
+    /// A line for the log.
+    Log { warn: bool, text: String },
+}
+
+/// The facts the hello reads that aren't the window's own: the library's state, the themes, the apps (JSON), the
+/// theme's package (None: Arcadia, bundled with the page), the browser.
+pub struct Facts<'a> {
+    pub state: &'a str,
+    pub themes: &'a str,
+    pub apps: &'a str,
+    pub theme: Option<&'a str>,
+    pub browser: &'a str,
+}
+
+pub struct MarginWindow<S: Surface> {
+    pub id: i64,
+    pub surface: S,
+    page: RefCell<Page>,
+    ready: Cell<bool>,
+    /// Its page asked for its hello (MarginWindowController `asked`): told from then on.
+    asked: Cell<bool>,
+    /// The theme's package its page was last told (MarginWindowController `themeSent`).
+    theme_sent: RefCell<Option<String>>,
+    margin_page: RefCell<Option<String>>,
+}
+
+impl<S: Surface> MarginWindow<S> {
+    /// `startup_label`: the loader's words while Margin starts (the session's `STARTUP_LABEL`).
+    pub fn new(id: i64, surface: S, startup_label: &str) -> Self {
+        MarginWindow {
+            id,
+            surface,
+            page: RefCell::new(Page::new(margin_core::page::LOADER_GRACE, startup_label)),
+            ready: Cell::new(false),
+            asked: Cell::new(false),
+            theme_sent: RefCell::new(None),
+            margin_page: RefCell::new(None),
+        }
+    }
+
+    pub fn ready(&self) -> bool {
+        self.ready.get()
+    }
+
+    /// The windows' list its page reads (this one).
+    pub fn windows_json(&self) -> String {
+        push::windows_list(self.id, self.surface.full_screen(), self.surface.focused())
+    }
+
+    /// The reply to its page's `{ op: 'hello' }` (a page loaded, or loaded again: its state comes with it).
+    pub fn hello(&self, f: &Facts) -> String {
+        self.asked.set(true);
+        *self.theme_sent.borrow_mut() = f.theme.map(str::to_owned);
+        let windows = self.windows_json();
+        let margin_page = self.margin_page.borrow();
+        let facts = HelloFacts {
+            window_id: self.id,
+            browser: f.browser,
+            os: "windows",
+            mode: if self.surface.full_screen() { "fullscreen" } else { "windowed" },
+            state: f.state,
+            windows: &windows,
+            themes: f.themes,
+            apps: f.apps,
+            margin_page: margin_page.as_deref(),
+            page_minimum: None,
+            pane_min: "{}",
+            app_min: "{}",
+            pane_loading: "null",
+            picture: None,
+            hosted_frame: "null",
+            hosted_frames: "[]",
+            theme: f.theme,
+            pane_unopened: "[]",
+        };
+        self.page.borrow().hello(&facts)
+    }
+
+    /// An op its page said (its body's JSON as the page sent it), read by the core and carried out.
+    pub fn said(&self, op: &str, body: &[u8]) -> Heard {
+        let content = self.surface.content();
+        // (The core's answer taken, the page let go, before the window is called: it may call back in.)
+        let (said, rects) = {
+            let mut page = self.page.borrow_mut();
+            let said = page.said(op, body, content);
+            (said, page.said_rects().to_vec())
+        };
+        match said {
+            Said::Ready => {
+                if self.ready.replace(true) {
+                    return Heard::Done;
+                }
+                self.surface.show();
+                Heard::Ready
+            }
+            Said::Chrome { controls } => {
+                self.surface.set_chrome(controls, &rects);
+                Heard::Done
+            }
+            Said::Focus { on, was } => {
+                if on != was {
+                    self.surface.keyboard(on);
+                }
+                Heard::Done
+            }
+            Said::Ask { name, mut arg } => {
+                arg.entry("windowId").or_insert(Value::from(self.id));
+                Heard::Ask { name, arg }
+            }
+            Said::Log { warn, text } => Heard::Log { warn, text },
+            // (The page area, the hits, the pointer, the sidebar's drag, the full screen, a haptic tick, the card's
+            // rect: kept by the core, carried out with the engine, step 6b.)
+            _ => Heard::Done,
+        }
+    }
+
+    /// What it draws: the library's state (the session's `state_text`), and its theme's package again if that changed
+    /// (another chosen, or a space with its own: MarginWindowController `stateChanged`).
+    pub fn draw(&self, state: &str, theme: Option<&str>) {
+        if !self.asked.get() {
+            return;
+        }
+        self.surface.push(&push::state(state, &self.windows_json()));
+        if let Some(theme) = theme
+            && self.theme_sent.borrow().as_deref() != Some(theme)
+        {
+            *self.theme_sent.borrow_mut() = Some(theme.to_owned());
+            self.surface.push(&push::envelope("theme", "theme", theme));
+        }
+    }
+
+    /// Margin's own page in its page area (None: the launcher): told once each change.
+    pub fn set_margin_page(&self, page: Option<&str>) {
+        if self.margin_page.borrow().as_deref() == page {
+            return;
+        }
+        *self.margin_page.borrow_mut() = page.map(str::to_owned);
+        if self.asked.get() {
+            self.surface.push(&push::margin_page(page));
+        }
+    }
+
+    // ---- the page card's state (the session's ports): the Page's, settled, its page told ----
+
+    pub fn set_showing(&self, label: Option<&str>, app: Option<&str>, pace: Pace, now: f64) {
+        let new = self.page.borrow_mut().set_showing(label, app, pace);
+        if new {
+            self.settle(now);
+        }
+    }
+
+    pub fn set_loading(&self, label: Option<&str>, app: Option<&str>, now: f64) {
+        let new = self.page.borrow_mut().set_loading(label, app);
+        if new {
+            self.settle(now);
+        }
+    }
+
+    pub fn set_copy_slow(&self, on: bool, now: f64) {
+        let new = self.page.borrow_mut().set_copy_slow(on);
+        if new {
+            self.settle(now);
+            self.tell_state();
+        }
+    }
+
+    pub fn set_elsewhere(&self, label: Option<&str>, app: Option<&str>, now: f64) {
+        let new = self.page.borrow_mut().set_elsewhere(label, app);
+        if new {
+            self.settle(now);
+        }
+    }
+
+    pub fn set_stuck(&self, why: Option<&str>) {
+        let new = self.page.borrow_mut().set_stuck(why);
+        if new {
+            self.tell_state();
+        }
+    }
+
+    /// The grace is over (its timer): the loader, if the item still isn't in place.
+    pub fn grace_over(&self) {
+        let applied = self.page.borrow_mut().grace_over();
+        self.surface.grace(None);
+        if applied.changed {
+            self.tell_state();
+        }
+    }
+
+    fn settle(&self, now: f64) {
+        let s = self.page.borrow_mut().settle(now);
+        match s {
+            Settled::Grace { .. } => {
+                let until = self.page.borrow().grace_until();
+                self.surface.grace(until);
+            }
+            Settled::Applied(a) => {
+                self.surface.grace(None);
+                if a.changed {
+                    self.tell_state();
+                }
+            }
+        }
+    }
+
+    fn tell_state(&self) {
+        if self.asked.get() {
+            let message = self.page.borrow().state_message();
+            self.surface.push(&message);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[derive(Default)]
+    struct Fake {
+        pushed: RefCell<Vec<String>>,
+        shown: Cell<u32>,
+        chrome: RefCell<Option<(Option<Rect>, Vec<Rect>)>>,
+        keys: RefCell<Vec<bool>>,
+        grace: Cell<Option<f64>>,
+    }
+
+    impl Surface for Fake {
+        fn push(&self, json: &str) {
+            self.pushed.borrow_mut().push(json.to_owned());
+        }
+        fn show(&self) {
+            self.shown.set(self.shown.get() + 1);
+        }
+        fn content(&self) -> Rect {
+            Rect { x: 0.0, y: 0.0, width: 1100.0, height: 680.0 }
+        }
+        fn full_screen(&self) -> bool {
+            false
+        }
+        fn focused(&self) -> bool {
+            true
+        }
+        fn set_chrome(&self, controls: Option<Rect>, drags: &[Rect]) {
+            *self.chrome.borrow_mut() = Some((controls, drags.to_vec()));
+        }
+        fn keyboard(&self, on: bool) {
+            self.keys.borrow_mut().push(on);
+        }
+        fn grace(&self, until: Option<f64>) {
+            self.grace.set(until);
+        }
+    }
+
+    fn window() -> MarginWindow<Fake> {
+        MarginWindow::new(1, Fake::default(), "Getting you started")
+    }
+
+    fn said(w: &MarginWindow<Fake>, op: &str, v: Value) -> Heard {
+        w.said(op, v.to_string().as_bytes())
+    }
+
+    const FACTS: Facts = Facts { state: "{\"spaces\":[]}", themes: "[]", apps: "[]", theme: None, browser: "" };
+
+    #[test]
+    fn its_hello_is_the_cores_with_its_own_facts() {
+        let w = window();
+        let v: Value = serde_json::from_str(&w.hello(&FACTS)).unwrap();
+        assert_eq!(v["windowId"], 1);
+        assert_eq!(v["host"], "app-window");
+        assert_eq!(v["platform"]["os"], "windows");
+        assert_eq!(v["mode"], "windowed");
+        assert_eq!(v["state"], json!({ "spaces": [] }));
+        assert_eq!(v["windows"], json!([{ "windowId": 1, "id": 1, "state": "normal", "focused": true }]));
+        assert_eq!(v["pageState"], "empty");
+        assert_eq!(v["theme"], Value::Null, "Arcadia, bundled with the page");
+    }
+
+    #[test]
+    fn ready_shows_it_once() {
+        let w = window();
+        assert_eq!(said(&w, "ready", json!({})), Heard::Ready);
+        assert_eq!(said(&w, "ready", json!({})), Heard::Done);
+        assert_eq!(w.surface.shown.get(), 1);
+    }
+
+    #[test]
+    fn the_chrome_and_the_keys_carried_out() {
+        let w = window();
+        said(&w, "chrome", json!({ "controls": [900, 0, 138, 40], "drags": [[0, 0, 900, 40]] }));
+        let (controls, drags) = w.surface.chrome.borrow().clone().unwrap();
+        assert_eq!(controls, Some(Rect { x: 900.0, y: 0.0, width: 138.0, height: 40.0 }));
+        assert_eq!(drags, vec![Rect { x: 0.0, y: 0.0, width: 900.0, height: 40.0 }]);
+        said(&w, "focus", json!({ "on": true }));
+        said(&w, "focus", json!({ "on": true }));
+        said(&w, "focus", json!({ "on": false }));
+        assert_eq!(*w.surface.keys.borrow(), vec![true, false], "each change once");
+    }
+
+    #[test]
+    fn a_request_of_its_source_carries_its_window() {
+        let w = window();
+        match said(&w, "perform", json!({ "name": "tab.select", "arg": { "id": "t-1" } })) {
+            Heard::Ask { name, arg } => {
+                assert_eq!(name, "tab.select");
+                assert_eq!((arg["id"].clone(), arg["windowId"].clone()), (json!("t-1"), json!(1)));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            said(&w, "log", json!({ "level": "warn", "text": "x" })),
+            Heard::Log { warn: true, text: "x".into() }
+        );
+    }
+
+    #[test]
+    fn its_page_told_once_it_asked_and_each_change_once() {
+        let w = window();
+        w.set_margin_page(Some("settings"));
+        w.draw("{}", None);
+        assert!(w.surface.pushed.borrow().is_empty(), "no page yet: its hello says it");
+        let v: Value = serde_json::from_str(&w.hello(&FACTS)).unwrap();
+        assert_eq!(v["marginPage"], "settings");
+        // (Asked, not drawn yet: told all the same, as the Mac's `asked`; a page with no space draws only once told
+        // the state that has one.)
+        w.set_margin_page(Some("settings"));
+        w.set_margin_page(None);
+        w.draw("{\"spaces\":[]}", None);
+        assert_eq!(
+            *w.surface.pushed.borrow(),
+            vec![
+                r#"{"type":"marginPage","page":null}"#.to_string(),
+                r#"{"type":"state","state":{"spaces":[]},"windows":[{"windowId":1,"id":1,"state":"normal","focused":true}]}"#
+                    .to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn its_theme_told_again_only_when_it_changed() {
+        let w = window();
+        w.hello(&Facts { theme: Some("{\"id\":\"arcadia\"}"), ..FACTS });
+        w.draw("{}", Some("{\"id\":\"arcadia\"}"));
+        w.draw("{}", Some("{\"id\":\"pixel\"}"));
+        w.draw("{}", Some("{\"id\":\"pixel\"}"));
+        let themes: Vec<String> =
+            w.surface.pushed.borrow().iter().filter(|m| m.starts_with("{\"type\":\"theme\"")).cloned().collect();
+        assert_eq!(themes, vec![r#"{"type":"theme","theme":{"id":"pixel"}}"#.to_string()], "the hello's said it first");
+    }
+
+    #[test]
+    fn the_cards_state_settled_and_said() {
+        let w = window();
+        w.hello(&FACTS);
+        // (Not hosting: its item in another window, its card at once.)
+        w.set_elsewhere(Some("Notes"), Some("notes"), 1.0);
+        assert_eq!(
+            w.surface.pushed.borrow().last().unwrap(),
+            r#"{"type":"pageState","state":"elsewhere","label":"Notes","bundleId":"notes"}"#
+        );
+        w.set_elsewhere(None, None, 2.0);
+        assert_eq!(w.surface.pushed.borrow().last().unwrap(), r#"{"type":"pageState","state":"empty","label":null}"#);
+        assert_eq!(w.surface.grace.get(), None);
+    }
+}

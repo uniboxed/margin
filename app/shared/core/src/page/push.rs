@@ -68,6 +68,16 @@ pub fn state(state: &str, windows: &str) -> String {
     o
 }
 
+/// One Margin window as its page lists it (MarginWindowController `windowsJSON`, l.1483: a list of the one window, its
+/// id twice, `fullscreen` or `normal`, whether it has the keys). The Swift's dictionary wrote its keys in a new order each
+/// launch; here always this one.
+pub fn windows_list(window: i64, full_screen: bool, focused: bool) -> String {
+    format!(
+        "[{{\"windowId\":{window},\"id\":{window},\"state\":\"{}\",\"focused\":{focused}}}]",
+        if full_screen { "fullscreen" } else { "normal" }
+    )
+}
+
 /// Margin's own page in the page area (MarginWindowController l.179), null: none (the launcher).
 pub fn margin_page(page: Option<&str>) -> String {
     let mut o = String::with_capacity(48);
@@ -164,6 +174,9 @@ mod tests {
         assert_eq!(envelope("windows", "list", r#"[{"id":1}]"#), r#"{"type":"windows","list":[{"id":1}]}"#);
         // (l.1875.)
         assert_eq!(state(r#"{"spaces":[]}"#, "[]"), r#"{"type":"state","state":{"spaces":[]},"windows":[]}"#);
+        // (l.1483: the one window, its keys as written here.)
+        assert_eq!(windows_list(3, false, true), r#"[{"windowId":3,"id":3,"state":"normal","focused":true}]"#);
+        assert_eq!(windows_list(4, true, false), r#"[{"windowId":4,"id":4,"state":"fullscreen","focused":false}]"#);
         // (l.179: a string, or null for the launcher.)
         assert_eq!(margin_page(Some("settings")), r#"{"type":"marginPage","page":"settings"}"#);
         assert_eq!(margin_page(None), r#"{"type":"marginPage","page":null}"#);

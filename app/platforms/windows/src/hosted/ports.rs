@@ -1,0 +1,252 @@
+//! The session's ports on Windows (margin-core session/mod.rs `Ports`): what it reads of Margin's windows, the clock
+//! and the log, answered during the call. Margin's windows' are theirs (`MarginWindow`); the engine's, the copies' and
+//! the OS's that step 6b and on bring are answered as none (nothing hosted, no copy linked, no Safari); the Mac's own
+//! (Safari's waker, its full-screen Spaces) are none here. OS-neutral.
+//!
+//! Re-entrant as the core asks: no borrow is held across a call out; `changed` only marks the windows to draw again,
+//! the runner draws them after the session's call is over (it reads the session).
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Instant;
+
+use margin_core::geometry::Rect;
+use margin_core::host::layout::{Placement, Size};
+use margin_core::page::Pace;
+use margin_core::session::{PaneLayout, Ports, restart::SafariRun};
+use serde_json::{Value, json};
+
+use super::window::{MarginWindow, Surface};
+
+/// A line for the log (warn, its text).
+type Say = dyn Fn(bool, &str);
+
+/// Margin's windows and what the ports tell the runner.
+pub struct Desk<S: Surface> {
+    pub windows: RefCell<Vec<Rc<MarginWindow<S>>>>,
+    /// The one in front (None: none of Margin's).
+    pub front: Cell<Option<i64>>,
+    /// What the windows draw changed: drawn again once the session's call is over.
+    pub dirty: Cell<bool>,
+    /// The settings the windows draw (the session's `settings` port), kept by the runner as they change.
+    pub settings: RefCell<Value>,
+    started: Instant,
+    /// The runner asked for a turn (to draw what changed).
+    wake: Box<dyn Fn()>,
+    log: Box<Say>,
+}
+
+impl<S: Surface> Desk<S> {
+    pub fn new(wake: impl Fn() + 'static, log: impl Fn(bool, &str) + 'static) -> Self {
+        Desk {
+            windows: RefCell::new(Vec::new()),
+            front: Cell::new(None),
+            dirty: Cell::new(false),
+            settings: RefCell::new(json!({})),
+            started: Instant::now(),
+            wake: Box::new(wake),
+            log: Box::new(log),
+        }
+    }
+
+    /// The monotonic clock (seconds since the desk was made).
+    pub fn now(&self) -> f64 {
+        self.started.elapsed().as_secs_f64()
+    }
+
+    pub fn window(&self, id: i64) -> Option<Rc<MarginWindow<S>>> {
+        self.windows.borrow().iter().find(|w| w.id == id).cloned()
+    }
+
+    pub fn say(&self, warn: bool, text: &str) {
+        (self.log)(warn, text);
+    }
+
+    /// The window by its id, called with no borrow of the list held.
+    fn with(&self, id: i64, f: impl FnOnce(&MarginWindow<S>)) {
+        if let Some(w) = self.window(id) {
+            f(&w);
+        }
+    }
+}
+
+/// The ports over the desk.
+pub struct WinPorts<S: Surface>(pub Rc<Desk<S>>);
+
+impl<S: Surface> Ports for WinPorts<S> {
+    fn now(&self) -> f64 {
+        self.0.now()
+    }
+    fn window(&self, id: Option<i64>) -> Option<i64> {
+        match id {
+            Some(id) => self.0.window(id).map(|w| w.id),
+            None => self.0.front.get().or_else(|| self.0.windows.borrow().first().map(|w| w.id)),
+        }
+    }
+    fn window_ids(&self) -> Vec<i64> {
+        self.0.windows.borrow().iter().map(|w| w.id).collect()
+    }
+    // (The engine's: nothing hosted until step 6b.)
+    fn engine_shown(&self) -> Option<String> {
+        None
+    }
+    fn engine_shows(&self) -> bool {
+        false
+    }
+    fn is_hosted(&self, _host: &str) -> bool {
+        false
+    }
+    // (Safari's: none on Windows.)
+    fn safari_profiles(&self) -> Vec<String> {
+        Vec::new()
+    }
+    // (The copies' links: step 6c.)
+    fn link_epoch(&self, _profile: &str) -> Option<String> {
+        None
+    }
+    fn link_slow(&self, _profile: &str) -> Option<f64> {
+        None
+    }
+    // (The apps' catalog: with the engine.)
+    fn app_name(&self, _bundle: &str) -> Option<String> {
+        None
+    }
+    fn app_runs(&self, _bundle: &str) -> Option<bool> {
+        None
+    }
+    fn shows_alone(&self, _host: &str) -> bool {
+        true
+    }
+    fn stop_hiding_woken(&self, _bundle: &str) {}
+    fn window_ids_of(&self, _profile: &str) -> Vec<i64> {
+        Vec::new()
+    }
+    fn wall(&self) -> f64 {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+    }
+    fn set_showing(&self, window: i64, label: Option<&str>, app: Option<&str>, pace: Pace) {
+        let now = self.0.now();
+        self.0.with(window, |w| w.set_showing(label, app, pace, now));
+    }
+    fn set_copy_slow(&self, window: i64, on: bool) {
+        let now = self.0.now();
+        self.0.with(window, |w| w.set_copy_slow(on, now));
+    }
+    fn set_margin_page(&self, window: i64, page: Option<&str>) {
+        self.0.with(window, |w| w.set_margin_page(page));
+    }
+    fn push(&self, window: i64, json: &str) {
+        self.0.with(window, |w| w.surface.push(json));
+    }
+    fn set_loading(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+        let now = self.0.now();
+        self.0.with(window, |w| w.set_loading(label, app, now));
+    }
+    // (A split's panes: with the engine.)
+    fn set_pane_loading(&self, _window: i64, _item: Option<&str>, _label: Option<&str>, _app: Option<&str>) {}
+    fn set_loading_tabs(&self, _window: i64, _numbers: &[i64]) {}
+    fn changed(&self) {
+        if !self.0.dirty.replace(true) {
+            (self.0.wake)();
+        }
+    }
+    fn set_elsewhere(&self, window: i64, label: Option<&str>, app: Option<&str>, _picture: Option<&str>) {
+        let now = self.0.now();
+        self.0.with(window, |w| w.set_elsewhere(label, app, now));
+    }
+    fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
+        self.0.with(window, |w| w.set_stuck(why));
+    }
+    fn clear_cover(&self, _window: i64) {}
+    fn has_hosted_placement(&self, _window: i64) -> bool {
+        false
+    }
+    fn has_idle_placement(&self, _window: i64) -> bool {
+        false
+    }
+    fn prepares_out_of_sight(&self) -> bool {
+        false
+    }
+    fn margin_active(&self) -> bool {
+        self.0.front.get().is_some()
+    }
+    fn activate_margin(&self) {}
+    fn woken_by_menu(&self, _profile: &str) -> bool {
+        false
+    }
+    fn unopenable(&self, _profile: &str) -> bool {
+        false
+    }
+    fn safari_run(&self) -> Option<SafariRun> {
+        None
+    }
+    fn log(&self, warn: bool, text: &str) {
+        self.0.say(warn, text);
+    }
+    // (The settings the windows draw: margin-core's window source's, kept by the runner.)
+    fn settings(&self) -> Value {
+        self.0.settings.borrow().clone()
+    }
+    fn card_rect(&self, _window: i64) -> Option<Rect> {
+        None
+    }
+    fn hosted_page(&self, _window: i64) -> Option<Rect> {
+        None
+    }
+    // (Windows' IDNA: with the palette's addresses; until then a name outside ASCII isn't taken as a web address.)
+    fn idna(&self, _host: &str) -> bool {
+        false
+    }
+    fn url_host(&self, _url: &str) -> Option<String> {
+        None
+    }
+    fn window_number(&self, window: i64) -> i64 {
+        window
+    }
+    fn window_full_screen(&self, window: i64) -> bool {
+        self.0.window(window).is_some_and(|w| w.surface.full_screen())
+    }
+    fn window_full_screen_state(&self, window: i64) -> String {
+        if self.window_full_screen(window) { "full screen" } else { "windowed" }.into()
+    }
+    fn window_why_not(&self, _window: i64) -> String {
+        "nothing hosted on Windows yet (step 6b)".into()
+    }
+    fn window_layout_mode(&self, _window: i64) -> Option<String> {
+        None
+    }
+    fn hosted_placement(&self, _window: i64) -> Option<(Placement, i64)> {
+        None
+    }
+    fn pane_layout(&self, _window: i64) -> Option<PaneLayout> {
+        None
+    }
+    fn remeasure(&self, _window: i64) {}
+    fn to_full_screen(&self, _window: i64) {}
+    fn window_set_hosting(&self, _window: i64, _on: bool) {}
+    fn set_hosted(&self, _window: i64, _number: Option<i64>) {}
+    fn set_app_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
+    fn set_pane_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
+    fn set_panes_unopened(&self, _window: i64, _items: &[String]) {}
+    fn follows_page(&self, _window: i64, _on: bool) {}
+    fn hosted_moved(&self, _window: i64) {}
+    fn full_screen_space(&self, _number: i64) -> Option<u64> {
+        None
+    }
+    fn known_app_minimums(&self) -> Vec<(String, Size)> {
+        Vec::new()
+    }
+    fn minimum(&self, _host: &str) -> Option<Size> {
+        None
+    }
+    fn dragging(&self, _on: bool) -> bool {
+        false
+    }
+    fn shown_fills_page(&self) -> bool {
+        false
+    }
+    fn live_followers(&self) -> (i64, i64) {
+        (0, 0)
+    }
+    fn follow(&self, _placement: &Placement, _rects: &[(&str, Rect)]) {}
+}
