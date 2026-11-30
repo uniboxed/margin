@@ -5,6 +5,8 @@
 // button or a field the right action on Safari's own control.
 
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
@@ -17,6 +19,10 @@ const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATE
 const script = harnessScript();
 const near = (a: number, b: number, e = 1) => Math.abs(a - b) <= e;
 const readable = (p: { background: string, color: string } | null) => !!p && p.background !== 'rgba(0, 0, 0, 0)' && p.color !== p.background;
+// WCAG contrast of sRGB colours, the text over its ground and the ground over the scheme's (what's under it).
+const lum = ([r, g, b]: number[]) => { const f = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+const contrast = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
@@ -125,6 +131,31 @@ for (const [name, engine] of ENGINES) {
         assert.ok(near(c[0].box.left, p.panes[1].left) && near(c[0].box.width, p.panes[1].width), `its pane's box: ${JSON.stringify(c[0].box)} ${JSON.stringify(p.panes[1])}`);
         assert.ok(c[0].bar?.inside && c[0].dialog?.inside && c[0].card?.inside, 'nothing of it outside its pane');
         assert.deepEqual(c[0].buttons.map((b) => [b.title, b.def]), [['Close', true]]);
+
+        // The theme's own look, light and dark: its CSS styles each part; each nearly opaque (it hides Safari's own under it:
+        // a see-through bar would show Safari's toolbar), its words readable on it.
+        const css = readFileSync(join(dir, 'theme.css'), 'utf8');
+        for (const part of ['m-chrome-bar', 'm-chrome-find', 'm-chrome-card', 'm-chrome-field', 'm-chrome-button']) assert.ok(css.includes(part), `${id} styles ${part}`);
+        const one = String(tabs[1]); // (the split's second pane, shown)
+        for (const scheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          const base = scheme === 'light' ? [255, 255, 255] : [30, 30, 30];
+          for (const covers of [{ bar: 52, dialog: confirm, find: null }, { bar: null, dialog: null, find: { value: 'margin', matches: '3 matches', height: 43 } }]) {
+            await ev((m) => T.rtHostChrome(m), { [one]: covers });
+            await frames();
+            const k = await ev(() => T.rtChromeColors());
+            for (const [name, part, min] of [['bar', k.bar, 4.5], ['find bar', k.find, 4.5], ['card', k.card, 4.5], ['message', k.message, 4.5], ['default button', k.def, 3], ['button', k.button, 3]] as const) {
+              if (!part) continue;
+              // (Words and buttons on the card: over the card's ground; the bar and find bar over what's under them.)
+              const card = k.card ? over(k.card.bg, base) : base;
+              const ground = name === 'message' ? card : name.includes('button') ? over(part.bg, k.card ? card : over(k.find?.bg ?? [0, 0, 0, 0], base)) : over(part.bg, base);
+              if (name === 'bar' || name === 'find bar' || name === 'card') assert.ok(part.bg[3] >= 0.85, `${scheme}: the ${name} hides Safari's own under it (alpha ${part.bg[3]})`);
+              const c = contrast(over(part.fg, ground), ground);
+              assert.ok(c >= min, `${scheme}: the ${name}'s words readable (${c.toFixed(2)} ≥ ${min}: ${JSON.stringify(part)})`);
+            }
+          }
+        }
+        await page.emulateMedia({ colorScheme: 'light' });
 
         // Nothing said: nothing drawn.
         await ev((m) => T.rtHostChrome(m), {});

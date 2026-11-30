@@ -900,6 +900,52 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .lg m-pane[m-focused] { box-shadow: 0 0 0 2.5px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .lg m-divider::after { transition: none; } }
 
+/* ---- Margin's covers over Safari's own chrome (behaviors/chrome.ts) ---------------------------------------
+   Drawn in the page card (or a split pane), over what Safari draws there: the bar over its toolbar's band while a
+   sheet holds it down, as the preview card's bar (.preview-bar); the find bar as that bar with a capsule field and
+   the theme's round and pill buttons; a page's dialog as the theme's own dialog (.prompt, its .pill buttons, the
+   default .pill.primary). Each is solid, never glass: it must hide Safari's own under it (glass would show it through).
+   The top corners follow the card's inside its hairline (the pane's, the same), so nothing pokes past its corner.
+   Light and dark as the rest of the theme: the root's color-scheme (a space's background's appearance too).
+   Only colours, type, corners and padding here: Margin places and sizes each part. No entrance animation (a cover is
+   redrawn as Safari's text changes); the hover transitions go with Reduce Motion (the rule above for .lg *). */
+.lg m-chrome {
+  color-scheme: inherit;
+  --chrome-fill: light-dark(rgb(249, 249, 252), rgb(42, 42, 48)); /* --pop-fill, opaque */
+  --chrome-corner: max(0px, calc(var(--page-radius) - var(--edge)));
+  font: 500 13px/1.25 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: var(--label);
+}
+@media (prefers-contrast: more) { .lg m-chrome { --chrome-fill: var(--pop-fill); } }
+.lg m-chrome-bar, .lg m-chrome-find { box-sizing: border-box; background: var(--chrome-fill); color: var(--label); border-bottom: 1px solid var(--separator); border-radius: var(--chrome-corner) var(--chrome-corner) 0 0; }
+.lg m-chrome-bar { gap: 6px; padding: 0 16px; }
+.lg m-chrome-title { font-size: 13px; font-weight: 600; }
+.lg m-chrome-host { font-size: 12.5px; color: var(--secondary); opacity: 1; }
+.lg m-chrome-find { gap: 6px; padding: 0 10px; }
+/* The fields: a capsule as the theme's (.editor-name's fill), the caret in the accent (.palette-input). */
+.lg m-chrome-field { box-sizing: border-box; border-radius: 999px; padding: 0 12px; background: var(--control); color: var(--label); font-size: 13px; font-weight: 400; }
+.lg m-chrome-find > m-chrome-field { height: 28px; }
+.lg m-chrome-card > m-chrome-field[m-prompt] { height: 32px; margin-top: 4px; border-radius: 10px; padding: 0 10px; font-size: 14px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+.lg m-chrome-caret { background: var(--accent); }
+.lg m-chrome-matches { font-size: 12px; color: var(--secondary); opacity: 1; }
+/* The buttons: .pill (Done, a dialog's), .pill.primary (the default), .round (the find bar's arrows). */
+.lg m-chrome-button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 28px; padding: 0 14px; border-radius: 999px; background: var(--control); color: var(--label); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color .12s, transform .12s; }
+.lg m-chrome-button:hover { background: var(--pressed); }
+.lg m-chrome-button:active { transform: scale(.97); }
+.lg m-chrome-button:is([m-find="previous"], [m-find="next"]) { width: 28px; padding: 0 0 2px; border-radius: 50%; background: transparent; color: var(--secondary); font-size: 19px; font-weight: 400; line-height: 1; }
+.lg m-chrome-button:is([m-find="previous"], [m-find="next"]):hover { background: var(--hover); color: var(--label); }
+.lg m-chrome-button:is([m-find="previous"], [m-find="next"]):active { background: var(--pressed); transform: scale(.94); }
+.lg m-chrome-button[m-default] { background: var(--accent); color: var(--on-accent); }
+.lg m-chrome-button[m-default]:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+/* A page's dialog: the box dimmed only to leave a page (Safari dims it for the rest), the card as .prompt. */
+.lg m-chrome-dialog { border-radius: var(--chrome-corner); }
+.lg m-chrome-dialog[m-kind="leave"] { background: var(--scrim); }
+.lg m-chrome-card { box-sizing: border-box; gap: 8px; padding: 20px; border-radius: 24px; background: var(--chrome-fill); color: var(--label); box-shadow: var(--pop-edge), var(--pop-shadow); }
+.lg m-chrome-from { font-size: 12px; font-weight: 500; color: var(--secondary); opacity: 1; }
+.lg m-chrome-message { font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--label); }
+.lg m-chrome-buttons { gap: 8px; padding-top: 8px; }
+.lg m-chrome-buttons > m-chrome-button { min-width: 72px; }
+
 /* Site search (shared/site-search.ts, as Arc's): the site searched as a pill in its brand colour; "Search <site>" and
    a Tab key cap while what's typed names one. */
 .site-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--site); color: var(--site-ink, #fff); font-size: 13px; font-weight: 600; white-space: nowrap; }

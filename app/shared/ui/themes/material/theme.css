@@ -1678,6 +1678,43 @@
 .m3 m-pane[m-focused] { box-shadow: 0 0 0 2px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .m3 m-divider::after { transition: none; } }
 
+/* ---- Margin's covers over Safari's own chrome (behaviors/chrome.ts) -------------------------------------
+   Drawn in the item's box (the page card, or its pane), so their top corners follow the card's. The bar over Safari's
+   toolbar band: the preview card's bar (.preview-bar: the low container, a hairline), the title as a top app bar's.
+   The find bar: that bar with Material's search bar in it (the sidebar's .address: a full pill on the highest
+   container), round icon buttons for previous and next, a text button for Done. A dialog's card: Material's dialog,
+   as .prompt (the high container, 28 px corners, elevation 3), text buttons in the primary colour, the default one
+   filled; a prompt's text in a filled text field (the editor's input), focused. The leave dim: the preview card's.
+   Sizes and places are Margin's (the base rules); colours are the roles, so light and dark follow the system. */
+.m3 m-chrome { font-family: var(--font); letter-spacing: 0.1px; }
+.m3 :is(m-chrome-bar, m-chrome-find) { border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--sc-low); color: var(--on-surface); border-bottom: 1px solid var(--outline-variant); }
+.m3 m-chrome-bar { gap: 12px; padding: 0 24px; }
+.m3 m-chrome-title { font-size: 16px; font-weight: 500; letter-spacing: 0.15px; }
+.m3 m-chrome-host { opacity: 1; color: var(--on-surface-variant); font-size: 14px; font-weight: 400; letter-spacing: 0.25px; }
+.m3 m-chrome-find { gap: 4px; padding: 0 12px 0 16px; }
+.m3 m-chrome-find > m-chrome-field { height: 32px; margin-right: 4px; padding: 0 16px; border-radius: 16px; background: var(--sc-highest); color: var(--on-surface); font-weight: 400; letter-spacing: 0.25px; }
+.m3 m-chrome-caret { width: 2px; height: 16px; background: var(--primary); }
+.m3 m-chrome-matches { opacity: 1; margin-right: 4px; color: var(--on-surface-variant); font-size: 13px; font-weight: 500; }
+.m3 m-chrome-button { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 12px; border-radius: 20px; background: none; color: var(--primary); font-weight: 500; font-size: 14px; transition: background-color 150ms var(--ease); }
+.m3 m-chrome-button:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.m3 m-chrome-button:active { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.m3 m-chrome-find > m-chrome-button { height: 32px; border-radius: 16px; }
+.m3 m-chrome-find > m-chrome-button:is([m-find="previous"], [m-find="next"]) { width: 32px; padding: 0; color: var(--on-surface-variant); font-size: 20px; font-weight: 400; }
+.m3 m-chrome-find > m-chrome-button:is([m-find="previous"], [m-find="next"]):hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.m3 m-chrome-find > m-chrome-button:is([m-find="previous"], [m-find="next"]):active { background: color-mix(in srgb, var(--on-surface) 10%, transparent); }
+.m3 m-chrome-dialog { border-radius: var(--card-radius); }
+.m3 m-chrome-dialog[m-kind=leave] { background: color-mix(in srgb, var(--scrim) 70%, transparent); }
+.m3 m-chrome-card { gap: 16px; padding: 24px; border-radius: 28px; background: var(--sc-high); color: var(--on-surface); box-shadow: var(--elev-3); font-size: 14px; }
+.m3 m-chrome-from { opacity: 1; color: var(--on-surface-variant); font-size: 12px; font-weight: 500; letter-spacing: 0.5px; }
+.m3 m-chrome-message { font-size: 16px; line-height: 24px; letter-spacing: 0.5px; }
+.m3 m-chrome-card > m-chrome-field { height: 48px; padding: 0 16px; border-radius: 4px 4px 0 0; background: var(--sc-highest); color: var(--on-surface); font-size: 16px; font-weight: 400; letter-spacing: 0.5px; box-shadow: inset 0 -2px 0 var(--primary); }
+.m3 m-chrome-buttons { gap: 8px; padding-top: 8px; }
+.m3 m-chrome-card m-chrome-button[m-default] { padding: 0 24px; background: var(--primary); color: var(--on-primary); }
+.m3 m-chrome-card m-chrome-button[m-default]:hover { background: color-mix(in srgb, var(--on-primary) 8%, var(--primary)); box-shadow: var(--elev-1); }
+.m3 m-chrome-card m-chrome-button[m-default]:active { background: color-mix(in srgb, var(--on-primary) 10%, var(--primary)); box-shadow: none; }
+@media (prefers-contrast: more) { .m3 m-chrome-card { box-shadow: var(--elev-3), inset 0 0 0 1px var(--outline); } }
+@media (prefers-reduced-motion: reduce) { .m3 m-chrome-button { transition: none; } }
+
 /* Site search (shared/site-search.ts, as Arc's): the site searched as a pill in its brand colour; "Search <site>" and
    a Tab key cap while what's typed names one. */
 .site-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--site); color: var(--site-ink, #fff); font-size: 13px; font-weight: 600; white-space: nowrap; }
