@@ -1,0 +1,235 @@
+//! A layout applied (HostEngine `applyLayout`: a split's panes, a card over the one shown), the order of its steps, the
+//! same on every OS. The layout's own decisions are already the model's (`layout_refuse`, `layout_begin`,
+//! `layout_relay_held`, `layout_end_alone`, `layout_focus`); this is the order the shell carries them out in.
+//!
+//! 1. A switch between two layouts whose windows all exist already (none opened for it) is done under one freeze, so no
+//!    frame shows one layout's window in the other's holes (`switching`).
+//! 2. Main first, then each other host back to front beside it: one shown already and staying is placed again (or,
+//!    held by `layout_begin`, left for step 3); any other is opened (or shown from parked). Main failing fails the rest
+//!    ("main wasn't shown"), each taken out of the layout; any failure takes that one out of it.
+//! 3. The held ones laid out again together, once the others are in (`layout_relay_held`).
+//! 4. What's no longer in the layout parked.
+//! 5. One left alone of a layout of several: at the page area (`layout_end_alone`); the focus (`layout_focus`).
+//! 6. The visible ones fronted, back to front, the focused one last: only when the layout has several or had several.
+//! 7. Margin's window told the new holes; the arriving one's loader off last.
+
+use std::collections::BTreeSet;
+
+/// Whether a change of layout is a switch between two whose windows all exist already: the layout before had some, it
+/// isn't the same set, and none of the new one's is opened for it.
+pub fn switching(was: &BTreeSet<String>, order: &[String], existing: &BTreeSet<String>) -> bool {
+    let now: BTreeSet<String> = order.iter().cloned().collect();
+    !was.is_empty() && order.iter().all(|id| existing.contains(id)) && *was != now
+}
+
+/// What the shell does now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LayoutStep {
+    /// Place this host again where the layout says (shown already, staying); answer whether it's shown.
+    Place(String),
+    /// Open it (or show it from parked); answer whether it's shown.
+    Open(String),
+    /// Held by `layout_begin`: shown, laid out again with the rest (step 3). Nothing to do now.
+    Held(String),
+    /// Main wasn't shown: this one fails too and leaves the layout.
+    MainFailed(String),
+    /// Lay the held ones out again together (`layout_relay_held`).
+    RelayHeld,
+    /// Park what's no longer in the layout (each one shown before, not in it now).
+    ParkDropped,
+    /// One left alone at the page area (`layout_end_alone`), then the focus (`layout_focus`); answer the layout's count
+    /// after them.
+    EndAndFocus,
+    /// Front the visible ones (back to front, the focused one last).
+    Front,
+    /// Tell Margin's window the holes, the loader off. The run is over.
+    Announce,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    Hosts,
+    Relay,
+    Park,
+    End,
+    Front,
+    Announce,
+    Done,
+}
+
+/// One layout's run.
+#[derive(Clone, Debug)]
+pub struct LayoutRun {
+    order: Vec<String>,
+    main: String,
+    staying: BTreeSet<String>,
+    held: BTreeSet<String>,
+    was_count: usize,
+    at: usize,
+    asked: Option<String>,
+    main_failed: bool,
+    failed: BTreeSet<String>,
+    phase: Phase,
+}
+
+impl LayoutRun {
+    /// `order`: main first, then the others back to front; `staying`: the ones shown already that were in the layout
+    /// before; `held`: the ones `layout_begin` held; `was_count`: how many the layout before had.
+    pub fn new(order: Vec<String>, staying: BTreeSet<String>, held: BTreeSet<String>, was_count: usize) -> Self {
+        let main = order.first().cloned().unwrap_or_default();
+        LayoutRun {
+            order,
+            main,
+            staying,
+            held,
+            was_count,
+            at: 0,
+            asked: None,
+            main_failed: false,
+            failed: BTreeSet::new(),
+            phase: Phase::Hosts,
+        }
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.phase == Phase::Done
+    }
+
+    /// The hosts that failed (each taken out of the layout by the shell as it's said).
+    pub fn failed(&self) -> &BTreeSet<String> {
+        &self.failed
+    }
+
+    /// The next step: `shown`, the answer of a `Place` or `Open` (whether it's shown now); `count`, the layout's count
+    /// after `EndAndFocus`.
+    pub fn next(&mut self, shown: Option<bool>, count: Option<usize>) -> LayoutStep {
+        loop {
+            match self.phase {
+                Phase::Hosts => {
+                    if let Some(id) = self.asked.take() {
+                        match shown {
+                            Some(true) => {}
+                            _ => {
+                                if id == self.main {
+                                    self.main_failed = true;
+                                }
+                                self.failed.insert(id);
+                            }
+                        }
+                        self.at += 1;
+                    }
+                    let Some(id) = self.order.get(self.at).cloned() else {
+                        self.phase = Phase::Relay;
+                        continue;
+                    };
+                    if self.main_failed {
+                        self.failed.insert(id.clone());
+                        self.at += 1;
+                        return LayoutStep::MainFailed(id);
+                    }
+                    if self.staying.contains(&id) {
+                        if self.held.contains(&id) {
+                            self.at += 1;
+                            return LayoutStep::Held(id);
+                        }
+                        self.asked = Some(id.clone());
+                        return LayoutStep::Place(id);
+                    }
+                    self.asked = Some(id.clone());
+                    return LayoutStep::Open(id);
+                }
+                Phase::Relay => {
+                    self.phase = Phase::Park;
+                    if !self.held.is_empty() {
+                        return LayoutStep::RelayHeld;
+                    }
+                }
+                Phase::Park => {
+                    self.phase = Phase::End;
+                    return LayoutStep::ParkDropped;
+                }
+                Phase::End => {
+                    self.phase = Phase::Front;
+                    return LayoutStep::EndAndFocus;
+                }
+                Phase::Front => {
+                    self.phase = Phase::Announce;
+                    if count.unwrap_or(0) > 1 || self.was_count > 1 {
+                        return LayoutStep::Front;
+                    }
+                }
+                Phase::Announce => {
+                    self.phase = Phase::Done;
+                    return LayoutStep::Announce;
+                }
+                Phase::Done => return LayoutStep::Announce,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ids(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+    fn set(v: &[&str]) -> BTreeSet<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn a_switch_under_one_freeze_only_when_every_window_exists_and_the_set_changes() {
+        assert!(switching(&set(&["a", "b"]), &ids(&["c", "d"]), &set(&["a", "b", "c", "d"])));
+        assert!(!switching(&set(&["a", "b"]), &ids(&["c", "x"]), &set(&["a", "b", "c"])), "one opened for it");
+        assert!(!switching(&set(&["a", "b"]), &ids(&["b", "a"]), &set(&["a", "b"])), "the same set");
+        assert!(!switching(&set(&[]), &ids(&["a"]), &set(&["a"])), "nothing before");
+    }
+
+    #[test]
+    fn main_first_the_staying_placed_the_new_opened_the_held_left_then_the_rest_in_order() {
+        // (a stays, b is held, c is new: a split of three, two shown before.)
+        let mut r = LayoutRun::new(ids(&["a", "b", "c"]), set(&["a", "b"]), set(&["b"]), 2);
+        assert_eq!(r.next(None, None), LayoutStep::Place("a".into()));
+        assert_eq!(r.next(Some(true), None), LayoutStep::Held("b".into()));
+        assert_eq!(r.next(None, None), LayoutStep::Open("c".into()));
+        assert_eq!(r.next(Some(true), None), LayoutStep::RelayHeld);
+        assert_eq!(r.next(None, None), LayoutStep::ParkDropped);
+        assert_eq!(r.next(None, None), LayoutStep::EndAndFocus);
+        assert_eq!(r.next(None, Some(3)), LayoutStep::Front);
+        assert_eq!(r.next(None, None), LayoutStep::Announce);
+        assert!(r.is_done() && r.failed().is_empty());
+    }
+
+    #[test]
+    fn main_failing_fails_the_rest_any_failure_leaves_the_layout() {
+        let mut r = LayoutRun::new(ids(&["a", "b", "c"]), set(&[]), set(&[]), 0);
+        assert_eq!(r.next(None, None), LayoutStep::Open("a".into()));
+        assert_eq!(r.next(Some(false), None), LayoutStep::MainFailed("b".into()));
+        assert_eq!(r.next(None, None), LayoutStep::MainFailed("c".into()));
+        assert_eq!(r.next(None, None), LayoutStep::ParkDropped, "nothing held: no relay");
+        assert_eq!(r.failed(), &set(&["a", "b", "c"]));
+        // (An extra failing: only it.)
+        let mut r = LayoutRun::new(ids(&["a", "b", "c"]), set(&[]), set(&[]), 0);
+        r.next(None, None);
+        assert_eq!(r.next(Some(true), None), LayoutStep::Open("b".into()));
+        assert_eq!(r.next(Some(false), None), LayoutStep::Open("c".into()));
+        assert_eq!(r.next(Some(true), None), LayoutStep::ParkDropped);
+        assert_eq!(r.failed(), &set(&["b"]));
+    }
+
+    #[test]
+    fn fronted_only_when_the_layout_has_or_had_several() {
+        let mut r = LayoutRun::new(ids(&["a"]), set(&["a"]), set(&[]), 1);
+        r.next(None, None);
+        r.next(Some(true), None);
+        r.next(None, None);
+        assert_eq!(r.next(None, Some(1)), LayoutStep::Announce, "one, and one before: no fronting");
+        let mut r = LayoutRun::new(ids(&["a"]), set(&["a"]), set(&[]), 2);
+        r.next(None, None);
+        r.next(Some(true), None);
+        r.next(None, None);
+        assert_eq!(r.next(None, Some(1)), LayoutStep::Front, "a split down to one: fronted");
+    }
+}

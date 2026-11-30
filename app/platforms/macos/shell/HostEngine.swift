@@ -775,74 +775,95 @@ final class HostEngine {
         // ones' holes (`announceHosted`), so no frame shows a window of one layout in the other's holes, or Margin's
         // ground of the one before across a window come in (Tirth's recording, 2026-11-29). A window opened for it
         // (its own loader, seconds) never holds the screen.)
-        let switching = !was.isEmpty && order.allSatisfy { hosts[$0.id] != nil } && was != Set(order.map(\.id))
+        let switching = core.switching(was: Set(was.map(\.raw)), order: order.map(\.id.raw), existing: order.filter { hosts[$0.id] != nil }.map(\.id.raw))
         let switchFrozen = switching ? holdFreeze() : false
         defer { releaseFreeze(switchFrozen) }
         let arriving = begun.arriving
         let held = Set(begun.held)
         let t0 = sys.now()
         loadingHeld = begun.deferring
-        // Main first (the one it replaces parked as today's switch does: in before it leaves), then each extra back to
-        // front beside it, never in its place.
-        var mainFailed = false
+        // The order of its steps: the core's run (host/layout_run.rs); each step done here.
+        let byId = Dictionary(order.map { ($0.id.raw, $0) }, uniquingKeysWith: { a, _ in a })
+        let staying = order.filter { t in hosts[t.id].map { $0.phase == .shown } == true && was.contains(t.id) }.map(\.id.raw)
+        let run = core.layoutRunBegin(order: order.map(\.id.raw), staying: staying, held: held.map(\.raw), wasCount: was.count)
         var fresh: Set<HostID> = []
-        for target in order {
-            let id = target.id
-            if mainFailed { results[id] = .failed(.window, "main wasn't shown"); core.setLayout(id, nil); continue }
-            let r: HostResult
-            if let h = hosts[id], h.phase == .shown, was.contains(id) {
-                if held.contains(id) { results[id] = .shown(id, placed: true); continue } // (laid out again below, with the rest)
-                r = .shown(id, placed: await place(h))
-            } else {
-                r = await openNow(target)
+        var shownAnswer: Bool?
+        var countAnswer: Int?
+        laying: while true {
+            let next = core.layoutRunNext(run, shown: shownAnswer, count: countAnswer)
+            shownAnswer = nil
+            countAnswer = nil
+            let target = (next["id"] as? String).flatMap { byId[$0] }
+            switch next["step"] as? String {
+            case "place", "open":
+                guard let target else { break laying }
+                let id = target.id
+                let r: HostResult
+                if next["step"] as? String == "place" {
+                    // (Gone meanwhile, its app quit mid-layout: failed, as the old loop's would have.)
+                    if let h = hosts[id] { r = .shown(id, placed: await place(h)) } else { r = .failed(.window, "its window went") }
+                } else {
+                    r = await openNow(target)
+                }
+                results[id] = r
+                if case .failed = r {
+                    core.setLayout(id, nil)
+                    shownAnswer = false
+                } else {
+                    shownAnswer = true
+                    if !was.contains(id), let h = hosts[id] {
+                        h.visibleAt = sys.now()
+                        h.offSaid = false
+                        if h.freshFront { fresh.insert(id) }
+                    }
+                }
+            case "held":
+                // (Laid out again below, with the rest.)
+                if let target { results[target.id] = .shown(target.id, placed: true) }
+            case "mainFailed":
+                if let target { results[target.id] = .failed(.window, "main wasn't shown"); core.setLayout(target.id, nil) }
+            case "relayHeld":
+                // The ones shown, laid out again now the others are in: every tile's rect sent in one go, then waited for
+                // together. (One that didn't come too: the session keeps a pane whose window didn't open in its split, its
+                // box Margin's word, so the ones shown take their rects beside it, never left over it (Tirth, 2026-11-29).)
+                let cameIn = arriving.allSatisfy { if case .shown? = results[$0] { return true }; return false }
+                let list = core.layoutRelayHeld().compactMap { byHandle[$0] }
+                let t1 = sys.now()
+                await placeTogether(list)
+                for h in list { results[h.id] = .shown(h.id, placed: isVisible(h.id)) }
+                Diagnostics.note("host: layout: \(list.map(\.id.description).joined(separator: ", ")) laid out again with \(arriving.map(\.description).joined(separator: ", ")) in \(ms(since: t1)) ms, \(cameIn ? "once \(arriving.count == 1 ? "it was" : "they were") in place" : arriving.count == 1 ? "though it didn't come" : "though not all of them came")")
+            case "parkDropped":
+                // What's no longer in the layout: parked (a member as it is, a window-mode window at its frame).
+                for h in before where roles[h.id] == nil && h.phase == .shown && hosts[h.id] === h {
+                    if await !retire(h) {
+                        let frozen = holdFreeze()
+                        await backOut(h)
+                        releaseFreeze(frozen)
+                        await park(h)
+                    }
+                    if shown == h.id { shown = nil }
+                }
+            case "endAndFocus":
+                // (The layout no longer applied, what's visible of it; one left of a layout of several asked: it alone, at
+                // the page area. The focus: the one asked when it's visible, else main, else the frontmost. The core's.)
+                if let h = host(core.layoutEndAlone()) {
+                    cutOrderRight(h)
+                    let placed = await place(h)
+                    Diagnostics.note("host: layout: \(h.id) left alone of the layout asked: at the page area \(r(placement.page))\(placed ? "" : " (not placed there yet)")")
+                }
+                if case .set(let h) = core.layoutFocus(focused: focused, main: main.id) { shown = host(h)?.id }
+                countAnswer = core.layoutCount
+            case "front":
+                await frontVisible(fresh: fresh)
+            default: // ("announce")
+                for h in hosts.values where h.freshFront { h.freshFront = false }
+                hostedSaid = nil
+                announceHosted()
+                // (The arriving one's loader off last: its hole and the others' new ones are said just before.)
+                if loadingHeld { loadingHeld = false; say(loading: nil) }
+                break laying
             }
-            results[id] = r
-            if case .failed = r {
-                core.setLayout(id, nil)
-                if id == main.id { mainFailed = true }
-            } else if !was.contains(id), let h = hosts[id] {
-                h.visibleAt = sys.now()
-                h.offSaid = false
-                if h.freshFront { fresh.insert(id) }
-            }
         }
-        // The ones shown, laid out again now the others are in: every tile's rect sent in one go, then waited for together.
-        // (One that didn't come too: the session keeps a pane whose window didn't open in its split, its box Margin's
-        // word, so the ones shown take their rects beside it, never left over it (Tirth, 2026-11-29); one without room
-        // leaves the split and the show its removal asks for lays out the rest.)
-        let cameIn = arriving.allSatisfy { if case .shown? = results[$0] { return true }; return false }
-        if !held.isEmpty {
-            let list = core.layoutRelayHeld().compactMap { byHandle[$0] }
-            let t1 = sys.now()
-            await placeTogether(list)
-            for h in list { results[h.id] = .shown(h.id, placed: isVisible(h.id)) }
-            Diagnostics.note("host: layout: \(list.map(\.id.description).joined(separator: ", ")) laid out again with \(arriving.map(\.description).joined(separator: ", ")) in \(ms(since: t1)) ms, \(cameIn ? "once \(arriving.count == 1 ? "it was" : "they were") in place" : arriving.count == 1 ? "though it didn't come" : "though not all of them came")")
-        }
-        // What's no longer in the layout: parked (a member as it is, a window-mode window at its frame).
-        for h in before where roles[h.id] == nil && h.phase == .shown && hosts[h.id] === h {
-            if await !retire(h) {
-                let frozen = holdFreeze()
-                await backOut(h)
-                releaseFreeze(frozen)
-                await park(h)
-            }
-            if shown == h.id { shown = nil }
-        }
-        // (The layout no longer applied, what's visible of it; one left of a layout of several asked: it alone, at the
-        // page area. The core's.)
-        if let h = host(core.layoutEndAlone()) {
-            cutOrderRight(h)
-            let placed = await place(h)
-            Diagnostics.note("host: layout: \(h.id) left alone of the layout asked: at the page area \(r(placement.page))\(placed ? "" : " (not placed there yet)")")
-        }
-        // (The focus: the one asked when it's visible, else main, else the frontmost. The core's.)
-        if case .set(let h) = core.layoutFocus(focused: focused, main: main.id) { shown = host(h)?.id }
-        if core.layoutCount > 1 || was.count > 1 { await frontVisible(fresh: fresh) }
-        for h in hosts.values where h.freshFront { h.freshFront = false }
-        hostedSaid = nil
-        announceHosted()
-        // (The arriving one's loader off last: its hole and the others' new ones are said just before.)
-        if loadingHeld { loadingHeld = false; say(loading: nil) }
         Diagnostics.note("host: layout: \(order.map { "\($0.id) \(roles[$0.id]?.rawValue ?? "?") \(results[$0.id].map { if case .shown = $0 { return "shown" }; return "failed" } ?? "?")" }.joined(separator: ", "))"
                          + "\(before.filter { roles[$0.id] == nil }.isEmpty ? "" : "; parked: " + before.filter { roles[$0.id] == nil }.map(\.id.description).joined(separator: ", "))"
                          + ", focused \(shown.map(\.description) ?? "none") in \(ms(since: t0)) ms")
