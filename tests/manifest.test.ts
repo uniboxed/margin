@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import * as shortcuts from '../extension/shared/shortcuts.ts';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -60,7 +61,7 @@ test('every file the manifest and new tab reference exists', () => {
 
 test('all extension scripts parse', () => {
   const scripts = sources(['.js']);
-  for (const s of scripts) execFileSync(process.execPath, ['--check', new URL(s, root).pathname]);
+  for (const s of scripts) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(s, root))]);
 });
 
 test('no third-party URLs in extension code (search engine templates excepted)', () => {

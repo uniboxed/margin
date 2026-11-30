@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { THEME_SCHEMA, checkManifest, settingValueOk, MODES } from '../app/shared/ui/theme-schema.ts';
 import {
   BUILTIN_THEMES, PACKAGE_LIMITS, checkPackage, sanitizeTheme, resolveSettings, settingsCss, settingVar,
@@ -53,7 +54,7 @@ test('theme.json: a full good manifest is kept as written, with defaults filled 
 
 test('theme.json: the built-in themes pass', async () => {
   for (const id of BUILTIN_THEMES) {
-    const t = readTheme(new URL(`../app/shared/ui/themes/${id}/`, import.meta.url).pathname);
+    const t = readTheme(fileURLToPath(new URL(`../app/shared/ui/themes/${id}/`, import.meta.url)));
     const r = checkManifest(t.manifest, { files: Object.keys(t.files) });
     assert.deepEqual([r.errors, r.removed], [[], []], id);
     assert.equal(r.manifest.id, id);

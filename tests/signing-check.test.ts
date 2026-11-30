@@ -11,6 +11,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'signing-check.sh');
+// (A POSIX sh's script, npm run safari's: no /bin/sh on Windows.)
+const sh = process.platform !== 'win32';
 
 // A folder with a Margin.app whose extension codesign says is signed `team` (null: no Margin.app).
 function folder(team: string | null) {
@@ -29,7 +31,7 @@ function confirm(dir: string, codesign: string, next: string, { yes = false, inp
   return { code: r.status, err: r.stderr };
 }
 
-test('signing check: the same team goes on, saying nothing', () => {
+test('signing check: the same team goes on, saying nothing', { skip: !sh }, () => {
   const { dir, codesign } = folder('VSNN5UW99X');
   const adhoc = folder('not set');
   try {
@@ -41,7 +43,7 @@ test('signing check: the same team goes on, saying nothing', () => {
   }
 });
 
-test('signing check: unsigned over a signed copy warns and asks; no answer stops', () => {
+test('signing check: unsigned over a signed copy warns and asks; no answer stops', { skip: !sh }, () => {
   const { dir, codesign } = folder('VSNN5UW99X');
   try {
     const { code, err } = confirm(dir, codesign, 'not set');
@@ -53,7 +55,7 @@ test('signing check: unsigned over a signed copy warns and asks; no answer stops
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('signing check: another team: y goes on, n stops, --yes goes on without asking', () => {
+test('signing check: another team: y goes on, n stops, --yes goes on without asking', { skip: !sh }, () => {
   const { dir, codesign } = folder('VSNN5UW99X');
   try {
     assert.equal(confirm(dir, codesign, 'ABCDE12345', { input: 'y\n' }).code, 0);
@@ -65,7 +67,7 @@ test('signing check: another team: y goes on, n stops, --yes goes on without ask
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('signing check: a signed build over an unsigned copy warns too', () => {
+test('signing check: a signed build over an unsigned copy warns too', { skip: !sh }, () => {
   const { dir, codesign } = folder('not set');
   try {
     const { code, err } = confirm(dir, codesign, 'VSNN5UW99X');
@@ -74,7 +76,7 @@ test('signing check: a signed build over an unsigned copy warns too', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('signing check: nothing installed, or codesign says nothing: goes on', () => {
+test('signing check: nothing installed, or codesign says nothing: goes on', { skip: !sh }, () => {
   const none = folder(null);
   const unreadable = folder('');
   try {

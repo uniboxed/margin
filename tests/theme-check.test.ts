@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkTheme } from '../scripts/check-theme.ts';
 
-const PIXEL = new URL('../app/shared/ui/themes/pixel/', import.meta.url).pathname;
+const PIXEL = fileURLToPath(new URL('../app/shared/ui/themes/pixel/', import.meta.url));
 
 function copy(change?: (dir: string) => void) {
   const root = mkdtempSync(join(tmpdir(), 'margin-theme-check-'));

@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { handle } from '../cloud/themes/src/worker.ts';
 import { b64url, hex, unb64url, verifyEd25519, leadingZeroBits, signEd25519 } from '../cloud/themes/src/crypto.ts';
@@ -331,7 +332,7 @@ test('uploads: the cheap check refuses what Margin wouldn\'t use, before anythin
 
 test('the cheap check: every built-in, packed as Margin packs it and given an id of its own, passes; a theme in one folder too', async () => {
   for (const id of ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass', 'material']) {
-    const packed = packTheme(new URL(`../app/shared/ui/themes/${id}/`, import.meta.url).pathname);
+    const packed = packTheme(fileURLToPath(new URL(`../app/shared/ui/themes/${id}/`, import.meta.url)));
     const checked = await checkUpload(packed.bytes);
     // A built-in's own id is refused, as checkImport refuses it; the rest of it passes.
     assert.equal(checked.ok, false);
@@ -547,7 +548,7 @@ test('npm run themes:keys: a signing key whose public half verifies its signatur
 
 test('the Worker bundles for Cloudflare: browser APIs only, no Node built-ins, well under the free plan\'s 3 MB', () => {
   const out = buildSync({
-    entryPoints: [new URL('../cloud/themes/src/worker.ts', import.meta.url).pathname],
+    entryPoints: [fileURLToPath(new URL('../cloud/themes/src/worker.ts', import.meta.url))],
     bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, logLevel: 'silent', minify: true,
   });
   assert.equal(out.errors.length, 0);

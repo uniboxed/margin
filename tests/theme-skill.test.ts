@@ -8,9 +8,10 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildSkill, TEMPLATE_ID } from '../scripts/build-skill.ts';
 
-const README = new URL('../app/shared/ui/themes/README.md', import.meta.url).pathname;
+const README = fileURLToPath(new URL('../app/shared/ui/themes/README.md', import.meta.url));
 
 test('the margin-theme skill: SKILL.md, the guide, a template Margin takes, the checker for Node alone', () => {
   const root = mkdtempSync(join(tmpdir(), 'margin-skill-'));
