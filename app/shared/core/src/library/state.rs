@@ -195,7 +195,7 @@ pub fn is_tab_id(s: &str) -> bool {
 }
 
 /// LT:42 `BUNDLE_ID`: `/^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$/`.
-fn bundle_id_ok(s: &str) -> bool {
+pub(crate) fn bundle_id_ok(s: &str) -> bool {
     let b = s.as_bytes();
     !b.is_empty()
         && b.len() <= 255
