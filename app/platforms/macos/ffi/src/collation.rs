@@ -5,7 +5,10 @@
 //! case first off (`kf` "false", even for a locale whose data says upper), no numeric ordering, punctuation not
 //! ignored, normalization on; then `ucol_strcoll` over the two strings' UTF-16. The same here: 0 bytes of collation
 //! data in the app, exact on the Mac by construction (checked against JSC's under 18 preferred languages, step 4 commit
-//! 5), one OS call per compare (ties only).
+//! 5), one OS call per compare (ties only). Elsewhere (the workspace's tests on Windows and Linux) there's no
+//! libicucore: no collator, so the code points' order, as when ICU can't open one.
+
+#![cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 
 use std::cmp::Ordering;
 use std::ffi::{CString, c_char, c_void};
@@ -29,7 +32,8 @@ const UCOL_TERTIARY: i32 = 2;
 const UCOL_OFF: i32 = 16;
 const UCOL_ON: i32 = 17;
 
-#[cfg_attr(target_os = "macos", link(name = "icucore"))]
+#[cfg(target_os = "macos")]
+#[link(name = "icucore")]
 unsafe extern "C" {
     fn ucol_open(locale: *const c_char, status: *mut i32) -> *mut UCollator;
     fn ucol_close(collator: *mut UCollator);
@@ -39,7 +43,8 @@ unsafe extern "C" {
 
 type CFTypeRef = *const c_void;
 
-#[cfg_attr(target_os = "macos", link(name = "CoreFoundation", kind = "framework"))]
+#[cfg(target_os = "macos")]
+#[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
     fn CFLocaleCopyPreferredLanguages() -> CFTypeRef;
     fn CFArrayGetCount(array: CFTypeRef) -> isize;
@@ -51,6 +56,7 @@ unsafe extern "C" {
 const UTF8: u32 = 0x0800_0100;
 
 /// The person's first preferred language (`en-US`), as JSC takes its default locale; `en` when there's none.
+#[cfg(target_os = "macos")]
 pub fn preferred_language() -> String {
     // SAFETY: CoreFoundation's documented calls; the array is ours (Copy) and released once; each value an array
     // item (a CFString) read into a buffer of its size.
@@ -72,6 +78,12 @@ pub fn preferred_language() -> String {
     }
 }
 
+/// No system list off the Mac: `en`.
+#[cfg(not(target_os = "macos"))]
+pub fn preferred_language() -> String {
+    "en".into()
+}
+
 /// libicucore's collator, set as JSC sets it. Not `Send`: one per owner, on its thread.
 pub struct SystemCollation {
     collator: *mut UCollator,
@@ -80,30 +92,7 @@ pub struct SystemCollation {
 impl SystemCollation {
     /// For a BCP 47 tag (`en-US`, `da`); one ICU can't open is root's.
     pub fn new(locale: &str) -> SystemCollation {
-        let tag = CString::new(locale.replace('-', "_")).unwrap_or_default();
-        let mut status = 0i32;
-        // SAFETY: a NUL-terminated tag and a status ICU writes; null or a collator we own.
-        let mut collator = unsafe { ucol_open(tag.as_ptr(), &mut status) };
-        if status > 0 || collator.is_null() {
-            status = 0;
-            // SAFETY: as above, the root locale.
-            collator = unsafe { ucol_open(c"".as_ptr(), &mut status) };
-        }
-        if !collator.is_null() {
-            for (attr, value) in [
-                (UCOL_STRENGTH, UCOL_TERTIARY),
-                (UCOL_CASE_LEVEL, UCOL_OFF),
-                (UCOL_CASE_FIRST, UCOL_OFF),
-                (UCOL_NUMERIC_COLLATION, UCOL_OFF),
-                (UCOL_ALTERNATE_HANDLING, UCOL_DEFAULT),
-                (UCOL_NORMALIZATION_MODE, UCOL_ON),
-            ] {
-                let mut status = 0i32;
-                // SAFETY: our collator; ICU's attribute values.
-                unsafe { ucol_setAttribute(collator, attr, value, &mut status) };
-            }
-        }
-        SystemCollation { collator }
+        SystemCollation { collator: open(locale) }
     }
 
     /// The person's (JSC's default locale).
@@ -112,14 +101,57 @@ impl SystemCollation {
     }
 }
 
+/// libicucore's collator for a tag, root's when ICU can't open the tag's; null when it opens neither.
+#[cfg(target_os = "macos")]
+fn open(locale: &str) -> *mut UCollator {
+    let tag = CString::new(locale.replace('-', "_")).unwrap_or_default();
+    let mut status = 0i32;
+    // SAFETY: a NUL-terminated tag and a status ICU writes; null or a collator we own.
+    let mut collator = unsafe { ucol_open(tag.as_ptr(), &mut status) };
+    if status > 0 || collator.is_null() {
+        status = 0;
+        // SAFETY: as above, the root locale.
+        collator = unsafe { ucol_open(c"".as_ptr(), &mut status) };
+    }
+    if !collator.is_null() {
+        for (attr, value) in [
+            (UCOL_STRENGTH, UCOL_TERTIARY),
+            (UCOL_CASE_LEVEL, UCOL_OFF),
+            (UCOL_CASE_FIRST, UCOL_OFF),
+            (UCOL_NUMERIC_COLLATION, UCOL_OFF),
+            (UCOL_ALTERNATE_HANDLING, UCOL_DEFAULT),
+            (UCOL_NORMALIZATION_MODE, UCOL_ON),
+        ] {
+            let mut status = 0i32;
+            // SAFETY: our collator; ICU's attribute values.
+            unsafe { ucol_setAttribute(collator, attr, value, &mut status) };
+        }
+    }
+    collator
+}
+
+/// No libicucore off the Mac: no collator.
+#[cfg(not(target_os = "macos"))]
+fn open(_locale: &str) -> *mut UCollator {
+    std::ptr::null_mut()
+}
+
 impl Drop for SystemCollation {
     fn drop(&mut self) {
         if !self.collator.is_null() {
-            // SAFETY: ours, closed once.
-            unsafe { ucol_close(self.collator) };
+            close(self.collator);
         }
     }
 }
+
+#[cfg(target_os = "macos")]
+fn close(collator: *mut UCollator) {
+    // SAFETY: ours (the one owner's drop), closed once.
+    unsafe { ucol_close(collator) };
+}
+
+#[cfg(not(target_os = "macos"))]
+fn close(_collator: *mut UCollator) {}
 
 /// A string's UTF-16 on the stack when it's short (an id), else on the heap.
 fn units<R>(s: &str, f: impl FnOnce(&[u16]) -> R) -> R {
@@ -144,16 +176,26 @@ impl LocaleCompare for SystemCollation {
         if self.collator.is_null() {
             return a.cmp(b);
         }
-        let len = |u: &[u16]| i32::try_from(u.len()).unwrap_or(i32::MAX);
-        // SAFETY: our collator; each slice's units and length.
-        let r = units(a, |ua| {
-            units(b, |ub| unsafe { ucol_strcoll(self.collator, ua.as_ptr(), len(ua), ub.as_ptr(), len(ub)) })
-        });
-        r.cmp(&0)
+        strcoll(self.collator, a, b)
     }
 }
 
-#[cfg(test)]
+/// libicucore's order of two strings by a (non-null) collator.
+#[cfg(target_os = "macos")]
+fn strcoll(collator: *mut UCollator, a: &str, b: &str) -> Ordering {
+    let len = |u: &[u16]| i32::try_from(u.len()).unwrap_or(i32::MAX);
+    // SAFETY: our collator; each slice's units and length.
+    let r = units(a, |ua| units(b, |ub| unsafe { ucol_strcoll(collator, ua.as_ptr(), len(ua), ub.as_ptr(), len(ub)) }));
+    r.cmp(&0)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn strcoll(_collator: *mut UCollator, a: &str, b: &str) -> Ordering {
+    a.cmp(b)
+}
+
+// (JSC's own order, pinned on the Mac: libicucore's, so they run there.)
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
     use margin_core::library::js::locale_compare;
