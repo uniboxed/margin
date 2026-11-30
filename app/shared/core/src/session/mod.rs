@@ -550,6 +550,12 @@ pub enum Input {
         kind: String,
         host: String,
     },
+    /// The keys an app reads as it starts held as the engine is to start it (events.rs `keys_held`): answered.
+    KeysHeld {
+        host: Option<String>,
+        bundle: String,
+        keys: Option<Vec<String>>,
+    },
     /// Which Margin window an engine notice goes to (events.rs `notice`): answered.
     Notice {
         kind: String,
@@ -673,6 +679,14 @@ impl Input {
                 host: s("host").ok_or("no host")?.to_string(),
             }),
             "notice" => Ok(Input::Notice { kind: s("kind").ok_or("no kind")?.to_string() }),
+            "keysHeld" => Ok(Input::KeysHeld {
+                host: s("host").map(str::to_string),
+                bundle: s("bundle").unwrap_or("").to_string(),
+                keys: o
+                    .get("keys")
+                    .and_then(Value::as_array)
+                    .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()),
+            }),
             "hostNote" => Ok(Input::HostNote {
                 kind: s("kind").ok_or("no kind")?.to_string(),
                 host: s("host").ok_or("no host")?.to_string(),
@@ -760,6 +774,10 @@ pub(crate) struct Core {
     link_routed: RefCell<Option<links::Routed>>,
     /// Whether Margin asked this start to be the default browser (links.rs).
     browser_asked: Cell<bool>,
+    /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
+    /// of keys held.
+    opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
+    keys_told: Cell<Option<i64>>,
 }
 
 /// The session: one per app. Every entry takes `&self` (re-entrant).
@@ -797,6 +815,8 @@ impl Session {
             suggest: RefCell::new(suggest::Suggest::default()),
             link_routed: RefCell::new(None),
             browser_asked: Cell::new(false),
+            opening_in: RefCell::new(std::collections::BTreeMap::new()),
+            keys_told: Cell::new(None),
         }))
     }
 
@@ -1117,6 +1137,9 @@ impl Core {
             }
             Input::HostEvent { kind, host } => self.host_event(&kind, &host),
             Input::Notice { kind } => return (Some(self.notice(&kind)), None),
+            Input::KeysHeld { host, bundle, keys } => {
+                return (Some(self.keys_held(host.as_deref(), &bundle, keys)), None);
+            }
             Input::HostNote { kind, host, route } => self.host_note(&kind, &host, route.as_deref()),
             Input::ClosePaneWindow { profile, role } => match state::role_named(&role) {
                 Some(r @ crate::hosted_browser::Role::Pane(_)) => self.close_pane_window(&profile, r),

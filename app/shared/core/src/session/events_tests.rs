@@ -162,3 +162,55 @@ fn a_hosted_apps_notes_named_as_margins_app_list_has_it_to_its_window() {
     );
     assert!(note("nonsense", "app:com.apple.Maps", None).is_empty(), "no such note: nothing said");
 }
+
+fn keys(s: &Session, host: Option<&str>, keys: Option<&[&str]>) -> Value {
+    let out = s.input(&json!({ "type": "keysHeld", "host": host, "bundle": "com.apple.Music", "keys": keys }));
+    out.reply.unwrap_or(Value::Null)
+}
+
+#[test]
+fn keys_held_told_to_the_window_the_open_is_for_else_hosting_else_told_last_else_in_front() {
+    let (s, world, _lib) = session();
+    world.windows.borrow_mut().push(2);
+    world.names.borrow_mut().insert("com.apple.Music".into(), "Music".into());
+    // An open under way for window 2: there, with the app's name.
+    s.core().opening(&["app:com.apple.Music".to_string()], Some(2));
+    let r = keys(&s, Some("app:com.apple.Music"), Some(&["⌥", "⌘"]));
+    assert_eq!((r["window"].clone(), r["clear"].clone(), r["app"].clone()), (json!(2), Value::Null, json!("Music")));
+    // Let go: nothing to tell, window 2 cleared.
+    let r = keys(&s, Some("app:com.apple.Music"), None);
+    assert_eq!((r["window"].clone(), r["clear"].clone()), (Value::Null, json!(2)));
+    s.core().opening(&["app:com.apple.Music".to_string()], None);
+    // No open known: the window hosting; then (nothing hosting) the one told last; else the one in front.
+    set(&s, json!({ "hostingWindow": { "put": [[2]] } }));
+    assert_eq!(keys(&s, None, Some(&["⌘"]))["window"], json!(2));
+    set(&s, json!({ "hostingWindow": { "del": [null] } }));
+    let r = keys(&s, None, Some(&["⌘"]));
+    assert_eq!((r["window"].clone(), r["clear"].clone()), (json!(2), Value::Null), "the one told last, not cleared");
+    keys(&s, None, None);
+    assert_eq!(keys(&s, None, Some(&["⌘"]))["window"], json!(1), "the one in front");
+    // Told for another window now: the one before cleared.
+    set(&s, json!({ "hostingWindow": { "put": [[2]] } }));
+    let r = keys(&s, None, Some(&["⌘"]));
+    assert_eq!((r["window"].clone(), r["clear"].clone()), (json!(2), json!(1)));
+}
+
+#[test]
+fn an_open_names_its_window_only_while_its_under_way() {
+    let (s, world, lib) = session();
+    super::requests_tests::item(
+        &lib,
+        "a1",
+        json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" }, "title": "X" }),
+    );
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } }));
+    let mut during = None;
+    pump(&s, &world, out, &mut |c: &Command| {
+        if matches!(c, Command::Engine { op, .. } if op == "open") {
+            during = s.core().opening_in.borrow().get("app:com.x").copied();
+        }
+        usual(c)
+    });
+    assert_eq!(during, Some(1), "while the engine opens it");
+    assert!(s.core().opening_in.borrow().is_empty(), "over: none");
+}

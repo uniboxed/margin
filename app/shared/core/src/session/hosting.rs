@@ -158,7 +158,10 @@ impl Core {
         // window, or its window closed: the engine asks `open_wanted`.)
         let args =
             json!({ "target": target.json(), "placement": placement, "space": space, "window": w, "item": item });
+        let hosts = [target.id()];
+        self.opening(&hosts, Some(w));
         let result = self.engine("open", args).await;
+        self.opening(&hosts, None);
         if let Some(id) = result.get("shown").and_then(Value::as_str) {
             if self.ports.window(Some(w)).is_none() {
                 // (Shown into a window closed while it opened: parked at once, nothing of it left where it was.)

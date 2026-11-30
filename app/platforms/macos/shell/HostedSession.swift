@@ -713,11 +713,9 @@ final class HostedSession {
                 let space = (args["space"] as? NSNumber)?.uint64Value ?? 0, item = args["item"] as? String ?? ""
                 let number = held(wid)?.number ?? -1
                 startNow {
-                    self.openingIn[target.id] = wid
                     let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, wanted: {
                         self.core.openWanted(window: wid, item: item)
                     })
-                    if self.openingIn[target.id] == wid { self.openingIn[target.id] = nil }
                     self.drive(self.core.answer(id, Self.json(result)))
                 }
             case "parkShown":
@@ -754,11 +752,8 @@ final class HostedSession {
                     guard let w = int(args["sessionWindow"]), let item = args["item"] as? String else { return nil }
                     return { self.core.openWanted(window: w, item: item) }
                 }()
-                let lw = int(args["sessionWindow"]), ids = [main.id] + extras.map(\.target.id)
                 startNow {
-                    if let lw { for i in ids { self.openingIn[i] = lw } }
                     let results = await self.engine.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement, marginWindow: number, marginSpace: space, wanted: wanted)
-                    if let lw { for i in ids where self.openingIn[i] == lw { self.openingIn[i] = nil } }
                     // (Each result as the Swift writes it too, for the layout's line.)
                     self.drive(self.core.answer(id, ["results": results.map { [$0.key.raw, Self.json($0.value), "\($0.value)"] }]))
                 }
@@ -1597,14 +1592,11 @@ final class HostedSession {
     // host/keys.rs: their symbols; nil: let go, or given up): told to the Margin window it's opened for (an open's or a
     // layout's, else the one hosting, else the one in front: the browser started at Margin's start), whose loader says
     // to let go of them, with the app's name (the catalog's).
-    private var openingIn: [HostID: Int] = [:]
-    private var keysTold: Int?
     func keysHeld(_ id: HostID?, bundle: String, _ keys: [String]?) {
-        let wid = id.flatMap { openingIn[$0] } ?? hostingWindow ?? keysTold ?? window(nil)?.id
-        if let was = keysTold, was != wid || keys == nil { held(was)?.setKeysHeld(nil, app: nil) }
-        keysTold = keys == nil ? nil : wid
-        guard let keys, let wid, let w = held(wid) else { return }
-        w.setKeysHeld(keys, app: appName(bundle))
+        // (Which window says so, and which is cleared, is the core's: core/session/events.rs `keys_held`.)
+        let r = drive(core.input(["type": "keysHeld", "host": id?.raw ?? NSNull(), "bundle": bundle, "keys": keys ?? NSNull()]))["reply"] as? JSONObject
+        if let was = int(r?["clear"]) { held(was)?.setKeysHeld(nil, app: nil) }
+        if let keys, let w = int(r?["window"]).flatMap({ held($0) }) { w.setKeysHeld(keys, app: r?["app"] as? String) }
     }
 
     // The engine's covers over what Safari draws over a host's window (HostEngine `onChrome`), nil: none: told to the

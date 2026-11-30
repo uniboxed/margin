@@ -110,6 +110,35 @@ impl Core {
         json!({ "window": window, "refreshPanes": panes })
     }
 
+    /// The keys an app reads as it starts still held as the engine is to start it (host/keys.rs; `keys` its symbols,
+    /// None: let go, or given up): the Margin window whose loader says so (the one the open or layout under way is for,
+    /// else the one hosting, else the one told last, else the one in front), the window told before to clear (another
+    /// now, or let go), and the app's name as Margin's list has it.
+    pub(crate) fn keys_held(&self, host: Option<&str>, bundle: &str, keys: Option<Vec<String>>) -> Value {
+        let told = self.keys_told.get();
+        let opening = host.and_then(|h| self.opening_in.borrow().get(h).copied());
+        let window = opening.or_else(|| self.hosting()).or(told).or_else(|| self.ports.window(None));
+        let clear = told.filter(|was| Some(*was) != window || keys.is_none());
+        self.keys_told.set(if keys.is_some() { window } else { None });
+        let app = self.ports.app_name(bundle);
+        json!({ "window": keys.as_ref().and(window), "clear": clear, "keys": keys, "app": app })
+    }
+
+    /// An open or layout of `hosts` under way for Margin's window `w` (None: over): what `keys_held` names.
+    pub(crate) fn opening(&self, hosts: &[String], w: Option<i64>) {
+        let mut o = self.opening_in.borrow_mut();
+        for h in hosts {
+            match w {
+                Some(w) => {
+                    o.insert(h.clone(), w);
+                }
+                None => {
+                    o.remove(h);
+                }
+            }
+        }
+    }
+
     /// A hosted app's note to its Margin window's notice (shared/notices.ts): moved to a safer way of hosting
     /// (`route-simpler`, its route) or closed while it was asking something (`app-asking`); the app's name as Margin's
     /// list has it (a web item's host: Safari).

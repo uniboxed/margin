@@ -531,7 +531,10 @@ impl Core {
             "sessionWindow": w,
             "item": self.read(|s| s.requested.get(&w).cloned()),
         });
+        let hosts: Vec<String> = parts.iter().map(|p| p.target.id()).collect();
+        self.opening(&hosts, Some(w));
         let answer = self.engine("setLayout", args).await;
+        self.opening(&hosts, None);
         let results = read_results(&answer);
         // (Given up for the item picked since: nothing of this layout kept or said; that item's own show lays it out.)
         if results.values().any(|r| r.superseded) {
