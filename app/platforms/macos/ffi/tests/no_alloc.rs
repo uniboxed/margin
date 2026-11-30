@@ -356,7 +356,6 @@ fn the_close_and_the_exits_reads_allocate_nothing() {
             std::hint::black_box(margin_exits_has(core, 501) && !margin_exits_has(core, 502));
             std::hint::black_box(margin_exits_count(core));
             std::hint::black_box(margin_exits_asked_at(core, 501) + margin_exits_launched_at(core, 501));
-            std::hint::black_box(margin_exits_same_marked_launch(1000.0, f64::NAN));
             for point in 0..=10u8 {
                 std::hint::black_box(margin_close_decide(point, point % 3, 0x1_5a5a, point % 2 == 0, point % 3 == 0));
             }

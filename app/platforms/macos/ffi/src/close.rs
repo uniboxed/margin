@@ -4,7 +4,7 @@
 
 use margin_core::host::api::HostCore;
 use margin_core::host::close::{self, BeforeQuit, Exit, Facts, GiveBack};
-use margin_core::host::exits::{self, Exiting, TakeBack};
+use margin_core::host::exits::{Exiting, TakeBack};
 
 /// # Safety
 /// `ptr` null or `len` readable bytes.
@@ -117,13 +117,6 @@ pub extern "C" fn margin_close_decide(point: u8, exit: u8, facts: u32, quits: bo
         10 => close::unfinished(flag, &f).map_or(0, |member| if member { 2 } else { 1 }),
         _ => 0,
     }
-}
-
-/// The crash recovery's rule for an app the marker kept (NaN: a time unknown).
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_exits_same_marked_launch(then: f64, now: f64) -> bool {
-    let known = |t: f64| (!t.is_nan()).then_some(t);
-    exits::same_marked_launch(known(then), known(now))
 }
 
 /// Whether an app as `pid` was asked to quit by a row's close and isn't heard gone yet.
