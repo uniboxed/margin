@@ -1053,6 +1053,16 @@ nonisolated extension HostCore {
         let a = bundle.withUTF8 { margin_exits_take_back(core, Int64(pid), now != nil, $0.baseAddress, $0.count, now?.launchedAt ?? .nan) }
         return a == 2 ? .back(e) : a == 1 ? .exited(e) : .none
     }
+    // An app made ready for hosting (core host/launch.rs): its run begun with the engine's waits, then each step from
+    // what was read now. A run's last step forgets it; `launchEnd` gives one up.
+    func launchBegin(_ bundle: String, quitWait: Double, keysWait: Double, keysEvery: Double, launchWait: Double, every: Double) -> UInt64 {
+        (call(["type": "launchBegin", "bundle": bundle, "quitWait": quitWait, "keysWait": keysWait, "keysEvery": keysEvery,
+               "launchWait": launchWait, "every": every])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func launchNext(_ run: UInt64, now: Double, live: [pid_t], held: [String], wanted: Bool, asked: Bool?) -> [String: Any] {
+        call(["type": "launchNext", "run": run, "now": now, "live": live.map(Int.init), "held": held, "wanted": wanted, "asked": asked.map { $0 as Any } ?? NSNull()])
+    }
+    func launchEnd(_ run: UInt64) { _ = call(["type": "launchEnd", "run": run]) }
     // An app said to have quit (core host/gone.rs): kept (its process runs; `say` the first time while it's ours), or
     // quit with its hosts forgotten unless an operation is under way (`forget`).
     func saidQuit(pid: pid_t, runs: Bool, ours: Bool, busy: Bool) -> (kept: Bool, say: Bool, forget: Bool) {

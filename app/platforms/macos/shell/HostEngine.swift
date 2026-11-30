@@ -963,16 +963,13 @@ final class HostEngine {
         await serial(planned: true) {
             // (Margin quits: no app started any more, one asked before the quit included.)
             guard !self.quitting else { return nil }
-            _ = await self.awaitExits(of: bundleId)
-            if let running = self.liveInstances(of: bundleId).first { return running }
-            let arguments = bundleId == self.options.safariBundle ? self.options.safariArguments : self.options.appArguments
-            _ = await self.keysLetGo(nil, bundle: bundleId, wanted: nil)
-            guard self.launchForHosting(bundleId, arguments: arguments).asked else { return nil }
-            var found: HostApp?
-            _ = await self.wait(self.options.launchWait) { found = self.liveInstances(of: bundleId).first; return found != nil }
-            guard let found else { return nil }
-            self.launched[found.pid] = found
-            self.saveMarker()
+            let ready = await self.makeReady(nil, bundle: bundleId, wanted: nil)
+            let found: HostApp
+            switch ready.outcome {
+            case .reused(let running): return running
+            case .launched(let app): found = app
+            case .failed: return nil
+            }
             Diagnostics.note("host: \(bundleId) started with no Dock icon, to be prepared (pid \(found.pid))")
             return found
         }
@@ -1013,13 +1010,18 @@ final class HostEngine {
             }
             self.leftSafariWindows.removeAll { $0.pid == pid } // (its windows went with it)
             let quit = self.ms(since: t0)
-            _ = await self.keysLetGo(nil, bundle: bundle, wanted: nil)
-            guard self.launchForHosting(bundle, arguments: self.options.safariArguments).asked else { return .notRestarted("it quit, and couldn't be started again") }
-            var found: HostApp?
-            _ = await self.wait(self.options.launchWait) { found = self.liveInstances(of: bundle).first; return found != nil }
-            guard let found else { return .notRestarted("it quit, and didn't start again within \(Int(self.options.launchWait)) s") }
-            self.launched[found.pid] = found
-            self.saveMarker()
+            // (Started again as any launch: the core's run, host/launch.rs.)
+            let found: HostApp
+            switch await self.makeReady(nil, bundle: bundle, wanted: nil).outcome {
+            case .launched(let app): found = app
+            case .reused(let app):
+                // (Another Safari started meanwhile: that one, Margin's from now as a restart's is.)
+                found = app
+                self.launched[app.pid] = app
+                self.saveMarker()
+            case .failed(.notStarted): return .notRestarted("it quit, and couldn't be started again")
+            case .failed: return .notRestarted("it quit, and didn't start again within \(Int(self.options.launchWait)) s")
+            }
             Diagnostics.note("host: Safari (pid \(pid)) restarted with no Dock icon and the hosting arguments in \(self.ms(since: t0)) ms (quit \(quit)), pid \(found.pid)")
             return .restarted(found.pid)
         }
@@ -2816,29 +2818,27 @@ final class HostEngine {
         case .app(let b): bundle = b
         case .safariWindow: bundle = options.safariBundle
         }
-        // (Its last instance asked to quit by a row's close and still finishing: its exit waited for, never hosting it.)
-        if let waited = await awaitExits(of: bundle) { times.append("its last instance's exit waited for \(waited) ms") }
-        let running = liveInstances(of: bundle)
+        // (The app reused as it runs, or started: the core's run, host/launch.rs.)
+        let ready = await makeReady(id, bundle: bundle, wanted: openWanted)
+        if let waited = ready.exitsWaited { times.append("its last instance's exit waited for \(waited) ms") }
         var app: HostApp
         var startedNow = false
-        var startedDocked = false
-        if let first = running.first {
+        let startedDocked = ready.docked
+        switch ready.outcome {
+        case .reused(let first):
             // (An app the person opened is hosted as it is: never started again or quit, its Dock icon left.)
             app = first
-        } else {
-            let arguments = bundle == options.safariBundle ? options.safariArguments : options.appArguments
-            guard await keysLetGo(id, bundle: bundle, wanted: openWanted) else { return .failed(.superseded, "another item was picked") }
-            let (asked, docked) = launchForHosting(bundle, arguments: arguments)
-            startedDocked = docked
-            guard asked else { return fail(id, .launch, "\(bundle) couldn't be started \(docked ? "with its Dock icon" : "with no Dock icon")") }
-            var found: HostApp?
-            _ = await wait(options.launchWait) { found = self.liveInstances(of: bundle).first; return found != nil }
-            guard let found else { return fail(id, .launch, "\(bundle) didn't start within \(Int(options.launchWait)) s") }
+        case .failed(.superseded):
+            return .failed(.superseded, "another item was picked")
+        case .failed(.notStarted):
+            return fail(id, .launch, "\(bundle) couldn't be started \(ready.docked ? "with its Dock icon" : "with no Dock icon")")
+        case .failed(.noProcess):
+            return fail(id, .launch, "\(bundle) didn't start within \(Int(options.launchWait)) s")
+        case .launched(let found):
             app = found
             startedNow = true
-            launched[app.pid] = app
-            saveMarker()
             let policy = sys.policy(pid: app.pid)
+            let docked = ready.docked
             times.append("launch \(ms(since: started)) (\(policy == .accessory ? "no Dock icon" : docked ? (hidesFromDock() ? "with its Dock icon: it goes full screen only so" : "with its Dock icon: apps aren't hidden from the Dock") : "policy \(policy.map { "\($0)" } ?? "unknown")"))")
         }
 
@@ -3035,7 +3035,7 @@ final class HostEngine {
         // Another item picked while its window was awaited (or just as it was found): given up, nothing hosted. An app
         // Margin started for it, with nothing of it hosted, is asked to quit and not waited for (Tirth, 2026-11-20: an
         // app only passed over holds no memory), as a row's close asks it: the next open goes on at once, and an open of
-        // this app meanwhile waits for that exit (`awaitExits`). The person's own app is left as it is.
+        // this app meanwhile waits for that exit (`makeReady`). The person's own app is left as it is.
         if givenUp || (wanted.map { !$0() } ?? false) {
             let quits = launchedByMargin && !hosts.values.contains(where: { $0.pid == app.pid })
             if quits { askQuitWatched(app.pid, bundle: bundle, id: id) }
@@ -3549,36 +3549,78 @@ final class HostEngine {
     // the same waits as before (a reopen, a take, a tile's sizing).
     // An app started for hosting: with no Dock icon (the person's default: `hidesFromDock`), or with its Dock icon when
     // they turned that off or the core knows it goes full screen only so at this version (docked.rs). (asked, docked)
-    // The keys an app reads as it starts let go before it's started (margin-core host/keys.rs: Music's safe mode with
-    // ⌥⌘, the person still holding ⌘⌥↑): the held ones told (`onKeysHeld`, its loader says to let go), looked at every
-    // `keysEvery` until they're up, `keysWait` at most; given up when another item is picked meanwhile (`wanted`), so an
-    // app only passed over is never started. False: given up. Nothing held: true at once.
-    var onKeysHeld: ((HostID?, String, [String]?) -> Void)?
-    private func keysLetGo(_ id: HostID?, bundle: String, wanted: (@MainActor () -> Bool)?) async -> Bool {
-        var raw = sys.heldModifierKeys()
-        func holding(_ held: [String]) -> [String] { held.isEmpty ? [] : (core.call(["type": "launchKeys", "held": held])["keys"] as? [String]) ?? [] }
-        var keys = holding(raw)
-        guard !keys.isEmpty else { return true }
-        let t0 = sys.now()
-        Diagnostics.note("host: \(id?.description ?? bundle): \(keys.joined()) held: \(bundle) started once they're let go (an app reads them as it starts)")
-        onKeysHeld?(id, bundle, keys)
-        var givenUp = false
-        let up = await wait(options.keysWait, every: options.keysEvery) {
-            if let wanted, !wanted() { givenUp = true; return true }
-            let now = self.sys.heldModifierKeys()
-            if now != raw {
-                raw = now
-                let next = holding(now)
-                if next != keys, !next.isEmpty { self.onKeysHeld?(id, bundle, next) }
-                keys = next
-            }
-            return keys.isEmpty
+    // An app made ready for hosting (margin-core host/launch.rs, the order there): each instance a row's close asked to
+    // quit waited for (taken back at its cap), a running one reused, else started once the keys it reads as it starts
+    // are let go (given up if `wanted` says the open isn't any more), its process listed within `launchWait`. What's
+    // read and done is here; what's next is the core's. A started one is Margin's (`launched`, the marker saved).
+    enum ReadyFail { case superseded, notStarted, noProcess }
+    enum ReadyOutcome { case reused(HostApp), launched(HostApp), failed(ReadyFail) }
+    struct Ready { var outcome: ReadyOutcome; var docked = false; var exitsWaited: Int? }
+    private func makeReady(_ id: HostID?, bundle: String, wanted: (@MainActor () -> Bool)?) async -> Ready {
+        let run = core.launchBegin(bundle, quitWait: options.quitWait, keysWait: options.keysWait, keysEvery: options.keysEvery,
+                                   launchWait: options.launchWait, every: options.every)
+        let arguments = bundle == options.safariBundle ? options.safariArguments : options.appArguments
+        var asked: Bool?
+        var docked = false
+        var exitsFrom: Double?
+        var keysFrom: Double?
+        var live: [HostApp] = []
+        func done(_ outcome: ReadyOutcome) -> Ready {
+            Ready(outcome: outcome, docked: docked, exitsWaited: exitsFrom.map { ms(since: $0) })
         }
-        onKeysHeld?(id, bundle, nil)
-        Diagnostics.note("host: \(id?.description ?? bundle): \(givenUp ? "another item picked while keys were held: \(bundle) not started" : up ? "the keys let go after \(ms(since: t0)) ms: \(bundle) started" : "\(keys.joined()) still held after \(Int(options.keysWait)) s: \(bundle) started all the same")")
-        return !givenUp
+        while true {
+            live = liveInstances(of: bundle)
+            let step = core.launchNext(run, now: sys.now(), live: live.map(\.pid), held: sys.heldModifierKeys(), wanted: wanted?() ?? true, asked: asked)
+            let pid = (step["pid"] as? NSNumber).map { pid_t(truncating: $0) }
+            switch step["step"] as? String {
+            case "wait":
+                await sys.sleep((step["every"] as? NSNumber)?.doubleValue ?? options.every)
+            case "exited":
+                if exitsFrom == nil { exitsFrom = sys.now() }
+                if let pid, core.exitsHas(pid) { exited(pid) } // (its notice not heard yet)
+            case "takeBack":
+                if exitsFrom == nil { exitsFrom = sys.now() }
+                if let pid, let back = takeBack(pid) { await sayNotQuit(back) }
+            case "reuse":
+                guard let pid, let app = live.first(where: { $0.pid == pid }) else { core.launchEnd(run); return done(.failed(.noProcess)) }
+                return done(.reused(app))
+            case "keysHeld":
+                let keys = step["keys"] as? [String] ?? []
+                if keysFrom == nil {
+                    keysFrom = sys.now()
+                    Diagnostics.note("host: \(id?.description ?? bundle): \(keys.joined()) held: \(bundle) started once they're let go (an app reads them as it starts)")
+                }
+                onKeysHeld?(id, bundle, keys)
+            case "keysDone":
+                onKeysHeld?(id, bundle, nil)
+                let end = step["end"] as? String
+                Diagnostics.note("host: \(id?.description ?? bundle): \(end == "givenUp" ? "another item picked while keys were held: \(bundle) not started" : end == "letGo" ? "the keys let go after \(keysFrom.map { ms(since: $0) } ?? 0) ms: \(bundle) started" : "keys still held after \(Int(options.keysWait)) s: \(bundle) started all the same")")
+            case "launch":
+                let launch = launchForHosting(bundle, arguments: arguments)
+                asked = launch.asked
+                docked = launch.docked
+            case "launched":
+                guard let pid, let app = live.first(where: { $0.pid == pid }) else { core.launchEnd(run); return done(.failed(.noProcess)) }
+                launched[app.pid] = app
+                saveMarker()
+                return done(.launched(app))
+            case "failed":
+                switch step["why"] as? String {
+                case "superseded": return done(.failed(.superseded))
+                case "notStarted": return done(.failed(.notStarted))
+                default: return done(.failed(.noProcess))
+                }
+            default:
+                core.launchEnd(run)
+                return done(.failed(.noProcess))
+            }
+        }
     }
 
+    // The keys an app reads as it starts held while it's to be started (margin-core host/keys.rs: Music's safe mode with
+    // ⌥⌘, the person still holding ⌘⌥↑): told as they change (its loader says to let go), nil once the wait is over
+    // (`makeReady`, the core's run).
+    var onKeysHeld: ((HostID?, String, [String]?) -> Void)?
     private func launchForHosting(_ bundle: String, arguments: [String]) -> (asked: Bool, docked: Bool) {
         let hide = hidesFromDock()
         // (Its version on disk read only when it matters: apps hidden from the Dock, the core's memory per version.)
@@ -6443,7 +6485,7 @@ final class HostEngine {
     // Its exit is heard in the background (`appQuit`, NSWorkspace's termination notice), which takes it out of the
     // marker. One still running `quitWait` after the ask didn't quit (unsaved work): Margin's again (`takeBack`), seen
     // by the poll, an open of that app, or Margin's quit, whichever comes first. An open of the same app meanwhile
-    // waits for that exit (`awaitExits`): the dying instance is never hosted.
+    // waits for that exit (`makeReady`): the dying instance is never hosted.
     private func askQuitWatched(_ pid: pid_t, bundle: String, id: HostID) {
         guard let now = sys.app(pid: pid) else { launched[pid] = nil; leftSafariWindows.removeAll { $0.pid == pid }; saveMarker(); return }
         core.exitsAsked(Exiting(app: launched.removeValue(forKey: pid) ?? now, id: id, askedAt: sys.now()))
@@ -6495,20 +6537,6 @@ final class HostEngine {
         sys.running(bundleId: bundle).filter { sys.processRuns(pid: $0.pid) }
     }
 
-    private func awaitExits(of bundle: String) async -> Int? {
-        let dying = core.exitsDying(bundle)
-        guard !dying.isEmpty else { return nil }
-        let t0 = sys.now()
-        for pid in dying {
-            guard let askedAt = core.exitsAskedAt(pid) else { continue }
-            _ = await wait(max(0, askedAt + options.quitWait - sys.now())) {
-                if self.core.exitsHas(pid), !self.sys.processRuns(pid: pid) { self.exited(pid) } // (its notice not heard yet)
-                return !self.core.exitsHas(pid)
-            }
-            if let back = takeBack(pid) { await sayNotQuit(back) }
-        }
-        return ms(since: t0)
-    }
 
     // An app Margin started, quit (politely): once gone it's forgotten. One that doesn't quit (it may be asking about
     // unsaved work) has its window put on the Desktop for the person.

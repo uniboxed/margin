@@ -296,6 +296,32 @@ pub enum Request {
         ours: bool,
         busy: bool,
     },
+    /// An app to be made ready (launch.rs): its run begun, over the instances a row's close asked to quit (exits.rs),
+    /// with the shell's waits. Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    LaunchBegin {
+        bundle: String,
+        quit_wait: f64,
+        keys_wait: f64,
+        keys_every: f64,
+        launch_wait: f64,
+        every: f64,
+    },
+    /// Its next step from what the shell read now (`LaunchFacts`); a run's last step forgets it.
+    LaunchNext {
+        run: u64,
+        now: f64,
+        live: Vec<i64>,
+        #[serde(default)]
+        held: Vec<String>,
+        wanted: bool,
+        #[serde(default)]
+        asked: Option<bool>,
+    },
+    /// A run given up by the shell (its operation ended otherwise).
+    LaunchEnd {
+        run: u64,
+    },
     /// Heard from outside about a host's process (gone.rs `heard`): `openRequest` or `typeChanged`.
     #[serde(rename_all = "camelCase")]
     Heard {
@@ -352,6 +378,9 @@ pub struct HostCore {
     pub exits: super::exits::Exits,
     /// The pids said to have quit whose process still ran (gone.rs).
     pub doubts: super::gone::Doubts,
+    /// The apps being made ready (launch.rs), by run number.
+    pub launches: BTreeMap<u64, super::launch::LaunchRun>,
+    pub next_run: u64,
 }
 
 impl HostCore {
@@ -557,6 +586,46 @@ impl HostCore {
             Request::Exits => json!({ "exits": self.exits.iter().map(exiting_json).collect::<Vec<_>>() }),
             Request::Chrome { facts } => {
                 json!({ "chrome": facts.iter().map(super::chrome::decide).collect::<Vec<_>>() })
+            }
+            Request::LaunchBegin { bundle, quit_wait, keys_wait, keys_every, launch_wait, every } => {
+                use super::launch::{LaunchRun, LaunchWaits};
+                let dying: Vec<(i64, f64)> =
+                    self.exits.dying(&bundle).filter_map(|p| self.exits.get(p).map(|e| (p, e.asked_at))).collect();
+                let waits = LaunchWaits { quit: quit_wait, keys: keys_wait, keys_every, launch: launch_wait, every };
+                self.next_run += 1;
+                self.launches.insert(self.next_run, LaunchRun::new(dying, waits));
+                json!({ "run": self.next_run })
+            }
+            Request::LaunchNext { run, now, live, held, wanted, asked } => {
+                use super::launch::{KeysEnd, LaunchFacts, LaunchFail, LaunchStep};
+                let Some(r) = self.launches.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&LaunchFacts { now, live, held, wanted, asked });
+                if r.is_done() {
+                    self.launches.remove(&run);
+                }
+                match step {
+                    LaunchStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    LaunchStep::Exited(pid) => json!({ "step": "exited", "pid": pid }),
+                    LaunchStep::TakeBack(pid) => json!({ "step": "takeBack", "pid": pid }),
+                    LaunchStep::Reuse(pid) => json!({ "step": "reuse", "pid": pid }),
+                    LaunchStep::KeysHeld(keys) => json!({ "step": "keysHeld", "keys": keys }),
+                    LaunchStep::KeysDone(end) => json!({ "step": "keysDone", "end": match end {
+                        KeysEnd::LetGo => "letGo",
+                        KeysEnd::StillHeld => "stillHeld",
+                        KeysEnd::GivenUp => "givenUp",
+                    } }),
+                    LaunchStep::Launch => json!({ "step": "launch" }),
+                    LaunchStep::Launched(pid) => json!({ "step": "launched", "pid": pid }),
+                    LaunchStep::Failed(why) => json!({ "step": "failed", "why": match why {
+                        LaunchFail::Superseded => "superseded",
+                        LaunchFail::NotStarted => "notStarted",
+                        LaunchFail::NoProcess => "noProcess",
+                    } }),
+                }
+            }
+            Request::LaunchEnd { run } => {
+                self.launches.remove(&run);
+                json!({})
             }
             Request::SaidQuit { pid, runs, ours, busy } => match self.doubts.said_quit(pid, runs, ours, busy) {
                 super::gone::SaidQuit::Kept { say } => json!({ "kept": true, "say": say }),
