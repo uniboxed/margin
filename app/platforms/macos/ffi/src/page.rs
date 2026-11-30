@@ -351,6 +351,38 @@ pub unsafe extern "C" fn margin_page_pointer_again(
     unsafe { page.as_mut() }.is_some_and(|p| p.page.pointer.again(at.into(), content.into()))
 }
 
+/// Where a press on the window goes (margin-core page/press.rs `press_route`): 0 nothing, 1 caught by the card, 2 the
+/// pane tap's to claim else its host's, 3 the host shown's. `page`, `card` null: none.
+///
+/// # Safety
+/// `page` null or a live page; `page_rect`, `card` null or readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_press_route(
+    page: *const MarginPage,
+    at: MarginPoint,
+    on_hits: bool,
+    page_rect: *const MarginRect,
+    card: *const MarginRect,
+    here: bool,
+) -> u8 {
+    // SAFETY: the contract above.
+    let (Some(p), area, card) = (unsafe { page.as_ref() }, unsafe { page_rect.as_ref() }, unsafe { card.as_ref() })
+    else {
+        return 0;
+    };
+    p.page.press_route(at.into(), on_hits, area.copied().map(Into::into), card.copied().map(Into::into), here) as u8
+}
+
+/// Whether a press tells the page it was outside what has the keys (`press_outside`).
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_press_outside(page: *const MarginPage, at: MarginPoint, in_content: bool) -> bool {
+    // SAFETY: the contract above.
+    unsafe { page.as_ref() }.is_some_and(|p| p.page.press_outside(at.into(), in_content))
+}
+
 /// Whether the hosted window gets the pointer at `at` (its slot's answer).
 ///
 /// # Safety

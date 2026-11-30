@@ -267,6 +267,8 @@ void margin_page_set_want(MarginPage *page, uint8_t mode, uint8_t edges, double 
 void margin_page_pointer(MarginPage *page, MarginPoint at, MarginRect content, bool buttons_down, double now, MarginPointer *out);
 bool margin_page_pointer_again(MarginPage *page, MarginPoint at, MarginRect content);
 bool margin_page_gets(const MarginPage *page, MarginPoint at);
+uint8_t margin_page_press_route(const MarginPage *page, MarginPoint at, bool on_hits, const MarginRect *page_rect, const MarginRect *card, bool here); // 0 none, 1 caught, 2 tap or host, 3 host
+bool margin_page_press_outside(const MarginPage *page, MarginPoint at, bool in_content);
 bool margin_page_ignoring(const MarginPage *page);
 bool margin_pass_page_gets(MarginPoint at, const MarginSlotView *slot); // slot NULL: none
 // A press on Margin's UI and the keyboard (core/page/press.rs, docs/SIDEBAR-PRESS.md): a field of Margin's wants the

@@ -1193,16 +1193,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // app's presses).
     // `number`: the press's event number (the window server's), how the pane click tap's own presses are known.
     func pressed(_ at: CGPoint, number: Int = 0) {
-        // (Several visible: a card open catches a press on the page around its content; else the press's host is found
-        // by its rect, HostedSession `pagePressed`, and focused.)
-        // (A press on what the page draws over the page area, a split's divider: Margin's own, never a pane's.)
+        // (Where it goes is the core's: page/press.rs `press_route`: a card open catches a press on the page around its
+        // content; a split's press is the pane tap's to claim, else its host's, found by its rect; one host's is its own.
+        // Never a press on what the page draws over the page area: a divider, a folded pane's card.)
         let onHits = slot?.hits.contains { $0.contains(at) } == true
-        if visibleHosts.count > 1, !onHits, pageState == .shown, !pageWantsKeyboard, options.harness || (window.isVisible && window.isOnActiveSpace), let page = window.pageRect, page.contains(at) {
-            if let card = cardHole, !card.contains(at) {
-                caughtPresses.append(at)
-                if caughtPresses.count > 50 { caughtPresses.removeFirst() }
-                owner?.onCaughtPress?(self, at)
-            } else if owner?.paneTapClaimed(number: number, at: at) == true {
+        let here = options.harness || (window.isVisible && window.isOnActiveSpace)
+        switch core.pressRoute(at, onHits: onHits, pageArea: window.pageRect, card: cardHole, here: here) {
+        case .caught:
+            caughtPresses.append(at)
+            if caughtPresses.count > 50 { caughtPresses.removeFirst() }
+            owner?.onCaughtPress?(self, at)
+        case .tapOrHost:
+            if owner?.paneTapClaimed(number: number, at: at) == true {
                 // (The pane click tap gave its pane's window the keys for this press: focused already, and told to the
                 // session by the tap's own word, `onPaneClick`. Fronting the layout again now would flip the app in
                 // front while the press goes on.)
@@ -1210,15 +1212,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             } else {
                 owner?.onPagePress?(self, at)
             }
-        } else if hosted != nil, !onHits, pageState == .shown, !pageWantsKeyboard, options.harness || (window.isVisible && window.isOnActiveSpace), let page = window.pageRect, page.contains(at) {
-            // (Never a press on Margin's own over the page area (a divider, a folded pane's card): 2026-11-22, a cut
-            // pane's arrow's press (since removed) focused the pane under it, and a divider's the pane beside it.)
+        case .host:
             owner?.onPagePress?(self, at)
+        case .none:
+            break
         }
         // (Kept in front by its order: a press on the hosted window raised it over this one; above it again, once the
         // window server has done that.)
         if mechanism == .order, hosted != nil { DispatchQueue.main.async { [weak self] in self?.keepFront() } }
-        guard pageWantsKeyboard, !contentFrame.contains(at) || core.gets(at) else { return }
+        guard core.pressOutside(at, inContent: contentFrame.contains(at)) else { return }
         push(#"{"type":"pressOutside"}"#)
     }
 
