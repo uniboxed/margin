@@ -12546,3 +12546,24 @@ Tirth, before the Windows port drives the core: every rule both OSes need lives 
 - **Earlier the same day, from the same inventory:** which set, theme and settings Margin's window draws (session/window_source.rs), the page's state and Margin's page messages (page/push.rs), and the OS the page is told (HelloFacts.os).
 - **The Mac:** each of these now one input to the core; its behaviour unchanged (the Swift suite as before, plus on screen). **Tests:** core/session/events_tests.rs through the real library (each event, the notices' windows, the notes, keys held and the open's window, the page area gone and back, the first run).
 - **Next waves:** 2, clicks and keys (press routing, keys back to the shown app, Margin's keys' scope, ⌘W/⌘M, the tab keys); 3, idle pane windows' timing, the profile-names move, the quit summary, a window's close while hosting, the page out when hidden.
+
+## Margin's window's ground before its page draws, on Windows (`feat/hosted-window-ground`, step 6a, 2026-11-30)
+
+`--hosted` shows its window at once (6a-1), so what shows before the page's first frame, and wherever it draws nothing,
+is the web view's background, opaque (`WebView::set_background`, WebView2's `DefaultBackgroundColor`; the window itself
+has no surface of its own to paint under DirectComposition).
+
+- **The colour is the core's:** the page's layout's corner fills, the colour most of them have (`page::fill::ground`,
+  the Mac's `PageFill`), read after each layout (`MarginWindow::said`), told to the web view when it changes; the last
+  one known stays.
+- **Kept across launches** in `window-settings.json` beside the changed settings, as `color(srgb r g b / a)` with each
+  component as Rust writes an f64, read back by the core's `fill::color` exactly: the next launch's first layout isn't
+  taken for a change (with whole bytes it was, and the file was written at every launch).
+- **Before the first layout ever** (a first launch, nothing kept): the system's own window colour, light or dark as
+  Windows says it (WinRT `UISettings` `Background`; the `windows` crate's `UI_ViewManagement`), as the Mac's window
+  background before its page draws. MacPro's call over see-through (it would look broken) and over a ground declared
+  in the theme's package (a format change: Tirth's, later, if wanted). Arcadia's package has no colour of its own: its
+  ground is its CSS painting the space's colour.
+- **Seen on the PC:** a first launch said the system's colour (255, 255, 255 in light mode), then the core's ground
+  rgb(201, 196, 239) once the page laid out; the next launch started from that, and with the page hidden the web view
+  showed it, opaque, at every corner and the middle.

@@ -392,3 +392,6 @@ at the next launch.
   measured (step 6f). If the page never learns it's hidden it may keep animating behind other windows: then the window
   tells it itself, on `WM_SIZE` minimized and when it's cloaked (another virtual desktop), through the core's page-out
   and `visible` facts, as the Mac's `pageOut` rule does.- **The budgets at rest** (`typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60`, private memory): **not yet**.
+- **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first
+  launch, then the core's ground, kept). **Not yet:** dark mode's first launch (the system's colour should be dark),
+  and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.

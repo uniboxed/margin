@@ -14,6 +14,7 @@ use margin_core::data::store::DataStore;
 use margin_core::geometry::Rect;
 use margin_core::library::actions::Env;
 use margin_core::library::{Library, LibraryHost};
+use margin_core::page::fill::Rgba;
 use margin_core::session::{LibraryEdit, LibraryView, Out, STARTUP_LABEL, Session};
 use serde_json::{Map, Value, json};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
@@ -98,6 +99,11 @@ impl Surface for WinSurface {
             self.app.take_keyboard();
         }
     }
+    fn ground(&self, colour: Rgba) {
+        if let Some(w) = self.web.borrow().as_ref() {
+            w.set_background(Some(rgb(colour)));
+        }
+    }
     fn grace(&self, until: Option<f64>) {
         self.msg.kill_timer(GRACE_TIMER);
         let (Some(until), Some(r)) = (until, self.runner.upgrade()) else { return };
@@ -111,6 +117,20 @@ impl Surface for WinSurface {
             }
         });
     }
+}
+
+/// A colour of the core's (0…1) as the web view takes it.
+fn rgb(c: Rgba) -> (u8, u8, u8) {
+    let byte = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    (byte(c.r), byte(c.g), byte(c.b))
+}
+
+/// The system's own window colour, light or dark as Windows says it (WinRT `UISettings`' app background): what the
+/// window shows before its page's first layout ever, as the Mac's window background before its page draws.
+fn system_ground() -> Option<(u8, u8, u8)> {
+    use windows::UI::ViewManagement::{UIColorType, UISettings};
+    let c = UISettings::new().and_then(|s| s.GetColorValue(UIColorType::Background)).ok()?;
+    Some((c.R, c.G, c.B))
 }
 
 /// The library as the session reads and edits it.
@@ -348,6 +368,11 @@ impl Runner {
                         self.ui(&name, arg);
                     }
                     Heard::Log { warn, text } => say(warn, &format!("Margin's window {}: {text}", w.id)),
+                    Heard::Ground(c) => {
+                        let (r, g, b) = rgb(c);
+                        log::note(format!("hosted: Margin's window {}: its ground rgb({r}, {g}, {b})", w.id));
+                        self.source.borrow_mut().keep_ground(c, &|t| log::warn(format!("hosted: {t}")));
+                    }
                     Heard::Done => {}
                 }
             }
@@ -428,7 +453,8 @@ pub fn run() -> i32 {
         runner: Rc::downgrade(&runner),
         focused: Cell::new(false),
     };
-    let window = Rc::new(MarginWindow::new(WINDOW, surface, STARTUP_LABEL));
+    let kept = runner.source.borrow().kept_ground();
+    let window = Rc::new(MarginWindow::new(WINDOW, surface, STARTUP_LABEL).with_ground(kept));
     desk.windows.borrow_mut().push(window.clone());
 
     let weak = Rc::downgrade(&runner);
@@ -539,6 +565,16 @@ pub fn run() -> i32 {
             });
             // (Shown now, not once its page says it's drawn as the Mac's is: a window not shown, or cloaked, has
             // its web view's frames paused by Chromium, and the page says it's drawn after its next frame.)
+            // (Where its page draws nothing yet: the theme's ground last known, the core's; none known yet (a first
+            // launch): the system's window colour until its first layout says it.)
+            let ground = w.ground().map(rgb).or_else(|| {
+                let system = system_ground();
+                log::note(format!(
+                    "hosted: no ground known yet: the system's window colour {system:?} until the page says it"
+                ));
+                system
+            });
+            web.set_background(ground);
             w.surface.app.show();
             web.navigate();
             *w.surface.web.borrow_mut() = Some(web);
