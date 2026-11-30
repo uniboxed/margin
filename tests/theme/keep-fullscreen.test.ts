@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 
 const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
 const bundle = buildSync({
@@ -24,7 +25,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 </body></html>`;
 
 for (const [name, engine] of ENGINES) {
-  test(`keep full screen in ${name}: an unhandled Escape prevented last; the page's, a dialog's, a popover's and a search field's own`, async () => {
+  test(`keep full screen in ${name}: an unhandled Escape prevented last; the page's, a dialog's, a popover's and a search field's own`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext();

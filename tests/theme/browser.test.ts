@@ -11,6 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import type { Browser } from 'playwright';
 import { harnessScript, themeForPage } from './package.ts';
 import type { Harness } from './harness.ts';
@@ -37,7 +38,7 @@ async function open(browser: Browser, viewport = { width: 1440, height: 900 }) {
 }
 
 for (const [name, engine] of ENGINES) {
-  test(`theme runtime in ${name}`, async (t) => {
+  test(`theme runtime in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const { page, seen, context } = await open(browser);

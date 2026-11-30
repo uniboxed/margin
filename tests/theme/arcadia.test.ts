@@ -11,6 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
 import { pageLoaderChecks, rgba, near, decodePng } from './page-card.ts';
 import { lookOf, appearanceOf } from '../../app/shared/ui/background-look.ts';
@@ -29,7 +30,7 @@ const script = harnessScript();
 const pkg = themeForPage(ARCADIA);
 
 for (const [name, engine] of ENGINES) {
-  test(`Arcadia's package in ${name}`, async (t) => {
+  test(`Arcadia's package in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -529,7 +530,7 @@ for (const [name, engine] of ENGINES) {
 // pill's tools, "↓ Clear" while the pointer is anywhere in the sidebar); the inert controls doing nothing; and the
 // space's ••• opening the space's own menu under it.
 for (const [engineName, engine] of ENGINES) {
-  test(`Arcadia as Arc's sidebar in ${engineName}`, async (t) => {
+  test(`Arcadia as Arc's sidebar in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -1921,7 +1922,7 @@ for (const [engineName, engine] of ENGINES) {
 const nearPx = (a: number, b: number, e = 1) => Math.abs(a - b) <= e;
 const isClear = (c: string) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
 for (const [name, engine] of ENGINES) {
-  test(`arcadia: a split row as Arc's, not in front and in front, light and dark, in ${name}`, async () => {
+  test(`arcadia: a split row as Arc's, not in front and in front, light and dark, in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });

@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
 import { SPACE_COLORS } from '../../app/shared/ui/behaviors/menu-items.ts';
 import type { Harness } from './harness.ts';
@@ -72,7 +73,7 @@ function testTheme({ part = PART(), slot = true } = {}) {
 }
 
 for (const [engineName, engine] of ENGINES) {
-  test(`a theme's own Edit Theme Color in ${engineName}`, async (t) => {
+  test(`a theme's own Edit Theme Color in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: W, height: H } });

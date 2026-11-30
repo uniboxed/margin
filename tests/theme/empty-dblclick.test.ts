@@ -12,6 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 
@@ -23,7 +24,7 @@ const script = harnessScript();
 const BY = 'a double-click on the sidebar';
 
 for (const [name, engine] of ENGINES) for (const [id, dir] of themesInScope(THEMES)) {
-  test(`${id}: a double-click on the sidebar's empty part opens the palette, nowhere else, in ${name}`, async (t) => {
+  test(`${id}: a double-click on the sidebar's empty part opens the palette, nowhere else, in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });

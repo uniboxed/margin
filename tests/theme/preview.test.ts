@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import type { createPreviewBar } from '../../app/shared/ui/theme-preview.ts';
 
 // What the page below puts on its window: the preview bar it made, and what its buttons said.
@@ -36,7 +37,7 @@ const HOSTILE = `
 `;
 
 for (const [name, engine] of ENGINES) {
-  test(`the preview bar in ${name}`, async (t) => {
+  test(`the preview bar in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });

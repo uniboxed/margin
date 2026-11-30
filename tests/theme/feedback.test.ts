@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 
@@ -24,7 +25,7 @@ const script = harnessScript();
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir, sel] of themesInScope(THEMES)) {
-    test(`${id}: loading, gestures and notices in ${name}`, async (t) => {
+    test(`${id}: loading, gestures and notices in ${name}`, { skip: absent(engine) }, async (t) => {
       const browser = await engine.launch({ headless: true });
       try {
         const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });

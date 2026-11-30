@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, PIXEL } from './package.ts';
 import { pageLoaderChecks, rgba } from './page-card.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -65,7 +66,7 @@ function decodePng(buf: Buffer) {
 }
 
 for (const [name, engine] of ENGINES) {
-  test(`Pixel's package in ${name}`, async (t) => {
+  test(`Pixel's package in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

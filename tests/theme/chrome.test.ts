@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 
@@ -26,7 +27,7 @@ const contrast = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)]
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
-    test(`${id}: Margin's covers over Safari's chrome in ${name}`, async () => {
+    test(`${id}: Margin's covers over Safari's chrome in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
         const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });

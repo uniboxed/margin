@@ -11,6 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
 import { SPACE_COLORS } from '../../app/shared/ui/behaviors/menu-items.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -27,7 +28,7 @@ const THEMES = themesInScope([
 ] as const);
 
 for (const [engineName, engine] of ENGINES) {
-  test(`Edit Theme Color in ${engineName}`, async (t) => {
+  test(`Edit Theme Color in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: W, height: H } });

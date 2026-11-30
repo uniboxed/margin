@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
 
@@ -17,7 +18,7 @@ const script = harnessScript();
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
-    test(`${id}: an app's icon in a row matches a site's, in ${name}`, async () => {
+    test(`${id}: an app's icon in a row matches a site's, in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
         const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
