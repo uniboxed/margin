@@ -148,6 +148,20 @@ fn rule(req: &Object) -> Value {
             let theme = json::string(req.get("theme")).unwrap_or("");
             json!({ "uiThemes": window_source::update_theme_settings(&o("uiThemes"), theme, &o("patch")) })
         }
+        "keysCopy" => {
+            let copies: Vec<(String, bool, bool)> = json::array(req.get("copies"))
+                .into_iter()
+                .flatten()
+                .filter_map(|v| {
+                    Some((
+                        json::string(v.get("key"))?.to_string(),
+                        v.get("up").and_then(Value::as_bool) == Some(true),
+                        v.get("hasKeys").and_then(Value::as_bool) == Some(true),
+                    ))
+                })
+                .collect();
+            json!({ "key": window_source::keys_copy(&copies) })
+        }
         "cleanSettings" => {
             json!({ "settings": window_source::clean_settings(&json::object(req.get("raw")).cloned().unwrap_or_default()) })
         }

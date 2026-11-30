@@ -1134,6 +1134,10 @@ final class HostedSession {
     func runKey(_ name: String, isRepeat: Bool) -> JSONObject {
         drive(core.input(["type": "runKey", "name": name, "repeat": isRepeat]))["reply"] as? JSONObject ?? [:]
     }
+    // The Margin window Margin's keys go to (the one hosting, else the one in front): the core's.
+    func keysWindow() -> Int? {
+        int((drive(core.input(["type": "notice", "kind": "keys"]))["reply"] as? JSONObject)?["window"])
+    }
     func appKey(_ key: Int, at: JSONObject) -> JSONObject {
         drive(core.input(["type": "appKey", "key": key, "at": at]))["reply"] as? JSONObject ?? [:]
     }

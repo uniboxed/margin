@@ -312,13 +312,16 @@ extension Shell {
         let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.window.isOnActiveSpace }
         let active = ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if active {
-            let said = links.keys.sorted().lazy.compactMap { self.links[$0] }.first { $0.connection.isUp && $0.keys != nil }?.keys
+            // (Whose key settings: the core's, session/window_source.rs `keys_copy`.)
+            let copies: [JSONObject] = links.map { ["key": $0.key, "up": $0.value.connection.isUp, "hasKeys": $0.value.keys != nil] }
+            let said = (SessionRules.call(["rule": "keysCopy", "copies": copies])["key"] as? String).flatMap { links[$0]?.keys }
             // (A hosted app in front: the sidebar key stays with it, and ⌘L, ⌘D, ⌘1–9… unless it's a browser (Safari's
             // window, Chrome's or Edge's); a numbered key with no space or row behind it in the window the keys go to
             // (runHosted's) isn't held, so the app in front gets the press.)
             let front = host?.hosts.values.first { $0.pid == apps.frontPid }
             let browser = front.map { ShortcutSet.hostIsBrowser(target: $0.target, safariWindow: $0.safariWindow, bundles: Set(options.bundleIds.values)) } ?? false
-            let target = hosted?.hostingWindow.flatMap { id in windows.first { $0.id == id } } ?? marginWindows?.front
+            // (The window Margin's keys go to: the core's, app_keys.rs `key_window`.)
+            let target = hosted?.keysWindow().flatMap { id in windows.first { $0.id == id } }
             let counts = target?.rowCounts
             shortcuts.rebind(ShortcutSet.held(ShortcutSet.bindings(from: said ?? [:]), marginInFront: apps.frontPid == own, browser: browser,
                                               spaces: counts?.spaces, items: counts?.items))
