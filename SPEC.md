@@ -163,5 +163,6 @@ You can't test these in the cloud. Write the code so each one degrades gracefull
 - Never add `Co-Authored-By: Claude`, "Generated with Claude Code," or any other attribution to commits or PRs. Attribution is disabled in `.claude/settings.json`.
 - Branch names never contain `claude/` or any other tool/assistant signature. Use `type/short-description` (e.g. `feat/safari-sidebar-prototype`, `fix/palette-focus`).
 - After each milestone, run the unit tests and the Playwright tests, fix failures, then commit and push.
+- Before `main`, the check a branch needs is `scripts/merge-gate.mts`'s: a Windows-only or documentation change merges through its pull request once its CI is green; anything that can reach the Mac passes `npm run gate` on a Mac first (CLAUDE.md).
 - Never claim something works in Safari: you can't run Safari. Clearly separate "verified in Chromium tests" from "needs manual check in Safari."
 - When done, give me one short summary: what works, what needs my manual verification, and the top three limitations.
