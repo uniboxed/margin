@@ -35,6 +35,7 @@ mod hosting;
 mod items;
 pub mod layout;
 mod layouts;
+pub mod links;
 mod loading;
 mod navigate;
 mod page_area;
@@ -719,6 +720,10 @@ pub(crate) struct Core {
     restart_ask: Cell<Option<(i64, restart::Asked)>>,
     /// The palette's search: the engine macOS names, the suggestions asked and kept (suggest.rs).
     suggest: RefCell<suggest::Suggest>,
+    /// The link from another app a rule moved to another space, the `link-routed` notice is about (links.rs).
+    link_routed: RefCell<Option<links::Routed>>,
+    /// Whether Margin asked this start to be the default browser (links.rs).
+    browser_asked: Cell<bool>,
 }
 
 /// The session: one per app. Every entry takes `&self` (re-entrant).
@@ -754,6 +759,8 @@ impl Session {
             quit_at: Cell::new(None),
             restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),
+            link_routed: RefCell::new(None),
+            browser_asked: Cell::new(false),
         }))
     }
 

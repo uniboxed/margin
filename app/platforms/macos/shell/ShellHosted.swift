@@ -60,6 +60,34 @@ struct SettingsKeeper {
     }
 }
 
+// Margin as macOS's default browser (docs/LINK-ROUTING.md): read as macOS says it (the app that opens an https address),
+// set through NSWorkspace (macOS asks the person to confirm), Safari made the default again when it's turned off. Margin's
+// settings carry it as `defaultBrowser`, read from macOS each time, never kept.
+struct LinkBrowser {
+    var read: () -> Bool?
+    var set: (_ on: Bool, _ done: @escaping @MainActor () -> Void) -> Void
+
+    static let safari = "com.apple.Safari"
+    static let system = LinkBrowser(
+        read: {
+            guard let probe = URL(string: "https://example.com/"), let app = NSWorkspace.shared.urlForApplication(toOpen: probe) else { return nil }
+            return Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier
+        },
+        set: { on, done in
+            let finish: @Sendable () -> Void = { DispatchQueue.main.async { MainActor.assumeIsolated { done() } } }
+            guard let app = on ? Bundle.main.bundleURL : NSWorkspace.shared.urlForApplication(withBundleIdentifier: safari) else { return finish() }
+            let name = on ? "Margin" : "Safari"
+            // (macOS's own question, once: the http scheme's change makes it the web browser, https with it; https asked
+            // only when it didn't follow.)
+            NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: "http") { error in
+                if let error { Diagnostics.note("default browser: \(name) not made the default (\(error.localizedDescription))") }
+                let https = URL(string: "https://example.com/").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+                guard error == nil, https?.standardizedFileURL != app.standardizedFileURL else { return finish() }
+                NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: "https") { _ in finish() }
+            }
+        })
+}
+
 final class DataSetWindowSource {
     let data: DataSync
     // The profile whose settings are drawn (asked again at every draw: a copy linking can change it).
@@ -73,6 +101,27 @@ final class DataSetWindowSource {
 
     private let keeper: ThemeSettingsKeeper?
     private let settingsKeeper: SettingsKeeper?
+    // Margin as macOS's default browser (nil: not said, a test's): read again when Margin comes in front (it may have
+    // been changed in System Settings) and once a change asked here is over.
+    var defaultBrowser: LinkBrowser? {
+        didSet {
+            readDefaultBrowser()
+            if defaultBrowser != nil, active == nil {
+                active = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.readDefaultBrowser() }
+                }
+            }
+        }
+    }
+    private var isDefaultBrowser: Bool?
+    private var active: NSObjectProtocol?
+    private func readDefaultBrowser() {
+        let now = defaultBrowser?.read()
+        guard now != isDefaultBrowser else { return }
+        isDefaultBrowser = now
+        edits += 1
+        onChange?()
+    }
 
     init(data: DataSync, pick: @escaping () -> DataProfile?, keeper: ThemeSettingsKeeper? = nil, settingsKeeper: SettingsKeeper? = nil) {
         self.data = data
@@ -117,7 +166,10 @@ final class DataSetWindowSource {
     private func drawnSettings(_ p: DataProfile?) -> JSONObject {
         var s: JSONObject = p.map { data.values("settings", of: $0) } ?? [:]
         s["themes"] = p.map { data.values("themeSettings", of: $0) } ?? [:]
-        return overlaid(s)
+        var out = overlaid(s)
+        // (As macOS says it now, whatever a set says.)
+        out["defaultBrowser"] = isDefaultBrowser
+        return out
     }
     // The settings changed in the UI over the set's (each theme's over its own).
     private func overlaid(_ base: JSONObject) -> JSONObject {
@@ -132,7 +184,13 @@ final class DataSetWindowSource {
 
     // A settings request of the UI's (the core's `settings` route: core/session/ui.rs), kept and drawn again.
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
-        if type == "updateSettings", let patch = payload["patch"] as? JSONObject, !patch.isEmpty {
+        if type == "updateSettings", var patch = payload["patch"] as? JSONObject, !patch.isEmpty {
+            // (Margin as the default browser: macOS's own setting, changed through macOS, never kept here.)
+            if let on = patch.removeValue(forKey: "defaultBrowser") as? Bool, let defaultBrowser {
+                Diagnostics.note("default browser: \(on ? "Margin" : "Safari") asked to be macOS's default browser")
+                defaultBrowser.set(on) { [weak self] in self?.readDefaultBrowser() }
+            }
+            guard !patch.isEmpty else { return nil }
             settings.merge(patch.filter { $0.key != "themes" }) { _, new in new }
             edits += 1
             settingsKeeper?.write(settings)

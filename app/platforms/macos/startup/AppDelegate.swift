@@ -263,6 +263,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return Date().timeIntervalSince(at) < 15
     }
 
+    // Links another app opened, with Margin macOS's default browser (docs/LINK-ROUTING.md): Margin's window in front, each
+    // http(s) address opened by the session (margin-core session/links.rs: a link rule's space, else the one in front).
+    // Anything else handed to Margin (an HTML file from the Finder) is Safari's, as before. Addresses never logged.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let web = urls.filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }
+        let others = urls.filter { !["http", "https"].contains($0.scheme?.lowercased() ?? "") }
+        if !others.isEmpty, let safari = NSWorkspace.shared.urlForApplication(withBundleIdentifier: LinkBrowser.safari) {
+            NSWorkspace.shared.open(others, withApplicationAt: safari, configuration: NSWorkspace.OpenConfiguration())
+            Diagnostics.note("\(others.count) file(s) handed to Margin: opened in Safari")
+        }
+        guard !web.isEmpty else { return }
+        Diagnostics.note("\(web.count) link(s) from another app: opened in Margin")
+        if setup?.window?.isVisible != true { showMarginWindow() }
+        shell.openLinks(web.map(\.absoluteString))
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }

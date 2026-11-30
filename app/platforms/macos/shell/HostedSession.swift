@@ -1735,6 +1735,13 @@ final class HostedSession {
         drive(core.input(["type": "call", "flow": "openApp", "args": args]))
     }
 
+    // A link another app opened, in a Margin window (nil: the front one): the core's (links.rs: its rule's space, else
+    // the window's; only http(s)).
+    func openLink(_ url: String, windowId: Int?) {
+        let args: JSONObject = ["url": url, "window": windowId ?? NSNull()]
+        drive(core.input(["type": "call", "flow": "openLink", "args": args]))
+    }
+
     // The official upload, played in Safari: nothing bundled (the core's OWN_APP_SURPRISE; the tests read it here).
     static let ownAppSurprise = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 

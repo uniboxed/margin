@@ -233,6 +233,25 @@ func marginWindowTests() {
     _ = sync.profiles()
     _ = sync.values("settings", of: DataProfile(browser: "safari", profile: "P"))
     check("hosted source: …kept while nothing changed (a read of the data's isn't a change)", sync.changes == changesBefore && source.drawnText() == text)
+    // Margin as macOS's default browser (docs/LINK-ROUTING.md): as macOS says it, in every draw; the switch asks macOS
+    // and is never kept; the question's answer is (`defaultBrowserAsked`).
+    var macDefault: Bool? = false
+    var asked: [Bool] = []
+    var finish: (@MainActor () -> Void)?
+    source.defaultBrowser = LinkBrowser(read: { macDefault }, set: { on, done in asked.append(on); finish = done })
+    check("default browser: as macOS says it, drawn", source.drawnSettings["defaultBrowser"] as? Bool == false)
+    let drawnBefore = changed
+    source.perform("updateSettings", ["patch": ["defaultBrowser": true, "defaultBrowserAsked": true], "windowId": 3])
+    check("default browser: the switch asks macOS, the answer kept, the switch's value never kept",
+          asked == [true] && source.drawnSettings["defaultBrowserAsked"] as? Bool == true && source.settings["defaultBrowser"] == nil, "\(asked) \(source.settings)")
+    macDefault = true
+    finish?()
+    check("default browser: macOS's change done: read again and drawn", source.drawnSettings["defaultBrowser"] as? Bool == true && changed > drawnBefore + 1)
+    let n = changed
+    source.perform("updateSettings", ["patch": ["defaultBrowser": false], "windowId": 3])
+    check("default browser: turned off: Safari asked for, nothing else drawn again until macOS says so", asked == [true, false] && changed == n)
+    source.defaultBrowser = nil
+    check("default browser: not said (a test's source): none drawn", source.drawnSettings["defaultBrowser"] == nil)
     source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true], "windowId": 3])
     check("hosted source: …a setting changed here: made again", source.drawnText().contains(#""sidebarPinnedOpen":true"#), source.drawnText())
     let made = source.textsMade

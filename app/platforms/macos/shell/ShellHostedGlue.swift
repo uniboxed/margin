@@ -202,6 +202,8 @@ extension Shell {
         let profiles = DataSetWindowSource(data: data, pick: { [weak self] in self?.hostedProfile() }, keeper: options.harness ? nil : .appDefaults,
                                            settingsKeeper: options.harness ? nil : .appDefaults)
         hostedSettings = profiles
+        // (Margin as macOS's default browser: Settings › Browsing's switch, the core's one question: LINK-ROUTING.md.)
+        if !options.harness { profiles.defaultBrowser = .system }
         // The engine looked up at each call: Margin's window (and so this session) is made when Margin is opened by hand,
         // before the private calls are checked and the engine started (seen 2026-11-15: the session kept the stand-in).
         let engine = LateHostEngine { [weak self] in self?.host }
@@ -224,6 +226,7 @@ extension Shell {
         session.activateMargin = { NSApp.activate() }
         if let host { wire(host, to: session); prepareBrowserOnce() }
         openApp = { [weak session] id in session?.openApp(id, windowId: nil) }
+        openLink = { [weak session] url in session?.openLink(url, windowId: nil) }
         // The first run, nothing imported: a space to start in, named by the person in the UI's editor.
         if library.spaces().isEmpty {
             let out = library.perform("createSpace", ["name": "Personal", "emoji": "🏠", "color": "#6c5ce7"])

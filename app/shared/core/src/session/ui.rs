@@ -217,6 +217,11 @@ impl Core {
                 self.startup_retry();
                 return none();
             }
+            // (The link-routed notice's Open Here Instead: links.rs.)
+            "linkHere" => {
+                self.link_here();
+                return ok();
+            }
             // (The safari-restart notice's answer, its button's or its going unanswered: restart.rs.)
             "safariRestart" => {
                 self.safari_restart_answer(json::string(payload.get("action")).unwrap_or(""));
