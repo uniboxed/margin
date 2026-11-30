@@ -12593,3 +12593,27 @@ This ends the blank first launch (6a-1: the page draws only a state with a space
   field. Arcadia's sidebar, which holds the editor, stayed hidden in the windowed window: its reveal by the pointer at
   the window's edge (the page's `pointerWant`) is carried out with the engine's pointer handling, step 6b; the editor
   wasn't seen on screen.
+
+## The apps on Windows: their ids, the palette's list, starting one (`feat/hosted-apps`, step 6b-1, 2026-11-30)
+
+- **An app's id is its AppsFolder parsing name** (the shell's list of every app the Start menu has; `hosted/apps.rs`),
+  which is what Windows starts it by (`shell:AppsFolder\<id>`). A packaged app's is its AppUserModelID
+  (`PackageFamilyName!AppId`: `Microsoft.WindowsNotepad_8wekyb3d8bbwe!App`); a desktop app with an explicit
+  AppUserModelID has that (`Microsoft.Office.MSACCESS.EXE.15`); **a desktop app with none has the id Windows makes from
+  its path**: a known folder's GUID and the rest (`{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\charmap.exe`, System32), or
+  the full path. That id is the target's `bundle`; margin-core reads it as opaque (no core change). The route key stays
+  the executable's path, read from its window's process (docs/HOSTED-WINDOWS-CHROMIUM.md §3.1).
+- **Hostable** (Windows' judgement, `apps::hostable`): a packaged app, or one that is (or whose shortcut starts) an
+  `.exe`; web links, documents, help files and management consoles (`.msc`) aren't.
+- **The palette's list is margin-core's** (`apps::catalog`): hostable or Margin itself, one per id (the first found),
+  sorted by Explorer's name order (`StrCmpLogicalW`, the platform's `by_name`), the page's JSON. Read off the UI thread
+  at launch (the shell reads every shortcut and package: 824 ms for 146 apps on the PC), given in the hello and pushed
+  (`apps`) when it comes. No icons yet (`icon: null`): the shell's icons as data URLs are a later branch.
+- **Margin's own id** is `Unibox.Margin` (the Mac's `com.unibox.margin`), set on `--hosted`'s process
+  (`SetCurrentProcessExplicitAppUserModelID`): its taskbar button carries it, and it's listed when the shell has it (a
+  Start menu shortcut with that id, once Margin is installed so).
+- **Starting one** (`apps_win32::launch`): a packaged app through the activation manager (its process' id), any other
+  through the shell (`ShellExecuteEx` on `shell:AppsFolder\<id>`, its process when the shell gives one). Its window is
+  then found by evidence, as `--host-check` finds a program's (`--host-check app:<id>`). Seen on the PC: Character Map
+  (`{…}\charmap.exe`) and Notepad (packaged) started by their ids, their windows hosted, their captions covered, both
+  closed with the check.

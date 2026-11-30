@@ -203,6 +203,13 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
+    /// A message for its page, once it has asked for its hello (before, its hello says it).
+    pub fn tell(&self, json: &str) {
+        if self.asked.get() {
+            self.surface.push(json);
+        }
+    }
+
     /// Margin's own page in its page area (None: the launcher): told once each change.
     pub fn set_margin_page(&self, page: Option<&str>) {
         if self.margin_page.borrow().as_deref() == page {

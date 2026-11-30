@@ -40,6 +40,8 @@ const TICK: u32 = message_id(40);
 const WRITTEN: u32 = message_id(41);
 /// What the windows draw changed (the session's `changed`, the library's observers): drawn once the call is over.
 const DRAW: u32 = message_id(42);
+/// The apps' list read (from its worker thread).
+const APPS: u32 = message_id(43);
 /// The session's next deadline, and a window's loader grace.
 const DEADLINE_TIMER: usize = 1;
 const GRACE_TIMER: usize = 2;
@@ -163,6 +165,8 @@ struct Runner {
     source: RefCell<Source>,
     msg: Rc<MessageWindow>,
     tick_queued: Cell<bool>,
+    /// The palette's apps as the page reads them (margin-core's `apps::catalog`), `[]` until read.
+    apps: RefCell<String>,
 }
 
 impl Runner {
@@ -256,7 +260,8 @@ impl Runner {
         let (tail, theme) = self.drawn(w.id);
         let state = self.session().state_text(&self.library, &tail);
         let themes = self.source.borrow().themes_list();
-        w.hello(&Facts { state: &state, themes: &themes, apps: "[]", theme: theme.as_deref(), browser: "" })
+        let apps = self.apps.borrow();
+        w.hello(&Facts { state: &state, themes: &themes, apps: &apps, theme: theme.as_deref(), browser: "" })
     }
 
     /// A request the UI makes (its `send`, or an ask of its source), routed by the core (session/ui.rs) and carried
@@ -375,6 +380,7 @@ pub fn run() -> i32 {
     let _ = paths.create_all();
     log::init(&paths.logs, "hosted");
     log::note("hosted: Margin's window driven by the core's session (--hosted, step 6a)");
+    super::apps_win32::own_process();
     // SAFETY: once, on this (the UI) thread, before any COM object.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
     let msg = match MessageWindow::new() {
@@ -421,6 +427,7 @@ pub fn run() -> i32 {
         )),
         msg: msg.clone(),
         tick_queued: Cell::new(false),
+        apps: RefCell::new("[]".into()),
     });
     // (Nothing to prepare or show at launch until the engine and the links: the launcher.)
     let options = json!({ "resumesLast": false, "preparesBrowser": false });
@@ -452,6 +459,38 @@ pub fn run() -> i32 {
         let Some(r) = weak.upgrade() else { return };
         for n in r.library.written() {
             say(n.warn, &format!("hosted: the library: {}", n.text));
+        }
+    });
+    // The palette's apps, read off the UI thread (the shell reads every shortcut and package), listed by the core's
+    // rule, told to the windows when they come.
+    let (apps_tx, apps_rx) = crate::queue::ui_channel(msg.waker(APPS));
+    std::thread::spawn(move || {
+        let t0 = std::time::Instant::now();
+        let made = super::apps_win32::read().map(|items| {
+            let found = super::apps::found(&items);
+            let json = margin_core::apps::catalog(&found, super::apps::OWN, &super::apps_win32::by_name, &|_| None);
+            (items.len(), found.iter().filter(|f| f.hostable).count(), json)
+        });
+        apps_tx.send((made, t0.elapsed()));
+    });
+    let weak = Rc::downgrade(&runner);
+    msg.on(APPS, move |_, _| {
+        let Some(r) = weak.upgrade() else { return };
+        for (made, took) in apps_rx.drain() {
+            match made {
+                Ok((all, hostable, json)) => {
+                    log::note(format!(
+                        "hosted: the apps: {all} in the shell's list, {hostable} hostable, read in {} ms",
+                        took.as_millis()
+                    ));
+                    let message = margin_core::page::push::envelope("apps", "apps", &json);
+                    *r.apps.borrow_mut() = json;
+                    for w in r.desk.windows.borrow().clone() {
+                        w.tell(&message);
+                    }
+                }
+                Err(e) => log::warn(format!("hosted: the apps weren't read: {e}")),
+            }
         }
     });
     let weak = Rc::downgrade(&runner);
