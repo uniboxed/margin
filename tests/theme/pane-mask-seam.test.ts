@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { maskClip, paneEdges } from '../../app/shared/ui/behaviors/split.ts';
 
 const source = readFileSync(new URL('../../app/shared/ui/render.ts', import.meta.url), 'utf8');
@@ -27,7 +28,7 @@ test('the pane mask\'s rule is found in render.ts (its clip each pane\'s --m-pan
 });
 
 for (const [name, engine] of [['webkit', webkit], ['chromium', chromium]] as const) {
-  test(`a split's inner-corner masks draw no line down a pane, in ${name}`, async () => {
+  test(`a split's inner-corner masks draw no line down a pane, in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1512, height: 1300 }, deviceScaleFactor: 2 });

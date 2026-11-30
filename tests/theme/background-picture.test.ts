@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
 import { decodePng } from './page-card.ts';
 import { contrast, hexToRgb } from '../../app/shared/ui/color.ts';
@@ -20,7 +21,7 @@ const ID = 'c'.repeat(64);
 const PICTURED = { colors: [], image: { id: ID, fit: 'cover', focus: [0.5, 0.5] }, intensity: 0.5, texture: 'grain', amount: 0, appearance: 'light' };
 
 for (const [engineName, engine] of ENGINES) {
-  test(`a space's picture in ${engineName}`, async (t) => {
+  test(`a space's picture in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: W, height: H } });

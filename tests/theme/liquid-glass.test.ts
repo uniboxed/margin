@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, GLASS } from './package.ts';
 import { pageLoaderChecks } from './page-card.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -68,7 +69,7 @@ function rgba(css: string | null) {
 const near = (a: number[], b: number[], within = 3) => a.length >= 3 && b.length >= 3 && [0, 1, 2].every((i) => Math.abs(a[i] - b[i]) <= within);
 
 for (const [name, engine] of ENGINES) {
-  test(`Liquid Glass's plain look in ${name}`, async (t) => {
+  test(`Liquid Glass's plain look in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

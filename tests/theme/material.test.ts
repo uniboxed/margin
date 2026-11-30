@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, MATERIAL } from './package.ts';
 import { pageLoaderChecks } from './page-card.ts';
 import { settingsPageChecks } from './settings-page.ts';
@@ -18,7 +19,7 @@ const script = harnessScript();
 const pkg = themeForPage(MATERIAL);
 
 for (const [name, engine] of ENGINES) {
-  test(`Material in ${name}`, async (t) => {
+  test(`Material in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

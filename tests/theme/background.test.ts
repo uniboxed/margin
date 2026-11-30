@@ -13,6 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
 import { decodePng } from './page-card.ts';
 import { lookOf } from '../../app/shared/ui/background-look.ts';
@@ -45,7 +46,7 @@ const hex = (rgb: string) => `#${(rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) =
 const close = (a: number[], b: number[], d = 2) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= d);
 
 for (const [engineName, engine] of ENGINES) {
-  test(`a space's background in ${engineName}`, async (t) => {
+  test(`a space's background in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id, dir, fonts, onGround, peekCard, floatGround] of THEMES) {

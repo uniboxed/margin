@@ -16,6 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import type { Browser, Page } from 'playwright';
 import { harnessScript, themesInScope } from './package.ts';
 import { HTML_PAYLOADS, CSS_PAYLOADS, TEMPLATE_PAYLOADS_2, CSS_PAYLOADS_2, CSS_KEPT_2 } from './payloads.ts';
@@ -56,7 +57,7 @@ test('the overlay\'s policy is PLAN.md §4\'s', () => {
 });
 
 for (const [name, engine] of ENGINES) {
-  test(`security suite in ${name}`, async (t) => {
+  test(`security suite in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const { label, pkg } of packages) {

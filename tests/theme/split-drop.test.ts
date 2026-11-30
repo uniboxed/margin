@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 
@@ -28,7 +29,7 @@ async function eventually<R>(check: () => Promise<R>, ms = 2000): Promise<R> {
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
-    test(`${id}: a tab dropped on the page: beside it, beside a pane on any side, in a pane's place, in ${name}`, async () => {
+    test(`${id}: a tab dropped on the page: beside it, beside a pane on any side, in a pane's place, in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
         const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });

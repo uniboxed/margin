@@ -16,6 +16,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, NEO, PIXEL, GLASS, MATERIAL, themesInScope } from './package.ts';
 import { decodePng, cardPoints, px, W, H, APPS, ICONS } from './page-card.ts';
 import type { Harness } from './harness.ts';
@@ -35,7 +36,7 @@ const withoutLoader = (dir: string) => {
 };
 
 for (const [engineName, engine] of ENGINES) {
-  test(`the page card's state in Margin's own window, in ${engineName}`, async (t) => {
+  test(`the page card's state in Margin's own window, in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id, dir] of THEMES) {
@@ -266,7 +267,7 @@ for (const [engineName, engine] of ENGINES) {
 // can't be pressed), each theme's own loader marks in it with no app's icon and no words; held up, what's wrong is said
 // with Try again and Continue without Safari, each the host's to run; gone once the start is over.
 for (const [engineName, engine] of ENGINES) {
-  test(`Margin's start screen, in ${engineName}`, async (t) => {
+  test(`Margin's start screen, in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id, dir] of THEMES) {
@@ -329,7 +330,7 @@ for (const [engineName, engine] of ENGINES) {
 // ui/host-app.ts pageSlow): Margin's own `<m-page-slow>` over the page's place says "Safari is slow…", above whatever
 // loader the theme draws, the same in every theme; gone once it's no longer slow, and never at Margin's start.
 for (const [engineName, engine] of ENGINES) {
-  test(`"Safari is slow…" over the loader, in ${engineName}`, async (t) => {
+  test(`"Safari is slow…" over the loader, in ${engineName}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [id, dir] of THEMES) {

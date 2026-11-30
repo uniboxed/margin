@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, NEO, PIXEL, GLASS } from './package.ts';
 import type { Harness } from './harness.ts';
 
@@ -25,7 +26,7 @@ const SCROLL = /^(sidebarScroll|setSidebarScroll)$/;
 
 for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInScope(THEMES)) {
   const gap = th.docked - th.def; // the page's left inset less the sidebar's width
-  test(`behaviors in ${themeId}, ${name}`, async (t) => {
+  test(`behaviors in ${themeId}, ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
@@ -466,7 +467,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
 // (beside its name), before any folder was toggled, starts no rename and throws nothing (behaviors/rename.ts undoToggle once
 // read the last toggle's time though there was none).
 for (const [name, engine] of ENGINES) {
-  test(`rename: a folder toggle with no argument, double-clicked, throws nothing, ${name}`, async () => {
+  test(`rename: a folder toggle with no argument, double-clicked, throws nothing, ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

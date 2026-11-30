@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 
@@ -20,7 +21,7 @@ const W = 1280, H = 800;
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
-    test(`${id === 'default' ? 'Margin\'s default card (a theme with no preview part)' : id}: the preview card and Quick Tab in ${name}`, async () => {
+    test(`${id === 'default' ? 'Margin\'s default card (a theme with no preview part)' : id}: the preview card and Quick Tab in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
         const context = await browser.newContext({ viewport: { width: W, height: H } });

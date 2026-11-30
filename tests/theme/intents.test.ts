@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import type { Page } from 'playwright';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
@@ -50,7 +51,7 @@ const steady = (seen: boolean[]) => { const at = seen.indexOf(true); return at >
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
-    test(`${id}: clicks drawn at once, rows sliding, in ${name}`, async (t) => {
+    test(`${id}: clicks drawn at once, rows sliding, in ${name}`, { skip: absent(engine) }, async (t) => {
       const { browser, page, ev, errors } = await open(engine, dir, id);
       try {
         await ev((ms) => T.rtSlowHost(ms), SLOW);
@@ -183,7 +184,7 @@ for (const [name, engine] of ENGINES) {
 function still(list: (string | null)[]) { return list.map((v) => (v === 'matrix(1, 0, 0, 1, 0, 0)' ? 'none' : v)); }
 
 for (const [name, engine] of ENGINES) {
-  test(`a close over 50 rows stays within a frame, in ${name}`, async () => {
+  test(`a close over 50 rows stays within a frame, in ${name}`, { skip: absent(engine) }, async () => {
     const { browser, page, ev, errors } = await open(engine, ARCADIA, 'arcadia');
     try {
       await ev(() => T.rtSlowHost(400));

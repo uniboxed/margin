@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { absent } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 
@@ -20,7 +21,7 @@ const PAGE_PARTS = ['m-page', 'm-pane', 'm-divider', 'm-band-title', 'm-pane-loa
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
-    test(`${id === 'default' ? 'Margin\'s default card' : id}: a card over a stacked split paints nothing of the page's place in its page, in ${name}`, async () => {
+    test(`${id === 'default' ? 'Margin\'s default card' : id}: a card over a stacked split paints nothing of the page's place in its page, in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
         const context = await browser.newContext({ viewport: { width: W, height: H } });
