@@ -552,6 +552,24 @@ fn not_a_helper_too_late_elsewhere_or_hosted() {
 }
 
 #[test]
+fn a_hosted_window_a_sheet_raised_to_the_modal_level_stays_main_never_replaced() {
+    // (The real screen, 2026-11-29 19:30: Safari's Print sheet; its hosted window, its toolbar and the sheet at layer 8,
+    // a hidden 456×161 window of its own the only other.)
+    let main = Window { layer: 8, ..s(61764, PAGE, Margin) };
+    let toolbar = Window { layer: 8, ..w(61766, r(260.0, 41.0, 1244.0, 52.0)) };
+    let sheet = Window { layer: 8, ..w(61777, r(497.0, 196.0, 780.0, 623.0)) };
+    let hidden = s(61772, r(659.0, 38.0, 456.0, 161.0), Margin);
+    let got = classify(&[main, toolbar, sheet, hidden], &app(true, &[61764]), &placement());
+    assert_eq!(got[&61764].kind, Main, "{got:?}");
+    assert_ne!(got[&61772].kind, Main, "{got:?}");
+    // (Not hosted, or above the modal level: as before.)
+    let other = Window { layer: 8, ..s(61764, PAGE, Margin) };
+    assert_eq!(classify(&[other], &app(true, &[]), &placement())[&61764].kind, Transient);
+    let menu = Window { layer: 101, ..s(61764, PAGE, Margin) };
+    assert_eq!(classify(&[menu], &app(true, &[61764]), &placement())[&61764].kind, Transient);
+}
+
+#[test]
 fn with_the_hosted_window_gone_a_new_one_is_its_replacement_not_a_helper() {
     let (mut windows, facts) = weather();
     windows[0].place = Nowhere;

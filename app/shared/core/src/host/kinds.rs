@@ -25,7 +25,8 @@
 //! The rules, in order (the first that applies):
 //!
 //! ```text
-//!   1. above layer 0                                                              transient
+//!   1. above layer 0 (never a hosted window a sheet of its raised to the modal panels' level, `MODAL_LAYER`)
+//!                                                                                 transient
 //!   2. Accessibility's role a menu, a help tag or a popover                       transient
 //!  2b. a helper before (it stays one) or new within `HELPER_AFTER` of Margin sizing its app, at a size Margin set
 //!                                                                                 helper
@@ -56,6 +57,9 @@ use serde::{Deserialize, Serialize};
 
 use super::layout::{Placement, near};
 use crate::geometry::Rect;
+
+/// The modal panels' window layer (macOS's `kCGModalPanelWindowLevel`): a sheet raises its window there.
+pub const MODAL_LAYER: i32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -347,7 +351,10 @@ pub fn classify(windows: &[Window], app: &AppFacts, placement: &Placement) -> BT
     sorted.sort_by_key(|w| w.number);
     let mut rest: Vec<&Window> = Vec::new();
     for w in sorted {
-        if w.layer != 0 {
+        // (A hosted window raised by a sheet of its own to the modal panels' level keeps its kind: Safari's Print sheet
+        // lifts its window, toolbar and sheet to layer 8 (the real screen, 2026-11-29 19:30): read as transient, its
+        // app's main became a hidden 456×161 window of its, which the reconciler adopted in its place and then parked.)
+        if w.layer != 0 && !(app.hosted.contains(&w.number) && (1..=MODAL_LAYER).contains(&w.layer)) {
             out.insert(w.number, verdict(WindowKind::Transient, format!("layer {}", w.layer)));
             continue;
         }
