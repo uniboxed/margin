@@ -140,6 +140,21 @@ final class PageCore {
         defer { margin_buffer_free(p, len) }
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
+    // The page's plain pushes as the core builds them (page/push.rs), and the hosted window's frames as its page is told
+    // them.
+    enum PushKind: UInt8 { case pageHosted = 0, pageSlides = 1, pointer = 2, pointerLeft = 3, hoverAt = 4, pressOutside = 5 }
+    static func pushMessage(_ kind: PushKind, on: Bool = false, x: Double = .nan, y: Double = .nan) -> String {
+        var len = 0
+        guard let p = margin_page_push_message(kind.rawValue, on, x, y, &len) else { return "{}" }
+        defer { margin_buffer_free(p, len) }
+        return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
+    }
+    func hostedFramesText(every: Bool, content: CGRect) -> String {
+        var len = 0
+        guard let p = margin_page_hosted_frames_text(page, every ? 1 : 0, content.raw, &len) else { return every ? "[]" : "null" }
+        defer { margin_buffer_free(p, len) }
+        return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
+    }
     // The windows list as its page is told it (`windows_list`: its id, full screen or not, whether it has the keys).
     static func windowsList(window: Int, fullScreen: Bool, focused: Bool) -> String {
         var len = 0

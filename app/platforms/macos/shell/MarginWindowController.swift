@@ -535,7 +535,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             hostDisplay = nil
             Diagnostics.note("Margin's window \(id): hosting nothing: its launcher in the page area again")
         }
-        push(#"{"type":"pageHosted","on":\#(on)}"#)
+        push(PageCore.pushMessage(.pageHosted, on: on))
         saySlides()
         updatePage()
         settlePage()
@@ -551,7 +551,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // or makes room. Said only when it changed since the page was told: the hello says it first.)
     private func saySlides() {
         guard let on = core.slidesChange() else { return }
-        push(#"{"type":"pageSlides","on":\#(on)}"#)
+        push(PageCore.pushMessage(.pageSlides, on: on))
     }
 
     // A host's first open, or its placing again (the app's name; nil: over): the page card opaque with the loader at
@@ -740,14 +740,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // ...said to the page as they change (`hostedFrames`, in its coordinates), and once ([]) when it's one again.
     private var hostedFramesSent: String?
     // (Also in each hello: a page that starts, or starts again, while several are visible knows them at once.)
-    var hostedFramesJSON: String {
-        let c = contentFrame
-        let items = visibleHosts.map { v -> String in
-            let f = core.frame(of: v.window) ?? v.rect
-            return #"{"role":"\#(v.role.rawValue)","focused":\#(v.focused),"z":\#(v.z),"rect":[\#(Int((f.minX - c.minX).rounded())),\#(Int((f.minY - c.minY).rounded())),\#(Int(f.width.rounded())),\#(Int(f.height.rounded()))]}"#
-        }
-        return "[" + items.joined(separator: ",") + "]"
-    }
+    // (The core's: page/push.rs `hosted_frames_json`, each visible host's frame read or rect from the content's top left.)
+    var hostedFramesJSON: String { core.hostedFramesText(every: true, content: contentFrame) }
     private func sayHostedFrames() {
         let json = hostedFramesJSON
         guard asked, json != hostedFramesSent, hostedFramesSent != nil || !visibleHosts.isEmpty else { return }
@@ -1005,11 +999,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // ...and said to the page as they change, in its coordinates (top left in the content; null: none hosted): a theme
     // with a bigger page area waits for the hosted window to take it before it shows (overlay.ts swapTheme).
     private var hostedFrameSent: String?
-    private var hostedFrameJSON: String {
-        guard let f = hostedFrame else { return "null" }
-        let c = contentFrame
-        return "[\(Int((f.minX - c.minX).rounded())),\(Int((f.minY - c.minY).rounded())),\(Int(f.width.rounded())),\(Int(f.height.rounded()))]"
-    }
+    // (The core's: page/push.rs `hosted_frame_json`.)
+    private var hostedFrameJSON: String { core.hostedFramesText(every: false, content: contentFrame) }
     private func sayHostedFrame() {
         let json = hostedFrameJSON
         guard asked, json != hostedFrameSent else { return }
@@ -1130,8 +1121,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         hover(at, inside: out.inside, buttonsDown: buttonsDown)
         barAtEdge(at, buttonsDown: buttonsDown)
         switch out.push {
-        case .at(let x, let y): push(#"{"type":"pointer","x":\#(x),"y":\#(y)}"#)
-        case .left(let x, let y): push(#"{"type":"pointerLeft","x":\#(x),"y":\#(y)}"#)
+        case .at(let x, let y): push(PageCore.pushMessage(.pointer, x: x, y: y))
+        case .left(let x, let y): push(PageCore.pushMessage(.pointerLeft, x: x, y: y))
         case nil: break
         }
     }
@@ -1173,11 +1164,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if let p = hoverPending {
             hoverLit = true
             hoverPushes += 1
-            pushHover(#"{"type":"hoverAt","x":\#(Double(p.x)),"y":\#(Double(p.y))}"#)
+            pushHover(PageCore.pushMessage(.hoverAt, x: Double(p.x), y: Double(p.y)))
         } else if hoverLit {
             hoverLit = false
             hoverPushes += 1
-            pushHover(#"{"type":"hoverAt"}"#)
+            pushHover(PageCore.pushMessage(.hoverAt))
         }
     }
     private(set) var hoverPushes = 0 // where the pointer is, said to the page (the tests read it)
@@ -1221,7 +1212,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // window server has done that.)
         if mechanism == .order, hosted != nil { DispatchQueue.main.async { [weak self] in self?.keepFront() } }
         guard core.pressOutside(at, inContent: contentFrame.contains(at)) else { return }
-        push(#"{"type":"pressOutside"}"#)
+        push(PageCore.pushMessage(.pressOutside))
     }
 
     // (What the core decided, carried out: `ignoring` is the core's.)
