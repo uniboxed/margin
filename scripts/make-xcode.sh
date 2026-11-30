@@ -92,22 +92,24 @@ PLIST="$APP_DIR/Margin/Info.plist"
 PB=/usr/libexec/PlistBuddy
 $PB -c 'Delete :CFBundleURLTypes' "$PLIST" 2>/dev/null || true
 $PB -c 'Delete :CFBundleDocumentTypes' "$PLIST" 2>/dev/null || true
-$PB -c 'Add :CFBundleURLTypes array' \
-    -c 'Add :CFBundleURLTypes:0 dict' \
-    -c 'Add :CFBundleURLTypes:0:CFBundleURLName string Web site URL' \
-    -c 'Add :CFBundleURLTypes:0:CFBundleTypeRole string Viewer' \
-    -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' \
-    -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string http' \
-    -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:1 string https' \
-    -c 'Add :CFBundleDocumentTypes array' \
-    -c 'Add :CFBundleDocumentTypes:0 dict' \
-    -c 'Add :CFBundleDocumentTypes:0:CFBundleTypeName string HTML document' \
-    -c 'Add :CFBundleDocumentTypes:0:CFBundleTypeRole string Viewer' \
-    -c 'Add :CFBundleDocumentTypes:0:LSHandlerRank string Alternate' \
-    -c 'Add :CFBundleDocumentTypes:0:LSItemContentTypes array' \
-    -c 'Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string public.html' \
-    -c 'Add :CFBundleDocumentTypes:0:LSItemContentTypes:1 string public.xhtml' \
-    "$PLIST"
+# (One command a run: PlistBuddy given these fifteen in one run aborts, macOS 27.2.)
+for c in 'Add :CFBundleURLTypes array' \
+    'Add :CFBundleURLTypes:0 dict' \
+    'Add :CFBundleURLTypes:0:CFBundleURLName string Web site URL' \
+    'Add :CFBundleURLTypes:0:CFBundleTypeRole string Viewer' \
+    'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' \
+    'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string http' \
+    'Add :CFBundleURLTypes:0:CFBundleURLSchemes:1 string https' \
+    'Add :CFBundleDocumentTypes array' \
+    'Add :CFBundleDocumentTypes:0 dict' \
+    'Add :CFBundleDocumentTypes:0:CFBundleTypeName string HTML document' \
+    'Add :CFBundleDocumentTypes:0:CFBundleTypeRole string Viewer' \
+    'Add :CFBundleDocumentTypes:0:LSHandlerRank string Alternate' \
+    'Add :CFBundleDocumentTypes:0:LSItemContentTypes array' \
+    'Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string public.html' \
+    'Add :CFBundleDocumentTypes:0:LSItemContentTypes:1 string public.xhtml'; do
+  $PB -c "$c" "$PLIST" || { echo "make-xcode.sh: PlistBuddy refused: $c" >&2; exit 1; }
+done
 [ "$($PB -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:1' "$PLIST")" = https ] \
   || { echo "make-xcode.sh: the web browser's keys didn't go into Margin/Info.plist" >&2; exit 1; }
 
