@@ -365,3 +365,30 @@ yet**. Windows 10 and Arm: not on this PC (untested).
 - **A copy ↔ its profile folder** (the mark opened from the command line: `chrome.exe --profile-directory="Profile 1"
   chrome-extension://njeebbcmlenfopaecfbphgcfihbdmkec/newtab/newtab.html?mark=abcd1234`): does Chrome open an extension
   page from its command line, in that profile? If not, the plan's mapping needs another way (§3.3).
+
+### `--hosted`: Margin's window driven by the core's session (step 6a-1, hosted/)
+
+**Seen on the PC (2026-11-30):** `margin.exe --hosted` shows Margin's window; its page asks for its state (the core's
+hello) and, once the library has a space, draws Arcadia, bundled with the page, in the space's colour with the launcher.
+A request the page sends (`createSpace`, sent through its own bridge over the web view's debugging port) goes through
+the core's route (`ui`) to the library, which makes the space; the page draws it without a reload. Closing the window goes
+through the session (`its items stay open (parked)`) and Margin quits. With margin-core's window source: Settings'
+`updateSettings { theme: 'pixel' }` (sent the same way) draws Pixel at once, kept in `window-settings.json` and drawn again
+at the next launch.
+
+- **The first launch on an empty library draws nothing:** the page draws only a state with a space, and the first space
+  is made by a rule still in the Mac's Swift (ShellHostedGlue's `createSpace` "Personal"), moving into the core. Check
+  again once it's there: a first `--hosted` launch shows the launcher in a space named Personal.
+- **The window's own chrome:** the theme's window controls and drag regions (the page's `chrome` op, page coordinates
+  times the scale) under the pointer: minimize, maximize, close, a drag by the title area, Windows 11's snap layouts on
+  maximize. **Not yet** pressed on the PC.
+- **A resize, a maximize, a move to a monitor at another scale:** the web view follows the window's size; the page lays
+  out again. **Not yet** checked.
+- **A field of Margin's taking the keys** (the palette, a rename): the window takes the keyboard (`take_keyboard`).
+  **Not yet** checked.
+- **Chromium's occlusion check off** (`--disable-features=CalculateNativeWinOcclusion`, `--hosted`'s environment only, in
+  its own user data folder `%LOCALAPPDATA%\Margin\WebView2Hosted`): with it on, the shown window's page was `hidden` and
+  drew nothing. With it off, nothing pauses Margin's page when it's covered or minimized: its idle CPU then, **not yet**
+  measured (step 6f). If the page never learns it's hidden it may keep animating behind other windows: then the window
+  tells it itself, on `WM_SIZE` minimized and when it's cloaked (another virtual desktop), through the core's page-out
+  and `visible` facts, as the Mac's `pageOut` rule does.- **The budgets at rest** (`typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60`, private memory): **not yet**.
