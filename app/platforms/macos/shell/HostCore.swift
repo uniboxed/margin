@@ -1063,6 +1063,21 @@ nonisolated extension HostCore {
         call(["type": "launchNext", "run": run, "now": now, "live": live.map(Int.init), "held": held, "wanted": wanted, "asked": asked.map { $0 as Any } ?? NSNull()])
     }
     func launchEnd(_ run: UInt64) { _ = call(["type": "launchEnd", "run": run]) }
+    // A window-mode show (core host/show.rs): its run begun, then each step from the answers so far.
+    func showBegin(isNew: Bool, retrying: Bool, hasPrevious: Bool) -> UInt64 {
+        (call(["type": "showBegin", "isNew": isNew, "retrying": retrying, "hasPrevious": hasPrevious])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func showNext(_ run: UInt64, _ answers: [String: Any]) -> [String: Any] {
+        var request = answers
+        request["type"] = "showNext"
+        request["run"] = run
+        return call(request)
+    }
+    // A failed first open's one before shown again; a failed full screen shown in window mode instead (host/show.rs).
+    func showRules(superseded: Bool, previousReady: Bool, isApp: Bool, preparing: Bool) -> (showPrevious: Bool, fallsBack: Bool) {
+        let a = call(["type": "showRules", "superseded": superseded, "previousReady": previousReady, "isApp": isApp, "preparing": preparing])
+        return (a["showPrevious"] as? Bool ?? false, a["fallsBack"] as? Bool ?? false)
+    }
     // An open's window found (core host/acquire.rs): its run begun with the engine's waits, then a read's next step.
     func acquireBegin(isApp: Bool, personal: Bool, checksWanted: Bool, waits o: HostEngine.Options, now: Double) -> UInt64 {
         (call(["type": "acquireBegin", "of": ["isApp": isApp, "personal": personal, "checksWanted": checksWanted],

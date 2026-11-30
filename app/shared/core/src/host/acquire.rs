@@ -274,7 +274,20 @@ impl AcquireRun {
             self.phase = Phase::Ladder;
             return self.ladder(f);
         }
-        AcquireStep::Wait { until, every: w.every }
+        // (Read again by the next time gate still ahead at the latest, so a shell that reads only on its events never
+        // misses one: the window server's word alone, the unhide, the reopen.)
+        let mut gates = vec![until];
+        if of.is_app && !of.personal {
+            gates.push(self.looking + w.server_after);
+            if !self.unhidden {
+                gates.push(self.looking + w.unhide);
+            }
+            if self.reopened == 0 {
+                gates.push(self.looking + w.reopen_after);
+            }
+        }
+        let next = gates.into_iter().filter(|g| *g > f.now).fold(until, f64::min);
+        AcquireStep::Wait { until: next, every: w.every }
     }
 
     fn ladder(&mut self, f: &AcquireFacts) -> AcquireStep {
@@ -411,7 +424,7 @@ mod tests {
     #[test]
     fn accessibility_asked_only_once_the_window_server_lists_one_then_the_choice() {
         let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
-        assert_eq!(r.next(&facts(0.1)), AcquireStep::Wait { until: 12.0, every: 0.02 }, "none listed: nothing read");
+        assert_eq!(r.next(&facts(0.1)), AcquireStep::Wait { until: 0.5, every: 0.02 }, "none listed: nothing read");
         let mut f = AcquireFacts { candidates: vec![cand(5, true, true)], ..facts(0.5) };
         assert_eq!(r.next(&f), AcquireStep::ReadListed);
         f.listed = Some(vec![(5, false)]);
@@ -438,7 +451,7 @@ mod tests {
             one: Some(Some(true)),
             ..facts(0.2)
         };
-        assert_eq!(r.next(&f), AcquireStep::Wait { until: 12.0, every: 0.02 });
+        assert_eq!(r.next(&f), AcquireStep::Wait { until: 0.5, every: 0.02 });
     }
 
     #[test]
@@ -446,7 +459,7 @@ mod tests {
         let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
         let two = vec![cand(5, false, false), cand(6, false, false)];
         let f = AcquireFacts { candidates: two.clone(), listed: Some(vec![]), ..facts(1.0) };
-        assert_eq!(r.next(&f), AcquireStep::Wait { until: 12.0, every: 0.02 }, "not yet");
+        assert_eq!(r.next(&f), AcquireStep::Wait { until: 1.5, every: 0.02 }, "not yet");
         let f = AcquireFacts { candidates: two, listed: Some(vec![]), ..facts(3.0) };
         assert!(matches!(r.next(&f), AcquireStep::Found { .. }), "3 s in: the window server's");
         let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
@@ -470,18 +483,18 @@ mod tests {
     fn hidden_unhidden_at_half_a_second_reopened_once_at_one_and_a_half() {
         let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
         let hidden = |now: f64| AcquireFacts { hidden: Some(true), ..facts(now) };
-        assert_eq!(r.next(&hidden(0.4)), AcquireStep::Wait { until: 12.0, every: 0.02 });
+        assert_eq!(r.next(&hidden(0.4)), AcquireStep::Wait { until: 0.5, every: 0.02 });
         assert_eq!(r.next(&hidden(0.5)), AcquireStep::Unhide);
         assert_eq!(
             r.next(&AcquireFacts { unhid: Some(true), ..hidden(0.5) }),
-            AcquireStep::Wait { until: 12.0, every: 0.02 }
+            AcquireStep::Wait { until: 1.5, every: 0.02 }
         );
         assert_eq!(r.next(&facts(1.5)), AcquireStep::Reopen { ladder: false });
         assert_eq!(
             r.next(&AcquireFacts { reopened: Some(true), ..facts(1.5) }),
-            AcquireStep::Wait { until: 12.0, every: 0.02 }
+            AcquireStep::Wait { until: 3.0, every: 0.02 }
         );
-        assert_eq!(r.next(&facts(2.0)), AcquireStep::Wait { until: 12.0, every: 0.02 }, "once");
+        assert_eq!(r.next(&facts(2.0)), AcquireStep::Wait { until: 3.0, every: 0.02 }, "once");
         assert_eq!(r.reopened(), 1);
         // (The person's app: never unhidden or reopened in the wait; 2 s.)
         let mut r = AcquireRun::new(AcquireFor { personal: true, ..MARGINS }, AcquireWaits::default(), 0.0);
@@ -543,7 +556,7 @@ mod tests {
         let mut r = AcquireRun::new(AcquireFor { checks_wanted: false, ..MARGINS }, AcquireWaits::default(), 0.0);
         assert_eq!(
             r.next(&AcquireFacts { wanted: false, ..facts(0.1) }),
-            AcquireStep::Wait { until: 12.0, every: 0.02 }
+            AcquireStep::Wait { until: 0.5, every: 0.02 }
         );
         assert!(quits_given_up(true, false) && !quits_given_up(true, true) && !quits_given_up(false, false));
         assert!(quits_no_window(true, false, true, true));
@@ -586,5 +599,37 @@ mod tests {
         let hosted: BTreeSet<i64> = [5].into_iter().collect();
         assert_eq!(new_browser_window(&two, 9, &none, &hosted, None), (Some(2), 1), "a hosted one isn't new");
         assert_eq!(new_browser_window(&two, 8, &none, &none, None), (None, 0), "another process's");
+    }
+
+    #[test]
+    fn a_shell_reading_only_at_its_events_is_woken_by_each_time_gate() {
+        // (No event at all: each Wait names the next gate, so the unhide, the reopen and the window server's word come
+        // when they're due.)
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        let mut now = 0.0;
+        let mut seen = Vec::new();
+        for _ in 0..20 {
+            let f = AcquireFacts {
+                hidden: Some(true),
+                unhid: Some(false),
+                reopened: Some(true),
+                candidates: if now >= 2.0 { vec![cand(5, false, false), cand(6, false, false)] } else { vec![] },
+                listed: Some(vec![]),
+                ..facts(now)
+            };
+            match r.next(&f) {
+                AcquireStep::Wait { until, .. } => {
+                    seen.push(until);
+                    now = until;
+                }
+                AcquireStep::Found { number, .. } => {
+                    seen.push(now);
+                    assert_eq!(number, 5);
+                    break;
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(seen, [0.5, 1.5, 3.0, 3.0], "{seen:?}");
     }
 }

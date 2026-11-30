@@ -19,6 +19,7 @@
 //! - `launch`: an app made ready: its running instance reused, or started once its held keys are let go.
 //! - `exits`: an app's exit and its pid used again (the same launch), the apps a row's close asked to quit.
 //! - `driver`: the reconcile loop against an OS's adapter (`HostAdapter`): what every OS shares of the steady state.
+//! - `show`: a host shown in window mode, and what a failed show or open does.
 //! - `waits`: how long the engine waits for each thing it asks of the OS (caps, never sleeps).
 //! - `api`: the whole of it behind one JSON call, for shells that aren't Rust.
 
@@ -43,4 +44,5 @@ pub mod model;
 pub mod reconciler;
 pub mod routes;
 pub mod schedule;
+pub mod show;
 pub mod waits;

@@ -336,6 +336,37 @@ pub enum Request {
     AcquireEnd {
         run: u64,
     },
+    /// A window-mode show (show.rs): its run begun. Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    ShowBegin {
+        is_new: bool,
+        retrying: bool,
+        has_previous: bool,
+    },
+    /// Its next step from the answers so far; a run's last step forgets it.
+    #[serde(rename_all = "camelCase")]
+    ShowNext {
+        run: u64,
+        #[serde(default)]
+        retired: Option<bool>,
+        #[serde(default)]
+        moved_in: Option<bool>,
+        #[serde(default)]
+        placed: Option<bool>,
+        #[serde(default)]
+        covers_sidebar: bool,
+        #[serde(default)]
+        previous_ready: bool,
+    },
+    /// A failed first open: the one before shown again (show.rs `show_previous_after_open`); a full screen that
+    /// failed: shown in window mode instead (`falls_back_to_window`).
+    #[serde(rename_all = "camelCase")]
+    ShowRules {
+        superseded: bool,
+        previous_ready: bool,
+        is_app: bool,
+        preparing: bool,
+    },
     /// The window a browser's copy made (acquire.rs `new_browser_window`).
     NewBrowserWindow {
         server: Vec<CandidateIn>,
@@ -493,6 +524,8 @@ pub struct HostCore {
     pub doubts: super::gone::Doubts,
     /// The apps being made ready (launch.rs), by run number.
     pub launches: BTreeMap<u64, super::launch::LaunchRun>,
+    /// The window-mode shows under way (show.rs), by run number.
+    pub shows: BTreeMap<u64, super::show::ShowRun>,
     /// The opens' windows being found (acquire.rs), by run number.
     pub acquires: BTreeMap<u64, super::acquire::AcquireRun>,
     pub next_run: u64,
@@ -772,6 +805,38 @@ impl HostCore {
                     }
                 }
             }
+            Request::ShowBegin { is_new, retrying, has_previous } => {
+                self.next_run += 1;
+                self.shows.insert(self.next_run, super::show::ShowRun::new(is_new, retrying, has_previous));
+                json!({ "run": self.next_run })
+            }
+            Request::ShowNext { run, retired, moved_in, placed, covers_sidebar, previous_ready } => {
+                use super::show::{ShowFacts, ShowStep};
+                let Some(r) = self.shows.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(&ShowFacts {
+                    retired,
+                    moved_in,
+                    placed: placed.map(|p| (p, covers_sidebar)),
+                    previous_ready,
+                });
+                if r.is_done() {
+                    self.shows.remove(&run);
+                }
+                match step {
+                    ShowStep::Retire => json!({ "step": "retire" }),
+                    ShowStep::MoveIn => json!({ "step": "moveIn" }),
+                    ShowStep::Place => json!({ "step": "place" }),
+                    ShowStep::KeepOut { show_previous } => json!({ "step": "keepOut", "showPrevious": show_previous }),
+                    ShowStep::Shown { placed } => json!({ "step": "shown", "placed": placed }),
+                    ShowStep::GiveUp { step, close, show_previous } => {
+                        json!({ "step": "giveUp", "failed": step.name(), "close": close, "showPrevious": show_previous })
+                    }
+                }
+            }
+            Request::ShowRules { superseded, previous_ready, is_app, preparing } => json!({
+                "showPrevious": super::show::show_previous_after_open(superseded, previous_ready),
+                "fallsBack": super::show::falls_back_to_window(is_app, preparing),
+            }),
             Request::NewBrowserWindow { server, pid, before, hosted, near } => {
                 let server: Vec<crate::system::ServerWindow> = server.into_iter().map(CandidateIn::window).collect();
                 let (window, fresh) = super::acquire::new_browser_window(&server, pid, &before, &hosted, near);

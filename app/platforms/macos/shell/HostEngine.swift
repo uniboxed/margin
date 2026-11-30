@@ -2801,7 +2801,8 @@ final class HostEngine {
         // keeps it to once a session.)
         if case .failed(.redock, _) = result { result = await openNew(target) }
         // (Given up for another item: that one's open is next, so the one before isn't shown again in between.)
-        if case .failed(let step, _) = result, step != .superseded, let previous, previous.phase == .parked, shown == nil, hosts[previous.id] != nil {
+        if case .failed(let step, _) = result, let previous,
+           core.showRules(superseded: step == .superseded, previousReady: previousReady(previous), isApp: true, preparing: false).showPrevious {
             Diagnostics.note("host: \(previous.id) shown again after \(id)'s open failed")
             _ = await bringIn(previous, isNew: false, retrying: true)
         }
@@ -3300,50 +3301,75 @@ final class HostEngine {
         let frozen = atPage ? false : holdFreeze()
         defer { releaseFreeze(frozen) }
         let previous = before(host.id)
+        // (The order and what a failure does: the core's run, host/show.rs; each step done here.)
+        let run = core.showBegin(isNew: isNew, retrying: retrying, hasPrevious: previous != nil)
+        var answers: [String: Any] = [:]
         var t0 = sys.now()
-        if let previous {
-            guard await retire(previous) else {
-                return await giveUp(host, isNew: isNew, .park, "the one shown before (\(previous.id)) couldn't leave Margin's Space", previous: nil)
+        var placed = false
+        showing: while true {
+            if let previous { answers["previousReady"] = previousReady(previous) }
+            let next = core.showNext(run, answers)
+            switch next["step"] as? String {
+            case "retire":
+                t0 = sys.now()
+                let ok = await retire(previous!)
+                answers["retired"] = ok
+                if ok { step("park \(previous!.id)", t0) }
+            case "moveIn":
+                // Into Margin's Space, as a window (the bridge, options 7: out of every other Space).
+                t0 = sys.now()
+                var ok = true
+                if sys.spaces(window: host.window) != [marginSpace] {
+                    host.away = true
+                    ok = sys.move(window: host.window, to: marginSpace)
+                    if ok { ok = await wait(options.parkWait, { self.sys.spaces(window: host.window) == [self.marginSpace] }) }
+                }
+                answers["movedIn"] = ok
+                guard ok else { continue showing }
+                if let priv = host.privateSpace {
+                    retirePrivate(priv)
+                    host.privateSpace = nil
+                }
+                step("into Margin's Space", t0)
+            case "place":
+                host.phase = .shown
+                shown = host.id // (Margin's window in front of it from now: hostedWindow)
+                saveMarker()
+                t0 = sys.now()
+                let ok = await placeWindow(host)
+                step("place", t0)
+                answers["placed"] = ok
+                answers["coversSidebar"] = !ok && (sys.bounds(window: host.window).map(coversSidebar) ?? false)
+            case "keepOut":
+                // (Not fitted and over Margin's sidebar, larger than the page area: never shown so. Its frame given back
+                // and parked out of sight, still hosted, behind the loader; the item is kept and its next show tries again.)
+                let b = sys.bounds(window: host.window).map(r) ?? "unread"
+                let reason = "its window couldn't be fitted to the page area (it's at \(b), over Margin's sidebar): kept out of sight, tried again at its next show"
+                Diagnostics.note("host: \(host.id): \(reason)")
+                if await !retireWindow(host) {
+                    await restoreFrame(host)
+                    _ = await parkMember(host, emitting: false)
+                }
+                if shown == host.id { shown = nil }
+                host.phase = .parked
+                saveMarker()
+                let result = fail(host.id, .place, reason)
+                if next["showPrevious"] as? Bool == true, let previous, previousReady(previous) {
+                    Diagnostics.note("host: \(previous.id) shown again after \(host.id)'s show failed")
+                    _ = await bringIn(previous, isNew: false, retrying: true)
+                }
+                return result
+            case "giveUp":
+                let failed = next["failed"] as? String
+                let showPrevious = next["showPrevious"] as? Bool == true ? previous : nil
+                if failed == "park" {
+                    return await giveUp(host, isNew: isNew, .park, "the one shown before (\(previous?.id.description ?? "")) couldn't leave Margin's Space", previous: nil)
+                }
+                return await giveUp(host, isNew: isNew, .windowMode, "its window didn't come into Margin's Space", previous: showPrevious)
+            default: // ("shown")
+                placed = next["placed"] as? Bool == true
+                break showing
             }
-            step("park \(previous.id)", t0)
-        }
-        // Into Margin's Space, as a window (the bridge, options 7: out of every other Space).
-        t0 = sys.now()
-        if sys.spaces(window: host.window) != [marginSpace] {
-            host.away = true
-            guard sys.move(window: host.window, to: marginSpace), await wait(options.parkWait, { self.sys.spaces(window: host.window) == [self.marginSpace] }) else {
-                return await giveUp(host, isNew: isNew, .windowMode, "its window didn't come into Margin's Space", previous: retrying ? nil : previous)
-            }
-        }
-        if let priv = host.privateSpace {
-            retirePrivate(priv)
-            host.privateSpace = nil
-        }
-        step("into Margin's Space", t0)
-        host.phase = .shown
-        shown = host.id // (Margin's window in front of it from now: hostedWindow)
-        saveMarker()
-        t0 = sys.now()
-        let placed = await placeWindow(host)
-        step("place", t0)
-        // (Not fitted and over Margin's sidebar, larger than the page area: never shown so. Its frame given back and
-        // parked out of sight, still hosted, behind the loader; the item is kept and its next show tries again.)
-        if !placed, let b = sys.bounds(window: host.window), coversSidebar(b) {
-            let reason = "its window couldn't be fitted to the page area (it's at \(r(b)), over Margin's sidebar): kept out of sight, tried again at its next show"
-            Diagnostics.note("host: \(host.id): \(reason)")
-            if await !retireWindow(host) {
-                await restoreFrame(host)
-                _ = await parkMember(host, emitting: false)
-            }
-            if shown == host.id { shown = nil }
-            host.phase = .parked
-            saveMarker()
-            let result = fail(host.id, .place, reason)
-            if let previous, !retrying, previous.phase == .parked, shown == nil, hosts[previous.id] != nil {
-                Diagnostics.note("host: \(previous.id) shown again after \(host.id)'s show failed")
-                _ = await bringIn(previous, isNew: false, retrying: true)
-            }
-            return result
         }
         // (Shown once it's in place: its app in front after, not counted in the switch, which the person sees done by then.)
         let total = ms(since: started)
@@ -4055,7 +4081,9 @@ final class HostEngine {
     // fails (its window is Margin's own).
     private func fallBack(_ host: Host, isNew: Bool, retrying: Bool, _ step: HostStep, _ reason: String, previous: Host?) async -> HostResult {
         // (Being prepared out of sight: never shown as a window instead.)
-        guard case .app = host.target, !preparing else { return await giveUp(host, isNew: isNew, step, reason, previous: previous) }
+        var isApp = false
+        if case .app = host.target { isApp = true }
+        guard core.showRules(superseded: false, previousReady: false, isApp: isApp, preparing: preparing).fallsBack else { return await giveUp(host, isNew: isNew, step, reason, previous: previous) }
         // (Its first open, its app Margin's: its full screen failed while another window of its app is full screen in a
         // Space of its own (the app put it there as it launched, and macOS won't take a second beside it: restore-code,
         // 2026-11-19, its main window by Accessibility the other one mid-launch). That one hosted instead, once: it's
@@ -6154,13 +6182,15 @@ final class HostEngine {
     // A step failed while showing `host`: it leaves full screen (its Space goes with it), an emptied Space of its is
     // destroyed; a new one is closed again, one shown before is parked again. `previous`: the one shown before, already
     // parked by this show: shown again.
+    // The one shown before can be shown again now: parked, nothing shown, still hosted.
+    private func previousReady(_ previous: Host) -> Bool { previous.phase == .parked && shown == nil && hosts[previous.id] != nil }
     private func giveUp(_ host: Host, isNew: Bool, _ step: HostStep, _ reason: String, previous: Host?) async -> HostResult {
         let result = fail(host.id, step, reason)
         let frozen = host.member && !viaCopy(host) ? holdFreeze() : false
         await backOut(host)
         releaseFreeze(frozen)
         if isNew { await closeNow(host.id, why: "its open failed") } else { await park(host) }
-        if let previous, previous.phase == .parked, shown == nil, hosts[previous.id] != nil {
+        if let previous, previousReady(previous) {
             Diagnostics.note("host: \(previous.id) shown again after \(host.id)'s show failed")
             _ = await bringIn(previous, isNew: false, retrying: true)
         }
