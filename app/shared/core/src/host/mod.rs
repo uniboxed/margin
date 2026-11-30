@@ -3,6 +3,7 @@
 //! decides is here, sans IO, tested on any OS.
 //!
 //! - `layout`: where a hosted window goes (the page area, a Space's edge reservation, a tile's rect, a minimum size).
+//! - `layout_run`: a layout applied: the order of its steps (main first, the held laid out again, the dropped parked).
 //! - `model`: each host's state the decisions read, by handle (the Mac's `Host` reads its fields from it).
 //! - `minimums`: every app's own window minimum, per version, known before its window is made (minimums.json).
 //! - `kinds`: every window's kind, by what it does (main, auxiliary, dialog, strip, leftover, helper, transient).
@@ -39,6 +40,7 @@ pub mod keys;
 pub mod kinds;
 pub mod launch;
 pub mod layout;
+pub mod layout_run;
 pub mod minimums;
 pub mod model;
 pub mod reconciler;

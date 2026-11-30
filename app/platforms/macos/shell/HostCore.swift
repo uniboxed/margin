@@ -1063,6 +1063,16 @@ nonisolated extension HostCore {
         call(["type": "launchNext", "run": run, "now": now, "live": live.map(Int.init), "held": held, "wanted": wanted, "asked": asked.map { $0 as Any } ?? NSNull()])
     }
     func launchEnd(_ run: UInt64) { _ = call(["type": "launchEnd", "run": run]) }
+    // A layout applied (core host/layout_run.rs): whether it's a switch under one freeze, its run begun, each next step.
+    func switching(was: Set<String>, order: [String], existing: [String]) -> Bool {
+        call(["type": "switching", "was": was.sorted(), "order": order, "existing": existing.sorted()])["switching"] as? Bool ?? false
+    }
+    func layoutRunBegin(order: [String], staying: [String], held: [String], wasCount: Int) -> UInt64 {
+        (call(["type": "layoutRunBegin", "order": order, "staying": staying.sorted(), "held": held.sorted(), "wasCount": wasCount])["run"] as? NSNumber)?.uint64Value ?? 0
+    }
+    func layoutRunNext(_ run: UInt64, shown: Bool?, count: Int?) -> [String: Any] {
+        call(["type": "layoutRunNext", "run": run, "shown": shown.map { $0 as Any } ?? NSNull(), "count": count.map { $0 as Any } ?? NSNull()])
+    }
     // A window-mode show (core host/show.rs): its run begun, then each step from the answers so far.
     func showBegin(isNew: Bool, retrying: Bool, hasPrevious: Bool) -> UInt64 {
         (call(["type": "showBegin", "isNew": isNew, "retrying": retrying, "hasPrevious": hasPrevious])["run"] as? NSNumber)?.uint64Value ?? 0

@@ -367,6 +367,28 @@ pub enum Request {
         is_app: bool,
         preparing: bool,
     },
+    /// Whether a change of layout is a switch between two whose windows all exist (layout_run.rs `switching`).
+    Switching {
+        was: BTreeSet<String>,
+        order: Vec<String>,
+        existing: BTreeSet<String>,
+    },
+    /// A layout applied (layout_run.rs): its run begun. Answers its run's number.
+    #[serde(rename_all = "camelCase")]
+    LayoutRunBegin {
+        order: Vec<String>,
+        staying: BTreeSet<String>,
+        held: BTreeSet<String>,
+        was_count: usize,
+    },
+    /// Its next step: `shown`, a Place's or Open's answer; `count`, the layout's count after EndAndFocus.
+    LayoutRunNext {
+        run: u64,
+        #[serde(default)]
+        shown: Option<bool>,
+        #[serde(default)]
+        count: Option<usize>,
+    },
     /// The window a browser's copy made (acquire.rs `new_browser_window`).
     NewBrowserWindow {
         server: Vec<CandidateIn>,
@@ -524,6 +546,8 @@ pub struct HostCore {
     pub doubts: super::gone::Doubts,
     /// The apps being made ready (launch.rs), by run number.
     pub launches: BTreeMap<u64, super::launch::LaunchRun>,
+    /// The layouts being applied (layout_run.rs), by run number.
+    pub layout_runs: BTreeMap<u64, super::layout_run::LayoutRun>,
     /// The window-mode shows under way (show.rs), by run number.
     pub shows: BTreeMap<u64, super::show::ShowRun>,
     /// The opens' windows being found (acquire.rs), by run number.
@@ -837,6 +861,34 @@ impl HostCore {
                 "showPrevious": super::show::show_previous_after_open(superseded, previous_ready),
                 "fallsBack": super::show::falls_back_to_window(is_app, preparing),
             }),
+            Request::Switching { was, order, existing } => {
+                json!({ "switching": super::layout_run::switching(&was, &order, &existing) })
+            }
+            Request::LayoutRunBegin { order, staying, held, was_count } => {
+                self.next_run += 1;
+                self.layout_runs
+                    .insert(self.next_run, super::layout_run::LayoutRun::new(order, staying, held, was_count));
+                json!({ "run": self.next_run })
+            }
+            Request::LayoutRunNext { run, shown, count } => {
+                use super::layout_run::LayoutStep;
+                let Some(r) = self.layout_runs.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step = r.next(shown, count);
+                if r.is_done() {
+                    self.layout_runs.remove(&run);
+                }
+                match step {
+                    LayoutStep::Place(id) => json!({ "step": "place", "id": id }),
+                    LayoutStep::Open(id) => json!({ "step": "open", "id": id }),
+                    LayoutStep::Held(id) => json!({ "step": "held", "id": id }),
+                    LayoutStep::MainFailed(id) => json!({ "step": "mainFailed", "id": id }),
+                    LayoutStep::RelayHeld => json!({ "step": "relayHeld" }),
+                    LayoutStep::ParkDropped => json!({ "step": "parkDropped" }),
+                    LayoutStep::EndAndFocus => json!({ "step": "endAndFocus" }),
+                    LayoutStep::Front => json!({ "step": "front" }),
+                    LayoutStep::Announce => json!({ "step": "announce" }),
+                }
+            }
             Request::NewBrowserWindow { server, pid, before, hosted, near } => {
                 let server: Vec<crate::system::ServerWindow> = server.into_iter().map(CandidateIn::window).collect();
                 let (window, fresh) = super::acquire::new_browser_window(&server, pid, &before, &hosted, near);
@@ -923,6 +975,26 @@ mod tests {
 
     fn call(core: &mut HostCore, v: Value) -> Value {
         serde_json::from_str(&core.call(&v.to_string())).unwrap()
+    }
+
+    #[test]
+    fn a_layout_run_through_the_json_door() {
+        let mut core = HostCore::new();
+        let s = call(&mut core, json!({ "type": "switching", "was": ["a"], "order": ["b"], "existing": ["a", "b"] }));
+        assert_eq!(s["switching"], json!(true));
+        let run = call(
+            &mut core,
+            json!({ "type": "layoutRunBegin", "order": ["a", "b"], "staying": [], "held": [], "wasCount": 0 }),
+        )["run"]
+            .clone();
+        assert_eq!(
+            call(&mut core, json!({ "type": "layoutRunNext", "run": run })),
+            json!({ "step": "open", "id": "a" })
+        );
+        assert_eq!(
+            call(&mut core, json!({ "type": "layoutRunNext", "run": run, "shown": false })),
+            json!({ "step": "mainFailed", "id": "b" })
+        );
     }
 
     #[test]
