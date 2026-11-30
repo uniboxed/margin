@@ -679,6 +679,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
         setLifted(lift)
     }
+    // The keys an app reads as it starts held as Margin is to start it (HostedSession `keysHeld`): its page's loader says
+    // to let go of them (behaviors/keys.ts). Said when it changes, and again once its page is drawn.
+    private(set) var keysHeld: (keys: [String], app: String?)?
+    func setKeysHeld(_ keys: [String]?, app: String?) {
+        let next = keys.map { (keys: $0, app: app) }
+        guard next?.keys != keysHeld?.keys || next?.app != keysHeld?.app else { return }
+        keysHeld = next
+        push(keysHeldJSON)
+    }
+    var keysHeldJSON: String {
+        guard let k = keysHeld else { return #"{"type":"keysHeld","held":null}"# }
+        let keys = "[" + k.keys.compactMap { jsonString($0) }.joined(separator: ",") + "]"
+        return #"{"type":"keysHeld","held":{"keys":"# + keys + #","app":"# + (k.app.flatMap { jsonString($0) } ?? "null") + "}}"
+    }
     // Lifted above Safari's own window while a cover says so (margin-core host/chrome.rs `lift`: a sheet raises Safari's
     // window, its toolbar and the sheet to the modal panels' level, the leave-page question's window is there too): one
     // level above them, its front kept by nothing else meanwhile (`frontRead` waits), its level before given back after.
@@ -1988,6 +2002,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             owner?.onReady?(self)
             tellProfiles()
             if !chromeCovers.isEmpty { push(chromeJSON) }
+            if keysHeld != nil { push(keysHeldJSON) }
         case .layout(let taken, let panesChanged):
             guard taken else { return }
             // (Not each frame of a drag of the sidebar's edge: its last layout, once it's let go.)

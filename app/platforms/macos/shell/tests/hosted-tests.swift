@@ -119,6 +119,8 @@ final class FakeHostedWindow: HostedWindow {
     func setPanesUnopened(_ items: [String]) { panesUnopenedSaid.append(items) }
     var chromeSaid: [(item: String, json: String?)] = [] // each setChrome, in order
     func setChrome(item: String, _ json: String?) { chromeSaid.append((item, json)) }
+    var keysSaid: [(keys: [String]?, app: String?)] = [] // each setKeysHeld, in order
+    func setKeysHeld(_ keys: [String]?, app: String?) { keysSaid.append((keys, app)) }
     var appMinimums: [String: CGSize] = [:] // setAppMinimums: every app's known minimum, as the page names them
     func setAppMinimums(_ minimums: [String: CGSize]) { appMinimums = minimums }
     var visibleSaid: [[HostShownWindow]] = [] // each setVisibleHosts, in order

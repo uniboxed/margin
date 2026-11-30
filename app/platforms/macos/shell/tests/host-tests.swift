@@ -75,6 +75,8 @@ final class FakeHostWorld: HostSystem {
     var onAppQuit: ((pid_t) -> Void)?
     // The behaviour classes' stand-ins (behaviour-world.swift): told of each dockless launch, and of each step of the clock.
     var onLaunch: ((pid_t) -> Void)?
+    var held: [String] = [] // the keyboard's modifier keys held now (control, option, shift, command, fn…)
+    func heldModifierKeys() -> [String] { held }
     var onClock: (() -> Void)?
     // The bridge's move lands this long after it's asked (the window's Spaces read the old ones until then).
     var moveLag = 0.01
@@ -1676,6 +1678,58 @@ func hostTests() {
         w.calls = []
         let started = hostRun { await e.start(bundleId: "com.apple.TextEdit") }
         check("quit: an app asked to start once Margin quits isn't launched", (started ?? nil) == nil && !w.calls.contains { $0.hasPrefix("launch") }, "\(w.calls)")
+    }
+    do {
+        // ---- the keys an app reads as it starts (margin-core host/keys.rs; Tirth, 2026-11-30: Music in safe mode as ⌘⌥↑
+        // was still held): started only once they're let go, its loader told which; given up when another item is
+        // picked meanwhile; never waited for an app already running; at most `keysWait` ----
+        let (w, e, _) = world()
+        e.options.earlyFullScreen = false
+        var told: [(HostID?, [String]?)] = []
+        e.onKeysHeld = { id, _, keys in told.append((id, keys)) }
+        var launchedAt: Double?
+        w.onLaunch = { _ in launchedAt = w.clock }
+        w.held = ["command", "option"]
+        w.onClock = { if w.clock >= 0.5, w.held == ["command", "option"] { w.held = ["command"] }; if w.clock >= 1 { w.held = [] } }
+        let r = open(e, textEdit)
+        check("keys: ⌥⌘ held: shown once they're let go, never launched before", r == .shown(textEdit.id, placed: true) && (launchedAt ?? 0) >= 1, "\(String(describing: r)) \(String(describing: launchedAt))")
+        check("keys: its loader told ⌥ ⌘, then ⌘ alone, then none", told.map { $0.1 } == [["⌥", "⌘"], ["⌘"], nil] && told.allSatisfy { $0.0 == textEdit.id }, "\(told)")
+        // Already running: a switch never waits for the keys.
+        told = []
+        w.onClock = nil
+        w.held = []
+        _ = open(e, notes)
+        w.held = ["command", "option"]
+        let again = open(e, textEdit)
+        check("keys: an app already running shown at once, the keys held or not", again == .shown(textEdit.id, placed: true) && told.isEmpty, "\(told)")
+        // Another item picked meanwhile: given up, never started.
+        hostRun { await e.quitAll() }
+        told = []
+        launchedAt = nil
+        w.calls = []
+        w.held = ["option"]
+        var picked = true
+        w.onClock = { if w.clock >= 0.3 { picked = false } }
+        let gone = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, wanted: { picked }) }
+        check("keys: another item picked while ⌥ was held: given up, never launched", { if case .failed(.superseded, _)? = gone { return true }; return false }() && launchedAt == nil && !w.calls.contains("launch com.apple.TextEdit"),
+              "\(String(describing: gone)) \(w.calls.filter { $0.hasPrefix("launch") })")
+        check("keys: its loader told, then cleared", told.map { $0.1 } == [["⌥"], nil], "\(told)")
+        // Only other keys held (Fn, Caps Lock): started at once.
+        told = []
+        w.onClock = nil
+        w.held = ["fn", "capslock"]
+        let start = w.clock
+        _ = open(e, textEdit)
+        check("keys: Fn or Caps Lock held: started at once, nothing told", told.isEmpty && (launchedAt ?? -1) >= start && (launchedAt ?? 99) - start < 0.05, "\(told) \(String(describing: launchedAt)) \(start)")
+        // Held past `keysWait`: started all the same.
+        hostRun { await e.quitAll() }
+        e.options.keysWait = 2
+        w.held = ["shift"]
+        launchedAt = nil
+        let from = w.clock
+        let late = open(e, textEdit)
+        check("keys: ⇧ held past keysWait: started all the same after it", late == .shown(textEdit.id, placed: true) && (launchedAt ?? 0) - from >= 2, "\(String(describing: late)) \(String(describing: launchedAt)) \(from)")
+        w.held = []
     }
     do {
         // macOS makes the new Space current early (the window not in it yet): Margin's Space made current again at once.

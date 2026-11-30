@@ -122,6 +122,10 @@ final class HostEngine {
         // While a hosted Safari window is visible and Safari's in front: its own toolbar window's place read this often
         // (Safari's chrome: a sheet brings it down, `chromeTicked`); nil: never (the stand-in's tests: the poll's alone).
         var chromeTick: Double? = PrivateCalls.inTests ? nil : 0.1
+        // An app started only once the keys it would read as it starts are let go (margin-core host/keys.rs), looked at
+        // this often while they're held, at most this long (a key the system holds down by mistake never blocks an app).
+        var keysEvery = 0.05
+        var keysWait = 30.0
         // An app given its Dock icon in place so its window can go full screen (docked.rs): a regular app by then, its
         // window's AXFullScreen settable by `dockReadWait` after that (each checked every `every`).
         var dockWait = 1.0
@@ -690,12 +694,15 @@ final class HostEngine {
     // the ones visible already placed at theirs, the ones no longer visible parked, then each fronted back to front, the
     // focused one last. A card or a pane never parks main (only the role it replaces leaves). An extra whose rect is
     // below its window's minimum isn't laid out (never under the sidebar: the UI clamps first). Each host's result.
-    func setLayout(main: HostTarget, mainRect: CGRect? = nil, extras: [HostExtra], focused: HostID? = nil, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> [HostID: HostResult] {
+    func setLayout(main: HostTarget, mainRect: CGRect? = nil, extras: [HostExtra], focused: HostID? = nil, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)? = nil) async -> [HostID: HostResult] {
         await serial(planned: true) {
             self.placement = placement
             self.marginWindow = marginWindow
             self.marginSpace = marginSpace
             await self.followDisplay()
+            // (Its apps' opens given up once another item is picked, as one item's open is: an app waiting for the keys.)
+            self.openWanted = wanted
+            defer { self.openWanted = nil }
             let r = await self.applyLayout(main: main, mainRect: mainRect, extras: extras, focused: focused)
             self.checkListed("after a layout's change")
             return r
@@ -958,6 +965,7 @@ final class HostEngine {
             _ = await self.awaitExits(of: bundleId)
             if let running = self.liveInstances(of: bundleId).first { return running }
             let arguments = bundleId == self.options.safariBundle ? self.options.safariArguments : self.options.appArguments
+            _ = await self.keysLetGo(nil, bundle: bundleId, wanted: nil)
             guard self.launchForHosting(bundleId, arguments: arguments).asked else { return nil }
             var found: HostApp?
             _ = await self.wait(self.options.launchWait) { found = self.liveInstances(of: bundleId).first; return found != nil }
@@ -1004,6 +1012,7 @@ final class HostEngine {
             }
             self.leftSafariWindows.removeAll { $0.pid == pid } // (its windows went with it)
             let quit = self.ms(since: t0)
+            _ = await self.keysLetGo(nil, bundle: bundle, wanted: nil)
             guard self.launchForHosting(bundle, arguments: self.options.safariArguments).asked else { return .notRestarted("it quit, and couldn't be started again") }
             var found: HostApp?
             _ = await self.wait(self.options.launchWait) { found = self.liveInstances(of: bundle).first; return found != nil }
@@ -2817,6 +2826,7 @@ final class HostEngine {
             app = first
         } else {
             let arguments = bundle == options.safariBundle ? options.safariArguments : options.appArguments
+            guard await keysLetGo(id, bundle: bundle, wanted: openWanted) else { return .failed(.superseded, "another item was picked") }
             let (asked, docked) = launchForHosting(bundle, arguments: arguments)
             startedDocked = docked
             guard asked else { return fail(id, .launch, "\(bundle) couldn't be started \(docked ? "with its Dock icon" : "with no Dock icon")") }
@@ -3538,6 +3548,36 @@ final class HostEngine {
     // the same waits as before (a reopen, a take, a tile's sizing).
     // An app started for hosting: with no Dock icon (the person's default: `hidesFromDock`), or with its Dock icon when
     // they turned that off or the core knows it goes full screen only so at this version (docked.rs). (asked, docked)
+    // The keys an app reads as it starts let go before it's started (margin-core host/keys.rs: Music's safe mode with
+    // ⌥⌘, the person still holding ⌘⌥↑): the held ones told (`onKeysHeld`, its loader says to let go), looked at every
+    // `keysEvery` until they're up, `keysWait` at most; given up when another item is picked meanwhile (`wanted`), so an
+    // app only passed over is never started. False: given up. Nothing held: true at once.
+    var onKeysHeld: ((HostID?, String, [String]?) -> Void)?
+    private func keysLetGo(_ id: HostID?, bundle: String, wanted: (@MainActor () -> Bool)?) async -> Bool {
+        var raw = sys.heldModifierKeys()
+        func holding(_ held: [String]) -> [String] { held.isEmpty ? [] : (core.call(["type": "launchKeys", "held": held])["keys"] as? [String]) ?? [] }
+        var keys = holding(raw)
+        guard !keys.isEmpty else { return true }
+        let t0 = sys.now()
+        Diagnostics.note("host: \(id?.description ?? bundle): \(keys.joined()) held: \(bundle) started once they're let go (an app reads them as it starts)")
+        onKeysHeld?(id, bundle, keys)
+        var givenUp = false
+        let up = await wait(options.keysWait, every: options.keysEvery) {
+            if let wanted, !wanted() { givenUp = true; return true }
+            let now = self.sys.heldModifierKeys()
+            if now != raw {
+                raw = now
+                let next = holding(now)
+                if next != keys, !next.isEmpty { self.onKeysHeld?(id, bundle, next) }
+                keys = next
+            }
+            return keys.isEmpty
+        }
+        onKeysHeld?(id, bundle, nil)
+        Diagnostics.note("host: \(id?.description ?? bundle): \(givenUp ? "another item picked while keys were held: \(bundle) not started" : up ? "the keys let go after \(ms(since: t0)) ms: \(bundle) started" : "\(keys.joined()) still held after \(Int(options.keysWait)) s: \(bundle) started all the same")")
+        return !givenUp
+    }
+
     private func launchForHosting(_ bundle: String, arguments: [String]) -> (asked: Bool, docked: Bool) {
         let hide = hidesFromDock()
         // (Its version on disk read only when it matters: apps hidden from the Dock, the core's memory per version.)

@@ -209,6 +209,30 @@ test("the app host in Margin's own window: the page card's state from the app (h
   assert.equal(over.pageState, undefined, 'over a browser (the Windows shell): no page state');
 });
 
+test("the app host in Margin's own window: the keys an app reads as it starts still held (`keysHeld`): checked, the four keys only, in their order; none over a browser", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.equal(host.keysHeld, null);
+  host.receive({ type: 'keysHeld', held: { keys: ['⌘', '⌥'], app: 'Music' } });
+  assert.deepEqual(host.keysHeld, { keys: ['⌥', '⌘'], app: 'Music' }, "in macOS's order");
+  const before = emits;
+  host.receive({ type: 'keysHeld', held: { keys: ['⌥', '⌘'], app: 'Music' } });
+  assert.equal(emits, before, 'said again as it is: nothing drawn again');
+  host.receive({ type: 'keysHeld', held: { keys: ['<b>', 'fn', 7], app: 'Music' } });
+  assert.equal(host.keysHeld, null, 'only the four keys: nothing else held');
+  host.receive({ type: 'keysHeld', held: { keys: ['⇧'], app: 'x'.repeat(500) } });
+  assert.equal((host.keysHeld as { app: string | null } | null)?.app?.length, 120, 'its name bounded');
+  host.receive({ type: 'keysHeld', held: { keys: ['⇧'], app: 3 } });
+  assert.deepEqual(host.keysHeld, { keys: ['⇧'], app: null });
+  host.receive({ type: 'keysHeld', held: null });
+  assert.equal(host.keysHeld, null, 'let go');
+  const over = createAppHost({ hello: hello(), post: b.post });
+  over.receive({ type: 'keysHeld', held: { keys: ['⌘'], app: 'Music' } });
+  assert.equal(over.keysHeld, null, 'over a browser: never');
+});
+
 test("the app host in Margin's own window: a split pane's loader (`paneLoading`): its item and name, checked; none over a browser", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });

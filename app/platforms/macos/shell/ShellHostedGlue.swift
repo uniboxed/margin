@@ -124,8 +124,8 @@ final class LateHostEngine: HostedEngine {
     func dragging(_ on: Bool) -> Bool { resolve()?.dragging(on) ?? false }
     func follow(_ placement: HostPlacement) { resolve()?.follow(placement) }
     var shownFillsPage: Bool { resolve()?.shownFillsPage ?? false }
-    func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> [HostID: HostResult] {
-        await engine.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement, marginWindow: marginWindow, marginSpace: marginSpace)
+    func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> [HostID: HostResult] {
+        await engine.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement, marginWindow: marginWindow, marginSpace: marginSpace, wanted: wanted)
     }
     func focus(_ id: HostID) async -> Bool { await resolve()?.focus(id) ?? false }
     func focus(_ id: HostID, fronted: Bool) async -> Bool { await resolve()?.focus(id, fronted: fronted) ?? false }
@@ -171,6 +171,7 @@ extension Shell {
         host.onRoute = { [weak session] id, route in session?.routeChanged(id, route) }
         host.onAsking = { [weak session] id in session?.appAsking(id) }
         host.onChrome = { [weak session] id, json in session?.chromeChanged(id, json) }
+        host.onKeysHeld = { [weak session] id, bundle, keys in session?.keysHeld(id, bundle: bundle, keys) }
         // (All panes active: the apps kept active, for the pane click tap.)
         host.onKeptActive = { [weak self] pids in self?.marginWindows?.keptActiveChanged(pids) }
         let before = host.onEvent

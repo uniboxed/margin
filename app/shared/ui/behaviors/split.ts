@@ -59,7 +59,7 @@
 import { frontItemOf } from '../../../../extension/shared/front-item.ts';
 import { besideLeaf, mapLeaves, MAX_SPLIT_PANES, treeOf, turned, type SplitKid, type SplitNode, type SplitSide } from '../../../../extension/shared/split-tree.ts';
 import type { Rt } from '../runtime.ts';
-import type { ViewModel } from '../view-model.ts';
+import { letGoWords, type ViewModel } from '../view-model.ts';
 import { checkIconUrl } from '../sanitize.ts';
 
 /** The smallest a pane is laid out (Margin's points): Arc's split view's `minimumPaneWidth`, 220, its least height
@@ -368,7 +368,7 @@ export function installSplit(rt: Rt) {
   let placedKey = '';
   let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -457,7 +457,8 @@ export function installSplit(rt: Rt) {
       p.appendChild(el);
     }
     const label = el.querySelector('m-pane-label')!;
-    const text = name ? `Opening ${name}…` : 'Opening…';
+    // (The keys an app reads as it starts held: its words say to let go of them, the start waits for them.)
+    const text = letGoWords(host().keysHeld, name) ?? (name ? `Opening ${name}…` : 'Opening…');
     if (label.textContent !== text) label.textContent = text;
   }
 
@@ -740,7 +741,7 @@ export function installSplit(rt: Rt) {
     const sameShape = treeShape === shape && !!el.querySelector('m-pane');
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
-    const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening,
+    const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, host().keysHeld ?? null,
       kept, open ? [...open.sizes] : null]);
     if (key === laidOut && sameShape) return;
     laidOut = key;

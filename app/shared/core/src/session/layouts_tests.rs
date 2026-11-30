@@ -207,6 +207,47 @@ fn a_pane_whose_window_didnt_open_stays_in_the_split_its_box_says_so_tried_again
 }
 
 #[test]
+fn a_layout_given_up_for_the_item_picked_since_says_nothing_and_keeps_nothing() {
+    // (Tirth, 2026-11-30: an app of a split waits to start while ⌥⌘ are held, host/keys.rs; another item picked meanwhile,
+    // the engine gives its open up: never "couldn't open" in its box, no layout kept, that item's show lays out.)
+    let (s, world, lib) = session();
+    split_world(&s, &world, &lib);
+    lib.put("splits", "sp", json!({ "panes": ["w1", "a2"] }));
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("w1".into(), Rect::new(260.0, 8.0, 618.0, 933.0)), ("a2".into(), Rect::new(886.0, 8.0, 618.0, 933.0))],
+    ));
+    let show = s.input(
+        &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "a2", "windowId": 1 } }),
+    );
+    let mut asked = Value::Null;
+    let mut laid = laid_out(&[]);
+    let seen = pump(&s, &world, show, &mut |c: &Command| match c {
+        Command::Engine { op, args } if op == "setLayout" => {
+            asked = Value::Object(args.clone());
+            let mut v = laid(c);
+            for row in v["results"].as_array_mut().into_iter().flatten() {
+                if row[0] == json!("app:com.b") {
+                    row[1] = json!({ "failed": "superseded", "why": "another item was picked" });
+                }
+            }
+            v
+        }
+        c => laid(c),
+    });
+    assert!(kinds(&seen).contains(&"engine setLayout".to_string()), "{:?}", kinds(&seen));
+    assert_eq!((asked["sessionWindow"].clone(), asked["item"].clone()), (json!(1), json!("a2")), "{asked}");
+    let a = acts(&world);
+    assert!(
+        named(&a, "setPanesUnopened").iter().all(|p| p[2] == json!([])),
+        "never said unopened: {:?}",
+        named(&a, "setPanesUnopened")
+    );
+    assert!(s.done().contains(&"layout: w1: given up for the item picked since".to_string()), "{:?}", s.done());
+    assert_eq!(s.core().layout_of(1), None, "no layout kept");
+}
+
+#[test]
 fn a_profiles_fourth_pane_not_laid_out_its_panes_in_their_roles() {
     let (s, world, lib) = session();
     world.profiles.borrow_mut().push("s-default".into());

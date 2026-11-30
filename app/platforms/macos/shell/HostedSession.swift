@@ -110,7 +110,7 @@ protocol HostedEngine: AnyObject {
     // Several visible hosts (docs/PEEK-SPLIT.md §1, HostEngine `setLayout`, `focus`, `visibleHost`): a whole layout at
     // once (main, the others at their rects in their roles, the focused one); the keys to one of them; the one under a
     // press.
-    func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> [HostID: HostResult]
+    func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> [HostID: HostResult]
     func focus(_ id: HostID) async -> Bool
     // ...its window made key already (the pane click tap's press): Margin's word only, nothing fronted (HostEngine `focus`).
     func focus(_ id: HostID, fronted: Bool) async -> Bool
@@ -248,7 +248,7 @@ extension HostedEngine {
     var shownFillsPage: Bool { false }
     var preparesOutOfSight: Bool { false }
     // (A stand-in with one host at a time: main alone, the others not laid out.)
-    func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> [HostID: HostResult] {
+    func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> [HostID: HostResult] {
         var out = [main.id: await open(app: main, in: placement, marginWindow: marginWindow, marginSpace: marginSpace, wanted: nil)]
         for x in extras { out[x.target.id] = .failed(.place, "one host at a time") }
         return out
@@ -358,6 +358,9 @@ protocol HostedWindow: AnyObject {
     // Margin's covers over what Safari draws over an item's window (margin-core host/chrome.rs: its toolbar's bar, a
     // page dialog's card, the find bar), their JSON; nil: none. Its page draws them over that item's box.
     func setChrome(item: String, _ json: String?)
+    // The keys an app reads as it starts held as Margin is to start it (their symbols, margin-core host/keys.rs; nil:
+    // none): its page's loader says to let go of them to open `app` (its name), the start waits for them.
+    func setKeysHeld(_ keys: [String]?, app: String?)
     // Its page in the core (Margin's own window's PageCore) with its content's and display's frames now: what the
     // session reads at each frame of a drag, typed (docs/CORE-REFACTOR.md step 3 part 7). Nil: a window with no page in
     // the core (a test's), read through `hostedPlacement` and `paneLayout`.
@@ -385,6 +388,7 @@ extension HostedWindow {
     func setPaneLoading(_ item: String?, label: String?, app: String?) {}
     func setPanesUnopened(_ items: [String]) {}
     func setChrome(item: String, _ json: String?) {}
+    func setKeysHeld(_ keys: [String]?, app: String?) {}
 }
 
 
@@ -709,9 +713,11 @@ final class HostedSession {
                 let space = (args["space"] as? NSNumber)?.uint64Value ?? 0, item = args["item"] as? String ?? ""
                 let number = held(wid)?.number ?? -1
                 startNow {
+                    self.openingIn[target.id] = wid
                     let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, wanted: {
                         self.core.openWanted(window: wid, item: item)
                     })
+                    if self.openingIn[target.id] == wid { self.openingIn[target.id] = nil }
                     self.drive(self.core.answer(id, Self.json(result)))
                 }
             case "parkShown":
@@ -743,8 +749,16 @@ final class HostedSession {
                 }
                 let mainRect = Self.rect(args["mainRect"]), focused = (args["focused"] as? String).map(HostID.init(raw:))
                 let space = (args["space"] as? NSNumber)?.uint64Value ?? 0
+                // (Still the item picked in that window: else an app of it waiting to start is never started.)
+                let wanted: (@MainActor () -> Bool)? = { () -> (@MainActor () -> Bool)? in
+                    guard let w = int(args["sessionWindow"]), let item = args["item"] as? String else { return nil }
+                    return { self.core.openWanted(window: w, item: item) }
+                }()
+                let lw = int(args["sessionWindow"]), ids = [main.id] + extras.map(\.target.id)
                 startNow {
-                    let results = await self.engine.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement, marginWindow: number, marginSpace: space)
+                    if let lw { for i in ids { self.openingIn[i] = lw } }
+                    let results = await self.engine.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement, marginWindow: number, marginSpace: space, wanted: wanted)
+                    if let lw { for i in ids where self.openingIn[i] == lw { self.openingIn[i] = nil } }
                     // (Each result as the Swift writes it too, for the layout's line.)
                     self.drive(self.core.answer(id, ["results": results.map { [$0.key.raw, Self.json($0.value), "\($0.value)"] }]))
                 }
@@ -1583,6 +1597,20 @@ final class HostedSession {
         guard let r = await call("safariPageLayout", args) as? JSONObject,
               let scale = (r["scale"] as? NSNumber)?.doubleValue, let inner = (r["inner"] as? NSNumber)?.doubleValue else { return nil }
         return HostPageLayout(scale: scale, inner: inner, met: (r["met"] as? NSNumber)?.boolValue == true)
+    }
+
+    // The keys an app reads as it starts still held as the engine is to start it (HostEngine `onKeysHeld`, margin-core
+    // host/keys.rs: their symbols; nil: let go, or given up): told to the Margin window it's opened for (an open's or a
+    // layout's, else the one hosting, else the one in front: the browser started at Margin's start), whose loader says
+    // to let go of them, with the app's name (the catalog's).
+    private var openingIn: [HostID: Int] = [:]
+    private var keysTold: Int?
+    func keysHeld(_ id: HostID?, bundle: String, _ keys: [String]?) {
+        let wid = id.flatMap { openingIn[$0] } ?? hostingWindow ?? keysTold ?? window(nil)?.id
+        if let was = keysTold, was != wid || keys == nil { held(was)?.setKeysHeld(nil, app: nil) }
+        keysTold = keys == nil ? nil : wid
+        guard let keys, let wid, let w = held(wid) else { return }
+        w.setKeysHeld(keys, app: appName(bundle))
     }
 
     // The engine's covers over what Safari draws over a host's window (HostEngine `onChrome`), nil: none: told to the
