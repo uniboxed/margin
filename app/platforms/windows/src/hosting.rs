@@ -143,6 +143,14 @@ pub struct WinHost {
     said_desktop: bool,
     /// Placements of the framed route that didn't hold by the next look (Chromium refitting its full-screen window).
     misses: u32,
+    /// When it was last shown (the off-screen reads wait `LATE_WATCH` from then: an app starting up shows, hides and
+    /// replaces its first window).
+    shown_at: f64,
+    /// Its app's main window now when this one is hidden or gone (the engine's read: its handle and process), adopted
+    /// by the core's `Adopt`.
+    pub replacement: Option<(Hwnd, u32)>,
+    /// Its restacks stopped by the loop guard: said once a show.
+    said_restack: bool,
 }
 
 impl WinHost {
@@ -170,6 +178,9 @@ impl WinHost {
             said_maximized: false,
             said_desktop: false,
             misses: 0,
+            shown_at: 0.0,
+            replacement: None,
+            said_restack: false,
         }
     }
 }
@@ -221,6 +232,8 @@ pub enum GaveBack {
 
 /// Placements of the framed route that may fail to hold before it steps down to the covered route.
 pub const FRAMED_MISSES: u32 = 2;
+/// The Mac's `late_watch` (margin-core host/waits.rs): a shown window off screen this soon after its show is waited for.
+pub const LATE_WATCH: f64 = 3.0;
 /// One read on Windows counts as the reconciler's two (`OFF_SCREEN_AFTER`, the stray rule): no transitions to wait out.
 const READS: u32 = 2;
 
@@ -280,6 +293,7 @@ pub fn situation(h: &WinHost, f: &WindowFacts, area: &Rect) -> Situation {
         on_screen: Some(f.visible && !f.minimized),
         off_screen_reads: h.off_screen_reads,
         stray_reads: h.stray_reads,
+        replacement: h.replacement.map(|r| r.0),
         at_page: h.rect.map(|r| near(&f.bounds, &wanted(h, &r, area))),
         can_full_screen: Some(false),
         margin_current: true,
@@ -374,11 +388,14 @@ impl<O: WinOs> Hosting<O> {
     /// Shown at `rect` (screen pixels), or parked (None): hidden at once (a park is Margin's own change, never
     /// waited for), shown by the next reconcile.
     pub fn set_rect(&mut self, id: &str, rect: Option<Rect>) {
+        let now = self.now;
         let Some(h) = self.get_mut(id) else { return };
         let show = h.rect.is_none() && rect.is_some();
         if show {
             h.placed = false; // (a new show: placed again, its budgets the driver's `shown`)
             h.misses = 0;
+            h.shown_at = now;
+            h.said_restack = false;
         }
         let park = h.rect.is_some() && rect.is_none();
         h.rect = rect;
@@ -455,7 +472,9 @@ impl<O: WinOs> Hosting<O> {
                 }
             }
             // (Windows' reads are final, with no Space transition to wait out: one read is the Mac's two.)
-            let off = shown && h.placed && (!f.visible || f.minimized) && !h.said_minimized;
+            // (Off screen only once its show's late watch is over: within it, an app's own start-up is waited out.)
+            let late = self.now - h.shown_at >= LATE_WATCH;
+            let off = shown && h.placed && (!f.visible || f.minimized) && !h.said_minimized && late;
             h.off_screen_reads = if off { READS } else { 0 };
             let stray = !shown && f.visible && !f.minimized;
             h.stray_reads = if stray { READS } else { 0 };
@@ -489,7 +508,7 @@ impl<O: WinOs> Hosting<O> {
                 }
                 Verdict::Hold { .. } => {}
                 Verdict::Stop { key, count, within, .. } => {
-                    if !self.events.iter().any(|e| matches!(e, Event::Stopped { host, .. } if *host == id)) {
+                    if !std::mem::replace(&mut self.hosts[i].said_restack, true) {
                         let why = format!("{key} {count} times within {within} s: left in front");
                         self.said.push(format!("{id}: {why}"));
                         self.events.push(Event::Stopped { host: id, why });
@@ -564,6 +583,12 @@ impl<O: WinOs> Hosting<O> {
             .collect()
     }
 
+    /// A host's window is gone (its grace running: the reconciler closes its item at its end), or a shown one's late
+    /// watch runs: looked at again soon whatever's heard.
+    pub fn any_gone(&self) -> bool {
+        self.hosts.iter().any(|h| h.gone_since.is_some() || (h.rect.is_some() && self.now - h.shown_at < LATE_WATCH))
+    }
+
     /// The crash marker's records for what's hosted now (marker.rs).
     pub fn records(&self) -> Vec<Record> {
         self.hosts
@@ -611,10 +636,17 @@ impl<O: WinOs> HostAdapter for Hosting<O> {
             | Correction::BringForward { rung: Forward::Activate } => self.place(host),
             Correction::ParkAgain => self.os.hide(h.window),
             Correction::Adopt { window } => {
+                // (Its process the replacement's, its placement kept to give it back as found.)
+                let pid = h.replacement.filter(|r| r.0 == *window).map_or(h.pid, |r| r.1);
+                let kept = if h.made_by_margin { None } else { self.os.placement(*window) };
                 if let Some(x) = self.get_mut(host) {
                     x.window = *window;
+                    x.pid = pid;
+                    x.kept = kept;
                     x.placed = false;
                     x.taskbar_removed = false;
+                    x.replacement = None;
+                    x.gone_since = None;
                 }
                 if h.rect.is_some() { self.place(host) } else { self.os.hide(*window) }
             }
@@ -679,4 +711,4 @@ pub mod caption;
 pub mod win32;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

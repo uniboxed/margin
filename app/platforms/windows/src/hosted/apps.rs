@@ -35,9 +35,47 @@ pub fn hostable(item: &Item) -> bool {
     packaged(&item.id) || executable(&item.id) || item.target.as_deref().is_some_and(executable)
 }
 
-/// The shell's apps as the core's catalog takes them.
+/// A Windows app's id as Margin's library and page take an app's id (margin-core library/state.rs `bundle_id_ok`,
+/// extension/shared/apps.ts `isBundleId`: letters, digits, `.` and `-`, a letter or digit first, 255 at most), which a
+/// Windows id (`Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`, `{1AC14E77-…}\charmap.exe`, a full path) isn't:
+/// `win.` and the id, each byte other than a letter, a digit or `.` written `-` and two hex digits. Windows alone reads
+/// it back (`id_of`); everything else takes it as any app's id. None: too long.
+pub fn token(id: &str) -> Option<String> {
+    let mut t = String::from("win.");
+    for b in id.bytes() {
+        if b.is_ascii_alphanumeric() || b == b'.' {
+            t.push(char::from(b));
+        } else {
+            t.push_str(&format!("-{b:02x}"));
+        }
+    }
+    (t.len() <= 255).then_some(t)
+}
+
+/// The Windows id a token names (`token`'s), None: not one.
+pub fn id_of(token: &str) -> Option<String> {
+    let rest = token.strip_prefix("win.")?.as_bytes();
+    let mut out = Vec::with_capacity(rest.len());
+    let mut i = 0;
+    while i < rest.len() {
+        if rest[i] == b'-' {
+            let hex = std::str::from_utf8(rest.get(i + 1..i + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(rest[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// The shell's apps as the core's catalog takes them, by their tokens (one too long left out).
 pub fn found(items: &[Item]) -> Vec<Found> {
-    items.iter().map(|i| Found { id: i.id.clone(), name: i.name.clone(), hostable: hostable(i) }).collect()
+    items
+        .iter()
+        .filter_map(|i| Some(Found { id: token(&i.id)?, name: i.name.clone(), hostable: hostable(i) }))
+        .collect()
 }
 
 /// What Windows starts an app by.
@@ -78,15 +116,39 @@ mod tests {
     }
 
     #[test]
+    fn a_windows_id_as_an_apps_id_margin_takes_and_back() {
+        for id in [
+            "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+            "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\charmap.exe",
+            "C:\\Program Files\\Some App\\app.exe",
+            "Unibox.Margin",
+            "Caf\u{e9}.exe",
+        ] {
+            let t = token(id).unwrap();
+            let b = t.as_bytes();
+            assert!(
+                b[0].is_ascii_alphanumeric() && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'.' || *c == b'-'),
+                "{t}"
+            );
+            assert_eq!(id_of(&t).as_deref(), Some(id), "{t}");
+        }
+        assert_eq!(token("A!App").as_deref(), Some("win.A-21App"));
+        assert_eq!(id_of("com.apple.Notes"), None, "not a Windows token");
+        assert_eq!(id_of("win.A-2"), None, "cut short");
+        assert_eq!(token(&"x".repeat(300)), None, "too long");
+    }
+
+    #[test]
     fn the_shells_list_as_the_cores_catalog_takes_it_and_starts_it() {
         let items = [item("A!App", "Calculator", None), item("doc.txt", "Readme", None)];
         let f = found(&items);
-        assert_eq!((f[0].id.as_str(), f[0].name.as_str(), f[0].hostable), ("A!App", "Calculator", true));
+        assert_eq!((f[0].id.as_str(), f[0].name.as_str(), f[0].hostable), ("win.A-21App", "Calculator", true));
         assert!(!f[1].hostable);
         assert_eq!(launch_target("A!App"), "shell:AppsFolder\\A!App");
         // (Margin itself listed by the core's rule even if not hostable.)
         let mine = [item(OWN, "Margin", None)];
-        let listed = margin_core::apps::list(&found(&mine), OWN, &|a, b| a.cmp(b)).len();
+        let own = token(OWN).unwrap();
+        let listed = margin_core::apps::list(&found(&mine), &own, &|a, b| a.cmp(b)).len();
         assert_eq!(listed, 1);
     }
 }

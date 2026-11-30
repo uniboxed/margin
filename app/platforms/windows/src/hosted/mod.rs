@@ -10,7 +10,11 @@ pub mod answers;
 pub mod apps;
 #[cfg(windows)]
 pub mod apps_win32;
+pub mod engine;
+#[cfg(windows)]
+pub mod engine_win32;
 pub mod keys;
+pub mod open;
 pub mod ports;
 pub mod source;
 #[cfg(test)]
