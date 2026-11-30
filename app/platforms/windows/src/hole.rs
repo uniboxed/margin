@@ -60,6 +60,16 @@ pub fn region(width: i32, height: i32, holes: &[PxRect], radius: i32) -> Vec<PxR
     parts
 }
 
+/// The region as `SetWindowRgn` takes it, in the window's own coordinates (from its window rect's top left), for a
+/// window whose window rect and client rect on the screen are `window` and `client`, the holes in client pixels:
+/// maximized, Windows lets the window overhang the monitor and the client starts inside it.
+pub fn window_region(window: PxRect, client: PxRect, holes: &[PxRect], radius: i32) -> Vec<PxRect> {
+    let (dx, dy) = (client.left - window.left, client.top - window.top);
+    let moved: Vec<PxRect> =
+        holes.iter().map(|h| PxRect::new(h.left + dx, h.top + dy, h.right + dx, h.bottom + dy)).collect();
+    region(window.width(), window.height(), &moved, radius)
+}
+
 /// Whether a point is in the region.
 pub fn contains(parts: &[PxRect], x: i32, y: i32) -> bool {
     parts.iter().any(|p| x >= p.left && x < p.right && y >= p.top && y < p.bottom)
@@ -221,6 +231,22 @@ pub fn first_place(width: f64, height: f64, scale: f64, work: PxRect) -> PxRect 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_region_is_in_the_windows_own_coordinates_also_when_maximized() {
+        let hole = PxRect::new(840, 144, 3810, 1986);
+        // Windowed: the client is the whole window, both the same.
+        let at = PxRect::new(270, 0, 3570, 2016);
+        assert_eq!(window_region(at, at, &[hole], 30), region(3300, 2016, &[hole], 30));
+        // Maximized on a 3840 × 2016 work area at 300 %: the window overhangs it by 18 px each side.
+        let window = PxRect::new(-18, -18, 3858, 2034);
+        let client = PxRect::new(0, 0, 3840, 2016);
+        let parts = window_region(window, client, &[hole], 30);
+        assert_eq!(parts, region(3876, 2052, &[PxRect::new(858, 162, 3828, 2004)], 30));
+        assert!(contains(&parts, 3875, 1000), "the window's right edge, past the hole: Margin's");
+        assert!(!contains(&parts, 2000, 1000), "the page area: the hole");
+        assert!(contains(&parts, 845, 1000), "the sidebar's edge, left of the hole: Margin's");
+    }
 
     #[test]
     fn margins_window_opens_its_size_in_points_on_its_monitor_centred_in_the_work_area() {
