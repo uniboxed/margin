@@ -1,4 +1,4 @@
-﻿//! The Windows adapter against a simulated Windows: windows with Windows' invisible borders, minimum sizes, fixed sizes,
+//! The Windows adapter against a simulated Windows: windows with Windows' invisible borders, minimum sizes, fixed sizes,
 //! the z-order against Margin's window, the taskbar, elevated processes, minimize and maximize, windows that go.
 
 use std::collections::{BTreeMap, BTreeSet};

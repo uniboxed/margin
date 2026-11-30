@@ -232,6 +232,16 @@ mod win {
         let _ = Marker::new(vec![]).write(root);
     }
 
+    /// LAB: each press Margin's window gets, with its point (client pixels): to count landings at the hole's edge.
+    struct PressLog;
+    impl crate::overlay::MouseSink for PressLog {
+        fn mouse(&self, input: &crate::overlay::MouseInput) {
+            if input.msg == windows::Win32::UI::WindowsAndMessaging::WM_LBUTTONDOWN {
+                log::note(format!("LAB margin press at ({}, {})", input.x, input.y));
+            }
+        }
+    }
+
     impl Check {
         fn now(&self) -> f64 {
             self.started.elapsed().as_secs_f64()
@@ -436,6 +446,21 @@ mod win {
             }
         };
         app.set_paint((32, 33, 40));
+        app.set_mouse_sink(Box::new(PressLog));
+        if std::env::var("MARGIN_FRAME").as_deref() == Ok("round") {
+            use windows::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
+            let pref = DWMWCP_ROUND;
+            // SAFETY: our window; a DWM_WINDOW_CORNER_PREFERENCE read for the call.
+            let r = unsafe {
+                DwmSetWindowAttribute(
+                    app.hwnd(),
+                    DWMWA_WINDOW_CORNER_PREFERENCE,
+                    &pref as *const _ as *const core::ffi::c_void,
+                    size_of_val(&pref) as u32,
+                )
+            };
+            log::note(format!("LAB frame: round corners asked with the region: {r:?}"));
+        }
         let backdrop = if std::env::var("MARGIN_FRAME").as_deref() == Ok("backdrop") {
             // (Windows 11's own corner radius is 8 px at 100 %; the edge line is DWM's border.)
             let scale = app.scale();

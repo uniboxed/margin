@@ -1,4 +1,4 @@
-﻿//! Hosting on Windows (docs/HOSTED-WINDOWS-CHROMIUM.md §4.3): margin-core's reconcile driver (host/driver.rs
+//! Hosting on Windows (docs/HOSTED-WINDOWS-CHROMIUM.md §4.3): margin-core's reconcile driver (host/driver.rs
 //! `HostAdapter`) with Windows's own way of doing each thing, so the decisions are the core's, the same code as the
 //! Mac's. Windows has no Spaces and no full screen of the macOS kind: a hosted window is a plain top-level window Margin
 //! keeps at its rect in the page area, directly under Margin's window in the z-order (Margin's window is in front, the
@@ -475,7 +475,10 @@ impl<O: WinOs> Hosting<O> {
                         done += 1;
                     }
                 }
-                Verdict::Hold { .. } => {}
+                Verdict::Hold { until } => crate::log::note(format!(
+                    "LAB keep_order: {id}'s restack held until {until:.3} (now {:.3})",
+                    self.now
+                )),
                 Verdict::Stop { key, count, within, .. } => {
                     if !self.events.iter().any(|e| matches!(e, Event::Stopped { host, .. } if *host == id)) {
                         let why = format!("{key} {count} times within {within} s: left in front");
