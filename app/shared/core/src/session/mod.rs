@@ -556,6 +556,16 @@ pub enum Input {
         bundle: String,
         keys: Option<Vec<String>>,
     },
+    /// Margin's window about to lose its page area, lost it, and has it again (events.rs).
+    PageAreaLeaving {
+        window: i64,
+    },
+    PageAreaGone {
+        window: i64,
+    },
+    PageAreaBack {
+        window: i64,
+    },
     /// Which Margin window an engine notice goes to (events.rs `notice`): answered.
     Notice {
         kind: String,
@@ -678,6 +688,9 @@ impl Input {
                 kind: s("kind").ok_or("no kind")?.to_string(),
                 host: s("host").ok_or("no host")?.to_string(),
             }),
+            "pageAreaLeaving" => Ok(Input::PageAreaLeaving { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "pageAreaGone" => Ok(Input::PageAreaGone { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "pageAreaBack" => Ok(Input::PageAreaBack { window: swift_int(o.get("window")).ok_or("no window")? }),
             "notice" => Ok(Input::Notice { kind: s("kind").ok_or("no kind")?.to_string() }),
             "keysHeld" => Ok(Input::KeysHeld {
                 host: s("host").map(str::to_string),
@@ -1136,6 +1149,9 @@ impl Core {
                 self.page_rect_changed(window, &Frame::Ports);
             }
             Input::HostEvent { kind, host } => self.host_event(&kind, &host),
+            Input::PageAreaLeaving { window } => self.page_area_leaving(window),
+            Input::PageAreaGone { window } => self.page_area_gone(window),
+            Input::PageAreaBack { window } => self.page_area_back(window),
             Input::Notice { kind } => return (Some(self.notice(&kind)), None),
             Input::KeysHeld { host, bundle, keys } => {
                 return (Some(self.keys_held(host.as_deref(), &bundle, keys)), None);

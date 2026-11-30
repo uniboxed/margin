@@ -110,6 +110,70 @@ impl Core {
         json!({ "window": window, "refreshPanes": panes })
     }
 
+    /// Margin's window `w` about to lose its page area while it hosts (the Mac: leaving full screen): the one shown
+    /// parked at once, before the queue.
+    pub(crate) fn page_area_leaving(&self, w: i64) {
+        if self.hosting() != Some(w) || !self.ports.engine_shows() {
+            return;
+        }
+        self.note(format!("Margin's window {w} leaving full screen while hosting: the one shown parked"));
+        self.park_shown("Margin's window left full screen");
+    }
+
+    /// Margin's window `w` lost its page area while it hosts (the Mac: it left full screen; it goes back by itself): the
+    /// one shown parked (if leaving didn't already), nothing shown or hosted in it, and the item it showed (or was
+    /// asked for) hosted again once its page area is back (`page_area_back`).
+    pub(crate) fn page_area_gone(&self, w: i64) {
+        if self.hosting() != Some(w) {
+            return;
+        }
+        self.note(format!(
+            "Margin's window {w} left full screen while hosting: nothing shown in it until it's back in full screen"
+        ));
+        if self.ports.engine_shows() {
+            self.park_shown("Margin's window left full screen");
+        }
+        if let Some(item) = self.read(|s| s.requested.get(&w).or_else(|| s.shown.get(&w)).cloned()) {
+            self.edit(Field::Resume, |s| s.resume.insert(w, item));
+        }
+        self.set_hosting(None);
+        self.ports.set_hosted(w, None);
+        self.ports.clear_cover(w);
+        self.ports.set_loading(w, None, None);
+        self.ports.set_showing(w, None, None, Pace::Usual);
+        self.ports.window_set_hosting(w, false);
+        self.edit(Field::Shown, |s| s.shown.remove(&w));
+        self.refresh_loading();
+        self.ports.changed();
+    }
+
+    /// Margin's window `w` has its page area again (the Mac: back in full screen): the item it showed hosted again, in
+    /// the queue, unless another was picked meanwhile.
+    pub(crate) fn page_area_back(&self, w: i64) {
+        let Some(item) = self.edit(Field::Resume, |s| s.resume.remove(&w)) else { return };
+        self.note(format!("Margin's window {w} back in full screen: {item} hosted again"));
+        self.set_requested(w, Some(&item));
+        self.ports.changed();
+        let Some(c) = self.rc() else { return };
+        self.exec.enqueue(async move {
+            if c.overtaken(&item, Some(w)) {
+                return;
+            }
+            let target = c.target_of(&item);
+            c.show(&item, None, target, Some(w)).await;
+            c.settle_hosting();
+        });
+    }
+
+    /// The engine's one shown parked, not waited for.
+    fn park_shown(&self, why: &str) {
+        let Some(c) = self.rc() else { return };
+        let why = why.to_string();
+        self.exec.spawn(async move {
+            c.engine("parkShown", json!({ "why": why })).await;
+        });
+    }
+
     /// The keys an app reads as it starts still held as the engine is to start it (host/keys.rs; `keys` its symbols,
     /// None: let go, or given up): the Margin window whose loader says so (the one the open or layout under way is for,
     /// else the one hosting, else the one told last, else the one in front), the window told before to clear (another

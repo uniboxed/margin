@@ -214,3 +214,50 @@ fn an_open_names_its_window_only_while_its_under_way() {
     assert_eq!(during, Some(1), "while the engine opens it");
     assert!(s.core().opening_in.borrow().is_empty(), "over: none");
 }
+
+#[test]
+fn a_hosting_window_that_loses_its_page_area_parks_and_hosts_its_item_again_once_back() {
+    let (s, world, lib) = session();
+    super::requests_tests::item(
+        &lib,
+        "a",
+        json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" }, "title": "X" }),
+    );
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.x", null]] } }),
+    );
+    *world.shown.borrow_mut() = Some("app:com.x".into());
+    acts(&world);
+    // Another window losing it: nothing.
+    let other = s.input(&json!({ "type": "pageAreaGone", "window": 2 }));
+    pump(&s, &world, other, &mut usual);
+    assert_eq!(s.core().hosting(), Some(1));
+    // Leaving: the one shown parked at once.
+    let leaving = s.input(&json!({ "type": "pageAreaLeaving", "window": 1 }));
+    assert!(kinds(&pump(&s, &world, leaving, &mut usual)).contains(&"engine parkShown".to_string()));
+    // Gone: nothing shown or hosted in it, its item kept to show again, its page card and covers cleared.
+    let gone = s.input(&json!({ "type": "pageAreaGone", "window": 1 }));
+    pump(&s, &world, gone, &mut usual);
+    assert_eq!(s.core().hosting(), None);
+    assert!(s.core().read(|x| !x.shown.contains_key(&1) && x.resume.get(&1).map(String::as_str) == Some("a")));
+    let a = acts(&world);
+    for (name, want) in [
+        ("setHosted", json!(["setHosted", 1, null])),
+        ("clearCover", json!(["clearCover", 1])),
+        ("setLoading", json!(["setLoading", 1, null, null])),
+    ] {
+        assert!(named(&a, name).contains(&want), "{name}: {:?}", named(&a, name));
+    }
+    assert!(named(&a, "setShowing").contains(&json!(["setShowing", 1, null, null, "usual"])));
+    // Back: asked for again and shown, in the queue.
+    *world.shown.borrow_mut() = None;
+    let back = s.input(&json!({ "type": "pageAreaBack", "window": 1 }));
+    let seen = pump(&s, &world, back, &mut usual);
+    assert!(s.core().read(|x| x.resume.is_empty()));
+    assert!(kinds(&seen).iter().any(|k| k == "engine open" || k == "engine show"), "{:?}", kinds(&seen));
+    assert!(s.done().iter().any(|l| l == "Margin's window 1 back in full screen: a hosted again"));
+    // Back again with nothing kept: nothing.
+    let again = s.input(&json!({ "type": "pageAreaBack", "window": 1 }));
+    assert!(pump(&s, &world, again, &mut usual).is_empty());
+}

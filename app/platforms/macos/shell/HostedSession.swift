@@ -1179,40 +1179,21 @@ final class HostedSession {
     // never asks): the one shown parked at once, while it's still in Margin's Space. Not queued behind the session's own
     // work: the engine takes it next.
     func leavingFullScreen(_ w: HostedWindow) {
-        guard w.id == hostingWindow, engine.shown != nil else { return }
-        note("Margin's window \(w.id) leaving full screen while hosting: the one shown parked")
-        Task { await self.engine.parkShown(why: "Margin's window left full screen") }
+        // (What a window losing its page area means is the core's: core/session/events.rs.)
+        drive(core.input(["type": "pageAreaLeaving", "window": w.id]))
     }
 
-    // Margin's window left full screen while hosting: the one shown parked (if leaving didn't already), nothing shown in
-    // it; it goes back into full screen by itself (always full screen), and the item shown is hosted again then.
+    // Margin's window left full screen while hosting: the one shown parked, nothing shown in it; it goes back into full
+    // screen by itself (always full screen), and the item shown is hosted again then (the core's).
     func leftFullScreen(_ w: HostedWindow) {
-        guard w.id == hostingWindow else { return }
-        note("Margin's window \(w.id) left full screen while hosting: nothing shown in it until it's back in full screen")
-        if engine.shown != nil { Task { await self.engine.parkShown(why: "Margin's window left full screen") } }
-        if let item = requested[w.id] ?? shown[w.id] { resume[w.id] = item }
-        hostingWindow = nil
-        w.setHosted(nil)
-        w.cover(nil)
-        w.setLoading(nil)
-        w.setShowing(nil)
-        w.setHosting(false)
-        shown[w.id] = nil
-        refreshLoading()
-        onChange?()
+        hold(w)
+        drive(core.input(["type": "pageAreaGone", "window": w.id]))
     }
 
-    // Margin's window in full screen again (after macOS took it out): the item it showed hosted again.
+    // Margin's window in full screen again (after macOS took it out): the item it showed hosted again (the core's).
     func enteredFullScreen(_ w: HostedWindow) {
-        guard let item = resume.removeValue(forKey: w.id) else { return }
-        note("Margin's window \(w.id) back in full screen: \(item) hosted again")
-        requested[w.id] = item
-        onChange?()
-        enqueue {
-            if self.overtaken(item, windowId: w.id) { return }
-            await self.show(item, url: nil, target: self.library.target(ofItem: item), windowId: w.id)
-            self.settleHosting()
-        }
+        hold(w)
+        drive(core.input(["type": "pageAreaBack", "window": w.id]))
     }
 
     // The engine's slow step for a host started (its first open, its placing again: nil when it's over): the hosting
