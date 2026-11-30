@@ -136,6 +136,8 @@ protocol HostedEngine: AnyObject {
     // its full-screen toolbar down over the page), then the layout's focused host given the keys back (HostEngine
     // `focusPages`); nil: none was a Safari window.
     func focusPages(_ ids: [HostID]) async -> String?
+    // One of Margin's covers acted on: Safari's own control under it (HostEngine `chromeAct`). True: taken.
+    func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool
     // A Safari the person opened (margin-core session/restart.rs, HostEngine): the one running (nil: none), and it
     // started again with Margin's hosting arguments.
     func safariRun() -> HostSafariRun?
@@ -262,6 +264,7 @@ extension HostedEngine {
     var knownAppMinimums: [String: CGSize] { [:] }
     func toolbarsRest(_ ids: [HostID]) async -> String? { nil }
     func focusPages(_ ids: [HostID]) async -> String? { nil }
+    func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { false }
     func start(bundleId: String) async -> HostApp? { nil }
     func prepare(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> HostResult { .failed(.launch, "no engine to prepare it") }
     // (A stand-in hosts no Safari: nothing to ask about, nothing restarted.)
@@ -352,6 +355,9 @@ protocol HostedWindow: AnyObject {
     // A split's panes kept in it whose window didn't open (their items; []: none): their boxes say so on its page, with a
     // way to try again (the core's, session/layouts.rs).
     func setPanesUnopened(_ items: [String])
+    // Margin's covers over what Safari draws over an item's window (margin-core host/chrome.rs: its toolbar's bar, a
+    // page dialog's card, the find bar), their JSON; nil: none. Its page draws them over that item's box.
+    func setChrome(item: String, _ json: String?)
     // Its page in the core (Margin's own window's PageCore) with its content's and display's frames now: what the
     // session reads at each frame of a drag, typed (docs/CORE-REFACTOR.md step 3 part 7). Nil: a window with no page in
     // the core (a test's), read through `hostedPlacement` and `paneLayout`.
@@ -378,6 +384,7 @@ extension HostedWindow {
     func setAppMinimums(_ minimums: [String: CGSize]) {}
     func setPaneLoading(_ item: String?, label: String?, app: String?) {}
     func setPanesUnopened(_ items: [String]) {}
+    func setChrome(item: String, _ json: String?) {}
 }
 
 
@@ -1578,6 +1585,26 @@ final class HostedSession {
         return HostPageLayout(scale: scale, inner: inner, met: (r["met"] as? NSNumber)?.boolValue == true)
     }
 
+    // The engine's covers over what Safari draws over a host's window (HostEngine `onChrome`), nil: none: told to the
+    // hosting window for the item that host shows there (its layout's main or pane, else the one shown), the item it
+    // was told for before cleared when that changed.
+    private var chromeOf: [HostID: (item: String, json: String)] = [:]
+    func chromeChanged(_ id: HostID, _ json: String?) {
+        guard let wid = hostingWindow, let w = window(wid) else { chromeOf[id] = nil; return }
+        let candidates = layout[wid]?.items ?? shown[wid].map { [$0] } ?? []
+        let item = candidates.first { open[$0]?.host == id }
+        if let was = chromeOf[id], was.item != item || json == nil { w.setChrome(item: was.item, nil) }
+        guard let item, let json else { chromeOf[id] = nil; return }
+        chromeOf[id] = (item, json)
+        w.setChrome(item: item, json)
+    }
+
+    // A cover acted on in Margin's page (its item, its action): Safari's own control under it, through the engine.
+    func chromeAction(item: String, _ action: HostChromeAction) {
+        guard let id = open[item]?.host else { return }
+        Task { _ = await engine.chromeAct(id, action) }
+    }
+
     // What the engine says happened outside Margin: an app or its window gone, its items have no page any more.
     func hostEvent(_ event: HostEvent) {
         switch event {
@@ -1794,6 +1821,12 @@ final class LibraryWindowSource: MarginWindowSource {
     // mapped back to its item, the settings' own, the pasteboard's, the session's flows, `addFavorite`'s scope from the
     // settings, ⌘W, the requests that need nothing): carried out here as it says.
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
+        // (A cover over Safari's own chrome acted on, behaviors/chrome.ts: Safari's control under it, through the engine.)
+        if type == "chromeAction" {
+            guard let item = payload["item"] as? String, let action = HostChromeAction(page: payload) else { return ["ok": false, "error": "not a chrome action"] }
+            session.chromeAction(item: item, action)
+            return ["ok": true, "result": NSNull()]
+        }
         let reply = session.uiRequest(type, payload)
         switch reply["route"] as? String {
         case "answer":

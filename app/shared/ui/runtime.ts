@@ -34,6 +34,7 @@ import { installCard } from './behaviors/card.ts';
 import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
 import { installSplit } from './behaviors/split.ts';
+import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
 import { installEnds } from './behaviors/ends.ts';
@@ -1225,6 +1226,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     card: installCard(rt),
     resize: installResize(rt),
     split: installSplit(rt),
+    chrome: installChrome(rt),
     menus: installMenus(rt),
     rename: installRename(rt),
     editor: installEditor(rt),

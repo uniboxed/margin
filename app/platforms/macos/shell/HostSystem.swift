@@ -95,6 +95,14 @@ protocol HostSystem: AnyObject {
     // out of its address field, so its full-screen toolbar rests (a window Safari made keeps them in its address field,
     // and its toolbar down over the page: the real screen, 2026-11-21). Makes that window key too. True: taken.
     func focusPage(pid: pid_t, window: Int) async -> Bool
+    // Safari's own chrome over a window (SafariChrome.swift): where its keys are, a sheet, a page dialog, the find
+    // banner; nil: unread. One of Margin's covers acted on through Safari's own control (true: taken). The app's chrome
+    // events (the focused element, a window or sheet created, a followed field's value) heard on the main thread while
+    // watched (true: watched).
+    func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead?
+    func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool
+    func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool
+    func unwatchChrome(pid: pid_t)
     func pointer() -> CGPoint? // the pointer, top-left coordinates (nil: unread)
     // Closed as its close button would (AXPress on its AXCloseButton, an action, never a click). True: asked.
     func close(pid: pid_t, window: Int) async -> Bool
@@ -226,6 +234,11 @@ extension HostSystem {
     func frontmost(pid: pid_t) async -> Bool { false }
     func frontApp() -> pid_t? { nil }
     func focusPage(pid: pid_t, window: Int) async -> Bool { false }
+    // (A stand-in that doesn't play Safari's chrome: unread, never taken, never watched.)
+    func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? { nil }
+    func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool { false }
+    func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool { false }
+    func unwatchChrome(pid: pid_t) {}
     // (A stand-in that doesn't play it: unread.)
     func unownedFullScreenSpaces() -> [UInt64]? { nil }
     func windowOwner(_ window: Int) -> pid_t? { nil }
@@ -972,6 +985,17 @@ final class RealHostSystem: HostSystem {
         guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
         return await ax.focusPage(pid: pid, window: window)
     }
+    private let chrome = SafariChromeAX()
+    func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? {
+        guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return nil }
+        return await chrome.read(pid: pid, window: window)
+    }
+    func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool {
+        guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
+        return await chrome.act(pid: pid, window: window, action)
+    }
+    func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool { chrome.watch(pid: pid, heard) }
+    func unwatchChrome(pid: pid_t) { chrome.unwatch(pid: pid) }
     func pointer() -> CGPoint? { PointerWatch.location }
 
     // The View › Show Sidebar item's title (SafariAX, ShellSafariSidebar.swift): "Hide Sidebar" while it's open,

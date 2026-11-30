@@ -280,6 +280,10 @@ pub enum Request {
     },
     /// Every one asked, in pid order.
     Exits,
+    /// What's done about Safari's own chrome over each visible host (chrome.rs `decide`), one answer per facts.
+    Chrome {
+        facts: Vec<super::chrome::Facts>,
+    },
 }
 
 fn exiting_json(e: &super::exits::Exiting) -> Value {
@@ -529,6 +533,9 @@ impl HostCore {
             }
             Request::ExitsDying { bundle } => json!({ "pids": self.exits.dying(&bundle).collect::<Vec<_>>() }),
             Request::Exits => json!({ "exits": self.exits.iter().map(exiting_json).collect::<Vec<_>>() }),
+            Request::Chrome { facts } => {
+                json!({ "chrome": facts.iter().map(super::chrome::decide).collect::<Vec<_>>() })
+            }
             Request::Constants => {
                 use reconciler::{Correction as C, Forward};
                 let budgets: BTreeMap<String, u32> = [
@@ -582,6 +589,27 @@ mod tests {
 
     fn call(core: &mut HostCore, v: Value) -> Value {
         serde_json::from_str(&core.call(&v.to_string())).unwrap()
+    }
+
+    #[test]
+    fn chrome_answers_each_hosts_facts_in_order() {
+        let mut core = HostCore::new();
+        let got = call(
+            &mut core,
+            json!({ "type": "chrome", "facts": [
+                { "safari": true, "visible": true, "focus": "address", "toolbarOut": true, "toolbarHeight": 52 },
+                { "safari": true, "visible": true, "focus": "other", "toolbarOut": true, "sheet": true, "windowRaised": true, "toolbarHeight": 52 },
+                { "safari": false, "visible": true, "toolbarOut": true }
+            ] }),
+        );
+        assert_eq!(got["chrome"][0]["focusPage"], true);
+        assert_eq!(got["chrome"][0]["bar"], 52.0, "covered while the keys are handed back");
+        assert_eq!(got["chrome"][1]["bar"], 52.0);
+        assert_eq!(got["chrome"][1]["lift"], true);
+        assert_eq!(
+            got["chrome"][2],
+            json!({ "focusPage": false, "bar": null, "dialog": null, "find": null, "lift": false })
+        );
     }
 
     #[test]

@@ -119,6 +119,9 @@ import MarginCore
 final class HostEngine {
     struct Options {
         var launchWait = 10.0 // the app's process after it's asked to start
+        // While a hosted Safari window is visible and Safari's in front: its own toolbar window's place read this often
+        // (Safari's chrome: a sheet brings it down, `chromeTicked`); nil: never (the stand-in's tests: the poll's alone).
+        var chromeTick: Double? = PrivateCalls.inTests ? nil : 0.1
         // An app given its Dock icon in place so its window can go full screen (docked.rs): a regular app by then, its
         // window's AXFullScreen settable by `dockReadWait` after that (each checked every `every`).
         var dockWait = 1.0
@@ -1379,6 +1382,12 @@ final class HostEngine {
         }
         observe()
         traceToolbars()
+        keepChromeWatch()
+        keepChromeTick()
+        // (Every poll while a Safari window is shown, not only when a toolbar's out or a cover's up: an event of Safari's
+        // missed (the real screen, 2026-11-29 20:42: its address field's popover up over a pane, its toolbar resting, no
+        // look since) is made good at the next poll; a read at rest costs a few ms of Accessibility, 1.5 s apart.)
+        if chromeWanted() || !chromeHosts.isEmpty { lookAtChrome(early: true) }
         reconcile()
     }
 
@@ -1405,6 +1414,273 @@ final class HostEngine {
         // (Each host's toolbars remembered while it's parked: shown again as it was, nothing said. A few dozen at most:
         // forgotten all at once past 64.)
         if toolbarSaid.count > 64 { toolbarSaid = seen }
+    }
+
+    // ---- Safari's own chrome (margin-core host/chrome.rs: the rules; SafariChrome.swift: the reads) ----
+    // Each visible Safari window's keys kept out of its address field, and Margin's covers over what Safari draws over
+    // it (the toolbar a sheet brings down, a page dialog, the find banner), told to its page (`onChrome`: the host and
+    // its covers' JSON, nil: none). Looked at when its app says something of its chrome (the watch: at once), and at the
+    // poll while a toolbar of one is out or a cover is up (a sheet's own notification can come seconds late). One look at a time; one asked meanwhile runs once it's done.
+    var onChrome: ((HostID, String?) -> Void)?
+    private var chromeSent: [HostID: String] = [:]
+    private var chromeTries: [HostID: Int] = [:]
+    private var chromeWatched: Set<pid_t> = []
+    private var chromeWatchSaid: [pid_t: Bool] = [:]
+    private var chromeLooking = false
+    private var chromeAgain = false
+    var chromeBusy: Bool { chromeLooking } // (a look under way: the tests wait for it)
+    private var chromeLookAt = 0.0
+    private var chromeSlowSaid = false
+
+    private var chromeHosts: [Host] { visibleHosts.filter { $0.safariWindow != nil && $0.phase == .shown && $0.mode == .fullScreen } }
+
+    // The watch kept on every Safari a window of which is visible, let go of the others (each poll: a set's compare).
+    private func keepChromeWatch() {
+        let pids = Set(chromeHosts.map(\.pid))
+        for pid in pids where !chromeWatched.contains(pid) {
+            let watched = sys.watchChrome(pid: pid, { [weak self] in self?.heardChrome() })
+            if watched { chromeWatched.insert(pid) }
+            if chromeWatchSaid[pid] != watched {
+                chromeWatchSaid[pid] = watched
+                Diagnostics.note("host: Safari (pid \(pid)): its own chrome \(watched ? "watched (its focus, windows and sheets)" : "not watched (Accessibility refused): the poll alone looks")")
+            }
+        }
+        for pid in chromeWatched where !pids.contains(pid) {
+            sys.unwatchChrome(pid: pid)
+            chromeWatched.remove(pid)
+            chromeWatchSaid[pid] = nil
+            Diagnostics.note("host: Safari (pid \(pid)): its own chrome no longer watched (none of its windows shown)")
+        }
+    }
+
+    // A cover up, or a toolbar of a visible Safari window out (the window server's read, as `toolbarsRest`'s: the observed
+    // model is the log's, never read to decide; one list per visible Safari window, at the poll).
+    private func chromeWanted() -> Bool {
+        !chromeSent.isEmpty || chromeHosts.contains { toolbarOut($0) != nil }
+    }
+
+    // Safari said something of its chrome: a look now, and again at each tick of the toolbar watch for `chromeFollow` after
+    // (its reads right as it presents a dialog miss it, the leave-page question's every time on the real screen,
+    // 2026-11-29, and it says nothing more until the dialog's gone: the one after that sees it).
+    private var chromeFollowUntil = -Double.infinity
+    static let chromeFollow = 1.0
+    private func heardChrome() {
+        chromeFollowUntil = sys.now() + Self.chromeFollow
+        lookAtChrome()
+    }
+
+    // `early`: the window server's word first (the toolbar watch's, the poll's); Safari's own events' looks read it at once.
+    func lookAtChrome(early: Bool = false) {
+        guard !quitting else { return }
+        if early { chromeEarly() }
+        if chromeLooking {
+            chromeAgain = true
+            // (Said once a look's been under way this long: what holds it up shows in the log.)
+            if sys.now() - chromeLookAt > 5, !chromeSlowSaid {
+                chromeSlowSaid = true
+                Diagnostics.warn("host: a look at Safari's own chrome under way for \(Int(sys.now() - chromeLookAt)) s: the next waits for it")
+            }
+            return
+        }
+        chromeLooking = true
+        chromeLookAt = sys.now()
+        chromeSlowSaid = false
+        Task {
+            repeat {
+                chromeAgain = false
+                await chromeLookNow()
+            } while chromeAgain && !quitting
+            chromeLooking = false
+        }
+    }
+
+    private func chromeLookNow() async {
+        let list = chromeHosts
+        var reads: [HostChromeRead?] = []
+        for h in list {
+            var read = await sys.chromeRead(pid: h.pid, window: h.window)
+            // (A dialog just seen is kept through a read that misses it within `dialogSettle` of first seeing it: Safari's
+            // reads right as it presents one disagree (the real screen, 2026-11-29: the leave-page question in one of three
+            // reads 7 ms apart, then in every one). One that's gone is missed by a read after that: its own destroyed
+            // event looks again.)
+            if let d = read?.dialog {
+                dialogSeen[h.id] = (d, dialogSeen[h.id]?.at ?? sys.now())
+            } else if let held = dialogSeen[h.id] {
+                if read != nil, sys.now() - held.at < Self.dialogSettle { read?.dialog = held.dialog } else { dialogSeen[h.id] = nil }
+            }
+            if let read { chromeLast[h.id] = read }
+            reads.append(read)
+        }
+        // (The window server read after them: Accessibility's reads can take seconds while Safari's busy.)
+        let facts = list.indices.map { chromeFacts(list[$0], read: reads[$0]) }
+        for h in chromeApply(list, facts, act: true) {
+            // (The page given the keys makes its window its app's key one: the one that was key before given them back
+            // without a raise, so a pane behind keeps its place and the person's keys stay where they were. Its app's own
+            // focus event looks again: nothing asked here, or the tries would run out before Safari moved them.)
+            let before = await sys.focusedWindow(pid: h.pid)
+            let taken = await sys.focusPage(pid: h.pid, window: h.window)
+            if let before, before != h.window { _ = sys.focusWithoutRaise(pid: h.pid, window: before) }
+            Diagnostics.note("host: \(h.id): its keys in Safari's address field (its toolbar down over the page): its page \(taken ? "given them" : "not given them (Accessibility refused)") (try \(chromeTries[h.id] ?? 0))")
+        }
+        for id in chromeSent.keys where !list.contains(where: { $0.id == id }) {
+            chromeSent[id] = nil
+            onChrome?(id, nil)
+        }
+        for id in chromeTries.keys where !list.contains(where: { $0.id == id }) { chromeTries[id] = nil }
+        for id in chromeLast.keys where !list.contains(where: { $0.id == id }) { chromeLast[id] = nil }
+        for id in dialogSeen.keys where !list.contains(where: { $0.id == id }) { dialogSeen[id] = nil }
+    }
+
+    // What the window server says alone, at once, never waiting on a look under way: a toolbar coming down is covered by
+    // Margin's bar now (a sheet's: Accessibility can't answer then, Safari busy drawing a print preview, a look reading
+    // it waits seconds; the real screen, 2026-11-29 19:51: Safari's toolbar shown 0.5 s before the look's bar), and its
+    // window raised above Margin's (a sheet's) lifts Margin's; its dialog and find bar as last read. Never over a window
+    // whose keys were last read in its address field and isn't raised (its page is the look's to give them: a cover there
+    // would hide what's typed); nothing else decided here.
+    private var chromeLast: [HostID: HostChromeRead] = [:]
+    private var dialogSeen: [HostID: (dialog: HostChromeDialog, at: Double)] = [:]
+    static let dialogSettle = 0.3
+    private func chromeEarly() {
+        var held: [Host] = [], facts: [[String: Any]] = []
+        for h in chromeHosts where toolbarOut(h) != nil {
+            let raised = windowLayer(h) > 0, last = chromeLast[h.id]
+            if !raised, last?.focus == "address" { continue }
+            held.append(h)
+            facts.append(chromeFacts(h, read: HostChromeRead(focus: raised ? "other" : "unread", sheet: raised, dialog: last?.dialog, find: last?.find)))
+        }
+        if !held.isEmpty { chromeApply(held, facts, act: false) }
+    }
+
+    private func windowLayer(_ h: Host) -> Int { sys.serverWindows(pid: h.pid)?.first { $0.number == h.window }?.layer ?? 0 }
+
+    // One visible Safari window's facts for the core (chrome.rs `Facts`): Accessibility's read and the window server's now.
+    private func chromeFacts(_ h: Host, read: HostChromeRead?) -> [String: Any] {
+        let out = toolbarOut(h)
+        var dialog: Any = NSNull()
+        if let d = read?.dialog {
+            // (The leave-page question is a window of its own, at the modal panels' level (8): covered with Margin's
+            // window lifted above it; one higher never.)
+            // (Its own window's number by Accessibility isn't always the one the window server lists on screen (the real
+            // screen, 2026-11-29: 62002 by Accessibility, 62003 listed): unread, it's taken at that level, as it always is.)
+            let modal = Int(CGWindowLevelForKey(.modalPanelWindow))
+            let layer = d.window.map { n in sys.serverWindows(pid: h.pid)?.first { $0.number == n }?.layer ?? modal }
+            let rect: Any = d.rect.map { [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)] } ?? NSNull()
+            dialog = ["kind": d.kind, "from": d.from, "message": d.message, "value": d.value ?? NSNull(), "buttons": d.buttons,
+                      "rect": rect, "coverable": (layer ?? 0) <= modal, "raised": (layer ?? 0) > 0] as [String: Any]
+        }
+        let find: Any = read?.find.map { ["value": $0.value, "matches": $0.matches, "height": $0.height] as [String: Any] } ?? NSNull()
+        return ["safari": true, "visible": true, "toolbarOut": out != nil, "toolbarHeight": out?.height ?? 0, "windowRaised": windowLayer(h) > 0,
+                "sheet": read?.sheet ?? false, "focus": read?.focus ?? "unread", "dialog": dialog, "find": find,
+                "focusTries": chromeTries[h.id] ?? 0]
+    }
+
+    // The core's answers carried out: each window's covers told when they change; the windows whose page is to be given
+    // the keys returned (`act`: a look's fresh read only; the look gives them).
+    @discardableResult private func chromeApply(_ list: [Host], _ facts: [[String: Any]], act: Bool) -> [Host] {
+        let answers = core.call(["type": "chrome", "facts": facts])["chrome"] as? [[String: Any]] ?? []
+        var focus: [Host] = []
+        for (i, h) in list.enumerated() {
+            let answer = i < answers.count ? answers[i] : [:]
+            let keys = facts[i]["focus"] as? String
+            if act, (answer["focusPage"] as? Bool) == true {
+                chromeTries[h.id, default: 0] += 1
+                focus.append(h)
+            } else if act, keys != "address" && keys != "elsewhere" {
+                chromeTries[h.id] = nil
+            }
+            var covers: [String: Any] = [:]
+            if let bar = answer["bar"] as? NSNumber { covers["bar"] = bar }
+            if let d = answer["dialog"] as? [String: Any] { covers["dialog"] = d }
+            if let f = answer["find"] as? [String: Any] { covers["find"] = f }
+            if (answer["lift"] as? Bool) == true, !covers.isEmpty { covers["lift"] = true }
+            let json = covers.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: covers, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) }
+            if chromeSent[h.id] != json {
+                let kinds = [covers["bar"] != nil ? "its toolbar's bar" : nil, (covers["dialog"] as? [String: Any]).map { "a \($0["kind"] ?? "?") card" }, covers["find"] != nil ? "a find bar" : nil].compactMap { $0 }
+                Diagnostics.note("host: \(h.id): Safari's own chrome \(kinds.isEmpty ? "gone: no covers" : "covered by Margin's \(kinds.joined(separator: ", "))")\(covers["lift"] != nil ? ", Margin's window lifted over it" : "")")
+                chromeSent[h.id] = json
+                onChrome?(h.id, json)
+            }
+        }
+        return focus
+    }
+
+    // One of Margin's covers acted on (the page's word): Safari's own control under it. True: taken.
+    func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool {
+        guard let h = hosts[id], h.safariWindow != nil else { return false }
+        let taken = await sys.chromeAct(pid: h.pid, window: h.window, action)
+        Diagnostics.note("host: \(id): Margin's cover acted on Safari's own \(action): \(taken ? "taken" : "not taken")")
+        lookAtChrome()
+        return taken
+    }
+
+    // While a Safari window is visible and Safari is the front app (a sheet comes from what's done in it: ⌘P, ⌘S, a
+    // page's print()), its own toolbar window's place read every `chromeTick` (that one window's bounds, the window
+    // server's: microseconds): one that comes out or goes back looked at at once, as it slides (the poll at rest is
+    // 1.5 s apart; a sheet's own Accessibility notification can come seconds late, Safari busy drawing its preview).
+    // Started and stopped at the poll; its toolbar window found by a list of its app's windows at most every 2 s.
+    private var chromeTimer: Timer?
+    private var toolbarWindows: [HostID: (number: Int?, at: Double)] = [:]
+    private var toolbarWasOut: [HostID: Bool] = [:]
+    private var toolbarWasRaised: [HostID: Bool] = [:]
+    private func keepChromeTick() {
+        let front = sys.frontApp()
+        let want = options.chromeTick != nil && chromeHosts.contains { $0.pid == front }
+        if want, chromeTimer == nil, let every = options.chromeTick {
+            let t = Timer(timeInterval: every, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.chromeTicked() } }
+            t.tolerance = every / 2
+            RunLoop.main.add(t, forMode: .common)
+            chromeTimer = t
+        } else if !want, let t = chromeTimer {
+            t.invalidate()
+            chromeTimer = nil
+            toolbarWindows = [:]
+            toolbarWasOut = [:]
+            toolbarWasRaised = [:]
+        }
+    }
+    private func chromeTicked() {
+        guard !quitting else { return }
+        for h in chromeHosts {
+            guard let f = sys.bounds(window: h.window) else { continue }
+            var known = toolbarWindows[h.id]
+            if known?.number == nil, sys.now() - (known?.at ?? -.infinity) >= 2 {
+                known = (toolbarWindow(h), sys.now())
+                toolbarWindows[h.id] = known
+            }
+            guard let n = known?.number else { continue }
+            guard let b = sys.bounds(window: n) else { toolbarWindows[h.id] = nil; continue }
+            let out = b.maxY - f.minY > 2
+            var changed = out != (toolbarWasOut[h.id] ?? false)
+            toolbarWasOut[h.id] = out
+            // (While it's out, its window's layer too: a sheet raises it a moment after the toolbar starts down.)
+            let raised = out && windowLayer(h) > 0
+            if raised != (toolbarWasRaised[h.id] ?? false) {
+                toolbarWasRaised[h.id] = raised
+                changed = true
+            }
+            if changed { lookAtChrome(early: true) }
+        }
+        if sys.now() < chromeFollowUntil { lookAtChrome() }
+    }
+    // Its own full-screen toolbar window (resting or out), nil: none found.
+    private func toolbarWindow(_ host: Host) -> Int? {
+        guard let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
+        let others = Set(hosts.values.map(\.window))
+        return list.first { w in w.number != host.window && !others.contains(w.number) && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) }?.number
+    }
+
+    // Its own full-screen toolbar out over its window now (the window server's read): how far and its height.
+    private func toolbarOut(_ host: Host) -> (over: Int, height: Double)? {
+        guard let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
+        let others = Set(hosts.values.map(\.window))
+        let spaces = sys.spaces(window: host.window)
+        for w in list where w.number != host.window && !others.contains(w.number) && w.onScreen && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) {
+            let over = Int((w.bounds.maxY - f.minY).rounded())
+            guard over > 2 else { continue }
+            if let spaces, let its = sys.spaces(window: w.number), its != spaces { continue }
+            return (over, Double(w.bounds.height))
+        }
+        return nil
     }
 
     // A new pane's reveal waits for its own full-screen toolbar to rest (the real screen, 2026-11-21 14:30:00.298:

@@ -648,6 +648,41 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         push(#"{"type":"paneUnopened","items":"# + panesUnopenedJSON + "}")
     }
     var panesUnopenedJSON: String { "[" + panesUnopened.compactMap { jsonString($0) }.joined(separator: ",") + "]" }
+    // Margin's covers over what Safari draws over its items' windows (margin-core host/chrome.rs), by item: its page
+    // draws them over each item's box (behaviors/chrome.ts). Said whole when one changes, and again once its page is
+    // drawn (a page loaded again).
+    private(set) var chromeCovers: [String: String] = [:]
+    func setChrome(item: String, _ json: String?) {
+        guard chromeCovers[item] != json else { return }
+        chromeCovers[item] = json
+        push(chromeJSON)
+        let lift = chromeCovers.values.contains { v in
+            ((try? JSONSerialization.jsonObject(with: Data(v.utf8))) as? [String: Any])?["lift"] as? Bool == true
+        }
+        setLifted(lift)
+    }
+    // Lifted above Safari's own window while a cover says so (margin-core host/chrome.rs `lift`: a sheet raises Safari's
+    // window, its toolbar and the sheet to the modal panels' level, the leave-page question's window is there too): one
+    // level above them, its front kept by nothing else meanwhile (`frontRead` waits), its level before given back after.
+    private var levelBeforeLift: NSWindow.Level?
+    private func setLifted(_ on: Bool) {
+        if on, levelBeforeLift == nil {
+            levelBeforeLift = window.level
+            setLevel(NSWindow.Level(rawValue: NSWindow.Level.modalPanel.rawValue + 1))
+            Diagnostics.note("Margin's window \(id): lifted over Safari's raised window (a sheet or its leave-page question) at level \(window.level.rawValue)")
+        } else if !on, let before = levelBeforeLift {
+            levelBeforeLift = nil
+            setLevel(before)
+            Diagnostics.note("Margin's window \(id): back at its own level (\(before.rawValue))")
+        }
+    }
+    var chromeJSON: String {
+        let items = chromeCovers.keys.sorted().compactMap { k -> String? in
+            guard let key = jsonString(k), let v = chromeCovers[k] else { return nil }
+            return key + ":" + v
+        }
+        return #"{"type":"hostChrome","items":{"# + items.joined(separator: ",") + "}}"
+    }
     func minimumsJSON(_ minimums: [String: CGSize]) -> String {
         let items = minimums.keys.sorted().compactMap { k -> String? in
             guard let v = minimums[k], let key = jsonString(k) else { return nil }
@@ -840,7 +875,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     //   held at the next read at rest, back to it (said once).
     // (The rules and their times are the core's: core/page/front.rs, `SETTLE`, `MISS_APART`, `PROBE_EVERY`.)
     func frontRead(_ read: HostEngine.FrontRead) {
-        guard !isClosed, core.frontReads(read.hosted), onCurrentSpace() else { return }
+        guard !isClosed, levelBeforeLift == nil, core.frontReads(read.hosted), onCurrentSpace() else { return }
         let ops = core.frontRead(hosted: read.hosted, layer: read.marginLayer, above: read.marginAbove, level: window.level.rawValue, now: now)
         for op in ops {
             switch op.kind {
@@ -1875,6 +1910,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             show()
             owner?.onReady?(self)
             tellProfiles()
+            if !chromeCovers.isEmpty { push(chromeJSON) }
         case .layout(let taken, let panesChanged):
             guard taken else { return }
             // (Not each frame of a drag of the sidebar's edge: its last layout, once it's let go.)
