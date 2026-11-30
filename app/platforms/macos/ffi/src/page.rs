@@ -1873,6 +1873,27 @@ pub unsafe extern "C" fn margin_page_state_message(page: *const MarginPage, out_
     Box::into_raw(text) as *mut u8
 }
 
+/// Margin's window's windows list as its page is told it (margin-core page/push.rs `windows_list`), its bytes freed with
+/// `margin_buffer_free`.
+///
+/// # Safety
+/// `out_len` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_windows_list(
+    window: i64,
+    full_screen: bool,
+    focused: bool,
+    out_len: *mut usize,
+) -> *mut u8 {
+    if out_len.is_null() {
+        return std::ptr::null_mut();
+    }
+    let text = margin_core::page::push::windows_list(window, full_screen, focused).into_bytes().into_boxed_slice();
+    // SAFETY: writable (the contract).
+    unsafe { *out_len = text.len() };
+    Box::into_raw(text) as *mut u8
+}
+
 /// Margin's own page in the page area as its page is told it (margin-core page/push.rs `margin_page`; `page` none: the
 /// launcher), its bytes freed with `margin_buffer_free`.
 ///

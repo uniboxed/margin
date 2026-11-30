@@ -140,6 +140,13 @@ final class PageCore {
         defer { margin_buffer_free(p, len) }
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
+    // The windows list as its page is told it (`windows_list`: its id, full screen or not, whether it has the keys).
+    static func windowsList(window: Int, fullScreen: Bool, focused: Bool) -> String {
+        var len = 0
+        guard let p = margin_page_windows_list(Int64(window), fullScreen, focused, &len) else { return "[]" }
+        defer { margin_buffer_free(p, len) }
+        return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
+    }
     // Margin's own page in the page area as its page is told it (`margin_page`; nil: the launcher).
     static func marginPageMessage(_ named: String?) -> String {
         var len = 0
