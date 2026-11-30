@@ -20,7 +20,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::DwmExtendFrameIntoClientArea;
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, ClientToScreen, CombineRgn, CreateRectRgn, CreateSolidBrush, DeleteObject, EndPaint, FillRect,
     GetMonitorInfoW, HGDIOBJ, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, PAINTSTRUCT, RGN_OR,
@@ -160,6 +162,20 @@ impl AppWindow {
         // SAFETY: our window; a MARGINS read for the call.
         if let Err(e) = unsafe { DwmExtendFrameIntoClientArea(hwnd, &margins) } {
             crate::log::note(format!("app window: DWM's frame not extended ({})", error_text(e)));
+        }
+        // Windows 11's rounded corners and border, asked for: DWM doesn't round a window with a region (the hole) by
+        // default (docs/windows/FRAME-RESEARCH.md). Windows 10 has no such attribute: square, as its every window.
+        let round = DWMWCP_ROUND;
+        // SAFETY: our window; a DWM_WINDOW_CORNER_PREFERENCE read for the call.
+        if let Err(e) = unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &round as *const _ as *const core::ffi::c_void,
+                size_of_val(&round) as u32,
+            )
+        } {
+            crate::log::note(format!("app window: no rounded corners ({})", error_text(e)));
         }
         let window = Self { hwnd, state };
         // Its size in points on the monitor Windows put it on (CreateWindowExW's size is physical pixels), centred
