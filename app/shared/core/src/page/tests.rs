@@ -199,6 +199,103 @@ fn one_hosts_hole() {
     assert_eq!(p.place_hole(C).fill, None);
 }
 
+/// Everything a placing of the holes leaves, to compare two pages' (the Mac's guard below).
+fn placing(p: &mut Page) -> String {
+    let placed = p.place_hole(C);
+    format!(
+        "{placed:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+        p.hole(),
+        p.holes(),
+        p.ground_hole(),
+        p.ground_holes(),
+        p.pane_holes(),
+        p.pointer.slot()
+    )
+}
+
+#[test]
+fn no_caption_buttons_leave_the_holes_as_before() {
+    // The Mac never reads caption buttons: a page told none, and one never told, place the same holes, ground and
+    // pointer, one host or several.
+    let (mut told, mut never) = (hosting(), hosting());
+    for p in [&mut told, &mut never] {
+        p.set_hosted(Some(42));
+        p.set_hosted_frame(Some(Rect::new(300.0, 8.0, 900.0, 966.0)));
+        p.settle(1.0);
+    }
+    assert!(!told.set_hosted_buttons(None), "none, as before: no change");
+    told.set_buttons([]);
+    assert_eq!(placing(&mut told), placing(&mut never));
+    let shown = [
+        Shown { window: 1, rect: Rect::new(248.0, 8.0, 620.0, 966.0), z: 0, role: role::MAIN, focused: false },
+        Shown { window: 2, rect: Rect::new(876.0, 8.0, 628.0, 966.0), z: 1, role: role::PANE, focused: true },
+    ];
+    for p in [&mut told, &mut never] {
+        p.set_visible(&shown);
+        p.set_frames([(1, shown[0].rect), (2, shown[1].rect)]);
+    }
+    assert_eq!(placing(&mut told), placing(&mut never));
+}
+
+#[test]
+fn a_hosted_windows_caption_buttons_are_cut_from_its_hole() {
+    let mut p = hosting();
+    p.set_hosted(Some(42));
+    p.set_hosted_frame(Some(PAGE));
+    p.settle(1.0);
+    // Its minimize, maximize and close at its top right (Windows' own caption on a window at the page area).
+    let buttons = Rect::new(PAGE.x + PAGE.width - 138.0, PAGE.y, 138.0, 29.0);
+    assert!(p.set_hosted_buttons(Some(buttons)));
+    assert!(!p.set_hosted_buttons(Some(buttons)), "the same: no change");
+    let placed = p.place_hole(C);
+    assert_eq!(placed.ground, Ground::Several, "the notch the ground's");
+    let left = Rect::new(PAGE.x, PAGE.y, PAGE.width - 138.0, PAGE.height);
+    let below = Rect::new(buttons.x, buttons.y + 29.0, 138.0, PAGE.height - 29.0);
+    assert_eq!(p.holes(), &[left, below], "the window shows through these");
+    assert_eq!(p.hole(), Some(PAGE), "the hole itself: uncut");
+    let radii: Vec<[f64; 4]> = p.ground_holes().iter().map(|g| g.radii).collect();
+    assert_eq!(radii, [[10.0, 10.0, 0.0, 10.0], [0.0, 10.0, 10.0, 0.0]], "the notch turns as the card's corner");
+    assert_eq!(p.ground_holes()[0].rect, left, "the ground's cut-outs in the content (its top left at 0, 0)");
+    assert_eq!(
+        p.pointer.slot().and_then(|s| s.holes).map(<[Rect]>::to_vec),
+        Some(vec![left, below]),
+        "a press on the notch is Margin's"
+    );
+    // A drag followed live: the page area whole.
+    p.set_following(true);
+    assert_eq!(p.place_hole(C).ground, Ground::One);
+    assert_eq!(p.holes(), &[PAGE]);
+    p.set_following(false);
+    // The buttons gone (none read): the hole whole again.
+    assert!(p.set_hosted_buttons(None));
+    assert_eq!(p.place_hole(C).ground, Ground::One);
+}
+
+#[test]
+fn a_panes_caption_buttons_are_cut_from_its_own_hole() {
+    let mut p = hosting();
+    p.set_hosted(Some(1));
+    p.settle(1.0);
+    let left = Rect::new(248.0, 8.0, 620.0, 966.0);
+    let right = Rect::new(876.0, 8.0, 628.0, 966.0);
+    p.set_visible(&[
+        Shown { window: 1, rect: left, z: 0, role: role::MAIN, focused: false },
+        Shown { window: 2, rect: right, z: 1, role: role::PANE, focused: true },
+    ]);
+    p.set_frames([(1, left), (2, right)]);
+    // The right pane's window: its buttons at its top right, at the card's top-right corner.
+    p.set_buttons([(2, Rect::new(1504.0 - 138.0, 8.0, 138.0, 29.0))]);
+    assert_eq!(p.place_hole(C).ground, Ground::Several);
+    assert_eq!(
+        p.holes(),
+        &[left, Rect::new(876.0, 8.0, 628.0 - 138.0, 966.0), Rect::new(1504.0 - 138.0, 37.0, 138.0, 937.0)]
+    );
+    let radii: Vec<[f64; 4]> = p.ground_holes().iter().map(|g| g.radii).collect();
+    assert_eq!(radii, [[10.0, 0.0, 0.0, 10.0], [0.0, 10.0, 0.0, 0.0], [0.0, 10.0, 10.0, 0.0]]);
+    assert_eq!(p.pane_holes().len(), 3, "each piece the pane click tap's, with its window");
+    assert!(p.pane_holes().iter().skip(1).all(|h| h.window == 2));
+}
+
 #[test]
 fn the_grace_keeps_the_old_hole() {
     let mut p = hosting();

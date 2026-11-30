@@ -657,6 +657,8 @@ impl<O: WinOs> HostAdapter for Hosting<O> {
 /// The counts of what a simulated Windows was asked, for the tests (and a log line on a real one).
 pub type Calls = BTreeMap<&'static str, u32>;
 
+// A hosted window's caption buttons, read from its hit-test answers.
+pub mod caption;
 #[cfg(windows)]
 pub mod win32;
 

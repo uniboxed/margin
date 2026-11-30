@@ -63,11 +63,43 @@ pub fn region(width: i32, height: i32, holes: &[PxRect], radius: i32) -> Vec<PxR
 /// The region as `SetWindowRgn` takes it, in the window's own coordinates (from its window rect's top left), for a
 /// window whose window rect and client rect on the screen are `window` and `client`, the holes in client pixels:
 /// maximized, Windows lets the window overhang the monitor and the client starts inside it.
-pub fn window_region(window: PxRect, client: PxRect, holes: &[PxRect], radius: i32) -> Vec<PxRect> {
+pub fn window_region(window: PxRect, client: PxRect, pieces: &[(PxRect, [i32; 4])]) -> Vec<PxRect> {
     let (dx, dy) = (client.left - window.left, client.top - window.top);
-    let moved: Vec<PxRect> =
-        holes.iter().map(|h| PxRect::new(h.left + dx, h.top + dy, h.right + dx, h.bottom + dy)).collect();
-    region(window.width(), window.height(), &moved, radius)
+    let moved: Vec<(PxRect, [i32; 4])> =
+        pieces.iter().map(|(h, r)| (PxRect::new(h.left + dx, h.top + dy, h.right + dx, h.bottom + dy), *r)).collect();
+    region_of(window.width(), window.height(), &moved)
+}
+
+/// The window's region from holes that each have their own corners (margin-core's `GroundHole`s: a hole cut by its
+/// window's caption buttons is pieces, rounded only on the outside): the whole window (`width` × `height`) less each
+/// piece, each piece's rounded corners (squares of their radius) kept as Margin's. Disjoint rectangles, top to bottom.
+pub fn region_of(width: i32, height: i32, pieces: &[(PxRect, [i32; 4])]) -> Vec<PxRect> {
+    let mut parts = vec![PxRect::new(0, 0, width.max(0), height.max(0))];
+    for (h, radii) in pieces {
+        if h.width() <= 0 || h.height() <= 0 {
+            continue;
+        }
+        // The piece less its rounded corners (top-left, top-right, bottom-right, bottom-left), each clamped to half
+        // its sides: what's cut from the window.
+        let half = (h.width() / 2).min(h.height() / 2);
+        let [tl, tr, br, bl] = radii.map(|r| r.clamp(0, half));
+        let corners = [
+            PxRect::new(h.left, h.top, h.left + tl, h.top + tl),
+            PxRect::new(h.right - tr, h.top, h.right, h.top + tr),
+            PxRect::new(h.right - br, h.bottom - br, h.right, h.bottom),
+            PxRect::new(h.left, h.bottom - bl, h.left + bl, h.bottom),
+        ];
+        let mut cuts = vec![*h];
+        for c in corners.iter().filter(|c| c.width() > 0 && c.height() > 0) {
+            cuts = cuts.iter().flat_map(|p| subtract(p, c)).collect();
+        }
+        for cut in cuts.iter().filter(|c| c.width() > 0 && c.height() > 0) {
+            parts = parts.iter().flat_map(|p| subtract(p, cut)).collect();
+        }
+    }
+    parts.retain(|p| p.width() > 0 && p.height() > 0);
+    parts.sort_by_key(|p| (p.top, p.left));
+    parts
 }
 
 /// Whether a point is in the region.
@@ -286,16 +318,38 @@ mod tests {
     }
 
     #[test]
+    fn the_region_from_pieces_with_their_own_corners() {
+        let hole = PxRect::new(840, 144, 3810, 1986);
+        // One piece rounded all round: today's region.
+        let one = region_of(3840, 2016, &[(hole, [30; 4])]);
+        assert!((0..2016).step_by(7).all(|y| {
+            (0..3840).step_by(7).all(|x| contains(&one, x, y) == contains(&region(3840, 2016, &[hole], 30), x, y))
+        }));
+        // A hole less its buttons at the top right (the core's pieces): the notch Margin's, the pieces the window's,
+        // only the outside corners kept.
+        let left = PxRect::new(840, 144, 3394, 1986);
+        let below = PxRect::new(3394, 228, 3810, 1986);
+        let parts = region_of(3840, 2016, &[(left, [30, 30, 0, 30]), (below, [0, 30, 30, 0])]);
+        assert!(contains(&parts, 3500, 180), "the notch: Margin's");
+        assert!(!contains(&parts, 2000, 1000) && !contains(&parts, 3500, 1000), "both pieces: the window's");
+        assert!(contains(&parts, 842, 146), "the card's top-left corner: Margin's");
+        assert!(contains(&parts, 3392, 146), "the notch's convex corner (rounded): Margin's");
+        assert!(!contains(&parts, 3392, 1984), "where the pieces meet at the bottom (square): the window's");
+        assert!(!contains(&parts, 3396, 230), "the notch's inner corner (square): the window's");
+        assert!(contains(&parts, 100, 100) && contains(&parts, 3839, 2015), "outside the hole: Margin's");
+    }
+
+    #[test]
     fn the_region_is_in_the_windows_own_coordinates_also_when_maximized() {
         let hole = PxRect::new(840, 144, 3810, 1986);
         // Windowed: the client is the whole window, both the same.
         let at = PxRect::new(270, 0, 3570, 2016);
-        assert_eq!(window_region(at, at, &[hole], 30), region(3300, 2016, &[hole], 30));
+        assert_eq!(window_region(at, at, &[(hole, [30; 4])]), region_of(3300, 2016, &[(hole, [30; 4])]));
         // Maximized on a 3840 × 2016 work area at 300 %: the window overhangs it by 18 px each side.
         let window = PxRect::new(-18, -18, 3858, 2034);
         let client = PxRect::new(0, 0, 3840, 2016);
-        let parts = window_region(window, client, &[hole], 30);
-        assert_eq!(parts, region(3876, 2052, &[PxRect::new(858, 162, 3828, 2004)], 30));
+        let parts = window_region(window, client, &[(hole, [30; 4])]);
+        assert_eq!(parts, region_of(3876, 2052, &[(PxRect::new(858, 162, 3828, 2004), [30; 4])]));
         assert!(contains(&parts, 3875, 1000), "the window's right edge, past the hole: Margin's");
         assert!(!contains(&parts, 2000, 1000), "the page area: the hole");
         assert!(contains(&parts, 845, 1000), "the sidebar's edge, left of the hole: Margin's");

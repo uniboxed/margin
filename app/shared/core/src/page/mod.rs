@@ -194,6 +194,9 @@ pub struct Page {
     /// A field of Margin's wants the keys (the page's `focus`: press.rs).
     field_keys: bool,
     hosted_frame: Option<Rect>,
+    /// The hosted window's own caption buttons (`set_hosted_buttons`), and each visible host's (`set_buttons`).
+    hosted_buttons: Option<Rect>,
+    buttons: Vec<(i64, Rect)>,
     loading: Option<String>,
     loading_app: Option<String>,
     showing: Option<String>,
@@ -222,6 +225,11 @@ pub struct Page {
     // (Scratch, reused: a placing's list of holes, its cuts, the cut-outs' pieces and theirs.)
     list: Vec<(Rect, usize)>,
     cuts: Vec<(Rect, usize)>,
+    // (The corners a hole cut by its window's caption buttons gives each of its pieces, by `list`'s and `cuts`' index;
+    // None: the hole's own, `hole_radii`'s.)
+    list_radii: Vec<Option<[f64; 4]>>,
+    cut_radii: Vec<Option<[f64; 4]>>,
+    cut_scratch: Vec<GroundHole>,
     rects: Vec<Rect>,
     pieces: Vec<Piece>,
     scratch: [Vec<Rect>; 2],
@@ -257,6 +265,8 @@ impl Page {
             slides_said: std::cell::Cell::new(true),
             field_keys: false,
             hosted_frame: None,
+            hosted_buttons: None,
+            buttons: Vec::new(),
             loading: None,
             loading_app: None,
             showing: None,
@@ -283,6 +293,9 @@ impl Page {
             ground_holes: Vec::new(),
             list: Vec::new(),
             cuts: Vec::new(),
+            list_radii: Vec::new(),
+            cut_radii: Vec::new(),
+            cut_scratch: Vec::new(),
             rects: Vec::new(),
             pieces: Vec::new(),
             scratch: [Vec::new(), Vec::new()],
@@ -340,6 +353,8 @@ impl Page {
     pub fn following(&self) -> bool {
         self.following
     }
+    /// The hole: the hosted window's frame cut to the page area, whole (a window's caption buttons cut from it: its
+    /// pieces are `holes()`).
     pub fn hole(&self) -> Option<Rect> {
         self.hole
     }
@@ -617,6 +632,21 @@ impl Page {
         changed
     }
 
+    /// `setHostedButtons`: the hosted window's own caption buttons (minimize, maximize, close) as the OS read them, in
+    /// `set_hosted_frame`'s space; Margin covers them (`holes::cut_buttons`: taken out of the hole, the ground drawn
+    /// over them). None: none read (no caption, the Mac's full screen, unread). Whether it changed.
+    pub fn set_hosted_buttons(&mut self, rect: Option<Rect>) -> bool {
+        let changed = rect != self.hosted_buttons;
+        self.hosted_buttons = rect;
+        changed
+    }
+
+    /// Several visible hosts: each window's caption buttons (`set_frames`' companion), by window.
+    pub fn set_buttons(&mut self, buttons: impl IntoIterator<Item = (i64, Rect)>) {
+        self.buttons.clear();
+        self.buttons.extend(buttons);
+    }
+
     /// The visible hosts' windows' bounds as the window server read them (`readVisible`: those it could read).
     pub fn set_frames(&mut self, frames: impl IntoIterator<Item = (i64, Rect)>) {
         self.frames.clear();
@@ -715,6 +745,30 @@ impl Page {
                 next = bounds.and_then(|b| Cg::intersection(&b, &page)).filter(|r| r.width >= 1.0 && r.height >= 1.0);
             }
         }
+        // The window's own caption buttons taken out of its hole (never while a drag is followed: the page area then):
+        // the pieces as several holes, the notch the ground's.
+        let buttons = self.hosted_buttons.filter(|_| self.hosted.is_some() && !self.following);
+        if let (Some(hole), Some(b), Some(page)) = (next, buttons, self.page_rect) {
+            let mut cut = std::mem::take(&mut self.ground_holes);
+            holes::cut_buttons(&hole, Some(&b), &page, self.layout.as_ref().map_or(&[][..], |l| &l.radii), &mut cut);
+            if cut.len() > 1 || cut.first().is_some_and(|g| !cg::same(&g.rect, &hole)) {
+                let c = Cg::standard(&content);
+                self.holes.clear();
+                self.holes.extend(cut.iter().map(|g| g.rect));
+                self.rects.clear();
+                self.rects.extend(cut.iter().map(|g| g.rect));
+                for g in cut.iter_mut() {
+                    g.rect = Cg::offset(&g.rect, -c.min_x(), -c.min_y());
+                }
+                self.ground_holes = cut;
+                self.hole = next;
+                let insets = self.layout.as_ref().map(area::insets);
+                let placed =
+                    self.pointer.place(content, insets, &self.hits, self.capture_all, Holes::Several(&self.rects));
+                return HolePlaced { ground: Ground::Several, fill: self.ground, placed };
+            }
+            self.ground_holes = cut;
+        }
         let mut ground = Ground::None;
         if let (Some(next), Some(page)) = (next, self.page_rect) {
             let radii = holes::hole_radii(&next, &page, self.layout.as_ref().map_or(&[][..], |l| &l.radii));
@@ -732,7 +786,9 @@ impl Page {
 
     fn place_holes(&mut self, content: Rect) -> HolePlaced {
         self.list.clear();
+        self.list_radii.clear();
         self.cuts.clear();
+        self.cut_radii.clear();
         let page = self.page_rect.filter(|_| self.state == PageState::Shown);
         if let Some(page) = page {
             for (i, v) in self.visible.iter().enumerate() {
@@ -742,8 +798,23 @@ impl Page {
                     self.frames.iter().find(|(w, _)| *w == v.window).map_or(v.rect, |(_, r)| *r)
                 };
                 let r = Cg::intersection(&bounds, &v.rect).and_then(|r| Cg::intersection(&r, &page));
-                if let Some(r) = r.filter(|r| r.width >= 1.0 && r.height >= 1.0) {
-                    self.list.push((r, i));
+                let Some(r) = r.filter(|r| r.width >= 1.0 && r.height >= 1.0) else { continue };
+                // Its window's own caption buttons taken out (never while a drag is followed), each piece with the
+                // corners `cut_buttons` gives it.
+                let buttons = self.buttons.iter().find(|(w, _)| *w == v.window).map(|(_, b)| *b);
+                match buttons.filter(|_| !self.following) {
+                    Some(b) => {
+                        let radii = self.layout.as_ref().map_or(&[][..], |l| &l.radii[..]);
+                        holes::cut_buttons(&r, Some(&b), &page, radii, &mut self.cut_scratch);
+                        for g in &self.cut_scratch {
+                            self.list.push((g.rect, i));
+                            self.list_radii.push(Some(g.radii));
+                        }
+                    }
+                    None => {
+                        self.list.push((r, i));
+                        self.list_radii.push(None);
+                    }
                 }
             }
         }
@@ -754,6 +825,7 @@ impl Page {
             let (r, i) = self.list[k];
             if !card(self, i) {
                 self.cuts.push((r, i));
+                self.cut_radii.push(self.list_radii[k]);
             }
         }
         if let Some(page) = page {
@@ -763,6 +835,7 @@ impl Page {
                 }
                 if let Some(r) = Cg::intersection(&v.rect, &page).filter(|r| r.width >= 1.0 && r.height >= 1.0) {
                     self.cuts.push((r, i));
+                    self.cut_radii.push(None);
                 }
             }
         }
@@ -778,7 +851,9 @@ impl Page {
             holes::ground_holes(&self.rects, &mut self.pieces, &mut self.scratch);
             let radii = self.layout.as_ref().map_or(&[][..], |l| &l.radii[..]);
             for p in &self.pieces {
-                let whole = p.whole.then(|| holes::hole_radii(&self.cuts[p.from].0, &page, radii));
+                let whole = p.whole.then(|| {
+                    self.cut_radii[p.from].unwrap_or_else(|| holes::hole_radii(&self.cuts[p.from].0, &page, radii))
+                });
                 self.ground_holes.push(GroundHole {
                     rect: p.rect,
                     radii: whole.unwrap_or_default(),
