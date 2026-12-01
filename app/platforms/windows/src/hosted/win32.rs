@@ -1212,6 +1212,11 @@ impl Runner {
                 Value::Null
             }
             Some("suggest") => field("value").unwrap_or(Value::Null),
+            // (The command bar's New Window: greyed here, the core told `newWindows: false`; asked anyway, refused.)
+            Some("newWindow") => {
+                log::note("hosted: New Window: one Margin window on Windows yet");
+                json!({ "ok": false, "error": "One Margin window on Windows yet." })
+            }
             _ => Value::Null,
         }
     }
@@ -1831,6 +1836,8 @@ pub fn run() -> i32 {
         // (Each of their items in a window of its own: a switch moves windows alone, issue #43.)
         "itemWindows": ["chrome", "edge"],
         "itemWindowType": "popup",
+        // (One Margin window yet: the command bar's New Window greyed.)
+        "newWindows": false,
     });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));

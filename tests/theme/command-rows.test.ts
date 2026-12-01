@@ -2,7 +2,8 @@
 // Chromium (headless): Tab with nothing typed enters the Actions scope (its pill; Margin's commands only; Tab again
 // leaves it); each command row draws its icon in a box, its title's words and capsules (a space's with its icon, a
 // folder's), its key caps; a greyed one is drawn fainter and runs nothing (the bar stays open); Enter runs one through
-// the UI's actions (Toggle Sidebar: updateSettings). The rows are the core's (tests/fixtures/commands.json, margin-core
+// the UI's actions (Toggle Sidebar: updateSettings; New Window: newWindow, the pick told to the host for the core to
+// learn). The rows are the core's (tests/fixtures/commands.json, margin-core
 // library/commands.rs's own text). Pictures of each theme's bar, light and dark, are written to MARGIN_SHOTS (a
 // folder) when it's set, to look at.
 // `npm run test:theme`.
@@ -146,6 +147,20 @@ for (const [engineName, engine] of ENGINES) {
             await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: 3000 });
             const sent = await ev(() => T.rtSent());
             assert.deepEqual(sent.filter(([type]) => type === 'updateSettings').map(([, p]) => Object.keys(p.patch)), [['sidebarPinnedOpen']]);
+          });
+
+          await t.test(`${scheme}: New Window through the palette: the core's command, its key, a window asked (newWindow); the pick told`, async () => {
+            await open();
+            await page.keyboard.type('new window');
+            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows[0]?.id === 'cmd:new-window', null, { timeout: 3000 });
+            const row = (await drawn()).find((r) => r.id === 'cmd:new-window')!;
+            assert.deepEqual([row.icon, row.faded, row.caps], [true, false, ['⌘', 'N']], 'its icon, its key: ⌘N');
+            await ev(() => T.rtSentClear());
+            await page.keyboard.press('Enter');
+            await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: 3000 });
+            const sent = await ev(() => T.rtSent());
+            assert.deepEqual(sent.filter(([type]) => type === 'newWindow'), [['newWindow', { windowId: 1, fromWindowId: 1 }]]);
+            assert.deepEqual((await ev(() => T.rtPalettePicks())).at(-1), ['new window', 'cmd:new-window'], 'what was typed and the row: for the core to learn');
           });
 
           assert.deepEqual(errors, []);

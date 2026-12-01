@@ -1826,6 +1826,9 @@ final class LibraryWindowSource: MarginWindowSource {
     // The engine's suggestions to ask for (the core's `suggest` route's `fetch`): the shell's (ShellHostedGlue.swift
     // `fetchSuggestions`).
     var onSuggest: ((JSONObject) -> Void)?
+    // The command bar's New Window (the core's `newWindow` route): a Margin window of its own, as ⌘N makes it
+    // (ShellHostedGlue.swift: MarginWindows.open).
+    var onNewWindow: (() -> Void)?
 
     init(library: Library, session: HostedSession, profileSource: DataSetWindowSource) {
         self.library = library
@@ -1877,6 +1880,10 @@ final class LibraryWindowSource: MarginWindowSource {
         case "suggest":
             if let fetch = reply["fetch"] as? JSONObject { onSuggest?(fetch) }
             return reply["value"] as? JSONObject
+        case "newWindow":
+            guard let onNewWindow else { return ["ok": false, "error": "no Margin windows"] }
+            onNewWindow()
+            return ["ok": true, "result": true]
         default:
             return nil
         }

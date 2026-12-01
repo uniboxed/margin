@@ -871,6 +871,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // (A row that can't run now, a greyed command: refused, the palette kept open.)
     if (name === 'palette.run' && request.kind === 'none') return refuse(name, arg, request.reason);
     if (name === 'palette.run') {
+      // (What was typed and the row picked for it: the host's core learns it, shared/ranking.ts `learned`. A site's
+      // search row has no key: nothing learned.)
+      const picked = items.find((i) => i.id === arg);
+      if (picked?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, picked.key);
       const wasNewTab = ui.palette.newTab;
       const opens = request.kind === 'send' && opensNewTab(request.type, request.payload);
       const shows = request.kind === 'send' && SHOWS_ANOTHER_TAB.has(request.type) && !opens;

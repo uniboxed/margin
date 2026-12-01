@@ -51,7 +51,7 @@ fn row(item: &str, number: i64, active: bool) -> LiveRow {
 fn seen(s: &LibState, front: Option<&str>) -> Vec<Command> {
     let rows: Vec<LiveRow> = front.map(|id| row(id, 7, true)).into_iter().collect();
     let pairs: Vec<(&LiveRow, &Item)> = rows.iter().map(|r| (r, &**s.kept.get(&r.item).unwrap())).collect();
-    commands(s, Window { id: Some(1), front: front_of(&pairs), rows: &pairs })
+    commands(s, Window { id: Some(1), front: front_of(&pairs), rows: &pairs, new_windows: true })
 }
 
 fn find<'a>(list: &'a [Command], id: &str) -> &'a Command {
@@ -346,7 +346,7 @@ fn sound_of_the_open_rows() {
     set.audible = true;
     let rows = [a, b, set];
     let pairs: Vec<(&LiveRow, &Item)> = rows.iter().map(|r| (r, &**s.kept.get(&r.item).unwrap())).collect();
-    let list = commands(&s, Window { id: Some(1), front: front_of(&pairs), rows: &pairs });
+    let list = commands(&s, Window { id: Some(1), front: front_of(&pairs), rows: &pairs, new_windows: true });
     assert_eq!(find(&list, "mute-all").run, [("tab.mute", json!(3))], "the web rows that play (not Margin's own page)");
     assert_eq!(find(&list, "unmute-all").run, [("tab.mute", json!(4))]);
     assert_eq!(find(&list, "pin").run, [("tab.pin", json!(3))], "the row in front's number");
@@ -409,4 +409,23 @@ fn the_shared_fixture_is_the_cores() {
     let fixture: Value =
         serde_json::from_str(&std::fs::read_to_string(&path).expect("the shared fixture")).expect("its JSON");
     assert_eq!(fixture, v["commands"], "tests/fixtures/commands.json is what the core says (MARGIN_WRITE_FIXTURES=1)");
+}
+
+/// New Window: a Margin window of its own, as ⌘N (its key's command `new-window`), where the platform can open one
+/// (the Mac); greyed where it can't (Windows: one Margin window yet), nothing to run.
+#[test]
+fn new_window_where_the_platform_opens_one() {
+    let s = library();
+    let mac = find(&seen(&s, None), "new-window").clone();
+    assert_eq!(
+        (mac.on, mac.run.clone(), mac.key.as_deref()),
+        (true, vec![("window.new", Value::Null)], Some("new-window"))
+    );
+    assert_eq!(mac.words, ["new window", "open new window", "window", "new margin window"]);
+    let list = commands(&s, Window { id: Some(1), front: None, rows: &[], new_windows: false });
+    let win = find(&list, "new-window");
+    assert_eq!((win.on, win.run.is_empty()), (false, true));
+    let text: Value = serde_json::from_str(&format!("{{{}}}", text_for(&s, Some(1), &[], false))).unwrap();
+    let said = text["commands"]["list"].as_array().unwrap().iter().find(|c| c["id"] == "new-window").cloned().unwrap();
+    assert_eq!((said["on"].clone(), said["run"].clone()), (json!(false), json!([])));
 }

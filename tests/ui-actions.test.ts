@@ -94,6 +94,9 @@ test('every action has a way out, and every request one becomes is one Margin.ap
   sent.delete('toggleFullscreen');
   assert.deepEqual(requestFor('window.fullscreen', undefined, { state, ui: { windowId: W }, platform: {} }), { kind: 'host', name: 'window.fullscreen' });
   for (const type of sent) assert.ok(LIBRARY_ACTIONS.has(type) || SESSION_REQUESTS.has(type), `${type}: the core takes it`);
+  // The palette's pick (ui/host-app.ts `picked`) and Settings' Clear what the command bar learned (settings-form.ts
+  // runField): the core's own (session/ui.rs, then the library object's learned.rs).
+  for (const type of ['palettePicked', 'paletteForget', 'newWindow']) assert.ok(SESSION_REQUESTS.has(type), `${type}: the core takes it`);
 });
 
 const ui = { windowId: W, sidebar: 'open' };
@@ -124,6 +127,7 @@ test('the mapping: each action becomes the request the background handles', () =
   assert.deepEqual(req('nav.forward'), { kind: 'host', name: 'nav.forward', fallback: { type: 'goForward', payload: { windowId: W } } });
   assert.deepEqual(req('nav.reload'), { kind: 'host', name: 'nav.reload', fallback: { type: 'reload', payload: { windowId: W } } });
   for (const name of ['window.close', 'window.minimise', 'window.fullscreen']) assert.deepEqual(req(name), { kind: 'host', name });
+  assert.deepEqual(req('window.new'), send('newWindow', { windowId: W, fromWindowId: W }), 'the command bar\'s New Window: as ⌘N');
   assert.deepEqual(req('window.fullscreen', undefined, { platform: { marginFullscreen: true } }), send('toggleFullscreen', { windowId: W }), 'Chrome\'s Margin full screen');
   assert.deepEqual(req('palette.open'), { kind: 'local', name: 'palette.open' });
   assert.deepEqual(req('palette.close'), { kind: 'local', name: 'palette.close' });

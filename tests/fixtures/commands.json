@@ -732,6 +732,30 @@
       ]
     },
     {
+      "id": "new-window",
+      "command": "new-window",
+      "title": [
+        {
+          "text": "New Window"
+        }
+      ],
+      "words": [
+        "new window",
+        "open new window",
+        "window",
+        "new margin window"
+      ],
+      "icon": "window",
+      "key": "new-window",
+      "on": true,
+      "run": [
+        [
+          "window.new",
+          null
+        ]
+      ]
+    },
+    {
       "id": "quick-tab",
       "command": "quick-tab",
       "title": [
