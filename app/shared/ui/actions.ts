@@ -97,6 +97,8 @@ export const ACTIONS = Object.freeze({
   'palette.open': 'none',
   'palette.close': 'none',
   'palette.run': 'row',
+  // A history row's ✕ ("Delete Suggestion", Arc's; ⇧⌫ on it): its page gone from Margin's history (Margin.app's).
+  'palette.forget': 'row',
   'menu.open': 'menu',
   'menu.run': 'item',
   'menu.close': 'none',
@@ -405,6 +407,8 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // |                    |                   |                               | actions, checked and run as Margin's    |
 // |                    |                   |                               | own; margin-core library/commands.rs);  |
 // |                    |                   |                               | a greyed command: none                  |
+// | palette.forget     | row id            | local: the host forgets it    | a history row's page (its ✕, ⇧⌫); any   |
+// |                    |                   |                               | other row: none                         |
 // | menu.open          | 'add', 'space',   | local: that menu, at the button (the space's: the one in front; |        |
 // |                    | 'profile'         | the profile: Create a Space's profiles)                         |        |
 // | menu.run           | item id           | the item's own action         | (ui/behaviors/menu-items.ts)            |
@@ -528,6 +532,9 @@ export function requestFor(name: string, arg: any, { state, ui, platform, row }:
       const { type, ...payload } = action;
       return send(type, type === 'activateTab' || type === 'openPin' || type === 'setSpace' ? { ...payload, ...show } : payload);
     }
+    case 'palette.forget':
+      // (Only a row that can be deleted: a page of Margin's history.)
+      return typeof row?.forget === 'string' && row.forget ? { kind: 'local', name: 'palette.forget', arg: row.forget } : { kind: 'none', reason: 'palette.forget: not a history row' };
     case 'sidebar.toggle': return send('updateSettings', { patch: { sidebarPinnedOpen: !state?.settings?.sidebarPinnedOpen } });
     case 'archive.open': return send('openLauncher', { windowId });
     // On a web page: Margin's start page, its Settings open (Margin's own

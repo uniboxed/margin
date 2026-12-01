@@ -367,3 +367,58 @@ test('navigationTarget: a new tab from a hosted item\'s page said to the app wit
   assert.equal(await h.adopt({ tabId: 100, itemId: 't-cccc' }), false, 'another item\'s tab');
   assert.equal(await h.adopt({ tabId: 404, itemId: 't-dddd' }), false, 'gone');
 });
+// ---- Margin's history: the copy says a page loaded in an item's tab Margin.app hosts, nothing else ----------------
+// (margin-core session/visits.rs and library/history.rs decide what's kept; the copy only feeds the signal, from the
+// tab changes background.ts already hears.)
+
+test('history: a load done in a hosted item\'s tab is said (`visit`), at the address it ended on; then its title', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const said: [number, Record<string, unknown>][] = [];
+  const h = createHostedTabs(() => f.api, async (d) => d, (w, m) => { said.push([w, m]); return true; });
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  const tab = (over: object) => ({ id: 100, windowId: 9, url: 'https://a.example/next', title: 'Next', status: 'complete', ...over });
+  // A redirect's hops while loading: nothing; its load done: said once, where it ended.
+  h.tabUpdated(100, { status: 'loading', url: 'https://a.example/hop' }, tab({ url: 'https://a.example/hop', status: 'loading' }));
+  h.tabUpdated(100, { url: 'https://a.example/next' }, tab({ status: 'loading' }));
+  assert.deepEqual(said, []);
+  h.tabUpdated(100, { status: 'complete' }, tab({}));
+  assert.deepEqual(said, [[9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/next', title: 'Next', load: true }]]);
+  // Its title as it comes; the same title again: nothing.
+  h.tabUpdated(100, { title: 'Next — A' }, tab({ title: 'Next — A' }));
+  h.tabUpdated(100, { title: 'Next — A' }, tab({ title: 'Next — A' }));
+  assert.deepEqual(said.slice(1), [[9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/next', title: 'Next — A', load: false }]]);
+  // A site's own address change of a page loaded (no load of the browser's): a load again.
+  h.tabUpdated(100, { url: 'https://a.example/app#/inbox' }, tab({ url: 'https://a.example/app#/inbox', title: 'Inbox' }));
+  assert.deepEqual(said.at(-1), [9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/app#/inbox', title: 'Inbox', load: true }]);
+  // A title for an address never said loaded in this tab: nothing.
+  const n = said.length;
+  h.tabUpdated(100, { title: 'Other' }, tab({ url: 'https://a.example/other', title: 'Other', status: 'loading' }));
+  assert.equal(said.length, n);
+});
+
+test('history: never the person\'s own tab, a private window, a window Margin.app doesn\'t host, the card, a page that isn\'t on the web', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 7, windowId: 3, url: 'https://own.example/', active: true }]);
+  const said: unknown[] = [];
+  const h = createHostedTabs(() => f.api, async (d) => d, (_w, m) => { said.push(m); return true; });
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  const done = { status: 'complete' };
+  // The person's own tab, in their own window: not an item's.
+  h.tabUpdated(7, done, { id: 7, windowId: 3, url: 'https://own.example/', title: 'Own', status: 'complete' });
+  // An item's tab moved to a window Margin.app doesn't host.
+  h.tabUpdated(100, done, { id: 100, windowId: 3, url: 'https://a.example/', title: 'A', status: 'complete' });
+  // A private window's.
+  h.tabUpdated(100, done, { id: 100, windowId: 9, url: 'https://a.example/', title: 'A', status: 'complete', incognito: true });
+  // Not a web page.
+  for (const url of ['about:blank', 'data:text/html,x', 'blob:https://a.example/1', 'file:///x', 'safari-web-extension://abc/x.html']) {
+    h.tabUpdated(100, done, { id: 100, windowId: 9, url, title: '', status: 'complete' });
+  }
+  assert.deepEqual(said, []);
+  // The preview card's page: its bar's (`cardPage`), never a visit.
+  const card = fakeTabs([{ id: 2, windowId: 20, url: NEW_TAB, active: true }]);
+  const told: { type?: unknown }[] = [];
+  const c = createHostedTabs(() => card.api, async (d) => d, (_w, m) => { told.push(m); return true; });
+  await c.show({ windowId: 20, itemId: 'peek-card', url: 'https://c.example/', role: 'card' } as never);
+  const cardTab = [...card.tabs.values()].find((t) => t.url === 'https://c.example/')!;
+  c.tabUpdated(cardTab.id, { status: 'complete', url: 'https://c.example/' }, { ...cardTab, title: 'C', status: 'complete' });
+  assert.ok(told.length > 0 && told.every((m) => m.type === 'cardPage'), JSON.stringify(told));
+});

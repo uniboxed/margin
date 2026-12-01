@@ -19,6 +19,14 @@ browsing anywhere.
   and when, so typing it again puts that row first. Kept in Margin.app's folder only (at most the last 500 picks,
   each forgotten as it ages), never in the browser's storage or its sync, never in Margin's logs (they say how many,
   not what). Settings › Browsing › "Clear what the command bar learned" removes it.
+- **Your history in Margin** (Margin.app): the pages you visit in the tabs Margin opens for you (their address,
+  title, when, and which of Margin's tabs and spaces they were in), so the command bar can find them again. Only web
+  pages, never a private or incognito window's, never a tab of your own outside Margin. Kept in Margin.app's folder
+  only (`data/app/history/`), on this computer: never in the browser's storage or its sync, never in Margin's logs
+  (they say how many, not which), never sent anywhere. At most 90 days and 50,000 visits, the oldest going first.
+  Margin never reads your browser's own history. Settings › Browsing: "Keep history" turns it off (nothing more is
+  kept and none is shown; it offers to clear what was kept); "Clear history…" removes the last hour, today or all of
+  it; a page's ✕ in the command bar removes it.
 - **The link between the extension and Margin.app** is a connection on your own computer (`127.0.0.1`) protected by
   a secret only the two of them know. Nothing on it goes over the network.
 

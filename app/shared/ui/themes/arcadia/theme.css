@@ -2505,3 +2505,9 @@ a.lc-row:hover { background: var(--hover); }
 .margin-sidebar .bar .archive-icon:hover .lb-tri { animation-name: lb-in-tri; }
 .margin-sidebar .bar .archive-icon .lb-cut { clip-path: inset(0 0 12.07px 0) view-box; }
 @media (prefers-reduced-motion: reduce) { .margin-sidebar .bar .archive-icon { transition: none; } }
+
+/* A history row's ✕ ("Delete Suggestion"): the go button's box, on the hovered or selected row; a ring on hover. */
+.palette .row-x{padding:0;border:0;visibility:hidden}
+.palette .row-x svg{width:9px;height:9px;stroke:currentColor;stroke-width:1.6}
+.palette .result:hover .row-x,.palette [aria-selected=true] .row-x{visibility:visible}
+.palette .row-x:hover{box-shadow:inset 0 0 0 1.5px}

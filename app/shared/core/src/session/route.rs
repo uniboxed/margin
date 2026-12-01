@@ -85,6 +85,10 @@ impl Core {
         if json::string(msg.get("type")) == Some("hostTabOpened") {
             return self.tab_opened(browser, profile, msg);
         }
+        // (Any browser's: a page loaded in a tab Margin hosts, for Margin's history: visits.rs.)
+        if json::string(msg.get("type")) == Some("visit") {
+            return self.visit(browser, profile, window, msg);
+        }
         if browser != "safari" {
             return;
         }

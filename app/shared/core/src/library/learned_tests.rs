@@ -70,6 +70,10 @@ fn bounds_and_refusals() {
     assert!(store.pick("gi", "go", NOW).is_ok(), "the search itself");
     assert!(store.pick("gi", "app:com:apple:mail", NOW).is_ok());
     assert!(store.pick("work", "cmd:focus-space:work", NOW).is_ok());
+    // A page of Margin's history: by its key (`hist:` and 16 hex digits, history.rs pick_key), never its address.
+    assert!(store.pick("rust", "hist:0123456789abcdef", NOW).is_ok());
+    assert_eq!(store.pick("rust", "hist:https://a.example/", NOW), Err("not a row"));
+    assert_eq!(store.pick("rust", "hist:0123", NOW), Err("not a row"));
     // At most KEEP: the oldest go first.
     let mut store = LearnedStore::in_memory();
     for i in 0..(KEEP + 20) {

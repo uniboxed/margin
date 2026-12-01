@@ -492,7 +492,10 @@ host. Immutable: rows that didn't change are the same objects.
   `isCommand`): `icon` its line drawing (black lines: tint it, `iconLight` the same in white for a dark ground
   without a filter, `glyph` its name for one of your own), `parts[]` its title (`text`; `isText` words, else a
   capsule: `isSpace` with `emoji` and `color`, or `isFolder`), `keys` and `keyCaps[]` (`label`, a cap each;
-  `hasKeys`), `disabled` (it can't run now: draw it greyed; `palette.run` on it does nothing); `hasRows`,
+  `hasKeys`), `disabled` (it can't run now: draw it greyed; `palette.run` on it does nothing); a page of Margin's own
+  history (`isHistory`, its `badge` "History"): `deletable`, draw a ✕ in the row with `palette.forget` and the row's
+  `id` (Arc's "Delete Suggestion", best shown only on the hovered or selected row; in a `<button>` row an
+  `<a role="button">`, never a button in a button); `hasRows`,
   `noMatches` (nothing found, not a site search waiting), `site` and `siteHint` (site search; `site` is also the
   Actions scope's pill, "Actions", while only commands are searched: Tab with nothing typed)),
   `menu` (`label`, `items[]`: `id`, `label`, `separator`, `danger`,
@@ -572,7 +575,8 @@ else is ignored and logged.
 - Spaces: `space.switch`, `space.new`, `space.edit`, `space.rename`, `space.editBackground` (Edit Theme Color,
   Margin's own panel for the space's background, opened beside the button; the space's menu has it too),
   `today.clear`.
-- The palette: `palette.open`, `palette.close`, `palette.run` (a row).
+- The palette: `palette.open`, `palette.close`, `palette.run` (a row), `palette.forget` (a `deletable` row: its page
+  gone from Margin's history; any other row: nothing).
 - Menus: `menu.open` (`add`: New Folder and New Space; `space`: the space in front's menu, as its name's right-click
   opens it), `menu.run` (an item), `menu.close`. Set `--m-add-menu: arc` on your root for Arc's "+" instead: New
   Space, New Folder, New Boost (drawn, doing nothing: `menu.items[].inert`, its `hint` saying so), New

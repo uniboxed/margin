@@ -324,6 +324,8 @@
               <span class="grow"></span>
               <!-- The row's place (its space, Archived, Search…), with that space's color as a dot. -->
               <m-if test="r.badge"><span class="tag" m-style:--tag="{{r.spaceColor}}">{{r.badge}}</span></m-if>
+              <!-- A page of Margin's history: its ✕ (Arc's "Delete Suggestion"), on the hovered or selected row (an <a>: the row is a button, and only a <button> or an <a> takes an action). -->
+              <m-if test="r.deletable"><a class="row-x" role="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></a></m-if>
               <m-if test="r.goes"><svg class="ico enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6v5.5a3 3 0 0 1-3 3H6M9.5 10.5l-4 4 4 4"></path></svg></m-if>
                 </m-else>
               </m-if>

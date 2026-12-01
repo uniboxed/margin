@@ -343,6 +343,103 @@ function suggestionsFor(state: State, q: string): string[] {
     .slice(0, SUGGEST_MAX);
 }
 
+// ---- Margin's own history (margin-core library/history.rs: the pages visited in tabs Margin hosts) ----------------
+// The page never holds the history: it asks the core for what matches what's typed (ui/host-app.ts `searchHistory`,
+// `history.search`), which answers with its best pages (at most eight), ranked by the same rule and with the pages
+// the bar already offers left out. They're kept as the state's `history` (the last answer, and what it had before
+// that still matches) and ranked here with the other rows; `fresh` are the ones that came with the last answer and
+// weren't offered before it: drawn below the rows already shown (`PALETTE_FOLD`), never above them, so nothing jumps.
+export type HistoryRow = { url: string, title: string, key: string, visits: number, last: number, searchPage: boolean };
+export type HistoryAnswer = { query: string, rows: HistoryRow[], fresh: string[] };
+/** A history row's words on its right, as Arc's (its row says where it's from). */
+export const HISTORY_BADGE = 'History';
+/** The rows above the fold: the most a theme shows without scrolling (Liquid Glass: eight). A history row that comes
+ * late never goes above one of them. */
+export const PALETTE_FOLD = 8;
+
+/**
+ * A page's key (margin-core history.rs `page_key`; tests/fixtures/history-pages.json): an http(s) page with a host and
+ * no user name or password, as the WHATWG parser writes it, no fragment, no last slash; null: not a page history keeps.
+ */
+export function pageKey(url: unknown) {
+  if (typeof url !== 'string' || !url || url.length > 8192) return null;
+  try {
+    const u = new URL(url);
+    if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname || u.username || u.password) return null;
+    u.hash = '';
+    const href = u.href;
+    return href.length > 2048 ? null : href.replace(/\/$/, '');
+  } catch {
+    return null;
+  }
+}
+
+const HIST_KEY = /^hist:[0-9a-f]{16}$/;
+/** The core's answer (`history.search`'s `rows`), each row checked; [] for anything else. */
+export function historyRowsOf(v: unknown): HistoryRow[] {
+  if (!Array.isArray(v)) return [];
+  const out: HistoryRow[] = [];
+  for (const r of v.slice(0, 16)) {
+    if (!r || typeof r !== 'object') continue;
+    const { url, title, key, visits, last, searchPage } = r as Record<string, unknown>;
+    if (typeof url !== 'string' || !pageKey(url) || typeof key !== 'string' || !HIST_KEY.test(key)) continue;
+    out.push({
+      url, key,
+      title: typeof title === 'string' ? title.slice(0, 300) : '',
+      visits: Number.isSafeInteger(visits) && (visits as number) > 0 ? visits as number : 0,
+      last: typeof last === 'number' && Number.isFinite(last) ? last : 0,
+      searchPage: searchPage === true,
+    });
+  }
+  return out;
+}
+
+// The pages the bar offers as its own rows (a tab's, open or not; a pin's; a favourite's; an archived page's): a history
+// row of one is left out, its own row is there (an open tab beats its history: "Switch to Tab"). The core leaves them
+// out of its answer already; this keeps it so while the state and the answer catch up with each other.
+function offeredPages(state: State, items: Ranked[]) {
+  const keys = new Set<string>();
+  for (const i of items) {
+    const k = i.url ? pageKey(i.url) : null;
+    if (k) keys.add(k);
+  }
+  for (const f of ((state as { favorites?: { url?: string }[] }).favorites ?? [])) {
+    const k = pageKey(f?.url);
+    if (k) keys.add(k);
+  }
+  return keys;
+}
+
+// The history's pages kept (the state's `history`) as the palette's rows: "History" on the right, the page's icon
+// when Margin knows its site's, its address after its title; chosen, the page opens in a new tab (in this tab over
+// Margin's new-tab page); deletable (its ✕, "Delete Suggestion": `forget`).
+function historyItems(state: State, ctx: { windowId: number | null, inNewTab: boolean }, offered: Set<string>): Ranked[] {
+  const said = (state as { history?: HistoryAnswer | null }).history;
+  // ("Keep history" off: no History rows, whatever is kept; the core answers none then too.)
+  if (!said || !Array.isArray(said.rows) || (state.settings as { keepHistory?: unknown } | undefined)?.keepHistory === false) return [];
+  const out: Ranked[] = [];
+  for (const h of said.rows) {
+    const page = pageKey(h.url);
+    if (!page || offered.has(page)) continue;
+    offered.add(page);
+    out.push({
+      id: `history:${h.key.slice(5)}`,
+      kind: 'history',
+      title: h.title || humanUrl(h.url) || h.url,
+      subtitle: h.url,
+      url: h.url,
+      favIconUrl: V.iconFor(state, { url: h.url }),
+      badge: HISTORY_BADGE,
+      key: h.key,
+      forget: h.url,
+      // (Ranked by the title and address the core matched: an untitled page by its address alone.)
+      rank: { key: h.key, kind: 'history', title: h.title, address: h.url, host: siteOf(h.url), searchPage: h.searchPage, used: h.last, visits: h.visits },
+      action: ctx.inNewTab ? { local: 'navigate', url: h.url } : { type: 'newTab', windowId: ctx.windowId, url: h.url },
+    });
+  }
+  return out;
+}
+
 // What a tab's row says on its right in its own space (Arc's), its space's name in another.
 const SWITCH_TO_TAB = 'Switch to Tab';
 // A page's address as Arc's rows show it: no scheme, no www., no trailing slash ("youtube.com/watch?v=…").
@@ -361,6 +458,8 @@ function asArc(item: PaletteItem): PaletteItem {
   switch (row.kind) {
     case 'tab': case 'pin': return { ...row, detail: '', completion: siteOf(row.url) };
     case 'archive': return { ...row, detail: humanUrl(row.url), completion: siteOf(row.url) };
+    // (A page with no title shows its address as its title: no detail after it.)
+    case 'history': return { ...row, detail: row.title === humanUrl(row.url) ? '' : humanUrl(row.url), completion: siteOf(row.url) };
     case 'suggestion': return { ...row, detail: '', completion: row.title };
     case 'app': return { ...row, detail: '', completion: row.title };
     case 'go': return { ...row, detail: '' };
@@ -402,7 +501,9 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
   }
   const commands = q ? commandItems(state, ctx) : [];
   if (/^margin:\/\/settings\/?$/i.test(q)) return commands.filter((c) => c.command === 'settings').map(asArc);
-  const items = [...paletteItems(state, ctx), ...(q ? appItems(state) : []), ...commands];
+  const own = paletteItems(state, ctx);
+  const history = q ? historyItems(state, ctx, offeredPages(state, own)) : [];
+  const items = [...own, ...(q ? appItems(state) : []), ...commands, ...history];
   const found = byKey(items);
   const target = resolveInput(q);
   const isUrl = target?.kind === 'url';
@@ -424,16 +525,37 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
   const suggested: PaletteItem[] = isUrl || !q ? [] : suggestionsFor(state, q).map((text, i) => ({
     id: `suggest:${i}`, kind: 'suggestion', title: text, subtitle: '', emoji: '⌕', search: true, key: GO_KEY, action: searchAction(text),
   }));
-  const rows = rankCandidates({
-    query: q, now, go: q ? (isUrl ? 'url' : target ? 'search' : null) : null, suggestions: suggested.length, learned,
+  const input = {
+    query: q, now, go: (q ? (isUrl ? 'url' : target ? 'search' : null) : null) as 'url' | 'search' | null, suggestions: suggested.length, learned,
     candidates: [...found.values()].map((i) => i.rank),
-  });
+  };
+  const rows = held(input, lateHistory(state, q));
   const out: PaletteItem[] = [];
   for (const r of rows) {
     const item = r.key === GO_KEY ? go : r.key.startsWith('suggest:') ? suggested[Number(r.key.slice(8))] : found.get(r.key);
     if (item) out.push(item);
   }
   return out.slice(0, limit).map(asArc);
+}
+
+// The history's pages that came late for this text (`fresh`: with the answer to it, not offered before it): none once
+// another text is typed (every row ranks freely on a keystroke).
+function lateHistory(state: State, q: string) {
+  const said = (state as { history?: HistoryAnswer | null }).history;
+  if (!said || !Array.isArray(said.fresh) || !said.fresh.length || typedText(said.query) !== typedText(q)) return new Set<string>();
+  return new Set(said.rows.filter((r) => said.fresh.includes(r.url)).map((r) => r.key));
+}
+
+// The rows in the rule's order, with the history's late pages held below the rows already shown: the first
+// PALETTE_FOLD rows as they were without them (what was drawn before the answer came), then the rest as the rule
+// orders everything. With none late: the rule's order as it is.
+function held(input: Parameters<typeof rankCandidates>[0], late: Set<string>) {
+  const all = rankCandidates(input);
+  if (!late.size) return all;
+  const before = rankCandidates({ ...input, candidates: input.candidates.filter((c) => !late.has(c.key)) });
+  const top = before.slice(0, PALETTE_FOLD);
+  const shown = new Set(top.map((r) => r.key));
+  return [...top, ...all.filter((r) => !shown.has(r.key))];
 }
 
 export type { PaletteCtx };

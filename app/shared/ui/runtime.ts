@@ -863,7 +863,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (name === 'settings.open' && host.launcher && !host.appWindow) return local('settings.toggle', undefined, info);
     // Made from what's drawn (a fold or Keep open pressed again before the
     // state agrees asks for the other way, not the same again).
-    const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null }, platform: host.platform, row: name === 'palette.run' ? items.find((i) => i.id === arg) : null });
+    const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null }, platform: host.platform, row: name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null });
     // Choosing a row closes the palette first (Arcadia's palette); one opened
     // for a new tab keeps "+ New Tab" lit while another tab comes to the front.
     // A row that opens a new tab (a search, an address) draws that tab's row at
@@ -1098,6 +1098,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'prompt.close': setUi({ prompt: null }); return true;
+      // A history row's ✕ (shared/search.ts historyItems `forget`: its address): the host forgets the page; the
+      // palette stays open, the selection where it was (the next row in its place).
+      case 'palette.forget': {
+        if (typeof arg !== 'string' || !host.forgetHistory) return false;
+        host.forgetHistory(arg);
+        return true;
+      }
       case 'launcher.more': setUi({ launcher: { ...ui.launcher, allArchived: !ui.launcher?.allArchived } }); return true;
       case 'settings.toggle': setUi({ settingsOpen: !ui.settingsOpen, recording: null }); return true;
       case 'settings.run': return behaviors.settings.run(arg);

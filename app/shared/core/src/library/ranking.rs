@@ -13,19 +13,25 @@
 //! **Score** of a row that matches what's typed (each typed word must match):
 //!
 //! ```text
-//! score = match + prior + recency + often + domain + app + learned − current − searchPage
+//! score = match + prior + recency + often + visits + domain + app + learned − current − searchPage
 //! ```
 //!
 //! - `match`: per typed word, the best of its title and address (the address `ADDRESS` lower; a command: all words in
 //!   one of its phrases, its title `TITLE_PHRASE` higher): a word's start (the title's start 160, another word's 120),
 //!   else inside a word (100), else its letters in order (5 per letter next to the last, 1 apart, 3 more at a word's
 //!   start); each + 2 per letter typed − 0.1 per place in − 0.01 per letter of the field. Commands only from three
-//!   letters inside a word (`LOOSE_COMMAND` lower); apps only by a word's start of their name.
+//!   letters inside a word (`LOOSE_COMMAND` lower); apps only by a word's start of their name; history rows by a
+//!   word's start, or from three letters inside a word, never by letters in order (thousands of pages: scattered
+//!   letters would match most of them).
 //! - `prior` (Arc's archetype prior, the space): an open tab of this space, of another; a tab not open (kept); a pin;
-//!   an archived page 0; an app 0; a command, a greyed one `COMMAND_OFF` lower.
+//!   a page of Margin's own history (`HISTORY`: library/history.rs); an archived page 0; an app 0; a command, a greyed
+//!   one `COMMAND_OFF` lower.
 //! - `recency` (Arc's `lastNavigated`): `RECENCY × day / (day + age)` of its last use (no use: 0).
 //! - `often` (Arc's `frequencyEver`, `typeTravelUsage`): `OFTEN × f`, f the core's (0 to 1) of how often it was picked.
-//! - `domain` (Arc's `exactBaseDomain`): what's typed is its site's domain, or the domain's first label.
+//! - `visits` (Arc's `frequencyEver` for a history row; Chromium's visit count): `VISITS × n / (n + 3)`, n the page's
+//!   visits Margin kept (history.rs); its `recency` is its last visit's.
+//! - `domain` (Arc's `exactBaseDomain`): what's typed is its site's domain, or the domain's first label (a tab, pin,
+//!   archived or history page).
 //! - `app`: an app's name typed in full (`APP_EXACT`), or from its start (`APP_PREFIX`).
 //! - `learned` (Arc's `queriesToSelectedArchetypes`): `LEARN × max(w × rel)` over the picks of this row: w the core's
 //!   weight of the pick now (decayed, the last pick for its query first), rel 1 for the same text typed,
@@ -40,6 +46,7 @@
 //! front left out. The Actions scope: commands only, in the core's order with nothing typed; typed, one typed in full
 //! first, then by score.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
@@ -64,6 +71,9 @@ pub struct Weights {
     pub pin_other: f64,
     pub command: f64,
     pub command_off: f64,
+    /// A page of Margin's own history (history.rs), and its visits (at most this, `n / (n + 3)` of it).
+    pub history: f64,
+    pub visits: f64,
     /// Recency: at most this, halved a day after its last use.
     pub recency: f64,
     pub day_ms: f64,
@@ -102,6 +112,8 @@ pub const WEIGHTS: Weights = Weights {
     pin_other: 8.0,
     command: 12.0,
     command_off: 30.0,
+    history: 5.0,
+    visits: 15.0,
     recency: 10.0,
     day_ms: 86_400_000.0,
     often: 20.0,
@@ -127,6 +139,7 @@ impl Weights {
             "address": self.address, "titlePhrase": self.title_phrase, "looseCommand": self.loose_command,
             "tabHere": self.tab_here, "tabOther": self.tab_other, "keptHere": self.kept_here, "keptOther": self.kept_other,
             "pinHere": self.pin_here, "pinOther": self.pin_other, "command": self.command, "commandOff": self.command_off,
+            "history": self.history, "visits": self.visits,
             "recency": self.recency, "dayMs": self.day_ms, "often": self.often, "exactDomain": self.exact_domain,
             "appExact": self.app_exact, "appPrefix": self.app_prefix, "current": self.current,
             "searchPage": self.search_page, "learn": self.learn, "learnTop": self.learn_top,
@@ -144,6 +157,8 @@ pub enum Kind {
     Archive,
     App,
     Command,
+    /// A page of Margin's own history (history.rs): the core's answer to what's typed.
+    History,
 }
 
 impl Kind {
@@ -154,6 +169,7 @@ impl Kind {
             "archive" => Kind::Archive,
             "app" => Kind::App,
             "command" => Kind::Command,
+            "history" => Kind::History,
             _ => return None,
         })
     }
@@ -164,6 +180,7 @@ impl Kind {
             Kind::Tab | Kind::Pin | Kind::Archive => (1, 1, 0.0),
             Kind::Command => (3, 3, w.loose_command),
             Kind::App => (usize::MAX, usize::MAX, 0.0),
+            Kind::History => (3, usize::MAX, 0.0),
         }
     }
 }
@@ -186,8 +203,10 @@ pub struct Candidate {
     pub current: bool,
     pub disabled: bool,
     pub search_page: bool,
-    /// Its last use (ms; 0 none).
+    /// Its last use (ms; 0 none): a history row's last visit.
     pub used: f64,
+    /// A history row's visits (0: not one).
+    pub visits: u32,
 }
 
 /// What the core learned (library/learned.rs), as the state says it: each pick's query, row and weight now; how often
@@ -256,10 +275,111 @@ fn index_of(hay: &[u16], needle: &[u16], from: usize) -> Option<usize> {
     (from..=hay.len() - needle.len()).find(|&i| hay[i..i + needle.len()] == *needle)
 }
 
-fn is_word_start(t: &[u16], i: usize) -> bool {
-    i == 0 || {
-        let c = t[i - 1];
-        space_unit(c) || b"-_./:".iter().any(|&b| c == u16::from(b))
+/// A field's text as the rule reads it (lower case): its bytes when it's all ASCII (each byte one UTF-16 unit, so the
+/// same places and lengths as JavaScript's), else its UTF-16 units. (The bytes need no copy: thousands of history
+/// pages are read per keystroke.)
+enum Text<'a> {
+    Ascii(&'a str),
+    Wide(Cow<'a, [u16]>),
+}
+
+/// A text kept lower case for the rule, read many times (history.rs keeps one for each page's title and address): its
+/// UTF-16 kept too when it isn't all ASCII, so no keystroke makes it again.
+#[derive(Clone, Debug, Default)]
+pub struct Lowered {
+    text: String,
+    wide: Option<Box<[u16]>>,
+}
+
+impl Lowered {
+    pub fn new(s: &str) -> Lowered {
+        let text = s.to_lowercase();
+        let wide = (!text.is_ascii()).then(|| units(&text).into_boxed_slice());
+        Lowered { text, wide }
+    }
+    /// Lower case (`str::to_lowercase`'s).
+    pub fn as_str(&self) -> &str {
+        &self.text
+    }
+    fn text(&self) -> Text<'_> {
+        match &self.wide {
+            Some(w) => Text::Wide(Cow::Borrowed(w)),
+            None => Text::Ascii(&self.text),
+        }
+    }
+}
+
+impl<'a> Text<'a> {
+    fn of(lower: &'a str) -> Text<'a> {
+        if lower.is_ascii() { Text::Ascii(lower) } else { Text::Wide(Cow::Owned(units(lower))) }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            Text::Ascii(s) => s.len(),
+            Text::Wide(u) => u.len(),
+        }
+    }
+
+    fn unit(&self, i: usize) -> u16 {
+        match self {
+            Text::Ascii(s) => u16::from(s.as_bytes()[i]),
+            Text::Wide(u) => u[i],
+        }
+    }
+
+    /// Where `needle` (its text, and its UTF-16 units) first is, at or after `from`.
+    fn index_of(&self, needle: &str, units: &[u16], from: usize) -> Option<usize> {
+        match self {
+            Text::Ascii(s) => {
+                if from > s.len() {
+                    None
+                } else if needle.is_ascii() {
+                    s[from..].find(needle).map(|i| i + from)
+                } else {
+                    // (A letter outside ASCII is never in an ASCII text.)
+                    None
+                }
+            }
+            Text::Wide(u) => index_of(u, units, from),
+        }
+    }
+
+    fn is_word_start(&self, i: usize) -> bool {
+        i == 0 || {
+            let c = self.unit(i - 1);
+            space_unit(c) || b"-_./:".iter().any(|&b| c == u16::from(b))
+        }
+    }
+
+    /// Where `token` first starts a word of it.
+    fn word_start_at(&self, token: &str, t: &[u16]) -> Option<usize> {
+        let mut from = 0;
+        while let Some(at) = self.index_of(token, t, from) {
+            if self.is_word_start(at) {
+                return Some(at);
+            }
+            from = at + 1;
+        }
+        None
+    }
+
+    /// The token's letters in order in it (each code point looked for from just after the last one's first unit).
+    fn letters_in_order(&self, token: &str) -> f64 {
+        let mut score = 0.0;
+        let mut from = 0usize;
+        let mut prev: i64 = -2;
+        let mut buf = [0u16; 2];
+        let mut text = [0u8; 4];
+        for ch in token.chars() {
+            let c = ch.encode_utf16(&mut buf);
+            let Some(found) = self.index_of(ch.encode_utf8(&mut text), c, from) else { return f64::NEG_INFINITY };
+            score +=
+                if found as i64 == prev + 1 { 5.0 } else { 1.0 } + if self.is_word_start(found) { 3.0 } else { 0.0 };
+            prev = found as i64;
+            from = found + 1;
+        }
+        score
     }
 }
 
@@ -275,37 +395,28 @@ fn word_start_at(text: &[u16], token: &[u16]) -> Option<usize> {
     None
 }
 
-/// The token's letters in order in `text` (each code point looked for from just after the last one's first unit).
-fn letters_in_order(token: &str, text: &[u16]) -> f64 {
-    let mut score = 0.0;
-    let mut from = 0usize;
-    let mut prev: i64 = -2;
-    let mut buf = [0u16; 2];
-    for ch in token.chars() {
-        let c = ch.encode_utf16(&mut buf);
-        let Some(found) = index_of(text, c, from) else { return f64::NEG_INFINITY };
-        score += if found as i64 == prev + 1 { 5.0 } else { 1.0 } + if is_word_start(text, found) { 3.0 } else { 0.0 };
-        prev = found as i64;
-        from = found + 1;
+fn is_word_start(t: &[u16], i: usize) -> bool {
+    i == 0 || {
+        let c = t[i - 1];
+        space_unit(c) || b"-_./:".iter().any(|&b| c == u16::from(b))
     }
-    score
 }
 
 /// A typed word's match in one field (lower case), its kind's rules: higher is better, −∞ none.
-fn field_score(kind: Kind, w: &Weights, field: &[u16], token: &str, t: &[u16]) -> f64 {
+fn field_score(kind: Kind, w: &Weights, field: &Text<'_>, token: &str, t: &[u16]) -> f64 {
     let n = field.len() as f64;
     let l = t.len() as f64;
-    if let Some(at) = word_start_at(field, t) {
+    if let Some(at) = field.word_start_at(token, t) {
         return if at == 0 { 160.0 + 2.0 * l - 0.01 * n } else { 120.0 + 2.0 * l - 0.1 * at as f64 - 0.01 * n };
     }
     let (inner, scattered, loose) = kind.loose(w);
     if t.len() >= inner
-        && let Some(at) = index_of(field, t, 0)
+        && let Some(at) = field.index_of(token, t, 0)
     {
         return 100.0 + 2.0 * l - 0.1 * at as f64 - 0.01 * n - loose;
     }
     if t.len() >= scattered {
-        let s = letters_in_order(token, field);
+        let s = field.letters_in_order(token);
         if s > f64::NEG_INFINITY {
             return s - 0.01 * n - loose;
         }
@@ -313,13 +424,14 @@ fn field_score(kind: Kind, w: &Weights, field: &[u16], token: &str, t: &[u16]) -
     f64::NEG_INFINITY
 }
 
-/// The row's match of what's typed (its words), −∞ none.
-fn match_score(c: &Candidate, w: &Weights, tokens: &[(String, Vec<u16>)]) -> f64 {
+/// The row's match of what's typed (its words), −∞ none. `lower`: its title and address kept lower case already (a
+/// history page's), else made here.
+fn match_score(c: &Candidate, w: &Weights, tokens: &[(String, Vec<u16>)], lower: Option<(&Lowered, &Lowered)>) -> f64 {
     match c.kind {
         Kind::Command => {
             let mut best = f64::NEG_INFINITY;
             for (i, phrase) in c.words.iter().enumerate() {
-                let p = units(phrase);
+                let p = Text::of(phrase);
                 let mut total = 0.0;
                 for (s, t) in tokens {
                     let f = field_score(c.kind, w, &p, s, t);
@@ -340,8 +452,15 @@ fn match_score(c: &Candidate, w: &Weights, tokens: &[(String, Vec<u16>)]) -> f64
             best
         }
         _ => {
-            let title = units(&c.title.to_lowercase());
-            let address = units(&c.address.to_lowercase());
+            let owned;
+            let (title, address) = match lower {
+                Some((t, a)) => (t.text(), a.text()),
+                None => {
+                    owned = (c.title.to_lowercase(), c.address.to_lowercase());
+                    let address = if c.kind == Kind::App { Text::Ascii("") } else { Text::of(&owned.1) };
+                    (Text::of(&owned.0), address)
+                }
+            };
             let mut total = 0.0;
             for (s, t) in tokens {
                 let in_title = field_score(c.kind, w, &title, s, t);
@@ -419,6 +538,7 @@ fn prior(c: &Candidate, w: &Weights) -> f64 {
                 w.pin_other
             }
         }
+        Kind::History => w.history,
         Kind::Archive | Kind::App => 0.0,
         Kind::Command => w.command - if c.disabled { w.command_off } else { 0.0 },
     }
@@ -433,43 +553,100 @@ struct Scored<'a> {
 }
 
 /// The row's score for what's typed (None: no match), whether its title or alias is typed in full, its learned part.
+/// `lower`: its title and address kept lower case already (match_score).
 fn score(
     c: &Candidate,
     w: &Weights,
-    input: &Input,
-    typed: &str,
-    tokens: &[(String, Vec<u16>)],
+    now: f64,
+    learned: &Learned,
+    typed: &Typed,
+    lower: Option<(&Lowered, &Lowered)>,
 ) -> Option<(f64, bool, f64)> {
-    let m = match_score(c, w, tokens);
+    let m = match_score(c, w, &typed.tokens, lower);
     if m == f64::NEG_INFINITY {
         return None;
     }
-    let typed_u = units(typed);
-    let recency = if c.used > 0.0 { w.recency * w.day_ms / (w.day_ms + (input.now - c.used).max(0.0)) } else { 0.0 };
-    let often = w.often * input.learned.often.get(&c.key).copied().unwrap_or(0.0);
+    let text = typed.text.as_str();
+    let recency = if c.used > 0.0 { w.recency * w.day_ms / (w.day_ms + (now - c.used).max(0.0)) } else { 0.0 };
+    let often = w.often * learned.often.get(&c.key).copied().unwrap_or(0.0);
+    let visits = if c.visits > 0 {
+        let n = f64::from(c.visits);
+        w.visits * n / (n + 3.0)
+    } else {
+        0.0
+    };
     let domain = match c.kind {
-        Kind::Tab | Kind::Pin | Kind::Archive
-            if !c.host.is_empty() && (typed == c.host || (c.host.contains('.') && typed == first_label(&c.host))) =>
+        Kind::Tab | Kind::Pin | Kind::Archive | Kind::History
+            if !c.host.is_empty() && (text == c.host || (c.host.contains('.') && text == first_label(&c.host))) =>
         {
             w.exact_domain
         }
         _ => 0.0,
     };
-    let name = c.title.to_lowercase();
     let app = match c.kind {
-        Kind::App if name == typed => w.app_exact,
-        Kind::App if name.starts_with(typed) => w.app_prefix,
+        Kind::App => {
+            let name = c.title.to_lowercase();
+            if name == text {
+                w.app_exact
+            } else if name.starts_with(text) {
+                w.app_prefix
+            } else {
+                0.0
+            }
+        }
         _ => 0.0,
     };
-    let learn = learned_for(w, &input.learned, &c.key, &typed_u);
+    let learn = learned_for(w, learned, &c.key, &typed.units);
     let current = if c.current { w.current } else { 0.0 };
     let search = if c.search_page { w.search_page } else { 0.0 };
-    let exact = c.kind == Kind::Command && c.words.iter().any(|p| p == typed);
-    Some((m + prior(c, w) + recency + often + domain + app + learn - current - search, exact, learn))
+    let exact = c.kind == Kind::Command && c.words.iter().any(|p| p == text);
+    Some((m + prior(c, w) + recency + often + visits + domain + app + learn - current - search, exact, learn))
 }
 
-/// A clear match of what's typed (at least two characters): a tab's or pin's title or site typed from its start, or
-/// each of two words or more starting a word of its title; an app's name from its start; a command each typed word
+/// What's typed as the rule reads it: its text (lower case, words one space apart), its words and its text as UTF-16.
+pub struct Typed {
+    text: String,
+    tokens: Vec<(String, Vec<u16>)>,
+    units: Vec<u16>,
+}
+
+impl Typed {
+    pub fn new(query: &str) -> Typed {
+        let text = typed_text(query);
+        let tokens =
+            if text.is_empty() { Vec::new() } else { text.split(' ').map(|t| (t.to_string(), units(t))).collect() };
+        let units = units(&text);
+        Typed { text, tokens, units }
+    }
+    /// Lower case, its words one space apart ('' nothing typed).
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+    /// Its words.
+    pub fn words(&self) -> impl Iterator<Item = &str> {
+        self.tokens.iter().map(|(t, _)| t.as_str())
+    }
+}
+
+/// One row's score for what's typed, as [`rank`] scores it (None: it doesn't match; nothing typed: None). `lower`:
+/// its title and address kept lower case by the caller ([`Lowered`] of the same title and address). The core's own
+/// answers ranked by the same rule (history.rs picks its best pages with it).
+pub fn score_one(
+    c: &Candidate,
+    w: &Weights,
+    typed: &Typed,
+    now: f64,
+    learned: &Learned,
+    lower: Option<(&Lowered, &Lowered)>,
+) -> Option<f64> {
+    if typed.text.is_empty() {
+        return None;
+    }
+    score(c, w, now, learned, typed, lower).map(|(s, _, _)| s)
+}
+
+/// A clear match of what's typed (at least two characters): a tab's, pin's or history page's title or site typed from
+/// its start, or each of two words or more starting a word of its title; an app's name from its start; a command each typed word
 /// of which starts a word of its title or one alias (one that can run). Never a page of search results.
 fn clear(c: &Candidate, typed: &str) -> bool {
     if typed.encode_utf16().count() < 2 || c.search_page {
@@ -485,7 +662,7 @@ fn clear(c: &Candidate, typed: &str) -> bool {
                     words.iter().all(|t| word_start_at(&p, t).is_some())
                 })
         }
-        Kind::Tab | Kind::Pin => {
+        Kind::Tab | Kind::Pin | Kind::History => {
             let title = c.title.to_lowercase();
             let t = units(&title);
             title.starts_with(typed)
@@ -506,10 +683,9 @@ fn ranked(s: &Scored<'_>) -> Ranked {
 
 /// The rows in the order the bar shows them (see the module's words).
 pub fn rank(input: &Input, w: &Weights) -> Vec<Ranked> {
-    let typed = typed_text(&input.query);
-    let typed_len = typed.encode_utf16().count();
-    let tokens: Vec<(String, Vec<u16>)> =
-        if typed.is_empty() { Vec::new() } else { typed.split(' ').map(|t| (t.to_string(), units(t))).collect() };
+    let t = Typed::new(&input.query);
+    let typed = t.text.clone();
+    let typed_len = t.units.len();
 
     if input.actions {
         let commands = input.candidates.iter().filter(|c| c.kind == Kind::Command);
@@ -518,7 +694,12 @@ pub fn rank(input: &Input, w: &Weights) -> Vec<Ranked> {
         }
         let mut hits: Vec<Scored<'_>> = commands
             .filter_map(|c| {
-                score(c, w, input, &typed, &tokens).map(|(score, exact, learned)| Scored { c, score, exact, learned })
+                score(c, w, input.now, &input.learned, &t, None).map(|(score, exact, learned)| Scored {
+                    c,
+                    score,
+                    exact,
+                    learned,
+                })
             })
             .collect();
         hits.sort_by(|a, b| b.exact.cmp(&a.exact).then(b.score.total_cmp(&a.score)));
@@ -546,7 +727,7 @@ pub fn rank(input: &Input, w: &Weights) -> Vec<Ranked> {
     let mut all: Vec<Scored<'_>> = Vec::new();
     let mut apps: Vec<Scored<'_>> = Vec::new();
     for c in input.candidates.iter().filter(|c| offered(c)) {
-        if let Some((score, exact, learned)) = score(c, w, input, &typed, &tokens) {
+        if let Some((score, exact, learned)) = score(c, w, input.now, &input.learned, &t, None) {
             let s = Scored { c, score, exact, learned };
             if c.kind == Kind::App { apps.push(s) } else { all.push(s) }
         }
@@ -631,6 +812,7 @@ impl Candidate {
             disabled: flag(o, "disabled"),
             search_page: flag(o, "searchPage"),
             used: o.get("used").and_then(Value::as_f64).unwrap_or(0.0),
+            visits: o.get("visits").and_then(Value::as_u64).map_or(0, |n| n.min(u64::from(u32::MAX)) as u32),
         })
     }
 }

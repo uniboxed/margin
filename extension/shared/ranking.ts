@@ -13,13 +13,15 @@
 export const WEIGHTS = Object.freeze({
   address: -10, titlePhrase: 5, looseCommand: 40,
   tabHere: 30, tabOther: 10, keptHere: 25, keptOther: 8, pinHere: 20, pinOther: 8, command: 12, commandOff: 30,
+  history: 5, visits: 15,
   recency: 10, dayMs: 86_400_000, often: 20, exactDomain: 40, appExact: 100, appPrefix: 20, current: 25, searchPage: 60,
   learn: 150, learnTop: 75, learnMore: 0.75, learnLess: 0.4,
   ownMax: 6, archiveMax: 3, appMax: 5, typedMin: 2,
 });
 export type Weights = typeof WEIGHTS;
 
-export type CandidateKind = 'tab' | 'pin' | 'archive' | 'app' | 'command';
+// (`history`: a page of Margin's own history, the core's answer to what's typed: library/history.rs.)
+export type CandidateKind = 'tab' | 'pin' | 'archive' | 'app' | 'command' | 'history';
 /** One row as the ranking reads it (ranking.rs `Candidate`). */
 export type Candidate = {
   /** What a pick of it is learned by, and its id in the answer. */
@@ -29,8 +31,10 @@ export type Candidate = {
   /** A command's phrases (title, then aliases; lower case). */
   words?: string[],
   here?: boolean, open?: boolean, current?: boolean, disabled?: boolean, searchPage?: boolean,
-  /** Its last use (ms; 0 none). */
+  /** Its last use (ms; 0 none): a history row's last visit. */
   used?: number,
+  /** A history row's visits (none: not one). */
+  visits?: number,
 };
 /** What the core learned (the state's `learned`): each pick's text, row and weight now; how often each row was picked. */
 export type Learned = { picks: [string, string, number][], often: Record<string, number> };
@@ -80,6 +84,8 @@ function lettersInOrder(token: string, text: string) {
 function loose(kind: CandidateKind, w: Weights): [number, number, number] {
   if (kind === 'command') return [3, 3, w.looseCommand];
   if (kind === 'app') return [Infinity, Infinity, 0];
+  // (Thousands of pages: never by scattered letters, inside a word from three.)
+  if (kind === 'history') return [3, Infinity, 0];
   return [1, 1, 0];
 }
 
@@ -152,6 +158,7 @@ function prior(c: Candidate, w: Weights) {
     case 'tab': return c.open ? (c.here ? w.tabHere : w.tabOther) : (c.here ? w.keptHere : w.keptOther);
     case 'pin': return c.here ? w.pinHere : w.pinOther;
     case 'command': return w.command - (c.disabled ? w.commandOff : 0);
+    case 'history': return w.history;
     default: return 0;
   }
 }
@@ -164,15 +171,17 @@ function scoreOf(c: Candidate, w: Weights, input: RankInput, typed: string, toke
   const used = c.used ?? 0;
   const recency = used > 0 ? w.recency * w.dayMs / (w.dayMs + Math.max(0, input.now - used)) : 0;
   const often = w.often * (input.learned?.often?.[c.key] ?? 0);
+  const n = c.visits ?? 0;
+  const visits = n > 0 ? w.visits * n / (n + 3) : 0;
   const host = c.host ?? '';
-  const domain = (c.kind === 'tab' || c.kind === 'pin' || c.kind === 'archive') && host && (typed === host || (host.includes('.') && typed === host.split('.')[0])) ? w.exactDomain : 0;
+  const domain = (c.kind === 'tab' || c.kind === 'pin' || c.kind === 'archive' || c.kind === 'history') && host && (typed === host || (host.includes('.') && typed === host.split('.')[0])) ? w.exactDomain : 0;
   const name = c.title.toLowerCase();
   const app = c.kind === 'app' ? (name === typed ? w.appExact : name.startsWith(typed) ? w.appPrefix : 0) : 0;
   const learn = learnedFor(w, input.learned, c.key, typed);
   const current = c.current ? w.current : 0;
   const search = c.searchPage ? w.searchPage : 0;
   const exact = c.kind === 'command' && (c.words ?? []).some((p) => p === typed);
-  return { c, score: m + prior(c, w) + recency + often + domain + app + learn - current - search, exact, learned: learn };
+  return { c, score: m + prior(c, w) + recency + often + visits + domain + app + learn - current - search, exact, learned: learn };
 }
 
 /** A row's match of what's typed alone (its words; −∞ none): the `match` feature, no prior or boost. */
@@ -188,7 +197,7 @@ function clear(c: Candidate, typed: string) {
   switch (c.kind) {
     case 'app': return c.title.toLowerCase().startsWith(typed);
     case 'command': return !c.disabled && (c.words ?? []).some((p) => words.every((t) => wordStartAt(p, t) >= 0));
-    case 'tab': case 'pin': {
+    case 'tab': case 'pin': case 'history': {
       const title = c.title.toLowerCase();
       return title.startsWith(typed) || (words.length > 1 && words.every((t) => wordStartAt(title, t) >= 0)) || (!!c.host && c.host.startsWith(typed));
     }

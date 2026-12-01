@@ -163,7 +163,8 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
   if (change.status || change.url) pageChanged(tabId);
   // Into the state; a hidden tab's written a moment later (background/tab-updates.ts).
   tabUpdated(tabId, change, tab);
-  // The preview card page's address or title, for Margin.app's card bar (background/hosted.ts).
+  // The preview card page's address or title, for Margin.app's card bar; a page loaded in an item's tab, for Margin's
+  // history (background/hosted.ts).
   hostedTabs.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
   if (change.status) pageLoads.statusChanged(tab, change.status);

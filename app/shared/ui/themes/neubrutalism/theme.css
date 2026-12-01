@@ -811,3 +811,14 @@ img.fav.app, .tab.on img.fav.app { width: 22px; height: 22px; margin: -2px; bord
 .site-hint { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; opacity: .65; white-space: nowrap; }
 .site-hint kbd { padding: 1px 6px; border: 1px solid currentColor; border-radius: 5px; font: inherit; font-size: 11px; }
 .site-line { display: flex; }
+
+/* A page of Margin's own history: its ✕, "Delete Suggestion", a small ink-bordered box on the hovered or selected row
+   only; pressed in (yellow, its shadow) as it's hovered. */
+.palette-row .row-x {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 6px;
+  background: var(--paper); color: var(--ink); visibility: hidden; text-decoration: none; cursor: default;
+}
+.palette-row .row-x svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: square; }
+.palette-row:hover .row-x, .palette-row.on .row-x { visibility: visible; }
+.palette-row .row-x:hover { background: var(--yellow); box-shadow: 2px 2px 0 var(--ink); }

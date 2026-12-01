@@ -10,12 +10,15 @@
 //! - [`commands`]: the command bar's commands (their catalogue, what a window can run now, what each runs).
 //! - [`ranking`]: the command bar's ranking (its rule and weights; the page's copy held to it by shared vectors).
 //! - [`learned`]: what the command bar learned (the row picked for a text typed), kept beside the library.
+//! - [`history`]: Margin's own browsing history (the pages visited in the tabs it hosts), kept beside the library, and
+//!   its search for the command bar.
 //! - [`import`]: each profile's set into the library once.
 //! - [`object`]: the library object ([`Library`]): the store, the state kept per revision, perform, the import once,
 //!   the host's env and observers, the session as the requests' sink; and library.js's entry ([`object::call`]).
 
 pub mod actions;
 pub mod commands;
+pub mod history;
 pub mod import;
 pub mod js;
 pub mod learned;

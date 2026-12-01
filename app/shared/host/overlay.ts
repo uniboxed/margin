@@ -881,6 +881,10 @@ function onMessage(msg: any) {
     case 'themeStore':
       themeStatus('storeRefresh', null);
       return;
+    // A Settings button's line from the app host's own work (Clear history…'s: ui/host-app.ts), its key one it says.
+    case 'settingsStatus':
+      if (msg.key === 'clearHistory') themeStatus(msg.key, String(msg.text ?? '').slice(0, 100), msg.error === true);
+      return;
     case 'themeStoreBusy':
       if (storeKey(msg.key)) themeStatus(msg.key, String(msg.text ?? '').slice(0, 100));
       return;
