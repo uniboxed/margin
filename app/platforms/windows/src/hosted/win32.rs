@@ -17,9 +17,7 @@ use margin_core::library::{Library, LibraryHost};
 use margin_core::page::fill::Rgba;
 use margin_core::session::quit::{QuitChoice, QuitSummary, after};
 use margin_core::session::{Out, STARTUP_LABEL, Session};
-use margin_core::shortcuts::{
-    AppShortcuts, Hit, KeyRepeat, Os, default_bindings, guards_app_keys, guards_quit, hosted_active,
-};
+use margin_core::shortcuts::{AppShortcuts, Hit, KeyRepeat, Os, guards_app_keys, guards_quit, hosted_active};
 use serde_json::{Map, Value, json};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{
@@ -805,6 +803,7 @@ impl Runner {
                 let changed = self.source.borrow_mut().perform(&kind, &payload, &|t| log::note(format!("hosted: {t}")));
                 if changed {
                     self.settings_changed();
+                    self.keys_from_settings();
                     self.draw();
                 }
                 Value::Null
@@ -830,6 +829,21 @@ impl Runner {
             .as_ref()
             .and_then(|m| unsafe { m.IsWindowOnCurrentVirtualDesktop(w.surface.app.hwnd()) }.ok())
             .is_none_or(|b| b.as_bool())
+    }
+
+    /// Margin's keys from its settings again (a key changed in its Settings, or Reset): held at once while they're
+    /// held, the old combinations let go (keys.rs `rebind`); let go now, kept for the next hold.
+    fn keys_from_settings(&self) {
+        let next = self.source.borrow_mut().key_bindings();
+        let os = self.hotkeys.get().map(|h| WinKeys(h.clone()));
+        let failed = super::keys::rebind(&mut self.keys.borrow_mut(), os.as_ref(), next);
+        log::note(format!(
+            "hosted: Margin's keys from its settings again ({} held)",
+            self.keys.borrow().bindings().len()
+        ));
+        for why in failed {
+            log::warn(format!("hosted: {why}: another app's, not Margin's"));
+        }
     }
 
     /// Margin's keys held or let go by what's in front now (margin-core's `hosted_active`).
@@ -1323,22 +1337,26 @@ pub fn run() -> i32 {
         },
         say,
     ));
+    // What Margin's window draws from, and the keys it holds from its settings (margin-core `settings_bindings`).
+    let mut source = Source::open(
+        &paths.data,
+        paths.root.join(KEPT),
+        &paths.themes,
+        Some(crate::paths::overlay_dir(&std::env::current_exe().unwrap_or_default())),
+    );
+    let key_bindings = source.key_bindings();
     let runner = Rc::new(Runner {
         desk: desk.clone(),
         library: library.clone(),
         session: OnceCell::new(),
-        source: RefCell::new(Source::open(
-            &paths.data,
-            paths.root.join(KEPT),
-            &paths.themes,
-            Some(crate::paths::overlay_dir(&std::env::current_exe().unwrap_or_default())),
-        )),
+        source: RefCell::new(source),
         msg: msg.clone(),
         tick_queued: Cell::new(false),
         apps: RefCell::new("[]".into()),
         // (Windows' quit guard is Alt+F4, margin-core's `quit_keys`; held only once Margin's quit prompt is here, with
-        // the core's words (wave 3's QuitSummary): until then Alt+F4 is the window's own Close, which quits Margin.)
-        keys: RefCell::new(AppShortcuts::new(default_bindings(Os::Windows), key_repeat()).with_quit_keys(Os::Windows)),
+        // the core's words (wave 3's QuitSummary): until then Alt+F4 is the window's own Close, which quits Margin.
+        // Margin's own keys: its settings', the ones its Settings page edits: source.rs `key_bindings`.)
+        keys: RefCell::new(AppShortcuts::new(key_bindings, key_repeat()).with_quit_keys(Os::Windows)),
         hotkeys: OnceCell::new(),
         front_pid: Cell::new(None),
         events: RefCell::new(None),

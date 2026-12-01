@@ -140,7 +140,11 @@ function worldAlive(): Promise<boolean> {
 // answers, kept from the page's own listeners (stopImmediatePropagation, not
 // preventDefault: WebKit gives a key the page didn't turn down to the menu);
 // the Settings keys go to the page, as nothing else can take them there.
-function installNavigation({ send, getSettings, target = globalThis, commands = commandKeys() }: { send: (type: 'navigate', payload: { action: string }) => Promise<unknown> | undefined, getSettings: () => any, target?: { addEventListener: typeof addEventListener }, commands?: Record<string, string> }) {
+// `isDrawn`: whether this page's window is one Margin.app draws (hosts). There it steps aside, every key the page's:
+// Margin.app holds its keys itself, from its own settings (the ones Margin's Settings edit, not this copy's), and they
+// reach Margin before any page; a key moved in Margin's Settings must not still act from this copy's settings
+// (2026-12-01).
+function installNavigation({ send, getSettings, target = globalThis, commands = commandKeys(), isDrawn }: { send: (type: 'navigate', payload: { action: string }) => Promise<unknown> | undefined, getSettings: () => any, target?: { addEventListener: typeof addEventListener }, commands?: Record<string, string>, isDrawn?: () => boolean }) {
   let aside = false;
   let asking: Promise<boolean> | null = null;
   const askAlive = () => {
@@ -160,7 +164,7 @@ function installNavigation({ send, getSettings, target = globalThis, commands = 
   };
   target.addEventListener('keydown', (event) => {
     const settings = getSettings();
-    if (settings === null) return;
+    if (settings === null || isDrawn?.()) return;
     const keys = navigationFor(settings);
     const own = Object.keys(keys).find((n) => matches(event, keys[n]));
     const command = own ? null : Object.keys(commands).find((n) => matches(event, commands[n]) && !matches(event, settings?.sidebarShortcut));

@@ -65,7 +65,6 @@ final class Shell: ExtensionLinkDelegate {
         var mirror: StateMirror { connection.mirror } // (the core's, kept per link: a gap's resync is the core's too)
         var theme: String? // the theme package's JSON (background/theme-package.ts ThemeMessage)
         var themeId: String?
-        var keys: [String: [String]]? // the copy's shortcuts, once it said
         init(_ connection: LinkConnection) { self.connection = connection }
     }
 
@@ -291,10 +290,11 @@ final class Shell: ExtensionLinkDelegate {
             // passed to a page as they come); what its UI shows for that window (UIPush's types, checked and cut there)
             // to the Margin window it belongs in; any other: not the page's.
             hosted?.copyMessage(browser: connection.hello.browser, profile: connection.hello.profile, windowId: windowId, text: push.text)
-        case .keys(let epoch, let bindings):
-            guard epoch == connection.epoch else { return }
-            entry.keys = bindings
-            soon()
+        case .keys:
+            // (A copy's own shortcuts: not what Margin holds. Margin's keys are its own settings', the ones its Settings
+            // page edits: ShellHostedGlue.swift `hostedKeyBindings`. The extension still sends them, for Windows' overlay
+            // shell, where the copy's settings are Margin's.)
+            break
         default:
             break
         }

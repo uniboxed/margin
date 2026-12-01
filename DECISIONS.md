@@ -13496,3 +13496,50 @@ loader; then the split, its right pane empty for a frame.
   tests/shortcut-defaults.test.ts (every shortcut change and Reset Settings makes has the shape the core keeps).
   Still open: on the Mac the keys held follow the linked Safari copy's own `keys` (`keys_copy`), not Margin's window
   settings, so a key changed there is kept and shown but may not be the one held until the copy's settings carry it.
+
+## The keys Margin holds come from Margin's own settings (`fix/held-keys-margin-settings`, 2026-12-01)
+
+- **The bug:** a shortcut changed in Margin's own Settings was saved and shown (the section above) but never held. Every
+  source of held keys, found: *Mac:* Margin's hot keys (Carbon, through margin-ffi's `AppShortcuts`) took the first
+  linked copy's own `keys` message (`keys_copy`, by link key), else the core's defaults, then `held` for what's in front;
+  the palette's ⌘T is one of them (`bindings_from` always adds it); the hosted app's key guard (⌘W, ⇧⌘W, ⌥⌘W, ⌘M, ⌘H,
+  ⌥⌘H, ⌃⌘F; ⌘P, ⌘S for a Safari window) and the quit guard (⌘Q, ⌥⌘Q) are fixed combinations of the core's (`AppKey`,
+  `QUIT_KEYS`), no setting names them; and in Safari's pages the copy's own listener (content/core.ts, the new-tab
+  page) took the navigation keys from the copy's own settings, hosted windows too. *Windows:* `--hosted` built its keys
+  from `default_bindings(Os::Windows)` once and never read Settings (the same gap; quit Alt+F4 and Ctrl+F4 fixed); the
+  overlay shell (core `shell/`) reads the copy's `keys`, where the copy's settings are Margin's.
+- **The copy's settings and Margin's disagreed.** Nothing in the hosted design edits the extension's settings any more
+  (its overlay and its Settings went 2026-11-16; the new-tab page draws nothing): Margin's Settings write Margin's own
+  store (`MarginWindowSettings`, Windows' window-settings.json), drawn over the copy's set. Until a key was changed
+  there, the copy's `keys` and what Settings showed matched; after, Settings showed Margin's and the Mac held the
+  copy's.
+- **Now (one rule, margin-core):** `shortcuts::settings_bindings(settings, os)` reads the settings Margin's window draws
+  (the ones its Settings page shows and edits: `shortcuts`' four, `sidebarShortcut`, `appKeys`, read as
+  settings-form.ts reads them: a combination saved holds; an app key's `''` holds none; a numbered one stands for 1–9,
+  an arrow one for its four; anything else, its default) through `bindings_from` (each OS's defaults under them, the
+  palette's default always, Mac-written ones read as Windows' defaults, a command not on Windows yet none). *Mac:*
+  `margin_keys_settings_bindings`; DataSetWindowSource `keyBindings` (kept until the profile, the data set or a setting
+  changes) and `onKeys` (a setting changed there, or the picked set's `settings`) → Shell `hostedKeysChanged`, which
+  rebinds at once (AppShortcuts.rebind: the old combination let go, the kept ones keep their hot key, another app's said
+  as before) or, let go, keeps them for the next hold. *Windows:* source.rs `key_bindings` at start and keys.rs
+  `rebind` after each settings change (win32.rs `keys_from_settings`).
+- **The copy's `keys` message: dropped as a source wherever Margin hosts.** The Mac decodes it and ignores it
+  (`Link.keys`, the core's `keys_copy` and its `keysCopy` rule removed); the extension still sends it for Windows'
+  overlay shell, where it is Margin's settings. What is the extension's own, the page listener, now steps aside in a
+  window Margin.app draws (`installNavigation`'s `isDrawn`: content/core.ts `drawnHere`, the new-tab page's link):
+  Margin's hot keys reach it before any page there anyway, so its only effect was a key moved in Margin's Settings
+  still switching Safari's tabs from the copy's settings. Outside Margin's windows (unlinked, the person's own windows)
+  it's as before.
+- **Tests (failing first):** shortcuts.rs (nothing changed: each OS's defaults; a key changed held and its default not,
+  Mac and Windows, Mac-written read as Windows' own, the Mac's own keys never on Windows; `''` off for one, nine and four;
+  Reset back to the defaults, odd values and shapes their defaults); margin-ffi keys (the call); hosted-tests.swift
+  `hostedKeysFromSettingsTests` (FakeRegistrar: a change through the UI's `updateSettings` held at once with no new
+  hold, the old combination let go, the new one runs its command, an app key off let go, the sidebar's, Reset, a change
+  while let go registers nothing and is held at the next hold; 7 of its checks fail with the hook unwired);
+  Windows hosted/source.rs and keys.rs (settings → held, kept across launches, Reset; a live rebind, ids kept, while
+  let go); tests/shortcuts-safari.test.ts (the listener steps aside in a drawn window, acts in another).
+- **Not verified on the real screen:** Carbon releasing and taking a changed key live in the running app; a key changed
+  while a hosted app is in front; a hosted Safari page no longer switching tabs on a combination moved away; Windows
+  (compile-checked only). **Left as is:** a combination Settings records that the core can't hold (Shift alone, e.g.
+  ⇧K: the page's parser takes it) is shown but its default is held; a key of the user's equal to a guard's (⌘W) is
+  registered twice (not checked which one Carbon keeps: as before this change).

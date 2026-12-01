@@ -152,9 +152,10 @@ export function startCore() {
 
   const trackpad = startTrackpad(page);
   // ⌘⌥↓/↑ next/previous tab, ⌘⌥→/← next/previous space (none while Margin is
-  // out of the way). The background does the work; nothing here draws.
+  // out of the way, nor in a window Margin.app draws: its own keys there, from
+  // Margin's Settings). The background does the work; nothing here draws.
   const navSettings = () => (active() ? state?.settings : null);
-  shortcuts.installNavigation({ send, getSettings: navSettings });
+  shortcuts.installNavigation({ send, getSettings: navSettings, isDrawn: () => drawnHere() });
   // Going in or out of full screen (Chrome): Margin's keys and gestures come, or go.
   // The background tells the window's pages; a resize, or coming back to a
   // tab (moved to another window meanwhile), asks again.

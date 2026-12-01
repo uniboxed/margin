@@ -72,14 +72,6 @@ pub fn hosted_theme(
     keys.first().map_or(ThemePick::Arcadia, |(k, _)| ThemePick::Linked(k.clone()))
 }
 
-/// Whose key settings Margin's keys follow while it hosts: of the browsers' copies linked now (their link's key, up,
-/// whether they sent any), the first by key that's up and sent some; None: the defaults.
-pub fn keys_copy(copies: &[(String, bool, bool)]) -> Option<&str> {
-    let mut up: Vec<&(String, bool, bool)> = copies.iter().filter(|(_, up, has)| *up && *has).collect();
-    up.sort_by(|a, b| a.0.cmp(&b.0));
-    up.first().map(|(k, _, _)| k.as_str())
-}
-
 /// The settings Margin's window draws: the set's (`set`, with each theme's own from the set under `themes`:
 /// `set_themes`) with what was changed in Margin's Settings over them (`ui`, and each theme's: `ui_themes`).
 pub fn drawn_settings(set: &Object, set_themes: &Object, ui: &Object, ui_themes: &Map<String, Value>) -> Object {
@@ -283,23 +275,6 @@ mod tests {
             ThemePick::Arcadia,
             "nothing: Arcadia, never none"
         );
-    }
-
-    #[test]
-    fn margins_keys_follow_the_first_linked_copy_by_key_that_sent_some() {
-        let c = |k: &str, up: bool, has: bool| (k.to_string(), up, has);
-        assert_eq!(keys_copy(&[c("safari:b", true, true), c("safari:a", true, true)]), Some("safari:a"));
-        assert_eq!(
-            keys_copy(&[c("safari:a", false, true), c("safari:b", true, true)]),
-            Some("safari:b"),
-            "a link down: not it"
-        );
-        assert_eq!(
-            keys_copy(&[c("safari:a", true, false), c("chrome:b", true, true)]),
-            Some("chrome:b"),
-            "none sent: not it"
-        );
-        assert_eq!(keys_copy(&[]), None);
     }
 
     #[test]

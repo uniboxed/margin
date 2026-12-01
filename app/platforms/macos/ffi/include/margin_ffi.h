@@ -360,6 +360,7 @@ typedef void (*MarginKeyUnregister)(void *ctx, uint32_t id);
 MarginKeyCombo margin_keys_parse(const uint8_t *text, size_t len);
 uint8_t *margin_keys_describe(uint16_t key_code, uint32_t modifiers, size_t *out_len);
 uint8_t *margin_keys_bindings(const uint8_t *keys_json, size_t len, size_t *out_len);
+uint8_t *margin_keys_settings_bindings(const uint8_t *settings_json, size_t len, size_t *out_len);
 uint8_t *margin_keys_held(const uint8_t *bindings_json, size_t len, bool margin_in_front, bool browser, int32_t spaces, int32_t items, size_t *out_len);
 uint8_t margin_keys_gate(int64_t front_pid, int64_t own_pid, bool front_hosted, bool window_open, bool on_current_space, bool asks, bool quitting, bool front_safari);
 bool margin_keys_is_browser_app(const uint8_t *bundle, size_t len, const uint8_t *linked_json, size_t linked_len);

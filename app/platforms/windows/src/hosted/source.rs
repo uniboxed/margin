@@ -11,6 +11,7 @@ use margin_core::data::themes::{BuiltinThemes, ThemeStore};
 use margin_core::json::Object;
 use margin_core::page::fill::{self, Rgba};
 use margin_core::session::window_source::{self as ws, SetProfile, ThemePick};
+use margin_core::shortcuts::{self, Bindings, Os};
 use serde_json::{Map, Value, json};
 
 /// The file the changed settings are kept in, under Margin's folder.
@@ -77,6 +78,12 @@ impl Source {
             None => (Map::new(), Map::new()),
         };
         ws::drawn_settings(&set, &set_themes, &self.ui, &self.ui_themes)
+    }
+
+    /// The keys Margin holds, from these settings (the ones its Settings page shows and edits): margin-core's
+    /// `settings_bindings` for Windows, every rule there. Read at start and again at each change of them.
+    pub fn key_bindings(&mut self) -> Bindings {
+        shortcuts::settings_bindings(&self.settings(), Os::Windows)
     }
 
     /// What each draw splices into the library's state: the settings and the profile's site icons.
@@ -235,6 +242,32 @@ mod tests {
         let again = source(dir.path());
         assert_eq!(again.ui, s.ui, "kept across launches");
         assert_eq!(again.ui_themes, s.ui_themes);
+    }
+
+    // The keys Margin holds come from its own settings, the ones Settings edits (2026-12-01: Windows held the
+    // defaults whatever was changed there): a key changed held, the old let go; kept across launches; Reset (`appKeys:
+    // {}` and the Windows defaults) the defaults again.
+    #[test]
+    fn the_keys_held_follow_margins_own_settings() {
+        use margin_core::shortcuts::{AppCommand, Combo, default_bindings};
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = source(dir.path());
+        let command = |b: &Bindings, t: &str| Combo::parse(t).and_then(|c| b.get(&c).copied());
+        assert_eq!(s.key_bindings(), default_bindings(Os::Windows), "nothing changed: Windows' defaults");
+        let nav = json!({ "nextTab": "Ctrl+Shift+KeyJ", "prevTab": "Ctrl+Alt+ArrowUp", "nextSpace": "Ctrl+Alt+ArrowRight", "prevSpace": "Ctrl+Alt+ArrowLeft" });
+        assert!(s.perform("updateSettings", &obj(json!({ "patch": { "shortcuts": nav } })), &|_| {}));
+        assert!(s.perform("updateSettings", &obj(json!({ "patch": { "sidebarShortcut": "Alt+KeyK" } })), &|_| {}));
+        let b = s.key_bindings();
+        assert_eq!(command(&b, "Ctrl+Shift+KeyJ"), Some(AppCommand::NextTab), "the one changed: held");
+        assert_eq!(command(&b, "Ctrl+Alt+ArrowDown"), None, "its default let go");
+        assert_eq!(command(&b, "Alt+KeyK"), Some(AppCommand::ToggleSidebar));
+        assert_eq!(command(&b, "Alt+KeyS"), None);
+        assert_eq!(command(&b, "Ctrl+KeyT"), Some(AppCommand::Palette), "the palette's own");
+        assert_eq!(source(dir.path()).key_bindings(), b, "kept across launches");
+        let win = json!({ "nextTab": "Ctrl+Alt+ArrowDown", "prevTab": "Ctrl+Alt+ArrowUp", "nextSpace": "Ctrl+Alt+ArrowRight", "prevSpace": "Ctrl+Alt+ArrowLeft" });
+        let reset = obj(json!({ "patch": { "sidebarShortcut": "Alt+KeyS", "shortcuts": win, "appKeys": {} } }));
+        assert!(s.perform("updateSettings", &reset, &|_| {}));
+        assert_eq!(s.key_bindings(), default_bindings(Os::Windows), "Reset: the defaults again");
     }
 
     #[test]
