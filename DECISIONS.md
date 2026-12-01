@@ -13049,3 +13049,77 @@ Mac's do; until now a close gave the window back and the quit gave every window 
 - **Seen on the PC:** Character Map started and hosted by Margin, Margin ended by force: at the next start its window
   given back (placement, taskbar button), the app asked to quit and gone 60 ms later, the marker gone.
 - **Uses** `feat/core-recovery-browser` (a copy's window matched against its own browser).
+
+## A split restored at launch: Margin's own window never swept, the split shown whole or with its Try Again boxes (`fix/launch-split-restore`, 2026-12-01)
+
+Tirth's Mac, 00:11:59: Margin.app opened by hand, Safari not running (Margin started it), the item shown last a split
+of two Safari pages of the Personal profile (main `safari:p646`, pane `#pane1`). It ended with the split's row
+selected, one Safari page across both panes' boxes (the divider drawn), the session saying "one item", the left pane's
+tab never shown. What happened, by the log and the code:
+
+- **(a) Margin's own hosted window closed as a restored one: confirmed, not the way first thought.** Main's window (the
+  copy's 142, 81382) was asked after the copy linked (`request_window_in`, 00:12:05.077) and recorded as Margin's
+  (`safari_windows`, `made`). The copy's link then dropped (05.651, "1001 going away": its background started again)
+  and the pane's open asked the waker (HostEngine's `safariLinked` → `SafariWaker.linked`), which pressed Safari's menu
+  at once (06.352: another profile's copy was linked) for a profile that had Margin's window. The link that came back
+  (06.629, a new epoch) was swept as Safari's first (`SafariWaker.sweep`, "once per link"): 2 windows closed at 06.658;
+  81382 was gone by 08.309, and every later close of them ("the window opened to wake the profile closed: … Window not
+  found", 07.222 twice) found nothing. Both of those closes were of windows outside `made`, and the main tab's show at
+  21.596 said "Window not found" too: most likely the copy listed its windows under new ids at its new link, so
+  Margin's record didn't protect 81382. Either way the rule was wrong: Safari restores windows only as it starts, so
+  only a profile's first link in a run of Safari lists restored windows. A later link of the same run also swept the
+  person's windows (one a link from another app opened).
+- **(b) The pane closed with its profile's main window: confirmed.** The main window gone, `host_gone` said "closed with
+  its profile's main window" at once (09.380) and queued the close; it ran after the split's show had given up, so
+  nothing kept it.
+- **(c) The session and the page disagreed: confirmed.** The split's layout: main's tab failed ("Window not found"
+  after Safari's 13 s stall, 21.596), so no layout was kept and `show_split` said false; `show_in` then showed the pane's
+  item alone (its "one that can't be: it alone"), in a new main window, pane1 parked then closed. The page draws a
+  split whenever the item in front is one of its panes, so one window lay across both boxes.
+- **(d) The "no link" before the first open: wrong words for another bug.** The copy had linked (04.788). The launch's
+  preparation asked its window with `link_wanted`, whose preparation rule was "until the person asks for something";
+  the start screen's item shown last is asked for (`requested`) from the first frame, so the ask was given up before it
+  was sent ("not made (given up (no longer wanted))") and the engine's fallback words said "Safari's extension wasn't
+  asked for a window (no link)". The split's own show then opened main itself, which is why "opened anyway" followed.
+
+What changed (rules in margin-core, mechanism in Swift):
+
+- **The restored windows' sweep: a profile's first link of a run only** (core `session/restored.rs` `sweep`, asked by
+  SafariWaker through `SessionRules` `restoredSweep`): the waker notes each profile's first link epoch in the run of
+  Safari Margin started (its pid; a new run forgets it), sweeps that link once, less Margin's own and the woken
+  windows, and never a later link of the same run. A new run's first link is swept again.
+- **No press while a relink is expected** (core `hosting.rs` `relink_expected`, typed through
+  `margin_session_relink_expected`): a profile with a window Margin made still hosted links again by itself; the
+  waker waits for that link, `firstCopiesPace` (10 s) at most, then presses as before. Said once ("its own link waited
+  for, Safari's menu not pressed"). The same rule as a show's `relinked`.
+- **A split's main not shown never ends the split, nor shows a pane alone** (`layouts.rs` `show_split`,
+  `apply_layout_kept`, `Laid`, `SplitShown`): main's window shown in the layout and gone before its tab was (not hosted
+  any more): laid out again once, its window opened again, the panes shown kept. Otherwise (its window didn't open):
+  kept in the split unopened (its box's "Couldn't open" and Try Again, `set_panes_unopened`), not asked again this
+  time, and the next pane (a web one first) laid out as main; none left: not shown. Each pass ends on the engine's and
+  the copy's answers, at most one per pane and one more. `show_in` shows a split's pane alone only when the split
+  can't be one (fewer than two panes that can be hosted) or when it's no longer in the split (taken out for want of
+  room); otherwise it says "its split … not shown: not shown alone either".
+- **A pane window given back with its main window, judged when the close runs** (`events.rs`
+  `give_back_pane_window`): said "closed with its profile's main window" only if it is; kept, said so, when the split
+  laid out again uses it.
+- **The preparation's window ask by the preparation's rule** (`hosting.rs` `link_wanted`: `prepare_wanted` while the
+  profile is being prepared): the start screen's item shown last no longer cancels it.
+
+Tests, each failing first: core `restored.rs` (first link swept once, a later link never), `layouts_tests.rs` (main's
+window gone mid-way: laid out again, both panes; main's window not opened: kept with its box, the app as main, Try
+Again lays both; none opened: ended, never a pane alone), `events_tests.rs` (a pane kept when its split is laid out
+again before the close runs; `relink_expected`), `start_tests.rs` (the preparation's window asked while the start
+screen waits for the item shown last). Swift (`launch-split-tests.swift`, the real engine on the stand-in world, the
+launch's order: Safari not running, started by Margin, its copies linking late with a restored window swept, the split
+shown last resumed, the copy's link dropping as main goes full screen and coming back with a new epoch as the pane is
+asked): no press, nothing of the new link swept (ids kept, a window of the person's listed; ids new, Margin's main
+under its new id), the split whole, the page's split the session's layout; and main's window closed while its tab was
+asked: laid out again, the pane kept. `hosted-tests.swift`'s sweep check now says a later link of the same run isn't
+swept, a new run is. Old code on the Swift world: 9 checks failed (the pane's item alone in a new main window, the
+pane closed, exactly the log's end state).
+
+Not verified on the real screen: whether Safari renumbers a copy's windows at a new link (the log points that way; if
+it does, every `safari_windows` id is stale after one, which this doesn't address); the relink wait on Safari 27.2's
+slow backgrounds (a copy that doesn't come back within 10 s is still pressed for); the Try Again box when main is
+the pane that failed; the preparation's window now made at a split's launch and used by its main.

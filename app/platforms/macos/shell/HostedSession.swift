@@ -1509,6 +1509,9 @@ final class HostedSession {
     // Whether a show waiting on profile `p`'s link is still wanted: no other item asked for in a Margin window since
     // (the core's, typed: the waker's look).
     func linkWanted(_ p: String) -> Bool { core.linkWanted(p) }
+    // Whether profile `p`'s copy will link again by itself (a window Margin made of it still hosted): no press meanwhile
+    // (the core's, typed: the waker's look).
+    func relinkExpected(_ p: String) -> Bool { core.relinkExpected(p) }
     func secs(since t: Double) -> String { String(format: "%.1f", now() - t) }
     // Safari's own window mechanics (the presses, the woken windows, the restored windows' sweep): SafariWaker.swift.
     private(set) lazy var waker = SafariWaker(session: self)

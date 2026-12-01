@@ -47,6 +47,7 @@ pub mod push;
 pub mod quit;
 mod requests;
 pub mod restart;
+pub mod restored;
 pub mod route;
 pub mod start;
 pub mod state;
@@ -948,6 +949,12 @@ impl Session {
     /// reads it at each look: typed, nothing allocated).
     pub fn link_wanted(&self, profile: &str) -> bool {
         self.0.link_wanted(profile)
+    }
+
+    /// Whether a profile's copy will link again by itself (a window Margin made of it is still hosted): the Safari
+    /// waker's look before it presses Safari's menu (hosting.rs `relink_expected`).
+    pub fn relink_expected(&self, profile: &str) -> bool {
+        self.0.relink_expected(profile)
     }
 
     /// Whether an item is a pin's or a favourite's tab (card.rs `pinned_or_favorite`: typed, read by Swift's layout).

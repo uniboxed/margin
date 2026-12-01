@@ -153,8 +153,12 @@ fn a_pane_that_didnt_come_leaves_the_split_the_one_with_the_keys_keeps_them() {
         )
     );
     assert_eq!(s.core().layout_of(1), None, "main alone: no layout kept");
-    // (The split not shown: the item picked shown alone, as the Swift did; the library's removal shows the rest.)
-    assert_eq!(kinds(&seen).last().map(String::as_str), Some("engine open"));
+    // (The split not shown. The library's removal shows the rest; the item picked is shown alone only once it's out of
+    // the split. In this world the removal isn't applied (its items aren't the library's own), so it's still a pane:
+    // never shown alone while it is, the page drawing the split's boxes for it. The Swift world's real library takes
+    // it out: split-tests.swift.)
+    assert!(!kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
+    assert!(s.done().contains(&"a2: its split sp not shown: not shown alone either".to_string()), "{:?}", s.done());
 }
 
 #[test]
@@ -556,4 +560,136 @@ fn a_new_panes_loader_its_own_while_the_engine_lays_it_out_held_till_its_toolbar
     assert!(held, "its loader kept until its toolbar rests");
     assert!(kinds(&seen).contains(&"engine toolbarsRest".to_string()));
     assert!(s.core().read(|st| st.panes_laying.is_empty() && st.reveal_held.is_empty()), "both let go after");
+}
+
+/// A split of a Safari page (main: the profile's main window) and an app, as the page lays it out.
+fn two_pane_split(s: &Session, world: &World, lib: &TestLibrary) {
+    split_world(s, world, lib);
+    lib.put("splits", "sp", json!({ "panes": ["w1", "a2"] }));
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("w1".into(), Rect::new(260.0, 8.0, 618.0, 933.0)), ("a2".into(), Rect::new(886.0, 8.0, 618.0, 933.0))],
+    ));
+}
+
+/// Its app's pane picked (the split shown, the app focused).
+fn show_a2(s: &Session) -> Out {
+    s.input(
+        &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "a2", "windowId": 1 } }),
+    )
+}
+
+#[test]
+fn a_splits_main_window_gone_while_its_tab_was_asked_for_laid_out_again_both_panes_shown() {
+    // (2026-12-01 00:12:21.596: the split restored at launch, its main window gone while its tab was asked for, the
+    // copy answering "Window not found"; the split never shown, its pane's item shown alone in a new main window under
+    // the split's boxes, the session "one item".)
+    let (s, world, lib) = session();
+    two_pane_split(&s, &world, &lib);
+    world.hosted.borrow_mut().push("app:com.b".into());
+    let mut layouts = 0;
+    let mut shows = 0;
+    let mut laid = laid_out(&[]);
+    let seen = pump(&s, &world, show_a2(&s), &mut |c: &Command| match c {
+        Command::Engine { op, .. } if op == "setLayout" => {
+            layouts += 1;
+            world.hosted.borrow_mut().push("safari:s-default".into());
+            laid(c)
+        }
+        Command::Ask { kind, .. } if kind == "hostShow" => {
+            shows += 1;
+            if shows == 1 {
+                // (Its window gone as its tab was asked for: the engine's event says so, its host no longer hosted.)
+                world.hosted.borrow_mut().retain(|h| h != "safari:s-default");
+                return json!({ "error": "Invalid call to tabs.create(). Window not found." });
+            }
+            laid(c)
+        }
+        c => laid(c),
+    });
+    assert_eq!(layouts, 2, "laid out again once: {:?}", kinds(&seen));
+    assert!(
+        s.done().contains(
+            &"split sp: w1: its window went while the split was laid out: laid out again, its window opened again"
+                .to_string()
+        ),
+        "{:?}",
+        s.done()
+    );
+    let l = s.core().layout_of(1).expect("the split this window's layout");
+    assert_eq!((l.main.as_str(), l.split.as_deref(), l.extras.len()), ("w1", Some("sp"), 1), "both panes shown");
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a2"), "the pane picked focused");
+    assert!(!kinds(&seen).contains(&"engine open".to_string()), "never a pane alone: {:?}", kinds(&seen));
+}
+
+#[test]
+fn a_splits_main_whose_window_didnt_open_kept_in_its_box_the_next_pane_main_never_a_pane_alone() {
+    let (s, world, lib) = session();
+    two_pane_split(&s, &world, &lib);
+    // (Safari's window for main didn't open: the engine fails main, and with it the rest of that layout.)
+    let mut layouts: Vec<Value> = Vec::new();
+    let mut laid = laid_out(&[("safari:s-default", "Safari's extension wasn't asked for a window (no link)")]);
+    let seen = pump(&s, &world, show_a2(&s), &mut |c: &Command| match c {
+        Command::Engine { op, args } if op == "setLayout" => {
+            layouts.push(args["main"].clone());
+            laid(c)
+        }
+        c => laid(c),
+    });
+    assert_eq!(
+        layouts,
+        [
+            json!({ "kind": "safari", "profile": "s-default", "role": "main" }),
+            json!({ "kind": "app", "bundle": "com.b" })
+        ],
+        "not asked again (its window didn't go: it never opened); the app laid out as main"
+    );
+    let a = acts(&world);
+    assert_eq!(named(&a, "setPanesUnopened").last(), Some(&json!(["setPanesUnopened", 1, ["w1"]])), "its box says so");
+    assert!(named(&a, "perform").is_empty(), "never out of the split: {:?}", named(&a, "perform"));
+    let l = s.core().layout_of(1).expect("the split still this window's layout");
+    assert_eq!((l.main.as_str(), l.split.as_deref()), ("a2", Some("sp")));
+    assert_eq!(l.main_rect, Some(Rect::new(886.0, 8.0, 618.0, 933.0)), "the app at its own pane's rect");
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a2"));
+    assert!(!kinds(&seen).contains(&"engine open".to_string()), "never a pane alone: {:?}", kinds(&seen));
+    // Its box's Try Again (the split shown again for it): the app kept as main, w1 asked as a pane.
+    let mut again: Vec<Value> = Vec::new();
+    let mut laid = laid_out(&[]);
+    let retry = s.input(
+        &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "w1", "windowId": 1 } }),
+    );
+    pump(&s, &world, retry, &mut |c: &Command| match c {
+        Command::Engine { op, args } if op == "setLayout" => {
+            again.push(args.clone().into());
+            laid(c)
+        }
+        c => laid(c),
+    });
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0]["main"], json!({ "kind": "app", "bundle": "com.b" }));
+    let l = s.core().layout_of(1).expect("a layout");
+    assert_eq!((l.split.as_deref(), l.extras.len()), (Some("sp"), 1), "both shown");
+    assert_eq!(named(&acts(&world), "setPanesUnopened").last(), Some(&json!(["setPanesUnopened", 1, []])));
+}
+
+#[test]
+fn a_split_none_of_whose_panes_opened_ends_never_a_pane_alone() {
+    let (s, world, lib) = session();
+    two_pane_split(&s, &world, &lib);
+    let why = "no full-screen Space of its own within 6 s";
+    let mut layouts = 0;
+    let failing = [("safari:s-default", why), ("app:com.b", why)];
+    let mut laid = laid_out(&failing);
+    let seen = pump(&s, &world, show_a2(&s), &mut |c: &Command| match c {
+        Command::Engine { op, .. } if op == "setLayout" => {
+            layouts += 1;
+            laid(c)
+        }
+        c => laid(c),
+    });
+    assert_eq!(layouts, 2, "each pane tried as main once");
+    assert!(s.done().contains(&"split sp: no pane's window opened: not shown".to_string()), "{:?}", s.done());
+    assert!(s.done().contains(&"a2: its split sp not shown: not shown alone either".to_string()), "{:?}", s.done());
+    assert_eq!(s.core().layout_of(1), None);
+    assert!(!kinds(&seen).contains(&"engine open".to_string()), "never a pane alone: {:?}", kinds(&seen));
 }

@@ -337,3 +337,50 @@ fn a_pane_window_unused_for_fifteen_minutes_is_given_back_not_before() {
     assert!(s.core().read(|x| x.safari_windows.contains_key(&("p".into(), crate::hosted_browser::Role::Main))));
     assert!(s.core().pane_idle_since.borrow().is_empty());
 }
+
+#[test]
+fn a_main_window_gone_its_pane_kept_when_its_split_is_laid_out_again_before_the_close_runs() {
+    // (2026-12-01 00:12:09.380: "closed with its profile's main window" said while the split's show was under way; the
+    // close runs in the queue after it, and keeps a pane window the split laid out again uses.)
+    let (s, world, _lib) = session();
+    world.profiles.borrow_mut().push("p".into());
+    set(
+        &s,
+        json!({ "open": { "put": [["a", "safari:p", "p"], ["b", "safari:p#pane1", "p"]] },
+                "safariWindows": { "put": [["p", "main", 90], ["p", "pane1", 92]] } }),
+    );
+    world.hosted.borrow_mut().push("safari:p#pane1".into());
+    let out = s.input(&json!({ "type": "hostEvent", "kind": "windowClosed", "host": "safari:p" }));
+    // (The split laid out again around a new main window before the queued close runs.)
+    s.core().set_layout_of(
+        1,
+        Some(state::Layout {
+            main: "a".into(),
+            main_rect: None,
+            extras: vec![state::Extra { item: "b".into(), role: "pane".into(), rect: crate::geometry::Rect::ZERO }],
+            focused: "b".into(),
+            split: Some("sp".into()),
+        }),
+    );
+    let seen = pump(&s, &world, out, &mut usual);
+    assert!(!kinds(&seen).contains(&"engine close".to_string()), "{:?}", kinds(&seen));
+    assert!(s.core().read(|x| x.safari_windows.contains_key(&("p".into(), Role::Pane(1)))), "its window kept");
+    assert!(
+        s.done()
+            .iter()
+            .any(|l| l == "Safari window of p's pane1: kept, its profile's main window gone (its split shown again)"),
+        "{:?}",
+        s.done()
+    );
+    assert!(!s.done().iter().any(|l| l.contains("closed with its profile's main window")), "{:?}", s.done());
+}
+
+#[test]
+fn a_profile_with_a_window_margin_hosts_links_again_by_itself() {
+    let (s, world, _lib) = session();
+    assert!(!s.relink_expected("p"), "no window of Margin's");
+    set(&s, json!({ "safariWindows": { "put": [["p", "pane1", 92]] } }));
+    assert!(!s.relink_expected("p"), "its window not hosted (gone)");
+    world.hosted.borrow_mut().push("safari:p#pane1".into());
+    assert!(s.relink_expected("p") && !s.relink_expected("q"));
+}

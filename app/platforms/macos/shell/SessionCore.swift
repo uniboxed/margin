@@ -254,6 +254,7 @@ final class SessionCore {
     // A show waiting on a profile's link still wanted (the Safari waker's look), a new app's open still wanted (the
     // engine's): typed, nothing allocated.
     func linkWanted(_ profile: String) -> Bool { KeysCore.bytes(profile) { margin_session_link_wanted(core, $0, $1) } }
+    func relinkExpected(_ profile: String) -> Bool { KeysCore.bytes(profile) { margin_session_relink_expected(core, $0, $1) } }
     func pinned(_ item: String) -> Bool { KeysCore.bytes(item) { margin_session_pinned(core, $0, $1) } }
     // The Margin window whose sidebar's edge is dragged and whether the one shown follows it: typed.
     var drag: (window: Int?, following: Bool) {
