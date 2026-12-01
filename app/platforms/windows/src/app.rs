@@ -74,7 +74,7 @@ pub fn boot(login: bool) -> Result<Option<App>, String> {
 /// written by the connector beside `margin.exe` (`margin-connector.exe --install`: its own knowledge of where each
 /// browser looks, app/engines/chromium/), on a thread of its own; the log says how many it wrote. No console
 /// window: `CREATE_NO_WINDOW`.
-fn install_host_files(exe: &Path) {
+pub(crate) fn install_host_files(exe: &Path) {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
     /// CREATE_NO_WINDOW (winbase.h): a console program started with no console window.
