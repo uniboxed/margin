@@ -7,7 +7,7 @@
 //! place, lower case).
 //!
 //! The page draws them (app/shared/ui: the view model's rows, the theme's look) and ranks them among its other rows
-//! (extension/shared/search.ts `rankPalette`, where every row of the palette is ranked: step 6 replaces that ranking);
+//! (extension/shared/search.ts `rankPalette` by the core's rule, ranking.rs, held to it by shared vectors);
 //! it decides nothing of what's here. Its channel is the state a Margin window draws ([`text`]: `"commands"`, after
 //! the library's `picks`), made each draw for the window the session draws (its open rows: the one in front is the
 //! item the commands act on, by its row's number, as the page's actions name an open item).
@@ -116,6 +116,7 @@ pub const CATALOGUE: &[Spec] = &[
         "sidebar",
         Some("toggle-sidebar"),
     ),
+    spec("new-window", "New Window", &["Open New Window", "Window", "New Margin Window"], "window", Some("new-window")),
     spec(
         "quick-tab",
         "New Quick Tab",
@@ -226,13 +227,15 @@ pub struct Front<'a> {
     pub row: i64,
 }
 
-/// What a window's commands are made of: the window, the item in front (none: the commands on an item can't run), and
-/// the open rows (their sound: Mute All, Unmute All).
+/// What a window's commands are made of: the window, the item in front (none: the commands on an item can't run),
+/// the open rows (their sound: Mute All, Unmute All), and whether the platform can open another Margin window (New
+/// Window: the Mac's ⌘N; Windows has one Margin window yet).
 #[derive(Clone, Copy, Debug)]
 pub struct Window<'a> {
     pub id: Option<i64>,
     pub front: Option<Front<'a>>,
     pub rows: &'a [(&'a LiveRow, &'a Item)],
+    pub new_windows: bool,
 }
 
 /// The space a window shows (state/model.ts `activeSpaceId`): its own when the state has it, else the first.
@@ -564,6 +567,7 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
 
     // Margin's window, sidebar, spaces, Library and Settings.
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
+    out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
     out.push(plain("quick-tab", true, vec![("quickTab.open", Value::Null)]));
     out.push(plain("new-space", true, vec![("newSpace.open", Value::Null)]));
     out.push(plain("library", true, vec![("library.open", Value::Null)]));
@@ -607,10 +611,17 @@ pub fn command_json(c: &Command) -> Value {
 }
 
 /// What a Margin window's state says of them (its key `commands`, no braces around): the item they act on (`item`,
-/// its row `row`; null: none in front) and the rows ([`commands`], each [`command_json`]).
+/// its row `row`; null: none in front) and the rows ([`commands`], each [`command_json`]), on a platform that can open
+/// another Margin window (the Mac's).
 pub fn text(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)]) -> String {
+    text_for(s, window, rows, true)
+}
+
+/// [`text`] on a platform that can open another Margin window or not (`new_windows`).
+pub fn text_for(s: &LibState, window: Option<i64>, rows: &[(&LiveRow, &Item)], new_windows: bool) -> String {
     let front = front_of(rows);
-    let list: Vec<Value> = commands(s, Window { id: window, front, rows }).iter().map(command_json).collect();
+    let list: Vec<Value> =
+        commands(s, Window { id: window, front, rows, new_windows }).iter().map(command_json).collect();
     let body = json!({
         "item": front.map(|f| &*f.item.id),
         "row": front.map(|f| f.row),

@@ -165,6 +165,8 @@ export const ACTIONS = Object.freeze({
   'window.close': 'none',
   'window.minimise': 'none',
   'window.fullscreen': 'none',
+  // A Margin window of its own (the command bar's New Window: margin-core library/commands.rs), as ⌘N makes it.
+  'window.new': 'none',
   'settings.open': 'none',
   // Margin's notices and prompts (the `notice` and `prompt` parts): one of
   // the shown one's buttons, or closing it. The new-tab launcher's "Show all".
@@ -418,6 +420,9 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | newSpace.create    | none              | createSpace                   | { windowId, name, emoji?, color, profile? } |
 // | newSpace.theme     | none              | createSpace, then Edit Theme Color for it                               |
 // | newSpace.profile   | { profile } (menu)| local: the profile it'll open in                                        |
+// | window.new         | none              | newWindow (Margin.app: a Margin | { windowId, fromWindowId }            |
+// |                    |                   | window, as ⌘N; an extension:  |                                         |
+// |                    |                   | the browser's)                |                                         |
 // | window.close       | none              | host (the app's window)       |                                         |
 // | window.minimise    | none              | host (the app's window)       |                                         |
 // | window.fullscreen  | none              | toggleFullscreen where the    | { windowId }; else host                 |
@@ -506,6 +511,7 @@ export function requestFor(name: string, arg: any, { state, ui, platform, row }:
     case 'today.clear': return send('clearToday', { windowId });
     case 'nav.back': case 'nav.forward': case 'nav.reload':
       return { kind: 'host', name, fallback: { type: NAV[name], payload: { windowId } } };
+    case 'window.new': return send('newWindow', { windowId, fromWindowId: windowId });
     case 'window.close': case 'window.minimise':
       return { kind: 'host', name };
     case 'window.fullscreen':

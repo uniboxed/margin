@@ -449,6 +449,9 @@ pub struct Options {
     /// tab strip (a band of 29 DIPs, not a normal window's 80: the covered route's strip smaller), found by their
     /// bounds and title (the platform's strict evidence: their title is the page's, never Margin's mark).
     pub item_popups: bool,
+    /// The platform can open another Margin window (the Mac's ⌘N): the command bar's New Window (library/commands.rs)
+    /// runs; Windows has one Margin window yet, so it's greyed there.
+    pub new_windows: bool,
 }
 
 impl Default for Options {
@@ -474,6 +477,7 @@ impl Default for Options {
             browsers: vec!["safari".into()],
             item_windows: Vec::new(),
             item_popups: false,
+            new_windows: true,
         }
     }
 }
@@ -509,6 +513,7 @@ impl Options {
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_else(|| was.item_windows.clone()),
             item_popups: v.get("itemWindowType").and_then(Value::as_str).map_or(was.item_popups, |t| t == "popup"),
+            new_windows: b("newWindows", was.new_windows),
         }
     }
 }
@@ -1091,7 +1096,8 @@ impl Session {
     /// spliced in. Nothing of the library is parsed or written again.
     pub fn state_text(&self, library: &crate::library::Library, tail: &str) -> String {
         let plan = self.0.live_plan(&mut |item| library.keeps(item));
-        library.state_text(plan.as_ref().map(|(w, rows)| (*w, rows.as_slice())), tail)
+        let new_windows = self.0.options.borrow().new_windows;
+        library.state_text_for(plan.as_ref().map(|(w, rows)| (*w, rows.as_slice())), tail, new_windows)
     }
 
     /// The windows of a copy's Margin draws (`drawn`'s `hosted`).

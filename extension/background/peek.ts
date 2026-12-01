@@ -7,8 +7,6 @@
 //
 // Memory only, a few at a time: each one settles by its time.
 
-export type PeekAnswers = ReturnType<typeof createPeekAnswers>;
-
 export function createPeekAnswers({ now = () => Date.now(), later = (fn: () => void, ms: number) => setTimeout(fn, ms) as unknown, cancel = (t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>) } = {}) {
   const waiting = new Map<string, { settle: (ok: boolean | null) => void }>();
   let n = 0;

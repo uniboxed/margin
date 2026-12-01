@@ -655,7 +655,7 @@ actions. Tirth, 2026-11-27: **Arc's position**, its look and **all its functiona
 | 3 | Rows as Arc's | the site row (title — domain) from tabs, pins, favourites and the top sites; "Switch to Tab"; a favourite's space pill; the plain search; suggestions; deletable history rows (where there's history) |
 | 4 | Site search | Tab (and Space, a setting) on a site row; the pill in the site's colour, "Search …", the list emptied; Backspace at the start or Escape leaving it, what was typed restored; the built-in sites (Part 2's table) and the person's own |
 | 5 | Commands (done 2026-12-01, below) | Margin's actions as Arc's commands: titles, aliases, an Actions scope; "Focus on <space>", "Move to … in <space>", "Pin to <folder>", folders, split view, mute all, rename, duplicate, archive, Settings panes … (those Margin has) |
-| 6 | Ranking | one flat list ranked as Arc's: match (title, address, aliases), recency, frequency, exact-domain and exact-alias boosts, the current tab lowered, what was picked for a query learned |
+| 6 | Ranking (done 2026-12-01, below) | one flat list ranked as Arc's: match (title, address, aliases), recency, frequency, exact-domain and exact-alias boosts, the current tab lowered, what was picked for a query learned |
 | 7 | History and bookmarks | Safari's history and bookmarks (a one-time pick of Safari's data folder, proven 2026-11-18, not built), Chrome's and Edge's through their APIs |
 | 8 | ⏎ with modifiers | open in a split or a peek (which modifier: to check on screen) |
 
@@ -681,8 +681,8 @@ Each step its own branch, tests in both engines, the gate once before main.
   Mute / Unmute All Tabs (the open rows of the window drawn, `muteTab` each), Toggle Sidebar (⌥S), New Quick Tab
   (⌥⌘N), New Space…, View Library, View Archive, Settings, each Settings category (Appearance, Themes, Tab, Browsing,
   App Settings, Link Rules, Edit Keyboard Shortcuts; one the platform's Settings doesn't draw is left out).
-- **Left out:** New Window (Margin.app's page can't ask for a window: the core's `ui_request` has no `newWindow`, so
-  the old palette row did nothing in the hosted app; ⌘N and Margin's menu do it), Undo / Redo (no undo stack), Reset
+- **Left out:** New Window (Margin.app's page couldn't ask for a window: the core's `ui_request` had no `newWindow`;
+  ⌘N and Margin's menu did it; in since step 6, below), Undo / Redo (no undo stack), Reset
   Tab / Replace Pin (not asked; the sidebar's menus have them), Margin full screen (Chrome extension only, no UI there
   now), Arc's Notes, Easels, Boosts, extensions, Join meeting, Arc Max.
 - **The Actions scope** (Arc's `typeTravel`): **Tab with nothing typed** (as Tab enters a site's search; Tab again with
@@ -692,9 +692,49 @@ Each step its own branch, tests in both engines, the gate once before main.
   typed word starts a word of the title or an alias (three letters or more: anywhere in it, or its letters in order);
   an alias or title typed in full comes first of all; otherwise they rank among the tabs, pins and apps (a tab or pin
   that's a clear match stays the top hit); a greyed one lower, never first. No commands with nothing typed.
-- **Still to do:** Space as the scope's or a site's key (a setting); learning what's picked (step 6); Reset Tab and
-  Replace Pin; New Window from the page (a request the shells act on); a glyph set themes can recolour without a
+- **Still to do:** Space as the scope's or a site's key (a setting); learning what's picked (done, step 6); Reset Tab
+  and Replace Pin; New Window from the page (done, step 6); a glyph set themes can recolour without a
   filter (`iconLight` is the stopgap); a key cap for ⌘W (Margin's own close, not a setting today).
+
+### Step 6, ranking: done (2026-12-01, `feat/command-bar-ranking`)
+
+- **The rule, one copy: margin-core `library/ranking.rs`** (its words in full there). Every row that matches (each
+  typed word in its title or address, a command's in one of its phrases) scores
+  `match + prior + recency + often + domain + app + learned − current − searchPage`:
+  - `match` (Arc's title/URL/hot-word match features): per typed word, a title's start 160, another word's start 120,
+    inside a word 100, letters in order (5 next to the last, 1 apart, +3 at a word's start); +2 a letter typed, −0.1 a
+    place in, −0.01 a letter of the field; the address 10 lower than the title; a command all its words in one phrase,
+    its title 5 above its aliases, inside a word or scattered only from three letters and 40 lower; an app only by a
+    word's start of its name.
+  - `prior` (Arc's archetype prior, and the space): an open tab of this space 30, of another 10; a tab not open 25 / 8;
+    a pin 20 / 8; an archived page 0; an app 0; a command 12, greyed −30 more.
+  - `recency` (Arc's `lastNavigated`): `10 × day / (day + age)`, halved a day after the last use.
+  - `often` (Arc's `frequencyEver`, `typeTravelUsage`): `20 × f`, f the core's `N / (N + 3)` of the row's picks (each
+    count decayed).
+  - `domain` (Arc's `exactBaseDomain`): +40 when what's typed is the site's domain or its first label ("github").
+  - `app` (Arc's `exactHotWord` for an app): +100 its name typed in full, +20 from its start.
+  - `learned` (Arc's `queriesToSelectedArchetypes`): `150 × max(w × rel)` over the row's picks: rel 1 for the same
+    text, 0.75 typed further than then, 0.4 typed less; w the core's weight now: `0.5^(age / 14 days)` ×
+    `(1 + 0.1 × min(n − 1, 5))` × (1 for its text's last pick, 0.5 for an older one). 75 or more makes it the top hit;
+    the search itself (the go row or a suggestion) picked for the text keeps a top hit off.
+  - `current` (Arc's `derankCurrentItemURL`) −25; a page of search results −60.
+  - Order: a command typed in full first of all, the top hit (a clear match or learned), the typed text's own row, the
+    engine's suggestions, the rest by score (six with the top hit), three archived pages; ties by last use.
+- **Where each part lives.** The rule and weights: ranking.rs. What was learned: the core (`library/learned.rs`),
+  beside the library's files (`data/app/command-bar/learned.json`), never in its set (so never synced to a copy),
+  the last 500 picks, each forgotten as its weight falls under 0.02. The core says it to each Margin window in the
+  state (`"learned":{"picks":[[text, row, w]],"often":{row: f}}`, weights already decayed; no key when nothing's
+  learned). The page ranks each keystroke with `extension/shared/ranking.ts` (the same rule in TypeScript) and reports
+  a pick (`palettePicked { query, key }`, ui/host-app.ts) through the normal request path (session/ui.rs → the library
+  object, which learns it and tells its observers).
+- **No drift:** the core's test writes and checks `tests/fixtures/ranking.json` (its WEIGHTS and its answer, rows,
+  order and scores, for 37 cases: titles, addresses, accents, other scripts, emoji, apps, commands, the Actions scope,
+  learning); `tests/command-bar-ranking.test.ts` runs every case through the TypeScript and asks for the same answer and
+  the same weights. Either side changed alone fails. Text is compared by UTF-16 units on both sides.
+- **Privacy:** typed text stays in Margin.app's folder; the log says counts only; Settings › Browsing has "Clear what
+  the command bar learned" (`paletteForget`: the file and its backup removed).
+- **New Window** is the core's command (⌘N's key cap), `window.new` → `newWindow` → the core's `newWindow` route →
+  the Mac's MarginWindows.open (as ⌘N); Windows has one Margin window yet, so it's greyed there (`newWindows: false`).
 
 ### Still to check on screen
 - The width at another window size (fixed 766, or a share?); the corner radius exactly; the shadow's numbers.

@@ -21,7 +21,7 @@ import { getScroll, setScroll } from './scroll.ts';
 import { keepScroll, takeScroll } from './scroll-record.ts';
 import { closeTabs, noteClosing } from './closing.ts';
 import * as away from './away.ts';
-import { appLink } from './app-link.ts';
+import { appLink, marginWindow } from './app-link.ts';
 import { createHostedTabs, type HostedTabsApi } from './hosted.ts';
 import { createMediaHub, type MediaReportInput } from './media.ts';
 import { createPeekAnswers } from './peek.ts';
@@ -98,7 +98,7 @@ async function handOff(tab: BrowserTab) {
   const prev = previousTab(await load(), tab);
   if (!prev) return log('palette on the new-tab page', 'no other tab in this window: a new window'), false;
   // The Mac app's set-up window: Safari's own New Tab made a tab (its ⌘T, its
-  // + button, its File menu). Not a tab Margin opened itself (newTabKey below).
+  // + button, its File menu). Not a tab Margin opened itself.
   if (!openedByMargin()) engine.onboarding?.reportEvent('safariNewTab');
   if (!/^https?:/.test(prev.url)) return log('palette on the new-tab page', `tab ${prev.id} isn't a web page`), false;
   // Not linked to Margin.app: no palette to hand off to (pages draw none of
@@ -136,36 +136,6 @@ async function handOff(tab: BrowserTab) {
   await api.tabs.remove(tab.id).catch(() => {});
   return true;
 }
-
-// ⌘T as Margin's own shortcut (Safari's manifest `new-tab`, with Safari's
-// File › New Tab moved to another shortcut, DECISIONS.md): Safari matches it
-// in the app, wherever the focus is. The page in front opens its palette to
-// choose a new tab (no tab created: no flicker); Margin's new-tab page does
-// what its "+ New Tab" does; anything else (Safari's own pages, PDFs, sites
-// Margin can't reach) gets a new tab with Margin's new-tab page, as Safari's
-// ⌘T did (its palette opens there).
-// Not linked to Margin.app (linked, the app holds ⌘T: background.ts), so
-// with no palette to open: Margin's new-tab page, which says the app isn't
-// running and has an address field; on that page already, its field. One
-// press can come both as Safari's command and as the key in the page
-// (content/core.ts): taken once per window.
-const NEW_TAB_KEY_ONCE_MS = 600;
-const newTabKeyAt = new Map(); // window id → when
-export async function newTabKey(tabArg: { windowId: number | undefined; } | BrowserTab | null | undefined) {
-  engine.onboarding?.reportEvent('cmdTKey');
-  const windowId = tabArg?.windowId ?? (await api.windows?.getLastFocused())?.id;
-  const now = Date.now();
-  if (now - (newTabKeyAt.get(windowId ?? -1) ?? 0) < NEW_TAB_KEY_ONCE_MS) return;
-  newTabKeyAt.set(windowId ?? -1, now);
-  const [tab] = await api.tabs.query({ active: true, ...(windowId != null ? { windowId } : { currentWindow: true }) });
-  if (!tab) return;
-  if (V.isNewTabPage(tab.url || tab.pendingUrl)) {
-    return api.runtime.sendMessage({ type: 'command', command: 'new-tab', tabId: tab.id }).catch(() => {});
-  }
-  markMarginOpening();
-  await api.tabs.create({ windowId: tab.windowId, url: api.runtime.getURL('newtab/newtab.html') });
-}
-
 
 // Whether Margin.app draws the UI for a page's window (background/link.ts):
 // in `hello`, so a page knows at once.
@@ -871,7 +841,10 @@ export const handlers = {
         ?? await api.windows.create({ focused: true }); // (or won't take the blank address)
     }
     if (!win) return null;
-    if (forApp && win.id != null) hostedTabs.madeForApp(win.id);
+    if (forApp && win.id != null) {
+      hostedTabs.madeForApp(win.id);
+      appLink.hosting();
+    }
     if (spaceId) {
       const tabs = win.tabs ?? (await api.tabs.query({ windowId: win.id }).catch(() => []));
       await mutate((st) => {
@@ -995,11 +968,6 @@ export const handlers = {
     if (appLink.linked() && appLink.drawsWindow(sender.tab.windowId)) return { app: true, openPalette: appLink.push(sender.tab.windowId, { type: 'palette', newTab: false }) };
     return { app: false };
   },
-  // ⌘T reaching a page while Margin.app isn't linked, or in a window it draws nothing over
-  // (content/core.ts): Margin's new-tab page.
-  async newTabKey(_: object, sender: BrowserMessageSender) {
-    await newTabKey(sender?.tab ?? null);
-  },
   // Escape in the palette of a fresh new tab (⌘T; newtab/newtab.ts):
   // back to the tab the user was on, and this one closes, as if no tab had
   // been opened. The window's only tab (⌘N) stays, with the start page.
@@ -1018,9 +986,12 @@ export const handlers = {
   // long switch for that (shared/shortcuts.ts). True: taken.
   // `target`, `switchId`: Margin.app's overlay's own pick for a next/previous-tab key, highlighted as it was pressed
   // (background/navigation.ts navigate `given`).
+  // A page's press in a window Margin.app doesn't draw (the person's own, or none linked) is never taken (its listener
+  // stands aside there: shared/shortcuts.ts); one heard anyway does nothing (app-link.ts marginWindow).
   async navigate({ action, target, switchId }: { action: string, target?: number, switchId?: string }, sender: BrowserMessageSender) {
     if (!NAV_ACTIONS.has(action)) return false;
     const windowId = sender.tab?.windowId ?? (await api.windows?.getLastFocused())?.id;
+    if (!sender.app && !marginWindow(windowId)) return false;
     // The app's key and a page's keydown are two sources (one press heard by both counts once).
     void navigate(action, sender.app ? 'app' : 'page', windowId, { target, switchId });
     return true;
@@ -1047,6 +1018,7 @@ export const handlers = {
   // waits for it: background/link.ts, docs/LINK-RESILIENCE.md §1 rules 12–13.)
   async hostShow(message: { windowId?: number, itemId?: string, url?: string }, sender: BrowserMessageSender & { stopped?: () => boolean }) {
     if (!sender?.app) throw new Error('the app\'s request only');
+    appLink.hosting(); // (the app hosts this copy's windows: background/link.ts `hosts`)
     return hostedTabs.show(message, sender.stopped);
   },
   async hostPicture(message: { windowId?: number, itemId?: string }, sender: BrowserMessageSender) {

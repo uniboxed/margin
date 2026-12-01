@@ -14386,3 +14386,163 @@ them; until then the core refuses a stacked layout of Chrome or Edge panes, so n
 - **Tests:** layouts_tests.rs `an_edge_split_lays_out_each_pane_as_its_items_own_window_a_switch_window_moves_alone`,
   `a_stacked_edge_split_is_refused_before_anything_moves`, `an_edge_splits_panes_covered_each_its_items_window` (each
   failing first).
+
+## Chrome's and Edge's splits shown on Windows, side by side (`feat/windows-splits`, task 2 B1, 2026-12-01)
+
+Windows' engine showed one host at a time; it lays a split's panes out now, each Chrome or Edge pane its item's own
+popup (task 2 A), side by side. Stacked panes stay refused by the core until B2 draws Chromium's band between them.
+
+- **`setLayout` runs margin-core's layout run** (host/layout_run.rs `LayoutRun`, the order the Mac's engine follows):
+  each host placed at its pane (one shown already), shown from parked, or opened: a Chrome or Edge pane parked through
+  the item-window ask (`open { parked }`: never the keys or the screen), an app's open as any (it shows, then it's
+  placed with the rest); main failing fails the rest; what's no longer in the layout parked; one left alone at the page
+  area; the focused one has the keys (`shown`). Answered `{ results: [[host, result, said]] }` as the Mac's engine does.
+  `Parts::layout` keeps the panes' rects (page points); a later show alone parks the others; Margin's window moving or
+  its page area changing places every visible host again (`place_visible`).
+- **The holes**: each visible host to the page (`Page::set_visible`, its rect below the covered strip, its role and
+  focus) with its frame; the core cuts one hole per pane (`place_holes`), the gap Margin's.
+- **The strip over a split**: as tall as the tallest band among the visible covered panes (`shown_band`); a pane reaching
+  into it starts below it (`Page::panes`), so no pane passes the page area; the page draws a bar at each pane's top
+  (host-app: `<m-chrome-bar>` per pane along the split's top) instead of the page area's.
+- **Pane loaders**: `draws_panes` true; the core's `set_panes_cover` reaches the page (`panesCover`, the Mac's
+  PickHold::Panes) and the holes are cut again.
+- **A bug found on the way** (feat/covered-route's): `update_page` kept the page area from `hosted_placement`, which is
+  below the strip, so a page update after the band was set took the strip twice (panes and holes). It keeps the page
+  area whole now (`whole_placement`); the strip is taken where it's used.
+- **Seen on the PC (throwaway Edge, 200 %):** two Edge items in a split: both item popups at their panes (196 and 1288,
+  1076 px wide each, 538 points), each one's page below the strip (29 points), their bands under Margin's window, a bar
+  drawn at each pane's top (21 points); the focused one in front.
+- **Not yet:** stacked panes (B2); the card (C); a split's drag (`follows_page`) and its live resize on Windows.
+- **Tests:** engine_tests.rs `a_split_of_two_edge_items_each_window_at_its_pane_the_focused_one_shown`,
+  `a_layouts_pane_not_hosted_yet_opens_parked_then_is_placed`,
+  `a_host_out_of_the_layout_is_parked_one_left_alone_at_the_page_area` (failing first); window.rs
+  `several_hosts_visible_each_one_its_hole_within_its_pane`; page `a_splits_panes_along_the_top_are_below_the_covered_strip`
+  and the covered test's page-area-whole check (both failing first); ui-host-app.test.ts each pane's bar (failing first).
+
+## Nothing outside Margin's windows; a hosted copy's own archive and sleep off (`fix/extension-hosted-guards`, 2026-12-01)
+
+Found by an audit of the extension (read, not run): the copy's 12 h auto-archive and 4 h idle sleep ran over every tab
+of the copy, the hosted ones too, by the copy's old pins and settings; and in Safari's own windows (and with no app
+linked) the page listener took ⌥⌘↑↓←→, Safari's own tab keys, cycled the copy's out-of-date spaces, and could move a tab
+between windows (`away.showTab`), against the rule newtab.ts states (2026-11-27: with Margin.app not running, or in a
+window that isn't Margin's, the browser is as it is without Margin). Tirth, the same day: outside the windows Margin
+draws (the person's own browser windows, or a copy not linked to the app) the extension does nothing: no keys, no
+auto-archive, no idle sleep, no space or tab tracking that changes anything; Windows' overlay windows still count as
+drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in the "nothing" mode too.
+
+- **Where Margin acts** (`background/app-link.ts marginWindow`, `shared/app-link.ts drawsWindow`): a window Margin.app
+  draws: linked or reconnecting, and not said `drawn` false. The Mac's rule (margin-core `route::drawn`) says true only
+  for the windows it hosts and false for every other window of every linked copy (Safari's, Mac Chrome's and Edge's),
+  so on the Mac that's the hosted windows; Windows' overlay shell says nothing of `drawn`, so its windows stay Margin's.
+- **The copy's own archive and sleep** (`copyKeeps`): only in a copy whose windows the app doesn't host, over tabs in
+  windows Margin draws (a tab not open: only then too). A copy the app hosts runs neither pass. Why off, not "skip the
+  hosted tabs": in the hosted design Margin.app and margin-core own the items, their places and the archive (the core
+  refactor, step 4, commit 3 piece 2), and its windows' cap decides what goes (`hostMayClose`, asking sleep's own checks:
+  `mayLose`, unchanged); the copy's old pins and settings don't describe those items. And the hosted copy's other
+  windows are the person's (`drawn` false), where nothing runs anyway, so "hosted tabs only" left nothing to do.
+- **How the copy knows it's hosted** (`background/link.ts` `hosts`, `hosting()`): the app's `hostShow` or a `newWindow`
+  made for it (`hosted`, a mark, an item) says so. Kept while reconnecting, across a new epoch and a background's start
+  (in `appLink`, restored with it); gone when off. Not from `drawn` true: the e2e stand-in shell (an overlay) says it
+  of full-screen windows too, and the archive must go on there. Not from `ownKeys`: that's the keys, not hosting.
+  Open: the moment between a fresh link and the app's first `hostShow` (well under a second) isn't covered; a welcome
+  word (`hosts` beside `ownKeys`) would be exact, and needs the core and both shells.
+- **The passes wait for the link**: the background's start pass and the alarm's run once the link has started
+  (`linkStarted`), so a background the alarm woke judges by what the link says, not by the "off" it starts with. A pass
+  asked for by hand (`sleepNow`/`margin.sleepNow(ms)`: the console, the WebKit host) is a development check and runs as
+  asked.
+- **Keys** (`shared/app-link.ts pageKeysAside`, the listener's `standAside`, was `appHoldsKeys`): a page's listener
+  (web pages and Margin's new-tab page) takes the navigation keys only where the app draws and leaves them to the pages
+  (Windows' overlay shell, an older app); in the person's own window, with no app linked, or before the link is known,
+  it steps aside, every key untouched (Safari's ⌥⌘ arrows its own). A page's ⌘T is the same: taken (for the app's hot
+  key) only in a window Margin draws, else Safari's. The background answers a page's `navigate` from such a window with
+  no switch. Commands: outside, nothing but a log line; the `new-tab` one still tells the Mac's set-up window it reached
+  Margin (its ⌘T check reads that). `newTabKey` (Margin's new-tab page for ⌘T outside the app's windows) is gone with
+  its handler: nothing sends it now.
+- **Tabs never follow** into or out of a window Margin doesn't draw (`away.ts follows`): before, an unlinked copy took
+  every window as followed (`drawn` not said).
+- **Also off outside:** the close-in-front stay in a space (`stayInSpace`'s switch), Chrome's own "Margin full screen"
+  following a window's full screen, and the page's gestures (Safari's swipe and pinch guard, the bounce, Margin's pull
+  and swipe, its wheel listener: `trackpad.ts`, `page.outside`).
+- **What stays outside Margin's windows:** the copy's records (its tabs and their spaces in storage, synced with the
+  app's data set: the overlay's library, left for a later branch); what a page tells the background (its loads, icon,
+  media, scroll record, drafts for `mayLose`); Margin's own pages' upkeep (a page of a copy that's gone sent to this
+  copy's, an earlier build's sleep page, stand-ins left over, scripts added to open pages); and the reload of a page
+  still bound to a copy that's gone after an update (`repairCutOff`): left, as it also runs at the background's start
+  before the link says anything, and gating it there would leave Margin's own windows' pages cut off.
+- **The WebKit host** (all 41 scenarios pass): `no-ui` and `undrawn` changed to the new rule (⌘T in the page makes no
+  tab of Margin's), `pinch` runs linked, `commandkeys` is the unlinked case (⌥⌘↓ not taken: the page keeps it), and
+  `commandkeys-drawn` the drawn one, linked to the app's real end of the link: it says `ownKeys`, so the listener stands
+  aside there too, and the app's next-tab shows the next tab from a page that eats arrows. The listener taking the keys
+  itself (an app that leaves them to the pages) stays covered by tests/e2e/navigation.test.ts. Not verified: the real
+  browsers. Windows `--hosted` says nothing of
+  `drawn` either, so the person's own windows there count as drawn for keys and following until it does; its
+  archive and sleep are off by `hosts`.
+- **Cleanup, no behaviour change:** `closingNow`, `PeekAnswers`, `SplitPreset`, background.ts's unused `capabilities`
+  import, `changesFrom` and `pruneTombstones` (only tests used them; their test parts went) deleted; `userThemesFrom` is
+  used inside data-set.ts, so only its `export` went. docs/PROTOCOL.md: margin-core does send `hostMute` (`muteTab`) and
+  `hostNavigate` (an item's reset, `open_by`).
+- **Tests:** tests/outside-margin.test.ts (not linked: no archive or sleep, commands and a page's press do nothing; the
+  person's own window left alone while a drawn window's tabs are archived and slept; a hosted copy runs neither pass,
+  `hostMayClose` still asks; a hosted request says so; a drawn window's next-tab command switches), link.test.ts
+  (`hosts` kept through a drop and a new epoch, gone when off; `pageKeysAside`), away.test.ts (never follows into or
+  out of the person's window or with no app), newtab-page.test.ts (the page's keys by the link), hosted-chromium (Chrome
+  full screen only where drawn), undrawn-window and no-ui-in-pages (commands do nothing). Each failed on the code before.
+
+## The command bar's ranking, as Arc's, learning what's picked; New Window from the bar (`feat/command-bar-ranking`, 2026-12-01; docs/ARC-COMMAND-BAR.md step 6)
+
+- **One rule, in the core.** margin-core `library/ranking.rs` holds the ranking and its weights (Arc's ASE2 shape: a
+  weighted sum of features and boosts per row; Arc's own weights are a remote configuration, not in its binary, so
+  these are Margin's, set so step 5's orders hold and the boosts land where Arc's do). A matching row scores
+  `match + prior + recency + often + domain + app + learned − current − searchPage`:
+  match (per typed word: title start 160, word start 120, inside 100, letters in order 5/1/+3; +2 a letter, −0.1 a
+  place, −0.01 a letter of the field; the address −10; a command's words in one phrase, its title +5, loose matches
+  from three letters and −40; apps by word starts only); prior (open tab here 30 / elsewhere 10, kept 25 / 8, pin 20 /
+  8, archived 0, app 0, command 12, greyed −30); recency `10 × day / (day + age)`; often `20 × f`; exact domain +40
+  (the site's domain or its first label typed); an app's name typed in full +100 (raised from 60: a tab whose site's
+  first label is the same word, mail.example for "mail", now gets the domain's +40, and an app named in full stays
+  first, as before), from its start +20; learned `150 × max(w × rel)`; the tab in front −25; a search page −60. Order:
+  a command typed in full, the top hit (a clear match, or learned ≥ 75), the typed text's row, suggestions, the rest
+  (six with the top hit), three archived; ties by last use. Recency uses no power, only + and ÷, so both languages
+  compute the same bits.
+- **Learning** (Arc's `queriesToSelectedArchetypes`): the page reports each pick (`palettePicked { query, key }`,
+  ui/host-app.ts `picked`, from the runtime's `palette.run`) through the normal request path: session/ui.rs lets it
+  through to the library object (`Library::perform` takes `palettePicked` and `paletteForget` before the library's
+  rules, never in its set, never in library.ts's action list), which learns it in `library/learned.rs` and tells its
+  observers `learned` (Margin's windows draw again). A row's key is stable: a tab's item (`tab:<item>`, its `mid`, the
+  same open or kept), a pin's, an archived page's, an app's or a command's id; `go` for the search row and a
+  suggestion (the search picked for a text keeps a top hit off it). The weight now: `0.5^(age / 14 days) × (1 + 0.1 ×
+  min(n − 1, 5))`, halved unless it's its text's last pick, so last time's pick comes first; rel 1 for the same text,
+  0.75 typed further, 0.4 typed less (a boost; the top hit only for a pick made several times). Decay is the core's only: the state says weights.
+- **Where it lives.** `data/app/command-bar/learned.json` beside the library (written as the data files are: temporary
+  file, flushed, renamed, 0600), the last 500 picks, each dropped once under 0.02 (about 11 weeks for one pick), texts
+  over 64 characters or keys not a row's refused. Said in each Margin window's state as `"learned"` (only when
+  there's something: older tests' texts unchanged), at the clock's time (a draw calls nothing out: the host's clock
+  re-entered the library in `re_entered_on_every_call_out`).
+- **No drift.** `tests/fixtures/ranking.json` is the core's: its test (`the_shared_vectors_are_the_cores`) writes it
+  with `MARGIN_WRITE_FIXTURES=1` and otherwise fails if it's not exactly the core's weights and answers (37 cases:
+  rows, order, scores). `tests/command-bar-ranking.test.ts` runs each through `extension/shared/ranking.ts` and asks
+  for the same rows, order and scores (1e-9) and the same weights. A change to either side alone fails one of the two;
+  checked by changing one TypeScript weight and one match constant (both failed). Text is compared by UTF-16 units on
+  both sides (Rust encodes to UTF-16 for positions), white space as Unicode's White_Space. search.ts's `fuzzyScore`
+  and `commandMatch` are now the ranking's match (one copy).
+- **Privacy.** Typed text stays in Margin.app's folder; the log says counts only ("a pick learned (N kept)", "cleared
+  (N pick(s))"); never synced (not in the library's set); a browser's extension sends nothing (only Margin.app's own
+  window has `picked`). Settings › Browsing (Margin.app) has "Clear what the command bar learned" (`paletteForget`: the
+  file and its `.bak` removed). PRIVACY.md says so.
+- **New Window** is the core's command again (`new-window`, aliases Open New Window, Window, New Margin Window; ⌘N's
+  key cap; a new `window` icon): `window.new` → `newWindow { windowId, fromWindowId }` → session/ui.rs's `newWindow`
+  route → the Mac's `LibraryWindowSource` → `MarginWindows.open()`, as ⌘N. Windows has one Margin window yet: its
+  session options say `newWindows: false` and the command is greyed; asked anyway, refused with a log line. The e2e
+  palette test asks through the palette again (the harness's shell says the core's New Window from
+  tests/fixtures/commands.json in the overlay's state, as Margin.app says its commands); not run here (no e2e).
+- **Themes:** no row change; the new command row and Settings button are drawn by every theme's existing parts
+  (tests/theme/command-rows.test.ts: New Window in all five, WebKit and Chromium, light and dark).
+- **Tests (failing first):** ranking_tests.rs (match quality, space/recency/frequency, exact domain and alias, the
+  tab in front, order, learning and decay, the Actions scope, the vectors); learned_tests.rs (a pick written and read
+  back, last pick first and decay, bounds and refusals, a foreign file, clear, through the library object);
+  commands_tests.rs (New Window where the platform opens one); routing_tests.rs (the routes; `newWindows: false`
+  greys it); tests/command-bar-ranking.test.ts (the vectors, keys, learning through rankPalette and the view model,
+  Settings' clear, the host's pick); ui-actions.test.ts (window.new, the three requests the core takes); theme
+  command-rows (New Window through the palette, the pick told).
+- **For Tirth:** the weights are a first cut (Arc's are not in its binary); typing less than a learned text boosts
+  but doesn't promote it; nothing shows a row was learned (no badge); whether ⌘N's key cap should show on the row.

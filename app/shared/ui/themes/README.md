@@ -600,7 +600,8 @@ else is ignored and logged.
   page with them open; in Margin.app, its Settings tab), `settings.run` (a
   button of Settings), `settings.category` (one of the Settings page's
   categories, `settingsTab.categories[].id`),
-  `launcher.more`, `window.close`, `window.minimise`, `window.fullscreen`.
+  `launcher.more`, `window.close`, `window.minimise`, `window.fullscreen`, `window.new` (a Margin window of its own, as
+  ⌘N: the command bar's New Window).
 - Only Margin's behaviors and menus run `tab.move`, `tab.pinAt`,
   `tab.moveToSpace`, `pin.move`, `folder.move`, `folder.setName`,
   `space.setName`, `space.update`, `space.setTheme`, `space.setBackground`, `space.delete` and `newSpace.profile`

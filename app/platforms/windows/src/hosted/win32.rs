@@ -1067,9 +1067,35 @@ impl Runner {
     /// coordinates (Margin's window's region set only when it changed).
     fn hole(&self) {
         let (Some(engine), Some(w)) = (self.engine(), self.desk.window(WINDOW)) else { return };
-        let Ok((shown, frame)) = engine.try_borrow().map(|e| (e.shown_window(), e.parts.frame)) else { return };
+        let Ok((shown, frame, several)) =
+            engine.try_borrow().map(|e| (e.shown_window(), e.parts.frame, e.visible_layout()))
+        else {
+            return;
+        };
         let px =
             |p: PxRect| Rect::new(f64::from(p.left), f64::from(p.top), f64::from(p.width()), f64::from(p.height()));
+        // (A split's panes: each one's hole, within its pane, cut from its window's frame.)
+        if !several.is_empty() {
+            let list: Vec<margin_core::page::Shown> = several
+                .iter()
+                .enumerate()
+                .map(|(z, (window, rect, focused, role))| margin_core::page::Shown {
+                    window: *window,
+                    rect: *rect,
+                    z: z as i64,
+                    role: *role,
+                    focused: *focused,
+                })
+                .collect();
+            let frames = several
+                .iter()
+                .filter_map(|(window, ..)| {
+                    crate::hosting::caption::frame(*window).map(|f| (*window, frame.to_page(&px(f))))
+                })
+                .collect();
+            w.place_visible(&list, frames);
+            return;
+        }
         let mut at = None;
         let mut buttons = None;
         if let Some((hwnd, _)) = shown
@@ -1212,6 +1238,11 @@ impl Runner {
                 Value::Null
             }
             Some("suggest") => field("value").unwrap_or(Value::Null),
+            // (The command bar's New Window: greyed here, the core told `newWindows: false`; asked anyway, refused.)
+            Some("newWindow") => {
+                log::note("hosted: New Window: one Margin window on Windows yet");
+                json!({ "ok": false, "error": "One Margin window on Windows yet." })
+            }
             _ => Value::Null,
         }
     }
@@ -1831,6 +1862,8 @@ pub fn run() -> i32 {
         // (Each of their items in a window of its own: a switch moves windows alone, issue #43.)
         "itemWindows": ["chrome", "edge"],
         "itemWindowType": "popup",
+        // (One Margin window yet: the command bar's New Window greyed.)
+        "newWindows": false,
     });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));

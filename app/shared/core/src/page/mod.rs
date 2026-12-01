@@ -466,7 +466,8 @@ impl Page {
                 return None;
             }
             if self.hosting {
-                (self.hosted_placement(content, display).map(|p| p.page), l.radius)
+                // (The page area whole: the covered strip is taken from it where it's used, never kept in it.)
+                (self.whole_placement(content, display).map(|p| p.page), l.radius)
             } else {
                 if !area::measured_at(l.width, l.height, &content) {
                     return None;
@@ -494,13 +495,17 @@ impl Page {
     /// Where the hosted window goes while hosting (area.rs `hosted_placement`): below the covered route's strip
     /// (`strip`).
     pub fn hosted_placement(&self, content: Rect, display: Option<Rect>) -> Option<Placement> {
-        let placed = if self.hosts_windowed && !self.full_screen {
+        let strip = self.strip();
+        self.whole_placement(content, display).map(|p| Placement { page: layout::below_strip(&p.page, strip), ..p })
+    }
+
+    /// Where the hosted window would go with no covered strip: the page area whole (what `page_rect` keeps).
+    fn whole_placement(&self, content: Rect, display: Option<Rect>) -> Option<Placement> {
+        if self.hosts_windowed && !self.full_screen {
             area::hosted_placement_as_it_is(self.hosting, self.layout.as_ref(), content)
         } else {
             area::hosted_placement(self.hosting, self.full_screen, self.layout.as_ref(), content, display)
-        };
-        let strip = self.strip();
-        placed.map(|p| Placement { page: layout::below_strip(&p.page, strip), ..p })
+        }
     }
 
     /// The covered route: the shown window's top band (page points; None: none, not covered), lying under Margin's
@@ -535,7 +540,20 @@ impl Page {
     pub fn panes(&self, content: Rect) -> Option<(&str, impl Iterator<Item = (&str, Rect)> + '_)> {
         let l = self.layout.as_ref().filter(|_| self.hosting)?;
         let split = l.split.as_deref().filter(|_| !l.panes.is_empty())?;
-        Some((split, l.panes.iter().map(move |p| (p.item.as_str(), area::pane_rect(&p.rect, &content)))))
+        // (The covered route's strip drawn at the page area's top: a pane reaching into it starts below it, as the page
+        // area's placement does; one lower down (stacked) as it is.)
+        let below = self.page_rect.map(|p| p.y + self.strip()).filter(|_| self.strip() > 0.0);
+        Some((
+            split,
+            l.panes.iter().map(move |p| {
+                let r = area::pane_rect(&p.rect, &content);
+                let r = match below {
+                    Some(b) if r.y < b => layout::below_strip(&r, b - r.y),
+                    _ => r,
+                };
+                (p.item.as_str(), r)
+            }),
+        ))
     }
 
     // ---- hosting ----

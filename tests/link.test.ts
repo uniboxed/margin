@@ -16,7 +16,7 @@ type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p) => `safari-web-extension://test/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
 const { createLink, keyBindings, themePieces, SESSION_KEY, LINK_META, STATE_KEYS, APP_REQUESTS, WINDOW_CALLS, windowCallRefusal } = await import('../extension/background/link.ts');
-const { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow } = await import('../extension/shared/app-link.ts');
+const { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow, pageKeysAside } = await import('../extension/shared/app-link.ts');
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(test: () => unknown, ms = 2000) {
@@ -136,6 +136,12 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   assert.ok(appHoldsKeys(owns, 8) && appHoldsKeys(owns, 9) && !appHoldsKeys(owns, 7), 'the windows it draws');
   assert.ok(!appHoldsKeys(undrawn, 8), 'not said (Windows\' overlay shell, an older app): the pages\' listener');
   assert.ok(!appHoldsKeys({ state: 'off', drawn: {}, ownKeys: true }, 8), 'not linked: none');
+  // A page's navigation listener takes the keys only where the app draws and leaves them to the pages (2026-12-01:
+  // nothing of Margin's in the person's own window, nor with no app linked: Safari's ⌥⌘ arrows its own tab keys there).
+  assert.ok(!pageKeysAside(undrawn, 8) && !pageKeysAside(undrawn, 9), 'drawn, its keys left to the pages (Windows\' overlay shell): taken');
+  assert.ok(pageKeysAside(undrawn, 7), 'the person\'s own window: aside');
+  assert.ok(pageKeysAside({ state: 'off', drawn: {} }, 8) && pageKeysAside(null, 8) && pageKeysAside(undefined, 8), 'no app linked, or not known yet: aside');
+  assert.ok(pageKeysAside(owns, 8), 'where the app holds them itself: aside');
   assert.ok(STATE_KEYS.includes('openTabs') && !STATE_KEYS.includes('uiTheme'));
   for (const type of ['activateTab', 'navigate', 'openHere', 'search']) assert.ok(APP_REQUESTS.has(type), type);
   for (const type of ['hello', 'reloadForUpdate', 'getZoom', 'injectPage', 'fetchStyle']) assert.ok(!APP_REQUESTS.has(type), type);
@@ -297,6 +303,35 @@ test('link: the app\'s welcome says whether it holds Margin\'s keys itself (ownK
       link.stop();
       await app.close();
     }
+  }
+});
+
+test('link: the app\'s word that it hosts this copy\'s windows (hosting: its hostShow, a window made for it) is kept through a drop and a new epoch, told to pages, and gone once off', async () => {
+  const app = await startFakeApp();
+  const api = browser({ app, local: STATE });
+  const { link } = makeLink(api);
+  try {
+    link.hosting();
+    assert.equal(link.hosts(), false, 'not linked: no app hosts anything');
+    await link.start({ route: async () => ({ ok: true }) });
+    assert.ok(await until(() => link.linked()), 'linked');
+    assert.equal(link.hosts(), false, 'never assumed');
+    link.hosting();
+    assert.equal(link.hosts(), true);
+    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.hosts === true), 'pages told');
+    // The app stops ticking: dropped, reconnecting, linked again with a new epoch.
+    assert.ok(await until(() => link.pageState() === 'reconnecting', 1500));
+    assert.equal(link.hosts(), true, 'kept while reconnecting');
+    assert.ok(await until(() => link.linked(), 1500), 'linked again');
+    assert.equal(link.hosts(), true, 'kept across the new epoch');
+    api.app = null;
+    await app.close();
+    assert.ok(await until(() => link.pageState() === 'off', 2500), 'the app gone');
+    assert.equal(link.hosts(), false, 'gone when off');
+    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'off' && !('hosts' in api.storage.local.data[APP_LINK_KEY])));
+  } finally {
+    link.stop();
+    await app.close();
   }
 });
 

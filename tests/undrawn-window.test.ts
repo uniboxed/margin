@@ -1,11 +1,10 @@
 // A window Margin.app draws nothing over (its copy told `drawn` false: not in
 // full screen, or not found among the window server's yet), the background's
 // side against a fake of the browser's API, with the link's word played on
-// the background's own link object: Margin's keys there go the unlinked way:
-// ⌘T and the palette's key open Margin's new-tab page, a new tab Safari made
-// stays (no palette pushed for it), the new-tab page is told the app doesn't
-// draw there, and the sidebar's key is logged; in a window the app draws,
-// they're left to the app.
+// the background's own link object: Margin does nothing there (2026-12-01):
+// its commands do nothing, a new tab Safari made stays (no palette pushed for
+// it), the new-tab page is told the app doesn't draw there; in a window the
+// app draws, they're left to the app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
@@ -125,31 +124,21 @@ fake.tabs.set(20, { id: 20, windowId: 2, url: 'https://a.test/', title: 'A', ind
 fake.tabs.set(30, { id: 30, windowId: 3, url: 'https://a.test/', title: 'A', index: 0, active: true, status: 'complete' });
 await sleep(30);
 
-test('⌘T, the palette\'s key and the sidebar\'s in a window Margin.app draws nothing over: Margin\'s new-tab page, the sidebar\'s logged; in one it draws: left to the app', async () => {
+test('⌘T\'s, the palette\'s and the sidebar\'s commands in a window Margin.app draws nothing over: nothing (no tab, nothing pushed); in one it draws: left to the app', async () => {
   linkSays({ drawn: { 1: false, 2: true } });
   fake.tabs.set(1, { ...fake.tabs.get(1), active: true });
   fake.tabs.set(20, { ...fake.tabs.get(20), active: true });
   fake.created.length = 0;
   pushes.length = 0;
-  await fire('onCommand', 'new-tab', { id: 1, windowId: 1 });
+  for (const command of ['new-tab', 'open-palette', 'toggle-sidebar']) await fire('onCommand', command, { id: 1, windowId: 1 });
   await sleep(30);
-  assert.deepEqual(fake.created, [NEW_TAB], 'undrawn: Margin\'s new-tab page');
   // (The empty lists typed: deepEqual narrows what it checks to the type of what it expects.)
+  assert.deepEqual(fake.created, [] as (string | undefined)[], 'undrawn: nothing (DECISIONS.md "Nothing outside Margin\'s windows")');
   assert.deepEqual(pushes, [] as typeof pushes, 'nothing pushed for the app');
   await fire('onCommand', 'new-tab', { id: 20, windowId: 2 });
   await sleep(30);
-  assert.equal(fake.created.length, 1, 'drawn: no tab');
+  assert.equal(fake.created.length, 0, 'drawn: no tab');
   assert.deepEqual(pushes, [] as typeof pushes, 'left to the app: nothing pushed');
-  pushes.length = 0;
-  await sleep(650);
-  await fire('onCommand', 'toggle-sidebar', { id: 1, windowId: 1 });
-  await sleep(30);
-  assert.equal(fake.created.length, 1, 'the sidebar\'s key: no tab');
-  assert.deepEqual(pushes, [] as typeof pushes, 'and nothing for an app that draws nothing there');
-  await sleep(650);
-  await ask('newTabKey', {}, 1); // ⌘T heard by the page in the undrawn window (content/core.ts drawsWindow)
-  await sleep(30);
-  assert.deepEqual(fake.created, [NEW_TAB, NEW_TAB], 'the page\'s ⌘T: the same');
 });
 
 test('a new tab Safari made in a window Margin.app draws nothing over stays, with no palette pushed, and its page is told the app isn\'t there; in a window it draws, handed to the app\'s palette', async () => {

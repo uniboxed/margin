@@ -10,7 +10,7 @@
 // and Margin's own shortcuts wait meanwhile (`ui.recording`).
 import { spaceThemesOn } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
-import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
+import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
 
@@ -183,7 +183,10 @@ export function installSettings(rt: Rt) {
       if (prompt) { rt.setUi({ prompt }); return true; }
       const request = runField(f, (rt.host.platform as any)?.features?.shortcuts);
       if (!request) return false;
-      if (id === 'wakeAll') {
+      if (id === 'forgetPalette') {
+        status('forgetPalette', 'Clearing…');
+        void Promise.resolve(rt.host.send(request.type, request.payload)).then((done) => status('forgetPalette', forgotText(done)));
+      } else if (id === 'wakeAll') {
         status('wakeAll', 'Waking…');
         void Promise.resolve(rt.host.send(request.type, request.payload)).then((woke) => status('wakeAll', wokeText(woke)));
       } else {

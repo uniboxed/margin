@@ -228,6 +228,17 @@ fn the_uis_requests_routed() {
         );
     }
     assert_eq!(ui(&s, "theme.other", json!({}))["route"], json!("perform"), "only those five");
+    // The command bar's New Window: the platform's, a Margin window of its own as ⌘N makes it; a pick learned and
+    // Settings' clear: the library object's (library/learned.rs), as they came.
+    assert_eq!(
+        ui(&s, "newWindow", json!({ "windowId": 3, "fromWindowId": 3 })),
+        json!({ "route": "newWindow", "window": 3 })
+    );
+    assert_eq!(
+        ui(&s, "palettePicked", json!({ "query": "gi", "key": "pin:p" })),
+        json!({ "route": "perform", "action": "palettePicked", "payload": { "query": "gi", "key": "pin:p" } })
+    );
+    assert_eq!(ui(&s, "paletteForget", json!({}))["action"], json!("paletteForget"));
     assert_eq!(
         ui(&s, "copyUrl", json!({ "url": "https://a/" })),
         json!({ "route": "answer", "value": { "ok": true, "result": true }, "pasteboard": "https://a/" })
@@ -443,4 +454,18 @@ fn the_palettes_engine_and_suggestions() {
             .starts_with("https://www.google.com/search?client=safari")
     );
     assert_eq!(ui(&s, "search.suggest", json!({ "query": "a" })), json!({ "route": "none" }), "no window");
+}
+
+/// The platform's word (`newWindows`, Windows' `false`: one Margin window yet) reaches the command bar's New Window in
+/// what a window draws: greyed there; the Mac's default runs it.
+#[test]
+fn new_window_greyed_where_the_platform_has_one_margin_window() {
+    let (s, _, lib) = session();
+    let new_window = |s: &Session| {
+        let v: Value = serde_json::from_str(&s.state_text(&lib.lib, "")).unwrap();
+        v["commands"]["list"].as_array().unwrap().iter().find(|c| c["id"] == "new-window").map(|c| c["on"].clone())
+    };
+    assert_eq!(new_window(&s), Some(json!(true)), "the Mac's: ⌘N's window");
+    s.input(&json!({ "type": "options", "options": { "newWindows": false } }));
+    assert_eq!(new_window(&s), Some(json!(false)));
 }
