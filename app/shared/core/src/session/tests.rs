@@ -220,6 +220,9 @@ struct World {
     inactive: Cell<bool>,
     // (The running Safari: restart.rs's question.)
     safari_run: Cell<Option<restart::SafariRun>>,
+    // (The engine's freeze for a pick's hold, screen.rs: off unless a test turns it on; the tokens given.)
+    holds_screen: Cell<bool>,
+    hold_tokens: Cell<i64>,
 }
 
 impl World {
@@ -415,6 +418,15 @@ impl Ports for Reentrant {
     fn hosted_page(&self, window: i64) -> Option<Rect> {
         self.reenter("hostedPage");
         self.0.pages.borrow().get(&window).copied()
+    }
+    fn hold_screen(&self, window: i64) -> Option<i64> {
+        self.reenter("holdScreen");
+        if !self.0.holds_screen.get() {
+            return None;
+        }
+        self.0.hold_tokens.set(self.0.hold_tokens.get() + 1);
+        self.0.act(json!(["holdScreen", window, self.0.hold_tokens.get()]));
+        Some(self.0.hold_tokens.get())
     }
     fn idna(&self, host: &str) -> bool {
         self.reenter("idna");
@@ -895,5 +907,7 @@ mod layouts_tests;
 mod links_tests;
 #[path = "restart_tests.rs"]
 mod restart_tests;
+#[path = "screen_tests.rs"]
+mod screen_tests;
 #[path = "start_tests.rs"]
 mod start_tests;

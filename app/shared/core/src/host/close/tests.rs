@@ -101,3 +101,18 @@ fn the_ffis_bits_are_the_fields_in_order() {
     assert_eq!(Facts::from_bits(1 << 8), Facts { member: true, ..Facts::default() });
     assert_eq!(Facts::from_bits(1 << 16), Facts { exit_unconfirmed: true, ..Facts::default() });
 }
+
+#[test]
+fn a_rows_close_of_an_app_hides_first_and_nothing_of_it_covered_is_frozen() {
+    assert!(hides_first(Exit::Watched, &app()));
+    assert!(hides_first(Exit::Watched, &Facts { launched_by_margin: false, person: true, ..app() }), "the person's");
+    assert!(!hides_first(Exit::AtQuit, &app()), "Margin's quit: every host at once already");
+    assert!(!hides_first(Exit::Waited, &app()), "a failed open: waited for");
+    assert!(!hides_first(Exit::Watched, &Facts { copy_window: true, ..app() }), "its copy closes it");
+    assert!(!hides_first(Exit::Watched, &Facts { an_app: false, safari: true, ..Facts::default() }));
+    let covered = Facts { covered: true, ..app() };
+    assert!(!freeze(&Facts { member: true, ..covered }), "Margin's window over it: the screen stays live");
+    assert!(!freeze(&Facts { shown: true, window_mode: true, ..covered }));
+    assert!(press_freeze(&app()) && !press_freeze(&covered));
+    assert!(Facts::from_bits(1 << 17).covered);
+}

@@ -535,6 +535,10 @@ impl Ports for SwiftPorts {
     fn url_host(&self, url: &str) -> Option<String> {
         Self::string(&self.ask(json!({ "port": "urlHost", "url": url })), "host")
     }
+    fn hold_screen(&self, window: i64) -> Option<i64> {
+        // (Once a pick that changes the page area's layout: rare, JSON.)
+        json::int(self.ask(json!({ "port": "holdScreen", "window": window })).get("token"))
+    }
     fn window_number(&self, window: i64) -> i64 {
         if let Some(c) = self.call {
             let n = self.number(c, PortKind::WindowNumber, Some(window), false, [None; 3]);
@@ -1064,6 +1068,23 @@ pub unsafe extern "C" fn margin_session_rev(s: *const MarginSession, field: u32)
 pub unsafe extern "C" fn margin_session_link_wanted(s: *const MarginSession, profile: *const u8, len: usize) -> bool {
     match (session(s), text(profile, len)) {
         (Some(s), Some(p)) => s.link_wanted(p),
+        _ => false,
+    }
+}
+
+/// Whether `profile`'s copy (`len` bytes of UTF-8) will link again by itself, a window Margin made of it still hosted
+/// (false for a null session or a profile that isn't text): the Safari waker's look before a press.
+///
+/// # Safety
+/// As [`margin_session_link_wanted`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_session_relink_expected(
+    s: *const MarginSession,
+    profile: *const u8,
+    len: usize,
+) -> bool {
+    match (session(s), text(profile, len)) {
+        (Some(s), Some(p)) => s.relink_expected(p),
         _ => false,
     }
 }

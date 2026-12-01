@@ -186,6 +186,16 @@ impl Core {
     /// card hidden with its opener), then handled in the session's queue.
     pub(crate) fn library_request(&self, body: &Object) {
         let Some(r) = Request::read(body) else { return self.refused("library", "a request with no type") };
+        // (The screen held, or the page area covered, before its row is drawn in front: screen.rs. Its show's end lets
+        // go of either.)
+        let mut picked: Option<(i64, String)> = None;
+        if r.shows()
+            && let Some(item) = r.item()
+            && let Some(w) = self.ports.window(r.window())
+        {
+            self.screen_at_pick(w, item);
+            picked = Some((w, item.to_string()));
+        }
         if r.shows()
             && let Some(w) = self.ports.window(r.window())
         {
@@ -200,7 +210,12 @@ impl Core {
             self.ports.changed();
         }
         let Some(c) = self.rc() else { return };
-        self.exec.enqueue(async move { c.handle(r).await });
+        self.exec.enqueue(async move {
+            c.handle(r).await;
+            if let Some((w, item)) = picked {
+                c.after_pick(w, &item).await;
+            }
+        });
     }
 
     /// A show overtaken before it started by a newer one for its window (fast clicks): skipped, said.
@@ -407,11 +422,20 @@ impl Core {
         let Some(target) = target.or_else(|| self.target_of(item)) else {
             return self.note(format!("{item}: no target"));
         };
-        // (A split's pane: the whole split, this pane focused; one that can't be: it alone.)
+        // (A split's pane: the whole split, this pane focused; one that can't be: it alone. One whose split was laid out
+        // and not shown is never shown alone instead while it's still in that split: the page draws the split's boxes
+        // for any of its panes in front, so one window would lie across them, and the session would say one item where
+        // the page says a split. One taken out of it meanwhile (no room for it) is an item of its own: shown alone.)
         if let Some(split) = self.split_of_item(item) {
-            if self.show_split(&split, item, w).await {
-                drawn.set(true);
-                return;
+            match self.show_split(&split, item, w).await {
+                super::layouts::SplitShown::Shown => {
+                    drawn.set(true);
+                    return;
+                }
+                super::layouts::SplitShown::Ended if self.split_of_item(item).is_some() => {
+                    return self.note(format!("{item}: its split {} not shown: not shown alone either", split.id));
+                }
+                _ => {}
             }
         }
         let address = url.map(str::to_string).or_else(|| self.item_url(item)).unwrap_or_default();
@@ -562,7 +586,8 @@ impl Core {
         if !comes {
             self.ports.set_showing(w, Some(&label), Some(SAFARI_BUNDLE), pace);
         }
-        let result = match self.ask_show(w, item, p, payload, &label, pace).await {
+        // (A pick holding the screen: its tab shown before the windows move, or its loader once it's slow: screen.rs.)
+        let result = match self.tab_under_hold(w, &label, self.ask_show(w, item, p, payload, &label, pace)).await {
             Asked::Tab(result) => result,
             Asked::Not => {
                 let_go();

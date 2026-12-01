@@ -1798,6 +1798,10 @@ pub unsafe extern "C" fn margin_page_said(
             owned(text, out);
             14
         }
+        Said::Drawn { seq } => {
+            out.a = i64::try_from(seq).unwrap_or(i64::MAX);
+            15
+        }
     };
     out.kind
 }
@@ -1885,6 +1889,62 @@ pub unsafe extern "C" fn margin_page_hello(
     // SAFETY: writable (the contract).
     unsafe { *out_len = text.len() };
     Box::into_raw(text) as *mut u8
+}
+
+/// A push that changes what the page area shows, numbered (margin-core page/drawn.rs `tagged`: `{"seq":n,…}`), its
+/// bytes freed with `margin_buffer_free`; null: no page, or not a JSON object with a field (sent as it is).
+///
+/// # Safety
+/// `page` null or a page this library made; `json` null or `len` readable bytes; `out_len` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_tag_push(
+    page: *mut MarginPage,
+    json: *const u8,
+    len: usize,
+    out_len: *mut usize,
+) -> *mut u8 {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_mut() }) else { return std::ptr::null_mut() };
+    if out_len.is_null() {
+        return std::ptr::null_mut();
+    }
+    let Some(json) = crate::data::text(json, len) else { return std::ptr::null_mut() };
+    let Some(text) = p.page.drawn.tagged(json) else { return std::ptr::null_mut() };
+    let text = text.into_bytes().into_boxed_slice();
+    // SAFETY: writable (the contract).
+    unsafe { *out_len = text.len() };
+    Box::into_raw(text) as *mut u8
+}
+
+/// A layout push's number taken (page/drawn.rs `tag`), for a push the caller writes with it itself (the state's: too
+/// big to copy through `margin_page_tag_push`); 0: no page.
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_drawn_tag(page: *mut MarginPage) -> u64 {
+    // SAFETY: the contract above.
+    unsafe { page.as_mut() }.map_or(0, |p| p.page.drawn.tag())
+}
+
+/// The last number a layout push was given (0: none yet): what a switch ending now waits for its page to draw.
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_drawn_mark(page: *const MarginPage) -> u64 {
+    // SAFETY: the contract above.
+    unsafe { page.as_ref() }.map_or(0, |p| p.page.drawn.mark())
+}
+
+/// Whether its page said it drew every layout push up to `mark`.
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_drawn_through(page: *const MarginPage, mark: u64) -> bool {
+    // SAFETY: the contract above.
+    unsafe { page.as_ref() }.is_some_and(|p| p.page.drawn.through(mark))
 }
 
 /// The page card's state as its page is told it (margin-core page/push.rs `state_message`), its bytes freed with

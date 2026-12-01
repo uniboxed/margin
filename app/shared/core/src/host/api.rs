@@ -317,6 +317,9 @@ pub enum Request {
         wanted: bool,
         #[serde(default)]
         asked: Option<bool>,
+        /// An instance of the app still being closed in the background (launch.rs `closing`).
+        #[serde(default)]
+        closing: bool,
     },
     /// A run given up by the shell (its operation ended otherwise).
     LaunchEnd {
@@ -388,6 +391,9 @@ pub enum Request {
         launched: Vec<i64>,
         #[serde(default)]
         asked: Vec<i64>,
+        /// A row's close still going on in the background (closing.rs `QuitAllFacts::closing`).
+        #[serde(default)]
+        closing: bool,
     },
     /// A host closed while its app was asking something, looked at now (closing.rs `prompt_holds`).
     #[serde(rename_all = "camelCase")]
@@ -551,6 +557,16 @@ pub enum Request {
         order: Vec<String>,
         existing: BTreeSet<String>,
     },
+    /// Whether a switch's freeze, about to be let go, waits for its page's word that it drew the new holes first
+    /// (layout_run.rs `hold_for_drawn`).
+    HoldForDrawn {
+        mine: bool,
+        holds: u32,
+        #[serde(default)]
+        mark: Option<u64>,
+        #[serde(default)]
+        drawn: bool,
+    },
     /// A layout applied (layout_run.rs): its run begun. Answers its run's number.
     #[serde(rename_all = "camelCase")]
     LayoutRunBegin {
@@ -645,13 +661,15 @@ fn close_step_json(step: super::closing::CloseStep) -> Value {
         S::Read(what) => json!({ "step": "read", "what": what.name() }),
         S::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
         S::QuitAtOnce => plain("quitAtOnce"),
+        S::Hide { finishing } => json!({ "step": "hide", "finishing": finishing }),
+        S::Detach => plain("detach"),
         S::Freeze => plain("freeze"),
         S::GiveBack(g) => json!({ "step": "giveBack", "what": match g {
             GiveBack::Nothing => "nothing",
             GiveBack::Frame => "frame",
             GiveBack::OutOfFullScreen => "outOfFullScreen",
         } }),
-        S::CloseFirst => plain("closeFirst"),
+        S::CloseFirst { freeze } => json!({ "step": "closeFirst", "freeze": freeze }),
         S::Bring => plain("bring"),
         S::Press => plain("press"),
         S::ClosedFirst(end) => json!({ "step": "closedFirst", "end": end.name() }),
@@ -1042,10 +1060,10 @@ impl HostCore {
                 self.launches.insert(self.next_run, LaunchRun::new(dying, waits));
                 json!({ "run": self.next_run })
             }
-            Request::LaunchNext { run, now, live, held, wanted, asked } => {
+            Request::LaunchNext { run, now, live, held, wanted, asked, closing } => {
                 use super::launch::{KeysEnd, LaunchFacts, LaunchFail, LaunchStep};
                 let Some(r) = self.launches.get_mut(&run) else { return json!({ "error": "no such run" }) };
-                let step = r.next(&LaunchFacts { now, live, held, wanted, asked });
+                let step = r.next(&LaunchFacts { now, live, held, wanted, asked, closing });
                 if r.is_done() {
                     self.launches.remove(&run);
                 }
@@ -1251,6 +1269,9 @@ impl HostCore {
             Request::Switching { was, order, existing } => {
                 json!({ "switching": super::layout_run::switching(&was, &order, &existing) })
             }
+            Request::HoldForDrawn { mine, holds, mark, drawn } => {
+                json!({ "hold": super::layout_run::hold_for_drawn(mine, holds, mark, drawn) })
+            }
             Request::LayoutRunBegin { order, staying, held, was_count } => {
                 self.next_run += 1;
                 self.layout_runs
@@ -1334,10 +1355,10 @@ impl HostCore {
                 self.quit_alls.insert(self.next_run, super::closing::QuitAllRun::new(quit_held, every));
                 json!({ "run": self.next_run })
             }
-            Request::QuitAllNext { run, now, ahead_over, shown, hosts, launched, asked } => {
+            Request::QuitAllNext { run, now, ahead_over, shown, hosts, launched, asked, closing } => {
                 use super::closing::{QuitAllFacts, QuitAllStep};
                 let Some(r) = self.quit_alls.get_mut(&run) else { return json!({ "error": "no such run" }) };
-                let step = r.next(&QuitAllFacts { now, ahead_over, shown, hosts, launched, asked });
+                let step = r.next(&QuitAllFacts { now, ahead_over, shown, hosts, launched, asked, closing });
                 if r.is_done() {
                     self.quit_alls.remove(&run);
                 }
@@ -1453,6 +1474,9 @@ impl HostCore {
                     "guardWithin": super::guard::WITHIN,
                     "sheetWait": super::sheet::SHEET_WAIT,
                     "sheetDrawnWait": super::sheet::DRAWN_WAIT,
+                    "layoutDrawnWait": super::layout_run::LAYOUT_DRAWN_WAIT,
+                    "layoutDrawnEvery": super::layout_run::LAYOUT_DRAWN_EVERY,
+                    "pickHoldMax": super::layout_run::PICK_HOLD_MAX,
                     "waits": super::waits::Waits::default().json(),
                 })
             }
@@ -1500,6 +1524,19 @@ mod tests {
         let mut core = HostCore::new();
         let s = call(&mut core, json!({ "type": "switching", "was": ["a"], "order": ["b"], "existing": ["a", "b"] }));
         assert_eq!(s["switching"], json!(true));
+        let hold = |core: &mut HostCore, v: Value| call(core, v)["hold"].clone();
+        assert_eq!(
+            hold(&mut core, json!({ "type": "holdForDrawn", "mine": true, "holds": 1, "mark": 4, "drawn": false })),
+            json!(true)
+        );
+        assert_eq!(
+            hold(&mut core, json!({ "type": "holdForDrawn", "mine": true, "holds": 1 })),
+            json!(false),
+            "no page: no wait"
+        );
+        let k = call(&mut core, json!({ "type": "constants" }));
+        assert_eq!((k["layoutDrawnWait"].as_f64(), k["layoutDrawnEvery"].as_f64()), (Some(0.25), Some(0.004)));
+        assert_eq!(k["pickHoldMax"].as_f64(), Some(super::super::layout_run::PICK_HOLD_MAX));
         let run = call(
             &mut core,
             json!({ "type": "layoutRunBegin", "order": ["a", "b"], "staying": [], "held": [], "wasCount": 0 }),
@@ -1546,6 +1583,8 @@ mod tests {
         let next = |core: &mut HostCore, answer: Value| {
             call(core, json!({ "type": "closeNext", "run": run, "now": 0.0, "facts": facts, "answer": answer }))
         };
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "hide", "finishing": true }));
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "detach" }));
         assert_eq!(next(&mut core, Value::Null), json!({ "step": "freeze" }));
         assert_eq!(next(&mut core, Value::Null), json!({ "step": "giveBack", "what": "frame" }));
         assert_eq!(next(&mut core, Value::Null), json!({ "step": "read", "what": "keepsWindows" }));

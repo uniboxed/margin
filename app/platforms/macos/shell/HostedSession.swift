@@ -65,6 +65,9 @@ protocol HostedEngine: AnyObject {
     func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> HostResult
     func show(_ id: HostID) async -> HostResult
     func close(_ id: HostID) async
+    // A row's close: answered once the host is out of sight and the engine's queue let go (an app's: the rest of its
+    // close goes on in the background, HostEngine `closeOutOfSight`); a stand-in's, once it's closed.
+    func closeOutOfSight(_ id: HostID) async
     func pageRectChanged(_ placement: HostPlacement) async -> Bool
     func parkShown(why: String) async
     var shown: HostID? { get }
@@ -140,6 +143,10 @@ protocol HostedEngine: AnyObject {
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool
     // Margin's page drew its backdrop over a host's sheet (HostEngine `chromeDrawn`).
     func chromeDrawn(_ id: HostID)
+    // The screen held from a pick until its show is over (margin-core session/screen.rs, HostEngine `holdPick`): its
+    // token; nil: not held. Let go once Margin's page has drawn what it picked (`releasePick`).
+    func holdPick() -> Int?
+    func releasePick(_ token: Int) async
     // A Safari the person opened (margin-core session/restart.rs, HostEngine): the one running (nil: none), and it
     // started again with Margin's hosting arguments.
     func safariRun() -> HostSafariRun?
@@ -235,6 +242,7 @@ struct HostedLayout: Equatable {
 }
 
 extension HostedEngine {
+    func closeOutOfSight(_ id: HostID) async { await close(id) }
     // (A stand-in that doesn't play them: nothing started or prepared, nothing hidden.)
     func hideWoken(bundleId: String) {}
     func stopHidingWoken(bundleId: String) {}
@@ -268,6 +276,8 @@ extension HostedEngine {
     func focusPages(_ ids: [HostID]) async -> String? { nil }
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { false }
     func chromeDrawn(_ id: HostID) {}
+    func holdPick() -> Int? { nil }
+    func releasePick(_ token: Int) async {}
     func start(bundleId: String) async -> HostApp? { nil }
     func prepare(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> HostResult { .failed(.launch, "no engine to prepare it") }
     // (A stand-in hosts no Safari: nothing to ask about, nothing restarted.)
@@ -368,10 +378,17 @@ protocol HostedWindow: AnyObject {
     // session reads at each frame of a drag, typed (docs/CORE-REFACTOR.md step 3 part 7). Nil: a window with no page in
     // the core (a test's), read through `hostedPlacement` and `paneLayout`.
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { get }
+    // The last push it was given that changes what its page area shows and that its page hasn't said it drew yet (a
+    // number, core page/drawn.rs); nil: nothing to wait for (every one drawn, or a page whose frames won't come). A
+    // switch's freeze waits until `drawnThrough` it (HostEngine `untilDrawn`).
+    func layoutMark() -> Int?
+    func drawnThrough(_ mark: Int) -> Bool
 }
 
 extension HostedWindow {
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { nil }
+    func layoutMark() -> Int? { nil }
+    func drawnThrough(_ mark: Int) -> Bool { true }
     func setShowing(_ label: String?) { setShowing(label, app: nil, pace: .usual) }
     func setShowing(_ label: String?, slow: Bool) { setShowing(label, app: nil, pace: slow ? .slow : .usual) }
     func setShowing(_ label: String?, app: String?) { setShowing(label, app: app, pace: .usual) }
@@ -747,9 +764,11 @@ final class HostedSession {
                     self.drive(self.core.answer(id, [:]))
                 }
             case "close":
+                // (Answered once it's out of sight: what the session does next, the next item's show, never waits for the
+                // rest of an app's close, which goes on in the background.)
                 let host = HostID(raw: args["host"] as? String ?? "")
                 startNow {
-                    await self.engine.close(host)
+                    await self.engine.closeOutOfSight(host)
                     self.drive(self.core.answer(id, [:]))
                 }
             case "show":
@@ -778,6 +797,12 @@ final class HostedSession {
                     let results = await self.engine.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement, marginWindow: number, marginSpace: space, wanted: wanted)
                     // (Each result as the Swift writes it too, for the layout's line.)
                     self.drive(self.core.answer(id, ["results": results.map { [$0.key.raw, Self.json($0.value), "\($0.value)"] }]))
+                }
+            case "releaseScreen":
+                let token = int(args["token"]) ?? -1
+                startNow {
+                    await self.engine.releasePick(token)
+                    self.drive(self.core.answer(id, [:]))
                 }
             case "focusPages", "toolbarsRest":
                 let hosts = (args["hosts"] as? [String] ?? []).map(HostID.init(raw:)), focus = c["name"] as? String == "focusPages"
@@ -912,6 +937,8 @@ final class HostedSession {
         case "linkSlow": return links.slow(of: ask["profile"] as? String ?? "").map { ["secs": $0] } ?? [:]
         case "idna": return ["ok": (ask["host"] as? String).map(SessionRules.idna) ?? false]
         case "urlHost": return (ask["url"] as? String).flatMap { URL(string: $0)?.host }.map { ["host": $0] } ?? [:]
+        // (A pick that changes the page area's layout, margin-core session/screen.rs: the screen held until its show is over.)
+        case "holdScreen": return engine.holdPick().map { ["token": $0] } ?? [:]
         // (A Safari show's question, margin-core session/restart.rs: the Safari running, as the engine reads it.)
         case "safariRun": return engine.safariRun().map { ["pid": Int($0.pid), "hosting": $0.hosting, "hosted": $0.hosted] } ?? [:]
         default: return [:]
@@ -1289,6 +1316,13 @@ final class HostedSession {
         w.setHostedTile(on)
     }
 
+    // What a switch's freeze waits for before it's let go (HostEngine `layoutDrawn`): the Margin window hosting's last push
+    // that changes its page area, until its page says it drew it; nil: nothing to wait for there.
+    func layoutDrawn() -> (mark: Int, drawn: () -> Bool)? {
+        guard let w = noticeWindow("drawn"), let mark = w.layoutMark() else { return nil }
+        return (mark, { [weak w] in w?.drawnThrough(mark) ?? true })
+    }
+
     // Every visible host's window (HostEngine `hostedWindows`), while more than one is: told to the Margin window hosting.
     func hostedWindows(_ list: [HostShownWindow]) {
         guard let w = noticeWindow("hostedWindows") else { return }
@@ -1509,6 +1543,9 @@ final class HostedSession {
     // Whether a show waiting on profile `p`'s link is still wanted: no other item asked for in a Margin window since
     // (the core's, typed: the waker's look).
     func linkWanted(_ p: String) -> Bool { core.linkWanted(p) }
+    // Whether profile `p`'s copy will link again by itself (a window Margin made of it still hosted): no press meanwhile
+    // (the core's, typed: the waker's look).
+    func relinkExpected(_ p: String) -> Bool { core.relinkExpected(p) }
     func secs(since t: Double) -> String { String(format: "%.1f", now() - t) }
     // Safari's own window mechanics (the presses, the woken windows, the restored windows' sweep): SafariWaker.swift.
     private(set) lazy var waker = SafariWaker(session: self)

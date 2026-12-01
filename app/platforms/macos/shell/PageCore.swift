@@ -90,6 +90,7 @@ final class PageCore {
         case resizing(on: Bool, divider: Bool)
         case ask(String, JSONObject)
         case log(warn: Bool, String)
+        case drawn(Int) // its page drew its layout pushes up to this number (kept by the core: page/drawn.rs)
     }
 
     // An op and its body's JSON (a layout's: its report) as the page sent it; `content`: the window's content rect.
@@ -126,6 +127,7 @@ final class PageCore {
             let o = text.flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? JSONObject } ?? [:]
             return .ask(o["name"] as? String ?? "", o["arg"] as? JSONObject ?? [:])
         case 14: return .log(warn: out.flag, text ?? "")
+        case 15: return .drawn(Int(out.a))
         default: return .none
         }
     }
@@ -149,6 +151,18 @@ final class PageCore {
         defer { margin_buffer_free(p, len) }
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
+    // A push that changes what the page area shows, numbered (`{"seq":n,…}`: page/drawn.rs); nil: sent as it is.
+    func tagPush(_ json: String) -> String? {
+        var json = json, len = 0
+        guard let p = json.withUTF8({ margin_page_tag_push(page, $0.baseAddress, $0.count, &len) }) else { return nil }
+        defer { margin_buffer_free(p, len) }
+        return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
+    }
+    // A number taken for a push written with it (the state's, too big to copy through `tagPush`).
+    func drawnTag() -> UInt64 { margin_page_drawn_tag(page) }
+    // The last number a layout push was given (0: none yet), and whether its page said it drew up to `mark`.
+    var drawnMark: UInt64 { margin_page_drawn_mark(page) }
+    func drawnThrough(_ mark: UInt64) -> Bool { margin_page_drawn_through(page, mark) }
     func hostedFramesText(every: Bool, content: CGRect) -> String {
         var len = 0
         guard let p = margin_page_hosted_frames_text(page, every ? 1 : 0, content.raw, &len) else { return every ? "[]" : "null" }

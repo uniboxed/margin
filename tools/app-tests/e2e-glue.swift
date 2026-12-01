@@ -259,6 +259,12 @@ func emptySidebarSpot(_ web: WKWebView) async -> CGPoint? {
 }
 
 @MainActor
+// The messages Margin's window pushed, each without the number a layout push carries (`"seq":n,`, fix/split-smooth:
+// the page's drawn word answers it), for the checks that compare a message's whole text.
+func unseq(_ pushed: [String]) -> [String] {
+  pushed.map { $0.replacingOccurrences(of: #"\"seq\":[0-9]+,"#, with: "", options: .regularExpression) }
+}
+
 func glueScenario() async {
   func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") { e2eCheck("glue: \(label)", ok, detail()) }
   let fake = Fake()
@@ -514,7 +520,7 @@ func glueScenario() async {
   let states = Array(c.pageStates.dropFirst(pickMark))
   check("the page card `loading` as the app launched (the engine's slow step: at once, with its name), nothing of Margin's window see-through then; `shown` once its window was in place",
         cardAtLaunch["com.apple.TextEdit"] == "loading hole none ground whole clear false" && states == ["loading com.apple.TextEdit", "shown"]
-        && c.pushed.contains(#"{"type":"pageState","state":"loading","label":"com.apple.TextEdit","bundleId":"com.apple.TextEdit"}"#) && c.pushed.contains(#"{"type":"pageState","state":"shown","label":null}"#) && c.pageState == .shown, "\(cardAtLaunch) \(states)")
+        && unseq(c.pushed).contains(#"{"type":"pageState","state":"loading","label":"com.apple.TextEdit","bundleId":"com.apple.TextEdit"}"#) && unseq(c.pushed).contains(#"{"type":"pageState","state":"shown","label":null}"#) && c.pageState == .shown, "\(cardAtLaunch) \(states)")
   // (From the pick on: the card's checks before it said `elsewhere` with Notes' bundle id, as a card does.)
   let fromPick = Array(c.pushed.drop { !$0.contains(#""label":"com.apple.TextEdit""#) })
   check("an app item's loader: the pageState message names the app's bundle id (the page shows its icon), and only while loading",
@@ -612,7 +618,7 @@ func glueScenario() async {
   check("the engine shows Safari's window in the page area, a member; the app parked, still full screen", engine.shown == HostTarget.safariWindow("s-default").id && engine.hosts[textEdit]?.phase == .parked
         && engine.pageRect == expected && world.inMargin == [safariWin] && world.bounds(window: safariWin) == expected && world.wins[editWindow]?.fullScreen == true && world.listsMarginOnly)
   check("a web item's loader: the pageState message names Safari's bundle id (the browser it opens in: its icon)",
-        c.pushed.contains(#"{"type":"pageState","state":"loading","label":"Safari","bundleId":"com.apple.Safari"}"#), "\(c.pushed.filter { $0.contains("pageState") }.suffix(4))")
+        unseq(c.pushed).contains(#"{"type":"pageState","state":"loading","label":"Safari","bundleId":"com.apple.Safari"}"#), "\(c.pushed.filter { $0.contains("pageState") }.suffix(4))")
 
   // ---- back to the app: an instant switch, straight from shown to shown ----
   let statesBefore = c.pageStates.count
@@ -634,7 +640,7 @@ func glueScenario() async {
   c.setShowing("Slow one")
   let inGrace = c.pageState == .shown && c.hole == page
   c.graceOver()
-  let late = c.pageState == .loading && c.hole == nil && c.panel.backgroundColor == ground && !c.ground.isShown && c.slot == nil && c.pushed.last == #"{"type":"pageState","state":"loading","label":"Slow one"}"#
+  let late = c.pageState == .loading && c.hole == nil && c.panel.backgroundColor == ground && !c.ground.isShown && c.slot == nil && unseq(c.pushed).last == #"{"type":"pageState","state":"loading","label":"Slow one"}"#
   let lateDrawn = await waitJS(c.webView, "const l = document.querySelector('.arcadia > m-page-loader:not([m-default])'); return document.querySelector('.arcadia')?.getAttribute('m-page-state') === 'loading' && l?.textContent.trim() === 'Opening Slow one…' && getComputedStyle(l).opacity === '1' && getComputedStyle(l).pointerEvents === 'auto'")
   _ = await until(3) { windowAlpha(c.panel, at: holePoints)?.allSatisfy { $0 == 255 } == true }
   let cardAlpha = windowAlpha(c.panel, at: holePoints)
@@ -1713,7 +1719,7 @@ func multiHoleChecks(_ c: MarginWindowController, page: CGRect, main: Int, bound
   c.setVisibleHosts([])
   check("several hosts: one again: the hole the hosted window's alone, the ground and the pointer as before, the page told none",
         c.holes == [page] && c.hole == page && c.ground.extras.isEmpty && c.ground.hole == CGRect(origin: local(page.origin), size: page.size) && c.slot?.holes == nil && c.slot?.rect == page
-        && c.pushed.last == #"{"type":"hostedFrames","frames":[]}"#, "\(c.holes) \(String(describing: c.slot)) \(String(describing: c.pushed.last))")
+        && unseq(c.pushed).last == #"{"type":"hostedFrames","frames":[]}"#, "\(c.holes) \(String(describing: c.slot)) \(String(describing: c.pushed.last))")
 }
 
 func glueResumeScenario() async {
@@ -1795,7 +1801,7 @@ func glueResumeScenario() async {
   world.lists = false
   check("its app opened only once Margin's window was in full screen with its page area, still behind the loader", atLaunch == "true loading true", "\(String(describing: atLaunch))")
   check("then shown: the page card loading (Margin's start, then the item's name) → shown with never the launcher (never `empty`, hosting never turned off), the hole at the app's window, its item the one shown",
-        (c.pageStates == ["loading \(HostedSession.startupLabel)", "loading Notes", "shown"] || c.pageStates == ["loading Notes", "shown"]) && !c.pushed.contains(#"{"type":"pageHosted","on":false}"#) && c.hole == world.bounds(window: win) && c.hole == c.window.pageRect
+        (c.pageStates == ["loading \(HostedSession.startupLabel)", "loading Notes", "shown"] || c.pageStates == ["loading Notes", "shown"]) && !unseq(c.pushed).contains(#"{"type":"pageHosted","on":false}"#) && c.hole == world.bounds(window: win) && c.hole == c.window.pageRect
         && session.shown[c.id] == item && session.resuming == nil && world.inMargin == [win], "\(c.pageStates) hole \(String(describing: c.hole))")
   let lit = await waitJS(c.webView, "return document.querySelector('.tab.active')?.getAttribute('aria-label') === 'Notes' && document.querySelector('.arcadia')?.getAttribute('m-page-state') === 'shown' && !document.querySelector('.launcher')")
   check("the sidebar highlights it, the theme's root says shown, no launcher", lit)

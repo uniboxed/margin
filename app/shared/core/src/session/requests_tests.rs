@@ -682,7 +682,7 @@ fn the_librarys_requests_reach_the_session_inside_its_perform() {
 
 /// As `pump`, with commands held: `answer`'s None keeps one unanswered (the test answers it later by its id, or
 /// never); deadlines ticked on the world's clock `ticks` times at most. What was handed out, and the held ones.
-fn pump_holding(
+pub(super) fn pump_holding(
     s: &Session,
     world: &World,
     first: Out,
@@ -733,7 +733,7 @@ fn pump_holding(
 }
 
 /// The copy never answers a `hostShow`; everything else as usual.
-fn host_show_held(c: &Command) -> Option<Value> {
+pub(super) fn host_show_held(c: &Command) -> Option<Value> {
     match c {
         Command::Ask { kind, .. } if kind == "hostShow" => None,
         c => Some(usual(c)),

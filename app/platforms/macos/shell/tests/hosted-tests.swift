@@ -37,6 +37,10 @@ final class FakeHostedWindow: HostedWindow {
     func setHosted(_ number: Int?) { guard number != hosted else { return }; hosted = number; hosteds.append(number) }
     var tiles: [Bool] = [] // what the engine said of the hosted window's tile, in order
     func setHostedTile(_ on: Bool) { tiles.append(on) }
+    // Its page's layout pushes (core page/drawn.rs): the last one given, and the last one its page said it drew.
+    var layoutSent = 0, layoutDrawnUpTo = 0
+    func layoutMark() -> Int? { layoutSent > layoutDrawnUpTo ? layoutSent : nil }
+    func drawnThrough(_ mark: Int) -> Bool { layoutDrawnUpTo >= mark }
     var showing: String?
     var showings: [String?] = [] // each setShowing, in order
     var slowShowings: [String] = [] // those said to take a while (the last item at launch: the loader at once)
@@ -139,6 +143,7 @@ final class FakeHostedLinks: HostedLinks {
     var onFocusWindow: ((Int) -> Void)? // the copy's id of a window brought in front by Safari (hostFocusWindow)
     var onCloseWindow: ((Int) -> Void)?
     var onHostShow: (() -> Void)? // (as the copy is asked for an item's tab)
+    var showAnswer: ((JSONObject) async -> String?)? // (a hostShow answered with this error; nil: as usual)
     var refuse: Set<String> = []
     // A copy not in charge (Safari running an older copy of Margin beside a newer one): this many newWindow asks answered
     // `stale`, the newer copy's link replacing it as it answers (a new epoch).
@@ -196,6 +201,7 @@ final class FakeHostedLinks: HostedLinks {
             return (["data": picture ?? NSNull()], nil)
         case "hostShow":
             onHostShow?()
+            if let answer = showAnswer, let error = await answer(payload) { return (nil, error) }
             nextTab += 1
             return (["tabId": nextTab - 1, "created": true], nil)
         case "hostPromotePeek":
@@ -292,11 +298,22 @@ func restoredSweepTests(_ library: Library) {
     s.sweepRestoredSafariWindows()
     hostRun { for _ in 0..<5 { await Task.yield() } }
     check("hosted sweep: once per link (the next poll closes nothing again)", closes().isEmpty, "\(closes())")
+    // A later link of the same run of Safari (its copy's background started again, a press, a link from another app
+    // opening a window of a profile that had none): what it lists isn't Safari's restored, never swept (2026-12-01
+    // 00:12:06.658: the split's main window, Margin's own, closed at the profile's second link).
     links.epochs["s-work"] = "e2"
-    links.restored["s-work"] = [11]
+    links.restored["s-work"] = [11, 300]
     s.sweepRestoredSafariWindows()
     hostRun { for _ in 0..<5 { await Task.yield() } }
-    check("hosted sweep: a profile linked again (Safari reopened it): swept again", closes() == ["s-work:11"], "\(closes())")
+    check("hosted sweep: a profile linked again in the same run of Safari: nothing of it closed (none of its windows Safari's restored)", closes().isEmpty, "\(closes())")
+    // Safari started again by Margin (a new run): its first link's restored windows swept.
+    stub.safariPid = 4343
+    links.epochs["s-work"] = "e3"
+    links.restored["s-work"] = [12]
+    links.restored["s-default"] = []
+    s.sweepRestoredSafariWindows()
+    hostRun { for _ in 0..<5 { await Task.yield() } }
+    check("hosted sweep: Safari started again by Margin: its first link's restored windows swept", closes() == ["s-work:12"], "\(closes())")
     links.asked = []
     s.options.closesRestoredSafariWindows = false
     links.epochs["s-default"] = "e3"
@@ -949,6 +966,25 @@ func hostedTests() {
     check("hosted: the loading animation named the app while it opened, then went", window.loadings == ["TextEdit", nil], "\(window.loadings)")
     check("hosted: … with the app's bundle id for its icon (the page looks it up)", window.loadingApps == ["com.apple.TextEdit", nil], "\(window.loadingApps)")
     check("hosted: Margin's window told the app's window (it's in front of it)", window.hosted == editWindow, "\(window.hosteds)")
+    // What a switch's freeze waits for (HostEngine `layoutDrawn`): the window hosting's last layout push, until its page
+    // says it drew it; nothing when every one is drawn.
+    window.layoutSent = 4
+    window.layoutDrawnUpTo = 2
+    let drawnWait = session.layoutDrawn()
+    let waitedBefore = drawnWait?.drawn() ?? true
+    window.layoutDrawnUpTo = 4
+    check("hosted: a switch's freeze waits on the window hosting's last layout push until its page says it drew it, then nothing to wait for",
+          drawnWait?.mark == 4 && !waitedBefore && drawnWait?.drawn() == true && session.layoutDrawn() == nil, "\(String(describing: drawnWait?.mark))")
+    window.layoutSent = 0
+    window.layoutDrawnUpTo = 0
+    // A pick that changes the layout (margin-core session/screen.rs): the core's `holdScreen` holds the engine's freeze,
+    // its `releaseScreen` lets go of it.
+    let frozenBefore = w.frozen
+    let held = int(session.port(["port": "holdScreen", "window": 1])["token"])
+    let heldFrozen = w.frozen
+    if let held { hostRun { await engine.releasePick(held) } }
+    check("hosted: a pick's holdScreen holds the engine's freeze (a token back), let go by its release",
+          !frozenBefore && held != nil && heldFrozen && !w.frozen, "\(String(describing: held))")
     check("hosted: …and that it isn't in a tile (the tiles off here: its page area can't pass the window's edge, page_slides)",
           window.tiles.last == false, "\(window.tiles)")
     check("hosted: it's the window's item shown, open", session.shown[1] == editItem && session.open[editItem]?.host == HostTarget.app("com.apple.TextEdit").id && changes > 0)
@@ -1249,7 +1285,9 @@ func hostedTests() {
     check("hosted: a web item closed: its tab closed by its copy, archived", links.types(since: mark4).first == "hostClose" && session.open[aItem] == nil
           && library.items().allSatisfy { $0.id != aItem } && (library.values["archive"] as? JSONObject ?? [:]).count >= 1, "\(links.types(since: mark4))")
     run { _ = library.perform("closeTab", ["windowId": 1, "tabId": editItem]) }
-    check("hosted: an app item closed: the engine closes its app (quit, Margin started it)", !engine.isHosted(HostTarget.app("com.apple.TextEdit").id) && w.running(bundleId: "com.apple.TextEdit").isEmpty)
+    check("hosted: an app item closed: out of the engine's hosts at once (the rest of its close in the background)", !engine.isHosted(HostTarget.app("com.apple.TextEdit").id))
+    hostRun { await engine.closesOver() }
+    check("hosted: an app item closed: the engine closes its app (quit, Margin started it)", !engine.isHosted(HostTarget.app("com.apple.TextEdit").id) && w.running(bundleId: "com.apple.TextEdit").isEmpty && !engine.closingInBackground)
     for item in library.items().map(\.id) where session.open[item] != nil { run { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) } }
     let closeMark = links.asked.count
     run { await engine.close(safari) }

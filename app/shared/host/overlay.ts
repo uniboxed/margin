@@ -1102,10 +1102,11 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
     if (msg?.type === 'hoverAt') { hoverAt(msg.x, msg.y); return; }
     // The hosted window's bounds in this page, as they change (MarginWindowController.readHosted): a theme with a bigger
     // page area waits for them (swapTheme).
-    if (msg?.type === 'hostedFrame') { hostedFrameSaid(msg.rect); tellHostedFrames(); return; }
+    // (Their number, if they carry one, said back once drawn, as the host's own pushes are: host-app.ts `drawnAfter`.)
+    if (msg?.type === 'hostedFrame') { host.drawnAfter(msg.seq); hostedFrameSaid(msg.rect); tellHostedFrames(); return; }
     // Every visible host's window while several are (MarginWindowController.sayHostedFrames): kept for the preview card and
     // split view's panes (docs/PEEK-SPLIT.md §2-§4).
-    if (msg?.type === 'hostedFrames') { hostedFramesSaid(msg.frames); tellHostedFrames(); return; }
+    if (msg?.type === 'hostedFrames') { host.drawnAfter(msg.seq); hostedFramesSaid(msg.frames); tellHostedFrames(); return; }
     // The trackpad's phases over Margin's UI (MarginWindowController.wheelPhase): for the space swipe (ui/behaviors/
     // swipe.ts), which web pages' wheel events don't tell.
     if (msg?.type === 'wheelPhase') {

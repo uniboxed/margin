@@ -839,3 +839,30 @@ fn an_app_shown_first_the_browser_still_made_ready_its_window_once_nothing_is_sh
     // Kept once only.
     assert!(pump(&s, &world, s.settle(), 10, &mut usual).is_empty());
 }
+
+#[test]
+fn the_preparations_window_asked_while_the_start_screen_waits_for_the_item_shown_last() {
+    // (2026-12-01 00:12:04.843: the start screen up for the split shown last, its profile linked, the preparation's
+    // window given up before it was asked ("not made (given up (no longer wanted))", said by the engine as "Safari's
+    // extension wasn't asked for a window (no link)"): the item shown last is asked for from the first frame, and the
+    // window ask read that as another pick. The preparation's own rule decides it, `prepare_wanted`.)
+    let (s, world, out) = start_screen(600.0);
+    pump(&s, &world, out, 2, &mut usual);
+    set(&s, json!({ "preparingProfile": { "put": [["s-default"]] } }));
+    assert!(s.prepare_wanted() && s.link_wanted("s-default"), "the start screen waits for it: wanted");
+    world.profiles.borrow_mut().push("s-default".into());
+    let out = input(
+        &s,
+        json!({ "type": "call", "id": 7, "flow": "requestWindow", "args": { "profile": "s-default", "role": "main" } }),
+    );
+    let seen = pump(&s, &world, out, 10, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "newWindow" => json!({ "result": { "windowId": 91, "state": "normal" } }),
+        c => usual(c),
+    });
+    assert!(kinds(&seen).contains(&"ask newWindow".to_string()), "{:?}", kinds(&seen));
+    assert!(s.done().contains(&"Safari window 91 made for hosting".to_string()), "{:?}", s.done());
+    // Something else picked (the start screen gone): no longer wanted.
+    set(&s, json!({ "requested": { "put": [[1, "other"]] } }));
+    pump(&s, &world, s.tick(0.0), 3, &mut usual);
+    assert!(!s.link_wanted("s-default"));
+}

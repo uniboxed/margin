@@ -98,6 +98,7 @@ final class LateHostEngine: HostedEngine {
     }
     func show(_ id: HostID) async -> HostResult { await engine.show(id) }
     func close(_ id: HostID) async { await engine.close(id) }
+    func closeOutOfSight(_ id: HostID) async { await engine.closeOutOfSight(id) }
     func pageRectChanged(_ placement: HostPlacement) async -> Bool { await engine.pageRectChanged(placement) }
     func parkShown(why: String) async { await engine.parkShown(why: why) }
     var shown: HostID? { engine.shown }
@@ -145,6 +146,8 @@ final class LateHostEngine: HostedEngine {
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { await resolve()?.chromeAct(id, action) ?? false }
     func chromeDrawn(_ id: HostID) { resolve()?.chromeDrawn(id) }
+    func holdPick() -> Int? { resolve()?.holdPick() }
+    func releasePick(_ token: Int) async { await resolve()?.releasePick(token) }
 }
 
 extension Shell {
@@ -164,6 +167,7 @@ extension Shell {
         host.loading = { [weak session] id in session?.loading(id) }
         host.hostedTile = { [weak session] on in session?.hostedTile(on) }
         host.hostedWindow = { [weak session] number in session?.hosted(number) }
+        host.layoutDrawn = { [weak session] in session?.layoutDrawn() }
         host.onMinimum = { [weak session] width in session?.minimum(width) }
         host.onAppMinimums = { [weak session] in session?.appMinimumsChanged() }
         host.cover = { [weak session] number in session?.cover(number) }

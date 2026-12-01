@@ -47,7 +47,9 @@ pub mod push;
 pub mod quit;
 mod requests;
 pub mod restart;
+pub mod restored;
 pub mod route;
+pub mod screen;
 pub mod start;
 pub mod state;
 pub mod suggest;
@@ -179,6 +181,11 @@ pub trait Ports {
     /// such a host).
     fn idna(&self, host: &str) -> bool;
     fn url_host(&self, url: &str) -> Option<String>;
+    /// The screen held from a pick until its show is over (screen.rs; the engine's freeze, HostEngine `holdPick`): its
+    /// token for `releaseScreen`; None: not held (no freeze to take here).
+    fn hold_screen(&self, _window: i64) -> Option<i64> {
+        None
+    }
 
     // ---- commit 6's (layouts and splits, the page area moving) ----
 
@@ -873,6 +880,8 @@ pub(crate) struct Core {
     pane_idle_since: RefCell<std::collections::BTreeMap<(String, crate::hosted_browser::Role), f64>>,
     /// The first run's space, until a window's page opens its editor (first_run.rs).
     first_space: RefCell<Option<String>>,
+    /// The pick holds of the screen held, and the windows a pick covered (screen.rs).
+    holds: RefCell<screen::Holds>,
 }
 
 /// The session: one per app. Every entry takes `&self` (re-entrant).
@@ -914,6 +923,7 @@ impl Session {
             keys_told: Cell::new(None),
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
             first_space: RefCell::new(None),
+            holds: RefCell::default(),
         }))
     }
 
@@ -948,6 +958,12 @@ impl Session {
     /// reads it at each look: typed, nothing allocated).
     pub fn link_wanted(&self, profile: &str) -> bool {
         self.0.link_wanted(profile)
+    }
+
+    /// Whether a profile's copy will link again by itself (a window Margin made of it is still hosted): the Safari
+    /// waker's look before it presses Safari's menu (hosting.rs `relink_expected`).
+    pub fn relink_expected(&self, profile: &str) -> bool {
+        self.0.relink_expected(profile)
     }
 
     /// Whether an item is a pin's or a favourite's tab (card.rs `pinned_or_favorite`: typed, read by Swift's layout).

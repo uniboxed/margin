@@ -192,7 +192,8 @@ impl OpenRun {
     }
 
     fn ready(&mut self, os: &mut impl OpenOs, mut run: LaunchRun, asked: Option<bool>, keys: bool) -> Option<Pumped> {
-        let f = LaunchFacts { now: os.now(), live: os.live(), held: os.held(), wanted: os.wanted(), asked };
+        let f =
+            LaunchFacts { now: os.now(), live: os.live(), held: os.held(), wanted: os.wanted(), asked, closing: false };
         let step = run.next(&f);
         let keep = |s: &mut Self, asked: Option<bool>, keys: bool| s.phase = Phase::Ready { run, asked, keys };
         match step {

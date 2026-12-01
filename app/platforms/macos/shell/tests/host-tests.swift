@@ -1148,7 +1148,7 @@ final class FakeHostWorld: HostSystem {
     func destroyPrivateSpace(_ space: UInt64) -> Bool { noteDestroy(space); return privates.remove(space) != nil }
 
     // ---- the freeze, outside opens ----
-    func freeze() -> Bool { freezes += 1; frozen = true; frozenSince = clock; return true }
+    func freeze() -> Bool { onFreeze?(); freezes += 1; frozen = true; frozenSince = clock; return true }
     func reveal() { onReveal?(); reveals += 1; frozen = false; if let s = frozenSince { frozenFor.append(clock - s) }; frozenSince = nil }
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool { listeners[pid] = heard; return true }
     func stopWatchingOpens(pid: pid_t) { listeners[pid] = nil }
@@ -1183,6 +1183,7 @@ final class FakeHostWorld: HostSystem {
     var rejoinRelaysOnce = false // ...only the first time after a tile came into or left that Space (the real Mac, 23:52)
     var relayPending = false
     var onReveal: (() -> Void)?
+    var onFreeze: (() -> Void)?
     var emptyTiles: [UInt64: pid_t] = [:]
     // An app that answers each sizing of its tile with a window of its own at the tile's rect, `helperAfter` later, closed
     // `helperLife` after that; the close lays the first two of the Space out again, Margin's window told it narrowed
@@ -2043,6 +2044,130 @@ func hostTests() {
         e.poll()
         check("host: an app that doesn't quit (asking about its work): said, left running, out of full screen", w.apps[p] != nil && w.wins[w.apps[p]!.windows[0]]?.fullScreen == false
               && events.contains { if case .failed(_, .quit, _) = $0 { return true }; return false } && clean(w))
+    }
+
+    // ---- a row's close (fix/instant-close; Tirth, 2026-11-30: "close tabs immediately, stop showing whatever we're
+    // showing ... the rest can happen in the background"): out of sight at once (Margin's window over it, its hole
+    // closed), the queue let go, the next item shown before its close button's press and its app's quit are over,
+    // nothing of its window seen after the press; a reopen meanwhile waits for it; Margin's quit meanwhile waits too ----
+    func closingWorld() -> (FakeHostWorld, HostEngine, Said, Int, Int, pid_t) {
+        let (w, e, _) = world()
+        w.byRaise = true
+        w.moveFronts = true // (the real screen's: a window moved in from a private Space comes in front of the others)
+        let said = watch(e)
+        _ = open(e, notes)
+        _ = open(e, textEdit) // (TextEdit shown, Notes parked)
+        return (w, e, said, window(w, "com.apple.TextEdit"), window(w, "com.apple.Notes"), pid(w, "com.apple.TextEdit"))
+    }
+    do {
+        let (w, e, said, tw, nw, tp) = closingWorld()
+        w.apps[tp]?.refusesQuit = true // (pressed, its window stays: Music's "didn't close by its close button in 695 ms")
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        // What's seen of its window from the press on: through Margin's page area (its hole over it, or over a window
+        // it's in front of), or frozen on screen while it's seen. Read at every step of the clock and at each answer.
+        var seen: [String] = []
+        let look = {
+            guard w.shows(tw) else { return }
+            let hole = said.above.last ?? nil
+            if hole == tw { seen.append("in the hole at \(w.clock)") }
+            if let h = hole, h != tw, w.inFront(tw, of: h) == true { seen.append("over \(h) at \(w.clock)") }
+        }
+        let t0 = w.clock, before = w.calls.count, freezes = w.freezes, saidBefore = said.above.count
+        var hiddenAt = 0.0, shownAt = 0.0, showEnd = 0, freezesAtShow = 0, hidden = false, exiting: [pid_t] = []
+        w.onClock = look
+        hostRun {
+            await e.closeOutOfSight(textEdit.id)
+            hiddenAt = w.clock
+            hidden = !e.isHosted(textEdit.id) && e.closingInBackground
+            exiting = e.exitingPids
+            look()
+            _ = await e.show(notes.id)
+            shownAt = w.clock
+            showEnd = w.calls.count - before
+            freezesAtShow = w.freezes
+            look()
+        }
+        hostRun { await e.closesOver() }
+        look()
+        w.onClock = nil
+        let calls = Array(w.calls.dropFirst(before)), doneAt = w.clock
+        let saidNow = Array(said.above.dropFirst(saidBefore))
+        let pressIndex = calls.firstIndex(of: "close \(tw)") ?? -1, quitIndex = calls.firstIndex(of: "terminate \(tp)") ?? -1
+        check("row's close: out of sight at once (its hole closed before any step of its close), out of the hosts, said closed, its app finishing from then",
+              hiddenAt == t0 && hidden && saidNow.first == .some(nil) && events.first == .closed(textEdit.id) && exiting == [tp]
+              && (calls.firstIndex { $0.hasPrefix("fullScreen false \(tw)") } ?? -1) >= 0, "\(hiddenAt - t0) \(saidNow) \(events) \(exiting) \(calls)")
+        check("row's close: the next item shown at once (its window in the hole \(Int((shownAt - t0) * 1000)) ms after the press), before its close button's press is over (\(Int((doneAt - t0) * 1000)) ms) and before its app is asked to quit",
+              e.shown == notes.id && saidNow.last == .some(nw) && shownAt - t0 < 0.15 && doneAt - t0 >= 0.6 && quitIndex > showEnd && pressIndex >= 0,
+              "\(shownAt - t0) \(doneAt - t0) press \(pressIndex) quit \(quitIndex) show end \(showEnd) \(calls)")
+        check("row's close: nothing of its window seen after the press, and no freeze of its over the next item's show", seen.isEmpty && freezesAtShow == freezes, "\(seen) \(w.freezes - freezes)")
+        check("row's close: … its close done in the background as before (out of full screen, pressed, home before its quit), the screen never frozen by it",
+              w.wins[tw]?.fullScreen == false && w.spaces(window: tw) == [FakeHostWorld.desktop] && w.freezes == freezes && !w.frozen && calls.filter { $0 == "terminate \(tp)" }.count == 1
+              && !e.closingInBackground && clean(w), "\(String(describing: w.spaces(window: tw))) \(w.freezes - freezes) \(calls)")
+        w.apps[tp]?.refusesQuit = false
+        hostRun { await e.quitAll() }
+    }
+    // (A parked one closed by its row while another is shown: brought from its private Space to be closed, it would
+    // come in front of the one shown, so its close stays under the freeze; still nothing waits for it.)
+    do {
+        let (w, e, _, _, nw, _) = closingWorld()
+        let np = pid(w, "com.apple.Notes")
+        let freezes = w.freezes, t0 = w.clock
+        var answered = 0.0
+        hostRun { await e.closeOutOfSight(notes.id); answered = w.clock }
+        hostRun { await e.closesOver() }
+        check("row's close of a parked one: answered at once, its close under the freeze (its window brought in over the one shown)",
+              answered == t0 && w.freezes > freezes && !w.frozen && w.apps[np] == nil && e.shown == textEdit.id && w.wins[nw] == nil && clean(w), "\(answered - t0) \(w.freezes - freezes)")
+        hostRun { await e.quitAll() }
+    }
+    // A reopen of its app while its close goes on: that close waited for, then its exit; the dying instance never
+    // hosted, a new one started.
+    do {
+        let (w, e, _, tw, _, tp) = closingWorld()
+        w.apps[tp]?.refusesQuit = true
+        var r: HostResult?
+        hostRun {
+            await e.closeOutOfSight(textEdit.id)
+            w.apps[tp]?.refusesQuit = false
+            w.quitsAfter["com.apple.TextEdit"] = 1.0 // (its quit, once asked, takes a second)
+            r = await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace)
+        }
+        let np = pid(w, "com.apple.TextEdit")
+        check("row's close, reopened meanwhile: its close and then its exit waited for, a new instance started and shown, the dying one never hosted",
+              r == .shown(textEdit.id, placed: true) && np != tp && np != 0 && w.apps[tp] == nil && window(w, "com.apple.TextEdit") != tw && e.shown == textEdit.id
+              && !e.closingInBackground && e.exitingPids.isEmpty && clean(w), "\(String(describing: r)) \(tp) \(np)")
+        hostRun { await e.quitAll() }
+    }
+    // (One that doesn't quit, reopened meanwhile: taken back at its cap and reused, its window hosted again.)
+    do {
+        let (w, e, _, _, _, tp) = closingWorld()
+        w.apps[tp]?.refusesQuit = true
+        var r: HostResult?
+        hostRun {
+            await e.closeOutOfSight(textEdit.id)
+            r = await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace)
+        }
+        check("row's close, reopened meanwhile, its app never quitting: taken back at its cap and hosted again, not started twice",
+              r == .shown(textEdit.id, placed: true) && pid(w, "com.apple.TextEdit") == tp && w.running(bundleId: "com.apple.TextEdit").count == 1 && e.shown == textEdit.id
+              && !e.closingInBackground && e.exitingPids.isEmpty, "\(String(describing: r))")
+        w.apps[tp]?.refusesQuit = false
+        hostRun { await e.quitAll() }
+    }
+    // Margin's quit while a row's close goes on: waited for, then every other host given back; its app asked once.
+    do {
+        let (w, e, _, tw, nw, tp) = closingWorld()
+        w.apps[tp]?.refusesQuit = true
+        let before = w.calls.count
+        hostRun {
+            await e.closeOutOfSight(textEdit.id)
+            await e.quitAll()
+        }
+        let calls = Array(w.calls.dropFirst(before))
+        check("Margin's quit during a row's close in the background: that close over first (its window home before its quit), every host given back, its app asked once, nothing left",
+              !e.closingInBackground && w.spaces(window: tw) == [FakeHostWorld.desktop] && w.wins[tw]?.fullScreen == false && calls.filter { $0 == "terminate \(tp)" }.count == 1
+              && w.wins[nw] == nil && e.hosts.isEmpty && clean(w) && (calls.firstIndex(of: "close \(tw)") ?? Int.max) < (calls.firstIndex { $0.hasPrefix("fullScreen false \(nw)") || $0 == "close \(nw)" } ?? -1),
+              "\(String(describing: w.spaces(window: tw))) \(calls)")
+        w.apps[tp]?.refusesQuit = false
     }
 
     // ---- a row closed while its app is asking something (Books' sheet, 2026-11-18): asked to quit at once, its window
@@ -3335,9 +3460,19 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               w.wins[n]?.frame == page2 && w.wins[n]?.priv != nil && !w.calls.contains { $0.hasPrefix("frame \(n) ") } && !w.calls.contains("fullScreen false \(n)"), "\(w.calls)")
         check("window mode → full screen: Margin's window kept below TextEdit now", h.above.last == .some(tw) && e.shownWindow == tw, "\(h.above)")
         w.calls = []
+        // (Margin's window's page: its frame with the last push on its way 17 ms after it's asked: core page/drawn.rs.)
+        var askedAt = -1.0, revealedAt = -1.0, revealedCalls = -1
+        e.layoutDrawn = { askedAt = w.clock; return (mark: 3, drawn: { w.clock >= askedAt + 0.017 }) }
+        w.onReveal = { revealedAt = w.clock; revealedCalls = w.calls.count }
+        let freezesBefore = w.freezes
         let back = hostRun { await e.show(faceTime.id) }
         check("full screen → window mode: FaceTime back in Margin's Space at the page area, TextEdit parked still full screen", back == .shown(faceTime.id, placed: true) && w.spaces(window: n) == [FakeHostWorld.marginSpace]
               && w.bounds(window: n) == page && w.wins[tw]?.priv != nil && w.wins[tw]?.fullScreen == true && e.hosts[textEdit.id]?.phase == .parked && clean(w), "\(String(describing: back)) \(w.calls)")
+        check("full screen → window mode: its freeze (its hole is its window's bounds) let go once its page said it drew it, every move under it",
+              w.freezes == freezesBefore + 1 && !w.frozen && askedAt >= 0 && revealedAt - askedAt >= 0.017 && revealedAt - askedAt < 0.017 + 0.0041 + 0.001
+              && !w.calls.dropFirst(max(0, revealedCalls)).contains { $0.hasPrefix("move ") || $0.hasPrefix("frame ") }, "held after the ask \(revealedAt - askedAt), \(w.calls)")
+        e.layoutDrawn = nil
+        w.onReveal = nil
         check("full screen → window mode: Margin's window kept below FaceTime again, one private Space (TextEdit's)", w.inMargin == [n] && h.above.last == .some(n) && w.privates.count == 1)
 
         // quit: its frame back before it's quit

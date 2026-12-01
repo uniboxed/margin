@@ -5,6 +5,9 @@
 //! (Windows), and the run acts as soon as the evidence is in.
 //!
 //! The order:
+//! 0. An instance of the app still being closed (a row's close finishing in the background, closing.rs `Detach`):
+//!    that close waited for first, `quit` at most, so a window being given back is never taken for the open's and an
+//!    instance about to be asked to quit is never reused.
 //! 1. Each instance a row's close asked to quit and still finishing (exits.rs), in pid order: its exit waited for, at
 //!    most `quit` after its ask; still running then, Margin's again (`TakeBack`: the shell's exits take-back).
 //! 2. One running: reused as it is (an app the person opened is never started again or quit).
@@ -45,6 +48,9 @@ pub struct LaunchFacts {
     pub wanted: bool,
     /// The launch's answer once `Launch` was done: asked (true) or refused (false); None before.
     pub asked: Option<bool>,
+    /// An instance of the app is still being closed: a row's close going on in the background, its window out of
+    /// sight already (closing.rs `Detach`). Never reused or waited for as finishing until that close is over.
+    pub closing: bool,
 }
 
 /// How the keys' wait ended.
@@ -102,6 +108,7 @@ impl LaunchStep {
 
 #[derive(Clone, Debug, PartialEq)]
 enum Phase {
+    Closing { until: Option<f64> },
     Exits,
     Reuse,
     Keys { since: Option<f64>, told: Vec<&'static str> },
@@ -124,7 +131,7 @@ impl LaunchRun {
     pub fn new(dying: Vec<(i64, f64)>, waits: LaunchWaits) -> Self {
         let mut dying = dying;
         dying.sort_by_key(|d| d.0);
-        LaunchRun { dying: dying.into(), waits, phase: Phase::Exits, later: VecDeque::new() }
+        LaunchRun { dying: dying.into(), waits, phase: Phase::Closing { until: None }, later: VecDeque::new() }
     }
 
     pub fn is_done(&self) -> bool {
@@ -140,6 +147,13 @@ impl LaunchRun {
         loop {
             match &mut self.phase {
                 Phase::Done => return LaunchStep::Wait { until: f.now, every: w.every },
+                Phase::Closing { until } => {
+                    let cap = *until.get_or_insert(f.now + w.quit);
+                    if f.closing && f.now < cap {
+                        return LaunchStep::Wait { until: cap, every: w.every };
+                    }
+                    self.phase = Phase::Exits;
+                }
                 Phase::Exits => {
                     let Some(&(pid, asked_at)) = self.dying.front() else {
                         self.phase = Phase::Reuse;
@@ -222,7 +236,7 @@ mod tests {
     use super::*;
 
     fn facts(now: f64, live: &[i64]) -> LaunchFacts {
-        LaunchFacts { now, live: live.to_vec(), held: Vec::new(), wanted: true, asked: None }
+        LaunchFacts { now, live: live.to_vec(), held: Vec::new(), wanted: true, asked: None, closing: false }
     }
 
     #[test]
@@ -297,5 +311,30 @@ mod tests {
         // (Nothing held: no keys' step at all.)
         let mut r = LaunchRun::new(Vec::new(), LaunchWaits::default());
         assert_eq!(r.next(&held(0.0, &["fn"], false)), LaunchStep::Launch, "keys no app reads: not held for");
+    }
+
+    #[test]
+    fn an_instance_still_being_closed_is_waited_for_first_then_its_exit() {
+        // (Music closed from its row at 0, out of sight, its close going on in the background and asked to quit at 0.8;
+        // opened again at 0.1: its close waited for, then its exit; never reused as it runs meanwhile.)
+        let closing = |now: f64, live: &[i64], closing: bool| LaunchFacts { closing, ..facts(now, live) };
+        let mut r = LaunchRun::new(vec![(9, 0.0)], LaunchWaits::default());
+        assert_eq!(r.next(&closing(0.1, &[9], true)), LaunchStep::Wait { until: 6.1, every: 0.02 });
+        assert_eq!(r.next(&closing(0.5, &[9], true)), LaunchStep::Wait { until: 6.1, every: 0.02 });
+        assert_eq!(r.next(&closing(0.9, &[9], false)), LaunchStep::Wait { until: 6.0, every: 0.02 }, "its exit next");
+        assert_eq!(r.next(&closing(1.2, &[], false)), LaunchStep::Exited(9));
+        assert_eq!(r.next(&closing(1.2, &[], false)), LaunchStep::Launch, "started anew");
+        // (The person's app, given back in the background and never quit: reused only once its close is over.)
+        let mut r = LaunchRun::new(Vec::new(), LaunchWaits::default());
+        assert_eq!(r.next(&closing(0.1, &[4], true)), LaunchStep::Wait { until: 6.1, every: 0.02 });
+        assert_eq!(r.next(&closing(0.4, &[4], false)), LaunchStep::Reuse(4));
+        // (A close never over: gone on at `quit`, as a finishing one is.)
+        let mut r = LaunchRun::new(Vec::new(), LaunchWaits::default());
+        r.next(&closing(0.0, &[4], true));
+        assert_eq!(r.next(&closing(6.0, &[4], true)), LaunchStep::Reuse(4));
+        // (A finishing one past its cap while its close is still waited for: taken back once that's over.)
+        let mut r = LaunchRun::new(vec![(9, 0.0)], LaunchWaits::default());
+        r.next(&closing(0.0, &[9], true));
+        assert_eq!(r.next(&closing(6.0, &[9], false)), LaunchStep::TakeBack(9));
     }
 }

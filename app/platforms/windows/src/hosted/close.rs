@@ -131,7 +131,9 @@ impl Closing {
                 CloseStep::Unfinished { .. } => self.line("its window still open as Margin quits".into()),
                 CloseStep::Closed => return Pumped::Done { forgotten: true },
                 CloseStep::Freeze
-                | CloseStep::CloseFirst
+                | CloseStep::Hide { .. }
+                | CloseStep::Detach
+                | CloseStep::CloseFirst { .. }
                 | CloseStep::Home
                 | CloseStep::HomeBeforeQuit
                 | CloseStep::OutOfSight

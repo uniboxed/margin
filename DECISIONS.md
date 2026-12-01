@@ -13050,6 +13050,139 @@ Mac's do; until now a close gave the window back and the quit gave every window 
   given back (placement, taskbar button), the app asked to quit and gone 60 ms later, the marker gone.
 - **Uses** `feat/core-recovery-browser` (a copy's window matched against its own browser).
 
+## A tab's close at once: out of sight first, the rest in the background (`fix/instant-close`, 2026-12-01)
+
+Tirth (2026-11-30): "When I close a tab with ⌘W or the close icon, sometimes the app tabs, or tabs in general, don't
+close immediately ... stop showing whatever we're showing in the page content of that tab, and the rest can happen in
+the background." His log, closing Music: "its window didn't close by its close button in 695 ms (pressed): quit with it
+open". The whole close (frame or full screen given back, the close button's press and its wait, home, the quit's ask)
+ran in the engine's one-at-a-time queue, under the freeze from its first step: for 0.7–1.1 s the screen held Music's
+last frame and the next tab's show waited behind it, in the engine's queue and in the core's.
+
+- **The order, the core's** (host/closing.rs `CloseRun`, close.rs `hides_first`): a row's close of an app (not a
+  Safari window's host or a copy's window, which their copies close; not Margin's quit or a failed open) is `Hide`
+  first, then `Detach`, then the close as it was. An app asking something is still asked to quit at once, before any of
+  it (`QuitAtOnce`).
+  - `Hide { finishing }`: out of sight at once (the Mac: no longer the window shown in Margin's page area, so its hole
+    closes and Margin's window, at its raised level, is over it), out of the engine's hosts (nothing else acts on it:
+    the poll, the reconciler, a layout, Margin's quit's list), said closed. `finishing`: its app is asked to quit by
+    this close, decided at the hide and kept to the end (another host of its app arriving meanwhile doesn't change
+    it), so it's in the exits as asked from that moment.
+  - `Detach`: the engine's queue let go. The engine answers the session's `close` here (`closeOutOfSight`), so the
+    session's next step, the next item's show, goes into the queue at once.
+  - The rest runs in a task of its own, outside the queue, said under way (`underWay`: the poll is held off as for any
+    operation), its host in `closingHosts` (in the crash marker until it's over).
+- **No freeze once it's covered** (close.rs `freeze`, `press_freeze`, the fact `covered`): the freeze kept the old
+  frame on screen and would now hide the next item's show. A hidden host is covered when Margin's Space is the current
+  one and its window is in Margin's Space already (it was shown) or nothing shows through the page area. Why that's
+  out of sight: Margin's window is above every hosted window everywhere but its hole; the hole is now the next item's
+  window, which came into Margin's Space after it and was fronted (a window moved in comes in front of the others there,
+  the stand-in's `moveFronts`, as the real screen showed), so the closed window stays behind it while it leaves full
+  screen and its close button is pressed in place. A parked one closed from its row while something is shown is not
+  covered (brought in from its private Space it would come in front of the one shown): under the freeze as before,
+  still never holding the queue. A Space swiped to meanwhile: not covered, frozen as before. (`tileLeft`'s own short
+  freeze, a tile's re-layout, is unchanged.)
+- **A reopen while it closes** (launch.rs `closing`): an open of an app with an instance still being closed in the
+  background waits for that close first (`quit` at most), so a window being given back is never taken for the open's
+  and an instance about to be asked to quit is never reused; then the exits as before (registered at the hide): its exit
+  waited for, or taken back at its cap and reused. The person's app (never quit) is reused once its close is over.
+- **Margin's quit while one closes** (`QuitAllRun`, `QuitAllFacts::closing`): waited for as the operation under way is,
+  `quitHeldWait` at most; its app is asked by its own close, never twice.
+- **A second close** of it finds no host (out of `hosts` at the hide): nothing. A new host of the same id (a reopen
+  taken back) is never touched by the old close's end (`isShown`, by identity).
+- **Web tabs** were already not waited on: `hostClose` goes to the copy as a `tell` (handed out, its answer awaited by
+  nothing), and the next tab's show follows at once.
+- **Windows**: the new steps are no-ops there (its closes are pumped by its engine already), `closing` false.
+- **Tests:** margin-core (failing first): the hide and detach before anything slow over every combination of an app's
+  facts; no freeze once covered, the freeze kept when not; finishing decided at the hide; a reopen waiting for the close
+  then the exit, the person's app reused after it, the cap; Margin's quit held by a close in the background.
+  host-tests.swift on the stand-in (`byRaise`, `moveFronts`, Music's refused press): the hole closed at the press, the
+  next item in its hole at once while the close's press and wait take 0.6 s, its app asked only after that show,
+  nothing of its window in or over the hole at any step of the clock, no freeze over the show; a parked one closed
+  under the freeze, answered at once; a reopen during it (a new instance after the exit; one that never quits taken
+  back and hosted again); Margin's quit during it.
+- **Not verified on the real screen:** that macOS keeps the closed window behind the next one as it leaves full
+  screen and its button is pressed (no reorder by the exit's animation), and how the first switch after a tile leaves
+  looks while the screen isn't frozen.
+
+## A switch's freeze held until Margin's page has drawn the new holes (`fix/split-smooth`, 2026-12-01)
+
+Tirth: switching from a split tab to a normal tab, or to another split, "sometimes it shows me the space of the last
+split tab for a brief time … we shouldn't see it, with 120 Hz". A switch whose windows all exist runs under one freeze
+(2026-11-29), but the freeze was let go as soon as Margin's window was *told* the new holes, before its page (and its
+own ground's layers) had drawn them: the frame after the reveal still showed the layout before around the new windows.
+
+- **The page's word (core page/drawn.rs):** each push of Margin's window that changes what its page area shows (the
+  card's state, `hostedFrame`, `hostedFrames`, `pageHosted`, `pageSlides`, `pageMin`, `paneMin`, `paneLoading`,
+  `paneUnopened`) carries `seq`, one more than the last (`Drawn::tagged`, MarginWindowController `pushLayout`). The page
+  (host-app.ts `drawnAfter`, the overlay's for the frames it takes itself) says `{op: "drawn", seq}` once the frame
+  with the highest number it took is on its way (two animation frames), once a frame at most, a number taken after the
+  first frame in the next round; nothing without such a push, never over a browser. The core keeps the word (said.rs
+  `drawn`: only a number given, never back).
+- **The engine (HostEngine `untilDrawn`):** a switch's own freeze, about to be let go after the holes are told, waits
+  for the Margin window hosting to have drawn its last layout push (the session's `layoutDrawn`: notice kind `drawn`,
+  the window hosting), looked at every `LAYOUT_DRAWN_EVERY` (4 ms), at most `LAYOUT_DRAWN_WAIT` (0.25 s), then let go
+  and said in the switch's line. The rule is the core's (layout_run.rs `hold_for_drawn`, step 8): only the switch's own
+  freeze, only when its end shows the screen (held inside another's, that one decides), only with a page whose frames
+  will come (up, on screen) and something not drawn yet. Never a fixed delay; a window that has to be opened still
+  never holds the screen (unchanged: its own loader).
+- **The switches that wait:** split→split, split→single and single→split (`applyLayout`'s `switching`: all three go
+  through it whenever several are or will be visible and every window exists; a single item shown while a split is up
+  is a layout of it alone, its freeze from before the first window's move); a window-mode app's switch
+  (`bringInWindow`: its hole is its window's bounds). Single→single between full-screen apps (`switchIn`) has no
+  freeze and the same hole: unchanged.
+- **The reveal:** `HostSystem.reveal` commits Margin's own pending layer changes first (`CATransaction.flush`), so its
+  ground's new holes reach the window server before the screen is shown, not at the end of the turn.
+- **Cost:** about two 120 Hz frames plus at most one 4 ms look per switch, said in the switch's line ("its page drew
+  the new holes N ms after"; or "let go at the cap").
+- **Not seen on the real screen yet:** that WebKit runs the page's animation frames while the screen is frozen
+  (SLSNewTransition: it should, the windows draw behind the snapshot; if not, every switch pays the 0.25 s cap, said in
+  its line); the actual frame count saved.
+- **Tests:** core: `Drawn` (numbers, tagging, the word only for a number given, never back), said.rs `drawn`,
+  `hold_for_drawn` and the constants through the JSON door, the `drawn` notice to the window hosting (margin-core 928).
+  Unit: the page says the highest number after two frames, a later one in the next round, nothing without a push, an
+  old or bad number, over a browser or once destroyed. Swift stand-ins (2400): split→split, split→single and
+  single→split each under one freeze from before the first move, every move under it, let go 17 ms after the ask when
+  the page answers then (no later than one look), at the cap when it never does, at once with nothing to wait for, no
+  wait without a switch; a window-mode switch the same; the session's `layoutDrawn` on the window hosting.
+
+## The screen held from the pick, the Safari tab shown before the reveal (`fix/split-smooth`, 2026-12-01)
+
+The real screen, after the drawn wait above: in a fast round of switches a frame showed the sidebar on split C
+(msu | youtube) while the page area still showed split B (Reminders | Music). Two causes, both before the engine's own
+freeze: a pick draws its row in front at once (`library_request`) and the page lays out what it picked from then, while
+the windows move only when its show reaches the engine (after the queue, the copy's tab, the page's own layout); and a
+Safari item's tab was switched by its copy (`hostShow`) before the windows moved, inside the old split's pane.
+
+- **The rule (core session/screen.rs `pick_hold`), read at the pick, before its row is drawn:** a pick that changes
+  the page area's layout (into, out of or between splits; not a pane of the split shown, not one item for another,
+  nothing hosted) with every window it needs hosted already **holds** the screen (`Ports::hold_screen`: the engine's
+  freeze, HostEngine `holdPick`); its show runs under it and lets go after it (`releaseScreen`, HostEngine
+  `releasePick`, once the page has drawn it: the drawn word above, the state push now numbered too). A pick while one
+  is held chains onto it only while the first was taken less than `HOLD_CHAIN_MAX` (0.8 s) ago. One that needs a window
+  opened or launched (or would chain past the cap) never holds it: **covered**, the page area's loader at once (no
+  grace), gone when a show in that window that's still the pick ends.
+- **A Safari tab under the hold (`tab_under_hold`, `TAB_UNDER_HOLD` 0.12 s):** the copy's `hostShow` (a split's
+  hosted Safari panes in `apply_layout_in`, a single item's in `show_web`) is asked before the windows move, so what's
+  revealed is the wanted tab in the new layout. Not answered by then (Safari 27.2's background stalls: 27 s on the real
+  screen): the page area's loader ("Opening …") at once, every hold of that window let go, the tab still waited for;
+  never the tab before, never the layout before.
+- **Picked over meanwhile:** a layout whose tab's show was given up for a newer pick (`given up (no longer wanted)`) is
+  no longer laid out with the tabs its windows had (it was: its windows moved to the old pick's places showing stale
+  tabs until the newer show): "given up for … picked since: nothing moved", the newer pick lays itself out. The copy's
+  cancel goes before the newer `hostShow` on the same socket, so no older tab lands after a newer one.
+- **The engine's side:** `holdPick` is a moment's call outside the engine's queue; a switch inside it takes no freeze
+  of its own that shows (the holds count). A window to open or launch (`openNew`) lets go of every pick's hold first; a
+  hold older than `PICK_HOLD_MAX` (1.5 s, core host/layout_run.rs; the freezer's watchdog is 1.7 s) is let go at the
+  next hold or poll.
+- **Not seen on the real screen yet:** the frames of a fast round with it; how often Safari answers within 0.12 s
+  (each miss shows the loader for its wait).
+- **Tests:** core: `pick_hold` (held, covered, chained, left), the pick held before its row is drawn and let go after
+  its show with the Safari tab before the windows move, covered when a window has to open (gone after), a slow tab
+  covered and let go then laid out when it comes, a split picked over never laid out (each failing before), the
+  constants (margin-core 936). Swift (2407): a pick's hold around a switch let go after its page drew it, once; let go
+  before a launch; let go at its cap; the session's `holdScreen` port on the engine.
+
 ## Windows' stray count is the core's (`refactor/windows-stray-count`, 2026-12-01)
 
 - **hosting.rs:** a parked window seen on screen is counted by evidence.rs `stray_count(prev, stray, READS_FINAL)`
@@ -13057,3 +13190,77 @@ Mac's do; until now a close gave the window back and the quit gave every window 
   final, so one read is enough, as before; the count is now never less than it was, as the core says.
 - **Tests (failing first):** hosting/tests.rs (none while hidden, `STRAY_AFTER` at the first read on screen, never less
   than it was, none once minimized); it failed on the adapter's own count (2 where it was 5).
+
+## A split restored at launch: Margin's own window never swept, the split shown whole or with its Try Again boxes (`fix/launch-split-restore`, 2026-12-01)
+
+Tirth's Mac, 00:11:59: Margin.app opened by hand, Safari not running (Margin started it), the item shown last a split
+of two Safari pages of the Personal profile (main `safari:p646`, pane `#pane1`). It ended with the split's row
+selected, one Safari page across both panes' boxes (the divider drawn), the session saying "one item", the left pane's
+tab never shown. What happened, by the log and the code:
+
+- **(a) Margin's own hosted window closed as a restored one: confirmed, not the way first thought.** Main's window (the
+  copy's 142, 81382) was asked after the copy linked (`request_window_in`, 00:12:05.077) and recorded as Margin's
+  (`safari_windows`, `made`). The copy's link then dropped (05.651, "1001 going away": its background started again)
+  and the pane's open asked the waker (HostEngine's `safariLinked` → `SafariWaker.linked`), which pressed Safari's menu
+  at once (06.352: another profile's copy was linked) for a profile that had Margin's window. The link that came back
+  (06.629, a new epoch) was swept as Safari's first (`SafariWaker.sweep`, "once per link"): 2 windows closed at 06.658;
+  81382 was gone by 08.309, and every later close of them ("the window opened to wake the profile closed: … Window not
+  found", 07.222 twice) found nothing. Both of those closes were of windows outside `made`, and the main tab's show at
+  21.596 said "Window not found" too: most likely the copy listed its windows under new ids at its new link, so
+  Margin's record didn't protect 81382. Either way the rule was wrong: Safari restores windows only as it starts, so
+  only a profile's first link in a run of Safari lists restored windows. A later link of the same run also swept the
+  person's windows (one a link from another app opened).
+- **(b) The pane closed with its profile's main window: confirmed.** The main window gone, `host_gone` said "closed with
+  its profile's main window" at once (09.380) and queued the close; it ran after the split's show had given up, so
+  nothing kept it.
+- **(c) The session and the page disagreed: confirmed.** The split's layout: main's tab failed ("Window not found"
+  after Safari's 13 s stall, 21.596), so no layout was kept and `show_split` said false; `show_in` then showed the pane's
+  item alone (its "one that can't be: it alone"), in a new main window, pane1 parked then closed. The page draws a
+  split whenever the item in front is one of its panes, so one window lay across both boxes.
+- **(d) The "no link" before the first open: wrong words for another bug.** The copy had linked (04.788). The launch's
+  preparation asked its window with `link_wanted`, whose preparation rule was "until the person asks for something";
+  the start screen's item shown last is asked for (`requested`) from the first frame, so the ask was given up before it
+  was sent ("not made (given up (no longer wanted))") and the engine's fallback words said "Safari's extension wasn't
+  asked for a window (no link)". The split's own show then opened main itself, which is why "opened anyway" followed.
+
+What changed (rules in margin-core, mechanism in Swift):
+
+- **The restored windows' sweep: a profile's first link of a run only** (core `session/restored.rs` `sweep`, asked by
+  SafariWaker through `SessionRules` `restoredSweep`): the waker notes each profile's first link epoch in the run of
+  Safari Margin started (its pid; a new run forgets it), sweeps that link once, less Margin's own and the woken
+  windows, and never a later link of the same run. A new run's first link is swept again.
+- **No press while a relink is expected** (core `hosting.rs` `relink_expected`, typed through
+  `margin_session_relink_expected`): a profile with a window Margin made still hosted links again by itself; the
+  waker waits for that link, `firstCopiesPace` (10 s) at most, then presses as before. Said once ("its own link waited
+  for, Safari's menu not pressed"). The same rule as a show's `relinked`.
+- **A split's main not shown never ends the split, nor shows a pane alone** (`layouts.rs` `show_split`,
+  `apply_layout_kept`, `Laid`, `SplitShown`): main's window shown in the layout and gone before its tab was (not hosted
+  any more): laid out again once, its window opened again, the panes shown kept. Otherwise (its window didn't open):
+  kept in the split unopened (its box's "Couldn't open" and Try Again, `set_panes_unopened`), not asked again this
+  time, and the next pane (a web one first) laid out as main; none left: not shown. Each pass ends on the engine's and
+  the copy's answers, at most one per pane and one more. `show_in` shows a split's pane alone only when the split
+  can't be one (fewer than two panes that can be hosted) or when it's no longer in the split (taken out for want of
+  room); otherwise it says "its split … not shown: not shown alone either".
+- **A pane window given back with its main window, judged when the close runs** (`events.rs`
+  `give_back_pane_window`): said "closed with its profile's main window" only if it is; kept, said so, when the split
+  laid out again uses it.
+- **The preparation's window ask by the preparation's rule** (`hosting.rs` `link_wanted`: `prepare_wanted` while the
+  profile is being prepared): the start screen's item shown last no longer cancels it.
+
+Tests, each failing first: core `restored.rs` (first link swept once, a later link never), `layouts_tests.rs` (main's
+window gone mid-way: laid out again, both panes; main's window not opened: kept with its box, the app as main, Try
+Again lays both; none opened: ended, never a pane alone), `events_tests.rs` (a pane kept when its split is laid out
+again before the close runs; `relink_expected`), `start_tests.rs` (the preparation's window asked while the start
+screen waits for the item shown last). Swift (`launch-split-tests.swift`, the real engine on the stand-in world, the
+launch's order: Safari not running, started by Margin, its copies linking late with a restored window swept, the split
+shown last resumed, the copy's link dropping as main goes full screen and coming back with a new epoch as the pane is
+asked): no press, nothing of the new link swept (ids kept, a window of the person's listed; ids new, Margin's main
+under its new id), the split whole, the page's split the session's layout; and main's window closed while its tab was
+asked: laid out again, the pane kept. `hosted-tests.swift`'s sweep check now says a later link of the same run isn't
+swept, a new run is. Old code on the Swift world: 9 checks failed (the pane's item alone in a new main window, the
+pane closed, exactly the log's end state).
+
+Not verified on the real screen: whether Safari renumbers a copy's windows at a new link (the log points that way; if
+it does, every `safari_windows` id is stale after one, which this doesn't address); the relink wait on Safari 27.2's
+slow backgrounds (a copy that doesn't come back within 10 s is still pressed for); the Try Again box when main is
+the pane that failed; the preparation's window now made at a split's launch and used by its main.
