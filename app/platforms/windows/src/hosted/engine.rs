@@ -8,7 +8,7 @@
 //! Coordinates: the session's placements are the page's (CSS pixels of Margin's window's content); Windows' are
 //! physical screen pixels: `Frame` turns one into the other.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use margin_core::geometry::Rect;
 use margin_core::host::driver::{Applied, Driver, HostAdapter};
@@ -49,6 +49,8 @@ pub trait Apps {
     fn runs(&mut self, pid: i64) -> bool;
     /// Its app asks something now: a dialog the window owns is up, the window disabled under it.
     fn asking(&mut self, window: i64) -> bool;
+    /// Chrome's and Edge's top-level windows now (chromium.rs `Candidate`s: the binder's read).
+    fn browser_windows(&mut self) -> Vec<crate::chromium::Candidate>;
 }
 
 /// Margin's window's content on the screen: its top left (physical pixels) and its scale (pixels per CSS pixel).
@@ -97,6 +99,39 @@ pub fn placement_of(v: Option<&Value>) -> Option<Placement> {
     })
 }
 
+/// A log line with each browser window's host id in it as the log says hosts (margin-core `host_id::logged`: never a
+/// profile's id): `edge:p-…` becomes `edge:p<number>`; apps' ids and the rest as they are.
+pub fn said(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    'scan: while !rest.is_empty() {
+        for prefix in ["safari:", "chrome:", "edge:"] {
+            let at_word = out.chars().last().is_none_or(|c| !c.is_alphanumeric());
+            if at_word && rest.starts_with(prefix) {
+                let tail = &rest[prefix.len()..];
+                let n = tail
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '#'))
+                    .unwrap_or(tail.len());
+                out.push_str(&margin_core::session::host_id::logged(&rest[..prefix.len() + n]));
+                rest = &tail[n..];
+                continue 'scan;
+            }
+        }
+        let c = rest.chars().next().unwrap_or_default();
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    out
+}
+
+/// How the log says a give-back: a browser window's as its copy's close (never its link's profile id).
+pub fn back_said(back: &GaveBack) -> String {
+    match back {
+        GaveBack::CloseByCopy { window_id, .. } => format!("closed by its copy (its window {window_id})"),
+        other => format!("{other:?}"),
+    }
+}
+
 /// An app's id from its host id (`app:<id>`).
 pub fn app_id(host: &str) -> Option<&str> {
     host.strip_prefix("app:").filter(|id| !id.is_empty())
@@ -109,6 +144,18 @@ pub enum Told {
     Input(Value),
     MinimizeMargin,
     MaximizeMargin,
+    /// A browser window Margin made, given back: closed by its copy (`closeWindow`).
+    CloseWindow {
+        profile: String,
+        window_id: i64,
+    },
+    /// A browser window wanted of the session (its `requestWindow`: the profile's copy makes it); its answer comes back
+    /// through `window_answer`.
+    AskWindow {
+        host: String,
+        profile: String,
+        role: String,
+    },
     Line {
         warn: bool,
         text: String,
@@ -154,9 +201,43 @@ struct Pending {
     previous: Option<String>,
 }
 
+/// A browser window's open (Chrome's or Edge's): its copy makes a window for Margin, found by the mark in its title.
+struct BrowserOpen {
+    command: u64,
+    host: String,
+    profile: String,
+    role: String,
+    window: i64,
+    item: String,
+    stage: BrowserStage,
+}
+
+enum BrowserStage {
+    /// The session to be asked for the window.
+    Ask,
+    /// Asked: the browsers' windows there before it, and how long its answer is waited for.
+    Asked { before: HashSet<i64>, until: f64 },
+    /// Its answer (the copy's window id and the mark), and the browser's main process (the copy's hello's).
+    Answered { before: HashSet<i64>, answer: Value, root: Option<u32> },
+    /// Its window looked for by its mark until `until` (its title has it once its page is drawn).
+    Binding { before: HashSet<i64>, mark: String, root: Option<u32>, window_id: i64, until: f64 },
+}
+
+/// How long the session's window ask is waited for (its copy's own ask has its rules, this caps it), and its window
+/// looked for by its mark once it's made (docs/HOSTED-WINDOWS-CHROMIUM.md §4.4: 5 s).
+const ASK_WAIT: f64 = 30.0;
+const BIND_WAIT: f64 = 5.0;
+
+/// A browser open's pump: waiting (until), or over (the command and its answer).
+enum BrowserPumped {
+    Wait(BrowserOpen, f64),
+    Over(u64, Value),
+}
+
 pub struct Engine<O: WinOs, A: Apps> {
     pub parts: Parts<O, A>,
     open: Option<Pending>,
+    browser_open: Option<BrowserOpen>,
     /// The closes under way (the command each answers; None: Margin's quit's), and Margin's quit.
     closes: Vec<(Option<u64>, Closing)>,
     quitting: Option<QuitAllRun>,
@@ -176,6 +257,13 @@ pub struct After {
 impl<O: WinOs, A: Apps> Parts<O, A> {
     fn line(&mut self, text: impl Into<String>) {
         self.told.push(Told::Line { warn: false, text: text.into() });
+    }
+
+    /// A browser window Margin made, given back: its copy asked to close it.
+    fn closed_by_copy(&mut self, back: &GaveBack) {
+        if let GaveBack::CloseByCopy { link, window_id } = back {
+            self.told.push(Told::CloseWindow { profile: link.clone(), window_id: *window_id });
+        }
     }
 
     fn host_of(&self, window: i64) -> Option<String> {
@@ -276,8 +364,9 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
         let Some(id) = self.host_of(window) else { return };
         if close {
             let back = self.hosting.give_back(&id);
+            self.closed_by_copy(&back);
             self.forget(&id);
-            self.line(format!("host: {id} given back: {back:?}"));
+            self.line(format!("host: {id} given back: {}", back_said(&back)));
         } else {
             self.hosting.set_rect(&id, None);
         }
@@ -350,10 +439,11 @@ impl<O: WinOs, A: Apps> CloseOs for Closer<'_, O, A> {
     }
     fn give_back(&mut self, host: &str) {
         let back = self.p.hosting.give_back(host);
+        self.p.closed_by_copy(&back);
         if self.p.shown.as_deref() == Some(host) {
             self.p.shown = None;
         }
-        self.p.line(format!("host: {host} given back ({back:?})"));
+        self.p.line(format!("host: {host} given back ({})", back_said(&back)));
     }
     fn open(&mut self, window: i64) -> bool {
         self.p.apps.window_open(window)
@@ -480,6 +570,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 now: 0.0,
             },
             open: None,
+            browser_open: None,
             queued: VecDeque::new(),
             closes: Vec::new(),
             quitting: None,
@@ -492,7 +583,18 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
 
     /// An open is under way.
     pub fn opening(&self) -> bool {
-        self.open.is_some()
+        self.open.is_some() || self.browser_open.is_some()
+    }
+
+    /// The session's answer to a browser window's ask (`requestWindow`'s `{ id, bounds, mark }`, null: none made), and
+    /// the browser's main process (its copy's hello's pid, None: unknown).
+    pub fn window_answer(&mut self, now: f64, host: &str, answer: &Value, root: Option<u32>) {
+        self.parts.now = now;
+        let Some(b) = self.browser_open.as_mut().filter(|b| b.host == host) else { return };
+        if let BrowserStage::Asked { before, .. } = &mut b.stage {
+            let before = std::mem::take(before);
+            b.stage = BrowserStage::Answered { before, answer: answer.clone(), root };
+        }
     }
 
     /// What it told since the last call.
@@ -557,11 +659,35 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         self.parts.now = now;
         let mut after = After::default();
         loop {
-            if self.open.is_none() {
+            if self.open.is_none() && self.browser_open.is_none() {
                 let Some((command, args)) = self.queued.pop_front() else { break };
-                match self.begin(command, &args) {
-                    Ok(p) => self.open = Some(p),
-                    Err(answer) => {
+                let kind = args.get("target").and_then(|t| t.get("kind")).and_then(Value::as_str).unwrap_or("");
+                if kind == "chrome" || kind == "edge" {
+                    match self.begin_browser(command, &args) {
+                        Ok(b) => self.browser_open = Some(b),
+                        Err(answer) => {
+                            after.answers.push((command, answer));
+                            continue;
+                        }
+                    }
+                } else {
+                    match self.begin(command, &args) {
+                        Ok(p) => self.open = Some(p),
+                        Err(answer) => {
+                            after.answers.push((command, answer));
+                            continue;
+                        }
+                    }
+                }
+            }
+            if let Some(b) = self.browser_open.take() {
+                match self.pump_browser(b, wanted) {
+                    BrowserPumped::Wait(b, until) => {
+                        after.until = Some(until);
+                        self.browser_open = Some(b);
+                        break;
+                    }
+                    BrowserPumped::Over(command, answer) => {
                         after.answers.push((command, answer));
                         continue;
                     }
@@ -651,6 +777,148 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         }
     }
 
+    /// A browser window's open: hosted already (parked), shown again at once; else its window asked of the session.
+    fn begin_browser(&mut self, command: u64, args: &Map<String, Value>) -> Result<BrowserOpen, Value> {
+        let target = args.get("target").and_then(Value::as_object);
+        let s = |k: &str| target.and_then(|t| t.get(k)).and_then(Value::as_str).unwrap_or("").to_string();
+        let (browser, profile, role) = (s("kind"), s("profile"), s("role"));
+        let role = if role.is_empty() { "main".to_string() } else { role };
+        if profile.is_empty() || role != "main" {
+            return Err(json!({ "failed": "window", "why": "only a profile's main window is hosted on Windows yet" }));
+        }
+        if let Some(p) = placement_of(args.get("placement")) {
+            self.parts.placement = Some(p);
+        }
+        let host = format!("{browser}:{profile}");
+        if self.parts.is_hosted(&host) {
+            return Err(match self.parts.show(&host, false, false) {
+                Ok(placed) => json!({ "shown": host, "placed": placed }),
+                Err((step, why, _)) => json!({ "failed": step, "why": why }),
+            });
+        }
+        Ok(BrowserOpen {
+            command,
+            host,
+            profile,
+            role,
+            window: args.get("window").and_then(Value::as_i64).unwrap_or(0),
+            item: args.get("item").and_then(Value::as_str).unwrap_or("").to_string(),
+            stage: BrowserStage::Ask,
+        })
+    }
+
+    /// A browser open driven as far as it goes now: its window asked of the session, its answer read, its window found
+    /// by its mark among the browser's windows that weren't there before the ask, then hosted and shown (the window
+    /// route: as any app's, until the framed route).
+    fn pump_browser(&mut self, mut b: BrowserOpen, wanted: &dyn Fn(i64, &str) -> bool) -> BrowserPumped {
+        let now = self.parts.now;
+        let logged = margin_core::session::host_id::logged(&b.host);
+        let fail = |why: String| json!({ "failed": "window", "why": why });
+        if !wanted(b.window, &b.item) {
+            return BrowserPumped::Over(b.command, json!({ "failed": "superseded", "why": "another item asked for" }));
+        }
+        loop {
+            match std::mem::replace(&mut b.stage, BrowserStage::Ask) {
+                BrowserStage::Ask => {
+                    let before = self.parts.apps.browser_windows().iter().map(|c| c.hwnd).collect();
+                    self.parts.told.push(Told::AskWindow {
+                        host: b.host.clone(),
+                        profile: b.profile.clone(),
+                        role: b.role.clone(),
+                    });
+                    let until = now + ASK_WAIT;
+                    b.stage = BrowserStage::Asked { before, until };
+                    return BrowserPumped::Wait(b, until);
+                }
+                BrowserStage::Asked { before, until } => {
+                    if now >= until {
+                        return BrowserPumped::Over(
+                            b.command,
+                            fail(format!("{logged}: no window within {ASK_WAIT} s")),
+                        );
+                    }
+                    b.stage = BrowserStage::Asked { before, until };
+                    return BrowserPumped::Wait(b, until);
+                }
+                BrowserStage::Answered { before, answer, root } => {
+                    let id = answer.get("id").and_then(Value::as_i64);
+                    let mark = answer
+                        .get("mark")
+                        .and_then(Value::as_str)
+                        .filter(|m| margin_core::hosted_browser::valid_mark(m));
+                    let (Some(window_id), Some(mark)) = (id, mark) else {
+                        return BrowserPumped::Over(b.command, fail(format!("{logged}: its copy made no window")));
+                    };
+                    b.stage = BrowserStage::Binding {
+                        before,
+                        mark: mark.to_string(),
+                        root,
+                        window_id,
+                        until: now + BIND_WAIT,
+                    };
+                }
+                BrowserStage::Binding { before, mark, root, window_id, until } => {
+                    let windows = self.parts.apps.browser_windows();
+                    let found = match root {
+                        Some(r) => crate::chromium::bind(&windows, r, &mark, &before, None),
+                        // (Its browser's process unknown: the mark alone, whichever browser has it.)
+                        None => {
+                            let roots: HashSet<u32> = windows.iter().map(|w| w.root).collect();
+                            roots
+                                .into_iter()
+                                .map(|r| crate::chromium::bind(&windows, r, &mark, &before, None))
+                                .find(|f| !matches!(f, crate::chromium::Binding::NotYet))
+                                .unwrap_or(crate::chromium::Binding::NotYet)
+                        }
+                    };
+                    match found {
+                        crate::chromium::Binding::Found(hwnd) => {
+                            let answer = self.host_browser(&b, hwnd, window_id, root);
+                            return BrowserPumped::Over(b.command, answer);
+                        }
+                        crate::chromium::Binding::Ambiguous(_) => {
+                            return BrowserPumped::Over(
+                                b.command,
+                                fail(format!("{logged}: several windows have its mark")),
+                            );
+                        }
+                        crate::chromium::Binding::NotYet if now >= until => {
+                            return BrowserPumped::Over(
+                                b.command,
+                                fail(format!("{logged}: its window not found by its mark within {BIND_WAIT} s")),
+                            );
+                        }
+                        crate::chromium::Binding::NotYet => {
+                            let next = until.min(now + self.parts.waits.every);
+                            b.stage = BrowserStage::Binding { before, mark, root, window_id, until };
+                            return BrowserPumped::Wait(b, next);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The browser window found: hosted as Margin's (its copy closes it when it's given back), then shown.
+    fn host_browser(&mut self, b: &BrowserOpen, hwnd: i64, window_id: i64, root: Option<u32>) -> Value {
+        let logged = margin_core::session::host_id::logged(&b.host);
+        let pid = self.parts.apps.owner(hwnd).or(root).unwrap_or(0);
+        let exe = self.parts.apps.exe(i64::from(pid));
+        let mut h = WinHost::new(b.host.clone(), hwnd, pid, exe, WinRoute::Window);
+        h.made_by_margin = true;
+        h.browser_window = Some((b.profile.clone(), window_id));
+        if let Err(r) = self.parts.hosting.host(h) {
+            return json!({ "failed": "window", "why": format!("{logged}: not hosted ({r:?})") });
+        }
+        match self.parts.show(&b.host, true, false) {
+            Ok(placed) => {
+                // (Its lines are said by the shell, each host id as the log says it: `said`.)
+                self.parts.line(format!("host: {} opened (window {hwnd:#x}, its copy's {window_id})", b.host));
+                json!({ "shown": b.host, "placed": placed })
+            }
+            Err((step, why, _)) => json!({ "failed": step, "why": why }),
+        }
+    }
     /// An open's start: its app's id, its Margin window and item.
     fn begin(&mut self, command: u64, args: &Map<String, Value>) -> Result<Pending, Value> {
         let target = args.get("target").and_then(Value::as_object);

@@ -13918,3 +13918,35 @@ platform says it hosts, as Safari's, one window per profile and role (the window
   `an_edge_profiles_window_asked_hosted_with_a_mark_the_engine_binds_it_by`,
   `a_browser_its_platform_doesnt_host_is_refused_and_safari_stays_the_default`; host_id.rs
   `chrome_and_edge_windows_logged_as_safaris_are_never_their_profiles_id`, each failing first.
+
+## An Edge window hosted on Windows (`feat/hosted-browser-window`, step 6c slice 3, 2026-12-01)
+
+margin.exe `--hosted` hosts Chrome's and Edge's web items now (on the session's `browsers` option, slice 2): an item
+of an Edge space opened in Margin's page area, the window route first.
+
+- **The window is the copy's, found by its mark.** The engine's open of a `{ kind: edge, profile, role: main }` target
+  asks the session for the window (its `requestWindow`, as the Mac's engine asks it: `Told::AskWindow`, the shell's
+  `call`, routed back from its `Reply`), after reading Edge's windows there before; the session asks the copy
+  (`newWindow { hosted, mark }`) and answers with its id and the mark. The engine then looks for the one window of the
+  browser (its main process: the copy's hello's pid) whose title has the mark and wasn't there before
+  (chromium.rs `bind`), read again every `every` for 5 s at most; found, it's hosted as Margin's
+  (`made_by_margin`, its copy's window id kept) and shown at the page area as an app's window is. The binding by bounds
+  alone (chromium.rs' fallback) isn't used: the mark is the evidence.
+- **Given back, it's closed by its copy.** Whatever gives it back (a close, a failed show, Margin's quit) says so
+  (`Told::CloseWindow`) and the shell asks its copy `closeWindow` (links.rs `close_window`, its answer not waited
+  for at quit: the links say `bye` after it). Seen first not done: the window Margin made stayed on screen after quit.
+- **The log never says a profile's id:** every line the shell says (the engine's, the links', the engine's answers)
+  has each browser window's host id as margin-core's `host_id::logged` says it (`said`: `edge:p<number>`), the
+  give-back of a copy's window in words (`back_said`). Seen first: the engine hashing its own line and the shell
+  hashing it again (two numbers for one profile): the engine's lines are raw now, the shell's the one hashing.
+- **Only a profile's main window** (no card, no split panes: the session keeps those Safari's for now), the window route
+  only (its toolbar shown; framed and covered next), a browser already running with its copy linked (started by
+  Margin: next).
+- **Testing on the PC:** the throwaway Edge profile's connectors never start Margin themselves
+  (`MARGIN_CONNECTOR_NO_LAUNCH`): one that did, after Margin quit with the test Edge open, started the overlay shell,
+  which took the single-instance claim from the next `--hosted`.
+- **Tests:** engine_tests.rs `an_edge_window_its_copy_made_for_margin_found_by_its_mark_and_hosted`,
+  `an_edge_window_never_found_by_its_mark_fails_at_its_cap`, `an_edge_window_its_copy_didnt_make_fails_at_once`,
+  `margins_quit_has_a_browser_window_it_made_closed_by_its_copy` (failing first), and
+  `a_browser_windows_host_id_said_as_the_log_says_hosts_never_its_profiles` (written with `said`); links.rs
+  `a_window_its_copy_made_closed_by_that_copy_its_answer_not_waited_for` (failing first).

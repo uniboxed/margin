@@ -136,6 +136,10 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn safari_profiles(&self) -> Vec<String> {
         Vec::new()
     }
+    // (Chrome's and Edge's: the copies linked now.)
+    fn profiles(&self, browser: &str) -> Vec<String> {
+        self.0.links.try_borrow().ok().and_then(|l| l.as_ref().map(|l| l.profiles(browser))).unwrap_or_default()
+    }
     // (The copies' links, as the runner keeps them: none while they're in a call of their own.)
     fn link_epoch(&self, profile: &str) -> Option<String> {
         self.0.links.try_borrow().ok()?.as_ref()?.epoch(profile)
