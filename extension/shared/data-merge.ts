@@ -74,38 +74,6 @@ export function mergeData(base: { format?: number, items?: Record<string, Record
   return { format: DATA_FORMAT, items };
 }
 
-/**
- * Every item of a data set as a change (to merge one whole set into another:
- * `mergeData(a, changesFrom(b))`), in a fixed order (collection, then id).
- * */
-export function changesFrom(set: { items?: Record<string, Record<string, any>> } | null | undefined) {
-  const out: ({ collection: string, id: string, updatedAt: any, deleted: true } | { collection: string, id: string, updatedAt: any, value: any })[] = [];
-  for (const collection of Object.keys(isObject(set?.items) ? set.items : {}).sort()) {
-    // (The keys are set.items's: it's an object.)
-    const list = set!.items![collection];
-    if (!isObject(list)) continue;
-    for (const id of Object.keys(list).sort()) {
-      const item = list[id];
-      if (!isItem(item)) continue;
-      out.push(item.deleted === true ? { collection, id, updatedAt: item.updatedAt, deleted: true } : { collection, id, updatedAt: item.updatedAt, value: item.value });
-    }
-  }
-  return out;
-}
-
-/**
- * The same set without tombstones older than `before` (ms since 1970): once
- * every copy has had them, a deletion needs no more keeping.
- * */
-export function pruneTombstones(set: { format?: number, items?: Record<string, Record<string, any>> }, before: number) {
-  const items: Record<string, Record<string, any>> = {};
-  for (const [collection, list] of Object.entries(isObject(set?.items) ? set.items : {})) {
-    if (!usableKey(collection)) continue;
-    items[collection] = Object.fromEntries(Object.entries(list ?? {}).filter(([id, item]) => usableKey(id) && isItem(item) && !(item.deleted === true && item.updatedAt < before)));
-  }
-  return { format: DATA_FORMAT, items };
-}
-
 /** The live items' values of one collection: { id: value }. */
 export function liveValues(set: any, collection: string) {
   const list = isObject(set?.items?.[collection]) ? set.items[collection] : {};

@@ -87,7 +87,7 @@ export function itemsFrom(state: State) {
 }
 
 /** The user themes in storage.local (`userTheme:<id>`): { id: stored package }. */
-export function userThemesFrom(raw: Record<string, any>) {
+function userThemesFrom(raw: Record<string, any>) {
   return Object.fromEntries(Object.entries(raw ?? {}).filter(([key, v]) => key.startsWith('userTheme:') && v && typeof v === 'object').map(([key, v]) => [key.slice('userTheme:'.length), v]));
 }
 

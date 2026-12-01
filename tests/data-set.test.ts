@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DATA_FORMAT, changesFrom, isChange, mergeData, pruneTombstones } from '../extension/shared/data-merge.ts';
+import { DATA_FORMAT, isChange, mergeData } from '../extension/shared/data-merge.ts';
 import { COLLECTIONS, SOURCES, TOMBSTONE_CAP, TOMBSTONE_MS, collectionFrom, dataSetFrom, dataSetFromStorage, fingerprint, itemsFrom, metaKey, pendingChanges, stateFromDataSet, track } from '../extension/shared/data-set.ts';
 import * as M from '../extension/state/model.ts';
 import type { TabRecord } from '../types/margin.d.ts';
@@ -35,7 +35,7 @@ test('merge: no name changes an object\'s prototype (__proto__ from the app or a
   // Parsed, as the link gives them: JSON makes __proto__ an own key, which `x[key] = …` would turn into a prototype.
   const v = JSON.parse(fs.readFileSync(path.join(VECTORS, '09-reserved-name.json'), 'utf8'));
   const plain = (o: unknown) => Object.getPrototypeOf(o) === Object.prototype;
-  for (const set of [mergeData(v.base, v.changes), pruneTombstones(v.base, 0)]) {
+  for (const set of [mergeData(v.base, v.changes)]) {
     assert.ok(plain(set.items), 'the collections');
     for (const [name, list] of Object.entries(set.items)) {
       assert.ok(plain(list), `${name}'s items`);
@@ -50,17 +50,9 @@ test('merge: no name changes an object\'s prototype (__proto__ from the app or a
   assert.deepEqual(Object.keys(next.keptTabs), []);
 });
 
-test('merge: one whole set into another is the merge of its items as changes; tombstones older than a time can be pruned', () => {
-  const a = { format: 1, items: { spaces: { s1: { updatedAt: 5, value: { name: 'A' } } }, pins: { p1: { updatedAt: 1, deleted: true } } } };
-  const b = { format: 1, items: { spaces: { s1: { updatedAt: 9, value: { name: 'B' } }, s2: { updatedAt: 2, value: { name: 'C' } } } } };
-  assert.deepEqual(changesFrom(b).map((c) => [c.collection, c.id]), [['spaces', 's1'], ['spaces', 's2']]);
-  const merged = mergeData(a, changesFrom(b));
-  assert.deepEqual(merged.items.spaces, b.items.spaces);
-  assert.deepEqual(merged.items.pins, a.items.pins);
-  assert.deepEqual(pruneTombstones(merged, 2).items.pins, {}, 'older than 2: gone');
-  assert.deepEqual(pruneTombstones(merged, 1).items.pins, a.items.pins);
-  assert.equal(merged.format, DATA_FORMAT);
-  assert.equal(isChange({ collection: 'x', id: 'y', updatedAt: 1, value: null }), true, 'a null value is a value');
+test('merge: the set it makes is this format; a null value is a value', () => {
+  assert.equal(mergeData({ format: 1, items: {} }, []).format, DATA_FORMAT);
+  assert.equal(isChange({ collection: 'x', id: 'y', updatedAt: 1, value: null }), true);
 });
 
 // ---- the data set from the state ------------------------------------------------------

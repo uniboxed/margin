@@ -190,7 +190,6 @@ export function turned(k: SplitKid): SplitKid {
 
 /** The layouts a split can be arranged in (docs/FLEX-SPLIT.md step 4). */
 export const SPLIT_PRESETS = Object.freeze(['columns', 'rows', 'grid', 'main'] as const);
-export type SplitPreset = typeof SPLIT_PRESETS[number];
 
 /**
  * A layout of `panes` (in order) as a tree: side by side (`columns`), stacked (`rows`), a `grid` (rows of as many
