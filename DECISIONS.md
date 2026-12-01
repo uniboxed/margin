@@ -13431,3 +13431,25 @@ loader; then the split, its right pane empty for a frame.
 - **Not verified on the real screen:** the recording again (one change, no frame of Calculator, no loader when Safari
   answers within 0.12 s); a window-mode or full-screen app's close followed by one item (held now, about the next
   show's length); a full-screen app's exit from its tile behind Margin's window while the next is shown.
+
+## On Windows, Margin holds Ctrl+F4 in a hosted app, and leaves Ctrl+W to it (`fix/windows-ctrl-f4-guard`, 2026-12-01)
+
+- **Decided (Tirth, 2026-12-01): Windows differs from the Mac here.** On the Mac, ⌘W in a hosted app would close its
+  window and take it out of Margin, so the app-key guard takes it as Margin's Close Tab. On Windows, Ctrl+W is the app's
+  own close of a tab or document (Notepad's tabs, a browser's tabs, Terminal) and never takes the window out of Margin,
+  so it stays the app's. Margin holds only what would take the window out of Margin: Alt+F4 (the quit guard, already)
+  and Ctrl+F4 (a window's or document's own close), as Margin's Close Tab in the window hosting. Ctrl+W in Margin's own
+  page is its Close Tab (`fix/windows-close-key`).
+- **margin-core shortcuts.rs `app_key_combo(key, os)`:** each of the Mac's app keys as before; on Windows only Close
+  Tab, as Ctrl+F4, the others none (no Safari window there). `AppShortcuts::with_quit_keys(Os::Windows)` now also picks
+  that OS's app keys; ids stay `AppKey::ALL`'s, so Close Tab is 920 on both.
+- **Windows (hosted/win32.rs, hosted/keys.rs):** the guard held by margin-core's `guards_app_keys` (a hosted app in
+  front, a Margin window open), let go otherwise. A Ctrl+F4 press goes to the session as `appKey` in the window of its
+  that has the keys (the hosted one when it's in front, else unread), and its answer is carried out: `closeTab` in that
+  Margin window (as Ctrl+W in Margin's page does), or nothing.
+- **Seen on the PC:** Calculator and Character Map hosted, Ctrl+F4 with Character Map in front: its item closed (given
+  back, its window closed, its app gone) and Calculator shown next. The guard said held as Character Map came in front,
+  and let go as another app's window came in front.
+- **Tests (failing first):** shortcuts.rs (on Windows only Ctrl+F4, id 920, Close Tab, nothing for Safari; the Mac's
+  unchanged) and hosted/keys.rs (Ctrl+F4 told as `appKey` Close Tab in the hosted window, unread elsewhere; the answer
+  read).
