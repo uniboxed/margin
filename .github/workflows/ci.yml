@@ -249,9 +249,18 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: The build (the checks load its page)
         run: node scripts/build.ts
+      - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
+        run: defaults write -g AppleShowScrollBars -string WhenScrolling
+      # (As in the jobs above: the image ships with both on, and the app's page reads them through WebKit: the page
+      # card's loader then has no fade, which a check reads.)
+      - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The app's end-to-end checks (tools/app-tests/run.sh e2e), their waits three times as long on a virtual Mac
         env:
           MARGIN_E2E_SLOW: "3"
+          # Real-time budgets (a switch in place within 120 ms) are a real Mac's to judge (npm run gate); here their
+          # figures are only logged.
+          MARGIN_FRAME_BUDGET: "off"
         run: tools/app-tests/run.sh e2e
 
   rust-macos:

@@ -19,6 +19,9 @@ let env = ProcessInfo.processInfo.environment
 // How much longer the waits for what does come may run: MARGIN_E2E_SLOW (CI's virtual Macs: 3), 1 on a real Mac. Only
 // the deadlines of waits that end on evidence grow; what a check asks for doesn't change.
 let slow = max(1, Double(env["MARGIN_E2E_SLOW"] ?? "") ?? 1)
+// Real-time budgets (how fast a switch is in place) are a real Mac's to judge: MARGIN_FRAME_BUDGET=off (CI's virtual
+// Macs) logs their figures and enforces the rest of each check (DECISIONS.md, "Frame pacing judged on a real Mac only").
+let realTimeBudgets = env["MARGIN_FRAME_BUDGET"] != "off"
 let browserPid: pid_t = 77_777
 let fakeBundle = "test.margin.fake-safari"
 

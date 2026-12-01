@@ -404,7 +404,8 @@ func hostedScenario() async {
       let waited = (held?["waitedMs"] as? NSNumber)?.intValue ?? -1
       check("a bigger page area: the theme before held until the hosted window took it (~120 ms here), then drawn in one go", held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 50 && waited < 290
             && heldDrawn, "\(String(describing: held))")
-      // The window never coming: drawn anyway after 300 ms, never stuck.
+      // The window never coming: drawn anyway after 300 ms, never stuck. (Its bound, by when the page's own 300 ms timer
+      // has run, scaled by MARGIN_E2E_SLOW: a virtual Mac ran it after 1.1 s, 2026-12-01.)
       await send(["type": "theme", "theme": neo])
       _ = await waitJS(c.webView, "return !!document.querySelector('.nb')")
       await send(["type": "hostedFrame", "rect": small])
@@ -414,7 +415,7 @@ func hostedScenario() async {
       let late = (await swaps()).last
       let lateDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
       let lateMs = (late?["waitedMs"] as? NSNumber)?.intValue ?? -1
-      check("the hosted window not at the bigger page area in 300 ms: the new theme drawn anyway, never stuck", late?["covered"] as? Bool == false && lateMs >= 290 && lateMs < 600
+      check("the hosted window not at the bigger page area in 300 ms: the new theme drawn anyway, never stuck", late?["covered"] as? Bool == false && lateMs >= 290 && Double(lateMs) < 600 * slow
             && lateDrawn, "\(String(describing: late))")
       await send(["type": "hostedFrame", "rect": NSNull()])
     } else {
