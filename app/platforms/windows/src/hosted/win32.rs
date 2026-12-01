@@ -17,7 +17,9 @@ use margin_core::library::{Library, LibraryHost};
 use margin_core::page::fill::Rgba;
 use margin_core::session::quit::{QuitChoice, QuitSummary, after};
 use margin_core::session::{Out, STARTUP_LABEL, Session};
-use margin_core::shortcuts::{AppShortcuts, Hit, KeyRepeat, Os, default_bindings, guards_quit, hosted_active};
+use margin_core::shortcuts::{
+    AppShortcuts, Hit, KeyRepeat, Os, default_bindings, guards_app_keys, guards_quit, hosted_active,
+};
 use serde_json::{Map, Value, json};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{
@@ -34,7 +36,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::answers;
 use super::engine::{Engine, Frame, Told};
 use super::engine_win32::WinApps;
-use super::keys::{KeyDo, Keys, QuitKey, Registrar};
+use super::keys::{AppKeyDo, KeyDo, Keys, QuitKey, Registrar};
 use super::ports::{Desk, EngineView, LibRef, WinPorts};
 use super::source::{KEPT, Source};
 use super::window::{Facts, Heard, MarginWindow, Surface};
@@ -876,6 +878,16 @@ impl Runner {
                 if guard { "asks Margin's quit first" } else { "the front window's own" }
             ));
         }
+        // The hosted app's own keys Margin holds (Ctrl+F4: margin-core `app_key_combo`), by the core's gate.
+        let app_keys = guards_app_keys(front, false);
+        let had = self.keys.borrow().guards_app_keys();
+        self.keys.borrow_mut().set_app_key_guard(&mut registrar, app_keys);
+        if had != app_keys {
+            log::note(format!(
+                "hosted: Ctrl+F4 {}",
+                if app_keys { "Margin's Close Tab (a hosted app in front)" } else { "the front window's own" }
+            ));
+        }
         for why in registrar.failed {
             log::warn(format!("hosted: {why}: another app's, not Margin's"));
         }
@@ -892,8 +904,8 @@ impl Runner {
         let run = match pressed {
             Some(Hit::Command(run)) => run,
             Some(Hit::Quit { .. }) => return self.quit_key(),
-            // (A hosted app's own keys: with the engine, step 6d-2.)
-            Some(Hit::AppKey(_)) | None => return,
+            Some(Hit::AppKey(key)) => return self.app_key(key),
+            None => return,
         };
         let out = self.input(super::keys::run_key(run));
         match super::keys::reply(out.reply.as_ref().unwrap_or(&Value::Null)) {
@@ -905,6 +917,27 @@ impl Runner {
             KeyDo::Refused(why) => log::note(format!("hosted: {} not now: {why}", run.command.name())),
             KeyDo::NewWindow => log::note(format!("hosted: {}: one Margin window on Windows yet", run.command.name())),
             KeyDo::Nothing => {}
+        }
+    }
+
+    /// A hosted app's own key Margin took (Ctrl+F4 on Windows: margin-core `app_key_combo`), in the window of its that
+    /// has the keys: told to the session, its answer carried out (Margin's Close Tab in that window, or nothing).
+    fn app_key(self: &Rc<Self>, key: margin_core::shortcuts::AppKey) {
+        let shown = self.engine().and_then(|e| {
+            e.try_borrow().ok().and_then(|e| e.shown().map(str::to_owned).zip(e.shown_window().map(|(w, _)| w)))
+        });
+        // (The window Margin hosts has the keys when it's the one in front; else another of its, unread.)
+        let hosted = shown.filter(|(_, w)| *w as isize == self.front_hwnd.get()).map(|(id, _)| id);
+        let out = self.input(super::keys::app_key_input(key, hosted.as_deref()));
+        let name =
+            margin_core::shortcuts::app_key_combo(key, Os::Windows).map_or_else(|| key.name().to_owned(), |c| c.text());
+        match super::keys::app_key_reply(out.reply.as_ref().unwrap_or(&Value::Null)) {
+            AppKeyDo::CloseTab { window } => {
+                let answer =
+                    self.ui("closeTab", json!({ "windowId": window }).as_object().cloned().unwrap_or_default());
+                log::note(format!("hosted: {name} in the hosted app: Margin's Close Tab ({answer})"));
+            }
+            AppKeyDo::Nothing(why) => log::note(format!("hosted: {name} in the hosted app: {why}")),
         }
     }
 

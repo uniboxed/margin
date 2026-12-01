@@ -12,10 +12,11 @@ use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, 
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Shell::{ITaskbarList, IVirtualDesktopManager, TaskbarList, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GA_ROOT, GW_HWNDPREV, GWL_STYLE, GetAncestor, GetWindow, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW, SW_HIDE, SW_SHOWMAXIMIZED,
-    SW_SHOWMINIMIZED, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
-    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_CLOSE, WS_THICKFRAME,
+    GA_ROOT, GW_HWNDPREV, GWL_STYLE, GetAncestor, GetLastActivePopup, GetWindow, GetWindowLongPtrW, GetWindowPlacement,
+    GetWindowRect, GetWindowThreadProcessId, HWND_TOP, IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW,
+    SW_HIDE, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOOWNERZORDER, SWP_NOSIZE, SetForegroundWindow, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT,
+    WM_CLOSE, WS_THICKFRAME,
 };
 
 use super::{Hwnd, WinOs, WindowFacts};
@@ -266,6 +267,23 @@ impl WinOs for Win32 {
     fn close(&mut self, window: Hwnd) -> bool {
         // SAFETY: a message posted to another process's window (its app decides: it may ask to save).
         unsafe { PostMessageW(Some(hwnd(window)), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok()
+    }
+
+    fn reveal(&mut self, window: Hwnd) -> bool {
+        let w = hwnd(window);
+        // SAFETY: asks of another process's window (see the module's header). The foreground is allowed: a row's close
+        // follows the person's input in Margin's window.
+        unsafe {
+            if !IsWindowVisible(w).as_bool() || IsIconic(w).as_bool() {
+                let _ = ShowWindow(w, SW_SHOWNOACTIVATE);
+            }
+            // (Over Margin's window and everything else; a dialog it owns stays over it.)
+            let _ = SetWindowPos(w, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            // (The keys to what asks: its dialog when it has one up, itself else. A window under a modal dialog is
+            // disabled and couldn't take them.)
+            let _ = SetForegroundWindow(GetLastActivePopup(w));
+            IsWindowVisible(w).as_bool()
+        }
     }
 
     fn higher_integrity(&self, pid: u32) -> Option<bool> {

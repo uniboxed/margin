@@ -188,13 +188,20 @@ impl Core {
         let Some(r) = Request::read(body) else { return self.refused("library", "a request with no type") };
         // (The screen held, or the page area covered, before its row is drawn in front: screen.rs. Its show's end lets
         // go of either.)
-        let mut picked: Option<(i64, String)> = None;
+        let mut picked: Vec<(i64, String)> = Vec::new();
         if r.shows()
-            && let Some(item) = r.item()
             && let Some(w) = self.ports.window(r.window())
+            && let Some(item) = r.item().map(str::to_string).or_else(|| self.split_edit_focus(&r, w))
         {
-            self.screen_at_pick(w, item);
-            picked = Some((w, item.to_string()));
+            // (A split shown again with no item: an edit of its arrangement, its focus the one it keeps.)
+            self.screen_at_pick(w, &item, r.item().is_none());
+            picked.push((w, item));
+        }
+        // (A row's close: the item shown after it, and a split shown again without it, decided as a pick's.)
+        if matches!(r.kind.as_str(), "closeTab" | "unloadTab")
+            && let Some(item) = r.item()
+        {
+            picked.extend(self.screen_at_close(item, r.string("next")));
         }
         if r.shows()
             && let Some(w) = self.ports.window(r.window())
@@ -212,10 +219,32 @@ impl Core {
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
             c.handle(r).await;
-            if let Some((w, item)) = picked {
+            for (w, item) in picked {
                 c.after_pick(w, &item).await;
             }
         });
+    }
+
+    /// The pane a `showSplit` focuses in `w` (its `item` when it's a pane, else the pane the window has focused, else
+    /// the split's first); None: no such split.
+    fn split_focus(&self, r: &Request, w: i64) -> Option<String> {
+        let split = r.string("splitId").and_then(|id| self.split(id))?;
+        let has = |i: &String| split.panes.contains(i);
+        Some(
+            r.item()
+                .map(str::to_string)
+                .filter(has)
+                .or_else(|| self.shown_in(w).filter(has))
+                .unwrap_or_else(|| split.panes[0].clone()),
+        )
+    }
+
+    /// A `showSplit` with no item (an edit of the split's arrangement): the pane it keeps focused, for its hold.
+    fn split_edit_focus(&self, r: &Request, w: i64) -> Option<String> {
+        if r.kind != "showSplit" || r.item().is_some() {
+            return None;
+        }
+        self.split_focus(r, w)
     }
 
     /// A show overtaken before it started by a newer one for its window (fast clicks): skipped, said.
@@ -266,16 +295,9 @@ impl Core {
                 let Some(w) = self.ports.window(r.window()) else {
                     return self.note("showSplit: no such split".into());
                 };
-                let Some(split) = r.string("splitId").and_then(|id| self.split(id)) else {
+                let Some(focus) = self.split_focus(r, w) else {
                     return self.note("showSplit: no such split".into());
                 };
-                let has = |i: &String| split.panes.contains(i);
-                let focus = r
-                    .item()
-                    .map(str::to_string)
-                    .filter(has)
-                    .or_else(|| self.shown_in(w).filter(has))
-                    .unwrap_or_else(|| split.panes[0].clone());
                 if self.overtaken(&focus, Some(w)) {
                     return;
                 }

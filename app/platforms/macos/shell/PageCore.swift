@@ -314,6 +314,8 @@ final class PageCore {
         default: return .same
         }
     }
+    // A hosted window its row's close took out of sight (core page `hosted_closed`); true: a hole of it may be open.
+    func hostedClosed(_ number: Int) -> Bool { margin_page_hosted_closed(page, Int64(number)) }
     func setHostedFrame(_ frame: CGRect?) {
         guard var f = frame?.raw else { return margin_page_set_hosted_frame(page, nil) }
         margin_page_set_hosted_frame(page, &f)

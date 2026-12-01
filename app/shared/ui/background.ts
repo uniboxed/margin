@@ -50,7 +50,14 @@ import type { TileTexture } from './textures.ts';
 import type { SpaceBackground } from '../../../types/margin';
 
 const TAG = 'margin-background';
-const PINNED = 'all:initial!important;position:fixed!important;inset:0!important;margin:0!important;padding:0!important;border:0!important;'
+// Over the whole window: in a shadow root, fixed; in a document (Margin's own page, app/shared/host/overlay.html, whose
+// root never scrolls: html and body 100%, overflow hidden), absolute at inset 0, which is the window too. Fixed there
+// cost two of the window's backing stores in WebKit (24 MB each at 1512 × 982 points on a Retina display): every
+// `position: fixed` stacking context on screen gets a composited layer of its own (Web Inspector: "Element has
+// “position: fixed” style"), and one under the root's content (z-index below everything) splits that content into a
+// layer of its own above it (the root's foreground). Absolute, it's painted into the page's own tiles, under the rest;
+// only its fades and a slide's blend are composited, while they run (`.set`'s transition, `blend`'s will-change).
+const pinned = (position: 'fixed' | 'absolute') => `all:initial!important;position:${position}!important;inset:0!important;margin:0!important;padding:0!important;border:0!important;`
   + 'z-index:-2147483647!important;pointer-events:none!important;opacity:1!important;visibility:visible!important;overflow:hidden!important;'
   + 'transform:none!important;filter:none!important;contain:strict!important;';
 const SETS_CSS = `.set{position:absolute;inset:0;opacity:1;transition:opacity .3s ease}
@@ -58,7 +65,7 @@ const SETS_CSS = `.set{position:absolute;inset:0;opacity:1;transition:opacity .3
 .set>div{position:absolute;inset:0}
 .texture{background-repeat:repeat}
 @media (prefers-reduced-motion:reduce){.set{transition:none}}`;
-const SHADOW_CSS = `:host{${PINNED}}:host::before,:host::after{display:none!important;content:none!important}
+const shadowCss = (position: 'fixed' | 'absolute') => `:host{${pinned(position)}}:host::before,:host::after{display:none!important;content:none!important}
 ${SETS_CSS}`;
 // The copy in a panel out over the page: over its padding box, under its content, hidden when it is, its corners.
 const FLOAT_PINNED = 'all:initial!important;display:block!important;position:absolute!important;inset:0!important;margin:0!important;padding:0!important;'
@@ -167,12 +174,13 @@ export function createBackground({ doc, container, onChange }: {
 }) {
   const win = doc.defaultView!; // (a page that draws a theme has a window)
   const sheet = new win.CSSStyleSheet();
+  const position = container.nodeType === 9 ? 'absolute' : 'fixed';
   const host = doc.createElement(TAG);
   host.setAttribute('aria-hidden', 'true');
-  host.setAttribute('style', PINNED);
+  host.setAttribute('style', pinned(position));
   const shadow = host.attachShadow({ mode: 'closed' });
   const style = doc.createElement('style');
-  style.textContent = SHADOW_CSS;
+  style.textContent = shadowCss(position);
   // (What changes: shown or not, and the cut; after the pin, so it wins over `all: initial`.)
   const state = doc.createElement('style');
   state.textContent = ':host{display:none!important}';
@@ -403,6 +411,7 @@ export function createBackground({ doc, container, onChange }: {
           sf.current = set;
           set.style.opacity = '';
           set.style.transition = '';
+          set.style.willChange = '';
           paint(set, next, pictureBg);
         }
         preview = null;
@@ -443,8 +452,10 @@ export function createBackground({ doc, container, onChange }: {
         const fresh = !set;
         if (!set) {
           set = makeSet();
-          // (Its opacity is the slide's, frame by frame: never a transition of its own.)
+          // (Its opacity is the slide's, frame by frame: never a transition of its own. A layer of its own while it
+          // slides, so a frame changes only how it's composited, never the page's tiles under the sidebar.)
           set.style.transition = 'none';
+          set.style.willChange = 'opacity';
           sf.holder.append(set);
           preview.sets.set(sf, set);
         }
@@ -560,6 +571,7 @@ export function createBackground({ doc, container, onChange }: {
         const [underlay, pic, wash, colors, texture] = [...set.children] as HTMLElement[];
         return {
           entering: set.classList.contains('entering'), sliding: !!preview && [...preview.sets.values()].includes(set as HTMLElement), setOpacity: (set as HTMLElement).style.opacity,
+          willChange: (set as HTMLElement).style.willChange,
           underlay: underlay.style.background, picture: pic.style.background, wash: wash.style.opacity,
           colors: colors.style.background, opacity: colors.style.opacity,
           texture: texture.style.background, textureOpacity: texture.style.opacity,
@@ -570,7 +582,8 @@ export function createBackground({ doc, container, onChange }: {
       const floated = float && float.host.isConnected
         ? { in: typeof float.el.className === 'string' ? float.el.className : '', left: float.frame.style.left, top: float.frame.style.top, width: float.frame.style.width, height: float.frame.style.height, sets: read(float.frame) }
         : null;
-      return { shown: host.isConnected && computed.display !== 'none', clip: computed.clipPath, sets: read(shadow), css, picture: pictureUrl, pictureState: pictureUrl ? pictures.get(pictureUrl)?.state ?? null : null, float: floated };
+      const box = host.getBoundingClientRect();
+      return { shown: host.isConnected && computed.display !== 'none', clip: computed.clipPath, position: computed.position, box: [box.left, box.top, box.width, box.height], sets: read(shadow), css, picture: pictureUrl, pictureState: pictureUrl ? pictures.get(pictureUrl)?.state ?? null : null, float: floated };
     },
     destroy() {
       gone = true;

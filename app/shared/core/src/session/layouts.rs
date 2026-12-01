@@ -102,7 +102,7 @@ impl Core {
 
     /// A split's panes kept in it whose window didn't open, in `w` (`split`'s; none: `[]`): told to the window when
     /// it changes.
-    fn set_unopened(&self, w: i64, split: &str, items: Vec<String>) {
+    pub(crate) fn set_unopened(&self, w: i64, split: &str, items: Vec<String>) {
         let next = (!items.is_empty()).then(|| (split.to_string(), items));
         let changed = {
             let mut p = self.panes.borrow_mut();
@@ -116,6 +116,11 @@ impl Core {
         if changed {
             self.ports.set_panes_unopened(w, next.as_ref().map_or(&[][..], |(_, i)| i.as_slice()));
         }
+    }
+
+    /// The panes of split `split` kept unopened in `w` (their boxes say so), none when it isn't that split there.
+    pub(crate) fn unopened_in(&self, w: i64, split: &str) -> Vec<String> {
+        self.panes.borrow().unopened.get(&w).filter(|(s, _)| s == split).map(|(_, i)| i.clone()).unwrap_or_default()
     }
 
     /// The panes marked unopened in a window whose layout is no longer that split's: forgotten, the window told.

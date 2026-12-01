@@ -13281,6 +13281,218 @@ the pane that failed; the preparation's window now made at a split's launch and 
 - **Tests (failing first):** hosted/keys.rs (Ctrl+W once per press; a repeat, its key going up, W alone, Ctrl+Shift+W,
   Ctrl+Alt+W and Ctrl+T aren't it).
 
+## A close's window revealed, never hidden with a question up (`feat/close-reveal`, with `feat/hosted-asking`, 2026-12-01)
+
+- **The rule (margin-core host/close.rs `reveals`, host/closing.rs `Reveal`, `Left`), for every OS:** a row's close of
+  an app asking something (a sheet, an alert, a dialog of its own up) is never hidden. Its window is revealed instead:
+  in front of Margin's, its keys given to it, no longer a host. The queue is let go all the same, so the next item's
+  show never waits. The person's app is theirs from then. One the close quits is pressed once its question is answered
+  (its window gone meanwhile: the close goes on), or left to the person if it's still asking at `quit`. A hidden row's
+  close whose window is still open after its press (something holds it: a prompt the person can't see) is revealed and
+  pressed once more. Gone within `close`: the close goes on (its app asked to quit and watched). Still open, or the
+  press never took: `Left`, where the person puts it, its app never asked to quit, and nothing hides it again (it's no
+  longer a host, so neither the next show nor the stray count takes it). The item isn't brought back.
+- **`QuitAtOnce` is gone from the run**, for both OSes. On Windows it left Paint running hidden with unsaved work: its
+  app ignored the quit while a modal dialog was up, the next item's show parked the kept window, and its dialog was left
+  alone on the screen. On the Mac, the next switch parks a kept window too. `close::quit_at_once` and `prompt_holds`
+  stay only for the Mac's FFI and Swift until its side switches.
+- **Windows' `asking` (hosting/apps.rs):** the window disabled and a visible, enabled window owned by it (or through
+  another window it owns) up. Windows disables a modal dialog's owner. A modeless window it owns (a Find) leaves it
+  enabled, so it's not asking. A packaged app's own prompt is drawn inside its window (XAML) and isn't seen here; the
+  still-open path covers it. Read at the close's start and at each pump of a row's close.
+- **Windows' reveal (hosting.rs `reveal`, `WinOs::reveal`):** the host released in place (taskbar button back, nothing
+  put back where it was found), then shown if hidden or minimized, raised over every window, and the foreground given to
+  its last active popup (its dialog, if any). A press after a reveal that came after a press counts as the first press
+  standing, never posted again: Paint's own save prompt comes at a `WM_CLOSE` and goes at the next one (seen on the PC).
+  Its first press had brought the prompt up while the window was given back under Margin's; a second press took it
+  away. A waiting close is read again at least every 0.1 s (`READ_EVERY`): no event says a dialog was answered.
+  `Detach` now answers a row's close at once on Windows; `Hide` still does nothing there.
+- **Seen on the PC:**
+  - Paint with a stroke not saved and its Open dialog up, its row closed: revealed in front with the keys on the dialog,
+    the row answered in 6 ms and Character Map shown under it. The dialog cancelled: pressed 0.12 s later, Paint's save
+    prompt in front, the close left to the person; "Don't save" ended Paint.
+  - Paint with a stroke and no dialog: pressed, still open at 0.6 s, revealed with its prompt (from that press) in
+    front and the keys. Cancelled, then another item shown: Paint stayed on screen, never hidden.
+  - An elevated app's window couldn't be revealed or closed (Windows refuses), as before.
+- **Tests (failing first):**
+  - core: closing/tests.rs (the asking reveal answered, pressed and quit; never answered or cancelled, left; the
+    person's revealed and left; not brought, hidden as before; a hidden close still open, revealed and pressed once
+    more, closed or left, its press never taking left) and close/tests.rs (`reveals`). The every-app sweep now expects
+    a reveal for an asking app.
+  - Windows: apps.rs `asking`, hosting/tests.rs (revealed in place, no longer a host, never moved again), close_tests
+    (asking revealed then pressed; left at `quit`; the person's; still open revealed then closed or left; never pressed
+    twice) and engine_tests (revealed in place and answered at once, never hidden by the next show; a row's close
+    answered as it detaches).
+  - The never-pressed-twice test was written before its code and not run against the code before it.
+
+## A close's window revealed on the Mac (`feat/close-reveal`, 2026-12-01)
+
+- **The Mac side of `Reveal` and `Left`** (HostEngine.swift `closeNow`, `reveal`; core host/front.rs `revealed`): the
+  window stays where it is in Margin's Space (a tile at the page area, a window-mode window centred in it), Margin's
+  window lets it in front the way it lets in a window the person opened (MarginWindowController `yield`: the normal
+  level, ordered right below it), and its app is made the front one by Accessibility with the window raised
+  (`frontmost`, `activate`). It came when its app took the keys and the window is on screen. It's released then: out of
+  `hosts`, said closed, its app out of `launched`, its tile kept by the engine (not a host's), out of the marker.
+- **Why in place, not the person's Desktop (b), nor a hole in Margin's backdrop (a, the print sheet's way):** an app
+  asking something doesn't leave full screen (Books, 2026-11-18: refused for 7 s), its activation on a Desktop takes the
+  person out of Margin's Space, and an app Margin started has no Dock icon to find it by once it's covered there. The
+  sheet's backdrop is Safari's chrome covers with Margin's window lifted over the window, which stays Margin's and is
+  put back after: the opposite of a window no longer Margin's. With the yield, the sidebar stays seen around it, and the
+  next item shows in the hole under it.
+- **Never hidden again:** the core's front rule lets a revealed window on screen in front first, at once (no second
+  look, any app, any place, a tile at the page area too), until it's gone. A show's activation raises the item it
+  shows over it, so after every queued operation and every `front` the revealed window below a hosted one is raised
+  again with its app's keys (`keepRevealedInFront`, one list read, nothing while none is revealed). A tile added to
+  Margin's Space lays the first two of its layout out again: a revealed tile's rect is sent back with the hosted ones'
+  (`keepRevealedTiles`). The reconciler never takes it for a leftover or a replacement, an open of its app never hosts
+  it (`chooseWindow`), and an open of its app waits while its close still runs (it may yet quit its app).
+- **The run on the Mac:** `detach` with a reveal first isn't said under way: the poll goes on (it reads the person's
+  answer, their app's dialog gone from the observed model, which follows a revealed app while its close runs) and
+  Margin's quit never waits for it. Margin quits meanwhile: the run ends as left, never pressed or asked to quit. A
+  hidden close revealed after its press comes out of the background closes and out of the exits (its quit not asked
+  yet); its close asks it again if the window goes within `close`. Gone later (the person answered after `Left`):
+  forgotten at the next poll, its tile destroyed, its app Margin's again (asked at Margin's quit) unless its close asked.
+- **The second press:** AppKit disables a window's close button while a sheet hangs from it, so a press on it then is a
+  no-op (refused by Accessibility). An app-modal alert leaves it enabled, and an app's own prompt (Electron's, a
+  Catalyst one) may take a second close as a second prompt or as its cancel (Windows' Paint did). So the Mac uses the
+  same rule: after a reveal that came after a press, its app showing something over its window (the model's dialog, or
+  the window server's word: an on-screen window of its app's over it, no bigger than it), that press stands.
+- **Removed:** `quitAtOnce` (Mac), `close::quit_at_once` (the FFI's point 0 is `reveals` now), `prompt_holds` and its
+  api door, the sidebar's `app-asking` notice and its route (HostEngine `onAsking`, the session's `appAsking`).
+- **Tests:** host-tests.swift (asking at the close: revealed at once with the keys, the next show under it never
+  held, never parked by switches after, Left on cancel, closed and quit on save, Left at `quit` never pressed, Margin's
+  quit meanwhile ends it as left, a tile kept at its rect and destroyed once gone; a hidden close still open: revealed
+  and pressed once more then left, Margin's quit leaving it, gone later and asked at Margin's quit; the first press
+  standing with its sheet up, saved within `close`), front.rs (`revealed`). The tests of an app that doesn't quit now
+  keep their windows across a quit (never pressed), and the row's-close test's press closes its window slowly (0.4 s):
+  their window held open by a press is revealed now. Written with the code, not run against the code before it.
+- **Not verified on the real screen:** the yield over a revealed tile (Margin's window at the normal level right below
+  it, the next item's tile under both), whether AXRaise brings it back over a new item's tile every time, an app-modal
+  alert of a parked app (its window moved into Margin's Space to be revealed), a revealed window left when Margin quits
+  (its tile stays in Margin's Space, which may outlive Margin's window), and whether a disabled close button refuses
+  the press or takes it silently.
+
+## A row's close and the next item: held as one change, the closed window's hole never kept (`fix/close-next-hold`, 2026-12-01)
+
+Tirth's screen, 01:49:35 (frames 50 ms apart): Calculator (window mode, centred in the page area) shown alone, closed
+from its row (`closeTab`), the library's next a Safari split whose two windows were hosted and parked. For ~100 ms the
+split's two boxes were drawn, empty and see-through, with Calculator's window seen through them; then the page area's
+loader; then the split, its right pane empty for a frame.
+
+- **Cause 1, confirmed (requests.rs):** `closeTab`/`unloadTab` aren't show requests, so `library_request` never ran
+  `pick_hold` for the item shown after the close: the library drew the next row and the page laid out the split at
+  once, while the windows moved only when the close and the next show reached the engine, with no hold.
+- **Cause 2, confirmed (core page `place_hole`):** the engine's `Hide` said "no hosted window under it" (.098 in the
+  log); the page went from `shown` to its loader's grace (0.12 s), and a grace keeps "the hole as it was" (meant for a
+  switch: the window before stays until the next one is in front of it). The hole was Calculator's bounds, so
+  Calculator stayed visible under the split's see-through boxes until the grace ended in the loader (frame 3).
+- **The next item after a close, decided as a pick (screen.rs `close_hold`, `screen_at_close`), before its row goes:**
+  in the window showing the closed item, for the library's `next`; in each window whose split had it as a pane not
+  focused, for that split's focus shown again without it. A close that takes a window out of the page area (an app's
+  host it closes; a pane of the split laid out) is a change of the page area by itself (`relaid`), so: **held** when
+  every window the next item needs is hosted (and none is the one the close takes away), the close's hide and the next
+  show inside one hold, let go once the page drew it; **covered** by the page area's loader at once otherwise; nothing
+  when the next isn't a hosted item (none, Margin's own page). A Safari page closed alone keeps its window: one item for
+  another, as a pick's (no hold).
+- **The closed window's hole closed at its hide, never kept (core page `hosted_closed`, FFI
+  `margin_page_hosted_closed`; HostEngine `hostedClosed` → HostedSession → MarginWindowController `closeHole`).** Said
+  while it's still the window shown, before `hostedWindow(nil)`: no hole of it from then (one host or several), the
+  grace's kept hole neither, until a window is hosted again or it's said visible again (a close refused, the app taken
+  back). Why this and not moving the window out of sight: Margin's window is above every hosted window everywhere but
+  its holes, so the hole is the only way anything of a hosted window is seen; closing it is Margin's own layer change,
+  in the same turn, under the hold when there is one. Moving the closed window (out of Margin's Space, out of its tile)
+  is a window-server operation on another app's window that takes time, can reorder or animate, and the background
+  close needs it where it is (its frame given back, its close button pressed in place). What's seen meanwhile is the
+  ground's colour over the page area (opaque), only when nothing holds the screen.
+- **Full screen in Margin's Space:** the same path (its hole is the page area; `hostedClosed` before the hide's
+  `hostedWindow(nil)`); its window stays behind Margin's window and behind the next one moved in.
+- **Other paths checked (task 3):**
+  - picks (activateTab, newTab, restoreArchive, setSpace, openPin, openFavorite): `pick_hold` as before;
+  - `showSplit` with no item (swapSplit, toggleSplitAxis, arrangeSplit) took no hold at all (no item): now held or
+    covered, its focus the one it keeps (`split_focus`, shared with the handler);
+  - the same split with other panes (addToSplit into the split shown, removeFromSplit of 3 → 2, the session's own
+    removeFromSplit for want of room) was `same_split`: nothing. Now `relaid` unless the panes laid out (plus those
+    kept unopened, a card not counted) are the split's hostable panes;
+  - one item while a split is laid out with the same item (breakOutSplit's activateTab of the focused pane,
+    removeFromSplit keeping its focus alone) was `same`: nothing. Now held;
+  - resetPin/resetFavorite: not drawn in front early: unchanged; the close of a web tab alone: unchanged.
+- **Tests (failing first):** core page (`a_closed_window_s_hole_is_never_kept_by_the_grace`,
+  `a_closed_pane_s_hole_is_never_among_the_holes`: failed with `hosted_closed` a no-op); screen.rs units (`close_hold`,
+  `relaid`); screen_tests.rs (a close into a split held from its request until its show, the close then hostShow then
+  setLayout then one release; single → single held; a window to open covered; the next of the same app covered; no
+  hosted next: nothing; a pane not focused closed: held; a Safari page closed alone: nothing; a swap, a pane added, a
+  break-out held, a pane focused not; a pane kept unopened counted as laid out: 7 failed with the close's hold and
+  `relaid` taken out). margin-core 962. Swift (`close-next-tests.swift`): the library, the session, the real engine on
+  the stand-in world, the stand-in window's holes placed by the real core page from what it's told: Calculator shown
+  alone in window mode, its row closed, the next the split: Calculator's hole closed first, no frame seen with a hole
+  open over it, the hide and every change under one hold revealed once with the split's holes, no loader; and with a
+  freezer that refuses (the hole alone keeps it out of sight). On the old code 7 checks failed (Calculator's hole kept
+  unfrozen, no hold): the recording's frames. Unit 2446.
+- **Not verified on the real screen:** the recording again (one change, no frame of Calculator, no loader when Safari
+  answers within 0.12 s); a window-mode or full-screen app's close followed by one item (held now, about the next
+  show's length); a full-screen app's exit from its tile behind Margin's window while the next is shown.
+
+## On Windows, Margin holds Ctrl+F4 in a hosted app, and leaves Ctrl+W to it (`fix/windows-ctrl-f4-guard`, 2026-12-01)
+
+- **Decided (Tirth, 2026-12-01): Windows differs from the Mac here.** On the Mac, ⌘W in a hosted app would close its
+  window and take it out of Margin, so the app-key guard takes it as Margin's Close Tab. On Windows, Ctrl+W is the app's
+  own close of a tab or document (Notepad's tabs, a browser's tabs, Terminal) and never takes the window out of Margin,
+  so it stays the app's. Margin holds only what would take the window out of Margin: Alt+F4 (the quit guard, already)
+  and Ctrl+F4 (a window's or document's own close), as Margin's Close Tab in the window hosting. Ctrl+W in Margin's own
+  page is its Close Tab (`fix/windows-close-key`).
+- **margin-core shortcuts.rs `app_key_combo(key, os)`:** each of the Mac's app keys as before; on Windows only Close
+  Tab, as Ctrl+F4, the others none (no Safari window there). `AppShortcuts::with_quit_keys(Os::Windows)` now also picks
+  that OS's app keys; ids stay `AppKey::ALL`'s, so Close Tab is 920 on both.
+- **Windows (hosted/win32.rs, hosted/keys.rs):** the guard held by margin-core's `guards_app_keys` (a hosted app in
+  front, a Margin window open), let go otherwise. A Ctrl+F4 press goes to the session as `appKey` in the window of its
+  that has the keys (the hosted one when it's in front, else unread), and its answer is carried out: `closeTab` in that
+  Margin window (as Ctrl+W in Margin's page does), or nothing.
+- **Seen on the PC:** Calculator and Character Map hosted, Ctrl+F4 with Character Map in front: its item closed (given
+  back, its window closed, its app gone) and Calculator shown next. The guard said held as Character Map came in front,
+  and let go as another app's window came in front.
+- **Tests (failing first):** shortcuts.rs (on Windows only Ctrl+F4, id 920, Close Tab, nothing for Safari; the Mac's
+  unchanged) and hosted/keys.rs (Ctrl+F4 told as `appKey` Close Tab in the hosted window, unread elsewhere; the answer
+  read).
+
+## The space background painted with the page, not a window-sized layer of its own (`perf/background-unpinned`, 2026-12-01)
+
+The memory pass (Margin's page in WebKit: 91 MB of graphics at rest for a window that's mostly a see-through hole, about
+four of the window's backing stores at 1512 × 982 points, 2×). The biggest cause found: the space's background.
+
+- **Why it cost two stores:** `<margin-background>` was `position: fixed` with a z-index (a stacking context) over the
+  whole window. WebKit on the Mac gives every such element on screen a composited layer of its own (Web Inspector:
+  "Element has “position: fixed” style"), here the window's size; and because it lies under the root's content
+  (z-index below everything), the root's content above it is split into a layer of its own too (the root's
+  foreground). So: the page's tiles, the background's layer, the foreground's layer, each about 24 MB.
+- **What changed (ui/background.ts):** in a document (Margin's own page, overlay.html, whose root never scrolls: html
+  and body 100%, overflow hidden) the layer is `position: absolute` at inset 0, which is the same box, painted into the
+  page's own tiles under everything. In a shadow root it stays fixed, as before. Its cut, its sets and its fades are
+  unchanged; a fade (`.set`'s 0.3 s transition) is composited while it runs, as an animated opacity is. The set a slide
+  draws over the one shown (`blend`, its opacity set each frame) gets `will-change: opacity` while it slides and loses
+  it when it lands or goes, so a frame of the slide changes only how it's composited, never the page's tiles under the
+  sidebar (before, each frame repainted the fixed layer's whole window).
+- **Measured (headless Chromium 158, 1512 × 982 at 2×, tools/memory-probe on `perf/memory-probe`: a 1,600-item library,
+  93 apps, every space with a background):** Arcadia at rest 30 layers / 126.9 MB of painted layer area → 27 / 58.8 MB
+  (the background's layer, the root's content split above it and one more window-sized layer gone); Neubrutalism 106.4
+  → 38.3, Pixel 103.5 → 35.3, Liquid Glass 103.7 → 35.5, Material 111.3 → 43.2. The same with Settings open (145.3 →
+  77.1) and after 20 switches (126.9 → 58.8). Chromium's layer decisions aren't WebKit's: what carries over is which
+  elements were window-sized layers, not the bytes.
+- **Expected on the Mac (not measured: no WebKit for macOS here):** the WebContent process's graphics down by about two
+  of the window's stores, ~45-50 MB of the 91, with any space background shown. With no background shown it changes
+  nothing (the layer is `display: none` then).
+- **Pixels:** the probe's screenshots before and after (Arcadia, all four states) differ by at most 4 of 255 on about
+  1,600 of 5.9 million pixels: the card's rounded corners (the cut's edge, clipped while painting rather than masked)
+  and the sidebar's top icons (blended in one layer rather than two). Run to run the old build differs by 0. The theme
+  tests (Chromium) pass as on main; the same six fail on main in this container (drag and drop, scroll memory, a tab
+  dropped on the page: Neubrutalism and Pixel), and every WebKit test fails to launch here (Playwright's WebKit isn't
+  installed, CLAUDE.md: never `playwright install`).
+- **Risks:** a document whose root scrolls would carry the background with its content (none does: overlay.html's root
+  is fixed at the window's size). A slide's set is a window-sized layer while it slides (as the old fixed layer was all
+  the time). WebKit's text antialiasing over the background may differ by a level where the sidebar's content used to
+  be in its own layer.
+- **Tests:** tests/theme/background.test.ts: in the whole document the layer is absolute and the window's box, in a
+  shadow root fixed; a slide's set has `will-change: opacity` while it slides and none once settled.
+
 ## CI: the Mac jobs with reduce motion and reduce transparency off (`ci/mac-a11y-off`, 2026-12-01)
 
 The theme checks failed on GitHub's virtual Mac on every run since the hosted-only merge (2026-11-25) and passed on a

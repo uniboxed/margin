@@ -34,7 +34,10 @@ final class FakeHostedWindow: HostedWindow {
     }
     var hosted: Int?
     var hosteds: [Int?] = [] // each setHosted, in order
-    func setHosted(_ number: Int?) { guard number != hosted else { return }; hosted = number; hosteds.append(number) }
+    func setHosted(_ number: Int?) { guard number != hosted else { return }; hosted = number; hosteds.append(number); onSaid?("setHosted") }
+    var closedHoles: [Int] = [] // each closeHole(of:), in order
+    func closeHole(of number: Int) { closedHoles.append(number); onSaid?("closeHole") }
+    var onSaid: ((String) -> Void)? // (setHosted, closeHole, setVisibleHosts and setShowing, as each is said)
     var tiles: [Bool] = [] // what the engine said of the hosted window's tile, in order
     func setHostedTile(_ on: Bool) { tiles.append(on) }
     // Its page's layout pushes (core page/drawn.rs): the last one given, and the last one its page said it drew.
@@ -60,7 +63,8 @@ final class FakeHostedWindow: HostedWindow {
     var copySlows: [Bool] = [] // each setCopySlow, in order
     func setCopySlow(_ on: Bool) { copySlows.append(on) }
     var paces: [ShowPace] = [] // each item's pace as it's said (setShowing with a name)
-    func setShowing(_ label: String?, app: String?, pace: ShowPace) { if label != nil { paces.append(pace) }; guard label != showing else { return }; showing = label; showings.append(label); showingApps.append(app); if pace == .slow, let label { slowShowings.append(label) } }
+    func setShowing(_ label: String?, app: String?, pace: ShowPace) { if label != nil { paces.append(pace) }; showingPace = pace; guard label != showing else { return }; showing = label; showings.append(label); showingApps.append(app); if pace == .slow, let label { slowShowings.append(label) }; onSaid?("setShowing") }
+    var showingPace = ShowPace.usual
     var moves = 0 // hostedMoved: the hosted window's bounds read again
     func hostedMoved() { moves += 1 }
     var followingPage = false // followsPage: the hosted window follows a drag live
@@ -128,7 +132,7 @@ final class FakeHostedWindow: HostedWindow {
     var appMinimums: [String: CGSize] = [:] // setAppMinimums: every app's known minimum, as the page names them
     func setAppMinimums(_ minimums: [String: CGSize]) { appMinimums = minimums }
     var visibleSaid: [[HostShownWindow]] = [] // each setVisibleHosts, in order
-    func setVisibleHosts(_ list: [HostShownWindow]) { visibleSaid.append(list) }
+    func setVisibleHosts(_ list: [HostShownWindow]) { visibleSaid.append(list); onSaid?("setVisibleHosts") }
     var marginPage: String? // Margin's own page in its page area (setMarginPage)
     var marginPages: [String?] = [] // each setMarginPage, in order
     func setMarginPage(_ page: String?) { guard page != marginPage else { return }; marginPage = page; marginPages.append(page) }
