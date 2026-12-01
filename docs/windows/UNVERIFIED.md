@@ -418,9 +418,9 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
      comes up, with his tabs), a link's new item shown with its page as it was opened (logged in, no second load).
   2. A real Ctrl+click and middle click with the mouse; Shift+click (Chromium makes a new normal window: a new item
      too); a link that opens in a named target twice (`target="x"`): the second into the same tab, no second item.
-  3. An OAuth or sign-in window (e.g. "Sign in with Google" on a site): it works and stays the browser's; a click back
-     into Margin puts it behind Margin (Alt+Tab brings it back): whether it should stay above Margin while its opener
-     is shown (a follow-up).
+  3. An OAuth or sign-in window (e.g. "Sign in with Google" on a site): it works, and stays above Margin while its
+     item is shown (feat/item-own-popups): a click back into Margin while it's active leaves it above Margin; a switch
+     to another item hides it, back shows it; it closes itself when signed in, Margin never closes or moves it.
   4. A page that opens many tabs at once: each an item, none lost; the item windows' cap (6) and sleep's checks.
   5. Chrome.
 - **The mark in the window's title.** In Chrome with Margin's extension linked (the overlay app), the copy's

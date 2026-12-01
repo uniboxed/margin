@@ -1886,13 +1886,43 @@ fn a_pages_own_sized_popup_and_a_tab_no_item_opened_are_left_as_the_browsers() {
     let mut engine = item_engine(&s, ok);
     show_item(&s, &world, "t-a1", &mut engine);
     for msg in
-        [opened("t-a1", 503, true, "popup"), opened("nope", 504, true, "normal"), opened("t-a2", 505, true, "normal")]
+        [opened("nope", 504, true, "normal"), opened("t-a2", 505, true, "normal"), opened("nope", 506, true, "popup")]
     {
         let out = s.copy_message("edge", "p-e1", Some(91), &msg);
         let seen = pump(&s, &world, out, &mut engine);
         assert!(seen.is_empty(), "{:?}", kinds(&seen));
     }
-    assert_eq!(lib.collection("tabs").len(), 2, "no item made: a page's own popup, an unknown opener, one not open");
+    assert_eq!(lib.collection("tabs").len(), 2, "no item made: an unknown opener, one not open, a page's own popup");
+}
+
+// A page's own sized window from an item open in Margin (a sign-in window: feat/item-own-popups): never an item, the
+// opener's own window: the engine told (`ownWindow { host, bounds, title }`) to keep it above Margin's window while that
+// item is shown, as a dialog its window owns, and to hide it and bring it back with the item.
+#[test]
+fn a_pages_own_sized_window_is_its_items_own_kept_with_it() {
+    let (s, world, lib) = new_tab_world();
+    let ok = |_: &str| json!({ "result": { "ok": true } });
+    let mut engine = item_engine(&s, ok);
+    show_item(&s, &world, "t-a1", &mut engine);
+    let mut msg: Value = serde_json::from_slice(&opened("t-a1", 503, true, "popup")).unwrap();
+    msg["bounds"] = json!({ "left": 300, "top": 200, "width": 500, "height": 400 });
+    msg["title"] = json!("Sign in");
+    let out = s.copy_message("edge", "p-e1", Some(91), msg.to_string().as_bytes());
+    let seen = pump(&s, &world, out, &mut engine);
+    let own = seen.iter().find_map(|c| match c {
+        Command::Engine { op, args } if op == "ownWindow" => Some(Value::Object(args.clone())),
+        _ => None,
+    });
+    assert_eq!(
+        own,
+        Some(
+            json!({ "host": "edge:p-e1@t-a1", "bounds": { "x": 300.0, "y": 200.0, "width": 500.0, "height": 400.0 }, "title": "Sign in" })
+        )
+    );
+    assert_eq!(lib.collection("tabs").len(), 2, "never an item");
+    // (No bounds said: nothing the engine could find it by, nothing asked.)
+    let out = s.copy_message("edge", "p-e1", Some(91), &opened("t-a1", 507, true, "popup"));
+    assert!(pump(&s, &world, out, &mut engine).is_empty());
 }
 
 // A parked open's window (a new tab opened in the background): asked of its copy in the background, never the keys.

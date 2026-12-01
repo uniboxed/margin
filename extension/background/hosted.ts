@@ -195,7 +195,12 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (tab?.windowId == null) return false;
       const w = await windows.get(tab.windowId).catch(() => null);
       const url = typeof d.url === 'string' ? d.url.slice(0, 8192) : '';
-      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: tab.active === true, windowType: w?.type === 'popup' ? 'popup' : 'normal' });
+      const popup = w?.type === 'popup';
+      // (A page's own window: its bounds and title, which the app finds it by to keep it with its item.)
+      const b = w as { left?: number, top?: number, width?: number, height?: number } | null;
+      const bounds = popup && b && [b.left, b.top, b.width, b.height].every(Number.isFinite) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
+      const title = popup && typeof (tab as { title?: string }).title === 'string' ? (tab as { title: string }).title.slice(0, 512) : '';
+      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: tab.active === true, windowType: popup ? 'popup' : 'normal', ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
       return true;
     },
     /** The app's new item's tab (`hostAdoptTab`): tagged as that item's, so its window is made around it and it's shown

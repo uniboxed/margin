@@ -346,11 +346,13 @@ test('navigationTarget: a new tab from a hosted item\'s page said to the app wit
   f.tabs.set(300, { id: 300, windowId: 70, url: '', active: true });
   f.tabs.set(301, { id: 301, windowId: 71, url: '', active: false });
   const types: Record<number, string> = { 70: 'normal', 71: 'popup' };
-  const windows = { async get(id: number) { return { id, type: types[id] }; } };
+  const windows = { async get(id: number) { return { id, type: types[id], left: 300, top: 200, width: 500, height: 400 }; } };
   assert.equal(await h.navigationTarget({ sourceTabId: 100, tabId: 300, url: 'https://new.example/' }, windows), true);
   assert.deepEqual(pushed[0], [9, { type: 'hostTabOpened', openerItemId: 't-aaaa', tabId: 300, url: 'https://new.example/', active: true, windowType: 'normal' }]);
   assert.equal(await h.navigationTarget({ sourceTabId: 100, tabId: 301, url: 'https://auth.example/' }, windows), true);
-  assert.equal(pushed[1][1].windowType, 'popup', 'a page\'s own window: said as one, the app leaves it');
+  assert.equal(pushed[1][1].windowType, 'popup', 'a page\'s own window: said as one, never an item');
+  assert.deepEqual(pushed[1][1].bounds, { left: 300, top: 200, width: 500, height: 400 }, 'its bounds: the app finds it by them, kept with its item');
+  assert.equal(pushed[0][1].bounds, undefined, 'a tab\'s: none');
   assert.equal(pushed[1][1].active, false);
   // From the person's own tab, or one no item has: nothing said.
   assert.equal(await h.navigationTarget({ sourceTabId: 7, tabId: 300, url: 'https://x.example/' }, windows), false);

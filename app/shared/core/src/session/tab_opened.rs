@@ -8,7 +8,8 @@
 //!
 //! The evidence rule (Chromium's, seen on Windows): a page asking for a window of its own size (`window.open` with
 //! features: an OAuth or sign-in window) gets a new window of type `popup`; a tab to open gets a normal window's. The
-//! first is the page's, left as the browser's; only the second is Margin's to host. And only a tab an item open in Margin
+//! first is the page's own, never an item: its opener's own window, kept above Margin's window while that item is shown
+//! and hidden with it (`own_window`, feat/item-own-popups); only the second is a new item. And only a tab an item open in Margin
 //! opened (its opener of this profile, open now): anything else is the person's.
 
 use serde_json::{Value, json};
@@ -23,10 +24,10 @@ impl Core {
         let Some(tab) = swift_int(msg.get("tabId")) else { return };
         let url = json::string(msg.get("url")).unwrap_or("").to_string();
         let active = json::flag(msg.get("active")) != Some(false);
-        if json::string(msg.get("windowType")) != Some("normal") {
-            return self.note("a page's own window (a size it asked for): left as the browser's".into());
-        }
         let open = self.open_item(&opener).filter(|o| o.profile.as_deref() == Some(profile));
+        if json::string(msg.get("windowType")) != Some("normal") {
+            return self.own_window(open.map(|o| o.host), msg);
+        }
         let Some(open) = open else {
             return self.note("a new tab from a page that isn't an item open in Margin: left as the browser's".into());
         };
@@ -72,6 +73,35 @@ impl Core {
                 (false, Some(w)) => c.open_parked(&item, &browser, &p, w).await,
                 _ => {}
             }
+        });
+    }
+
+    /// A page's own sized window (a sign-in window: `window.open` with features, feat/item-own-popups): never an item;
+    /// opened by an item open in Margin, its own window, as a dialog its window owns: the engine keeps it above Margin's
+    /// window while that item is shown, hides it and brings it back with the item, never closes or moves it
+    /// (`ownWindow { host, bounds, title }`: found by its bounds and title among that browser's windows). Its opener not
+    /// an item open in Margin, or no bounds said: left as the browser's.
+    fn own_window(&self, host: Option<String>, msg: &Object) {
+        let Some(host) = host else {
+            return self
+                .note("a page's own window (a size it asked for) from a page no item of Margin's has: left".into());
+        };
+        let b = json::object(msg.get("bounds"));
+        let n = |k: &str| b.and_then(|b| json::num(b.get(k))).filter(|v| v.is_finite());
+        let (Some(x), Some(y), Some(width), Some(height)) = (n("left"), n("top"), n("width"), n("height")) else {
+            return self.note("a page's own window with no bounds said: left as the browser's".into());
+        };
+        if width <= 0.0 || height <= 0.0 {
+            return;
+        }
+        let mut args = json!({ "host": host, "bounds": { "x": x, "y": y, "width": width, "height": height } });
+        if let Some(t) = json::string(msg.get("title")).filter(|t| !t.is_empty()) {
+            args["title"] = json!(t.chars().take(512).collect::<String>());
+        }
+        self.note(format!("{}: a page's own window, kept with its item", host_id::logged(&host)));
+        let Some(c) = self.rc() else { return };
+        self.exec.enqueue(async move {
+            c.engine("ownWindow", args).await;
         });
     }
 

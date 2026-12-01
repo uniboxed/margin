@@ -14260,3 +14260,33 @@ Margin's, in the same space, right below the item it came from, shown in Margin.
   `an_items_window_asked_in_the_background_is_made_without_the_keys` (failing first); engine_tests.rs
   `an_items_window_opened_parked_is_hosted_hidden_never_shown` (failing first); hosted-tabs.test.ts `navigationTarget`
   and `adopt` (failing first).
+
+## A sign-in window kept with the item that opened it on Windows (`feat/item-own-popups`, 2026-12-01)
+
+A page's own sized window (`window.open` with features: a "Sign in with…" or OAuth window) from an item Margin hosts
+was left as the browser's (feat/new-tab-items): in front as it opened, but a click back into Margin put it behind
+Margin's window, mid-login. MacPro (2026-12-01): the opener item's own window, kept above Margin while that item is
+shown, as an owned dialog is; it goes with the item on a switch and comes back with it; never closed or moved.
+
+- **The core decides** (session/tab_opened.rs `own_window`): `hostTabOpened` with `windowType: "popup"` from an item
+  open in Margin in that profile, with its bounds said, is that item's own window: the engine's
+  `ownWindow { host, bounds, title }`. Never an item. No opener of Margin's, or no bounds: left as before.
+- **The copy says its bounds and title** (hosted.ts `navigationTarget`: the new window's `left`, `top`, `width`,
+  `height`, its tab's title), only for a `popup`.
+- **The engine keeps it** (hosted/engine.rs `keep_own`, at each look): found by chromium.rs `bind_popup`'s strict
+  evidence (that browser's frame, a popup, at the bounds within a DIP, its title where one was said; not a hosted
+  window or one kept already; exactly one, else waited for until the cap, then given up with the count said); then,
+  while its item is shown, lifted when it's hidden or behind Margin's window, and hidden while its item isn't shown;
+  never moved, sized or closed; gone (signed in), forgotten. `WinOs::lift`: shown without activating, raised, and
+  Margin's own window put directly under it. Seen: `HWND_TOP` alone left it under Margin's foreground window (Windows
+  doesn't let Margin raise another process's window over its own); moving Margin's own window is always Margin's.
+  Margin's own activation now asks for a look (its own process's foreground event isn't heard), so a click back into
+  Margin lifts it again.
+- **Seen on the PC (throwaway Edge):** a sized `window.open` from an item's page (opened behind Margin: the page wasn't
+  in front) found and lifted above Margin within 30 ms; pushed under Margin by hand, lifted again at the next look an
+  Edge event brought; a switch to another item hid it, back to its item showed it above Margin, its frame unchanged.
+  Not staged: the person's own click into Margin while the sign-in window is active (Windows' foreground lock kept the
+  check from making it active first): UNVERIFIED.
+- **Tests:** session `a_pages_own_sized_window_is_its_items_own_kept_with_it` (failing first); engine_tests.rs
+  `an_items_own_window_kept_above_margin_while_it_is_shown_hidden_with_it_never_moved` (failing first);
+  hosted-tabs.test.ts the popup's bounds said.

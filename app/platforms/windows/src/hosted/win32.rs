@@ -2071,6 +2071,9 @@ pub fn run() -> i32 {
                 r.desk.front.set(on.then_some(WINDOW));
                 if on {
                     let _ = r.input(json!({ "type": "windowFocused", "window": WINDOW }));
+                    // (Margin's window came over everything: a look, so a shown item's own window, a sign-in page's,
+                    // is lifted over it again: engine `keep_own`.)
+                    r.look_soon();
                 }
             }
             AppEvent::CloseAsked => r.quit("its window closed"),
