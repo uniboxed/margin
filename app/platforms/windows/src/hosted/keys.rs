@@ -4,7 +4,7 @@
 //! answer. OS-neutral; the Win32 side is win32.rs's.
 
 use margin_core::session::quit::QuitChoice;
-use margin_core::shortcuts::{AppCommand, Combo, Front, HotKeyRegistrar, Run};
+use margin_core::shortcuts::{AppCommand, AppShortcuts, Bindings, Combo, Front, HotKeyRegistrar, Run};
 use serde_json::{Value, json};
 
 /// What the session is told of a key (app_keys.rs `runKey`).
@@ -72,6 +72,35 @@ impl<K: Keys> HotKeyRegistrar for Registrar<'_, K> {
     fn unregister(&mut self, id: u32) {
         self.keys.unregister(id);
     }
+}
+
+/// Margin's keys from its own settings again (source.rs `key_bindings`: a key changed in Margin's Settings, or Reset):
+/// held at once if they're held now, the combinations dropped let go, the ones kept untouched (margin-core
+/// `AppShortcuts::rebind`); let go now: kept for the next hold. `keys`: the OS's (None: its hot keys not made yet, so
+/// none held). What another app holds, said.
+pub fn rebind<K: Keys>(shortcuts: &mut AppShortcuts, keys: Option<&K>, next: Bindings) -> Vec<String> {
+    match keys {
+        Some(keys) => {
+            let mut r = Registrar { keys, failed: Vec::new() };
+            shortcuts.rebind(&mut r, next);
+            r.failed
+        }
+        None => {
+            let mut none = Unmade;
+            shortcuts.rebind(&mut none, next);
+            Vec::new()
+        }
+    }
+}
+
+/// No hot keys yet: nothing registered (the keys aren't held without them: win32.rs `keys_front`).
+struct Unmade;
+
+impl HotKeyRegistrar for Unmade {
+    fn register(&mut self, _: &Combo, _: u32) -> bool {
+        false
+    }
+    fn unregister(&mut self, _: u32) {}
 }
 
 /// What the quit key does now: the prompt up, its Quit chosen (the key again); asking off, Margin quits at once
@@ -218,6 +247,41 @@ mod tests {
             KeyDo::Push { window: 2, text: "{\"a\":1}".into() }
         );
         assert_eq!(reply(&json!({})), KeyDo::Nothing);
+    }
+
+    // A key changed in Margin's Settings (source.rs `key_bindings`, margin-core `settings_bindings`): held at once while
+    // the keys are, its old combination let go, the others kept; let go meanwhile, held as changed at the next hold.
+    #[test]
+    fn a_settings_change_rebinds_the_keys_live() {
+        use margin_core::shortcuts::settings_bindings;
+        let fake = Fake::default();
+        let mut keys = AppShortcuts::new(default_bindings(Os::Windows), KeyRepeat::windows(1, 31));
+        let own = 100;
+        let mut r = Registrar { keys: &fake, failed: Vec::new() };
+        keys.set_active(&mut r, hosted_active(front(Some(own), own, false, true, true)));
+        let held = || fake.held.borrow().values().cloned().collect::<Vec<_>>();
+        assert!(held().contains(&"Ctrl+Alt+ArrowDown".to_string()));
+        let ids_before: Vec<u32> = fake.held.borrow().keys().copied().collect();
+        let settings = |v: Value| settings_bindings(v.as_object().unwrap_or(&serde_json::Map::new()), Os::Windows);
+        let changed = settings(json!({ "shortcuts": { "nextTab": "Ctrl+Shift+KeyJ" } }));
+        assert!(rebind(&mut keys, Some(&fake), changed).is_empty());
+        assert!(held().contains(&"Ctrl+Shift+KeyJ".to_string()), "held at once: {:?}", held());
+        assert!(!held().contains(&"Ctrl+Alt+ArrowDown".to_string()), "the old one let go");
+        assert_eq!(held().len(), ids_before.len());
+        let palette = fake.held.borrow().iter().find(|(_, c)| *c == "Ctrl+KeyT").map(|(id, _)| *id);
+        assert!(palette.is_some_and(|id| ids_before.contains(&id)), "a kept one keeps its hot key");
+        // (Let go, then changed: nothing registered meanwhile; the next hold has the change.)
+        let mut r = Registrar { keys: &fake, failed: Vec::new() };
+        keys.set_active(&mut r, false);
+        assert!(rebind::<Fake>(&mut keys, None, settings(json!({ "sidebarShortcut": "Alt+KeyK" }))).is_empty());
+        assert!(fake.held.borrow().is_empty());
+        let mut r = Registrar { keys: &fake, failed: Vec::new() };
+        keys.set_active(&mut r, true);
+        assert!(held().contains(&"Alt+KeyK".to_string()) && !held().contains(&"Alt+KeyS".to_string()), "{:?}", held());
+        assert!(
+            !held().contains(&"Ctrl+Shift+KeyJ".to_string()),
+            "that change replaced by the settings as they are now"
+        );
     }
 
     #[test]

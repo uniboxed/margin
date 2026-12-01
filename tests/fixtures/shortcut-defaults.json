@@ -1,0 +1,66 @@
+{
+  "about": "Margin's keyboard shortcut defaults per OS, exactly as the core sends them in the page's hello (`shortcuts`: app/shared/core/src/shortcuts.rs settings_defaults, the only source; Settings shows and resets to them: app/shared/ui/settings-form.ts). `defaults`: each command the OS has, by its name, and its combination. `readAsDefault`: by command, combinations a copy may have saved that the keys read as that default there (bindings_from: on Windows, the Mac-written ones). The Rust tests check the core gives exactly this; tests/shortcut-defaults.test.ts checks the extension's own copy (extension/shared/navigation-defaults.ts, app-keys.ts, used while Margin.app isn't linked) agrees with it, and that Settings shows it.",
+  "mac": {
+    "defaults": {
+      "next-tab": "Alt+Meta+ArrowDown",
+      "prev-tab": "Alt+Meta+ArrowUp",
+      "next-space": "Alt+Meta+ArrowRight",
+      "prev-space": "Alt+Meta+ArrowLeft",
+      "palette": "Meta+KeyT",
+      "toggle-sidebar": "Alt+KeyS",
+      "new-window": "Meta+KeyN",
+      "copy-url": "Shift+Meta+KeyC",
+      "focus-address": "Meta+KeyL",
+      "toggle-pin": "Meta+KeyD",
+      "reopen-archived": "Shift+Meta+KeyT",
+      "little-arc": "Alt+Meta+KeyN",
+      "add-split": "Ctrl+Shift+Equal",
+      "space-1": "Ctrl+Digit1",
+      "space-2": "Ctrl+Digit2",
+      "space-3": "Ctrl+Digit3",
+      "space-4": "Ctrl+Digit4",
+      "space-5": "Ctrl+Digit5",
+      "space-6": "Ctrl+Digit6",
+      "space-7": "Ctrl+Digit7",
+      "space-8": "Ctrl+Digit8",
+      "space-9": "Ctrl+Digit9",
+      "item-1": "Meta+Digit1",
+      "item-2": "Meta+Digit2",
+      "item-3": "Meta+Digit3",
+      "item-4": "Meta+Digit4",
+      "item-5": "Meta+Digit5",
+      "item-6": "Meta+Digit6",
+      "item-7": "Meta+Digit7",
+      "item-8": "Meta+Digit8",
+      "item-9": "Meta+Digit9",
+      "focus-pane-left": "Ctrl+Alt+ArrowLeft",
+      "focus-pane-right": "Ctrl+Alt+ArrowRight",
+      "focus-pane-up": "Ctrl+Alt+ArrowUp",
+      "focus-pane-down": "Ctrl+Alt+ArrowDown",
+      "move-pane-left": "Ctrl+Alt+Shift+ArrowLeft",
+      "move-pane-right": "Ctrl+Alt+Shift+ArrowRight",
+      "move-pane-up": "Ctrl+Alt+Shift+ArrowUp",
+      "move-pane-down": "Ctrl+Alt+Shift+ArrowDown"
+    },
+    "readAsDefault": {}
+  },
+  "windows": {
+    "defaults": {
+      "next-tab": "Ctrl+Alt+ArrowDown",
+      "prev-tab": "Ctrl+Alt+ArrowUp",
+      "next-space": "Ctrl+Alt+ArrowRight",
+      "prev-space": "Ctrl+Alt+ArrowLeft",
+      "palette": "Ctrl+KeyT",
+      "toggle-sidebar": "Alt+KeyS",
+      "new-window": "Ctrl+KeyN"
+    },
+    "readAsDefault": {
+      "next-tab": ["Alt+Meta+ArrowDown", "Ctrl+Meta+ArrowDown"],
+      "prev-tab": ["Alt+Meta+ArrowUp", "Ctrl+Meta+ArrowUp"],
+      "next-space": ["Alt+Meta+ArrowRight", "Ctrl+Meta+ArrowRight"],
+      "prev-space": ["Alt+Meta+ArrowLeft", "Ctrl+Meta+ArrowLeft"],
+      "palette": ["Meta+KeyT"],
+      "new-window": ["Meta+KeyN"]
+    }
+  }
+}

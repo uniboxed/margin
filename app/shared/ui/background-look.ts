@@ -17,7 +17,7 @@
 //   grid of the picture as it lies over the window, read by ui/background.ts from a small copy of it); a wash of the
 //   underlay over it rises (a twentieth at a time, to 0.9) until the text reads, then the colours' opacity is lowered.
 //   The colours are a tint over it (`0.6 × intensity`). Until the picture's samples are there, it's drawn as without.
-import { clamp01, contrast, hexToRgb, lerp, luminance, oklch, oklchOf, over, rgbCss, rgbToHex } from './color.ts';
+import { clamp01, contrast, hexToRgb, lerp, oklch, oklchOf, over, rgbCss, rgbToHex } from './color.ts';
 import type { Rgb } from './color.ts';
 import type { SpaceBackground } from '../../../types/margin';
 
@@ -232,11 +232,4 @@ export function lookOf(bg: SpaceBackground, appearance: Appearance, { moreContra
       '--m-selected': palette.selected,
     },
   };
-}
-
-/** Which of the samples' extremes a text colour has to read against (for the tests: the darkest and the lightest). */
-export function groundRange(look: Look, size = { width: 1440, height: 900 }) {
-  const g = samplesOf(look, Math.max(1, size.width), Math.max(1, size.height));
-  const lums = g.map(luminance);
-  return { darkest: g[lums.indexOf(Math.min(...lums))], lightest: g[lums.indexOf(Math.max(...lums))] };
 }

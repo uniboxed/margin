@@ -148,13 +148,25 @@ pub extern "C" fn margin_keys_describe(key_code: u16, modifiers: u32, out_len: *
     answer(&Value::String(text), out_len)
 }
 
-/// The Mac's bindings for the copy's `keys` (`{ command: [combination] }`; anything else, or null: the defaults), as
+/// The Mac's bindings for `keys` (`{ command: [combination] }`; anything else, or null: the defaults), as
 /// `[[keyCode, modifiers, command], …]`.
 #[unsafe(no_mangle)]
 pub extern "C" fn margin_keys_bindings(ptr: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
     let keys: HashMap<String, Vec<String>> =
         text(ptr, len).and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
     answer(&bindings_json(&shortcuts::bindings_from(&keys, Os::MacOs, false)), out_len)
+}
+
+/// The Mac's bindings from Margin's own settings (`settings_json`: the settings Margin's window draws and its Settings
+/// page edits, `DataSetWindowSource.drawnSettings`; anything not an object: none changed, the defaults), as
+/// `[[keyCode, modifiers, command], …]`: margin-core's `settings_bindings`, the keys Margin holds.
+#[unsafe(no_mangle)]
+pub extern "C" fn margin_keys_settings_bindings(ptr: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
+    let settings: serde_json::Map<String, Value> = text(ptr, len)
+        .and_then(|t| serde_json::from_str::<Value>(t).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    answer(&bindings_json(&shortcuts::settings_bindings(&settings, Os::MacOs)), out_len)
 }
 
 /// Of `bindings` (as [`margin_keys_bindings`] answers), the ones held now (`spaces`, `items`: the window's counts, or
@@ -408,6 +420,21 @@ mod tests {
         assert_eq!(take(margin_keys_describe(200, 0x100, &mut len), len), json!("⌘#200"));
         let defaults = take(margin_keys_bindings(std::ptr::null(), 0, &mut len), len);
         assert_eq!(defaults.as_array().map(Vec::len), Some(39));
+        let mine = r#"{"shortcuts":{"nextTab":"Ctrl+Alt+KeyN"},"appKeys":{"togglePin":""},"theme":"pixel"}"#;
+        let from_settings = take(margin_keys_settings_bindings(mine.as_ptr(), mine.len(), &mut len), len);
+        let named = |b: &Value, name: &str| -> Vec<(u64, u64)> {
+            b.as_array()
+                .into_iter()
+                .flatten()
+                .filter(|e| e[2] == json!(name))
+                .filter_map(|e| Some((e[0].as_u64()?, e[1].as_u64()?)))
+                .collect()
+        };
+        assert_eq!(named(&from_settings, "next-tab"), vec![(45, 0x1800)], "Margin's Settings' ⌃⌥N, not ⌥⌘↓");
+        assert!(named(&from_settings, "toggle-pin").is_empty(), "the pin's key off");
+        assert_eq!(from_settings.as_array().map(Vec::len), Some(38));
+        let none = take(margin_keys_settings_bindings(std::ptr::null(), 0, &mut len), len);
+        assert_eq!(none, defaults, "no settings: the defaults");
         let d = defaults.to_string();
         let held = take(margin_keys_held(d.as_ptr(), d.len(), false, false, 3, 5, &mut len), len);
         let names: Vec<&str> = held.as_array().into_iter().flatten().filter_map(|e| e[2].as_str()).collect();

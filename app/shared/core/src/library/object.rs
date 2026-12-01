@@ -93,6 +93,8 @@ struct Cached {
     state: Rc<LibState>,
     imported: bool,
     snapshot: Option<Rc<Parts>>,
+    /// The state's `picks` and `splitLimits` (picks.rs `text`).
+    picks: Option<Rc<str>>,
 }
 
 pub struct Library {
@@ -148,7 +150,7 @@ impl Library {
                 Some(stored) => (state::state_of(&stored.set, &*self.compare), state::is_imported(&stored.set)),
                 None => (state::state_of(&Map::new(), &*self.compare), false),
             };
-            *cached = Some(Cached { rev, state: Rc::new(state), imported, snapshot: None });
+            *cached = Some(Cached { rev, state: Rc::new(state), imported, snapshot: None, picks: None });
         }
         f(cached.as_mut().expect("just made"))
     }
@@ -160,14 +162,24 @@ impl Library {
     }
 
     /// What a Margin window draws (step 4 part 6): the kept snapshot with the session's open items as tabs (`open`,
-    /// the session's `live_plan`, asked with [`Library::keeps`]) and the profile's settings and icons (`tail`), as
-    /// [`Parts::state_text`] writes it. The session's own is [`crate::session::Session::state_text`].
+    /// the session's `live_plan`, asked with [`Library::keeps`]), the items the actions would pick and the split's
+    /// limits (picks.rs `text`: the page draws a click with them ahead of its answer), then the profile's settings and
+    /// icons (`tail`), as [`Parts::state_text`] writes it. The session's own is
+    /// [`crate::session::Session::state_text`].
     pub fn state_text(&self, open: Option<(i64, &[crate::session::LiveRow])>, tail: &str) -> String {
-        let (state, parts) = self.cached(|c| {
+        let compare = &*self.compare;
+        let (state, parts, picks) = self.cached(|c| {
             let parts = c.snapshot.get_or_insert_with(|| Rc::new(Parts::of(&c.state, c.imported))).clone();
-            (c.state.clone(), parts)
+            let picks = c.picks.get_or_insert_with(|| Rc::from(super::picks::text(&c.state, compare))).clone();
+            (c.state.clone(), parts, picks)
         });
-        parts.state_text(&state, open, tail)
+        let mut after = String::with_capacity(picks.len() + 1 + tail.len());
+        after.push_str(&picks);
+        if !tail.is_empty() {
+            after.push(',');
+            after.push_str(tail);
+        }
+        parts.state_text(&state, open, &after)
     }
 
     /// Whether the snapshot keeps an item as a tab in a space (the session's `live_plan` asks it of each open item).

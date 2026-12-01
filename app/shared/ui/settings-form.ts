@@ -10,7 +10,7 @@
 // log (development diagnostics). Pure: runs in Node.
 import * as S from '../../../extension/shared/search.ts';
 import * as shortcuts from '../../../extension/shared/shortcuts.ts';
-import { APP_KEYS, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
+import { appKeyCommand, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
 import { siteList } from '../../../extension/shared/sleep.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES, USER_THEME_ID } from './themes/packages.ts';
 import { settingValueOk } from './theme-schema.ts';
@@ -60,13 +60,61 @@ export const APP_SHORTCUT_FIELDS = Object.freeze({
 const SHORTCUT_NAMES = Object.freeze({ newTab: 'New tab (the command palette)', ...SHORTCUT_FIELDS, ...APP_SHORTCUT_FIELDS });
 export const SHORTCUT_HELP = 'Click a field, then press a key with ⌘, ⌥, ⌃ or ⇧. Esc cancels; Delete turns off one of Margin.app’s keys. If a combination shows nothing when you press it, Safari or macOS keeps it for itself (⌘⌥← / ⌘⌥→ switch Safari\'s tabs), so pick another.';
 
-/** Every shortcut now: the palette's fixed ⌘T and the ones from Settings. */
-export function currentShortcuts(settings: any) {
-  return {
-    newTab: 'Meta+KeyT', // fixed: the palette's key (content/palette.js installNewTabKey)
-    sidebarShortcut: settings?.sidebarShortcut ?? 'Alt+KeyS',
-    ...shortcuts.navigationFor(settings),
-  };
+/**
+ * The shortcuts' defaults as Margin.app's core says them (the page's hello `shortcuts`, `features.shortcuts` here:
+ * app/shared/core/src/shortcuts.rs settings_defaults, their only copy; tests/fixtures/shortcut-defaults.json): for the OS
+ * Margin runs on, `defaults`, each command it has, by its name, and its combination; `readAsDefault`, by command, the
+ * combinations a saved setting may hold that its keys read as that default (on Windows, the Mac-written ones). The page
+ * has none of its own: until the core says them, Settings draws no shortcuts rather than a wrong default.
+ */
+export type KeyDefaults = { defaults: Record<string, string>, readAsDefault: Record<string, string[]> };
+
+/** The core's word on the defaults, only combinations kept; null: none said. */
+export function keyDefaultsOf(v: unknown): KeyDefaults | null {
+  const said = v as { defaults?: unknown, readAsDefault?: unknown } | null | undefined;
+  if (!said || typeof said !== 'object' || !said.defaults || typeof said.defaults !== 'object') return null;
+  const combo = (c: unknown): c is string => typeof c === 'string' && !!shortcuts.parse(c);
+  const defaults: Record<string, string> = {};
+  for (const [command, c] of Object.entries(said.defaults)) if (combo(c)) defaults[command] = c;
+  const readAsDefault: Record<string, string[]> = {};
+  const read = said.readAsDefault && typeof said.readAsDefault === 'object' ? said.readAsDefault : {};
+  for (const [command, list] of Object.entries(read)) if (Array.isArray(list)) readAsDefault[command] = list.filter(combo);
+  return { defaults, readAsDefault };
+}
+
+// Each field's command, as the core names it (the palette's is the new tab's; Margin.app's own keys: shared/app-keys.ts).
+const FIELD_COMMANDS: Record<string, string> = { newTab: 'palette', sidebarShortcut: 'toggle-sidebar', nextTab: 'next-tab', prevTab: 'prev-tab', nextSpace: 'next-space', prevSpace: 'prev-space' };
+const commandOf = (id: string) => FIELD_COMMANDS[id] ?? appKeyCommand(id);
+
+/** A field's setting as saved ('' off, for Margin.app's own keys), or undefined: none saved (or not a combination). */
+function savedShortcut(settings: any, id: string): string | undefined {
+  const combo = (c: unknown) => (typeof c === 'string' && shortcuts.parse(c) ? c : undefined);
+  if (id === 'sidebarShortcut') return combo(settings?.sidebarShortcut);
+  if (isAppKey(id)) {
+    const saved = settings?.appKeys;
+    return saved && typeof saved === 'object' && Object.hasOwn(saved, id) ? appKeyValue(id, saved[id]) ?? undefined : undefined;
+  }
+  return Object.hasOwn(SHORTCUT_FIELDS, id) ? combo(settings?.shortcuts?.[id]) : undefined;
+}
+
+/**
+ * Every shortcut the OS has (`keyDefaults`, the core's), as its keys hold it now, by field: the palette's (its default,
+ * fixed), and each one from Settings: the one saved, unless none is or it's one its keys read as the default (the
+ * core's `readAsDefault`), then the core's default. None until the core said them.
+ */
+export function currentShortcuts(settings: any, keyDefaults: unknown): Record<string, string> {
+  const kd = keyDefaultsOf(keyDefaults);
+  const out: Record<string, string> = {};
+  if (!kd) return out;
+  for (const id of ['newTab', ...Object.keys(SHORTCUT_FIELDS), ...Object.keys(APP_SHORTCUT_FIELDS)]) {
+    const command = commandOf(id);
+    const fallback = command == null ? undefined : kd.defaults[command];
+    if (fallback == null) continue;
+    const saved = id === 'newTab' ? undefined : savedShortcut(settings, id);
+    const shown = saved == null || kd.readAsDefault[command!]?.includes(saved) ? fallback : saved;
+    out[id] = isAppKey(id) ? appKeyValue(id, shown) ?? '' : shown;
+  }
+  return out;
 }
 
 /**
@@ -190,19 +238,22 @@ export function settingsFields(settings: any, features: any = {}, ui: { recordin
   }
   // The active theme's own settings: after Margin's, under their own heading, so they don't read as Margin's.
   list.push(...themeOwnFields(s, ui.theme ?? null));
-  // Keyboard shortcuts: recorded by pressing them.
+  // Keyboard shortcuts: recorded by pressing them. Their defaults are the core's for this OS (`features.shortcuts`):
+  // none drawn before it said them, and only the ones the OS has.
+  if (!keyDefaultsOf(f.shortcuts)) return list;
   list.push(field({ id: 'shortcuts', kind: 'group', label: 'Keyboard shortcuts' }));
-  const keys = currentShortcuts(s);
+  const keys = currentShortcuts(s, f.shortcuts);
   for (const [id, label] of Object.entries(SHORTCUT_FIELDS)) {
+    if (!Object.hasOwn(keys, id)) continue;
     const recording = ui.recording === id;
     list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : shortcuts.format(keys[id]), recording, placeholder: 'Press keys…' }));
   }
-  list.push(field({ id: 'appShortcuts', kind: 'group', label: 'Margin.app' }));
-  const app = appKeysFor(s);
-  for (const [id, label] of Object.entries(APP_SHORTCUT_FIELDS)) {
+  const appIds = Object.keys(APP_SHORTCUT_FIELDS).filter((id) => Object.hasOwn(keys, id));
+  if (appIds.length) list.push(field({ id: 'appShortcuts', kind: 'group', label: 'Margin.app' }));
+  for (const id of appIds) {
     const recording = ui.recording === id;
-    const combo = app[id as keyof typeof app];
-    list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : formatAppKey(id, combo), recording, placeholder: recording ? (isDigitKey(id) ? 'Press keys with a digit…' : isArrowKey(id) ? 'Press keys with an arrow…' : 'Press keys…') : 'Off' }));
+    const label = (APP_SHORTCUT_FIELDS as Record<string, string>)[id];
+    list.push(field({ id, kind: 'shortcut', label, value: recording ? '' : formatAppKey(id, keys[id]), recording, placeholder: recording ? (isDigitKey(id) ? 'Press keys with a digit…' : isArrowKey(id) ? 'Press keys with an arrow…' : 'Press keys…') : 'Off' }));
   }
   list.push(field({ id: 'resetShortcuts', kind: 'button', label: 'Reset shortcuts', status: status.shortcuts?.text ?? SHORTCUT_HELP, error: !!status.shortcuts?.error }));
   return list;
@@ -532,21 +583,30 @@ export function saveField(f: SettingsField | null | undefined, value: any, setti
  * message says which), or fine.
  * what's wrong, or null
  */
-export function shortcutTaken(id: string, combo: string, settings: any): string | null {
-  // (A numbered key stands for nine combinations: any of them taken is.)
+export function shortcutTaken(id: string, combo: string, settings: any, keyDefaults: unknown): string | null {
+  // (A numbered key stands for nine combinations: any of them taken is. The keys as they're held: currentShortcuts.)
   const mine = isAppKey(id) ? combosOf(id, appKeyValue(id, combo) ?? '') : [combo];
-  const all: [string, string[]][] = [
-    ...(Object.entries(currentShortcuts(settings)) as [string, string][]).map(([k, v]): [string, string[]] => [k, [v]]),
-    ...(Object.entries(appKeysFor(settings)) as [string, string][]).map(([k, v]): [string, string[]] => [k, combosOf(k, v)]),
-  ];
+  const all = Object.entries(currentShortcuts(settings, keyDefaults)).map(([k, v]): [string, string[]] => [k, isAppKey(k) ? combosOf(k, v) : [v]]);
   const taken = all.find(([other, values]) => other !== id && values.some((v) => mine.includes(v)));
   return taken ? `${shortcuts.format(combo)} is already used for “${(SHORTCUT_NAMES as Record<string, string>)[taken[0]]}”.` : null;
 }
 
-/** What a button asks the background for. */
-export function runField(f: SettingsField | null | undefined) {
+/** Reset shortcuts' change: every one the OS has back to the core's default (`keyDefaults`), or null: none said. */
+function resetShortcuts(keyDefaults: unknown) {
+  if (!keyDefaultsOf(keyDefaults)) return null;
+  const keys = currentShortcuts({}, keyDefaults);
+  const pick = (ids: string[]) => Object.fromEntries(ids.filter((id) => Object.hasOwn(keys, id)).map((id) => [id, keys[id]]));
+  const patch: Record<string, unknown> = {};
+  if (keys.sidebarShortcut) patch.sidebarShortcut = keys.sidebarShortcut;
+  patch.shortcuts = pick(Object.keys(SHORTCUT_FIELDS).filter((id) => id !== 'sidebarShortcut'));
+  patch.appKeys = pick(Object.keys(APP_SHORTCUT_FIELDS));
+  return { type: 'updateSettings', payload: { patch } };
+}
+
+/** What a button asks the background for (`keyDefaults`: the core's shortcut defaults, `features.shortcuts`). */
+export function runField(f: SettingsField | null | undefined, keyDefaults: unknown = null) {
   if (f?.id === 'wakeAll') return { type: 'wakeSleeping', payload: {} };
-  if (f?.id === 'resetShortcuts') return { type: 'updateSettings', payload: { patch: { sidebarShortcut: 'Alt+KeyS', shortcuts: { ...shortcuts.NAVIGATION }, appKeys: { ...APP_KEYS } } } };
+  if (f?.id === 'resetShortcuts') return resetShortcuts(keyDefaults);
   if (f?.isButton && f.id.startsWith(AIR_TRAFFIC_REMOVE)) {
     const ruleId = f.id.slice(AIR_TRAFFIC_REMOVE.length);
     return RULE_ID.test(ruleId) ? { type: 'removeAirTrafficRule', payload: { ruleId } } : null;

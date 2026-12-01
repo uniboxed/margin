@@ -1427,6 +1427,7 @@ func hostedTests() {
     window.isFullScreen = true
 
     hostedShellTests()
+    hostedKeysFromSettingsTests()
     sidebarResizeTests()
     liveSidebarResizeTests()
     hostedFrontTests()
@@ -2237,6 +2238,78 @@ func hostedShellTests() {
     }
 }
 
+
+// Margin in front, for the keys' gate (the shell's other parts: none).
+final class OwnFrontApps: AppWatch {
+    var frontPid: pid_t? { ProcessInfo.processInfo.processIdentifier }
+    func pids(of bundleId: String) -> Set<pid_t> { [] }
+    var onChange: ((String) -> Void)?
+    func start() {}
+    func stop() {}
+}
+
+// The keys Margin holds come from its own settings, the ones its Settings page edits (2026-12-01: they came from the
+// linked Safari copy's own `keys`, so a key changed in Margin's Settings was kept and shown but never held): a change
+// there is held at once, the old combination let go, an app key turned off let go, Reset back to the defaults.
+func hostedKeysFromSettingsTests() {
+    let root = tempFolder("hosted-keys-settings")
+    defer { try? FileManager.default.removeItem(at: root) }
+    var options = Shell.Options()
+    options.harness = true
+    options.root = URL(fileURLWithPath: "../../dist/app")
+    options.dataRoot = root
+    let fake = FakeRegistrar()
+    let shell = Shell(link: SocketLink(), apps: OwnFrontApps(), hotKeys: fake, options: options)
+    defer { shell.stop {} }
+    let source = shell.makeHostedSource()
+    let held = { Set(fake.held.values) }
+    let combo = { (t: String) in Combo.parse(t)! }
+    check("keys from settings: nothing changed in Margin's Settings: the defaults", shell.hostedKeyBindings == ShortcutSet.bindings)
+    shell.rebindHostedKeys()
+    shell.shortcuts.set(active: true)
+    check("keys from settings: held, ⌥⌘↓ next tab, ⌘D the pin", held().contains(combo("Alt+Meta+ArrowDown")) && held().contains(combo("Meta+KeyD")), "\(held())")
+    let before = fake.held.count
+
+    // A shortcut changed in Settings (its patch as settings-form.ts saveField makes it), through the UI's request.
+    _ = source.perform("updateSettings", ["patch": ["shortcuts": ["nextTab": "Ctrl+Alt+KeyN", "prevTab": "Alt+Meta+ArrowUp", "nextSpace": "Alt+Meta+ArrowRight", "prevSpace": "Alt+Meta+ArrowLeft"]]])
+    check("keys from settings: a key changed in Settings held at once, live (no restart, no new hold)",
+          held().contains(combo("Ctrl+Alt+KeyN")) && shell.shortcuts.isActive, "\(held())")
+    check("keys from settings: its old combination let go", !held().contains(combo("Alt+Meta+ArrowDown")) && fake.held.count == before, "\(held())")
+    let nextTab = fake.held.first { $0.value == combo("Ctrl+Alt+KeyN") }?.key
+    var ran: [AppCommand] = []
+    let was = shell.shortcuts.onCommand
+    shell.shortcuts.onCommand = { command, _ in ran.append(command) }
+    if let nextTab { fake.onHit?(nextTab) }
+    shell.shortcuts.onCommand = was
+    check("keys from settings: the new one runs next tab", ran == [.nextTab], "\(ran)")
+
+    // An app key turned off ('' in `appKeys`), then the sidebar's key changed.
+    _ = source.perform("updateSettings", ["patch": ["appKeys": ["togglePin": ""]]])
+    check("keys from settings: an app key turned off: let go (⌘D the app in front's again)", !held().contains(combo("Meta+KeyD")) && fake.held.count == before - 1, "\(held())")
+    _ = source.perform("updateSettings", ["patch": ["sidebarShortcut": "Alt+KeyK"]])
+    check("keys from settings: the sidebar's key changed: held, ⌥S let go", held().contains(combo("Alt+KeyK")) && !held().contains(combo("Alt+KeyS")))
+
+    // A rebind for what's in front (the shell's reads): Margin's settings' keys still.
+    shell.rebindHostedKeys()
+    check("keys from settings: a rebind for what's in front keeps Margin's settings' keys", held().contains(combo("Ctrl+Alt+KeyN")) && held().contains(combo("Alt+KeyK")))
+
+    // Reset shortcuts (the core's defaults written back: settings-form.ts resetShortcuts).
+    _ = source.perform("updateSettings", ["patch": ["sidebarShortcut": "Alt+KeyS",
+        "shortcuts": ["nextTab": "Alt+Meta+ArrowDown", "prevTab": "Alt+Meta+ArrowUp", "nextSpace": "Alt+Meta+ArrowRight", "prevSpace": "Alt+Meta+ArrowLeft"],
+        "appKeys": ["focusAddress": "Meta+KeyL", "copyUrl": "Shift+Meta+KeyC", "togglePin": "Meta+KeyD", "reopenArchived": "Shift+Meta+KeyT", "littleArc": "Alt+Meta+KeyN",
+                    "addSplit": "Ctrl+Shift+Equal", "spaceDigits": "Ctrl+Digit1", "itemDigits": "Meta+Digit1", "paneFocus": "Ctrl+Alt+ArrowLeft", "paneMove": "Ctrl+Alt+Shift+ArrowLeft"]]])
+    check("keys from settings: Reset: the defaults held again, the changed ones let go",
+          shell.hostedKeyBindings == ShortcutSet.bindings && held() == Set(ShortcutSet.bindings.keys) && !held().contains(combo("Ctrl+Alt+KeyN")), "\(held())")
+
+    // Let go (another app in front): a change is kept for the next hold, nothing registered meanwhile.
+    shell.shortcuts.set(active: false)
+    let registrations = fake.registrations
+    _ = source.perform("updateSettings", ["patch": ["appKeys": ["addSplit": "Ctrl+Alt+KeyP"]]])
+    check("keys from settings: changed while let go: nothing registered", fake.held.isEmpty && fake.registrations == registrations)
+    shell.shortcuts.set(active: true)
+    check("keys from settings: and held as changed at the next hold", held().contains(combo("Ctrl+Alt+KeyP")) && !held().contains(combo("Ctrl+Shift+Equal")))
+    shell.shortcuts.set(active: false)
+}
 
 // Another item picked while an app's first open waits for its window (Tirth, 2026-11-20): that one starts at once, the
 // first one's open given up (an app it started asked to quit, not waited for: no memory held for an app passed over; its

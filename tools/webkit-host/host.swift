@@ -775,7 +775,8 @@ Task { @MainActor in
       while true {
         if let t = host.tab(name), let wv = t.webView, let world = op == "check" ? host.world() : .page {
           do {
-            let r = try await inPage(wv, js, world, within: max(100, deadline.timeIntervalSinceNow * 1000))
+            // (What's left of the deadline, already scaled by SLOW: inPage scales what it's given.)
+            let r = try await inPage(wv, js, world, within: max(100, deadline.timeIntervalSinceNow * 1000) / SLOW)
             if (r as? Bool) == true { log("PASS \(label)"); break }
             last = String(describing: r ?? "nil")
           } catch { last = error.localizedDescription }

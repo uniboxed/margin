@@ -114,6 +114,16 @@ protocol HostSystem: AnyObject {
     func pointer() -> CGPoint? // the pointer, top-left coordinates (nil: unread)
     // Closed as its close button would (AXPress on its AXCloseButton, an action, never a click). True: asked.
     func close(pid: pid_t, window: Int) async -> Bool
+    // Accessibility's error for that window's last press that it didn't take (nil: none, or not known): the log's, as
+    // the press's word isn't the app's (the real screen, 2026-12-01: Chameleon took a press Accessibility called not
+    // taken, its app-modal alert run just after it returned).
+    func pressError(window: Int) -> Int32?
+    // Whether its app asks something over `window` now, by Accessibility's word: a sheet hanging from that window (an
+    // AXSheet among its children) or a modal window of its app's up (AXModal: an app-modal alert, a modal dialog). The
+    // observed model doesn't see either on macOS 27 (the real screen, 2026-12-01): the NSWindow Accessibility names for a
+    // sheet or an alert stays off screen, and what's on screen is another window of its app's, 150 pt bigger, that
+    // Accessibility doesn't know (read as "another window of its app"). Nil: unread.
+    func asking(pid: pid_t, window: Int) async -> Bool?
     // Minimized into the Dock as its yellow button would (AXMinimized set, never a click). True: asked.
     func minimize(pid: pid_t, window: Int) async -> Bool
     // AXEnhancedUserInterface on the app's element (what assistive apps set; some apps expose their windows to
@@ -258,7 +268,10 @@ extension HostSystem {
     func focusedWindow(pid: pid_t) async -> Int? { nil }
     func minimize(pid: pid_t, window: Int) async -> Bool { false }
     func frameError(window: Int) -> Int32? { nil }
+    func pressError(window: Int) -> Int32? { nil }
     func refreshWindow(pid: pid_t, window: Int) async -> Bool { false }
+    // (A stand-in that doesn't play it: unread, the observed model's word alone.)
+    func asking(pid: pid_t, window: Int) async -> Bool? { nil }
     // (A stand-in that doesn't play it: unread, so the engine's early full screen isn't tried.)
     func fullScreenSpaceOwners() -> [UInt64: pid_t]? { nil }
     // (A stand-in that doesn't play it: no list, so no other window is ever let in front.)
@@ -548,13 +561,38 @@ nonisolated final class HostAX: @unchecked Sendable {
         }
     }
 
-    // Its close button pressed (an action, never a click).
-    func close(pid: pid_t, window: Int) async -> Bool {
-        guard !refuses, AXIsProcessTrusted() else { return false }
+    // Its close button pressed (an action, never a click): Accessibility's answer (`.success`: taken), or `.noValue`
+    // when the window or its close button isn't found.
+    func close(pid: pid_t, window: Int) async -> AXError {
+        guard !refuses, AXIsProcessTrusted() else { return .apiDisabled }
         return await withCheckedContinuation { c in
             queue.async {
-                guard let e = self.element(pid, window), let b = self.attr(e, kAXCloseButtonAttribute), CFGetTypeID(b) == AXUIElementGetTypeID() else { return c.resume(returning: false) }
-                c.resume(returning: AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString) == .success)
+                guard let e = self.element(pid, window), let b = self.attr(e, kAXCloseButtonAttribute), CFGetTypeID(b) == AXUIElementGetTypeID() else { return c.resume(returning: .noValue) }
+                c.resume(returning: AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString))
+            }
+        }
+    }
+
+    // Whether its app asks something over `window` (HostSystem `asking`): an AXSheet among that window's children, or a
+    // window of its app's that's modal (AXModal) other than it. Its reads wait 0.25 s at most (an app busy elsewhere).
+    // Nil: the app doesn't answer.
+    func asking(pid: pid_t, window: Int) async -> Bool? {
+        guard !refuses, AXIsProcessTrusted() else { return nil }
+        return await withCheckedContinuation { c in
+            queue.async {
+                let app = AXUIElementCreateApplication(pid)
+                AXUIElementSetMessagingTimeout(app, 0.25)
+                guard let list = self.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return c.resume(returning: nil) }
+                var mine: AXUIElement? = self.elements[window].flatMap { $0.pid == pid ? $0.element : nil }
+                for w in list {
+                    var n: CGWindowID = 0
+                    let numbered = hostWindowNumber(w, &n) == .success
+                    if numbered, Int(n) == window { mine = w; continue }
+                    if (self.attr(w, kAXRoleAttribute) as? String) == kAXSheetRole || (self.attr(w, "AXModal") as? Bool) == true { return c.resume(returning: true) }
+                }
+                guard let mine else { return c.resume(returning: false) }
+                let sheet = ((self.attr(mine, kAXChildrenAttribute) as? [AXUIElement]) ?? []).contains { (self.attr($0, kAXRoleAttribute) as? String) == kAXSheetRole }
+                c.resume(returning: sheet)
             }
         }
     }
@@ -898,7 +936,14 @@ final class RealHostSystem: HostSystem {
         return args.count == argc ? Array(args.dropFirst()) : nil
     }
 
-    func close(pid: pid_t, window: Int) async -> Bool { await ax.close(pid: pid, window: window) }
+    private var pressErrors: [Int: Int32] = [:]
+    func close(pid: pid_t, window: Int) async -> Bool {
+        let r = await ax.close(pid: pid, window: window)
+        if r == .success { pressErrors[window] = nil } else { pressErrors[window] = r.rawValue }
+        return r == .success
+    }
+    func pressError(window: Int) -> Int32? { pressErrors[window] }
+    func asking(pid: pid_t, window: Int) async -> Bool? { await ax.asking(pid: pid, window: window) }
     func minimize(pid: pid_t, window: Int) async -> Bool { await ax.minimize(pid: pid, window: window) }
 
     func isHidden(pid: pid_t) -> Bool? {

@@ -78,6 +78,9 @@ final class DataSetWindowSource {
     // The profile whose settings are drawn (asked again at every draw: a copy linking can change it).
     let pick: () -> DataProfile?
     var onChange: (() -> Void)?
+    // The keys Margin holds may have changed (a setting changed here, or the picked set's settings): the shell's
+    // (ShellHostedGlue.swift `hostedKeysChanged`), which holds `keyBindings` again at once.
+    var onKeys: (() -> Void)?
     // Settings changed in the UI (updateSettings), and each theme's (updateThemeSettings), over the set's.
     private(set) var settings: JSONObject = [:]
     private(set) var themeSettings: [String: JSONObject] = [:]
@@ -121,6 +124,7 @@ final class DataSetWindowSource {
             before?(p, collections)
             guard let self, p == self.pick() else { return }
             self.onChange?()
+            if collections.contains("settings") { self.onKeys?() }
         }
     }
 
@@ -148,6 +152,18 @@ final class DataSetWindowSource {
     private(set) var textsMade = 0 // (the tests')
     // (The settings alone: a UI request's, a search's engine and the favorites' scope.)
     var drawnSettings: JSONObject { drawnSettings(pick()) }
+
+    // The keys Margin holds, from these settings (the ones Settings shows and edits; the core's `settings_bindings`:
+    // a key changed in Margin's Settings, an app key turned off, the defaults under them), made again only when what
+    // they're read from may have changed, as `drawnText`.
+    var keyBindings: [Combo: AppCommand] {
+        let p = pick()
+        if let kept = keys, kept.profile == p, kept.changes == data.changes, kept.edits == edits { return kept.bindings }
+        let bindings = ShortcutSet.bindings(settings: drawnSettings(p))
+        keys = (p, data.changes, edits, bindings)
+        return bindings
+    }
+    private var keys: (profile: DataProfile?, changes: Int, edits: Int, bindings: [Combo: AppCommand])?
     private func drawnSettings(_ p: DataProfile?) -> JSONObject {
         let set: JSONObject = p.map { data.values("settings", of: $0) } ?? [:]
         let themes: JSONObject = p.map { data.values("themeSettings", of: $0) } ?? [:]
@@ -177,6 +193,7 @@ final class DataSetWindowSource {
             edits += 1
             settingsKeeper?.write(settings)
             onChange?()
+            onKeys?()
             return nil
         }
         if type == "updateThemeSettings", let theme = payload["themeId"] as? String, let patch = payload["patch"] as? JSONObject, !patch.isEmpty {

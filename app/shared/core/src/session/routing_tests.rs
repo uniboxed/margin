@@ -329,7 +329,12 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
         );
     }
     let text = lib.lib.snapshot().text.clone();
-    assert_eq!(s.state_text(&lib.lib, ""), text, "nothing open: the snapshot as it is");
+    let picks = crate::library::picks::text(&lib.lib.state(), lib.lib.compare());
+    assert_eq!(
+        s.state_text(&lib.lib, ""),
+        format!("{},{picks}}}", &text[..text.len() - 1]),
+        "nothing open: the snapshot as it is, the items the actions would pick after it"
+    );
     set(
         &s,
         json!({ "hostingWindow": { "put": [[2]] }, "shown": { "put": [[2, "t-c"]] }, "requested": { "put": [[2, "t-b"]] },
@@ -354,6 +359,11 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
         Some(vec!["t-d".to_string(), "t-e".to_string()])
     );
     assert_eq!((drawn["settings"].clone(), drawn["favicons"].clone()), (json!({ "a": 1 }), json!({})));
+    // The items the library's actions would pick (library/picks.rs), every item's, open or kept: the page draws a
+    // close, a space's switch and a split's add with them, never its own guess.
+    assert_eq!(drawn["picks"]["afterClose"]["t-b"], json!("t-a"), "{}", drawn["picks"]);
+    assert_eq!(drawn["picks"]["splitWith"].as_object().map(|o| o.len()), Some(4), "t-c alone in its space: none");
+    assert_eq!(drawn["splitLimits"]["paneLeast"]["width"], json!(220));
 }
 
 #[test]

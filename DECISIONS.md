@@ -13549,6 +13549,286 @@ non-client too: they couldn't be reached, and the page drew no hover on them.
   `windows_snap_layouts_flyout_over_the_maximize_control_isnt_a_leave_until_the_pointer_is_off_both`; hosted/window.rs
   `what_the_theme_draws_over_the_hole_takes_the_pointer_and_the_whole_window_when_it_asks`, each failing first.
 
+## Dead code removed from the shared UI (`refactor/ui-dead-code`, 2026-12-01)
+
+An audit (knip, `tsc --noUnusedLocals`, a hand check) listed code in `app/shared/ui/` that nothing in a build reaches;
+each item was checked again on this branch (no importer in `app/`, `extension/`, `scripts/build.ts`'s entries or a
+theme's HTML or CSS) before it went. No behaviour changes.
+- **`host.ts createInPageHost`** (the host drawn in each page, Margin 1's): no build draws Margin's UI in pages since
+  Phase 2 step 5; Margin.app's overlay (Mac and Windows) uses `host-app.ts`. Only `tests/ui-host.test.ts` used it
+  (deleted). `createMockHost` moved to `tests/theme/mock-host.ts` (the theme harness's only).
+- **`theme-loader.ts` `readBuiltinTheme`, `loadBuiltinTheme`, and the storage.local user themes** (`saveUserTheme`,
+  `loadUserTheme`, `decodeStoredTheme`, `userThemeKey`, `USER_THEMES`): the extension-era reads. Built-in packages
+  reach the app from `background/theme-package.ts readThemePackage` and `scripts/build.ts themePackage`; imported
+  themes are kept by the overlay (`encodeStoredTheme`, kept) and read back by core's `data/themes.rs`. The reading test
+  (`tests/ui-theme.test.ts`) and the app tests' fake extension now use `readThemePackage`; the theme harness keeps its
+  own small reader (the theme suite stays off the background: `tests/ci-plan.test.ts`).
+- **`actions.ts createDispatcher`** (a copy of the runtime's dispatch): the harness keeps a local one for bare views;
+  the runtime's refusal of a theme's behavior-only or bad action is now checked on the real runtime
+  (`tests/theme/browser.test.ts`).
+- **`actions.ts ACTION_MAP`** (a third copy of `requestFor`'s table, checked only against the extension's handlers):
+  `tests/ui-actions.test.ts` now checks every action reaches a mapping in `requestFor`, and every request it sends is one
+  Margin.app's core takes (library/actions.rs `ACTION_NAMES`, session/ui.rs `ui_request`), `toggleFullscreen` aside
+  (sent only when a platform says `marginFullscreen`, which Margin.app's host never does).
+- **`render.ts render()`, `behaviors/split.ts paneFloors`/`panesFit` and its unused `checkIconUrl` import,
+  `background-look.ts groundRange`, `themes/index.ts themeFor`:** test-only. `groundRange` moved into
+  `tests/ui-background.test.ts`; `themeFor`'s fallback test now checks the live `activeThemeId`.
+- **Kept:** the "not Margin's own window" branches (Windows' default mode draws the overlay over Chrome and Edge); the
+  theme actions `linkRules.toggle`, `split.open`, `split.closePane` (public theme API); exports used inside their own
+  file that tests also reach.
+
+## The page's guesses of the core's picks moved into margin-core (`refactor/ui-predictions-core`, 2026-12-01)
+
+An audit found the page (app/shared/ui) predicting decisions margin-core makes, each a TS copy of a core rule: where
+they disagreed, the wrong row lit for a moment. Rules live in the core, one copy; the page draws its answers.
+- **One copy in the core:** library/picks.rs `space_front` (`setSpace`), `after_close` (`closeTab`: the split's next
+  pane, else the space's item used last but it), `split_partner` (`addToSplit` with no `nextTo`), `split_next`
+  (moved from actions.rs). The actions call them; the vectors still pass unchanged.
+- **The channel: the state the core already pushes.** Every Margin window's state (Library `state_text`, both
+  platforms) now ends with `"picks":{"spaces":{space:item},"afterClose":{item:item},"splitWith":{item:item}}` and
+  `"splitLimits":{"paneLeast":{"width","height"},"maxPanes"}` (the session's `PANE_LEAST`, `MAX_SPLIT_PANES`). Made
+  once per library revision and kept with the snapshot (0.2 ms and 36 KB for 1,000 items in 10 spaces, release build:
+  `picks_cost`). Chosen over waiting for the core's reply: the highlight stays on the click's frame, the drop target's
+  "won't fit" look stays live during a drag, and no request is added. The snapshot's own text (JS parity) is unchanged.
+- **The page (ui/picks.ts) reads them** and maps an item to its row (an open row's number by `mid`, else the kept row):
+  a close's next row (intents.ts; `nextFront` removed), a space switch's highlight (runtime.ts; `recentTabOf` removed),
+  `refusesAdd`'s partner and most panes, `dropPlace`'s room for another pane, the view model's `canAddPane`, and every
+  pane floor (`treeMin`, `expandSizes` take the least given; `PANE_FLOOR` removed). Not said (a state from before):
+  nothing drawn ahead, no room checked, the core's answer shows what happens.
+- **Behaviour changes (the old guesses that were wrong):** a close or a space switch whose items were used at the same
+  time lit the first one the page saw; the core breaks the tie by the selected one, then the id. A space switch lit
+  the window's most recent open tab; the core shows the space's item used last, closed ones too. Closing a split's
+  focused pane lit the space's most recent row; the core shows the split's next pane. `refusesAdd` judged the selected
+  item by the row being active in this window (the core: `selected` in its space), and a split's room check could
+  pair with a different item than the core would, letting through a pane that couldn't fit or refusing one that could.
+- **Kept on the page:** `refusesAdd`'s path for a row of no library item (only the theme tests' browser-shaped rows),
+  and ⌃⇧= `nextSplitPane` (a page-only choice of which row to add, asked of the core by id).
+- **Tests (failing first):** picks_tests.rs (each pick, the actions agreeing, the state's text, 200 random states with
+  ties against the functions); routing, object and FFI tests for the window's state; tests/ui-picks.test.ts and
+  tests/ui-intents.test.ts (a tie where the old guess differed now follows the core; a closed item; none said); the
+  theme suite's split add (the core's partner in a split of two refused in 600 pt where the old guess let it through)
+  and a space switch lighting the core's closed item at once.
+
+## Shortcut defaults from margin-core only: Settings shows the OS's own (`fix/shortcut-defaults-core`, 2026-12-01)
+
+- **The bug (an audit):** the defaults had several copies (settings-form.ts's `'Alt+KeyS'` and reset, the extension's
+  navigation-defaults.ts and app-keys.ts, the page's `capabilities.navigation`, the core's `default_for`) with nothing
+  tying them. Margin's Settings on Windows showed and reset to Safari's Mac keys (⌥⌘ + arrows, ⌘D, ⌃1–9…) while the
+  core holds Ctrl+Alt + arrows and none of the Mac app's later keys there.
+- **The channel: the page's hello.** margin-core `shortcuts::settings_defaults(os)` (from `defaults(os)`, the one
+  copy) goes in every hello as `shortcuts` (page/hello.rs for Margin's own window on the Mac and Windows; shell/pages.rs
+  for the Windows shell's): `defaults`, each command the OS has by its name; `readAsDefault`, the combinations a saved
+  setting may hold that the keys read as that default (on Windows the Mac-written ones, `bindings_from`'s rule). The
+  hello is the page's first word, before anything is drawn, so the page keeps no fallback: without it Settings draws no
+  shortcuts at all. host-app.ts puts it in `features.shortcuts` (and now reads Windows' own window's `os: "windows"`
+  as Windows: before, only the shell's `win` was, so that page took itself for a Mac).
+- **Settings (settings-form.ts):** each field shows the saved key unless none is saved or it's one the core reads as
+  the default, then the core's default; fields for commands the OS doesn't have aren't drawn; Reset writes the core's
+  defaults; "already used" checks the keys as held. Its own copies (`'Alt+KeyS'`, `NAVIGATION`, `APP_KEYS`) are gone.
+- **The extension's copy stays** (navigation-defaults.ts, app-keys.ts, model.ts's sidebar key, link.ts's palette ⌘T):
+  it's what a copy sends Margin.app and its page listener uses, Margin.app linked or not. tests/fixtures/
+  shortcut-defaults.json is exactly what the core sends per OS (the Rust test checks it); tests/shortcut-defaults.test.ts
+  checks Safari's copy sends exactly the core's Mac defaults and that every build's navigation keys, today's and past,
+  are read as Windows' defaults.
+- **Behaviour change, Windows only:** Settings shows Next/Previous tab Ctrl+Alt+↓/↑, Next/Previous space Ctrl+Alt+→/←
+  (was ⌥⌘ + arrows), the sidebar Alt+S (unchanged); Margin.app's own keys (Edit the address … Move the pane) aren't
+  listed (the core binds none there yet); Reset writes the Windows keys. The Mac: unchanged.
+- **Tests (failing first):** shortcuts.rs `settings_defaults_per_os`, hello.rs `a_hello` and shell `a_copy_links…` (the
+  hello's `shortcuts`, the OS's own); tests/shortcut-defaults.test.ts (3: the host takes them, Settings shows and
+  resets to Windows' when the core says Windows, the extension agrees). Tests that drew Settings' shortcuts now pass
+  the Mac's from the fixture.
+- **Left as they were (same drift, smaller):** the New Split menu's key label (menu-items.ts) and the space dot's key
+  caps (view-model.ts `spaceKeyCaps`) still read the extension's app-key defaults, wrong on Windows where those keys
+  aren't bound; the key symbols are the Mac's (⌃⌥ for Ctrl+Alt).
+- **Shortcuts changed in Margin's own Settings are kept now (Mac and Windows).** Settings saves `shortcuts` and
+  `appKeys` as objects (a field's id → its combination, '' an app key off; Reset on Windows writes `appKeys: {}`), and
+  window_source.rs `clean_settings` kept only numbers, switches, strings and string lists, so both were dropped and a
+  shortcut changed there never stuck. It now keeps those two keys as objects of at most 50 strings (keys up to 60
+  characters, values up to 200), anything else under them dropped whole; every other object still dropped. No other
+  setting the page saves through `updateSettings` is an object (the rest: numbers, switches, strings, `neverSleepSites`
+  a list; each theme's own go through `updateThemeSettings`). Tests (failing first): window_source.rs (a patch of each
+  read back, drawn over the set's, kept as is, an empty one kept; bad shapes dropped, 50 entries kept, 51 not) and
+  tests/shortcut-defaults.test.ts (every shortcut change and Reset Settings makes has the shape the core keeps).
+  Still open: on the Mac the keys held follow the linked Safari copy's own `keys` (`keys_copy`), not Margin's window
+  settings, so a key changed there is kept and shown but may not be the one held until the copy's settings carry it.
+
+## The keys Margin holds come from Margin's own settings (`fix/held-keys-margin-settings`, 2026-12-01)
+
+- **The bug:** a shortcut changed in Margin's own Settings was saved and shown (the section above) but never held. Every
+  source of held keys, found: *Mac:* Margin's hot keys (Carbon, through margin-ffi's `AppShortcuts`) took the first
+  linked copy's own `keys` message (`keys_copy`, by link key), else the core's defaults, then `held` for what's in front;
+  the palette's ⌘T is one of them (`bindings_from` always adds it); the hosted app's key guard (⌘W, ⇧⌘W, ⌥⌘W, ⌘M, ⌘H,
+  ⌥⌘H, ⌃⌘F; ⌘P, ⌘S for a Safari window) and the quit guard (⌘Q, ⌥⌘Q) are fixed combinations of the core's (`AppKey`,
+  `QUIT_KEYS`), no setting names them; and in Safari's pages the copy's own listener (content/core.ts, the new-tab
+  page) took the navigation keys from the copy's own settings, hosted windows too. *Windows:* `--hosted` built its keys
+  from `default_bindings(Os::Windows)` once and never read Settings (the same gap; quit Alt+F4 and Ctrl+F4 fixed); the
+  overlay shell (core `shell/`) reads the copy's `keys`, where the copy's settings are Margin's.
+- **The copy's settings and Margin's disagreed.** Nothing in the hosted design edits the extension's settings any more
+  (its overlay and its Settings went 2026-11-16; the new-tab page draws nothing): Margin's Settings write Margin's own
+  store (`MarginWindowSettings`, Windows' window-settings.json), drawn over the copy's set. Until a key was changed
+  there, the copy's `keys` and what Settings showed matched; after, Settings showed Margin's and the Mac held the
+  copy's.
+- **Now (one rule, margin-core):** `shortcuts::settings_bindings(settings, os)` reads the settings Margin's window draws
+  (the ones its Settings page shows and edits: `shortcuts`' four, `sidebarShortcut`, `appKeys`, read as
+  settings-form.ts reads them: a combination saved holds; an app key's `''` holds none; a numbered one stands for 1–9,
+  an arrow one for its four; anything else, its default) through `bindings_from` (each OS's defaults under them, the
+  palette's default always, Mac-written ones read as Windows' defaults, a command not on Windows yet none). *Mac:*
+  `margin_keys_settings_bindings`; DataSetWindowSource `keyBindings` (kept until the profile, the data set or a setting
+  changes) and `onKeys` (a setting changed there, or the picked set's `settings`) → Shell `hostedKeysChanged`, which
+  rebinds at once (AppShortcuts.rebind: the old combination let go, the kept ones keep their hot key, another app's said
+  as before) or, let go, keeps them for the next hold. *Windows:* source.rs `key_bindings` at start and keys.rs
+  `rebind` after each settings change (win32.rs `keys_from_settings`).
+- **The copy's `keys` message: dropped as a source wherever Margin hosts.** The Mac decodes it and ignores it
+  (`Link.keys`, the core's `keys_copy` and its `keysCopy` rule removed); the extension still sends it for Windows'
+  overlay shell, where it is Margin's settings. What is the extension's own, the page listener, now steps aside where
+  Margin.app holds the keys itself: Margin's hot keys reach it before any page there anyway, so its only effect was a
+  key moved in Margin's Settings still switching Safari's tabs from the copy's settings. *Where that is, the app says:*
+  its `welcome` carries `ownKeys: true` (core `SocketLink::set_own_keys`, set by margin-ffi's `margin_link_new`, the
+  Mac's only); the copy keeps it in `appLink.ownKeys` and `shared/app-link.ts` `appHoldsKeys` is that and
+  `drawsWindow` (content/core.ts, the new-tab page). First cut stood aside in every drawn window, which broke Windows'
+  overlay shell and Chromium copies, where the page listener IS the mechanism (the gate's tests/e2e/navigation.test.ts,
+  its fake app says no `ownKeys`). Not the engine's name: Safari unlinked, or linked to an older app, keeps its
+  listener; Chrome under a future app that holds keys gets it for free. Unlinked, or in a window the app doesn't draw:
+  as before.
+- **Tests (failing first):** shortcuts.rs (nothing changed: each OS's defaults; a key changed held and its default not,
+  Mac and Windows, Mac-written read as Windows' own, the Mac's own keys never on Windows; `''` off for one, nine and four;
+  Reset back to the defaults, odd values and shapes their defaults); margin-ffi keys (the call); hosted-tests.swift
+  `hostedKeysFromSettingsTests` (FakeRegistrar: a change through the UI's `updateSettings` held at once with no new
+  hold, the old combination let go, the new one runs its command, an app key off let go, the sidebar's, Reset, a change
+  while let go registers nothing and is held at the next hold; 7 of its checks fail with the hook unwired);
+  Windows hosted/source.rs and keys.rs (settings → held, kept across launches, Reset; a live rebind, ids kept, while
+  let go); tests/shortcuts-safari.test.ts (the listener steps aside where the app holds the keys, acts elsewhere);
+  tests/link.test.ts (`ownKeys` from the welcome to `appLink`, only `true` taken; `appHoldsKeys` drawn windows only);
+  core link.rs and protocol.rs (the welcome's `ownKeys` only when set).
+- **Not verified on the real screen:** Carbon releasing and taking a changed key live in the running app; a key changed
+  while a hosted app is in front; a hosted Safari page no longer switching tabs on a combination moved away; Windows
+  (compile-checked only). **Left as is:** a combination Settings records that the core can't hold (Shift alone, e.g.
+  ⇧K: the page's parser takes it) is shown but its default is held; a key of the user's equal to a guard's (⌘W) is
+  registered twice (not checked which one Carbon keeps: as before this change).
+
+## A close's question, for the real screen: Chameleon `asks` and the close-asks parts (`test/chameleon-asks`, 2026-12-01)
+
+- **Why:** the close reveal (`feat/close-reveal`) had no real-screen check: no test app asked before closing.
+- **Chameleon `asks`** (Switches.swift, main.swift): its work unsaved, its main window's close (`windowShouldClose`:
+  its close button by Accessibility, File › Close) is refused and answered with "Save changes?" (Save / Don't Save /
+  Cancel): `sheet` an NSAlert as a document-modal sheet, `app` an app-modal alert run after the press returns (the
+  press's Accessibility call never held for the answer), `now[:<s>]` the sheet up by itself <s> s (3) after its first
+  show. Save or Don't Save: closed (the copy quits, single-window); Cancel: kept, still unsaved. A quit asked with the
+  work unsaved asks first, refused while a question is up (a wrong quit ask of Margin's shows in its log, and the copy
+  survives it). Buttons carry Accessibility identifiers (`asksButtons`). Every state is a `clog` line (`asks: close
+  asked`, `question shown`, `answered <button>`, `closing window`, `quit asked`).
+- **Parts `close-asks` (a, b, c) and `close-asks-quit` (e, d)** (suite/Asks.swift), in the normal plan: Chameleon 1, 2
+  plain, Chameleon 3 with `asks` and NSQuitAlwaysKeepsWindows NO in its own defaults (so the person's global setting
+  never changes the close's path: press first, then quit), its row closed by the dev hook `ui tab.close`. Checks:
+  Margin's reveal line and which way (after one press / at once), the window-server order (in front of Margin's panel
+  and window and every hosted copy), Margin's Space, the front app, the question on screen, the next copy under it, the
+  row gone. (a) Don't Save: closed and quit; (b) Cancel: left, then switches to 1 and 2 (raised again within 3 s, in
+  front every read for 5 s, never parked, never hosted again); (c) `now:8`: revealed at once, never pressed past the
+  6 s wait, left; (e) an app-modal alert, pressed once; (d) Margin's quit: the copy left running with its question,
+  never asked to quit. Each ends with the copy quit and no full-screen Space left.
+- **Expected from the core's waits:** a sheet's close is `Left` 0.6 s after its reveal (`close`), before any answer;
+  Don't Save then closes it and the copy quits by itself (Margin forgets it at its next poll).
+- **Verified without a screen:** Chameleon builds and reads every switch (`build.sh`, `asks` cases added), the suite
+  compiles, `--dry-run` lists both parts, `--self-check` passes, the stand-in world's switch tests updated (15 names).
+  Not run on the real screen yet.
+
+## A close's question seen as macOS 27 draws it, after any press, and a left window's close finished (`fix/close-reveal-gaps`, 2026-12-01)
+
+- **What the real screen found** (the `close-asks` parts, 2026-12-01 04:2x; scratchpad `screen-close-asks-full.log`,
+  `screen-close-asks-quit-full.log`). (a), (b) and (d) passed; (c) and (e) failed:
+  - **(c) its sheet already up as its row closed: hidden and pressed, revealed 7.7 s later.** Margin's model logged
+    `85286 auxiliary (another window of its app (410×356)), in [7123] (Margin's Space), on screen`. The window server
+    listed two windows for the sheet: #85286, 410×356, on screen, and #85285, 260×206, off screen, in no Space. Chameleon
+    says its sheet's NSWindow is 85285. On macOS 27 the NSWindow that Accessibility names for a sheet (an AXSheet child,
+    numbered 85285 by `_AXUIElementGetWindow`) stays off screen. What shows is another window of the app's, 75 pt bigger
+    on each side, that Accessibility doesn't know. So the kinds rules make 85285 a transient spare (rule 6, never
+    ordered in) and 85286 auxiliary (rule 11), and `asking` (the model's dialog kind) was false. The run took the hidden
+    path: 7 s trying to take it out of full screen (refused with a question up), one press (Chameleon logged 0 close
+    asks: its close button disabled under the sheet), still open at `close`, and then revealed.
+  - **(c) the revealed window below the next item's window.** Contrary to the brief, the re-raise did run: the log has
+    about 30 `its revealed window 85272 was behind a hosted window: raised again` lines in 13 s. None took. 85272 was
+    still a full-screen member in its own tile (its exit refused), and #85201, the next item's tile window, had come in
+    by a move. That matches 2026-11-21: in Margin's Space, AXRaise doesn't order a tile's window over another tile's
+    window, but a move in does. In (b), 85243 was raised again at once because it was out of full screen by then (a
+    plain window brought in by `bring`).
+  - **(e) an app-modal alert just after the press: taken home and quit.** Chameleon logged `close asked` at .850 and
+    `question shown app-modal alert` at .878. Margin's press read as not taken (its retries for `close_press` never
+    reached the app; the alert blocked them), so `NotPressed` sent it home and its app was asked to quit with the alert
+    up on the Desktop. The alert's windows (#85376 on screen at layer 8, #85375 off screen) also follow the macOS 27
+    pattern, and layer 8 makes them transient. So the model never sees an app-modal alert either.
+- **The core rule (host/closing.rs, both OSes): after the press, its app asking is a reveal, whatever the press said.**
+  This is a hidden row's close that isn't revealed yet. Its app asks something after a press that wasn't taken, during
+  its retries, after a press that was taken (in `Gone`, at once rather than at `close`), or during the new `Unpressed`
+  look. Then the run ends its close-button step (`ClosedFirst`: `NotPressed` or `StillOpen`, which releases a press
+  freeze) and goes to `Reveal { again }`. A hidden close's press that isn't taken is no longer `NotPressed` at once: its
+  window is looked at for `close` (`Unpressed`). Gone means the press took after all (`Closed`). Asking means it's
+  revealed. Neither means not pressed and home, as before. A failed open's close and Margin's quit are as before.
+- **Its press's question is the person's to answer, and the window isn't `Left` before they answer.** `Reveal { again }`
+  with its app asking goes to `Answering { pressed: true }` (up to `quit`), and the window is never pressed again. Once
+  the question is gone, the window is looked at for `close`. Gone (Save, Don't Save) means the close goes on: its app is
+  asked to quit, watched. Still open (Cancel) means `Left`. Still asking at `quit` also means `Left`. Before this, a
+  sheet's close was `Left` 0.6 s after its reveal, before any answer. A reveal after a press with nothing asked is
+  pressed once more, as before.
+- **A left window gone later finishes its row's close (host/close.rs `left_gone_quits`).** This covers someone who
+  answers after `Left`, or closes the window. Its app is asked to quit (watched, as a row's close asks) when three
+  things hold: Margin started it, no host has its app now, and no other window of its app is open. This was chosen
+  over keeping `Answering` open with no cap. On Windows, Margin's quit pumps every close to its end, so a run with no
+  cap would hold the quit for as long as the person keeps the window. On the Mac, an open of its app waits for its
+  close. The run ends at `Left` as before, and the OS side applies the rule when it sees the window gone.
+- **The Mac's mechanism (HostEngine.swift, HostSystem.swift):**
+  - **`asking` by Accessibility (`HostSystem.asking`).** This is an AXSheet among the hosted window's children, or a
+    window of its app's with AXModal true, read with a 0.25 s timeout. A row's close reads it (or the model's dialog,
+    when the model has one) at each step of its run (`isAsking`). `promptUp` uses it too.
+  - **A revealed window whose raise didn't take** is read again within `orderWait`. If it's still behind a hosted
+    window, it goes out to a private Space and straight back into Margin's, which fronts it as `outAndBack` does for
+    hosts. Its tile's rect is sent again. This happens at most twice until it's seen in front again, never at every
+    poll, and one window at a time.
+  - **A hidden close revealed after its press is no longer under way.** The poll goes on, and Margin's quit doesn't
+    wait for it, as for one revealed at the close's start.
+  - **`finishLeft`** (the poll's `lookAtRevealed`) applies `left_gone_quits`. Margin started it means the reveal's kept
+    launch, if it's still that launch. "Shares" means a host of its pid or another revealed window of it. "Another
+    window open" means one of its app's in a user Space, layer 0, at least 100 pt each way. When the rule says so, its
+    app is asked through `askQuitWatched`. Otherwise it's Margin's again, as before.
+  - **Logs.** Accessibility's error for a press it didn't take is kept (`pressError`) and shown in the
+    `didn't close by its close button` line. That line now says `its app asking (that press's question up): revealed`
+    rather than `quit with it open` when that's what follows. The reveal line keeps `still open after its press` (the
+    suite reads it) and adds `(its app asking: that press's question up)`.
+  - The FFI's `margin_close_decide` has a point 11 for the new rule (`HostClose.leftGoneQuits`).
+- **Windows** shares the run, and no Windows code changed:
+  - A row's close whose app shows a dialog after its `WM_CLOSE` is revealed at the next pump (0.1 s at most), not at
+    `close`.
+  - It then waits for the person's answer up to `quit`, with no second `WM_CLOSE`. Before, the first press stood and
+    it was `Left` at `close`.
+  - Margin's quit pumps such a close for up to `quit` (6 s). It did that already for a close revealed at its start.
+  - A press that isn't posted is looked at for `close` before it goes home. Windows' presses are posted, so this
+    almost never happens.
+  - `left_gone_quits` isn't wired on Windows yet. A left window's app stays in `launched_pids`, so Margin's quit asks
+    it to close its windows, and apps on Windows usually end with their last window. Paint's Don't Save ended it.
+- **Tests (failing first):**
+  - Core: 3 failed on the old code. closing/tests.rs has
+    `after_its_press_not_taken_its_app_asking_is_revealed_never_taken_home` and
+    `after_its_press_taken_its_app_asking_is_revealed_at_once_then_left_only_once_answered`; close/tests.rs has
+    `a_left_window_gone_later_finishes_its_rows_close`. `the_close_button_retried_only_when_brought...` changed with
+    the rule: a hidden close's unpressed window is looked at for `close` first, and a failed open's is as before.
+  - Mac stand-in (host-tests.swift): 7 checks failed on the old code. A question as macOS 27 draws it is played by
+    `question`, `sheetOn`, `appModal`, `alertOnPress` and `sheetOnPress`. The checks:
+    - (c) a sheet up at the close is revealed at once and never pressed. Its raise doesn't take after the next show, so
+      it's moved out and back and is in front again.
+    - (c) it's `Left` at `quit`. Don't Save after that asks its app to quit once.
+    - (e) an app-modal alert after a press that Accessibility called not taken is revealed. It isn't taken home or
+      quit, and is pressed once. Don't Save then asks its app to quit once.
+    - (a) a sheet from the press is revealed within 0.3 s and isn't left 2 s later.
+    - (b) Cancel leaves it, pressed once. Closed later, its app is asked to quit once.
+    - The existing check of a left window closed later now expects its app asked to quit as the window goes (once,
+      never again at Margin's quit).
+- **Counts:** `cargo test --workspace` green (margin-core 969, margin-windows 161), clippy clean, the app's unit checks
+  all 2469 passed (7 failed on the old code).
+- **The screen suite's expectations are unchanged.** (c) and (e) were right, and each line they read is still said.
+- **Not verified on the real screen:**
+  - that AXModal reads true for Chameleon's app-modal NSAlert, and AXSheet for its sheet, on macOS 27;
+  - that the move out and back brings a member's tile window (with its sheet) in front, and its sheet with it;
+  - what Accessibility's error was for (e)'s press (now logged).
+
 ## The theme's window controls on Windows: the window's client, pressed by Margin, no snap layouts' flyout over them (`fix/windows-snap-flyout`, 2026-12-01)
 
 Margin's window answered the theme's window controls as Windows' own buttons (`HTMINBUTTON`, `HTMAXBUTTON`, `HTCLOSE`)

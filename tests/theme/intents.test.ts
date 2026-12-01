@@ -103,6 +103,19 @@ for (const [name, engine] of ENGINES) {
           assert.equal((await ev(() => T.rtSlowSent())).filter((s) => s.type === 'closeTab').length, 1);
         });
 
+        await t.test('a space\'s switch: the row Margin\'s core picks for it lit at once, a closed item too', async () => {
+          // (The core shows the space's item used last, open or not: library/picks.rs, the state's `picks.spaces`. The
+          // page's old guess looked only at the window's open tabs, so it lit one of those, then the state moved it.)
+          await ev((ms) => T.rtSlowHost(ms), SLOW);
+          const open = await ev(() => T.rtSpacePick('work'));
+          await ev(() => T.rtDispatch('space.switch', 'work'));
+          // (The answer never moves the state here: lit, it's the page's drawing of the core's pick.)
+          await page.waitForFunction(() => T.rtRowActive('t-picked') === true, null, { timeout: SLOW });
+          for (const o of open) assert.notEqual(await ev((i) => T.rtRowActive(i), o), true, `no open tab lit (${o})`);
+          await ev(() => T.rtDispatch('space.switch', 'personal'));
+          await page.waitForFunction(() => T.rtVm().space === 'personal', null, { timeout: 3000 });
+        });
+
         await t.test('a close that fails: the row comes back', async () => {
           await ev((ms) => T.rtSlowHost(ms, { fail: ['closeTab'] }), 150);
           const victim = (await ev(() => T.rtTodayIds(3)))[0];

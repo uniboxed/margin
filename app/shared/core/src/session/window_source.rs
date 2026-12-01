@@ -72,14 +72,6 @@ pub fn hosted_theme(
     keys.first().map_or(ThemePick::Arcadia, |(k, _)| ThemePick::Linked(k.clone()))
 }
 
-/// Whose key settings Margin's keys follow while it hosts: of the browsers' copies linked now (their link's key, up,
-/// whether they sent any), the first by key that's up and sent some; None: the defaults.
-pub fn keys_copy(copies: &[(String, bool, bool)]) -> Option<&str> {
-    let mut up: Vec<&(String, bool, bool)> = copies.iter().filter(|(_, up, has)| *up && *has).collect();
-    up.sort_by(|a, b| a.0.cmp(&b.0));
-    up.first().map(|(k, _, _)| k.as_str())
-}
-
 /// The settings Margin's window draws: the set's (`set`, with each theme's own from the set under `themes`:
 /// `set_themes`) with what was changed in Margin's Settings over them (`ui`, and each theme's: `ui_themes`).
 pub fn drawn_settings(set: &Object, set_themes: &Object, ui: &Object, ui_themes: &Map<String, Value>) -> Object {
@@ -141,8 +133,21 @@ fn chars(s: &str) -> usize {
     s.chars().count()
 }
 
+/// Settings whose value is an object of strings: Settings' keyboard shortcuts (app/shared/ui/settings-form.ts), each a
+/// field's id → its combination ('' an app key off).
+const STRING_MAPS: [&str; 2] = ["shortcuts", "appKeys"];
+
+/// One of [`STRING_MAPS`]' values as it's kept: at most 50 entries, keys up to 60 characters, strings up to 200; None:
+/// not that shape (dropped whole).
+fn string_map(v: &Value) -> Option<Value> {
+    let Value::Object(map) = v else { return None };
+    let ok = map.len() <= 50 && map.iter().all(|(k, v)| chars(k) <= 60 && v.as_str().is_some_and(|s| chars(s) <= 200));
+    ok.then(|| v.clone())
+}
+
 /// The settings changed in Margin's Settings as they're kept: at most 100 (by key), keys up to 60 characters, never
-/// `themes`; numbers and switches, strings up to 500 characters, lists of up to 500 such strings.
+/// `themes`; numbers and switches, strings up to 500 characters, lists of up to 500 such strings; and the shortcuts
+/// (`shortcuts`, `appKeys`: [`string_map`]).
 pub fn clean_settings(raw: &Object) -> Object {
     let mut keys: Vec<&String> = raw.keys().collect();
     keys.sort();
@@ -152,6 +157,8 @@ pub fn clean_settings(raw: &Object) -> Object {
             continue;
         }
         let kept = match &raw[k] {
+            // (The shortcuts: only their own shape.)
+            v if STRING_MAPS.contains(&k.as_str()) => string_map(v),
             v @ (Value::Number(_) | Value::Bool(_)) => Some(v.clone()),
             Value::String(s) if chars(s) <= 500 => Some(Value::String(s.clone())),
             Value::Array(list) => {
@@ -271,23 +278,6 @@ mod tests {
     }
 
     #[test]
-    fn margins_keys_follow_the_first_linked_copy_by_key_that_sent_some() {
-        let c = |k: &str, up: bool, has: bool| (k.to_string(), up, has);
-        assert_eq!(keys_copy(&[c("safari:b", true, true), c("safari:a", true, true)]), Some("safari:a"));
-        assert_eq!(
-            keys_copy(&[c("safari:a", false, true), c("safari:b", true, true)]),
-            Some("safari:b"),
-            "a link down: not it"
-        );
-        assert_eq!(
-            keys_copy(&[c("safari:a", true, false), c("chrome:b", true, true)]),
-            Some("chrome:b"),
-            "none sent: not it"
-        );
-        assert_eq!(keys_copy(&[]), None);
-    }
-
-    #[test]
     fn the_drawn_settings_are_the_sets_with_margins_own_changes_over_them() {
         let s = drawn_settings(
             &obj(json!({ "sidebarPinnedOpen": true, "theme": "arcadia" })),
@@ -322,6 +312,54 @@ mod tests {
         assert!(clean_settings(&many).contains_key("k099") && !clean_settings(&many).contains_key("k100"));
         let up = update_settings(&obj(json!({ "a": 1 })), &obj(json!({ "b": 2, "themes": { "x": 1 } })));
         assert_eq!(Value::Object(up), json!({ "a": 1, "b": 2 }), "a patch's themes never");
+    }
+
+    // Settings' keyboard shortcuts (app/shared/ui/settings-form.ts saveField, Reset shortcuts): `shortcuts` and `appKeys`,
+    // each an object of a field's id → its combination ('' an app key off; `{}` all back to their defaults), kept.
+    #[test]
+    fn shortcuts_changed_in_settings_are_kept() {
+        let nav = json!({ "nextTab": "Ctrl+Alt+KeyN", "prevTab": "Alt+Meta+ArrowUp", "nextSpace": "Alt+Meta+ArrowRight", "prevSpace": "Alt+Meta+ArrowLeft" });
+        let app = json!({ "togglePin": "", "itemDigits": "Alt+Meta+Digit1", "copyUrl": "Shift+Meta+KeyC" });
+        let ui = update_settings(&obj(json!({ "sidebarPinnedOpen": true })), &obj(json!({ "shortcuts": nav })));
+        let ui = update_settings(&ui, &obj(json!({ "appKeys": app })));
+        assert_eq!(ui["shortcuts"], nav, "the navigation keys, read back");
+        assert_eq!(ui["appKeys"], app, "Margin.app's own, one turned off");
+        let drawn = drawn_settings(
+            &obj(json!({ "shortcuts": { "nextTab": "Alt+Meta+ArrowDown" } })),
+            &Map::new(),
+            &ui,
+            &Map::new(),
+        );
+        assert_eq!(drawn["shortcuts"]["nextTab"], "Ctrl+Alt+KeyN", "drawn over the set's");
+        // Kept across launches (the platform keeps what clean_settings gives) and reset: an empty one kept.
+        assert_eq!(clean_settings(&ui), ui);
+        let reset = update_settings(&ui, &obj(json!({ "appKeys": {} })));
+        assert_eq!(reset["appKeys"], json!({}), "Reset shortcuts on Windows: all back to their defaults");
+    }
+
+    #[test]
+    fn shortcuts_of_a_bad_shape_are_dropped() {
+        let many: Map<String, Value> = (0..51).map(|i| (format!("k{i:02}"), json!("Meta+KeyA"))).collect();
+        let raw = obj(json!({
+            "shortcuts": { "nextTab": 3 },
+            "appKeys": ["Meta+KeyD"],
+            "nested": { "a": "b" },
+        }));
+        let kept = clean_settings(&raw);
+        assert!(kept.is_empty(), "a value not a string, a list, any other object: dropped ({kept:?})");
+        for bad in [
+            json!({ "nextTab": "x".repeat(201) }),
+            json!({ "k".repeat(61): "Meta+KeyA" }),
+            json!({ "nextTab": { "a": 1 } }),
+            Value::Object(many),
+        ] {
+            assert!(clean_settings(&obj(json!({ "shortcuts": bad.clone() }))).is_empty(), "{bad}");
+        }
+        let fifty: Map<String, Value> = (0..50).map(|i| (format!("k{i:02}"), json!("Meta+KeyA"))).collect();
+        assert_eq!(
+            clean_settings(&obj(json!({ "appKeys": Value::Object(fifty) })))["appKeys"].as_object().map(Map::len),
+            Some(50)
+        );
     }
 
     #[test]

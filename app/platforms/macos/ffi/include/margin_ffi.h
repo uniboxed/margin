@@ -123,7 +123,8 @@ uint8_t margin_watch_off_screen(MarginHostCore *core, uint32_t handle, double no
 // order), exit 0 waited 1 watched 2 at quit, quits, and the point's own flag (closed: 5, 6, 8; in Margin's Space: 7, 10).
 // Points: 0 revealed, 1 freeze, 2 give back (0 nothing, 1 frame, 2 out of full screen), 3 quits, 4 close button
 // asked, 5 home after, 6 before the quit matters, 7 before the quit (0, 1 home, 2 out of sight), 8 a copy's window to
-// the Desktop, 9 left to the person, 10 the marker keeps it (0, 1, 2 as a member). The apps a row's close asked to
+// the Desktop, 9 left to the person, 10 the marker keeps it (0, 1, 2 as a member), 11 a window left to the person
+// gone since: its app asked to quit (flag: another window of its app open). The apps a row's close asked to
 // quit (host/exits.rs): their reads typed, their changes JSON.
 uint8_t margin_close_decide(uint8_t point, uint8_t exit, uint32_t facts, bool quits, bool flag);
 bool margin_exits_asked(MarginHostCore *core, int64_t pid, const uint8_t *bundle, size_t bundle_len, double launched_at, const uint8_t *id, size_t id_len, double at); // launched_at NaN: unknown
@@ -360,6 +361,7 @@ typedef void (*MarginKeyUnregister)(void *ctx, uint32_t id);
 MarginKeyCombo margin_keys_parse(const uint8_t *text, size_t len);
 uint8_t *margin_keys_describe(uint16_t key_code, uint32_t modifiers, size_t *out_len);
 uint8_t *margin_keys_bindings(const uint8_t *keys_json, size_t len, size_t *out_len);
+uint8_t *margin_keys_settings_bindings(const uint8_t *settings_json, size_t len, size_t *out_len);
 uint8_t *margin_keys_held(const uint8_t *bindings_json, size_t len, bool margin_in_front, bool browser, int32_t spaces, int32_t items, size_t *out_len);
 uint8_t margin_keys_gate(int64_t front_pid, int64_t own_pid, bool front_hosted, bool window_open, bool on_current_space, bool asks, bool quitting, bool front_safari);
 bool margin_keys_is_browser_app(const uint8_t *bundle, size_t len, const uint8_t *linked_json, size_t linked_len);

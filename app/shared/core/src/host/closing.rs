@@ -13,10 +13,15 @@
 //!    Its app asking something (close.rs `reveals`): never hidden. Its window revealed instead (`Reveal`: in front of
 //!    Margin, its keys, no longer a host), the queue let go, and the person answers: the person's app is theirs from
 //!    then; one this close quits is pressed once its question is answered (gone meanwhile: the close goes on), or left
-//!    to the person still asking at `quit` (`Left`). A hidden row's close whose window is still open after its press
-//!    (something holds it: a prompt the person can't see) is revealed and pressed once more: gone within `close`, the
-//!    close goes on; still open (its prompt cancelled, or still being answered), left where the person puts it, its
-//!    app never asked to quit.
+//!    to the person still asking at `quit` (`Left`). A hidden row's close whose app asks something after its press
+//!    (that press's question: a sheet, an alert), whatever the press said (taken, or not by the OS's word: an alert
+//!    run just after the press returned), is revealed at once and never pressed again: the person answers it within
+//!    `quit`; its window gone then, the close goes on; still open (cancelled, or unanswered), left. One still open
+//!    after its press with nothing asked (something holds it: a prompt the person can't see) is revealed and pressed
+//!    once more: gone within `close`, the close goes on; still open, left where the person puts it, its app never
+//!    asked to quit. A press not taken is looked at for `close` all the same (its app's answer: a question, or its
+//!    window gone) before it counts as not pressed. A window left and gone later finishes its close (close.rs
+//!    `left_gone_quits`, the OS side's).
 //! 2. Under the freeze when its giving back is seen; what's given back first (its frame, or out of full screen).
 //! 3. Its app quits (one Margin started no other host shares). Its window may be closed by its close button first:
 //!    asked of its app (does it keep its windows across a quit); if not, brought where it can be pressed (failed: quit
@@ -250,9 +255,11 @@ enum Phase {
     Reveal {
         again: bool,
     },
-    /// Revealed while asking: the person answers until `until`; then pressed, or left to them.
+    /// Revealed while asking: the person answers until `until`; then pressed, or left to them. `pressed`: the question
+    /// is this close's press's: answered, never pressed again (its window gone within `close`, or left).
     Answering {
         until: f64,
+        pressed: bool,
     },
     /// Its press: pressed again until `until` (set at the first press) when it was just brought.
     Press {
@@ -260,6 +267,11 @@ enum Phase {
     },
     /// Pressed: its window's close looked at until `until`.
     Gone {
+        until: f64,
+    },
+    /// A hidden close's press not taken (the OS's word): its app's answer looked for until `until` all the same (its
+    /// question up, or its window gone: the press took after all).
+    Unpressed {
         until: f64,
     },
     Home,
@@ -318,12 +330,25 @@ impl CloseRun {
         matches!(self.phase, Phase::Done)
     }
 
+    /// After its press, a hidden row's close whose app asks something now (that press's question): revealed.
+    fn asks_after_press(&self, h: &Facts) -> bool {
+        self.hidden && !self.revealed && h.asking
+    }
+
+    /// Its close by its close button over (`end`, as the press read), its window revealed next with its press's
+    /// question (`Reveal { again }`: answered, never pressed again).
+    fn revealed_after(&mut self, end: CloseFirstEnd) -> CloseStep {
+        self.phase = Phase::Reveal { again: true };
+        CloseStep::ClosedFirst(end)
+    }
+
     /// The next step, from what the shell read now.
     pub fn next(&mut self, f: &CloseFacts) -> CloseStep {
         let w = self.waits;
         let h = &f.host;
         let mut answer = f.answer;
         loop {
+            let asks = self.asks_after_press(h);
             match &mut self.phase {
                 Phase::Done => return CloseStep::Closed,
                 Phase::Start => {
@@ -347,7 +372,10 @@ impl CloseRun {
                         None => return CloseStep::Reveal,
                         Some(true) => {
                             self.revealed = true;
-                            if again {
+                            if again && h.asking {
+                                // (Its press's question up: the person's to answer, never pressed again.)
+                                self.phase = Phase::Answering { until: f.now + w.quit, pressed: true };
+                            } else if again {
                                 self.brought = true;
                                 self.phase = Phase::Press { until: None };
                             } else {
@@ -367,14 +395,19 @@ impl CloseRun {
                     // (Revealed: nothing given back, frozen or taken home; the person answers, or it's theirs.)
                     self.phase = match (self.revealed, self.quits) {
                         (false, _) => Phase::Freeze,
-                        (true, true) => Phase::Answering { until: f.now + w.quit },
+                        (true, true) => Phase::Answering { until: f.now + w.quit, pressed: false },
                         (true, false) => Phase::Forget,
                     };
                     return CloseStep::Detach;
                 }
-                Phase::Answering { until } => match answer.take() {
+                Phase::Answering { until, pressed } => match answer.take() {
                     None => return CloseStep::Read(CloseRead::Open),
                     // (Its app closed it meanwhile: the close goes on, nothing to press.)
+                    Some(false) if *pressed => {
+                        self.phase = Phase::Home;
+                        self.closed = true;
+                        return CloseStep::ClosedFirst(CloseFirstEnd::Closed);
+                    }
                     Some(false) => {
                         self.closed = true;
                         self.phase = Phase::Home;
@@ -384,6 +417,9 @@ impl CloseRun {
                         return CloseStep::Left;
                     }
                     Some(true) if h.asking => return CloseStep::Wait { until: *until, every: w.look_every },
+                    // (Its press's question answered: its window goes within `close` (saved or discarded), or stays
+                    // (cancelled: left). Never pressed again.)
+                    Some(true) if *pressed => self.phase = Phase::Gone { until: f.now + w.close },
                     Some(true) => {
                         self.brought = true;
                         self.phase = Phase::Press { until: None };
@@ -436,14 +472,24 @@ impl CloseRun {
                         *until = Some(f.now + if self.brought { w.close_press } else { 0.0 });
                         return CloseStep::Press;
                     }
+                    // (Its press not taken by the OS's word, its app asking since: that press took. Never again.)
+                    (None, Some(_)) if asks => return self.revealed_after(CloseFirstEnd::NotPressed),
                     (None, Some(_)) => return CloseStep::Press,
                     (Some(true), _) => self.phase = Phase::Gone { until: f.now + w.close },
+                    (Some(false), _) if asks => {
+                        return self.revealed_after(CloseFirstEnd::NotPressed);
+                    }
                     (Some(false), cap) => {
                         let cap = cap.unwrap_or(f.now);
                         // (Revealed, its press never took: it's the person's all the same, never quit unseen.)
                         if f.now >= cap && self.revealed {
                             self.phase = Phase::Forget;
                             return CloseStep::Left;
+                        }
+                        // (Hidden: its app's answer looked for all the same, a question just after the press returned.)
+                        if f.now >= cap && self.hidden {
+                            self.phase = Phase::Unpressed { until: f.now + w.close };
+                            return CloseStep::Read(CloseRead::Open);
                         }
                         if f.now >= cap {
                             self.phase = Phase::Home;
@@ -452,6 +498,20 @@ impl CloseRun {
                         return CloseStep::Wait { until: cap, every: w.look_every };
                     }
                 },
+                Phase::Unpressed { until } => match answer.take() {
+                    None => return CloseStep::Read(CloseRead::Open),
+                    Some(false) => {
+                        self.closed = true;
+                        self.phase = Phase::Home;
+                        return CloseStep::ClosedFirst(CloseFirstEnd::Closed);
+                    }
+                    Some(true) if asks => return self.revealed_after(CloseFirstEnd::NotPressed),
+                    Some(true) if f.now >= *until => {
+                        self.phase = Phase::Home;
+                        return CloseStep::ClosedFirst(CloseFirstEnd::NotPressed);
+                    }
+                    Some(true) => return CloseStep::Wait { until: *until, every: w.look_every },
+                },
                 Phase::Gone { until } => match answer.take() {
                     None => return CloseStep::Read(CloseRead::Open),
                     Some(false) => {
@@ -459,6 +519,8 @@ impl CloseRun {
                         self.phase = Phase::Home;
                         return CloseStep::ClosedFirst(CloseFirstEnd::Closed);
                     }
+                    // (Its press's question up: revealed at once, never at `close`.)
+                    Some(true) if asks => return self.revealed_after(CloseFirstEnd::StillOpen),
                     Some(true) if f.now >= *until => {
                         // (Revealed and pressed in front, still open: its prompt cancelled, or the person still at it.)
                         if self.revealed {

@@ -7,8 +7,8 @@
 // It logs every window event it makes and receives to its log file (ChameleonLog, else
 // /tmp/margin-screen-tests/<bundle id>.log): windows made, closed, ordered out and in, key and main changes, full-screen
 // changes, occlusion (on screen or not), Space changes, reopen and terminate asks and attempts, key presses (their key
-// codes only, never characters), clicks (where), the text field's length (never its text). Nothing private: it has
-// nothing of anyone's to log.
+// codes only, never characters), clicks (where), the text field's length (never its text), `asks`' question (asked,
+// shown, answered with which button). Nothing private: it has nothing of anyone's to log.
 //
 // `Chameleon --describe` (the binary, with switches as launch arguments: `-ChameleonAxBusy 2.5`): prints the switches it
 // read and exits, before any of AppKit's application starts (no window, no window-server connection): build.sh's check.
@@ -89,6 +89,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     var noWindowSince: Date?
     var fullScreenQueue: [NSWindow] = []
     var primeDone = false
+    // `asks`: its work unsaved until a Save or Don't Save; the question up now (one at a time).
+    var unsaved = switches.asks != nil
+    var question: NSAlert?
 
     var screenFrame: CGRect { NSScreen.screens.first?.frame ?? CGRect(x: 0, y: 0, width: 1512, height: 982) }
     var menuBar: CGFloat { let s = NSScreen.screens.first; return s.map { $0.frame.maxY - $0.visibleFrame.maxY } ?? 33 }
@@ -158,6 +161,55 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         if case .closesAfter(let s)? = switches.windowless, shownOnce.count == 1 {
             DispatchQueue.main.asyncAfter(deadline: .now() + s) { [weak w] in if let w { clog("closing its own window \(w.windowNumber) (windowless close:\(s))"); w.close() } }
         }
+        // asks now: the question already asked <s> after its window is first on screen, before any close of Margin's.
+        if case .now(let s)? = switches.asks, shownOnce.count == 1 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + s) { [weak self, weak w] in
+                guard let self, let w, self.unsaved, self.question == nil, self.windows.contains(where: { $0 === w }) else { return }
+                self.ask("now", on: w, appModal: false)
+            }
+        }
+    }
+
+    // ---- asks: "Save changes?" before its main window closes (Switches.swift `asks`) ----
+    // Its window's close (its close button by Accessibility, File › Close, performClose): with its work unsaved, refused
+    // and its question shown; with a question up already, refused (AppKit disables the button under a sheet, not under
+    // an app-modal alert). Every ask logged, so the suite counts the presses.
+    func windowShouldClose(_ w: NSWindow) -> Bool {
+        guard let asks = switches.asks, kinds[ObjectIdentifier(w)] == .main else { return true }
+        clog("asks: close asked window \(w.windowNumber) (unsaved \(unsaved), question \(question == nil ? "none" : "up"))")
+        guard unsaved else { return true }
+        if question != nil { clog("asks: close refused: its question is up"); return false }
+        ask("close", on: w, appModal: asks == .app)
+        return false
+    }
+    // The question: a sheet on `w` (document-modal) or an app-modal alert, run after this returns (the close's press, an
+    // Accessibility action, answered at once, never held for the person's answer).
+    func ask(_ why: String, on w: NSWindow?, appModal: Bool) {
+        let a = NSAlert()
+        a.messageText = "Save changes?"
+        a.informativeText = "\(copyName)'s changes are lost if you don't save them."
+        for b in ChameleonSwitches.asksButtons { a.addButton(withTitle: b.title).identifier = NSUserInterfaceItemIdentifier(b.id) }
+        question = a
+        let done: (NSApplication.ModalResponse) -> Void = { [weak self] r in self?.answered(r, why: why, window: w) }
+        if !appModal, let w {
+            a.beginSheetModal(for: w, completionHandler: done)
+            clog("asks: question shown sheet window \(a.window.windowNumber) on window \(w.windowNumber) (\(why)) active \(NSApp.isActive)")
+        } else {
+            clog("asks: question shown app-modal alert (\(why)) active \(NSApp.isActive)")
+            DispatchQueue.main.async { done(a.runModal()) }
+        }
+    }
+    func answered(_ r: NSApplication.ModalResponse, why: String, window w: NSWindow?) {
+        question = nil
+        let i = r.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        let title = ChameleonSwitches.asksButtons.indices.contains(i) ? ChameleonSwitches.asksButtons[i].title : "response \(r.rawValue)"
+        clog("asks: answered \(title) (\(why))")
+        let cancelled = title == "Cancel"
+        if !cancelled { unsaved = false }
+        if why == "quit" { NSApp.reply(toApplicationShouldTerminate: !cancelled); return }
+        guard !cancelled, let w, windows.contains(where: { $0 === w }) else { return }
+        clog("asks: closing window \(w.windowNumber) (answered \(title))")
+        DispatchQueue.main.async { w.close() }
     }
 
     // ---- launch ----
@@ -325,6 +377,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
                 clog("terminate attempt over pid \(pid): still running (policy \(NSApp.activationPolicy().rawValue))")
             }
             clog("terminate asked: later (an attempt)")
+            return .terminateLater
+        }
+        // asks: a quit with its work unsaved asks first (refused while a question is up), as a document app's does.
+        if switches.asks != nil, unsaved {
+            if question != nil { clog("asks: quit asked while its question is up: refused"); return .terminateCancel }
+            clog("asks: quit asked with its work unsaved: its question first")
+            ask("quit", on: main, appModal: switches.asks == .app || main == nil)
             return .terminateLater
         }
         clog("terminate asked: now")

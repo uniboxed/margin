@@ -27,6 +27,7 @@ use super::js::{self, Ids, LocaleCompare};
 use super::model::favorites::{self, NewFavorite};
 use super::model::kept::{self, ForWhom, Side};
 use super::model::{Arg, bound_elsewhere, has_space, links, order, spaces, split_tree, splits};
+use super::picks;
 use super::state::{
     ArchiveEntry, Axis, BROWSERS, Favorite, ICON_MAX, Item, LibState, LibTarget, MAX_SPLIT_PANES, Pin, Space, Split,
     Str, TEXT_MAX, TargetView, margin_page_title, place_of, str_of, target_of, theme_id_ok,
@@ -549,16 +550,6 @@ fn split_shown(s: &LibState, group: &Split, focus: Option<&str>, cx: &Cx) -> Val
     })
 }
 
-/// LT:275 `splitNext(s, id)`: the item shown after `id` closes when it's a split's pane: the split's next pane (after
-/// it, else before it); none when it's no pane or none is left.
-fn split_next(s: &LibState, id: &str) -> Option<Str> {
-    let group = splits::split_for_item(s, id)?;
-    let i = group.panes.iter().position(|x| **x == *id)?;
-    let rest: Vec<&Str> = group.panes.iter().filter(|x| ***x != *id && s.kept.contains_key(x)).collect();
-    // (`rest[Math.min(i, rest.length - 1)]`: none when `rest` is empty.)
-    rest.get(i.min(rest.len().checked_sub(1)?)).map(|x| (*x).clone())
-}
-
 /// An item's request (`{ type, windowId, item, url, target, spaceId }`, the shape of most).
 fn item_request(kind: &str, window_id: Value, k: &Item) -> Value {
     json!({
@@ -575,7 +566,7 @@ fn set_space(s: &LibState, cx: &mut Cx) -> Done {
         return refuse("no such window or space");
     };
     let next = spaces::set_active_space(s, &w, space_id);
-    let front = front_of(&next, space_id, None, cx);
+    let front = picks::space_front(&next, space_id, cx.compare);
     let mut request = json!({
         "type": "setSpace", "windowId": cx.window_id(), "spaceId": space_id, "item": front.map(|k| &*k.id),
     });
@@ -881,7 +872,8 @@ fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
     let Some(k) = item_of(s, cx.get("tabId")) else { return refuse("no such item") };
     let sticky = bound_elsewhere(s, k, &k.space_id, None, None);
     let existing = splits::split_for_item(s, &k.id);
-    let pane_next = split_next(s, &k.id);
+    // (Picked before it leaves: its split's next pane, else its space's item used last but it.)
+    let after = picks::after_close(s, k, cx.compare).map(|a| a.id.clone());
     let mut next = match existing {
         Some(g) => splits::remove_from_split(s, &g.id, &k.id),
         None => s.clone(),
@@ -892,11 +884,9 @@ fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
         let archive_id = cx.ids.other("a");
         archive_item(&next, Arg::Str(&k.id), &archive_id, cx.now)?
     };
-    let after =
-        pane_next.as_deref().and_then(|id| next.kept.get(id)).or_else(|| front_of(&next, &k.space_id, None, cx));
     cx.push(json!({
         "type": "closeTab", "item": &*k.id, "url": &*k.url, "target": target_json(&target_of_item(k)),
-        "spaceId": &*k.space_id, "next": after.map(|a| &*a.id),
+        "spaceId": &*k.space_id, "next": after.as_deref(),
     }));
     done(next)
 }
@@ -1417,7 +1407,7 @@ fn add_to_split(s: &LibState, cx: &mut Cx) -> Done {
     let Some(k) = item_of(s, cx.get("tabId")) else { return refuse("no such item") };
     let w = cx.win();
     let given = cx.str("nextTo").filter(|x| *x != &*k.id).and_then(|x| s.kept.get(x));
-    let front = given.or_else(|| front_of(s, &k.space_id, Some(&k.id), cx));
+    let front = given.or_else(|| picks::split_partner(s, k, cx.compare));
     let existing = cx
         .str("splitId")
         .and_then(|id| s.splits.iter().find(|g| *g.id == *id))
@@ -1500,7 +1490,7 @@ fn remove_from_split(s: &LibState, cx: &mut Cx) -> Done {
         .str("focus")
         .filter(|f| *f != &*k.id && group.panes.iter().any(|x| **x == **f) && s.kept.contains_key(f))
         .map(Str::from);
-    let after = kept_focus.or_else(|| split_next(s, &k.id));
+    let after = kept_focus.or_else(|| picks::split_next(s, &k.id));
     let mut next = splits::remove_from_split(s, &group.id, &k.id);
     let left = next.splits.iter().find(|g| *g.id == *group.id).cloned();
     if let Some(after) = some_id(after.as_deref()).filter(|a| next.kept.contains_key(a)) {

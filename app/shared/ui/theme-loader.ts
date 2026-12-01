@@ -15,7 +15,7 @@
 import { checkCssValue, sanitizeCss, sanitizeTemplate } from './sanitize.ts';
 import { checkManifest, settingValueOk } from './theme-schema.ts';
 import { buildTemplate } from './render.ts';
-import { PACKAGE_THEMES, USER_THEMES_KEY } from './themes/packages.ts';
+import { PACKAGE_THEMES } from './themes/packages.ts';
 
 /** The themes Margin ships as packages (app/shared/ui/themes/<id>/, themes/packages.ts). */
 export const BUILTIN_THEMES = PACKAGE_THEMES;
@@ -205,12 +205,6 @@ function base64(bytes: Uint8Array<ArrayBufferLike>) {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000) as unknown as number[]); // (apply takes an array-like)
   return btoa(bin);
 }
-function unbase64(text: string) {
-  const bin = atob(text);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 
 /**
  * A theme, loaded and ready for ui/runtime.ts.
@@ -270,57 +264,12 @@ export async function loadTheme(pkg: ThemePackage, { document: doc = globalThis.
   };
 }
 
-/**
- * Reads a built-in theme's package from the extension's files:
- * `readFile(path)` gives a file of `app/shared/ui/themes/<id>/` as text or
- * bytes. theme.json first: it lists the fonts and images to read.
- * @param options default: the extension's own URL (runtime.getURL)
- * */
-export async function readBuiltinTheme(id: string, { readFile = extensionFile(id) }: { readFile?: (path: string) => Promise<string | Uint8Array> } = {}): Promise<ThemePackage> {
-  if (!BUILTIN_THEMES.includes(id)) throw new Error(`no built-in theme ${JSON.stringify(id)}`);
-  const asText = async (path: string) => { const v = await readFile(path); return typeof v === 'string' ? v : new TextDecoder().decode(v); };
-  const asBytes = async (path: string) => { const v = await readFile(path); return typeof v === 'string' ? new TextEncoder().encode(v) : v; };
-  const manifest = await asText('theme.json');
-  const [html, css] = await Promise.all([asText('theme.html'), asText('theme.css')]);
-  // The files it names (fonts, images), as plain paths; loadTheme checks
-  // the whole package once they're read.
-  let raw: any = null; // (as it parses: its files are checked by name below, the rest by loadTheme)
-  try { raw = JSON.parse(manifest); } catch {}
-  const named = [...(Array.isArray(raw?.fonts) ? raw.fonts.map((f: { file?: unknown } | null) => f?.file) : []), ...(Array.isArray(raw?.images) ? raw.images : [])];
-  const paths = [...new Set(named.filter((p) => typeof p === 'string' && FILE_PATH.test(p) && !p.split('/').some((seg) => /^\.+$/.test(seg))))].slice(0, PACKAGE_LIMITS.files);
-  const files: Record<string, Uint8Array> = {};
-  await Promise.all(paths.map(async (path) => { files[path] = await asBytes(path); }));
-  return { manifest, html, css, files };
-}
-
-function extensionFile(id: string) {
-  return async (path: string) => {
-    const api = (globalThis as any).browser ?? (globalThis as any).chrome;
-    const res = await fetch(api.runtime.getURL(`themes/${id}/${path}`));
-    if (!res.ok) throw new Error(`themes/${id}/${path}: ${res.status}`);
-    return /\.(json|html|css)$/.test(path) ? res.text() : new Uint8Array(await res.arrayBuffer());
-  };
-}
-
-/**
- * Loads a built-in theme (readBuiltinTheme, then loadTheme).
- */
-export async function loadBuiltinTheme(id: string, { readFile, document, settings }: { readFile?: (path: string) => Promise<string | Uint8Array>, document?: Document, settings?: Record<string, any> | null } = {}) {
-  return loadTheme(await readBuiltinTheme(id, readFile ? { readFile } : {}), { document, settings });
-}
-
 // ---------------------------------------------------------------------------
-// A user's theme, stored in storage.local: one key per theme
-// (`userTheme:<id>`) and a short index (`userThemes`: [{ id, name, version,
-// author, bytes, savedAt }]) for Settings, so listing them never reads the
-// packages. One set() writes a theme and the index together.
-//
-// The stored value: { format: 2, id, version, savedAt, manifest, html, css,
-// files: { [path]: base64 } }. It's checked again every time it loads.
+// An imported theme as Margin.app keeps it (host/overlay.ts, read back by
+// core/src/data/themes.rs): { format: 2, id, version, savedAt, manifest, html,
+// css, files: { [path]: base64 } }. It's checked again every time it loads.
 
-export const USER_THEMES = USER_THEMES_KEY;
-export const STORED_FORMAT = 2;
-export const userThemeKey = (id: string) => `userTheme:${id}`;
+const STORED_FORMAT = 2;
 
 /**
  * A package as stored. Refused (an Error) if it fails the caps or the checks.
@@ -335,43 +284,4 @@ export function encodeStoredTheme(pkg: ThemePackage, { now = Date.now() }: { now
   const bytes = byteLength(JSON.stringify(value));
   if (bytes > PACKAGE_LIMITS.storedBytes) throw new Error(`stored theme larger than ${PACKAGE_LIMITS.storedBytes} bytes`);
   return { value, entry: { id: report.manifest.id, name: report.manifest.name, version: report.manifest.version, author: report.manifest.author ?? '', bytes, savedAt: now } };
-}
-
-/**
- * A stored value back as a package (null if it isn't one).
- * */
-export function decodeStoredTheme(value: any): ThemePackage | null {
-  if (!value || typeof value !== 'object' || value.format !== STORED_FORMAT) return null;
-  if (typeof value.manifest !== 'string' || typeof value.html !== 'string' || typeof value.css !== 'string' || !value.files || typeof value.files !== 'object') return null;
-  const files: Record<string, Uint8Array> = {};
-  for (const [path, text] of Object.entries(value.files)) {
-    if (typeof text !== 'string') return null;
-    try { files[path] = unbase64(text); } catch { return null; }
-  }
-  return { manifest: value.manifest, html: value.html, css: value.css, files };
-}
-
-/**
- * Stores a user's theme (replacing one with its id) and updates the index.
- * its id
- */
-export async function saveUserTheme(pkg: ThemePackage, { get, set, now }: { get: (keys: string[]) => Promise<Record<string, any>>, set: (items: Record<string, any>) => Promise<void>, now?: number }): Promise<string> {
-  const { value, entry } = encodeStoredTheme(pkg, { now });
-  if (BUILTIN_THEMES.includes(entry.id)) throw new Error(`${entry.id} is a built-in theme's id`);
-  const index = (await get([USER_THEMES]))[USER_THEMES];
-  const list = (Array.isArray(index) ? index : []).filter((e) => e?.id !== entry.id);
-  await set({ [userThemeKey(entry.id)]: value, [USER_THEMES]: [...list, entry] });
-  return entry.id;
-}
-
-/**
- * Loads a user's stored theme: read, decoded, and checked again as any
- * package is.
- * */
-export async function loadUserTheme(id: string, { get, document, settings }: { get: (keys: string[]) => Promise<Record<string, any>>, document?: Document, settings?: Record<string, any> | null }) {
-  const pkg = decodeStoredTheme((await get([userThemeKey(id)]))[userThemeKey(id)]);
-  if (!pkg) return { ok: false, report: { errors: [`no stored theme ${JSON.stringify(id)}`], removed: [] } };
-  const theme = await loadTheme(pkg, { document, settings });
-  if (theme.ok && (theme as any).id !== id) return { ok: false, report: { errors: [`stored theme ${JSON.stringify(id)} says it's ${JSON.stringify((theme as any).id)}`], removed: [] } };
-  return theme;
 }

@@ -376,7 +376,8 @@ export function createLink({
   let toldWorker = false;
   // What pages see (storage.local appLink).
   // (`why`, `offAt`, `offUntil`: while off, why.)
-  let pageState: { state: string, epoch: any, at: number, drawn: Record<number, boolean>, why?: string, offAt?: number, offUntil?: number } = { state: 'off', epoch: null, at: 0, drawn: {} };
+  // (`ownKeys`: the app's welcome said it holds Margin's keys itself in the windows it draws: shared/app-link.ts appHoldsKeys.)
+  let pageState: { state: string, epoch: any, at: number, drawn: Record<number, boolean>, ownKeys?: boolean, why?: string, offAt?: number, offUntil?: number } = { state: 'off', epoch: null, at: 0, drawn: {} };
   let goneTimer: Timer | null = null;
   let layoutTimer: Timer | null = null;
   let stateWrite = Promise.resolve();
@@ -480,6 +481,7 @@ export function createLink({
     const changed = state !== pageState.state;
     const fresh = state === 'off' || (state === 'linked' && epoch !== pageState.epoch);
     pageState = { ...pageState, state, epoch, at: Date.now(), ...(fresh ? { drawn: {} } : {}) };
+    if (state === 'off') delete pageState.ownKeys;
     if (state !== 'off') {
       delete pageState.why;
       delete pageState.offAt;
@@ -889,7 +891,7 @@ export function createLink({
           return;
         }
         if (!on || ws) return giveUp('not needed: linked already, or stopped');
-        let m: { k?: string, v?: number, key?: string } | null = null;
+        let m: { k?: string, v?: number, key?: string, ownKeys?: unknown } | null = null;
         try { m = JSON.parse(String(event.data)); } catch {}
         if (m?.k !== 'welcome' || m.v !== VERSION || m.key !== kept.key) {
           note('what answered on', kept.port, 'isn\'t Margin.app; that link is forgotten');
@@ -897,6 +899,8 @@ export function createLink({
           return giveUp('not Margin.app\'s welcome', 'not Margin.app (wrong welcome)');
         }
         welcomed = true;
+        // (Whether this app holds Margin's keys itself where it draws: pages stand aside there. Not said: they don't.)
+        pageState = { ...pageState, ownKeys: m.ownKeys === true };
         linked(socket, kept);
         done(true, `open in ${ms()} ms`);
       };
@@ -1496,7 +1500,7 @@ export function createLink({
       const ids = Array.isArray(wins) ? new Set(wins.map((w) => String(w?.id))) : null;
       const listed = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id]) => !ids || ids.has(id)));
       const off = before.state === 'off';
-      pageState = { state: off ? 'off' : 'reconnecting', epoch: null, at: Date.now(), drawn: off ? {} : listed(before.drawn) };
+      pageState = { state: off ? 'off' : 'reconnecting', epoch: null, at: Date.now(), drawn: off ? {} : listed(before.drawn), ...(!off && before.ownKeys === true ? { ownKeys: true } : {}) };
     }
     if (pageState.state !== 'off') writePageState(0);
     return was;

@@ -131,7 +131,7 @@ export function installSettings(rt: Rt) {
     const combo = shortcuts.fromEvent(e);
     if (!combo || !shortcuts.parse(combo)) return;
     if (isAppKey(f.id) && appKeyValue(f.id, combo) == null) return void status('shortcuts', 'This one takes a digit with ⌘, ⌥ or ⌃: it stands for 1 to 9.', true);
-    const taken = shortcutTaken(f.id, combo, rt.state?.settings);
+    const taken = shortcutTaken(f.id, combo, rt.state?.settings, (rt.host.platform as any)?.features?.shortcuts);
     if (taken) return void status('shortcuts', taken, true);
     status('shortcuts', SHORTCUT_HELP);
     save(el, combo);
@@ -181,7 +181,7 @@ export function installSettings(rt: Rt) {
       }
       const prompt = f ? removePrompt(id, rt.host.userThemes ?? []) ?? storePrompt(id, { userThemes: rt.host.userThemes ?? [], themeStore: rt.host.themeStore }) : null;
       if (prompt) { rt.setUi({ prompt }); return true; }
-      const request = runField(f);
+      const request = runField(f, (rt.host.platform as any)?.features?.shortcuts);
       if (!request) return false;
       if (id === 'wakeAll') {
         status('wakeAll', 'Waking…');

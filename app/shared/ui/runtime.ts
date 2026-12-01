@@ -50,6 +50,7 @@ import { installBackgroundPicker } from './behaviors/background-picker.ts';
 import { createTickFeedback, feedbackSetting } from './picker/feedback.ts';
 import { pickerItemIds } from './picker/view.ts';
 import { createIntents } from './intents.ts';
+import { spaceFrontRow } from './picks.ts';
 import type { Front } from './intents.ts';
 import { createRowMotion } from './row-motion.ts';
 
@@ -95,7 +96,6 @@ export type Rt = {
   windowId: () => number | null,
   ownTab: () => number | null,
   frontTab: () => number | null,
-  recentTabOf: (spaceId: string) => any,
   switchSpace: (spaceId: string, payload: Record<string, any>) => Promise<any> | null,
   holdSpace(spaceId: string, ms: number): void,
   switching: ReturnType<typeof createSwitching>,
@@ -776,15 +776,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     return request;
   }
 
-  // The most recent tab of a space in this window: the one its switch shows.
-  const recentTabOf = (spaceId: string) => {
-    const state = host.getState();
-    const w = windowId();
-    // (Tabs only when there's a state.)
-    return (Object.values(state?.tabs ?? {}).filter((t) => (t as any).windowId === w && state!.tabSpace?.[(t as any).id] === spaceId)
-      .sort((a, b) => ((b as any).lastActive ?? 0) - ((a as any).lastActive ?? 0))[0] as any) ?? null;
-  };
-
   // A space asked for (its chip pressed or clicked, a swipe): the window
   // switches to it, and the UI shows it at once, from the top of its list
   // (sidebar.js askSpace, switchSpace). Its own space with no switch away
@@ -818,8 +809,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (back && stays) switching.toFront(own, back);
       else switching.end();
     } else {
-      const tab = recentTabOf(spaceId);
-      if (tab && tab.id !== frontTab()) switching.start(tab.id, request);
+      // (The row the switch shows, as Margin's core picks it: the space's item used last, open or not; the state says
+      // it ahead, ui/picks.ts. None said: the state's answer shows it.)
+      const row = spaceFrontRow(state, spaceId, windowId());
+      if (row != null && row !== frontTab()) switching.start(row, request);
     }
     render();
     return request;
@@ -1194,7 +1187,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     get state() { return host.getState(); },
     viewState: () => viewState(host.getState()),
     setUi, render, dispatch, send, refuse, warn, runQuery, showToast, openPaletteAsKey,
-    windowId, ownTab, frontTab, recentTabOf, switchSpace,
+    windowId, ownTab, frontTab, switchSpace,
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {
       pending.hold = typeof spaceId === 'string' ? { spaceId, until: Date.now() + Math.max(0, ms) } : null;

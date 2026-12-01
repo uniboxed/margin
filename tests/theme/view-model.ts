@@ -28,6 +28,9 @@ export type MockStored = {
   settings: Partial<Settings>, favicons: Record<string, Favicon>,
   openTabsBy: { origin: string, since: number, synced: boolean } | null,
   faviconsMark?: string, owner?: Owner | null,
+  /** What Margin's core picks for a click and its split's limits (margin-core library/picks.rs, ui/picks.ts). */
+  picks?: { spaces: Record<string, string>, afterClose: Record<string, string>, splitWith: Record<string, string> },
+  splitLimits?: { paneLeast: { width: number, height: number }, maxPanes: number },
 };
 type Rgb = [number, number, number];
 
@@ -170,6 +173,8 @@ export function bigState(): MockStored & { nextId: number } {
     settings: { sidebarPinnedOpen: true, theme: 'arcadia', themes: {} },
     favicons: ICONS,
     openTabsBy: { origin: 'safari-web-extension://margin', since: 1, synced: true },
+    // (As Margin's core says them in every window's state: library/picks.rs, the session's PANE_LEAST.)
+    splitLimits: { paneLeast: { width: 220, height: 220 }, maxPanes: 16 },
     nextId: id,
   };
 }

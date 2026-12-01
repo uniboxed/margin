@@ -86,7 +86,8 @@ pub unsafe extern "C" fn margin_exits_take_back(
 /// the freeze, 2 given back first (0 nothing, 1 its frame, 2 out of full screen), 3 its app quits, 4 its close button
 /// asked of its app, 5 home after, 6 where before the quit matters, 7 before the quit (0 nothing, 1 home, 2 out of
 /// sight), 8 a copy's window to the Desktop, 9 left to the person on the Desktop, 10 the marker keeps it (0 no, 1 yes,
-/// 2 as a member). Booleans as 0 or 1; an unknown point 0.
+/// 2 as a member), 11 a window left to the person and gone since: its app asked to quit (`flag`: another window of its
+/// app open). Booleans as 0 or 1; an unknown point 0.
 #[unsafe(no_mangle)]
 pub extern "C" fn margin_close_decide(point: u8, exit: u8, facts: u32, quits: bool, flag: bool) -> u8 {
     let f = Facts::from_bits(facts);
@@ -115,6 +116,7 @@ pub extern "C" fn margin_close_decide(point: u8, exit: u8, facts: u32, quits: bo
         8 => u8::from(close::copy_window_to_desktop(flag, quits, exit, &f)),
         9 => u8::from(close::left_to_the_person(&f)),
         10 => close::unfinished(flag, &f).map_or(0, |member| if member { 2 } else { 1 }),
+        11 => u8::from(close::left_gone_quits(&f, flag)),
         _ => 0,
     }
 }

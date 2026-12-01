@@ -116,3 +116,13 @@ fn a_rows_close_of_an_app_hides_first_and_nothing_of_it_covered_is_frozen() {
     assert!(press_freeze(&app()) && !press_freeze(&covered));
     assert!(Facts::from_bits(1 << 17).covered);
 }
+
+#[test]
+fn a_left_window_gone_later_finishes_its_rows_close() {
+    // (The person answered after `Left`: Save or Don't Save. An app Margin started has no Dock icon: left running with
+    // no window, it's never seen again until Margin quits.)
+    assert!(left_gone_quits(&app(), false), "Margin started it, nothing else of it open: asked to quit");
+    assert!(!left_gone_quits(&app(), true), "another window of its app open: the person's work");
+    assert!(!left_gone_quits(&Facts { shares_app: true, ..app() }, false), "another host has its app");
+    assert!(!left_gone_quits(&Facts { launched_by_margin: false, person: true, ..app() }, false), "the person's app");
+}

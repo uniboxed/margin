@@ -3,11 +3,11 @@
 // Node drives it with page.evaluate through `window.T`.
 import { sanitizeCss } from '../../app/shared/ui/sanitize.ts';
 import { buildTemplate, View } from '../../app/shared/ui/render.ts';
-import { loadTheme, loadBuiltinTheme, sanitizeTheme } from '../../app/shared/ui/theme-loader.ts';
+import { loadTheme, sanitizeTheme, BUILTIN_THEMES } from '../../app/shared/ui/theme-loader.ts';
 import { createRuntime } from '../../app/shared/ui/runtime.ts';
-import { createMockHost } from '../../app/shared/ui/host.ts';
+import { createMockHost } from './mock-host.ts';
 import { cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
-import { createDispatcher, contextFromState } from '../../app/shared/ui/actions.ts';
+import { BEHAVIOR_ONLY, checkAction, contextFromState, type ActionContext } from '../../app/shared/ui/actions.ts';
 import { MockState } from './view-model.ts';
 import { auditDom } from './audit.ts';
 import { HTML_PAYLOADS, CSS_PAYLOADS, CSS_TARGET, EVIL_VM, wrap } from './payloads.ts';
@@ -29,6 +29,17 @@ type ThemeResult = Awaited<ReturnType<typeof loadTheme>>; // loaded, or not (ok:
 type MockOp = { [K in keyof MockState]: MockState[K] extends Function ? K : never }[keyof MockState];
 type Marked = HTMLElement & { __mark?: unknown };
 
+// A theme's clicks on a bare view (no runtime): checked as the runtime checks a theme's (ui/runtime.ts dispatch:
+// BEHAVIOR_ONLY refused, then checkAction), the good ones handed to `run`, the refused ones to `log`.
+function createDispatcher({ context, run, log }: { context: () => ActionContext, run: (name: string, arg: unknown) => void, log: (entry: { name: string, arg: unknown, reason: string }) => void }) {
+  return function dispatch(name: string, arg: unknown) {
+    const verdict = BEHAVIOR_ONLY.has(name) ? { ok: false, reason: `${name}: only Margin's behaviors and menus run it` } : checkAction(name, arg, context());
+    if (!verdict.ok) { log({ name: String(name), arg, reason: (verdict as { reason: string }).reason }); return false; }
+    run(name, arg);
+    return true;
+  };
+}
+
 // The page's window, with what the harness puts on it.
 type HarnessWindow = Window & typeof globalThis & {
   __tripped: string[], __trip: (name: unknown) => void, __neo?: Handle, __rt?: typeof rt, T?: typeof T,
@@ -42,6 +53,22 @@ w.alert = (m) => { w.__tripped.push(`alert:${m}`); };
 
 const decode = (b64: string) => { const bin = atob(b64); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 const unpack = (pkg: PagePackage): ThemePackage => ({ ...pkg, files: Object.fromEntries(Object.entries(pkg.files).map(([k, v]) => [k, decode(v)])) });
+// A built-in theme's package read as the extension reads it (background/theme-package.ts readThemePackage, tested in
+// tests/ui-theme.test.ts; not loaded here, the theme suite stays off the background): theme.json, the template and the
+// stylesheet, then only the files theme.json names, by plain paths in the package.
+const PACKAGE_PATH = /^(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
+async function readBuiltin(id: string, readFile: (path: string) => Promise<string | Uint8Array>): Promise<ThemePackage> {
+  if (!BUILTIN_THEMES.includes(id)) throw new Error(`no built-in theme ${JSON.stringify(id)}`);
+  const asText = async (path: string) => { const v = await readFile(path); return typeof v === 'string' ? v : new TextDecoder().decode(v); };
+  const [manifest, html, css] = await Promise.all(['theme.json', 'theme.html', 'theme.css'].map(asText));
+  let raw: any = null;
+  try { raw = JSON.parse(manifest); } catch {}
+  const named = [...(Array.isArray(raw?.fonts) ? raw.fonts.map((f: { file?: unknown } | null) => f?.file) : []), ...(Array.isArray(raw?.images) ? raw.images : [])];
+  const paths = [...new Set(named.filter((p) => typeof p === 'string' && PACKAGE_PATH.test(p) && !p.split('/').some((seg: string) => /^\.+$/.test(seg))))] as string[];
+  const files: Record<string, Uint8Array> = {};
+  await Promise.all(paths.map(async (path) => { const v = await readFile(path); files[path] = typeof v === 'string' ? new TextEncoder().encode(v) : v; }));
+  return { manifest, html, css, files };
+}
 
 // A container: a shadow root on a fixed-size host, or the document itself.
 function host(width: number, height: number) {
@@ -347,13 +374,13 @@ function arrive() {
 // (Named, the same object as T, for its type: Harness below.)
 const withRuntime = Object.assign(T, {
   // Neubrutalism (or another built-in theme, with its font families) as a
-  // built-in theme: its files read through readFile (here from the package
-  // handed over, in the extension from its own URL).
+  // built-in theme: its files read from the package handed over as the
+  // extension reads them for Margin.app (readBuiltin), then loaded.
   async loadBuiltin(pkg: PagePackage, id = 'neubrutalism', families = ['Archivo Black', 'Space Grotesk']) {
     const p = unpack(pkg);
     const text: Record<string, string> = { 'theme.json': p.manifest, 'theme.html': p.html, 'theme.css': p.css };
     const read: string[] = [];
-    const theme = await loadBuiltinTheme(id, { readFile: async (path) => { read.push(path); return text[path] ?? p.files[path]; } });
+    const theme = await loadTheme(await readBuiltin(id, async (path) => { read.push(path); return text[path] ?? p.files[path]; }));
     rt.theme = theme;
     return { ok: theme.ok, id: theme.ok ? theme.id : undefined, read, fontErrors: theme.ok ? theme.fontErrors : undefined, fonts: families.map((f) => document.fonts.check(`16px "${f}"`)) };
   },
@@ -1129,6 +1156,41 @@ const withRuntime = Object.assign(T, {
       s.tabSpace = { ...s.tabSpace, [row]: s.tabSpace[front] };
     }
     rt.host.setState(rt.mock.state);
+  },
+  // What Margin's core picks for a click (the state's `picks`, margin-core library/picks.rs), as the core would say it;
+  // `splits`: the state's splits of items (in the front tab's space), when given.
+  rtPicks(picks: { spaces?: Record<string, string>, afterClose?: Record<string, string>, splitWith?: Record<string, string> }, splits: { id: string, panes: string[] }[] | null = null) {
+    const s = rt.mock.state as any;
+    const front = Object.values(s.tabs as Record<string, any>).find((t) => t.active)?.id;
+    s.picks = { spaces: {}, afterClose: {}, splitWith: {}, ...picks };
+    if (splits) s.splits = splits.map((g) => ({ spaceId: s.tabSpace[front], axis: 'horizontal', ratios: g.panes.map(() => 1 / g.panes.length), ...g }));
+    rt.host.setState(rt.mock.state);
+  },
+  // Each space's row a switch shows, said as Margin's core says it (`picks.spaces`, its items by id): here the space's
+  // open tab in window 1 used last (the fixture's stand-in for the core's answer), named as an item (`mid`).
+  rtSpaceFronts() {
+    const s = rt.mock.state as any;
+    const tabs = { ...s.tabs };
+    const spaces: Record<string, string> = {};
+    for (const sp of s.spaces as { id: string }[]) {
+      const best = Object.values(tabs as Record<string, any>).filter((t) => t.windowId === 1 && s.tabSpace[t.id] === sp.id)
+        .reduce((a: any, t: any) => (!a || (t.lastActive ?? 0) > (a.lastActive ?? 0) ? t : a), null);
+      if (!best) continue;
+      tabs[best.id] = { ...best, mid: `t-${best.id}` };
+      spaces[sp.id] = `t-${best.id}`;
+    }
+    rt.mock.state = { ...s, tabs, picks: { spaces, afterClose: {}, splitWith: {} } };
+    rt.host.setState(rt.mock.state);
+    return spaces;
+  },
+  // A space's switch as Margin's core picks its row (`picks.spaces`): a kept item (not open) in `spaceId`, used long
+  // before its open tabs, which the core names as the row the switch shows.
+  rtSpacePick(spaceId: string, id = 't-picked') {
+    const s = rt.mock.state as any;
+    s.keptTabs = { ...(s.keptTabs ?? {}), [id]: { id, url: 'https://picked.example/', title: 'Picked', spaceId, lastActive: 1, wasActive: true, target: { kind: 'web', browser: 'safari', profile: null } } };
+    s.picks = { spaces: { [spaceId]: id }, afterClose: {}, splitWith: {} };
+    rt.host.setState(rt.mock.state);
+    return Object.values(s.tabs as Record<string, any>).filter((t) => s.tabSpace[t.id] === spaceId).map((t) => t.id as number);
   },
   rtVm() { const vm = rt.runtime!.vm!; return { space: vm.space.id, sidebar: vm.window.sidebar, palette: vm.palette.open, rows: vm.palette.rows.length, today: vm.space.today.length }; },
   rtCount(selector: string) { return rt.target.querySelectorAll(selector).length; },

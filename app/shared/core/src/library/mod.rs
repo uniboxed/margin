@@ -16,6 +16,7 @@ pub mod import;
 pub mod js;
 pub mod model;
 pub mod object;
+pub mod picks;
 pub mod snapshot;
 pub mod state;
 pub mod values;

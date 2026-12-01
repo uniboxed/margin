@@ -171,8 +171,8 @@ impl Shell {
         }
     }
 
-    /// The reply to the page's `hello`: exactly `{windowId, profile, browser, mode, platform, state, windows, across,
-    /// cloudTabs, held, themes, theme}` (Shell.hello(for:)), as JSON text.
+    /// The reply to the page's `hello`: exactly `{windowId, profile, browser, mode, platform, shortcuts, state, windows,
+    /// across, cloudTabs, held, themes, theme}` (Shell.hello(for:), and Settings' shortcut defaults), as JSON text.
     pub(crate) fn hello_json(&mut self, key: &WindowKey) -> String {
         let Some(entry) = self.links.get(&key.link) else { return "null".into() };
         let hello = entry.hello.clone();
@@ -182,6 +182,8 @@ impl Shell {
         let head = json!({
             "windowId": key.window_id, "profile": hello.profile, "browser": hello.browser, "mode": mode,
             "platform": { "browser": hello.browser, "os": self.opts.platform_os, "app": true },
+            // Settings' shortcut defaults: the core's for this OS (shortcuts.rs settings_defaults).
+            "shortcuts": crate::shortcuts::settings_defaults(self.opts.os),
         });
         let state = entry.mirror.state_json().unwrap_or_else(|| "null".into());
         let windows = json_text(&Value::Array(list));

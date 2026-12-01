@@ -203,5 +203,15 @@ pub fn unfinished(in_margin: bool, f: &Facts) -> Option<bool> {
     keep.then_some(still_full)
 }
 
+/// A window a row's close revealed and left to the person (closing.rs `Left`: its question unanswered at `quit`, or
+/// cancelled), gone since (the person answered later, or closed it): that close finishes as it would have, its app
+/// asked to quit (watched) when the close would have quit it (Margin started it, no other host has its app now) and no
+/// other window of its app is open (`others_open`: the person's work in it, another revealed one). An app Margin started
+/// has no Dock icon on the Mac: left running with no window, nobody sees it again until Margin quits. The OS side reads
+/// the facts as it sees the window gone.
+pub fn left_gone_quits(f: &Facts, others_open: bool) -> bool {
+    quits(f) && !others_open
+}
+
 #[cfg(test)]
 mod tests;
