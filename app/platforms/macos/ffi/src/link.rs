@@ -494,8 +494,11 @@ pub unsafe extern "C" fn margin_link_state_value(
 /// called }`; `spaceWindow` (result) → `{ windowId, bounds }` or null; `message` (text) → the message as read, or
 /// null; `encode` (message, at) → `{ text }` (null: not one the app sends, or over 1 MB); `constants` → the link's
 /// numbers.
+///
+/// # Safety
+/// `request` null or `len` readable bytes; `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_link_protocol(request: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
+pub unsafe extern "C" fn margin_link_protocol(request: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
     let Some(req) = text(request, len).and_then(|t| serde_json::from_str::<Value>(t).ok()) else {
         return answer(&json!({ "error": "bad request: not JSON" }), out_len);
     };
@@ -606,7 +609,8 @@ mod tests {
     fn protocol(v: Value) -> Value {
         let t = v.to_string();
         let mut n = 0;
-        read(margin_link_protocol(t.as_ptr(), t.len(), &mut n), n)
+        // SAFETY: `t` is alive for the call, `n` writable.
+        read(unsafe { margin_link_protocol(t.as_ptr(), t.len(), &mut n) }, n)
     }
 
     /// A text frame as a copy's WebSocket sends it: masked (short payloads only).

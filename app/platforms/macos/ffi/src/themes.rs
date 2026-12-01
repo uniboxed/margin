@@ -200,8 +200,11 @@ pub unsafe extern "C" fn margin_builtin_themes_message(
 /// No object: `idOK` (id) → `{ ok }`; `constants` → the limits; `read` (path, chosen: whether it's what the picker
 /// chose, checked to be a folder or a `.margintheme` file first) → `{ message, kind, bytes, chosen }` (`chosen`
 /// false: refused before anything was read, for being neither).
+///
+/// # Safety
+/// `request` null or `len` readable bytes; `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_themes_protocol(request: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
+pub unsafe extern "C" fn margin_themes_protocol(request: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
     let Some(req) = text(request, len).and_then(|t| serde_json::from_str::<Value>(t).ok()) else {
         return answer(&json!({ "error": "bad request: not JSON" }), out_len);
     };
@@ -262,7 +265,8 @@ mod tests {
     fn protocol(v: Value) -> Value {
         let s = v.to_string();
         let mut n = 0;
-        read(margin_themes_protocol(s.as_ptr(), s.len(), &mut n), n)
+        // SAFETY: `s` is alive for the call, `n` writable.
+        read(unsafe { margin_themes_protocol(s.as_ptr(), s.len(), &mut n) }, n)
     }
 
     fn value(id: &str) -> Value {

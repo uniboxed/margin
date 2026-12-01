@@ -58,7 +58,9 @@ impl HotKeyRegistrar for Registrar {
     }
 }
 
-fn answer(value: &Value, out_len: *mut usize) -> *mut u8 {
+/// # Safety
+/// `out_len` null (no answer: null back) or writable.
+unsafe fn answer(value: &Value, out_len: *mut usize) -> *mut u8 {
     if out_len.is_null() {
         return std::ptr::null_mut();
     }
@@ -69,7 +71,10 @@ fn answer(value: &Value, out_len: *mut usize) -> *mut u8 {
 }
 
 /// The bytes of a caller's buffer as text (`None`: null or not UTF-8).
-fn text<'a>(ptr: *const u8, len: usize) -> Option<&'a str> {
+///
+/// # Safety
+/// `ptr` null or `len` readable bytes, alive and unchanged for `'a`.
+unsafe fn text<'a>(ptr: *const u8, len: usize) -> Option<&'a str> {
     if ptr.is_null() {
         return None;
     }
@@ -119,60 +124,87 @@ fn hit(h: Option<Hit>) -> MarginKeyHit {
 }
 
 /// "Ctrl+Meta+ArrowDown" → the Mac's key code and modifiers.
+///
+/// # Safety
+/// `ptr` null or `len` readable bytes.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_parse(ptr: *const u8, len: usize) -> MarginKeyCombo {
-    match text(ptr, len).and_then(Combo::parse) {
-        Some(c) => MarginKeyCombo { ok: true, key_code: c.mac_key_code(), modifiers: c.modifiers().carbon() },
-        None => MarginKeyCombo::default(),
+pub unsafe extern "C" fn margin_keys_parse(ptr: *const u8, len: usize) -> MarginKeyCombo {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        match text(ptr, len).and_then(Combo::parse) {
+            Some(c) => MarginKeyCombo { ok: true, key_code: c.mac_key_code(), modifiers: c.modifiers().carbon() },
+            None => MarginKeyCombo::default(),
+        }
     }
 }
 
 /// For the log: "⌃⌘ArrowRight" (a key code not known: its modifiers then `#<code>`).
+///
+/// # Safety
+/// `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_describe(key_code: u16, modifiers: u32, out_len: *mut usize) -> *mut u8 {
-    let text = match Combo::from_mac(key_code, modifiers) {
-        Some(c) => c.to_string(),
-        None => {
-            let m = Modifiers::from_carbon(modifiers);
-            let mut out = String::new();
-            for (bit, s) in
-                [(Modifiers::CTRL, "⌃"), (Modifiers::ALT, "⌥"), (Modifiers::SHIFT, "⇧"), (Modifiers::META, "⌘")]
-            {
-                if m.contains(bit) {
-                    out.push_str(s);
+pub unsafe extern "C" fn margin_keys_describe(key_code: u16, modifiers: u32, out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let text = match Combo::from_mac(key_code, modifiers) {
+            Some(c) => c.to_string(),
+            None => {
+                let m = Modifiers::from_carbon(modifiers);
+                let mut out = String::new();
+                for (bit, s) in
+                    [(Modifiers::CTRL, "⌃"), (Modifiers::ALT, "⌥"), (Modifiers::SHIFT, "⇧"), (Modifiers::META, "⌘")]
+                {
+                    if m.contains(bit) {
+                        out.push_str(s);
+                    }
                 }
+                format!("{out}#{key_code}")
             }
-            format!("{out}#{key_code}")
-        }
-    };
-    answer(&Value::String(text), out_len)
+        };
+        answer(&Value::String(text), out_len)
+    }
 }
 
 /// The Mac's bindings for `keys` (`{ command: [combination] }`; anything else, or null: the defaults), as
 /// `[[keyCode, modifiers, command], …]`.
+///
+/// # Safety
+/// `ptr` null or `len` readable bytes; `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_bindings(ptr: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
-    let keys: HashMap<String, Vec<String>> =
-        text(ptr, len).and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
-    answer(&bindings_json(&shortcuts::bindings_from(&keys, Os::MacOs, false)), out_len)
+pub unsafe extern "C" fn margin_keys_bindings(ptr: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let keys: HashMap<String, Vec<String>> =
+            text(ptr, len).and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+        answer(&bindings_json(&shortcuts::bindings_from(&keys, Os::MacOs, false)), out_len)
+    }
 }
 
 /// The Mac's bindings from Margin's own settings (`settings_json`: the settings Margin's window draws and its Settings
 /// page edits, `DataSetWindowSource.drawnSettings`; anything not an object: none changed, the defaults), as
 /// `[[keyCode, modifiers, command], …]`: margin-core's `settings_bindings`, the keys Margin holds.
+///
+/// # Safety
+/// `ptr` null or `len` readable bytes; `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_settings_bindings(ptr: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
-    let settings: serde_json::Map<String, Value> = text(ptr, len)
-        .and_then(|t| serde_json::from_str::<Value>(t).ok())
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
-    answer(&bindings_json(&shortcuts::settings_bindings(&settings, Os::MacOs)), out_len)
+pub unsafe extern "C" fn margin_keys_settings_bindings(ptr: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let settings: serde_json::Map<String, Value> = text(ptr, len)
+            .and_then(|t| serde_json::from_str::<Value>(t).ok())
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        answer(&bindings_json(&shortcuts::settings_bindings(&settings, Os::MacOs)), out_len)
+    }
 }
 
 /// Of `bindings` (as [`margin_keys_bindings`] answers), the ones held now (`spaces`, `items`: the window's counts, or
 /// -1 not said yet).
+///
+/// # Safety
+/// `ptr` null or `len` readable bytes; `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_held(
+pub unsafe extern "C" fn margin_keys_held(
     ptr: *const u8,
     len: usize,
     margin_in_front: bool,
@@ -181,9 +213,12 @@ pub extern "C" fn margin_keys_held(
     items: i32,
     out_len: *mut usize,
 ) -> *mut u8 {
-    let b = parse_bindings(text(ptr, len).unwrap_or("[]"));
-    let count = |n: i32| u32::try_from(n).ok();
-    answer(&bindings_json(&shortcuts::held(&b, margin_in_front, browser, count(spaces), count(items))), out_len)
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let b = parse_bindings(text(ptr, len).unwrap_or("[]"));
+        let count = |n: i32| u32::try_from(n).ok();
+        answer(&bindings_json(&shortcuts::held(&b, margin_in_front, browser, count(spaces), count(items))), out_len)
+    }
 }
 
 /// The hosted gates at once: bit 1 Margin's keys held ([`shortcuts::hosted_active`]), bit 2 the quit guard, bit 4
@@ -215,40 +250,57 @@ pub extern "C" fn margin_keys_gate(
 }
 
 /// A hosted app that is a browser: `linked` the browsers' bundle ids Margin links with, as a JSON array.
+///
+/// # Safety
+/// `bundle` null or `len` readable bytes; `linked` null or `linked_len` readable bytes.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_is_browser_app(
+pub unsafe extern "C" fn margin_keys_is_browser_app(
     bundle: *const u8,
     len: usize,
     linked: *const u8,
     linked_len: usize,
 ) -> bool {
-    let Some(bundle) = text(bundle, len) else { return false };
-    let linked: HashSet<String> =
-        text(linked, linked_len).and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
-    shortcuts::is_browser_app(bundle, &linked)
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(bundle) = text(bundle, len) else { return false };
+        let linked: HashSet<String> =
+            text(linked, linked_len).and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+        shortcuts::is_browser_app(bundle, &linked)
+    }
 }
 
 /// Chrome or Edge, any channel.
+///
+/// # Safety
+/// `bundle` null or `len` readable bytes.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_is_chromium(bundle: *const u8, len: usize) -> bool {
-    text(bundle, len).is_some_and(shortcuts::is_chromium_bundle)
+pub unsafe extern "C" fn margin_keys_is_chromium(bundle: *const u8, len: usize) -> bool {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe { text(bundle, len).is_some_and(shortcuts::is_chromium_bundle) }
 }
 
 /// The commands (their order: a hit's `index`), the hosted app's keys and the quit guard's, the repeat's least waits,
 /// the guards' ids.
+///
+/// # Safety
+/// `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_constants(out_len: *mut usize) -> *mut u8 {
-    let mac = |c: Combo| json!({ "keyCode": c.mac_key_code(), "modifiers": c.modifiers().carbon(), "text": c.text() });
-    let value = json!({
-        "commands": AppCommand::ALL.iter().map(|c| c.name()).collect::<Vec<_>>(),
-        "appKeys": AppKey::ALL.iter().map(|k| { let mut v = mac(k.combo()); v["name"] = json!(k.name()); v["safariOnly"] = json!(k.safari_only()); v }).collect::<Vec<_>>(),
-        "quit": QUIT_KEYS.iter().filter_map(|(t, keep)| Combo::parse(t).map(|c| { let mut v = mac(c); v["keepWindows"] = json!(keep); v })).collect::<Vec<_>>(),
-        "minDelay": AppShortcuts::MIN_DELAY,
-        "minInterval": AppShortcuts::MIN_INTERVAL,
-        "quitIdBase": AppShortcuts::QUIT_ID_BASE,
-        "appKeyIdBase": AppShortcuts::APP_KEY_ID_BASE,
-    });
-    answer(&value, out_len)
+pub unsafe extern "C" fn margin_keys_constants(out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let mac =
+            |c: Combo| json!({ "keyCode": c.mac_key_code(), "modifiers": c.modifiers().carbon(), "text": c.text() });
+        let value = json!({
+            "commands": AppCommand::ALL.iter().map(|c| c.name()).collect::<Vec<_>>(),
+            "appKeys": AppKey::ALL.iter().map(|k| { let mut v = mac(k.combo()); v["name"] = json!(k.name()); v["safariOnly"] = json!(k.safari_only()); v }).collect::<Vec<_>>(),
+            "quit": QUIT_KEYS.iter().filter_map(|(t, keep)| Combo::parse(t).map(|c| { let mut v = mac(c); v["keepWindows"] = json!(keep); v })).collect::<Vec<_>>(),
+            "minDelay": AppShortcuts::MIN_DELAY,
+            "minInterval": AppShortcuts::MIN_INTERVAL,
+            "quitIdBase": AppShortcuts::QUIT_ID_BASE,
+            "appKeyIdBase": AppShortcuts::APP_KEY_ID_BASE,
+        });
+        answer(&value, out_len)
+    }
 }
 
 /// A holder with the Mac's defaults, not held yet. `ctx`, `register`, `unregister`: the Swift side's registrar,
@@ -274,112 +326,187 @@ pub unsafe extern "C" fn margin_keys_free(keys: *mut MarginKeys) {
 }
 
 /// A holder from the caller's pointer.
-fn holder<'a>(keys: *mut MarginKeys) -> Option<&'a mut MarginKeys> {
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, used by one call at a time for `'a`.
+unsafe fn holder<'a>(keys: *mut MarginKeys) -> Option<&'a mut MarginKeys> {
     // SAFETY: from margin_keys_new and not freed (each call's contract); one call at a time (the caller's thread).
     (!keys.is_null()).then(|| unsafe { &mut *keys })
 }
 
 /// New bindings (as [`margin_keys_bindings`] answers), held at once if the keys are held now: `{ taken: [...] }`.
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `ptr` null or `len`
+/// readable bytes; `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_rebind(
+pub unsafe extern "C" fn margin_keys_rebind(
     keys: *mut MarginKeys,
     ptr: *const u8,
     len: usize,
     out_len: *mut usize,
 ) -> *mut u8 {
-    let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
-    let next = parse_bindings(text(ptr, len).unwrap_or("[]"));
-    let taken = k.shortcuts.rebind(&mut k.registrar, next);
-    answer(&taken_json(&taken), out_len)
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
+        let next = parse_bindings(text(ptr, len).unwrap_or("[]"));
+        let taken = k.shortcuts.rebind(&mut k.registrar, next);
+        answer(&taken_json(&taken), out_len)
+    }
 }
 
 /// Margin's keys held or let go: `{ taken: [...] }` (the combinations another app holds, just found so).
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `out_len` null (no
+/// answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_set_active(keys: *mut MarginKeys, active: bool, out_len: *mut usize) -> *mut u8 {
-    let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
-    let taken = k.shortcuts.set_active(&mut k.registrar, active);
-    answer(&taken_json(&taken), out_len)
+pub unsafe extern "C" fn margin_keys_set_active(keys: *mut MarginKeys, active: bool, out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
+        let taken = k.shortcuts.set_active(&mut k.registrar, active);
+        answer(&taken_json(&taken), out_len)
+    }
 }
 
 /// The quit guard held or let go: `{ taken: [[keyCode, modifiers], …] }`.
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `out_len` null (no
+/// answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_set_quit_guard(keys: *mut MarginKeys, active: bool, out_len: *mut usize) -> *mut u8 {
-    let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
-    let taken = k.shortcuts.set_quit_guard(&mut k.registrar, active);
-    answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
-}
-
-/// The hosted app's keys held or let go: `{ taken: [[keyCode, modifiers], …] }`.
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_set_app_key_guard(keys: *mut MarginKeys, active: bool, out_len: *mut usize) -> *mut u8 {
-    let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
-    let taken = k.shortcuts.set_app_key_guard(&mut k.registrar, active);
-    answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
-}
-
-/// A hosted Safari window's print and save keys held or let go: `{ taken: [[keyCode, modifiers], …] }`.
-#[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_set_safari_key_guard(
+pub unsafe extern "C" fn margin_keys_set_quit_guard(
     keys: *mut MarginKeys,
     active: bool,
     out_len: *mut usize,
 ) -> *mut u8 {
-    let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
-    let taken = k.shortcuts.set_safari_key_guard(&mut k.registrar, active);
-    answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
+        let taken = k.shortcuts.set_quit_guard(&mut k.registrar, active);
+        answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
+    }
+}
+
+/// The hosted app's keys held or let go: `{ taken: [[keyCode, modifiers], …] }`.
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `out_len` null (no
+/// answer) or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_keys_set_app_key_guard(
+    keys: *mut MarginKeys,
+    active: bool,
+    out_len: *mut usize,
+) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
+        let taken = k.shortcuts.set_app_key_guard(&mut k.registrar, active);
+        answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
+    }
+}
+
+/// A hosted Safari window's print and save keys held or let go: `{ taken: [[keyCode, modifiers], …] }`.
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `out_len` null (no
+/// answer) or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_keys_set_safari_key_guard(
+    keys: *mut MarginKeys,
+    active: bool,
+    out_len: *mut usize,
+) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
+        let taken = k.shortcuts.set_safari_key_guard(&mut k.registrar, active);
+        answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
+    }
 }
 
 /// A hot key pressed (`now` seconds; `delay`, `interval`: the Mac's key repeat now, for a key that repeats).
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread).
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_press(
+pub unsafe extern "C" fn margin_keys_press(
     keys: *mut MarginKeys,
     id: u32,
     now: f64,
     delay: f64,
     interval: f64,
 ) -> MarginKeyHit {
-    let Some(k) = holder(keys) else { return MarginKeyHit::default() };
-    k.shortcuts.set_key_repeat(KeyRepeat { delay, interval });
-    hit(k.shortcuts.press(id, now))
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return MarginKeyHit::default() };
+        k.shortcuts.set_key_repeat(KeyRepeat { delay, interval });
+        hit(k.shortcuts.press(id, now))
+    }
 }
 
 /// A hot key let go: its repeat stops.
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread).
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_release(keys: *mut MarginKeys, id: u32) {
-    if let Some(k) = holder(keys) {
-        k.shortcuts.release(id);
+pub unsafe extern "C" fn margin_keys_release(keys: *mut MarginKeys, id: u32) {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        if let Some(k) = holder(keys) {
+            k.shortcuts.release(id);
+        }
     }
 }
 
 /// When the repeat's tick is next due (seconds), or -1: no key repeating.
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread).
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_next_tick(keys: *mut MarginKeys) -> f64 {
-    holder(keys).and_then(|k| k.shortcuts.next_tick()).unwrap_or(-1.0)
+pub unsafe extern "C" fn margin_keys_next_tick(keys: *mut MarginKeys) -> f64 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe { holder(keys).and_then(|k| k.shortcuts.next_tick()).unwrap_or(-1.0) }
 }
 
 /// The repeat's clock: a repeat if one is due and the repeating combination's modifiers are all among
 /// `modifiers_down` (Carbon's bits, as they are now).
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread).
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_tick(keys: *mut MarginKeys, now: f64, modifiers_down: u32) -> MarginKeyHit {
-    let Some(k) = holder(keys) else { return MarginKeyHit::default() };
-    let down = Modifiers::from_carbon(modifiers_down);
-    hit(k.shortcuts.tick(now, |m| down.contains(m)).map(Hit::Command))
+pub unsafe extern "C" fn margin_keys_tick(keys: *mut MarginKeys, now: f64, modifiers_down: u32) -> MarginKeyHit {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return MarginKeyHit::default() };
+        let down = Modifiers::from_carbon(modifiers_down);
+        hit(k.shortcuts.tick(now, |m| down.contains(m)).map(Hit::Command))
+    }
 }
 
 /// What the holder has now: `{ active, quit, appKeys, bindings: [[keyCode, modifiers, command], …], unavailable:
 /// [[keyCode, modifiers], …] }` (bindings in their ids' order).
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `out_len` null (no
+/// answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_keys_state(keys: *mut MarginKeys, out_len: *mut usize) -> *mut u8 {
-    let Some(k) = holder(keys) else { return answer(&json!({}), out_len) };
-    let s = &k.shortcuts;
-    let value = json!({
-        "active": s.is_active(),
-        "quit": s.guards_quit(),
-        "appKeys": s.guards_app_keys(),
-        "bindings": s.bindings().iter().map(|(c, a)| json!([c.mac_key_code(), c.modifiers().carbon(), a.name()])).collect::<Vec<_>>(),
-        "unavailable": s.unavailable().iter().map(combo_json).collect::<Vec<_>>(),
-    });
-    answer(&value, out_len)
+pub unsafe extern "C" fn margin_keys_state(keys: *mut MarginKeys, out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return answer(&json!({}), out_len) };
+        let s = &k.shortcuts;
+        let value = json!({
+            "active": s.is_active(),
+            "quit": s.guards_quit(),
+            "appKeys": s.guards_app_keys(),
+            "bindings": s.bindings().iter().map(|(c, a)| json!([c.mac_key_code(), c.modifiers().carbon(), a.name()])).collect::<Vec<_>>(),
+            "unavailable": s.unavailable().iter().map(combo_json).collect::<Vec<_>>(),
+        });
+        answer(&value, out_len)
+    }
 }
 
 #[cfg(test)]
@@ -408,92 +535,103 @@ mod tests {
 
     #[test]
     fn the_keys_through_the_ffi() {
-        let t = "Ctrl+Meta+ArrowDown";
-        assert_eq!(
-            margin_keys_parse(t.as_ptr(), t.len()),
-            MarginKeyCombo { ok: true, key_code: 125, modifiers: 0x1100 }
-        );
-        let bad = "Shift+KeyT";
-        assert!(!margin_keys_parse(bad.as_ptr(), bad.len()).ok);
-        let mut len = 0;
-        assert_eq!(take(margin_keys_describe(124, 0x1100, &mut len), len), json!("⌃⌘ArrowRight"));
-        assert_eq!(take(margin_keys_describe(200, 0x100, &mut len), len), json!("⌘#200"));
-        let defaults = take(margin_keys_bindings(std::ptr::null(), 0, &mut len), len);
-        assert_eq!(defaults.as_array().map(Vec::len), Some(39));
-        let mine = r#"{"shortcuts":{"nextTab":"Ctrl+Alt+KeyN"},"appKeys":{"togglePin":""},"theme":"pixel"}"#;
-        let from_settings = take(margin_keys_settings_bindings(mine.as_ptr(), mine.len(), &mut len), len);
-        let named = |b: &Value, name: &str| -> Vec<(u64, u64)> {
-            b.as_array()
-                .into_iter()
-                .flatten()
-                .filter(|e| e[2] == json!(name))
-                .filter_map(|e| Some((e[0].as_u64()?, e[1].as_u64()?)))
-                .collect()
-        };
-        assert_eq!(named(&from_settings, "next-tab"), vec![(45, 0x1800)], "Margin's Settings' ⌃⌥N, not ⌥⌘↓");
-        assert!(named(&from_settings, "toggle-pin").is_empty(), "the pin's key off");
-        assert_eq!(from_settings.as_array().map(Vec::len), Some(38));
-        let none = take(margin_keys_settings_bindings(std::ptr::null(), 0, &mut len), len);
-        assert_eq!(none, defaults, "no settings: the defaults");
-        let d = defaults.to_string();
-        let held = take(margin_keys_held(d.as_ptr(), d.len(), false, false, 3, 5, &mut len), len);
-        let names: Vec<&str> = held.as_array().into_iter().flatten().filter_map(|e| e[2].as_str()).collect();
-        assert!(!names.contains(&"toggle-pin") && names.contains(&"space-3") && !names.contains(&"space-4"));
-        assert_eq!(margin_keys_gate(20, 1, true, true, true, true, false, false), 0b111);
-        assert_eq!(
-            margin_keys_gate(20, 1, true, true, true, true, false, true),
-            0b1111,
-            "a hosted Safari window in front"
-        );
-        assert_eq!(margin_keys_gate(1, 1, false, true, true, false, false, true), 0b001, "Margin in front, asking off");
-        assert_eq!(margin_keys_gate(-1, 1, false, true, true, true, false, true), 0);
-        let (chrome, linked) = ("com.google.Chrome.canary", r#"["com.apple.Safari"]"#);
-        assert!(margin_keys_is_browser_app(chrome.as_ptr(), chrome.len(), linked.as_ptr(), linked.len()));
-        let notes = "com.apple.Notes";
-        assert!(!margin_keys_is_browser_app(notes.as_ptr(), notes.len(), linked.as_ptr(), linked.len()));
-        let c = take(margin_keys_constants(&mut len), len);
-        assert_eq!(c["commands"].as_array().map(Vec::len), Some(39));
-        assert_eq!(c["appKeys"][0]["name"], json!("⌘W"));
-        assert_eq!(
-            (c["appKeys"][7]["name"].clone(), c["appKeys"][7]["safariOnly"].clone()),
-            (json!("⌘P"), json!(true))
-        );
-        assert_eq!(c["appKeys"][0]["safariOnly"], json!(false));
-        assert_eq!(c["quit"][1]["keepWindows"], json!(true));
+        // SAFETY: every pointer passed is a live local (its length with it) or null with 0, `len` writable, every
+        // answer freed once by `take`, and `keys` from margin_keys_new used here only, freed once at the end.
+        unsafe {
+            let t = "Ctrl+Meta+ArrowDown";
+            assert_eq!(
+                margin_keys_parse(t.as_ptr(), t.len()),
+                MarginKeyCombo { ok: true, key_code: 125, modifiers: 0x1100 }
+            );
+            let bad = "Shift+KeyT";
+            assert!(!margin_keys_parse(bad.as_ptr(), bad.len()).ok);
+            let mut len = 0;
+            assert_eq!(take(margin_keys_describe(124, 0x1100, &mut len), len), json!("⌃⌘ArrowRight"));
+            assert_eq!(take(margin_keys_describe(200, 0x100, &mut len), len), json!("⌘#200"));
+            let defaults = take(margin_keys_bindings(std::ptr::null(), 0, &mut len), len);
+            assert_eq!(defaults.as_array().map(Vec::len), Some(39));
+            let mine = r#"{"shortcuts":{"nextTab":"Ctrl+Alt+KeyN"},"appKeys":{"togglePin":""},"theme":"pixel"}"#;
+            let from_settings = take(margin_keys_settings_bindings(mine.as_ptr(), mine.len(), &mut len), len);
+            let named = |b: &Value, name: &str| -> Vec<(u64, u64)> {
+                b.as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|e| e[2] == json!(name))
+                    .filter_map(|e| Some((e[0].as_u64()?, e[1].as_u64()?)))
+                    .collect()
+            };
+            assert_eq!(named(&from_settings, "next-tab"), vec![(45, 0x1800)], "Margin's Settings' ⌃⌥N, not ⌥⌘↓");
+            assert!(named(&from_settings, "toggle-pin").is_empty(), "the pin's key off");
+            assert_eq!(from_settings.as_array().map(Vec::len), Some(38));
+            let none = take(margin_keys_settings_bindings(std::ptr::null(), 0, &mut len), len);
+            assert_eq!(none, defaults, "no settings: the defaults");
+            let d = defaults.to_string();
+            let held = take(margin_keys_held(d.as_ptr(), d.len(), false, false, 3, 5, &mut len), len);
+            let names: Vec<&str> = held.as_array().into_iter().flatten().filter_map(|e| e[2].as_str()).collect();
+            assert!(!names.contains(&"toggle-pin") && names.contains(&"space-3") && !names.contains(&"space-4"));
+            assert_eq!(margin_keys_gate(20, 1, true, true, true, true, false, false), 0b111);
+            assert_eq!(
+                margin_keys_gate(20, 1, true, true, true, true, false, true),
+                0b1111,
+                "a hosted Safari window in front"
+            );
+            assert_eq!(
+                margin_keys_gate(1, 1, false, true, true, false, false, true),
+                0b001,
+                "Margin in front, asking off"
+            );
+            assert_eq!(margin_keys_gate(-1, 1, false, true, true, true, false, true), 0);
+            let (chrome, linked) = ("com.google.Chrome.canary", r#"["com.apple.Safari"]"#);
+            assert!(margin_keys_is_browser_app(chrome.as_ptr(), chrome.len(), linked.as_ptr(), linked.len()));
+            let notes = "com.apple.Notes";
+            assert!(!margin_keys_is_browser_app(notes.as_ptr(), notes.len(), linked.as_ptr(), linked.len()));
+            let c = take(margin_keys_constants(&mut len), len);
+            assert_eq!(c["commands"].as_array().map(Vec::len), Some(39));
+            assert_eq!(c["appKeys"][0]["name"], json!("⌘W"));
+            assert_eq!(
+                (c["appKeys"][7]["name"].clone(), c["appKeys"][7]["safariOnly"].clone()),
+                (json!("⌘P"), json!(true))
+            );
+            assert_eq!(c["appKeys"][0]["safariOnly"], json!(false));
+            assert_eq!(c["quit"][1]["keepWindows"], json!(true));
 
-        let keys = margin_keys_new(std::ptr::null_mut(), reg, unreg);
-        let taken = take(margin_keys_set_active(keys, true, &mut len), len);
-        assert_eq!(taken["taken"], json!([]));
-        assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(0), 39);
-        let state = take(margin_keys_state(keys, &mut len), len);
-        let palette =
-            state["bindings"].as_array().and_then(|b| b.iter().position(|e| e[2] == json!("palette"))).unwrap_or(99);
-        let down =
-            state["bindings"].as_array().and_then(|b| b.iter().position(|e| e[2] == json!("next-tab"))).unwrap_or(99);
-        let id = |i: usize| u32::try_from(i).unwrap_or(0);
-        let p = margin_keys_press(keys, id(palette), 0.0, 0.4, 0.05);
-        assert_eq!((p.kind, c["commands"][p.index as usize].as_str()), (1, Some("palette")));
-        assert_eq!(margin_keys_next_tick(keys), -1.0, "the palette doesn't repeat");
-        let n = margin_keys_press(keys, id(down), 10.0, 0.4, 0.05);
-        assert!(n.kind == 1 && !n.repeat);
-        assert_eq!(margin_keys_next_tick(keys), 10.4);
-        let r = margin_keys_tick(keys, 10.4, 0x1900);
-        assert!(r.kind == 1 && r.repeat, "its modifiers down: a repeat");
-        assert_eq!(margin_keys_tick(keys, 10.42, 0x1900).kind, 0, "not due yet: nothing");
-        assert_eq!(margin_keys_tick(keys, 10.5, 0).kind, 0, "the modifiers up: it stops");
-        assert_eq!(margin_keys_next_tick(keys), -1.0);
-        let q = take(margin_keys_set_quit_guard(keys, true, &mut len), len);
-        assert_eq!(q["taken"], json!([]));
-        let quit = margin_keys_press(keys, 901, 0.0, 0.4, 0.05);
-        assert_eq!((quit.kind, quit.index), (2, 1), "⌥⌘Q: keep the windows");
-        let _ = take(margin_keys_set_app_key_guard(keys, true, &mut len), len);
-        let w = margin_keys_press(keys, 920, 0.0, 0.4, 0.05);
-        assert_eq!((w.kind, w.index), (3, 0), "⌘W");
-        let _ = take(margin_keys_set_active(keys, false, &mut len), len);
-        let _ = take(margin_keys_set_quit_guard(keys, false, &mut len), len);
-        let _ = take(margin_keys_set_app_key_guard(keys, false, &mut len), len);
-        assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(99), 0, "everything let go");
-        // SAFETY: from margin_keys_new, freed once.
-        unsafe { margin_keys_free(keys) };
+            let keys = margin_keys_new(std::ptr::null_mut(), reg, unreg);
+            let taken = take(margin_keys_set_active(keys, true, &mut len), len);
+            assert_eq!(taken["taken"], json!([]));
+            assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(0), 39);
+            let state = take(margin_keys_state(keys, &mut len), len);
+            let palette = state["bindings"]
+                .as_array()
+                .and_then(|b| b.iter().position(|e| e[2] == json!("palette")))
+                .unwrap_or(99);
+            let down = state["bindings"]
+                .as_array()
+                .and_then(|b| b.iter().position(|e| e[2] == json!("next-tab")))
+                .unwrap_or(99);
+            let id = |i: usize| u32::try_from(i).unwrap_or(0);
+            let p = margin_keys_press(keys, id(palette), 0.0, 0.4, 0.05);
+            assert_eq!((p.kind, c["commands"][p.index as usize].as_str()), (1, Some("palette")));
+            assert_eq!(margin_keys_next_tick(keys), -1.0, "the palette doesn't repeat");
+            let n = margin_keys_press(keys, id(down), 10.0, 0.4, 0.05);
+            assert!(n.kind == 1 && !n.repeat);
+            assert_eq!(margin_keys_next_tick(keys), 10.4);
+            let r = margin_keys_tick(keys, 10.4, 0x1900);
+            assert!(r.kind == 1 && r.repeat, "its modifiers down: a repeat");
+            assert_eq!(margin_keys_tick(keys, 10.42, 0x1900).kind, 0, "not due yet: nothing");
+            assert_eq!(margin_keys_tick(keys, 10.5, 0).kind, 0, "the modifiers up: it stops");
+            assert_eq!(margin_keys_next_tick(keys), -1.0);
+            let q = take(margin_keys_set_quit_guard(keys, true, &mut len), len);
+            assert_eq!(q["taken"], json!([]));
+            let quit = margin_keys_press(keys, 901, 0.0, 0.4, 0.05);
+            assert_eq!((quit.kind, quit.index), (2, 1), "⌥⌘Q: keep the windows");
+            let _ = take(margin_keys_set_app_key_guard(keys, true, &mut len), len);
+            let w = margin_keys_press(keys, 920, 0.0, 0.4, 0.05);
+            assert_eq!((w.kind, w.index), (3, 0), "⌘W");
+            let _ = take(margin_keys_set_active(keys, false, &mut len), len);
+            let _ = take(margin_keys_set_quit_guard(keys, false, &mut len), len);
+            let _ = take(margin_keys_set_app_key_guard(keys, false, &mut len), len);
+            assert_eq!(HELD.lock().map(|h| h.len()).unwrap_or(99), 0, "everything let go");
+            margin_keys_free(keys);
+        }
     }
 }
