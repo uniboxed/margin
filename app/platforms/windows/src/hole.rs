@@ -254,6 +254,17 @@ impl Chrome {
     }
 }
 
+/// `WM_NCHITTEST` as Margin's window answers it, from `chrome_hit`'s answer: the theme's window controls are the
+/// window's client (Margin's window presses them itself, `control_at`), never Windows' buttons.
+pub fn frame_hit(hit: Hit) -> Hit {
+    if control_at(hit).is_some() { Hit::Client } else { hit }
+}
+
+/// The theme's window control a press or a release on the window's client is on (`chrome_hit`'s answer), if any.
+pub fn control_at(hit: Hit) -> Option<Hit> {
+    matches!(hit, Hit::Minimize | Hit::Maximize | Hit::Close).then_some(hit)
+}
+
 /// `WM_NCHITTEST` for a point (client pixels) of a window `width` × `height`: the resize edges first (within `border`
 /// pixels, none while `sizable` is false: maximized or full screen), then the controls, then the drag regions; else
 /// the page's.
@@ -577,6 +588,25 @@ mod tests {
         // Maximized or full screen: no resize edges.
         assert_eq!(chrome_hit(2, 2, 1200, 800, 8, false, &chrome), Hit::Caption);
         assert_eq!(chrome_hit(2, 400, 1200, 800, 8, false, &chrome), Hit::Client);
+    }
+
+    #[test]
+    fn the_window_controls_are_the_windows_client_pressed_by_margin_so_no_snap_layouts_flyout_covers_them() {
+        // Seen at 200 %: a rest on the maximize control (Windows' HTMAXBUTTON) opened Windows 11's snap layouts' flyout
+        // at the bottom of Windows' own caption band, over the controls' lower part; a press there reached the flyout.
+        let chrome =
+            Chrome { controls: Some(PxRect::new(40, 48, 164, 80)), drags: vec![PxRect::new(238, 32, 320, 96)] };
+        let at = |x, y| chrome_hit(x, y, 2200, 1360, 16, true, &chrome);
+        assert_eq!(frame_hit(at(102, 64)), Hit::Client, "the controls: the window's client, the page's own :hover");
+        assert_eq!((frame_hit(at(60, 64)), frame_hit(at(150, 64))), (Hit::Client, Hit::Client));
+        assert_eq!(frame_hit(at(250, 64)), Hit::Caption, "the drag region: the title bar");
+        assert_eq!(frame_hit(at(4, 700)), Hit::Left, "the resize edge");
+        assert_eq!(frame_hit(at(600, 700)), Hit::Client);
+        // (A press on the client: on a control, Margin's window's own, as a button: `button_command`.)
+        assert_eq!(control_at(at(60, 64)), Some(Hit::Minimize));
+        assert_eq!(control_at(at(102, 64)), Some(Hit::Maximize));
+        assert_eq!(control_at(at(150, 64)), Some(Hit::Close));
+        assert_eq!((control_at(at(250, 64)), control_at(at(600, 700)), control_at(at(4, 700))), (None, None, None));
     }
 
     #[test]

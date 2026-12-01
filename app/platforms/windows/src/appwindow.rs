@@ -41,16 +41,20 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CLOSE,
     WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_ERASEBKGND, WM_EXITSIZEMOVE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
     WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_MOVE, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
-    WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCPAINT, WM_PAINT, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR,
-    WM_SETFOCUS, WM_SIZE, WM_SYSCOMMAND, WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW,
-    WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
+    WM_MOVE, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCMOUSEMOVE, WM_NCPAINT, WM_PAINT,
+    WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSCOMMAND,
+    WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOREDIRECTIONBITMAP,
+    WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{HSTRING, w};
 
-use crate::hole::{ButtonCommand, Chrome, FrameMouse, Hit, button_command, chrome_hit, frame_mouse_over};
+use crate::hole::{
+    ButtonCommand, Chrome, FrameMouse, Hit, button_command, chrome_hit, control_at, frame_hit, frame_mouse_over,
+};
 use crate::overlay::{MouseInput, MouseSink, Pointer, WM_MOUSELEAVE, mouse};
-use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    ReleaseCapture, SetCapture, TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent,
+};
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer, WM_TIMER, WindowFromPoint};
 
 /// WM_NCMOUSELEAVE (winuser.h; not in the windows crate's WindowsAndMessaging).
@@ -403,14 +407,17 @@ fn hit_code(h: Hit) -> u32 {
     }
 }
 
-/// The theme's window control a `WM_NCLBUTTON*`'s hit code names, if it's one.
-fn control(code: usize) -> Option<Hit> {
-    match code as u32 {
-        HTMINBUTTON => Some(Hit::Minimize),
-        HTMAXBUTTON => Some(Hit::Maximize),
-        HTCLOSE => Some(Hit::Close),
-        _ => None,
-    }
+/// What a point of its client (client pixels) is: the resize edges (none maximized or full screen), the theme's window
+/// controls and drag regions (hole.rs `chrome_hit`).
+fn hit_at(hwnd: HWND, state: &State, p: POINT, dpi: u32) -> Hit {
+    let mut r = RECT::default();
+    // SAFETY: our window; an out-parameter.
+    let _ = unsafe { GetClientRect(hwnd, &mut r) };
+    // SAFETY: our window.
+    let zoomed = unsafe { IsZoomed(hwnd) }.as_bool();
+    let border = (8.0 * dpi as f64 / 96.0).round() as i32;
+    let sizable = !zoomed && !state.full_screen.get();
+    chrome_hit(p.x, p.y, r.right, r.bottom, border, sizable, &state.chrome.borrow())
 }
 
 /// A frame's move (`at`: its point on the screen), or a leave of the client or the frame (None: the pointer read now),
@@ -499,15 +506,9 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             let mut p = POINT { x: lo(lparam.0), y: hi(lparam.0) };
             // SAFETY: our window; an in/out POINT.
             let _ = unsafe { ScreenToClient(hwnd, &mut p) };
-            let mut r = RECT::default();
-            // SAFETY: our window; an out-parameter.
-            let _ = unsafe { GetClientRect(hwnd, &mut r) };
-            // SAFETY: our window.
-            let zoomed = unsafe { IsZoomed(hwnd) }.as_bool();
-            let border = (8.0 * dpi as f64 / 96.0).round() as i32;
-            let sizable = !zoomed && !state.full_screen.get();
-            let hit = chrome_hit(p.x, p.y, r.right, r.bottom, border, sizable, &state.chrome.borrow());
-            LRESULT(hit_code(hit) as isize)
+            // (The theme's window controls are its client, pressed by the window itself below: Windows 11 then opens
+            // no snap layouts' flyout over them, and the page lights them itself. hole.rs `frame_hit`.)
+            LRESULT(hit_code(frame_hit(hit_at(hwnd, &state, p, dpi))) as isize)
         }
         // Nothing of Windows' own frame is ever painted: the client is the whole window and the theme draws the frame.
         // With the region (the hole) DWM draws no frame for the window, and DefWindowProc paints its classic caption,
@@ -553,18 +554,25 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             to_page(hwnd, &state, None);
             LRESULT(0)
         }
-        // The theme's window controls: Windows runs none of them for a window whose client is the whole window (a
-        // press on HTMINBUTTON and the others does nothing), so Margin's window does, as a button: a press, then its
-        // release on the same control.
-        WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK if control(wparam.0).is_some() => {
-            state.pressed.set(control(wparam.0));
+        // The theme's window controls, pressed on the window's client: Margin's window runs them, as a button: a press,
+        // the pointer held by the window until it's let go, the command if that's on the same control. The page never
+        // has the press (it draws the controls, it doesn't run them).
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK
+            if control_at(hit_at(hwnd, &state, POINT { x: lo(lparam.0), y: hi(lparam.0) }, dpi)).is_some() =>
+        {
+            state.pressed.set(control_at(hit_at(hwnd, &state, POINT { x: lo(lparam.0), y: hi(lparam.0) }, dpi)));
+            // SAFETY: our window, while its button is down.
+            unsafe { SetCapture(hwnd) };
             LRESULT(0)
         }
-        WM_NCLBUTTONUP if state.pressed.get().is_some() => {
+        WM_LBUTTONUP if state.pressed.get().is_some() => {
             let down = state.pressed.take();
+            // SAFETY: releases our own capture.
+            let _ = unsafe { ReleaseCapture() };
+            let up = control_at(hit_at(hwnd, &state, POINT { x: lo(lparam.0), y: hi(lparam.0) }, dpi));
             // SAFETY: our window.
             let zoomed = unsafe { IsZoomed(hwnd) }.as_bool();
-            if let (Some(down), Some(up)) = (down, control(wparam.0))
+            if let (Some(down), Some(up)) = (down, up)
                 && let Some(c) = button_command(down, up, zoomed)
             {
                 let sc = match c {
@@ -578,6 +586,9 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             }
             LRESULT(0)
         }
+        // (A control's press held by the window: its moves aren't the page's either, which never had the press; a move
+        // with the button down and no press before left Chromium's hit test stale after a restore by the control.)
+        WM_MOUSEMOVE if state.pressed.get().is_some() => LRESULT(0),
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONUP
         | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_MBUTTONDBLCLK | WM_XBUTTONDOWN | WM_XBUTTONUP
         | WM_XBUTTONDBLCLK | WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
@@ -586,6 +597,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
         }
         WM_CAPTURECHANGED => {
             state.pointer.buttons_down.set(0);
+            state.pressed.set(None);
             LRESULT(0)
         }
         WM_SETCURSOR if (lparam.0 & 0xFFFF) as u32 == HTCLIENT => {

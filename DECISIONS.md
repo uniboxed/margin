@@ -13828,3 +13828,32 @@ they disagreed, the wrong row lit for a moment. Rules live in the core, one copy
   - that AXModal reads true for Chameleon's app-modal NSAlert, and AXSheet for its sheet, on macOS 27;
   - that the move out and back brings a member's tile window (with its sheet) in front, and its sheet with it;
   - what Accessibility's error was for (e)'s press (now logged).
+
+## The theme's window controls on Windows: the window's client, pressed by Margin, no snap layouts' flyout over them (`fix/windows-snap-flyout`, 2026-12-01)
+
+Margin's window answered the theme's window controls as Windows' own buttons (`HTMINBUTTON`, `HTMAXBUTTON`, `HTCLOSE`)
+and ran a press on them itself (Windows runs none for a window whose client is the whole window). On a rest over
+maximize, Windows 11 opened its snap layouts' flyout at the bottom of its own caption band (the standard caption's
+height from the window's top), which is over the lower part of Arcadia's controls: maximized, a press there after a
+rest reached the flyout, not restore. Seen at 200 %: the flyout from y 134 with the controls at y 120 to 152.
+
+- **Tried and dropped:** telling Windows where the controls are (`WM_GETTITLEBARINFOEX`, the theme's thirds over
+  Windows' own answer, whose buttons were at the window's top right). The flyout didn't move (always under Windows' own
+  caption band, a taller `rcTitleBar` too), and whether it opened at all changed from run to run. Answering the
+  controls as Windows' only while a mouse button was down: a press sometimes reached the page instead (2 of 3).
+- **Taken:** the controls are the window's client (`WM_NCHITTEST` says `HTCLIENT` there, hole.rs `frame_hit`), so no
+  flyout opens over them and the page lights them itself (Chromium's `:hover`). Margin's window runs a press on them
+  from its own client messages, before the web view (`control_at`): the press held (`SetCapture`) until it's let go,
+  the command when that's on the same control (`button_command`, as before). The page never has the press, nor the
+  moves while it's held. Windows 11's snap layouts stay a key away: Win+Z opened the flyout, at the window's top right
+  (seen with and without the change). The drag region is still Windows' title bar (its snap on a drag to the screen's
+  edge unchanged).
+- **Seen on the PC (200 %), twice over:** resting 2.5 s on maximize: no flyout, the window under the pointer Margin's,
+  the controls lit; after a 1.5 s rest each time, maximize three of three, restore three of three, minimize, and close
+  (Margin quits through its own window, Character Map asked to quit).
+- **Still open:** right after a restore by the control, the page hasn't drawn its sidebar hidden yet (its reveal zone
+  still `display: none`) and draws it only at the next input, so the first moves at the edge wake it and a later one
+  brings the sidebar out. Seen also before this change (the restore by Windows' own button path); a person's moves
+  reveal it a move late. Not followed further.
+- **Tests:** hole.rs `the_window_controls_are_the_windows_client_pressed_by_margin_so_no_snap_layouts_flyout_covers_them`,
+  failing first.
