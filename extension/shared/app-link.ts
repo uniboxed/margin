@@ -16,6 +16,11 @@
 //   link's epoch only): { [windowId]: boolean }. False: Margin.app draws
 //   nothing over that window (not in full screen, or not found among the
 //   window server's yet), so Margin's keys there go the unlinked way (the app's hot keys aren't on there). Missing: not said (yet, or an older app): as drawn.
+// - `ownKeys`: the app's welcome said it holds Margin's keys itself, from its
+//   own settings, in each window it draws (the Mac's Margin.app: Carbon hot
+//   keys, which reach it before any page). Absent: not so (Windows' overlay
+//   shell, an older app, the tests' fake app): the pages' listener is how the
+//   navigation keys work there.
 //
 // Pure: content scripts, the new-tab page and the background use it.
 
@@ -32,3 +37,10 @@ export const undrawn = (link: any, windowId: number | null | undefined) => windo
  * background hears there are left to the app only then.
  * */
 export const drawsWindow = (link: any, windowId: number | null | undefined) => appDraws(link) && !undrawn(link, windowId);
+
+/**
+ * Whether the app holds Margin's keys itself in this window (it draws it, and its welcome said `ownKeys`): a page's
+ * navigation listener stands aside there, so a key moved in Margin.app's own Settings never acts from the copy's
+ * (shared/shortcuts.ts installNavigation `appHoldsKeys`).
+ * */
+export const appHoldsKeys = (link: any, windowId: number | null | undefined) => link?.ownKeys === true && drawsWindow(link, windowId);

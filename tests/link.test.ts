@@ -16,7 +16,7 @@ type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p) => `safari-web-extension://test/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
 const { createLink, keyBindings, themePieces, SESSION_KEY, LINK_META, STATE_KEYS, APP_REQUESTS, WINDOW_CALLS, windowCallRefusal } = await import('../extension/background/link.ts');
-const { APP_LINK_KEY, appDraws, drawsWindow } = await import('../extension/shared/app-link.ts');
+const { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow } = await import('../extension/shared/app-link.ts');
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(test: () => unknown, ms = 2000) {
@@ -131,6 +131,11 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   const undrawn = { state: 'linked', drawn: { 7: false, 8: true } };
   assert.ok(!drawsWindow(undrawn, 7) && drawsWindow(undrawn, 8) && drawsWindow(undrawn, 9) && drawsWindow(undrawn, null), 'drawn unless the app said not');
   assert.ok(!drawsWindow({ state: 'off', drawn: {} }, 8), 'not linked: none');
+  // Where the app holds Margin's keys itself (its welcome's ownKeys, the Mac's): drawn windows only; never said: none.
+  const owns = { ...undrawn, ownKeys: true };
+  assert.ok(appHoldsKeys(owns, 8) && appHoldsKeys(owns, 9) && !appHoldsKeys(owns, 7), 'the windows it draws');
+  assert.ok(!appHoldsKeys(undrawn, 8), 'not said (Windows\' overlay shell, an older app): the pages\' listener');
+  assert.ok(!appHoldsKeys({ state: 'off', drawn: {}, ownKeys: true }, 8), 'not linked: none');
   assert.ok(STATE_KEYS.includes('openTabs') && !STATE_KEYS.includes('uiTheme'));
   for (const type of ['activateTab', 'navigate', 'openHere', 'search']) assert.ok(APP_REQUESTS.has(type), type);
   for (const type of ['hello', 'reloadForUpdate', 'getZoom', 'injectPage', 'fetchStyle']) assert.ok(!APP_REQUESTS.has(type), type);
@@ -276,6 +281,22 @@ test('link: Safari\'s own profile id (the handler\'s reply) is kept over the cop
   } finally {
     l2.stop();
     await app2.close();
+  }
+});
+
+test('link: the app\'s welcome says whether it holds Margin\'s keys itself (ownKeys): told to pages in appLink, never assumed', async () => {
+  for (const [ownKeys, said] of [[true, true], [undefined, undefined], ['yes', undefined]] as const) {
+    const app = await startFakeApp({ welcome: (k) => ({ k: 'welcome', v: 2, key: k, ...(ownKeys === undefined ? {} : { ownKeys }) }) });
+    const api = browser({ app, local: STATE });
+    const { link } = makeLink(api);
+    try {
+      await link.start({ route: async () => ({ ok: true }) });
+      assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked'), 'pages told');
+      assert.equal(api.storage.local.data[APP_LINK_KEY].ownKeys === true ? true : undefined, said, `welcome ownKeys ${String(ownKeys)}`);
+    } finally {
+      link.stop();
+      await app.close();
+    }
   }
 });
 

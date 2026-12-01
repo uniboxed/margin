@@ -26,13 +26,13 @@ const { capabilities } = await import('../extension/shared/capabilities.ts');
 // The settings the listener reads (null: paused), and a key press: what it reads of one, and what it did with it.
 type NavSettings = { shortcuts: Record<string, string>, sidebarShortcut?: string } | null;
 type Press = { code: string, ctrlKey: boolean, altKey: boolean, shiftKey: boolean, metaKey: boolean, repeat: boolean, prevented: boolean, stopped: boolean, preventDefault?: () => void, stopImmediatePropagation?: () => void };
-function listening({ settings = { shortcuts: {} }, answer = async () => true, isDrawn }: { settings?: NavSettings, answer?: () => Promise<unknown>, isDrawn?: () => boolean } = {}) {
+function listening({ settings = { shortcuts: {} }, answer = async () => true, appHoldsKeys }: { settings?: NavSettings, answer?: () => Promise<unknown>, appHoldsKeys?: () => boolean } = {}) {
   let listener: ((e: Press) => void) | null = null;
   const sent: { type: string, action: string }[] = [];
   // installNavigation's listener is a function; it's given the fake press.
   const target = { addEventListener: (type: string, fn: EventListenerOrEventListenerObject, capture?: boolean | AddEventListenerOptions) => { if (type === 'keydown' && capture) listener = fn as unknown as (e: Press) => void; } };
   const state: { settings: NavSettings } = { settings };
-  shortcuts.installNavigation({ send: (type, payload) => { sent.push({ type, ...payload }); return answer(); }, getSettings: () => state.settings, target, isDrawn });
+  shortcuts.installNavigation({ send: (type, payload) => { sent.push({ type, ...payload }); return answer(); }, getSettings: () => state.settings, target, appHoldsKeys });
   const press = (code: string, mods: Partial<Press> = {}) => {
     const e: Press = { code, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, repeat: false, prevented: false, stopped: false, ...mods };
     e.preventDefault = () => { e.prevented = true; };
@@ -71,18 +71,18 @@ test('Safari: a custom binding of ⌃⌘↓ in Settings still wins over the comm
   assert.deepEqual(sent.map((m) => m.action), ['next-space']);
 });
 
-test('Safari: in a window Margin.app draws, the page\'s listener steps aside: Margin holds its keys there from its own settings, never the copy\'s', () => {
-  // (2026-12-01: Margin.app's keys are Margin's Settings'; a key moved there must not still act from this copy's own
-  // settings in a hosted Safari window, where Margin's hot keys take every key of Margin's before the page anyway.)
+test('Safari: where Margin.app holds its keys itself, the page\'s listener steps aside: never the copy\'s settings there', () => {
+  // (2026-12-01: the Mac's Margin.app holds its keys from Margin's Settings; a key moved there must not still act from
+  // this copy's own settings in a hosted Safari window, where its hot keys take every key of Margin's before the page.)
   let drawn = true;
-  const { sent, press } = listening({ settings: { shortcuts: { nextTab: 'Alt+Meta+ArrowDown' } }, isDrawn: () => drawn });
+  const { sent, press } = listening({ settings: { shortcuts: { nextTab: 'Alt+Meta+ArrowDown' } }, appHoldsKeys: () => drawn });
   const e = press('ArrowDown', { altKey: true, metaKey: true });
   assert.equal(e.prevented || e.stopped, false, 'the page\'s, untouched');
   press('ArrowDown', ctrlCmd);
   assert.equal(sent.length, 0, 'nothing sent, the commands\' keys neither');
   drawn = false;
   press('ArrowDown', { altKey: true, metaKey: true });
-  assert.deepEqual(sent.map((m) => m.action), ['next-tab'], 'a window Margin.app doesn\'t draw: the copy\'s own keys, as before');
+  assert.deepEqual(sent.map((m) => m.action), ['next-tab'], 'where the app doesn\'t hold them (not drawn, Windows\' overlay shell, an older app): the copy\'s own keys, as before');
 });
 
 test('Safari: null settings (a shortcut being recorded, Margin out of the way) pause it: the key is the page\'s, and Safari\'s command', () => {

@@ -13525,11 +13525,16 @@ loader; then the split, its right pane empty for a frame.
   `rebind` after each settings change (win32.rs `keys_from_settings`).
 - **The copy's `keys` message: dropped as a source wherever Margin hosts.** The Mac decodes it and ignores it
   (`Link.keys`, the core's `keys_copy` and its `keysCopy` rule removed); the extension still sends it for Windows'
-  overlay shell, where it is Margin's settings. What is the extension's own, the page listener, now steps aside in a
-  window Margin.app draws (`installNavigation`'s `isDrawn`: content/core.ts `drawnHere`, the new-tab page's link):
-  Margin's hot keys reach it before any page there anyway, so its only effect was a key moved in Margin's Settings
-  still switching Safari's tabs from the copy's settings. Outside Margin's windows (unlinked, the person's own windows)
-  it's as before.
+  overlay shell, where it is Margin's settings. What is the extension's own, the page listener, now steps aside where
+  Margin.app holds the keys itself: Margin's hot keys reach it before any page there anyway, so its only effect was a
+  key moved in Margin's Settings still switching Safari's tabs from the copy's settings. *Where that is, the app says:*
+  its `welcome` carries `ownKeys: true` (core `SocketLink::set_own_keys`, set by margin-ffi's `margin_link_new`, the
+  Mac's only); the copy keeps it in `appLink.ownKeys` and `shared/app-link.ts` `appHoldsKeys` is that and
+  `drawsWindow` (content/core.ts, the new-tab page). First cut stood aside in every drawn window, which broke Windows'
+  overlay shell and Chromium copies, where the page listener IS the mechanism (the gate's tests/e2e/navigation.test.ts,
+  its fake app says no `ownKeys`). Not the engine's name: Safari unlinked, or linked to an older app, keeps its
+  listener; Chrome under a future app that holds keys gets it for free. Unlinked, or in a window the app doesn't draw:
+  as before.
 - **Tests (failing first):** shortcuts.rs (nothing changed: each OS's defaults; a key changed held and its default not,
   Mac and Windows, Mac-written read as Windows' own, the Mac's own keys never on Windows; `''` off for one, nine and four;
   Reset back to the defaults, odd values and shapes their defaults); margin-ffi keys (the call); hosted-tests.swift
@@ -13537,7 +13542,9 @@ loader; then the split, its right pane empty for a frame.
   hold, the old combination let go, the new one runs its command, an app key off let go, the sidebar's, Reset, a change
   while let go registers nothing and is held at the next hold; 7 of its checks fail with the hook unwired);
   Windows hosted/source.rs and keys.rs (settings → held, kept across launches, Reset; a live rebind, ids kept, while
-  let go); tests/shortcuts-safari.test.ts (the listener steps aside in a drawn window, acts in another).
+  let go); tests/shortcuts-safari.test.ts (the listener steps aside where the app holds the keys, acts elsewhere);
+  tests/link.test.ts (`ownKeys` from the welcome to `appLink`, only `true` taken; `appHoldsKeys` drawn windows only);
+  core link.rs and protocol.rs (the welcome's `ownKeys` only when set).
 - **Not verified on the real screen:** Carbon releasing and taking a changed key live in the running app; a key changed
   while a hosted app is in front; a hosted Safari page no longer switching tabs on a combination moved away; Windows
   (compile-checked only). **Left as is:** a combination Settings records that the core can't hold (Shift alone, e.g.
