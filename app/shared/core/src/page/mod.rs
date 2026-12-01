@@ -36,7 +36,7 @@ pub mod report;
 pub mod said;
 
 use crate::geometry::{Rect, cg};
-use crate::host::layout::Placement;
+use crate::host::layout::{self, Placement};
 use crate::passthrough::{Cg, Edges, Holes, PagePointer, Placed};
 use crate::protocol::{PageLayout, PagePane};
 use fill::Rgba;
@@ -203,6 +203,8 @@ pub struct Page {
     /// A field of Margin's wants the keys (the page's `focus`: press.rs).
     field_keys: bool,
     hosted_frame: Option<Rect>,
+    /// The shown window's top band lying under Margin's window (the covered route: `set_band`), page points.
+    band: Option<f64>,
     /// The hosted window's own caption buttons (`set_hosted_buttons`), and each visible host's (`set_buttons`).
     hosted_buttons: Option<Rect>,
     buttons: Vec<(i64, Rect)>,
@@ -273,6 +275,7 @@ impl Page {
             capture_all: false,
             full_screen: false,
             hosts_windowed: false,
+            band: None,
             hosting: false,
             hosted: None,
             closed: None,
@@ -488,12 +491,33 @@ impl Page {
         (rect, radius)
     }
 
-    /// Where the hosted window goes while hosting (area.rs `hosted_placement`).
+    /// Where the hosted window goes while hosting (area.rs `hosted_placement`): below the covered route's strip
+    /// (`strip`).
     pub fn hosted_placement(&self, content: Rect, display: Option<Rect>) -> Option<Placement> {
-        if self.hosts_windowed && !self.full_screen {
-            return area::hosted_placement_as_it_is(self.hosting, self.layout.as_ref(), content);
+        let placed = if self.hosts_windowed && !self.full_screen {
+            area::hosted_placement_as_it_is(self.hosting, self.layout.as_ref(), content)
+        } else {
+            area::hosted_placement(self.hosting, self.full_screen, self.layout.as_ref(), content, display)
+        };
+        let strip = self.strip();
+        placed.map(|p| Placement { page: layout::below_strip(&p.page, strip), ..p })
+    }
+
+    /// The covered route: the shown window's top band (page points; None: none, not covered), lying under Margin's
+    /// window above the page area. Whether the strip changed (its page told, the window placed again, its hole cut).
+    pub fn set_band(&mut self, band: Option<f64>) -> bool {
+        let before = self.strip();
+        self.band = band.filter(|b| b.is_finite() && *b > 0.0);
+        self.strip() != before
+    }
+
+    /// The strip Margin's page draws at the page area's top while hosting a covered window: its band past the page
+    /// area's top inset (host/layout.rs `covered_strip`); 0: none.
+    pub fn strip(&self) -> f64 {
+        match (self.band, &self.layout) {
+            (Some(band), Some(l)) if self.hosting => layout::covered_strip(band, l.top),
+            _ => 0.0,
         }
-        area::hosted_placement(self.hosting, self.full_screen, self.layout.as_ref(), content, display)
     }
 
     /// Its window hosts as it is, windowed or maximized (Windows): the page area from its windowed layout too.
@@ -808,7 +832,9 @@ impl Page {
         self.pane_holes.clear();
         let mut next = None;
         if self.state == PageState::Shown {
-            if let Some(page) = self.page_rect {
+            // (Below the covered route's strip: the strip is the page's.)
+            let strip = self.strip();
+            if let Some(page) = self.page_rect.map(|p| layout::below_strip(&p, strip)) {
                 // (Between two windows in a switch, the grace running: the hole as it was. The new one is under it.
                 // Never a closed one's: `hosted_closed`.)
                 let bounds = if self.hosted.is_some() && self.hosted == self.closed {

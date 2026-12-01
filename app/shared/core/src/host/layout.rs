@@ -250,9 +250,42 @@ pub fn at_page_area(b: &Rect, area: &Rect, tolerance: f64) -> bool {
         && (near(b, area, tolerance) || near(b, &inside(area, Size::new(b.width, b.height)), tolerance))
 }
 
+/// The covered route (docs/HOSTED-WINDOWS-CHROMIUM.md §4.4, Windows' Chrome and Edge): a window whose own top band (its
+/// tab strip and toolbar; a popup's title and address) lies under Margin's window, above its page area, its web page
+/// in the page area. The room above the page area in Margin's window is its top inset (`room`); a band taller than
+/// that would show past Margin's window, so what doesn't fit is a strip at the page area's top that Margin's page draws
+/// (themable), the window's page below it. In whole points (a strip of a fraction would leave a line of the band).
+pub fn covered_strip(band: f64, room: f64) -> f64 {
+    if !(band.is_finite() && band > 0.0) {
+        return 0.0;
+    }
+    (band - room.max(0.0)).max(0.0).ceil()
+}
+
+/// The page area less a strip at its top (`covered_strip`): where the covered window's page goes, and its hole.
+pub fn below_strip(page: &Rect, strip: f64) -> Rect {
+    let strip = strip.clamp(0.0, page.height);
+    Rect::new(page.x, page.y + strip, page.width, page.height - strip)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_covered_windows_band_past_the_room_above_its_page_is_a_strip_of_whole_points() {
+        assert_eq!(covered_strip(80.0, 8.0), 72.0, "a normal window's band over a theme's small top inset");
+        assert_eq!(covered_strip(29.0, 8.0), 21.0, "a popup's");
+        assert_eq!(covered_strip(29.5, 8.0), 22.0, "whole points: never a line of the band left");
+        assert_eq!(covered_strip(29.0, 40.0), 0.0, "room enough above: none");
+        assert_eq!(covered_strip(29.0, -3.0), 29.0, "no room (a negative inset is none)");
+        assert_eq!(covered_strip(f64::NAN, 8.0), 0.0);
+        assert_eq!(covered_strip(0.0, 8.0), 0.0, "no band: none");
+        let page = Rect::new(248.0, 8.0, 1256.0, 966.0);
+        assert_eq!(below_strip(&page, 72.0), Rect::new(248.0, 80.0, 1256.0, 894.0));
+        assert_eq!(below_strip(&page, 0.0), page);
+        assert_eq!(below_strip(&page, 2000.0).height, 0.0, "never past the page area");
+    }
 
     #[test]
     fn a_window_in_its_page_area() {

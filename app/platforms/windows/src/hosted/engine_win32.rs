@@ -64,6 +64,9 @@ impl Apps for WinApps {
         self.roots = roots.into_inner();
         windows
     }
+    fn band(&mut self, window: i64) -> Option<f64> {
+        crate::browsers::band(window)
+    }
     fn launch(&mut self, app: &str) -> bool {
         let id = windows_id(app);
         match super::apps_win32::launch(&id) {

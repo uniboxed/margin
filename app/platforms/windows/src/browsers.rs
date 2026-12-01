@@ -31,11 +31,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CHILDID_SELF, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
     EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED,
     EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND,
-    EVENT_SYSTEM_MOVESIZESTART, EnumWindows, GA_ROOT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW,
-    GetDesktopWindow, GetForegroundWindow, GetLayeredWindowAttributes, GetShellWindow, GetWindow, GetWindowLongPtrW,
-    GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA,
-    OBJID_CLIENT, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST,
+    EVENT_SYSTEM_MOVESIZESTART, EnumChildWindows, EnumWindows, GA_ROOT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE,
+    GetAncestor, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetLayeredWindowAttributes, GetShellWindow,
+    GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, OBJID_CLIENT, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows::core::BOOL;
 
@@ -158,6 +158,34 @@ unsafe extern "system" fn collect(h: HWND, data: LPARAM) -> BOOL {
     let out = unsafe { &mut *(data.0 as *mut Vec<HWND>) };
     out.push(h);
     BOOL(1)
+}
+
+/// Chromium's web page in a browser window: the render widget's own window (one per page shown; the largest is the
+/// tab's, a side panel's smaller).
+const RENDER_WIDGET_CLASS: &str = "Chrome_RenderWidgetHostHWND";
+
+/// A browser window's top band (the covered route, docs/HOSTED-WINDOWS-CHROMIUM.md §4.4): pixels from its visible
+/// frame's top to the top of its page (its largest visible render widget). None: no page read (not drawn yet, not a
+/// Chromium window), or one not below the frame's top.
+pub fn band(window: i64) -> Option<f64> {
+    let h = HWND(window as isize as *mut _);
+    let frame = frame_px(h)?;
+    let mut children: Vec<HWND> = Vec::new();
+    // SAFETY: the callback runs only during this call, with a pointer to `children`, which outlives it.
+    let _ = unsafe { EnumChildWindows(Some(h), Some(collect), LPARAM(&mut children as *mut Vec<HWND> as isize)) };
+    let page = children
+        .into_iter()
+        // SAFETY: a plain read of a window that may be gone (then not visible).
+        .filter(|c| unsafe { IsWindowVisible(*c) }.as_bool() && class_name(*c) == RENDER_WIDGET_CLASS)
+        .filter_map(|c| {
+            let mut r = RECT::default();
+            // SAFETY: an out-parameter.
+            unsafe { GetWindowRect(c, &mut r) }.ok()?;
+            Some(r)
+        })
+        .max_by_key(|r| i64::from(r.right - r.left) * i64::from(r.bottom - r.top))?;
+    let band = page.top - frame.top;
+    (band > 0 && page.bottom > page.top).then_some(f64::from(band))
 }
 
 /// Every top-level window, front to back.

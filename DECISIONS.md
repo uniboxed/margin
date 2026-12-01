@@ -14067,3 +14067,45 @@ Safari keeps a window per profile and role, its #43 decision later): a switch be
   `closing_an_item_with_a_window_of_its_own_closes_that_window_by_its_copy`; tests/sleep.test.ts and
   tests/hosted-tabs.test.ts (`hostMayClose`), each failing first; engine_tests.rs
   `an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id`.
+
+## The covered route for Chrome and Edge on Windows (`feat/covered-route`, step 6c, 2026-12-01)
+
+An Edge or Chrome window hosted on Windows no longer shows its own tab strip and toolbar: its top band lies under
+Margin's window, above the page area, and only its web page shows in the page area. The framed route was ruled out
+(Edge refits a full-screen window to its monitor; another process's window can't take a region); the covered route
+was the approved one.
+
+- **The rule is the core's** (`host/layout.rs` `covered_strip`, `below_strip`): the band past the room above the page
+  area in Margin's window (the page area's top inset) would show past Margin's window, so it's a strip at the page
+  area's top that Margin's page draws, the window's page below it; whole points (no line of the band left). The
+  page's model (`page/mod.rs`) keeps the shown window's band (`set_band`, page points; None: none, not covered), and
+  while hosting: its strip (`strip`), the hosted placement below it, the hole below it (never over the strip). The
+  page area itself is unchanged: the strip is the page's to draw.
+- **The page draws it as the page area's bar** (`hostStrip { height }`, `page/push.rs`; `ui/host-app.ts`): the same
+  `<m-chrome-bar>` Margin draws over Safari's toolbar band (`behaviors/chrome.ts`: the item shown there's title and
+  site, in the theme's look; every bundled theme styles it), keyed to the page area (`m-page`), beside Margin.app's own
+  covers, while hosting with no split (a split's panes aren't covered yet). Bounded as the bar is (120).
+- **Windows measures the band** (`browsers.rs` `band`): pixels from the window's visible frame's top to the top of its
+  largest visible `Chrome_RenderWidgetHostHWND` (its tab's page). A browser window bound with a band read is hosted
+  `WinRoute::Covered` with that inset (hosting.rs `wanted` already outset its frame by it); none read: the window
+  route, its toolbar shown (better than a guess). The engine places a covered window below the core's strip from its
+  first placing (`page_of`: the strip's room the placement's own, its page's top less its content's), so its band never
+  shows past Margin's window before the page is told; once the page's placement is below the strip, the same rule
+  gives no more strip (it's idempotent). The shell gives the shown window's band to the page's model after each engine
+  operation (`MarginWindow::set_band`): changed, the page told, the holes cut again, the session asked to place again
+  (`pageRect`).
+- **Seen on the PC** (throwaway Edge folder, Edge 158 at 200 %): an item of an Edge test space opened in its own
+  window; its band read as 160 px (80 DIP, a normal window); its frame's top at Margin's window's top, its height the
+  page area less the strip plus the band ((664 − 72) × 2 + 160 = 1344); the page's bar drawn at the page area's top, 72
+  points (80 less the theme's top inset 8); Margin's window region opaque from its top to 80 points across its width,
+  the hole from there, within the page area. Not seen in pixels (a screenshot masks and minimizes the web view's
+  window: UNVERIFIED's "A check's own tool").
+- **Popups next** (MacPro, 2026-12-01: approved with a strict evidence rule): an item's window a popup (29 DIP band: a
+  strip of 21 over Arcadia's inset), made around the item's own tab, bound by bounds, its tab moved out to a normal
+  window when it goes back. Its own branch.
+- **Tests:** layout.rs `a_covered_windows_band_past_the_room_above_its_page_is_a_strip_of_whole_points`; page
+  `a_covered_windows_band_past_the_page_areas_top_inset_is_a_strip_its_page_and_hole_below_it` (failing first);
+  engine_tests.rs `an_edge_window_with_its_band_read_is_covered_its_band_under_margins_window` (failing first),
+  `a_browser_window_whose_band_isnt_read_is_shown_as_it_is`; window.rs
+  `a_covered_windows_band_is_a_strip_its_page_draws_the_hole_below_it`; ui-host-app.test.ts the strip as the page
+  area's bar (failing first).

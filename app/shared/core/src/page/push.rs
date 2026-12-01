@@ -143,6 +143,11 @@ pub fn swift_double(x: f64) -> String {
 pub fn page_hosted(on: bool) -> String {
     format!("{{\"type\":\"pageHosted\",\"on\":{on}}}")
 }
+/// The covered route's strip the page draws at the page area's top (host/layout.rs `covered_strip`), points; 0: none.
+pub fn host_strip(height: f64) -> String {
+    let height = if height.is_finite() { height.max(0.0) } else { 0.0 };
+    format!("{{\"type\":\"hostStrip\",\"height\":{height}}}")
+}
 pub fn page_slides(on: bool) -> String {
     format!("{{\"type\":\"pageSlides\",\"on\":{on}}}")
 }

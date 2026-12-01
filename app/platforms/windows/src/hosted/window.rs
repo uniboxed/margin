@@ -291,6 +291,19 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
+    /// The shown window's top band lying under Margin's window (the covered route, page points; None: none): its strip
+    /// told to its page (`hostStrip`) and its holes cut again when it changed. Whether it did (the shown window is
+    /// then placed again: `pageRect`).
+    pub fn set_band(&self, band: Option<f64>) -> bool {
+        if !self.page.borrow_mut().set_band(band) {
+            return false;
+        }
+        let strip = self.page.borrow().strip();
+        self.tell(&push::host_strip(strip));
+        self.cut();
+        true
+    }
+
     /// Where the hosted window goes (the core's, from its page's layout drawn hosting); None: not measured yet.
     pub fn hosted_placement(&self) -> Option<margin_core::host::layout::Placement> {
         self.page.borrow().hosted_placement(self.surface.content(), None)
@@ -539,6 +552,25 @@ mod tests {
         w.set_hosted(Some(0x10), 0.0);
         w.place_hole(Some(page), None);
         (w, page)
+    }
+
+    // The covered route: the shown window's band past the title band (48) a strip its page draws (`hostStrip`), the
+    // window's page and its hole below it; none, the strip gone.
+    #[test]
+    fn a_covered_windows_band_is_a_strip_its_page_draws_the_hole_below_it() {
+        let (w, page) = hosting_shown();
+        let pushed = |w: &MarginWindow<Fake>| {
+            w.surface.pushed.borrow().iter().filter(|p| p.contains("hostStrip")).cloned().collect::<Vec<_>>()
+        };
+        assert!(w.set_band(Some(80.0)), "past the title band: a strip");
+        assert_eq!(pushed(&w), [r#"{"type":"hostStrip","height":32}"#]);
+        let below = Rect::new(280.0, 80.0, 810.0, 590.0);
+        assert_eq!(w.hosted_placement().map(|p| p.page), Some(below));
+        assert_eq!(w.surface.holes.borrow().last().map(|h| h.0[0].0), Some(below), "cut again below the strip");
+        assert!(!w.set_band(Some(80.0)), "the same: nothing told");
+        assert!(w.set_band(None));
+        assert_eq!(pushed(&w).last().map(String::as_str), Some(r#"{"type":"hostStrip","height":0}"#));
+        assert_eq!(w.surface.holes.borrow().last().map(|h| h.0[0].0), Some(page));
     }
 
     #[test]

@@ -19,6 +19,8 @@ struct Apps2 {
     sticky: Vec<i64>,
     /// Chrome's and Edge's top-level windows, as the binder reads them.
     browser: Vec<crate::chromium::Candidate>,
+    /// Browser windows' top bands as read (pixels: their frame's top to their page's).
+    bands: Vec<(i64, f64)>,
 }
 
 impl Apps for Apps2 {
@@ -82,6 +84,9 @@ impl Apps for Apps2 {
     }
     fn browser_windows(&mut self) -> Vec<crate::chromium::Candidate> {
         self.browser.clone()
+    }
+    fn band(&mut self, window: i64) -> Option<f64> {
+        self.bands.iter().find(|(w, _)| *w == window).map(|(_, b)| *b)
     }
 }
 
@@ -580,4 +585,46 @@ fn an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id() {
     e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
     e.window_answer(0.2, "edge:p-e1@w1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
     assert_eq!(e.pump(0.2, &always).answers, vec![(7, json!({ "shown": "edge:p-e1@w1", "placed": true }))]);
+}
+
+// The covered route (docs/HOSTED-WINDOWS-CHROMIUM.md §4.4): a browser window whose top band is read is hosted with it
+// lying under Margin's window, its page at the page area. The band past the room above the page area (the
+// placement's page top less its area's, the content's) is the core's strip (host/layout.rs `covered_strip`): the
+// window's page below it from its first placing, never its band showing past Margin's window; a placement already
+// below the strip (the page's own, once told the band) is the same place. The engine says the shown window's band in
+// page points for the page.
+#[test]
+fn an_edge_window_with_its_band_read_is_covered_its_band_under_margins_window() {
+    let mut e = edge_open();
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.parts.apps.bands.push((0x40, 120.0));
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    let after = e.pump(0.2, &always);
+    assert_eq!(after.answers, vec![(7, json!({ "shown": "edge:p-e1", "placed": true }))]);
+    let h = e.parts.hosting.hosts.iter().find(|h| h.id == "edge:p-e1").unwrap();
+    assert_eq!((h.route, h.insets.top), (WinRoute::Covered, 120.0));
+    assert_eq!(e.shown_band(), Some(80.0), "page points (the tests' scale 1.5)");
+    // (PAGE's top 48 leaves 48 above it: a strip of 32, the window's page below it (80 points: 50 + 120 pixels), its
+    // band from the content's top (50).)
+    let b = e.parts.hosting.os.windows[&0x40].bounds;
+    assert_eq!((b.y, b.height), (50.0, 568.0 * 1.5 + 120.0), "{b:?}");
+    // The page's own placement, below its strip: the same place.
+    let below = json!({ "placement": { "page": [280.0, 80.0, 800.0, 568.0], "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] } });
+    assert_eq!(e.op(1.0, 8, "pageRectChanged", below.as_object().unwrap()), Some(json!({ "placed": true })));
+    assert_eq!(e.parts.hosting.os.windows[&0x40].bounds, b);
+}
+
+#[test]
+fn a_browser_window_whose_band_isnt_read_is_shown_as_it_is() {
+    let mut e = edge_open();
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    e.pump(0.2, &always);
+    let h = e.parts.hosting.hosts.iter().find(|h| h.id == "edge:p-e1").unwrap();
+    assert_eq!(h.route, WinRoute::Window, "its toolbar shown: better than a guess");
+    assert_eq!(e.shown_band(), None);
 }

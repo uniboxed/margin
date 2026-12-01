@@ -500,6 +500,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // host/chrome.rs): its toolbar's bar (its height), a page dialog's card, the find bar; by item (behaviors/chrome.ts).
   // Margin's own window only; at most 8 items, every word bounded.
   let hostChrome = hostChromeOf(appWindow, hello?.hostChrome);
+  // The covered route's strip (Windows' Chrome and Edge: margin-core host/layout.rs `covered_strip`): the browser's top band
+  // past the room above the page area, which lies under Margin's window; drawn as the page area's bar (the item shown
+  // there's title and site, the theme's `<m-chrome-bar>`) while hosting, the window's page below it. 0: none.
+  let hostStrip = 0;
+  const withStrip = () => (appWindow && pageHosted && hostStrip > 0 ? { ...hostChrome, 'm-page': { bar: hostStrip, dialog: null, find: null } } : hostChrome);
   // The items whose backdrop was just taken down: their page's word that it's drawn without it still goes to Margin.app
   // (its freeze waits for it: the window put back after a sheet never seen through the old hole), once.
   const backdropGone = new Set<string>();
@@ -700,7 +705,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get panesCover() { return panesCover; },
     get keysHeld() { return keysHeld; },
     get panesUnopened() { return panesUnopened; },
-    get hostChrome() { return hostChrome; },
+    get hostChrome() { return withStrip(); },
     // One of those covers acted on (its item; "press" a dialog's button by its title, "focusField", "findPrevious",
     // "findNext", "findDone", "focusFind"): Safari's own control under it, through Margin.app.
     // (Its backdrop over a sheet drawn: Margin.app's print or save key may release the screen, HostEngine `sheetKey`.)
@@ -996,6 +1001,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = keysHeldOf(msg.held);
           if (JSON.stringify(next) === JSON.stringify(keysHeld)) return;
           keysHeld = next;
+          return emit();
+        }
+        case 'hostStrip': {
+          const next = pt(msg.height, 120) ?? 0;
+          if (next === hostStrip) return;
+          hostStrip = next;
           return emit();
         }
         case 'hostChrome': {

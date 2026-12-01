@@ -1093,3 +1093,27 @@ test('the app host: a layout push\'s number said back once its frame is on its w
   await tick();
   assert.deepEqual(drawn(), [4, 5, 9], 'destroyed: nothing said');
 });
+test("the app host in Margin's own window: the covered route's strip (`hostStrip`, Windows' Chrome and Edge) drawn as the page area's bar while hosting, its height checked", () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'windowed' }), post: bridge().post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  host.receive({ type: 'hostStrip', height: 32 });
+  assert.deepEqual(host.hostChrome, {}, 'not hosting: none');
+  host.receive({ type: 'pageHosted', on: true });
+  assert.deepEqual(host.hostChrome, { 'm-page': { bar: 32, dialog: null, find: null } }, 'the page area\'s bar (behaviors/chrome.ts: the item shown there\'s title and site)');
+  const before = emits;
+  host.receive({ type: 'hostStrip', height: 32 });
+  assert.equal(emits, before, 'the same: nothing drawn again');
+  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
+  assert.deepEqual(Object.keys(host.hostChrome), ['t-a', 'm-page'], 'beside covers of its own');
+  host.receive({ type: 'hostStrip', height: 9999 });
+  assert.equal(host.hostChrome['m-page'].bar, 120, 'bounded');
+  for (const height of [0, -4, 'x', null]) {
+    host.receive({ type: 'hostStrip', height });
+    assert.equal(host.hostChrome['m-page'], undefined, `${height}: none`);
+  }
+  const browser = createAppHost({ hello: hello({}), post: bridge().post });
+  browser.receive({ type: 'pageHosted', on: true });
+  browser.receive({ type: 'hostStrip', height: 32 });
+  assert.deepEqual(browser.hostChrome, {}, 'over a browser: never');
+});

@@ -750,7 +750,7 @@ impl Runner {
         let Some(engine) = self.engine() else { return };
         // (Busy: its call carries it out when it's over.)
         let Ok(mut e) = engine.try_borrow_mut() else { return self.look_soon() };
-        let (told, view, shown, watched) = {
+        let (told, view, shown, watched, band) = {
             let told = e.take_told();
             let view = EngineView {
                 shown: e.shown().map(str::to_owned),
@@ -773,7 +773,7 @@ impl Runner {
                         .map(|(pid, _)| pid),
                 );
             }
-            (told, view, e.shown_window(), pids)
+            (told, view, e.shown_window(), pids, e.shown_band())
         };
         drop(e);
         *self.desk.engine.borrow_mut() = view;
@@ -803,6 +803,10 @@ impl Runner {
         }
         if let Some(w) = self.desk.window(WINDOW) {
             w.set_hosted(shown.map(|(hwnd, _)| hwnd), self.desk.now());
+            // (The covered route's band: the page's strip; changed, the shown window placed again below it.)
+            if w.set_band(band) {
+                let _ = self.input(json!({ "type": "pageRect", "window": w.id }));
+            }
         }
         if let Some(ev) = self.events.borrow_mut().as_mut() {
             ev.watch(&watched);

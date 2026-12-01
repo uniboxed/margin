@@ -13,7 +13,7 @@ use std::collections::{HashSet, VecDeque};
 use margin_core::geometry::Rect;
 use margin_core::host::driver::{Applied, Driver, HostAdapter};
 use margin_core::host::front::covers_sidebar;
-use margin_core::host::layout::Placement;
+use margin_core::host::layout::{self, Placement};
 use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep};
 use margin_core::host::waits::Waits;
 use serde_json::{Map, Value, json};
@@ -51,6 +51,9 @@ pub trait Apps {
     fn asking(&mut self, window: i64) -> bool;
     /// Chrome's and Edge's top-level windows now (chromium.rs `Candidate`s: the binder's read).
     fn browser_windows(&mut self) -> Vec<crate::chromium::Candidate>;
+    /// A browser window's top band (its tab strip and toolbar, a popup's title and address): pixels from its visible
+    /// frame's top to its page's. None: not read.
+    fn band(&mut self, window: i64) -> Option<f64>;
 }
 
 /// Margin's window's content on the screen: its top left (physical pixels) and its scale (pixels per CSS pixel).
@@ -302,7 +305,7 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
     /// back; not at it, whether it covers the sidebar's share (the core's rule).
     fn place(&mut self, window: i64) -> (bool, bool) {
         let (Some(id), Some(p)) = (self.host_of(window), self.placement) else { return (false, false) };
-        let rect = self.frame.to_screen(&p.page);
+        let rect = self.frame.to_screen(&self.page_of(&id, &p));
         self.hosting.set_rect(&id, Some(rect));
         self.driver.shown(&id);
         self.settle();
@@ -314,6 +317,21 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
             covers_sidebar(&bounds, &p, self.waits.sidebar_cover)
         };
         (placed, covers)
+    }
+
+    /// A host's page on the screen's terms (page points): the page area, or for a covered window below the core's strip
+    /// (host/layout.rs `covered_strip`, its room the placement's: the page's top less its content's). A placement
+    /// already below the strip (the page's own, told the band) has room for the band: the same page.
+    fn page_of(&self, id: &str, p: &Placement) -> Rect {
+        let band = self.hosting.hosts.iter().find(|h| h.id == id && h.route == WinRoute::Covered).map(|h| h.insets.top);
+        match band {
+            Some(px) => {
+                let scale = if self.frame.scale > 0.0 { self.frame.scale } else { 1.0 };
+                let strip = layout::covered_strip(px / scale, p.page.y - p.area.y);
+                layout::below_strip(&p.page, strip)
+            }
+            None => p.page,
+        }
     }
 
     /// Every correction the driver makes now, until settled (a few at most).
@@ -972,7 +990,12 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         let logged = margin_core::session::host_id::logged(&b.host);
         let pid = self.parts.apps.owner(hwnd).or(root).unwrap_or(0);
         let exe = self.parts.apps.exe(i64::from(pid));
-        let mut h = WinHost::new(b.host.clone(), hwnd, pid, exe, WinRoute::Window);
+        // (Its top band read: covered, the band under Margin's window; not read: as it is, its toolbar shown.)
+        let band = self.parts.apps.band(hwnd).filter(|b| b.is_finite() && *b > 0.0);
+        let mut h = WinHost::new(b.host.clone(), hwnd, pid, exe, band.map_or(WinRoute::Window, |_| WinRoute::Covered));
+        if let Some(top) = band {
+            h.insets.top = top;
+        }
         h.made_by_margin = true;
         h.browser_window = Some((b.profile.clone(), window_id));
         if let Err(r) = self.parts.hosting.host(h) {
@@ -1096,10 +1119,19 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         self.parts.frame = frame;
         self.parts.hosting.area = area;
         if let (Some(s), Some(p)) = (self.parts.shown.clone(), self.parts.placement) {
-            let rect = frame.to_screen(&p.page);
+            let rect = frame.to_screen(&self.parts.page_of(&s, &p));
             self.parts.hosting.set_rect(&s, Some(rect));
             self.parts.settle();
         }
+    }
+
+    /// The shown window's top band lying under Margin's window, page points (the covered route; None: none): the page's
+    /// strip (margin-core `Page::set_band`).
+    pub fn shown_band(&self) -> Option<f64> {
+        let s = self.parts.shown.as_deref()?;
+        let h = self.parts.hosting.hosts.iter().find(|h| h.id == s && h.route == WinRoute::Covered)?;
+        let scale = if self.parts.frame.scale > 0.0 { self.parts.frame.scale } else { 1.0 };
+        Some(h.insets.top / scale)
     }
 
     /// The shown host's window and process (for the hole and the keys).
