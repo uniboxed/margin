@@ -150,6 +150,8 @@ jobs:
           MARGIN_TEST_THEMES: ${{ matrix.themes }}
           # The e2e harness's waits for what does come, three times as long on a virtual Mac (tests/e2e/harness/margin.ts).
           MARGIN_E2E_SLOW: "3"
+          # Frame-pacing budgets are a real Mac's to judge (npm run gate); here their numbers are only logged.
+          MARGIN_FRAME_BUDGET: "off"
         # ($FILES unquoted: a list of test files, or a glob in the fallback.)
         run: node --test --test-concurrency=1 --test-shard="$SHARD" $FILES
       - name: Test results, when something failed

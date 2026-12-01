@@ -14364,3 +14364,17 @@ cancels the hidden cleanup reload", which raced on a busy Mac and could never ru
 - **Tests:** tests/cut-off.test.ts: the switch still under way at the load's turn (passed before), and the switch landed
   before it (failed before, `todo` on `fix/webkit-host-update`; passes now).
 - **Held:** for Tirth's OK; not merged.
+
+## Frame pacing judged on a real Mac only (`fix/mac-ci-waits`, 2026-12-01)
+
+Decided by Tirth (2026-12-01), as the gate moves into CI: a check whose claim is real-time frame pacing runs strictly
+on a real Mac (`npm run gate`) and is only logged on CI's virtual Macs, where `MARGIN_FRAME_BUDGET=off`
+(`.github/workflows/ci.yml`). A virtual Mac can't show whether frames are drawn on time: its idle headless Chromium
+already has 50-133 ms between frames (measured on `ci/mac-vm-diagnostics`), so a pass there would mean nothing and a
+budget loose enough to pass would let a slide drop 7 or 8 frames.
+
+- **Now:** "a close over 50 rows stays within a frame" (tests/theme/intents.test.ts): its longest frame gap while the
+  rows slide. Its other half, the close's own work under 16 ms, stays enforced everywhere.
+- **Next, with the app's end-to-end checks in CI:** e2e-glue.swift's "switch under 120 ms" figure, the same way.
+- Everything else that failed on the virtual Macs waits on its condition instead of a fixed time; nothing else is
+  skipped there.
