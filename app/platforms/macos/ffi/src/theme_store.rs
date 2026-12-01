@@ -119,8 +119,11 @@ impl MarginThemeStore {
                 Err(why) => refused(&why),
             },
             "register.request" => {
-                let (challenge, nonce) =
-                    (json::string(o.get("challenge")).unwrap_or(""), json::string(o.get("nonce")).unwrap_or(""));
+                // The challenge and its work, both given (never an empty answer signed and sent).
+                let given = |k: &str| json::string(o.get(k)).filter(|t| !t.is_empty());
+                let (Some(challenge), Some(nonce)) = (given("challenge"), given("nonce")) else {
+                    return refused("Margin couldn’t register with the theme store: its work wasn’t done.");
+                };
                 match self.key() {
                     Ok(k) => store::register_request(&config, k, challenge, nonce, now).to_json(),
                     Err(why) => refused(&why),
@@ -255,6 +258,22 @@ mod tests {
         assert_eq!(call(&mut c, json!({ "type": "config" })), json!({ "open": false }));
         assert_eq!(call(&mut c, json!({ "type": "index.request" }))["message"], "The theme store isn’t open yet.");
         assert!(!dir.path().join("key").exists(), "no key made for a store that isn't open");
+    }
+
+    #[test]
+    fn a_registration_without_its_challenge_or_work_is_never_signed() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = client(dir.path(), true);
+        for asked in [
+            json!({ "type": "register.request", "challenge": "1.2.3.4", "now": 1 }),
+            json!({ "type": "register.request", "challenge": "1.2.3.4", "nonce": "", "now": 1 }),
+            json!({ "type": "register.request", "nonce": "5", "now": 1 }),
+        ] {
+            let reg = call(&mut c, asked.clone());
+            assert_eq!(reg["ok"], false, "{asked}: refused");
+            assert!(reg.get("url").is_none(), "{asked}: no request made");
+        }
+        assert!(!dir.path().join("key").exists(), "no key made for a request that isn't sent");
     }
 
     #[test]
