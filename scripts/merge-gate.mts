@@ -3,7 +3,7 @@
 //
 // - `ci`: every file it changes is Windows-only or documentation. GitHub's CI on its pull request runs everything such
 //   a change can reach (scripts/ci-plan.mts: the type check and unit tests on Linux, Rust on Linux with both Windows
-//   targets and on Windows itself, and the Mac app's Swift checks and the WebKit host when app/ is touched). It's merged
+//   targets and on Windows itself; the Mac app's jobs don't run for Windows' own shell, which can't reach them). It's merged
 //   once every check of its pull request is green, through the pull request.
 // - `local`: anything else (the shared core, the extension, the Mac app, the UI, the build, the tests, the workflows):
 //   `npm run gate` on a Mac before main, as always. Only a real Mac runs the app's end-to-end checks against macOS's

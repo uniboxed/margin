@@ -12884,3 +12884,12 @@ panel isn't replaced, and a page that handles ⌘P or ⌘S itself (Google Docs, 
   `off_screen_count` and `off_page_count` do. The threshold is named (`reconciler::STRAY_AFTER`, 2) and the reconciler
   compares with it, not a bare 2. Asked by Windows, whose adapter counted strays itself; it switches in its own branch.
 - **Tests:** evidence.rs (the second read, the first final one, never less than it was, none once parked again).
+
+## CI: Windows' own shell never runs the Mac app's job (`ci/windows-skips-mac`, 2026-12-01)
+
+The first Windows-only pull request (#35) ran CI's "Margin.app (macOS)" job, because Windows' shell lives under app/,
+and that job failed in two WebKit host scenarios ("A is the tab shown", "B and C (hidden)…") that time out on GitHub's
+virtual Mac on every run: main's own CI fails them the same way since at least 2026-11-30 20:23, while the local gate
+on a real Mac passes all of them. A change to app/platforms/windows/ alone can't reach the Mac app, so CI's plan
+(scripts/ci-plan.mts) no longer counts it as reaching that job; anything else under app/ still does
+(tests/ci-plan.test.ts). Main's red Mac job itself (the two scenarios on virtual Macs) is a separate fix, still open.
