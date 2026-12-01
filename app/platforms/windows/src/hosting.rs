@@ -611,6 +611,11 @@ impl<O: WinOs> Hosting<O> {
                 taskbar_removed: h.taskbar_removed,
                 hidden: h.rect.is_none() || self.minimized,
                 browser_window: h.browser_window.clone(),
+                // (Its app's own facts: the engine's, which knows who started it.)
+                app_pid: None,
+                person: !h.made_by_margin,
+                exe: (!h.app.is_empty()).then(|| h.app.clone()),
+                app_started: None,
             })
             .collect()
     }

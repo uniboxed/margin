@@ -12937,3 +12937,21 @@ Mac's do; until now a close gave the window back and the quit gave every window 
   condition as the core's `copy_window`.
 - **Tests:** recovery.rs (Chrome's and Edge's copies each matched against their own browser; another browser as the
   pid, or another launch: nothing; none kept: Safari's).
+
+## After a crash, on Windows, through the core's recovery (`feat/hosted-recovery`, 2026-12-01)
+
+- **`--hosted` keeps the crash marker** (`%LOCALAPPDATA%\Margin\hosted.json`, marker.rs, written atomically only when
+  it changes): each hosted window (its handle and process, as found, its taskbar button), now with its app's process
+  (a packaged app's frame is another process's), whether it's the person's app, its executable and its start; and the
+  apps Margin started (process, executable, start, whether asked to quit), with the Margin that wrote it. Every field
+  added has a default: an older marker still reads.
+- **At the next start** (`hosted/recovery.rs`, OS-neutral, tested): the marker as margin-core's recovery facts (a
+  launch is the process's exact start time; an app's identity its executable's path; every host window mode), its
+  `plan` carried out: a window still ours and whose handle still names that process's window given back as found
+  (placement, shown, taskbar button), before anything is hosted; a copy's browser window left for its copy; anything
+  else untouched; another Margin's marker while it runs left alone. The apps Margin started that it says to quit are
+  asked once the engine runs and waited for together (the core's `QuitRun`, `quit` at most, their exits heard); one
+  still running then is left to the person. The marker is emptied after.
+- **Seen on the PC:** Character Map started and hosted by Margin, Margin ended by force: at the next start its window
+  given back (placement, taskbar button), the app asked to quit and gone 60 ms later, the marker gone.
+- **Uses** `feat/core-recovery-browser` (a copy's window matched against its own browser).
