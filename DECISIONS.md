@@ -12909,3 +12909,17 @@ Mac's do; until now a close gave the window back and the quit gave every window 
 - **Not yet:** an app asking something (a save prompt of its own) isn't read (`asking` false: its quit isn't asked at
   once); the apps a row's close asked that didn't quit aren't taken back (`TakeBackOverdue`: exits.rs's, next); the
   crash marker's unfinished hosts (`Unfinished`) aren't kept yet (recovery, after this).
+
+## The apps a row's close asked to quit, on Windows (`feat/hosted-exits`, 2026-12-01)
+
+- **The engine keeps margin-core's `Exits`** (host/exits.rs): an app Margin started that a row's close asked to quit,
+  still running then, is recorded (its process, executable, start, the host, when asked). Its exit heard (`ExitWatch`):
+  forgotten. `quit` (6 s) after its ask and still that launch: Margin's again (`take_back`, said), so Margin's quit
+  asks it again; gone unheard: forgotten. Read at each pump and look, and at the next ask's cap (the engine's timer).
+  Margin's quit runs the same (`TakeBackOverdue`).
+- **The next open of that app** waits for its instances still finishing first (the core's `LaunchRun` with its
+  `dying` list): their exits, or taken back at their cap and then reused, never started twice.
+- **Tests:** engine_tests.rs (heard gone; taken back at its cap, read again then; an open waits for the exit, then
+  starts it anew).
+- **Seen on the PC:** an app closed by its item whose press already closed it: nothing recorded. **Not yet seen:** an
+  app that doesn't quit when asked (a save prompt left unanswered), taken back at its cap.
