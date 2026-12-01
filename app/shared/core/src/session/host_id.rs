@@ -55,6 +55,15 @@ pub fn logged(raw: &str) -> String {
             _ => (profile, String::new()),
         };
         let suffix = role.map(suffix).unwrap_or_default() + &item;
+        // (Chrome's and Edge's already as the log says them (`p` and 1 to 4 digits, or `default`: never a copy's id),
+        // said again: as they are, never hashed twice. Safari's stays the Mac's `HostID` form.)
+        let said_already = profile == "default"
+            || profile
+                .strip_prefix('p')
+                .is_some_and(|d| (1..=4).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()));
+        if prefix != SAFARI && said_already {
+            return format!("{name}:{profile}{suffix}");
+        }
         if profile.is_empty() {
             return format!("{name}:default{suffix}");
         }
@@ -120,5 +129,29 @@ mod tests {
         ] {
             assert_eq!(logged(raw), said, "{raw}");
         }
+    }
+
+    // A line that names a host already as the log says it, said again (the Windows shell's `said` over the engine's own
+    // words): the same, never hashed twice (seen: `edge:p2586@t-…` said as `edge:p1850@t-…` in one open's lines). A copy's
+    // id is never in that form (`p-` and 20 letters; Safari's `s-…`). Chrome's and Edge's only: Safari's stays the Mac's
+    // `HostID` form exactly (the vector above).
+    #[test]
+    fn a_chrome_or_edge_host_already_said_as_the_log_says_it_is_never_hashed_again() {
+        for raw in
+            ["edge:p-abcdef0123456789abcd@t-xyz", "chrome:s-default#card", "edge:s-default#pane2", "edge:", "edge:p-x"]
+        {
+            let once = logged(raw);
+            assert_eq!(logged(&once), once, "{raw} → {once}");
+        }
+        assert_eq!(logged("edge:p8010@t-abc"), "edge:p8010@t-abc");
+        assert_eq!(logged("chrome:default#card"), "chrome:default#card");
+        assert_ne!(logged("edge:p12345"), "edge:p12345", "more than 4 digits: not a hash's form, hashed");
+        assert_eq!(logged("edge:p-1234"), logged("edge:p-1234"), "a raw id: hashed");
+        assert_ne!(logged("edge:p-1234"), "edge:p-1234");
+        assert_ne!(
+            logged("safari:p8010"),
+            "safari:p8010",
+            "Safari's: the Mac's form, unchanged (hashed as Swift does)"
+        );
     }
 }
