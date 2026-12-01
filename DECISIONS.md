@@ -13280,3 +13280,17 @@ the pane that failed; the preparation's window now made at a split's launch and 
   nothing.
 - **Tests (failing first):** hosted/keys.rs (Ctrl+W once per press; a repeat, its key going up, W alone, Ctrl+Shift+W,
   Ctrl+Alt+W and Ctrl+T aren't it).
+
+## CI: the Mac jobs with reduce motion and reduce transparency off (`ci/mac-a11y-off`, 2026-12-01)
+
+The theme checks failed on GitHub's virtual Mac on every run since the hosted-only merge (2026-11-25) and passed on a
+real Mac. A one-off run (`ci/mac-vm-diagnostics`, run 46598103165) showed why: GitHub's macOS image ships with
+`com.apple.universalaccess` `reduceMotion` and `reduceTransparency` on. Chromium then reports
+`prefers-reduced-transparency: reduce` from the start, and both engines report `prefers-reduced-motion: reduce` once a
+test hands motion back to the system (`emulateMedia({ reducedMotion: null })`), so every check of a fade, a running
+animation or a translucent fill fails. With both turned off, `background` and `liquid-glass` went from 20 failures to 3.
+Both Mac jobs now turn them off before the tests, beside the scroll-bar step (`.github/workflows/ci.yml`).
+
+- **Still open:** the 3 left are Chromium on that machine: frames at 33 ms p50 and 117 ms p95 leave the 450 ms
+  cross-fade unfinished (and the pixel check after it), and "the system turned dark: followed". The WebKit host's
+  `update` and `B and C (hidden)` timeouts are unchanged by these settings: a separate fix.
