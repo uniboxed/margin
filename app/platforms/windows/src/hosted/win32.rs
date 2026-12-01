@@ -87,6 +87,8 @@ const GRACE_TIMER: usize = 2;
 /// The engine's open's next time gate (or its keys' pace), and a look again while a hosted window is gone (its grace).
 const ENGINE_TIMER: usize = 3;
 const LOOK_TIMER: usize = 4;
+/// Margin's quit's next step.
+const QUIT_TIMER: usize = 5;
 /// The first Margin window's id.
 const WINDOW: i64 = 1;
 
@@ -277,6 +279,8 @@ struct Runner {
     exited: RefCell<Vec<u32>>,
     minimized: Cell<Option<bool>>,
     frame_queued: Cell<bool>,
+    /// Margin is quitting (its hosts' closes under way).
+    quitting: Cell<bool>,
     /// The processes heard ending (pids aren't used again soon, but a wait on one is never set again).
     ended: RefCell<HashSet<u32>>,
     moves: RefCell<Vec<(isize, bool)>>,
@@ -428,7 +432,7 @@ impl Runner {
             });
         }
         for (id, value) in after.answers {
-            log::note(format!("hosted: the engine's open answered: {value}"));
+            log::note(format!("hosted: the engine answered: {value}"));
             let o = self.session().answer(id, value);
             self.drive(o);
         }
@@ -958,12 +962,58 @@ impl Runner {
 
     /// Margin quits: its window closed, the session told, the message loop ended.
     fn quit(self: &Rc<Self>, why: &str) {
+        if self.quitting.replace(true) {
+            return;
+        }
         log::note(format!("hosted: Margin quits ({why})"));
-        let Some(w) = self.desk.window(WINDOW) else { return };
         let _ = self.input(json!({ "type": "windowClosed", "window": WINDOW }));
+        // (The core's quit of every host: each closed, the apps Margin started asked to quit; driven to its end at
+        // its own pace, then Margin's window goes.)
+        if let Some(engine) = self.engine() {
+            engine.borrow_mut().quit_begin();
+        }
+        self.quit_pump();
+    }
+
+    /// Margin's quit driven on: its timer at its next step, its window gone and the loop ended once it's over.
+    fn quit_pump(self: &Rc<Self>) {
+        let Some(engine) = self.engine() else { return self.quit_over() };
+        let Ok(mut e) = engine.try_borrow_mut() else {
+            let weak = Rc::downgrade(self);
+            self.msg.set_timer(QUIT_TIMER, 10, move || {
+                if let Some(r) = weak.upgrade() {
+                    r.msg.kill_timer(QUIT_TIMER);
+                    r.quit_pump();
+                }
+            });
+            return;
+        };
+        let now = self.desk.now();
+        let next = e.quit_pump(now);
+        drop(e);
+        self.after_engine();
+        match next {
+            None => self.quit_over(),
+            Some(until) => {
+                let ms = ((until - now).max(0.0) * 1000.0).ceil() as u32;
+                let weak = Rc::downgrade(self);
+                self.msg.set_timer(QUIT_TIMER, ms.max(1), move || {
+                    if let Some(r) = weak.upgrade() {
+                        r.msg.kill_timer(QUIT_TIMER);
+                        r.quit_pump();
+                    }
+                });
+            }
+        }
+    }
+
+    fn quit_over(self: &Rc<Self>) {
+        // (Anything left, given back as found: none, once the core's quit is over.)
         self.give_back_all();
-        self.desk.windows.borrow_mut().clear();
-        w.surface.app.destroy();
+        if let Some(w) = self.desk.window(WINDOW) {
+            self.desk.windows.borrow_mut().clear();
+            w.surface.app.destroy();
+        }
         // SAFETY: ends this thread's message loop.
         unsafe { PostQuitMessage(0) };
     }
@@ -1114,6 +1164,7 @@ pub fn run() -> i32 {
         exited: RefCell::new(Vec::new()),
         minimized: Cell::new(None),
         frame_queued: Cell::new(false),
+        quitting: Cell::new(false),
         ended: RefCell::new(HashSet::new()),
         moves: RefCell::new(Vec::new()),
         front_hwnd: Cell::new(0),

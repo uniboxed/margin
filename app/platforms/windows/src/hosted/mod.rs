@@ -10,6 +10,7 @@ pub mod answers;
 pub mod apps;
 #[cfg(windows)]
 pub mod apps_win32;
+pub mod close;
 pub mod engine;
 #[cfg(windows)]
 pub mod engine_win32;

@@ -139,6 +139,11 @@ impl OpenRun {
         }
     }
 
+    /// Margin started its app for this open (its host's close quits it).
+    pub fn launched_by_margin(&self) -> bool {
+        self.launched_by_margin
+    }
+
     pub fn is_over(&self) -> bool {
         matches!(self.phase, Phase::Over)
     }
