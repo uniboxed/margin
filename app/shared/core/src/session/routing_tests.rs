@@ -469,3 +469,95 @@ fn new_window_greyed_where_the_platform_has_one_margin_window() {
     s.input(&json!({ "type": "options", "options": { "newWindows": false } }));
     assert_eq!(new_window(&s), Some(json!(false)));
 }
+
+/// Margin's history (library/history.rs, visits.rs): a copy's `visit` push recorded only for an item open in Margin
+/// of that copy's profile (its tag, else its tab), in a window Margin hosts for it, a web item, at an address that's
+/// recorded, with "Keep history" on; its title filled in; the page's search, ✕ and clear are the library object's,
+/// and a page can't record a visit itself.
+#[test]
+fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
+    let (s, world, lib) = session();
+    let web = json!({ "kind": "web", "browser": "safari", "profile": "s-default" });
+    lib.put("spaces", "sp", json!({ "name": "Home", "emoji": "", "color": "", "order": 0 }));
+    item(&lib, "t-a", json!({ "url": "https://a.example/", "title": "A", "spaceId": "sp", "target": web }));
+    item(&lib, "t-b", json!({ "url": "https://b.example/", "title": "B", "spaceId": "sp", "target": web }));
+    item(
+        &lib,
+        "n1",
+        json!({ "url": "", "title": "Notes", "spaceId": "sp", "target": { "kind": "app", "bundleId": "com.apple.Notes", "name": "Notes" } }),
+    );
+    set(
+        &s,
+        json!({ "open": { "put": [["t-a", "safari:s-default", "s-default"], ["n1", "app:com.apple.Notes", null]] },
+                "safariWindows": { "put": [["s-default", "main", 90]] }, "safariTabs": { "put": [["t-a", 501]] } }),
+    );
+    let counts = || lib.lib.history_counts();
+    let rev = lib.lib.stored_rev();
+    let visit = |profile: &str, window: Option<i64>, v: Value| {
+        let mut m = json!({ "type": "visit", "tabId": 501, "url": "https://docs.example/guide", "title": "Guide", "load": true });
+        for (k, x) in v.as_object().cloned().unwrap_or_default() {
+            m[k] = x;
+        }
+        message(&s, profile, window, m);
+    };
+    // Not recorded: an item not open in Margin (t-b), nor of that profile; a window Margin doesn't host (the person's
+    // own); an app's item; an address that isn't a web page; no item at all (the person's own tab).
+    visit("s-default", Some(90), json!({ "itemId": "t-b", "tabId": 777 }));
+    visit("s-work", Some(90), json!({ "itemId": "t-a" }));
+    visit("s-default", Some(55), json!({ "itemId": "t-a" }));
+    visit("s-default", Some(90), json!({ "itemId": "n1", "tabId": 9 }));
+    visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "about:blank" }));
+    visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "data:text/html,x" }));
+    visit("s-default", Some(90), json!({ "tabId": 999 }));
+    assert_eq!(counts(), (0, 0));
+    // Recorded: its tag; its tab when the copy lost its tags (Safari starting again).
+    visit("s-default", Some(90), json!({ "itemId": "t-a" }));
+    assert_eq!(counts(), (1, 1));
+    visit("s-default", Some(90), json!({ "url": "https://docs.example/api" }));
+    assert_eq!(counts(), (2, 2));
+    // A title for it; the search finds it by it.
+    visit(
+        "s-default",
+        Some(90),
+        json!({ "itemId": "t-a", "url": "https://docs.example/api", "title": "API reference", "load": false }),
+    );
+    let found = ui(&s, "history.search", json!({ "query": "api ref", "windowId": 1 }));
+    assert_eq!(found["route"], json!("perform"));
+    let answer = lib.lib.perform("history.search", &json!({ "query": "api ref" }));
+    let rows = answer.outcome.result["rows"].as_array().cloned().unwrap_or_default();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (rows[0]["url"].as_str(), rows[0]["title"].as_str()),
+        (Some("https://docs.example/api"), Some("API reference"))
+    );
+    // An item's own page (t-a's, kept as the library has it) is its tab's row, never the history's.
+    visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "https://a.example" }));
+    let a = lib.lib.perform("history.search", &json!({ "query": "a.example" }));
+    assert_eq!(a.outcome.result["rows"], json!([]), "the bar's own row instead");
+    // "Keep history" off: nothing more.
+    *world.settings.borrow_mut() = json!({ "keepHistory": false });
+    visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "https://c.example/" }));
+    assert_eq!(counts(), (3, 3));
+    // A page can't say a visit; its ✕ and Settings' clear go to the library object.
+    assert_eq!(
+        ui(&s, "historyVisit", json!({ "url": "https://evil.example/", "load": true })),
+        json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } })
+    );
+    assert_eq!(ui(&s, "historyDelete", json!({ "url": "https://docs.example/api" }))["action"], json!("historyDelete"));
+    assert_eq!(ui(&s, "historyClear", json!({ "range": "all" }))["action"], json!("historyClear"));
+    let gone = lib.lib.perform("historyDelete", &json!({ "url": "https://docs.example/api" }));
+    assert_eq!(gone.outcome.result, json!({ "removed": 1 }));
+    let bad = lib.lib.perform("historyClear", &json!({ "range": "today", "since": 1.0e15 }));
+    assert_eq!(bad.outcome.error.as_deref(), Some("not today's start"));
+    let all = lib.lib.perform("historyClear", &json!({ "range": "all" }));
+    assert_eq!((all.outcome.ok, all.outcome.result.clone()), (true, json!({ "removed": 2 })));
+    assert_eq!(counts(), (0, 0));
+    // Never in the library's set (unchanged: nothing of it synced to a copy), nor a window's state; the log says
+    // counts only.
+    assert_eq!(lib.lib.stored_rev(), rev, "the library's set untouched");
+    assert!(lib.lib.values().keys().all(|c| !c.contains("history")));
+    let state = s.state_text(&lib.lib, "");
+    assert!(!state.contains("docs.example") && !state.contains("API reference"));
+    let log: Vec<String> = lib.lib.take_log().into_iter().map(|n| n.text).collect();
+    assert!(log.iter().all(|l| !l.contains("example") && !l.contains("Guide")), "{log:?}");
+}

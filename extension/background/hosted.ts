@@ -112,6 +112,33 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     setTimeout(() => { const n = (blanking.get(windowId) ?? 1) - 1; if (n > 0) blanking.set(windowId, n); else blanking.delete(windowId); }, 1000);
   }
   const tagged = (tabId: number) => [...byItem.values()].includes(tabId);
+  // Margin's history (margin-core session/visits.rs and library/history.rs, whose rules decide what's kept): a page
+  // loaded in a tab of an item Margin.app hosts, said to it as `visit { itemId, tabId, url, title, load }`, from the tab
+  // changes heard here already (no watcher of its own): a load done (`complete`, at the address it ended on: a
+  // redirect's hops never), a site's own address change of a page already loaded (`load` again: the app counts the
+  // same page in a short while once), and the title it gets as it loads (`load: false`, the page said loaded first).
+  // Never a private window's tab, a tab that isn't an item's (the person's own), one outside the windows the app hosts,
+  // or the preview card's. Only web pages: the app takes no other, so none is sent.
+  const visits = new Map<number, string>(); // tab → the address and title last said ("url\ntitle")
+  const hostedWindow = (id: number) => made.has(id) || shownIn.has(id) || cards.has(id);
+  function visit(tabId: number, change: { url?: string, title?: string, status?: string }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
+    const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
+    if (!item || item === CARD_ITEM || tab?.incognito === true || tab?.windowId == null || !hostedWindow(tab.windowId)) return;
+    const url = typeof tab.url === 'string' && tab.url.length <= 8192 ? tab.url : '';
+    if (!/^https?:\/\//i.test(url)) return;
+    const title = String(tab.title ?? '').slice(0, 300);
+    const both = `${url}\n${title}`;
+    const load = change.status === 'complete' || (!!change.url && change.status === undefined && tab.status === 'complete');
+    if (!load) {
+      // (A title: only for the page said loaded in this tab, and a new one.)
+      const was = visits.get(tabId);
+      if (change.title === undefined || was == null || !was.startsWith(`${url}\n`) || was === both) return;
+    }
+    visits.delete(tabId);
+    visits.set(tabId, both);
+    if (visits.size > 500) visits.delete(visits.keys().next().value!);
+    push(tab.windowId, { type: 'visit', itemId: item, tabId, url, title, load });
+  }
   // The tabs a show brought to the front, and when it asked Safari to (`raisedByShow`).
   const raising = new Map<number, number>();
   // The windows the app has shown items in (its hosted windows of this profile: main, a card, a split's panes; docs/
@@ -462,11 +489,19 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       return true;
     },
-    /** The card's page changed its address or title: told to Margin.app for the card's bar. */
-    tabUpdated(tabId: number, change: { url?: string, title?: string }, tab: Tab & { title?: string }) {
-      if (byItem.get(CARD_ITEM) !== tabId || !(change?.url || change?.title !== undefined)) return false;
-      sayCard(tab);
-      return true;
+    /**
+     * A tab's change (background.ts tabs.onUpdated, the listener every tab change already goes through): the card's
+     * page's address or title, told to Margin.app for the card's bar; a page loaded in an item's tab, told for
+     * Margin's history (`visit`). True: the card's.
+     */
+    tabUpdated(tabId: number, change: { url?: string, title?: string, status?: string }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
+      if (byItem.get(CARD_ITEM) === tabId) {
+        if (!(change?.url || change?.title !== undefined)) return false;
+        sayCard(tab);
+        return true;
+      }
+      visit(tabId, change ?? {}, tab);
+      return false;
     },
     /** A window closed: not the card's any more. */
     windowRemoved(windowId: number) { cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); },

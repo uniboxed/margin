@@ -59,6 +59,7 @@ pub mod target;
 mod tests;
 pub mod ui;
 pub(crate) mod unicode;
+mod visits;
 pub mod window_source;
 
 use std::cell::{Cell, RefCell};

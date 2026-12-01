@@ -217,6 +217,13 @@ impl Core {
             // A row picked in the command bar, and Settings' "Clear what the command bar learned": the library
             // object's (library/learned.rs, beside its files, never in its set), through the edits' path.
             "palettePicked" | "paletteForget" => {}
+            // Margin's history (library/history.rs): the command bar's search of it, a row's ✕, Settings' Clear
+            // History…: the library object's, through the edits' path. A visit is the session's only (visits.rs,
+            // from a copy's push under its rules): never a page's.
+            "history.search" | "historyDelete" | "historyClear" => {}
+            "historyVisit" => {
+                return json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } });
+            }
             "goBack" | "goForward" | "reload" => {
                 self.navigate(kind, window);
                 return none();

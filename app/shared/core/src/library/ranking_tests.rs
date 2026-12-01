@@ -36,6 +36,26 @@ fn rows() -> Value {
     ])
 }
 
+/// Pages of Margin's own history the core answered for what's typed (library/history.rs: never one the bar already
+/// offers), as the page makes them rows.
+fn history_rows() -> Value {
+    json!([
+        { "key": "hist:00000000000000a1", "kind": "history", "title": "GitHub", "address": "https://github.com/", "host": "github.com", "visits": 12, "used": NOW - HOUR },
+        { "key": "hist:00000000000000a2", "kind": "history", "title": "std - Rust", "address": "https://doc.rust-lang.org/std/", "host": "doc.rust-lang.org", "visits": 3, "used": NOW - 2.0 * DAY },
+        { "key": "hist:00000000000000a3", "kind": "history", "title": "", "address": "https://gitlab.com/explore", "host": "gitlab.com", "visits": 1, "used": NOW - 30.0 * DAY },
+        { "key": "hist:00000000000000a4", "kind": "history", "title": "github - Google Search", "address": "https://www.google.com/search?q=github", "host": "google.com", "searchPage": true, "visits": 2, "used": NOW - HOUR },
+    ])
+}
+
+/// The window's rows and the history's.
+fn with_history(query: &str, extra: Value) -> Value {
+    let mut v = input(query, extra);
+    let mut all = rows().as_array().cloned().unwrap_or_default();
+    all.extend(history_rows().as_array().cloned().unwrap_or_default());
+    v["candidates"] = Value::Array(all);
+    v
+}
+
 fn input(query: &str, extra: Value) -> Value {
     let mut v =
         json!({ "query": query, "now": NOW, "go": null, "suggestions": 0, "learned": null, "candidates": rows() });
@@ -216,6 +236,43 @@ fn the_actions_scope_commands_only() {
     assert!(run(&input("zzz", json!({ "scope": "actions" }))).is_empty());
 }
 
+/// A page of Margin's history: its prior under the person's tabs and pins, lifted by its visits and its last visit; its
+/// site's name typed makes it the top hit; its exact domain boosted; never by scattered letters; the same page as a
+/// tab is the core's to leave out (history.rs), so both can't be here.
+#[test]
+fn history_pages_by_visits_and_recency() {
+    let w = &WEIGHTS;
+    let gh = |extra: Value| {
+        let mut c = json!({ "key": "hist:1", "kind": "history", "title": "GitHub", "address": "https://github.com/", "host": "github.com" });
+        for (k, v) in extra.as_object().cloned().unwrap_or_default() {
+            c[k] = v;
+        }
+        c
+    };
+    let one = |c: Value, q: &str| score_of(&run(&json!({ "query": q, "now": NOW, "candidates": [c] })), "hist:1");
+    let base = one(gh(json!({})), "gith");
+    assert!((base - (160.0 + 8.0 - 0.06 + w.history)).abs() < 1e-9, "match + the history prior: {base}");
+    let often = one(gh(json!({ "visits": 3 })), "gith");
+    assert!((often - base - w.visits * 0.5).abs() < 1e-9, "3 visits: half its most");
+    let lately = one(gh(json!({ "used": NOW - DAY })), "gith");
+    assert!((lately - base - w.recency * 0.5).abs() < 1e-9, "a day since its last visit: half");
+    assert!((one(gh(json!({})), "github") - (160.0 + 12.0 - 0.06 + w.history + w.exact_domain)).abs() < 1e-9);
+    // Under a kept tab of this space with the same title; over an archived page.
+    let kept = json!({ "key": "tab:k", "kind": "tab", "title": "GitHub", "address": "https://github.com/x", "host": "github.com", "here": true });
+    let order = keys(&run(&json!({ "query": "gith", "now": NOW, "candidates": [gh(json!({})), kept] })))
+        .into_iter()
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    assert_eq!(order, ["tab:k", "hist:1"]);
+    // Never by its letters in order; inside a word from three letters.
+    assert!(run(&json!({ "query": "gtb", "now": NOW, "candidates": [gh(json!({}))] })).is_empty());
+    assert!(run(&json!({ "query": "ub", "now": NOW, "candidates": [gh(json!({}))] })).is_empty());
+    assert_eq!(keys(&run(&json!({ "query": "hub", "now": NOW, "candidates": [gh(json!({}))] }))), ["hist:1"]);
+    // Its title typed from its start: the top hit, before the search.
+    let r = run(&json!({ "query": "gith", "now": NOW, "go": "search", "candidates": [gh(json!({ "visits": 5 }))] }));
+    assert_eq!(keys(&r), ["hist:1", "go"]);
+}
+
 /// The vectors' cases: what's typed, with what was learned, in and out of the Actions scope.
 fn cases() -> Vec<(&'static str, Value)> {
     let gl = json!({ "picks": [["gi", "pin:p-lab", 1.0], ["gi", "tab:t-gh", 0.4]], "often": { "pin:p-lab": 0.25, "tab:t-gh": 0.4 } });
@@ -267,6 +324,25 @@ fn cases() -> Vec<(&'static str, Value)> {
         (
             "often picked",
             input("get", json!({ "go": "search", "learned": { "picks": [], "often": { "tab:t-kept": 0.5 } } })),
+        ),
+        ("history: nothing typed, none", with_history("", json!({}))),
+        ("history: one letter", with_history("g", json!({ "go": "search" }))),
+        (
+            "history: a site visited often, the top hit",
+            with_history("gith", json!({ "go": "search", "suggestions": 2 })),
+        ),
+        ("history: its exact domain", with_history("github", json!({ "go": "search" }))),
+        ("history: by its address alone", with_history("explore", json!({ "go": "search" }))),
+        ("history: inside a word from three letters", with_history("hub", json!({ "go": "search" }))),
+        ("history: never by scattered letters", with_history("gtb", json!({ "go": "search" }))),
+        ("history: two words", with_history("rust std", json!({ "go": "search" }))),
+        ("history: a search's results lowered", with_history("google", json!({ "go": "search" }))),
+        (
+            "history: a page picked for the text",
+            with_history(
+                "ru",
+                json!({ "go": "search", "learned": { "picks": [["ru", "hist:00000000000000a2", 1.0]], "often": { "hist:00000000000000a2": 0.25 } } }),
+            ),
         ),
         ("Actions: nothing typed", input("", json!({ "scope": "actions" }))),
         ("Actions: one letter", input("f", json!({ "scope": "actions" }))),

@@ -26,6 +26,7 @@ use std::rc::{Rc, Weak};
 use serde_json::{Map, Value};
 
 use super::actions::{self, ACTION_NAMES, Env, Outcome, Request};
+use super::history::{self, HistoryStore, Seen};
 use super::import::{self, Counts, ImportSet};
 use super::js::{self, LocaleCompare};
 use super::learned::LearnedStore;
@@ -110,6 +111,8 @@ pub struct Library {
     log: RefCell<Vec<Note>>,
     /// What the command bar learned (learned.rs): beside the library's files, never in its set.
     learned: RefCell<LearnedStore>,
+    /// Margin's own browsing history (history.rs): beside the library's files, never in its set.
+    history: RefCell<HistoryStore>,
 }
 
 /// A row picked in the command bar (`{ query, key }`): learned (learned.rs). Margin.app's own: not one of the library's
@@ -119,14 +122,29 @@ pub const LEARN_PICK: &str = "palettePicked";
 pub const LEARN_FORGET: &str = "paletteForget";
 /// The collection name the observers are told for either (Margin's windows draw again).
 pub const LEARNED: &str = "learned";
+/// A page load or title in a tab Margin hosts (`{ url, title, item?, space?, load }`), the session's only
+/// (session/visits.rs: its rules met; a page's request of this name is refused there): recorded (history.rs). No
+/// observer told: nothing a window draws changed.
+pub const HISTORY_VISIT: &str = "historyVisit";
+/// The command bar's search of the history (`{ query }`): `{ query, rows: [{ url, title, key, visits, last,
+/// searchPage }] }`, the best [`history::ANSWER`], the pages the bar already offers (its tabs, pins, favourites and
+/// archived pages) left out.
+pub const HISTORY_SEARCH: &str = "history.search";
+/// A history row's ✕ ("Delete Suggestion", `{ url }`): every visit of that page removed. `{ removed }`.
+pub const HISTORY_DELETE: &str = "historyDelete";
+/// Settings' "Clear History…" (`{ range: "hour" | "today" | "all", since? }`: "today" since the page's local midnight,
+/// `since`, within the last 25 hours): the visits since then removed. `{ removed }`.
+pub const HISTORY_CLEAR: &str = "historyClear";
 
 impl Library {
     /// The library over its store (`LibraryStore` over a flat `DataStore`), the host's env and observers, and the
     /// system's sorter for `localeCompare` (the Mac's libicucore, Windows' icu.dll).
     pub fn new(mut store: LibraryStore, host: Box<dyn LibraryHost>, compare: Box<dyn LocaleCompare>) -> Library {
         let learned = LearnedStore::beside(store.store_mut().root());
+        let history = HistoryStore::beside(store.store_mut().root());
         Library {
             learned: RefCell::new(learned),
+            history: RefCell::new(history),
             store: RefCell::new(store),
             host,
             compare,
@@ -312,6 +330,7 @@ impl Library {
     /// The store's lines and the library's own since the last call.
     pub fn take_log(&self) -> Vec<Note> {
         let mut log = std::mem::take(&mut *self.log.borrow_mut());
+        log.extend(self.history.borrow_mut().take_log().into_iter().map(Note::note));
         log.extend(self.store.borrow_mut().take_log());
         log
     }
@@ -333,6 +352,9 @@ impl Library {
     pub fn perform(&self, action: &str, payload: &Value) -> Performed {
         if action == LEARN_PICK || action == LEARN_FORGET {
             return self.learn(action, payload);
+        }
+        if matches!(action, HISTORY_VISIT | HISTORY_SEARCH | HISTORY_DELETE | HISTORY_CLEAR) {
+            return self.history(action, payload);
         }
         let state = self.state();
         let env = self.host.env();
@@ -395,6 +417,93 @@ impl Library {
                 changed: BTreeSet::new(),
             },
         }
+    }
+
+    /// Margin's history (history.rs): a visit recorded, the bar's search answered, a page deleted, a range cleared. No
+    /// change to the set, no observer told (nothing a window draws is in it).
+    fn history(&self, action: &str, payload: &Value) -> Performed {
+        let text = |k: &str| payload.get(k).and_then(Value::as_str).unwrap_or("");
+        let now = self.host.now();
+        let answer = |result: Value| Performed {
+            outcome: actions::Outcome { ok: true, result, error: None, changes: Vec::new(), requests: Vec::new() },
+            changed: BTreeSet::new(),
+        };
+        let refuse = |why: &str| Performed {
+            outcome: actions::Outcome {
+                ok: false,
+                result: Value::Null,
+                error: Some(why.into()),
+                changes: Vec::new(),
+                requests: Vec::new(),
+            },
+            changed: BTreeSet::new(),
+        };
+        match action {
+            HISTORY_VISIT => {
+                let seen = Seen {
+                    url: text("url").into(),
+                    title: text("title").into(),
+                    item: payload.get("item").and_then(Value::as_str).map(str::to_string),
+                    space: payload.get("space").and_then(Value::as_str).map(str::to_string),
+                    load: payload.get("load").and_then(Value::as_bool) == Some(true),
+                };
+                let done = self.history.borrow_mut().seen(&seen, now);
+                answer(Value::Bool(done != history::Recorded::Nothing))
+            }
+            HISTORY_SEARCH => {
+                let query = text("query");
+                let offered = self.offered();
+                let learned = {
+                    let mut l = self.learned.borrow_mut();
+                    let picks = l.picks().to_vec();
+                    super::ranking::Learned::from_json(super::learned::said(&picks, now).as_ref())
+                };
+                let hits = self.history.borrow_mut().search(query, now, &offered, &learned, history::ANSWER);
+                let rows: Vec<Value> = hits.iter().map(history::Hit::to_json).collect();
+                answer(serde_json::json!({ "query": query, "rows": rows }))
+            }
+            HISTORY_DELETE => {
+                let n = self.history.borrow_mut().delete(text("url"), now);
+                answer(serde_json::json!({ "removed": n }))
+            }
+            _ => {
+                let since = match text("range") {
+                    "hour" => Some(now - 3_600_000.0),
+                    "today" => match payload.get("since").and_then(Value::as_f64) {
+                        Some(t) if t.is_finite() && t <= now && now - t <= 25.0 * 3_600_000.0 => Some(t),
+                        _ => return refuse("not today's start"),
+                    },
+                    "all" => None,
+                    _ => return refuse("no such range"),
+                };
+                let n = self.history.borrow_mut().clear(since, now);
+                answer(serde_json::json!({ "removed": n }))
+            }
+        }
+    }
+
+    /// The pages the bar already offers (history.rs `page_key`): every item's (open or kept), pin's, favourite's and
+    /// archived page's. A history row of one of them isn't offered: its own row is (an open tab beats its history).
+    fn offered(&self) -> HashSet<String> {
+        let state = self.state();
+        let urls = state
+            .kept
+            .values()
+            .map(|k| &*k.url)
+            .chain(state.pins.iter().map(|p| &*p.url))
+            .chain(state.favorites.iter().map(|f| &*f.url))
+            .chain(state.archive.iter().map(|a| &*a.url));
+        urls.filter_map(history::page_key).collect()
+    }
+
+    /// Margin's history's visits and pages (tests, diagnostics: counts).
+    pub fn history_counts(&self) -> (usize, usize) {
+        self.history.borrow_mut().counts(self.host.now())
+    }
+
+    /// Waits until the history's file has everything handed to its writer (tests).
+    pub fn history_flush(&self) {
+        self.history.borrow_mut().flush();
     }
 
     /// The command bar's learned picks as the store keeps them (tests, diagnostics: counts).
