@@ -358,10 +358,16 @@ yet**. Windows 10 and Arm: not on this PC (untested).
 
 ### Chrome and Edge for the hosted design (chromium.rs, browsers.rs `candidates`, the extension's `newWindow { mark }`)
 
+**Seen on the PC (2026-12-01, feat/hosted-browser-window, Edge 158 on a throwaway profile):** an Edge space's item
+opened in Margin's page area: the session asked the copy for a window (`newWindow { hosted, mark }`, answered in
+124 ms), the engine found it by the mark in its title among Edge's windows that weren't there before (87 ms later; the
+profile's own window left alone), hosted it at the page area (the window route: Edge's toolbar shown) under Margin's
+window with the keys, and the item's tab shown in it (Example Domain). Margin's quit has its copy close it. **Not yet:**
+the framed and covered routes, Chrome (not testable here: below), a browser not running (`--no-startup-window`).
 - **The mark in the window's title.** In Chrome with Margin's extension linked (the overlay app), the copy's
   `newWindow { mark: "abcd1234" }` opens a window whose title is `Margin abcd1234 - Google Chrome` (Edge:
-  `Margin abcd1234 - <profile> - Microsoft Edge`) until an item is shown there. Check with the e2e's stand-in app or, once
-  step 6 lands, in margin.log's binding line; `browsers::candidates` finds exactly that window.
+  `Margin abcd1234 - <profile> - Microsoft Edge`) until an item is shown there. **Seen for Edge** (above): the window found
+  by it. Chrome: **not yet**.
 - **Chromium's own full screen held at a rect** (the framed route): `windows.update({ state: 'fullscreen' })` from the
   copy, then `SetWindowPos` to the page area. Does Chrome keep it there, or refit it to its monitor (then the covered
   route: the adapter steps down after two placements that didn't hold, `SteppedDown`)? Does a "Press F11/Esc to exit full

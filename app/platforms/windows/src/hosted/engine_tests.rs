@@ -17,6 +17,8 @@ struct Apps2 {
     asking: Vec<i64>,
     /// Windows a press doesn't close (an app asking to save).
     sticky: Vec<i64>,
+    /// Chrome's and Edge's top-level windows, as the binder reads them.
+    browser: Vec<crate::chromium::Candidate>,
 }
 
 impl Apps for Apps2 {
@@ -77,6 +79,9 @@ impl Apps for Apps2 {
     }
     fn asking(&mut self, window: i64) -> bool {
         self.asking.contains(&window)
+    }
+    fn browser_windows(&mut self) -> Vec<crate::chromium::Candidate> {
+        self.browser.clone()
     }
 }
 
@@ -388,4 +393,120 @@ fn only_apps_and_nothing_made_ready_out_of_sight() {
     e.op(0.0, 1, "open", web.as_object().unwrap());
     assert_eq!(e.pump(0.0, &always).answers[0].1["failed"], "window");
     assert_eq!(e.op(0.0, 2, "prepare", &Map::new()).unwrap()["failed"], "window");
+}
+
+// ---- Chrome's and Edge's windows (step 6c): made by the profile's copy, found by their mark ----
+
+fn edge_args(item: &str) -> Map<String, Value> {
+    json!({
+        "target": { "kind": "edge", "profile": "p-e1", "role": "main" },
+        "placement": { "page": PAGE, "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] },
+        "window": 1, "item": item,
+    })
+    .as_object()
+    .cloned()
+    .unwrap()
+}
+
+fn edge_window(hwnd: i64, title: &str) -> crate::chromium::Candidate {
+    crate::chromium::Candidate {
+        hwnd,
+        root: 30,
+        class: crate::chromium::WINDOW_CLASS.into(),
+        title: title.into(),
+        owned: false,
+        visible: true,
+        bounds: Rect::new(10.0, 10.0, 640.0, 480.0),
+    }
+}
+
+/// An engine with the person's own Edge window open (pid 30), and an Edge open asked: its window asked of the session.
+fn edge_open() -> Engine<Sim, Apps2> {
+    let mut e = engine();
+    e.parts.hosting.os.add(0x30, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x30, 30));
+    e.parts.apps.browser.push(edge_window(0x30, "Inbox - Personal - Microsoft Edge"));
+    assert_eq!(e.op(0.0, 7, "open", &edge_args("w1")), None, "answered by a pump");
+    let after = e.pump(0.0, &always);
+    assert!(after.answers.is_empty());
+    let told = e.take_told();
+    assert!(
+        told.contains(&Told::AskWindow { host: "edge:p-e1".into(), profile: "p-e1".into(), role: "main".into() }),
+        "{told:?}"
+    );
+    e
+}
+
+#[test]
+fn an_edge_window_its_copy_made_for_margin_found_by_its_mark_and_hosted() {
+    let mut e = edge_open();
+    // (The copy's window opens, titled with the mark once its page is drawn.)
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234", "bounds": null }), Some(30));
+    let after = e.pump(0.2, &always);
+    assert_eq!(after.answers, vec![(7, json!({ "shown": "edge:p-e1", "placed": true }))]);
+    assert_eq!(e.shown(), Some("edge:p-e1"));
+    let h = e.parts.hosting.hosts.iter().find(|h| h.id == "edge:p-e1").unwrap();
+    assert_eq!(h.window, 0x40, "the marked one, never the person's own window");
+    assert_eq!(h.browser_window, Some(("p-e1".into(), 91)), "closed by its copy when given back");
+    assert!(h.made_by_margin);
+    assert!(e.parts.hosting.os.windows[&0x30].visible, "the person's window untouched");
+}
+
+#[test]
+fn an_edge_window_never_found_by_its_mark_fails_at_its_cap() {
+    let mut e = edge_open();
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    let after = e.pump(0.2, &always);
+    assert!(after.answers.is_empty(), "waited for: its title comes as its page draws");
+    let until = after.until.unwrap();
+    assert!(until > 0.2 && until <= 5.2, "{until}");
+    let after = e.pump(5.3, &always);
+    assert_eq!(after.answers.len(), 1);
+    assert_eq!(after.answers[0].1["failed"], "window");
+    assert!(e.parts.hosting.hosts.is_empty() && !e.opening());
+}
+
+#[test]
+fn an_edge_window_its_copy_didnt_make_fails_at_once() {
+    let mut e = edge_open();
+    e.window_answer(0.2, "edge:p-e1", &Value::Null, Some(30));
+    let after = e.pump(0.2, &always);
+    assert_eq!(after.answers.len(), 1);
+    assert_eq!(after.answers[0].1["failed"], "window");
+    assert!(!e.opening());
+}
+
+#[test]
+fn a_browser_windows_host_id_said_as_the_log_says_hosts_never_its_profiles() {
+    assert_eq!(said("host: edge:s-default opened (window 0x40)"), "host: edge:p8010 opened (window 0x40)");
+    assert_eq!(said("edge:s-default#card: shown, chrome:s-default"), "edge:p8010#card: shown, chrome:p8010");
+    assert_eq!(said(r#"{"shown":"edge:s-default"}"#), r#"{"shown":"edge:p8010"}"#);
+    assert_eq!(
+        said("host: app:calc parked (nodge:x)"),
+        "host: app:calc parked (nodge:x)",
+        "apps', and not a word's start"
+    );
+}
+
+#[test]
+fn margins_quit_has_a_browser_window_it_made_closed_by_its_copy() {
+    let mut e = edge_open();
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    e.pump(0.2, &always);
+    e.take_told();
+    e.quit_begin();
+    let mut t = 1.0;
+    while let Some(until) = e.quit_pump(t) {
+        assert!(until >= t && t < 10.0, "it ends");
+        t = until.max(t + 0.01);
+    }
+    assert!(e.parts.hosting.hosts.is_empty());
+    let told = e.take_told();
+    assert!(told.contains(&Told::CloseWindow { profile: "p-e1".into(), window_id: 91 }), "{told:?}");
 }

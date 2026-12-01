@@ -17,6 +17,8 @@ use crate::hosting::apps::{self, AppKey};
 pub struct WinApps {
     pub targets: HashMap<String, Option<String>>,
     keys: HashMap<String, Option<AppKey>>,
+    /// Each browser process's main process, as found (a pid's root never changes while it lives).
+    roots: HashMap<u32, u32>,
 }
 
 /// The Windows id of an app's id as Margin has it (margin-core `app_token`'s), or the id as it is.
@@ -37,7 +39,31 @@ impl WinApps {
     }
 }
 
+/// The browser's main process a process belongs to: up its parents while they're the same executable (host.rs's),
+/// kept in `roots`.
+fn root_in(roots: &mut HashMap<u32, u32>, pid: u32) -> u32 {
+    if let Some(r) = roots.get(&pid) {
+        return *r;
+    }
+    let name = crate::process::image_path(pid).map(|p| crate::paths::file_name_lower(&p)).unwrap_or_default();
+    let mut root = pid;
+    for _ in 0..4 {
+        match crate::process::parent(root) {
+            Some((parent, exe)) if !name.is_empty() && exe == name && parent != root => root = parent,
+            _ => break,
+        }
+    }
+    roots.insert(pid, root);
+    root
+}
+
 impl Apps for WinApps {
+    fn browser_windows(&mut self) -> Vec<crate::chromium::Candidate> {
+        let roots = std::cell::RefCell::new(std::mem::take(&mut self.roots));
+        let windows = crate::browsers::candidates(|pid| root_in(&mut roots.borrow_mut(), pid));
+        self.roots = roots.into_inner();
+        windows
+    }
     fn launch(&mut self, app: &str) -> bool {
         let id = windows_id(app);
         match super::apps_win32::launch(&id) {

@@ -6,7 +6,7 @@
 //! `super::answers`.
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::{Rc, Weak};
 
 use margin_core::data::library::LibraryStore;
@@ -32,7 +32,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::answers;
-use super::engine::{Engine, Frame, Told};
+use super::engine::{Engine, Frame, Told, back_said, said};
 use super::engine_win32::WinApps;
 use super::keys::{AppKeyDo, KeyDo, Keys, QuitKey, Registrar};
 use super::links::{LinkDo, Links};
@@ -309,6 +309,9 @@ struct Runner {
     /// The relays' pipe and the copies' WebSockets (the links themselves are the desk's: the ports read them).
     pipe: RefCell<Option<PipeServer>>,
     tcp: RefCell<Option<TcpServer>>,
+    /// The engine's browser window asks under way, by their call's id: the host and profile they're for.
+    window_calls: RefCell<HashMap<u64, (String, String)>>,
+    next_call: Cell<u64>,
 }
 
 impl Runner {
@@ -360,6 +363,13 @@ impl Runner {
                             continue;
                         }
                     }
+                    // (The engine's window ask answered: its window looked for, the reply itself answered as any.)
+                    margin_core::session::Command::Reply { to, value } => {
+                        let call = self.window_calls.borrow_mut().remove(to);
+                        if let Some((host, profile)) = call {
+                            self.window_answered(&host, &profile, value);
+                        }
+                    }
                     margin_core::session::Command::Cancel { id: ask, .. } => {
                         let done = self.desk.links.borrow_mut().as_mut().map(|l| l.cancel(*ask)).unwrap_or_default();
                         self.links_do(done);
@@ -375,6 +385,28 @@ impl Runner {
             }
             next = self.session().tick(0.0);
         }
+    }
+
+    // ---- the engine's browser windows: asked of the session, their answer handed back ----
+
+    /// A browser window the engine wants: the session's `requestWindow` (its copy makes it), answered by a `Reply`.
+    fn ask_window(self: &Rc<Self>, host: String, profile: String, role: String) {
+        let id = self.next_call.get();
+        self.next_call.set(id + 1);
+        self.window_calls.borrow_mut().insert(id, (host, profile.clone()));
+        let call =
+            json!({ "type": "call", "id": id, "flow": "requestWindow", "args": { "profile": profile, "role": role } });
+        let _ = self.input(call);
+    }
+
+    /// The session's answer to it, handed to the engine with the browser's main process (the copy's hello's pid).
+    fn window_answered(self: &Rc<Self>, host: &str, profile: &str, value: &Value) {
+        let root = self.desk.links.try_borrow().ok().and_then(|l| l.as_ref().and_then(|l| l.pid(profile)));
+        let Some(engine) = self.engine() else { return };
+        if let Ok(mut e) = engine.try_borrow_mut() {
+            e.window_answer(self.desk.now(), host, value, root);
+        }
+        self.pump_soon();
     }
 
     // ---- the copies' links (super::links) ----
@@ -416,7 +448,7 @@ impl Runner {
                     let o = self.session().copy_message(&browser, &profile, window, &msg);
                     self.drive(o);
                 }
-                LinkDo::Log { warn, text } => say(warn, &format!("links: {text}")),
+                LinkDo::Log { warn, text } => say(warn, &format!("links: {}", said(&text))),
             }
         }
         self.arm_links();
@@ -572,7 +604,7 @@ impl Runner {
             });
         }
         for (id, value) in after.answers {
-            log::note(format!("hosted: the engine answered: {value}"));
+            log::note(format!("hosted: the engine answered: {}", said(&value.to_string())));
             let o = self.session().answer(id, value);
             self.drive(o);
         }
@@ -756,7 +788,13 @@ impl Runner {
                         w.surface.app.maximize();
                     }
                 }
-                Told::Line { warn, text } => say(warn, &format!("hosted: {text}")),
+                Told::Line { warn, text } => say(warn, &format!("hosted: {}", said(&text))),
+                Told::AskWindow { host, profile, role } => self.ask_window(host, profile, role),
+                Told::CloseWindow { profile, window_id } => {
+                    let now = self.desk.now();
+                    let done = self.desk.links.borrow_mut().as_mut().map(|l| l.close_window(&profile, window_id, now));
+                    self.links_do(done.unwrap_or_default());
+                }
             }
         }
         if let Some(w) = self.desk.window(WINDOW) {
@@ -829,10 +867,19 @@ impl Runner {
     }
 
     /// Every host given back (Margin quits).
-    fn give_back_all(&self) {
+    fn give_back_all(self: &Rc<Self>) {
         let Some(engine) = self.engine() else { return };
-        for (id, back) in engine.borrow_mut().give_back_all() {
-            log::note(format!("hosted: {id} given back: {back:?}"));
+        let backs = engine.borrow_mut().give_back_all();
+        for (id, back) in backs {
+            // (A browser window Margin made: closed by its copy, before the links say `bye`.)
+            if let crate::hosting::GaveBack::CloseByCopy { link, window_id } = &back {
+                log::note(format!("hosted: {}: closed by its copy (its window {window_id})", said(&id)));
+                let now = self.desk.now();
+                let done = self.desk.links.borrow_mut().as_mut().map(|l| l.close_window(link, *window_id, now));
+                self.links_do(done.unwrap_or_default());
+                continue;
+            }
+            log::note(format!("hosted: {} given back: {}", said(&id), back_said(&back)));
         }
     }
 
@@ -1540,10 +1587,18 @@ pub fn run() -> i32 {
         recovery_quit: RefCell::new(None),
         pipe: RefCell::new(None),
         tcp: RefCell::new(None),
+        window_calls: RefCell::new(HashMap::new()),
+        next_call: Cell::new(1 << 40),
     });
     // (Nothing to prepare or show at launch until the links: the launcher. Margin's window hosts as it is, windowed or
     // maximized: no full screen of the Mac's kind.)
-    let options = json!({ "resumesLast": false, "preparesBrowser": false, "hostsWindowed": true });
+    // (Chrome's and Edge's web items hosted here, not Safari's.)
+    let options = json!({
+        "resumesLast": false,
+        "preparesBrowser": false,
+        "hostsWindowed": true,
+        "browsers": ["chrome", "edge"],
+    });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));
     let _ = runner.session.set(session);

@@ -117,6 +117,11 @@ impl Links {
         self.conn_of(profile).and_then(|c| self.up.get(&c)).map(|h| h.epoch.clone())
     }
 
+    /// A linked profile's browser's main process (its hello's pid: the relay's, which knows it).
+    pub fn pid(&self, profile: &str) -> Option<u32> {
+        self.conn_of(profile).and_then(|c| self.up.get(&c)).and_then(|h| h.pid).and_then(|p| u32::try_from(p).ok())
+    }
+
     /// How long its oldest request has waited unacked (for feedback only).
     pub fn slow(&self, profile: &str, now: f64) -> Option<f64> {
         self.conn_of(profile).and_then(|c| self.hub.slow(c, now))
@@ -187,6 +192,15 @@ impl Links {
                 done
             }
         }
+    }
+
+    /// A window its copy made for Margin closed by that copy (`closeWindow`: Margin quitting, its answer not waited for).
+    pub fn close_window(&mut self, profile: &str, window_id: i64, now: f64) -> Vec<LinkDo> {
+        let Some(conn) = self.conn_of(profile) else { return Vec::new() };
+        let mut payload = Map::new();
+        payload.insert("windowId".into(), json!(window_id));
+        let (_, out) = self.hub.request(conn, "closeWindow", payload, None, now);
+        self.carry(out)
     }
 
     /// The session's `Cancel` of its ask `command`: no longer waited for, the copy told.
@@ -365,5 +379,17 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn a_window_its_copy_made_closed_by_that_copy_its_answer_not_waited_for() {
+        let mut l = links();
+        linked(&mut l, 1, "p-abc");
+        let out = l.close_window("p-abc", 91, 1.0);
+        assert!(out.iter().any(|d| matches!(d, LinkDo::Write { which: Which::Tcp, conn: 1, .. })), "{out:?}");
+        assert!(answers(&out).is_empty());
+        let out = l.tcp_bytes(1, &frame(json!({"k":"reply","id":1,"ok":true,"result":{}})), 1.2);
+        assert!(answers(&out).is_empty(), "no command waits for it");
+        assert!(l.close_window("p-none", 91, 1.0).is_empty(), "no link: nothing");
     }
 }
