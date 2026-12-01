@@ -45,6 +45,20 @@ pub enum Pumped {
     },
 }
 
+/// What's known of a host as its close begins.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Known {
+    /// Margin started its app.
+    pub launched_by_margin: bool,
+    /// Another host has the same app.
+    pub shares_app: bool,
+    /// Shown now.
+    pub shown: bool,
+    /// Its app is asking something: a dialog its window owns is up, its window disabled under it (hosting/apps.rs
+    /// `asking`).
+    pub asking: bool,
+}
+
 /// One host's close: its host, window and app's process, its facts at the start.
 pub struct Closing {
     pub host: String,
@@ -60,26 +74,18 @@ pub struct Closing {
 const STEPS: usize = 64;
 
 impl Closing {
-    /// `launched_by_margin`: Margin started its app; `shares_app`: another host has the same app; `shown`: shown now.
-    pub fn new(
-        host: &str,
-        window: i64,
-        pid: i64,
-        exit: Exit,
-        launched_by_margin: bool,
-        shares_app: bool,
-        shown: bool,
-    ) -> Self {
-        // (Windows' facts: an app's window in window mode, its frame Margin's while hosted; never asking (a modal of
-        // its own isn't read yet), never a copy's, a member, in a private place or refused its frame.)
+    pub fn new(host: &str, window: i64, pid: i64, exit: Exit, known: Known) -> Self {
+        // (Windows' facts: an app's window in window mode, its frame Margin's while hosted; never a copy's, a member,
+        // in a private place or refused its frame.)
         let facts = Facts {
-            launched_by_margin,
-            shares_app,
+            launched_by_margin: known.launched_by_margin,
+            shares_app: known.shares_app,
+            asking: known.asking,
             an_app: true,
-            shown,
+            shown: known.shown,
             window_mode: true,
             frame_changed: true,
-            person: !launched_by_margin,
+            person: !known.launched_by_margin,
             ..Facts::default()
         };
         Closing {

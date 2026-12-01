@@ -13,6 +13,8 @@ struct Apps2 {
     windows: Vec<(i64, i64)>,
     calls: Vec<String>,
     closed: Vec<i64>,
+    /// Windows with a dialog of their own up (asking something).
+    asking: Vec<i64>,
 }
 
 impl Apps for Apps2 {
@@ -68,6 +70,9 @@ impl Apps for Apps2 {
     }
     fn owner(&mut self, window: i64) -> Option<u32> {
         self.windows.iter().find(|(w, _)| *w == window).map(|(_, p)| *p as u32)
+    }
+    fn asking(&mut self, window: i64) -> bool {
+        self.asking.contains(&window)
     }
 }
 
@@ -177,6 +182,22 @@ fn closing_an_app_margin_started_gives_it_back_closes_its_window_and_asks_it_to_
     let calls = &e.parts.apps.calls;
     assert!(calls.contains(&"press 16".to_string()) && calls.contains(&"quit 10".to_string()), "{calls:?}");
     assert!(!e.parts.is_hosted("app:calc") && e.shown().is_none());
+}
+
+#[test]
+fn closing_an_app_margin_started_while_it_asks_something_asks_it_to_quit_at_once_its_window_left_in_place() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    let placed = e.parts.hosting.os.windows[&0x10].bounds;
+    e.parts.apps.asking.push(0x10);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    assert_eq!(e.pump(1.0, &always).answers, vec![(2, json!({}))], "the row's close answered at once");
+    let calls = &e.parts.apps.calls;
+    assert!(calls.contains(&"quit 10".to_string()) && !calls.iter().any(|c| c.starts_with("press")), "{calls:?}");
+    let w = &e.parts.hosting.os.windows[&0x10];
+    assert_eq!((w.bounds, w.taskbar), (placed, false), "never given back: where its dialog is answered");
+    assert!(e.parts.is_hosted("app:calc"), "kept until its app quits");
+    assert!(e.parts.exits.has(10), "its exit watched");
 }
 
 #[test]

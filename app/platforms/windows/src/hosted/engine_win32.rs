@@ -90,6 +90,9 @@ impl Apps for WinApps {
         // SAFETY: a message posted to a window that may have gone (then it fails).
         unsafe { PostMessageW(Some(HWND(window as isize as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok()
     }
+    fn asking(&mut self, window: i64) -> bool {
+        apps::asking_now(window)
+    }
     fn runs(&mut self, pid: i64) -> bool {
         u32::try_from(pid).is_ok_and(|p| crate::process::all().iter().any(|(q, _)| *q == p))
     }

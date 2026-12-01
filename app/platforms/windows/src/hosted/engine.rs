@@ -47,6 +47,8 @@ pub trait Apps {
     fn window_open(&mut self, window: i64) -> bool;
     fn press(&mut self, window: i64) -> bool;
     fn runs(&mut self, pid: i64) -> bool;
+    /// Its app asks something now: a dialog the window owns is up, the window disabled under it.
+    fn asking(&mut self, window: i64) -> bool;
 }
 
 /// Margin's window's content on the screen: its top left (physical pixels) and its scale (pixels per CSS pixel).
@@ -759,13 +761,16 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
     }
 
     /// A host's close, its facts now (None: not hosted).
-    fn closing(&self, host: &str, exit: Exit) -> Option<Closing> {
-        let p = &self.parts;
+    fn closing(&mut self, host: &str, exit: Exit) -> Option<Closing> {
+        let p = &mut self.parts;
         let window = p.window_of(host)?;
         let pid = p.app_pids.get(host).copied().unwrap_or(0);
         let shares = p.app_pids.iter().any(|(h, x)| h != host && *x == pid);
         let shown = p.shown.as_deref() == Some(host);
-        Some(Closing::new(host, window, pid, exit, p.launched.contains(host), shares, shown))
+        // (Asking read only for a row's close: Margin's quit closes every host as always.)
+        let asking = exit == Exit::Watched && p.apps.asking(window);
+        let known = close::Known { launched_by_margin: p.launched.contains(host), shares_app: shares, shown, asking };
+        Some(Closing::new(host, window, pid, exit, known))
     }
 
     /// The closes under way driven as far as they go now: the answers of those over, and the soonest wait.

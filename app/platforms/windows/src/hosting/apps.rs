@@ -87,9 +87,61 @@ pub fn listed(
     (list, main, focused)
 }
 
+/// One of an app's top-level windows as `asking` reads it: its owner (0: none), whether it's visible and enabled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Owned {
+    pub hwnd: i64,
+    pub owner: i64,
+    pub visible: bool,
+    pub enabled: bool,
+}
+
+/// Whether the app asks something in `window` (`enabled`: it takes input): Windows' equivalent of a Mac app's sheet or
+/// alert, a modal dialog it owns. Windows disables a modal dialog's owner while it's up, so: the window disabled and a
+/// visible, enabled window owned by it (or by a window it owns, a dialog's own dialog) among the app's. A modeless
+/// window it owns (a Find) leaves it enabled: not asking. (A packaged app's dialog is drawn inside its own window, not
+/// a window of its own: never seen here.)
+pub fn asking(window: i64, enabled: bool, windows: &[Owned]) -> bool {
+    if enabled {
+        return false;
+    }
+    let mut owners = vec![window];
+    // (Each pass takes in the windows owned by those found so far; a chain is never longer than the windows.)
+    for _ in 0..windows.len() {
+        let before = owners.len();
+        for w in windows {
+            if !owners.contains(&w.hwnd) && owners.contains(&w.owner) {
+                owners.push(w.hwnd);
+            }
+        }
+        if owners.len() == before {
+            break;
+        }
+    }
+    windows.iter().any(|w| w.hwnd != window && owners.contains(&w.owner) && w.visible && w.enabled)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn win(hwnd: i64, owner: i64, visible: bool, enabled: bool) -> Owned {
+        Owned { hwnd, owner, visible, enabled }
+    }
+
+    #[test]
+    fn asking_a_dialog_its_window_owns_up_with_its_window_disabled() {
+        let dialog = [win(0x20, 0x10, true, true)];
+        assert!(asking(0x10, false, &dialog), "a modal dialog: its owner disabled under it");
+        assert!(!asking(0x10, true, &dialog), "its window still takes input: a modeless window (a Find), not asking");
+        assert!(!asking(0x10, false, &[win(0x20, 0x10, false, true)]), "a hidden one: nothing on screen");
+        assert!(!asking(0x10, false, &[win(0x20, 0x10, true, false)]), "a disabled one: not the one asking");
+        assert!(!asking(0x10, false, &[win(0x20, 0x30, true, true)]), "another window's dialog");
+        assert!(!asking(0x10, false, &[]), "disabled with nothing of its own up: not asking");
+        // (A dialog's own dialog: owned through the first one, which it disabled in turn.)
+        let chain = [win(0x20, 0x10, true, false), win(0x30, 0x20, true, true)];
+        assert!(asking(0x10, false, &chain));
+    }
 
     fn known(guid: &str) -> Option<String> {
         (guid == "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}").then(|| "C:\\Windows\\system32".to_string())
@@ -158,7 +210,7 @@ mod tests {
 }
 
 #[cfg(windows)]
-pub use win::{AppWindows, ExitWatch, held_now, instances, known_folder, windows_of};
+pub use win::{AppWindows, ExitWatch, asking_now, held_now, instances, known_folder, windows_of};
 
 #[cfg(windows)]
 mod win {
@@ -177,13 +229,40 @@ mod win {
         GetAsyncKeyState, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
     };
     use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumChildWindows, GWL_STYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowThreadProcessId, WS_CAPTION,
-        WS_EX_APPWINDOW,
+        EnumChildWindows, GW_OWNER, GWL_STYLE, GetForegroundWindow, GetWindow, GetWindowLongPtrW,
+        GetWindowThreadProcessId, IsWindowVisible, WS_CAPTION, WS_EX_APPWINDOW,
     };
     use windows::core::{BOOL, GUID, PWSTR};
 
-    use super::{AppKey, Win, listed, oldest_first};
+    use super::{AppKey, Owned, Win, listed, oldest_first};
+
+    /// Whether `window`'s app asks something now (`super::asking`, over its own process's top-level windows).
+    pub fn asking_now(window: i64) -> bool {
+        let w = HWND(window as isize as *mut core::ffi::c_void);
+        let pid_of = |h: HWND| {
+            let mut pid = 0u32;
+            // SAFETY: a plain read of a window that may have gone (0 then).
+            unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+            pid
+        };
+        let pid = pid_of(w);
+        if pid == 0 {
+            return false;
+        }
+        // SAFETY: plain reads of windows that may have gone (false, or no owner, then).
+        let read = |h: HWND| unsafe {
+            Owned {
+                hwnd: h.0 as isize as i64,
+                owner: GetWindow(h, GW_OWNER).map_or(0, |o| o.0 as isize as i64),
+                visible: IsWindowVisible(h).as_bool(),
+                enabled: IsWindowEnabled(h).as_bool(),
+            }
+        };
+        let windows: Vec<Owned> = top_level().into_iter().filter(|h| pid_of(*h) == pid).map(read).collect();
+        super::asking(window, read(w).enabled, &windows)
+    }
     use crate::browsers::{WinWindowSource, class_name, facts, top_level};
     use crate::queue::Wake;
     use crate::screens::ScreenMap;
