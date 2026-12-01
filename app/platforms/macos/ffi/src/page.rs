@@ -1186,6 +1186,18 @@ pub unsafe extern "C" fn margin_page_set_hosted(page: *mut MarginPage, has: bool
     }
 }
 
+/// A hosted window its row's close took out of sight (core page `hosted_closed`): no hole of it from now, the grace's
+/// kept one neither. True: a hole of it may be open (the holes placed again).
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_hosted_closed(page: *mut MarginPage, number: i64) -> bool {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_mut() }) else { return false };
+    p.page.hosted_closed(number)
+}
+
 /// The hosted window's bounds as the window server read them (null: unread, or none hosted).
 ///
 /// # Safety
