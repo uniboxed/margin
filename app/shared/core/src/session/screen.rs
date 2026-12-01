@@ -13,6 +13,19 @@
 //! - **Covered** (`PickHold::Cover`): one that changes it but needs a window opened or launched (or would chain past
 //!   the cap) never holds the screen: its loader at once over the page area (no grace), so the old windows are never
 //!   seen in the new layout; gone once a show in that window ends that's still the pick.
+//! - **Its panes covered** (`PickHold::Panes`, fix/split-first-open-panes, 2026-12-01): a pick of a split (two panes or
+//!   more it can host) with a window to open or launch, hosting or not (the launcher, Margin's own page: a first open
+//!   after launch), never the page area's one loader over it (Tirth: "it shows one loader with no split view and then
+//!   loads the split view"): the split drawn at once, each pane its own loader (its name and icon, the theme's look),
+//!   each pane's window let through once it's in place (core page/cover.rs: the windows of the layout before never, the
+//!   loader gone only after its hole is open). A Safari pane whose window is made now keeps its loader until the show's
+//!   end (its toolbar rests, its tab is shown after its layout). Where something is hosted, the screen is held a moment
+//!   first (`hold_screen`) and let go once the page has drawn the covered split (`releaseScreen`'s drawn wait), so the
+//!   first frame after the pick is the new split with its loaders or the frozen frame before: the hold never waits for
+//!   a window (the engine lets go of every pick's hold before it opens one). Over when the pick's show is (`after_pick`).
+//!   The page area's one loader is kept for a split only when it can't be laid out as one (fewer than two panes it can
+//!   host: shown alone), or a chain of picks of a split whose windows are all open passes the cap (nothing to open: no
+//!   pane would say anything).
 //! - **Nothing** (`PickHold::None`): the same layout (a pane of the split shown, the item shown), one item for another
 //!   (its own switch, as before), or nothing hosted there.
 //! - **A Safari tab under the hold** (`TAB_UNDER_HOLD`): its copy's `hostShow` is asked before the windows move, so
@@ -45,6 +58,7 @@ use super::target::Target;
 use super::{Core, SAFARI_BUNDLE};
 use crate::hosted_browser::Role;
 use crate::page::Pace;
+use crate::page::cover::CoverPane;
 
 /// How long after a pick's hold was taken another pick may still chain onto it (the freezer's own watchdog lets go at
 /// 1.7 s: a chain stops well before, so the last show's own switch and drawing fit).
@@ -58,6 +72,8 @@ pub enum PickHold {
     None,
     Hold,
     Cover,
+    /// A split's panes each covered by its own loader (module docs).
+    Panes,
 }
 
 /// What `pick_hold` decides with, read at the pick.
@@ -79,11 +95,20 @@ pub struct PickFacts {
     /// The page area's layout changes though it's the same split or the item shown (module docs: an edit of the split,
     /// its panes not the ones laid out, one item while a split is laid out, a row's close).
     pub relaid: bool,
+    /// The pick's split is laid out as a split (two panes or more it can host; fewer: its item shown alone).
+    pub split_shows: bool,
 }
 
 /// The pick's hold (module docs).
 pub fn pick_hold(f: &PickFacts) -> PickHold {
-    if !f.hosting || (!f.relaid && (f.same || f.same_split || !(f.several_before || f.several_after))) {
+    if !f.relaid && (f.same || f.same_split || !(f.several_before || f.several_after)) {
+        return PickHold::None;
+    }
+    // (A split with a window to open: its panes' own loaders, hosting or not: never the page area's one loader.)
+    if f.several_after && f.split_shows && !f.all_hosted {
+        return PickHold::Panes;
+    }
+    if !f.hosting {
         return PickHold::None;
     }
     if f.all_hosted && f.held_for.is_none_or(|t| t < HOLD_CHAIN_MAX) { PickHold::Hold } else { PickHold::Cover }
@@ -108,6 +133,8 @@ pub(crate) struct Holds {
     held: Vec<(i64, String, i64)>,
     since: Option<f64>,
     covered: BTreeSet<i64>,
+    /// The Margin windows whose split's panes are covered by their own loaders (`PickHold::Panes`).
+    panes: BTreeSet<i64>,
 }
 
 impl Core {
@@ -137,7 +164,46 @@ impl Core {
                 .is_some_and(|s| layout.as_ref().and_then(|l| l.split.as_deref()) == Some(s.id.as_str())),
             all_hosted,
             held_for: since.map(|t| self.ports.now() - t),
+            split_shows: split.is_some() && self.cover_list(item).is_some(),
         }
+    }
+
+    /// A split's panes as its cover lists them (`PickHold::Panes`): the ones it can host, as `show_split` takes them
+    /// (an app once, a Safari page), each with its loader's words and icon, a Safari pane whose window isn't there yet
+    /// held until the show's end; None: `item` isn't a split's pane, or fewer than two (shown alone), or Margin's windows
+    /// here don't draw a split's panes (`draws_panes`: the page area's one loader then).
+    pub(crate) fn cover_list(&self, item: &str) -> Option<Vec<CoverPane>> {
+        if !self.ports.draws_panes() {
+            return None;
+        }
+        let split = self.split_of_item(item)?;
+        let (mut apps, mut mains, mut panes) = (BTreeSet::new(), BTreeSet::new(), BTreeMap::<String, u8>::new());
+        let mut out = Vec::new();
+        for i in &split.panes {
+            let hold = match self.target_of(i) {
+                Some(Target::App { bundle, .. }) => {
+                    if !apps.insert(bundle) {
+                        continue;
+                    }
+                    false
+                }
+                Some(Target::Web { browser, profile }) if browser == "safari" => {
+                    let p = self.resolve(profile.as_deref());
+                    let role = if mains.insert(p.clone()) {
+                        Role::Main
+                    } else {
+                        let n = panes.entry(p.clone()).or_insert(0);
+                        *n = n.saturating_add(1);
+                        Role::Pane(*n)
+                    };
+                    !self.ports.is_hosted(&HostTarget::Safari(p, role).id())
+                }
+                _ => continue,
+            };
+            let (label, app) = self.pick_label(i);
+            out.push(CoverPane { item: i.clone(), label, app, hold });
+        }
+        (out.len() >= 2).then_some(out)
     }
 
     /// The split laid out in `w` (`l`) has the panes `s` has: those that can be hosted (an app, a Safari page), its
@@ -197,11 +263,17 @@ impl Core {
     /// nothing (`pick_hold`). True: a hold was taken, let go by `after_pick`.
     pub(crate) fn screen_at_pick(&self, w: i64, item: &str, edit: bool) -> bool {
         let facts = self.pick_facts(w, item, edit);
-        let held = self.screen_as(w, item, pick_hold(&facts));
-        if held == Some(false) {
-            self.note(format!("{item}: picked in Margin's window {w}: a window to open first: its loader at once"));
+        let done = self.screen_as(w, item, pick_hold(&facts));
+        match done {
+            Some(PickHold::Cover) => {
+                self.note(format!("{item}: picked in Margin's window {w}: a window to open first: its loader at once"))
+            }
+            Some(PickHold::Panes) => self.note(format!(
+                "{item}: picked in Margin's window {w}: its split drawn at once, each pane its own loader until its window is in"
+            )),
+            _ => {}
         }
-        held == Some(true)
+        done == Some(PickHold::Hold)
     }
 
     /// A row's close of `closed` (the library's `closeTab` or `unloadTab`, `next` the item it names), before its row
@@ -241,26 +313,33 @@ impl Core {
                     .as_ref()
                     .is_some_and(|hs| hs.iter().all(|h| self.ports.is_hosted(h) && Some(h) != gone.as_ref())),
                 held_for: self.holds.borrow().since.map(|t| self.ports.now() - t),
+                split_shows: split.is_some() && self.cover_list(item).is_some(),
                 ..PickFacts::default()
             };
             let held = self.screen_as(*w, item, close_hold(hosts.is_some(), &facts));
             match held {
-                Some(true) => {
+                Some(PickHold::Hold) => {
                     self.note(format!("{closed}: closed in Margin's window {w}: the screen held until {item}'s show"))
                 }
-                Some(false) => self.note(format!(
+                Some(PickHold::Cover) => self.note(format!(
                     "{closed}: closed in Margin's window {w}: {item} needs a window opened first: its loader at once"
                 )),
-                None => {}
+                Some(PickHold::Panes) => self.note(format!(
+                    "{closed}: closed in Margin's window {w}: {item}'s split drawn at once, each pane its own loader"
+                )),
+                _ => {}
             }
             held.is_some()
         });
         shows
     }
 
-    /// The decision carried out for `item` in `w`: Some(true) held (its token kept), Some(false) covered, None nothing
-    /// (or a hold the engine didn't take).
-    fn screen_as(&self, w: i64, item: &str, decision: PickHold) -> Option<bool> {
+    /// The decision carried out for `item` in `w`, as it was (a hold the engine didn't take: None; a split's panes
+    /// that can't be listed: covered whole). A decision other than its panes' ends a split's panes cover there first.
+    fn screen_as(&self, w: i64, item: &str, decision: PickHold) -> Option<PickHold> {
+        if matches!(decision, PickHold::Hold | PickHold::Cover) {
+            self.uncover_panes(w);
+        }
         match decision {
             PickHold::None => None,
             PickHold::Hold => {
@@ -269,14 +348,58 @@ impl Core {
                 let mut h = self.holds.borrow_mut();
                 h.held.push((w, item.to_string(), token));
                 h.since.get_or_insert(now);
-                Some(true)
+                Some(PickHold::Hold)
             }
             PickHold::Cover => {
                 let (label, app) = self.pick_label(item);
                 self.cover(w, &label, app.as_deref());
-                Some(false)
+                Some(PickHold::Cover)
+            }
+            PickHold::Panes => {
+                let Some(list) = self.cover_list(item) else { return self.screen_as(w, item, PickHold::Cover) };
+                // (Something hosted there: the screen held a moment, let go once its page drew the covered split.)
+                let token = (self.hosting() == Some(w) && self.ports.engine_shows())
+                    .then(|| self.ports.hold_screen(w))
+                    .flatten();
+                self.cover_panes(w, &list);
+                if let (Some(t), Some(c)) = (token, self.rc()) {
+                    self.exec.spawn(async move {
+                        c.engine("releaseScreen", json!({ "token": t })).await;
+                    });
+                }
+                Some(PickHold::Panes)
             }
         }
+    }
+
+    /// A split's panes covered in `w` by their own loaders (`PickHold::Panes`; Margin's launch showing the split it
+    /// showed last: start.rs).
+    pub(crate) fn cover_panes(&self, w: i64, list: &[CoverPane]) {
+        self.holds.borrow_mut().panes.insert(w);
+        self.ports.set_panes_cover(w, list);
+    }
+
+    /// A split's panes cover in `w` over (none: nothing).
+    pub(crate) fn uncover_panes(&self, w: i64) {
+        if self.holds.borrow_mut().panes.remove(&w) {
+            self.ports.set_panes_cover(w, &[]);
+        }
+    }
+
+    /// At Margin's launch, the item it showed last shown again (start.rs): a split's with a window to open, its panes
+    /// covered instead of the page area's loader. True: covered so.
+    pub(crate) fn resume_cover(&self, w: i64, item: &str) -> bool {
+        let Some(list) = self.cover_list(item) else { return false };
+        let split = self.split_of_item(item);
+        let all = self.pick_hosts(item, split.as_ref()).is_some_and(|h| h.iter().all(|h| self.ports.is_hosted(h)));
+        if all {
+            return false;
+        }
+        self.cover_panes(w, &list);
+        self.note(format!(
+            "Margin's window {w}: the split it showed last ({item}) drawn at once, each pane its own loader"
+        ));
+        true
     }
 
     /// The page area's loader at once (no grace), kept until a show in that window that's still the pick ends.
@@ -301,6 +424,9 @@ impl Core {
         if covered && !self.superseded(w, item) {
             self.holds.borrow_mut().covered.remove(&w);
             self.ports.set_showing(w, None, None, Pace::Usual);
+        }
+        if !self.superseded(w, item) {
+            self.uncover_panes(w);
         }
     }
 
@@ -400,6 +526,30 @@ mod tests {
         assert_eq!(close_hold(true, &PickFacts { held_for: Some(HOLD_CHAIN_MAX), ..single }), PickHold::Cover);
         assert_eq!(close_hold(false, &single), PickHold::None);
         assert_eq!(close_hold(true, &PickFacts { hosting: false, ..single }), PickHold::None);
+    }
+
+    #[test]
+    fn a_split_with_a_window_to_open_covers_its_panes_hosting_or_not() {
+        // (Tirth, 2026-12-01: "it shows one loader with no split view and then loads the split view".)
+        let split = PickFacts { several_after: true, split_shows: true, all_hosted: false, ..facts() };
+        assert_eq!(pick_hold(&split), PickHold::Panes, "split → split");
+        assert_eq!(pick_hold(&PickFacts { several_before: false, ..split }), PickHold::Panes, "single → split");
+        assert_eq!(pick_hold(&PickFacts { hosting: false, ..split }), PickHold::Panes, "from the launcher");
+        assert_eq!(pick_hold(&PickFacts { held_for: Some(HOLD_CHAIN_MAX), ..split }), PickHold::Panes, "chained");
+        assert_eq!(pick_hold(&PickFacts { same_split: true, relaid: true, ..split }), PickHold::Panes, "a pane added");
+        assert_eq!(pick_hold(&PickFacts { split_shows: false, ..split }), PickHold::Cover, "shown alone: one item's");
+        assert_eq!(
+            pick_hold(&PickFacts { several_after: false, ..split }),
+            PickHold::Cover,
+            "one item keeps its loader"
+        );
+        assert_eq!(pick_hold(&PickFacts { all_hosted: true, ..split }), PickHold::Hold, "nothing to open: held");
+        let past = PickFacts { all_hosted: true, held_for: Some(HOLD_CHAIN_MAX), ..split };
+        assert_eq!(pick_hold(&past), PickHold::Cover, "nothing to open, past the cap: no pane would say anything");
+        assert_eq!(pick_hold(&PickFacts { same: true, ..split }), PickHold::None);
+        assert_eq!(pick_hold(&PickFacts { same_split: true, ..split }), PickHold::None, "a pane of the split shown");
+        assert_eq!(close_hold(true, &split), PickHold::Panes);
+        assert_eq!(close_hold(false, &split), PickHold::None);
     }
 
     #[test]

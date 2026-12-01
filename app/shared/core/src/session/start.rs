@@ -358,10 +358,13 @@ impl Core {
                 last.as_ref().map(|(i, _, _)| format!(", then the item it showed last ({i})")).unwrap_or_default();
             self.note(format!("Margin's window {w}: \"{STARTUP_LABEL}\" while the default browser starts{then}"));
         } else if let Some((item, target, name)) = &last {
-            self.ports.set_showing(w, Some(name), loader_app(target), Pace::Slow);
-            self.note(format!(
-                "Margin's window {w}: the item it showed last ({item}) shown again, behind the loader from its first frame"
-            ));
+            // (A split's: its panes' own loaders, the split drawn from its first frame: screen.rs `resume_cover`.)
+            if !self.resume_cover(w, item) {
+                self.ports.set_showing(w, Some(name), loader_app(target), Pace::Slow);
+                self.note(format!(
+                    "Margin's window {w}: the item it showed last ({item}) shown again, behind the loader from its first frame"
+                ));
+            }
         }
         self.ports.changed();
         let Some(c) = self.rc() else { return };
@@ -396,7 +399,11 @@ impl Core {
             return;
         };
         if gate {
-            self.ports.set_showing(w, Some(&name), loader_app(&target), Pace::Slow);
+            if self.resume_cover(w, &item) {
+                self.ports.set_showing(w, None, None, Pace::Usual);
+            } else {
+                self.ports.set_showing(w, Some(&name), loader_app(&target), Pace::Slow);
+            }
         }
         self.resume_show(w, item, target);
     }
@@ -411,6 +418,7 @@ impl Core {
             // (Something else asked for meanwhile: its own show decides; else nothing shown is the launcher.)
             let asked = c.requested_in(w);
             if asked.is_none() || asked.as_deref() == Some(item.as_str()) {
+                c.uncover_panes(w);
                 c.set_requested(w, None);
                 c.settle_hosting();
             }

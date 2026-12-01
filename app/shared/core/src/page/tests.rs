@@ -516,3 +516,136 @@ fn the_page_slides_past_the_windows_edge_only_where_its_window_can() {
     assert_eq!(p.slides_change(), Some(true), "hosting nothing: Margin's own page again");
     assert!(!p.hosted_tile, "the tile's word forgotten with the hosting");
 }
+
+// A split's layout report (panes a | b in the page area), hosting.
+fn split_hosting() -> (Page, Rect, Rect) {
+    let mut p = hosting();
+    let split = br#"{"insets":{"left":248,"top":8,"right":8,"bottom":8},"radius":10,"radii":[10,10,10,10],"container":{"width":1512,"height":982},"mode":"fullscreen","pageHosted":true,"split":"s","panes":[{"id":"a","rect":[248,8,624,966]},{"id":"b","rect":[880,8,624,966]}]}"#;
+    assert!(p.set_layout_bytes(split).taken);
+    (p, Rect::new(248.0, 8.0, 624.0, 966.0), Rect::new(880.0, 8.0, 624.0, 966.0))
+}
+
+fn covered(items: &[(&str, bool)]) -> Vec<cover::CoverPane> {
+    items
+        .iter()
+        .map(|(i, hold)| cover::CoverPane { item: (*i).into(), label: format!("{i}!"), app: None, hold: *hold })
+        .collect()
+}
+
+fn loading(p: &Page) -> Vec<String> {
+    p.panes_cover().map(|c| c.loading().map(|x| x.item.clone()).collect()).unwrap_or_default()
+}
+
+#[test]
+fn a_splits_panes_covered_open_pane_by_pane_never_the_page_areas_loader() {
+    // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view.")
+    let (mut p, a, b) = split_hosting();
+    // Calculator shown alone at the page area before: its hole open.
+    p.set_hosted(Some(9));
+    p.set_hosted_frame(Some(PAGE));
+    p.settle(1.0);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[PAGE]);
+    // The split picked, neither window open: its panes covered. The page card shown (its split drawn), no hole: nothing of
+    // the window before, the ground opaque under the panes' loaders.
+    assert!(p.set_panes_cover(covered(&[("a", false), ("b", false)])));
+    assert!(!p.set_panes_cover(covered(&[("a", false), ("b", false)])), "the same: nothing new");
+    assert_eq!(p.settle(1.01), Settled::Applied(Applied { changed: false, shown: true }));
+    assert_eq!(p.place_hole(C).ground, Ground::None);
+    assert!(p.holes().is_empty() && p.pointer.slot().is_none(), "nothing of Calculator: {:?}", p.holes());
+    assert_eq!(loading(&p), ["a", "b"]);
+    // The engine's slow step for main, a show said: still never the page area's loader.
+    p.set_loading(Some("Notes"), Some("com.apple.Notes"));
+    p.set_showing(Some("Notes"), None, Pace::Slow);
+    assert!(matches!(p.settle(1.1), Settled::Applied(Applied { shown: true, .. })));
+    assert_eq!((p.state(), p.loader()), (PageState::Shown, None));
+    // Calculator's frame read again (parked, or still there): never let through.
+    p.set_hosted_frame(Some(PAGE));
+    p.place_hole(C);
+    assert!(p.holes().is_empty());
+    // Main's window in place in pane a: its hole, a's loader gone; b still loading.
+    p.set_hosted(Some(1));
+    p.set_hosted_frame(Some(a));
+    assert_eq!(p.place_hole(C).ground, Ground::Several);
+    assert_eq!((p.holes(), loading(&p)), (&[a][..], vec!["b".to_string()]));
+    assert_eq!(p.ground_holes()[0].radii, [10.0, 0.0, 0.0, 10.0], "the card's corners where they meet");
+    assert_eq!(p.pane_holes(), &[PaneHole { rect: a, window: 1, card: false }]);
+    // The next pane's window said hosted: both holes (a's kept, though it's no longer the one hosted).
+    p.set_hosted(Some(2));
+    p.set_hosted_frame(Some(b));
+    p.place_hole(C);
+    assert_eq!((p.holes(), loading(&p)), (&[a, b][..], Vec::<String>::new()));
+    // A window across both panes (its frame not placed yet): let through only inside the pane it lies most in, never
+    // in the gap or the other pane.
+    p.set_hosted(Some(3));
+    p.set_hosted_frame(Some(Rect::new(300.0, 8.0, 1100.0, 966.0)));
+    p.place_hole(C);
+    assert!(
+        p.holes()
+            .iter()
+            .all(|h| Cg::intersection(h, &Rect::new(872.0, 8.0, 8.0, 966.0)).is_none_or(|x| x.width < 0.01))
+    );
+    assert!(p.holes().contains(&Rect::new(880.0, 8.0, 624.0, 966.0)));
+    // Closed by its row: never.
+    p.hosted_closed(3);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[a, b]);
+    // Over: the holes as before (one hosted: its own).
+    assert!(p.set_panes_cover(Vec::new()));
+    assert!(!p.set_panes_cover(Vec::new()));
+    p.set_loading(None, None);
+    p.set_showing(None, None, Pace::Usual);
+    p.set_hosted(Some(2));
+    p.set_hosted_frame(Some(b));
+    p.settle(2.0);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[b]);
+}
+
+#[test]
+fn a_covered_panes_hold_the_layout_before_and_the_page_not_laid_out_yet() {
+    let (mut p, a, b) = split_hosting();
+    // Split → split: its two windows visible, then the cover: neither let through until the engine says them again.
+    let shown = |w: i64, r: Rect| Shown { window: w, rect: r, z: w, role: role::PANE, focused: false };
+    p.set_hosted(Some(5));
+    p.set_visible(&[shown(5, a), shown(6, b)]);
+    p.set_frames([(5, a), (6, b)]);
+    p.settle(1.0);
+    p.place_hole(C);
+    assert_eq!(p.holes().len(), 2);
+    p.set_panes_cover(covered(&[("a", false), ("b", true)]));
+    p.place_hole(C);
+    assert!(p.holes().is_empty(), "the layout before's windows: covered");
+    // The new layout said (5 stays in a, 7 comes in b): both let through; b's loader held until the end.
+    p.set_visible(&[shown(5, a), shown(7, b)]);
+    p.set_frames([(5, a), (7, b)]);
+    p.place_hole(C);
+    assert_eq!((p.holes(), loading(&p)), (&[a, b][..], vec!["b".to_string()]));
+    let message = p.panes_cover_message();
+    assert_eq!(message, r#"{"type":"panesCover","panes":[{"item":"b","label":"b!","bundleId":null}]}"#);
+    // Another split picked meanwhile (other panes): what was said for this one is the layout before's now.
+    let mut r = split_hosting().0;
+    r.set_hosted(Some(1));
+    r.set_panes_cover(covered(&[("a", false), ("b", false)]));
+    r.set_hosted(Some(2));
+    r.set_hosted_frame(Some(b));
+    r.settle(1.0);
+    r.place_hole(C);
+    assert_eq!(r.holes(), &[b]);
+    r.set_panes_cover(covered(&[("a", true), ("b", true)]));
+    r.place_hole(C);
+    assert_eq!(r.holes(), &[b], "the same panes (a word or a hold changed): kept");
+    r.set_panes_cover(covered(&[("b", false), ("c", false)]));
+    r.place_hole(C);
+    assert!(r.holes().is_empty(), "other panes: nothing said for the split before let through");
+    // Its page's layout not the split's (its panes not laid out yet): no hole at all.
+    assert!(p.set_layout_bytes(&layout(true)).taken);
+    p.place_hole(C);
+    assert!(p.holes().is_empty());
+    // Not hosting (a pick from the launcher): its page as before until hosting.
+    let mut q = Page::new(0.12, "");
+    q.set_panes_cover(covered(&[("a", false)]));
+    q.settle(1.0);
+    assert_eq!(q.state(), PageState::Empty);
+    assert_eq!(Page::default().panes_cover_message(), r#"{"type":"panesCover","panes":[]}"#);
+}

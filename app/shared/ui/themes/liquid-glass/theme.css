@@ -316,7 +316,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 /* A web item's picture over it (m-page-picture, Margin's): the page faded, the words on a plain chip (no glass). */
 .lg > m-page-picture > [m-picture-label] { background: light-dark(#fff, #2c2c30); color: var(--label); }
 /* The capsule, plain: a translucent fill, a hairline, a soft shadow (the slot's own box while starting: it has no part then). */
-.opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before {
+.opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before, .lg m-pane > m-pane-loader::before {
   content: "";
   grid-area: 1 / 1;
   box-sizing: border-box;
@@ -591,7 +591,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
   }
   /* The page card's loader: a flat ground, a solid capsule with a line around it, the spinner's arc solid. */
   .lg .page-loader { background: light-dark(#fff, #000); }
-  .opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before { background: light-dark(#fff, #000); box-shadow: inset 0 0 0 1.5px var(--label); }
+  .opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before, .lg m-pane > m-pane-loader::before { background: light-dark(#fff, #000); box-shadow: inset 0 0 0 1.5px var(--label); }
   .opening-spin, .lg[m-starting][m-page-state="empty"] .page-loader::after, .lg > m-startup::after { background: conic-gradient(transparent 25%, var(--label) 0); opacity: 1; }
 }
 /* Less transparency: solid fills (and, at the end, no glass). */
@@ -603,7 +603,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
     --lit-fill: light-dark(#fff, #48484f);
     --scrim: light-dark(rgba(0, 0, 0, .2), rgba(0, 0, 0, .45));
   }
-  .opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before { background: light-dark(#fff, #34343a); }
+  .opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before, .lg m-pane > m-pane-loader::before { background: light-dark(#fff, #34343a); }
 }
 @media (prefers-reduced-motion: reduce) {
   .lg *, .lg *::before, .lg *::after, .menu, .sidebar { transition: none !important; }
@@ -636,7 +636,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
     /* The tab in front: the subdued glass, lit a little. */
     .tab.on, .new-tab.on, .tab.on:hover, .new-tab.on:hover { background: light-dark(rgba(255, 255, 255, .42), rgba(255, 255, 255, .07)); -apple-visual-effect: -apple-system-glass-material-subdued; }
     /* The page card's capsule, while an item opens: glass on the card's lit ground (one more layer, only then). */
-    .opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
+    .opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before, .lg m-pane > m-pane-loader::before { overflow: hidden; background: none; box-shadow: none; -apple-visual-effect: -apple-system-glass-material; }
     /* The copy of a row under the pointer while it's dragged: plain (it moves every frame). */
     .m-drag-ghost, .tab.on.m-drag-ghost { background: var(--pop-fill); box-shadow: var(--pop-edge), 0 8px 24px light-dark(rgba(0, 0, 0, .2), rgba(0, 0, 0, .5)); -apple-visual-effect: none; }
     /* The scrim under a glass panel: lighter, the glass does the separating. */
@@ -648,7 +648,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
     .panel.glass { background: var(--panel-fill); box-shadow: var(--panel-edge), var(--panel-shadow); }
     .capsule { background: var(--capsule-fill); box-shadow: var(--capsule-edge); -apple-visual-effect: none; }
     .tab.on, .new-tab.on, .tab.on:hover, .new-tab.on:hover { background: var(--lit-fill); box-shadow: var(--lit-edge); -apple-visual-effect: none; }
-    .opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before { background: light-dark(#fff, #34343a); box-shadow: inset 0 0 0 .5px var(--separator), 0 6px 22px light-dark(rgba(0, 0, 0, .1), rgba(0, 0, 0, .34)); -apple-visual-effect: none; }
+    .opening, .lg[m-starting][m-page-state="empty"] .page-loader::before, .lg > m-startup::before, .lg m-pane > m-pane-loader::before { background: light-dark(#fff, #34343a); box-shadow: inset 0 0 0 .5px var(--separator), 0 6px 22px light-dark(rgba(0, 0, 0, .1), rgba(0, 0, 0, .34)); -apple-visual-effect: none; }
   }
 }
 
@@ -899,6 +899,50 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .lg m-divider[m-dragging]::after { background: var(--accent); }
 .lg m-pane[m-focused] { box-shadow: 0 0 0 2.5px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .lg m-divider::after { transition: none; } }
+/* A pane's own loader (Margin's <m-pane-loader>: its app's icon, a spinner and Margin's words, over the pane's box while
+   its window opens; a split picked whose windows aren't all open yet: in every pane still opening, the split drawn at
+   once): the page card's loader in the pane, opaque: its lit ground with the soft lights, and on it the capsule with
+   the small spinner, the app's icon and Margin's words in a row (the capsule's glass where the system has it). */
+.lg m-pane > m-pane-loader {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, max-content);
+  place-content: center;
+  align-items: center;
+  column-gap: 10px;
+  padding: 0 32px;
+  background:
+    radial-gradient(46% 40% at 50% 47%, color-mix(in srgb, var(--glow-a) 58%, transparent) 0, transparent 72%),
+    radial-gradient(52% 50% at 16% 12%, color-mix(in srgb, var(--glow-b) 44%, transparent) 0, transparent 70%),
+    radial-gradient(60% 52% at 88% 92%, color-mix(in srgb, var(--glow-c) 46%, transparent) 0, transparent 72%),
+    light-dark(#f6f7f9, #141518);
+  color: var(--label);
+  font-size: 13px;
+  font-weight: 500;
+}
+.lg m-pane > m-pane-loader:not([m-with-icon]) { grid-template-columns: auto minmax(0, max-content); }
+/* The capsule, behind its row: .opening's (its look, plain or the system's glass, with the page card loader's above). */
+.lg m-pane > m-pane-loader::before { grid-row: 1; grid-column: 1 / -1; justify-self: stretch; z-index: 0; min-width: 0; margin: 0 -20px 0 -15px; }
+.lg m-pane-loader > m-pane-spinner {
+  grid-row: 1;
+  grid-column: 1;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 10%, var(--label));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  opacity: .78;
+  animation: lg-spin .9s linear infinite;
+}
+.lg m-pane-loader > img[m-pane-icon] { grid-row: 1; grid-column: 2; z-index: 1; width: 24px; height: 24px; margin: 0 -2px 0 -1px; }
+.lg m-pane-loader > m-pane-label { grid-row: 1; grid-column: -2; z-index: 1; max-width: none; min-width: 0; opacity: 1; }
+@media (prefers-contrast: more) {
+  .lg m-pane > m-pane-loader { background: light-dark(#fff, #000); }
+  .lg m-pane-loader > m-pane-spinner { background: conic-gradient(transparent 25%, var(--label) 0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .lg m-pane-loader > m-pane-spinner { animation: none; } }
 
 /* ---- Margin's covers over Safari's own chrome (behaviors/chrome.ts) ---------------------------------------
    Drawn in the page card (or a split pane), over what Safari draws there: the bar over its toolbar's band while a

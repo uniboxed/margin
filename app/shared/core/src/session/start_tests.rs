@@ -866,3 +866,29 @@ fn the_preparations_window_asked_while_the_start_screen_waits_for_the_item_shown
     pump(&s, &world, s.tick(0.0), 3, &mut usual);
     assert!(!s.link_wanted("s-default"));
 }
+
+#[test]
+fn a_split_shown_last_drawn_at_once_each_pane_its_own_loader() {
+    // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
+    // Margin's launch with a split of two apps shown last: its panes covered from the first frame, never the page area's
+    // loader; over once its show is.)
+    let (s, world, lib) = session();
+    selected(&lib, "n", notes(), "");
+    let reminders = json!({ "kind": "app", "bundleId": "com.apple.reminders", "name": "Reminders" });
+    put(&lib, "tabs", "r", json!({ "spaceId": "s1", "lastUsed": 4, "title": "", "target": reminders }));
+    put(&lib, "splits", "sp", json!({ "panes": ["n", "r"] }));
+    let out = input(&s, json!({ "type": "windowOpened", "window": 1 }));
+    let a = acts(&world);
+    assert!(named(&a, "setShowing").is_empty(), "never the page area's loader: {a:?}");
+    assert_eq!(
+        named(&a, "setPanesCover"),
+        [json!([
+            "setPanesCover",
+            1,
+            [["n", "Notes", "com.apple.Notes", false], ["r", "Reminders", "com.apple.reminders", false]]
+        ])]
+    );
+    assert_eq!(s.done(), ["Margin's window 1: the split it showed last (n) drawn at once, each pane its own loader"]);
+    let _ = pump(&s, &world, out, 100, &mut usual);
+    assert_eq!(named(&acts(&world), "setPanesCover").last(), Some(&json!(["setPanesCover", 1, []])), "over after");
+}

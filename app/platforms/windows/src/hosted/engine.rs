@@ -155,6 +155,8 @@ pub enum Told {
         host: String,
         profile: String,
         role: String,
+        /// The web item whose own window it is (`Options::item_windows`), if it's one.
+        item: Option<String>,
     },
     Line {
         warn: bool,
@@ -210,6 +212,8 @@ struct BrowserOpen {
     host: String,
     profile: String,
     role: String,
+    /// The web item whose own window it is, if it's one.
+    own: Option<String>,
     window: i64,
     item: String,
     stage: BrowserStage,
@@ -845,7 +849,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         if let Some(p) = placement_of(args.get("placement")) {
             self.parts.placement = Some(p);
         }
-        let host = format!("{browser}:{profile}");
+        // (An item's own window: the core's `<browser>:<profile>@<item>`.)
+        let own =
+            target.and_then(|t| t.get("item")).and_then(Value::as_str).filter(|i| !i.is_empty()).map(str::to_string);
+        let host = match &own {
+            Some(item) => format!("{browser}:{profile}@{item}"),
+            None => format!("{browser}:{profile}"),
+        };
         if self.parts.is_hosted(&host) {
             return Err(match self.parts.show(&host, false, false) {
                 Ok(placed) => json!({ "shown": host, "placed": placed }),
@@ -857,6 +867,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             host,
             profile,
             role,
+            own,
             window: args.get("window").and_then(Value::as_i64).unwrap_or(0),
             item: args.get("item").and_then(Value::as_str).unwrap_or("").to_string(),
             stage: BrowserStage::Ask,
@@ -881,6 +892,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         host: b.host.clone(),
                         profile: b.profile.clone(),
                         role: b.role.clone(),
+                        item: b.own.clone(),
                     });
                     let until = now + ASK_WAIT;
                     b.stage = BrowserStage::Asked { before, until };

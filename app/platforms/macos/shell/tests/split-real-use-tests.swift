@@ -157,9 +157,11 @@ private func splitRealUseSessionTests() {
     check("split real use 1: …its Space taken by the early path (\"full screen by the early path\", born in full screen), not the plain one",
           lines.contains { $0.contains("host: \(pane1): full screen by the early path") && $0.contains("born in full screen") }
           && !lines.contains { $0.contains("place \(pane1) attempt") }, "\(lines.filter { $0.contains(pane1.raw) }.prefix(8))")
-    let frozen = Array(w.frozenFor.dropFirst(freezes))
+    // (The pick's moment first, its panes covered under it, let go before the window is asked: screen.rs `PickHold::Panes`.)
+    let moment = w.frozenFor.dropFirst(freezes).first
+    let frozen = Array(w.frozenFor.dropFirst(freezes + 1))
     check("split real use 1: …under one freeze, from the window's ask until its Space was gone, no longer than the card's early path on the real screen (858 ms)",
-          frozen.count == 1 && (frozen.first ?? 9) <= 0.86 && !w.frozen, "\(frozen.map { Int($0 * 1000) }) ms")
+          moment == 0 && frozen.count == 1 && (frozen.first ?? 9) <= 0.86 && !w.frozen, "\(String(describing: moment)) then \(frozen.map { Int($0 * 1000) }) ms")
     check("split real use 1: main kept its rect and stayed shown until the new pane was in place (never shrunk with an empty box beside it)",
           mainMovedEarly.isEmpty && paneInAt != nil, "\(mainMovedEarly.prefix(3))")
     check("split real use 1: …then both at their <m-pane>s, the split shown, the pane focused",

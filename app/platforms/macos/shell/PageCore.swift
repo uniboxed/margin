@@ -316,6 +316,19 @@ final class PageCore {
     }
     // A hosted window its row's close took out of sight (core page `hosted_closed`); true: a hole of it may be open.
     func hostedClosed(_ number: Int) -> Bool { margin_page_hosted_closed(page, Int64(number)) }
+    // A split's panes covered by their own loaders while its windows come (core page/cover.rs): the session's list as
+    // its JSON (`[{ item, label, app, hold }]`; `[]`: over); true: it changed.
+    func setPanesCover(_ json: String) -> Bool {
+        var bytes = Array(json.utf8)
+        return bytes.withUnsafeMutableBufferPointer { margin_page_set_panes_cover(page, $0.baseAddress, $0.count) }
+    }
+    // The panes still loading as its page is told them (`{"type":"panesCover","panes":[…]}`).
+    var panesCoverMessage: String {
+        var len = 0
+        guard let p = margin_page_panes_cover_message(page, &len) else { return #"{"type":"panesCover","panes":[]}"# }
+        defer { margin_buffer_free(p, len) }
+        return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
+    }
     func setHostedFrame(_ frame: CGRect?) {
         guard var f = frame?.raw else { return margin_page_set_hosted_frame(page, nil) }
         margin_page_set_hosted_frame(page, &f)

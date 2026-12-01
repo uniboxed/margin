@@ -1186,6 +1186,38 @@ pub unsafe extern "C" fn margin_page_set_hosted(page: *mut MarginPage, has: bool
     }
 }
 
+/// A split's panes covered by their own loaders while its windows come (core page/cover.rs `set_panes_cover`): `bytes`
+/// the session's list (`[{ item, label, app, hold }]`; `[]`, or not such a list: over). True: it changed (settle the
+/// page card, place the holes again, tell the page).
+///
+/// # Safety
+/// `page` null or a live page; `bytes` null or `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_set_panes_cover(page: *mut MarginPage, bytes: *const u8, len: usize) -> bool {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_mut() }) else { return false };
+    let list = if bytes.is_null() {
+        Vec::new()
+    } else {
+        // SAFETY: the contract above.
+        margin_core::page::cover::CoverPane::read_list(unsafe { std::slice::from_raw_parts(bytes, len) })
+            .unwrap_or_default()
+    };
+    p.page.set_panes_cover(list)
+}
+
+/// The panes still loading as the page is told them (core page `panes_cover_message`:
+/// `{"type":"panesCover","panes":[…]}`), freed with `margin_buffer_free`.
+///
+/// # Safety
+/// `page` null or a live page; `out_len` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_panes_cover_message(page: *const MarginPage, out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_ref() }) else { return std::ptr::null_mut() };
+    bytes_out(p.page.panes_cover_message(), out_len)
+}
+
 /// A hosted window its row's close took out of sight (core page `hosted_closed`): no hole of it from now, the grace's
 /// kept one neither. True: a hole of it may be open (the holes placed again).
 ///
