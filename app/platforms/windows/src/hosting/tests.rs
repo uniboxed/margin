@@ -39,6 +39,9 @@ pub(crate) struct Sim {
     pub(crate) windows: BTreeMap<Hwnd, SimWin>,
     pub(crate) elevated: BTreeSet<u32>,
     pub(crate) calls: Calls,
+    /// The z-order front to back, Margin's window (`MARGIN`) among them, where a test models it (empty: each window's
+    /// own flags, `above_margin` and `between`).
+    pub(crate) order: Vec<Hwnd>,
 }
 
 impl Sim {
@@ -71,6 +74,17 @@ impl Sim {
     pub(crate) fn win(&mut self, w: Hwnd) -> &mut SimWin {
         self.windows.get_mut(&w).unwrap_or_else(|| panic!("no window {w}"))
     }
+    fn at(&self, w: Hwnd) -> Option<usize> {
+        self.order.iter().position(|x| *x == w)
+    }
+    /// Directly under Margin's window in the modelled order, as SetWindowPos puts it: the ones below move down.
+    fn under_margin_now(&mut self, w: Hwnd) {
+        if let Some(i) = self.at(w) {
+            self.order.remove(i);
+            let m = self.at(MARGIN).map_or(0, |m| m + 1);
+            self.order.insert(m, w);
+        }
+    }
 }
 
 impl WinOs for Sim {
@@ -85,8 +99,14 @@ impl WinOs for Sim {
             bounds: w.bounds,
             outer: BORDERS.outset(&w.bounds),
             resizable: w.resizable,
-            above_margin: w.above_margin && w.visible,
-            under_margin: !w.above_margin && !w.between && w.visible,
+            above_margin: match (self.at(window), self.at(MARGIN)) {
+                (Some(i), Some(m)) => i < m && w.visible,
+                _ => w.above_margin && w.visible,
+            },
+            under_margin: match (self.at(window), self.at(MARGIN)) {
+                (Some(i), Some(m)) => i == m + 1 && w.visible,
+                _ => !w.above_margin && !w.between && w.visible,
+            },
             on_current_desktop: w.desktop,
         }
     }
@@ -109,6 +129,7 @@ impl WinOs for Sim {
         let asked = BORDERS.inset(&outer);
         let min = w.min.unwrap_or_default();
         w.bounds = Rect::new(asked.x, asked.y, asked.width.max(min.width), asked.height.max(min.height));
+        self.under_margin_now(window);
         true
     }
     fn hide(&mut self, window: Hwnd) -> bool {
@@ -129,8 +150,15 @@ impl WinOs for Sim {
             })
             .is_some()
     }
+    fn under_hosts(&self, window: Hwnd, _margin: Hwnd, hosts: &[Hwnd]) -> bool {
+        let (Some(i), Some(m)) = (self.at(window), self.at(MARGIN)) else {
+            return self.windows.get(&window).is_some_and(|w| !w.above_margin && !w.between && w.visible);
+        };
+        i > m && self.order[m + 1..i].iter().all(|x| hosts.contains(x))
+    }
     fn restack(&mut self, window: Hwnd, _margin: Hwnd) -> bool {
         self.count("restack");
+        self.under_margin_now(window);
         self.windows
             .get_mut(&window)
             .map(|w| {
@@ -355,6 +383,35 @@ fn a_host_another_window_came_between_is_put_back_directly_under_margins() {
     assert_eq!(h.keep_order(true), 1, "under Margin's window again, directly");
     assert!(!h.os.windows[&10].between);
     assert_eq!(h.keep_order(false), 0, "directly under it: nothing done");
+}
+
+// A split's panes shown together: each under Margin's window with only the other between, in order as they are; put
+// back one by one (each directly under Margin's), they'd push each other down until the loop guard left one in front
+// (seen on the PC, 2026-12-01: "restack 3 times within 5 s: left in front" at every Edge split). Another app's window
+// between still puts it back.
+#[test]
+fn a_splits_panes_one_under_another_under_margins_window_are_in_order() {
+    let top = Rect::new(300.0, 50.0, 1600.0, 480.0);
+    let bottom = Rect::new(300.0, 560.0, 1600.0, 470.0);
+    let mut sim = Sim::with(10, 42, top);
+    sim.add(11, 42, bottom);
+    let mut h = hosting(sim);
+    h.host(host("edge:p@a", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.host(host("edge:p@b", 11, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("edge:p@a", Some(top));
+    h.set_rect("edge:p@b", Some(bottom));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    h.os.order = vec![MARGIN, 11, 10];
+    for i in 0..6 {
+        h.at(10.0 + f64::from(i));
+        assert_eq!(h.keep_order(false), 0, "look {i}: in order, nothing restacked");
+    }
+    assert!(h.said.iter().all(|s| !s.contains("left in front")), "{:?}", h.said);
+    // Another app's window between them: the one under it put back.
+    h.os.order = vec![MARGIN, 11, 99, 10];
+    assert_eq!(h.keep_order(false), 1);
+    assert_eq!(h.os.order, vec![MARGIN, 10, 11, 99]);
 }
 
 #[test]
