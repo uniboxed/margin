@@ -267,3 +267,16 @@ test('hostShow: a slow show says each Safari call\'s time in the app\'s log; a q
   }
 });
 
+test('hostMayClose: the item\'s tab asked as sleep would ask it (its window\'s close past the app\'s cap), the app\'s never-sleep list passed on; no tab: nothing to lose', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const h = createHostedTabs(() => f.api);
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  const asked: unknown[] = [];
+  const check = async (tabId: number, sites: unknown) => { asked.push([tabId, sites]); return { ok: false, why: 'edited' }; };
+  assert.deepEqual(await h.mayClose({ itemId: 't-aaaa', neverSleepSites: ['b.example'] }, check), { ok: false, why: 'edited' });
+  assert.deepEqual(asked, [[100, ['b.example']]]);
+  assert.deepEqual(await h.mayClose({ itemId: 't-bbbb' }, check), { ok: true, why: 'no tab' }, 'not asked');
+  assert.equal(asked.length, 1);
+  await assert.rejects(h.mayClose({}, check), /no item/);
+  assert.deepEqual(f.calls.filter((c) => c.startsWith('remove')), ['remove 1'], 'nothing closed by asking (its new-tab page went as the tab came)');
+});
