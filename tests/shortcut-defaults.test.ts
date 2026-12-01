@@ -87,3 +87,21 @@ test('the extension\'s own copy of the defaults agrees with the core\'s (tests/f
   }
   assert.ok(fixture.windows.readAsDefault.palette.includes(sent.palette[0]), 'the palette\'s ⌘T: Ctrl+T on Windows');
 });
+
+// What Settings saves for its shortcuts is the shape Margin's window keeps (core session/window_source.rs clean_settings:
+// `shortcuts` and `appKeys` each an object of at most 50 strings, else dropped whole): every key's change, and Reset.
+test('Settings\' shortcut changes are objects of strings, as the core keeps them', async () => {
+  const { saveField } = await import('../app/shared/ui/settings-form.ts');
+  const kept = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 50
+    && Object.entries(v).every(([k, s]) => k.length <= 60 && typeof s === 'string' && s.length <= 200);
+  for (const said of [fixture.mac, fixture.windows]) {
+    const f = byId(settingsFields(SAVED, { ...SAFARI, shortcuts: said }));
+    const patches = [(runField(f.resetShortcuts, said) as { payload: { patch: Record<string, unknown> } }).payload.patch];
+    for (const field of Object.values(f).filter((x) => x.isShortcut && x.id !== 'sidebarShortcut')) {
+      const combo = field.id === 'spaceDigits' || field.id === 'itemDigits' ? 'Alt+Meta+Digit4' : field.id === 'paneFocus' || field.id === 'paneMove' ? 'Alt+Meta+ArrowUp' : 'Ctrl+Shift+KeyJ';
+      patches.push((saveField(field, combo, SAVED) as { payload: { patch: Record<string, unknown> } }).payload.patch);
+    }
+    for (const p of patches) for (const k of ['shortcuts', 'appKeys']) if (k in p) assert.ok(kept(p[k]), `${k}: ${JSON.stringify(p[k])}`);
+    assert.ok(patches.some((p) => 'shortcuts' in p));
+  }
+});

@@ -13484,5 +13484,15 @@ loader; then the split, its right pane empty for a frame.
   the Mac's from the fixture.
 - **Left as they were (same drift, smaller):** the New Split menu's key label (menu-items.ts) and the space dot's key
   caps (view-model.ts `spaceKeyCaps`) still read the extension's app-key defaults, wrong on Windows where those keys
-  aren't bound; the key symbols are the Mac's (⌃⌥ for Ctrl+Alt); Margin's own window's settings keep no object values
-  (window_source.rs `clean_settings`), so a navigation or app key changed there may not stick.
+  aren't bound; the key symbols are the Mac's (⌃⌥ for Ctrl+Alt).
+- **Shortcuts changed in Margin's own Settings are kept now (Mac and Windows).** Settings saves `shortcuts` and
+  `appKeys` as objects (a field's id → its combination, '' an app key off; Reset on Windows writes `appKeys: {}`), and
+  window_source.rs `clean_settings` kept only numbers, switches, strings and string lists, so both were dropped and a
+  shortcut changed there never stuck. It now keeps those two keys as objects of at most 50 strings (keys up to 60
+  characters, values up to 200), anything else under them dropped whole; every other object still dropped. No other
+  setting the page saves through `updateSettings` is an object (the rest: numbers, switches, strings, `neverSleepSites`
+  a list; each theme's own go through `updateThemeSettings`). Tests (failing first): window_source.rs (a patch of each
+  read back, drawn over the set's, kept as is, an empty one kept; bad shapes dropped, 50 entries kept, 51 not) and
+  tests/shortcut-defaults.test.ts (every shortcut change and Reset Settings makes has the shape the core keeps).
+  Still open: on the Mac the keys held follow the linked Safari copy's own `keys` (`keys_copy`), not Margin's window
+  settings, so a key changed there is kept and shown but may not be the one held until the copy's settings carry it.
