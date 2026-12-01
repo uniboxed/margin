@@ -447,6 +447,8 @@ pub enum Request {
         #[serde(default)]
         sheet: bool,
         #[serde(default)]
+        hole: bool,
+        #[serde(default)]
         covered: bool,
         #[serde(default)]
         drawn: bool,
@@ -1128,11 +1130,23 @@ impl HostCore {
                 self.sheets.insert(self.next_run, super::sheet::SheetRun::new(move_to, every));
                 json!({ "run": self.next_run, "moveTo": move_to })
             }
-            Request::SheetKeyNext { run, now, frozen, moved, passed, sheet, covered, drawn, put_back, unfrozen } => {
+            Request::SheetKeyNext {
+                run,
+                now,
+                frozen,
+                moved,
+                passed,
+                sheet,
+                hole,
+                covered,
+                drawn,
+                put_back,
+                unfrozen,
+            } => {
                 use super::sheet::{SheetFacts, SheetStep};
                 let Some(r) = self.sheets.get_mut(&run) else { return json!({ "error": "no such run" }) };
                 let step =
-                    r.next(&SheetFacts { now, frozen, moved, passed, sheet, covered, drawn, put_back, unfrozen });
+                    r.next(&SheetFacts { now, frozen, moved, passed, sheet, hole, covered, drawn, put_back, unfrozen });
                 if r.is_done() {
                     self.sheets.remove(&run);
                 }
@@ -1642,12 +1656,11 @@ mod tests {
         );
         assert_eq!(got["chrome"][0]["focusPage"], true);
         assert_eq!(got["chrome"][0]["bar"], 52.0, "covered while the keys are handed back");
-        assert_eq!(got["chrome"][1]["bar"], Value::Null, "a sheet's toolbar: no bar");
         assert_eq!(
-            got["chrome"][1]["backdrop"],
-            json!({ "hole": null }),
-            "Margin's backdrop, whole until the sheet's box is read"
+            got["chrome"][1]["bar"], 52.0,
+            "a sheet's box not read yet: the bar, never a backdrop that hides it"
         );
+        assert_eq!(got["chrome"][1]["backdrop"], Value::Null);
         assert_eq!(got["chrome"][1]["lift"], true);
         assert_eq!(
             got["chrome"][2],
@@ -1678,10 +1691,12 @@ mod tests {
         let f = json!({ "frozen": true, "moved": true, "passed": true });
         assert_eq!(next(&mut core, f.clone()), json!({ "step": "wait", "until": 1.0, "every": 0.02 }));
         let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true });
+        assert_eq!(next(&mut core, f)["step"], "wait", "its box waited for");
+        let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true, "hole": true });
         assert_eq!(next(&mut core, f)["step"], "cover");
-        let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true, "covered": true, "drawn": true });
+        let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true, "hole": true, "covered": true, "drawn": true });
         assert_eq!(next(&mut core, f)["step"], "unfreeze");
-        let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true, "covered": true, "drawn": true, "unfrozen": true });
+        let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true, "hole": true, "covered": true, "drawn": true, "unfrozen": true });
         assert_eq!(next(&mut core, f), json!({ "step": "done", "sheet": true, "moved": true }));
         assert_eq!(next(&mut core, json!({}))["error"], "no such run", "forgotten once done");
         // (Its pane or frame unread: not moved.)

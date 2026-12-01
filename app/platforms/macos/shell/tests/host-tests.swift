@@ -194,6 +194,9 @@ final class FakeHostWorld: HostSystem {
     var keysPassed: [(pid: pid_t, key: UInt16, flags: CGEventFlags)] = []
     var sheetWindow: Int? // the window a passed key brings a sheet on (nil: none, a page that takes the key)
     var sheetSize = CGSize(width: 520, height: 610)
+    // Whether a sheet raises its window, toolbar and itself to the modal panels' level 8 (as Safari did for some), or
+    // leaves all three at the window's own layer (the real screen, 2026-11-30 22:04: Print, 780×623, never raised).
+    var sheetRaises = true
     func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool {
         keysPassed.append((pid, keyCode, flags))
         calls.append("passKey \(pid) \(keyCode)")
@@ -206,10 +209,11 @@ final class FakeHostWorld: HostSystem {
         guard let pid = wins[n]?.pid, let f = bounds(window: n) else { return }
         toolbarOut.insert(n)
         toolbarRestsAt[n] = nil
-        layers[n] = 8
-        if let t = toolbarOf[n] { layers[t] = 8 }
-        serverExtra.removeAll { $0.pid == pid && $0.layer == 8 }
-        serverExtra.append(ServerWindow(number: 99_000 + n, pid: pid, layer: 8, bounds: CGRect(x: f.midX - sheetSize.width / 2, y: f.minY + Self.toolbarHeight, width: sheetSize.width, height: sheetSize.height), onScreen: true))
+        let layer = sheetRaises ? 8 : 0
+        layers[n] = sheetRaises ? 8 : nil
+        if let t = toolbarOf[n] { layers[t] = sheetRaises ? 8 : nil }
+        serverExtra.removeAll { $0.pid == pid && $0.number == 99_000 + n }
+        serverExtra.append(ServerWindow(number: 99_000 + n, pid: pid, layer: layer, bounds: CGRect(x: f.midX - sheetSize.width / 2, y: f.minY + Self.toolbarHeight, width: sheetSize.width, height: sheetSize.height), onScreen: true))
     }
     func hideSheet(_ n: Int) {
         guard let pid = wins[n]?.pid else { return }
