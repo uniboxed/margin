@@ -35,6 +35,16 @@ export function createMockHost({ state = null, windowId = 1, tabId = null, platf
     reportLayout(geometry: Geometry) { host.layouts.push(geometry); },
     perform(name: string, arg?: any) { host.performed.push({ name, arg }); return true; },
     picked(query: string, key: string) { host.picks.push([query, key]); },
+    /** Margin's history (Margin.app's): what was typed asked for, the pages forgotten (a row's ✕), the ranges cleared. */
+    historyAsked: [] as string[],
+    forgotten: [] as string[],
+    cleared: [] as string[],
+    searchHistory(query: string) { host.historyAsked.push(query); },
+    forgetHistory(url: string) {
+      host.forgotten.push(url);
+      if (current?.history) host.setState({ ...current, history: { ...current.history, rows: current.history.rows.filter((r: { url: string }) => r.url !== url) } });
+    },
+    async clearHistory(range: string) { host.cleared.push(range); return 0; },
     // Test controls.
     setState(next: any) { current = next; for (const cb of [...listeners]) cb(current); },
     update(fn: (state: any) => any) { host.setState(fn(current)); },

@@ -190,6 +190,21 @@ export function settingsFields(settings: any, features: any = {}, ui: { recordin
       error: !!status.forgetPalette?.error,
     }));
   }
+  // Margin's own history (margin-core library/history.rs): the pages visited in Margin's tabs, kept by Margin.app and
+  // found from the command bar; never the browser's own history. Turned off, nothing more is kept (and it offers to
+  // clear what was: behaviors/settings.ts).
+  if (f.history) {
+    list.push(field({
+      id: 'keepHistory', kind: 'toggle', label: 'Keep history',
+      help: 'Margin remembers the pages you visit in its tabs, on this computer only, for 90 days, so the command bar can find them again. It never reads your browser’s own history.',
+      checked: s.keepHistory !== false,
+    }));
+    list.push(field({
+      id: 'clearHistory', kind: 'button', label: 'Clear history…',
+      status: status.clearHistory?.text ?? 'The last hour, today, or all of it.',
+      error: !!status.clearHistory?.error,
+    }));
+  }
   const favScope = s.favoritesScope === 'profile' ? 'profile' : 'global';
   list.push(field({
     id: 'favoritesScope',
@@ -287,7 +302,7 @@ export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
 const TABS_FIELDS = new Set(['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
-const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'autoPeekPins', 'newTabHint']);
+const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'autoPeekPins', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);
 
@@ -621,6 +636,28 @@ export function runField(f: SettingsField | null | undefined, keyDefaults: unkno
   }
   return null;
 }
+
+/**
+ * Clear History's question, in Margin's own prompt (the theme's `prompt` part): which range, The Last Hour, Today (since
+ * this computer's midnight) or All History; `off`: asked as Keep history is turned off (what was kept so far).
+ */
+export const CLEAR_HISTORY_PROMPT = 'clear-history';
+export const HISTORY_RANGES = Object.freeze(['hour', 'today', 'all'] as const);
+export function clearHistoryPrompt(off = false) {
+  return {
+    id: CLEAR_HISTORY_PROMPT,
+    title: off ? 'History is off' : 'Clear history',
+    text: off ? 'Margin won’t keep the pages you visit from now on. Clear what it kept?' : 'Clear the pages you visited in Margin’s tabs from:',
+    actions: [
+      { id: 'hour', label: 'The Last Hour' },
+      { id: 'today', label: 'Today' },
+      { id: 'all', label: 'All History', danger: true },
+      { id: 'cancel', label: off ? 'Keep It' : 'Cancel' },
+    ],
+  };
+}
+/** What Clear history… says once it's answered (how many visits went; undefined: Margin not reached). */
+export const clearedText = (n: unknown) => (typeof n !== 'number' ? 'Couldn’t reach Margin.' : n === 0 ? 'Nothing to clear.' : `Cleared ${n} visit${n === 1 ? '' : 's'}.`);
 
 /** What Clear what the command bar learned says once it's answered (true: cleared). */
 export const forgotText = (done: unknown) => (done === true ? 'Cleared. The command bar ranks as if new.' : 'Couldn’t reach Margin.');

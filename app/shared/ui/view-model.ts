@@ -259,6 +259,11 @@ export type PaletteRow = {
   iconLight: string | null,
   /** `keys` as Arc draws them, a cap each: every modifier, then the key ("⌘", "D"). */
   keyCaps: { id: string, label: string }[],
+  /**
+   * A page of Margin's own history (margin-core library/history.rs; its `badge` "History"): `deletable`, a theme draws
+   * a ✕ in it with `palette.forget` and the row's id (Arc's "Delete Suggestion").
+   */
+  isHistory: boolean, deletable: boolean,
 };
 /** A part of a command's title: words (`isText`), or a capsule: a space's (`isSpace`: its `emoji`, its `color`) or a
  *  folder's (`isFolder`). */
@@ -826,6 +831,7 @@ function fresh(input: ViewModelInput): ViewModel {
         isCommand, glyph: isCommand ? String(item.icon ?? '') : '', parts: isCommand ? commandParts(item.parts) : EMPTY_PARTS,
         iconLight: isCommand ? commandIcon(String(item.icon ?? ''), true) : null,
         keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: isCommand && item.disabled === true,
+        isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
       };
     });
     selected = at >= 0 ? items[at].id : null;

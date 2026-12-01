@@ -65,11 +65,12 @@ import type { Geometry, Host } from './host.ts';
 import { fromStorage } from '../../../extension/shared/stored.ts';
 import { isLauncherPage } from '../../../extension/shared/view.ts';
 import { appsOf, isBundleId } from '../../../extension/shared/apps.ts';
-import type { SearchSuggestions } from '../../../extension/shared/search.ts';
+import type { SearchSuggestions, HistoryAnswer, HistoryRow } from '../../../extension/shared/search.ts';
+import { historyRowsOf } from '../../../extension/shared/search.ts';
 import { capabilities } from '../../../extension/shared/capabilities.ts';
 import { deviceOf } from './picker/feedback.ts';
 import { USER_THEME_ID } from './themes/packages.ts';
-import { REPORT_REASONS, keyDefaultsOf } from './settings-form.ts';
+import { REPORT_REASONS, keyDefaultsOf, CLEAR_HISTORY_PROMPT, HISTORY_RANGES, clearedText } from './settings-form.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
 
 // The engine as the app names it: `{ id, name }` (short words), else null.
@@ -552,6 +553,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // `search` (shared/search.ts rankPalette). `typed`: what was typed last (a push for another query is old).
   let search: SearchSuggestions | null = null;
   let typed = '';
+  // Margin's own history (margin-core library/history.rs): the core's best pages for what was typed (`history.search`'s
+  // answer), with the ones before it that may still match, kept as the state's `history` (shared/search.ts
+  // historyItems). The page never holds the history: only these. `historyAsked`: the text asked last (an answer for an
+  // older one is dropped).
+  let history: HistoryAnswer | null = null;
+  let historyAsked = '';
   let layout: Geometry | null = null;
   let destroyed = false;
   const listeners = new Set<any>();
@@ -583,6 +590,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
   (platform.features as any).appSearch = appWindow;
+  // Margin's own history (margin-core library/history.rs): kept by Margin.app, searched from its own window's palette,
+  // cleared from its Settings › Browsing.
+  (platform.features as any).history = appWindow;
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
   // Margin.app as the Mac's default browser (Settings › Browsing; margin-core session/links.rs).
@@ -602,6 +612,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     let built = next?.spaces?.length ? next : null;
     if (built && apps) built = { ...built, apps };
     if (built && search) built = { ...built, search } as typeof built;
+    if (built && history) built = { ...built, history } as typeof built;
     if (built && loading.size && built.tabs) {
       const tabs = { ...built.tabs };
       for (const id of loading) if (tabs[id]) tabs[id] = { ...tabs[id], loading: true };
@@ -647,6 +658,19 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     return tab && isLauncherPage(tab.url) ? { id: tab.id, url: String(tab.url) } : null;
   };
   const pageKey = () => JSON.stringify(frontPage());
+
+  // Settings' Clear History… (its prompt's answer): the range's visits removed by the core (`today`: since this
+  // computer's midnight, which only the page knows), the rows kept for the palette dropped. How many went.
+  async function clearHistoryNow(range: 'hour' | 'today' | 'all') {
+    if (destroyed || !appWindow || !HISTORY_RANGES.includes(range)) return undefined;
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const done = await send('historyClear', range === 'today' ? { range, since: midnight.getTime() } : { range });
+    history = null;
+    if (state) state = { ...state, history: null } as typeof state;
+    emit();
+    return typeof done?.removed === 'number' ? done.removed as number : undefined;
+  }
 
   async function send(type: string, payload: Record<string, any> = {}): Promise<any> {
     if (destroyed) return undefined;
@@ -713,6 +737,48 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         emit();
       }).catch(() => {});
     },
+    /**
+     * What's typed in the palette, at each change: the core's best pages of Margin's history for it
+     * (`history.search`), kept with the ones before that may still match (at most sixteen), the ones new to this
+     * answer marked `fresh` (drawn below what's shown: shared/search.ts `held`). A new text clears `fresh` at once.
+     */
+    searchHistory(query: string) {
+      if (destroyed || !appWindow) return;
+      const asked = String(query ?? '').slice(0, 100);
+      historyAsked = asked;
+      const setHistory = (next: HistoryAnswer | null) => {
+        history = next;
+        if (state) state = { ...state, history } as typeof state;
+        emit();
+      };
+      if (history?.fresh.length) setHistory({ ...history, fresh: [] });
+      if (!asked.trim()) return;
+      void post('send', { type: 'history.search', payload: { query: asked, windowId } }).then((text) => {
+        const res = typeof text === 'string' ? JSON.parse(text) : text;
+        const r = res?.ok ? res.result : null;
+        if (!r || destroyed || historyAsked !== asked) return;
+        const rows = historyRowsOf(r.rows);
+        const had = history?.rows ?? [];
+        const before = new Set(had.map((x: HistoryRow) => x.key));
+        const now = new Set(rows.map((x) => x.key));
+        const kept = [...rows, ...had.filter((x: HistoryRow) => !now.has(x.key))].slice(0, 16);
+        const fresh = rows.filter((x) => !before.has(x.key)).map((x) => x.url);
+        if (!fresh.length && kept.length === had.length && kept.every((x, i) => x.key === had[i].key)) return;
+        setHistory({ query: asked, rows: kept, fresh });
+      }).catch(() => {});
+    },
+    /** A history row's ✕ ("Delete Suggestion"): gone from the rows at once, and its page's visits from Margin's history. */
+    forgetHistory(url: string) {
+      if (destroyed || !appWindow || typeof url !== 'string' || !url) return;
+      if (history) {
+        history = { ...history, rows: history.rows.filter((r) => r.url !== url), fresh: history.fresh.filter((u) => u !== url) };
+        if (state) state = { ...state, history } as typeof state;
+        emit();
+      }
+      void send('historyDelete', { url });
+    },
+    /** Settings' Clear History…: the range's visits removed (`today`: since this computer's midnight), the rows kept dropped. */
+    clearHistory: (range: 'hour' | 'today' | 'all') => clearHistoryNow(range),
     /**
      * A row picked in the palette (`key`: what it's learned by) for what was typed: told to the core, which learns it
      * (library/learned.rs, `palettePicked`) and keeps it on this Mac only. Nothing typed: nothing to learn.
@@ -923,6 +989,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (report && appWindow && REPORT_REASONS.some((r) => r.id === arg?.action)) {
             onMessage({ type: 'themeStoreBusy', key: `storeReport:${report[1]}`, text: 'Reporting it…' });
             void post('perform', { name: 'theme.store.report', arg: { id: report[1], reason: arg.action } }).catch(() => {});
+          }
+          // Clear history… (ui/settings-form.ts clearHistoryPrompt): the range chosen cleared; its line under the button.
+          if (arg?.id === CLEAR_HISTORY_PROMPT && appWindow && HISTORY_RANGES.includes(arg?.action)) {
+            onMessage({ type: 'settingsStatus', key: 'clearHistory', text: 'Clearing…' });
+            void clearHistoryNow(arg.action).then((n) => onMessage({ type: 'settingsStatus', key: 'clearHistory', text: clearedText(n), error: n === undefined }));
           }
           const share = /^share-theme:([a-z0-9][a-z0-9-]{0,40})$/.exec(String(arg?.id ?? ''));
           if (share && appWindow && arg?.action === 'share') {

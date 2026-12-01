@@ -315,6 +315,8 @@
               </m-if>
               <span class="grow left ellipsis">{{r.title}}</span>
               <m-if test="r.badge"><span class="tag">{{r.badge}}</span></m-if>
+              <!-- A page of Margin's history: its ✕ (Arc's "Delete Suggestion"), drawn in pixels, on the hovered or selected row (an <a>: the row is a button, and only a <button> or an <a> takes an action). -->
+              <m-if test="r.deletable"><a class="row-x" role="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 0h2v1H0zM1 1h2v1H1zM2 2h3v1H2zM3 3h1v1H3zM2 4h3v1H2zM1 5h2v1H1zM0 6h2v1H0zM5 0h2v1H5zM4 1h2v1H4zM4 5h2v1H4zM5 6h2v1H5z"></path></svg></a></m-if>
                 </m-else>
               </m-if>
             </button>

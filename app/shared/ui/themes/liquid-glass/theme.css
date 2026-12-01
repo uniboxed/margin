@@ -1019,3 +1019,13 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .site-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--site); color: var(--site-ink, #fff); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .site-hint { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; opacity: .65; white-space: nowrap; }
 .site-hint kbd { padding: 1px 6px; border: 1px solid currentColor; border-radius: 5px; font: inherit; font-size: 11px; }
+
+/* A page of Margin's own history: its ✕, "Delete Suggestion", a small round control on the hovered or selected row
+   only (solid, no glass of its own: it sits on the row's). */
+.palette-row .row-x {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; color: var(--secondary); visibility: hidden; text-decoration: none; cursor: default;
+}
+.palette-row .row-x svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.palette-row:hover .row-x, .palette-row.on .row-x { visibility: visible; }
+.palette-row .row-x:hover { background: var(--control); color: inherit; }

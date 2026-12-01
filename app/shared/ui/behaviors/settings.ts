@@ -10,7 +10,7 @@
 // and Margin's own shortcuts wait meanwhile (`ui.recording`).
 import { spaceThemesOn } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
-import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
+import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
 
@@ -93,6 +93,8 @@ export function installSettings(rt: Rt) {
     const request = f?.fromTheme ? saveThemeField(f, value, rt.themeInfo ?? null) : saveField(f, value, rt.state?.settings);
     if (!request) { sync(); return false; } // back to what's saved
     void rt.host.send(request.type, request.payload);
+    // (Keep history turned off: nothing more is kept; what was is offered to clear, in Margin's prompt.)
+    if (f?.id === 'keepHistory' && value === false && rt.host.clearHistory) rt.setUi({ prompt: clearHistoryPrompt(true) });
     return true;
   }
 
@@ -179,6 +181,8 @@ export function installSettings(rt: Rt) {
         status(id, 'Downloading it…');
         return rt.host.perform?.('theme.store.try', { id: id.slice(STORE_TRY.length) }) === true;
       }
+      // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
+      if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }
       const prompt = f ? removePrompt(id, rt.host.userThemes ?? []) ?? storePrompt(id, { userThemes: rt.host.userThemes ?? [], themeStore: rt.host.themeStore }) : null;
       if (prompt) { rt.setUi({ prompt }); return true; }
       const request = runField(f, (rt.host.platform as any)?.features?.shortcuts);

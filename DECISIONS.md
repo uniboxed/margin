@@ -14546,3 +14546,112 @@ drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in 
   command-rows (New Window through the palette, the pick told).
 - **For Tirth:** the weights are a first cut (Arc's are not in its binary); typing less than a learned text boosts
   but doesn't promote it; nothing shows a row was learned (no badge); whether ⌘N's key cap should show on the row.
+
+## Margin's own history, searched from the command bar (`feat/margin-history`, 2026-12-01; docs/ARC-COMMAND-BAR.md step 7)
+
+Decided with Tirth, 2026-12-01: Margin keeps its **own** history and never reads Safari's (that would take Full Disk
+Access or a pick of Safari's folder): the pages visited in the tabs Margin hosts, from the moment Margin is used. Pins
+and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part of this.
+
+- **The signal, no new watcher.** The copy's hosted module (`background/hosted.ts` `tabUpdated`, called from the
+  `tabs.onUpdated` listener every tab change already goes through) says `push { type: 'visit', itemId, tabId, url,
+  title, load }` for its tabs tagged as items (`byItem`) in the windows the app hosts (`made`, `shownIn`, `cards`), not
+  the preview card's, never `incognito`, only `http(s)`: `load` when the browser says the load is `complete` (at the
+  address it ended on: a server redirect's hops are never said), or when a page already loaded changes its own address
+  (a site's own navigation: Chromium and Safari say the new `url` with no load); `load: false` for a new title of the
+  address said loaded in that tab. The `loading` push (page-loads.ts) wasn't reused: it says tab ids only, by window,
+  every 16 ms while loads run, no address or title. The copy's `openTabs` mirror wasn't either: it carries a tab's
+  `pendingUrl` mid-load (a redirect's hop) and Windows doesn't mirror it.
+- **The rules, in margin-core.** `session/visits.rs` (any browser's copy, routed in `route.rs copy_message` beside
+  `hostTabOpened`): recorded only with "Keep history" on (`keepHistory`, on unless false), for an item open in Margin of
+  that copy's profile (the tag; for Safari, whose tags go when its copy starts again, the item whose tab it is), for
+  Safari in one of that profile's hosted windows, a web item, an address history.rs takes. `library/history.rs`
+  (`HistoryStore`, in the library object beside learned.rs's store; the library's `perform` takes `historyVisit`,
+  `history.search`, `historyDelete`, `historyClear` before its rules, never in its set, no observer told): an address
+  is `http`/`https` with a host and no user name or password, as the WHATWG parser writes it (the `url` crate, as
+  `new URL`), its fragment dropped, at most 2,048 bytes. A page's key is that without a last `/`.
+- **One visit for repeated loads:** a load of a page within 10 minutes (`SAME_VISIT`) of its last load, in any tab, is
+  that visit again: its time moved to now, its item and space the latest (`m` line). So a reload, the double report of
+  a same-page navigation (address change, then its load), back and forth between two pages: one visit each. After 10
+  minutes: a new visit. **Title fill:** a load's title (when it has one), and a title said within a minute
+  (`TITLE_FILL`) of the page's last load; later ones (a chat's unread count) aren't history; never emptied; 300
+  characters. **Not told apart:** a page that sends itself on with a script or a refresh tag once loaded is recorded as
+  a page the person went to (the tabs API doesn't say; webNavigation's `client_redirect` would be a watcher of its own).
+- **The store.** `data/app/history/visits.jsonl` (macOS: `~/Library/Application Support/Margin/data/app/history/`),
+  0600: a header line, then one JSON array a line: `["p", url, title, [[at, item, space]…]]` (a page, written whole),
+  `["v", url, at, title, item, space]` (a visit), `["m", …]` (that visit again), `["t", url, title]` (its title). A
+  thread of its own (`margin-history`) takes the jobs in order: it reads the file as Margin starts (the first use waits
+  if it isn't read yet), appends lines (whatever waits goes in one write; no fsync: a power cut may lose the last few
+  visits, never the file), and writes it whole (temporary file, flushed, renamed, the folder synced; **no `.bak`**, so
+  what was cleared isn't kept) when old visits went, when it has grown past twice its visits plus 1,000 lines, when a
+  line wasn't readable (cut short as Margin stopped), and at once after a delete or a clear (none left: removed). The
+  caller's turn (a switch's, a keystroke's) never waits on the disk. A file that isn't Margin's is set aside
+  (`visits.jsonl.unread`), never written over. Dropped as Margin quits: everything handed over is written first.
+- **Bounded:** 90 days (`MAX_AGE`), looked at as it's read and at most hourly as pages load; 50,000 visits (`KEEP`):
+  past that the oldest go, down to 49,500 (`KEEP_AFTER`, so it isn't done at every visit). Memory: per page its row
+  (title, address, site, last visit, count), its title and address lower case (and as UTF-16 when not ASCII), and 8 bytes
+  plus the item and space ids per visit.
+- **Search** (`history.search { query, windowId }` → `{ query, rows }`, the session's UI request path, async in the
+  page): every page whose lower-case title or address has each typed word (a `str::contains` first), then the bar's
+  rule (`ranking::score_one`, the same function `rank` uses), the best 8. `Kind::History` in ranking.rs and
+  ranking.ts: prior 5 (`history`, under every tab's and pin's), `visits` `15 × n / (n + 3)`, recency of its last visit,
+  the exact-domain boost, `clear` as a tab's (it can be the top hit), what was learned; matched by a word's start or
+  from three letters inside a word, **never by scattered letters** (thousands of pages: most would match). Learned by
+  `hist:` + FNV-1a 64 of its key (learned.rs `key_ok` takes it; no address in learned.json). The pages the bar already
+  offers are left out (the library's items, open or kept, pins, favourites, archived pages, by key): an open tab beats
+  its history row. **Speed** (release, this Mac, 50,000 visits over 20,000 pages): one letter matching nearly every
+  page 6.5 ms (4.2 to 6.5), two letters and more 0.6 to 2.8 ms, no match 1.6 ms. The first cut was 16.6 ms: the rule
+  lowered and copied every title and address to UTF-16 per page per keystroke; it now matches ASCII text by its bytes
+  (one byte, one UTF-16 unit: the same places as JavaScript's) and takes the history's lower-case fields as kept. The
+  37 earlier vectors answer exactly as before; ten history cases added (47).
+- **The page** (no history in it: memory). `ui/host-app.ts searchHistory` asks at each change of what's typed (with
+  `search.suggest`; not while a site is searched), keeps the answer with the pages kept before that may still match (16
+  at most), and marks the answer's new pages `fresh`; a new text clears `fresh` at once. `shared/search.ts
+  historyItems`: "History" on the right, its address after its title (none when untitled: the address is the title),
+  the site's icon from Margin's favicon store when it has one, ⏎ a new tab at it (over Margin's new-tab page: there),
+  `forget` (deletable). **No jumping:** `held` draws the first 8 rows (`PALETTE_FOLD`, the most a theme shows without
+  scrolling) as they were without the fresh pages, then the rest as the rule orders everything; the next keystroke
+  ranks them freely. Late engine suggestions keep their old behaviour (only history is held). The page drops a history
+  row whose key matches one of its own rows too, while state and answer catch up.
+- **Delete** (Arc's "Delete Suggestion"): the ✕ on the hovered or selected row (`palette.forget`, the row's id), ⇧⌫ on a
+  row reached with ↑/↓ since the last thing typed (so ⇧⌫ right after typing a capital stays a letter's delete), ⇧⌦
+  (Chrome's ⇧Delete) on the selected one. The row goes at once, the bar stays open, `historyDelete { url }` removes
+  every visit of that page and writes the file whole. In `<button>` rows the ✕ is an `<a role="button">` (themes'
+  `m-action` is only on a button or an `a`, and never a button in a button); in `<a>` rows a `<button>`, as the
+  sidebar's close.
+- **Settings › Browsing** (Margin.app's window: `features.history`): "Keep history" (toggle; turned off, Margin's
+  themed prompt offers to clear: The Last Hour, Today, All History, Keep It) and "Clear history…" (the same prompt:
+  The Last Hour, Today, All History, Cancel; its line under the button says how many visits went). Today is since this
+  computer's midnight, which only the page knows: it sends `since`, the core takes it only within the last 25 hours.
+  "Clear what the command bar learned" stays its own. A page can't record a visit: `historyVisit` from the UI is
+  refused in `session/ui.rs`.
+- **Themes:** all five draw the row with their own parts and a ✕ in their style (Arcadia's in its go button's own
+  box, a ring on hover; Material's an M3 icon button; Liquid Glass a round control; Neubrutalism an ink box going
+  yellow; Pixel a notched pixel ✕), shown only on the hovered or selected row, its own hover visible, light and dark.
+  **Arcadia's CSS is at its cap:** 261,093 of the sanitizer's 262,144 bytes before this branch, 261,485 now; the
+  picker-part theme test adds 628 bytes of its own to it, so only 31 are left. The next change to Arcadia's CSS needs
+  room made (or the cap raised): for Tirth.
+- **Privacy:** never in the library's set (so never synced to a copy), never in a window's state, the log counts only
+  (a test reads every log call of history.rs, visits.rs and the library object's and fails on an address, title, query
+  or key in one); PRIVACY.md says what's kept, where, how long, and how to stop and clear it.
+- **Windows `--hosted`:** the same core paths (a Chrome or Edge copy's `visit` push through `LinkDo::Push` →
+  `copy_message`; the page's requests through the session's `ui` input → the library's perform). No platform code
+  changed on either OS.
+- **Tests (failing first, or checked by mutation):** history_tests.rs (each exclusion, one visit for repeated loads,
+  title fill, pruning by age and by count, clear ranges and delete written whole, the file appended, read back, a cut
+  line, a foreign file, written whole as it grows, the search's rule and score, the bar's rows left out, the shared
+  page keys, the 50,000-visit speed, the log); ranking_tests.rs (the history prior, visits, recency, exact domain, no
+  scattered letters; ten vectors); learned_tests.rs (`hist:` keys); routing_tests.rs (a copy's visit recorded only for
+  a hosted web item of that profile in its hosted window, by tag or tab, "Keep history" off, the search and its left
+  out rows, a page's visit refused, the set untouched); tests/hosted-tabs.test.ts (the signal: only a load done, a
+  page's own address change, its title; never the person's tab, a private window, an unhosted window, the card, a non-web
+  page; failed on the code before); tests/history-search.test.ts (the shared keys, the answer checked, the rows, an open
+  tab/pin/favourite/archived page beating its history row, no jumping, palette.forget, the host's requests, Settings);
+  tests/theme/history-rows.test.ts (five themes, WebKit and Chromium, light and dark: rows, the ✕ shown and hovered,
+  a click and ⇧⌫ forgetting, ⇧ held while typing not; `MARGIN_SHOTS` pictures); command-bar-ranking (the vectors).
+  Mutations each failed their tests: Keep history ignored, the fragment kept, SAME_VISIT off, TITLE_FILL off, the
+  bar's rows not left out (core); the hold off, the page's dedupe off (page).
+- **For Tirth:** Arcadia's CSS cap (above); the weights (history prior 5, visits 15) are a first cut; whether a client-side redirect should be
+  told (it would need webNavigation); whether the preview card's pages should be history (they aren't: only items'
+  tabs; a card expanded becomes an item and its next loads are); 10 minutes as "the same visit"; and whether "Keep
+  history" off should also hide the history rows (now it only stops recording).
