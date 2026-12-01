@@ -344,7 +344,7 @@ test('the cheap check: every built-in, packed as Margin packs it and given an id
 });
 
 test('limits: 5 uploads a day per key (429 with Retry-After until 00:00 UTC), 20 a day per network, the key\'s count given back when the network refuses', async () => {
-  const { env, clock, install } = await setup();
+  const { clock, install } = await setup();
   const a = await install();
   for (let i = 0; i < 5; i++) assert.equal((await a.upload(themeZip(`t${i}`, '1.0.0'))).status, 201);
   const sixth = await a.upload(themeZip('t5', '1.0.0'));

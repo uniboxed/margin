@@ -56,7 +56,6 @@ function withoutUrl<T>(f: () => T): T {
 type Expect = any;
 type Step = Record<string, any>;
 type Case = { about: string, values: any, steps: Step[] };
-const SITE = Symbol('site');
 
 /** library.ts's perform outcome as a vector's `expect`: `{ ok, result, error?, changes, requests }`. */
 const outcome = (o: any) => ({ ok: o.ok === true, result: o.ok ? (o.result ?? null) : null, ...(o.ok ? {} : { error: o.error }), changes: o.changes ?? [], requests: o.requests ?? [] });

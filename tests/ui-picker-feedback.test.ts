@@ -8,7 +8,6 @@ import { FEEDBACK_SETTINGS, TICK_GAP_MS, createTickFeedback, deviceOf, feedbackS
 import type { FeedbackDevice, FeedbackSetting } from '../app/shared/ui/picker/feedback.ts';
 import type { TickKind } from '../app/shared/ui/picker/words.ts';
 
-const TICKS: TickKind[] = ['detent', 'step', 'texture', 'appearance'];
 const dev = (pointer: FeedbackDevice['pointer'], haptics = true, uiSounds = true): FeedbackDevice => ({ pointer, haptics, uiSounds });
 const say = (p: ReturnType<typeof tickPlays>) => (p ? (p.kind === 'haptic' ? `haptic:${p.pattern}` : `sound${p.low ? ':low' : ''}`) : 'nothing');
 
