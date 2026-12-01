@@ -694,3 +694,121 @@ fn a_split_none_of_whose_panes_opened_ends_never_a_pane_alone() {
     assert_eq!(s.core().layout_of(1), None);
     assert!(!kinds(&seen).contains(&"engine open".to_string()), "never a pane alone: {:?}", kinds(&seen));
 }
+
+// ---- Chrome's and Edge's panes: each its item's own window (feat/core-chromium-splits) ----
+
+/// Two Edge items `w1`, `w2` in split `sp`, with windows of their own (popups), laid out side by side (or stacked).
+fn edge_split_world(stacked: bool) -> (Session, Rc<World>, Rc<TestLibrary>) {
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["edge"], "itemWindows": ["edge"], "itemWindowType": "popup" } }));
+    world.profiles.borrow_mut().push("p-e1".into());
+    for (i, url) in [("w1", "https://a/"), ("w2", "https://b/")] {
+        item(
+            &lib,
+            i,
+            json!({ "target": { "kind": "web", "browser": "edge", "profile": "p-e1" }, "url": url, "title": i }),
+        );
+    }
+    lib.put("splits", "sp", json!({ "panes": ["w1", "w2"] }));
+    let rects = if stacked {
+        vec![("w1".into(), Rect::new(260.0, 8.0, 1244.0, 460.0)), ("w2".into(), Rect::new(260.0, 476.0, 1244.0, 465.0))]
+    } else {
+        vec![("w1".into(), Rect::new(260.0, 8.0, 618.0, 933.0)), ("w2".into(), Rect::new(886.0, 8.0, 618.0, 933.0))]
+    };
+    *world.panes.borrow_mut() = Some(("sp".into(), rects));
+    (s, world, lib)
+}
+
+/// The engine's layout of Chrome's and Edge's items: each host its item's window (`<browser>:<profile>@<item>`), made by
+/// its copy (its window `90 + n`) and shown.
+fn item_layout(s: &Session) -> impl FnMut(&Command) -> Value + '_ {
+    let core = s.core();
+    move |c| match c {
+        Command::Engine { op, args } if op == "setLayout" => {
+            let mut hosts = vec![args["main"].clone()];
+            hosts.extend(json::array(args.get("extras")).into_iter().flatten().map(|e| e["target"].clone()));
+            let results: Vec<Value> = hosts
+                .iter()
+                .map(|t| {
+                    let item = t["item"].as_str().unwrap_or("").to_string();
+                    let id =
+                        format!("{}:{}@{item}", t["kind"].as_str().unwrap_or(""), t["profile"].as_str().unwrap_or(""));
+                    let n: i64 = item.trim_start_matches('w').parse().unwrap_or(0);
+                    core.edit(Field::SafariWindows, |st| {
+                        st.item_windows.entry(item.clone()).or_insert(("p-e1".into(), 90 + n));
+                    });
+                    json!([id, { "shown": id, "placed": true }, format!("shown({id}, placed: true)")])
+                })
+                .collect();
+            json!({ "results": results })
+        }
+        Command::Engine { op, .. } if op == "toolbarsRest" || op == "focusPages" => Value::Null,
+        c => usual(c),
+    }
+}
+
+fn show_split(s: &Session, world: &World, item: &str, answer: &mut dyn FnMut(&Command) -> Value) -> Vec<Command> {
+    let out = s.input(
+        &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": item, "windowId": 1 } }),
+    );
+    pump(s, world, out, answer)
+}
+
+#[test]
+fn an_edge_split_lays_out_each_pane_as_its_items_own_window_a_switch_window_moves_alone() {
+    let (s, world, _lib) = edge_split_world(false);
+    let mut engine = item_layout(&s);
+    let seen = show_split(&s, &world, "w2", &mut engine);
+    let Some(Command::Engine { args, .. }) =
+        seen.iter().find(|c| matches!(c, Command::Engine { op, .. } if op == "setLayout"))
+    else {
+        panic!("{:?}", kinds(&seen))
+    };
+    assert_eq!(args["main"], json!({ "kind": "edge", "profile": "p-e1", "role": "main", "item": "w1" }));
+    assert_eq!(
+        args["extras"],
+        json!([{ "target": { "kind": "edge", "profile": "p-e1", "role": "main", "item": "w2" }, "role": "pane", "rect": [886.0, 8.0, 618.0, 933.0] }])
+    );
+    assert_eq!(args["focused"], json!("edge:p-e1@w2"));
+    let shows: Vec<i64> = seen
+        .iter()
+        .filter_map(|c| match c {
+            Command::Ask { kind, payload, .. } if kind == "hostShow" => payload["windowId"].as_i64(),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shows, [91, 92], "each item shown once in its own window: {:?}", kinds(&seen));
+    assert_eq!(s.core().open_item("w1").map(|o| o.host), Some("edge:p-e1@w1".into()));
+    assert_eq!(s.core().open_item("w2").map(|o| o.host), Some("edge:p-e1@w2".into()));
+    let l = s.core().layout_of(1).expect("a layout");
+    assert_eq!((l.split.as_deref(), l.focused.as_str()), (Some("sp"), "w2"));
+    // Shown again, its windows hosted: window moves alone, nothing asked of the copy (#43).
+    world.hosted.borrow_mut().extend(["edge:p-e1@w1".to_string(), "edge:p-e1@w2".to_string()]);
+    s.core().set_layout_of(1, None);
+    let seen = show_split(&s, &world, "w1", &mut engine);
+    assert!(kinds(&seen).contains(&"engine setLayout".to_string()), "{:?}", kinds(&seen));
+    assert!(!kinds(&seen).contains(&"ask hostShow".to_string()), "never a tab switched: {:?}", kinds(&seen));
+}
+
+// Stacked Chrome or Edge panes: refused until the page draws Chromium's band between them (MacPro: no build ever shows
+// a pane's band), before anything moves; the item alone instead.
+#[test]
+fn a_stacked_edge_split_is_refused_before_anything_moves() {
+    let (s, world, _lib) = edge_split_world(true);
+    let mut engine = item_layout(&s);
+    let seen = show_split(&s, &world, "w1", &mut engine);
+    assert!(!kinds(&seen).contains(&"engine setLayout".to_string()), "{:?}", kinds(&seen));
+    assert!(s.done().iter().any(|l| l.contains("stacked")), "{:?}", s.done());
+}
+
+// A split of Chrome's or Edge's items covered pane by pane (`PickHold::Panes`, where Margin's window draws panes): each
+// pane its item's own window, held until it's there; the picks' hosts named as the layout names them.
+#[test]
+fn an_edge_splits_panes_covered_each_its_items_window() {
+    let (s, world, _lib) = edge_split_world(false);
+    let list = s.core().cover_list("w1").expect("a split's panes");
+    assert_eq!(list.iter().map(|p| (p.item.as_str(), p.hold)).collect::<Vec<_>>(), [("w1", true), ("w2", true)]);
+    world.hosted.borrow_mut().push("edge:p-e1@w2".into());
+    let list = s.core().cover_list("w1").expect("a split's panes");
+    assert_eq!(list.iter().map(|p| (p.item.as_str(), p.hold)).collect::<Vec<_>>(), [("w1", true), ("w2", false)]);
+}
