@@ -12876,6 +12876,14 @@ panel isn't replaced, and a page that handles ⌘P or ⌘S itself (Google Docs, 
   window off its box's middle centred, kept while it's up, put back after. Unit: the host's backdrop and `chromeDrawn`.
   Theme (all five, both engines, light and dark): the backdrop over the page area and both panes, opaque, nothing to
   press over the hole, Margin's around it.
+- **Fixed after the real screen (2026-11-30 22:04, Tirth's recording):** ⌘P showed only Margin's backdrop, whole, the
+  print panel under it, then the cover flipped between bar and backdrop. The log said why: the panel (780×623) and its
+  window stayed at the window's own layer, never raised, and the sheet's box was only looked for among windows at a
+  raised layer, so it was never found, and the backdrop went up whole. Now: the sheet's box is the app's window hanging
+  from its window's top at any layer (`sheet_rect`: its top within `SHEET_TOP_WITHIN` of the window's, its middle within
+  its width, taller than a strip; only while something says a sheet is up); the backdrop is drawn only with its hole,
+  never whole (till then Margin's bar); and the key's run waits under the freeze for the box (`HOLE_WAIT` 0.5 s) before
+  it covers. Stand-in checks for a never-raised sheet, with and without the key.
 
 ## A stray counted by the core's evidence (`feat/core-stray-count`, 2026-12-01)
 

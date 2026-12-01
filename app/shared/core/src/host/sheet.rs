@@ -26,6 +26,10 @@ pub const SHEET_WAIT: f64 = 1.0;
 /// The longest the screen stays frozen after the backdrop's been told, waiting for its page to say it's drawn.
 pub const DRAWN_WAIT: f64 = 0.25;
 
+/// Its sheet seen, its box waited for under the freeze at most this long (the panel's window listed a moment after its
+/// toolbar came down: 100 ms on the real screen, 2026-11-30): the backdrop goes up with its hole, never without.
+pub const HOLE_WAIT: f64 = 0.5;
+
 /// Where a window goes sideways so a sheet hanging from its top edge's middle opens on its pane's middle: the window's
 /// left edge (its own coordinates' x), or none when its middle is within `tolerance` of the pane's already. The window
 /// keeps its width (wider than its pane: what passes its pane's edges is under Margin's backdrop).
@@ -50,6 +54,8 @@ pub struct SheetFacts {
     pub passed: Option<bool>,
     /// Its sheet's evidence seen (the window server's word).
     pub sheet: bool,
+    /// Its sheet's box read (chrome.rs `sheet_rect`).
+    pub hole: bool,
     /// The backdrop told and Margin's window lifted.
     pub covered: bool,
     /// Its page said the backdrop's drawn.
@@ -88,6 +94,7 @@ enum Phase {
     Move,
     Pass,
     Await,
+    Hole,
     Cover,
     Drawn,
     PutBack,
@@ -142,9 +149,18 @@ impl SheetRun {
                     let until = self.until.unwrap_or(f.now);
                     if f.sheet {
                         self.seen = true;
-                        self.phase = Phase::Cover;
+                        self.until = Some(f.now + HOLE_WAIT);
+                        self.phase = Phase::Hole;
                     } else if f.now >= until {
                         self.phase = Phase::PutBack;
+                    } else {
+                        return SheetStep::Wait { until, every: self.every };
+                    }
+                }
+                Phase::Hole => {
+                    let until = self.until.unwrap_or(f.now);
+                    if f.hole || f.now >= until {
+                        self.phase = Phase::Cover;
                     } else {
                         return SheetStep::Wait { until, every: self.every };
                     }
@@ -267,6 +283,7 @@ mod tests {
             // (Its sheet seen 0.1 s after the key; its backdrop drawn a frame after it's told.)
             if f.passed == Some(true) && f.now >= 0.1 {
                 f.sheet = true;
+                f.hole = true;
             }
             if f.covered && matches!(s, SheetStep::Wait { .. }) {
                 f.drawn = true;
@@ -285,6 +302,7 @@ mod tests {
             yes(s, f);
             if f.passed == Some(true) {
                 f.sheet = true;
+                f.hole = true;
             }
             if f.covered {
                 f.drawn = true;
@@ -318,6 +336,7 @@ mod tests {
             yes(s, f);
             if f.passed == Some(true) {
                 f.sheet = true;
+                f.hole = true;
             }
         });
         assert_eq!(kinds(&steps), ["freeze", "pass", "cover", "wait", "unfreeze", "done"]);
@@ -336,6 +355,7 @@ mod tests {
             }
             if f.passed == Some(true) {
                 f.sheet = true;
+                f.hole = true;
             }
             if f.covered {
                 f.drawn = true;
@@ -369,5 +389,39 @@ mod tests {
         let _ = drive(&mut run, yes);
         assert!(run.is_done());
         assert!(matches!(run.next(&SheetFacts::default()), SheetStep::Done { .. }));
+    }
+
+    #[test]
+    fn its_sheet_seen_its_box_waited_for_under_the_freeze_then_covered_or_at_the_cap() {
+        // (Its sheet seen at once, its box read 0.1 s later: one wait, then the cover, the screen frozen all along.)
+        let mut run = SheetRun::new(None, EVERY);
+        let steps = drive(&mut run, |s, f| {
+            yes(s, f);
+            if f.passed == Some(true) {
+                f.sheet = true;
+            }
+            if f.sheet && f.now >= 0.1 {
+                f.hole = true;
+            }
+            if f.covered {
+                f.drawn = true;
+            }
+        });
+        assert_eq!(kinds(&steps), ["freeze", "pass", "wait", "cover", "unfreeze", "done"]);
+        let until = steps.iter().find_map(|s| if let SheetStep::Wait { until, .. } = s { Some(*until) } else { None });
+        assert!(until.is_some_and(|u| (u - HOLE_WAIT).abs() < 1e-9), "the box's wait capped at HOLE_WAIT: {until:?}");
+        // (Its box never read: covered at the cap all the same; the chrome rules then draw the bar, never a blind backdrop.)
+        let mut run = SheetRun::new(None, EVERY);
+        let steps = drive(&mut run, |s, f| {
+            yes(s, f);
+            if f.passed == Some(true) {
+                f.sheet = true;
+            }
+            if f.covered {
+                f.drawn = true;
+            }
+        });
+        assert_eq!(kinds(&steps), ["freeze", "pass", "wait", "cover", "unfreeze", "done"]);
+        assert_eq!(*steps.last().unwrap(), SheetStep::Done { sheet: true, moved: false });
     }
 }

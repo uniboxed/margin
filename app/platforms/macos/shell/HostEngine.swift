@@ -1640,21 +1640,32 @@ final class HostEngine {
                       "rect": rect, "coverable": (layer ?? 0) <= modal, "raised": (layer ?? 0) > 0] as [String: Any]
         }
         let find: Any = read?.find.map { ["value": $0.value, "matches": $0.matches, "height": $0.height] as [String: Any] } ?? NSNull()
+        let around = windowsAround(h)
         return ["safari": true, "visible": true, "toolbarOut": out != nil, "toolbarHeight": out?.height ?? 0, "windowRaised": windowLayer(h) > 0,
                 "sheet": read?.sheet ?? false, "focus": read?.focus ?? "unread", "dialog": dialog, "find": find,
-                "focusTries": chromeTries[h.id] ?? 0, "raised": raisedOver(h), "sheetKey": sheetKeys[h.id] ?? "none",
+                "focusTries": chromeTries[h.id] ?? 0, "window": around.window ?? NSNull(), "others": around.others, "sheetKey": sheetKeys[h.id] ?? "none",
                 "movedForSheet": movedForSheet.contains(h.id)]
     }
 
-    // Its app's other windows on screen at its window's raised layer while it's raised (a sheet raises its window, the
-    // toolbar it forces down and the sheet itself to the modal panels' level 8), each from its box's top left (its pane,
-    // else the page area: where Margin's page draws its covers), the window server's read: the core finds the sheet's
-    // box among them (chrome.rs `sheet_rect`). Accessibility can't say while Safari draws a print preview.
-    private func raisedOver(_ h: Host) -> [[Double]] {
-        guard let list = sys.serverWindows(pid: h.pid), let mine = list.first(where: { $0.number == h.window }), mine.layer > 0 else { return [] }
-        let others = Set(hosts.values.map(\.window)), box = pageOf(h)
-        return list.filter { $0.number != h.window && !others.contains($0.number) && $0.onScreen && $0.layer == mine.layer }
-            .map { [Double($0.bounds.minX - box.minX), Double($0.bounds.minY - box.minY), Double($0.bounds.width), Double($0.bounds.height)] }
+    // Its own window's box and its app's other windows on screen, at any layer (the window server's read: a sheet stays at
+    // its window's own layer when Safari doesn't raise it, the real screen 2026-11-30 22:04; the toolbar it forces down),
+    // each from its box's top left (its pane, else the page area: where Margin's page draws its covers), Margin's hosted
+    // windows left out: the core finds the sheet's box among them (chrome.rs `sheet_rect`: the one hanging from its
+    // window's top). Accessibility can't say while Safari draws a print preview.
+    private func windowsAround(_ h: Host) -> (window: [Double]?, others: [[Double]]) {
+        guard let list = sys.serverWindows(pid: h.pid) else { return (nil, []) }
+        let hosted = Set(hosts.values.map(\.window)), box = pageOf(h)
+        func rel(_ b: CGRect) -> [Double] { [Double(b.minX - box.minX), Double(b.minY - box.minY), Double(b.width), Double(b.height)] }
+        let window = list.first { $0.number == h.window }.map { rel($0.bounds) }
+        return (window, list.filter { $0.number != h.window && !hosted.contains($0.number) && $0.onScreen }.map { rel($0.bounds) })
+    }
+
+    // Whether its sheet's box is read now (the core's: its answer's backdrop has its hole, chrome.rs `sheet_rect`).
+    private func sheetHoleRead(_ h: Host) -> Bool {
+        let last = chromeLast[h.id]
+        let facts = chromeFacts(h, read: HostChromeRead(focus: "other", sheet: true, dialog: last?.dialog, find: last?.find))
+        let answer = (core.call(["type": "chrome", "facts": [facts]])["chrome"] as? [[String: Any]])?.first
+        return (answer?["backdrop"] as? [String: Any])?["hole"] is [Any]
     }
 
     // The core's answers carried out: each window's covers told when they change; the windows whose page is to be given
@@ -1686,7 +1697,7 @@ final class HostEngine {
             if (answer["lift"] as? Bool) == true, !covers.isEmpty { covers["lift"] = true }
             let json = covers.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: covers, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) }
             if chromeSent[h.id] != json {
-                let hole = (covers["backdrop"] as? [String: Any]).map { $0["hole"] is [Any] ? "backdrop with its sheet's hole" : "backdrop (whole: its sheet's box not read yet)" }
+                let hole = (covers["backdrop"] as? [String: Any]).map { _ in "backdrop with its sheet's hole" }
                 let kinds = [hole, covers["bar"] != nil ? "its toolbar's bar" : nil, (covers["dialog"] as? [String: Any]).map { "a \($0["kind"] ?? "?") card" }, covers["find"] != nil ? "a find bar" : nil].compactMap { $0 }
                 Diagnostics.note("host: \(h.id): Safari's own chrome \(kinds.isEmpty ? "gone: no covers" : "covered by Margin's \(kinds.joined(separator: ", "))")\(covers["lift"] != nil ? ", Margin's window lifted over it" : "")")
                 chromeSent[h.id] = json
@@ -1756,6 +1767,7 @@ final class HostEngine {
         while true {
             a["now"] = sys.now()
             if a["passed"] as? Bool == true { a["sheet"] = seen() }
+            if a["sheet"] as? Bool == true { a["hole"] = sheetHoleRead(h) }
             if a["covered"] as? Bool == true { a["drawn"] = backdropDrawn.contains(id) }
             let step = core.sheetKeyNext(begun.run, a)
             switch step["step"] as? String {

@@ -100,20 +100,36 @@ func chromeTests() {
     w.toolbarOut.remove(main)
     w.toolbarRestsAt[main] = nil
 
-    // B. A sheet holds it down: Margin's backdrop over the page area (whole: its box not listed), for the item shown, never
-    // a bar (Tirth, 2026-11-30); never its keys moved.
+    // B. A sheet holds it down, its box not listed yet: Margin's bar over the toolbar, never a backdrop that can't place
+    // the sheet (it would hide it: the real screen, 2026-11-30 22:04); never its keys moved.
     w.toolbarOut.insert(main)
     w.chromeShows[main] = HostChromeRead(focus: "other", sheet: true, dialog: nil, find: nil)
     let calls = w.pageFocused.count
     look()
     let bar = window.chromeSaid.last
-    check("chrome: a sheet holding its toolbar down: Margin's backdrop, whole, told for the item shown, no bar; its keys left",
-          bar?.item == a && bar?.json?.contains("\"backdrop\":{\"hole\":null}") == true && bar?.json?.contains("\"bar\"") == false && w.pageFocused.count == calls
-            && lines.contains { $0.contains("covered by Margin's backdrop (whole") }, "\(window.chromeSaid)")
+    check("chrome: a sheet holding its toolbar down, its box not listed: Margin's bar, never a blind backdrop; its keys left",
+          bar?.item == a && bar?.json?.contains("\"bar\":52") == true && bar?.json?.contains("backdrop") == false && w.pageFocused.count == calls,
+          "\(window.chromeSaid)")
     w.chromeShows[main] = nil
     w.toolbarOut.remove(main)
     look()
-    check("chrome: the sheet gone, its toolbar up: the backdrop gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
+    check("chrome: the sheet gone, its toolbar up: the bar gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
+
+    // B2. The real screen's sheet (2026-11-30 22:04): Print at its window's own layer, never raised, hanging from its
+    // window's top below the toolbar it forced down: Margin's backdrop with its hole at the sheet, lifted, no bar.
+    w.sheetRaises = false
+    w.showSheet(main)
+    w.chromeShows[main] = HostChromeRead(focus: "other", sheet: true, dialog: nil, find: nil)
+    look()
+    let unraised = window.chromeSaid.last
+    check("chrome: a sheet at its window's own layer (never raised): Margin's backdrop with its hole at the sheet, lifted, no bar",
+          unraised?.item == a && unraised?.json?.contains("\"backdrop\":{\"hole\":[") == true && unraised?.json?.contains("\"lift\":true") == true
+            && unraised?.json?.contains("\"bar\"") == false && lines.contains { $0.contains("covered by Margin's backdrop with its sheet's hole") }, "\(window.chromeSaid)")
+    w.hideSheet(main)
+    w.chromeShows[main] = nil
+    w.sheetRaises = true
+    look()
+    check("chrome: that sheet gone: the backdrop gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
 
     // C. A page's `confirm`, heard at once (the watch): Margin's card; its OK pressed from Margin's page: Safari's.
     let confirm = HostChromeDialog(kind: "confirm", from: "From “a.example”:", message: "Delete?", value: nil, buttons: ["Cancel", "OK"], window: nil)
@@ -161,21 +177,22 @@ func chromeTests() {
     w.toolbarOut.remove(main)
 
     // F. A sheet raising Safari's window to the modal panels' level, Accessibility unable to say so (Safari busy drawing
-    // a print preview): Margin's backdrop and its window lifted at once, from the window server alone; its keys never moved.
+    // a print preview), the sheet not listed yet: Margin's bar and its window lifted at once, from the window server
+    // alone; its keys never moved.
     w.toolbarOut.insert(main)
     w.layers[main] = 8
     w.chromeShows[main] = HostChromeRead(focus: "address", sheet: false, dialog: nil, find: nil)
     let focusCalls = w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count
     hostRun { engine.lookAtChrome(); while engine.chromeBusy { await Task.yield() } }
     let lifted = window.chromeSaid.last
-    check("chrome: a window a sheet raised, Accessibility unable to say so: Margin's backdrop and its window lifted, its keys left",
-          lifted?.item == a && lifted?.json?.contains("\"backdrop\":{") == true && lifted?.json?.contains("\"lift\":true") == true
+    check("chrome: a window a sheet raised, Accessibility unable to say so, its box not listed: Margin's bar and its window lifted, its keys left",
+          lifted?.item == a && lifted?.json?.contains("\"bar\":52") == true && lifted?.json?.contains("\"lift\":true") == true
             && w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count == focusCalls, "\(window.chromeSaid)")
     w.layers[main] = nil
     w.toolbarOut.remove(main)
     w.chromeShows[main] = nil
     look()
-    check("chrome: the sheet gone: the backdrop gone, Margin's window back", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
+    check("chrome: the sheet gone: the bar gone, Margin's window back", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
 
     // G. The keys in the address field, its toolbar resting (its popover up over the page), no event of Safari's heard:
     // the next poll's look gives its page the keys.
@@ -210,6 +227,26 @@ func chromeTests() {
     w.hideSheet(main)
     look()
     check("sheet key: its sheet gone (cancelled): the backdrop gone, Margin's window back at its level", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid.suffix(2))")
+
+    // H1b. The same ⌘P where the sheet stays at its window's own layer (the real screen, 2026-11-30 22:04, never raised):
+    // its sheet seen by the toolbar it forced down, its box found hanging from the window's top, the backdrop with that
+    // hole drawn under the freeze: never a whole backdrop over the sheet.
+    w.sheetRaises = false
+    let saidB = window.chromeSaid.count, freezesB = w.freezes
+    w.sheetWindow = main
+    hostRun { done = await engine.sheetKey(safari, pid: pid, .print); while engine.chromeBusy { await Task.yield() } }
+    let shownB = window.chromeSaid.last
+    let holeB = (covers(shownB?.json)?["backdrop"] as? [String: Any])?["hole"] as? [Double]
+    check("sheet key: ⌘P with a sheet never raised: its backdrop with the sheet's own hole, never whole, no bar, one freeze",
+          w.freezes == freezesB + 1 && shownB?.item == a && holeB.map { $0[2] == 520 && $0[3] == 610 } == true
+            && !window.chromeSaid.dropFirst(saidB).contains { c in (covers(c.json)?["backdrop"] as? [String: Any]).map { $0["hole"] is NSNull } == true }
+            && !window.chromeSaid.dropFirst(saidB).contains { covers($0.json)?["bar"] != nil } && done.contains("its sheet seen"),
+          "\(done) \(window.chromeSaid.dropFirst(saidB))")
+    w.sheetWindow = nil
+    w.hideSheet(main)
+    w.sheetRaises = true
+    look()
+    check("sheet key: that sheet gone: the backdrop gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid.suffix(2))")
 
     // H2. A page that takes ⌘P itself (Google Docs): the key passed on, no sheet by the cap: the screen released after it,
     // nothing drawn, nothing moved.

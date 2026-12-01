@@ -126,10 +126,13 @@ pub struct Facts {
     pub find: Option<Find>,
     /// Times in a row its page was just given the keys and its address field took them back.
     pub focus_tries: u32,
-    /// Its app's other windows on screen at its window's raised layer while it's raised (the window server's read: the
-    /// sheet, the toolbar it forced down), each (x, y, width, height) pt from its box's top left (its pane, else the page
-    /// area).
-    pub raised: Vec<[f64; 4]>,
+    /// Its app's other windows on screen, at any layer (the window server's read: the sheet, the toolbar it forced
+    /// down; a sheet stays at its window's own layer when Safari doesn't raise it, the real screen 2026-11-30 22:04),
+    /// each (x, y, width, height) pt from its box's top left (its pane, else the page area); Margin's hosted windows
+    /// left out.
+    pub others: Vec<[f64; 4]>,
+    /// Its own window's box, the same way (the sheet hangs from its top).
+    pub window: Option<[f64; 4]>,
     /// The print or save key's run for it (sheet.rs).
     pub sheet_key: SheetKey,
     /// Its window moved for its sheet (sheet.rs `centre_for_sheet`), not put back yet.
@@ -137,7 +140,8 @@ pub struct Facts {
 }
 
 /// Margin's backdrop over the whole page area while a sheet is up, opaque, with one hole at the sheet's own box (x, y,
-/// width, height, pt from its window's box's top left); none yet: whole.
+/// width, height, pt from its window's box's top left). Only ever drawn with its hole: a backdrop that can't say where
+/// the sheet is would hide it (the real screen, 2026-11-30 22:04: the print panel under a whole backdrop).
 #[derive(Clone, Debug, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Backdrop {
@@ -176,16 +180,27 @@ impl Chrome {
     }
 }
 
-/// The sheet's own box among the windows its app raised with its window (`Facts::raised`): the largest that isn't a
-/// strip (its toolbar, at most `STRIP_MAX_HEIGHT` tall); none: not read yet (the sheet slides down a moment after the
-/// window is raised).
+/// How far below its window's top a sheet's top may be (pt): it hangs from the window's top edge, below the toolbar the
+/// sheet forced down (52 pt) when that's out.
+pub const SHEET_TOP_WITHIN: f64 = 120.0;
+
+/// The sheet's own box among its app's other windows (`Facts::others`): one hanging from its window's top (its top within
+/// `SHEET_TOP_WITHIN` below the window's, its middle within the window's width), taller than a strip (the toolbar is one,
+/// at most `STRIP_MAX_HEIGHT`), the largest of those; only while something says a sheet is up (its toolbar forced down,
+/// Accessibility's sheet, its window raised: a page's own dialog window hangs there too and is Margin's card). None:
+/// not read yet.
 pub fn sheet_rect(f: &Facts) -> Option<[f64; 4]> {
-    if !f.window_raised {
+    if !(f.toolbar_out || f.sheet || f.window_raised) {
         return None;
     }
-    f.raised
+    let w = f.window?;
+    f.others
         .iter()
         .filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 0.0 && r[3] > STRIP_MAX_HEIGHT)
+        .filter(|r| {
+            let middle = r[0] + r[2] / 2.0;
+            middle >= w[0] && middle <= w[0] + w[2] && r[1] >= w[1] - 2.0 && r[1] <= w[1] + SHEET_TOP_WITHIN
+        })
         .max_by(|a, b| (a[2] * a[3]).total_cmp(&(b[2] * b[3])))
         .copied()
 }
@@ -203,7 +218,8 @@ pub fn decide(f: &Facts) -> Chrome {
     let address = !held && (f.focus == Focus::Address || f.focus == Focus::Elsewhere && f.toolbar_out);
     let height = if f.toolbar_height > 0.0 { f.toolbar_height } else { 52.0 };
     let focus_page = address && f.focus_tries < FOCUS_TRIES;
-    let backdrop = (sheet || f.moved_for_sheet).then_some(Backdrop { hole });
+    // (The backdrop only with its hole: never over a sheet it can't place. Till then, Margin's bar over the toolbar.)
+    let backdrop = hole.filter(|_| sheet || f.moved_for_sheet).map(|h| Backdrop { hole: Some(h) });
     // (Covered while its keys are being handed to its page too: its toolbar takes a moment to slide back up after (the
     // real screen, 2026-11-29 20:33:59: 0.16 s shown again); never once that's given up on. Never a bar for a sheet, nor
     // while its key's sheet is awaited: the screen is frozen then, the backdrop next.)
@@ -253,10 +269,10 @@ mod tests {
         // (One that keeps taking them back: left after FOCUS_TRIES, then never covered: what's typed shows.)
         let f = Facts { focus_tries: FOCUS_TRIES, ..f };
         assert_eq!(decide(&f), Chrome::default());
-        // (A sheet or a dialog holds the window: the field can't have the keys; the toolbar the sheet brought is under
-        // Margin's backdrop.)
+        // (A sheet or a dialog holds the window: the field can't have the keys; the toolbar the sheet brought under
+        // Margin's bar till the sheet's box is read.)
         let f = Facts { focus: Focus::Address, toolbar_out: true, sheet: true, ..safari() };
-        assert_eq!(decide(&f), Chrome { backdrop: Some(Backdrop { hole: None }), lift: true, ..Chrome::default() });
+        assert_eq!(decide(&f), Chrome { bar: Some(52.0), lift: true, ..Chrome::default() });
         // (A window not key: its toolbar down with no sheet is its address field's doing; at rest, nothing.)
         let f = Facts { focus: Focus::Elsewhere, toolbar_out: true, ..safari() };
         assert_eq!(decide(&f), Chrome { focus_page: true, bar: Some(52.0), lift: true, ..Chrome::default() });
@@ -279,67 +295,62 @@ mod tests {
     }
 
     #[test]
-    fn a_sheet_is_never_a_bar_but_the_backdrop_whole_until_its_box_is_read_then_with_its_hole() {
-        // (Accessibility's word, Safari's toolbar down: no bar, the backdrop whole, Margin's window lifted.)
+    fn a_sheet_gets_the_backdrop_only_with_its_hole_till_then_the_bar() {
+        // (A sheet up, its box not read yet: never a backdrop that would hide it; Margin's bar over the toolbar.)
         let f = Facts { toolbar_out: true, sheet: true, focus: Focus::Other, toolbar_height: 50.0, ..safari() };
-        assert_eq!(decide(&f), Chrome { backdrop: Some(Backdrop { hole: None }), lift: true, ..Chrome::default() });
-        // (Its window raised, Accessibility silent (Safari drawing its preview), the sheet not listed yet: whole; its keys
-        // never moved, even read in its address field.)
+        assert_eq!(decide(&f), Chrome { bar: Some(50.0), lift: true, ..Chrome::default() });
         let f = Facts { toolbar_out: true, focus: Focus::Address, window_raised: true, ..safari() };
-        assert_eq!(decide(&f), Chrome { backdrop: Some(Backdrop { hole: None }), lift: true, ..Chrome::default() });
-        // (The sheet listed at the raised layer with the toolbar strip: the hole at the sheet's box only, the strip never.)
-        let sheet = [104.0, 52.0, 520.0, 610.0];
+        assert_eq!(decide(&f), Chrome { bar: Some(52.0), lift: true, ..Chrome::default() }, "its keys never moved");
+        // (The real screen, 2026-11-30 22:04: its window 270,41 1234×933 and the print panel 780×623 below the toolbar,
+        // both at the normal layer, never raised: the hole at the panel, the toolbar strip never the sheet.)
+        let window = [10.0, 0.0, 1234.0, 933.0];
+        let panel = [237.0, 52.0, 780.0, 623.0];
         let f = Facts {
             toolbar_out: true,
-            window_raised: true,
             focus: Focus::Unread,
-            raised: vec![[0.0, 0.0, 728.0, 52.0], sheet, [300.0, 0.0, 20.0, 0.0]],
+            window: Some(window),
+            others: vec![[10.0, 0.0, 1234.0, 52.0], panel, [300.0, 0.0, 20.0, 0.0]],
             ..safari()
         };
         let c = decide(&f);
-        assert_eq!(c.backdrop, Some(Backdrop { hole: Some(sheet) }));
+        assert_eq!(c.backdrop, Some(Backdrop { hole: Some(panel) }));
         assert_eq!((c.bar, c.lift, c.focus_page, c.sheet_over, c.put_back), (None, true, false, false, false));
-        // (Its box read while its window isn't raised (a window of another level): not a sheet's.)
-        let f = Facts { raised: vec![sheet], ..safari() };
-        assert_eq!(decide(&f), Chrome::default());
+        // (Raised to the modal layer, as Safari does for some: the same.)
+        let f = Facts { window_raised: true, ..f };
+        assert_eq!(decide(&f).backdrop, Some(Backdrop { hole: Some(panel) }));
     }
 
     #[test]
-    fn the_print_or_save_keys_run_draws_no_bar_and_the_backdrop_from_its_toolbar_down() {
+    fn the_sheets_box_is_the_window_hanging_from_its_windows_top_only_while_a_sheet_is_up() {
+        let window = [10.0, 0.0, 1234.0, 933.0];
+        let panel = [237.0, 52.0, 780.0, 623.0];
+        let up = Facts { toolbar_out: true, window: Some(window), others: vec![panel], ..safari() };
+        assert_eq!(sheet_rect(&up), Some(panel));
+        // (Nothing says a sheet is up: a page's own dialog window hangs there too, Margin's card's.)
+        assert_eq!(sheet_rect(&Facts { toolbar_out: false, ..up.clone() }), None);
+        // (Not hanging from its top: further down, or beside its window.)
+        assert_eq!(sheet_rect(&Facts { others: vec![[237.0, 200.0, 780.0, 600.0]], ..up.clone() }), None);
+        assert_eq!(sheet_rect(&Facts { others: vec![[1300.0, 52.0, 400.0, 400.0]], ..up.clone() }), None);
+        // (A strip isn't one; with no box of its own window: none.)
+        assert_eq!(sheet_rect(&Facts { others: vec![[10.0, 0.0, 1234.0, 52.0]], ..up.clone() }), None);
+        assert_eq!(sheet_rect(&Facts { window: None, ..up.clone() }), None);
+        // (Of two hanging there: the larger.)
+        let small = [500.0, 52.0, 200.0, 100.0];
+        assert_eq!(sheet_rect(&Facts { others: vec![small, panel], ..up }), Some(panel));
+    }
+
+    #[test]
+    fn the_print_or_save_keys_run_draws_nothing_while_awaited_and_the_bar_till_its_box_is_read() {
         // (Its key passed, the sheet awaited (the screen frozen): nothing drawn, its keys left where they are.)
         let f = Facts { sheet_key: SheetKey::Awaited, focus: Focus::Address, ..safari() };
         assert_eq!(decide(&f), Chrome::default());
-        // (Its toolbar down right after: the sheet's, the backdrop whole, never the bar.)
         let f = Facts { sheet_key: SheetKey::Awaited, toolbar_out: true, ..safari() };
-        assert_eq!(decide(&f), Chrome { backdrop: Some(Backdrop { hole: None }), lift: true, ..Chrome::default() });
+        assert_eq!(decide(&f), Chrome::default(), "still awaited: the screen frozen, nothing drawn yet");
+        // (Up, its box not read: the bar; read: the backdrop with its hole.)
         let f = Facts { sheet_key: SheetKey::Up, toolbar_out: true, ..safari() };
-        assert_eq!(decide(&f).backdrop, Some(Backdrop { hole: None }));
-        // (Its sheet gone, its toolbar back up: its hold let go; a window moved for it put back under the backdrop.)
-        let f = Facts { sheet_key: SheetKey::Up, ..safari() };
-        assert_eq!(decide(&f), Chrome { sheet_over: true, ..Chrome::default() });
-        let f = Facts { sheet_key: SheetKey::Up, moved_for_sheet: true, ..safari() };
-        assert_eq!(
-            decide(&f),
-            Chrome {
-                backdrop: Some(Backdrop { hole: None }),
-                lift: true,
-                sheet_over: true,
-                put_back: true,
-                ..Chrome::default()
-            },
-            "moved: the backdrop kept while it's put back"
-        );
-        // (Still up: nothing let go.)
-        let f = Facts {
-            sheet_key: SheetKey::Up,
-            moved_for_sheet: true,
-            toolbar_out: true,
-            window_raised: true,
-            ..safari()
-        };
-        assert_eq!((decide(&f).sheet_over, decide(&f).put_back), (false, false));
-        // (Awaited, not seen: never over, whatever's read.)
-        assert!(!decide(&Facts { sheet_key: SheetKey::Awaited, ..safari() }).sheet_over);
+        assert_eq!(decide(&f), Chrome { bar: Some(52.0), lift: true, ..Chrome::default() });
+        let f = Facts { window: Some([0.0, 0.0, 800.0, 900.0]), others: vec![[100.0, 52.0, 600.0, 500.0]], ..f };
+        assert_eq!(decide(&f).backdrop, Some(Backdrop { hole: Some([100.0, 52.0, 600.0, 500.0]) }));
     }
 
     #[test]
@@ -381,7 +392,8 @@ mod tests {
             safari: false,
             sheet: true,
             window_raised: true,
-            raised: vec![[0.0, 0.0, 500.0, 400.0]],
+            window: Some([0.0, 0.0, 600.0, 800.0]),
+            others: vec![[0.0, 52.0, 500.0, 400.0]],
             sheet_key: SheetKey::Up,
             moved_for_sheet: true,
             ..safari()
@@ -405,7 +417,7 @@ mod tests {
         assert_eq!(out["focusPage"], false);
         assert_eq!(out["backdrop"], serde_json::Value::Null);
         let f: Facts = serde_json::from_str(
-            r#"{"safari":true,"visible":true,"windowRaised":true,"raised":[[10,52,500,400]],"sheetKey":"up","movedForSheet":true}"#,
+            r#"{"safari":true,"visible":true,"windowRaised":true,"window":[0,0,600,900],"others":[[10,52,500,400]],"sheetKey":"up","movedForSheet":true}"#,
         )
         .unwrap();
         assert_eq!((f.sheet_key, f.moved_for_sheet), (SheetKey::Up, true));
