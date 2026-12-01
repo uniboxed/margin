@@ -603,9 +603,11 @@ final class FakeHostWorld: HostSystem {
     func keepsWindowsAtQuit(pid: pid_t) -> Bool { apps[pid].map { keepsWindows.contains($0.bundle) } ?? false }
     // Its close button pressed by Accessibility: only for a window Accessibility reads on the current Space (when
     // axCurrentOnly) and lists; the app saves its frame as it closes.
+    var onClose: ((Int) -> Void)? // (a test's: told of each press taken)
     func close(pid: pid_t, window: Int) async -> Bool {
         calls.append("close \(window)")
         guard !fail.contains("ax"), !fail.contains("close"), let w = wins[window], w.pid == pid, !axHides(pid), !axCurrentOnly || onCurrent(window), axLists(window) || axSeen.contains(window) && onCurrent(window) else { return false }
+        onClose?(window)
         if apps[pid]?.refusesQuit == true { return true } // (pressed: it asks about its unsaved work, its window stays)
         if let bundle = apps[pid]?.bundle { saved[bundle] = w.frame ?? Self.defaultFrame; frameAtQuit[bundle] = w.frame ?? Self.defaultFrame; fullScreenAtQuit[bundle] = w.fullScreen }
         closeWindow(window)
@@ -2036,6 +2038,7 @@ func hostTests() {
         _ = open(e, textEdit)
         let p = pid(w, "com.apple.TextEdit")
         w.apps[p]?.refusesQuit = true
+        w.keepsWindows.insert("com.apple.TextEdit") // (never pressed: its quit is what it refuses; a window held open by its press is revealed instead)
         var events: [HostEvent] = []
         e.onEvent = { events.append($0) }
         hostRun { await e.close(textEdit.id) } // (its exit not waited for: still running 6 s after the ask, the poll says so)
@@ -2061,7 +2064,9 @@ func hostTests() {
     }
     do {
         let (w, e, said, tw, nw, tp) = closingWorld()
-        w.apps[tp]?.refusesQuit = true // (pressed, its window stays: Music's "didn't close by its close button in 695 ms")
+        w.apps[tp]?.refusesQuit = true // (its quit refused, and its press slow: Music's window closed 0.4 s after it)
+        var pressedAt: Double?
+        w.onClose = { n in if n == tw, pressedAt == nil { pressedAt = w.clock } }
         var events: [HostEvent] = []
         e.onEvent = { events.append($0) }
         // What's seen of its window from the press on: through Margin's page area (its hole over it, or over a window
@@ -2075,7 +2080,10 @@ func hostTests() {
         }
         let t0 = w.clock, before = w.calls.count, freezes = w.freezes, saidBefore = said.above.count
         var hiddenAt = 0.0, shownAt = 0.0, showEnd = 0, freezesAtShow = 0, hidden = false, exiting: [pid_t] = []
-        w.onClock = look
+        w.onClock = {
+            look()
+            if let at = pressedAt, w.clock - at >= 0.4, w.wins[tw] != nil { w.closeWindow(tw) }
+        }
         hostRun {
             await e.closeOutOfSight(textEdit.id)
             hiddenAt = w.clock
@@ -2098,11 +2106,11 @@ func hostTests() {
               hiddenAt == t0 && hidden && saidNow.first == .some(nil) && events.first == .closed(textEdit.id) && exiting == [tp]
               && (calls.firstIndex { $0.hasPrefix("fullScreen false \(tw)") } ?? -1) >= 0, "\(hiddenAt - t0) \(saidNow) \(events) \(exiting) \(calls)")
         check("row's close: the next item shown at once (its window in the hole \(Int((shownAt - t0) * 1000)) ms after the press), before its close button's press is over (\(Int((doneAt - t0) * 1000)) ms) and before its app is asked to quit",
-              e.shown == notes.id && saidNow.last == .some(nw) && shownAt - t0 < 0.15 && doneAt - t0 >= 0.6 && quitIndex > showEnd && pressIndex >= 0,
+              e.shown == notes.id && saidNow.last == .some(nw) && shownAt - t0 < 0.15 && doneAt - t0 >= 0.4 && quitIndex >= showEnd && pressIndex >= 0,
               "\(shownAt - t0) \(doneAt - t0) press \(pressIndex) quit \(quitIndex) show end \(showEnd) \(calls)")
         check("row's close: nothing of its window seen after the press, and no freeze of its over the next item's show", seen.isEmpty && freezesAtShow == freezes, "\(seen) \(w.freezes - freezes)")
-        check("row's close: … its close done in the background as before (out of full screen, pressed, home before its quit), the screen never frozen by it",
-              w.wins[tw]?.fullScreen == false && w.spaces(window: tw) == [FakeHostWorld.desktop] && w.freezes == freezes && !w.frozen && calls.filter { $0 == "terminate \(tp)" }.count == 1
+        check("row's close: … its close done in the background as before (out of full screen, pressed, closed before its quit), the screen never frozen by it",
+              w.wins[tw] == nil && calls.contains("fullScreen false \(tw)") && e.revealedWindows.isEmpty && w.freezes == freezes && !w.frozen && calls.filter { $0 == "terminate \(tp)" }.count == 1
               && !e.closingInBackground && clean(w), "\(String(describing: w.spaces(window: tw))) \(w.freezes - freezes) \(calls)")
         w.apps[tp]?.refusesQuit = false
         hostRun { await e.quitAll() }
@@ -2156,33 +2164,42 @@ func hostTests() {
     // Margin's quit while a row's close goes on: waited for, then every other host given back; its app asked once.
     do {
         let (w, e, _, tw, nw, tp) = closingWorld()
-        w.apps[tp]?.refusesQuit = true
+        w.apps[tp]?.refusesQuit = true // (pressed: its save prompt, its window stays)
         let before = w.calls.count
         hostRun {
             await e.closeOutOfSight(textEdit.id)
             await e.quitAll()
         }
         let calls = Array(w.calls.dropFirst(before))
-        check("Margin's quit during a row's close in the background: that close over first (its window home before its quit), every host given back, its app asked once, nothing left",
-              !e.closingInBackground && w.spaces(window: tw) == [FakeHostWorld.desktop] && w.wins[tw]?.fullScreen == false && calls.filter { $0 == "terminate \(tp)" }.count == 1
-              && w.wins[nw] == nil && e.hosts.isEmpty && clean(w) && (calls.firstIndex(of: "close \(tw)") ?? Int.max) < (calls.firstIndex { $0.hasPrefix("fullScreen false \(nw)") || $0 == "close \(nw)" } ?? -1),
+        check("Margin's quit during a row's close in the background: that close over first (its window still open after its press: revealed and left to the person, pressed once, its app never asked to quit), every other host given back, nothing left",
+              !e.closingInBackground && w.spaces(window: tw) == [FakeHostWorld.marginSpace] && e.revealedWindows[tw]?.closing == false && calls.filter { $0 == "close \(tw)" }.count == 1
+              && !calls.contains("terminate \(tp)") && w.wins[nw] == nil && e.hosts.isEmpty && clean(w)
+              && (calls.firstIndex(of: "activate \(tp) \(tw)") ?? Int.max) < (calls.firstIndex { $0.hasPrefix("fullScreen false \(nw)") || $0 == "close \(nw)" } ?? -1),
               "\(String(describing: w.spaces(window: tw))) \(calls)")
         w.apps[tp]?.refusesQuit = false
     }
 
-    // ---- a row closed while its app is asking something (Books' sheet, 2026-11-18): asked to quit at once, its window
-    // where it is; its prompt holding it, it stays Margin's (never on the Desktop) and the sidebar is told once ----
-    do {
+    // ---- a row closed while its app is asking something (Books' sheet, 2026-11-18; the rule of 2026-12-01, both OSes:
+    // never a hidden app left running with a question up): its window revealed, in front of Margin's window with its
+    // app's keys, no longer a host, never parked or moved by the next switch; pressed once its question is answered
+    // (closed: its app asked to quit), or left to the person (cancelled, or still asking at `quit`): its app never asked
+    // to quit then, by the close or by Margin's quit ----
+    // (TextEdit shown, a sheet of its own up in Margin's Space; Margin's window told what it lets in front: `others`.)
+    final class Lets { var others: [Int?] = [] }
+    func askingWorld(tiles: Bool = false) -> (FakeHostWorld, HostEngine, FakeObservation, pid_t, Int, Int, Lets) {
         let w = FakeHostWorld()
         w.autoOnScreen = true
+        w.byRaise = true
+        w.tilesOn = tiles
         let ax = FakeObservation(w)
         let e = HostEngine(system: w, marker: nil, pid: 1, observation: ax)
         e.options.privateRetire = 0
         e.observer.schedule = { _, run in run() }
+        let lets = Lets()
+        e.others = { lets.others.append($0) }
         _ = open(e, textEdit)
         let p = pid(w, "com.apple.TextEdit")
         let aw = window(w, "com.apple.TextEdit")
-        w.apps[p]?.refusesQuit = true
         let n = w.nextWindow
         w.nextWindow += 1
         var sheet = FakeHostWorld.Win(pid: p, spaces: [FakeHostWorld.marginSpace])
@@ -2195,21 +2212,200 @@ func hostTests() {
         e.poll()
         hostRun { await w.sleep(0.3) }
         e.poll()
-        let kind = e.modelKind(pid: p, window: n)
-        var asked: [HostID] = []
-        e.onAsking = { asked.append($0) }
+        return (w, e, ax, p, aw, n, lets)
+    }
+    // Its sheet answered (saved or cancelled): gone, the model told, the poll's look.
+    func answered(_ w: FakeHostWorld, _ e: HostEngine, _ ax: FakeObservation, _ p: pid_t, sheet n: Int) {
+        w.wins[n] = nil
+        w.apps[p]?.windows.removeAll { $0 == n }
+        ax.post(p, .destroyed, n)
+        e.poll()
+    }
+    // Cancelled: its press brings its save prompt and its window stays; left to the person, never parked by the
+    // switches after it, Margin's quit leaving it and its app alone.
+    do {
+        let (w, e, ax, p, aw, n, lets) = askingWorld()
+        let asking = e.modelKind(pid: p, window: n)
+        w.apps[p]?.refusesQuit = true // (pressed: it asks about its unsaved work, its window stays)
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        let before = w.calls.count, t0 = w.clock
+        var answeredAt = -1.0
+        hostRun {
+            await e.closeOutOfSight(textEdit.id)
+            answeredAt = w.clock
+        }
+        let calls = Array(w.calls.dropFirst(before))
+        check("host: a row closed while its app shows a sheet: its window revealed at once (Margin's window lets it in front, its app the front one, its window raised), no longer a host, said closed; nothing pressed, quit, moved or taken out of full screen",
+              asking == .dialog && answeredAt - t0 < 0.05 && e.revealedWindows[aw]?.closing == true && !e.isHosted(textEdit.id) && lets.others.last == .some(aw) && w.front == p
+              && calls.contains("frontmost \(p)") && calls.contains("activate \(p) \(aw)") && events == [.closed(textEdit.id)]
+              && !calls.contains { $0.hasPrefix("terminate") || $0.hasPrefix("close ") || $0.hasPrefix("fullScreen") || $0.hasPrefix("move \(aw)") }
+              && w.spaces(window: aw) == [FakeHostWorld.marginSpace] && w.wins[aw]?.fullScreen == true, "\(String(describing: asking)) \(answeredAt - t0) \(lets.others) \(events) \(calls)")
+        let r = open(e, notes)
+        let nw = window(w, "com.apple.Notes")
+        check("host: … the next item shown under it, never held by it; the revealed window never parked or moved by that show, raised again over it with its app's keys, Margin's window still letting it in front",
+              r == .shown(notes.id, placed: true) && e.shown == notes.id && w.spaces(window: aw) == [FakeHostWorld.marginSpace] && w.wins[aw]?.priv == nil
+              && w.inFront(aw, of: nw) == true && w.front == p && lets.others.last == .some(aw) && !w.calls.dropFirst(before).contains { $0.hasPrefix("move \(aw)") || $0.hasPrefix("close ") },
+              "\(String(describing: r)) \(String(describing: w.spaces(window: aw))) \(lets.others) \(w.raised) \(String(describing: w.front))")
+        answered(w, e, ax, p, sheet: n)
+        hostRun { await e.closesOver() }
+        let pressed = w.calls.dropFirst(before).filter { $0 == "close \(aw)" }.count
+        check("host: … its sheet cancelled: pressed once, its save prompt keeps it open: left to the person (its app not asked to quit), still in front, nothing hides it",
+              pressed == 1 && e.revealedWindows[aw]?.closing == false && w.apps[p] != nil && !w.calls.dropFirst(before).contains("terminate \(p)") && e.exitingPids.isEmpty
+              && w.spaces(window: aw) == [FakeHostWorld.marginSpace] && w.wins[aw]?.priv == nil && !e.closingInBackground, "\(pressed) \(w.calls.dropFirst(before))")
+        _ = open(e, HostTarget.app("com.apple.calculator"))
+        _ = hostRun { await e.show(notes.id) }
+        e.poll()
+        hostRun { await w.sleep(2) }
+        e.poll()
+        check("host: … switches after it: never parked, moved or taken by an open, still in front of what's shown, Margin's window still letting it in front",
+              w.spaces(window: aw) == [FakeHostWorld.marginSpace] && w.wins[aw]?.priv == nil && e.revealedWindows[aw] != nil && !w.calls.dropFirst(before).contains { $0.hasPrefix("move \(aw)") }
+              && w.inFront(aw, of: nw) == true && lets.others.last == .some(aw) && e.shown == notes.id, "\(w.raised) \(lets.others)")
+        let quitFrom = w.calls.count
+        hostRun { await e.quitAll() }
+        check("host: … Margin's quit: it and its app left alone, never asked to quit again or moved", w.apps[p] != nil && w.wins[aw] != nil && w.spaces(window: aw) == [FakeHostWorld.marginSpace]
+              && !w.calls.dropFirst(quitFrom).contains { $0 == "terminate \(p)" || $0.hasPrefix("move \(aw)") || $0 == "close \(aw)" || $0.hasPrefix("fullScreen false \(aw)") }, "\(w.calls.dropFirst(quitFrom))")
+        w.apps[p]?.refusesQuit = false
+    }
+    // Saved: pressed once its sheet is gone, its window closes, its app asked to quit (watched), the window forgotten.
+    do {
+        let (w, e, ax, p, aw, n, lets) = askingWorld()
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        hostRun { await w.sleep(1) }
+        let held = !w.calls.dropFirst(before).contains("close \(aw)") && e.revealedWindows[aw]?.closing == true
+        answered(w, e, ax, p, sheet: n)
+        hostRun { await e.closesOver() }
+        e.poll()
+        let calls = Array(w.calls.dropFirst(before))
+        check("host: a revealed window's sheet saved: never pressed while it was asking, pressed once after, closed, its app asked to quit once and gone; forgotten, Margin's window in front again",
+              held && calls.filter { $0 == "close \(aw)" }.count == 1 && calls.filter { $0 == "terminate \(p)" }.count == 1 && w.apps[p] == nil && e.revealedWindows.isEmpty
+              && lets.others.last == .some(nil) && !e.closingInBackground && clean(w), "\(held) \(lets.others) \(calls)")
+    }
+    // Never answered: still asking at `quit`, left to the person, never pressed; Margin's quit meanwhile ends it as left.
+    do {
+        let (w, e, _, p, aw, _, _) = askingWorld()
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        hostRun { await e.closesOver() }
+        check("host: a revealed window still asking at the quit's wait: left to the person, never pressed, its app not asked to quit",
+              e.revealedWindows[aw]?.closing == false && !w.calls.dropFirst(before).contains { $0 == "close \(aw)" || $0 == "terminate \(p)" } && w.clock >= 6, "\(w.calls.dropFirst(before))")
+        hostRun { await e.quitAll() }
+        check("host: … Margin's quit: its app not asked", w.apps[p] != nil && !w.calls.dropFirst(before).contains("terminate \(p)"))
+    }
+    do {
+        let (w, e, _, p, aw, _, _) = askingWorld()
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        hostRun { await e.quitAll() }
+        hostRun { await e.closesOver() }
+        check("host: Margin's quit while a revealed window still asks: its close ends there as left, never pressed, its app never asked to quit",
+              e.revealedWindows[aw]?.closing == false && w.apps[p] != nil && !w.calls.dropFirst(before).contains { $0 == "close \(aw)" || $0 == "terminate \(p)" } && w.clock < 6,
+              "\(w.clock) \(w.calls.dropFirst(before))")
+    }
+    // A tile in Margin's Space (live resize): revealed where it is; the next item's tile coming in lays the first two of
+    // the layout out again: the revealed one's rect sent back, never a split's half.
+    do {
+        let (w, e, _, p, aw, _, _) = askingWorld(tiles: true)
+        let tile = w.tileOf(aw)
+        let rect = tile.flatMap { w.tileRect($0) }, frame = w.bounds(window: aw)
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        let r = open(e, notes)
+        check("host: a revealed tile: its tile kept in Margin's Space at its rect through the next item's tile coming in, its window where it was, in front",
+              tile != nil && e.revealedWindows[aw]?.tile == tile && r == .shown(notes.id, placed: true) && (tile.map { w.tiles[FakeHostWorld.marginSpace]?.contains($0) == true } ?? false)
+              && tile.flatMap { w.tileRect($0) } == rect && w.bounds(window: aw) == frame && w.inFront(aw, of: window(w, "com.apple.Notes")) == true && w.front == p,
+              "\(String(describing: tile)) \(String(describing: rect)) \(String(describing: tile.flatMap { w.tileRect($0) })) \(String(describing: frame)) \(String(describing: w.bounds(window: aw)))")
+        w.closeWindow(aw)
+        hostRun { await e.closesOver() }
+        e.poll()
+        hostRun { await w.sleep(0.5) }
+        check("host: … closed by the person once it's left: forgotten, its tile destroyed", e.revealedWindows.isEmpty && (tile.map { w.tiles[FakeHostWorld.marginSpace]?.contains($0) != true } ?? false),
+              "\(String(describing: w.tiles[FakeHostWorld.marginSpace]))")
+        hostRun { await e.quitAll() }
+    }
+
+    // ---- a hidden row's close whose window stays open after its press (a prompt the person can't see holds it): revealed
+    // and pressed once more (never while its first press's prompt is up); closed within `close`, its app asked to quit;
+    // else left to the person, its app never asked to quit, Margin's quit leaving it alone until it's gone ----
+    do {
+        let (w, e, _) = world()
+        w.autoOnScreen = true
+        w.byRaise = true
+        let lets = Lets()
+        e.others = { lets.others.append($0) }
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), aw = window(w, "com.apple.TextEdit")
+        w.apps[p]?.refusesQuit = true // (pressed: its save prompt, its window stays)
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        let hiddenFirst = !e.isHosted(textEdit.id)
+        hostRun { await e.closesOver() }
+        let calls = Array(w.calls.dropFirst(before))
+        let presses = calls.indices.filter { calls[$0] == "close \(aw)" }
+        let revealedAt = calls.firstIndex(of: "frontmost \(p)") ?? -1
+        check("host: a hidden close still open after its press: revealed in Margin's Space (its app the front one, Margin's window letting it in front), pressed once more, still open: left to the person; never taken home, its app never asked to quit",
+              hiddenFirst && presses.count == 2 && revealedAt > presses[0] && revealedAt < presses[1] && e.revealedWindows[aw]?.closing == false && lets.others.last == .some(aw)
+              && w.spaces(window: aw) == [FakeHostWorld.marginSpace] && !calls.contains("terminate \(p)") && e.exitingPids.isEmpty && w.apps[p] != nil && w.front == p && !e.closingInBackground,
+              "\(hiddenFirst) \(e.exitingPids) \(String(describing: w.front)) \(presses) \(revealedAt) \(lets.others) \(String(describing: w.spaces(window: aw))) \(calls)")
+        _ = open(e, notes)
+        hostRun { await e.quitAll() }
+        check("host: … Margin's quit while it's up: its app not asked to quit, its window left where it is", w.apps[p] != nil && w.spaces(window: aw) == [FakeHostWorld.marginSpace]
+              && !w.calls.dropFirst(before).contains("terminate \(p)"), "\(w.calls.dropFirst(before))")
+    }
+    do {
+        let (w, e, _) = world()
+        w.autoOnScreen = true
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), aw = window(w, "com.apple.TextEdit")
+        w.apps[p]?.refusesQuit = true
+        hostRun { await e.close(textEdit.id) }
+        let left = e.revealedWindows[aw]?.closing == false
+        w.closeWindow(aw) // (the person answers its prompt: Don't Save)
+        e.poll()
+        let quitFrom = w.calls.count
+        hostRun { await e.quitAll() }
+        check("host: … closed by the person once it's left: forgotten, its app Margin's again: asked to quit at Margin's quit, once",
+              left && e.revealedWindows.isEmpty && w.calls.dropFirst(quitFrom).filter { $0 == "terminate \(p)" }.count == 1, "\(left) \(w.calls.dropFirst(quitFrom))")
+        w.apps[p]?.refusesQuit = false
+    }
+    // Its first press's prompt up (a sheet of its app's over its window): that press stands, never pressed twice; saved
+    // within `close`: closed, its app asked to quit.
+    do {
+        let (w, e, _) = world()
+        w.autoOnScreen = true
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), aw = window(w, "com.apple.TextEdit")
+        w.apps[p]?.refusesQuit = true
+        var prompt: Int?
+        var saved = false
+        w.onClock = {
+            // (Its press brings its save sheet over its window; revealed, the person saves a moment later.)
+            if prompt == nil, w.calls.contains("close \(aw)"), let f = w.bounds(window: aw), let s = w.wins[aw]?.spaces {
+                let n = w.nextWindow
+                w.nextWindow += 1
+                var sheet = FakeHostWorld.Win(pid: p, spaces: s, frame: CGRect(x: f.midX - 200, y: f.minY + 30, width: 400, height: 200))
+                sheet.axRole = "AXSheet"
+                sheet.canFullScreen = false
+                w.wins[n] = sheet
+                w.apps[p]?.windows.append(n)
+                prompt = n
+            }
+            if !saved, let n = prompt, let at = e.revealedWindows[aw]?.at, w.clock - at >= 0.2 {
+                saved = true
+                w.wins[n] = nil
+                w.apps[p]?.windows.removeAll { $0 == n }
+                w.apps[p]?.refusesQuit = false
+                w.closeWindow(aw)
+            }
+        }
         let before = w.calls.count
         hostRun { await e.close(textEdit.id) }
-        let after = Array(w.calls.dropFirst(before))
-        check("host: a row closed while its app shows a sheet: asked to quit at once, nothing else tried (no 7 s out of full screen, no close button, no Desktop), still Margin's",
-              kind == .dialog && after.filter { $0.hasPrefix("terminate") }.count == 1 && !after.contains { $0.hasPrefix("fullScreen") || $0.hasPrefix("close") || $0.hasPrefix("frame") }
-              && e.isHosted(textEdit.id) && w.wins[aw]?.fullScreen == true, "\(String(describing: kind)) \(after)")
-        hostRun { await w.sleep(6) }
+        w.onClock = nil
+        let calls = Array(w.calls.dropFirst(before))
+        check("host: revealed with its first press's prompt up: that press stands (pressed once), saved within the close's wait: closed, its app asked to quit once and gone",
+              prompt != nil && saved && calls.filter { $0 == "close \(aw)" }.count == 1 && calls.filter { $0 == "terminate \(p)" }.count == 1 && w.apps[p] == nil, "\(calls)")
         e.poll()
-        e.poll()
-        check("host: … its prompt holding it past the quit's wait: kept in Margin, the sidebar told once", asked == [textEdit.id] && e.isHosted(textEdit.id) && w.spaces(window: aw) != [FakeHostWorld.desktop], "\(asked)")
-        w.apps[p]?.refusesQuit = false
-        hostRun { await e.quitAll() }
+        check("host: … forgotten", e.revealedWindows.isEmpty && clean(w))
     }
 
     // ---- the page area changing while one is parked: placed again lazily, when it's next shown ----
@@ -3785,6 +3981,7 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         _ = open(e, faceTime)
         let p = pid(w, "com.apple.FaceTime")
         w.apps[p]?.refusesQuit = true
+        w.keepsWindows.insert("com.apple.FaceTime") // (never pressed: its quit is what it refuses)
         w.serverExtra = [ServerWindow(number: 9001, pid: p, layer: 8, bounds: CGRect(x: 600, y: 400, width: 300, height: 160))] // (an alert of its own)
         let lines = said { hostRun { await e.close(faceTime.id); await w.sleep(6) }; e.poll(); hostRun { await w.sleep(0.1) } } // (not waited for: the poll says it 6 s later)
         check("window mode: an app that doesn't quit within 6 s (its row closed): asked politely once, left running, the log says why it may be",
@@ -3891,6 +4088,7 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         _ = open(e, notes)
         let old = pid(w, "com.apple.Notes")
         w.apps[old]?.refusesQuit = true
+        w.keepsWindows.insert("com.apple.Notes") // (never pressed: its quit is what it refuses)
         hostRun { await e.close(notes.id) }
         let r = open(e, notes)
         check("reopen of one that doesn't quit: Margin's again after 6 s, reused (never launched twice), said",
@@ -3908,6 +4106,7 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         _ = open(e, notes)
         let old = pid(w, "com.apple.Notes")
         w.apps[old]?.refusesQuit = true
+        w.keepsWindows.insert("com.apple.Notes") // (never pressed: its quit is what it refuses)
         hostRun { await e.close(notes.id) }
         hostRun { await e.quitAll() }
         let m = HostMarker.read(marker)

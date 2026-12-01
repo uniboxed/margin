@@ -86,10 +86,12 @@ impl Facts {
     }
 }
 
-/// A row closed while its app is asking something: a Mac app does nothing else until it's answered, so it's asked to
-/// quit at once with its window where it is (an app Margin started, its only host).
-pub fn quit_at_once(exit: Exit, f: &Facts) -> bool {
-    exit == Exit::Watched && f.launched_by_margin && !f.copy_window && f.asking && !f.shares_app && f.an_app
+/// A row's close of an app asking something (a sheet, an alert, a dialog of its own up): its window revealed, in front
+/// of Margin with its keys, so the person answers what it asks; never hidden first (closing.rs `Reveal`). Hidden with
+/// its question up, its app would run on unseen with what it holds (Windows: the next item's show parked it, its
+/// dialog left alone on the screen; the Mac: the next switch parks it too). Not Margin's quit, nor a failed open's.
+pub fn reveals(exit: Exit, f: &Facts) -> bool {
+    hides_first(exit, f) && f.asking
 }
 
 /// A row's close of an app hides it first and lets the engine's queue go (closing.rs `Hide`, `Detach`): what the

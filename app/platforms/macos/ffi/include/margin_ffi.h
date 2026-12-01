@@ -121,7 +121,7 @@ bool margin_watch_still_off(bool margin_on, bool host_on, int8_t own_on); // own
 uint8_t margin_watch_off_screen(MarginHostCore *core, uint32_t handle, double now, bool margin_on, bool host_on, bool current_is_margin, uint8_t place, bool guarded, uint32_t *count, double *until);
 // A host's close (host/close.rs): one decision by point with the host's facts as bits (host/close.rs `Facts`, in
 // order), exit 0 waited 1 watched 2 at quit, quits, and the point's own flag (closed: 5, 6, 8; in Margin's Space: 7, 10).
-// Points: 0 quit at once, 1 freeze, 2 give back (0 nothing, 1 frame, 2 out of full screen), 3 quits, 4 close button
+// Points: 0 revealed, 1 freeze, 2 give back (0 nothing, 1 frame, 2 out of full screen), 3 quits, 4 close button
 // asked, 5 home after, 6 before the quit matters, 7 before the quit (0, 1 home, 2 out of sight), 8 a copy's window to
 // the Desktop, 9 left to the person, 10 the marker keeps it (0, 1, 2 as a member). The apps a row's close asked to
 // quit (host/exits.rs): their reads typed, their changes JSON.

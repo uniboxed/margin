@@ -395,17 +395,6 @@ pub enum Request {
         #[serde(default)]
         closing: bool,
     },
-    /// A host closed while its app was asking something, looked at now (closing.rs `prompt_holds`).
-    #[serde(rename_all = "camelCase")]
-    PromptHolds {
-        #[serde(default)]
-        asked_at: Option<f64>,
-        said: bool,
-        now: f64,
-        quit_wait: f64,
-        #[serde(default)]
-        runs: Option<bool>,
-    },
     /// How far a window slides so its sheet stays inside the page area (sheet.rs `sheet_shift`); `dx` null: inside.
     SheetShift {
         hole: [f64; 4],
@@ -660,7 +649,6 @@ fn close_step_json(step: super::closing::CloseStep) -> Value {
     match step {
         S::Read(what) => json!({ "step": "read", "what": what.name() }),
         S::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
-        S::QuitAtOnce => plain("quitAtOnce"),
         S::Hide { finishing } => json!({ "step": "hide", "finishing": finishing }),
         S::Detach => plain("detach"),
         S::Freeze => plain("freeze"),
@@ -673,6 +661,8 @@ fn close_step_json(step: super::closing::CloseStep) -> Value {
         S::Bring => plain("bring"),
         S::Press => plain("press"),
         S::ClosedFirst(end) => json!({ "step": "closedFirst", "end": end.name() }),
+        S::Reveal => plain("reveal"),
+        S::Left => plain("left"),
         S::Home => plain("home"),
         S::HomeBeforeQuit => plain("homeBeforeQuit"),
         S::OutOfSight => plain("outOfSight"),
@@ -1372,10 +1362,6 @@ impl HostCore {
                     QuitAllStep::Finish => json!({ "step": "finish" }),
                 }
             }
-            Request::PromptHolds { asked_at, said, now, quit_wait, runs } => {
-                let hold = super::closing::prompt_holds(asked_at, said, now, quit_wait, runs);
-                json!({ "hold": hold.name(), "due": asked_at.map(|a| a + quit_wait) })
-            }
             Request::AcquireEnd { run } => {
                 self.acquires.remove(&run);
                 json!({})
@@ -1622,11 +1608,6 @@ mod tests {
         assert_eq!(a(&mut core), json!({ "step": "askQuit", "pids": [3] }));
         assert_eq!(a(&mut core), json!({ "step": "finish" }));
         assert!(core.quit_alls.is_empty());
-        let p = call(
-            &mut core,
-            json!({ "type": "promptHolds", "askedAt": 10.0, "said": false, "now": 16.0, "quitWait": 6.0 }),
-        );
-        assert_eq!(p, json!({ "hold": "askRuns", "due": 16.0 }));
     }
 
     #[test]
