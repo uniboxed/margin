@@ -803,3 +803,114 @@ fn margins_quit_shows_an_items_own_window_again() {
     assert!(e.parts.hosting.os.windows[&0x60].visible, "shown again as Margin quits");
     assert!(e.parts.own.is_empty());
 }
+
+// ---- a layout of several hosts (a split's panes, margin-core session/layouts.rs: feat/windows-splits) ----
+
+/// An Edge item's window hosted and parked (its copy's, made for Margin).
+fn edge_item_host(e: &mut Engine<Sim, Apps2>, item: &str, hwnd: i64) {
+    e.parts.hosting.os.add(hwnd, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((hwnd, 30));
+    let mut h = WinHost::new(format!("edge:p-e1@{item}"), hwnd, 30, "msedge.exe", WinRoute::Window);
+    h.made_by_margin = true;
+    h.browser_window = Some(("p-e1".into(), hwnd));
+    e.parts.hosting.host(h).unwrap_or_else(|r| panic!("{r:?}"));
+    e.parts.hosting.os.hide(hwnd);
+}
+
+fn item_target(item: &str) -> Value {
+    json!({ "kind": "edge", "profile": "p-e1", "role": "main", "item": item })
+}
+
+fn layout_args(main: &str, main_rect: [f64; 4], extras: &[(&str, [f64; 4])], focused: &str) -> Map<String, Value> {
+    let extras: Vec<Value> =
+        extras.iter().map(|(i, r)| json!({ "target": item_target(i), "role": "pane", "rect": r })).collect();
+    json!({
+        "main": item_target(main), "mainRect": main_rect, "extras": extras, "focused": focused,
+        "placement": { "page": PAGE, "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] },
+        "window": 1, "item": main,
+    })
+    .as_object()
+    .cloned()
+    .unwrap()
+}
+
+fn results(after: &After) -> Vec<(String, bool)> {
+    after.answers[0].1["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r[0].as_str().unwrap_or("").to_string(), r[1].get("shown").is_some()))
+        .collect()
+}
+
+#[test]
+fn a_split_of_two_edge_items_each_window_at_its_pane_the_focused_one_shown() {
+    let mut e = engine();
+    edge_item_host(&mut e, "w1", 0x41);
+    edge_item_host(&mut e, "w2", 0x42);
+    let args = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w2");
+    assert_eq!(e.op(0.0, 7, "setLayout", &args), None, "answered by a pump");
+    let after = e.pump(0.0, &always);
+    assert_eq!(after.answers[0].0, 7);
+    assert_eq!(results(&after), [("edge:p-e1@w1".to_string(), true), ("edge:p-e1@w2".to_string(), true)]);
+    // (The tests' frame: x 100, y 50, scale 1.5.)
+    let w1 = e.parts.hosting.os.windows[&0x41].clone();
+    let w2 = e.parts.hosting.os.windows[&0x42].clone();
+    assert!(w1.visible && w2.visible, "both in");
+    assert_eq!((w1.bounds.x, w1.bounds.width), (100.0 + 280.0 * 1.5, 396.0 * 1.5), "at its pane");
+    assert_eq!((w2.bounds.x, w2.bounds.width), (100.0 + 684.0 * 1.5, 396.0 * 1.5));
+    assert_eq!(e.shown(), Some("edge:p-e1@w2"), "the focused one has the keys");
+    let mut visible: Vec<String> = e.visible_hosts().into_iter().map(|(id, _, _)| id).collect();
+    visible.sort();
+    assert_eq!(visible, ["edge:p-e1@w1", "edge:p-e1@w2"]);
+    // One shown alone after it: the other parked, at the page area.
+    assert_eq!(
+        e.op(1.0, 8, "show", json!({ "host": "edge:p-e1@w1" }).as_object().unwrap()).unwrap()["shown"],
+        "edge:p-e1@w1"
+    );
+    assert!(!e.parts.hosting.os.windows[&0x42].visible, "the other pane parked");
+    assert_eq!(e.visible_hosts().len(), 1);
+}
+
+#[test]
+fn a_layouts_pane_not_hosted_yet_opens_parked_then_is_placed() {
+    let mut e = engine();
+    edge_item_host(&mut e, "w1", 0x41);
+    let args = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w1");
+    e.op(0.0, 7, "setLayout", &args);
+    let after = e.pump(0.0, &always);
+    assert!(after.answers.is_empty(), "its pane's window asked for");
+    let told = e.take_told();
+    assert!(
+        told.iter().any(|t| matches!(t, Told::AskWindow { item: Some(i), parked: true, .. } if i == "w2")),
+        "{told:?}"
+    );
+    let at = Rect::new(20.0, 20.0, 1050.0, 732.0);
+    e.parts.hosting.os.add(0x50, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x50, 30));
+    e.parts.apps.browser.push(popup_window(0x50, "B", at));
+    let answer =
+        json!({ "id": 95, "type": "popup", "bounds": { "x": 20.0, "y": 20.0, "width": 1050.0, "height": 732.0 } });
+    e.window_answer(0.2, "edge:p-e1@w2", &answer, Some(30));
+    let after = e.pump(0.2, &always);
+    assert_eq!(results(&after), [("edge:p-e1@w1".to_string(), true), ("edge:p-e1@w2".to_string(), true)]);
+    let w2 = e.parts.hosting.os.windows[&0x50].clone();
+    assert!(w2.visible && w2.bounds.x == 100.0 + 684.0 * 1.5, "opened, then at its pane: {w2:?}");
+}
+
+#[test]
+fn a_host_out_of_the_layout_is_parked_one_left_alone_at_the_page_area() {
+    let mut e = engine();
+    edge_item_host(&mut e, "w1", 0x41);
+    edge_item_host(&mut e, "w2", 0x42);
+    let both = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w1");
+    e.op(0.0, 7, "setLayout", &both);
+    e.pump(0.0, &always);
+    let alone = layout_args("w1", [280.0, 48.0, 800.0, 600.0], &[], "edge:p-e1@w1");
+    e.op(1.0, 8, "setLayout", &alone);
+    let after = e.pump(1.0, &always);
+    assert_eq!(results(&after), [("edge:p-e1@w1".to_string(), true)]);
+    assert!(!e.parts.hosting.os.windows[&0x42].visible, "out of the layout: parked");
+    assert_eq!(e.parts.hosting.os.windows[&0x41].bounds.width, 800.0 * 1.5, "alone: the page area");
+    assert_eq!(e.visible_hosts().len(), 1);
+}

@@ -377,7 +377,10 @@ export function createLink({
   // What pages see (storage.local appLink).
   // (`why`, `offAt`, `offUntil`: while off, why.)
   // (`ownKeys`: the app's welcome said it holds Margin's keys itself in the windows it draws: shared/app-link.ts appHoldsKeys.)
-  let pageState: { state: string, epoch: any, at: number, drawn: Record<number, boolean>, ownKeys?: boolean, why?: string, offAt?: number, offUntil?: number } = { state: 'off', epoch: null, at: 0, drawn: {} };
+  // (`hosts`: the app hosts this copy's windows (it asked for a hosted window or showed an item in one: `hosting`), so
+  // the app and margin-core own the items, their sleep and their archive, never the copy's own passes (background/
+  // archive.ts, sleep.ts). Kept while reconnecting and across a background's start; gone when off.)
+  let pageState: { state: string, epoch: any, at: number, drawn: Record<number, boolean>, ownKeys?: boolean, hosts?: boolean, why?: string, offAt?: number, offUntil?: number } = { state: 'off', epoch: null, at: 0, drawn: {} };
   let goneTimer: Timer | null = null;
   let layoutTimer: Timer | null = null;
   let stateWrite = Promise.resolve();
@@ -481,7 +484,10 @@ export function createLink({
     const changed = state !== pageState.state;
     const fresh = state === 'off' || (state === 'linked' && epoch !== pageState.epoch);
     pageState = { ...pageState, state, epoch, at: Date.now(), ...(fresh ? { drawn: {} } : {}) };
-    if (state === 'off') delete pageState.ownKeys;
+    if (state === 'off') {
+      delete pageState.ownKeys;
+      delete pageState.hosts;
+    }
     if (state !== 'off') {
       delete pageState.why;
       delete pageState.offAt;
@@ -1500,7 +1506,7 @@ export function createLink({
       const ids = Array.isArray(wins) ? new Set(wins.map((w) => String(w?.id))) : null;
       const listed = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id]) => !ids || ids.has(id)));
       const off = before.state === 'off';
-      pageState = { state: off ? 'off' : 'reconnecting', epoch: null, at: Date.now(), drawn: off ? {} : listed(before.drawn), ...(!off && before.ownKeys === true ? { ownKeys: true } : {}) };
+      pageState = { state: off ? 'off' : 'reconnecting', epoch: null, at: Date.now(), drawn: off ? {} : listed(before.drawn), ...(!off && before.ownKeys === true ? { ownKeys: true } : {}), ...(!off && before.hosts === true ? { hosts: true } : {}) };
     }
     if (pageState.state !== 'off') writePageState(0);
     return was;
@@ -1652,6 +1658,14 @@ export function createLink({
     // Whether the app draws Margin around the window: linked or reconnecting, and not said
     // otherwise for it (shared/app-link.ts drawsWindow).
     drawsWindow: (windowId: number | null | undefined) => pageState.state !== 'off' && (windowId == null || pageState.drawn?.[windowId] !== false),
+    // Whether the app hosts this copy's windows (`hosts`: above), and its word that it does (a hosted request of its).
+    hosts: () => pageState.state !== 'off' && pageState.hosts === true,
+    hosting() {
+      if (pageState.state === 'off' || pageState.hosts === true) return;
+      pageState = { ...pageState, hosts: true };
+      note('the app hosts this copy\'s windows: its own archive and sleep passes stand aside');
+      writePageState(0);
+    },
     onPageState(cb: (state: string) => void) { listeners.add(cb); return () => listeners.delete(cb); },
     onDrawn(cb: (windowId: number, on: boolean) => void) { drawnListeners.add(cb); return () => drawnListeners.delete(cb); },
     profile: () => profile,

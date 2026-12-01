@@ -61,7 +61,7 @@ test('the palette: an app named in full ranks first, above a tab of the same nam
   assert.equal(rows[1].kind, 'go', 'the search right after the top hit');
   const { boost: _boost, ...row } = rows[0];
   assert.deepEqual(row, {
-    id: 'app:com:apple:mail', kind: 'app', title: 'Mail', subtitle: '', favIconUrl: ICON, badge: 'App',
+    id: 'app:com:apple:mail', kind: 'app', title: 'Mail', subtitle: '', favIconUrl: ICON, badge: 'App', key: 'app:com:apple:mail',
     action: { perform: 'app.open', arg: { bundleId: 'com.apple.mail', name: 'Mail' } }, detail: '', completion: 'Mail',
   });
   // Case and spaces as typed don't matter.

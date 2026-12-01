@@ -209,6 +209,14 @@ impl Core {
                 out["value"] = json!({ "ok": true, "result": result });
                 return out;
             }
+            // The command bar's New Window (library/commands.rs `new-window`): a Margin window of its own, as ⌘N makes it
+            // (app_keys.rs `{ newWindow }`): the platform's (the Mac's MarginWindows.open; Windows has one yet).
+            "newWindow" => {
+                return json!({ "route": "newWindow", "window": window });
+            }
+            // A row picked in the command bar, and Settings' "Clear what the command bar learned": the library
+            // object's (library/learned.rs, beside its files, never in its set), through the edits' path.
+            "palettePicked" | "paletteForget" => {}
             "goBack" | "goForward" | "reload" => {
                 self.navigate(kind, window);
                 return none();

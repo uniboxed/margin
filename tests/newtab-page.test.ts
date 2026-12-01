@@ -10,11 +10,12 @@ import { capabilities } from '../extension/shared/capabilities.ts';
 import { ownNewTabUrl } from '../extension/shared/own-new-tab.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-type Page = { link: unknown, sent: string[], updates: [number, { url?: string }][], refuse: boolean, reloads: number, storageListeners: number };
-const page: Page = { link: null, sent: [], updates: [], refuse: false, reloads: 0, storageListeners: 0 };
+type Page = { link: unknown, settings: unknown, sent: string[], updates: [number, { url?: string }][], refuse: boolean, reloads: number, storageListeners: number, keydown: ((e: unknown) => void) | null };
+const page: Page = { link: null, settings: null, sent: [], updates: [], refuse: false, reloads: 0, storageListeners: 0, keydown: null };
 const doc = { title: 'New Tab', getElementById: () => null, addEventListener() {} };
 globalThis.document = (doc as unknown as Document);
-globalThis.addEventListener = (() => {}) as typeof globalThis.addEventListener;
+// (The page's navigation listener, as it's added: shared/shortcuts.ts installNavigation.)
+globalThis.addEventListener = ((type: string, fn: (e: unknown) => void, capture?: boolean) => { if (type === 'keydown' && capture === true) page.keydown = fn; }) as unknown as typeof globalThis.addEventListener;
 const loc = { hash: '', search: '', reload: () => { page.reloads++; } };
 globalThis.location = (loc as unknown as Location);
 const hist = { length: 1 };
@@ -26,7 +27,7 @@ globalThis.browser = fakeBrowser({
     onMessage: { addListener() {} },
   },
   storage: {
-    local: { get: async (key) => (key === 'appLink' ? { appLink: page.link } : { settings: null }) },
+    local: { get: async (key) => (key === 'appLink' ? { appLink: page.link } : { settings: page.settings }) },
     onChanged: { addListener: () => { page.storageListeners++; } },
   },
   tabs: {
@@ -40,8 +41,8 @@ globalThis.browser = fakeBrowser({
 });
 const OWN = ownNewTabUrl(capabilities?.name, navigator.userAgent);
 let n = 0;
-async function load({ link = null as unknown, fresh = true, hash = '', search = '', refuse = false } = {}) {
-  Object.assign(page, { link, sent: [], updates: [], refuse, reloads: 0, storageListeners: 0 });
+async function load({ link = null as unknown, fresh = true, hash = '', search = '', refuse = false, settings = null as unknown } = {}) {
+  Object.assign(page, { link, settings, sent: [], updates: [], refuse, reloads: 0, storageListeners: 0, keydown: null });
   doc.title = 'New Tab';
   hist.length = fresh ? 1 : 2;
   loc.hash = hash;
@@ -101,4 +102,26 @@ test('the link changing later never loads the page again (it draws nothing eithe
   await load({ link: { state: 'off' }, fresh: false });
   assert.equal(page.reloads, 0);
   assert.equal(page.storageListeners, 1, 'only the settings\' (the navigation keys)');
+});
+
+test('the page\'s next/previous keys: taken only in a window Margin.app draws and leaves them to the pages; in the person\'s own window, with no app linked, or where the app holds them itself, the key is Safari\'s (its ⌥⌘ arrows: its own tab keys)', async () => {
+  const press = () => {
+    const e = { code: 'ArrowDown', altKey: true, metaKey: true, ctrlKey: false, shiftKey: false, repeat: false, prevented: false, preventDefault() { e.prevented = true; }, stopImmediatePropagation() {} };
+    page.keydown!(e);
+    return e;
+  };
+  const settings = { shortcuts: { nextTab: 'Alt+Meta+ArrowDown' } };
+  for (const [what, link, taken] of [
+    ['no app linked', { state: 'off' }, false],
+    ['the person\'s own window', { state: 'linked', drawn: { 7: false } }, false],
+    ['where the app holds its keys itself', { state: 'linked', drawn: { 7: true }, ownKeys: true }, false],
+    ['a window the app draws, its keys left to the pages', { state: 'linked', drawn: { 7: true } }, true],
+  ] as const) {
+    await load({ link, settings, fresh: false });
+    assert.ok(page.keydown, `${what}: listening`);
+    const e = press();
+    await sleep(5);
+    assert.equal(e.prevented, taken, `${what}: ${taken ? 'taken' : 'left alone'}`);
+    assert.equal(page.sent.includes('navigate'), taken, `${what}: ${taken ? '' : 'no '}navigate sent`);
+  }
 });

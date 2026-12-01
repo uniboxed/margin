@@ -18,6 +18,8 @@ export function createMockHost({ state = null, windowId = 1, tabId = null, platf
     sent: [] as { type: string, payload: any }[],
     layouts: [] as Geometry[],
     performed: [] as { name: string, arg: any }[],
+    /** The palette's picks told to the host (what was typed, the row's key: Margin.app's core learns them). */
+    picks: [] as [string, string][],
     platform,
     windowId,
     tabId,
@@ -32,6 +34,7 @@ export function createMockHost({ state = null, windowId = 1, tabId = null, platf
     },
     reportLayout(geometry: Geometry) { host.layouts.push(geometry); },
     perform(name: string, arg?: any) { host.performed.push({ name, arg }); return true; },
+    picked(query: string, key: string) { host.picks.push([query, key]); },
     // Test controls.
     setState(next: any) { current = next; for (const cb of [...listeners]) cb(current); },
     update(fn: (state: any) => any) { host.setState(fn(current)); },

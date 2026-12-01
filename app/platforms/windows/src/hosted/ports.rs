@@ -259,8 +259,8 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn hosted_placement(&self, window: i64) -> Option<(Placement, i64)> {
         self.0.window(window).and_then(|w| w.hosted_placement()).map(|p| (p, -1))
     }
-    fn pane_layout(&self, _window: i64) -> Option<PaneLayout> {
-        None
+    fn pane_layout(&self, window: i64) -> Option<PaneLayout> {
+        self.0.window(window).and_then(|w| w.pane_layout())
     }
     fn remeasure(&self, window: i64) {
         self.0.with(window, |w| w.remeasure());
@@ -279,10 +279,12 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn set_app_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_pane_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_panes_unopened(&self, _window: i64, _items: &[String]) {}
-    // (Windows' hosted window has no split yet: nothing to cover.)
-    fn set_panes_cover(&self, _window: i64, _panes: &[margin_core::page::cover::CoverPane]) {}
+    // (A split's panes covered pane by pane while they open: Margin's window's page told, its holes cut again.)
+    fn set_panes_cover(&self, window: i64, panes: &[margin_core::page::cover::CoverPane]) {
+        self.0.with(window, |w| w.set_panes_cover(panes.to_vec()));
+    }
     fn draws_panes(&self) -> bool {
-        false
+        true
     }
     fn follows_page(&self, _window: i64, _on: bool) {}
     fn hosted_moved(&self, _window: i64) {}

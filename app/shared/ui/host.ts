@@ -79,6 +79,11 @@ export type Host = {
   readonly feedbackDevice?: FeedbackDevice | null,
   /** What's typed in the palette, at each change (Margin.app's own window: the engine's suggestions for it, ui/host-app.ts). */
   suggest?(query: string): void,
+  /**
+   * A row picked in the palette for what was typed (Margin.app's own window: the core learns it, library/learned.rs;
+   * `key`: the row's, shared/search.ts PaletteItem `key`). Nowhere else: a browser's extension learns nothing.
+   */
+  picked?(query: string, key: string): void,
   /** Why the last request failed, if it did just now (taken once): Margin.app's (ui/host-app.ts). */
   takeFailure?(): { type: string, error: string } | null,
   /**

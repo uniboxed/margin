@@ -13,7 +13,7 @@ import * as M from '../state/model.ts';
 import * as V from '../shared/view.ts';
 import { api, cached, load, mutate, now } from './store.ts';
 import { focusTab } from './tabs.ts';
-import { appLink } from './app-link.ts';
+import { marginWindow } from './app-link.ts';
 import { handoffMoving } from './handoff.ts';
 import { AWAY_PATH, isAwayPage } from '../shared/away.ts';
 
@@ -53,12 +53,12 @@ export function isStandIn(tabId: number, windowId: number | null | undefined, ta
   return windowId != null && making.has(windowId) && !cached()?.tabs?.[tabId];
 }
 
-// Whether tabs follow into (and out of) a window: not one the app draws nothing over (a plain Safari window, no
-// sidebar), not while a windows call of the app's moves it.
-export const follows = (windowId: number | null | undefined) => windowId != null && appLink.drawn?.(windowId) !== false && !handoffMoving(windowId);
-// Whether a tab may leave its window for another: not a plain Safari window (the person sees its tab bar there), not
-// while a windows call of the app's moves it.
-const leaves = (windowId: number | null | undefined) => windowId != null && appLink.drawn?.(windowId) !== false && !handoffMoving(windowId);
+// Whether tabs follow into (and out of) a window: only one Margin.app draws (background/app-link.ts marginWindow: never
+// the person's own, a plain Safari window with no sidebar, nor any in a copy not linked to the app), not while a
+// windows call of the app's moves it.
+export const follows = (windowId: number | null | undefined) => windowId != null && marginWindow(windowId) && !handoffMoving(windowId);
+// Whether a tab may leave its window for another: the same (the person sees their own window's tab bar).
+const leaves = follows;
 /** tab id → its move under way */
 const inFlight: Map<number, { to: number, done: Promise<any> }> = new Map();
 

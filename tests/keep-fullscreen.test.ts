@@ -117,7 +117,7 @@ test('keep full screen: the preview card still closes on Esc (its listener first
 test('keep full screen: the page core starts it in every page, with the preview card\'s rule for the windows Margin.app draws', async () => {
   const { readFile } = await import('node:fs/promises');
   const core = await readFile(new URL('../extension/content/core.ts', import.meta.url), 'utf8');
-  assert.match(core, /startKeepFullscreen\(\{ isDrawn: drawnHere \}\)/, 'started by the page core');
-  assert.match(core, /startPeek\(\{\s*isDrawn: drawnHere,/, 'the same windows as the preview card\'s clicks (main\'s, a card\'s, a pane\'s)');
+  assert.match(core, /startKeepFullscreen\(\{ isDrawn: marginHere \}\)/, 'started by the page core');
+  assert.match(core, /startPeek\(\{\s*isDrawn: marginHere,/, 'the same windows as the preview card\'s clicks (main\'s, a card\'s, a pane\'s)');
   assert.ok(core.indexOf('startKeepFullscreen({') > core.indexOf('const cardKeys = startCardKeys('), 'after the card\'s keys');
 });

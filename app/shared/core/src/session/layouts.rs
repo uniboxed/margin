@@ -179,6 +179,13 @@ impl Core {
                     panes.push(id.clone());
                     webs.push(id.clone());
                 }
+                // (Chrome's and Edge's: each pane its item's own window, where the platform gives each item one.)
+                Some(Target::Web { browser, .. })
+                    if self.hosts_browser(&browser) && self.options.borrow().item_windows.contains(&browser) =>
+                {
+                    panes.push(id.clone());
+                    webs.push(id.clone());
+                }
                 _ => self.note(format!("split {}: {id}: can't be a pane (not hosted beside others)", split.id)),
             }
         }
@@ -433,10 +440,22 @@ impl Core {
                 }
                 Target::Web { browser, profile } => {
                     if browser != "safari" {
-                        self.note(format!("layout: {item}: {browser} isn't hosted yet"));
-                        if i == 0 {
-                            return Laid::Before;
-                        }
+                        // (Chrome's and Edge's: each part its item's own window (`BrowserItem`), the item shown in it
+                        // once, then moved alone: issue #43. Never a profile's pane window.)
+                        let own = self.hosts_browser(&browser) && self.options.borrow().item_windows.contains(&browser);
+                        let Some(p) = profile.filter(|p| own && !p.is_empty() && role != HostRole::Card) else {
+                            self.note(format!("layout: {item}: {browser} isn't laid out beside others here"));
+                            if i == 0 {
+                                return Laid::Before;
+                            }
+                            continue;
+                        };
+                        self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser.clone()));
+                        let target = HostTarget::BrowserItem(browser.clone(), p.clone(), item.clone());
+                        self.edit(Field::Labels, |s| {
+                            s.labels.insert(target.id(), super::hosting::browser_name(&browser).into())
+                        });
+                        parts.push(Part { item, target, profile: Some(p), url, role, rect });
                         continue;
                     }
                     let space = self.space_of_item(&item);
@@ -520,6 +539,25 @@ impl Core {
             }
             if parts.iter().any(|p| p.rect.is_none()) {
                 self.note(format!("layout: split {split_id}: a pane with no rect from the page: not shown"));
+                self.settle_hosting();
+                return Laid::Before;
+            }
+            // (A Chrome or Edge pane below another, stacked: its own band would show between them until the page draws
+            // Chromium's band there (MacPro, 2026-12-01: never shown). Refused before anything moves: the item alone.)
+            let top = parts
+                .iter()
+                .filter(|p| p.role != HostRole::Card)
+                .filter_map(|p| p.rect)
+                .map(|r| r.y)
+                .fold(f64::INFINITY, f64::min);
+            let below = parts
+                .iter()
+                .filter(|p| matches!(p.target, HostTarget::BrowserItem(..)))
+                .any(|p| p.rect.is_some_and(|r| r.y > top + 1.0));
+            if below {
+                self.note(format!(
+                    "layout: split {split_id}: a Chrome or Edge pane below another (stacked): not laid out until the page draws its band between them"
+                ));
                 self.settle_hosting();
                 return Laid::Before;
             }
@@ -807,6 +845,9 @@ impl Core {
     /// asked until it answers, or another item (none of the layout's) is asked for in `w`, or Margin quits with its copy
     /// not reading it (`ask_held`).
     async fn show_tab(&self, part: &Part, w: i64, items: &[String]) -> bool {
+        if let (Some(p), HostTarget::BrowserItem(..)) = (&part.profile, &part.target) {
+            return self.show_own_tab(part, p, w, items).await;
+        }
         let (Some(p), HostTarget::Safari(_, role)) = (&part.profile, &part.target) else { return false };
         let Some(window_id) = self.safari_window(p, *role) else { return false };
         let payload = match self.card_show_payload(&part.item, window_id) {
@@ -829,6 +870,40 @@ impl Core {
         if let Some(tab) = swift_int(result.get("tabId")) {
             self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(part.item.clone(), tab));
         }
+        true
+    }
+
+    /// A Chrome or Edge pane's item in its own window: shown there by its copy the first time (`hostShow`: found in
+    /// place when its popup was made around its tab); shown already, nothing asked (window moves alone: issue #43). The
+    /// item open in it, used last, its profile's windows kept within the cap.
+    async fn show_own_tab(&self, part: &Part, p: &str, w: i64, items: &[String]) -> bool {
+        let id = part.target.id();
+        let there = self.open_item(&part.item).is_some_and(|o| o.host == id);
+        if !there {
+            let Some((_, window_id)) = self.read(|s| s.item_windows.get(&part.item).cloned()) else {
+                self.note(format!("layout: {}: no window of its own", part.item));
+                return false;
+            };
+            let url = if part.url.is_empty() { "about:blank" } else { part.url.as_str() };
+            let pinned = self.pinned_or_favorite(&part.item);
+            let payload = object(json!({ "windowId": window_id, "itemId": part.item, "url": url, "pinned": pinned }));
+            let wanted = || self.layout_wanted(w, items);
+            let shown = self.ask_held(p, "hostShow", payload, wanted).await;
+            let Some(result) = shown.result else {
+                let why = shown.error.as_deref().unwrap_or("no answer");
+                self.note(format!("layout: {}: its page wasn't shown in its window ({why})", part.item));
+                return false;
+            };
+            if let Some(tab) = swift_int(result.get("tabId")) {
+                self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(part.item.clone(), tab));
+            }
+            self.set_open(&part.item, Some(OpenItem { host: id, profile: Some(p.to_string()) }));
+        }
+        self.edit(Field::SafariWindows, |s| {
+            s.item_used.retain(|i| i != &part.item);
+            s.item_used.push(part.item.clone());
+        });
+        self.keep_item_windows(p).await;
         true
     }
 

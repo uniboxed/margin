@@ -27,6 +27,14 @@ import type { Browser, Page } from 'playwright';
 import type { Said } from '../../../extension/background/link.ts';
 import type { Geometry } from '../../../app/shared/ui/host.ts';
 import { startFakeApp } from '../../fake-app.ts';
+import { readFileSync } from 'node:fs';
+
+// Margin.app's state carries the core's command bar commands (margin-core library/commands.rs); this stand-in says
+// the one the e2e palette runs, New Window, as the core writes it (tests/fixtures/commands.json, the core's own text).
+const CORE_COMMANDS = (() => {
+  const said = JSON.parse(readFileSync(new URL('../../fixtures/commands.json', import.meta.url), 'utf8'));
+  return { item: null, row: null, list: said.list.filter((c: { id: string }) => c.id === 'new-window') };
+})();
 
 type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 // A window as the copy lists it (background/link.ts windowList and known): what the shell reads of it.
@@ -99,6 +107,8 @@ export async function startShell({ webkit, overlayUrl, dataSet = null, makeFulls
   let seq = 0;
   let resyncing = false;
   let raw: Record<string, any> | null = null;
+  // (What an overlay draws: the copy's state with the core's commands, as Margin.app's.)
+  const drawnState = () => (raw ? { ...raw, commands: CORE_COMMANDS } : raw);
   let windows: LinkWindow[] = [];
   let keys: Record<string, string> | null = null;
   let themeJSON: string | null = null;
@@ -159,7 +169,7 @@ export async function startShell({ webkit, overlayUrl, dataSet = null, makeFulls
         windows = Array.isArray(m.windows) ? m.windows : [];
         seq = m.seq;
         resyncing = false;
-        for (const o of overlays.values()) o.push({ type: 'state', state: raw, windows });
+        for (const o of overlays.values()) o.push({ type: 'state', state: drawnState(), windows });
         return void sync();
       case 'delta':
       case 'windows': {
@@ -377,7 +387,7 @@ export async function startShell({ webkit, overlayUrl, dataSet = null, makeFulls
           windowId: o.windowId, profile: hello.profile, browser: hello.browser,
           mode: win?.state === 'fullscreen' ? 'fullscreen' : 'windowed',
           platform: { browser: hello.browser, os: 'mac', app: true },
-          state: raw, windows,
+          state: drawnState(), windows,
           held: heldFor(o.windowId), theme: themeJSON ? JSON.parse(themeJSON) : null,
         });
       }

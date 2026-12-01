@@ -1117,3 +1117,14 @@ test("the app host in Margin's own window: the covered route's strip (`hostStrip
   browser.receive({ type: 'hostStrip', height: 32 });
   assert.deepEqual(browser.hostChrome, {}, 'over a browser: never');
 });
+test("the app host in Margin's own window: the covered strip over a split's panes side by side: each pane's own bar", () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'windowed' }), post: bridge().post });
+  host.receive({ type: 'pageHosted', on: true });
+  host.receive({ type: 'hostStrip', height: 21 });
+  const g = { insets: { left: 8, top: 8, right: 8, bottom: 8 }, radius: 10, container: { width: 1100, height: 680 } } as any;
+  host.reportLayout({ ...g, split: 'sp', panes: [{ id: 't-a', rect: [8, 8, 538, 664] }, { id: 't-b', rect: [554, 8, 538, 664] }] });
+  assert.deepEqual(Object.keys(host.hostChrome).sort(), ['t-a', 't-b'], 'a bar in each pane along the top, none for the page area');
+  assert.equal(host.hostChrome['t-a'].bar, 21);
+  host.reportLayout(g);
+  assert.deepEqual(Object.keys(host.hostChrome), ['m-page'], 'no split: the page area\'s');
+});

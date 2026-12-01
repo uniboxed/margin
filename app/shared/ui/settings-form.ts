@@ -182,6 +182,13 @@ export function settingsFields(settings: any, features: any = {}, ui: { recordin
       help: 'As you type, Margin asks your search engine (only that one) for suggestions. What you type as an address is never sent.',
       checked: s.searchSuggestions !== false,
     }));
+    // What the command bar learned of the rows picked (margin-core library/learned.rs): forgotten at once.
+    list.push(field({
+      id: 'forgetPalette', kind: 'button', label: 'Clear what the command bar learned',
+      // (Under the button, as every theme draws a button's status: what it clears, until it's pressed.)
+      status: status.forgetPalette?.text ?? 'The command bar remembers which row you pick for what you type, on this computer only, and puts it first the next time.',
+      error: !!status.forgetPalette?.error,
+    }));
   }
   const favScope = s.favoritesScope === 'profile' ? 'profile' : 'global';
   list.push(field({
@@ -280,7 +287,7 @@ export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
 const TABS_FIELDS = new Set(['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
-const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'autoPeekPins', 'newTabHint']);
+const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'autoPeekPins', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);
 
@@ -606,6 +613,7 @@ function resetShortcuts(keyDefaults: unknown) {
 /** What a button asks the background for (`keyDefaults`: the core's shortcut defaults, `features.shortcuts`). */
 export function runField(f: SettingsField | null | undefined, keyDefaults: unknown = null) {
   if (f?.id === 'wakeAll') return { type: 'wakeSleeping', payload: {} };
+  if (f?.id === 'forgetPalette') return { type: 'paletteForget', payload: {} };
   if (f?.id === 'resetShortcuts') return resetShortcuts(keyDefaults);
   if (f?.isButton && f.id.startsWith(AIR_TRAFFIC_REMOVE)) {
     const ruleId = f.id.slice(AIR_TRAFFIC_REMOVE.length);
@@ -613,6 +621,9 @@ export function runField(f: SettingsField | null | undefined, keyDefaults: unkno
   }
   return null;
 }
+
+/** What Clear what the command bar learned says once it's answered (true: cleared). */
+export const forgotText = (done: unknown) => (done === true ? 'Cleared. The command bar ranks as if new.' : 'Couldn’t reach Margin.');
 
 /** What Wake all says once it's answered. */
 export const wokeText = (woke: any) => (typeof woke !== 'number' ? 'Couldn’t reach Margin.' : woke ? `Woke ${woke} tab${woke === 1 ? '' : 's'}.` : 'No tabs are asleep.');

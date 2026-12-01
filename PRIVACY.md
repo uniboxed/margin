@@ -15,6 +15,10 @@ browsing anywhere.
   next visit is faster: the site's address, the files' addresses and fingerprints of those rules, never the page's
   content. Kept in the browser's extension storage, a day at most per entry, at most 1 MB in all, never sent
   anywhere.
+- **What the command bar learned** (Margin.app): for each text you typed in it, the row you picked, how many times
+  and when, so typing it again puts that row first. Kept in Margin.app's folder only (at most the last 500 picks,
+  each forgotten as it ages), never in the browser's storage or its sync, never in Margin's logs (they say how many,
+  not what). Settings › Browsing › "Clear what the command bar learned" removes it.
 - **The link between the extension and Margin.app** is a connection on your own computer (`127.0.0.1`) protected by
   a secret only the two of them know. Nothing on it goes over the network.
 

@@ -262,7 +262,17 @@ test('a pin whose tab isn\'t open opens as that Margin tab (one kept from before
 test('auto-archive: a tab unused for archiveAfterHours goes to the archive whether it\'s open or not', async () => {
   const old = Date.now() - 13 * 3600_000;
   await store.mutate((s) => ({ ...s, keptTabs: { ...s.keptTabs, 't-old1': { id: 't-old1', url: 'https://old.test/', title: 'Old', favIconUrl: '', spaceId: 'work', order: 0.1, lastActive: old, keptAt: old, why: 'window' } } }));
-  const count = await (globalThis.margin.archiveNow as () => Promise<number>)(); // (background.ts's console helper)
+  // (Linked to an app that draws the window and doesn't host it, Windows' overlay shell: the copy keeps its own tabs
+  // there. Not linked, or in the person's own window: nothing archived, tests/outside-margin.test.ts.)
+  const { appLink } = await import('../extension/background/app-link.ts');
+  const drawsWindow = appLink.drawsWindow;
+  appLink.drawsWindow = () => true;
+  let count = 0;
+  try {
+    count = await (globalThis.margin.archiveNow as () => Promise<number>)(); // (background.ts's console helper)
+  } finally {
+    appLink.drawsWindow = drawsWindow;
+  }
   assert.ok(count >= 1);
   const s = await state();
   assert.equal(s.keptTabs['t-old1'], undefined);

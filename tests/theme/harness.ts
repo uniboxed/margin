@@ -488,6 +488,7 @@ const withRuntime = Object.assign(T, {
     rt.host.setState(rt.mock.state);
   },
   rtSent() { return rt.host.sent.map((s): [string, any] => [s.type, s.payload]); }, // (a request's type and payload, as the host has it)
+  rtPalettePicks() { return rt.host.picks.map((p): [string, string] => [p[0], p[1]]); }, // (the palette's picks told to the host)
   // What's drawn at a point of the window: the element's classes, and its ancestors'.
   rtHitClasses(x: number, y: number) {
     let el = rt.target.elementFromPoint(x, y);
