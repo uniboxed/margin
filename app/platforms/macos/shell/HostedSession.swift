@@ -329,6 +329,9 @@ protocol HostedWindow: AnyObject {
     // front, and each one's row (host-app.ts `loading`, as a browser copy's `loading` push draws it over a browser).
     func setLoadingTabs(_ numbers: [Int])
     func setHosted(_ number: Int?) // the hosted window shown in its page area (this window in front of it), nil: none
+    // A hosted window its row's close took out of sight (HostEngine's `Hide`): its hole closed at once, never kept (the
+    // core's page `hosted_closed`). Said before the window stops being the one hosted.
+    func closeHole(of number: Int)
     func setHostedTile(_ on: Bool) // that window in a tile of Margin's Space (its page area may pass the window's edge)
     func hostedMoved() // that window was placed again, or kept where it was: its bounds read again
     func followsPage(_ on: Bool) // the hosted window follows a drag live: the hole is the page area as it is meanwhile
@@ -1308,6 +1311,12 @@ final class HostedSession {
     func hosted(_ number: Int?) {
         guard let w = noticeWindow("hosted") else { return }
         w.setHosted(number)
+    }
+
+    // A hosted window its row's close took out of sight (HostEngine `hostedClosed`): told to the Margin window hosting.
+    func hostedClosed(_ number: Int) {
+        guard let w = noticeWindow("hosted") else { return }
+        w.closeHole(of: number)
     }
 
     // Whether the window shown lies in a tile of Margin's Space (HostEngine `hostedTile`): told to the Margin window hosting.

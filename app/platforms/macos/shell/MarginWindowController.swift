@@ -596,6 +596,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         settlePage()
     }
 
+    // A hosted window its row's close took out of sight (HostEngine's `Hide`, said before it stops being the one hosted):
+    // its hole closed at once, never kept by the grace as a switch's is, never one of several holes, until a window is
+    // hosted again (the core's: page `hosted_closed`). Margin's window is above it everywhere else already: nothing of
+    // it is seen from here, whatever the page draws meanwhile (the next layout's boxes, see-through) and however long
+    // the next item's show takes.
+    func closeHole(of number: Int) {
+        guard core.hostedClosed(number) else { return }
+        Diagnostics.note("Margin's window \(id): the hosted window \(number) closed: its hole closed at once")
+        updateHole()
+    }
+
     // The hosted window was placed again where it is (a window-mode app moved, one kept at the frame it had): its
     // bounds read again, the hole and the pointer's slot with them.
     func hostedMoved() {

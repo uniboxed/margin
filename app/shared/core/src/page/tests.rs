@@ -311,6 +311,72 @@ fn the_grace_keeps_the_old_hole() {
 }
 
 #[test]
+fn a_closed_window_s_hole_is_never_kept_by_the_grace() {
+    // (Tirth's screen, 2026-12-01 01:49:35: Calculator, a window-mode app centred in the page area, closed from its row;
+    // its hole kept by the grace while the next layout was drawn see-through over it: Calculator seen in the split's
+    // boxes for 100 ms.)
+    let calc = Rect::new(600.0, 300.0, 230.0, 408.0);
+    let mut p = hosting();
+    p.set_hosted(Some(42));
+    p.set_hosted_frame(Some(calc));
+    p.settle(1.0);
+    p.place_hole(C);
+    assert_eq!(p.hole(), Some(calc));
+    // Its row's close: said closed while it's still the one hosted, its hole closed at once (the ground over it).
+    assert!(p.hosted_closed(42), "its hole was open: placed again");
+    assert_eq!((p.place_hole(C).ground, p.hole()), (Ground::None, None), "closed at once");
+    // Then no longer hosted, the grace begun (a show not known to be slow): the hole as it was is not kept for it.
+    assert_eq!(p.set_hosted(None), HostedSaid::Changed);
+    assert!(matches!(p.settle(2.0), Settled::Grace { hole_again: true }));
+    assert_eq!((p.place_hole(C).ground, p.hole()), (Ground::None, None), "never kept by the grace");
+    // The next window hosted: its hole, the closed one forgotten (a switch's grace keeps a hole again).
+    p.set_hosted(Some(43));
+    p.set_hosted_frame(Some(PAGE));
+    p.set_showing(None, None, Pace::Usual);
+    p.settle(3.0);
+    p.place_hole(C);
+    assert_eq!((p.hole(), p.closed()), (Some(PAGE), None));
+    p.set_hosted(None);
+    p.settle(4.0);
+    p.place_hole(C);
+    assert_eq!(p.hole(), Some(PAGE), "a switch's grace keeps the hole as before");
+    // A closed window taken back (its close refused, the app reused): hosted again, its hole again.
+    let mut q = hosting();
+    q.set_hosted(Some(42));
+    q.settle(1.0);
+    q.hosted_closed(42);
+    q.set_hosted(None);
+    q.set_hosted(Some(42));
+    q.settle(2.0);
+    q.place_hole(C);
+    assert_eq!(q.hole(), Some(PAGE));
+}
+
+#[test]
+fn a_closed_pane_s_hole_is_never_among_the_holes() {
+    let mut p = hosting();
+    p.set_hosted(Some(2));
+    p.settle(1.0);
+    let (a, b, c) = (
+        Rect::new(248.0, 8.0, 410.0, 966.0),
+        Rect::new(666.0, 8.0, 410.0, 966.0),
+        Rect::new(1084.0, 8.0, 420.0, 966.0),
+    );
+    let shown = |w: i64, r: Rect, z: i64| Shown { window: w, rect: r, z, role: role::PANE, focused: w == 2 };
+    p.set_visible(&[shown(1, a, 0), shown(2, b, 1), shown(3, c, 2)]);
+    p.place_hole(C);
+    assert_eq!(p.holes().len(), 3);
+    // Pane 3's row closed: out of the holes at once, before the engine says the others alone.
+    assert!(p.hosted_closed(3));
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[a, b]);
+    // Said visible again (taken back): its hole again.
+    p.set_visible(&[shown(1, a, 0), shown(2, b, 1), shown(3, c, 2)]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[a, b, c]);
+}
+
+#[test]
 fn several_hosts_holes() {
     let mut p = hosting();
     p.set_hosted(Some(1));

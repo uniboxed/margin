@@ -31,7 +31,7 @@ final class FakeHostWorld: HostSystem {
 
     var clock = 0.0
     var calls: [String] = []
-    var fail: Set<String> = [] // launch, ax, fullScreen, exitFullScreen, moveIn, destroy, park, setCurrent, frame, close, server
+    var fail: Set<String> = [] // launch, ax, fullScreen, exitFullScreen, moveIn, destroy, park, setCurrent, frame, close, server, freeze
     var installed: Set<String> = ["com.apple.TextEdit", "com.apple.Notes", "com.apple.Safari", "com.apple.FaceTime", "com.apple.calculator", "com.apple.mobilephone"]
     // Apps whose windows can't go full screen (started with no Dock icon, as on the real Mac), a fixed size's, limits.
     var notFullScreen: Set<String> = ["com.apple.FaceTime", "com.apple.calculator", "com.apple.mobilephone"]
@@ -1148,7 +1148,7 @@ final class FakeHostWorld: HostSystem {
     func destroyPrivateSpace(_ space: UInt64) -> Bool { noteDestroy(space); return privates.remove(space) != nil }
 
     // ---- the freeze, outside opens ----
-    func freeze() -> Bool { onFreeze?(); freezes += 1; frozen = true; frozenSince = clock; return true }
+    func freeze() -> Bool { if fail.contains("freeze") { return false }; onFreeze?(); freezes += 1; frozen = true; frozenSince = clock; return true }
     func reveal() { onReveal?(); reveals += 1; frozen = false; if let s = frozenSince { frozenFor.append(clock - s) }; frozenSince = nil }
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool { listeners[pid] = heard; return true }
     func stopWatchingOpens(pid: pid_t) { listeners[pid] = nil }

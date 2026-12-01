@@ -147,3 +147,202 @@ fn a_split_picked_over_while_its_tab_was_asked_never_lays_its_windows_out() {
     assert!(s.done().iter().any(|l| l == "layout: w1: given up for x1 picked since: nothing moved"), "{:?}", s.done());
     assert!(kinds(&seen).iter().any(|k| k == "engine show" || k == "engine open"), "x1 shown: {:?}", kinds(&seen));
 }
+
+// ---- a row's close (screen.rs `close_hold`, fix/close-next-hold): the next item decided as a pick, before its row goes ----
+
+/// x1 (an app, window mode or not) shown alone in window 1, split C (a Safari page | an app) and split B in the library,
+/// every window there already but C's app's (`c_hosted`). Tirth's screen, 2026-12-01 01:49:35: Calculator shown alone,
+/// closed from its row, the library's next a split of hosted windows.
+fn x_shown(c_hosted: bool) -> (Session, Rc<World>, Rc<TestLibrary>) {
+    let (s, world, lib) = two_splits(c_hosted);
+    *world.shown.borrow_mut() = Some("app:com.x".into());
+    s.core().set_layout_of(1, None);
+    s.core().edit(Field::Open, |st| {
+        st.open.insert("x1".into(), OpenItem { host: "app:com.x".into(), profile: None });
+    });
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "x1".into()));
+    (s, world, lib)
+}
+
+fn close_x(s: &Session, next: Value) -> Out {
+    s.input(&json!({ "type": "library", "request": {
+        "type": "closeTab", "item": "x1", "next": next,
+        "target": { "kind": "app", "bundleId": "com.x", "name": "X" },
+    } }))
+}
+
+#[test]
+fn a_close_whose_next_is_a_split_of_hosted_windows_holds_the_screen_from_before_its_row_goes_until_its_show() {
+    let (s, world, _lib) = x_shown(true);
+    world.holds_screen.set(true);
+    acts(&world);
+    let out = close_x(&s, json!("w1"));
+    let a = acts(&world);
+    assert!(at(&a, "holdScreen").is_some(), "held at the close's request, before anything of it runs: {a:?}");
+    assert!(named(&a, "setShowing").is_empty(), "not covered: every window there");
+    assert!(s.core().holding(1));
+    let seen = pump(&s, &world, out, &mut laid_out(&[]));
+    let k = kinds(&seen);
+    let pos = |what: &str| k.iter().position(|x| x == what);
+    assert!(pos("engine close") < pos("ask hostShow"), "the close's hide, then the next show: {k:?}");
+    assert!(pos("ask hostShow") < pos("engine setLayout"), "its Safari tab shown before the windows move: {k:?}");
+    assert_eq!(k.last().map(String::as_str), Some("engine releaseScreen"), "let go after the next show: {k:?}");
+    assert_eq!(k.iter().filter(|x| *x == "engine releaseScreen").count(), 1);
+    assert!(!s.core().holding(1));
+    assert_eq!(s.core().layout_of(1).and_then(|l| l.split).as_deref(), Some("sc"));
+    assert!(s.done().iter().any(|l| l == "x1: closed in Margin's window 1: the screen held until w1's show"));
+}
+
+#[test]
+fn a_close_whose_next_is_one_hosted_item_holds_it_too_the_hide_and_the_show_one_change() {
+    // (A pick of one item for another is its own switch; a close's hide takes its window out of the page area first:
+    // a change by itself.)
+    let (s, world, _lib) = x_shown(true);
+    world.holds_screen.set(true);
+    acts(&world);
+    let out = close_x(&s, json!("r1"));
+    assert!(at(&acts(&world), "holdScreen").is_some());
+    let seen = pump(&s, &world, out, &mut laid_out(&[]));
+    let k = kinds(&seen);
+    assert_eq!(k.first().map(String::as_str), Some("engine close"), "{k:?}");
+    assert_eq!(k.last().map(String::as_str), Some("engine releaseScreen"), "{k:?}");
+}
+
+#[test]
+fn a_close_whose_next_needs_a_window_opened_covers_the_page_area_at_once_never_holds() {
+    let (s, world, _lib) = x_shown(false);
+    world.holds_screen.set(true);
+    acts(&world);
+    let out = close_x(&s, json!("w1"));
+    let a = acts(&world);
+    assert_eq!(at(&a, "holdScreen"), None, "a window to open: never held");
+    assert!(a.contains(&json!(["setShowing", 1, "MSU", "com.apple.Safari", "slow"])), "its loader at once: {a:?}");
+    let seen = pump(&s, &world, out, &mut laid_out(&[]));
+    assert!(!kinds(&seen).contains(&"engine releaseScreen".to_string()));
+    assert_eq!(
+        named(&acts(&world), "setShowing").last(),
+        Some(&json!(["setShowing", 1, null, null, "usual"])),
+        "gone after"
+    );
+}
+
+#[test]
+fn a_close_whose_next_is_another_item_of_the_app_it_closes_is_covered() {
+    // (Its host goes with the close: the next one's window is opened again, never counted on.)
+    let (s, world, lib) = x_shown(true);
+    item(&lib, "x2", json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" } }));
+    world.holds_screen.set(true);
+    acts(&world);
+    let _ = close_x(&s, json!("x2"));
+    let a = acts(&world);
+    assert_eq!(at(&a, "holdScreen"), None, "{a:?}");
+    assert!(named(&a, "setShowing").iter().any(|v| v[4] == json!("slow")), "{a:?}");
+}
+
+#[test]
+fn a_close_with_no_hosted_next_leaves_the_screen_to_its_hide() {
+    // (None, or Margin's own page: the hole closed at the hide is what's seen, then the page's own.)
+    for next in [json!(null), json!("p1")] {
+        let (s, world, lib) = x_shown(true);
+        item(&lib, "p1", json!({ "target": { "kind": "margin", "page": "settings" } }));
+        world.holds_screen.set(true);
+        acts(&world);
+        let _ = close_x(&s, next.clone());
+        let a = acts(&world);
+        assert_eq!(at(&a, "holdScreen"), None, "{next}: {a:?}");
+        assert!(named(&a, "setShowing").is_empty(), "{next}: {a:?}");
+    }
+}
+
+#[test]
+fn a_close_of_a_pane_not_focused_holds_the_split_shown_again_without_it() {
+    // (Split B: r1 focused, m1 a pane; m1's row closed: the window shows r1 again, alone, the library's split gone.)
+    let (s, world, lib) = two_splits(true);
+    lib.put("splits", "sb", json!({ "panes": ["r1"] }));
+    world.holds_screen.set(true);
+    acts(&world);
+    let out = s.input(&json!({ "type": "library", "request": {
+        "type": "closeTab", "item": "m1", "next": "x1",
+        "target": { "kind": "app", "bundleId": "com.m", "name": "Music" },
+    } }));
+    assert!(at(&acts(&world), "holdScreen").is_some(), "held: its split laid out again");
+    let seen = pump(&s, &world, out, &mut laid_out(&[]));
+    let k = kinds(&seen);
+    assert_eq!(k.last().map(String::as_str), Some("engine releaseScreen"), "{k:?}");
+    assert!(!s.core().holding(1));
+}
+
+// ---- the same split, another layout (screen.rs `PickFacts::relaid`) ----
+
+#[test]
+fn a_split_edited_in_place_or_left_by_its_item_holds_the_screen_its_pane_focused_does_not() {
+    // (`panes`: split B's in the library after the edit, committed before its request reaches the session.)
+    let pick = |panes: Value, req: Value| {
+        let (s, world, lib) = two_splits(true);
+        lib.put("splits", "sb", json!({ "panes": panes }));
+        world.holds_screen.set(true);
+        acts(&world);
+        let out = s.input(&json!({ "type": "library", "request": req }));
+        let held = at(&acts(&world), "holdScreen").is_some();
+        let seen = pump(&s, &world, out, &mut laid_out(&[]));
+        (held, kinds(&seen), s)
+    };
+    // Swapped (a showSplit with no item): held, let go after.
+    let (held, k, s) = pick(json!(["m1", "r1"]), json!({ "type": "showSplit", "splitId": "sb", "windowId": 1 }));
+    assert!(held, "an edit of its arrangement");
+    assert_eq!(k.last().map(String::as_str), Some("engine releaseScreen"), "{k:?}");
+    assert!(!s.core().holding(1));
+    // Its other pane focused, the same panes: nothing.
+    let (held, ..) =
+        pick(json!(["r1", "m1"]), json!({ "type": "showSplit", "splitId": "sb", "item": "m1", "windowId": 1 }));
+    assert!(!held, "the same layout");
+    // A pane added (the same split): held.
+    let (held, ..) =
+        pick(json!(["r1", "m1", "x1"]), json!({ "type": "showSplit", "splitId": "sb", "item": "x1", "windowId": 1 }));
+    assert!(held, "a pane added");
+    // The item shown taken out of its split (breakOutSplit's activateTab, the split gone with one pane left): held.
+    let (held, ..) = pick(json!(["m1"]), json!({ "type": "activateTab", "item": "r1", "windowId": 1 }));
+    assert!(held, "one item while a split is laid out");
+}
+
+#[test]
+fn a_pane_kept_unopened_counts_as_laid_out_its_split_focused_again_is_the_same_layout() {
+    // (Split B with x1 kept in it unopened, its box saying so with Try Again: r1 | m1 laid out.)
+    let (s, world, lib) = two_splits(true);
+    lib.put("splits", "sb", json!({ "panes": ["r1", "m1", "x1"] }));
+    s.core().set_unopened(1, "sb", vec!["x1".into()]);
+    world.holds_screen.set(true);
+    acts(&world);
+    let _ = s.input(
+        &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sb", "item": "m1", "windowId": 1 } }),
+    );
+    assert_eq!(at(&acts(&world), "holdScreen"), None, "the same panes laid out");
+    assert!(!s.core().pick_facts(1, "m1", false).relaid);
+    assert!(s.core().pick_facts(1, "m1", true).relaid, "an edit of its arrangement still is");
+}
+
+#[test]
+fn a_safari_page_closed_alone_its_window_staying_is_one_item_for_another_as_a_pick() {
+    let (s, world, lib) = two_splits(true);
+    item(
+        &lib,
+        "w2",
+        json!({ "target": { "kind": "web", "browser": "safari", "profile": "s-default" }, "url": "https://b/", "title": "B" }),
+    );
+    lib.put("splits", "sc", json!({ "panes": ["c1"] }));
+    *world.shown.borrow_mut() = Some("safari:s-default".into());
+    s.core().set_layout_of(1, None);
+    s.core().edit(Field::Open, |st| {
+        st.open.insert("w1".into(), OpenItem { host: "safari:s-default".into(), profile: Some("s-default".into()) });
+    });
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "w1".into()));
+    world.holds_screen.set(true);
+    acts(&world);
+    let _ = s.input(&json!({ "type": "library", "request": {
+        "type": "closeTab", "item": "w1", "next": "w2",
+        "target": { "kind": "web", "browser": "safari", "profile": "s-default" },
+    } }));
+    let a = acts(&world);
+    assert_eq!(at(&a, "holdScreen"), None, "{a:?}");
+    assert!(named(&a, "setShowing").is_empty(), "{a:?}");
+}

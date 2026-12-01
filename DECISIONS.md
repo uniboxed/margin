@@ -13264,3 +13264,63 @@ Not verified on the real screen: whether Safari renumbers a copy's windows at a 
 it does, every `safari_windows` id is stale after one, which this doesn't address); the relink wait on Safari 27.2's
 slow backgrounds (a copy that doesn't come back within 10 s is still pressed for); the Try Again box when main is
 the pane that failed; the preparation's window now made at a split's launch and used by its main.
+
+## A row's close and the next item: held as one change, the closed window's hole never kept (`fix/close-next-hold`, 2026-12-01)
+
+Tirth's screen, 01:49:35 (frames 50 ms apart): Calculator (window mode, centred in the page area) shown alone, closed
+from its row (`closeTab`), the library's next a Safari split whose two windows were hosted and parked. For ~100 ms the
+split's two boxes were drawn, empty and see-through, with Calculator's window seen through them; then the page area's
+loader; then the split, its right pane empty for a frame.
+
+- **Cause 1, confirmed (requests.rs):** `closeTab`/`unloadTab` aren't show requests, so `library_request` never ran
+  `pick_hold` for the item shown after the close: the library drew the next row and the page laid out the split at
+  once, while the windows moved only when the close and the next show reached the engine, with no hold.
+- **Cause 2, confirmed (core page `place_hole`):** the engine's `Hide` said "no hosted window under it" (.098 in the
+  log); the page went from `shown` to its loader's grace (0.12 s), and a grace keeps "the hole as it was" (meant for a
+  switch: the window before stays until the next one is in front of it). The hole was Calculator's bounds, so
+  Calculator stayed visible under the split's see-through boxes until the grace ended in the loader (frame 3).
+- **The next item after a close, decided as a pick (screen.rs `close_hold`, `screen_at_close`), before its row goes:**
+  in the window showing the closed item, for the library's `next`; in each window whose split had it as a pane not
+  focused, for that split's focus shown again without it. A close that takes a window out of the page area (an app's
+  host it closes; a pane of the split laid out) is a change of the page area by itself (`relaid`), so: **held** when
+  every window the next item needs is hosted (and none is the one the close takes away), the close's hide and the next
+  show inside one hold, let go once the page drew it; **covered** by the page area's loader at once otherwise; nothing
+  when the next isn't a hosted item (none, Margin's own page). A Safari page closed alone keeps its window: one item for
+  another, as a pick's (no hold).
+- **The closed window's hole closed at its hide, never kept (core page `hosted_closed`, FFI
+  `margin_page_hosted_closed`; HostEngine `hostedClosed` → HostedSession → MarginWindowController `closeHole`).** Said
+  while it's still the window shown, before `hostedWindow(nil)`: no hole of it from then (one host or several), the
+  grace's kept hole neither, until a window is hosted again or it's said visible again (a close refused, the app taken
+  back). Why this and not moving the window out of sight: Margin's window is above every hosted window everywhere but
+  its holes, so the hole is the only way anything of a hosted window is seen; closing it is Margin's own layer change,
+  in the same turn, under the hold when there is one. Moving the closed window (out of Margin's Space, out of its tile)
+  is a window-server operation on another app's window that takes time, can reorder or animate, and the background
+  close needs it where it is (its frame given back, its close button pressed in place). What's seen meanwhile is the
+  ground's colour over the page area (opaque), only when nothing holds the screen.
+- **Full screen in Margin's Space:** the same path (its hole is the page area; `hostedClosed` before the hide's
+  `hostedWindow(nil)`); its window stays behind Margin's window and behind the next one moved in.
+- **Other paths checked (task 3):**
+  - picks (activateTab, newTab, restoreArchive, setSpace, openPin, openFavorite): `pick_hold` as before;
+  - `showSplit` with no item (swapSplit, toggleSplitAxis, arrangeSplit) took no hold at all (no item): now held or
+    covered, its focus the one it keeps (`split_focus`, shared with the handler);
+  - the same split with other panes (addToSplit into the split shown, removeFromSplit of 3 → 2, the session's own
+    removeFromSplit for want of room) was `same_split`: nothing. Now `relaid` unless the panes laid out (plus those
+    kept unopened, a card not counted) are the split's hostable panes;
+  - one item while a split is laid out with the same item (breakOutSplit's activateTab of the focused pane,
+    removeFromSplit keeping its focus alone) was `same`: nothing. Now held;
+  - resetPin/resetFavorite: not drawn in front early: unchanged; the close of a web tab alone: unchanged.
+- **Tests (failing first):** core page (`a_closed_window_s_hole_is_never_kept_by_the_grace`,
+  `a_closed_pane_s_hole_is_never_among_the_holes`: failed with `hosted_closed` a no-op); screen.rs units (`close_hold`,
+  `relaid`); screen_tests.rs (a close into a split held from its request until its show, the close then hostShow then
+  setLayout then one release; single → single held; a window to open covered; the next of the same app covered; no
+  hosted next: nothing; a pane not focused closed: held; a Safari page closed alone: nothing; a swap, a pane added, a
+  break-out held, a pane focused not; a pane kept unopened counted as laid out: 7 failed with the close's hold and
+  `relaid` taken out). margin-core 962. Swift (`close-next-tests.swift`): the library, the session, the real engine on
+  the stand-in world, the stand-in window's holes placed by the real core page from what it's told: Calculator shown
+  alone in window mode, its row closed, the next the split: Calculator's hole closed first, no frame seen with a hole
+  open over it, the hide and every change under one hold revealed once with the split's holes, no loader; and with a
+  freezer that refuses (the hole alone keeps it out of sight). On the old code 7 checks failed (Calculator's hole kept
+  unfrozen, no hold): the recording's frames. Unit 2446.
+- **Not verified on the real screen:** the recording again (one change, no frame of Calculator, no loader when Safari
+  answers within 0.12 s); a window-mode or full-screen app's close followed by one item (held now, about the next
+  show's length); a full-screen app's exit from its tile behind Margin's window while the next is shown.

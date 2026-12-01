@@ -167,6 +167,7 @@ extension Shell {
         host.loading = { [weak session] id in session?.loading(id) }
         host.hostedTile = { [weak session] on in session?.hostedTile(on) }
         host.hostedWindow = { [weak session] number in session?.hosted(number) }
+        host.hostedClosed = { [weak session] number in session?.hostedClosed(number) }
         host.layoutDrawn = { [weak session] in session?.layoutDrawn() }
         host.onMinimum = { [weak session] width in session?.minimum(width) }
         host.onAppMinimums = { [weak session] in session?.appMinimumsChanged() }

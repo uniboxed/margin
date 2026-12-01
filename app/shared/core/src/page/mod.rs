@@ -192,6 +192,9 @@ pub struct Page {
     hosts_windowed: bool,
     hosting: bool,
     hosted: Option<i64>,
+    /// A hosted window its row's close took out of sight (`hosted_closed`): no hole of it is kept or opened, the grace's
+    /// hole kept from before neither, until a window is said hosted or it is said visible again.
+    closed: Option<i64>,
     /// The hosted window lies in a tile of Margin's Space (the engine's word): it can be placed past the window's edge.
     hosted_tile: bool,
     /// What the page was last told of `page_slides` (the hello's, then each `pageSlides`): a change said once.
@@ -269,6 +272,7 @@ impl Page {
             hosts_windowed: false,
             hosting: false,
             hosted: None,
+            closed: None,
             hosted_tile: false,
             slides_said: std::cell::Cell::new(true),
             field_keys: false,
@@ -518,6 +522,7 @@ impl Page {
         let mut had = false;
         if !on {
             self.hosted = None;
+            self.closed = None;
             self.hosted_tile = false;
             self.hosted_frame = None;
             had = !self.visible.is_empty();
@@ -608,7 +613,27 @@ impl Page {
             return if number.is_some() { HostedSaid::Moved } else { HostedSaid::Same };
         }
         self.hosted = number;
+        if number.is_some() {
+            self.closed = None;
+        }
         HostedSaid::Changed
+    }
+
+    /// `hostedClosed`: a hosted window taken out of sight by its row's close (the engine's `Hide`, host/closing.rs),
+    /// said before its window stops being the one hosted. From then nothing of it is seen: its hole closed at once (the
+    /// ground over the page area, Margin's window above it everywhere else already), never kept by the grace as a
+    /// switch's is ("the hole as it was": that keeps the window before until the next one is in front of it, and a
+    /// closed window is never to be seen again), never one of several visible hosts' holes; until a window is said hosted
+    /// (`set_hosted`, the same one too: taken back) or it is said visible again (`set_visible`). True: a hole of it may
+    /// be open (the holes placed again).
+    pub fn hosted_closed(&mut self, number: i64) -> bool {
+        self.closed = Some(number);
+        self.hole.is_some() || self.hosted == Some(number) || self.visible.iter().any(|v| v.window == number)
+    }
+
+    /// The window `hosted_closed` named, until another is hosted.
+    pub fn closed(&self) -> Option<i64> {
+        self.closed
     }
 
     /// Whether the hosted window lies in a tile of Margin's Space (the engine's word, with each window it says).
@@ -644,6 +669,10 @@ impl Page {
         let shape =
             |a: &Shown, b: &Shown| a.window == b.window && a.role == b.role && a.z == b.z && a.focused == b.focused;
         let changed = list.len() != self.visible.len() || list.iter().zip(&self.visible).any(|(a, b)| !shape(a, b));
+        // (The closed window said visible again: a reopen took it back, shown again.)
+        if list.iter().any(|v| Some(v.window) == self.closed) {
+            self.closed = None;
+        }
         self.visible.clear();
         self.visible.extend_from_slice(list);
         changed
@@ -751,10 +780,13 @@ impl Page {
         let mut next = None;
         if self.state == PageState::Shown {
             if let Some(page) = self.page_rect {
-                // (Between two windows in a switch, the grace running: the hole as it was. The new one is under it.)
-                let bounds = if self.hosted.is_some() {
+                // (Between two windows in a switch, the grace running: the hole as it was. The new one is under it.
+                // Never a closed one's: `hosted_closed`.)
+                let bounds = if self.hosted.is_some() && self.hosted == self.closed {
+                    None
+                } else if self.hosted.is_some() {
                     Some(if self.following { page } else { self.hosted_frame.unwrap_or(page) })
-                } else if self.grace_until.is_some() {
+                } else if self.grace_until.is_some() && self.closed.is_none() {
                     self.hole
                 } else {
                     None
@@ -809,6 +841,9 @@ impl Page {
         let page = self.page_rect.filter(|_| self.state == PageState::Shown);
         if let Some(page) = page {
             for (i, v) in self.visible.iter().enumerate() {
+                if Some(v.window) == self.closed {
+                    continue;
+                }
                 let bounds = if self.following {
                     v.rect
                 } else {
