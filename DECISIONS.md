@@ -12901,3 +12901,133 @@ virtual Mac on every run: main's own CI fails them the same way since at least 2
 on a real Mac passes all of them. A change to app/platforms/windows/ alone can't reach the Mac app, so CI's plan
 (scripts/ci-plan.mts) no longer counts it as reaching that job; anything else under app/ still does
 (tests/ci-plan.test.ts). Main's red Mac job itself (the two scenarios on virtual Macs) is a separate fix, still open.
+
+## The hosting engine on Windows (`feat/hosted-engine`, step 6b-2, 2026-11-30)
+
+Windows' engine drives margin-core's runs directly in Rust, the decisions all the core's; Windows supplies its reads
+and calls. It uses `feat/core-hosts-windowed` (a Margin window that hosts as it is; the app-id token).
+
+- **One open, three runs** (`hosted/open.rs`, OS-neutral, tested over a simulated Windows): `LaunchRun` (a running
+  instance reused, else started once its held keys are let go, its process waited for), then `AcquireRun` (its window
+  by the core's evidence and gates, the reopen ladder: a reopen is its id launched again; no app-wide hide), then
+  `ShowRun` in window mode (the one before parked, placed at the page area, kept out when unfitted over the sidebar).
+  Each pump reads afresh and goes as far as the runs let it; it ends at a wait, read again at the next window event
+  or at `until`, the one timer, and the keys read every `keys_every` only while that step waits.
+- **The engine** (`hosted/engine.rs`, OS-neutral over the adapter's `WinOs` and an `Apps` trait): the session's
+  operations in the core's shapes. `open` answered once its runs end (`{ shown, placed }`, `{ failed, why }`; another
+  open while one runs waits its turn, the first given up as `superseded` when its item isn't wanted any more); `show`,
+  `parkShown`, `close` (gives the window back as it was found, whoever started it, until MacPro's step 7 says which apps
+  a close quits), `pageRectChanged` (placed again), `prepare` (nothing made ready out of sight on Windows), `setLayout`
+  (no split yet). The steady state is the core's reconcile driver over the adapter (hosting.rs), at each look.
+- **What it hears** (`hosted/win32.rs`): window events (the app's processes while it opens; the hosts' and
+  ApplicationFrameHost's while anything is hosted), the processes' exits (`ExitWatch`: an app's exit ends its hosts,
+  told as `quitByUser`, the core's), Margin's window moved, sized, minimized or rescaled (the host follows). Every
+  engine use from those events is a turn of its own: a cross-process `SetWindowPos` inside an engine call lets Windows
+  deliver Margin's own window messages there (a borrow panic, seen on the PC, `0xc0000409`).
+- **Margin's window** (`hosted/window.rs`): hosting on or off (`pageHosted`), the hosted window, the page area from
+  the core's page (windowed: `set_hosts_windowed`), and the hole the core cuts (`Page::place_hole`: the window's frame
+  less its caption buttons, the page's corners kept) as the window's region, set only when it changes. A move of the
+  page area while hosting is told to the session (`pageRect`). The session's option `hostsWindowed` is on.
+- **An app's id**: Windows' AppsFolder ids aren't app ids as Margin's library and page take them, so no Windows app
+  ever reached the palette. The palette's list gives each one margin-core's `app_token` (`win.` and the id, each other
+  byte written `-` and two hex digits) and the engine reads it back with `app_id` (feat/core-hosts-windowed). Each
+  app's name answers the session's `app_name` (an item is titled by it).
+- **The adapter, from the PC**: a packaged app's content window (`Windows.UI.Core.CoreWindow`) is a top-level window
+  of its own process for a moment as it starts, then moved into its frame; it's never an app's window, and a hosted
+  window no longer top-level is gone. A shown window's app's main window, when the hosted one is hidden or gone, is its
+  `replacement` (the core adopts it). A shown window off screen within its show's `late_watch` (3 s, the Mac's) is
+  waited for, looked at again every 250 ms meanwhile. A stopped restack is said once a show. Margin's keys follow the
+  window actually in front when they're decided (an event from a window that never took the front had let them go).
+- **Seen on the PC** (keys from PowerShell only while Margin's window is in front; read through the page's remote
+  debugging and Windows' window reads, as the remote-control tool masks the web view): Character Map picked in the
+  palette, started, its window chosen and hosted at the page area in 0.4 s (centred: it can't be resized), directly
+  under Margin's window, the hole its frame less its caption buttons; Calculator (packaged) and Paint (packaged, 0.9
+  s) the same, the one before parked; Calculator shown again from its item without a launch; Margin's window moved,
+  Calculator followed; Character Map closed by itself: its item's host gone (`quitByUser`), the launcher back; Margin
+  quit: every host given back as found. Everything the checks started closed by them.
+- **Not yet:** a close that quits the app Margin started (step 7), the crash marker's recovery for `--hosted`
+  (hostcheck.rs has it), splits and the card (`setLayout`), the browsers' windows (6c), a hosted app's own keys and
+  the Alt+F4 guard over it (6d), the pointer (6b-3). A closed packaged app's process lingers: its next open reuses it
+  and the ladder reopens it by id after `person_window` (2 s).
+
+## A hosted window's off-screen reads by the core's evidence on Windows (`refactor/hosting-evidence`, 2026-12-01)
+
+- **hosting.rs** counts a shown window's off-screen reads with margin-core's `off_screen_count` (host/evidence.rs,
+  step 6), `reads_final` true: Windows has no transition to wait out, so one read counts as all of them. The read is at
+  rest only once its show's late watch is over; a window the person minimized is never counted. The adapter's own
+  `READS` trick is gone.
+- **Not used on Windows:** `off_page_count` (the adapter has no off-page count: a window off its frame is
+  `at_page: false`, the reconciler's `FrameWindow`, at its first read) and `back_on_screen` (no separate look at a
+  visible host against Margin's window: every host is window mode, directly under Margin's window, kept there by
+  `keep_order`). The stray count stays the adapter's until the core's `stray_count` is in main.
+- **Tests:** hosting/tests.rs (within the late watch none; past it one read; on screen again none; minimized never).
+
+## A host's close and Margin's quit on Windows, through the core's runs (`feat/hosted-close`, 2026-12-01)
+
+The engine's `close` and Margin's quit now go through margin-core's runs (host/closing.rs, MacPro's step 7), as the
+Mac's do; until now a close gave the window back and the quit gave every window back.
+
+- **A close** (`hosted/close.rs`, OS-neutral, tested over a simulated Windows): `CloseRun` with Windows' facts (an
+  app's window in window mode, its frame Margin's while hosted, Margin's own app or the person's). Its steps on
+  Windows: given back as it was found (placement, taskbar button); its close button pressed as `WM_CLOSE` (a person's
+  close: its app may ask to save), the window read until it's gone within `close`; its app asked to quit as its other
+  windows asked to close, never ended by force. The Mac's freeze, Spaces, full screen and copies' windows do nothing
+  here; the window is always where it can be pressed and never in a private place. So: the person's app is given back
+  and left running; an app Margin started that no other host shares is closed and asked to quit.
+- **The engine**: `close` is answered once its run is over (a press waits for the window at most `close`, 0.6 s);
+  an app's exit heard while it's closing is that close's, not told as the app's own quit.
+- **Margin's quit** (`QuitAllRun`): the open under way waited for at most `quit_held`, every host closed (the one shown
+  first), then every app Margin started and not asked yet asked to quit, once each; Margin's window goes once that's
+  over (its own timer, never a sleep).
+- **Seen on the PC:** Character Map (started by Margin) closed by its item: given back, its window closed, its app
+  gone, the item answered closed in 0.6 s; Paint hosted (started by Margin), then Margin quit: Paint given back,
+  closed and gone, Margin gone 0.65 s after the quit began.
+- **Not yet:** an app asking something (a save prompt of its own) isn't read (`asking` false: its quit isn't asked at
+  once); the apps a row's close asked that didn't quit aren't taken back (`TakeBackOverdue`: exits.rs's, next); the
+  crash marker's unfinished hosts (`Unfinished`) aren't kept yet (recovery, after this).
+
+## The apps a row's close asked to quit, on Windows (`feat/hosted-exits`, 2026-12-01)
+
+- **The engine keeps margin-core's `Exits`** (host/exits.rs): an app Margin started that a row's close asked to quit,
+  still running then, is recorded (its process, executable, start, the host, when asked). Its exit heard (`ExitWatch`):
+  forgotten. `quit` (6 s) after its ask and still that launch: Margin's again (`take_back`, said), so Margin's quit
+  asks it again; gone unheard: forgotten. Read at each pump and look, and at the next ask's cap (the engine's timer).
+  Margin's quit runs the same (`TakeBackOverdue`).
+- **The next open of that app** waits for its instances still finishing first (the core's `LaunchRun` with its
+  `dying` list): their exits, or taken back at their cap and then reused, never started twice.
+- **Tests:** engine_tests.rs (heard gone; taken back at its cap, read again then; an open waits for the exit, then
+  starts it anew).
+- **Seen on the PC:** an app closed by its item whose press already closed it: nothing recorded. **Not yet seen:** an
+  app that doesn't quit when asked (a save prompt left unanswered), taken back at its cap.
+
+## After a crash, a copy's browser window matched against its own browser (`feat/core-recovery-browser`, 2026-12-01)
+
+- **host/recovery.rs `plan`**: a copy's window (or Margin's own browser window) is still that browser's launch when
+  its browser (its record's `bundle`) still runs as that launch; with no browser kept, Safari's (`safari_bundle`), as
+  before. Windows' copies may be Chrome's or Edge's, so one browser bundle per marker doesn't hold there. The Mac keeps
+  no bundle for its Safari windows (it's set only on an app's open): unchanged.
+- **Settled with Windows' marker, no core change** (MacPro's two points): a launch is matched by the core's
+  `same_launch` within 2 s; Windows hands it each process's exact start time (`GetProcessTimes`), so its exact match
+  is within the core's, and a window handle's still naming that process's window stays Windows' own check before it
+  acts. A copy's browser window on Windows is always one Margin made, so its marker's "`kept` unset" was the same
+  condition as the core's `copy_window`.
+- **Tests:** recovery.rs (Chrome's and Edge's copies each matched against their own browser; another browser as the
+  pid, or another launch: nothing; none kept: Safari's).
+
+## After a crash, on Windows, through the core's recovery (`feat/hosted-recovery`, 2026-12-01)
+
+- **`--hosted` keeps the crash marker** (`%LOCALAPPDATA%\Margin\hosted.json`, marker.rs, written atomically only when
+  it changes): each hosted window (its handle and process, as found, its taskbar button), now with its app's process
+  (a packaged app's frame is another process's), whether it's the person's app, its executable and its start; and the
+  apps Margin started (process, executable, start, whether asked to quit), with the Margin that wrote it. Every field
+  added has a default: an older marker still reads.
+- **At the next start** (`hosted/recovery.rs`, OS-neutral, tested): the marker as margin-core's recovery facts (a
+  launch is the process's exact start time; an app's identity its executable's path; every host window mode), its
+  `plan` carried out: a window still ours and whose handle still names that process's window given back as found
+  (placement, shown, taskbar button), before anything is hosted; a copy's browser window left for its copy; anything
+  else untouched; another Margin's marker while it runs left alone. The apps Margin started that it says to quit are
+  asked once the engine runs and waited for together (the core's `QuitRun`, `quit` at most, their exits heard); one
+  still running then is left to the person. The marker is emptied after.
+- **Seen on the PC:** Character Map started and hosted by Margin, Margin ended by force: at the next start its window
+  given back (placement, taskbar button), the app asked to quit and gone 60 ms later, the marker gone.
+- **Uses** `feat/core-recovery-browser` (a copy's window matched against its own browser).

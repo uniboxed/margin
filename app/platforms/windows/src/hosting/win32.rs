@@ -12,10 +12,10 @@ use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, 
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Shell::{ITaskbarList, IVirtualDesktopManager, TaskbarList, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GW_HWNDPREV, GWL_STYLE, GetWindow, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId,
-    IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW, SW_HIDE, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED,
-    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowPlacement,
-    SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_CLOSE, WS_THICKFRAME,
+    GA_ROOT, GW_HWNDPREV, GWL_STYLE, GetAncestor, GetWindow, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW, SW_HIDE, SW_SHOWMAXIMIZED,
+    SW_SHOWMINIMIZED, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WM_CLOSE, WS_THICKFRAME,
 };
 
 use super::{Hwnd, WinOs, WindowFacts};
@@ -126,6 +126,11 @@ impl WinOs for Win32 {
             GetWindowThreadProcessId(w, Some(&mut owner));
             if owner != pid {
                 return WindowFacts::default(); // (the number names another process's window now: not ours)
+            }
+            if GetAncestor(w, GA_ROOT) != w {
+                // (No longer a top-level window: moved into another (a packaged app's content window into its frame):
+                // gone as a host, its app's window now its replacement.)
+                return WindowFacts::default();
             }
             let mut outer = RECT::default();
             let read = GetWindowRect(w, &mut outer).is_ok();

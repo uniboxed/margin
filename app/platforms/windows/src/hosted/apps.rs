@@ -6,7 +6,7 @@
 //! its window's process. What's hostable is judged here: a packaged app, or one that is (or links to) an executable;
 //! documents, web links, consoles of settings and help files aren't. OS-neutral.
 
-use margin_core::apps::Found;
+use margin_core::apps::{Found, app_token};
 
 /// Margin's own AppUserModelID on Windows (the Mac's `com.unibox.margin`): set on `--hosted`'s process, and listed
 /// in the palette when the shell has it, hostable or not, as the Mac lists Margin itself.
@@ -35,9 +35,13 @@ pub fn hostable(item: &Item) -> bool {
     packaged(&item.id) || executable(&item.id) || item.target.as_deref().is_some_and(executable)
 }
 
-/// The shell's apps as the core's catalog takes them.
+/// The shell's apps as the core's catalog takes them, each by its app id (margin-core `app_token`: a Windows id isn't
+/// one as Margin's library and page take it; one too long left out).
 pub fn found(items: &[Item]) -> Vec<Found> {
-    items.iter().map(|i| Found { id: i.id.clone(), name: i.name.clone(), hostable: hostable(i) }).collect()
+    items
+        .iter()
+        .filter_map(|i| Some(Found { id: app_token(&i.id)?, name: i.name.clone(), hostable: hostable(i) }))
+        .collect()
 }
 
 /// What Windows starts an app by.
@@ -81,12 +85,13 @@ mod tests {
     fn the_shells_list_as_the_cores_catalog_takes_it_and_starts_it() {
         let items = [item("A!App", "Calculator", None), item("doc.txt", "Readme", None)];
         let f = found(&items);
-        assert_eq!((f[0].id.as_str(), f[0].name.as_str(), f[0].hostable), ("A!App", "Calculator", true));
+        assert_eq!((f[0].id.as_str(), f[0].name.as_str(), f[0].hostable), ("win.A-21App", "Calculator", true));
         assert!(!f[1].hostable);
         assert_eq!(launch_target("A!App"), "shell:AppsFolder\\A!App");
         // (Margin itself listed by the core's rule even if not hostable.)
         let mine = [item(OWN, "Margin", None)];
-        let listed = margin_core::apps::list(&found(&mine), OWN, &|a, b| a.cmp(b)).len();
+        let own = app_token(OWN).unwrap();
+        let listed = margin_core::apps::list(&found(&mine), &own, &|a, b| a.cmp(b)).len();
         assert_eq!(listed, 1);
     }
 }

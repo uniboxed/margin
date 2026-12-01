@@ -1,0 +1,340 @@
+//! The engine's operations against a simulated Windows (the adapter's, hosting/tests.rs) and simulated apps: an open
+//! answered once its runs end, another shown parks the one before, a park, a close giving the window back, the page
+//! area moving, a window gone told to the session.
+
+use super::*;
+use crate::hosting::tests::{AREA, MARGIN, Sim};
+use margin_core::system::ServerWindow;
+
+/// The apps as the tests set them: each app's processes and windows, what's asked of them.
+#[derive(Default)]
+struct Apps2 {
+    running: Vec<(String, i64)>,
+    windows: Vec<(i64, i64)>,
+    calls: Vec<String>,
+    closed: Vec<i64>,
+}
+
+impl Apps for Apps2 {
+    fn launch(&mut self, id: &str) -> bool {
+        self.calls.push(format!("launch {id}"));
+        true
+    }
+    fn instances(&mut self, id: &str) -> Vec<i64> {
+        self.running.iter().filter(|(a, _)| a == id).map(|(_, p)| *p).collect()
+    }
+    fn windows(&mut self, pids: &[i64], hosted: &[i64]) -> AppRead {
+        let mut r = AppRead::default();
+        for (w, pid) in self.windows.iter().filter(|(w, p)| pids.contains(p) && !hosted.contains(w)) {
+            r.candidates.push(ServerWindow {
+                number: *w,
+                pid: *pid as u32,
+                layer: 0,
+                bounds: Rect::new(10.0, 10.0, 640.0, 480.0),
+                on_screen: true,
+                alpha: 1.0,
+                order: 0,
+            });
+            r.listed.push((*w, false));
+            r.main.get_or_insert(*w);
+        }
+        r
+    }
+    fn held(&mut self) -> Vec<String> {
+        Vec::new()
+    }
+    fn minimized(&mut self, _window: i64) -> Option<bool> {
+        Some(false)
+    }
+    fn quit(&mut self, pid: i64) {
+        self.calls.push(format!("quit {pid}"));
+    }
+    fn exe(&mut self, _pid: i64) -> String {
+        "C:\\Windows\\System32\\charmap.exe".into()
+    }
+    fn window_open(&mut self, window: i64) -> bool {
+        self.windows.iter().any(|(w, _)| *w == window) && !self.closed.contains(&window)
+    }
+    fn press(&mut self, window: i64) -> bool {
+        self.calls.push(format!("press {window}"));
+        self.closed.push(window);
+        true
+    }
+    fn started(&mut self, pid: i64) -> Option<f64> {
+        self.runs(pid).then_some(pid as f64)
+    }
+    fn runs(&mut self, pid: i64) -> bool {
+        self.running.iter().any(|(_, p)| *p == pid)
+    }
+    fn owner(&mut self, window: i64) -> Option<u32> {
+        self.windows.iter().find(|(w, _)| *w == window).map(|(_, p)| *p as u32)
+    }
+}
+
+const PAGE: [f64; 4] = [280.0, 48.0, 800.0, 600.0];
+
+fn open_args(app: &str, item: &str) -> Map<String, Value> {
+    json!({
+        "target": { "kind": "app", "bundle": app },
+        "placement": { "page": PAGE, "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] },
+        "window": 1, "item": item,
+    })
+    .as_object()
+    .cloned()
+    .unwrap()
+}
+
+/// Two running apps, each with a window on the simulated Windows.
+fn engine() -> Engine<Sim, Apps2> {
+    let mut sim = Sim::with(0x10, 10, Rect::new(10.0, 10.0, 640.0, 480.0));
+    sim.add(0x20, 20, Rect::new(10.0, 10.0, 640.0, 480.0));
+    let apps = Apps2 {
+        running: vec![("calc".into(), 10), ("map".into(), 20)],
+        windows: vec![(0x10, 10), (0x20, 20)],
+        ..Apps2::default()
+    };
+    let mut e = Engine::new(Hosting::new(sim, MARGIN, AREA), apps);
+    e.frame_changed(0.0, Frame { x: 100.0, y: 50.0, scale: 1.5 }, AREA);
+    e
+}
+
+fn always(_: i64, _: &str) -> bool {
+    true
+}
+
+#[test]
+fn an_open_is_answered_when_its_runs_end_shown_at_the_page_area() {
+    let mut e = engine();
+    assert_eq!(e.op(0.0, 7, "open", &open_args("calc", "i1")), None, "answered by a pump");
+    let after = e.pump(0.0, &always);
+    assert_eq!(after.answers, vec![(7, json!({ "shown": "app:calc", "placed": true }))]);
+    assert_eq!(e.shown(), Some("app:calc"));
+    // (At the page area on the screen: its content's origin plus the page rect at its scale.)
+    let w = &e.parts.hosting.os.windows[&0x10];
+    assert_eq!(w.bounds, Rect::new(100.0 + 280.0 * 1.5, 50.0 + 48.0 * 1.5, 1200.0, 900.0));
+    assert!(w.visible && !w.taskbar);
+}
+
+#[test]
+fn another_shown_parks_the_one_before_and_showing_it_again_parks_that_one() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.op(0.1, 2, "open", &open_args("map", "i2"));
+    assert_eq!(e.pump(0.1, &always).answers, vec![(2, json!({ "shown": "app:map", "placed": true }))]);
+    assert!(!e.parts.hosting.os.windows[&0x10].visible, "the one before parked (hidden)");
+    // Shown again by its item: parked one shown, the other parked; no open run (hosted already).
+    assert_eq!(
+        e.op(0.2, 3, "show", &json!({ "host": "app:calc" }).as_object().cloned().unwrap()),
+        Some(json!({ "shown": "app:calc", "placed": true }))
+    );
+    assert!(!e.parts.hosting.os.windows[&0x20].visible);
+    assert!(e.parts.hosting.os.windows[&0x10].visible);
+    // (Its open asked again: shown at once, nothing started.)
+    e.op(0.3, 4, "open", &open_args("map", "i2"));
+    assert_eq!(e.pump(0.3, &always).answers, vec![(4, json!({ "shown": "app:map", "placed": true }))]);
+    assert!(e.parts.apps.calls.is_empty(), "{:?}", e.parts.apps.calls);
+}
+
+#[test]
+fn parked_then_closed_gives_the_window_back_as_it_was_found() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    assert_eq!(e.op(0.1, 2, "parkShown", &json!({ "why": "test" }).as_object().cloned().unwrap()), Some(json!({})));
+    assert_eq!(e.shown(), None);
+    assert!(!e.parts.hosting.os.windows[&0x10].visible);
+    assert_eq!(e.op(0.2, 3, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap()), None);
+    assert_eq!(e.pump(0.2, &always).answers, vec![(3, json!({}))], "answered once its close is over");
+    let w = &e.parts.hosting.os.windows[&0x10];
+    assert_eq!((w.bounds, w.visible, w.taskbar), (Rect::new(10.0, 10.0, 640.0, 480.0), true, true), "as found");
+    assert!(!e.parts.is_hosted("app:calc"));
+    assert!(e.parts.apps.calls.is_empty(), "the person's app: never closed or asked to quit");
+}
+
+/// An open of an app not running yet: Margin starts it (its process listed at once, its window there).
+fn started(e: &mut Engine<Sim, Apps2>, app: &str, item: &str, command: u64) {
+    e.parts.apps.running.retain(|(a, _)| a != app);
+    e.op(0.0, command, "open", &open_args(app, item));
+    e.pump(0.0, &always);
+    let pid = if app == "calc" { 10 } else { 20 };
+    e.parts.apps.running.push((app.into(), pid));
+    let after = e.pump(0.1, &always);
+    assert!(after.answers.iter().any(|(c, v)| *c == command && v.get("shown").is_some()), "{after:?}");
+}
+
+#[test]
+fn closing_an_app_margin_started_gives_it_back_closes_its_window_and_asks_it_to_quit() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    assert_eq!(e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap()), None);
+    e.exited(&[10]); // (its exit heard while it closes)
+    assert!(
+        e.take_told().iter().all(|t| !matches!(t, Told::Input(v) if v["kind"] == "quitByUser")),
+        "its close, not its app's quit"
+    );
+    assert_eq!(e.pump(1.0, &always).answers, vec![(2, json!({}))]);
+    let calls = &e.parts.apps.calls;
+    assert!(calls.contains(&"press 16".to_string()) && calls.contains(&"quit 10".to_string()), "{calls:?}");
+    assert!(!e.parts.is_hosted("app:calc") && e.shown().is_none());
+}
+
+#[test]
+fn an_app_a_close_asked_to_quit_is_heard_gone_or_taken_back_at_its_cap() {
+    // Heard gone: forgotten.
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.pump(1.0, &always);
+    assert!(e.parts.exits.has(10), "its exit watched");
+    e.exited(&[10]);
+    assert!(e.parts.exits.is_empty());
+    // Still running at its cap, the same launch: Margin's again, asked again at Margin's quit.
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    let after = e.pump(1.0, &always);
+    assert_eq!(after.until, Some(1.0 + 6.0), "read again at its cap");
+    e.pump(6.5, &always);
+    assert!(e.parts.exits.has(10), "not due yet");
+    e.pump(7.0, &always);
+    assert!(!e.parts.exits.has(10) && !e.parts.asked.contains(&10), "taken back");
+    assert!(e.take_told().iter().any(|t| matches!(t, Told::Line { text, .. } if text.contains("Margin's again"))));
+}
+
+#[test]
+fn an_open_of_an_app_still_finishing_waits_for_its_exit_first() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.pump(1.0, &always);
+    // Opened again while pid 10 still runs: waited for, never reused.
+    let launches = |e: &Engine<Sim, Apps2>| e.parts.apps.calls.iter().filter(|c| *c == "launch calc").count();
+    let before = launches(&e);
+    e.op(1.5, 3, "open", &open_args("calc", "i1"));
+    let after = e.pump(1.5, &always);
+    assert!(after.answers.is_empty(), "{after:?}");
+    assert_eq!(launches(&e), before, "{:?}", e.parts.apps.calls);
+    // Its exit heard: then started anew.
+    e.parts.apps.running.retain(|(a, _)| a != "calc");
+    e.exited(&[10]);
+    e.pump(2.0, &always);
+    assert_eq!(launches(&e), before + 1, "{:?}", e.parts.apps.calls);
+}
+
+#[test]
+fn margins_quit_closes_every_host_and_asks_each_app_it_started_once() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "open", &open_args("map", "i2"));
+    e.pump(1.0, &always); // (the person's Character Map: hosted, never quit)
+    e.quit_begin();
+    let mut t = 1.0;
+    while let Some(until) = e.quit_pump(t) {
+        assert!(until >= t && t < 10.0, "it ends");
+        t = until.max(t + 0.01);
+    }
+    assert!(e.parts.hosting.hosts.is_empty(), "every host closed");
+    assert_eq!(e.parts.apps.calls.iter().filter(|c| *c == "quit 10").count(), 1, "{:?}", e.parts.apps.calls);
+    assert!(!e.parts.apps.calls.contains(&"quit 20".to_string()), "the person's app left running");
+    assert!(e.parts.hosting.os.windows[&0x20].visible, "given back as found");
+}
+
+#[test]
+fn the_page_area_moving_places_the_shown_one_again() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    let args =
+        json!({ "placement": { "page": [300, 48, 780, 600], "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] } });
+    assert_eq!(e.op(0.5, 2, "pageRectChanged", args.as_object().unwrap()), Some(json!({ "placed": true })));
+    assert_eq!(e.parts.hosting.os.windows[&0x10].bounds.x, 100.0 + 300.0 * 1.5);
+}
+
+#[test]
+fn an_open_given_up_for_another_item_answers_superseded_then_the_next_one_runs() {
+    let mut e = engine();
+    e.parts.apps.running.clear(); // (not running: started, its process awaited)
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    let after = e.pump(0.0, &always);
+    assert!(after.answers.is_empty() && after.until.is_some(), "{after:?}");
+    e.parts.apps.running.push(("calc".into(), 10));
+    e.op(0.2, 2, "open", &open_args("map", "i2"));
+    e.parts.apps.running.push(("map".into(), 20));
+    let after = e.pump(0.2, &|_, item| item == "i2");
+    assert_eq!(after.answers[0].0, 1);
+    assert_eq!(after.answers[0].1["failed"], "superseded");
+    assert_eq!(after.answers[1], (2, json!({ "shown": "app:map", "placed": true })));
+    assert!(e.parts.apps.calls.contains(&"quit 10".to_string()), "started for it, nothing of it hosted: quit");
+}
+
+#[test]
+fn a_window_gone_is_told_to_the_session() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.take_told();
+    e.parts.hosting.os.windows.remove(&0x10);
+    for t in [1.0, 2.0, 4.0] {
+        e.look(t, false);
+    }
+    let told = e.take_told();
+    assert!(
+        told.contains(&Told::Input(json!({ "type": "hostEvent", "kind": "windowClosed", "host": "app:calc" }))),
+        "{told:?}"
+    );
+    assert_eq!(e.shown(), None);
+}
+
+#[test]
+fn an_app_that_replaces_its_window_has_the_new_one_hosted() {
+    // (A packaged app's first frame swapped for its own as it starts: Calculator, on the PC.)
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.parts.hosting.os.windows.remove(&0x10);
+    e.parts.hosting.os.add(0x11, 10, Rect::new(500.0, 500.0, 300.0, 400.0));
+    e.parts.apps.windows = vec![(0x11, 10), (0x20, 20)];
+    e.look(0.5, false);
+    let h = &e.parts.hosting.hosts[0];
+    assert_eq!((h.id.as_str(), h.window), ("app:calc", 0x11), "the new one hosted");
+    let w = &e.parts.hosting.os.windows[&0x11];
+    assert_eq!(w.bounds, Rect::new(100.0 + 280.0 * 1.5, 50.0 + 48.0 * 1.5, 1200.0, 900.0), "at the page area");
+    assert_eq!(e.shown(), Some("app:calc"));
+}
+
+#[test]
+fn a_shown_window_off_screen_in_its_late_watch_is_waited_for() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.parts.apps.windows = vec![(0x20, 20)]; // (no other window of its app's yet)
+    e.parts.hosting.os.win(0x10).visible = false;
+    e.look(0.2, false);
+    assert!(e.take_told().iter().all(|t| !matches!(t, Told::Input(_))), "nothing told: its start-up waited out");
+    assert_eq!(e.shown(), Some("app:calc"));
+}
+
+#[test]
+fn an_apps_exit_ends_its_host_told_as_the_app_quit() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.take_told();
+    e.exited(&[99]);
+    assert!(e.parts.is_hosted("app:calc"), "another process: nothing");
+    e.exited(&[10]);
+    assert!(!e.parts.is_hosted("app:calc") && e.shown().is_none());
+    assert!(
+        e.take_told().contains(&Told::Input(json!({ "type": "hostEvent", "kind": "quitByUser", "host": "app:calc" })))
+    );
+}
+
+#[test]
+fn only_apps_and_nothing_made_ready_out_of_sight() {
+    let mut e = engine();
+    let web = json!({ "target": { "kind": "safari", "profile": "p" }, "window": 1, "item": "w" });
+    e.op(0.0, 1, "open", web.as_object().unwrap());
+    assert_eq!(e.pump(0.0, &always).answers[0].1["failed"], "window");
+    assert_eq!(e.op(0.0, 2, "prepare", &Map::new()).unwrap()["failed"], "window");
+}

@@ -34,7 +34,13 @@ pub trait Surface {
     /// The theme's ground, as the core reads it from the page's layout: what the window shows where the page draws
     /// nothing yet (before its first frame, while it loads again).
     fn ground(&self, colour: Rgba);
+    /// The holes the hosted window shows through (page coordinates, each with its corners' radii), cut from the
+    /// window's region; none: Margin's window whole.
+    fn holes(&self, holes: &[(Rect, [f64; 4])]);
 }
+
+/// Holes in the page's coordinates, each with its corners' radii.
+pub type Holes = Vec<(Rect, [f64; 4])>;
 
 /// What an op of its page leaves for the caller.
 #[derive(Clone, Debug, PartialEq)]
@@ -73,6 +79,9 @@ pub struct MarginWindow<S: Surface> {
     /// The theme's ground last known (its page's last layout, or kept from before it).
     ground: Cell<Option<Rgba>>,
     margin_page: RefCell<Option<String>>,
+    /// The holes last cut, and whether its page area moved since the session was last told (`take_page_moved`).
+    holes: RefCell<Holes>,
+    page_moved: Cell<bool>,
 }
 
 impl<S: Surface> MarginWindow<S> {
@@ -81,12 +90,19 @@ impl<S: Surface> MarginWindow<S> {
         MarginWindow {
             id,
             surface,
-            page: RefCell::new(Page::new(margin_core::page::LOADER_GRACE, startup_label)),
+            page: RefCell::new({
+                // (Windows' Margin window hosts as it is, windowed or maximized: its theme's own buttons kept.)
+                let mut p = Page::new(margin_core::page::LOADER_GRACE, startup_label);
+                p.set_hosts_windowed(true);
+                p
+            }),
             ready: Cell::new(false),
             asked: Cell::new(false),
             theme_sent: RefCell::new(None),
             ground: Cell::new(None),
             margin_page: RefCell::new(None),
+            holes: RefCell::new(Vec::new()),
+            page_moved: Cell::new(false),
         }
     }
 
@@ -172,6 +188,16 @@ impl<S: Surface> MarginWindow<S> {
             Said::Log { warn, text } => Heard::Log { warn, text },
             // (The page area kept by the core; its ground, the colour most of its corners have, the last one known.)
             Said::Layout(_) => {
+                // (Its page area kept by the core; a move while hosting told to the session, `take_page_moved`.)
+                let moved = {
+                    let mut page = self.page.borrow_mut();
+                    let before = page.page_rect();
+                    page.update_page(content, None);
+                    page.hosting() && page.page_rect() != before
+                };
+                if moved {
+                    self.page_moved.set(true);
+                }
                 let colour = self.page.borrow().layout().and_then(|l| fill::ground(&l.fills));
                 match colour {
                     Some(c) if Some(c) != self.ground.get() => {
@@ -218,6 +244,83 @@ impl<S: Surface> MarginWindow<S> {
         *self.margin_page.borrow_mut() = page.map(str::to_owned);
         if self.asked.get() {
             self.surface.push(&push::margin_page(page));
+        }
+    }
+
+    // ---- hosting (the session's ports; MarginWindowController's `setHosting`, `setHosted`, `remeasure`) ----
+
+    /// Hosting in its page area, or not (its launcher there again): its page told (`pageHosted`), its page area again.
+    pub fn set_hosting(&self, on: bool, now: f64) {
+        if self.page.borrow_mut().set_hosting(on).is_none() {
+            return;
+        }
+        self.tell(&push::page_hosted(on));
+        self.slides();
+        let content = self.surface.content();
+        self.page.borrow_mut().update_page(content, None);
+        self.settle(now);
+    }
+
+    pub fn hosting(&self) -> bool {
+        self.page.borrow().hosting()
+    }
+
+    /// The hosted window shown in its page area (its handle; None: none).
+    pub fn set_hosted(&self, number: Option<i64>, now: f64) {
+        if self.page.borrow_mut().set_hosted(number) == margin_core::page::HostedSaid::Changed {
+            self.slides();
+            self.settle(now);
+        }
+    }
+
+    pub fn hosted(&self) -> Option<i64> {
+        self.page.borrow().hosted()
+    }
+
+    fn slides(&self) {
+        let change = self.page.borrow().slides_change();
+        if let Some(on) = change {
+            self.tell(&push::page_slides(on));
+        }
+    }
+
+    /// Where the hosted window goes (the core's, from its page's layout drawn hosting); None: not measured yet.
+    pub fn hosted_placement(&self) -> Option<margin_core::host::layout::Placement> {
+        self.page.borrow().hosted_placement(self.surface.content(), None)
+    }
+
+    /// Its page asked to measure again (hosting, once it has asked for its hello).
+    pub fn remeasure(&self) {
+        if self.page.borrow().hosting() && self.asked.get() {
+            self.surface.push(r#"{"type":"measure"}"#);
+        }
+    }
+
+    /// Whether its page area moved while hosting since the last call.
+    pub fn take_page_moved(&self) -> bool {
+        self.page_moved.replace(false)
+    }
+
+    /// The holes as the core cuts them (`Page::place_hole`): the hosted window's frame and its caption buttons (page
+    /// coordinates; None: unread), the page card's state deciding whether there's a hole at all. Told to its surface
+    /// only when they changed.
+    pub fn place_hole(&self, frame: Option<Rect>, buttons: Option<Rect>) {
+        let content = self.surface.content();
+        let holes: Holes = {
+            let mut p = self.page.borrow_mut();
+            p.set_hosted_frame(frame);
+            p.set_hosted_buttons(buttons);
+            match p.place_hole(content).ground {
+                margin_core::page::Ground::None => Vec::new(),
+                margin_core::page::Ground::One => vec![(p.ground_hole().rect, p.ground_hole().radii)],
+                margin_core::page::Ground::Several => {
+                    p.ground_holes().iter().map(|g| (g.rect, if g.has_radii { g.radii } else { [0.0; 4] })).collect()
+                }
+            }
+        };
+        if *self.holes.borrow() != holes {
+            self.surface.holes(&holes);
+            *self.holes.borrow_mut() = holes;
         }
     }
 
@@ -305,6 +408,7 @@ mod tests {
         keys: RefCell<Vec<bool>>,
         grace: Cell<Option<f64>>,
         grounds: RefCell<Vec<Rgba>>,
+        holes: RefCell<Vec<Holes>>,
     }
 
     impl Surface for Fake {
@@ -335,6 +439,9 @@ mod tests {
         fn ground(&self, colour: Rgba) {
             self.grounds.borrow_mut().push(colour);
         }
+        fn holes(&self, holes: &[(Rect, [f64; 4])]) {
+            self.holes.borrow_mut().push(holes.to_vec());
+        }
     }
 
     fn window() -> MarginWindow<Fake> {
@@ -359,6 +466,42 @@ mod tests {
         assert_eq!(v["windows"], json!([{ "windowId": 1, "id": 1, "state": "normal", "focused": true }]));
         assert_eq!(v["pageState"], "empty");
         assert_eq!(v["theme"], Value::Null, "Arcadia, bundled with the page");
+    }
+
+    /// Its page's layout as the theme reports it windowed: a sidebar of 280, a title band of 48, 10 around.
+    fn windowed_layout(hosted: bool) -> Value {
+        json!({ "json": json!({
+            "insets": { "left": 280, "top": 48, "right": 10, "bottom": 10 }, "radius": 10, "radii": [10, 10, 10, 10],
+            "container": { "width": 1100, "height": 680 }, "mode": "windowed", "pageHosted": hosted,
+        }).to_string() })
+    }
+
+    #[test]
+    fn hosting_windowed_its_page_area_then_the_hole_once_its_window_is_shown() {
+        let w = window();
+        w.hello(&FACTS);
+        let said = |v: Value| w.said("layout", v["json"].as_str().unwrap().as_bytes());
+        said(windowed_layout(false));
+        assert_eq!(w.hosted_placement(), None, "not hosting");
+        w.set_hosting(true, 0.0);
+        assert!(w.surface.pushed.borrow().iter().any(|p| p == r#"{"type":"pageHosted","on":true}"#));
+        assert_eq!(w.hosted_placement(), None, "the launcher's layout, from before");
+        said(windowed_layout(true));
+        let page = Rect::new(280.0, 48.0, 810.0, 622.0);
+        assert_eq!(w.hosted_placement().map(|p| p.page), Some(page), "windowed: Windows hosts as it is");
+        assert!(w.take_page_moved() && !w.take_page_moved(), "its page area moved while hosting: said once");
+        // Nothing shown yet: no hole. Shown: its frame within the page area, the page's corners.
+        w.place_hole(None, None);
+        assert!(w.surface.holes.borrow().is_empty(), "nothing cut while nothing's shown");
+        w.set_hosted(Some(0x10), 0.0);
+        w.place_hole(Some(page), None);
+        let holes = w.surface.holes.borrow().last().cloned().unwrap_or_default();
+        assert_eq!(holes, vec![(page, [10.0; 4])]);
+        w.place_hole(Some(page), None);
+        assert_eq!(w.surface.holes.borrow().len(), 1, "the same holes: not told again");
+        w.set_hosting(false, 0.0);
+        w.place_hole(None, None);
+        assert_eq!(w.surface.holes.borrow().last(), Some(&vec![]), "hosting nothing: whole again");
     }
 
     #[test]

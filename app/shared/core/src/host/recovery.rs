@@ -44,7 +44,8 @@ pub struct MarkedWindow {
     pub copy_window: bool,
     /// An app the person opened (never quit).
     pub person_app: bool,
-    /// Its app's bundle (an app the person opened, a window-mode one; None: not kept).
+    /// Its app's bundle (an app the person opened, a window-mode one; a copy's or Margin's own browser window: its
+    /// browser's, where the OS has several (Windows); None: not kept, Safari's for a browser window).
     pub bundle: Option<String>,
     /// Its app's (or that Safari's) launch then.
     pub app_launched_at: Option<f64>,
@@ -165,7 +166,9 @@ pub fn plan(m: &Marker) -> Plan {
             let person = w.person_app
                 && w.bundle.is_some()
                 && still(w.bundle.as_deref(), w.app_launched_at, w.now.as_ref(), false);
-            let same_safari = still(safari, w.app_launched_at, w.now.as_ref(), false);
+            // (Its browser: its own when the marker keeps it (Windows: a copy's window is Chrome's or Edge's), else Safari.)
+            let browser = if w.copy_window || w.own_safari_window { w.bundle.as_deref().or(safari) } else { safari };
+            let same_safari = still(browser, w.app_launched_at, w.now.as_ref(), false);
             let started = alive.contains(&w.pid);
             let close_later = w.copy_window && !started && same_safari;
             let ours = started || (w.own_safari_window && same_safari) || person;
@@ -388,6 +391,34 @@ mod tests {
         assert_eq!(p.windows[3], WindowPlan::default());
         assert_eq!(p.windows[4], WindowPlan::default());
         assert!(p.alive.is_empty(), "never quit");
+    }
+
+    #[test]
+    fn a_copys_window_matched_against_its_own_browser_when_the_marker_keeps_it() {
+        // (Windows: a copy's window may be Chrome's or Edge's; its record keeps its browser's identity.)
+        const CHROME: &str = "C:\\Chrome\\chrome.exe";
+        const EDGE: &str = "C:\\Edge\\msedge.exe";
+        let mut m = marker();
+        let copy = |bundle: &str, now: Option<Running>| MarkedWindow {
+            copy_window: true,
+            bundle: Some(bundle.into()),
+            app_launched_at: Some(5.0),
+            ..window(30, now)
+        };
+        m.windows = vec![
+            copy(CHROME, runs(CHROME, Some(5.5))),
+            copy(EDGE, runs(EDGE, Some(5.0))),
+            copy(EDGE, runs(CHROME, Some(5.0))),    // its pid another browser's now
+            copy(CHROME, runs(CHROME, Some(90.0))), // another launch
+        ];
+        let p = plan(&m);
+        assert!(p.windows[0].close_later && p.windows[1].close_later, "{:?}", p.windows);
+        assert_eq!(p.windows[2], WindowPlan::default());
+        assert_eq!(p.windows[3], WindowPlan::default());
+        // (No browser kept: Safari's, as before.)
+        let mac = MarkedWindow { bundle: None, ..copy(CHROME, runs(SAFARI, Some(5.0))) };
+        m.windows = vec![mac];
+        assert!(plan(&m).windows[0].close_later);
     }
 
     #[test]

@@ -22,6 +22,14 @@ use super::window::{MarginWindow, Surface};
 /// A line for the log (warn, its text).
 type Say = dyn Fn(bool, &str);
 
+/// The engine's state as the session reads it (kept by the runner after each of the engine's calls: the ports never
+/// borrow the engine, which may be in a call of its own).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EngineView {
+    pub shown: Option<String>,
+    pub hosted: Vec<String>,
+}
+
 /// Margin's windows and what the ports tell the runner.
 pub struct Desk<S: Surface> {
     pub windows: RefCell<Vec<Rc<MarginWindow<S>>>>,
@@ -31,6 +39,10 @@ pub struct Desk<S: Surface> {
     pub dirty: Cell<bool>,
     /// The settings the windows draw (the session's `settings` port), kept by the runner as they change.
     pub settings: RefCell<Value>,
+    /// The engine's, as last kept.
+    pub engine: RefCell<EngineView>,
+    /// Each app's name by its id, as the apps' list has it.
+    pub app_names: RefCell<std::collections::HashMap<String, String>>,
     started: Instant,
     /// The runner asked for a turn (to draw what changed).
     wake: Box<dyn Fn()>,
@@ -44,6 +56,8 @@ impl<S: Surface> Desk<S> {
             front: Cell::new(None),
             dirty: Cell::new(false),
             settings: RefCell::new(json!({})),
+            engine: RefCell::new(EngineView::default()),
+            app_names: RefCell::new(Default::default()),
             started: Instant::now(),
             wake: Box::new(wake),
             log: Box::new(log),
@@ -105,15 +119,15 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn window_ids(&self) -> Vec<i64> {
         self.0.windows.borrow().iter().map(|w| w.id).collect()
     }
-    // (The engine's: nothing hosted until step 6b.)
+    // (The engine's, as the runner keeps it.)
     fn engine_shown(&self) -> Option<String> {
-        None
+        self.0.engine.borrow().shown.clone()
     }
     fn engine_shows(&self) -> bool {
-        false
+        self.0.engine.borrow().shown.is_some()
     }
-    fn is_hosted(&self, _host: &str) -> bool {
-        false
+    fn is_hosted(&self, host: &str) -> bool {
+        self.0.engine.borrow().hosted.iter().any(|h| h == host)
     }
     // (Safari's: none on Windows.)
     fn safari_profiles(&self) -> Vec<String> {
@@ -126,9 +140,9 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn link_slow(&self, _profile: &str) -> Option<f64> {
         None
     }
-    // (The apps' catalog: with the engine.)
-    fn app_name(&self, _bundle: &str) -> Option<String> {
-        None
+    // (The apps' list's names; whether one runs: the engine's open reads it.)
+    fn app_name(&self, bundle: &str) -> Option<String> {
+        self.0.app_names.borrow().get(bundle).cloned()
     }
     fn app_runs(&self, _bundle: &str) -> Option<bool> {
         None
@@ -177,8 +191,8 @@ impl<S: Surface> Ports for WinPorts<S> {
         self.0.with(window, |w| w.set_stuck(why));
     }
     fn clear_cover(&self, _window: i64) {}
-    fn has_hosted_placement(&self, _window: i64) -> bool {
-        false
+    fn has_hosted_placement(&self, window: i64) -> bool {
+        self.0.window(window).is_some_and(|w| w.hosted_placement().is_some())
     }
     fn has_idle_placement(&self, _window: i64) -> bool {
         false
@@ -209,8 +223,8 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn card_rect(&self, _window: i64) -> Option<Rect> {
         None
     }
-    fn hosted_page(&self, _window: i64) -> Option<Rect> {
-        None
+    fn hosted_page(&self, window: i64) -> Option<Rect> {
+        self.0.window(window).and_then(|w| w.hosted_placement()).map(|p| p.page)
     }
     // (Windows' IDNA: with the palette's addresses; until then a name outside ASCII isn't taken as a web address.)
     fn idna(&self, _host: &str) -> bool {
@@ -229,21 +243,31 @@ impl<S: Surface> Ports for WinPorts<S> {
         if self.window_full_screen(window) { "full screen" } else { "windowed" }.into()
     }
     fn window_why_not(&self, _window: i64) -> String {
-        "nothing hosted on Windows yet (step 6b)".into()
+        "its page hasn't reported a layout drawn hosting yet".into()
     }
     fn window_layout_mode(&self, _window: i64) -> Option<String> {
         None
     }
-    fn hosted_placement(&self, _window: i64) -> Option<(Placement, i64)> {
-        None
+    fn hosted_placement(&self, window: i64) -> Option<(Placement, i64)> {
+        self.0.window(window).and_then(|w| w.hosted_placement()).map(|p| (p, -1))
     }
     fn pane_layout(&self, _window: i64) -> Option<PaneLayout> {
         None
     }
-    fn remeasure(&self, _window: i64) {}
+    fn remeasure(&self, window: i64) {
+        self.0.with(window, |w| w.remeasure());
+    }
     fn to_full_screen(&self, _window: i64) {}
-    fn window_set_hosting(&self, _window: i64, _on: bool) {}
-    fn set_hosted(&self, _window: i64, _number: Option<i64>) {}
+    fn window_set_hosting(&self, window: i64, on: bool) {
+        let now = self.0.now();
+        self.0.with(window, |w| w.set_hosting(on, now));
+        self.changed();
+    }
+    fn set_hosted(&self, window: i64, number: Option<i64>) {
+        let now = self.0.now();
+        self.0.with(window, |w| w.set_hosted(number, now));
+        self.changed();
+    }
     fn set_app_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_pane_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_panes_unopened(&self, _window: i64, _items: &[String]) {}
