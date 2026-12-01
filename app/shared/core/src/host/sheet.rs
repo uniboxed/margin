@@ -28,7 +28,28 @@ pub const DRAWN_WAIT: f64 = 0.25;
 
 /// Its sheet seen, its box waited for under the freeze at most this long (the panel's window listed a moment after its
 /// toolbar came down: 100 ms on the real screen, 2026-11-30): the backdrop goes up with its hole, never without.
-pub const HOLE_WAIT: f64 = 0.5;
+pub const HOLE_WAIT: f64 = 1.5;
+
+/// Its sheet's box (screen, top left) kept inside Margin's page area: how far its window is slid sideways so the sheet
+/// isn't cut by Margin's sidebar or the page area's edge (a split's pane narrower than the sheet: the real screen,
+/// 2026-11-30 22:38, Print 780 wide over a 613-wide pane, 84 pt under the sidebar). Wider than the page area: centred on
+/// it. None: inside already (within `tolerance`).
+pub fn sheet_shift(hole: [f64; 4], area: [f64; 4], tolerance: f64) -> Option<f64> {
+    if !hole.iter().chain(area.iter()).all(|v| v.is_finite()) || area[2] <= 0.0 {
+        return None;
+    }
+    let (left, right) = (hole[0] - area[0], (area[0] + area[2]) - (hole[0] + hole[2]));
+    let dx = if hole[2] > area[2] {
+        (area[0] + area[2] / 2.0) - (hole[0] + hole[2] / 2.0)
+    } else if left < 0.0 {
+        -left
+    } else if right < 0.0 {
+        right
+    } else {
+        0.0
+    };
+    (dx.abs() > tolerance).then_some(dx)
+}
 
 /// Where a window goes sideways so a sheet hanging from its top edge's middle opens on its pane's middle: the window's
 /// left edge (its own coordinates' x), or none when its middle is within `tolerance` of the pane's already. The window
@@ -56,6 +77,11 @@ pub struct SheetFacts {
     pub sheet: bool,
     /// Its sheet's box read (chrome.rs `sheet_rect`).
     pub hole: bool,
+    /// How far its window is to slide so its sheet stays inside the page area (`sheet_shift`, the shell's read of its
+    /// box); None: inside, or not read.
+    pub shift: Option<f64>,
+    /// The slide done.
+    pub shifted: Option<bool>,
     /// The backdrop told and Margin's window lifted.
     pub covered: bool,
     /// Its page said the backdrop's drawn.
@@ -77,6 +103,8 @@ pub enum SheetStep {
     PassKey,
     /// Read again `every` (or at the next event), `until` at the latest.
     Wait { until: f64, every: f64 },
+    /// Its sheet's box read past the page area: slide its window sideways by `dx` (its sheet with it); give `shifted`.
+    Shift { dx: f64 },
     /// Its sheet up: tell the backdrop (`SheetKey::Up`, the window moved or not) and lift Margin's window; give
     /// `covered`.
     Cover,
@@ -95,6 +123,7 @@ enum Phase {
     Pass,
     Await,
     Hole,
+    Shift,
     Cover,
     Drawn,
     PutBack,
@@ -159,12 +188,18 @@ impl SheetRun {
                 }
                 Phase::Hole => {
                     let until = self.until.unwrap_or(f.now);
-                    if f.hole || f.now >= until {
+                    if f.hole {
+                        self.phase = Phase::Shift;
+                    } else if f.now >= until {
                         self.phase = Phase::Cover;
                     } else {
                         return SheetStep::Wait { until, every: self.every };
                     }
                 }
+                Phase::Shift => match (f.shift, f.shifted) {
+                    (Some(dx), None) => return SheetStep::Shift { dx },
+                    _ => self.phase = Phase::Cover,
+                },
                 Phase::Cover => {
                     if !f.covered {
                         return SheetStep::Cover;
@@ -192,7 +227,10 @@ impl SheetRun {
                     }
                     self.phase = Phase::Done;
                 }
-                Phase::Done => return SheetStep::Done { sheet: self.seen, moved: self.seen && moved },
+                Phase::Done => {
+                    let shifted = f.shifted == Some(true);
+                    return SheetStep::Done { sheet: self.seen, moved: self.seen && (moved || shifted) };
+                }
             }
         }
     }
@@ -251,6 +289,7 @@ mod tests {
                 SheetStep::Move { .. } => "move",
                 SheetStep::PassKey => "pass",
                 SheetStep::Wait { .. } => "wait",
+                SheetStep::Shift { .. } => "shift",
                 SheetStep::Cover => "cover",
                 SheetStep::PutBack => "putBack",
                 SheetStep::Unfreeze => "unfreeze",
@@ -423,5 +462,49 @@ mod tests {
         });
         assert_eq!(kinds(&steps), ["freeze", "pass", "wait", "cover", "unfreeze", "done"]);
         assert_eq!(*steps.last().unwrap(), SheetStep::Done { sheet: true, moved: false });
+    }
+
+    #[test]
+    fn a_sheet_kept_inside_the_page_area_slid_just_enough_or_centred_when_wider() {
+        let area = [270.0, 41.0, 1234.0, 933.0];
+        // (The real screen: Print 780 wide centred on a 613-wide pane at the page area's left, 84 pt under the sidebar.)
+        assert_eq!(sheet_shift([186.0, 197.0, 780.0, 623.0], area, 1.0), Some(84.0));
+        // (Past the right edge: slid left.)
+        assert_eq!(sheet_shift([900.0, 197.0, 780.0, 623.0], area, 1.0), Some(-176.0));
+        // (Inside, or within the tolerance: none.)
+        assert_eq!(sheet_shift([400.0, 197.0, 780.0, 623.0], area, 1.0), None);
+        assert_eq!(sheet_shift([269.5, 197.0, 780.0, 623.0], area, 1.0), None);
+        // (Wider than the page area: centred on it.)
+        assert_eq!(sheet_shift([0.0, 197.0, 1300.0, 623.0], area, 1.0), Some(237.0));
+        assert_eq!(sheet_shift([f64::NAN, 0.0, 1.0, 1.0], area, 1.0), None);
+    }
+
+    #[test]
+    fn its_sheet_past_the_page_area_slid_under_the_freeze_before_its_cover() {
+        let mut run = SheetRun::new(None, EVERY);
+        let steps = drive(&mut run, |s, f| {
+            yes(s, f);
+            if f.passed == Some(true) {
+                f.sheet = true;
+                f.hole = true;
+                if f.shifted.is_none() {
+                    f.shift = Some(84.0);
+                }
+            }
+            if let SheetStep::Shift { .. } = s {
+                f.shifted = Some(true);
+                f.shift = None;
+            }
+            if f.covered {
+                f.drawn = true;
+            }
+        });
+        assert_eq!(kinds(&steps), ["freeze", "pass", "shift", "cover", "unfreeze", "done"]);
+        assert_eq!(steps[2], SheetStep::Shift { dx: 84.0 });
+        assert_eq!(
+            *steps.last().unwrap(),
+            SheetStep::Done { sheet: true, moved: true },
+            "slid: put back once it's gone"
+        );
     }
 }

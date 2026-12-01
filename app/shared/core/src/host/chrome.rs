@@ -180,15 +180,17 @@ impl Chrome {
     }
 }
 
-/// How far below its window's top a sheet's top may be (pt): it hangs from the window's top edge, below the toolbar the
-/// sheet forced down (52 pt) when that's out.
-pub const SHEET_TOP_WITHIN: f64 = 120.0;
+/// How far below its window's top a sheet's top may be (pt): it hangs from the window's top area, below the toolbar the
+/// sheet forced down (the real screen, 2026-11-30 22:38: Print's top 156 pt below its window's, 780×623; measured on the
+/// recording, 2 px a point).
+pub const SHEET_TOP_WITHIN: f64 = 240.0;
 
-/// The sheet's own box among its app's other windows (`Facts::others`): one hanging from its window's top (its top within
-/// `SHEET_TOP_WITHIN` below the window's, its middle within the window's width), taller than a strip (the toolbar is one,
-/// at most `STRIP_MAX_HEIGHT`), the largest of those; only while something says a sheet is up (its toolbar forced down,
-/// Accessibility's sheet, its window raised: a page's own dialog window hangs there too and is Margin's card). None:
-/// not read yet.
+/// The sheet's own box among its app's other windows (`Facts::others`): one hanging from its window's top area (its top
+/// within `SHEET_TOP_WITHIN` below the window's, its middle within the window's width), taller than a strip (the toolbar
+/// is one, at most `STRIP_MAX_HEIGHT`) and shorter than its window (a window its app is making, a pane coming in, is as
+/// tall: the real screen, 2026-11-30 22:38:07, taken for a sheet a moment), the largest of those; only while something
+/// says a sheet is up (its toolbar forced down, Accessibility's sheet, its window raised: a page's own dialog window hangs
+/// there too and is Margin's card). None: not read yet.
 pub fn sheet_rect(f: &Facts) -> Option<[f64; 4]> {
     if !(f.toolbar_out || f.sheet || f.window_raised) {
         return None;
@@ -196,7 +198,7 @@ pub fn sheet_rect(f: &Facts) -> Option<[f64; 4]> {
     let w = f.window?;
     f.others
         .iter()
-        .filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 0.0 && r[3] > STRIP_MAX_HEIGHT)
+        .filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 0.0 && r[3] > STRIP_MAX_HEIGHT && r[3] < w[3] * 0.9)
         .filter(|r| {
             let middle = r[0] + r[2] / 2.0;
             middle >= w[0] && middle <= w[0] + w[2] && r[1] >= w[1] - 2.0 && r[1] <= w[1] + SHEET_TOP_WITHIN
@@ -328,8 +330,13 @@ mod tests {
         assert_eq!(sheet_rect(&up), Some(panel));
         // (Nothing says a sheet is up: a page's own dialog window hangs there too, Margin's card's.)
         assert_eq!(sheet_rect(&Facts { toolbar_out: false, ..up.clone() }), None);
-        // (Not hanging from its top: further down, or beside its window.)
-        assert_eq!(sheet_rect(&Facts { others: vec![[237.0, 200.0, 780.0, 600.0]], ..up.clone() }), None);
+        // (The real screen, 2026-11-30 22:38: Print's top 156 pt below its window's: its sheet.)
+        let real = [227.0, 156.0, 780.0, 623.0];
+        assert_eq!(sheet_rect(&Facts { others: vec![real], ..up.clone() }), Some(real));
+        // (Not hanging from its top area: further down, or beside its window.)
+        assert_eq!(sheet_rect(&Facts { others: vec![[237.0, 300.0, 780.0, 500.0]], ..up.clone() }), None);
+        // (As tall as its window: a window its app is making (a pane coming in), never a sheet.)
+        assert_eq!(sheet_rect(&Facts { others: vec![[0.0, 0.0, 613.0, 933.0]], ..up.clone() }), None);
         assert_eq!(sheet_rect(&Facts { others: vec![[1300.0, 52.0, 400.0, 400.0]], ..up.clone() }), None);
         // (A strip isn't one; with no box of its own window: none.)
         assert_eq!(sheet_rect(&Facts { others: vec![[10.0, 0.0, 1234.0, 52.0]], ..up.clone() }), None);

@@ -1660,12 +1660,15 @@ final class HostEngine {
         return (window, list.filter { $0.number != h.window && !hosted.contains($0.number) && $0.onScreen }.map { rel($0.bounds) })
     }
 
-    // Whether its sheet's box is read now (the core's: its answer's backdrop has its hole, chrome.rs `sheet_rect`).
-    private func sheetHoleRead(_ h: Host) -> Bool {
+    // Its sheet's box now, on the screen (top left), nil: not read (the core's: its answer's backdrop hole, chrome.rs
+    // `sheet_rect`, from its box's top left).
+    private func sheetHole(_ h: Host) -> CGRect? {
         let last = chromeLast[h.id]
         let facts = chromeFacts(h, read: HostChromeRead(focus: "other", sheet: true, dialog: last?.dialog, find: last?.find))
         let answer = (core.call(["type": "chrome", "facts": [facts]])["chrome"] as? [[String: Any]])?.first
-        return (answer?["backdrop"] as? [String: Any])?["hole"] is [Any]
+        guard let r = (answer?["backdrop"] as? [String: Any])?["hole"] as? [NSNumber], r.count == 4 else { return nil }
+        let box = pageOf(h)
+        return CGRect(x: box.minX + CGFloat(truncating: r[0]), y: box.minY + CGFloat(truncating: r[1]), width: CGFloat(truncating: r[2]), height: CGFloat(truncating: r[3]))
     }
 
     // The core's answers carried out: each window's covers told when they change; the windows whose page is to be given
@@ -1767,7 +1770,17 @@ final class HostEngine {
         while true {
             a["now"] = sys.now()
             if a["passed"] as? Bool == true { a["sheet"] = seen() }
-            if a["sheet"] as? Bool == true { a["hole"] = sheetHoleRead(h) }
+            if a["sheet"] as? Bool == true {
+                let hole = sheetHole(h)
+                a["hole"] = hole != nil
+                // (Past the page area (Margin's sidebar, its edge): how far its window slides, the core's `sheet_shift`;
+                // a tile only, which moves sideways at once. Asked once, before it's slid.)
+                if let hole, a["shifted"] == nil, h.tile != nil {
+                    let area = placement.page
+                    a["shift"] = core.call(["type": "sheetShift", "hole": [hole.minX, hole.minY, hole.width, hole.height].map(Double.init),
+                                            "area": [area.minX, area.minY, area.width, area.height].map(Double.init), "tolerance": Double(options.tolerance)])["dx"] ?? NSNull()
+                }
+            }
             if a["covered"] as? Bool == true { a["drawn"] = backdropDrawn.contains(id) }
             let step = core.sheetKeyNext(begun.run, a)
             switch step["step"] as? String {
@@ -1780,6 +1793,14 @@ final class HostEngine {
                 if moved { movedForSheet.insert(id) }
                 a["moved"] = moved
                 said.append(moved ? "its window centred on its pane (x \(Int(x)))" : "its window not moved (its tile's rect didn't take)")
+            case "shift":
+                let dx = (step["dx"] as? NSNumber)?.doubleValue ?? 0
+                let x = (sys.bounds(window: h.window)?.minX ?? 0) + CGFloat(dx)
+                let slid = await moveForSheet(h, x: x)
+                if slid { movedForSheet.insert(id) }
+                a["shifted"] = slid
+                a["shift"] = NSNull()
+                said.append(slid ? "its window slid \(Int(dx)) pt so its sheet stays inside the page area" : "its window not slid (its tile's rect didn't take)")
             case "passKey":
                 backdropDrawn.remove(id)
                 let passed = passKey(pid: pid, key)
@@ -1863,6 +1884,7 @@ final class HostEngine {
     private var toolbarWindows: [HostID: (number: Int?, at: Double)] = [:]
     private var toolbarWasOut: [HostID: Bool] = [:]
     private var toolbarWasRaised: [HostID: Bool] = [:]
+    private var toolbarOthers: [HostID: Set<Int>] = [:]
     private func keepChromeTick() {
         let front = sys.frontApp()
         let want = options.chromeTick != nil && chromeHosts.contains { $0.pid == front }
@@ -1877,6 +1899,7 @@ final class HostEngine {
             toolbarWindows = [:]
             toolbarWasOut = [:]
             toolbarWasRaised = [:]
+            toolbarOthers = [:]
         }
     }
     private func chromeTicked() {
@@ -1897,6 +1920,13 @@ final class HostEngine {
             let raised = out && windowLayer(h) > 0
             if raised != (toolbarWasRaised[h.id] ?? false) {
                 toolbarWasRaised[h.id] = raised
+                changed = true
+            }
+            // (While it's out, its app's other windows on screen too: its sheet is listed a moment after its toolbar came
+            // down (the real screen, 2026-11-30 22:38: 0.5 s after), and nothing else says so then.)
+            let others = out ? Set((sys.serverWindows(pid: h.pid) ?? []).filter { $0.onScreen && $0.number != h.window && $0.number != n }.map(\.number)) : []
+            if others != (toolbarOthers[h.id] ?? []) {
+                toolbarOthers[h.id] = others
                 changed = true
             }
             if changed { lookAtChrome(early: true) }
