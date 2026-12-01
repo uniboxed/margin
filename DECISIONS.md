@@ -12873,3 +12873,15 @@ and calls. It uses `feat/core-hosts-windowed` (a Margin window that hosts as it 
   (hostcheck.rs has it), splits and the card (`setLayout`), the browsers' windows (6c), a hosted app's own keys and
   the Alt+F4 guard over it (6d), the pointer (6b-3). A closed packaged app's process lingers: its next open reuses it
   and the ladder reopens it by id after `person_window` (2 s).
+
+## A hosted window's off-screen reads by the core's evidence on Windows (`refactor/hosting-evidence`, 2026-12-01)
+
+- **hosting.rs** counts a shown window's off-screen reads with margin-core's `off_screen_count` (host/evidence.rs,
+  step 6), `reads_final` true: Windows has no transition to wait out, so one read counts as all of them. The read is at
+  rest only once its show's late watch is over; a window the person minimized is never counted. The adapter's own
+  `READS` trick is gone.
+- **Not used on Windows:** `off_page_count` (the adapter has no off-page count: a window off its frame is
+  `at_page: false`, the reconciler's `FrameWindow`, at its first read) and `back_on_screen` (no separate look at a
+  visible host against Margin's window: every host is window mode, directly under Margin's window, kept there by
+  `keep_order`). The stray count stays the adapter's until the core's `stray_count` is in main.
+- **Tests:** hosting/tests.rs (within the late watch none; past it one read; on screen again none; minimized never).
