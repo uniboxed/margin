@@ -1017,6 +1017,8 @@ function onMessage(msg: any) {
     case 'hostNote':
       if (msg.kind === 'route-simpler') notices.say(msg.kind, { app: msg.app });
       if (msg.kind === 'safari-profile') notices.say(msg.kind, { space: msg.space });
+      // (A space's Chrome or Edge profile Margin couldn't start: margin-core session/hosting.rs browser_linked.)
+      if (msg.kind === 'browser-profile' || msg.kind === 'browser-start') notices.say(msg.kind, { browser: msg.browser, space: msg.space });
       // (Margin.app's question about a Safari the person opened: its answer comes back through `local`.)
       if (msg.kind === 'safari-restart') notices.say(msg.kind);
       // (A link from another app a rule opened in another space, and the question whether Margin should be the default

@@ -489,6 +489,9 @@ impl Core {
                         return self.note(format!("{item}: no {browser} profile"));
                     };
                     self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser.clone()));
+                    if !self.browser_linked(&p, &browser, self.space_of_item(item).as_deref()).await {
+                        return;
+                    }
                     p
                 };
                 // (A browser whose items each have a window of their own: this item's.)

@@ -285,6 +285,10 @@ impl Ports for Reentrant {
         self.reenter("safariProfiles");
         self.0.profiles.borrow().clone()
     }
+    // (Chrome's and Edge's linked copies: the same list, a test's profiles being of one browser or the other.)
+    fn profiles(&self, browser: &str) -> Vec<String> {
+        if browser == "safari" { self.safari_profiles() } else { self.0.profiles.borrow().clone() }
+    }
     fn link_epoch(&self, p: &str) -> Option<String> {
         self.reenter("linkEpoch");
         let linked = self.0.profiles.borrow().iter().any(|l| l == p);

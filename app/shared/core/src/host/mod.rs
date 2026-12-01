@@ -32,6 +32,7 @@
 
 pub mod acquire;
 pub mod api;
+pub mod browser_start;
 pub mod causes;
 pub mod choice;
 pub mod chrome;

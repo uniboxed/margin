@@ -14067,3 +14067,50 @@ Safari keeps a window per profile and role, its #43 decision later): a switch be
   `closing_an_item_with_a_window_of_its_own_closes_that_window_by_its_copy`; tests/sleep.test.ts and
   tests/hosted-tabs.test.ts (`hostMayClose`), each failing first; engine_tests.rs
   `an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id`.
+
+## Chrome or Edge started for a space's profile (`feat/browser-start`, step 6c, 2026-12-01)
+
+An item of a Chrome or Edge space whose profile's copy isn't linked no longer fails silently: Margin starts the browser
+in that profile's folder, waits for its copy, and goes on; or says why it can't. Option (a) as approved: the folder is
+learned by launch evidence, the rule in margin-core.
+
+- **The session asks** (`session/hosting.rs` `browser_linked`, from `requests.rs` `show_in`): a Chrome or Edge item's
+  profile not among `Ports::profiles(browser)` is the waker's `ensureLinked { profile, browser }`. `linked: true`: the
+  show goes on. Not: no engine open, and the person told in Margin's window with `hostNote` `browser-profile` (`why:
+  "profile"`: the browser runs and Margin doesn't know that profile's folder) or `browser-start` (it didn't start or its
+  copy didn't link), with the browser's and the space's names (`extension/shared/notices.ts`, `app/shared/host/overlay.ts`).
+- **The rules** (`host/browser_start.rs`): a known folder is started (evidence only if the browser wasn't running); an
+  unknown one, while the browser isn't running, is the folder its `Local State` used last (`Default` if none), and the
+  first copy of that browser to link within `EVIDENCE_WITHIN` (30 s) after Margin's launch is that folder's; while it
+  runs, nothing Margin can tell apart: `why: "profile"`. One folder, one copy (a reinstalled copy's new id replaces the
+  old). Folder names are logged as they are only when they're Chromium's own (`Default`, `Profile N`, `Guest Profile`,
+  `System Profile`), any other hashed (`folder#N`): it may be a person's name.
+- **Windows carries it out** (`hosted/starter.rs`, OS-neutral; `chromium.rs`; `win32.rs`): whether the browser runs is
+  its user data folder's `lockfile` held (opened only to look; gone or not held: not running), the last used folder from
+  `Local State` (read only), the folders kept in the data folder's `browser.json` (`%LOCALAPPDATA%\Margin\data`, written
+  atomically). The ask is answered when that profile's copy links (`linked: true`), when the launch fails, or at
+  `START_WAIT` (30 s).
+- **A browser not running needs a window: Edge quits at once with none.** `--no-startup-window` (the plan, §4.4) works
+  only for a browser already running (seen: it loads the profile, its folder made, no window). Started that way when
+  not running, Edge exits cleanly within 0.5 s (exit code 0, its `lockfile` gone), with or without the extension's
+  `background` permission or `--keep-alive-for-test`. So a browser not running is started with one window of its own,
+  as the Mac's Safari waker opens one: `--new-window --window-position=-32000,-32000` (Chromium keeps it at -16384, off
+  every screen) at `data:text/html,<title>Margin%20<mark>`; Margin finds it by the mark in its title (core
+  `title_has_mark`, chromium.rs `start_window`) and hides it (`SW_HIDE`: no taskbar button, not in Alt+Tab). Its title
+  comes about 250 ms after its window and the browser's own events aren't heard unless the engine watches it, so it's
+  looked for again every 100 ms until found or its wait is over (seen: found within a second). It keeps the browser
+  running while Margin does (its copy stays linked with no item open) and is closed first as Margin quits, so it's
+  never the browser's last window (Chromium keeps the last window's place for the next one).
+- **Seen on the PC** (throwaway Edge user data folders only, `MARGIN_TEST_BROWSER_DATA` and
+  `MARGIN_TEST_BROWSER_EXTENSION`: the test hook adds `--user-data-dir`, `--no-first-run`, `--load-extension`): a test
+  space's item with a profile not linked; Edge not running (no `lockfile`), started in `Default`; its start window found
+  and hidden 0.6–0.9 s later; its copy linked (1 s, once 8 s), its folder learned and `browser.json` written; the ask
+  answered `why: "start"` at 30 s (the space's profile wasn't that copy) and the notice drawn ("Margin couldn't start
+  Edge for “Edge start test”…"). Margin's quit: the start window closed, Edge gone with it. A known folder, Edge not
+  running: started and its window hidden, but the throwaway folder's copy never loads again (a command-line extension is
+  dropped on a launch without `--load-extension`, and disabled, reason 1<<24, on one with it, developer mode on or off),
+  so the end of that path (link, the item shown) is unit- and session-tested only: UNVERIFIED.
+- **Tests:** session `requests_tests.rs` `an_edge_items_profile_not_linked_is_started_by_the_platform_or_the_person_told_why_not`
+  (failing first; the earlier Edge tests mark their copy linked); `host/browser_start.rs` (6); `hosted/starter.rs` (6);
+  chromium.rs `a_start_window_off_the_screens_found_by_its_mark`, `a_browsers_user_data_and_a_tests_throwaway_arguments`;
+  app-feedback.test.ts the two notices' words.

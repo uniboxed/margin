@@ -5,14 +5,16 @@
 //!   the one of the browser's process tree whose title has the mark. With no title match: the one new window (not there
 //!   before the ask) at the bounds the copy answered, converted to pixels; anything less sure is no binding (the caller
 //!   waits on the next window event, or gives up at its deadline and has the copy close the window).
-//! - `launch_args`: the browser started by Margin when it isn't running: its profile's folder, and no window of its
-//!   own (`--no-startup-window`: its copy links, then Margin asks for the window it wants).
+//! - `launch_args`, `start_args`: a browser running has its profile's folder loaded with no window of its own
+//!   (`--no-startup-window`); one not running is started with one window off the screens, titled with a mark
+//!   (`start_window` finds it; with none it quits at once), then its copy links and Margin asks for the window it wants.
 //! - `quote`: an argument for a Windows command line, as `CommandLineToArgvW` reads it back.
 //! - `profiles`: the profiles' folders and names from Chromium's `Local State` (read only).
 //!
 //! Tested on any OS; the window list and the process tree are the Win32 half's.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 
 use margin_core::geometry::Rect;
 use margin_core::hosted_browser::title_has_mark;
@@ -69,9 +71,49 @@ pub fn bind(windows: &[Candidate], root: u32, mark: &str, before: &HashSet<i64>,
     if fresh.len() == 1 { Binding::Found(fresh[0]) } else { Binding::NotYet }
 }
 
-/// The arguments that start a browser for Margin in a profile's folder, with no window of its own.
+/// The arguments that have a running browser load a profile's folder for Margin, with no window of its own (one not
+/// running quits at once with none: `start_args`).
 pub fn launch_args(profile_dir: &str) -> Vec<String> {
     vec![format!("--profile-directory={profile_dir}"), "--no-startup-window".into()]
+}
+
+/// The arguments that start a browser not running for Margin in a profile's folder: with one window of its own (with
+/// none it quits at once), off the screens (Chromium keeps it at -16384) and titled `Margin <mark>` for Margin to find
+/// and hide.
+pub fn start_args(profile_dir: &str, mark: &str) -> Vec<String> {
+    vec![
+        format!("--profile-directory={profile_dir}"),
+        "--new-window".into(),
+        "--window-position=-32000,-32000".into(),
+        format!("data:text/html,<title>Margin%20{mark}</title>"),
+    ]
+}
+
+/// A start window among the browsers' windows: its top-level frame, titled with its mark.
+pub fn start_window(windows: &[Candidate], mark: &str) -> Option<i64> {
+    windows.iter().find(|w| w.class == WINDOW_CLASS && !w.owned && title_has_mark(&w.title, mark)).map(|w| w.hwnd)
+}
+
+/// A browser's user data folder (its profiles' folders, `Local State`, the `lockfile` it holds while it runs) under
+/// `%LOCALAPPDATA%`.
+pub fn user_data_under(local_app_data: &std::path::Path, browser: &str) -> Option<PathBuf> {
+    let rest = match browser {
+        "chrome" => ["Google", "Chrome", "User Data"],
+        "edge" => ["Microsoft", "Edge", "User Data"],
+        _ => return None,
+    };
+    Some(rest.iter().fold(local_app_data.to_path_buf(), |p, r| p.join(r)))
+}
+
+/// Margin's own tests' browser (never the person's): `MARGIN_TEST_BROWSER_DATA` a throwaway user data folder, started
+/// with Margin's extension from `MARGIN_TEST_BROWSER_EXTENSION`; its arguments after `launch_args`.
+pub fn test_args(user_data: &str, extension: Option<&str>) -> Vec<String> {
+    let mut a =
+        vec![format!("--user-data-dir={user_data}"), "--no-first-run".into(), "--no-default-browser-check".into()];
+    if let Some(e) = extension.filter(|e| !e.is_empty()) {
+        a.push(format!("--load-extension={e}"));
+    }
+    a
 }
 
 /// One argument quoted for a Windows command line so `CommandLineToArgvW` gives it back exactly (backslashes doubled
@@ -133,7 +175,7 @@ pub fn exe_name(browser: &str) -> Option<&'static str> {
 }
 
 #[cfg(windows)]
-pub use win::{executable, launch};
+pub use win::{executable, launch, running, user_data};
 
 #[cfg(windows)]
 mod win {
@@ -141,7 +183,6 @@ mod win {
 
     use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 
-    use super::launch_args;
     use crate::win::RegKey;
 
     const APP_PATHS: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\";
@@ -156,9 +197,33 @@ mod win {
             .find(|p| p.is_file())
     }
 
-    /// The browser started for Margin in a profile's folder, with no window of its own; its process id.
-    pub fn launch(exe: &std::path::Path, profile_dir: &str) -> std::io::Result<u32> {
-        std::process::Command::new(exe).args(launch_args(profile_dir)).spawn().map(|c| c.id())
+    /// The browser started for Margin with these arguments (`launch_args`, `start_args`; `extra`: a test's throwaway
+    /// folder); its process id.
+    pub fn launch(exe: &std::path::Path, args: &[String], extra: &[String]) -> std::io::Result<u32> {
+        std::process::Command::new(exe).args(args).args(extra).spawn().map(|c| c.id())
+    }
+
+    /// A browser's user data folder: a test's throwaway (`MARGIN_TEST_BROWSER_DATA`) with its arguments, or the
+    /// browser's own.
+    pub fn user_data(browser: &str) -> Option<(PathBuf, Vec<String>)> {
+        if let Some(t) = std::env::var("MARGIN_TEST_BROWSER_DATA").ok().filter(|t| !t.is_empty()) {
+            let ext = std::env::var("MARGIN_TEST_BROWSER_EXTENSION").ok();
+            return Some((PathBuf::from(&t), super::test_args(&t, ext.as_deref())));
+        }
+        let local = std::env::var_os("LOCALAPPDATA")?;
+        Some((super::user_data_under(std::path::Path::new(&local), browser)?, Vec::new()))
+    }
+
+    /// Whether the browser of this user data folder runs: its `lockfile` held (Chromium's process singleton keeps it
+    /// open, unshared for writing, and deletes it as it closes). Opened only to look, never written; one there but not
+    /// held (left by a crash) is not running. Any other failure: running (nothing is then learned from a launch).
+    pub fn running(user_data: &std::path::Path) -> bool {
+        use std::os::windows::fs::OpenOptionsExt;
+        const SHARE_ALL: u32 = 0x1 | 0x2 | 0x4; // FILE_SHARE_READ | WRITE | DELETE
+        match std::fs::OpenOptions::new().write(true).share_mode(SHARE_ALL).open(user_data.join("lockfile")) {
+            Ok(_) => false,
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        }
     }
 }
 
@@ -170,6 +235,35 @@ mod tests {
         Candidate { hwnd, root, class: WINDOW_CLASS.into(), title: title.into(), owned: false, visible: true, bounds }
     }
     const AT: Rect = Rect::new(100.0, 80.0, 1280.0, 800.0);
+
+    #[test]
+    fn a_start_window_off_the_screens_found_by_its_mark() {
+        let a = start_args("Profile 1", "s1A2b3C4d5");
+        assert_eq!(a[0], "--profile-directory=Profile 1");
+        assert!(a.contains(&"--new-window".to_string()));
+        assert_eq!(a.last().map(String::as_str), Some("data:text/html,<title>Margin%20s1A2b3C4d5</title>"));
+        let mut list = vec![
+            win(1, 10, "Untitled - Microsoft Edge", AT),
+            win(2, 10, "Margin s1A2b3C4d5 - Profile 1 - Microsoft Edge", AT),
+        ];
+        assert_eq!(start_window(&list, "s1A2b3C4d5"), Some(2));
+        assert_eq!(start_window(&list, "s1A2b3C4d6"), None);
+        list[1].owned = true;
+        assert_eq!(start_window(&list, "s1A2b3C4d5"), None, "a dialog never");
+    }
+
+    #[test]
+    fn a_browsers_user_data_and_a_tests_throwaway_arguments() {
+        let local = std::path::Path::new("L");
+        assert_eq!(user_data_under(local, "edge"), Some(local.join("Microsoft").join("Edge").join("User Data")));
+        assert_eq!(user_data_under(local, "chrome"), Some(local.join("Google").join("Chrome").join("User Data")));
+        assert_eq!(user_data_under(local, "safari"), None);
+        assert_eq!(
+            test_args("T", Some("E")),
+            ["--user-data-dir=T", "--no-first-run", "--no-default-browser-check", "--load-extension=E"]
+        );
+        assert_eq!(test_args("T", Some("")).len(), 3);
+    }
 
     #[test]
     fn the_marked_window_of_its_browser() {

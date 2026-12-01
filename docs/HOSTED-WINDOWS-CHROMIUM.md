@@ -281,6 +281,12 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
   (`HKCU`, then `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\<exe>`), with `--profile-directory=<dir>
   --no-startup-window`: the browser runs, its copy links, no window opens until Margin asks (no restored session to
   sweep: to check, §9). Already running (the person's): never restarted; its copy is asked for a window of Margin's own.
+  **Seen (2026-12-01):** Edge not running quits at once started with `--no-startup-window` (exit 0); it loads the
+  profile that way only while running. Not running, it's started with one window of its own off the screens
+  (`--new-window --window-position=-32000,-32000`, titled `Margin <mark>`), hidden once found by its mark and closed
+  first as Margin quits (`hosted/starter.rs`, DECISIONS `feat/browser-start`). Its folder is learned by launch evidence:
+  the first copy of the browser to link soon after Margin started it, not running before (margin-core
+  `host/browser_start.rs`), kept in `browser.json` in Margin's data folder.
 - **The window:** `newWindow { mark, fullscreen: false }` through the profile's copy; the window is bound to its `HWND`
   by the mark in its title (EnumWindows of the browser's process tree, `Chrome_WidgetWin_1`, top-level, unowned,
   `GetWindowTextW` containing `Margin <mark>`), waited for on `EVENT_OBJECT_NAMECHANGE`/`EVENT_OBJECT_SHOW` of that

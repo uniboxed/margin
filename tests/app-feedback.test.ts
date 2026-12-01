@@ -135,7 +135,7 @@ const kinds = (kind: string) => pushed.filter((p) => p.msg.type === 'notice' && 
 // ---- the words ------------------------------------------------------------------
 
 test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happen gets the notice for why', () => {
-  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'route-simpler', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
+  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['browser-profile', 'browser-start', 'default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'route-simpler', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
   // Links from other apps (margin-core session/links.rs): a rule's link said with its space and rule, Open Here Instead;
   // the one question about the default browser, answered once whatever the answer.
   assert.equal(words.fillNotice(words.NOTICES['link-routed'].text, { space: 'Work', rule: 'github.com' }), 'Opened in Work: a link rule sends github.com there.');
@@ -143,6 +143,12 @@ test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happ
   assert.deepEqual(words.NOTICES['link-routed'].actions.map((a) => a.id), ['here', 'ok']);
   assert.deepEqual(words.NOTICES['default-browser'].actions.map((a) => a.id), ['use', 'later']);
   assert.equal(words.NOTICES['default-browser'].expires, 'later');
+  // Chrome's or Edge's profile Margin couldn't start (margin-core session/hosting.rs browser_linked): the browser's name
+  // and the space's filled in.
+  assert.match(words.fillNotice(words.NOTICES['browser-profile'].text, { browser: 'Edge', space: 'Work' }), /^Margin couldn’t open the Edge profile of “Work”/);
+  assert.match(words.fillNotice(words.NOTICES['browser-start'].text, { browser: 'Chrome', space: 'Work' }), /Chrome/);
+  assert.match(words.fillNotice(words.NOTICES['browser-start'].text, {}), /your browser/, 'no name: said plainly');
+  assert.equal(words.fillNotice('{browser}', { browser: 'Edge\u0007' }), 'Edge');
   assert.match(words.NOTICES['not-responding'].text, /isn’t responding on this page/);
   assert.deepEqual(words.NOTICES['not-responding'].actions.map((a) => a.id), ['reload', 'later']);
   assert.match(words.NOTICES['updated-while-open'].text, /Quit and reopen Safari/);

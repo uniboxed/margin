@@ -29,6 +29,7 @@ pub enum LinkDo {
     },
     /// A copy said hello: the session's `linked`.
     Linked {
+        browser: String,
         profile: String,
     },
     /// The session's command answered.
@@ -222,7 +223,7 @@ impl Links {
                         warn: false,
                         text: format!("linked: {}:{}", hello.browser, hello.profile),
                     });
-                    done.push(LinkDo::Linked { profile: hello.profile.clone() });
+                    done.push(LinkDo::Linked { browser: hello.browser.clone(), profile: hello.profile.clone() });
                     self.up.insert(conn, hello);
                 }
                 // (Its line is the hub's own.)
@@ -318,7 +319,7 @@ mod tests {
     fn a_copys_hello_is_the_sessions_linked_and_its_profile_known() {
         let mut l = links();
         let out = linked(&mut l, 1, "p-abc");
-        assert!(out.contains(&LinkDo::Linked { profile: "p-abc".into() }), "{out:?}");
+        assert!(out.contains(&LinkDo::Linked { browser: "edge".into(), profile: "p-abc".into() }), "{out:?}");
         assert_eq!(l.profiles("edge"), vec!["p-abc".to_string()]);
         assert!(l.profiles("chrome").is_empty());
         assert_eq!(l.epoch("p-abc").as_deref(), Some("e1"));
