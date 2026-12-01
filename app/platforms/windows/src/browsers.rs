@@ -198,8 +198,9 @@ pub(crate) fn top_level() -> Vec<HWND> {
 
 /// The top-level windows a copy's new window may be (chromium.rs `bind`): every Chromium frame window (its class), with
 /// its process's browser main process (`root`), its title (the mark is in it), whether it's owned or a tool window,
-/// visible, and its visible frame in pixels.
+/// visible, its visible frame in pixels and its GetWindowRect in DIPs (a popup's evidence: `bind_popup`).
 pub fn candidates(root: impl Fn(u32) -> u32) -> Vec<crate::chromium::Candidate> {
+    let screens = ScreenMap::read();
     top_level()
         .into_iter()
         .filter(|h| class_name(*h) == crate::chromium::WINDOW_CLASS)
@@ -218,6 +219,7 @@ pub fn candidates(root: impl Fn(u32) -> u32) -> Vec<crate::chromium::Candidate> 
                 owned: f.owned || f.ex_style & WS_EX_TOOLWINDOW.0 != 0,
                 visible: f.visible && !f.cloaked,
                 bounds: Rect::new(frame.left as f64, frame.top as f64, frame.width() as f64, frame.height() as f64),
+                outer: screens.to_dip(&outer_px(h).unwrap_or(frame)),
             })
         })
         .collect()

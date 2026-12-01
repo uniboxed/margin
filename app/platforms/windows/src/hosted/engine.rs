@@ -222,6 +222,32 @@ struct BrowserOpen {
     stage: BrowserStage,
 }
 
+/// What a browser window the copy made is found by: Margin's mark in its title (a window made at Margin's new-tab
+/// page), or an item's popup's bounds and title (made around the item's own tab: chromium.rs `bind_popup`).
+#[derive(Clone, Debug)]
+enum Evidence {
+    Mark(String),
+    Popup(crate::chromium::PopupEvidence),
+}
+
+/// A popup's evidence from the copy's answer (`{ type: "popup", bounds: { left, top, width, height }, title? }`,
+/// DIPs): None when it isn't one, or its bounds aren't whole.
+fn popup_evidence(answer: &Value) -> Option<crate::chromium::PopupEvidence> {
+    if answer.get("type").and_then(Value::as_str) != Some("popup") {
+        return None;
+    }
+    let b = answer.get("bounds")?;
+    let n = |k: &str| b.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
+    // (The session's reply writes `x`/`y`; the copy's own answer `left`/`top`.)
+    let bounds = Rect::new(n("x").or_else(|| n("left"))?, n("y").or_else(|| n("top"))?, n("width")?, n("height")?);
+    if bounds.width <= 0.0 || bounds.height <= 0.0 {
+        return None;
+    }
+    let title =
+        answer.get("title").and_then(Value::as_str).filter(|t| !t.is_empty()).map(|t| t.chars().take(512).collect());
+    Some(crate::chromium::PopupEvidence { bounds, title })
+}
+
 enum BrowserStage {
     /// The session to be asked for the window.
     Ask,
@@ -230,7 +256,7 @@ enum BrowserStage {
     /// Its answer (the copy's window id and the mark), and the browser's main process (the copy's hello's).
     Answered { before: HashSet<i64>, answer: Value, root: Option<u32> },
     /// Its window looked for by its mark until `until` (its title has it once its page is drawn).
-    Binding { before: HashSet<i64>, mark: String, root: Option<u32>, window_id: i64, until: f64 },
+    Binding { before: HashSet<i64>, evidence: Evidence, root: Option<u32>, window_id: i64, until: f64 },
 }
 
 /// How long the session's window ask is waited for (its copy's own ask has its rules, this caps it), and its window
@@ -932,27 +958,37 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         .get("mark")
                         .and_then(Value::as_str)
                         .filter(|m| margin_core::hosted_browser::valid_mark(m));
-                    let (Some(window_id), Some(mark)) = (id, mark) else {
+                    // (An item's popup: its bounds and title, and only its own browser's: its process known.)
+                    let evidence = match (popup_evidence(&answer), mark) {
+                        (Some(_), _) if root.is_none() => {
+                            return BrowserPumped::Over(
+                                b.command,
+                                fail(format!(
+                                    "{logged}: its popup's browser process unknown: never bound by bounds alone"
+                                )),
+                            );
+                        }
+                        (Some(p), _) => Some(Evidence::Popup(p)),
+                        (None, Some(m)) => Some(Evidence::Mark(m.to_string())),
+                        (None, None) => None,
+                    };
+                    let (Some(window_id), Some(evidence)) = (id, evidence) else {
                         return BrowserPumped::Over(b.command, fail(format!("{logged}: its copy made no window")));
                     };
-                    b.stage = BrowserStage::Binding {
-                        before,
-                        mark: mark.to_string(),
-                        root,
-                        window_id,
-                        until: now + BIND_WAIT,
-                    };
+                    b.stage = BrowserStage::Binding { before, evidence, root, window_id, until: now + BIND_WAIT };
                 }
-                BrowserStage::Binding { before, mark, root, window_id, until } => {
+                BrowserStage::Binding { before, evidence, root, window_id, until } => {
                     let windows = self.parts.apps.browser_windows();
-                    let found = match root {
-                        Some(r) => crate::chromium::bind(&windows, r, &mark, &before, None),
+                    let found = match (&evidence, root) {
+                        (Evidence::Popup(p), Some(r)) => crate::chromium::bind_popup(&windows, r, &before, p),
+                        (Evidence::Popup(_), None) => crate::chromium::Binding::NotYet,
+                        (Evidence::Mark(mark), Some(r)) => crate::chromium::bind(&windows, r, mark, &before, None),
                         // (Its browser's process unknown: the mark alone, whichever browser has it.)
-                        None => {
+                        (Evidence::Mark(mark), None) => {
                             let roots: HashSet<u32> = windows.iter().map(|w| w.root).collect();
                             roots
                                 .into_iter()
-                                .map(|r| crate::chromium::bind(&windows, r, &mark, &before, None))
+                                .map(|r| crate::chromium::bind(&windows, r, mark, &before, None))
                                 .find(|f| !matches!(f, crate::chromium::Binding::NotYet))
                                 .unwrap_or(crate::chromium::Binding::NotYet)
                         }
@@ -962,21 +998,34 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                             let answer = self.host_browser(&b, hwnd, window_id, root);
                             return BrowserPumped::Over(b.command, answer);
                         }
-                        crate::chromium::Binding::Ambiguous(_) => {
+                        crate::chromium::Binding::Ambiguous(_) if matches!(evidence, Evidence::Mark(_)) => {
                             return BrowserPumped::Over(
                                 b.command,
                                 fail(format!("{logged}: several windows have its mark")),
                             );
                         }
-                        crate::chromium::Binding::NotYet if now >= until => {
+                        // (A popup's: several candidates may be one too many for a moment, never a guess: waited for.)
+                        crate::chromium::Binding::Ambiguous(found) if now >= until => {
+                            let n = found.len();
                             return BrowserPumped::Over(
                                 b.command,
-                                fail(format!("{logged}: its window not found by its mark within {BIND_WAIT} s")),
+                                fail(format!(
+                                    "{logged}: its popup not told apart within {BIND_WAIT} s ({n} candidates)"
+                                )),
                             );
                         }
-                        crate::chromium::Binding::NotYet => {
+                        crate::chromium::Binding::NotYet if now >= until => {
+                            let why = match evidence {
+                                Evidence::Mark(_) => format!("its window not found by its mark within {BIND_WAIT} s"),
+                                Evidence::Popup(_) => {
+                                    format!("its popup not found within {BIND_WAIT} s (0 candidates)")
+                                }
+                            };
+                            return BrowserPumped::Over(b.command, fail(format!("{logged}: {why}")));
+                        }
+                        crate::chromium::Binding::NotYet | crate::chromium::Binding::Ambiguous(_) => {
                             let next = until.min(now + self.parts.waits.every);
-                            b.stage = BrowserStage::Binding { before, mark, root, window_id, until };
+                            b.stage = BrowserStage::Binding { before, evidence, root, window_id, until };
                             return BrowserPumped::Wait(b, next);
                         }
                     }

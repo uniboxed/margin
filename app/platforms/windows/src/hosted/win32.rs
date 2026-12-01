@@ -435,6 +435,8 @@ impl Runner {
 
     /// The session's answer to it, handed to the engine with the browser's main process (the copy's hello's pid).
     fn window_answered(self: &Rc<Self>, host: &str, profile: &str, value: &Value) {
+        let kind = if value.get("type").and_then(Value::as_str) == Some("popup") { "a popup" } else { "a window" };
+        log::note(format!("hosted: {}: its copy made {kind}", said(host)));
         let root = self.desk.links.try_borrow().ok().and_then(|l| l.as_ref().and_then(|l| l.pid(profile)));
         let Some(engine) = self.engine() else { return };
         if let Ok(mut e) = engine.try_borrow_mut() {
@@ -988,7 +990,12 @@ impl Runner {
                 Told::AskWindow { host, profile, role, item } => self.ask_window(host, profile, role, item),
                 Told::CloseWindow { profile, window_id } => {
                     let now = self.desk.now();
-                    let done = self.desk.links.borrow_mut().as_mut().map(|l| l.close_window(&profile, window_id, now));
+                    let done = self
+                        .desk
+                        .links
+                        .borrow_mut()
+                        .as_mut()
+                        .map(|l| l.close_window(&profile, window_id, self.quitting.get(), now));
                     self.links_do(done.unwrap_or_default());
                 }
             }
@@ -1075,7 +1082,7 @@ impl Runner {
             if let crate::hosting::GaveBack::CloseByCopy { link, window_id } = &back {
                 log::note(format!("hosted: {}: closed by its copy (its window {window_id})", said(&id)));
                 let now = self.desk.now();
-                let done = self.desk.links.borrow_mut().as_mut().map(|l| l.close_window(link, *window_id, now));
+                let done = self.desk.links.borrow_mut().as_mut().map(|l| l.close_window(link, *window_id, true, now));
                 self.links_do(done.unwrap_or_default());
                 continue;
             }
@@ -1807,6 +1814,7 @@ pub fn run() -> i32 {
         "browsers": ["chrome", "edge"],
         // (Each of their items in a window of its own: a switch moves windows alone, issue #43.)
         "itemWindows": ["chrome", "edge"],
+        "itemWindowType": "popup",
     });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));

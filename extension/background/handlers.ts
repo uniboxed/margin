@@ -834,7 +834,10 @@ export const handlers = {
   // `hosted: true` (the app's only): a window the app will host (docs/HOSTED-WINDOWS-CHROMIUM.md §3.2), its state the
   // app's from now on. `mark` (the app's only, 8 to 40 letters and digits): the window opened at Margin's new-tab page
   // with `?mark=`, so its title carries the mark until its first item is shown there (Windows finds the window by it).
-  async newWindow({ fromWindowId, fullscreen, url, itemId, hosted, mark }: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string } = {}, sender?: BrowserMessageSender) {
+  // `windowType: 'popup'` with `itemId` (the app's only: Windows' item windows, feat/item-popups): the item's own popup, made
+  // around its tab (hosted.ts `popupFor`), answered with its type and its tab's title (the app finds it by them and its
+  // bounds); the browser refusing: a window as below.
+  async newWindow({ fromWindowId, fullscreen, url, itemId, hosted, mark, windowType }: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string } = {}, sender?: BrowserMessageSender) {
     const from = Number.isInteger(fromWindowId) ? await api.windows.get(fromWindowId as number).catch(() => null) : null;
     const spaceId = from ? M.activeSpaceId(await load(), from.id) : null;
     const full = fullscreen ?? from?.state === 'fullscreen';
@@ -847,9 +850,17 @@ export const handlers = {
     const forApp = !!sender?.app && (hosted === true || marked || typeof itemId === 'string');
     markMarginOpening();
     let win;
+    let popupTitle: string | undefined;
+    if (sender?.app && windowType === 'popup' && typeof itemId === 'string' && itemId.length <= 80) {
+      const made = await hostedTabs.popupFor(itemId, typeof url === 'string' ? url : '', (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]));
+      if (made) {
+        win = made.win;
+        popupTitle = made.title;
+      }
+    }
     // (A split's pane window around its item's tab, open in another of Margin's windows: made with the tab in it, never a
     // blank page first (hosted.ts windowAround). Margin.app's ask only; else, or when the browser doesn't take it, as below.)
-    if (sender?.app && typeof itemId === 'string' && itemId.length <= 80) {
+    if (!win && sender?.app && typeof itemId === 'string' && itemId.length <= 80) {
       win = await hostedTabs.windowAround(itemId, (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]), full);
     }
     if (win) { /* made around its tab */ } else try {
@@ -871,7 +882,8 @@ export const handlers = {
     void appLink.windowsNow?.();
     const bounds = [win.left, win.top, win.width, win.height].every(Number.isFinite) && win.width! > 0 && win.height! > 0 // (finite: there)
       ? { left: win.left, top: win.top, width: win.width, height: win.height } : null;
-    return { windowId: win.id, state: win.state ?? 'normal', ...(bounds ? { bounds } : {}) };
+    const popup = (win as { type?: string }).type === 'popup' ? { type: 'popup', ...(popupTitle ? { title: popupTitle } : {}) } : {};
+    return { windowId: win.id, state: win.state ?? 'normal', ...(bounds ? { bounds } : {}), ...popup };
   },
   // Margin.app bringing a window it hosts in front of its app's others (HostedSession.safariFocus): a card's or pane's
   // window Safari made a moment ago, which Accessibility can't raise yet (docs/PEEK-SPLIT.md, the real screen
@@ -885,8 +897,15 @@ export const handlers = {
   },
   // Margin.app closing a window of this profile it hosts or made (its tabs are kept, not open: a window closing).
   // Never past `notAfter`, and not while another windows call for it is pending (handoff.ts).
-  async closeWindow(message: { windowId: number, notAfter?: number }) {
+  // `keepTabs` (Margin.app's quit, Windows): an item's popup's tabs moved into a normal window first, never closed with
+  // their pages (hosted.ts `popupOut`; the popup, empty, closes with them); a move that failed leaves it open. Any other
+  // window: closed as asked.
+  async closeWindow(message: { windowId: number, notAfter?: number, keepTabs?: boolean }) {
     return windowCall('closeWindow', message, async () => {
+      if (message.keepTabs === true) {
+        const out = await hostedTabs.popupOut(message.windowId, api.windows as unknown as Parameters<typeof hostedTabs.popupOut>[1]);
+        if (out !== 'not a popup') return null;
+      }
       await api.windows.remove(message.windowId);
       return null;
     });

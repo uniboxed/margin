@@ -280,3 +280,56 @@ test('hostMayClose: the item\'s tab asked as sleep would ask it (its window\'s c
   await assert.rejects(h.mayClose({}, check), /no item/);
   assert.deepEqual(f.calls.filter((c) => c.startsWith('remove')), ['remove 1'], 'nothing closed by asking (its new-tab page went as the tab came)');
 });
+
+// An item's own popup (Windows' item windows, feat/item-popups): Chromium never moves a tab into a popup, so the popup is
+// made around the item's own tab (its page kept), a blank left in a Margin window it would empty; an item with no tab:
+// at its address, that tab tagged as the item's. Its tab's title once its page is drawn: the app's evidence.
+test('popupFor: an item\'s popup made around its own tab, or at its address when it has none; its title once drawn', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const h = createHostedTabs(() => withMove(f));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100, alone in window 9)
+  f.calls.length = 0;
+  const made: Record<string, unknown>[] = [];
+  const create = async (p: Record<string, unknown>) => {
+    made.push(p);
+    if (p.tabId != null) { const t = f.tabs.get(p.tabId as number)!; t.windowId = 60; return { id: 60, type: 'popup', tabs: [{ ...t, title: 'A', status: 'complete' }] }; }
+    const t = { id: 200, windowId: 61, url: String(p.url), active: true };
+    f.tabs.set(200, t);
+    return { id: 61, type: 'popup', tabs: [{ ...t, title: '', status: 'loading' }] };
+  };
+  const a = await h.popupFor('t-aaaa', 'https://a.example/', create);
+  assert.deepEqual(made[0], { type: 'popup', tabId: 100, focused: true }, 'around its own tab');
+  assert.equal(a?.win.id, 60);
+  assert.equal(a?.title, 'A', 'drawn: its title');
+  assert.deepEqual(f.calls, ['create 9 about:blank'], 'its Margin window kept with a blank tab, nothing reloaded');
+  // Shown there next: found where it is, never moved or made again.
+  f.calls.length = 0;
+  assert.deepEqual(await h.show({ windowId: 60, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 100, created: false });
+  // No tab of it: at its address, the new tab its item's; no title while loading.
+  const b = await h.popupFor('t-bbbb', 'https://b.example/', create);
+  assert.deepEqual(made[1], { type: 'popup', url: 'https://b.example/', focused: true });
+  assert.equal(b?.title, undefined);
+  assert.deepEqual(await h.show({ windowId: 61, itemId: 't-bbbb', url: 'https://b.example/' }), { tabId: 200, created: false });
+  // No address it may open, or the browser refuses: null.
+  assert.equal(await h.popupFor('t-cccc', 'javascript:alert(1)', create), null);
+  assert.equal(await h.popupFor('t-dddd', 'https://d.example/', async () => null), null);
+});
+
+// A popup's tab back in a normal window as Margin quits (MacPro, 2026-12-01: never closed with its page): into one of the
+// person's own normal windows of the profile (never one of Margin's), or one made around it, not focused.
+test('popupOut: a popup\'s tab moved into a normal window of the person\'s, or one made around it; never into Margin\'s', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 2, windowId: 70, url: 'https://own.example/', active: true }]);
+  const h = createHostedTabs(() => withMove(f));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  const create = async (p: Record<string, unknown>) => { const t = f.tabs.get(p.tabId as number)!; t.windowId = p.type === 'popup' ? 60 : 71; return { id: t.windowId, type: String(p.type ?? 'normal') }; };
+  await h.popupFor('t-aaaa', 'https://a.example/', create);
+  const windows = (list: { id: number, type: string }[]) => ({ async getAll() { return list; }, create });
+  f.calls.length = 0;
+  assert.equal(await h.popupOut(60, windows([{ id: 9, type: 'normal' }, { id: 60, type: 'popup' }, { id: 70, type: 'normal' }])), 'moved');
+  assert.deepEqual(f.calls, ['move 100 70 -1'], 'into the person\'s own window 70, never Margin\'s 9');
+  // None of the person's: a normal window made around it, not focused.
+  await h.popupFor('t-aaaa', 'https://a.example/', create);
+  assert.equal(await h.popupOut(60, windows([{ id: 9, type: 'normal' }, { id: 60, type: 'popup' }])), 'made');
+  assert.equal(f.tabs.get(100)!.windowId, 71);
+  assert.equal(await h.popupOut(9, windows([{ id: 9, type: 'normal' }])), 'not a popup');
+});

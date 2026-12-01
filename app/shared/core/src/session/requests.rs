@@ -504,6 +504,10 @@ impl Core {
                 self.set_label(&id, browser_name(&browser));
                 self.set_showing_item(&id, Some(item));
                 let go = if own {
+                    // (Its own popup is made at this address when the library has none for it yet: `request_window`.)
+                    if !address.is_empty() {
+                        self.showing_at.borrow_mut().insert(item.to_string(), address.clone());
+                    }
                     self.show_item_window(w, item, &browser, &p, &id, &address).await
                 } else {
                     self.show_web(w, item, &p, &id, &address).await
@@ -774,6 +778,7 @@ impl Core {
         self.close_window(Some(&p), window_id).await;
         self.set_open(item, None);
         self.set_safari_tab(item, None);
+        self.showing_at.borrow_mut().remove(item);
     }
 
     /// The copy's `hostShow` (docs/LINK-RESILIENCE.md §1 rules 7–10), outside the session's queue while it waits for

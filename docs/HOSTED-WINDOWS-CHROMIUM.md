@@ -305,6 +305,8 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
     (its top inset) doesn't hold is a strip at the page area's top Margin's page draws (its `<m-chrome-bar>`, the
     theme's), the window's page and the hole below it (margin-core `host/layout.rs` `covered_strip`). Seen with Edge.
     Framed was ruled out on the PC (Edge refits a full-screen window to its monitor): covered is the first rung.
+    An item's own window is a popup (no tab strip: a band of 29 DIPs), made by the copy around the item's own tab and
+    found by its bounds and title (feat/item-popups; Chromium never moves a tab into a popup).
   - **window:** as any app (§4.3), the toolbar visible: the last rung.
 - **Tabs, back/forward, the address:** Margin's, through the copy (`hostShow`, `goBack`, `goForward`, `reload`,
   `hostNavigate`), as on the Mac.

@@ -422,6 +422,7 @@ fn edge_window(hwnd: i64, title: &str) -> crate::chromium::Candidate {
         owned: false,
         visible: true,
         bounds: Rect::new(10.0, 10.0, 640.0, 480.0),
+        outer: Rect::new(5.0, 5.0, 320.0, 240.0),
     }
 }
 
@@ -627,4 +628,53 @@ fn a_browser_window_whose_band_isnt_read_is_shown_as_it_is() {
     let h = e.parts.hosting.hosts.iter().find(|h| h.id == "edge:p-e1").unwrap();
     assert_eq!(h.route, WinRoute::Window, "its toolbar shown: better than a guess");
     assert_eq!(e.shown_band(), None);
+}
+
+// An item's popup (feat/item-popups): made around the item's own tab, so its title is the page's, never the mark; bound
+// only by MacPro's strict evidence (chromium.rs `bind_popup`): exactly one new popup of that browser at the bounds the
+// copy answered, titled as its tab was. Several, or none by the cap: never a guess, the open fails saying how many.
+fn popup_window(hwnd: i64, title: &str, outer: Rect) -> crate::chromium::Candidate {
+    crate::chromium::Candidate { outer, ..edge_window(hwnd, title) }
+}
+
+#[test]
+fn an_items_popup_bound_by_its_bounds_and_title_never_a_guess() {
+    let at = Rect::new(20.0, 20.0, 1050.0, 732.0);
+    let answer = json!({ "id": 92, "type": "popup", "bounds": { "x": 20.0, "y": 20.0, "width": 1050.0, "height": 732.0 }, "title": "Example Domain" });
+    // Exactly one: hosted.
+    let mut e = edge_open();
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(popup_window(0x40, "Example Domain", at));
+    e.window_answer(0.2, "edge:p-e1", &answer, Some(30));
+    let after = e.pump(0.2, &always);
+    assert_eq!(after.answers, vec![(7, json!({ "shown": "edge:p-e1", "placed": true }))]);
+    assert_eq!(e.parts.hosting.hosts[0].window, 0x40);
+    // Two: waited for (one may go), then failed at the cap with the count.
+    let mut e = edge_open();
+    for w in [0x40, 0x41] {
+        e.parts.hosting.os.add(w, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+        e.parts.apps.windows.push((w, 30));
+        e.parts.apps.browser.push(popup_window(w, "Example Domain", at));
+    }
+    e.window_answer(0.2, "edge:p-e1", &answer, Some(30));
+    assert!(e.pump(0.2, &always).answers.is_empty(), "several: never a guess, waited for");
+    let after = e.pump(5.3, &always);
+    assert_eq!(after.answers.len(), 1);
+    let why = after.answers[0].1["why"].as_str().unwrap_or_default().to_string();
+    assert!(after.answers[0].1["failed"] == "window" && why.contains("2 candidates"), "{why}");
+    // None (its title otherwise, a normal window at its bounds): failed at the cap, 0 said.
+    let mut e = edge_open();
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(popup_window(0x40, "Example Domain - Personal - Microsoft Edge", at));
+    e.window_answer(0.2, "edge:p-e1", &answer, Some(30));
+    assert!(e.pump(0.2, &always).answers.is_empty());
+    let after = e.pump(5.3, &always);
+    assert!(after.answers[0].1["why"].as_str().unwrap_or_default().contains("0 candidates"));
+    // Its browser's process unknown: no evidence of whose it is.
+    let mut e = edge_open();
+    e.window_answer(0.2, "edge:p-e1", &answer, None);
+    let after = e.pump(0.2, &always);
+    assert_eq!(after.answers[0].1["failed"], "window");
 }

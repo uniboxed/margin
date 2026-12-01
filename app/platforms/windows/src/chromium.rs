@@ -35,6 +35,8 @@ pub struct Candidate {
     pub visible: bool,
     /// Its visible frame, physical pixels.
     pub bounds: Rect,
+    /// GetWindowRect in DIPs (invisible borders included): what the copy's `windows` API reports for it.
+    pub outer: Rect,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +71,50 @@ pub fn bind(windows: &[Candidate], root: u32, mark: &str, before: &HashSet<i64>,
     let fresh: Vec<i64> =
         ours.iter().filter(|w| !before.contains(&w.hwnd) && w.visible && near(&w.bounds)).map(|w| w.hwnd).collect();
     if fresh.len() == 1 { Binding::Found(fresh[0]) } else { Binding::NotYet }
+}
+
+/// Whether a window's title is a browser window's own: its page's title, then the browser's name (`… - Google Chrome`,
+/// `… - <profile> - Microsoft Edge`, Edge writing a zero-width space in its name). A popup's title is its page's alone.
+pub fn browser_titled(title: &str) -> bool {
+    let last = title.rsplit(" - ").next().unwrap_or("").replace('\u{200b}', "");
+    title.contains(" - ")
+        && (last.starts_with("Google Chrome") || last.starts_with("Microsoft Edge") || last.starts_with("Chromium"))
+}
+
+/// What a popup the copy made for an item is known by (it's made around the item's own tab, so its title is the page's,
+/// never Margin's mark): its bounds as the copy answered them (DIPs, GetWindowRect's) and its tab's title then, when
+/// the copy had one (a page drawn).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PopupEvidence {
+    pub bounds: Rect,
+    pub title: Option<String>,
+}
+
+/// A popup's evidence is strict, as it replaces the mark (MacPro, 2026-12-01): a candidate is a top-level frame of the
+/// browser whose main process is `root`, not there before the ask (`before`), a popup (its title not a browser
+/// window's: `browser_titled`), visible, its bounds the answered ones within a DIP each way, and titled as the copy's
+/// tab was when it answered, where it had a title. Exactly one: it; none, or several: none taken (`NotYet` while it may
+/// still come, `Ambiguous` with them), never a guess. The count is the caller's to say.
+pub fn bind_popup(windows: &[Candidate], root: u32, before: &HashSet<i64>, e: &PopupEvidence) -> Binding {
+    let near = |a: &Rect| {
+        (a.x - e.bounds.x).abs() <= 1.0
+            && (a.y - e.bounds.y).abs() <= 1.0
+            && (a.width - e.bounds.width).abs() <= 1.0
+            && (a.height - e.bounds.height).abs() <= 1.0
+    };
+    let title = e.title.as_deref().filter(|t| !t.is_empty());
+    let found: Vec<i64> = windows
+        .iter()
+        .filter(|w| w.root == root && w.class == WINDOW_CLASS && !w.owned && w.visible)
+        .filter(|w| !before.contains(&w.hwnd) && !browser_titled(&w.title) && near(&w.outer))
+        .filter(|w| title.is_none_or(|t| w.title == t))
+        .map(|w| w.hwnd)
+        .collect();
+    match found.len() {
+        1 => Binding::Found(found[0]),
+        0 => Binding::NotYet,
+        _ => Binding::Ambiguous(found),
+    }
 }
 
 /// The arguments that have a running browser load a profile's folder for Margin, with no window of its own (one not
@@ -232,7 +278,16 @@ mod tests {
     use super::*;
 
     fn win(hwnd: i64, root: u32, title: &str, bounds: Rect) -> Candidate {
-        Candidate { hwnd, root, class: WINDOW_CLASS.into(), title: title.into(), owned: false, visible: true, bounds }
+        Candidate {
+            hwnd,
+            root,
+            class: WINDOW_CLASS.into(),
+            title: title.into(),
+            owned: false,
+            visible: true,
+            bounds,
+            outer: bounds,
+        }
     }
     const AT: Rect = Rect::new(100.0, 80.0, 1280.0, 800.0);
 
@@ -263,6 +318,47 @@ mod tests {
             ["--user-data-dir=T", "--no-first-run", "--no-default-browser-check", "--load-extension=E"]
         );
         assert_eq!(test_args("T", Some("")).len(), 3);
+    }
+
+    #[test]
+    fn a_browser_windows_own_title_and_a_popups() {
+        assert!(browser_titled("Inbox - Google Chrome"));
+        assert!(browser_titled("Example Domain - Profile 1 - Microsoft\u{200b} Edge"));
+        assert!(browser_titled("Example - Personal - Microsoft Edge"));
+        assert!(!browser_titled("Example Domain"), "a popup's: its page's title alone");
+        assert!(!browser_titled("Microsoft Edge"), "a page titled so, alone: no browser suffix");
+        assert!(!browser_titled("Chrome - a review"));
+    }
+
+    // MacPro's rule (2026-12-01): exactly one new popup of that browser at the answered bounds (±1 DIP), titled as the
+    // copy's tab was; anything else never bound.
+    #[test]
+    fn a_popup_bound_only_by_strict_evidence() {
+        let at = Rect::new(20.0, 20.0, 1050.0, 732.0);
+        let e = PopupEvidence { bounds: at, title: Some("Example Domain".into()) };
+        let popup = |hwnd: i64, title: &str, outer: Rect| Candidate {
+            outer,
+            ..win(hwnd, 10, title, Rect::new(51.0, 40.0, 2078.0, 1453.0))
+        };
+        let before: HashSet<i64> = [1].into();
+        let list = vec![
+            popup(1, "Example Domain", at),                                   // there before the ask
+            popup(2, "Example Domain - Profile 1 - Microsoft Edge", at),      // a normal window
+            popup(3, "Example Domain", Rect::new(20.5, 19.5, 1050.0, 733.0)), // the one
+            popup(4, "Example Domain", Rect::new(23.0, 20.0, 1050.0, 732.0)), // elsewhere
+        ];
+        assert_eq!(bind_popup(&list, 10, &before, &e), Binding::Found(3));
+        assert_eq!(bind_popup(&list, 99, &before, &e), Binding::NotYet, "another browser's");
+        let renamed = PopupEvidence { title: Some("Other".into()), ..e.clone() };
+        assert_eq!(bind_popup(&list, 10, &before, &renamed), Binding::NotYet, "titled otherwise: not it");
+        let untitled = PopupEvidence { title: None, ..e.clone() };
+        assert_eq!(bind_popup(&list, 10, &before, &untitled), Binding::Found(3), "no title to match: the rest");
+        let mut two = list.clone();
+        two.push(popup(5, "Example Domain", at));
+        assert_eq!(bind_popup(&two, 10, &before, &e), Binding::Ambiguous(vec![3, 5]), "two: never a guess");
+        let mut hidden = list.clone();
+        hidden[2].visible = false;
+        assert_eq!(bind_popup(&hidden, 10, &before, &e), Binding::NotYet);
     }
 
     #[test]

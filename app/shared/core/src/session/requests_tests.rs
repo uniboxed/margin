@@ -1741,3 +1741,44 @@ fn an_edge_items_profile_not_linked_is_started_by_the_platform_or_the_person_tol
         );
     }
 }
+
+// An item's own window a popup (Windows: `itemWindowType: "popup"`, feat/item-popups): asked made around the item's
+// own tab (`itemId`; its page kept) or, with none, at its address; the copy's type and its tab's title in the reply,
+// the engine's evidence for a window whose title isn't the mark. The profile's main window as before.
+#[test]
+fn an_items_window_asked_as_a_popup_around_its_item_its_type_and_title_in_the_reply() {
+    let (s, world, _) = item_windows_world(1);
+    s.input(&json!({ "type": "options", "options": { "browsers": ["edge"], "itemWindows": ["edge"], "itemWindowType": "popup" } }));
+    s.core().edit(Field::SafariWindows, |st| st.web_browsers.insert("p-e1".into(), "edge".into()));
+    let asked = std::cell::RefCell::new(Vec::new());
+    let mut answer = |c: &Command| match c {
+        Command::Ask { kind, payload, .. } if kind == "newWindow" => {
+            asked.borrow_mut().push(Value::Object(payload.clone()));
+            json!({ "result": { "windowId": 90, "state": "normal", "type": "popup", "title": "One",
+                "bounds": { "left": 20, "top": 20, "width": 1050, "height": 732 } } })
+        }
+        c => usual(c),
+    };
+    let call = json!({ "type": "call", "id": 3, "flow": "requestWindow", "args": { "profile": "p-e1", "role": "main", "item": "w1" } });
+    let seen = pump(&s, &world, s.input(&call), &mut answer);
+    let a = asked.borrow()[0].clone();
+    assert_eq!(
+        (a["windowType"].clone(), a["itemId"].clone(), a["url"].clone()),
+        (json!("popup"), json!("w1"), json!("https://1.example/"))
+    );
+    assert_eq!(a["hosted"], json!(true));
+    let reply = seen
+        .iter()
+        .find_map(|c| if let Command::Reply { value, .. } = c { Some(value.clone()) } else { None })
+        .unwrap();
+    assert_eq!(
+        (reply["type"].clone(), reply["title"].clone(), reply["id"].clone()),
+        (json!("popup"), json!("One"), json!(90))
+    );
+    assert_eq!(s.core().read(|st| st.item_windows.get("w1").cloned()), Some(("p-e1".to_string(), 90)));
+    // The profile's own window: as before, no popup.
+    let call =
+        json!({ "type": "call", "id": 4, "flow": "requestWindow", "args": { "profile": "p-e1", "role": "main" } });
+    pump(&s, &world, s.input(&call), &mut answer);
+    assert_eq!(asked.borrow()[1].get("windowType"), None);
+}
