@@ -396,8 +396,8 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
      it).
 - **An item's own window a popup** (feat/item-popups, DECISIONS "An item's own window a popup on Windows"). **Seen
   (2026-12-01, throwaway Edge):** an item's popup made around its address, bound by its bounds and title, covered (a
-  21-point strip); Margin's quit moved its tab into the throwaway's own normal window. **Must fix before Windows
-  ships:** a `target=_blank` link or `window.open` from a page in a popup opens a normal Edge window outside Margin.
+  21-point strip); Margin's quit moved its tab into the throwaway's own normal window. **Fixed (feat/new-tab-items):** a `target=_blank` link or `window.open` from a page in a popup is a new item of
+  Margin's (below).
   **Not yet:**
   1. An item open in the profile's main window first, then given its own popup: its page kept (scroll, a typed field),
      no reload.
@@ -408,6 +408,21 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
      the copy had no title for it; a title that changed after the answer: the open fails at 5 s (the Try Again card).
   5. Edge's own popup rules: a popup asking for full screen, a site's `window.resizeTo`, Edge's "Open in new window".
   6. Chrome.
+- **New tabs from a hosted item's page** (feat/new-tab-items, DECISIONS "New tabs from a hosted Chrome or Edge item
+  become Margin items"). **Seen (2026-12-01, throwaway Edge):** `window.open` â†’ a new item right below its opener,
+  shown, its popup made around its tab; a Ctrl+click and a middle click (trusted, the debugging port's input) â†’ items
+  opened parked, hidden, the item in front staying in front, one picked â†’ shown by window moves alone; a page's sized
+  `window.open` â†’ left as the browser's, in front of Margin. **The flash:** the person's own Edge window in front for
+  320 ms before Margin is again (Chromium activates it as it adds the tab). **Not yet, for Tirth:**
+  1. With eyes, on his own Edge with Margin's copy: the flash of his Edge window (and whether it's his real window that
+     comes up, with his tabs), a link's new item shown with its page as it was opened (logged in, no second load).
+  2. A real Ctrl+click and middle click with the mouse; Shift+click (Chromium makes a new normal window: a new item
+     too); a link that opens in a named target twice (`target="x"`): the second into the same tab, no second item.
+  3. An OAuth or sign-in window (e.g. "Sign in with Google" on a site): it works, and stays above Margin while its
+     item is shown (feat/item-own-popups): a click back into Margin while it's active leaves it above Margin; a switch
+     to another item hides it, back shows it; it closes itself when signed in, Margin never closes or moves it.
+  4. A page that opens many tabs at once: each an item, none lost; the item windows' cap (6) and sleep's checks.
+  5. Chrome.
 - **The mark in the window's title.** In Chrome with Margin's extension linked (the overlay app), the copy's
   `newWindow { mark: "abcd1234" }` opens a window whose title is `Margin abcd1234 - Google Chrome` (Edge:
   `Margin abcd1234 - <profile> - Microsoft Edge`) until an item is shown there. **Seen for Edge** (above): the window found

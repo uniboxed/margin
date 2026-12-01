@@ -160,6 +160,8 @@ pub enum Told {
         role: String,
         /// The web item whose own window it is (`Options::item_windows`), if it's one.
         item: Option<String>,
+        /// For a parked open: made in the background (never the keys or the screen).
+        parked: bool,
     },
     Line {
         warn: bool,
@@ -179,6 +181,10 @@ pub struct Parts<O: WinOs, A: Apps> {
     /// The host shown now.
     pub shown: Option<String>,
     pub told: Vec<Told>,
+    /// Hosted items' own windows (a sign-in page's, margin-core session/tab_opened.rs `own_window`): each host's, kept
+    /// above Margin's window while it's shown, hidden while it isn't; and those still looked for by their evidence.
+    pub own: Vec<(String, i64)>,
+    pub own_asks: Vec<OwnAsk>,
     /// Each host's app process (its window's own may be another's: a packaged app's frame), and the open's app's
     /// processes as last read (the window events heard from them meanwhile).
     pub app_pids: std::collections::HashMap<String, i64>,
@@ -219,6 +225,8 @@ struct BrowserOpen {
     own: Option<String>,
     window: i64,
     item: String,
+    /// Opened parked (`open { parked: true }`: a new tab opened in the background): hosted and hidden, never shown.
+    parked: bool,
     stage: BrowserStage,
 }
 
@@ -248,6 +256,14 @@ fn popup_evidence(answer: &Value) -> Option<crate::chromium::PopupEvidence> {
     Some(crate::chromium::PopupEvidence { bounds, title })
 }
 
+/// A hosted item's own window still looked for: its host, what it's found by, until when.
+#[derive(Clone, Debug)]
+pub struct OwnAsk {
+    host: String,
+    evidence: crate::chromium::PopupEvidence,
+    until: f64,
+}
+
 enum BrowserStage {
     /// The session to be asked for the window.
     Ask,
@@ -266,7 +282,7 @@ const BIND_WAIT: f64 = 5.0;
 
 /// A browser open's pump: waiting (until), or over (the command and its answer).
 enum BrowserPumped {
-    Wait(BrowserOpen, f64),
+    Wait(Box<BrowserOpen>, f64),
     Over(u64, Value),
 }
 
@@ -612,6 +628,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 placement: None,
                 shown: None,
                 told: Vec::new(),
+                own: Vec::new(),
+                own_asks: Vec::new(),
                 app_pids: Default::default(),
                 live: Vec::new(),
                 launched: Default::default(),
@@ -676,6 +694,20 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                     }
                 }
             }
+            // (A hosted item's own window, a sign-in page's: looked for at the next looks, then kept with its item.)
+            "ownWindow" => {
+                let ask = args.get("bounds").and_then(|b| {
+                    let n = |k: &str| b.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
+                    Some(Rect::new(n("x")?, n("y")?, n("width")?, n("height")?))
+                });
+                if let Some(bounds) = ask.filter(|b| b.width > 0.0 && b.height > 0.0) {
+                    let title = args.get("title").and_then(Value::as_str).filter(|t| !t.is_empty()).map(str::to_string);
+                    let evidence = crate::chromium::PopupEvidence { bounds, title };
+                    self.parts.own_asks.push(OwnAsk { host: host(), evidence, until: now + BIND_WAIT });
+                    self.look(now, false);
+                }
+                json!({})
+            }
             "parkShown" => {
                 if let Some(s) = self.parts.shown.clone() {
                     let why = args.get("why").and_then(Value::as_str).unwrap_or("");
@@ -736,7 +768,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 match self.pump_browser(b, wanted) {
                     BrowserPumped::Wait(b, until) => {
                         after.until = Some(until);
-                        self.browser_open = Some(b);
+                        self.browser_open = Some(*b);
                         break;
                     }
                     BrowserPumped::Over(command, answer) => {
@@ -900,6 +932,10 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             Some(item) => format!("{browser}:{profile}@{item}"),
             None => format!("{browser}:{profile}"),
         };
+        let parked = args.get("parked").and_then(Value::as_bool) == Some(true);
+        if parked && self.parts.is_hosted(&host) {
+            return Err(json!({ "parked": host }));
+        }
         if self.parts.is_hosted(&host) {
             return Err(match self.parts.show(&host, false, false) {
                 Ok(placed) => json!({ "shown": host, "placed": placed }),
@@ -914,6 +950,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             own,
             window: args.get("window").and_then(Value::as_i64).unwrap_or(0),
             item: args.get("item").and_then(Value::as_str).unwrap_or("").to_string(),
+            parked,
             stage: BrowserStage::Ask,
         })
     }
@@ -937,10 +974,11 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         profile: b.profile.clone(),
                         role: b.role.clone(),
                         item: b.own.clone(),
+                        parked: b.parked,
                     });
                     let until = now + ASK_WAIT;
                     b.stage = BrowserStage::Asked { before, until };
-                    return BrowserPumped::Wait(b, until);
+                    return BrowserPumped::Wait(Box::new(b), until);
                 }
                 BrowserStage::Asked { before, until } => {
                     if now >= until {
@@ -950,7 +988,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         );
                     }
                     b.stage = BrowserStage::Asked { before, until };
-                    return BrowserPumped::Wait(b, until);
+                    return BrowserPumped::Wait(Box::new(b), until);
                 }
                 BrowserStage::Answered { before, answer, root } => {
                     let id = answer.get("id").and_then(Value::as_i64);
@@ -1026,7 +1064,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         crate::chromium::Binding::NotYet | crate::chromium::Binding::Ambiguous(_) => {
                             let next = until.min(now + self.parts.waits.every);
                             b.stage = BrowserStage::Binding { before, evidence, root, window_id, until };
-                            return BrowserPumped::Wait(b, next);
+                            return BrowserPumped::Wait(Box::new(b), next);
                         }
                     }
                 }
@@ -1050,6 +1088,12 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         if let Err(r) = self.parts.hosting.host(h) {
             return json!({ "failed": "window", "why": format!("{logged}: not hosted ({r:?})") });
         }
+        // (Opened parked: hidden at once, never shown, the host shown before left as it is.)
+        if b.parked {
+            self.parts.hosting.os.hide(hwnd);
+            self.parts.line(format!("host: {} opened parked (window {hwnd:#x}, its copy's {window_id})", b.host));
+            return json!({ "parked": b.host });
+        }
         match self.parts.show(&b.host, true, false) {
             Ok(placed) => {
                 // (Its lines are said by the shell, each host id as the log says it: `said`.)
@@ -1071,6 +1115,10 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         }
         let host = format!("app:{bundle}");
         // (Hosted already, parked: shown again, its open over at once.)
+        let parked = args.get("parked").and_then(Value::as_bool) == Some(true);
+        if parked && self.parts.is_hosted(&host) {
+            return Err(json!({ "parked": host }));
+        }
         if self.parts.is_hosted(&host) {
             return Err(match self.parts.show(&host, false, false) {
                 Ok(placed) => json!({ "shown": host, "placed": placed }),
@@ -1103,6 +1151,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         self.parts.settle();
         self.look_left();
         self.take_back_overdue();
+        self.keep_own();
         for line in std::mem::take(&mut self.parts.hosting.said) {
             self.parts.line(format!("host: {line}"));
         }
@@ -1181,6 +1230,55 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         let h = self.parts.hosting.hosts.iter().find(|h| h.id == s && h.route == WinRoute::Covered)?;
         let scale = if self.parts.frame.scale > 0.0 { self.parts.frame.scale } else { 1.0 };
         Some(h.insets.top / scale)
+    }
+
+    /// Hosted items' own windows: those looked for found (exactly one candidate each, never a guess; none by the cap:
+    /// given up), then each kept with its item: above Margin's window while it's shown (lifted when it fell behind),
+    /// hidden while it isn't; never moved, sized or closed; gone, forgotten.
+    fn keep_own(&mut self) {
+        let now = self.parts.now;
+        if !self.parts.own_asks.is_empty() {
+            let windows = self.parts.apps.browser_windows();
+            let mut taken: HashSet<i64> = self.parts.hosting.hosts.iter().map(|h| h.window).collect();
+            taken.extend(self.parts.own.iter().map(|(_, w)| *w));
+            for ask in std::mem::take(&mut self.parts.own_asks) {
+                let root = self.parts.hosting.hosts.iter().find(|h| h.id == ask.host).map(|h| h.pid);
+                let Some(root) = root else { continue };
+                match crate::chromium::bind_popup(&windows, root, &taken, &ask.evidence) {
+                    crate::chromium::Binding::Found(w) => {
+                        taken.insert(w);
+                        self.parts.line(format!("host: {}: its page's own window {w:#x} kept with it", ask.host));
+                        self.parts.own.push((ask.host, w));
+                    }
+                    found if now >= ask.until => {
+                        let n = if let crate::chromium::Binding::Ambiguous(l) = found { l.len() } else { 0 };
+                        self.parts
+                            .line(format!("host: {}: its page's own window not found ({n} candidates)", ask.host));
+                    }
+                    _ => self.parts.own_asks.push(ask),
+                }
+            }
+        }
+        let shown = self.parts.shown.clone();
+        let margin = self.parts.hosting.margin;
+        let own = std::mem::take(&mut self.parts.own);
+        for (host, w) in own {
+            let pid = self.parts.hosting.hosts.iter().find(|h| h.id == host).map(|h| h.pid);
+            let f = self.parts.hosting.os.facts(w, pid.unwrap_or(0), margin);
+            if !f.exists || pid.is_none() {
+                continue; // (gone, or its item no longer hosted: forgotten)
+            }
+            if shown.as_deref() == Some(host.as_str()) {
+                if !f.visible || !f.above_margin {
+                    let lifted = self.parts.hosting.os.lift(w, margin);
+                    let why = if f.visible { "behind Margin's window" } else { "hidden" };
+                    self.parts.line(format!("host: {host}: its page's own window {w:#x} lifted ({why}; {lifted})"));
+                }
+            } else if f.visible {
+                self.parts.hosting.os.hide(w);
+            }
+            self.parts.own.push((host, w));
+        }
     }
 
     /// The shown host's window and process (for the hole and the keys).
@@ -1264,6 +1362,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
     /// Margin's quit begins (the core's `QuitAllRun`): the open under way waited for, every host closed, the apps
     /// Margin started asked to quit.
     pub fn quit_begin(&mut self) {
+        // (Hosted items' own windows Margin hid, a sign-in page's: shown again, never left hidden; forgotten.)
+        for (host, w) in std::mem::take(&mut self.parts.own) {
+            if self.parts.hosting.os.unhide(w) {
+                self.parts.line(format!("host: {host}: its page's own window {w:#x} shown again as Margin quits"));
+            }
+        }
+        self.parts.own_asks.clear();
         let w = self.parts.waits;
         self.quitting.get_or_insert_with(|| QuitAllRun::new(w.quit_held, w.every));
     }

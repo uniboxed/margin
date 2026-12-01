@@ -343,16 +343,17 @@ impl Core {
         profile: Option<&str>,
         role: Role,
         item: Option<&str>,
+        background: bool,
     ) -> Option<MadeWindow> {
         let p = self.resolve(profile);
         // (The restored-window sweep leaves this profile alone meanwhile.)
         self.edit(Field::Requesting, |s| s.requesting.insert(p.clone()));
-        let made = self.request_window_in(&p, role, item).await;
+        let made = self.request_window_in(&p, role, item, background).await;
         self.edit(Field::Requesting, |s| s.requesting.remove(&p));
         made
     }
 
-    async fn request_window_in(&self, p: &str, role: Role, item: Option<&str>) -> Option<MadeWindow> {
+    async fn request_window_in(&self, p: &str, role: Role, item: Option<&str>, background: bool) -> Option<MadeWindow> {
         let browser = self.browser_of(p);
         let safari = browser == "safari";
         let name = browser_name(&browser);
@@ -411,6 +412,10 @@ impl Core {
             if let Some(url) = at.filter(|u| u.to_lowercase().starts_with("http") || u == "about:blank") {
                 payload.insert("url".into(), json!(url));
             }
+        }
+        // (A parked open's window, a new tab opened in the background: made without the keys or the screen.)
+        if background {
+            payload.insert("background".into(), json!(true));
         }
         // (The link the ask went on: one replaced while it was answered counts as back.)
         let mut asked_epoch = self.ports.link_epoch(p);
@@ -692,7 +697,8 @@ impl Core {
                 }
                 "requestWindow" => {
                     let role = s("role").and_then(|r| super::state::role_named(&r)).unwrap_or(Role::Main);
-                    match c.request_window(s("profile").as_deref(), role, s("item").as_deref()).await {
+                    let background = args.get("background").and_then(Value::as_bool) == Some(true);
+                    match c.request_window(s("profile").as_deref(), role, s("item").as_deref(), background).await {
                         Some(made) => {
                             let mut v = json!({
                                 "id": made.id,

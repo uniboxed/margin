@@ -1782,3 +1782,163 @@ fn an_items_window_asked_as_a_popup_around_its_item_its_type_and_title_in_the_re
     pump(&s, &world, s.input(&call), &mut answer);
     assert_eq!(asked.borrow()[1].get("windowType"), None);
 }
+
+// ---- a new tab a hosted item's page opens (target=_blank, window.open, a middle click: feat/new-tab-items) ----
+
+/// Two Edge items `t-a1`, `t-a2` of space `sp`, `t-a2` right below `t-a1` in the sidebar (newest at the top: a lower place),
+/// each with a window of its own.
+fn new_tab_world() -> (Session, Rc<World>, Rc<TestLibrary>) {
+    let (s, world, lib) = item_windows_world(0);
+    lib.put(
+        "spaces",
+        "sp",
+        json!({ "name": "Work", "emoji": "", "color": "", "order": 0, "browser": "edge", "profile": "p-e1" }),
+    );
+    lib.put("windows", "1", json!({ "spaceId": "sp" }));
+    for (i, order) in [("t-a1", 2.0), ("t-a2", 1.0)] {
+        item(
+            &lib,
+            i,
+            json!({ "target": { "kind": "web", "browser": "edge", "profile": "p-e1" }, "url": format!("https://{i}.example/"), "title": "", "spaceId": "sp", "order": order }),
+        );
+    }
+    (s, world, lib)
+}
+
+fn opened(opener: &str, tab: i64, active: bool, window_type: &str) -> Vec<u8> {
+    json!({ "type": "hostTabOpened", "openerItemId": opener, "tabId": tab, "url": "https://new.example/a", "active": active, "windowType": window_type })
+        .to_string()
+        .into_bytes()
+}
+
+#[test]
+fn a_new_tab_a_hosted_items_page_opens_is_an_item_next_to_it_shown_at_once() {
+    let (s, world, lib) = new_tab_world();
+    let ok = |_: &str| json!({ "result": { "ok": true } });
+    let mut engine = item_engine(&s, ok);
+    show_item(&s, &world, "t-a1", &mut engine);
+    world.hosted.borrow_mut().push("edge:p-e1@t-a1".into());
+    let out = s.copy_message("edge", "p-e1", Some(91), &opened("t-a1", 501, true, "normal"));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostAdoptTab" => json!({ "result": { "ok": true } }),
+        c => engine(c),
+    });
+    let made = lib
+        .collection("tabs")
+        .into_iter()
+        .find(|(id, _)| !["t-a1", "t-a2"].contains(&id.as_str()))
+        .expect("an item made");
+    let (id, v) = made;
+    assert_eq!(
+        (v["spaceId"].clone(), v["url"].clone()),
+        (json!("sp"), json!("https://new.example/a")),
+        "its opener's space"
+    );
+    assert_eq!(
+        v["target"],
+        json!({ "kind": "web", "browser": "edge", "profile": "p-e1" }),
+        "its opener's browser and profile"
+    );
+    let order = v["order"].as_f64().unwrap();
+    assert!(order > 1.0 && order < 2.0, "right below its opener, above the item below it (newest at the top): {order}");
+    let adopt = seen.iter().find_map(|c| match c {
+        Command::Ask { kind, payload, .. } if kind == "hostAdoptTab" => Some(Value::Object(payload.clone())),
+        _ => None,
+    });
+    assert_eq!(adopt, Some(json!({ "tabId": 501, "itemId": id })), "its tab the item's: never made again");
+    assert!(kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
+    assert_eq!(s.core().shown_in(1).as_deref(), Some(id.as_str()), "shown at once");
+}
+
+#[test]
+fn a_new_tab_opened_in_the_background_is_an_item_whose_window_opens_parked() {
+    let (s, world, lib) = new_tab_world();
+    let ok = |_: &str| json!({ "result": { "ok": true } });
+    let mut engine = item_engine(&s, ok);
+    show_item(&s, &world, "t-a1", &mut engine);
+    world.hosted.borrow_mut().push("edge:p-e1@t-a1".into());
+    let parked = std::cell::RefCell::new(None);
+    let out = s.copy_message("edge", "p-e1", Some(91), &opened("t-a1", 502, false, "normal"));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostAdoptTab" => json!({ "result": { "ok": true } }),
+        Command::Engine { op, args } if op == "open" && args.get("parked") == Some(&json!(true)) => {
+            parked.replace(Some(Value::Object(args.clone())));
+            json!({ "parked": format!("edge:p-e1@{}", args["target"]["item"].as_str().unwrap_or("")) })
+        }
+        c => engine(c),
+    });
+    let (id, _) = lib
+        .collection("tabs")
+        .into_iter()
+        .find(|(id, _)| !["t-a1", "t-a2"].contains(&id.as_str()))
+        .expect("an item made");
+    let args = parked.borrow().clone().expect("its window opened parked");
+    assert_eq!(args["target"]["item"], json!(id));
+    assert!(!kinds(&seen).contains(&"ask hostShow".to_string()), "never shown: {:?}", kinds(&seen));
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("t-a1"), "the opener stays in front");
+    assert_eq!(s.core().open_item(&id).map(|o| o.host), Some(format!("edge:p-e1@{id}")), "open, its window ready");
+}
+
+#[test]
+fn a_pages_own_sized_popup_and_a_tab_no_item_opened_are_left_as_the_browsers() {
+    let (s, world, lib) = new_tab_world();
+    let ok = |_: &str| json!({ "result": { "ok": true } });
+    let mut engine = item_engine(&s, ok);
+    show_item(&s, &world, "t-a1", &mut engine);
+    for msg in
+        [opened("nope", 504, true, "normal"), opened("t-a2", 505, true, "normal"), opened("nope", 506, true, "popup")]
+    {
+        let out = s.copy_message("edge", "p-e1", Some(91), &msg);
+        let seen = pump(&s, &world, out, &mut engine);
+        assert!(seen.is_empty(), "{:?}", kinds(&seen));
+    }
+    assert_eq!(lib.collection("tabs").len(), 2, "no item made: an unknown opener, one not open, a page's own popup");
+}
+
+// A page's own sized window from an item open in Margin (a sign-in window: feat/item-own-popups): never an item, the
+// opener's own window: the engine told (`ownWindow { host, bounds, title }`) to keep it above Margin's window while that
+// item is shown, as a dialog its window owns, and to hide it and bring it back with the item.
+#[test]
+fn a_pages_own_sized_window_is_its_items_own_kept_with_it() {
+    let (s, world, lib) = new_tab_world();
+    let ok = |_: &str| json!({ "result": { "ok": true } });
+    let mut engine = item_engine(&s, ok);
+    show_item(&s, &world, "t-a1", &mut engine);
+    let mut msg: Value = serde_json::from_slice(&opened("t-a1", 503, true, "popup")).unwrap();
+    msg["bounds"] = json!({ "left": 300, "top": 200, "width": 500, "height": 400 });
+    msg["title"] = json!("Sign in");
+    let out = s.copy_message("edge", "p-e1", Some(91), msg.to_string().as_bytes());
+    let seen = pump(&s, &world, out, &mut engine);
+    let own = seen.iter().find_map(|c| match c {
+        Command::Engine { op, args } if op == "ownWindow" => Some(Value::Object(args.clone())),
+        _ => None,
+    });
+    assert_eq!(
+        own,
+        Some(
+            json!({ "host": "edge:p-e1@t-a1", "bounds": { "x": 300.0, "y": 200.0, "width": 500.0, "height": 400.0 }, "title": "Sign in" })
+        )
+    );
+    assert_eq!(lib.collection("tabs").len(), 2, "never an item");
+    // (No bounds said: nothing the engine could find it by, nothing asked.)
+    let out = s.copy_message("edge", "p-e1", Some(91), &opened("t-a1", 507, true, "popup"));
+    assert!(pump(&s, &world, out, &mut engine).is_empty());
+}
+
+// A parked open's window (a new tab opened in the background): asked of its copy in the background, never the keys.
+#[test]
+fn an_items_window_asked_in_the_background_is_made_without_the_keys() {
+    let (s, world, _) = item_windows_world(1);
+    s.input(&json!({ "type": "options", "options": { "browsers": ["edge"], "itemWindows": ["edge"], "itemWindowType": "popup" } }));
+    s.core().edit(Field::SafariWindows, |st| st.web_browsers.insert("p-e1".into(), "edge".into()));
+    let asked = std::cell::RefCell::new(Vec::new());
+    let call = json!({ "type": "call", "id": 3, "flow": "requestWindow", "args": { "profile": "p-e1", "role": "main", "item": "w1", "background": true } });
+    pump(&s, &world, s.input(&call), &mut |c| match c {
+        Command::Ask { kind, payload, .. } if kind == "newWindow" => {
+            asked.borrow_mut().push(Value::Object(payload.clone()));
+            json!({ "result": { "windowId": 90, "state": "normal", "type": "popup" } })
+        }
+        c => usual(c),
+    });
+    assert_eq!(asked.borrow()[0]["background"], json!(true));
+}

@@ -442,6 +442,7 @@ fn edge_open() -> Engine<Sim, Apps2> {
             profile: "p-e1".into(),
             role: "main".into(),
             item: None,
+            parked: false,
         }),
         "{told:?}"
     );
@@ -579,6 +580,7 @@ fn an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id() {
         profile: "p-e1".into(),
         role: "main".into(),
         item: Some("w1".into()),
+        parked: false,
     };
     assert!(told.contains(&asked), "{told:?}");
     e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
@@ -697,4 +699,107 @@ fn a_host_named_the_same_in_the_engines_lines_and_the_shells() {
     let once = margin_core::session::host_id::logged(raw);
     assert!(once.ends_with("@t-xyz") && !once.contains("abcdef"), "{once}");
     assert_eq!(said(&format!("{once}: failed")), said(&format!("{raw}: failed")));
+}
+
+// A new tab opened in the background (feat/new-tab-items): its item's window opened parked (`open { parked: true }`):
+// asked of the session as a background window (never the keys or the screen), bound as any item's popup, hosted and
+// hidden at once, never shown; the host shown before stays shown. Asked again for a window hosted already: parked as it is.
+#[test]
+fn an_items_window_opened_parked_is_hosted_hidden_never_shown() {
+    let mut e = engine();
+    let mut args = edge_args("t-new");
+    args["target"]["item"] = json!("t-new");
+    args.insert("parked".into(), json!(true));
+    assert_eq!(e.op(0.0, 7, "open", &args), None);
+    e.pump(0.0, &always);
+    let told = e.take_told();
+    assert!(
+        told.iter().any(|t| matches!(t, Told::AskWindow { item: Some(i), parked: true, .. } if i == "t-new")),
+        "{told:?}"
+    );
+    let at = Rect::new(20.0, 20.0, 1050.0, 732.0);
+    e.parts.hosting.os.add(0x50, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x50, 30));
+    e.parts.apps.browser.push(popup_window(0x50, "New page", at));
+    let answer =
+        json!({ "id": 95, "type": "popup", "bounds": { "x": 20.0, "y": 20.0, "width": 1050.0, "height": 732.0 } });
+    e.window_answer(0.2, "edge:p-e1@t-new", &answer, Some(30));
+    let after = e.pump(0.2, &always);
+    assert_eq!(after.answers, vec![(7, json!({ "parked": "edge:p-e1@t-new" }))]);
+    assert_eq!(e.shown(), None, "never shown");
+    let h = e.parts.hosting.hosts.iter().find(|h| h.id == "edge:p-e1@t-new").unwrap();
+    assert_eq!((h.window, h.rect), (0x50, None), "hosted, parked");
+    assert!(!e.parts.hosting.os.windows[&0x50].visible, "hidden at once");
+    assert_eq!(e.op(0.3, 8, "open", &args), None, "answered by a pump");
+    assert_eq!(
+        e.pump(0.3, &always).answers,
+        vec![(8, json!({ "parked": "edge:p-e1@t-new" }))],
+        "hosted already: as it is"
+    );
+    assert_eq!(e.shown(), None);
+}
+
+// A hosted item's own window (a sign-in page's `window.open` with features: feat/item-own-popups): found by its bounds and
+// title among its browser's windows (exactly one, never a guess), then kept above Margin's window while its item is
+// shown (lifted when it falls behind: a click back into Margin), hidden while it isn't and back with it, never moved or
+// sized, never closed; gone: forgotten.
+#[test]
+fn an_items_own_window_kept_above_margin_while_it_is_shown_hidden_with_it_never_moved() {
+    let mut e = edge_open();
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    e.pump(0.2, &always);
+    assert_eq!(e.shown(), Some("edge:p-e1"));
+    // The sign-in window, opened by the page: in front as Chromium opens it.
+    let at = Rect::new(300.0, 200.0, 500.0, 400.0);
+    let frame = Rect::new(611.0, 400.0, 978.0, 789.0);
+    e.parts.hosting.os.add(0x60, 30, frame);
+    e.parts.apps.browser.push(popup_window(0x60, "Sign in", at));
+    let args = json!({ "host": "edge:p-e1", "bounds": { "x": 300.0, "y": 200.0, "width": 500.0, "height": 400.0 }, "title": "Sign in" });
+    assert_eq!(e.op(1.0, 9, "ownWindow", args.as_object().unwrap()), Some(json!({})));
+    e.look(1.1, false);
+    let lifts = |e: &Engine<Sim, Apps2>| e.parts.hosting.os.calls.get("lift").copied().unwrap_or(0);
+    let w = |e: &Engine<Sim, Apps2>| e.parts.hosting.os.windows[&0x60].clone();
+    assert!(w(&e).above_margin && w(&e).visible, "kept above Margin");
+    // A click back into Margin: it fell behind; lifted again, where it was.
+    e.parts.hosting.os.windows.get_mut(&0x60).unwrap().above_margin = false;
+    let before = lifts(&e);
+    e.look(1.5, false);
+    assert!(w(&e).above_margin && lifts(&e) > before, "lifted again");
+    assert_eq!(w(&e).bounds, frame, "never moved or sized");
+    // Its item parked: hidden with it; shown again: back with it.
+    e.op(2.0, 10, "parkShown", json!({ "why": "a test" }).as_object().unwrap());
+    e.look(2.1, false);
+    assert!(!w(&e).visible, "hidden with its item");
+    e.op(3.0, 11, "show", json!({ "host": "edge:p-e1" }).as_object().unwrap());
+    e.look(3.1, false);
+    assert!(w(&e).visible && w(&e).above_margin, "back with its item");
+    // Gone (signed in): forgotten, nothing done to it again.
+    e.parts.hosting.os.windows.remove(&0x60);
+    e.parts.apps.browser.retain(|c| c.hwnd != 0x60);
+    let before = lifts(&e);
+    e.look(4.0, false);
+    assert_eq!(lifts(&e), before);
+    assert_eq!(e.parts.hosting.os.calls.get("close"), None, "never closed by Margin");
+}
+
+// Margin's quit with an item's own window hidden (its item not shown): shown again, never left hidden; forgotten.
+#[test]
+fn margins_quit_shows_an_items_own_window_again() {
+    let mut e = edge_open();
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    e.pump(0.2, &always);
+    e.parts.hosting.os.add(0x60, 30, Rect::new(611.0, 400.0, 978.0, 789.0));
+    e.parts.own.push(("edge:p-e1".into(), 0x60));
+    e.op(1.0, 10, "parkShown", json!({ "why": "a test" }).as_object().unwrap());
+    e.look(1.1, false);
+    assert!(!e.parts.hosting.os.windows[&0x60].visible, "hidden with its item");
+    e.quit_begin();
+    assert!(e.parts.hosting.os.windows[&0x60].visible, "shown again as Margin quits");
+    assert!(e.parts.own.is_empty());
 }

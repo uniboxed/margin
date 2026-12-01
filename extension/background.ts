@@ -448,6 +448,9 @@ api.tabs.onRemoved.addListener((tabId) => pageLoads.tabMoved(tabId));
 // main frame), goes at once; Safari's `audible` and mute for a tab, as they change. (In memory only: no storage.)
 api.tabs.onRemoved.addListener((tabId) => mediaHub.remove(tabId));
 api.webNavigation?.onCommitted.addListener((details) => { if (details.frameId === 0) mediaHub.remove(details.tabId); });
+// A new tab a page opened (a target=_blank link, window.open, a middle or Ctrl click): one from a Margin item's page in a
+// window the app hosts said to the app, which makes it an item of its own (background/hosted.ts navigationTarget).
+api.webNavigation?.onCreatedNavigationTarget?.addListener((details) => { void hostedTabs.navigationTarget(details, api.windows); });
 api.tabs.onUpdated.addListener((tabId, change, tab) => {
   if ('audible' in change && tab) mediaHub.audible({ id: tabId, windowId: tab.windowId, url: tab.url, title: tab.title, audible: !!change.audible, mutedInfo: tab.mutedInfo });
   if (change.mutedInfo) mediaHub.muted(tabId, !!change.mutedInfo.muted);

@@ -180,6 +180,39 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const title = first?.status === 'complete' && first.title ? String(first.title).slice(0, 512) : '';
       return title ? { win, title } : { win };
     },
+    /** A new tab a page opened (`webNavigation.onCreatedNavigationTarget`: a `target=_blank` link, `window.open`, a
+     * middle or Ctrl click): said to the app (`hostTabOpened`, for the source's window) when its source is a Margin
+     * item's tab in a window the app hosts, with the new tab's window's type (a page's own sized window is a `popup`:
+     * the app leaves it as the browser's) and whether it's in front. The app makes it an item (margin-core
+     * session/tab_opened.rs) and takes the tab as its own (`adopt`). Whether it was said. */
+    async navigationTarget(d: { sourceTabId?: number, tabId?: number, url?: string }, windows: { get(id: number): Promise<{ type?: string }> }): Promise<boolean> {
+      if (d.sourceTabId == null || d.tabId == null) return false;
+      const opener = [...byItem.entries()].find(([, t]) => t === d.sourceTabId)?.[0];
+      if (!opener) return false;
+      const source = await tabs().get(d.sourceTabId).catch(() => null);
+      if (source?.windowId == null || !shownIn.has(source.windowId)) return false;
+      const tab = await tabs().get(d.tabId).catch(() => null);
+      if (tab?.windowId == null) return false;
+      const w = await windows.get(tab.windowId).catch(() => null);
+      const url = typeof d.url === 'string' ? d.url.slice(0, 8192) : '';
+      const popup = w?.type === 'popup';
+      // (A page's own window: its bounds and title, which the app finds it by to keep it with its item.)
+      const b = w as { left?: number, top?: number, width?: number, height?: number } | null;
+      const bounds = popup && b && [b.left, b.top, b.width, b.height].every(Number.isFinite) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
+      const title = popup && typeof (tab as { title?: string }).title === 'string' ? (tab as { title: string }).title.slice(0, 512) : '';
+      push(source.windowId, { type: 'hostTabOpened', openerItemId: opener, tabId: d.tabId, url, active: tab.active === true, windowType: popup ? 'popup' : 'normal', ...(bounds ? { bounds } : {}), ...(title ? { title } : {}) });
+      return true;
+    },
+    /** The app's new item's tab (`hostAdoptTab`): tagged as that item's, so its window is made around it and it's shown
+     * in place, never made again. False: no such tab, or another item's already. */
+    async adopt({ tabId, itemId }: { tabId?: unknown, itemId?: unknown }): Promise<boolean> {
+      if (!Number.isInteger(tabId) || typeof itemId !== 'string' || !ITEM.test(itemId)) return false;
+      if (tagged(tabId as number)) return false;
+      const tab = await tabs().get(tabId as number).catch(() => null);
+      if (tab?.id !== tabId) return false;
+      byItem.set(itemId, tabId as number);
+      return true;
+    },
     /** A popup's tabs back in a normal window as Margin quits (never closed with their pages): into one of the
      * person's own normal windows (never one of Margin's), or one made around each, not focused. The popup then has
      * none and closes. `not a popup`: nothing done (the caller closes it as before). */

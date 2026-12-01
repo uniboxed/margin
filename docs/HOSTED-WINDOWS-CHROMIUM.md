@@ -105,7 +105,7 @@ What a Chromium copy needs beyond what it already does:
    them in that window. The copy tells the app (`push hostTabOpened { windowId, tabId, url, openerItemId }`, a new
    push, the session's to turn into an item: `addItem` after its opener, shown). Popups (`window.open` with features)
    come as windows of type `popup`: left as the browser's (an owned-looking window over the page area: §4.3.4).
-   *(Planned, not done here: it needs the session's answer.)*
+   **Built (2026-12-01, feat/new-tab-items):** the copy sees it by `webNavigation.onCreatedNavigationTarget` (its `sourceTabId`; Chromium puts the tab in a normal window, never the popup); the core makes the item below its opener, shown, or opened parked for a background click; a page's sized popup (window type `popup`) is left.
 
 Kept exactly as it is for Safari: every hosted.ts behaviour and its tests (`tests/hosted-tabs.test.ts`,
 `tests/peek-card.test.ts`, `tests/split-view.test.ts`, the WebKit host's scenarios). A change to shared code is

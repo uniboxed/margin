@@ -53,6 +53,7 @@ pub mod screen;
 pub mod start;
 pub mod state;
 pub mod suggest;
+mod tab_opened;
 pub mod target;
 #[cfg(test)]
 mod tests;

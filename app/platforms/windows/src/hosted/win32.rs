@@ -422,13 +422,13 @@ impl Runner {
     // ---- the engine's browser windows: asked of the session, their answer handed back ----
 
     /// A browser window the engine wants: the session's `requestWindow` (its copy makes it), answered by a `Reply`.
-    fn ask_window(self: &Rc<Self>, host: String, profile: String, role: String, item: Option<String>) {
+    fn ask_window(self: &Rc<Self>, host: String, profile: String, role: String, item: Option<String>, parked: bool) {
         let id = self.next_call.get();
         self.next_call.set(id + 1);
         self.window_calls.borrow_mut().insert(id, (host, profile.clone()));
         let call = json!({
             "type": "call", "id": id, "flow": "requestWindow",
-            "args": { "profile": profile, "role": role, "item": item },
+            "args": { "profile": profile, "role": role, "item": item, "background": parked },
         });
         let _ = self.input(call);
     }
@@ -885,9 +885,19 @@ impl Runner {
                 })
             })
             .collect();
+        // (Hosted items' own windows, a sign-in page's: shown again after a crash, never left hidden.)
+        let own = p
+            .own
+            .iter()
+            .filter_map(|(host, w)| {
+                let pid = p.hosting.hosts.iter().find(|h| h.id == *host)?.pid;
+                Some(crate::marker::Own { hwnd: *w, pid, started: crate::process::started_at(pid)? })
+            })
+            .collect();
         drop(e);
         let mut next = crate::marker::Marker::new(records);
         next.apps = apps;
+        next.own = own;
         next.pid = Some(std::process::id());
         if self.marker.borrow().as_ref() == Some(&next) {
             return;
@@ -987,7 +997,9 @@ impl Runner {
                     }
                 }
                 Told::Line { warn, text } => say(warn, &format!("hosted: {}", said(&text))),
-                Told::AskWindow { host, profile, role, item } => self.ask_window(host, profile, role, item),
+                Told::AskWindow { host, profile, role, item, parked } => {
+                    self.ask_window(host, profile, role, item, parked)
+                }
                 Told::CloseWindow { profile, window_id } => {
                     let now = self.desk.now();
                     let done = self
@@ -1664,6 +1676,10 @@ fn recover(root: &std::path::Path) -> Vec<i64> {
             }
         }
     }
+    for w in crate::marker::own_to_show(&marker, owner) {
+        let ok = os.unhide(w);
+        log::note(format!("hosted: recovery: an item's own window {w:#x} shown again: {ok}"));
+    }
     if plan.clean_last_quit && !marker.apps.is_empty() {
         log::note("hosted: recovery: the last quit was clean (its apps were still finishing)");
     }
@@ -2069,6 +2085,9 @@ pub fn run() -> i32 {
                 r.desk.front.set(on.then_some(WINDOW));
                 if on {
                     let _ = r.input(json!({ "type": "windowFocused", "window": WINDOW }));
+                    // (Margin's window came over everything: a look, so a shown item's own window, a sign-in page's,
+                    // is lifted over it again: engine `keep_own`.)
+                    r.look_soon();
                 }
             }
             AppEvent::CloseAsked => r.quit("its window closed"),

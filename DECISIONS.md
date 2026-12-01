@@ -14213,3 +14213,87 @@ line twice). MacPro's ask (2026-12-01).
 
 - **Tests:** host_id.rs `a_chrome_or_edge_host_already_said_as_the_log_says_it_is_never_hashed_again` (failing first);
   engine_tests.rs `a_host_named_the_same_in_the_engines_lines_and_the_shells` (failing without the rule).
+
+## New tabs from a hosted Chrome or Edge item become Margin items (`feat/new-tab-items`, step 6c, 2026-12-01)
+
+A `target=_blank` link, `window.open`, or a middle or Ctrl click in a page Margin hosts in an item's popup opened a tab
+in a normal Edge window of the person's, outside Margin (Chromium never adds a tab to a popup). Now it's a new item of
+Margin's, in the same space, right below the item it came from, shown in Margin. Planned as `hostTabOpened`
+(HOSTED-WINDOWS-CHROMIUM.md §3.2 item 9); Tirth's must-fix, MacPro's design review (2026-12-01).
+
+- **Chromium's facts (seen, throwaway Edge):** from a page in a popup, `window.open(url)`, a `target=_blank` click and
+  `noopener` each land as a tab in an existing normal window (with none, a normal window is made); `openerTabId` is
+  null, but `webNavigation.onCreatedNavigationTarget` reports it within a millisecond with `sourceTabId` = the item's
+  tab. `window.open(url, name, 'popup,width=…')` (an OAuth or sign-in window) makes a new window of type `popup` at the
+  asked size, reported the same way.
+- **The copy says it** (hosted.ts `navigationTarget`): a navigation target whose source is a Margin item's tab in a
+  window the app hosts → `push hostTabOpened { openerItemId, tabId, url, active, windowType }` for the source's window.
+  Any other source (the person's own tab, a page's own popup): nothing.
+- **The core decides** (session/tab_opened.rs): `windowType: "popup"` is the page's own window, left as the browser's;
+  an opener that isn't an item open in Margin in that profile, or an address that isn't a web one: left. Otherwise
+  `addItem` in the opener's space with the opener's browser and profile, `moveTab` right below the opener
+  (`Side::After`: the sidebar lists the newest at the top), then `hostAdoptTab { tabId, itemId }` (hosted.ts `adopt`:
+  the tab the item's), then: in front (`active`) → shown in the Margin window its opener is in, its popup made around
+  that very tab (nothing reloads); in the background (middle or Ctrl click: `active: false`, MacPro's choice A) → its
+  window opened parked (`open_parked`, the engine's `open { parked: true }`): asked of the copy in the background
+  (`newWindow { background: true }`: made with `focused: false`), bound by its popup evidence, hosted and hidden at
+  once, never shown and never the keys, until it's picked (then shown by window moves alone). The core's push gate
+  (Safari's only) lets this one kind through for Chrome and Edge.
+- **Seen on the PC (throwaway Edge):** `window.open` → item made below its opener, its popup made around the tab, shown
+  (60 ms from the push to the item, 270 ms more to its popup, shown 30 ms after); a trusted Ctrl+click and a middle
+  click (the debugging port's input) → items opened parked within 175 ms, hidden, the item in front staying in front;
+  one picked → shown by window moves alone, covered. A page's sized `window.open` → "left as the browser's", in front
+  of Margin, never bound.
+- **The flash** (MacPro asked for the number): Chromium activates the person's normal window as it adds the tab, before
+  the copy moves it out: Margin lost the foreground for 320 ms (from "another app in front" to "Margin in front"). An
+  extension can't keep Chromium from activating it, and Margin can't take the foreground back from Edge before then
+  (the foreground lock: the click was Edge's input). Recorded in UNVERIFIED; a later step could have the copy make the
+  popup around the tab at once, before the app's answer, cutting the time to about 100 ms.
+- **A page's own sized popup** stays the browser's: never bound (no ask, no evidence), never parked or hidden (Margin
+  only hides windows it hosts), and in front of Margin as it opens (Chromium activates it; Margin re-fronts itself only
+  as it shows a host). A click back into Margin puts it behind Margin as any app's window; keeping it above Margin while
+  its opener is shown (as a dialog the hosted window owns is) needs the engine to know it as the item's: proposed as a
+  follow-up.
+- **Tests:** session `a_new_tab_a_hosted_items_page_opens_is_an_item_next_to_it_shown_at_once`,
+  `a_new_tab_opened_in_the_background_is_an_item_whose_window_opens_parked`,
+  `a_pages_own_sized_popup_and_a_tab_no_item_opened_are_left_as_the_browsers`,
+  `an_items_window_asked_in_the_background_is_made_without_the_keys` (failing first); engine_tests.rs
+  `an_items_window_opened_parked_is_hosted_hidden_never_shown` (failing first); hosted-tabs.test.ts `navigationTarget`
+  and `adopt` (failing first).
+
+## A sign-in window kept with the item that opened it on Windows (`feat/item-own-popups`, 2026-12-01)
+
+A page's own sized window (`window.open` with features: a "Sign in with…" or OAuth window) from an item Margin hosts
+was left as the browser's (feat/new-tab-items): in front as it opened, but a click back into Margin put it behind
+Margin's window, mid-login. MacPro (2026-12-01): the opener item's own window, kept above Margin while that item is
+shown, as an owned dialog is; it goes with the item on a switch and comes back with it; never closed or moved.
+
+- **The core decides** (session/tab_opened.rs `own_window`): `hostTabOpened` with `windowType: "popup"` from an item
+  open in Margin in that profile, with its bounds said, is that item's own window: the engine's
+  `ownWindow { host, bounds, title }`. Never an item. No opener of Margin's, or no bounds: left as before.
+- **The copy says its bounds and title** (hosted.ts `navigationTarget`: the new window's `left`, `top`, `width`,
+  `height`, its tab's title), only for a `popup`.
+- **The engine keeps it** (hosted/engine.rs `keep_own`, at each look): found by chromium.rs `bind_popup`'s strict
+  evidence (that browser's frame, a popup, at the bounds within a DIP, its title where one was said; not a hosted
+  window or one kept already; exactly one, else waited for until the cap, then given up with the count said); then,
+  while its item is shown, lifted when it's hidden or behind Margin's window, and hidden while its item isn't shown;
+  never moved, sized or closed; gone (signed in), forgotten. `WinOs::lift`: shown without activating, raised, and
+  Margin's own window put directly under it. Seen: `HWND_TOP` alone left it under Margin's foreground window (Windows
+  doesn't let Margin raise another process's window over its own); moving Margin's own window is always Margin's.
+  Margin's own activation now asks for a look (its own process's foreground event isn't heard), so a click back into
+  Margin lifts it again.
+- **Seen on the PC (throwaway Edge):** a sized `window.open` from an item's page (opened behind Margin: the page wasn't
+  in front) found and lifted above Margin within 30 ms; pushed under Margin by hand, lifted again at the next look an
+  Edge event brought; a switch to another item hid it, back to its item showed it above Margin, its frame unchanged.
+  Not staged: the person's own click into Margin while the sign-in window is active (Windows' foreground lock kept the
+  check from making it active first): UNVERIFIED.
+- **Tests:** session `a_pages_own_sized_window_is_its_items_own_kept_with_it` (failing first); engine_tests.rs
+  `an_items_own_window_kept_above_margin_while_it_is_shown_hidden_with_it_never_moved` (failing first);
+  hosted-tabs.test.ts the popup's bounds said.
+- **Never left hidden** (MacPro, before the gate): Margin hides a window it doesn't host, so it puts it back as a host's
+  frame is. Margin's quit (the engine's `quit_begin`) shows every kept own window again and forgets them; the crash
+  marker keeps them (`marker::Own`: the window, its process and that process's start, written with the hosts), and the
+  next start shows each again (`WinOs::unhide`: without activating, nothing else changed) while it's still that
+  process's window (`own_to_show`), any other never touched. Tests: marker.rs
+  `an_items_own_window_margin_hid_is_shown_again_after_a_crash`, engine_tests.rs
+  `margins_quit_shows_an_items_own_window_again` (both failing first).

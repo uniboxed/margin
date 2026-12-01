@@ -200,6 +200,30 @@ impl WinOs for Win32 {
         }
     }
 
+    fn unhide(&mut self, window: Hwnd) -> bool {
+        // SAFETY: as above: shown where it is, never activated.
+        unsafe {
+            if !IsWindowVisible(hwnd(window)).as_bool() {
+                let _ = ShowWindow(hwnd(window), SW_SHOWNOACTIVATE);
+            }
+            IsWindowVisible(hwnd(window)).as_bool()
+        }
+    }
+
+    fn lift(&mut self, window: Hwnd, margin: Hwnd) -> bool {
+        // SAFETY: as above: shown without activating, raised, then Margin's own window put directly under it; only
+        // places in the z-order: nothing moved, sized or given the keyboard.
+        unsafe {
+            if !IsWindowVisible(hwnd(window)).as_bool() {
+                let _ = ShowWindow(hwnd(window), SW_SHOWNOACTIVATE);
+            }
+            let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
+            let _ =
+                SetWindowPos(hwnd(window), Some(windows::Win32::UI::WindowsAndMessaging::HWND_TOP), 0, 0, 0, 0, flags);
+            SetWindowPos(hwnd(margin), Some(hwnd(window)), 0, 0, 0, 0, flags).is_ok()
+        }
+    }
+
     fn restack(&mut self, window: Hwnd, margin: Hwnd) -> bool {
         // SAFETY: as above: only its place in the z-order, under Margin's window; it keeps the keyboard.
         unsafe {
