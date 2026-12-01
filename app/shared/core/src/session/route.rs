@@ -233,12 +233,20 @@ impl Core {
     }
 
     /// The windows Margin draws of a copy's (`drawn`'s `hosted`): a Safari copy's every role's hosted window for its
-    /// profile; none of another browser's.
+    /// profile; a Chrome or Edge copy's (Windows) its profile's window and its items' own windows (`item_windows`), its
+    /// profile that browser's; none of another browser's. Sorted.
     pub(crate) fn drawn_windows(&self, browser: &str, profile: &str) -> Vec<i64> {
-        if browser != "safari" {
+        if browser != "safari" && self.browser_of(profile) != browser {
             return Vec::new();
         }
-        self.read(|s| s.safari_windows.iter().filter(|((p, _), _)| p == profile).map(|(_, id)| *id).collect())
+        let mut out: Vec<i64> = self.read(|s| {
+            let roles = s.safari_windows.iter().filter(|((p, _), _)| p == profile).map(|(_, id)| *id);
+            let items = s.item_windows.values().filter(|(p, _)| p == profile).map(|(_, id)| *id);
+            roles.chain(items).collect()
+        });
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 }
 

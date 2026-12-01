@@ -186,7 +186,17 @@ fn the_copys_tabs_sound_drawn_again_only_on_change() {
         json!({ "safariWindows": { "put": [["s-default", "main", 90], ["s-default", "card", 91], ["s-work", "main", 93]] } }),
     );
     assert_eq!(s.drawn_windows("safari", "s-default"), [90, 91]);
-    assert!(s.drawn_windows("chrome", "s-default").is_empty());
+    assert!(s.drawn_windows("chrome", "s-default").is_empty(), "a Safari profile's windows: never Chrome's");
+    // Chrome's and Edge's (Windows): a profile's main window and its items' own windows, sorted.
+    s.core().edit(Field::SafariWindows, |st| {
+        st.web_browsers.insert("p-e1".into(), "edge".into());
+        st.safari_windows.insert(("p-e1".into(), Role::Main), 95);
+        st.item_windows.insert("w2".into(), ("p-e1".into(), 97));
+        st.item_windows.insert("w1".into(), ("p-e1".into(), 96));
+        st.item_windows.insert("x".into(), ("p-other".into(), 98));
+    });
+    assert_eq!(s.drawn_windows("edge", "p-e1"), [95, 96, 97]);
+    assert!(s.drawn_windows("chrome", "p-e1").is_empty(), "another browser's profile");
 }
 
 fn ui(s: &Session, kind: &str, payload: Value) -> Value {

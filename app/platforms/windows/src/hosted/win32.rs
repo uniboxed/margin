@@ -650,6 +650,20 @@ impl Runner {
         self.arm_links();
     }
 
+    /// Each copy told which of its windows Margin draws (`drawn`): its item windows and its profile's window Margin
+    /// hosts, never the person's own (no Margin keys or UI there). Only a change is said.
+    fn tell_drawn(self: &Rc<Self>) {
+        let Some(session) = self.session.get() else { return };
+        let now = self.desk.now();
+        let done = match self.desk.links.try_borrow_mut() {
+            Ok(mut l) => l.as_mut().map(|l| l.tell_drawn(&|b, p| session.drawn_windows(b, p), now)).unwrap_or_default(),
+            Err(_) => return,
+        };
+        if !done.is_empty() {
+            self.links_do(done);
+        }
+    }
+
     /// The links' one timer, at their next deadline (none: none).
     fn arm_links(self: &Rc<Self>) {
         self.msg.kill_timer(LINK_TIMER);
@@ -687,6 +701,7 @@ impl Runner {
             }
         };
         self.links_do(done);
+        self.tell_drawn();
     }
 
     fn tcp_event(self: &Rc<Self>, event: TcpEvent) {
@@ -703,6 +718,7 @@ impl Runner {
             }
         };
         self.links_do(done);
+        self.tell_drawn();
     }
     // ---- the hosting engine (super::engine): its operations, its open driven on, its looks ----
 
@@ -1037,6 +1053,7 @@ impl Runner {
         self.hole();
         self.keys_front();
         self.keep_marker();
+        self.tell_drawn();
         // (A hosted window gone, or a show's late watch running: looked at again soon, whatever else is heard.)
         let unsettled = engine.try_borrow().is_ok_and(|e| e.parts.hosting.any_gone());
         if unsettled && !self.look_armed.replace(true) {
