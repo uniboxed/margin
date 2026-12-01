@@ -14487,3 +14487,62 @@ drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in 
   (`hosts` kept through a drop and a new epoch, gone when off; `pageKeysAside`), away.test.ts (never follows into or
   out of the person's window or with no app), newtab-page.test.ts (the page's keys by the link), hosted-chromium (Chrome
   full screen only where drawn), undrawn-window and no-ui-in-pages (commands do nothing). Each failed on the code before.
+
+## The command bar's ranking, as Arc's, learning what's picked; New Window from the bar (`feat/command-bar-ranking`, 2026-12-01; docs/ARC-COMMAND-BAR.md step 6)
+
+- **One rule, in the core.** margin-core `library/ranking.rs` holds the ranking and its weights (Arc's ASE2 shape: a
+  weighted sum of features and boosts per row; Arc's own weights are a remote configuration, not in its binary, so
+  these are Margin's, set so step 5's orders hold and the boosts land where Arc's do). A matching row scores
+  `match + prior + recency + often + domain + app + learned − current − searchPage`:
+  match (per typed word: title start 160, word start 120, inside 100, letters in order 5/1/+3; +2 a letter, −0.1 a
+  place, −0.01 a letter of the field; the address −10; a command's words in one phrase, its title +5, loose matches
+  from three letters and −40; apps by word starts only); prior (open tab here 30 / elsewhere 10, kept 25 / 8, pin 20 /
+  8, archived 0, app 0, command 12, greyed −30); recency `10 × day / (day + age)`; often `20 × f`; exact domain +40
+  (the site's domain or its first label typed); an app's name typed in full +100 (raised from 60: a tab whose site's
+  first label is the same word, mail.example for "mail", now gets the domain's +40, and an app named in full stays
+  first, as before), from its start +20; learned `150 × max(w × rel)`; the tab in front −25; a search page −60. Order:
+  a command typed in full, the top hit (a clear match, or learned ≥ 75), the typed text's row, suggestions, the rest
+  (six with the top hit), three archived; ties by last use. Recency uses no power, only + and ÷, so both languages
+  compute the same bits.
+- **Learning** (Arc's `queriesToSelectedArchetypes`): the page reports each pick (`palettePicked { query, key }`,
+  ui/host-app.ts `picked`, from the runtime's `palette.run`) through the normal request path: session/ui.rs lets it
+  through to the library object (`Library::perform` takes `palettePicked` and `paletteForget` before the library's
+  rules, never in its set, never in library.ts's action list), which learns it in `library/learned.rs` and tells its
+  observers `learned` (Margin's windows draw again). A row's key is stable: a tab's item (`tab:<item>`, its `mid`, the
+  same open or kept), a pin's, an archived page's, an app's or a command's id; `go` for the search row and a
+  suggestion (the search picked for a text keeps a top hit off it). The weight now: `0.5^(age / 14 days) × (1 + 0.1 ×
+  min(n − 1, 5))`, halved unless it's its text's last pick, so last time's pick comes first; rel 1 for the same text,
+  0.75 typed further, 0.4 typed less (a boost; the top hit only for a pick made several times). Decay is the core's only: the state says weights.
+- **Where it lives.** `data/app/command-bar/learned.json` beside the library (written as the data files are: temporary
+  file, flushed, renamed, 0600), the last 500 picks, each dropped once under 0.02 (about 11 weeks for one pick), texts
+  over 64 characters or keys not a row's refused. Said in each Margin window's state as `"learned"` (only when
+  there's something: older tests' texts unchanged), at the clock's time (a draw calls nothing out: the host's clock
+  re-entered the library in `re_entered_on_every_call_out`).
+- **No drift.** `tests/fixtures/ranking.json` is the core's: its test (`the_shared_vectors_are_the_cores`) writes it
+  with `MARGIN_WRITE_FIXTURES=1` and otherwise fails if it's not exactly the core's weights and answers (37 cases:
+  rows, order, scores). `tests/command-bar-ranking.test.ts` runs each through `extension/shared/ranking.ts` and asks
+  for the same rows, order and scores (1e-9) and the same weights. A change to either side alone fails one of the two;
+  checked by changing one TypeScript weight and one match constant (both failed). Text is compared by UTF-16 units on
+  both sides (Rust encodes to UTF-16 for positions), white space as Unicode's White_Space. search.ts's `fuzzyScore`
+  and `commandMatch` are now the ranking's match (one copy).
+- **Privacy.** Typed text stays in Margin.app's folder; the log says counts only ("a pick learned (N kept)", "cleared
+  (N pick(s))"); never synced (not in the library's set); a browser's extension sends nothing (only Margin.app's own
+  window has `picked`). Settings › Browsing (Margin.app) has "Clear what the command bar learned" (`paletteForget`: the
+  file and its `.bak` removed). PRIVACY.md says so.
+- **New Window** is the core's command again (`new-window`, aliases Open New Window, Window, New Margin Window; ⌘N's
+  key cap; a new `window` icon): `window.new` → `newWindow { windowId, fromWindowId }` → session/ui.rs's `newWindow`
+  route → the Mac's `LibraryWindowSource` → `MarginWindows.open()`, as ⌘N. Windows has one Margin window yet: its
+  session options say `newWindows: false` and the command is greyed; asked anyway, refused with a log line. The e2e
+  palette test asks through the palette again (the harness's shell says the core's New Window from
+  tests/fixtures/commands.json in the overlay's state, as Margin.app says its commands); not run here (no e2e).
+- **Themes:** no row change; the new command row and Settings button are drawn by every theme's existing parts
+  (tests/theme/command-rows.test.ts: New Window in all five, WebKit and Chromium, light and dark).
+- **Tests (failing first):** ranking_tests.rs (match quality, space/recency/frequency, exact domain and alias, the
+  tab in front, order, learning and decay, the Actions scope, the vectors); learned_tests.rs (a pick written and read
+  back, last pick first and decay, bounds and refusals, a foreign file, clear, through the library object);
+  commands_tests.rs (New Window where the platform opens one); routing_tests.rs (the routes; `newWindows: false`
+  greys it); tests/command-bar-ranking.test.ts (the vectors, keys, learning through rankPalette and the view model,
+  Settings' clear, the host's pick); ui-actions.test.ts (window.new, the three requests the core takes); theme
+  command-rows (New Window through the palette, the pick told).
+- **For Tirth:** the weights are a first cut (Arc's are not in its binary); typing less than a learned text boosts
+  but doesn't promote it; nothing shows a row was learned (no badge); whether ⌘N's key cap should show on the row.

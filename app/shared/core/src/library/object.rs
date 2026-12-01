@@ -28,6 +28,7 @@ use serde_json::{Map, Value};
 use super::actions::{self, ACTION_NAMES, Env, Outcome, Request};
 use super::import::{self, Counts, ImportSet};
 use super::js::{self, LocaleCompare};
+use super::learned::LearnedStore;
 use super::snapshot::{self, Parts};
 use super::state::{self, LibState};
 use super::values::Change;
@@ -107,13 +108,25 @@ pub struct Library {
     cached: RefCell<Option<Cached>>,
     requests: RefCell<VecDeque<Request>>,
     log: RefCell<Vec<Note>>,
+    /// What the command bar learned (learned.rs): beside the library's files, never in its set.
+    learned: RefCell<LearnedStore>,
 }
+
+/// A row picked in the command bar (`{ query, key }`): learned (learned.rs). Margin.app's own: not one of the library's
+/// rules (library.ts has none), never in its set.
+pub const LEARN_PICK: &str = "palettePicked";
+/// Settings' "Clear what the command bar learned".
+pub const LEARN_FORGET: &str = "paletteForget";
+/// The collection name the observers are told for either (Margin's windows draw again).
+pub const LEARNED: &str = "learned";
 
 impl Library {
     /// The library over its store (`LibraryStore` over a flat `DataStore`), the host's env and observers, and the
     /// system's sorter for `localeCompare` (the Mac's libicucore, Windows' icu.dll).
-    pub fn new(store: LibraryStore, host: Box<dyn LibraryHost>, compare: Box<dyn LocaleCompare>) -> Library {
+    pub fn new(mut store: LibraryStore, host: Box<dyn LibraryHost>, compare: Box<dyn LocaleCompare>) -> Library {
+        let learned = LearnedStore::beside(store.store_mut().root());
         Library {
+            learned: RefCell::new(learned),
             store: RefCell::new(store),
             host,
             compare,
@@ -168,6 +181,17 @@ impl Library {
     /// writes it. The session's own is
     /// [`crate::session::Session::state_text`].
     pub fn state_text(&self, open: Option<(i64, &[crate::session::LiveRow])>, tail: &str) -> String {
+        self.state_text_for(open, tail, true)
+    }
+
+    /// [`Library::state_text`] on a platform that can open another Margin window or not (`new_windows`: New Window's
+    /// command greyed where it can't, commands.rs).
+    pub fn state_text_for(
+        &self,
+        open: Option<(i64, &[crate::session::LiveRow])>,
+        tail: &str,
+        new_windows: bool,
+    ) -> String {
         let compare = &*self.compare;
         let (state, parts, picks) = self.cached(|c| {
             let parts = c.snapshot.get_or_insert_with(|| Rc::new(Parts::of(&c.state, c.imported))).clone();
@@ -178,11 +202,18 @@ impl Library {
         let rows: Vec<(&crate::session::LiveRow, &super::state::Item)> = open
             .map(|(_, rows)| rows.iter().filter_map(|r| state.kept.get(&r.item).map(|k| (r, &**k))).collect())
             .unwrap_or_default();
-        let commands = super::commands::text(&state, open.map(|(w, _)| w), &rows);
+        let commands = super::commands::text_for(&state, open.map(|(w, _)| w), &rows, new_windows);
+        // (What the command bar learned, for the page's ranking, its weights at the clock's now: only when there's
+        // something. The clock, not the host's: a draw calls nothing out.)
+        let learned = self.learned.borrow_mut().text(crate::time::now_ms());
         let mut after = String::with_capacity(picks.len() + commands.len() + 2 + tail.len());
         after.push_str(&picks);
         after.push(',');
         after.push_str(&commands);
+        if let Some(l) = learned {
+            after.push(',');
+            after.push_str(&l);
+        }
         if !tail.is_empty() {
             after.push(',');
             after.push_str(tail);
@@ -300,6 +331,9 @@ impl Library {
     /// One action with its payload (L:205 `perform`): the rules on the state now, the changes stored, the observers
     /// told, then the requests kept and given to the sink, each in turn. A failure changes nothing and asks nothing.
     pub fn perform(&self, action: &str, payload: &Value) -> Performed {
+        if action == LEARN_PICK || action == LEARN_FORGET {
+            return self.learn(action, payload);
+        }
         let state = self.state();
         let env = self.host.env();
         let outcome = actions::perform(&state, action, payload, env, &*self.compare);
@@ -324,6 +358,48 @@ impl Library {
             }
         }
         Performed { outcome, changed }
+    }
+
+    /// The command bar's pick learned, or everything it learned forgotten (learned.rs): its file written, the log told
+    /// counts only, the observers told `learned` (Margin's windows draw the state again, with it). No change to the set.
+    fn learn(&self, action: &str, payload: &Value) -> Performed {
+        let done = if action == LEARN_FORGET {
+            Ok(self.learned.borrow_mut().clear())
+        } else {
+            let query = payload.get("query").and_then(Value::as_str).unwrap_or("");
+            let key = payload.get("key").and_then(Value::as_str).unwrap_or("");
+            self.learned.borrow_mut().pick(query, key, self.host.now())
+        };
+        match done {
+            Ok(line) => {
+                self.log.borrow_mut().push(Note::note(line));
+                let changed: BTreeSet<String> = std::iter::once(LEARNED.to_string()).collect();
+                self.host.changed(&changed);
+                let outcome = actions::Outcome {
+                    ok: true,
+                    result: Value::Bool(true),
+                    error: None,
+                    changes: Vec::new(),
+                    requests: Vec::new(),
+                };
+                Performed { outcome, changed }
+            }
+            Err(why) => Performed {
+                outcome: actions::Outcome {
+                    ok: false,
+                    result: Value::Null,
+                    error: Some(why.into()),
+                    changes: Vec::new(),
+                    requests: Vec::new(),
+                },
+                changed: BTreeSet::new(),
+            },
+        }
+    }
+
+    /// The command bar's learned picks as the store keeps them (tests, diagnostics: counts).
+    pub fn learned_count(&self) -> usize {
+        self.learned.borrow_mut().picks().len()
     }
 
     /// The rules' changes stored (L:230 `apply`): timed at the host's now, merged, the cache's revision moved on, then

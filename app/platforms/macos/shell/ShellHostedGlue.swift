@@ -241,6 +241,7 @@ extension Shell {
         let source = LibraryWindowSource(library: library, session: session, profileSource: profiles)
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }
         source.onSuggest = { [weak self] fetch in self?.fetchSuggestions(fetch) }
+        source.onNewWindow = { [weak self] in self?.marginWindows?.open() }
         return source
     }
 

@@ -135,11 +135,13 @@ test('a search from the extension\'s own palette goes to Google with Safari\'s p
   assert.deepEqual(m.leaks, []);
 });
 
-// (New window is ⌘N and Margin's menu, not a palette row: the command bar's commands are the core's, and Margin.app's
-// page can't ask for a window. The copy's own newWindow, as the app's key asks it.)
+// (New Window: the core's command, said in the state as Margin.app says it (the harness's shell, from
+// tests/fixtures/commands.json), asked through the palette as a person asks it.)
 test('New window: a second window, in full screen, with the palette open for its new tab', async (t) => {
   const first = m.shell.frontWindowId();
-  await m.shell.request('newWindow', { fromWindowId: first }, first);
+  await openPalette();
+  await type('new window');
+  await ui.click('.palette .result[data-id="cmd:new-window"]');
   const second = await m.until(() => m.shell.windows.find((w) => w.windowId !== first && w.state === 'fullscreen')?.windowId, { timeout: 8000, what: 'a second full-screen window' });
   const ui2 = await m.ui(second);
   const p = await m.until(async () => { const x = await palette(ui2); return x.open && x; }, { what: 'the palette in the new window' });

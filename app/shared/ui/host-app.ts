@@ -713,6 +713,17 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         emit();
       }).catch(() => {});
     },
+    /**
+     * A row picked in the palette (`key`: what it's learned by) for what was typed: told to the core, which learns it
+     * (library/learned.rs, `palettePicked`) and keeps it on this Mac only. Nothing typed: nothing to learn.
+     */
+    picked(query: string, key: string) {
+      if (destroyed || !appWindow) return;
+      // (Longer than the core learns, library/learned.rs QUERY_MAX: not sent.)
+      const typed = String(query ?? '').trim();
+      if (!typed || typed.length > 64 || typeof key !== 'string' || !key || key.length > 120) return;
+      void send('palettePicked', { query: typed, key });
+    },
     get paneLoading() { return paneLoading; },
     get panesCover() { return panesCover; },
     get keysHeld() { return keysHeld; },
