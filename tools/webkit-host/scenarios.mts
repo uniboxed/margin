@@ -115,7 +115,19 @@ import { firstReadKeys } from '../../extension/shared/stored.ts';
 const SERVER = `http://127.0.0.1:${process.env.MARGIN_HOST_PORT ?? 47811}`;
 // Margin's sleep page as an earlier build left a tab on it (Safari closes sleeping tabs now, and
 // the page is gone since Phase 3: its address opens nothing).
-const OLD_SLEEP = (name: string) => `ext:sleep/sleep.html?${new URLSearchParams({ u: `${SERVER}/p/${name}`, t: name, k: `old-${name}` })}`;
+// AFTER_UPDATE: an update in these scenarios is `uninstall` with `keepWorld` and `install` with `sameId`. Safari keeps
+// Margin's content-script world in the pages open across it, bound to the copy that's gone (background/cut-off.ts), and
+// so does the WebKit of macOS 26 by itself (CI's Macs), while macOS 27's drops it: kept on every Mac here, the run is
+// the same everywhere. In that world `browser`'s calls neither arrive nor fail (a check or a switch from there waits
+// for ever) and the old copy's `Margin` is still there (`ready` passes at once). So after an update Margin is asked
+// from its own page (an extension page of the new copy), once the new copy owns the state and has matched the tabs.
+const ownPage = (name: string): Step[] => [
+  { op: 'open', name, url: 'ext:newtab/newtab.html#launcher', active: false }, // (#launcher: an extension page that stays; a fresh new tab is handed on)
+  checkPage(name, `${name}: the new copy owns the state and has matched the open tabs`, `const { openTabs } = await browser.storage.local.get('openTabs'); return openTabs?.origin === browser.runtime.getURL('') && openTabs.synced === true`, 8000),
+];
+// A switch to the tab at /p/<to> asked from Margin's own page `page` (switchTo's request).
+const switchFromOwn = (page: string, to: string) => ({ op: 'page', in: page, js: `${ID} return JSON.stringify(await browser.runtime.sendMessage({ type: "activateTab", tabId: id("${to}") }) ?? null)` });
+const OLD_SLEEP = (name: string) =>`ext:sleep/sleep.html?${new URLSearchParams({ u: `${SERVER}/p/${name}`, t: name, k: `old-${name}` })}`;
 
 
 export const SCENARIOS: Record<string, Step[]> = {
@@ -199,19 +211,23 @@ export const SCENARIOS: Record<string, Step[]> = {
     noPageErrors('B'),
   ],
   // Margin updated while a page with a typed draft is open: the new copy
-  // takes over, the draft stays, nothing of either copy's in the page.
+  // takes over (the pages keep the old copy's world, as in Safari: AFTER_UPDATE),
+  // the page behind with nothing typed is loaded again for it, the draft stays,
+  // nothing of either copy's in the page.
   update: [
     { op: 'open', name: 'F1', url: '/p/F1', active: true }, { op: 'open', name: 'A', url: '/p/A' },
     wait(800), { op: 'install', sameId: true }, ready('F1'),
     { op: 'page', in: 'F1', js: 'document.getElementById("t").value = "unsaved draft"; return "typed"' },
-    { op: 'uninstall' }, wait(800), { op: 'install', sameId: true }, ready('F1'),
+    { op: 'page', in: 'A', js: 'window.__beforeUpdate = true; return "marked"' },
+    { op: 'uninstall', keepWorld: true }, wait(800), { op: 'install', sameId: true }, ...ownPage('N'),
+    checkPage('A', 'A (behind, nothing typed): loaded again for the new copy', `window.__beforeUpdate === undefined && document.readyState === 'complete'`, 6000),
     { op: 'page', in: 'A', js: 'window.__marginBeforeSwitchOrigin = performance.timeOrigin; return __marginBeforeSwitchOrigin' },
-    switchTo('F1', 'A'), shown('A'), wait(3200),
+    switchFromOwn('N', 'A'), shown('A'), wait(3200),
     checkPage('F1', 'F1: the draft is still there', `document.getElementById('t').value === 'unsaved draft'`),
     nothingDrawn('F1', 'F1: nothing of either copy\'s in the page'),
     shown('A'),
     checkPage('A', 'A: the selected tab stays selected beyond the stale copy timeout', `!document.hidden`),
-    checkPage('A', 'A: selecting it cancels the hidden cleanup reload', `window.__marginBeforeSwitchOrigin === performance.timeOrigin`),
+    checkPage('A', 'A: not loaded again once selected', `window.__marginBeforeSwitchOrigin === performance.timeOrigin`),
   ],
   // Tab ids: the same while a tab sleeps and wakes or reloads; all new when
   // Margin is updated (a new copy). Tabs keep their spaces either way
@@ -518,9 +534,10 @@ Object.assign(SCENARIOS, {
     wait(800), { op: 'install', sameId: true }, ready('A'),
     { op: 'open', name: 'B', url: OLD_SLEEP('B'), asleep: true }, { op: 'open', name: 'C', url: OLD_SLEEP('C'), asleep: true },
     check('A', 'B and C: known by their pages, asleep', `const { tabs } = await ${STATE}('tabs'); return ['B', 'C'].every((n) => Object.values(tabs).some((t) => t.url.endsWith('/p/' + n) && t.title === n && t.sleeping?.how === 'page'))`, 3000),
-    { op: 'eval', in: 'A', js: `const { tabs } = await ${STATE}('tabs'); const m = Object.values(tabs).find((t) => t.url.endsWith('/p/B'))?.mid; sessionStorage.setItem('__midB', m); return m ?? 'none'` },
-    { op: 'uninstall' }, wait(800), { op: 'install', sameId: true }, ready('A'),
-    check('A', 'B and C (hidden): closed, kept as their Margin tabs (B the same one), asleep, not archived', `const s = await ${STATE}(['tabs', 'keptTabs', 'archive']); const k = (n) => Object.values(s.keptTabs).find((x) => x.url.endsWith('/p/' + n)); return k('B')?.why === 'sleep' && k('B').id === sessionStorage.getItem('__midB') && k('C')?.why === 'sleep' && !Object.values(s.tabs).some((t) => /[/]p[/][BC]$/.test(t.url) || t.url.includes('sleep.html')) && !s.archive.some((a) => /[/]p[/][BC]$/.test(a.url))`, 8000),
+    // (B's Margin tab id kept in storage, which the update keeps (sameId): read after it from Margin's own page.)
+    { op: 'eval', in: 'A', js: `const { tabs } = await ${STATE}('tabs'); const m = Object.values(tabs).find((t) => t.url.endsWith('/p/B'))?.mid; await browser.storage.local.set({ __testMidB: m ?? null }); return m ?? 'none'` },
+    { op: 'uninstall', keepWorld: true }, wait(800), { op: 'install', sameId: true }, ...ownPage('N'),
+    checkPage('N', 'B and C (hidden): closed, kept as their Margin tabs (B the same one), asleep, not archived', `const s = await ${STATE}(['tabs', 'keptTabs', 'archive']); const { __testMidB } = await browser.storage.local.get('__testMidB'); const k = (n) => Object.values(s.keptTabs).find((x) => x.url.endsWith('/p/' + n)); return k('B')?.why === 'sleep' && k('B').id === __testMidB && k('C')?.why === 'sleep' && !Object.values(s.tabs).some((t) => /[/]p[/][BC]$/.test(t.url) || t.url.includes('sleep.html')) && !s.archive.some((a) => /[/]p[/][BC]$/.test(a.url))`, 8000),
     { op: 'open', name: 'D', url: OLD_SLEEP('D'), active: true },
     checkPage('D', "D (in front): loaded at its page's address", `location.pathname === '/p/D' && document.title === 'D'`, 6000),
   ],
