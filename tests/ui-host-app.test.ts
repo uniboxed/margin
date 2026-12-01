@@ -1008,3 +1008,56 @@ test('the app host: the profiles\' names as told (`profiles`), for the view mode
   host.receive({ type: 'profiles', profiles: { names: 5 } });
   assert.deepEqual((host.platform.features.profileNames as any).names, { safari: { 's-default': 'Personal' } }, 'not names: ignored');
 });
+
+// A switch's freeze waits for the page's word that it drew the new holes (fix/split-smooth, 2026-11-30): Margin.app's
+// pushes that change the page area carry `seq`; once the frame with the highest one is on its way (two frames), the
+// page says it (`drawn`), once a frame at most, and nothing when no such push came.
+test('the app host: a layout push\'s number said back once its frame is on its way, once a frame, the highest', async () => {
+  const b = bridge();
+  const frames: (() => void)[] = [];
+  const tick = async () => { const now = frames.splice(0); for (const f of now) f(); await Promise.resolve(); };
+  const drawn = () => b.posts.filter((p) => p.op === 'drawn').map((p) => p.seq);
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: b.post, frame: (cb) => { frames.push(cb); } });
+  host.receive({ type: 'pageHosted', on: true });
+  host.receive({ type: 'pageMin', width: 400 });
+  assert.equal(frames.length, 0, 'no number: no frame asked, nothing said');
+  host.receive({ type: 'pageHosted', on: false, seq: 3 });
+  host.receive({ type: 'pageState', state: 'shown', seq: 4 });
+  assert.equal(frames.length, 1, 'one round for both');
+  await tick();
+  assert.deepEqual(drawn(), [], 'not after one frame: its frame is only being drawn');
+  // (A push taken after the first frame: its own frame isn't on its way yet, so it waits for the next round.)
+  host.receive({ type: 'paneMin', items: { a: [400, 300] }, seq: 5 });
+  await tick();
+  assert.deepEqual(drawn(), [4], 'after two frames: the highest taken before the first');
+  await tick();
+  await tick();
+  assert.deepEqual(drawn(), [4, 5], 'the later one in the next round');
+  await tick();
+  await tick();
+  assert.equal(frames.length, 0, 'nothing more taken: no frame asked');
+  assert.deepEqual(drawn(), [4, 5], 'no word without a push');
+  host.drawnAfter(5);
+  host.drawnAfter(2);
+  host.drawnAfter('6');
+  host.drawnAfter(7.5);
+  host.receive({ type: 'nonsense', seq: -1 });
+  assert.equal(frames.length, 0, 'an old, a repeated or a bad number: nothing');
+  host.drawnAfter(9); // (the overlay's own, for hostedFrame and hostedFrames)
+  host.receive({ type: 'hostChrome', items: {}, seq: 8 });
+  await tick();
+  await tick();
+  assert.deepEqual(drawn(), [4, 5, 9], 'the highest said');
+  // Over a browser (not Margin's own window): never said.
+  const other = bridge();
+  const otherFrames: (() => void)[] = [];
+  const over = createAppHost({ hello: hello(), post: other.post, frame: (cb) => { otherFrames.push(cb); } });
+  over.receive({ type: 'pageHosted', on: true, seq: 1 });
+  assert.equal(otherFrames.length, 0, 'over a browser: nothing');
+  // Gone: a round under way says nothing.
+  host.receive({ type: 'pageState', state: 'loading', seq: 10 });
+  host.destroy();
+  await tick();
+  await tick();
+  assert.deepEqual(drawn(), [4, 5, 9], 'destroyed: nothing said');
+});

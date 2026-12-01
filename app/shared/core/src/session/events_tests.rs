@@ -117,7 +117,7 @@ fn the_engines_notices_go_to_the_window_hosting_or_being_prepared_or_in_front() 
     let (s, world, _lib) = session();
     world.windows.borrow_mut().push(2);
     // Nothing hosting or prepared: what it shows to none; another app's window and the notes to the one in front.
-    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "cover"] {
+    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "drawn", "cover"] {
         assert_eq!(notice(&s, kind)["window"], Value::Null, "{kind}");
     }
     assert_eq!(notice(&s, "others")["window"], json!(1), "the one in front");
@@ -125,7 +125,7 @@ fn the_engines_notices_go_to_the_window_hosting_or_being_prepared_or_in_front() 
     assert_eq!(notice(&s, "cover")["window"], json!(2), "a browser made ready out of sight: the window prepared");
     assert_eq!(notice(&s, "hosted")["window"], Value::Null, "what it shows: only the window hosting");
     set(&s, json!({ "hostingWindow": { "put": [[1]] } }));
-    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "cover", "others", "appAsking"] {
+    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "drawn", "cover", "others", "appAsking"] {
         assert_eq!(notice(&s, kind)["window"], json!(1), "{kind}: the window hosting first");
     }
     assert_eq!(notice(&s, "nonsense")["window"], Value::Null);

@@ -1163,7 +1163,12 @@ final class RealHostSystem: HostSystem {
         if case .frozen = freezer.freeze() { return true }
         return false
     }
-    func reveal() { freezer?.reveal(.ready) }
+    // (Margin's own window's last changes committed first, its ground's holes among them: the screen shows the windows
+    // as they are when it's revealed, and a change still waiting for this turn's end would be a frame late.)
+    func reveal() {
+        if freezer?.isLive == true { CATransaction.flush() }
+        freezer?.reveal(.ready)
+    }
 
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool {
         guard listeners[pid] == nil else { return true }

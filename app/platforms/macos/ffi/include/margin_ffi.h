@@ -736,7 +736,7 @@ ptrdiff_t margin_page_text(const MarginPage *page, uint8_t which, uint8_t *buf, 
 // nothing, 1 ready, 2 layout (flag taken, flag2 panes changed), 3 the card's rect (has_rect, rect), 4 hits (flag all;
 // `rects` of them), 5 chrome (has_rect: controls; drags as rects), 6 focus (flag; flag2: one wanted the keys before), 7 counts (a, b), 8 the pointer's
 // wants, 9 full screen, 10 resizing (flag on, flag2 divider), 11 haptic (flag: a level's change), 12 unused (was a cut pane's slide), 13 ask (text
-// `{ name, arg }`), 14 log (flag warn; text)); `text` freed with margin_buffer_free. `said_rects`: the rects it read.
+// `{ name, arg }`), 14 log (flag warn; text), 15 drawn (a: the last layout push it drew)); `text` freed with margin_buffer_free. `said_rects`: the rects it read.
 // The hello: its JSON text (freed with margin_buffer_free).
 typedef struct MarginSaid { uint8_t kind; bool flag; bool flag2; bool has_rect; int64_t a; int64_t b; MarginRect rect; size_t rects; uint8_t *text; size_t text_len; } MarginSaid;
 typedef struct MarginHelloFacts {
@@ -749,6 +749,12 @@ uint8_t margin_page_said(MarginPage *page, const uint8_t *op, size_t op_len, con
 size_t margin_page_said_rects(const MarginPage *page, MarginRect *out, size_t cap);
 uint8_t *margin_page_hello(const MarginPage *page, const MarginHelloFacts *facts, size_t *out_len);
 uint8_t *margin_page_state_message(const MarginPage *page, size_t *out_len); // freed with margin_buffer_free
+// A layout push numbered (`{"seq":n,...}`, page/drawn.rs), freed with margin_buffer_free; null: sent as it is. The last
+// number given, and whether its page said it drew up to a number.
+uint8_t *margin_page_tag_push(MarginPage *page, const uint8_t *json, size_t len, size_t *out_len);
+uint64_t margin_page_drawn_tag(MarginPage *page); // a number taken for a push written with it by the caller
+uint64_t margin_page_drawn_mark(const MarginPage *page);
+bool margin_page_drawn_through(const MarginPage *page, uint64_t mark);
 uint8_t *margin_page_margin_page_message(const uint8_t *page, size_t len, size_t *out_len); // page null: the launcher
 uint8_t *margin_page_windows_list(int64_t window, bool full_screen, bool focused, size_t *out_len); // freed with margin_buffer_free
 uint8_t *margin_page_push_message(uint8_t kind, bool on, double x, double y, size_t *out_len); // 0 pageHosted, 1 pageSlides, 2 pointer, 3 pointerLeft, 4 hoverAt (x NaN: none), 5 pressOutside

@@ -518,6 +518,11 @@ final class HostEngine {
     // edge), said before each window `hostedWindow` says and when its tile goes: Margin's window decides with it whether
     // its page area may pass the window's edge (the core's `page_slides`).
     var hostedTile: ((Bool) -> Void)?
+    // Asked as a switch's freeze is about to be let go, Margin's window told the new holes (`untilDrawn`): the Margin
+    // window hosting's last push that changes its page area (a number, core page/drawn.rs) and a check that's true once
+    // its page said it drew it; nil: nothing to wait for (none hosting, its page not up or not on screen, every push
+    // drawn already).
+    var layoutDrawn: (() -> (mark: Int, drawn: () -> Bool)?)?
     // Told when a slow step starts for a host (its first open, its placing again: Margin's page area shows a loading
     // animation for it) and when it's over (nil).
     var loading: ((HostID?) -> Void)?
@@ -797,6 +802,7 @@ final class HostEngine {
         let staying = order.filter { t in hosts[t.id].map { $0.phase == .shown } == true && was.contains(t.id) }.map(\.id.raw)
         let run = core.layoutRunBegin(order: order.map(\.id.raw), staying: staying, held: held.map(\.raw), wasCount: was.count)
         var fresh: Set<HostID> = []
+        var drawnSaid: String?
         var shownAnswer: Bool?
         var countAnswer: Int?
         laying: while true {
@@ -871,12 +877,15 @@ final class HostEngine {
                 announceHosted()
                 // (The arriving one's loader off last: its hole and the others' new ones are said just before.)
                 if loadingHeld { loadingHeld = false; say(loading: nil) }
+                // (A switch: its freeze held until Margin's window has drawn its new holes, not only been told them.)
+                drawnSaid = await untilDrawn(switchFrozen)
                 break laying
             }
         }
         Diagnostics.note("host: layout: \(order.map { "\($0.id) \(roles[$0.id]?.rawValue ?? "?") \(results[$0.id].map { if case .shown = $0 { return "shown" }; return "failed" } ?? "?")" }.joined(separator: ", "))"
                          + "\(before.filter { roles[$0.id] == nil }.isEmpty ? "" : "; parked: " + before.filter { roles[$0.id] == nil }.map(\.id.description).joined(separator: ", "))"
-                         + ", focused \(shown.map(\.description) ?? "none") in \(ms(since: t0)) ms")
+                         + ", focused \(shown.map(\.description) ?? "none") in \(ms(since: t0)) ms"
+                         + (switchFrozen ? " under one freeze\(drawnSaid.map { " (\($0))" } ?? "")" : ""))
         return results
     }
 
@@ -1371,6 +1380,7 @@ final class HostEngine {
     func poll() { sys.batch { pollNow() } }
 
     private func pollNow() {
+        if !picks.isEmpty { dropStalePicks() }
         // (A window out to a private Space and back (`outAndBack`, not always under `serial`): read mid-way it's "in no
         // Space", a stray brought back and placed alone (2026-11-22: a split's pane, the split gone). Held off as by an
         // operation.)
@@ -3041,6 +3051,64 @@ final class HostEngine {
         if freezeHolds == 0 { sys.reveal() }
     }
 
+    // ---- a pick's hold (margin-core session/screen.rs) ----
+
+    // The screen held from a person's pick that changes the page area's layout, every window it needs here already,
+    // until its show is over and Margin's page has drawn it: taken before its row is drawn in front (the session's,
+    // outside the engine's queue: it's a moment, nothing waits), its switch's own freeze inside it, let go by
+    // `releasePick`. Never held while a window is opened or launched (`openNew` lets go of every one), nor past
+    // `pickHoldMax` (an older one is let go at the next hold or poll: the freezer's own watchdog is 1.7 s).
+    private var picks: [Int: Double] = [:] // token: when it was taken
+    private var nextPick = 0
+    func holdPick() -> Int? {
+        dropStalePicks()
+        guard holdFreeze() else { return nil }
+        nextPick += 1
+        picks[nextPick] = sys.now()
+        return nextPick
+    }
+    // A pick's show is over: its hold let go once Margin's page has drawn what it picked (`untilDrawn`, when letting
+    // go shows the screen).
+    func releasePick(_ token: Int) async {
+        guard picks.removeValue(forKey: token) != nil else { return }
+        let t0 = sys.now()
+        let drawn = await untilDrawn(true)
+        releaseFreeze(true)
+        Diagnostics.note("host: a pick's hold of the screen let go \(ms(since: t0)) ms after its show\(drawn.map { " (\($0))" } ?? "")\(freezeHolds > 0 ? ", the screen still held" : "")")
+    }
+    private func dropStalePicks() {
+        let max = HostCore.shared.constant("pickHoldMax") ?? 1.5
+        for (t, at) in picks where sys.now() - at >= max {
+            picks[t] = nil
+            releaseFreeze(true)
+            Diagnostics.warn("host: a pick's hold of the screen held \(ms(since: at)) ms: let go")
+        }
+    }
+    // A window to open or launch: never under a pick's hold (its own loader is what's seen).
+    private func dropPicks(_ why: String) {
+        guard !picks.isEmpty else { return }
+        let n = picks.count
+        picks = [:]
+        for _ in 0..<n { releaseFreeze(true) }
+        Diagnostics.note("host: \(n == 1 ? "a pick's hold" : "\(n) picks' holds") of the screen let go: \(why)")
+    }
+
+    // A switch's freeze (`frozen`: its own, taken) about to be let go, Margin's window told the new holes: held until
+    // that window's page says it has drawn them (its frame with them on its way), at most `layoutDrawnWait` (the core's
+    // host/layout_run.rs `hold_for_drawn`, step 8). Told is not drawn: let go at once, the frame after showed the layout
+    // before around the new windows (Tirth, 2026-11-30). Only when letting it go shows the screen (inside another's
+    // freeze, that one's end decides). For the switch's line: how long it waited, or that it was let go at the cap; nil:
+    // no wait.
+    private func untilDrawn(_ frozen: Bool) async -> String? {
+        // (Its page asked only for a freeze of its own: nothing to hold otherwise.)
+        guard frozen, let page = layoutDrawn?(), core.holdForDrawn(mine: frozen, holds: freezeHolds, mark: page.mark, drawn: page.drawn()) else { return nil }
+        let drawn = page.drawn
+        let t0 = sys.now()
+        let cap = HostCore.shared.constant("layoutDrawnWait") ?? 0.25
+        if await wait(cap, every: HostCore.shared.constant("layoutDrawnEvery") ?? 0.004, drawn) { return "its page drew the new holes \(ms(since: t0)) ms after" }
+        return "its page didn't say it drew the new holes within \(Int(cap * 1000)) ms: let go at the cap"
+    }
+
     // The host whose window is `number` (a Safari window the extension made: closed by its copy).
     func target(ofWindow number: Int) -> HostTarget? { hosts.values.first { $0.window == number }?.target }
 
@@ -3128,6 +3196,7 @@ final class HostEngine {
 
     private func openNew(_ target: HostTarget) async -> HostResult {
         let id = target.id
+        dropPicks("\(id)'s window is opened")
         let started = sys.now()
         var times: [String] = []
         // 1-2. the app, and its window.
@@ -3616,7 +3685,8 @@ final class HostEngine {
         // (Under the freeze only when its frame is set: a window parked at the page area's frame comes in as it is.)
         let atPage = !isNew && host.frameChanged && atPageArea(host)
         let frozen = atPage ? false : holdFreeze()
-        defer { releaseFreeze(frozen) }
+        var released = false
+        defer { if !released { releaseFreeze(frozen) } }
         let previous = before(host.id)
         // (The order and what a failure does: the core's run, host/show.rs; each step done here.)
         let run = core.showBegin(isNew: isNew, retrying: retrying, hasPrevious: previous != nil)
@@ -3693,8 +3763,13 @@ final class HostEngine {
         emit(.shown(host.id, ms: total))
         t0 = sys.now()
         let fronted = await front(host)
+        let frontMs = ms(since: t0)
+        // (Its hole is its window's bounds: the freeze let go once Margin's window has drawn it, as a layout's switch.)
+        let drawnSaid = await untilDrawn(frozen)
+        releaseFreeze(frozen)
+        released = true
         // (Shown again from parked: a switch, said as one.)
-        Diagnostics.note("host: \(host.id) \(isNew ? "shown in window mode" : "switched in") \(total) ms (\(isNew ? "" : "window mode: ")\(times.joined(separator: ", "))\(frozen ? "; under the freeze" : ""))\(placed ? "" : "; NOT fitted to the page area")\(fronted ? "; its app in front \(ms(since: t0)) ms after" : "")")
+        Diagnostics.note("host: \(host.id) \(isNew ? "shown in window mode" : "switched in") \(total) ms (\(isNew ? "" : "window mode: ")\(times.joined(separator: ", "))\(frozen ? "; under the freeze\(drawnSaid.map { ", \($0)" } ?? "")" : ""))\(placed ? "" : "; NOT fitted to the page area")\(fronted ? "; its app in front \(frontMs) ms after" : "")")
         return .shown(host.id, placed: placed)
     }
 

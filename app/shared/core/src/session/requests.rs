@@ -186,6 +186,16 @@ impl Core {
     /// card hidden with its opener), then handled in the session's queue.
     pub(crate) fn library_request(&self, body: &Object) {
         let Some(r) = Request::read(body) else { return self.refused("library", "a request with no type") };
+        // (The screen held, or the page area covered, before its row is drawn in front: screen.rs. Its show's end lets
+        // go of either.)
+        let mut picked: Option<(i64, String)> = None;
+        if r.shows()
+            && let Some(item) = r.item()
+            && let Some(w) = self.ports.window(r.window())
+        {
+            self.screen_at_pick(w, item);
+            picked = Some((w, item.to_string()));
+        }
         if r.shows()
             && let Some(w) = self.ports.window(r.window())
         {
@@ -200,7 +210,12 @@ impl Core {
             self.ports.changed();
         }
         let Some(c) = self.rc() else { return };
-        self.exec.enqueue(async move { c.handle(r).await });
+        self.exec.enqueue(async move {
+            c.handle(r).await;
+            if let Some((w, item)) = picked {
+                c.after_pick(w, &item).await;
+            }
+        });
     }
 
     /// A show overtaken before it started by a newer one for its window (fast clicks): skipped, said.
@@ -562,7 +577,8 @@ impl Core {
         if !comes {
             self.ports.set_showing(w, Some(&label), Some(SAFARI_BUNDLE), pace);
         }
-        let result = match self.ask_show(w, item, p, payload, &label, pace).await {
+        // (A pick holding the screen: its tab shown before the windows move, or its loader once it's slow: screen.rs.)
+        let result = match self.tab_under_hold(w, &label, self.ask_show(w, item, p, payload, &label, pace)).await {
             Asked::Tab(result) => result,
             Asked::Not => {
                 let_go();

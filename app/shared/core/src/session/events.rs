@@ -94,7 +94,8 @@ impl Core {
         let hosting = self.hosting();
         let preparing = self.read(|s| s.preparing_window);
         match kind {
-            "hosted" | "hostedTile" | "hostedWindows" | "minimum" | "front" => hosting,
+            // (`drawn`: whose page a switch's freeze waits for, HostEngine `untilDrawn`: the window told the holes.)
+            "hosted" | "hostedTile" | "hostedWindows" | "minimum" | "front" | "drawn" => hosting,
             // (Margin's keys while hosting, and the rows its numbered keys count: app_keys.rs `key_window`.)
             "keys" => self.key_window(),
             "cover" => hosting.or(preparing),

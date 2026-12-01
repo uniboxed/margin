@@ -61,6 +61,120 @@ func multiHostTests() {
         check("multi-host: the same split laid out again: no freeze for it", w.freezes == again, "\(w.freezes - again)")
     }
 
+    // ---- the switch's freeze held until Margin's window's page says it drew the new holes, not only told them
+    // (Tirth, 2026-11-30: "it shows me the space of the last split tab for a brief time"; core page/drawn.rs) ----
+    do {
+        let (w, e) = world()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        _ = open(e, faceTime)
+        _ = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        // Margin's window's page: its frame with the last push on its way 17 ms after it's asked (two frames at 120 Hz).
+        var order: [String] = []
+        var asked = 0
+        var askedAt = -1.0, revealedAt = -1.0
+        e.hostedWindows = { _ in order.append("told") }
+        e.layoutDrawn = {
+            asked += 1
+            order.append("asked")
+            askedAt = w.clock
+            return (mark: 7, drawn: { w.clock >= askedAt + 0.017 })
+        }
+        var freezeAt = -1, revealAt = -1
+        w.onFreeze = { freezeAt = w.calls.count }
+        w.onReveal = { revealAt = w.calls.count; revealedAt = w.clock; order.append("revealed") }
+        let held = { revealedAt - askedAt }
+        let moves = { (from: Int, to: Int) in w.calls[max(from, 0)..<max(to, max(from, 0))].filter { $0.hasPrefix("move ") || $0.hasPrefix("tileRect ") || $0.hasPrefix("frame ") } }
+        let f0 = w.freezes, m0 = w.calls.count
+        var r = layout(e, faceTime, left, [HostExtra(target: textEdit, role: .pane, rect: right)])
+        check("multi-host: a split→split switch: its freeze let go only once its page said it drew the new holes (asked after they were told), one reveal",
+              shown(r[faceTime.id]) && shown(r[textEdit.id]) && w.freezes == f0 + 1 && !w.frozen && order.suffix(3) == ["told", "asked", "revealed"] && order.filter { $0 == "revealed" }.count == 1
+              && held() >= 0.017 && freezeAt == m0 && moves(revealAt, w.calls.count).isEmpty,
+              "freezes \(w.freezes - f0), order \(order), held after the ask \(held())")
+        check("multi-host: …and no longer than its page took and one look after (no fixed delay)", held() < 0.017 + 0.0041 + 0.001, "\(held())")
+
+        // Split → one item alone (split → single): the parked one brought in, the panes parked, the hole said, under one
+        // freeze from before the first move to its page's word.
+        order = []
+        let f1 = w.freezes, m1 = w.calls.count
+        let alone = hostRun { await e.show(notes.id) }
+        check("multi-host: split → single: one freeze from before the first window's move until its page drew the hole, every move under it",
+              shown(alone ?? nil) && w.freezes == f1 + 1 && freezeAt == m1 && revealAt > freezeAt && !moves(m1, revealAt).isEmpty
+              && moves(revealAt, w.calls.count).isEmpty && held() >= 0.017 && order.suffix(2) == ["asked", "revealed"] && e.visible.count == 1 && e.shown == notes.id,
+              "freeze at \(freezeAt) (from \(m1)), revealed at \(revealAt), after it: \(moves(revealAt, w.calls.count)), order \(order), visible \(e.visible)")
+        // Single → split again: the same.
+        let f2 = w.freezes, m2 = w.calls.count
+        r = layout(e, textEdit, left, [HostExtra(target: faceTime, role: .pane, rect: right)])
+        check("multi-host: single → split: under one freeze until its page drew the holes",
+              shown(r[textEdit.id]) && shown(r[faceTime.id]) && w.freezes == f2 + 1 && freezeAt == m2 && moves(revealAt, w.calls.count).isEmpty && held() >= 0.017,
+              "freezes \(w.freezes - f2), freeze at \(freezeAt) (from \(m2)), held after the ask \(held())")
+
+        // Its page never answers (its frames not run, a page loading again): let go at the cap, never held on.
+        e.layoutDrawn = { askedAt = w.clock; return (mark: 9, drawn: { false }) }
+        let cap = HostCore.shared.constant("layoutDrawnWait") ?? 0
+        r = layout(e, notes, left, [HostExtra(target: faceTime, role: .pane, rect: right)])
+        check("multi-host: its page never says it drew: the freeze let go at the cap (\(Int(cap * 1000)) ms), the switch done",
+              cap == 0.25 && shown(r[notes.id]) && shown(r[faceTime.id]) && !w.frozen && held() >= cap && held() < cap + 0.006, "held after the ask \(held())")
+        // Nothing to wait for (no page up, every push drawn): let go at once.
+        askedAt = -1
+        e.layoutDrawn = { askedAt = w.clock; return nil }
+        r = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        check("multi-host: nothing to wait for: the freeze let go as soon as the holes are told", shown(r[textEdit.id]) && !w.frozen && askedAt >= 0 && held() == 0, "held after the ask \(held())")
+        // The same layout laid out again (no switch, no freeze of its own): its page never asked.
+        asked = 0
+        e.layoutDrawn = { asked += 1; return (mark: 1, drawn: { false }) }
+        let f3 = w.freezes
+        _ = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        check("multi-host: no switch, no freeze: its page's word never waited for", w.freezes == f3 && asked == 0 && !w.frozen, "\(w.freezes - f3) \(asked)")
+        w.onFreeze = nil
+        w.onReveal = nil
+    }
+
+    // ---- a person's pick holds the screen from before its row is drawn until its show is over and its page drew it
+    // (margin-core session/screen.rs; Tirth's recording, 2026-12-01: the sidebar on split C, the page area split B) ----
+    do {
+        let (w, e) = world()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        _ = open(e, faceTime)
+        _ = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        var askedAt = -1.0, revealedAt = -1.0, reveals = 0
+        e.layoutDrawn = { askedAt = w.clock; return (mark: 4, drawn: { w.clock >= askedAt + 0.017 }) }
+        w.onReveal = { revealedAt = w.clock; reveals += 1 }
+        let f0 = w.freezes
+        let token = e.holdPick()
+        check("multi-host: a pick's hold: the screen frozen at once, a token for it", token != nil && w.frozen && w.freezes == f0 + 1, "\(String(describing: token))")
+        askedAt = -1
+        let r = layout(e, faceTime, left, [HostExtra(target: textEdit, role: .pane, rect: right)])
+        check("multi-host: …its switch runs inside it: no freeze of its own shown, never revealed at its end, its page not waited for there",
+              shown(r[faceTime.id]) && w.frozen && reveals == 0 && w.freezes == f0 + 1, "frozen \(w.frozen), reveals \(reveals), freezes \(w.freezes - f0)")
+        _ = hostRun { await e.releasePick(token ?? -1); return true }
+        check("multi-host: …let go once its show is over and its page drew it (no fixed delay), once",
+              !w.frozen && reveals == 1 && askedAt >= 0 && revealedAt - askedAt >= 0.017 && revealedAt - askedAt < 0.017 + 0.0041 + 0.001, "held after the ask \(revealedAt - askedAt), reveals \(reveals)")
+        _ = hostRun { await e.releasePick(token ?? -1); return true }
+        check("multi-host: …a token let go twice does nothing", !w.frozen && reveals == 1 && w.freezes == f0 + 1)
+
+        // A window to open under a pick's hold: let go before it's made (its own loader is what's seen).
+        let calculator = HostTarget.app("com.apple.calculator")
+        let t2 = e.holdPick()
+        let reveals2 = reveals
+        var revealCall = -1
+        w.onReveal = { if revealCall < 0 { revealCall = w.calls.count }; reveals += 1 }
+        _ = open(e, calculator)
+        let launchCall = w.calls.firstIndex { $0 == "launch com.apple.calculator" } ?? -1
+        check("multi-host: a pick's hold let go as a window has to be opened, before its launch",
+              t2 != nil && reveals > reveals2 && revealCall >= 0 && launchCall >= revealCall && !w.frozen, "revealed at \(revealCall), launched at \(launchCall), frozen \(w.frozen)")
+
+        // Never held past its cap, its show never over: let go at the next poll.
+        _ = e.holdPick()
+        let max = HostCore.shared.constant("pickHoldMax") ?? 0
+        w.clock += max + 0.01
+        e.poll()
+        check("multi-host: a pick's hold never ended: let go at the poll after \(max) s", max == 1.5 && !w.frozen, "frozen \(w.frozen)")
+        e.layoutDrawn = nil
+        w.onReveal = nil
+    }
+
     // ---- identity: a card's and a pane's ids, logged with their role; main's as before ----
     do {
         let main = HostTarget.safariWindow("Work").id, cardId = HostTarget.safariWindow("Work", .card).id, pane = HostTarget.safariWindow(nil, .pane(2)).id

@@ -46,6 +46,8 @@ pub enum Said {
     Ask { name: String, arg: Object },
     /// A line for the app's log (`warn`: the page's warning or error).
     Log { warn: bool, text: String },
+    /// Its page drew what its layout pushes said up to `seq` (drawn.rs), kept: a switch's freeze may end.
+    Drawn { seq: u64 },
 }
 
 /// A number as the Swift's `num` read one (an NSNumber that isn't a bool).
@@ -171,6 +173,10 @@ impl Page {
                     _ => Said::Ask { name: name.to_string(), arg: arg.cloned().unwrap_or_default() },
                 }
             }
+            "drawn" => match swift_int(body.get("seq")).and_then(|seq| self.drawn.said(seq)) {
+                Some(seq) => Said::Drawn { seq },
+                None => Said::None,
+            },
             "log" => {
                 let level = json::string(body.get("level")).unwrap_or("");
                 let text = json::string(body.get("text")).unwrap_or("").to_string();
@@ -259,5 +265,20 @@ mod tests {
         assert_eq!(said(&mut p, "log", json!({ "level": 1 })), Said::Log { warn: false, text: String::new() });
         assert_eq!(said(&mut p, "shownSpace", json!({})), Said::None);
         assert_eq!(p.said("hits", b"not json", Rect::default()), Said::Hits { all: false });
+    }
+
+    #[test]
+    fn the_pages_word_that_it_drew_its_layout_pushes() {
+        let mut p = Page::default();
+        assert_eq!(said(&mut p, "drawn", json!({ "seq": 1 })), Said::None, "no push numbered yet");
+        p.drawn.tagged(r#"{"type":"hostedFrames","frames":[]}"#);
+        p.drawn.tagged(r#"{"type":"pageMin","width":null}"#);
+        assert_eq!(said(&mut p, "drawn", json!({ "seq": 1.0 })), Said::Drawn { seq: 1 });
+        assert!(!p.drawn.through(p.drawn.mark()));
+        assert_eq!(said(&mut p, "drawn", json!({ "seq": "2" })), Said::None, "a number only");
+        assert_eq!(said(&mut p, "drawn", json!({ "seq": 3 })), Said::None, "ahead of the pushes");
+        assert_eq!(said(&mut p, "drawn", json!({ "seq": 2 })), Said::Drawn { seq: 2 });
+        assert!(p.drawn.through(p.drawn.mark()));
+        assert_eq!(said(&mut p, "drawn", json!({ "seq": 1 })), Said::Drawn { seq: 2 }, "never back");
     }
 }

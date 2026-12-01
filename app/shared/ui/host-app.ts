@@ -392,6 +392,9 @@ export function chromeRects(root: Element | null): { controls: number[] | null, 
   return { controls, drags };
 }
 
+/** The page's next animation frame (where there's none, a 60 Hz frame's time). */
+const nextFrame = (cb: () => void) => { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => cb()); else setTimeout(cb, 16); };
+
 /**
  * The app's host for one window's overlay.
  *
@@ -406,15 +409,17 @@ export function chromeRects(root: Element | null): { controls: number[] | null, 
  * */
 /** A split's cut pane (docs/PEEK-SPLIT.md §4b): its window, and its hidden sides its arrows slide into its pane. */
 
-export function createAppHost({ hello, post, onMessage = () => {}, onNotice = () => {}, warn = (...args) => console.warn('[margin]', ...args), note = (...args) => console.info('[margin]', ...args) }: {
+export function createAppHost({ hello, post, onMessage = () => {}, onNotice = () => {}, warn = (...args) => console.warn('[margin]', ...args), note = (...args) => console.info('[margin]', ...args), frame = nextFrame }: {
   hello: any,
   post: (op: string, body?: Record<string, any>) => Promise<any>,
+  /** The page's next animation frame (requestAnimationFrame; a test's own clock). */
+  frame?: (cb: () => void) => void,
   onMessage?: (msg: any) => void,
   onNotice?: (arg: { id?: string, action?: string }) => void,
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -577,6 +582,34 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     state = built;
   };
   const emit = () => { if (state && !destroyed) for (const cb of [...listeners]) cb(state); };
+  // Margin.app's pushes that change what the page area shows carry a number (`seq`, margin-core page/drawn.rs): once
+  // the frame with the highest one taken is on its way (the frame after the one it was drawn in: two animation frames),
+  // it's said back (`drawn`), and a switch's freeze of the screen ends (HostEngine `untilDrawn`). Once a frame at most,
+  // the highest number then; nothing without such a push. A number taken after the first frame waits for the next round.
+  let seqTaken = 0;
+  let seqSaid = 0;
+  let drawnAsked = false;
+  const drawnRound = () => {
+    if (drawnAsked || destroyed || seqTaken <= seqSaid) return;
+    drawnAsked = true;
+    frame(() => {
+      const ready = seqTaken;
+      frame(() => {
+        drawnAsked = false;
+        if (destroyed) return;
+        if (ready > seqSaid) {
+          seqSaid = ready;
+          void post('drawn', { seq: ready }).catch(() => {});
+        }
+        drawnRound();
+      });
+    });
+  };
+  const drawnAfter = (seq: unknown) => {
+    if (!appWindow || typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq <= seqTaken) return;
+    seqTaken = seq;
+    drawnRound();
+  };
   rebuild();
   // The window's tab in front, if it's Margin's new-tab page (its launcher is drawn here then).
   const frontPage = () => {
@@ -862,9 +895,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return false; // history goes to the copy (goBack, goForward, reload); the window's other buttons are Phase 4's
       }
     },
+    /** A push's number taken (`seq`): said back once its frame is on its way (the overlay's for the ones it takes itself). */
+    drawnAfter,
     /** What the app passes on (app/platforms/macos/shell/MarginWindowController.swift push). */
     receive(msg: any) {
       if (destroyed || !msg || typeof msg !== 'object') return;
+      // (Taken now: its drawing below is in this task, and the frames come after it.)
+      if (msg.seq !== undefined) drawnAfter(msg.seq);
       switch (msg.type) {
         case 'pointerKind':
           device = deviceOf(msg);

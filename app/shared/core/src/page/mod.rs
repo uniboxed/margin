@@ -23,6 +23,7 @@
 //! the buffers have grown, the layout report's parse among them (report.rs: read into the layout kept, no `Value`).
 
 pub mod area;
+pub mod drawn;
 pub mod fill;
 pub mod front;
 pub mod hello;
@@ -239,6 +240,8 @@ pub struct Page {
     scratch: [Vec<Rect>; 2],
     /// The rects the last op said read (said.rs).
     said_rects: Vec<Rect>,
+    /// Its layout pushes' numbers and the last one its page said it drew (drawn.rs).
+    pub drawn: drawn::Drawn,
 }
 
 impl Default for Page {
@@ -305,6 +308,7 @@ impl Page {
             pieces: Vec::new(),
             scratch: [Vec::new(), Vec::new()],
             said_rects: Vec::new(),
+            drawn: drawn::Drawn::default(),
         }
     }
 
