@@ -14673,10 +14673,14 @@ is in the branch's report; Tirth dismisses on GitHub, nothing was dismissed from
   deref (`(!p.is_null()).then(|| unsafe { &*p })`, a guard the query can't see inside the closure), each with its
   `// SAFETY:` comment and the function's `# Safety` contract: dismiss, false positive. #159 `link.rs:279`
   dereferences no pointer (an owned `Option<Vec<Object>>`): false positive. No comment or check was missing at any of
-  the 14. **Found while checking, not flagged, for Tirth:** keys.rs's `margin_keys_*` and `margin_link_protocol` are
-  safe `extern "C" fn`s that read caller pointers (through the crate's safe `text`/`answer`/`holder` helpers) with
-  no `# Safety` section; from Swift every call is unsafe anyway, but in Rust they should be `unsafe extern "C"`
-  (the C header is unchanged). Left as is: it reaches every keys call and its tests.
+  the 14. **Found while checking, not flagged, and fixed:** every safe `extern "C" fn` of the ffi crate that read a
+  caller's pointer is now `unsafe extern "C"` with its `# Safety` section: the 18 `margin_keys_*` that take a buffer,
+  `out_len` or the holder, `margin_link_protocol`, `margin_themes_protocol` and `margin_data_file_name`; keys.rs's
+  own `text`, `answer` and `holder` helpers are `unsafe fn` too. The C header and Swift are unchanged (an ABI-level
+  no-op). Left safe: `margin_keys_new` (stores `ctx`, reads nothing) and `margin_keys_gate` (no pointer). Not
+  changed: the callback types (`MarginLibraryEnv` and others) are safe fn-pointer types Swift implements; the crate's
+  shared `data.rs` helpers (`text`, `answer`, `bytes`, `library`) stay crate-private safe fns used by every module (a
+  wider change, for later if wanted).
 - **js/regex/missing-regexp-anchor (5).** #161 `scripts/theme-folder.ts`: the `^theme\.|\.(txt|md)$` alternation
   split into two tests, same matches: fixed. #125 `tests/theme/liquid-glass.test.ts`: written as `startsWith` /
   `includes`, same check: fixed. #168 `scripts/ci-plan.mts:37` (a path prefix or a `.swift` suffix, each anchored as
