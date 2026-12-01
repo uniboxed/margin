@@ -13950,3 +13950,20 @@ of an Edge space opened in Margin's page area, the window route first.
   `margins_quit_has_a_browser_window_it_made_closed_by_its_copy` (failing first), and
   `a_browser_windows_host_id_said_as_the_log_says_hosts_never_its_profiles` (written with `said`); links.rs
   `a_window_its_copy_made_closed_by_that_copy_its_answer_not_waited_for` (failing first).
+
+## A window left to the person, closed later, finishes its close on Windows (`fix/windows-left-gone-quits`, 2026-12-01)
+
+margin-core's `left_gone_quits` (e6e869aa, the Mac's `finishLeft`) wired on Windows. A row's close whose window was
+revealed and left to the person (its question unanswered at `quit`: `Left`) was forgotten there: an app Margin
+started could run on unseen after the person closed that window later. Now the engine keeps each window left
+(`Parts::left`: its host, window, app process, whether Margin started its app and that launch's start), its process's
+events heard (the shell watches it), and at each look: its app quit, forgotten; its window gone, its row's close
+finishes as the core says: its app asked to quit and its exit watched (as a row's close asks) when Margin started it
+(the same launch), no host has its app and no other left window, and no other window of its app is listed (the
+person's work in it); else left running.
+
+- **Seen on the PC:** Paint opened through Margin, a stroke drawn, its row closed: revealed with its save prompt, left
+  to the person; "Don't save" pressed: margin.log "the window left to the person closed: its app asked to quit", Paint
+  gone (it ends with its last window anyway; the ask is the core's rule for an app that wouldn't).
+- **Tests:** engine_tests.rs `a_window_left_to_the_person_closed_later_has_the_app_margin_started_asked_to_quit`
+  (failing first) and `a_window_left_to_the_person_closed_later_leaves_another_open_window_of_its_app_running`.
