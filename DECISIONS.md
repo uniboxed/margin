@@ -14657,3 +14657,40 @@ and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part
 - **For Tirth:** Arcadia's CSS cap (above); the weights (history prior 5, visits 15) are a first cut; whether a client-side redirect should be
   told (it would need webNavigation); whether the preview card's pages should be history (they aren't: only items'
   tabs; a card expanded becomes an item and its next loads are); 10 minutes as "the same visit".
+
+## Code scanning: the 49 open CodeQL alerts triaged (`fix/code-scanning`, 2026-12-01)
+
+No real vulnerability found. 25 alerts fixed in code, 24 proposed for dismissal (the list with one-line evidence each
+is in the branch's report; Tirth dismisses on GitHub, nothing was dismissed from here).
+
+- **rust/hard-coded-cryptographic-value (2).** #163 `ffi/src/theme_store.rs` `register.request`: the "nonce" is the
+  store's proof-of-work answer, not a key or IV, and the store's key is made per install (`InstallKey`), never in the
+  repo. But a missing challenge or nonce fell back to `""` and was still signed and sent: **fixed**, refused before
+  any key is made or request signed (failing-first test `a_registration_without_its_challenge_or_work_is_never_signed`;
+  Swift always sends both, so no change for it). #160 `core/src/link_hub.rs:719`: a test's wantLink id inside
+  `#[cfg(test)]`: dismiss, used in tests.
+- **rust/access-invalid-pointer (14).** #146–158: each a handle from its `margin_*_new`, null-checked before the
+  deref (`(!p.is_null()).then(|| unsafe { &*p })`, a guard the query can't see inside the closure), each with its
+  `// SAFETY:` comment and the function's `# Safety` contract: dismiss, false positive. #159 `link.rs:279`
+  dereferences no pointer (an owned `Option<Vec<Object>>`): false positive. No comment or check was missing at any of
+  the 14. **Found while checking, not flagged, for Tirth:** keys.rs's `margin_keys_*` and `margin_link_protocol` are
+  safe `extern "C" fn`s that read caller pointers (through the crate's safe `text`/`answer`/`holder` helpers) with
+  no `# Safety` section; from Swift every call is unsafe anyway, but in Rust they should be `unsafe extern "C"`
+  (the C header is unchanged). Left as is: it reaches every keys call and its tests.
+- **js/regex/missing-regexp-anchor (5).** #161 `scripts/theme-folder.ts`: the `^theme\.|\.(txt|md)$` alternation
+  split into two tests, same matches: fixed. #125 `tests/theme/liquid-glass.test.ts`: written as `startsWith` /
+  `includes`, same check: fixed. #168 `scripts/ci-plan.mts:37` (a path prefix or a `.swift` suffix, each anchored as
+  meant): false positive. #169, #170 (a row's display text in a test): used in tests.
+- **js/incomplete-url-substring-sanitization (1), js/incomplete-multi-character-sanitization (1), js/log-injection
+  (2).** #122, #123, #117, #124: all in tests (a test's text assertion, a comment strip of the repo's own theme
+  before a wording check, the e2e relay's and test site's verbose logs on 127.0.0.1): used in tests. No product log
+  was flagged.
+- **js/resource-exhaustion (1).** #118 `tools/webkit-host/server.mts` `/slow?ms=N`: capped at 10 s as the e2e site's
+  `?wait=` already is (its pages ask 3 s): fixed.
+- **js/missing-await (2).** #120 handlers.ts:793, #127 kept.ts:38: the in-flight promise compared by identity in
+  `finally`, awaited on the same line: false positive.
+- **js/trivial-conditional (1).** #126 drop-rules.ts `depthOf`: `cur` never null (the loop breaks before a null
+  parent); `cur &&` dropped, the same depths (an empty id still 0): fixed.
+- **js/useless-assignment-to-local (2), -property (2), js/unused-local-variable (16).** #165, #166 split-view test's
+  unused `arrows =`; #144, #167 a fresh canvas's `fillStyle = '#000'` (already its default); #129–143, #162 unused
+  imports and helpers in tests and tools/webkit-host/scenarios.mts: removed, no behaviour change.
