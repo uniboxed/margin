@@ -12909,3 +12909,17 @@ Mac's do; until now a close gave the window back and the quit gave every window 
 - **Not yet:** an app asking something (a save prompt of its own) isn't read (`asking` false: its quit isn't asked at
   once); the apps a row's close asked that didn't quit aren't taken back (`TakeBackOverdue`: exits.rs's, next); the
   crash marker's unfinished hosts (`Unfinished`) aren't kept yet (recovery, after this).
+
+## After a crash, a copy's browser window matched against its own browser (`feat/core-recovery-browser`, 2026-12-01)
+
+- **host/recovery.rs `plan`**: a copy's window (or Margin's own browser window) is still that browser's launch when
+  its browser (its record's `bundle`) still runs as that launch; with no browser kept, Safari's (`safari_bundle`), as
+  before. Windows' copies may be Chrome's or Edge's, so one browser bundle per marker doesn't hold there. The Mac keeps
+  no bundle for its Safari windows (it's set only on an app's open): unchanged.
+- **Settled with Windows' marker, no core change** (MacPro's two points): a launch is matched by the core's
+  `same_launch` within 2 s; Windows hands it each process's exact start time (`GetProcessTimes`), so its exact match
+  is within the core's, and a window handle's still naming that process's window stays Windows' own check before it
+  acts. A copy's browser window on Windows is always one Margin made, so its marker's "`kept` unset" was the same
+  condition as the core's `copy_window`.
+- **Tests:** recovery.rs (Chrome's and Edge's copies each matched against their own browser; another browser as the
+  pid, or another launch: nothing; none kept: Safari's).
