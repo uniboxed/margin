@@ -40,6 +40,13 @@ pub enum Os {
     Windows,
 }
 
+impl Os {
+    /// The OS a page's hello names (`platform.os`: `windows`, or `win` in the Windows shell's; anything else the Mac).
+    pub fn from_page_name(name: &str) -> Os {
+        if matches!(name, "windows" | "win") { Os::Windows } else { Os::MacOs }
+    }
+}
+
 /// What a key does (Swift `AppCommand`), in its order (`ALL`): a combination two commands name goes to the first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AppCommand {
@@ -508,6 +515,28 @@ pub fn mac_written(command: AppCommand) -> &'static [&'static str] {
         AppCommand::NewWindow => &["Meta+KeyN"],
         _ => &[],
     }
+}
+
+/// What Margin's Settings show and reset to on an OS (the page's hello `shortcuts`: page/hello.rs, shell/pages.rs;
+/// app/shared/ui/settings-form.ts draws it): `defaults`, each command the OS has by its name, and its default;
+/// `readAsDefault`, by command, the combinations a copy may have saved that the keys read as that default there
+/// ([`bindings_from`]: on Windows, the Mac-written ones), so Settings shows the key that's held, not the text saved.
+/// The one copy of the defaults the page gets: it has none of its own (tests/fixtures/shortcut-defaults.json ties
+/// the extension's own copy, used while Margin.app isn't linked, to these).
+pub fn settings_defaults(os: Os) -> serde_json::Value {
+    let mut out = serde_json::Map::new();
+    let mut read = serde_json::Map::new();
+    for (command, combo) in defaults(os) {
+        out.insert(command.name().into(), combo.into());
+        let written: Vec<serde_json::Value> = match os {
+            Os::Windows => mac_written(command).iter().filter(|t| **t != combo).map(|t| (*t).into()).collect(),
+            Os::MacOs => Vec::new(),
+        };
+        if !written.is_empty() {
+            read.insert(command.name().into(), written.into());
+        }
+    }
+    serde_json::json!({ "defaults": out, "readAsDefault": read })
 }
 
 /// Safari's own sidebar key, Margin's sidebar key too there (ShellSafariSidebar.swift: Safari's sidebar kept closed
@@ -1388,6 +1417,48 @@ mod tests {
         assert_eq!(win.get(&c("Alt+KeyS")), Some(&AppCommand::ToggleSidebar));
         assert_eq!(win.get(&c("Ctrl+KeyN")), Some(&AppCommand::NewWindow));
         assert!(win.keys().all(|k| !k.modifiers().contains(Modifiers::META)), "no Windows-key defaults");
+    }
+
+    // What Settings shows and resets to (the page's hello `shortcuts`): the core's defaults per OS, exactly the shared
+    // fixture the page's and the extension's tests read (tests/shortcut-defaults.test.ts).
+    #[test]
+    fn settings_defaults_per_os() {
+        let path =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/shortcut-defaults.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("the shared fixture")).expect("its JSON");
+        let mac = settings_defaults(Os::MacOs);
+        let win = settings_defaults(Os::Windows);
+        assert_eq!(mac, fixture["mac"], "the Mac's, as the fixture says");
+        assert_eq!(win, fixture["windows"], "Windows', as the fixture says");
+        // Each OS's own: Windows' tab and space keys are Ctrl+Alt + arrows, never the Mac's ⌥⌘.
+        assert_eq!(mac["defaults"]["next-tab"], "Alt+Meta+ArrowDown");
+        assert_eq!(win["defaults"]["next-tab"], "Ctrl+Alt+ArrowDown");
+        assert_eq!(win["defaults"]["prev-space"], "Ctrl+Alt+ArrowLeft");
+        assert_eq!(win["defaults"]["palette"], "Ctrl+KeyT");
+        assert_eq!(win["defaults"]["toggle-sidebar"], "Alt+KeyS");
+        assert!(win["defaults"].get("toggle-pin").is_none(), "a command Windows doesn't have yet: none");
+        // Every default named, and the same as the keys bound by default.
+        for os in [Os::MacOs, Os::Windows] {
+            let said = settings_defaults(os);
+            let names = said["defaults"].as_object().map(|o| o.len()).unwrap_or(0);
+            assert_eq!(names, defaults(os).len());
+            for (combo, command) in default_bindings(os) {
+                assert_eq!(said["defaults"][command.name()], combo.text(), "{}", command.name());
+            }
+        }
+        // A Mac-written combination saved: Windows binds its command's default for it, and Settings reads it so.
+        for (name, texts) in win["readAsDefault"].as_object().into_iter().flatten() {
+            let command = AppCommand::parse(name).unwrap_or(AppCommand::NewWindow);
+            for t in texts.as_array().into_iter().flatten().filter_map(serde_json::Value::as_str) {
+                let bound = bindings_from(&keys(&[(&name[..], &[t])]), Os::Windows, false);
+                let default = default_for(command, Os::Windows).map(c);
+                assert_eq!(bound.iter().find(|(_, v)| **v == command).map(|(k, _)| *k), default, "{name} {t}");
+            }
+        }
+        assert_eq!(Os::from_page_name("windows"), Os::Windows);
+        assert_eq!(Os::from_page_name("win"), Os::Windows);
+        assert_eq!(Os::from_page_name("mac"), Os::MacOs);
     }
 
     #[test]

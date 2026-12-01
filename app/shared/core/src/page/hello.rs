@@ -5,13 +5,14 @@
 //! window's frames).
 //!
 //! The same text as the Swift made, but for the head's keys (`windowId`, `profile`, `browser`, `mode`, `host`,
-//! `platform`, `state`), which the Swift wrote in its dictionary's order, a new one each launch (Swift's hash seed):
+//! `platform`, `state`) and Settings' shortcut defaults after `platform` (`shortcuts`: shortcuts.rs settings_defaults), which the Swift wrote in its dictionary's order, a new one each launch (Swift's hash seed):
 //! here always in that order. Strings are written as JSONSerialization writes them (`\/`, the short escapes,
 //! `\u00xx` for the other controls).
 
 use std::fmt::Write;
 
 use super::Page;
+use crate::shortcuts::{Os, settings_defaults};
 
 /// What the window reads for its hello (texts are JSON, as the Swift made them, unless said).
 #[derive(Clone, Debug, Default)]
@@ -75,7 +76,7 @@ impl Page {
     /// The hello's JSON text.
     pub fn hello(&self, f: &HelloFacts) -> String {
         let mut o =
-            String::with_capacity(f.state.len() + f.themes.len() + f.apps.len() + f.theme.map_or(0, str::len) + 1024);
+            String::with_capacity(f.state.len() + f.themes.len() + f.apps.len() + f.theme.map_or(0, str::len) + 3072);
         let _ = write!(o, "{{\"windowId\":{},\"profile\":\"\",\"browser\":", f.window_id);
         ns_string(&mut o, f.browser);
         o.push_str(",\"mode\":");
@@ -84,7 +85,10 @@ impl Page {
         ns_string(&mut o, f.browser);
         o.push_str(",\"os\":");
         ns_string(&mut o, f.os);
-        o.push_str(",\"app\":true},\"state\":");
+        o.push_str(",\"app\":true},\"shortcuts\":");
+        // (Settings' shortcut defaults: the core's for this OS, the page has none of its own.)
+        o.push_str(&settings_defaults(Os::from_page_name(f.os)).to_string());
+        o.push_str(",\"state\":");
         o.push_str(f.state);
         o.push_str(",\"windows\":");
         o.push_str(f.windows);
@@ -191,6 +195,10 @@ mod tests {
         let on_windows: serde_json::Value =
             serde_json::from_str(&p.hello(&HelloFacts { os: "windows", ..f.clone() })).unwrap_or_default();
         assert_eq!(on_windows["platform"]["os"], "windows", "the platform's own OS, never a fixed one");
+        // Settings' shortcut defaults, the core's for that OS (shortcuts.rs settings_defaults): never the Mac's on Windows.
+        assert_eq!(v["shortcuts"], crate::shortcuts::settings_defaults(crate::shortcuts::Os::MacOs));
+        assert_eq!(on_windows["shortcuts"], crate::shortcuts::settings_defaults(crate::shortcuts::Os::Windows));
+        assert_eq!(on_windows["shortcuts"]["defaults"]["next-tab"], "Ctrl+Alt+ArrowDown");
         assert_eq!(v["pageMinWidth"], 400);
         assert_eq!(v["appMin"]["web"][1], 2);
         assert!(v.get("paneMin").is_none() && v.get("pagePicture").is_none() && v.get("pageStarting").is_none());

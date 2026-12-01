@@ -16,7 +16,7 @@ import { absent } from './engines.ts';
 import { harnessScript, themeForPage, NEO } from './package.ts';
 import { pageLoaderChecks, rgba } from './page-card.ts';
 import type { Harness, HarnessRt } from './harness.ts';
-import { settingsPageChecks } from './settings-page.ts';
+import { MAC_KEYS, settingsPageChecks } from './settings-page.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
@@ -319,7 +319,8 @@ for (const [name, engine] of ENGINES) {
       });
 
       await t.test('Settings: toggles drawn as Neo switches, buttons on one line', async () => {
-        await mount({ inNewTab: true });
+        // (The core's shortcut defaults said, as Margin.app's hello says them: Reset shortcuts is one of its buttons.)
+        await mount({ inNewTab: true, platform: { browser: 'safari', os: 'mac', features: { shortcuts: MAC_KEYS } } });
         await ev(() => T.rtSetUi({ settingsOpen: true }));
         assert.equal(await computed('.settings-form input.toggle', 'appearance'), 'none');
         assert.equal(await computed('.settings-form input.toggle', 'border-top-style'), 'solid');

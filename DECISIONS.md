@@ -13453,3 +13453,36 @@ loader; then the split, its right pane empty for a frame.
 - **Tests (failing first):** shortcuts.rs (on Windows only Ctrl+F4, id 920, Close Tab, nothing for Safari; the Mac's
   unchanged) and hosted/keys.rs (Ctrl+F4 told as `appKey` Close Tab in the hosted window, unread elsewhere; the answer
   read).
+
+## Shortcut defaults from margin-core only: Settings shows the OS's own (`fix/shortcut-defaults-core`, 2026-12-01)
+
+- **The bug (an audit):** the defaults had several copies (settings-form.ts's `'Alt+KeyS'` and reset, the extension's
+  navigation-defaults.ts and app-keys.ts, the page's `capabilities.navigation`, the core's `default_for`) with nothing
+  tying them. Margin's Settings on Windows showed and reset to Safari's Mac keys (⌥⌘ + arrows, ⌘D, ⌃1–9…) while the
+  core holds Ctrl+Alt + arrows and none of the Mac app's later keys there.
+- **The channel: the page's hello.** margin-core `shortcuts::settings_defaults(os)` (from `defaults(os)`, the one
+  copy) goes in every hello as `shortcuts` (page/hello.rs for Margin's own window on the Mac and Windows; shell/pages.rs
+  for the Windows shell's): `defaults`, each command the OS has by its name; `readAsDefault`, the combinations a saved
+  setting may hold that the keys read as that default (on Windows the Mac-written ones, `bindings_from`'s rule). The
+  hello is the page's first word, before anything is drawn, so the page keeps no fallback: without it Settings draws no
+  shortcuts at all. host-app.ts puts it in `features.shortcuts` (and now reads Windows' own window's `os: "windows"`
+  as Windows: before, only the shell's `win` was, so that page took itself for a Mac).
+- **Settings (settings-form.ts):** each field shows the saved key unless none is saved or it's one the core reads as
+  the default, then the core's default; fields for commands the OS doesn't have aren't drawn; Reset writes the core's
+  defaults; "already used" checks the keys as held. Its own copies (`'Alt+KeyS'`, `NAVIGATION`, `APP_KEYS`) are gone.
+- **The extension's copy stays** (navigation-defaults.ts, app-keys.ts, model.ts's sidebar key, link.ts's palette ⌘T):
+  it's what a copy sends Margin.app and its page listener uses, Margin.app linked or not. tests/fixtures/
+  shortcut-defaults.json is exactly what the core sends per OS (the Rust test checks it); tests/shortcut-defaults.test.ts
+  checks Safari's copy sends exactly the core's Mac defaults and that every build's navigation keys, today's and past,
+  are read as Windows' defaults.
+- **Behaviour change, Windows only:** Settings shows Next/Previous tab Ctrl+Alt+↓/↑, Next/Previous space Ctrl+Alt+→/←
+  (was ⌥⌘ + arrows), the sidebar Alt+S (unchanged); Margin.app's own keys (Edit the address … Move the pane) aren't
+  listed (the core binds none there yet); Reset writes the Windows keys. The Mac: unchanged.
+- **Tests (failing first):** shortcuts.rs `settings_defaults_per_os`, hello.rs `a_hello` and shell `a_copy_links…` (the
+  hello's `shortcuts`, the OS's own); tests/shortcut-defaults.test.ts (3: the host takes them, Settings shows and
+  resets to Windows' when the core says Windows, the extension agrees). Tests that drew Settings' shortcuts now pass
+  the Mac's from the fixture.
+- **Left as they were (same drift, smaller):** the New Split menu's key label (menu-items.ts) and the space dot's key
+  caps (view-model.ts `spaceKeyCaps`) still read the extension's app-key defaults, wrong on Windows where those keys
+  aren't bound; the key symbols are the Mac's (⌃⌥ for Ctrl+Alt); Margin's own window's settings keep no object values
+  (window_source.rs `clean_settings`), so a navigation or app key changed there may not stick.
