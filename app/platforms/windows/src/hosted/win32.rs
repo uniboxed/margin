@@ -159,11 +159,12 @@ impl Surface for WinSurface {
             w.set_background(Some(rgb(colour)));
         }
     }
-    fn holes(&self, holes: &[(Rect, [f64; 4])]) {
+    fn holes(&self, holes: &[(Rect, [f64; 4])], fills: &[Rect]) {
         let s = self.app.scale();
         let pieces: Vec<(PxRect, [i32; 4])> =
             holes.iter().map(|(r, radii)| (self.px(*r), radii.map(|v| (v * s).round() as i32))).collect();
-        self.app.set_hole_pieces(&pieces);
+        let fills: Vec<PxRect> = fills.iter().map(|r| self.px(*r)).collect();
+        self.app.set_hole_pieces(&pieces, &fills);
     }
     fn grace(&self, until: Option<f64>) {
         self.msg.kill_timer(GRACE_TIMER);

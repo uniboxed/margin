@@ -33,23 +33,33 @@ use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_DBLCLKS, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
-    GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, HCURSOR, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION,
-    HTCLIENT, HTCLOSE, HTLEFT, HTMAXBUTTON, HTMINBUTTON, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, IDC_ARROW, IsZoomed,
-    LoadCursorW, MA_NOACTIVATE, NCCALCSIZE_PARAMS, PostMessageW, RegisterClassExW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE,
-    SC_RESTORE, SIZE_MAXIMIZED, SIZE_MINIMIZED, SM_CXPADDEDBORDER, SM_CXSIZEFRAME, SM_CYSIZEFRAME, SW_MAXIMIZE,
-    SW_MINIMIZE, SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SetCursor, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE,
-    WM_ERASEBKGND, WM_EXITSIZEMOVE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN,
-    WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCACTIVATE, WM_NCCALCSIZE,
-    WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCPAINT, WM_PAINT,
-    WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSCOMMAND,
-    WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOREDIRECTIONBITMAP,
-    WS_OVERLAPPEDWINDOW,
+    GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, HCURSOR, HTBOTTOM, HTBOTTOMLEFT,
+    HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTCLOSE, HTLEFT, HTMAXBUTTON, HTMINBUTTON, HTRIGHT, HTTOP, HTTOPLEFT,
+    HTTOPRIGHT, IDC_ARROW, IsZoomed, LoadCursorW, MA_NOACTIVATE, NCCALCSIZE_PARAMS, PostMessageW, RegisterClassExW,
+    SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SIZE_MAXIMIZED, SIZE_MINIMIZED, SM_CXPADDEDBORDER, SM_CXSIZEFRAME,
+    SM_CYSIZEFRAME, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOZORDER, SetCursor,
+    SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CLOSE,
+    WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_ERASEBKGND, WM_EXITSIZEMOVE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_MOVE, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN,
+    WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCPAINT, WM_PAINT, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR,
+    WM_SETFOCUS, WM_SIZE, WM_SYSCOMMAND, WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW,
+    WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{HSTRING, w};
 
-use crate::hole::{ButtonCommand, Chrome, Hit, button_command, chrome_hit};
-use crate::overlay::{MouseSink, Pointer, WM_MOUSELEAVE, mouse};
+use crate::hole::{ButtonCommand, Chrome, FrameMouse, Hit, button_command, chrome_hit, frame_mouse_over};
+use crate::overlay::{MouseInput, MouseSink, Pointer, WM_MOUSELEAVE, mouse};
+use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SetTimer, WM_TIMER, WindowFromPoint};
+
+/// WM_NCMOUSELEAVE (winuser.h; not in the windows crate's WindowsAndMessaging).
+const WM_NCMOUSELEAVE: u32 = 0x02A2;
+/// The timer of a watch (another window over the theme's window controls: hole.rs `FrameMouse::Watch`), its period, and
+/// its looks at most (a minute).
+const WATCH_TIMER: usize = 1;
+const WATCH_MS: u32 = 100;
+const WATCH_CAP: u32 = 600;
 use crate::screens::PxRect;
 use crate::win::error_text;
 
@@ -99,6 +109,10 @@ struct State {
     keys_stay_with: Cell<Option<isize>>,
     /// The theme's window control pressed, until it's let go.
     pressed: Cell<Option<Hit>>,
+    /// Its frame's leave asked for (`TrackMouseEvent`'s non-client leave), until it comes.
+    frame_tracking: Cell<bool>,
+    /// The looks of a watch so far (hole.rs `FrameMouse::Watch`).
+    watch_ticks: Cell<u32>,
     /// The resize border's width (pixels at its scale), none while full screen.
     full_screen: Cell<bool>,
     /// GDI's colour for a window without a web view (`--host-check`).
@@ -252,12 +266,13 @@ impl AppWindow {
     /// The holes (client pixels) cut from its region, each one's corners (`radius`) kept; none: no region at all.
     pub fn set_holes(&self, holes: &[PxRect], radius: i32) -> bool {
         let pieces: Vec<(PxRect, [i32; 4])> = holes.iter().map(|h| (*h, [radius; 4])).collect();
-        self.set_hole_pieces(&pieces)
+        self.set_hole_pieces(&pieces, &[])
     }
 
     /// The holes as margin-core's page gives them (its `holes()` with each one's corners, client pixels): cut from its
-    /// region, each one's rounded corners kept as Margin's; none: no region at all.
-    pub fn set_hole_pieces(&self, pieces: &[(PxRect, [i32; 4])]) -> bool {
+    /// region, each one's rounded corners kept as Margin's, and what the theme draws over them (`fills`, client pixels)
+    /// Margin's again; no holes: no region at all.
+    pub fn set_hole_pieces(&self, pieces: &[(PxRect, [i32; 4])], fills: &[PxRect]) -> bool {
         if pieces.is_empty() {
             // SAFETY: our window; no region (the whole window).
             return unsafe { SetWindowRgn(self.hwnd, None, true) } != 0;
@@ -267,10 +282,11 @@ impl AppWindow {
         let mut at = RECT::default();
         // SAFETY: our window; an out-parameter.
         let _ = unsafe { GetWindowRect(self.hwnd, &mut at) };
-        let parts = crate::hole::window_region(
+        let parts = crate::hole::window_region_with(
             PxRect::new(at.left, at.top, at.right, at.bottom),
             PxRect::new(cx, cy, cx + w, cy + h),
             pieces,
+            fills,
         );
         // SAFETY (the block): a region made from rectangles, owned by the system once SetWindowRgn takes it; the
         // pieces combined into it are deleted here.
@@ -397,6 +413,47 @@ fn control(code: usize) -> Option<Hit> {
     }
 }
 
+/// A frame's move (`at`: its point on the screen), or a leave of the client or the frame (None: the pointer read now),
+/// told to the web view as hole.rs `frame_mouse` says: a move where the pointer is while it's over this window, else a
+/// leave.
+fn to_page(hwnd: HWND, state: &State, at: Option<POINT>) {
+    let mut p = at.unwrap_or_default();
+    // SAFETY: an out-parameter.
+    if at.is_none() && unsafe { GetCursorPos(&mut p) }.is_err() {
+        return;
+    }
+    // SAFETY: plain reads; our window.
+    let on_window = at.is_some() || unsafe { WindowFromPoint(p) } == hwnd;
+    // SAFETY: our window; an in/out POINT.
+    let _ = unsafe { ScreenToClient(hwnd, &mut p) };
+    let controls = state.chrome.borrow().controls;
+    let said = frame_mouse_over(at.is_none(), (p.x, p.y), on_window, controls);
+    let watching = matches!(said, FrameMouse::Watch { .. });
+    // (A watch looks again every WATCH_MS while it lasts, a minute at most: then a leave.)
+    let ticks = if watching { state.watch_ticks.get() + 1 } else { 0 };
+    state.watch_ticks.set(ticks);
+    let said = if ticks > WATCH_CAP { FrameMouse::Leave } else { said };
+    match said {
+        FrameMouse::Move { x, y } | FrameMouse::Watch { x, y } => {
+            if let Ok(sink) = state.pointer.sink.try_borrow()
+                && let Some(sink) = sink.as_ref()
+            {
+                sink.mouse(&MouseInput { msg: WM_MOUSEMOVE, keys: 0, data: 0, x, y });
+            }
+        }
+        FrameMouse::Leave => mouse(hwnd, &state.pointer, WM_MOUSELEAVE, WPARAM(0), LPARAM(0)),
+    }
+    // SAFETY: our window, on its thread; a timer of its own (killing one that isn't set is harmless).
+    unsafe {
+        if matches!(said, FrameMouse::Watch { .. }) {
+            SetTimer(Some(hwnd), WATCH_TIMER, WATCH_MS, None);
+        } else {
+            let _ = KillTimer(Some(hwnd), WATCH_TIMER);
+            state.watch_ticks.set(0);
+        }
+    }
+}
+
 unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // SAFETY: USERDATA is 0 or the pointer `create` stored, valid until WM_NCDESTROY takes it back.
     let raw = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const State;
@@ -460,6 +517,42 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             unsafe { DefWindowProcW(hwnd, msg, wparam, LPARAM(-1)) }
         }
         WM_NCPAINT => LRESULT(0),
+        // The pointer over its frame (its resize edges, the theme's title and window controls): a move of the page's
+        // too, as over the rest of the window (the sidebar's reveal at the window's edge, the controls' hover), its
+        // leaving asked for once, then Windows' own handling (the snap layouts' flyout).
+        WM_NCMOUSEMOVE | WM_NCMOUSELEAVE => {
+            if msg == WM_NCMOUSEMOVE && !state.frame_tracking.get() {
+                let mut t = TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE | TME_NONCLIENT,
+                    hwndTrack: hwnd,
+                    dwHoverTime: 0,
+                };
+                // SAFETY: a filled TRACKMOUSEEVENT for our window.
+                if unsafe { TrackMouseEvent(&mut t) }.is_ok() {
+                    state.frame_tracking.set(true);
+                }
+            }
+            if msg == WM_NCMOUSELEAVE {
+                state.frame_tracking.set(false);
+                to_page(hwnd, &state, None);
+            } else {
+                to_page(hwnd, &state, Some(POINT { x: lo(lparam.0), y: hi(lparam.0) }));
+            }
+            // SAFETY: plain default handling.
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+        }
+        // The client left: into its frame it's still the page's (`to_page`), else a leave.
+        WM_MOUSELEAVE => {
+            state.pointer.tracking.set(false);
+            to_page(hwnd, &state, None);
+            LRESULT(0)
+        }
+        // A watch's look again (hole.rs `FrameMouse::Watch`).
+        WM_TIMER if wparam.0 == WATCH_TIMER => {
+            to_page(hwnd, &state, None);
+            LRESULT(0)
+        }
         // The theme's window controls: Windows runs none of them for a window whose client is the whole window (a
         // press on HTMINBUTTON and the others does nothing), so Margin's window does, as a button: a press, then its
         // release on the same control.
@@ -487,7 +580,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
         }
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONUP
         | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_MBUTTONDBLCLK | WM_XBUTTONDOWN | WM_XBUTTONUP
-        | WM_XBUTTONDBLCLK | WM_MOUSEWHEEL | WM_MOUSEHWHEEL | WM_MOUSELEAVE => {
+        | WM_XBUTTONDBLCLK | WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
             mouse(hwnd, &state.pointer, msg, wparam, lparam);
             LRESULT(if matches!(msg, WM_XBUTTONDOWN | WM_XBUTTONUP | WM_XBUTTONDBLCLK) { 1 } else { 0 })
         }

@@ -13506,3 +13506,45 @@ Both Mac jobs now turn them off before the tests, beside the scroll-bar step (`.
 - **Still open:** the 3 left are Chromium on that machine: frames at 33 ms p50 and 117 ms p95 leave the 450 ms
   cross-fade unfinished (and the pixel check after it), and "the system turned dark: followed". The WebKit host's
   `update` and `B and C (hidden)` timeouts are unchanged by these settings: a separate fix.
+
+## The pointer at Margin's window's edge on Windows: the page hears it over the whole window, the theme's hits Margin's again (`feat/hosted-pointer`, step 6b-3, 2026-12-01)
+
+With its sidebar hidden, Arcadia brings it out when the pointer is in its reveal zone at the window's left edge (10 CSS
+px, ui/behaviors/peek.ts). On Windows the page never heard the pointer there. Margin's window is client all over, and
+its `WM_NCHITTEST` answers the edges as its resize border (8 px at 96 DPI), so the moves there are Windows' non-client
+ones, which the web view never gets; past the border the hole starts. Seen on the PC at 200 %: the zone 0 to 20 px, the
+border 0 to 16, the hole from 16. The theme's window controls and its drag region are in the sidebar, and are
+non-client too: they couldn't be reached, and the page drew no hover on them.
+
+- **The page hears the pointer over the whole window.** A move over the frame (`WM_NCMOUSEMOVE`: the resize edges, the
+  theme's title and window controls) goes to the web view as a move, as the client's do (overlay.rs `mouse`), so
+  Chromium's own `:hover` and peek's own `pointermove` follow it: the reveal at the edge, the controls lit, the sidebar
+  kept out over them. A leave, of the client or of the frame (`WM_MOUSELEAVE`, `WM_NCMOUSELEAVE` asked with
+  `TME_NONCLIENT`), is a leave only once the pointer is off Margin's window (in a hole, over another window): into the
+  frame or the client it's a move where the pointer is (hole.rs `frame_mouse`). Windows' own handling follows each
+  frame's move. Tried first and dropped: telling the page the frame's moves with `pointer` (the core's
+  `PagePointer::moved`, the Mac's way where WebKit doesn't hear them). From the sidebar onto its controls the web view
+  had the client's leave, peek hid the sidebar 300 ms later, and the one push could come before that leave: the
+  controls could be pressed only within those 300 ms. No push is needed where the page hears the pointer itself.
+- **Windows 11's snap layouts' flyout.** Resting on the maximize control, Windows opens its flyout
+  (`Xaml_WindowedPopupClass`, explorer's) over the control's lower part, and the pointer is then over that window: a
+  leave. A leave onto another window with the pointer still on the theme's window controls is kept as a move, and the
+  pointer looked at again every 100 ms (a minute at most) until it's off both (`FrameMouse::Watch`): the sidebar stays
+  out while the flyout is up, and goes once the pointer is over the hosted app.
+- **What the theme draws over the hole is Margin's again.** The sidebar out over the page area lay over the hole, so a
+  press on it reached the hosted app. The holes are now cut with the core's catch region (`PagePointer::region`): the
+  page's `hits` filled again over them, and its whole window when the page asks for it (`all`: the core's
+  `capture_all`). Cut again on each `hits` (`MarginWindow::cut`), told to the window only when it changed.
+- **Seen on the PC (200 %):** Character Map hosted, the pointer at the left edge (x 3 of the window): the sidebar came
+  out; resting 1.5 s on the maximize control (the flyout up) it stayed out with the controls lit, and on the drag region;
+  over Character Map it went, the hover cleared, also straight from the flyout. Calculator hosted at the whole page
+  area: the sidebar out over it was Margin's, the rest Calculator's; once it went, Calculator's again. The theme's
+  minimize (and back), maximize (four presses in a row after resting, Calculator following) and restore.
+- **Still open:** the flyout opens at the bottom of Windows' own caption band, over the lower part of Arcadia's controls
+  (they sit lower): maximized, a press there after resting reaches the flyout, not the restore control. Telling Windows
+  where the theme's maximize control is (`WM_GETTITLEBARINFOEX`) may place it under the control: not tried. A drag by
+  the title area, the close control, a top, right or bottom reveal edge: unseen.
+- **Tests:** hole.rs `what_the_theme_draws_over_a_hole_is_margins_again`,
+  `the_page_hears_the_pointer_over_the_whole_window_and_its_leaving_only_once_off_it` and
+  `windows_snap_layouts_flyout_over_the_maximize_control_isnt_a_leave_until_the_pointer_is_off_both`; hosted/window.rs
+  `what_the_theme_draws_over_the_hole_takes_the_pointer_and_the_whole_window_when_it_asks`, each failing first.
