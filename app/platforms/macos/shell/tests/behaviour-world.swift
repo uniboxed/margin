@@ -519,18 +519,21 @@ func behaviourWorldTests() {
 func switchesParsingTests() {
     let all = ChameleonSwitches.parse(["restore": "3:both:code", "windowless": "close:8", "autoTerminate": "attempt:5", "dialogMain": "YES", "ordersOut": "after:3",
                                       "replacesWindow": "every:4,twin", "axBusy": "2.5", "strip": "linger", "auxiliary": "300x200+40+60,at:2,for:9,borderless",
-                                      "noFullScreen": "1", "fixedSize": "320x480", "minSize": "1100x500", "extraWindow": "menu"])
-    check("chameleon switches: every switch parsed", all.errors.isEmpty && all.on.count == 13 && all.minSize == CGSize(width: 1100, height: 500), "\(all.errors) \(all.on)")
+                                      "noFullScreen": "1", "fixedSize": "320x480", "minSize": "1100x500", "extraWindow": "menu", "asks": "now:6"])
+    check("chameleon switches: every switch parsed", all.errors.isEmpty && all.on.count == 14 && all.minSize == CGSize(width: 1100, height: 500) && all.asks == .now(after: 6), "\(all.errors) \(all.on)")
     check("chameleon switches: their canonical text read back is the same switches", ChameleonSwitches.parse(Dictionary(uniqueKeysWithValues: all.on.map { t -> (String, String) in let p = t.split(separator: "=", maxSplits: 1); return (String(p[0]), String(p[1])) })) == all)
     check("chameleon switches: restore's windows in full screen", all.restore?.fullScreen == [true, false, false] && ChameleonSwitches.parse(["restore": "2:fullscreen"]).restore == .init(count: 2, mode: .fullscreen, via: .system)
           && ChameleonSwitches.parse(["restore": "normal"]).restore?.count == 1)
     check("chameleon switches: off by default, NO and 0 off, a single-window app quits after its last window", ChameleonSwitches.parse([:]) == ChameleonSwitches() && ChameleonSwitches.parse(["dialogMain": "NO", "axBusy": "0"]) == ChameleonSwitches()
           && ChameleonSwitches().quitsAfterLastWindow && !ChameleonSwitches.parse(["windowless": "YES"]).quitsAfterLastWindow)
+    check("chameleon switches: asks (a sheet, an app-modal alert, a question already asked, by default 3 s after its first show)",
+          ChameleonSwitches.parse(["asks": "sheet"]).asks == .sheet && ChameleonSwitches.parse(["asks": "app"]).asks == .app && ChameleonSwitches.parse(["asks": "now"]).asks == .now(after: 3)
+          && ChameleonSwitches.parse(["asks": "later"]).errors == ["asks=later"] && ChameleonSwitches.parse(["asks": "sheet,app"]).asks == nil)
     let bad = ChameleonSwitches.parse(["restore": "9", "axBusy": "soon", "ordersOut": "sometimes", "strip": "at:6", "fixedSize": "10x10", "autoTerminate": "never"])
     check("chameleon switches: values that don't parse are off and named", bad.restore == nil && bad.axBusy == nil && bad.ordersOut == nil && bad.strip == nil && bad.fixedSize == nil && bad.autoTerminate == nil && bad.errors.count == 6, "\(bad.errors)")
     check("chameleon switches: read from defaults' types (a bool, a number, a string)", ChameleonSwitches.read { k in ["ChameleonDialogMain": NSNumber(value: true), "ChameleonAxBusy": NSNumber(value: 2.5), "ChameleonOrdersOut": "untilActive"][k] }
           == ChameleonSwitches.parse(["dialogMain": "YES", "axBusy": "2.5", "ordersOut": "untilActive"]))
-    check("chameleon switches: keys", ChameleonSwitches.key("axBusy") == "ChameleonAxBusy" && ChameleonSwitches.names.count == 14 && ChameleonSwitches.key("implicitFullScreen") == "ChameleonImplicitFullScreen")
+    check("chameleon switches: keys", ChameleonSwitches.key("axBusy") == "ChameleonAxBusy" && ChameleonSwitches.names.count == 15 && ChameleonSwitches.key("implicitFullScreen") == "ChameleonImplicitFullScreen")
     let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
     check("chameleon geometry: the strip across the screen's top under the menu bar, 88 tall", ChameleonSwitches.stripFrame(screen: screen, menuBar: 33) == CGRect(x: 0, y: 33, width: 1512, height: 88))
     check("chameleon geometry: the sidebar auxiliary over the screen's left part, the settings one centred", ChameleonSwitches.auxiliaryFrame(.sidebar, screen: screen, menuBar: 33) == CGRect(x: 0, y: 33, width: 1000, height: 800)

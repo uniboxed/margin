@@ -13506,3 +13506,29 @@ Both Mac jobs now turn them off before the tests, beside the scroll-bar step (`.
 - **Still open:** the 3 left are Chromium on that machine: frames at 33 ms p50 and 117 ms p95 leave the 450 ms
   cross-fade unfinished (and the pixel check after it), and "the system turned dark: followed". The WebKit host's
   `update` and `B and C (hidden)` timeouts are unchanged by these settings: a separate fix.
+
+## A close's question, for the real screen: Chameleon `asks` and the close-asks parts (`test/chameleon-asks`, 2026-12-01)
+
+- **Why:** the close reveal (`feat/close-reveal`) had no real-screen check: no test app asked before closing.
+- **Chameleon `asks`** (Switches.swift, main.swift): its work unsaved, its main window's close (`windowShouldClose`:
+  its close button by Accessibility, File › Close) is refused and answered with "Save changes?" (Save / Don't Save /
+  Cancel): `sheet` an NSAlert as a document-modal sheet, `app` an app-modal alert run after the press returns (the
+  press's Accessibility call never held for the answer), `now[:<s>]` the sheet up by itself <s> s (3) after its first
+  show. Save or Don't Save: closed (the copy quits, single-window); Cancel: kept, still unsaved. A quit asked with the
+  work unsaved asks first, refused while a question is up (a wrong quit ask of Margin's shows in its log, and the copy
+  survives it). Buttons carry Accessibility identifiers (`asksButtons`). Every state is a `clog` line (`asks: close
+  asked`, `question shown`, `answered <button>`, `closing window`, `quit asked`).
+- **Parts `close-asks` (a, b, c) and `close-asks-quit` (e, d)** (suite/Asks.swift), in the normal plan: Chameleon 1, 2
+  plain, Chameleon 3 with `asks` and NSQuitAlwaysKeepsWindows NO in its own defaults (so the person's global setting
+  never changes the close's path: press first, then quit), its row closed by the dev hook `ui tab.close`. Checks:
+  Margin's reveal line and which way (after one press / at once), the window-server order (in front of Margin's panel
+  and window and every hosted copy), Margin's Space, the front app, the question on screen, the next copy under it, the
+  row gone. (a) Don't Save: closed and quit; (b) Cancel: left, then switches to 1 and 2 (raised again within 3 s, in
+  front every read for 5 s, never parked, never hosted again); (c) `now:8`: revealed at once, never pressed past the
+  6 s wait, left; (e) an app-modal alert, pressed once; (d) Margin's quit: the copy left running with its question,
+  never asked to quit. Each ends with the copy quit and no full-screen Space left.
+- **Expected from the core's waits:** a sheet's close is `Left` 0.6 s after its reveal (`close`), before any answer;
+  Don't Save then closes it and the copy quits by itself (Margin forgets it at its next poll).
+- **Verified without a screen:** Chameleon builds and reads every switch (`build.sh`, `asks` cases added), the suite
+  compiles, `--dry-run` lists both parts, `--self-check` passes, the stand-in world's switch tests updated (15 names).
+  Not run on the real screen yet.
