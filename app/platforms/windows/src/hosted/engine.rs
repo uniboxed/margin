@@ -185,6 +185,9 @@ pub struct Parts<O: WinOs, A: Apps> {
     /// The apps a row's close asked to quit (margin-core exits.rs): their exits heard, overdue, taken back, waited for
     /// by the next open of their app.
     pub exits: Exits,
+    /// The windows a row's close left to the person (revealed, its question unanswered): each one's host, window, app
+    /// process, whether Margin started its app and that launch's start; finished when it closes (`look_left`).
+    pub left: Vec<(String, i64, i64, bool, Option<f64>)>,
     pub live: Vec<i64>,
     now: f64,
 }
@@ -567,6 +570,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 launched_pids: Vec::new(),
                 asked: Vec::new(),
                 exits: Exits::default(),
+                left: Vec::new(),
                 now: 0.0,
             },
             open: None,
@@ -758,6 +762,58 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         after
     }
 
+    /// The windows left to the person, looked at: its app quit, forgotten; its window gone (the person answered it later,
+    /// or closed it), its row's close finished as it would have (margin-core `left_gone_quits`): its app asked to quit
+    /// and its exit watched when Margin started it (the same launch), no host has its app now, and no other window of
+    /// its app is open (the person's work in it). Else left running, the person's.
+    fn look_left(&mut self) {
+        let mut i = 0;
+        while i < self.parts.left.len() {
+            let (host, window, pid, launched, launch) = self.parts.left[i].clone();
+            if !self.parts.apps.runs(pid) {
+                self.parts.left.remove(i);
+                self.parts.line(format!("host: {host}: the window left to the person: its app quit"));
+                continue;
+            }
+            if self.parts.apps.window_open(window) {
+                i += 1;
+                continue;
+            }
+            self.parts.left.remove(i);
+            let same = launched && launch.is_some() && self.parts.apps.started(pid) == launch;
+            let shares = self.parts.app_pids.values().any(|p| *p == pid)
+                || self.parts.hosting.hosts.iter().any(|h| i64::from(h.pid) == pid)
+                || self.parts.left.iter().any(|l| l.2 == pid);
+            let hosted: Vec<i64> = self.parts.hosting.hosts.iter().map(|h| h.window).collect();
+            let others = self.parts.apps.windows(&[pid], &hosted).listed.iter().any(|(w, _)| *w != window);
+            let f = margin_core::host::close::Facts {
+                an_app: true,
+                launched_by_margin: same,
+                shares_app: shares,
+                ..margin_core::host::close::Facts::default()
+            };
+            if !margin_core::host::close::left_gone_quits(&f, others) {
+                self.parts.line(format!("host: {host}: the window left to the person closed: its app left running"));
+                continue;
+            }
+            self.parts.line(format!("host: {host}: the window left to the person closed: its app asked to quit"));
+            self.parts.apps.quit(pid);
+            self.parts.asked.push(pid);
+            let e = Exiting {
+                pid,
+                bundle: self.parts.apps.exe(pid),
+                launched_at: self.parts.apps.started(pid),
+                id: host,
+                asked_at: self.parts.now,
+            };
+            self.parts.exits.asked(e);
+        }
+    }
+
+    /// The left windows' app processes (their events heard while they're open).
+    pub fn left_pids(&self) -> impl Iterator<Item = i64> + '_ {
+        self.parts.left.iter().map(|l| l.2)
+    }
     /// The apps a row's close asked to quit `quit` ago or more: gone (unheard), forgotten; still that launch, Margin's
     /// again (said, and asked again at Margin's quit).
     pub fn take_back_overdue(&mut self) {
@@ -961,6 +1017,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         self.parts.hosting.observe();
         self.parts.hosting.keep_order(person);
         self.parts.settle();
+        self.look_left();
         self.take_back_overdue();
         for line in std::mem::take(&mut self.parts.hosting.said) {
             self.parts.line(format!("host: {line}"));
@@ -1094,6 +1151,10 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 }
                 close::Pumped::Done { forgotten } => {
                     let (command, c) = self.closes.remove(i);
+                    if let Some((window, pid, launched)) = c.left_window() {
+                        let launch = self.parts.apps.started(pid);
+                        self.parts.left.push((c.host.clone(), window, pid, launched, launch));
+                    }
                     if forgotten {
                         self.parts.forget(&c.host);
                         self.parts.launched.remove(&c.host);

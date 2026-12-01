@@ -510,3 +510,47 @@ fn margins_quit_has_a_browser_window_it_made_closed_by_its_copy() {
     let told = e.take_told();
     assert!(told.contains(&Told::CloseWindow { profile: "p-e1".into(), window_id: 91 }), "{told:?}");
 }
+
+/// Calculator (Margin started it) closed by its row while it asks something, never answered: left to the person.
+fn left_calc(e: &mut Engine<Sim, Apps2>) -> f64 {
+    started(e, "calc", "i1", 1);
+    e.parts.apps.asking.push(0x10);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    let mut t = 1.0;
+    while let Some(until) = e.pump(t, &always).until {
+        assert!(t < 60.0, "it ends");
+        t = until.max(t + 0.01);
+    }
+    let left =
+        e.take_told().iter().any(|l| matches!(l, Told::Line { text, .. } if text.contains("left to the person")));
+    assert!(left, "left to the person");
+    assert!(e.parts.apps.calls.iter().all(|c| !c.starts_with("quit")), "{:?}", e.parts.apps.calls);
+    t
+}
+
+#[test]
+fn a_window_left_to_the_person_closed_later_has_the_app_margin_started_asked_to_quit() {
+    let mut e = engine();
+    let t = left_calc(&mut e);
+    e.look(t + 1.0, false);
+    assert!(e.parts.apps.calls.iter().all(|c| !c.starts_with("quit")), "still open: the person's to answer");
+    // (The person answered it later, or closed it: its window gone.)
+    e.parts.apps.closed.push(0x10);
+    e.look(t + 2.0, false);
+    assert_eq!(e.parts.apps.calls.iter().filter(|c| *c == "quit 10").count(), 1, "{:?}", e.parts.apps.calls);
+    assert!(e.parts.exits.iter().any(|x| x.pid == 10), "its exit watched, as a row's close's");
+    e.look(t + 3.0, false);
+    assert_eq!(e.parts.apps.calls.iter().filter(|c| *c == "quit 10").count(), 1, "finished once");
+}
+
+#[test]
+fn a_window_left_to_the_person_closed_later_leaves_another_open_window_of_its_app_running() {
+    let mut e = engine();
+    let t = left_calc(&mut e);
+    // (Another window of its app open: the person's work in it.)
+    e.parts.hosting.os.add(0x11, 10, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x11, 10));
+    e.parts.apps.closed.push(0x10);
+    e.look(t + 2.0, false);
+    assert!(e.parts.apps.calls.iter().all(|c| !c.starts_with("quit")), "{:?}", e.parts.apps.calls);
+}

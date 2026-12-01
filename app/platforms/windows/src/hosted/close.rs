@@ -83,6 +83,8 @@ pub struct Closing {
     /// Revealed (in front, its keys given to it); pressed once already (`WM_CLOSE` posted).
     revealed: bool,
     pressed: bool,
+    /// Left to the person (`Left`): its window revealed, its question unanswered; finished later if it closes.
+    pub left: bool,
 }
 
 /// How soon a waiting close is read again at the latest (the run's `every`, never more often): no event says a
@@ -119,7 +121,13 @@ impl Closing {
             watched: exit == Exit::Watched,
             revealed: false,
             pressed: false,
+            left: false,
         }
+    }
+
+    /// Its window, its app's process, and whether Margin started its app (a window left to the person, kept).
+    pub fn left_window(&self) -> Option<(i64, i64, bool)> {
+        self.left.then_some((self.window, self.pid, self.facts.launched_by_margin))
     }
 
     /// A row's close (not Margin's quit's): its app's exit watched once it's asked.
@@ -160,7 +168,10 @@ impl Closing {
                     self.answer = Some(self.revealed);
                 }
                 CloseStep::Detach => self.detached = true,
-                CloseStep::Left => self.line("left to the person (in front, its app not asked to quit)".into()),
+                CloseStep::Left => {
+                    self.left = true;
+                    self.line("left to the person (in front, its app not asked to quit)".into());
+                }
                 CloseStep::GiveBack(_) => os.give_back(&self.host),
                 CloseStep::Bring => self.answer = Some(true),
                 // (Revealed after a press: that press stands, never another. An app's prompt from it is up (only hidden

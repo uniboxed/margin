@@ -756,6 +756,8 @@ impl Runner {
             };
             let mut pids: HashSet<u32> = e.parts.hosting.hosts.iter().map(|h| h.pid).collect();
             pids.extend(e.parts.app_pids.values().filter_map(|p| u32::try_from(*p).ok()));
+            // (A window left to the person: its close heard, to finish that row's close.)
+            pids.extend(e.left_pids().filter_map(|p| u32::try_from(p).ok()));
             if e.opening() {
                 pids.extend(e.parts.live.iter().filter_map(|p| u32::try_from(*p).ok()));
             }
