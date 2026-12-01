@@ -327,10 +327,40 @@ impl<S: Surface> MarginWindow<S> {
     pub fn place_hole(&self, frame: Option<Rect>, buttons: Option<Rect>) {
         {
             let mut p = self.page.borrow_mut();
+            p.set_visible(&[]);
             p.set_hosted_frame(frame);
             p.set_hosted_buttons(buttons);
         }
         self.cut();
+    }
+
+    /// A split's panes as its page lays them out now (margin-core `Page::panes`): the split and each pane's rect by its
+    /// item, in the page's points; None: no split laid out (or not hosting).
+    pub fn pane_layout(&self) -> Option<(String, Vec<(String, Rect)>)> {
+        let p = self.page.borrow();
+        let (split, panes) = p.panes(self.surface.content())?;
+        Some((split.to_string(), panes.map(|(i, r)| (i.to_string(), r)).collect()))
+    }
+
+    /// Several hosts visible (a split's panes): each one's window, rect and role (`Page::set_visible`), their frames as
+    /// Windows reads them; the holes cut for them all (`Page::place_holes`).
+    pub fn place_visible(&self, list: &[margin_core::page::Shown], frames: Vec<(i64, Rect)>) {
+        {
+            let mut p = self.page.borrow_mut();
+            p.set_visible(list);
+            p.set_frames(frames);
+        }
+        self.cut();
+    }
+
+    /// A split's panes covered pane by pane while they open (margin-core page/cover.rs, `PickHold::Panes`): its page
+    /// told the panes still loading, the holes cut again (each window within its pane once it's in).
+    pub fn set_panes_cover(&self, panes: Vec<margin_core::page::cover::CoverPane>) {
+        if self.page.borrow_mut().set_panes_cover(panes) {
+            let message = self.page.borrow().panes_cover_message();
+            self.tell(&message);
+            self.cut();
+        }
     }
 
     /// The holes cut again (`place_hole`'s, its frame and buttons as they were): the core's catch region over them,
@@ -701,5 +731,37 @@ mod tests {
         w.set_elsewhere(None, None, 2.0);
         assert_eq!(w.surface.pushed.borrow().last().unwrap(), r#"{"type":"pageState","state":"empty","label":null}"#);
         assert_eq!(w.surface.grace.get(), None);
+    }
+
+    // A split's panes (several hosts visible): each one's hole within its own pane, the gap between them Margin's.
+    #[test]
+    fn several_hosts_visible_each_one_its_hole_within_its_pane() {
+        let (w, _page) = hosting_shown();
+        let left = Rect::new(280.0, 48.0, 400.0, 622.0);
+        let right = Rect::new(690.0, 48.0, 400.0, 622.0);
+        let list = [
+            margin_core::page::Shown {
+                window: 0x10,
+                rect: left,
+                z: 0,
+                role: margin_core::page::role::MAIN,
+                focused: false,
+            },
+            margin_core::page::Shown {
+                window: 0x11,
+                rect: right,
+                z: 1,
+                role: margin_core::page::role::PANE,
+                focused: true,
+            },
+        ];
+        w.place_visible(&list, vec![(0x10, left), (0x11, right)]);
+        let (holes, _) = w.surface.holes.borrow().last().cloned().unwrap_or_default();
+        let rects: Vec<Rect> = holes.iter().map(|h| h.0).collect();
+        assert_eq!(rects.len(), 2, "{rects:?}");
+        assert!(rects.contains(&left) && rects.contains(&right), "{rects:?}");
+        // Back to one alone: one hole again.
+        w.place_hole(Some(left), None);
+        assert_eq!(w.surface.holes.borrow().last().map(|h| h.0.len()), Some(1));
     }
 }

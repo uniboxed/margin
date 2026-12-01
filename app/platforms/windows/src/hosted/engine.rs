@@ -14,6 +14,7 @@ use margin_core::geometry::Rect;
 use margin_core::host::driver::{Applied, Driver, HostAdapter};
 use margin_core::host::front::covers_sidebar;
 use margin_core::host::layout::{self, Placement};
+use margin_core::host::layout_run::{LayoutRun, LayoutStep};
 use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep};
 use margin_core::host::waits::Waits;
 use serde_json::{Map, Value, json};
@@ -185,6 +186,9 @@ pub struct Parts<O: WinOs, A: Apps> {
     /// above Margin's window while it's shown, hidden while it isn't; and those still looked for by their evidence.
     pub own: Vec<(String, i64)>,
     pub own_asks: Vec<OwnAsk>,
+    /// Several hosts shown at once in Margin's window (a split's panes: `setLayout`), each at its rect (page points);
+    /// None: one shown alone at the page area (`shown`).
+    pub layout: Option<WinLayout>,
     /// Each host's app process (its window's own may be another's: a packaged app's frame), and the open's app's
     /// processes as last read (the window events heard from them meanwhile).
     pub app_pids: std::collections::HashMap<String, i64>,
@@ -256,6 +260,47 @@ fn popup_evidence(answer: &Value) -> Option<crate::chromium::PopupEvidence> {
     Some(crate::chromium::PopupEvidence { bounds, title })
 }
 
+/// Several hosts shown at once (a split's panes), each at its rect in the page's points; `focused` has the keys.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WinLayout {
+    pub rects: Vec<(String, Rect)>,
+    pub focused: String,
+}
+
+impl WinLayout {
+    fn rect_of(&self, id: &str) -> Option<Rect> {
+        self.rects.iter().find(|(h, _)| h == id).map(|(_, r)| *r)
+    }
+}
+
+/// A layout being applied (`setLayout`): margin-core's run (host/layout_run.rs) walked, each host's spec (its target as
+/// the session wrote it, its rect), the hosts' answers so far, an open of one of its hosts waited for.
+struct LayoutJob {
+    command: u64,
+    run: LayoutRun,
+    specs: Vec<(String, Map<String, Value>, Rect)>,
+    focused: Option<String>,
+    shown: Vec<String>,
+    last: Option<bool>,
+    count: Option<usize>,
+    waiting: Option<String>,
+}
+
+/// The command a layout's own open of one of its hosts is answered as (never one of the session's).
+const LAYOUT_OPEN: u64 = u64::MAX - 7;
+
+/// A host's id from the session's target (`{ kind, bundle }`, `{ kind, profile, role, item? }`).
+fn host_of_target(t: &Value) -> String {
+    let s = |k: &str| t.get(k).and_then(Value::as_str).unwrap_or("");
+    match s("kind") {
+        "app" => format!("app:{}", s("bundle")),
+        kind => match t.get("item").and_then(Value::as_str).filter(|i| !i.is_empty()) {
+            Some(item) => format!("{kind}:{}@{item}", s("profile")),
+            None => format!("{kind}:{}", s("profile")),
+        },
+    }
+}
+
 /// A hosted item's own window still looked for: its host, what it's found by, until when.
 #[derive(Clone, Debug)]
 pub struct OwnAsk {
@@ -295,6 +340,9 @@ pub struct Engine<O: WinOs, A: Apps> {
     quitting: Option<QuitAllRun>,
     /// Opens asked while another is under way: started once it's over.
     queued: VecDeque<(u64, Map<String, Value>)>,
+    /// Layouts asked (`setLayout`), one applied at a time.
+    layouts: VecDeque<(u64, Map<String, Value>)>,
+    layout_job: Option<LayoutJob>,
 }
 
 /// What the shell does after a pump: the answers to send, and when to look again (None: at the next event only), with
@@ -335,6 +383,12 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
         if let Some(s) = self.shown.take() {
             self.hosting.set_rect(&s, None);
         }
+        // (A layout's other hosts too: one shown alone now.)
+        if let Some(l) = self.layout.take() {
+            for (id, _) in l.rects {
+                self.hosting.set_rect(&id, None);
+            }
+        }
         true
     }
 
@@ -365,15 +419,56 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
     /// (host/layout.rs `covered_strip`, its room the placement's: the page's top less its content's). A placement
     /// already below the strip (the page's own, told the band) has room for the band: the same page.
     fn page_of(&self, id: &str, p: &Placement) -> Rect {
+        let base = self.layout.as_ref().and_then(|l| l.rect_of(id)).unwrap_or(p.page);
+        self.page_at(id, base, p)
+    }
+
+    /// A host's page at `base` (the page area, or its pane's rect), below the covered strip as `page_of` says (its
+    /// room the base's own top less the content's).
+    fn page_at(&self, id: &str, base: Rect, p: &Placement) -> Rect {
         let band = self.hosting.hosts.iter().find(|h| h.id == id && h.route == WinRoute::Covered).map(|h| h.insets.top);
         match band {
             Some(px) => {
                 let scale = if self.frame.scale > 0.0 { self.frame.scale } else { 1.0 };
-                let strip = layout::covered_strip(px / scale, p.page.y - p.area.y);
-                layout::below_strip(&p.page, strip)
+                let strip = layout::covered_strip(px / scale, base.y - p.area.y);
+                layout::below_strip(&base, strip)
             }
-            None => p.page,
+            None => base,
         }
+    }
+
+    /// One of a layout's hosts at its rect (page points): shown there (from parked too), placed by the driver.
+    fn place_at(&mut self, id: &str, rect: Rect) -> bool {
+        let Some(p) = self.placement else { return false };
+        if !self.is_hosted(id) {
+            return false;
+        }
+        let page = self.page_at(id, rect, &p);
+        let screen = self.frame.to_screen(&page);
+        let band = self.hosting.hosts.iter().find(|h| h.id == id).map(|h| (h.route, h.insets.top));
+        self.line(format!(
+            "host: {id}: at its pane {},{} {}x{} (its page {},{} {}x{}; {band:?}; page area top {}, content top {})",
+            rect.x, rect.y, rect.width, rect.height, page.x, page.y, page.width, page.height, p.page.y, p.area.y
+        ));
+        self.hosting.set_rect(id, Some(screen));
+        self.driver.shown(id);
+        self.settle();
+        true
+    }
+
+    /// Every host shown now (a layout's, or the one alone) placed again where it goes (Margin's window moved, its page
+    /// area changed).
+    fn place_visible(&mut self) {
+        let Some(p) = self.placement else { return };
+        let ids: Vec<String> = match &self.layout {
+            Some(l) => l.rects.iter().map(|(id, _)| id.clone()).collect(),
+            None => self.shown.iter().cloned().collect(),
+        };
+        for id in ids {
+            let rect = self.frame.to_screen(&self.page_of(&id, &p));
+            self.hosting.set_rect(&id, Some(rect));
+        }
+        self.settle();
     }
 
     /// Every correction the driver makes now, until settled (a few at most).
@@ -630,6 +725,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 told: Vec::new(),
                 own: Vec::new(),
                 own_asks: Vec::new(),
+                layout: None,
                 app_pids: Default::default(),
                 live: Vec::new(),
                 launched: Default::default(),
@@ -642,6 +738,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             open: None,
             browser_open: None,
             queued: VecDeque::new(),
+            layouts: VecDeque::new(),
+            layout_job: None,
             closes: Vec::new(),
             quitting: None,
         }
@@ -726,12 +824,19 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 if let Some(p) = placement_of(args.get("placement")) {
                     self.parts.placement = Some(p);
                 }
+                if self.parts.layout.is_some() {
+                    self.parts.place_visible();
+                    return Some(json!({ "placed": true }));
+                }
                 let window = self.parts.shown.clone().and_then(|s| self.parts.window_of(&s));
                 let placed = window.is_some_and(|w| self.parts.place(w).0);
                 json!({ "placed": placed })
             }
             "prepare" => json!({ "failed": "window", "why": "Windows makes nothing ready out of sight" }),
-            "setLayout" => json!({ "results": [] }),
+            "setLayout" => {
+                self.layouts.push_back((command, args.clone()));
+                return None;
+            }
             "start" => json!({ "started": false }),
             _ => json!({}),
         })
@@ -744,6 +849,22 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         let mut after = After::default();
         loop {
             if self.open.is_none() && self.browser_open.is_none() {
+                // (A layout first: its own opens run as any open, answered to it.)
+                if self.layout_job.is_none()
+                    && let Some((command, args)) = self.layouts.pop_front()
+                {
+                    self.layout_job = Some(self.begin_layout(command, &args));
+                }
+                if self.layout_job.is_some() {
+                    self.drive_layout(&mut after);
+                    if self.open.is_some() || self.browser_open.is_some() {
+                        continue;
+                    }
+                    if self.layout_job.is_some() {
+                        break;
+                    }
+                    continue;
+                }
                 let Some((command, args)) = self.queued.pop_front() else { break };
                 let kind = args.get("target").and_then(|t| t.get("kind")).and_then(Value::as_str).unwrap_or("");
                 if kind == "chrome" || kind == "edge" {
@@ -772,7 +893,11 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         break;
                     }
                     BrowserPumped::Over(command, answer) => {
-                        after.answers.push((command, answer));
+                        if command == LAYOUT_OPEN {
+                            self.layout_opened(&answer);
+                        } else {
+                            after.answers.push((command, answer));
+                        }
                         continue;
                     }
                 }
@@ -828,7 +953,11 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                             json!({ "failed": step, "why": why })
                         }
                     };
-                    after.answers.push((o.command, answer));
+                    if o.command == LAYOUT_OPEN {
+                        self.layout_opened(&answer);
+                    } else {
+                        after.answers.push((o.command, answer));
+                    }
                 }
             }
         }
@@ -1216,20 +1345,197 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         self.parts.now = now;
         self.parts.frame = frame;
         self.parts.hosting.area = area;
-        if let (Some(s), Some(p)) = (self.parts.shown.clone(), self.parts.placement) {
-            let rect = frame.to_screen(&self.parts.page_of(&s, &p));
-            self.parts.hosting.set_rect(&s, Some(rect));
-            self.parts.settle();
-        }
+        self.parts.place_visible();
     }
 
     /// The shown window's top band lying under Margin's window, page points (the covered route; None: none): the page's
     /// strip (margin-core `Page::set_band`).
     pub fn shown_band(&self) -> Option<f64> {
-        let s = self.parts.shown.as_deref()?;
-        let h = self.parts.hosting.hosts.iter().find(|h| h.id == s && h.route == WinRoute::Covered)?;
+        // (A layout's panes side by side, each below the page area's top: the strip as tall as the tallest band among
+        // them; one shown alone: its own.)
+        let visible: Vec<&str> = match &self.parts.layout {
+            Some(l) => l.rects.iter().map(|(id, _)| id.as_str()).collect(),
+            None => self.parts.shown.as_deref().into_iter().collect(),
+        };
         let scale = if self.parts.frame.scale > 0.0 { self.parts.frame.scale } else { 1.0 };
-        Some(h.insets.top / scale)
+        self.parts
+            .hosting
+            .hosts
+            .iter()
+            .filter(|h| visible.contains(&h.id.as_str()) && h.route == WinRoute::Covered && h.rect.is_some())
+            .map(|h| h.insets.top / scale)
+            .reduce(f64::max)
+    }
+
+    /// A layout asked (`setLayout { main, mainRect, extras: [{ target, role, rect }], focused, placement }`): main first,
+    /// then the others back to front (margin-core's order), each its spec.
+    fn begin_layout(&mut self, command: u64, args: &Map<String, Value>) -> LayoutJob {
+        if let Some(p) = placement_of(args.get("placement")) {
+            self.parts.placement = Some(p);
+        }
+        let rect = |v: Option<&Value>| rect_of(v).unwrap_or(Rect::ZERO);
+        let spec = |t: &Value, r: Rect| -> (String, Map<String, Value>, Rect) {
+            let mut a = args.clone();
+            a.insert("target".into(), t.clone());
+            a.remove("extras");
+            (host_of_target(t), a, r)
+        };
+        let mut specs = vec![spec(args.get("main").unwrap_or(&Value::Null), rect(args.get("mainRect")))];
+        let extras: Vec<Value> = args.get("extras").and_then(Value::as_array).cloned().unwrap_or_default();
+        for e in extras.iter().rev() {
+            specs.push(spec(e.get("target").unwrap_or(&Value::Null), rect(e.get("rect"))));
+        }
+        let order: Vec<String> = specs.iter().map(|(id, _, _)| id.clone()).collect();
+        let visible: Vec<String> = match &self.parts.layout {
+            Some(l) => l.rects.iter().map(|(id, _)| id.clone()).collect(),
+            None => self.parts.shown.iter().cloned().collect(),
+        };
+        let staying = order.iter().filter(|id| visible.contains(id)).cloned().collect();
+        let run = LayoutRun::new(order, staying, Default::default(), visible.len());
+        let focused = args.get("focused").and_then(Value::as_str).map(str::to_string);
+        LayoutJob { command, run, specs, focused, shown: Vec::new(), last: None, count: None, waiting: None }
+    }
+
+    /// The layout driven as far as it goes now: each step carried out; an open of one of its hosts started (answered
+    /// later: `layout_opened`), or its answer given once its run is over.
+    fn drive_layout(&mut self, after: &mut After) {
+        let Some(mut job) = self.layout_job.take() else { return };
+        if job.waiting.is_some() {
+            self.layout_job = Some(job);
+            return;
+        }
+        loop {
+            match job.run.next(job.last.take(), job.count) {
+                LayoutStep::Place(id) | LayoutStep::Open(id) if self.parts.is_hosted(&id) => {
+                    let rect = job.specs.iter().find(|(h, _, _)| *h == id).map_or(Rect::ZERO, |(_, _, r)| *r);
+                    let shown = self.parts.place_at(&id, rect);
+                    if shown {
+                        job.shown.push(id);
+                    }
+                    job.last = Some(shown);
+                }
+                LayoutStep::Open(id) => {
+                    // (Not hosted yet: opened as any open is, a browser's parked (never the keys or the screen), then
+                    // placed at its rect with the rest.)
+                    let Some((_, mut args, _)) = job.specs.iter().find(|(h, _, _)| *h == id).cloned() else {
+                        job.last = Some(false);
+                        continue;
+                    };
+                    let kind = args.get("target").and_then(|t| t.get("kind")).and_then(Value::as_str).unwrap_or("");
+                    let started = if kind == "chrome" || kind == "edge" {
+                        args.insert("parked".into(), json!(true));
+                        self.begin_browser(LAYOUT_OPEN, &args).map(|b| self.browser_open = Some(b))
+                    } else {
+                        self.begin(LAYOUT_OPEN, &args).map(|o| self.open = Some(o))
+                    };
+                    match started {
+                        Ok(()) => {
+                            job.waiting = Some(id);
+                            self.layout_job = Some(job);
+                            return;
+                        }
+                        Err(answer) => {
+                            let opened = answer.get("parked").is_some() || answer.get("shown").is_some();
+                            let rect = job.specs.iter().find(|(h, _, _)| *h == id).map_or(Rect::ZERO, |(_, _, r)| *r);
+                            let shown = opened && self.parts.place_at(&id, rect);
+                            if shown {
+                                job.shown.push(id);
+                            }
+                            job.last = Some(shown);
+                        }
+                    }
+                }
+                LayoutStep::Place(_) => job.last = Some(false),
+                LayoutStep::Held(_) | LayoutStep::MainFailed(_) | LayoutStep::RelayHeld | LayoutStep::Front => {}
+                LayoutStep::ParkDropped => {
+                    let keep: Vec<&String> = job.shown.iter().collect();
+                    let shown_now: Vec<String> =
+                        self.parts.hosting.hosts.iter().filter(|h| h.rect.is_some()).map(|h| h.id.clone()).collect();
+                    for id in shown_now.into_iter().filter(|id| !keep.contains(&id)) {
+                        self.parts.hosting.set_rect(&id, None);
+                    }
+                }
+                LayoutStep::EndAndFocus => {
+                    let rects: Vec<(String, Rect)> = job
+                        .specs
+                        .iter()
+                        .filter(|(id, _, _)| job.shown.contains(id))
+                        .map(|(id, _, r)| (id.clone(), *r))
+                        .collect();
+                    let focused = job
+                        .focused
+                        .clone()
+                        .filter(|f| job.shown.contains(f))
+                        .or_else(|| rects.first().map(|(id, _)| id.clone()));
+                    job.count = Some(rects.len());
+                    if rects.len() > 1 {
+                        self.parts.layout = Some(WinLayout { rects, focused: focused.clone().unwrap_or_default() });
+                    } else {
+                        // (One left alone: at the page area, as any shown alone.)
+                        self.parts.layout = None;
+                        if let Some(p) = self.parts.placement {
+                            for (id, _) in &rects {
+                                let r = self.parts.frame.to_screen(&self.parts.page_of(id, &p));
+                                self.parts.hosting.set_rect(id, Some(r));
+                            }
+                            self.parts.settle();
+                        }
+                    }
+                    self.parts.shown = focused;
+                }
+                LayoutStep::Announce => {
+                    let results: Vec<Value> = job
+                        .specs
+                        .iter()
+                        .map(|(id, _, _)| {
+                            if job.shown.contains(id) {
+                                json!([id, { "shown": id, "placed": true }, format!("shown({id}, placed: true)")])
+                            } else {
+                                let why = if job.run.failed().contains(id) { "not shown" } else { "main wasn't shown" };
+                                json!([id, { "failed": "place", "why": why }, format!("failed(place, {why:?})")])
+                            }
+                        })
+                        .collect();
+                    after.answers.push((job.command, json!({ "results": results })));
+                    return;
+                }
+            }
+        }
+    }
+
+    /// A layout's own open of one of its hosts answered: placed at its rect when it opened, the run driven on.
+    fn layout_opened(&mut self, answer: &Value) {
+        let Some(job) = self.layout_job.as_mut() else { return };
+        let Some(id) = job.waiting.take() else { return };
+        let opened = answer.get("parked").is_some() || answer.get("shown").is_some();
+        let rect = job.specs.iter().find(|(h, _, _)| *h == id).map_or(Rect::ZERO, |(_, _, r)| *r);
+        let shown = opened && self.parts.place_at(&id, rect);
+        let job = self.layout_job.as_mut().expect("the layout under way");
+        if shown {
+            job.shown.push(id);
+        }
+        job.last = Some(shown);
+    }
+
+    /// A layout's hosts shown now, back to front (main first): each one's window, its rect in the page's points (below
+    /// the covered strip: its hole never over the strip), whether it has the keys, its page role (main, pane). Empty:
+    /// one shown alone (the hole is the page area's: `shown_window`).
+    pub fn visible_layout(&self) -> Vec<(i64, Rect, bool, u8)> {
+        let (Some(l), Some(p)) = (&self.parts.layout, self.parts.placement) else { return Vec::new() };
+        l.rects
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (id, r))| {
+                let h = self.parts.hosting.hosts.iter().find(|h| h.id == *id && h.rect.is_some())?;
+                let role = if i == 0 { margin_core::page::role::MAIN } else { margin_core::page::role::PANE };
+                Some((h.window, self.parts.page_at(id, *r, &p), *id == l.focused, role))
+            })
+            .collect()
+    }
+
+    /// Every host shown now (a layout's panes, or the one alone): its id, window and process (the holes).
+    pub fn visible_hosts(&self) -> Vec<(String, i64, u32)> {
+        self.parts.hosting.hosts.iter().filter(|h| h.rect.is_some()).map(|h| (h.id.clone(), h.window, h.pid)).collect()
     }
 
     /// Hosted items' own windows: those looked for found (exactly one candidate each, never a guess; none by the cap:
@@ -1259,7 +1565,10 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 }
             }
         }
-        let shown = self.parts.shown.clone();
+        let visible: Vec<String> = match &self.parts.layout {
+            Some(l) => l.rects.iter().map(|(id, _)| id.clone()).collect(),
+            None => self.parts.shown.iter().cloned().collect(),
+        };
         let margin = self.parts.hosting.margin;
         let own = std::mem::take(&mut self.parts.own);
         for (host, w) in own {
@@ -1268,7 +1577,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             if !f.exists || pid.is_none() {
                 continue; // (gone, or its item no longer hosted: forgotten)
             }
-            if shown.as_deref() == Some(host.as_str()) {
+            if visible.contains(&host) {
                 if !f.visible || !f.above_margin {
                     let lifted = self.parts.hosting.os.lift(w, margin);
                     let why = if f.visible { "behind Margin's window" } else { "hidden" };

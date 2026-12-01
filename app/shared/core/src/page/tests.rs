@@ -674,6 +674,12 @@ fn a_covered_windows_band_past_the_page_areas_top_inset_is_a_strip_its_page_and_
     p.set_hosted_frame(Some(Rect::new(248.0, 0.0, 1256.0, 974.0)));
     p.place_hole(C);
     assert_eq!(p.hole(), Some(below), "its hole below the strip, never over it");
+    // (The page laid out again, the band on: the page area itself still whole, the strip taken once.)
+    assert_eq!(p.update_page(C, None), Some((Some(PAGE), 10.0)));
+    assert_eq!(p.page_rect(), Some(PAGE));
+    assert_eq!(p.hosted_placement(C, None).map(|x| x.page), Some(below));
+    p.place_hole(C);
+    assert_eq!(p.hole(), Some(below), "never taken twice");
     assert!(!p.set_band(Some(80.0)), "the same band: no change");
     assert!(p.set_band(Some(6.0)), "a band the top inset holds: no strip");
     assert_eq!((p.strip(), p.hosted_placement(C, None).map(|x| x.page)), (0.0, Some(PAGE)));
@@ -681,4 +687,29 @@ fn a_covered_windows_band_past_the_page_areas_top_inset_is_a_strip_its_page_and_
     p.set_band(Some(80.0));
     p.set_hosting(false);
     assert_eq!(p.strip(), 0.0, "not hosting: none");
+}
+
+// A split's panes along the page area's top, side by side, with a covered window's strip drawn (Windows' Chrome and
+// Edge): each pane below the strip as the page area itself is (its placement), so no pane reaches past it.
+#[test]
+fn a_splits_panes_along_the_top_are_below_the_covered_strip() {
+    let windowed = String::from_utf8(layout(true)).unwrap().replace("\"fullscreen\"", "\"windowed\"");
+    let mut v: serde_json::Value = serde_json::from_str(&windowed).unwrap();
+    v["split"] = serde_json::json!("sp");
+    v["panes"] = serde_json::json!([
+        { "id": "a", "rect": [248, 8, 600, 966] },
+        { "id": "b", "rect": [856, 8, 648, 966] }
+    ]);
+    let mut p = Page::default();
+    p.set_hosts_windowed(true);
+    p.set_layout_bytes(v.to_string().as_bytes());
+    p.set_hosting(true);
+    p.update_page(C, None);
+    let before: Vec<(String, Rect)> = p.panes(C).unwrap().1.map(|(i, r)| (i.to_string(), r)).collect();
+    p.set_band(Some(29.0));
+    let (_, panes) = p.panes(C).expect("a split laid out");
+    let after: Vec<(String, Rect)> = panes.map(|(i, r)| (i.to_string(), r)).collect();
+    for ((i, b), (_, a)) in before.iter().zip(&after) {
+        assert_eq!((a.y, a.height), (b.y + 21.0, b.height - 21.0), "{i}: below the strip (29 less the inset 8)");
+    }
 }

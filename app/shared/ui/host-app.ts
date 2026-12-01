@@ -504,7 +504,19 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // past the room above the page area, which lies under Margin's window; drawn as the page area's bar (the item shown
   // there's title and site, the theme's `<m-chrome-bar>`) while hosting, the window's page below it. 0: none.
   let hostStrip = 0;
-  const withStrip = () => (appWindow && pageHosted && hostStrip > 0 ? { ...hostChrome, 'm-page': { bar: hostStrip, dialog: null, find: null } } : hostChrome);
+  const withStrip = () => {
+    if (!(appWindow && pageHosted && hostStrip > 0)) return hostChrome;
+    const bar = { bar: hostStrip, dialog: null, find: null };
+    // (A split laid out: each pane along its top has its own bar (behaviors/chrome.ts draws covers in a pane's box), the
+    // strip being each one's top; side by side, every pane.)
+    const panes = layout?.split && Array.isArray(layout.panes) ? layout.panes : [];
+    if (panes.length > 1) {
+      const top = Math.min(...panes.map((p) => p.rect[1]));
+      const along = panes.filter((p) => Math.abs(p.rect[1] - top) < 0.5 && !hostChrome[p.id]).map((p) => [p.id, bar]);
+      return { ...hostChrome, ...Object.fromEntries(along) };
+    }
+    return { ...hostChrome, 'm-page': bar };
+  };
   // The items whose backdrop was just taken down: their page's word that it's drawn without it still goes to Margin.app
   // (its freeze waits for it: the window put back after a sheet never seen through the old hole), once.
   const backdropGone = new Set<string>();

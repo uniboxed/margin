@@ -14319,3 +14319,35 @@ them; until then the core refuses a stacked layout of Chrome or Edge panes, so n
 - **Tests:** layouts_tests.rs `an_edge_split_lays_out_each_pane_as_its_items_own_window_a_switch_window_moves_alone`,
   `a_stacked_edge_split_is_refused_before_anything_moves`, `an_edge_splits_panes_covered_each_its_items_window` (each
   failing first).
+
+## Chrome's and Edge's splits shown on Windows, side by side (`feat/windows-splits`, task 2 B1, 2026-12-01)
+
+Windows' engine showed one host at a time; it lays a split's panes out now, each Chrome or Edge pane its item's own
+popup (task 2 A), side by side. Stacked panes stay refused by the core until B2 draws Chromium's band between them.
+
+- **`setLayout` runs margin-core's layout run** (host/layout_run.rs `LayoutRun`, the order the Mac's engine follows):
+  each host placed at its pane (one shown already), shown from parked, or opened: a Chrome or Edge pane parked through
+  the item-window ask (`open { parked }`: never the keys or the screen), an app's open as any (it shows, then it's
+  placed with the rest); main failing fails the rest; what's no longer in the layout parked; one left alone at the page
+  area; the focused one has the keys (`shown`). Answered `{ results: [[host, result, said]] }` as the Mac's engine does.
+  `Parts::layout` keeps the panes' rects (page points); a later show alone parks the others; Margin's window moving or
+  its page area changing places every visible host again (`place_visible`).
+- **The holes**: each visible host to the page (`Page::set_visible`, its rect below the covered strip, its role and
+  focus) with its frame; the core cuts one hole per pane (`place_holes`), the gap Margin's.
+- **The strip over a split**: as tall as the tallest band among the visible covered panes (`shown_band`); a pane reaching
+  into it starts below it (`Page::panes`), so no pane passes the page area; the page draws a bar at each pane's top
+  (host-app: `<m-chrome-bar>` per pane along the split's top) instead of the page area's.
+- **Pane loaders**: `draws_panes` true; the core's `set_panes_cover` reaches the page (`panesCover`, the Mac's
+  PickHold::Panes) and the holes are cut again.
+- **A bug found on the way** (feat/covered-route's): `update_page` kept the page area from `hosted_placement`, which is
+  below the strip, so a page update after the band was set took the strip twice (panes and holes). It keeps the page
+  area whole now (`whole_placement`); the strip is taken where it's used.
+- **Seen on the PC (throwaway Edge, 200 %):** two Edge items in a split: both item popups at their panes (196 and 1288,
+  1076 px wide each, 538 points), each one's page below the strip (29 points), their bands under Margin's window, a bar
+  drawn at each pane's top (21 points); the focused one in front.
+- **Not yet:** stacked panes (B2); the card (C); a split's drag (`follows_page`) and its live resize on Windows.
+- **Tests:** engine_tests.rs `a_split_of_two_edge_items_each_window_at_its_pane_the_focused_one_shown`,
+  `a_layouts_pane_not_hosted_yet_opens_parked_then_is_placed`,
+  `a_host_out_of_the_layout_is_parked_one_left_alone_at_the_page_area` (failing first); window.rs
+  `several_hosts_visible_each_one_its_hole_within_its_pane`; page `a_splits_panes_along_the_top_are_below_the_covered_strip`
+  and the covered test's page-area-whole check (both failing first); ui-host-app.test.ts each pane's bar (failing first).
