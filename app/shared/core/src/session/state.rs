@@ -294,6 +294,10 @@ pub struct State {
     pub shown: BTreeMap<i64, String>,
     pub open: BTreeMap<String, OpenItem>,
     pub safari_windows: BTreeMap<(String, Role), i64>,
+    /// A Chrome or Edge profile's browser (its items' target's), for its windows' host ids; a profile not here is
+    /// Safari's. Kept with `safari_windows` (its revision), as the windows' own: keyed by profile, as theirs are (a
+    /// copy's id is its own: Safari's `s-…`, Chromium's `p-…`).
+    pub web_browsers: BTreeMap<String, String>,
     /// Each Margin window's item asked to be shown and not shown yet (the newest): drawn in front at once.
     pub requested: BTreeMap<i64, String>,
     pub hosting_window: Option<i64>,

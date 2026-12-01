@@ -108,6 +108,11 @@ pub trait Ports {
     fn is_hosted(&self, host: &str) -> bool;
     /// The Safari copies linked now (`HostedLinks.safariProfiles`).
     fn safari_profiles(&self) -> Vec<String>;
+    /// A browser's copies linked now (Safari's: `safari_profiles`; Chrome's and Edge's: none unless the platform
+    /// hosts them).
+    fn profiles(&self, browser: &str) -> Vec<String> {
+        if browser == "safari" { self.safari_profiles() } else { Vec::new() }
+    }
     /// The epoch of a profile's link now (`HostedLinks.linkEpoch`), None: not linked.
     fn link_epoch(&self, profile: &str) -> Option<String>;
     /// How long a profile's copy has been slow (`Link::slow`: the age, in seconds, of its oldest request it hasn't
@@ -420,6 +425,9 @@ pub struct Options {
     /// Margin's windows host as they are, windowed or maximized (Windows: no full screen of the Mac's kind, the theme's
     /// own window buttons kept): a show never asks for full screen or waits for a full-screen layout.
     pub hosts_windowed: bool,
+    /// The browsers whose web items this platform hosts (the Mac: Safari; Windows: Chrome and Edge). A web item of
+    /// another is said not hosted yet, never handed to the engine.
+    pub browsers: Vec<String>,
 }
 
 impl Default for Options {
@@ -442,6 +450,7 @@ impl Default for Options {
             slow_say: 3.0,
             quit_wait: None,
             hosts_windowed: false,
+            browsers: vec!["safari".into()],
         }
     }
 }
@@ -470,6 +479,9 @@ impl Options {
             slow_say: n("slowSay", was.slow_say),
             quit_wait: json::num(v.get("quitWait")).filter(|w| w.is_finite() && *w >= 0.0).or(was.quit_wait),
             hosts_windowed: b("hostsWindowed", was.hosts_windowed),
+            browsers: json::array(v.get("browsers"))
+                .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                .unwrap_or_else(|| was.browsers.clone()),
         }
     }
 }

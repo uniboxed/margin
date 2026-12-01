@@ -13888,3 +13888,33 @@ the links' next deadline. At quit every link is told `bye` before the listeners 
 - **Tests:** hosted/links.rs (a hello is `linked`; an ask answered by its reply, refused, cancelled, failed by its
   link going down; a push routed with its browser, profile and window), pipe.rs
   `a_connector_that_came_before_the_wait_is_taken_at_once` (failing first: it timed out).
+
+## The session's web items of any browser the platform hosts (`feat/core-session-browsers`, step 6c slice 2, 2026-12-01)
+
+The session (margin-core) showed Safari's web items only: a Chrome or Edge item stopped at "isn't hosted yet", its
+host was always `safari:<profile>`, its window asked of its copy as Safari's. It now shows a web item of any browser the
+platform says it hosts, as Safari's, one window per profile and role (the window per item for Chrome and Edge is slice 4).
+
+- **The platform says which browsers it hosts** (`Options::browsers`, `{ "browsers": [...] }`; default `["safari"]`).
+  The Mac passes nothing and is unchanged: a Chrome or Edge item there is still "isn't hosted yet" in the core, never
+  handed to the engine, so the Swift engine never sees a target it doesn't host. Windows will pass `["chrome", "edge"]`
+  (a Safari item there is then the one not hosted).
+- **A Chrome or Edge window:** `HostTarget::Browser(browser, profile, role)`, its id `<browser>:<profile>[#role]`
+  (hosted_browser's shape), its engine target `{ kind: <browser>, profile, role }`. Its profile is its space's (the
+  copy's `p-…` id): never Safari's choice or its waker. Which browser a profile is (for the windows' ids, kept by
+  profile as Safari's are: a copy's id is its own) is recorded as its item shows (`web_browsers`, kept with
+  `safari_windows`' revision: no new field, the FFI's fields unchanged). Its window is asked of its copy with
+  `hosted: true` and a fresh mark (`newWindow { hosted, mark }`), the mark handed back to the engine with the window
+  (`requestWindow`'s reply, `mark`), for the engine to find its window by; no Safari waker after it. The loader says
+  "Chrome"/"Edge" with no app icon yet; the log lines say "Edge window …", and hash its profile's id as Safari's
+  (`host_id::logged`: `edge:p<number>`, never the id).
+- **Kept Safari's, byte for byte:** every Safari test unchanged, and one more: a Safari show and a window ask where Edge
+  is hosted too hand out the same commands and say the same lines as on the Mac
+  (`safaris_flow_is_the_same_where_chrome_and_edge_are_hosted_too`).
+- **Not yet:** a Chrome or Edge item in a split or as the card (layouts.rs and screen.rs keep their Safari gates: such
+  an item is shown alone); its copy not linked is said by the engine's ask, never woken or started (slice 3 starts the
+  browser); the copies' pushes (the loading bar) stay Safari's (route.rs).
+- **Tests:** requests_tests.rs `an_edge_item_where_edge_is_hosted_its_profiles_window_then_its_tab_shown`,
+  `an_edge_profiles_window_asked_hosted_with_a_mark_the_engine_binds_it_by`,
+  `a_browser_its_platform_doesnt_host_is_refused_and_safari_stays_the_default`; host_id.rs
+  `chrome_and_edge_windows_logged_as_safaris_are_never_their_profiles_id`, each failing first.

@@ -18,11 +18,13 @@ use crate::protocol::{SpaceWindowAnswer, WindowCallAnswer};
 
 use crate::data::profiles::DEFAULT_PROFILE;
 
-/// What's hosted (Host.swift `HostTarget`): an app by its bundle id, or a Safari profile's window in a role.
+/// What's hosted (Host.swift `HostTarget`): an app by its bundle id, a Safari profile's window in a role, or a Chrome or
+/// Edge profile's (its browser, its profile, its role: on a platform that hosts them, `Options::browsers`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HostTarget {
     App(String),
     Safari(String, Role),
+    Browser(String, String, Role),
 }
 
 impl HostTarget {
@@ -32,15 +34,28 @@ impl HostTarget {
             HostTarget::App(bundle) => format!("app:{bundle}"),
             HostTarget::Safari(p, Role::Main) => format!("safari:{p}"),
             HostTarget::Safari(p, role) => format!("safari:{p}#{}", role_name(*role)),
+            HostTarget::Browser(b, p, Role::Main) => format!("{b}:{p}"),
+            HostTarget::Browser(b, p, role) => format!("{b}:{p}#{}", role_name(*role)),
         }
     }
 
-    /// As the Mac's commands carry it (`{ kind: app, bundle }`, `{ kind: safari, profile, role }`).
+    /// As the engine's commands carry it (`{ kind: app, bundle }`, `{ kind: safari, profile, role }`; Chrome's and Edge's
+    /// `kind` is their browser).
     pub fn json(&self) -> Value {
         match self {
             HostTarget::App(bundle) => json!({ "kind": "app", "bundle": bundle }),
             HostTarget::Safari(p, role) => json!({ "kind": "safari", "profile": p, "role": role_name(*role) }),
+            HostTarget::Browser(b, p, role) => json!({ "kind": b, "profile": p, "role": role_name(*role) }),
         }
+    }
+}
+
+/// A browser's name as its loader and the log say it.
+pub fn browser_name(browser: &str) -> &'static str {
+    match browser {
+        "chrome" => "Chrome",
+        "edge" => "Edge",
+        _ => "Safari",
     }
 }
 
@@ -121,6 +136,29 @@ pub(crate) fn secs(d: f64) -> String {
 }
 
 impl Core {
+    /// Whether this platform hosts a browser's web items (`Options::browsers`).
+    pub(crate) fn hosts_browser(&self, browser: &str) -> bool {
+        self.options.borrow().browsers.iter().any(|b| b == browser)
+    }
+
+    /// A profile's browser: Chrome's or Edge's as its items said it, else Safari.
+    pub(crate) fn browser_of(&self, p: &str) -> String {
+        self.read(|s| s.web_browsers.get(p).cloned()).unwrap_or_else(|| "safari".into())
+    }
+
+    /// A profile's window in a role, as hosted.
+    pub(crate) fn web_target(&self, p: &str, role: Role) -> HostTarget {
+        match self.browser_of(p).as_str() {
+            "safari" => HostTarget::Safari(p.to_string(), role),
+            b => HostTarget::Browser(b.to_string(), p.to_string(), role),
+        }
+    }
+
+    /// The app its loader shows the icon of (Safari's; Chrome's and Edge's: none yet).
+    pub(crate) fn browser_app_of(&self, p: &str) -> Option<&'static str> {
+        (self.browser_of(p) == "safari").then_some(super::SAFARI_BUNDLE)
+    }
+
     /// A web item's Safari profile (choice.rs `resolve`, over the copies linked now).
     pub(crate) fn resolve(&self, profile: Option<&str>) -> String {
         let linked = self.ports.safari_profiles();
@@ -138,7 +176,10 @@ impl Core {
             return self.prepare_wanted();
         }
         self.read(|s| {
-            let main = s.showing.iter().find(|(h, _)| h.strip_prefix("safari:") == Some(p));
+            let main = s.showing.iter().find(|(h, _)| {
+                h.strip_prefix("safari:") == Some(p)
+                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if b != "safari" && q == p)
+            });
             let Some((_, item)) = main else { return true };
             s.requested.values().all(|r| r == item)
         })
@@ -150,13 +191,9 @@ impl Core {
     /// the same rule for a show). A press then opened a window to wake a profile that had one, and the link it brought was
     /// swept as Safari's first: Margin's own hosted window closed (2026-12-01 00:12:06.352-.658).
     pub(crate) fn relink_expected(&self, p: &str) -> bool {
-        let ours: Vec<String> = self.read(|s| {
-            s.safari_windows
-                .keys()
-                .filter(|(q, _)| q == p)
-                .map(|(q, r)| HostTarget::Safari(q.clone(), *r).id())
-                .collect()
-        });
+        let roles: Vec<Role> =
+            self.read(|s| s.safari_windows.keys().filter(|(q, _)| q == p).map(|(_, r)| *r).collect());
+        let ours: Vec<String> = roles.into_iter().map(|r| self.web_target(p, r).id()).collect();
         ours.iter().any(|id| self.ports.is_hosted(id))
     }
 
@@ -259,7 +296,12 @@ impl Core {
     }
 
     /// A window for the engine from a profile's copy (`newWindow`), in its role; its id and bounds.
-    pub(crate) async fn request_window(&self, profile: Option<&str>, role: Role) -> Option<(i64, Option<Rect>)> {
+    /// Chrome's and Edge's with the mark the engine finds the window by (`newWindow { hosted, mark }`).
+    pub(crate) async fn request_window(
+        &self,
+        profile: Option<&str>,
+        role: Role,
+    ) -> Option<(i64, Option<Rect>, Option<String>)> {
         let p = self.resolve(profile);
         // (The restored-window sweep leaves this profile alone meanwhile.)
         self.edit(Field::Requesting, |s| s.requesting.insert(p.clone()));
@@ -268,9 +310,12 @@ impl Core {
         made
     }
 
-    async fn request_window_in(&self, p: &str, role: Role) -> Option<(i64, Option<Rect>)> {
+    async fn request_window_in(&self, p: &str, role: Role) -> Option<(i64, Option<Rect>, Option<String>)> {
+        let browser = self.browser_of(p);
+        let safari = browser == "safari";
+        let name = browser_name(&browser);
         // (The window asked for now is Margin's own: never parked as a woken one.)
-        if self.ports.woken_by_menu(p) {
+        if safari && self.ports.woken_by_menu(p) {
             self.ports.stop_hiding_woken(super::SAFARI_BUNDLE);
         }
         // (A card's or a pane's window in full screen from the start, in a Space of its own; one made ready out of
@@ -303,6 +348,14 @@ impl Core {
                 payload.insert("itemId".into(), json!(item));
             }
         }
+        // (Chrome's and Edge's: a window of the app's, its new-tab page titled with a mark the engine finds it by.)
+        let mark = if safari { None } else { crate::hosted_browser::new_mark() };
+        if !safari {
+            payload.insert("hosted".into(), json!(true));
+            if let Some(m) = &mark {
+                payload.insert("mark".into(), json!(m));
+            }
+        }
         // (The link the ask went on: one replaced while it was answered counts as back.)
         let mut asked_epoch = self.ports.link_epoch(p);
         let mut answer = self.ask_held(p, "newWindow", payload.clone(), || self.link_wanted(p)).await;
@@ -322,7 +375,7 @@ impl Core {
             let Some(e) = answer.error.clone().filter(|e| ask_again(e)) else { break };
             let epoch = asked_epoch.clone();
             self.note(format!(
-                "Safari window for a profile: not made ({e}): asked again once its copy's link is back or another copy's (try {})",
+                "{name} window for a profile: not made ({e}): asked again once its copy's link is back or another copy's (try {})",
                 attempt + 1
             ));
             let t0 = self.ports.now();
@@ -342,7 +395,7 @@ impl Core {
                 if self.ports.now() - said_at >= say_every {
                     said_at = self.ports.now();
                     let since = secs(self.ports.now() - t0);
-                    self.note(format!("Safari window for a profile: its copy's link not back yet after {since} s"));
+                    self.note(format!("{name} window for a profile: its copy's link not back yet after {since} s"));
                 }
                 self.sleep(every).await;
             }
@@ -356,7 +409,7 @@ impl Core {
         }
         let Some(m) = made(&answer) else {
             self.note(format!(
-                "Safari window for a profile: not made ({})",
+                "{name} window for a profile: not made ({})",
                 answer.error.as_deref().unwrap_or("no answer")
             ));
             return None;
@@ -367,11 +420,13 @@ impl Core {
             self.window_made(p);
         }
         let its = if role == Role::Main { String::new() } else { format!(" (its {})", role_name(role)) };
-        self.note(format!("Safari window {} made for hosting{its}", m.window_id));
+        self.note(format!("{name} window {} made for hosting{its}", m.window_id));
         // The window opened only to wake the profile's copy: closed again (Margin opened it; it has no page of the
-        // person's).
-        self.waker_tell("closeWoken", json!({ "profile": p, "except": m.window_id, "why": "" })).await;
-        Some((m.window_id, m.bounds))
+        // person's). Safari's only: Chrome's and Edge's are never woken by a window.
+        if safari {
+            self.waker_tell("closeWoken", json!({ "profile": p, "except": m.window_id, "why": "" })).await;
+        }
+        Some((m.window_id, m.bounds, mark))
     }
 
     /// A window a profile's copy made for Margin, closed by that copy (by the copy's id). True: the copy asked Safari,
@@ -567,10 +622,16 @@ impl Core {
                 "requestWindow" => {
                     let role = s("role").and_then(|r| super::state::role_named(&r)).unwrap_or(Role::Main);
                     match c.request_window(s("profile").as_deref(), role).await {
-                        Some((id, bounds)) => json!({
-                            "id": id,
-                            "bounds": bounds.map(|b| json!({ "x": b.x, "y": b.y, "width": b.width, "height": b.height })),
-                        }),
+                        Some((id, bounds, mark)) => {
+                            let mut v = json!({
+                                "id": id,
+                                "bounds": bounds.map(|b| json!({ "x": b.x, "y": b.y, "width": b.width, "height": b.height })),
+                            });
+                            if let Some(m) = mark {
+                                v["mark"] = json!(m);
+                            }
+                            v
+                        }
                         None => Value::Null,
                     }
                 }

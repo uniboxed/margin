@@ -17,7 +17,12 @@ fn role_of(suffix: &str) -> Option<Role> {
 
 /// A Safari host's profile (as in its id) and its role (None: main).
 fn safari_parts(raw: &str) -> (&str, Option<Role>) {
-    let rest = &raw[SAFARI.len()..];
+    parts(raw, SAFARI)
+}
+
+/// A browser host's profile and role, after its prefix.
+fn parts<'a>(raw: &'a str, prefix: &str) -> (&'a str, Option<Role>) {
+    let rest = &raw[prefix.len()..];
     match rest.rfind('#') {
         Some(hash) => match role_of(&rest[hash + 1..]) {
             Some(role) => (&rest[..hash], Some(role)),
@@ -37,18 +42,21 @@ fn suffix(role: Role) -> String {
 
 /// How the log says a host: an app's id as it is, a Safari window's `safari:default` (no profile) or
 /// `safari:p<number>` (the djb2 hash of its profile's UTF-8, modulo 10000: never a profile's name), its role's
-/// suffix after it.
+/// suffix after it. Chrome's and Edge's (`chrome:`, `edge:`) the same way.
 pub fn logged(raw: &str) -> String {
-    if !raw.starts_with(SAFARI) {
-        return raw.to_string();
+    for (prefix, name) in [(SAFARI, "safari"), ("chrome:", "chrome"), ("edge:", "edge")] {
+        if !raw.starts_with(prefix) {
+            continue;
+        }
+        let (profile, role) = parts(raw, prefix);
+        let suffix = role.map(suffix).unwrap_or_default();
+        if profile.is_empty() {
+            return format!("{name}:default{suffix}");
+        }
+        let hash = profile.bytes().fold(5381u32, |h, b| h.wrapping_mul(33).wrapping_add(u32::from(b)));
+        return format!("{name}:p{}{suffix}", hash % 10000);
     }
-    let (profile, role) = safari_parts(raw);
-    let suffix = role.map(suffix).unwrap_or_default();
-    if profile.is_empty() {
-        return format!("safari:default{suffix}");
-    }
-    let hash = profile.bytes().fold(5381u32, |h, b| h.wrapping_mul(33).wrapping_add(u32::from(b)));
-    format!("safari:p{}{suffix}", hash % 10000)
+    raw.to_string()
 }
 
 /// Its Safari role (`HostID.safariRole`): main for an app's and for a main window's.
@@ -92,6 +100,19 @@ mod tests {
         for (raw, said, role) in vector {
             assert_eq!(logged(raw), *said, "{raw}");
             assert_eq!(safari_role(raw), *role, "{raw}");
+        }
+    }
+
+    #[test]
+    fn chrome_and_edge_windows_logged_as_safaris_are_never_their_profiles_id() {
+        for (raw, said) in [
+            ("edge:s-default", "edge:p8010"),
+            ("chrome:s-default#card", "chrome:p8010#card"),
+            ("edge:s-default#pane2", "edge:p8010#pane2"),
+            ("edge:", "edge:default"),
+            ("edgex:s", "edgex:s"),
+        ] {
+            assert_eq!(logged(raw), said, "{raw}");
         }
     }
 }

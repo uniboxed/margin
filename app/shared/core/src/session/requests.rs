@@ -17,9 +17,9 @@ use std::task::Poll;
 
 use serde_json::{Value, json};
 
-use super::hosting::HostTarget;
+use super::hosting::{HostTarget, browser_name};
 use super::target::Target;
-use super::{Core, Field, OpenItem, SAFARI_BUNDLE, Until, object, swift_int};
+use super::{Core, Field, OpenItem, Until, object, swift_int};
 use crate::hosted_browser::Role;
 use crate::json::{self, Object};
 use crate::page::Pace;
@@ -477,13 +477,22 @@ impl Core {
                 }
             }
             Target::Web { browser, profile } => {
-                if browser != "safari" {
+                if !self.hosts_browser(&browser) {
                     return self.note(format!("{item}: {browser} isn't hosted yet"));
                 }
-                let p =
-                    self.profile_fallback(&self.resolve(profile.as_deref()), self.space_of_item(item).as_deref()).await;
-                let id = HostTarget::Safari(p.clone(), Role::Main).id();
-                self.set_label(&id, "Safari");
+                // (Safari's profile chosen, or woken; Chrome's and Edge's is its space's, the profile its copy linked as,
+                // its browser kept for its windows.)
+                let p = if browser == "safari" {
+                    self.profile_fallback(&self.resolve(profile.as_deref()), self.space_of_item(item).as_deref()).await
+                } else {
+                    let Some(p) = profile.filter(|p| !p.is_empty()) else {
+                        return self.note(format!("{item}: no {browser} profile"));
+                    };
+                    self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser.clone()));
+                    p
+                };
+                let id = self.web_target(&p, Role::Main).id();
+                self.set_label(&id, browser_name(&browser));
                 self.set_showing_item(&id, Some(item));
                 let go = self.show_web(w, item, &p, &id, &address).await;
                 // (Its window not the one shown: Margin's window told the item is being shown until it is. Another item
@@ -573,8 +582,10 @@ impl Core {
         let laid_out = self.has_layout(w) || !self.ports.shows_alone(id);
         let comes = self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) || laid_out;
         let there = self.safari_window(p, Role::Main).is_some() && self.ports.is_hosted(id);
-        let target = HostTarget::Safari(p.to_string(), Role::Main);
-        let label = self.title_of(item).unwrap_or_else(|| "Safari".into());
+        let target = self.web_target(p, Role::Main);
+        let browser = browser_name(&self.browser_of(p));
+        let app = self.browser_app_of(p);
+        let label = self.title_of(item).unwrap_or_else(|| browser.into());
         // (Its window there already: a switch, quick (the page's switch grace); made first: as usual.)
         let pace = if !comes || there { Pace::Quick } else { Pace::Usual };
         // (Its window there already, prepared out of sight, and this Margin window hosting nothing yet: its tab is asked
@@ -591,13 +602,13 @@ impl Core {
             }
         };
         if comes {
-            self.ports.set_showing(w, Some(&label), Some(SAFARI_BUNDLE), pace);
+            self.ports.set_showing(w, Some(&label), app, pace);
             if !there && !self.host(&target, w, item).await {
                 return Go::Stop;
             }
         }
         let Some(window_id) = self.safari_window(p, Role::Main) else {
-            self.note(format!("{item}: no Safari window of its profile"));
+            self.note(format!("{item}: no {browser} window of its profile"));
             let_go();
             return Go::Stop;
         };
@@ -606,7 +617,7 @@ impl Core {
         let payload = object(json!({ "windowId": window_id, "itemId": item, "url": url, "pinned": pinned }));
         // (A tab switch alone: its loader from the ask too, the page's switch grace keeping a quick one unseen.)
         if !comes {
-            self.ports.set_showing(w, Some(&label), Some(SAFARI_BUNDLE), pace);
+            self.ports.set_showing(w, Some(&label), app, pace);
         }
         // (A pick holding the screen: its tab shown before the windows move, or its loader once it's slow: screen.rs.)
         let result = match self.tab_under_hold(w, &label, self.ask_show(w, item, p, payload, &label, pace)).await {
@@ -625,7 +636,7 @@ impl Core {
                 }
                 self.show_elsewhere(item, w, None);
                 self.note(format!(
-                    "{item}: its tab in front in Safari window {window_id}, another Margin window hosting since: its card here"
+                    "{item}: its tab in front in {browser} window {window_id}, another Margin window hosting since: its card here"
                 ));
                 return Go::Stop;
             }
@@ -638,7 +649,7 @@ impl Core {
             let_go();
             return Go::Stop;
         }
-        self.note(format!("{item}: shown in Safari window {window_id}"));
+        self.note(format!("{item}: shown in {browser} window {window_id}"));
         Go::On
     }
 
@@ -720,7 +731,7 @@ impl Core {
                         self.ports.set_showing(
                             w,
                             Some(label),
-                            Some(SAFARI_BUNDLE),
+                            self.browser_app_of(p),
                             if slow { Pace::Slow } else { pace },
                         );
                         self.ports.set_copy_slow(w, slow);
@@ -787,7 +798,7 @@ impl Core {
     /// `slowSay` (feedback only, as a slow ask's: nothing is decided by it; `slowed` set, its show's words cleared at
     /// its end).
     async fn relinked(&self, w: i64, item: &str, p: &str, was: Option<&str>, label: &str, slowed: &Cell<bool>) -> bool {
-        let window = HostTarget::Safari(p.to_string(), Role::Main).id();
+        let window = self.web_target(p, Role::Main).id();
         let has_window = || self.safari_window(p, Role::Main).is_some() && self.ports.is_hosted(&window);
         let back = || self.ports.link_epoch(p).is_some_and(|e| Some(e.as_str()) != was);
         let say = self.options.borrow().slow_say;
@@ -812,7 +823,7 @@ impl Core {
             .await;
             if looked {
                 look = None;
-                self.ports.set_showing(w, Some(label), Some(SAFARI_BUNDLE), Pace::Slow);
+                self.ports.set_showing(w, Some(label), self.browser_app_of(p), Pace::Slow);
                 self.ports.set_copy_slow(w, true);
                 slowed.set(true);
             }
@@ -843,8 +854,11 @@ impl Core {
         if self.ports.window(Some(w)).is_none() || self.split_of_item(&next).is_some() {
             return false;
         }
-        matches!(self.target_of(&next), Some(Target::Web { browser, profile })
-            if browser == "safari" && self.resolve(profile.as_deref()) == p)
+        match self.target_of(&next) {
+            Some(Target::Web { browser, profile }) if browser == "safari" => self.resolve(profile.as_deref()) == p,
+            Some(Target::Web { browser, profile }) => self.hosts_browser(&browser) && profile.as_deref() == Some(p),
+            _ => false,
+        }
     }
 
     /// Why a show of `item` in Margin window `w` is overtaken: another item asked for there since, or the window gone
