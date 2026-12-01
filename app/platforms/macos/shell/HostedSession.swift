@@ -138,6 +138,8 @@ protocol HostedEngine: AnyObject {
     func focusPages(_ ids: [HostID]) async -> String?
     // One of Margin's covers acted on: Safari's own control under it (HostEngine `chromeAct`). True: taken.
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool
+    // Margin's page drew its backdrop over a host's sheet (HostEngine `chromeDrawn`).
+    func chromeDrawn(_ id: HostID)
     // A Safari the person opened (margin-core session/restart.rs, HostEngine): the one running (nil: none), and it
     // started again with Margin's hosting arguments.
     func safariRun() -> HostSafariRun?
@@ -265,6 +267,7 @@ extension HostedEngine {
     func toolbarsRest(_ ids: [HostID]) async -> String? { nil }
     func focusPages(_ ids: [HostID]) async -> String? { nil }
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { false }
+    func chromeDrawn(_ id: HostID) {}
     func start(bundleId: String) async -> HostApp? { nil }
     func prepare(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> HostResult { .failed(.launch, "no engine to prepare it") }
     // (A stand-in hosts no Safari: nothing to ask about, nothing restarted.)
@@ -1588,6 +1591,11 @@ final class HostedSession {
         guard let id = open[item]?.host else { return }
         Task { _ = await engine.chromeAct(id, action) }
     }
+    // Margin's page drew its backdrop over an item's sheet (behaviors/chrome.ts): the print or save key's freeze may end.
+    func chromeDrawn(item: String) {
+        guard let id = open[item]?.host else { return }
+        engine.chromeDrawn(id)
+    }
 
     // What the engine says happened outside Margin: an app or its window gone, its items have no page any more.
     func hostEvent(_ event: HostEvent) {
@@ -1795,6 +1803,12 @@ final class LibraryWindowSource: MarginWindowSource {
         if type == "chromeAction" {
             guard let item = payload["item"] as? String, let action = HostChromeAction(page: payload) else { return ["ok": false, "error": "not a chrome action"] }
             session.chromeAction(item: item, action)
+            return ["ok": true, "result": NSNull()]
+        }
+        // (Its backdrop over a sheet drawn: the print or save key's run may release the screen.)
+        if type == "chromeDrawn" {
+            guard let item = payload["item"] as? String else { return ["ok": false, "error": "no item"] }
+            session.chromeDrawn(item: item)
             return ["ok": true, "result": NSNull()]
         }
         let reply = session.uiRequest(type, payload)

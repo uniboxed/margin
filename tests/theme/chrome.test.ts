@@ -1,5 +1,6 @@
 // Margin's covers over Safari's own chrome (behaviors/chrome.ts, margin-core host/chrome.rs; Tirth, 2026-11-29: Safari's
-// toolbar never shows, its own dialogs and find bar in Margin's theme) in all five built-in themes, in real engines
+// toolbar never shows, its own dialogs and find bar in Margin's theme; 2026-11-30: a sheet over Margin's opaque backdrop
+// with one hole at it, never a bar) in all five built-in themes, in real engines
 // (Playwright's WebKit and Chromium): each drawn inside its item's box (the page area's, or its split pane's), readable
 // on its own ground, taking the pointer (Safari's own under it never does), its words Safari's as said, and a click on a
 // button or a field the right action on Safari's own control.
@@ -119,6 +120,52 @@ for (const [name, engine] of ENGINES) {
         await frames();
         assert.deepEqual(await sent(), [{ item, action: 'focusField' }, { item, action: 'press', title: 'OK' }]);
 
+        // A sheet up (Print, Save As; Tirth, 2026-11-30): never a bar, Margin's backdrop over the whole page area, whole
+        // (one shield, the pointer Margin's) until the sheet's box is read, then with one hole there: the hole Safari's
+        // panel's (no hit over it: a click reaches it), around it Margin's; its page told once it's drawn.
+        await ev(() => T.rtSentClear());
+        await ev((m) => T.rtHostChrome(m), { [item]: { bar: null, dialog: null, find: null, backdrop: { hole: null } } });
+        await frames();
+        await frames();
+        let k = await ev(() => T.rtChromeBackdrop());
+        const near2 = (a: { left: number, top: number, width: number, height: number } | null, b: { left: number, top: number, width: number, height: number }, e = 2) =>
+          !!a && near(a.left, b.left, e) && near(a.top, b.top, e) && near(a.width, b.width, e * 2) && near(a.height, b.height, e * 2);
+        assert.equal(k.length, 1, 'one backdrop');
+        assert.equal((await ev(() => T.rtChromeCovers())).length, 0, 'no bar, card or find bar with it');
+        assert.ok(k[0].visible && near2(k[0].backdrop, k[0].page, 8), `over the whole page area: ${JSON.stringify(k[0])}`);
+        assert.equal(k[0].pointer, 'none', 'the backdrop itself never takes the pointer');
+        assert.ok(!k[0].hole && k[0].shields.length === 1 && near2(k[0].shields[0], k[0].backdrop!) && k[0].shields[0].pointer === 'auto', `whole, Margin's to press: ${JSON.stringify(k[0].shields)}`);
+        assert.deepEqual(await sent('chromeDrawn'), [{ item }], 'its page tells the app it\'s drawn');
+        const holeAt = { x: Math.round(k[0].page.width / 2 - 260), y: 40, w: 520, h: 300 };
+        await ev((m) => T.rtHostChrome(m), { [item]: { bar: null, dialog: null, find: null, backdrop: { hole: [holeAt.x, holeAt.y, holeAt.w, holeAt.h] } } });
+        await frames();
+        k = await ev(() => T.rtChromeBackdrop());
+        assert.ok(k[0].hole && /evenodd/.test(k[0].clip ?? ''), `the sheet's hole cut out of it: ${k[0].clip}`);
+        // (The hole from the item's box's top left: here the page area's, inside a theme's frame over its edge.)
+        const pageBox = c[0].box;
+        const hole = { left: pageBox.left + holeAt.x, top: pageBox.top + holeAt.y, right: pageBox.left + holeAt.x + holeAt.w, bottom: pageBox.top + holeAt.y + holeAt.h };
+        let bhits = await ev(() => T.rtPageHits());
+        const overlaps = (r: number[], h: typeof hole) => r[0] < h.right - 2 && r[0] + r[2] > h.left + 2 && r[1] < h.bottom - 2 && r[1] + r[3] > h.top + 2;
+        assert.ok(!bhits.some((r) => overlaps(r, hole)), `nothing of Margin's to press over the sheet: ${JSON.stringify(bhits)} ${JSON.stringify(hole)}`);
+        const hit = (x: number, y: number) => bhits.some(([l, t, w, h]) => x >= l && x <= l + w && y >= t && y <= t + h);
+        assert.ok(hit(hole.left - 10, hole.top + 20) && hit(hole.right + 10, hole.top + 20) && hit(hole.left + 20, hole.bottom + 10) && hit(hole.left + 20, hole.top - 5),
+          `around the sheet Margin's: ${JSON.stringify(bhits)}`);
+        assert.equal(k[0].shields.length, 4);
+        // (Its colours, light and dark: opaque, Safari's page never through it.)
+        const css0 = readFileSync(join(dir, 'theme.css'), 'utf8');
+        assert.ok(css0.includes('m-chrome-backdrop'), `${id} styles m-chrome-backdrop`);
+        for (const scheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          await frames();
+          const kc = await ev(() => T.rtChromeColors());
+          assert.ok(kc.backdrop && kc.backdrop.bg[3] >= 0.99, `${scheme}: the backdrop opaque (alpha ${kc.backdrop?.bg[3]})`);
+        }
+        await page.emulateMedia({ colorScheme: 'light' });
+        // (Gone with its sheet.)
+        await ev((m) => T.rtHostChrome(m), {});
+        await frames();
+        assert.equal((await ev(() => T.rtChromeBackdrop())).length, 0, 'the backdrop gone with its sheet');
+
         // A split: the cover inside its own pane only.
         await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
         await frames();
@@ -132,6 +179,18 @@ for (const [name, engine] of ENGINES) {
         assert.ok(near(c[0].box.left, p.panes[1].left) && near(c[0].box.width, p.panes[1].width), `its pane's box: ${JSON.stringify(c[0].box)} ${JSON.stringify(p.panes[1])}`);
         assert.ok(c[0].bar?.inside && c[0].dialog?.inside && c[0].card?.inside, 'nothing of it outside its pane');
         assert.deepEqual(c[0].buttons.map((b) => [b.title, b.def]), [['Close', true]]);
+        // A pane's sheet: the backdrop over the whole page area, both panes, its hole from that pane's box.
+        const second = String(tabs[1]);
+        await ev((m) => T.rtHostChrome(m), { [second]: { bar: null, dialog: null, find: null, backdrop: { hole: [20, 30, 300, 200] } } });
+        await frames();
+        k = await ev(() => T.rtChromeBackdrop());
+        assert.ok(k.length === 1 && k[0].item === second && near2(k[0].backdrop, k[0].page, 8), `over both panes: ${JSON.stringify(k)}`);
+        const paneHole = { left: p.panes[1].left + 20, top: p.panes[1].top + 30, right: p.panes[1].left + 320, bottom: p.panes[1].top + 230 };
+        bhits = await ev(() => T.rtPageHits());
+        assert.ok(!bhits.some((r) => overlaps(r, paneHole)), `its hole at its pane's sheet: ${JSON.stringify(bhits)} ${JSON.stringify(paneHole)}`);
+        assert.ok(bhits.some(([l, t, w, h]) => l <= p.panes[0].left + 10 && l + w >= p.panes[0].left + 10 && t <= p.panes[0].top + 50 && t + h >= p.panes[0].top + 50), 'the other pane under it, Margin\'s to press');
+        await ev((m) => T.rtHostChrome(m), {});
+        await frames();
 
         // The theme's own look, light and dark: its CSS styles each part; each nearly opaque (it hides Safari's own under it:
         // a see-through bar would show Safari's toolbar), its words readable on it.
@@ -168,6 +227,7 @@ for (const [name, engine] of ENGINES) {
         await ev((m) => T.rtHostChrome(m), {});
         await frames();
         assert.equal((await ev(() => T.rtChromeCovers())).length, 0, 'gone');
+        assert.equal((await ev(() => T.rtChromeBackdrop())).length, 0, 'no backdrop');
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();

@@ -2,8 +2,16 @@
 // its own dialogs and find bar drawn in Margin's theme). Margin.app says them (`hostChrome`, margin-core
 // host/chrome.rs) by item; each is drawn over that item's box (its split pane's `<m-pane>`, else the page area's
 // `<m-page>`), inside `<m-chrome m-item>`:
-// - `<m-chrome-bar>`: over the band of Safari's full-screen toolbar, its height (`--m-chrome-bar`), while a sheet
-//   (Print, Save As, Export as PDF) holds it down: the item's title and site. Safari's sheet stays its own, under it.
+// - `<m-chrome-bar>`: over the band of Safari's full-screen toolbar, its height (`--m-chrome-bar`), while it's down for
+//   a reason not known yet, or while the keys are handed from its address field to its page: the item's title and
+//   site.
+// - `<m-chrome m-backdrop m-item>` on the page area itself (over every pane of a split), while a sheet (Print, Save As,
+//   Export as PDF) is up: `<m-chrome-backdrop>`, opaque, in the theme's look, with one hole at the sheet's own box
+//   (`m-hole` while it has one: cut out by its clip path), so only Safari's panel shows (Tirth, 2026-11-30: neither
+//   Safari's toolbar nor a bar of Margin's); it never takes the pointer itself: `<m-chrome-shield>`s around the hole do
+//   (one over all of it before the sheet's box is read), so a click in the hole reaches Safari's panel and one beside
+//   it nothing under the backdrop. Once drawn, the app is told (host `chromeDrawn`: its print or save key's freeze may
+//   end).
 // - `<m-chrome-find>`: over Safari's find banner, its height (`--m-chrome-find`): the find field as typed
 //   (`<m-chrome-field m-find>`), Safari's count (`<m-chrome-matches>`), previous, next and Done
 //   (`<m-chrome-button m-find="previous|next|done">`).
@@ -22,7 +30,7 @@ type Face = { title?: string, host?: string, url?: string };
 
 export function installChrome(rt: Rt) {
   const { view, doc } = rt;
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, hostChrome?: Record<string, HostChromeCovers>, chromeAction?: (item: string, action: string, title?: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, hostChrome?: Record<string, HostChromeCovers>, chromeAction?: (item: string, action: string, title?: string) => void, chromeDrawn?: (item: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
 
   // The item's box: its pane while a split is drawn, else the page area's (one item shown there).
@@ -52,8 +60,52 @@ export function installChrome(rt: Rt) {
     return e;
   };
 
+  // The backdrop over the whole page area with its sheet's hole (from the item's box's top left, in the page area's
+  // padding box: the covers' own origin), and the shields around it that take the pointer.
+  function drawBackdrop(area: HTMLElement, box: HTMLElement, item: string, hole: [number, number, number, number] | null) {
+    const a = area.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const at = hole ? [hole[0] + b.left - a.left - area.clientLeft, hole[1] + b.top - a.top - area.clientTop, hole[2], hole[3]].map((v) => Math.round(v * 2) / 2) : null;
+    const key = JSON.stringify(at);
+    let root = [...area.children].find((x) => x.localName === 'm-chrome' && x.hasAttribute('m-backdrop') && x.getAttribute('m-item') === item) as HTMLElement | undefined;
+    if (root && root.getAttribute('m-drawn') === key) return;
+    if (!root) {
+      root = el('m-chrome', undefined, { 'm-item': item, 'm-backdrop': '' });
+      area.appendChild(root);
+    }
+    root.setAttribute('m-drawn', key);
+    root.replaceChildren();
+    const back = el('m-chrome-backdrop', undefined, { 'aria-hidden': 'true' });
+    // (Never the pointer's: the shields are.)
+    back.style.pointerEvents = 'none';
+    root.appendChild(back);
+    if (at) {
+      const [x, y, w, h] = at;
+      back.setAttribute('m-hole', '');
+      back.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x}px ${y}px, ${x + w}px ${y}px, ${x + w}px ${y + h}px, ${x}px ${y + h}px, ${x}px ${y}px)`;
+      const shield = (side: string, css: Record<string, string>) => {
+        const e = el('m-chrome-shield', undefined, { 'm-side': side });
+        Object.assign(e.style, css);
+        root!.appendChild(e);
+      };
+      const px = (v: number) => `${Math.max(0, v)}px`;
+      shield('top', { left: '0', right: '0', top: '0', height: px(y) });
+      shield('bottom', { left: '0', right: '0', top: px(y + h), bottom: '0' });
+      shield('left', { left: '0', width: px(x), top: px(y), height: px(h) });
+      shield('right', { left: px(x + w), right: '0', top: px(y), height: px(h) });
+    } else {
+      const e = el('m-chrome-shield', undefined, { 'm-side': 'all' });
+      Object.assign(e.style, { left: '0', right: '0', top: '0', bottom: '0' });
+      root.appendChild(e);
+    }
+    // (Drawn: told once the frame with it is on its way, the app's freeze may end then.)
+    const win = doc.defaultView;
+    const said = () => host().chromeDrawn?.(item);
+    if (win?.requestAnimationFrame) win.requestAnimationFrame(() => win.requestAnimationFrame(said));
+    else said();
+  }
+
   function draw(box: HTMLElement, item: string, c: HostChromeCovers, face: Face) {
-    const key = JSON.stringify([c, face.title ?? '', face.host ?? '']);
+    const key = JSON.stringify([{ bar: c.bar, dialog: c.dialog, find: c.find }, face.title ?? '', face.host ?? '']);
     let root = [...box.children].find((x) => x.localName === 'm-chrome' && x.getAttribute('m-item') === item) as HTMLElement | undefined;
     if (root && root.getAttribute('m-drawn') === key) return;
     if (!root) {
@@ -117,17 +169,23 @@ export function installChrome(rt: Rt) {
     }
   }
 
+  // (Its box's covers: its bar, its find bar, a dialog's card; the backdrop is the page area's.)
+  const boxed = (c: HostChromeCovers | undefined) => !!c && (c.bar != null || !!c.dialog || !!c.find);
+
   function sync() {
     const all = host().appWindow ? host().hostChrome ?? {} : {};
     const area = page();
     if (!area) return;
     for (const old of [...area.querySelectorAll('m-chrome')] as HTMLElement[]) {
       const item = old.getAttribute('m-item') ?? '';
-      if (!all[item] || old.parentElement !== boxOf(item)) old.remove();
+      const gone = old.hasAttribute('m-backdrop') ? !all[item]?.backdrop || old.parentElement !== area || !boxOf(item) : !boxed(all[item]) || old.parentElement !== boxOf(item);
+      if (gone) old.remove();
     }
     for (const [item, c] of Object.entries(all)) {
       const box = boxOf(item);
-      if (box) draw(box, item, c, faceOf(item, box));
+      if (!box) continue;
+      if (boxed(c)) draw(box, item, c, faceOf(item, box));
+      if (c.backdrop) drawBackdrop(area, box, item, c.backdrop.hole);
     }
   }
 

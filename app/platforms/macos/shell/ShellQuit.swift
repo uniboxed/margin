@@ -91,6 +91,7 @@ extension Shell {
     func quitNow(_ why: String) {
         shortcuts.setQuitGuard(active: false)
         shortcuts.setAppKeyGuard(active: false)
+        shortcuts.setSafariKeyGuard(active: false)
         quitsAsked += 1
         Diagnostics.note("Margin quits (\(why))")
         options.quit()

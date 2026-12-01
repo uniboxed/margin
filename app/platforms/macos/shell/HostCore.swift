@@ -1082,6 +1082,18 @@ nonisolated extension HostCore {
         request["run"] = run
         return call(request)
     }
+    // A hosted Safari window's print or save key (core host/sheet.rs): its run begun from its pane and its window's frame
+    // (its move worked out there: `moveTo`, nil none), then each step from the answers so far.
+    func sheetKeyBegin(pane: CGRect?, window: CGRect?, tolerance: Double, every: Double) -> (run: UInt64, moveTo: Double?) {
+        let a = call(["type": "sheetKeyBegin", "pane": pane?.coreJSON ?? NSNull(), "window": window?.coreJSON ?? NSNull(), "tolerance": tolerance, "every": every])
+        return ((a["run"] as? NSNumber)?.uint64Value ?? 0, (a["moveTo"] as? NSNumber)?.doubleValue)
+    }
+    func sheetKeyNext(_ run: UInt64, _ answers: [String: Any]) -> [String: Any] {
+        var request = answers
+        request["type"] = "sheetKeyNext"
+        request["run"] = run
+        return call(request)
+    }
     // A failed first open's one before shown again; a failed full screen shown in window mode instead (host/show.rs).
     func showRules(superseded: Bool, previousReady: Bool, isApp: Bool, preparing: Bool) -> (showPrevious: Bool, fallsBack: Bool) {
         let a = call(["type": "showRules", "superseded": superseded, "previousReady": previousReady, "isApp": isApp, "preparing": preparing])

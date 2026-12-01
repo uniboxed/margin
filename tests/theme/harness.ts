@@ -1009,7 +1009,8 @@ const withRuntime = Object.assign(T, {
   // its buttons' middles.
   rtHostChrome(map: Record<string, any>) {
     const h = rt.host as any;
-    Object.assign(h, { hostChrome: map, chromeAction: (item: string, action: string, title?: string) => { h.sent.push({ type: 'chromeAction', payload: title == null ? { item, action } : { item, action, title } }); } });
+    Object.assign(h, { hostChrome: map, chromeAction: (item: string, action: string, title?: string) => { h.sent.push({ type: 'chromeAction', payload: title == null ? { item, action } : { item, action, title } }); },
+      chromeDrawn: (item: string) => { h.sent.push({ type: 'chromeDrawn', payload: { item } }); } });
     rt.host.setState(rt.mock.state);
   },
   // Each cover part's background and text colour as sRGB [r, g, b, a] (0-255, alpha 0-1, through a canvas: themes may
@@ -1033,10 +1034,25 @@ const withRuntime = Object.assign(T, {
       return { bg: rgba(st.backgroundColor), fg: rgba(st.color), font: st.fontFamily };
     };
     return { bar: of('m-chrome-bar'), find: of('m-chrome-find'), field: of('m-chrome-field'), card: of('m-chrome-card'),
-      button: of('m-chrome-button:not([m-default])'), def: of('m-chrome-button[m-default]'), message: of('m-chrome-message') };
+      button: of('m-chrome-button:not([m-default])'), def: of('m-chrome-button[m-default]'), message: of('m-chrome-message'),
+      backdrop: of('m-chrome-backdrop') };
+  },
+  // Margin's backdrop over a sheet (`<m-chrome m-backdrop>` on the page area): the page area's box, the backdrop's box,
+  // whether it takes the pointer itself, its clip (the hole), and the shields around the hole that do.
+  rtChromeBackdrop() {
+    const page = rt.target.querySelector('m-page')!;
+    const pb = page.getBoundingClientRect();
+    const box = (r: DOMRect) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
+    return [...page.querySelectorAll(':scope > m-chrome[m-backdrop]')].map((c) => {
+      const back = c.querySelector(':scope > m-chrome-backdrop');
+      const st = back ? getComputedStyle(back) : null;
+      return { item: c.getAttribute('m-item'), page: box(pb), backdrop: back ? box(back.getBoundingClientRect()) : null, pointer: st?.pointerEvents ?? null,
+        clip: st?.clipPath ?? null, hole: !!back?.hasAttribute('m-hole'), visible: st?.visibility === 'visible',
+        shields: [...c.querySelectorAll(':scope > m-chrome-shield')].map((x) => ({ ...box(x.getBoundingClientRect()), pointer: getComputedStyle(x).pointerEvents, side: x.getAttribute('m-side') })) };
+    });
   },
   rtChromeCovers() {
-    return [...rt.target.querySelectorAll('m-page m-chrome')].map((c) => {
+    return [...rt.target.querySelectorAll('m-page m-chrome:not([m-backdrop])')].map((c) => {
       const box = c.parentElement!;
       const bb = box.getBoundingClientRect();
       const part = (sel: string) => {

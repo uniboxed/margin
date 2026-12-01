@@ -66,7 +66,10 @@ m-pane-unopened>m-pane-retry:hover{background:color-mix(in srgb,currentColor 16%
 m-pane-unopened>m-pane-retry:active{background:color-mix(in srgb,currentColor 22%,transparent)}
 m-pane-unopened>m-pane-retry:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 45%,transparent)}
 m-chrome{position:absolute;inset:0;z-index:3;pointer-events:none;color-scheme:light dark;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-m-chrome>*{pointer-events:auto!important}
+m-chrome>*:not(m-chrome-backdrop){pointer-events:auto!important}
+m-chrome[m-backdrop]{z-index:40}
+m-chrome-backdrop{position:absolute;inset:0;pointer-events:none!important;background:Canvas}
+m-chrome-shield{position:absolute;background:transparent}
 m-chrome-bar{position:absolute;left:0;right:0;top:0;z-index:2;height:calc(var(--m-chrome-bar,52px) - var(--m-chrome-edge,0px));display:flex;align-items:center;gap:8px;padding:0 16px;box-sizing:border-box;background:Canvas;color:CanvasText;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 m-chrome-title{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
 m-chrome-host{flex:none;white-space:nowrap;opacity:.6}

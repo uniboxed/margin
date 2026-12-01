@@ -1,7 +1,7 @@
 //! Margin's keys while it hosts, and a hosted app's own window keys (moved from the Mac's ShellHostedGlue.swift
 //! `runHosted` and `runAppKey`, 2026-11-30, so Windows' margin.exe acts on them by the same rules): which Margin window a
 //! key of Margin's goes to and what its page is told to do, never while the start screen is up; and what ⌘W and ⌘M do
-//! in an app Margin hosts, by which of its windows has the keys.
+//! in an app Margin hosts, by which of its windows has the keys; a hosted Safari window's ⌘P and ⌘S passed on.
 //!
 //! The platform hears the keys (the Mac: its hot keys and the app-key guard) and reads which window of the app has
 //! the keys; it carries out what's answered (a push to a window's page, a new Margin window, a window of the app's
@@ -82,10 +82,14 @@ impl Core {
     /// A hosted app's own window key (⌘W, ⌘M and the others the app-key guard holds) in the window of its that has
     /// the keys: `{ do: "closeTab", window }` (Margin's Close Tab in the window hosting, else the one in front),
     /// `{ do: "closeOther" | "minimizeOther", number }` (that window of the app's, through the OS), or `{ done }`
-    /// (nothing, or the preview card closed here), its words for the log.
+    /// (nothing, or the preview card closed here), its words for the log. A hosted Safari window's ⌘P or ⌘S (held only
+    /// then): `{ do: "sheetKey", host }` in the window Margin hosts (host/sheet.rs: passed on under Margin's backdrop),
+    /// else `{ do: "passKey" }` (passed on to its app as pressed): never swallowed.
     pub(crate) fn app_key(&self, key: AppKey, at: &KeyWindow) -> Value {
         let w = self.key_window();
         match (key, at) {
+            (AppKey::Print | AppKey::Save, KeyWindow::Hosted(id)) => json!({ "do": "sheetKey", "host": id }),
+            (AppKey::Print | AppKey::Save, _) => json!({ "do": "passKey" }),
             // (The preview card has the keys: the card closes, never the item under it.)
             (AppKey::CloseTab, KeyWindow::Hosted(id)) if id.ends_with("#card") => {
                 let closed = self.close_card_for_key(w);

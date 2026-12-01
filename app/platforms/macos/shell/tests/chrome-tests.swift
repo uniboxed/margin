@@ -2,10 +2,14 @@
 // the library, the session, the real engine on the stand-in world (host-tests.swift `FakeHostWorld`: its toolbar out
 // while its keys are in its address field, as a window Safari made) and its window's `setChrome`:
 // A. the keys in the address field: the page given them, its toolbar back up, nothing drawn over it meanwhile;
-// B. a sheet holding the toolbar down: Margin's bar over its band (its height), told for the item shown; gone with it;
+// B. a sheet holding the toolbar down: Margin's backdrop over the page area (no bar since 2026-11-30), told for the item
+//    shown; gone with it;
 // C. a page dialog (heard at once through the watch): Margin's card; a press of one of its buttons presses Safari's; gone;
 // D. an address field that keeps taking the keys back: given back `FOCUS_TRIES` times, then left, never covered;
-// E. the page's word for an action read as one, or refused.
+// E. the page's word for an action read as one, or refused;
+// H. a hosted Safari window's ⌘P (HostEngine `sheetKey`, margin-core host/sheet.rs): one freeze, the key passed on as
+//    pressed, its sheet covered by the backdrop with the sheet's hole; a window off its pane's middle centred for it,
+//    kept there while it's up, put back by the engine's placing after; a page that takes the key: nothing but the key.
 import AppKit
 import Foundation
 
@@ -96,19 +100,20 @@ func chromeTests() {
     w.toolbarOut.remove(main)
     w.toolbarRestsAt[main] = nil
 
-    // B. A sheet holds it down: Margin's bar over its band, for the item shown; never its keys moved.
+    // B. A sheet holds it down: Margin's backdrop over the page area (whole: its box not listed), for the item shown, never
+    // a bar (Tirth, 2026-11-30); never its keys moved.
     w.toolbarOut.insert(main)
     w.chromeShows[main] = HostChromeRead(focus: "other", sheet: true, dialog: nil, find: nil)
     let calls = w.pageFocused.count
     look()
     let bar = window.chromeSaid.last
-    check("chrome: a sheet holding its toolbar down: Margin's bar over its band (52 pt), told for the item shown; its keys left",
-          bar?.item == a && bar?.json?.contains("\"bar\":52") == true && w.pageFocused.count == calls
-            && lines.contains { $0.contains("covered by Margin's its toolbar's bar") }, "\(window.chromeSaid)")
+    check("chrome: a sheet holding its toolbar down: Margin's backdrop, whole, told for the item shown, no bar; its keys left",
+          bar?.item == a && bar?.json?.contains("\"backdrop\":{\"hole\":null}") == true && bar?.json?.contains("\"bar\"") == false && w.pageFocused.count == calls
+            && lines.contains { $0.contains("covered by Margin's backdrop (whole") }, "\(window.chromeSaid)")
     w.chromeShows[main] = nil
     w.toolbarOut.remove(main)
     look()
-    check("chrome: the sheet gone, its toolbar up: the bar gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
+    check("chrome: the sheet gone, its toolbar up: the backdrop gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
 
     // C. A page's `confirm`, heard at once (the watch): Margin's card; its OK pressed from Margin's page: Safari's.
     let confirm = HostChromeDialog(kind: "confirm", from: "From “a.example”:", message: "Delete?", value: nil, buttons: ["Cancel", "OK"], window: nil)
@@ -156,21 +161,21 @@ func chromeTests() {
     w.toolbarOut.remove(main)
 
     // F. A sheet raising Safari's window to the modal panels' level, Accessibility unable to say so (Safari busy drawing
-    // a print preview): Margin's bar and its window lifted at once, from the window server alone; its keys never moved.
+    // a print preview): Margin's backdrop and its window lifted at once, from the window server alone; its keys never moved.
     w.toolbarOut.insert(main)
     w.layers[main] = 8
     w.chromeShows[main] = HostChromeRead(focus: "address", sheet: false, dialog: nil, find: nil)
     let focusCalls = w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count
     hostRun { engine.lookAtChrome(); while engine.chromeBusy { await Task.yield() } }
     let lifted = window.chromeSaid.last
-    check("chrome: a window a sheet raised, Accessibility unable to say so: Margin's bar and its window lifted, its keys left",
-          lifted?.item == a && lifted?.json?.contains("\"bar\":52") == true && lifted?.json?.contains("\"lift\":true") == true
+    check("chrome: a window a sheet raised, Accessibility unable to say so: Margin's backdrop and its window lifted, its keys left",
+          lifted?.item == a && lifted?.json?.contains("\"backdrop\":{") == true && lifted?.json?.contains("\"lift\":true") == true
             && w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count == focusCalls, "\(window.chromeSaid)")
     w.layers[main] = nil
     w.toolbarOut.remove(main)
     w.chromeShows[main] = nil
     look()
-    check("chrome: the sheet gone: the bar gone, Margin's window back", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
+    check("chrome: the sheet gone: the backdrop gone, Margin's window back", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
 
     // G. The keys in the address field, its toolbar resting (its popover up over the page), no event of Safari's heard:
     // the next poll's look gives its page the keys.
@@ -181,6 +186,63 @@ func chromeTests() {
           w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count == beforeG + 1, "\(w.calls.suffix(4))")
     w.chromeShows[main] = nil
     look()
+
+    // H. ⌘P in the page shown alone: one freeze, the key passed on as pressed (⌘ and P, to Safari's process), its sheet
+    // seen on the window server's word, Margin's backdrop with the sheet's own hole, lifted, never a bar; the screen
+    // released (its backdrop not said drawn here: at the cap).
+    func covers(_ json: String?) -> [String: Any]? { json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } }
+    let page = engine.hosts[safari].flatMap { w.bounds(window: $0.window) } ?? .zero
+    let saidBefore = window.chromeSaid.count, freezes0 = w.freezes, reveals0 = w.reveals
+    w.sheetWindow = main
+    var done = ""
+    hostRun { done = await engine.sheetKey(safari, pid: pid, .print); while engine.chromeBusy { await Task.yield() } }
+    let shown = window.chromeSaid.last
+    let hole = (covers(shown?.json)?["backdrop"] as? [String: Any])?["hole"] as? [Double]
+    check("sheet key: ⌘P passed on as pressed under one freeze, its sheet under Margin's backdrop with the sheet's own hole, lifted, no bar",
+          w.keysPassed.last.map { $0.pid == pid && $0.key == 35 && $0.flags == .maskCommand } == true && w.freezes == freezes0 + 1 && w.reveals == reveals0 + 1
+            && shown?.item == a && hole.map { abs($0[0] + $0[2] / 2 - page.width / 2) <= 1 && $0[2] == 520 && $0[3] == 610 } == true
+            && covers(shown?.json)?["lift"] as? Bool == true && !window.chromeSaid.dropFirst(saidBefore).contains { covers($0.json)?["bar"] != nil }
+            && done.contains("the key passed on") && done.contains("its sheet seen"), "\(done) \(window.chromeSaid.dropFirst(saidBefore)) \(page)")
+    // (⌘P again while it's up: Safari's own, passed on, nothing frozen.)
+    hostRun { done = await engine.sheetKey(safari, pid: pid, .print) }
+    check("sheet key: again while its sheet is up: passed on, nothing frozen", w.freezes == freezes0 + 1 && done.contains("up already") && w.keysPassed.count >= 2, done)
+    w.sheetWindow = nil
+    w.hideSheet(main)
+    look()
+    check("sheet key: its sheet gone (cancelled): the backdrop gone, Margin's window back at its level", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid.suffix(2))")
+
+    // H2. A page that takes ⌘P itself (Google Docs): the key passed on, no sheet by the cap: the screen released after it,
+    // nothing drawn, nothing moved.
+    let said2 = window.chromeSaid.count, freezes1 = w.freezes, tileCalls = w.calls.filter { $0.hasPrefix("tileRect") }.count
+    let t2 = w.clock
+    hostRun { done = await engine.sheetKey(safari, pid: pid, .print) }
+    check("sheet key: a page that takes the key: passed on, released at the cap, nothing drawn or moved",
+          w.freezes == freezes1 + 1 && w.reveals == w.freezes && w.clock - t2 >= 0.99 && window.chromeSaid.count == said2
+            && w.calls.filter { $0.hasPrefix("tileRect") }.count == tileCalls && done.contains("no sheet"), "\(done) \(w.clock - t2)")
+
+    // H3. A window off its pane's middle (wider than its box, as a split's cut pane): centred for its sheet, left there
+    // while it's up (the poll's reconciler never puts it back meanwhile), put back by the engine's own placing after.
+    if let tile = engine.hosts[safari]?.tile, let rect = w.tileRect(tile) {
+        w.tileRects[tile] = CGRect(x: rect.minX - 200, y: rect.minY, width: rect.width + 200, height: rect.height)
+        w.sheetWindow = main
+        hostRun { done = await engine.sheetKey(safari, pid: pid, .save); while engine.chromeBusy { await Task.yield() } }
+        let centred = w.bounds(window: main)
+        check("sheet key: ⌘S in a window off its box's middle: centred on it for its sheet, covered",
+              centred.map { abs($0.midX - page.midX) <= 1 && $0.width == page.width + 200 } == true && w.keysPassed.last?.key == 1
+                && covers(window.chromeSaid.last?.json)?["backdrop"] != nil && done.contains("centred"), "\(done) \(String(describing: centred)) \(page)")
+        for _ in 0..<3 { w.clock += 2; look() }
+        check("sheet key: left centred while its sheet is up", w.bounds(window: main) == centred, "\(String(describing: w.bounds(window: main)))")
+        w.sheetWindow = nil
+        w.hideSheet(main)
+        look()
+        hostRun { await session.idle(); while engine.busy || engine.chromeBusy { await Task.yield() } }
+        look()
+        check("sheet key: its sheet gone: put back where the layout says, then the backdrop gone",
+              w.bounds(window: main) == page && window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true
+                && lines.contains { $0.contains("its sheet gone: its window put back where its layout says") }, "\(String(describing: w.bounds(window: main))) \(window.chromeSaid.suffix(3))")
+    } else {
+        check("sheet key: set up: its tile read", false)
+    }
 
     // E. The page's word for an action.
     check("chrome: the page's word read as an action, or refused",

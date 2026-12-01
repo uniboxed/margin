@@ -607,7 +607,8 @@ pub fn held(
         .collect()
 }
 
-/// What's in front, for the hosted gates ([`hosted_active`], [`guards_quit`], [`guards_app_keys`]).
+/// What's in front, for the hosted gates ([`hosted_active`], [`guards_quit`], [`guards_app_keys`],
+/// [`guards_safari_keys`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Front {
     /// The front app's pid (`None`: unread).
@@ -648,6 +649,14 @@ pub fn guards_app_keys(f: Front, quitting: bool) -> bool {
     !quitting && f.pid != Some(f.own) && hosted_active(f)
 }
 
+/// Whether a hosted Safari window's print and save keys ([`AppKey::safari_only`]: ⌘P, ⌘S) are Margin's: the hosted
+/// app's keys are ([`guards_app_keys`]) and the host in front is a Safari window (`safari`). Margin passes each on to
+/// Safari exactly as pressed (host/sheet.rs), so a page that handles it still gets it; another app's ⌘P and ⌘S are
+/// never held.
+pub fn guards_safari_keys(f: Front, quitting: bool, safari: bool) -> bool {
+    safari && guards_app_keys(f, quitting)
+}
+
 /// A Chrome or Edge app, any channel (bundle ids `com.google.Chrome…`, `com.microsoft.edgemac…`).
 pub fn is_chromium_bundle(bundle: &str) -> bool {
     bundle.starts_with("com.google.Chrome") || bundle.starts_with("com.microsoft.edgemac")
@@ -663,7 +672,9 @@ pub fn is_browser_app(bundle: &str, linked: &HashSet<String>) -> bool {
 /// A hosted app's own key Margin takes while that app is in front ([`guards_app_keys`]), and what it is: in the
 /// window Margin hosts each would take the window out of Margin (or close every tab of a Safari window), so Margin
 /// does what its own menu would (⌘W its Close Tab) or nothing; in another window of the app's (a meeting, a draft),
-/// ⌘W closes it and ⌘M minimizes it, as there. The shell does each.
+/// ⌘W closes it and ⌘M minimizes it, as there. The shell does each. ⌘P and ⌘S only in a hosted Safari window
+/// ([`AppKey::safari_only`]): Safari's own sheet would force its full-screen toolbar down; Margin passes the key on to
+/// Safari as it was pressed under its backdrop (host/sheet.rs, host/chrome.rs). Windows holds none of these yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppKey {
     CloseTab,
@@ -677,10 +688,14 @@ pub enum AppKey {
     HideOthers,
     /// Out of Margin's Space, into one of its own.
     FullScreen,
+    /// Safari: Print (its sheet).
+    Print,
+    /// Safari: Save As (its sheet).
+    Save,
 }
 
 impl AppKey {
-    pub const ALL: [AppKey; 7] = [
+    pub const ALL: [AppKey; 9] = [
         AppKey::CloseTab,
         AppKey::CloseWindow,
         AppKey::CloseOthers,
@@ -688,7 +703,13 @@ impl AppKey {
         AppKey::Hide,
         AppKey::HideOthers,
         AppKey::FullScreen,
+        AppKey::Print,
+        AppKey::Save,
     ];
+    /// Held only while a hosted Safari window is in front ([`guards_safari_keys`]), never for another app.
+    pub fn safari_only(self) -> bool {
+        matches!(self, AppKey::Print | AppKey::Save)
+    }
     /// Its combination as Settings write one.
     pub fn text(self) -> &'static str {
         match self {
@@ -699,6 +720,8 @@ impl AppKey {
             AppKey::Hide => "Meta+KeyH",
             AppKey::HideOthers => "Alt+Meta+KeyH",
             AppKey::FullScreen => "Ctrl+Meta+KeyF",
+            AppKey::Print => "Meta+KeyP",
+            AppKey::Save => "Meta+KeyS",
         }
     }
     /// For the log: "⌘W".
@@ -711,6 +734,8 @@ impl AppKey {
             AppKey::Hide => "⌘H",
             AppKey::HideOthers => "⌥⌘H",
             AppKey::FullScreen => "⌃⌘F",
+            AppKey::Print => "⌘P",
+            AppKey::Save => "⌘S",
         }
     }
     pub fn combo(self) -> Combo {
@@ -903,6 +928,8 @@ pub struct AppShortcuts {
     /// The quit guard and the hosted app's keys, held apart from Margin's keys by their own rules.
     guards_quit: bool,
     guards_app_keys: bool,
+    /// A hosted Safari window's print and save keys ([`AppKey::safari_only`]), by their own rule.
+    guards_safari_keys: bool,
     /// The ones another app holds (tried again each time they're taken).
     unavailable: Vec<Combo>,
     key_repeat: KeyRepeat,
@@ -927,6 +954,7 @@ impl AppShortcuts {
             active: false,
             guards_quit: false,
             guards_app_keys: false,
+            guards_safari_keys: false,
             unavailable: Vec::new(),
             key_repeat,
             repeating: None,
@@ -952,6 +980,9 @@ impl AppShortcuts {
     pub fn guards_app_keys(&self) -> bool {
         self.guards_app_keys
     }
+    pub fn guards_safari_keys(&self) -> bool {
+        self.guards_safari_keys
+    }
 
     /// The quit guard held or let go (⌘Q, ⌥⌘Q: [`guards_quit`] says when). Returns the combinations another app
     /// holds ("⌘Q is another app's: Margin can't ask before it quits by it").
@@ -960,8 +991,8 @@ impl AppShortcuts {
             return Vec::new();
         }
         self.guards_quit = active;
-        let combos: Vec<Combo> = self.quit.iter().filter_map(|(t, _)| Combo::parse(t)).collect();
-        Self::guard(registrar, active, Self::QUIT_ID_BASE, &combos)
+        let keys = self.quit_ids();
+        Self::guard(registrar, active, &keys)
     }
 
     /// The hosted app's own keys held or let go ([`guards_app_keys`] says when). Returns the combinations another
@@ -971,14 +1002,41 @@ impl AppShortcuts {
             return Vec::new();
         }
         self.guards_app_keys = active;
-        let combos: Vec<Combo> = AppKey::ALL.iter().map(|k| k.combo()).collect();
-        Self::guard(registrar, active, Self::APP_KEY_ID_BASE, &combos)
+        Self::guard(registrar, active, &Self::app_keys(false))
     }
 
-    fn guard(registrar: &mut dyn HotKeyRegistrar, active: bool, base: u32, combos: &[Combo]) -> Vec<Combo> {
+    /// A hosted Safari window's print and save keys held or let go ([`guards_safari_keys`] says when). Returns the
+    /// combinations another app holds.
+    pub fn set_safari_key_guard(&mut self, registrar: &mut dyn HotKeyRegistrar, active: bool) -> Vec<Combo> {
+        if active == self.guards_safari_keys {
+            return Vec::new();
+        }
+        self.guards_safari_keys = active;
+        Self::guard(registrar, active, &Self::app_keys(true))
+    }
+
+    /// The hosted app's keys (`safari`: the Safari-only ones, else the others) with their ids ([`AppKey::ALL`]'s order
+    /// from `APP_KEY_ID_BASE`).
+    fn app_keys(safari: bool) -> Vec<(u32, Combo)> {
+        AppKey::ALL
+            .iter()
+            .enumerate()
+            .filter(|(_, k)| k.safari_only() == safari)
+            .map(|(i, k)| (Self::APP_KEY_ID_BASE + u32::try_from(i).unwrap_or(0), k.combo()))
+            .collect()
+    }
+
+    fn quit_ids(&self) -> Vec<(u32, Combo)> {
+        self.quit
+            .iter()
+            .enumerate()
+            .filter_map(|(i, (t, _))| Combo::parse(t).map(|c| (Self::QUIT_ID_BASE + u32::try_from(i).unwrap_or(0), c)))
+            .collect()
+    }
+
+    fn guard(registrar: &mut dyn HotKeyRegistrar, active: bool, keys: &[(u32, Combo)]) -> Vec<Combo> {
         let mut taken = Vec::new();
-        for (i, combo) in combos.iter().enumerate() {
-            let id = base + u32::try_from(i).unwrap_or(0);
+        for &(id, ref combo) in keys {
             if !active {
                 registrar.unregister(id);
             } else if !registrar.register(combo, id) {
@@ -993,7 +1051,8 @@ impl AppShortcuts {
     pub fn press(&mut self, id: u32, now: Secs) -> Option<Hit> {
         if id >= Self::APP_KEY_ID_BASE {
             let key = AppKey::ALL.get(usize::try_from(id - Self::APP_KEY_ID_BASE).ok()?)?;
-            return self.guards_app_keys.then_some(Hit::AppKey(*key));
+            let held = if key.safari_only() { self.guards_safari_keys } else { self.guards_app_keys };
+            return held.then_some(Hit::AppKey(*key));
         }
         if id >= Self::QUIT_ID_BASE {
             let (_, keep_windows) = self.quit.get(usize::try_from(id - Self::QUIT_ID_BASE).ok()?)?;
@@ -1450,12 +1509,55 @@ mod tests {
                 "Meta+KeyM",
                 "Meta+KeyH",
                 "Alt+Meta+KeyH",
-                "Ctrl+Meta+KeyF"
+                "Ctrl+Meta+KeyF",
+                "Meta+KeyP",
+                "Meta+KeyS"
             ]
+        );
+        assert_eq!(
+            AppKey::ALL.iter().filter(|k| k.safari_only()).copied().collect::<Vec<_>>(),
+            [AppKey::Print, AppKey::Save],
+            "⌘P and ⌘S alone are Safari's only"
         );
         assert!(
             AppKey::ALL.iter().all(|k| k.combo().modifiers().contains(Modifiers::META) && k.combo().text() == k.text())
         );
+    }
+
+    #[test]
+    fn a_hosted_safari_windows_print_and_save_keys_are_margins_only_there() {
+        let f =
+            |pid: Option<u32>, hosted: bool| Front { pid, own: 1, hosted, window_open: true, on_current_space: true };
+        assert!(guards_safari_keys(f(Some(20), true), false, true), "a hosted Safari window in front");
+        assert!(!guards_safari_keys(f(Some(20), true), false, false), "another hosted app: its own ⌘P and ⌘S");
+        assert!(!guards_safari_keys(f(Some(1), false), false, true), "Margin itself in front: its own menu");
+        assert!(!guards_safari_keys(f(Some(30), false), false, true), "an app Margin doesn't host");
+        assert!(!guards_safari_keys(f(Some(20), true), true, true), "quitting");
+        let mut fake = FakeRegistrar::default();
+        let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
+        assert!(keys_.set_app_key_guard(&mut fake, true).is_empty());
+        assert_eq!(fake.held.len(), 7, "the hosted app's own keys: never ⌘P or ⌘S for any app");
+        assert!(!fake.held.values().any(|k| *k == c("Meta+KeyP") || *k == c("Meta+KeyS")));
+        assert!(keys_.set_safari_key_guard(&mut fake, true).is_empty());
+        assert_eq!(fake.held.len(), 9);
+        let p = fake.id("Meta+KeyP");
+        let s_ = fake.id("Meta+KeyS");
+        assert_eq!(
+            (keys_.press(p, 0.0), keys_.press(s_, 0.0)),
+            (Some(Hit::AppKey(AppKey::Print)), Some(Hit::AppKey(AppKey::Save)))
+        );
+        assert_eq!(p, AppShortcuts::APP_KEY_ID_BASE + 7, "ids in AppKey::ALL's order");
+        // (Another app in front: let go, the others kept.)
+        keys_.set_safari_key_guard(&mut fake, false);
+        assert_eq!(fake.held.len(), 7);
+        assert_eq!(keys_.press(p, 0.0), None, "let go: the front app's again");
+        let w = fake.id("Meta+KeyW");
+        assert_eq!(keys_.press(w, 0.0), Some(Hit::AppKey(AppKey::CloseTab)));
+        // (Held alone, the hosted app's other keys let go: a press of theirs is nothing.)
+        keys_.set_safari_key_guard(&mut fake, true);
+        keys_.set_app_key_guard(&mut fake, false);
+        assert_eq!(fake.held.len(), 2);
+        assert_eq!((keys_.press(w, 0.0), keys_.press(p, 0.0)), (None, Some(Hit::AppKey(AppKey::Print))));
     }
 
     #[test]

@@ -475,17 +475,35 @@ final class FakeRegistrar: HotKeyRegistrar {
     keys.onAppKey = { appKeyHits.append($0) }
     keys.setAppKeyGuard(active: true)
     let w = fake.held.first { $0.value == Combo.parse("Meta+KeyW") }?.key, m = fake.held.first { $0.value == Combo.parse("Meta+KeyM") }?.key
-    check("app keys: all seven held, apart from Margin's keys and the quit guard", fake.held.count == AppKey.allCases.count && w != nil && m != nil && !keys.isActive && !keys.guardsQuit)
+    check("app keys: all seven held, apart from Margin's keys and the quit guard", fake.held.count == AppShortcuts.appKeyCombos.count && w != nil && m != nil && !keys.isActive && !keys.guardsQuit)
     if let w, let m { fake.onHit?(w); fake.onHit?(m) }
     check("app keys: each press says which key it was", appKeyHits == [.closeTab, .minimize], "\(appKeyHits)")
     keys.setQuitGuard(active: true)
     keys.set(active: true)
     keys.set(active: false)
     keys.setQuitGuard(active: false)
-    check("app keys: Margin's keys and the quit guard coming and going leave them held", fake.held.count == AppKey.allCases.count && keys.guardsAppKeys)
+    check("app keys: Margin's keys and the quit guard coming and going leave them held", fake.held.count == AppShortcuts.appKeyCombos.count && keys.guardsAppKeys)
     keys.setAppKeyGuard(active: false)
     if let w { fake.onHit?(w) }
     check("app keys: let go, they're the front app's again", fake.held.isEmpty && appKeyHits.count == 2)
+
+    // A hosted Safari window's ⌘P and ⌘S (Tirth, 2026-11-30): Margin's only while the host in front is a Safari window,
+    // held apart from the others; each press says which, for the engine to pass on under its backdrop.
+    func safariKeys(front: pid_t? = 20, safari: Bool = true, quitting: Bool = false) -> Bool {
+        ShortcutSet.guardsSafariKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: [20, 21], marginWindowOpen: true, marginOnCurrentSpace: true, frontSafari: safari)
+    }
+    check("safari keys: held with a hosted Safari window in front; never another hosted app, Margin, another app, or quitting",
+          safariKeys() && !safariKeys(safari: false) && !safariKeys(front: 1) && !safariKeys(front: 30) && !safariKeys(quitting: true))
+    check("safari keys: ⌘P and ⌘S alone, not among the hosted app's other keys",
+          AppShortcuts.safariKeyCombos.map(\.combo) == ["Meta+KeyP", "Meta+KeyS"].compactMap(Combo.parse) && AppShortcuts.safariKeyCombos.map(\.key) == [.print, .save]
+            && !AppShortcuts.appKeyCombos.contains { $0.key.safariOnly } && Combo.parse("Meta+KeyP")?.eventFlags == .maskCommand)
+    keys.setSafariKeyGuard(active: true)
+    let p = fake.held.first { $0.value == Combo.parse("Meta+KeyP") }?.key, sk = fake.held.first { $0.value == Combo.parse("Meta+KeyS") }?.key
+    if let p, let sk { fake.onHit?(p); fake.onHit?(sk) }
+    check("safari keys: both held alone, each press says which", fake.held.count == 2 && appKeyHits.suffix(2) == [.print, .save], "\(appKeyHits)")
+    keys.setSafariKeyGuard(active: false)
+    if let p { fake.onHit?(p) }
+    check("safari keys: let go, Safari's own again", fake.held.isEmpty && appKeyHits.count == 4)
 
     // A held key repeats at the Mac's repeat (a test clock), until let go.
     var waits: [(TimeInterval, () -> Void)] = []

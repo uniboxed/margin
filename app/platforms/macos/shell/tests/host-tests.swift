@@ -188,6 +188,36 @@ final class FakeHostWorld: HostSystem {
         chromeActs.append("\(window) \(action)")
         return wins[window]?.pid == pid
     }
+    // A key passed on to an app (a hosted Safari window's ⌘P or ⌘S), recorded with its flags; `keyBrings` plays what it
+    // brings (`sheetWindow`): that window's sheet (its toolbar out, its window raised to 8, the sheet listed at its top's
+    // middle), or nothing (a page that takes the key).
+    var keysPassed: [(pid: pid_t, key: UInt16, flags: CGEventFlags)] = []
+    var sheetWindow: Int? // the window a passed key brings a sheet on (nil: none, a page that takes the key)
+    var sheetSize = CGSize(width: 520, height: 610)
+    func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool {
+        keysPassed.append((pid, keyCode, flags))
+        calls.append("passKey \(pid) \(keyCode)")
+        if let n = sheetWindow, wins[n]?.pid == pid { showSheet(n) }
+        return true
+    }
+    // A sheet up on window `n` as AppKit draws one in full screen: its toolbar forced down, the window, its toolbar and
+    // the sheet raised to the modal panels' level 8, the sheet hanging from its top edge's middle.
+    func showSheet(_ n: Int) {
+        guard let pid = wins[n]?.pid, let f = bounds(window: n) else { return }
+        toolbarOut.insert(n)
+        toolbarRestsAt[n] = nil
+        layers[n] = 8
+        if let t = toolbarOf[n] { layers[t] = 8 }
+        serverExtra.removeAll { $0.pid == pid && $0.layer == 8 }
+        serverExtra.append(ServerWindow(number: 99_000 + n, pid: pid, layer: 8, bounds: CGRect(x: f.midX - sheetSize.width / 2, y: f.minY + Self.toolbarHeight, width: sheetSize.width, height: sheetSize.height), onScreen: true))
+    }
+    func hideSheet(_ n: Int) {
+        guard let pid = wins[n]?.pid else { return }
+        toolbarOut.remove(n)
+        layers[n] = nil
+        if let t = toolbarOf[n] { layers[t] = nil }
+        serverExtra.removeAll { $0.pid == pid && $0.number == 99_000 + n }
+    }
     func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool { chromeWatched[pid] = heard; return true }
     func unwatchChrome(pid: pid_t) { chromeWatched[pid] = nil }
     // How long an app takes to answer the raise (Accessibility's, at each activation: Messages 79 ms, 2026-11-17).

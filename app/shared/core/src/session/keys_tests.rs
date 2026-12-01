@@ -163,3 +163,18 @@ fn a_press_around_the_card_closes_it_and_nothing_without_one() {
     input(&s2, &world2, json!({ "type": "caughtPress", "window": 1 }), true);
     assert!(s2.done().iter().all(|l| !l.contains("around the card")));
 }
+
+#[test]
+fn a_hosted_safari_windows_print_and_save_keys_are_always_passed_on() {
+    let (s, _world, _lib) = session();
+    let hosted = |h: &str| json!({ "kind": "hosted", "host": h });
+    for key in [AppKey::Print, AppKey::Save] {
+        assert_eq!(app(&s, key, hosted("safari:s-default")), json!({ "do": "sheetKey", "host": "safari:s-default" }));
+        assert_eq!(
+            app(&s, key, json!({ "kind": "other", "number": 77 })),
+            json!({ "do": "passKey" }),
+            "Safari's Settings: its own"
+        );
+        assert_eq!(app(&s, key, json!(null)), json!({ "do": "passKey" }), "unread: never swallowed");
+    }
+}

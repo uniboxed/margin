@@ -319,6 +319,19 @@ test("the app host in Margin's own window: Margin's covers over Safari's own chr
   host.chromeAction('t-other', 'findNext');
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeAction', { item: 't-a', action: 'press', title: 'OK' }], ['chromeAction', { item: 't-a', action: 'findNext' }]], 'only a known action, only for an item covered');
+  // A sheet's backdrop (2026-11-30): whole, or with its sheet's hole (which may start left of a narrow pane), alone or
+  // not; a bad hole is none (the backdrop whole); told drawn only for an item with a backdrop.
+  host.receive({ type: 'hostChrome', items: { 't-a': { backdrop: { hole: null } }, 't-b': { backdrop: { hole: [-60, 52, 520, 610] } }, 't-c': { backdrop: { hole: [0, 0, 0, 9] } }, 't-d': { backdrop: 'x' } } });
+  assert.deepEqual(host.hostChrome, {
+    't-a': { bar: null, dialog: null, find: null, backdrop: { hole: null } },
+    't-b': { bar: null, dialog: null, find: null, backdrop: { hole: [-60, 52, 520, 610] } },
+    't-c': { bar: null, dialog: null, find: null, backdrop: { hole: null } },
+  }, 'the backdrop and its hole, checked; not an object: none');
+  b.posts.length = 0;
+  host.chromeDrawn('t-b');
+  host.chromeDrawn('t-other');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'drawn: only for an item with a backdrop');
   host.receive({ type: 'hostChrome', items: [] });
   assert.deepEqual(host.hostChrome, {}, 'not an object: none');
   const over = createAppHost({ hello: hello(), post: b.post });

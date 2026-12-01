@@ -217,6 +217,7 @@ final class Shell: ExtensionLinkDelegate {
         shortcuts.set(active: false)
         shortcuts.setQuitGuard(active: false)
         shortcuts.setAppKeyGuard(active: false)
+        shortcuts.setSafariKeyGuard(active: false)
         dismissQuitPrompt()
         apps.stop()
         safariNames?.stop()

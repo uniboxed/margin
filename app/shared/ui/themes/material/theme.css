@@ -1689,6 +1689,8 @@
 .m3 m-chrome { font-family: var(--font); letter-spacing: 0.1px; }
 .m3 :is(m-chrome-bar, m-chrome-find) { border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--sc-low); color: var(--on-surface); border-bottom: 1px solid var(--outline-variant); }
 .m3 m-chrome-bar { gap: 12px; padding: 0 24px; }
+/* A sheet up: the low surface container over the whole page area, the card's corners. */
+.m3 m-chrome-backdrop { border-radius: var(--card-radius); background: var(--sc-low); }
 .m3 m-chrome-title { font-size: 16px; font-weight: 500; letter-spacing: 0.15px; }
 .m3 m-chrome-host { opacity: 1; color: var(--on-surface-variant); font-size: 14px; font-weight: 400; letter-spacing: 0.25px; }
 .m3 m-chrome-find { gap: 4px; padding: 0 12px 0 16px; }
