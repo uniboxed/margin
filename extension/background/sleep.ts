@@ -25,6 +25,10 @@
 // with the auto-archive's (every 15
 // minutes: background.ts). A pass that found tabs due is a line in Margin.app's
 // log (switch-log.ts appLog): how many, which slept, why the others didn't.
+// Only where the copy keeps its own tabs (background/app-link.ts copyKeeps): linked to an app that draws its windows
+// and doesn't host them (Windows' overlay shell), tabs in the windows it draws. Not linked, in the person's own windows,
+// or in a copy the app hosts (Margin.app and margin-core own its items: their windows' cap asks `mayLose` below):
+// nothing. A pass asked for by hand (`afterMs`: the console, the WebKit host) is a development check and runs as asked.
 import * as M from '../state/model.ts';
 import { api, cached, isOwner, load, now } from './store.ts';
 import { capabilities } from '../shared/capabilities.ts';
@@ -33,6 +37,7 @@ import { foundWithNoPage, isFocusing, mayAccess, switchBusy } from './tabs.ts';
 import { appLog } from './switch-log.ts';
 import { noteClosing, takeClosing } from './closing.ts';
 import { keepScroll } from './scroll-record.ts';
+import { copyKeeps } from './app-link.ts';
 
 // Times (tests shorten them: setSleepTiming).
 const TIMING = {
@@ -150,7 +155,7 @@ export function sleepIdleThrottled() {
 async function run({ afterMs = null, max = TIMING.perRun }: { afterMs?: number | null, max?: number }): Promise<Pass> {
   const startedAt = Date.now();
   const s = await load();
-  const due = M.sleepyTabs(s, now(), { afterMs });
+  const due = dueNow(s, afterMs);
   // A pass asked for by hand asks every page again (its refusals still count).
   const byHand = afterMs != null;
   if (due.length) await readRefusals();
@@ -195,7 +200,12 @@ const lastUseOf = (record: any) => Math.max(record?.lastActive ?? 0, record?.wok
 // isn't put to sleep seconds after.
 function stillDue(tabId: number, afterMs: number | null) {
   const s = cached();
-  return !!s && M.sleepyTabs(s, now(), { afterMs }).some((t) => t.id === tabId);
+  return !!s && dueNow(s, afterMs).some((t) => t.id === tabId);
+}
+// The tabs due (state/model.ts sleepyTabs): on a pass of its own, only where the copy keeps its tabs (copyKeeps).
+function dueNow(s: import('../../types/margin').State, afterMs: number | null) {
+  const due = M.sleepyTabs(s, now(), { afterMs });
+  return afterMs != null ? due : due.filter((t) => copyKeeps(t.windowId));
 }
 
 // One tab: once it's asleep, its line for the log; else why not.

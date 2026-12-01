@@ -14,13 +14,17 @@
 //   Try again); absent otherwise.
 // - `drawn`: whether the app draws over each window (`drawn` messages, this
 //   link's epoch only): { [windowId]: boolean }. False: Margin.app draws
-//   nothing over that window (not in full screen, or not found among the
-//   window server's yet), so Margin's keys there go the unlinked way (the app's hot keys aren't on there). Missing: not said (yet, or an older app): as drawn.
+//   nothing over that window (the person's own: the Mac's Margin.app says so of
+//   every window it doesn't host), so Margin does nothing there, as with no app
+//   linked (DECISIONS.md "Nothing outside Margin's windows"). Missing: not said
+//   (yet, an older app, or Windows' overlay shell, which says nothing): as drawn.
 // - `ownKeys`: the app's welcome said it holds Margin's keys itself, from its
 //   own settings, in each window it draws (the Mac's Margin.app: Carbon hot
 //   keys, which reach it before any page). Absent: not so (Windows' overlay
 //   shell, an older app, the tests' fake app): the pages' listener is how the
 //   navigation keys work there.
+// - `hosts`: the app hosts this copy's windows (background/link.ts `hosting`):
+//   its items, their sleep and archive are the app's, not the copy's passes.
 //
 // Pure: content scripts, the new-tab page and the background use it.
 
@@ -41,6 +45,15 @@ export const drawsWindow = (link: any, windowId: number | null | undefined) => a
 /**
  * Whether the app holds Margin's keys itself in this window (it draws it, and its welcome said `ownKeys`): a page's
  * navigation listener stands aside there, so a key moved in Margin.app's own Settings never acts from the copy's
- * (shared/shortcuts.ts installNavigation `appHoldsKeys`).
+ * (shared/shortcuts.ts installNavigation `standAside`, through pageKeysAside).
  * */
 export const appHoldsKeys = (link: any, windowId: number | null | undefined) => link?.ownKeys === true && drawsWindow(link, windowId);
+
+/**
+ * Whether a page's navigation listener stands aside in this window (shared/shortcuts.ts installNavigation
+ * `standAside`): a window the app doesn't draw (the person's own, or no app linked, or the link not known yet: the
+ * browser as it is without Margin, Safari's ⌥⌘ arrows its own tab keys: DECISIONS.md "Nothing outside Margin's
+ * windows"), or one where the app holds Margin's keys itself (appHoldsKeys). Only where the app draws and leaves the
+ * keys to the pages (Windows' overlay shell, an older app) does the listener take them.
+ * */
+export const pageKeysAside = (link: any, windowId: number | null | undefined) => !drawsWindow(link, windowId) || appHoldsKeys(link, windowId);

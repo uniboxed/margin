@@ -20,7 +20,7 @@ import { startMedia } from './media.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
 import { fromStorage, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
-import { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow } from '../shared/app-link.ts';
+import { APP_LINK_KEY, appDraws, drawsWindow, pageKeysAside } from '../shared/app-link.ts';
 import { startScrollRecord } from './scroll-record.ts';
 import type { MessageType, Request, Result } from '../../types/margin';
 
@@ -56,6 +56,17 @@ export function startCore() {
   // from the background (hello, its `appDrawn` messages, appLink's change events).
   let appLink: any; // undefined until the first read
   const appUi = () => appDraws(appLink);
+  // This page's tab and window, as its background (hello) and the state say.
+  let tabId: number | null = null;
+  let helloWindowId: number | null = null;
+  let windowId: number | null = null;
+  // Whether Margin acts in this page at all: its window one Margin.app draws (linked or reconnecting, not said `drawn`
+  // false), in a copy that hasn't stood back. Elsewhere (the person's own window, or no app linked, or not known yet)
+  // the page is as it is without Margin (DECISIONS.md "Nothing outside Margin's windows"): no keys taken, no gesture
+  // guarded or made, no ⌘T; only what it tells the background (its loads, icon, media, scroll) goes on.
+  function marginHere() {
+    return !dormant && appLink !== undefined && drawsWindow(appLink, windowId ?? helloWindowId);
+  }
 
   // If the background was unloaded and the first message doesn't wake it in
   // time, retry once.
@@ -145,6 +156,8 @@ export function startCore() {
     state: () => state,
     active,
     dormant: retired,
+    // Not a window Margin acts in (marginHere): the gestures stand aside, as in a copy that stood back.
+    outside: () => !marginHere(),
     // A trackpad gesture's feedback as it goes (content/trackpad.ts), for
     // Margin.app's overlay to draw while it draws Margin around this window.
     tellGesture: (g: any) => { if (appUi() && active()) void send('gesture', g, false); },
@@ -155,7 +168,9 @@ export function startCore() {
   // out of the way, nor where Margin.app holds them itself: its own keys there,
   // from Margin's Settings). The background does the work; nothing here draws.
   const navSettings = () => (active() ? state?.settings : null);
-  shortcuts.installNavigation({ send, getSettings: navSettings, appHoldsKeys: () => !dormant && appLink !== undefined && appHoldsKeys(appLink, windowId ?? helloWindowId) });
+  // Only in a window Margin.app draws, and not where it holds the keys itself (shared/app-link.ts pageKeysAside):
+  // Safari's own ⌥⌘ arrows (its tab keys) stay Safari's in the person's own windows and with no app linked.
+  shortcuts.installNavigation({ send, getSettings: navSettings, standAside: () => dormant || pageKeysAside(appLink, windowId ?? helloWindowId) });
   // Going in or out of full screen (Chrome): Margin's keys and gestures come, or go.
   // The background tells the window's pages; a resize, or coming back to a
   // tab (moved to another window meanwhile), asks again.
@@ -189,21 +204,17 @@ export function startCore() {
     appLink = value;
     mark(marks, 'app', String(appLink.state ?? 'off')); // test/debug hook
     sayApp();
+    trackpad.update(); // (the gestures follow whether Margin acts here: marginHere)
   }
   Margin.content.appDraws = () => appUi();
-  // ⌘T reaching the page (Safari's File › New Tab given another shortcut).
-  // Linked, in a window the app draws over, it's the app's (its hot key,
-  // PLAN.md §6): nothing here. Not linked, or in
-  // a window the app said it draws nothing over (`drawn`: not in full screen,
-  // not found yet; its hot key isn't on there), a new tab: Margin's new-tab
-  // page, which has an address field (background/handlers.ts newTabKey;
-  // Safari's own `new-tab` command for the same press counts once).
+  // ⌘T reaching the page (WebKit gives a page every ⌘ key before Safari's menu). In a window Margin.app draws, it's
+  // the app's (its hot key, PLAN.md §6): taken from the page, nothing here. Anywhere else (the person's own window, no
+  // app linked) it's left alone: Safari's own New Tab, or Margin's `new-tab` command where the person moved that
+  // (background.ts: it does nothing there).
   addEventListener('keydown', (e) => {
-    if (!e.isTrusted || e.code !== 'KeyT' || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || retired() || appLink === undefined) return;
+    if (!e.isTrusted || e.code !== 'KeyT' || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !marginHere()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.repeat) return;
-    if (!drawsWindow(appLink, windowId ?? helloWindowId)) void send('newTabKey', {}, false);
   }, true);
 
   // The page being left, or a site's own same-page navigation under way:
@@ -212,12 +223,6 @@ export function startCore() {
   // Safari drawing the page shrunk to fit its window, for Margin.app's log (content/page-scale.ts): looked at again once
   // the link is known (a page that starts shrunk, a reload of one).
   const pageScale = startPageScale({ on: () => appUi() && active(), send: (type, payload) => send(type, payload, false) });
-
-  // ---- data ---------------------------------------------------------------
-
-  let tabId: number | null = null;
-  let helloWindowId: number | null = null;
-  let windowId: number | null = null;
 
   // ---- this copy, and standing back ---------------------------------------------
   // Until this copy owns the state and has matched the open tabs (after Safari
@@ -451,9 +456,8 @@ export function startCore() {
   // card asked of the background (which asks the app: background/peek.ts), the link opening as it would have when
   // the app doesn't take it in time.
   // (This tab's window one Margin.app draws: main's, a card's or a split pane's; never in a copy that stood back.)
-  const drawnHere = () => !dormant && appLink !== undefined && drawsWindow(appLink, windowId ?? helloWindowId);
   startPeek({
-    isDrawn: drawnHere,
+    isDrawn: marginHere,
     isPinnedOrFav: () => {
       // (Margin.app's library says so for its items: the copy's own state doesn't have its pins.)
       if (appPinned) return true;
@@ -484,7 +488,7 @@ export function startCore() {
   const cardKeys = startCardKeys({ send: (key) => { if (!dormant) void send('cardKey', { key }, false); } });
   // An Esc the page left alone never takes Safari's window out of full screen where Margin.app draws it
   // (content/keep-fullscreen.ts): decided after the page's listeners and the card's.
-  startKeepFullscreen({ isDrawn: drawnHere });
+  startKeepFullscreen({ isDrawn: marginHere });
   const onMessage = (message: any, _: BrowserMessageSender, sendResponse: (response?: any) => void) => {
     // Whether this page was opened from nothing (no referrer, its first
     // history entry), for the note on Safari's "New tabs open with"

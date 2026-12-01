@@ -1,8 +1,7 @@
 // Margin 2 Phase 2 step 5: pages draw none of Margin's UI, linked to
 // Margin.app or not. The background's side, against a fake of the browser's
-// API: not linked, ⌘T and the palette's key open Margin's new-tab page (once
-// a press, whichever way it came), a new tab made by the browser stays (no
-// palette to hand it to); and what the page box left from before its removal
+// API: not linked, ⌘T's and the palette's commands do nothing (2026-12-01), a
+// new tab made by the browser stays (no palette to hand it to); and what the page box left from before its removal
 // (2026-11-16: its registration, its kept sheet walks) is dropped at start.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,20 +112,11 @@ test('the page box\'s registration and kept sheet walks, left from before its re
   assert.ok(!('sheetWalkIndex' in fake.local) && !('sheetWalk:https://a.test' in fake.local));
 });
 
-test('not linked: ⌘T and the palette\'s key open Margin\'s new-tab page, once a press however it came; the sidebar\'s key does nothing; no page is asked to draw a palette', async () => {
+test('not linked: ⌘T\'s, the palette\'s and the sidebar\'s commands do nothing (DECISIONS.md "Nothing outside Margin\'s windows"); no tab made, no page asked to draw a palette', async () => {
   fake.created.length = 0;
-  await fire('onCommand', 'new-tab', { id: 1, windowId: 1 });
-  await ask('newTabKey'); // the same press, heard in the page too (content/core.ts)
+  for (const command of ['new-tab', 'open-palette', 'toggle-sidebar']) await fire('onCommand', command, { id: 1, windowId: 1 });
   await sleep(20);
-  assert.deepEqual(fake.created, [NEW_TAB], 'one new tab, Margin\'s new-tab page');
-  await sleep(650);
-  await fire('onCommand', 'open-palette', { id: 1, windowId: 1 });
-  await sleep(20);
-  assert.deepEqual(fake.created, [NEW_TAB, NEW_TAB], 'the palette\'s key: the same');
-  await sleep(650);
-  await fire('onCommand', 'toggle-sidebar', { id: 1, windowId: 1 });
-  await sleep(20);
-  assert.equal(fake.created.length, 2, 'the sidebar\'s key: nothing');
+  assert.deepEqual(fake.created, [] as string[], 'no new tab');
   assert.ok(!fake.toPages.some((t) => t === 'show-palette' || t === 'command'), 'nothing asked of a page');
 });
 

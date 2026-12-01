@@ -155,7 +155,7 @@ test('hostShow into a marked window: its lone marked new-tab page replaced by th
   assert.deepEqual([...fake.tabs.values()].filter((t) => t.windowId === winId).map((t) => t.url), ['https://item.test/']);
 });
 
-test('Chrome\'s own "Margin full screen" leaves a hosted window alone, and still follows the person\'s own full screen elsewhere', async () => {
+test('Chrome\'s own "Margin full screen" leaves a hosted window alone; elsewhere it follows a window\'s own full screen only where Margin.app draws (Windows\' overlay shell), never in the person\'s own window nor with no app linked', async () => {
   const hosted = await handlers.newWindow({ fullscreen: false, hosted: true }, app);
   const id = hosted!.windowId;
   fake.windowUpdates.length = 0;
@@ -166,12 +166,31 @@ test('Chrome\'s own "Margin full screen" leaves a hosted window alone, and still
   await sleep(30);
   assert.deepEqual(fake.windowUpdates, [], 'no exit and entry of its own in a window the app hosts');
 
-  // The person's own window going full screen (F11): Margin full screen, as before (out, then in again).
-  fake.windows.get(1)!.state = 'fullscreen';
-  await fire('wBounds', { ...fake.windows.get(1) });
-  for (let i = 0; i < 50 && fake.windowUpdates.length < 2; i++) await sleep(10);
-  const updates: ({ id: number } & Record<string, unknown>)[] = fake.windowUpdates; // (not narrowed by the deepEqual above)
-  assert.deepEqual(updates.map((u) => [u.id, u.state]), [[1, 'normal'], [1, 'fullscreen']]);
+  // A window going full screen (F11) with no app linked, or in the person's own window (`drawn` false: Mac Chrome's,
+  // linked, not hosted): the browser's own full screen, nothing of Margin's (DECISIONS.md "Nothing outside Margin's
+  // windows").
+  const { appLink } = await import('../extension/background/app-link.ts');
+  const drawsWindow = appLink.drawsWindow;
+  try {
+    for (const [what, draws] of [['no app linked', () => false], ['the person\'s own window', (w: number | null | undefined) => w !== 1]] as const) {
+      appLink.drawsWindow = draws;
+      fake.windows.get(1)!.state = 'fullscreen';
+      await fire('wBounds', { ...fake.windows.get(1) });
+      await sleep(30);
+      assert.deepEqual(fake.windowUpdates, [], what);
+      fake.windows.get(1)!.state = 'normal';
+    }
+    // In a window an app draws and doesn't host (Windows' overlay shell, which says nothing of `drawn`): Margin full
+    // screen, as before (out, then in again).
+    appLink.drawsWindow = () => true;
+    fake.windows.get(1)!.state = 'fullscreen';
+    await fire('wBounds', { ...fake.windows.get(1) });
+    for (let i = 0; i < 50 && fake.windowUpdates.length < 2; i++) await sleep(10);
+    const updates: ({ id: number } & Record<string, unknown>)[] = fake.windowUpdates; // (not narrowed by the deepEqual above)
+    assert.deepEqual(updates.map((u) => [u.id, u.state]), [[1, 'normal'], [1, 'fullscreen']]);
+  } finally {
+    appLink.drawsWindow = drawsWindow;
+  }
 });
 
 test('"only in full screen": a hosted window counts as full screen whatever its state; the person\'s normal window doesn\'t', async () => {

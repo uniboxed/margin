@@ -98,6 +98,7 @@ for (let i = 0; i < 200 && !store.isSynced(); i++) await sleep(10);
 const { appLink } = await import('../extension/background/app-link.ts');
 const pushed: any[] = [];
 appLink.linked = () => true;
+appLink.drawsWindow = () => true; // (it draws the windows: a page's press is Margin's there, app-link.ts marginWindow)
 const takers: ((entry: any) => void)[] = []; // the overlays listening (overlay() below): each push reaches them as it's sent
 appLink.push = (windowId, msg) => {
   const entry = { windowId, msg, at: Date.now() };

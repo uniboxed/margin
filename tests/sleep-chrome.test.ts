@@ -49,6 +49,10 @@ globalThis.chrome = fakeBrowser({
 const { capabilities } = await import('../extension/shared/capabilities.ts');
 const M = await import('../extension/state/model.ts');
 const { sleepIdle, setSleepTiming, wakeAll } = await import('../extension/background/sleep.ts');
+// Linked to an app that draws the windows and doesn't host them (Windows' overlay shell): the copy's own passes act
+// there (background/app-link.ts copyKeeps). Not linked, the person's own window, a hosted copy: outside-margin.test.ts.
+const { appLink } = await import('../extension/background/app-link.ts');
+appLink.drawsWindow = () => true;
 const { decided, mutate } = await import('../extension/background/store.ts');
 setSleepTiming({ gapMs: 1, askMs: 100, wakeGapMs: 1 });
 

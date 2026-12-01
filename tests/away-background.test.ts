@@ -155,6 +155,9 @@ await import('../extension/background.ts');
 const store = await import('../extension/background/store.ts');
 const V = await import('../extension/shared/view.ts');
 const { setAwayTiming } = await import('../extension/background/away.ts');
+// Linked to an app that draws both windows: tabs follow only between windows Margin.app draws (app-link.ts marginWindow).
+const { appLink } = await import('../extension/background/app-link.ts');
+appLink.drawsWindow = () => true;
 setAwayTiming({ settleMs: 5 });
 const STAND_IN = 'safari-web-extension://test/away/away.html';
 const state = async () => { await sleep(30); return store.load(); };
