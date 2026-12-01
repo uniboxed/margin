@@ -67,6 +67,9 @@ pub enum Said {
     /// The keys its app reads as it starts held (the loader says to let go of them); None: over.
     KeysHeld(Option<Vec<&'static str>>),
     Line(String),
+    /// An instance a row's close asked to quit: its exit heard (`Exited`), or still running at its cap: Margin's again.
+    Exited(i64),
+    TakenBack(i64),
 }
 
 /// How the open ended.
@@ -120,6 +123,12 @@ const STEPS: usize = 64;
 
 impl OpenRun {
     pub fn new(id: impl Into<String>, waits: Waits) -> Self {
+        Self::with_dying(id, waits, Vec::new())
+    }
+
+    /// An open of an app whose instances a row's close asked to quit are still finishing (pid, when it was asked): each
+    /// waited for first (the core's `LaunchRun`).
+    pub fn with_dying(id: impl Into<String>, waits: Waits, dying: Vec<(i64, f64)>) -> Self {
         let launch = LaunchWaits {
             quit: waits.quit,
             keys: waits.keys,
@@ -128,7 +137,7 @@ impl OpenRun {
             every: waits.every,
         };
         // (No instance finishing yet: a row's close asks its app to quit with the core's close, MacPro's step 7.)
-        let run = LaunchRun::new(Vec::new(), launch);
+        let run = LaunchRun::new(dying, launch);
         OpenRun {
             id: id.into(),
             waits,
@@ -193,11 +202,13 @@ impl OpenRun {
             }
             LaunchStep::Exited(pid) => {
                 self.line(format!("{}: its last instance (pid {pid}) quit", self.id));
+                self.said.push(Said::Exited(pid));
                 keep(self, asked, keys);
                 None
             }
             LaunchStep::TakeBack(pid) => {
                 self.line(format!("{}: pid {pid} didn't quit within its wait: Margin's again", self.id));
+                self.said.push(Said::TakenBack(pid));
                 keep(self, asked, keys);
                 None
             }

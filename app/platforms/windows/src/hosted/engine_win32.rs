@@ -93,6 +93,10 @@ impl Apps for WinApps {
     fn runs(&mut self, pid: i64) -> bool {
         u32::try_from(pid).is_ok_and(|p| crate::process::all().iter().any(|(q, _)| *q == p))
     }
+    fn started(&mut self, pid: i64) -> Option<f64> {
+        // (100 ns since 1601, as seconds.)
+        u32::try_from(pid).ok().and_then(crate::process::started_at).map(|t| t as f64 / 1e7)
+    }
     fn exe(&mut self, pid: i64) -> String {
         u32::try_from(pid).ok().and_then(crate::process::image_path).unwrap_or_default()
     }

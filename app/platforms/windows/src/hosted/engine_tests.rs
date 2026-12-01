@@ -60,6 +60,9 @@ impl Apps for Apps2 {
         self.closed.push(window);
         true
     }
+    fn started(&mut self, pid: i64) -> Option<f64> {
+        self.runs(pid).then_some(pid as f64)
+    }
     fn runs(&mut self, pid: i64) -> bool {
         self.running.iter().any(|(_, p)| *p == pid)
     }
@@ -174,6 +177,49 @@ fn closing_an_app_margin_started_gives_it_back_closes_its_window_and_asks_it_to_
     let calls = &e.parts.apps.calls;
     assert!(calls.contains(&"press 16".to_string()) && calls.contains(&"quit 10".to_string()), "{calls:?}");
     assert!(!e.parts.is_hosted("app:calc") && e.shown().is_none());
+}
+
+#[test]
+fn an_app_a_close_asked_to_quit_is_heard_gone_or_taken_back_at_its_cap() {
+    // Heard gone: forgotten.
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.pump(1.0, &always);
+    assert!(e.parts.exits.has(10), "its exit watched");
+    e.exited(&[10]);
+    assert!(e.parts.exits.is_empty());
+    // Still running at its cap, the same launch: Margin's again, asked again at Margin's quit.
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    let after = e.pump(1.0, &always);
+    assert_eq!(after.until, Some(1.0 + 6.0), "read again at its cap");
+    e.pump(6.5, &always);
+    assert!(e.parts.exits.has(10), "not due yet");
+    e.pump(7.0, &always);
+    assert!(!e.parts.exits.has(10) && !e.parts.asked.contains(&10), "taken back");
+    assert!(e.take_told().iter().any(|t| matches!(t, Told::Line { text, .. } if text.contains("Margin's again"))));
+}
+
+#[test]
+fn an_open_of_an_app_still_finishing_waits_for_its_exit_first() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    e.pump(1.0, &always);
+    // Opened again while pid 10 still runs: waited for, never reused.
+    let launches = |e: &Engine<Sim, Apps2>| e.parts.apps.calls.iter().filter(|c| *c == "launch calc").count();
+    let before = launches(&e);
+    e.op(1.5, 3, "open", &open_args("calc", "i1"));
+    let after = e.pump(1.5, &always);
+    assert!(after.answers.is_empty(), "{after:?}");
+    assert_eq!(launches(&e), before, "{:?}", e.parts.apps.calls);
+    // Its exit heard: then started anew.
+    e.parts.apps.running.retain(|(a, _)| a != "calc");
+    e.exited(&[10]);
+    e.pump(2.0, &always);
+    assert_eq!(launches(&e), before + 1, "{:?}", e.parts.apps.calls);
 }
 
 #[test]

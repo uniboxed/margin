@@ -23,6 +23,7 @@ use super::open::{AppRead, OpenOs, OpenRun, Outcome, Pumped, Said};
 use crate::hosting::{Event, GaveBack, Hosting, WinHost, WinOs, WinRoute};
 use margin_core::host::close::Exit;
 use margin_core::host::closing::{QuitAllFacts, QuitAllRun, QuitAllStep};
+use margin_core::host::exits::{Exiting, Exits, TakeBack};
 
 /// The apps' calls an open makes (hosting/apps.rs, hosted/apps_win32.rs on Windows).
 pub trait Apps {
@@ -38,6 +39,8 @@ pub trait Apps {
     fn quit(&mut self, pid: i64);
     /// Its executable's path (the routes' identity).
     fn exe(&mut self, pid: i64) -> String;
+    /// Its process's start, in seconds (None: not read, or none runs as it).
+    fn started(&mut self, pid: i64) -> Option<f64>;
     /// The window's own process (a packaged app's frame is ApplicationFrameHost's, not the app's).
     fn owner(&mut self, window: i64) -> Option<u32>;
     /// The window still open; its close button pressed (`WM_CLOSE`: posted); its process still running.
@@ -130,6 +133,9 @@ pub struct Parts<O: WinOs, A: Apps> {
     pub launched: std::collections::HashSet<String>,
     pub launched_pids: Vec<i64>,
     pub asked: Vec<i64>,
+    /// The apps a row's close asked to quit (margin-core exits.rs): their exits heard, overdue, taken back, waited for
+    /// by the next open of their app.
+    pub exits: Exits,
     pub live: Vec<i64>,
     now: f64,
 }
@@ -457,6 +463,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 launched: Default::default(),
                 launched_pids: Vec::new(),
                 asked: Vec::new(),
+                exits: Exits::default(),
                 now: 0.0,
             },
             open: None,
@@ -559,6 +566,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             for s in std::mem::take(&mut o.run.said) {
                 match s {
                     Said::Line(text) => self.parts.line(format!("host: {text}")),
+                    Said::Exited(pid) => {
+                        self.parts.exits.exited(pid);
+                    }
+                    Said::TakenBack(pid) => {
+                        self.parts.exits.exited(pid);
+                        self.parts.asked.retain(|p| *p != pid);
+                    }
                     Said::KeysHeld(keys) => self.parts.told.push(Told::Input(json!({
                         "type": "keysHeld", "host": o.host, "bundle": o.app, "keys": keys,
                     }))),
@@ -596,7 +610,32 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             }
         }
         self.pump_closes(&mut after);
+        self.take_back_overdue();
+        // (The next ask to come due: read then at the latest.)
+        let quit = self.parts.waits.quit;
+        if let Some(due) = self.parts.exits.iter().map(|e| e.asked_at + quit).reduce(f64::min) {
+            after.until = Some(after.until.map_or(due, |u| u.min(due)));
+        }
         after
+    }
+
+    /// The apps a row's close asked to quit `quit` ago or more: gone (unheard), forgotten; still that launch, Margin's
+    /// again (said, and asked again at Margin's quit).
+    pub fn take_back_overdue(&mut self) {
+        let mut due = [0i64; 16];
+        let n = self.parts.exits.overdue(self.parts.now, self.parts.waits.quit, &mut due).min(due.len());
+        for &pid in &due[..n] {
+            let runs = self.parts.apps.runs(pid);
+            let now = runs.then(|| (self.parts.apps.exe(pid), self.parts.apps.started(pid)));
+            match self.parts.exits.take_back(pid, now.as_ref().map(|(b, l)| (b.as_str(), *l))) {
+                TakeBack::Back(e) => {
+                    self.parts.asked.retain(|p| *p != pid);
+                    self.parts.line(format!("host: {}: pid {pid} didn't quit within its wait: Margin's again", e.id));
+                }
+                TakeBack::Exited(e) => self.parts.line(format!("host: {}: pid {pid} gone", e.id)),
+                TakeBack::None => {}
+            }
+        }
     }
 
     /// An open's start: its app's id, its Margin window and item.
@@ -623,7 +662,12 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             app: bundle.to_string(),
             window: args.get("window").and_then(Value::as_i64).unwrap_or(0),
             item: args.get("item").and_then(Value::as_str).unwrap_or("").to_string(),
-            run: OpenRun::new(host, self.parts.waits),
+            // (Its instances a row's close asked to quit, still finishing: waited for first.)
+            run: OpenRun::with_dying(
+                host.clone(),
+                self.parts.waits,
+                self.parts.exits.iter().filter(|e| e.id == host).map(|e| (e.pid, e.asked_at)).collect(),
+            ),
             previous: self.parts.shown.clone(),
         })
     }
@@ -636,6 +680,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         self.parts.hosting.observe();
         self.parts.hosting.keep_order(person);
         self.parts.settle();
+        self.take_back_overdue();
         for line in std::mem::take(&mut self.parts.hosting.said) {
             self.parts.line(format!("host: {line}"));
         }
@@ -664,6 +709,11 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
     /// These processes ended: the hosts of their apps are gone (nothing to give back), told to the session as the
     /// app quit (`quitByUser`: its items closed, the core's).
     pub fn exited(&mut self, pids: &[u32]) {
+        for pid in pids {
+            if let Some(e) = self.parts.exits.exited(i64::from(*pid)) {
+                self.parts.line(format!("host: {}: pid {pid} quit as its close asked", e.id));
+            }
+        }
         let gone: Vec<String> = self
             .parts
             .app_pids
@@ -730,7 +780,21 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             for s in std::mem::take(&mut self.closes[i].1.said) {
                 match s {
                     close::Said::Line(text) => self.parts.line(format!("host: {text}")),
-                    close::Said::Asked(pid) => self.parts.asked.push(pid),
+                    close::Said::Asked(pid) => {
+                        self.parts.asked.push(pid);
+                        // (A row's close: its exit watched, overdue at `quit`; Margin's own quit asks once, never.)
+                        // (Gone already, closed by its window's press: nothing to watch.)
+                        if self.closes[i].0.is_some() && self.parts.apps.runs(pid) {
+                            let e = Exiting {
+                                pid,
+                                bundle: self.parts.apps.exe(pid),
+                                launched_at: self.parts.apps.started(pid),
+                                id: self.closes[i].1.host.clone(),
+                                asked_at: self.parts.now,
+                            };
+                            self.parts.exits.asked(e);
+                        }
+                    }
                 }
             }
             match pumped {
@@ -801,7 +865,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         }
                     }
                 }
-                QuitAllStep::Tidy | QuitAllStep::TakeBackOverdue => {}
+                QuitAllStep::Tidy => {}
+                QuitAllStep::TakeBackOverdue => self.take_back_overdue(),
                 QuitAllStep::AskQuit(pids) => {
                     for pid in pids {
                         self.parts.apps.quit(pid);
