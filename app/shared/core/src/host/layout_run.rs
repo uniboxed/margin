@@ -12,6 +12,10 @@
 //! 5. One left alone of a layout of several: at the page area (`layout_end_alone`); the focus (`layout_focus`).
 //! 6. The visible ones fronted, back to front, the focused one last: only when the layout has several or had several.
 //! 7. Margin's window told the new holes; the arriving one's loader off last.
+//! 8. A switch's freeze (step 1) let go only once Margin's window's page says it drew those holes (page/drawn.rs), at
+//!    most `LAYOUT_DRAWN_WAIT` (`hold_for_drawn`): told is not drawn, and the frame between showed the layout before
+//!    around the new windows (Tirth, 2026-11-30: "the space of the last split tab for a brief time"). The same for a
+//!    window-mode app's switch (its hole is its window's bounds).
 
 use std::collections::BTreeSet;
 
@@ -20,6 +24,23 @@ use std::collections::BTreeSet;
 pub fn switching(was: &BTreeSet<String>, order: &[String], existing: &BTreeSet<String>) -> bool {
     let now: BTreeSet<String> = order.iter().cloned().collect();
     !was.is_empty() && order.iter().all(|id| existing.contains(id)) && *was != now
+}
+
+/// The longest a switch's freeze waits, once its windows are in place and Margin's window told, for that window's page
+/// to say it drew the new holes (its frame on the way: two animation frames, about 17 ms at 120 Hz). Its page never
+/// answering (its frames not run under the freeze, a page loading again) costs this once, then the screen is let go.
+pub const LAYOUT_DRAWN_WAIT: f64 = 0.25;
+/// How often the page's word is looked for meanwhile: half a 120 Hz frame at most added to the switch.
+pub const LAYOUT_DRAWN_EVERY: f64 = 0.004;
+
+/// Whether a switch's freeze, about to be let go, waits for its page's word first: only the switch's own freeze
+/// (`mine`: taken, not refused), only when letting it go shows the screen (`holds`: the freeze's holders now, 1; held
+/// inside another's, the outer one's end decides), only with a page to wait for (`mark`: the last layout push its
+/// Margin window was given; None: no page drawing there, none hosting, its page not up or not on screen, whose frames
+/// never come) that hasn't said it drew it (`drawn`). The wait itself is the shell's, on that word, at most
+/// `LAYOUT_DRAWN_WAIT`: never a fixed delay.
+pub fn hold_for_drawn(mine: bool, holds: u32, mark: Option<u64>, drawn: bool) -> bool {
+    mine && holds == 1 && mark.is_some_and(|m| m > 0) && !drawn
 }
 
 /// What the shell does now.
@@ -185,6 +206,21 @@ mod tests {
         assert!(!switching(&set(&["a", "b"]), &ids(&["c", "x"]), &set(&["a", "b", "c"])), "one opened for it");
         assert!(!switching(&set(&["a", "b"]), &ids(&["b", "a"]), &set(&["a", "b"])), "the same set");
         assert!(!switching(&set(&[]), &ids(&["a"]), &set(&["a"])), "nothing before");
+    }
+
+    #[test]
+    fn a_switchs_freeze_waits_for_its_page_only_when_its_end_shows_the_screen_and_there_is_something_to_draw() {
+        assert!(
+            hold_for_drawn(true, 1, Some(7), false),
+            "its own freeze, the last holder, a page with pushes not drawn"
+        );
+        assert!(!hold_for_drawn(false, 1, Some(7), false), "the freeze refused: nothing to hold");
+        assert!(!hold_for_drawn(true, 2, Some(7), false), "inside another's freeze: the outer one's end decides");
+        assert!(!hold_for_drawn(true, 0, Some(7), false), "already let go");
+        assert!(!hold_for_drawn(true, 1, None, false), "no page to wait for (none hosting, not up, not on screen)");
+        assert!(!hold_for_drawn(true, 1, Some(0), false), "no push numbered yet");
+        assert!(!hold_for_drawn(true, 1, Some(7), true), "drawn already");
+        const { assert!(LAYOUT_DRAWN_WAIT > 0.0 && LAYOUT_DRAWN_WAIT <= 0.25 && LAYOUT_DRAWN_EVERY <= 1.0 / 240.0) };
     }
 
     #[test]

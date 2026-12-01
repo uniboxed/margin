@@ -37,6 +37,10 @@ final class FakeHostedWindow: HostedWindow {
     func setHosted(_ number: Int?) { guard number != hosted else { return }; hosted = number; hosteds.append(number) }
     var tiles: [Bool] = [] // what the engine said of the hosted window's tile, in order
     func setHostedTile(_ on: Bool) { tiles.append(on) }
+    // Its page's layout pushes (core page/drawn.rs): the last one given, and the last one its page said it drew.
+    var layoutSent = 0, layoutDrawnUpTo = 0
+    func layoutMark() -> Int? { layoutSent > layoutDrawnUpTo ? layoutSent : nil }
+    func drawnThrough(_ mark: Int) -> Bool { layoutDrawnUpTo >= mark }
     var showing: String?
     var showings: [String?] = [] // each setShowing, in order
     var slowShowings: [String] = [] // those said to take a while (the last item at launch: the loader at once)
@@ -949,6 +953,17 @@ func hostedTests() {
     check("hosted: the loading animation named the app while it opened, then went", window.loadings == ["TextEdit", nil], "\(window.loadings)")
     check("hosted: … with the app's bundle id for its icon (the page looks it up)", window.loadingApps == ["com.apple.TextEdit", nil], "\(window.loadingApps)")
     check("hosted: Margin's window told the app's window (it's in front of it)", window.hosted == editWindow, "\(window.hosteds)")
+    // What a switch's freeze waits for (HostEngine `layoutDrawn`): the window hosting's last layout push, until its page
+    // says it drew it; nothing when every one is drawn.
+    window.layoutSent = 4
+    window.layoutDrawnUpTo = 2
+    let drawnWait = session.layoutDrawn()
+    let waitedBefore = drawnWait?.drawn() ?? true
+    window.layoutDrawnUpTo = 4
+    check("hosted: a switch's freeze waits on the window hosting's last layout push until its page says it drew it, then nothing to wait for",
+          drawnWait?.mark == 4 && !waitedBefore && drawnWait?.drawn() == true && session.layoutDrawn() == nil, "\(String(describing: drawnWait?.mark))")
+    window.layoutSent = 0
+    window.layoutDrawnUpTo = 0
     check("hosted: …and that it isn't in a tile (the tiles off here: its page area can't pass the window's edge, page_slides)",
           window.tiles.last == false, "\(window.tiles)")
     check("hosted: it's the window's item shown, open", session.shown[1] == editItem && session.open[editItem]?.host == HostTarget.app("com.apple.TextEdit").id && changes > 0)

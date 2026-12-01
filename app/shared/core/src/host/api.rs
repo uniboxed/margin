@@ -551,6 +551,16 @@ pub enum Request {
         order: Vec<String>,
         existing: BTreeSet<String>,
     },
+    /// Whether a switch's freeze, about to be let go, waits for its page's word that it drew the new holes first
+    /// (layout_run.rs `hold_for_drawn`).
+    HoldForDrawn {
+        mine: bool,
+        holds: u32,
+        #[serde(default)]
+        mark: Option<u64>,
+        #[serde(default)]
+        drawn: bool,
+    },
     /// A layout applied (layout_run.rs): its run begun. Answers its run's number.
     #[serde(rename_all = "camelCase")]
     LayoutRunBegin {
@@ -1251,6 +1261,9 @@ impl HostCore {
             Request::Switching { was, order, existing } => {
                 json!({ "switching": super::layout_run::switching(&was, &order, &existing) })
             }
+            Request::HoldForDrawn { mine, holds, mark, drawn } => {
+                json!({ "hold": super::layout_run::hold_for_drawn(mine, holds, mark, drawn) })
+            }
             Request::LayoutRunBegin { order, staying, held, was_count } => {
                 self.next_run += 1;
                 self.layout_runs
@@ -1453,6 +1466,8 @@ impl HostCore {
                     "guardWithin": super::guard::WITHIN,
                     "sheetWait": super::sheet::SHEET_WAIT,
                     "sheetDrawnWait": super::sheet::DRAWN_WAIT,
+                    "layoutDrawnWait": super::layout_run::LAYOUT_DRAWN_WAIT,
+                    "layoutDrawnEvery": super::layout_run::LAYOUT_DRAWN_EVERY,
                     "waits": super::waits::Waits::default().json(),
                 })
             }
@@ -1500,6 +1515,18 @@ mod tests {
         let mut core = HostCore::new();
         let s = call(&mut core, json!({ "type": "switching", "was": ["a"], "order": ["b"], "existing": ["a", "b"] }));
         assert_eq!(s["switching"], json!(true));
+        let hold = |core: &mut HostCore, v: Value| call(core, v)["hold"].clone();
+        assert_eq!(
+            hold(&mut core, json!({ "type": "holdForDrawn", "mine": true, "holds": 1, "mark": 4, "drawn": false })),
+            json!(true)
+        );
+        assert_eq!(
+            hold(&mut core, json!({ "type": "holdForDrawn", "mine": true, "holds": 1 })),
+            json!(false),
+            "no page: no wait"
+        );
+        let k = call(&mut core, json!({ "type": "constants" }));
+        assert_eq!((k["layoutDrawnWait"].as_f64(), k["layoutDrawnEvery"].as_f64()), (Some(0.25), Some(0.004)));
         let run = call(
             &mut core,
             json!({ "type": "layoutRunBegin", "order": ["a", "b"], "staying": [], "held": [], "wasCount": 0 }),

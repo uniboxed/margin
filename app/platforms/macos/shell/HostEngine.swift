@@ -508,6 +508,11 @@ final class HostEngine {
     // edge), said before each window `hostedWindow` says and when its tile goes: Margin's window decides with it whether
     // its page area may pass the window's edge (the core's `page_slides`).
     var hostedTile: ((Bool) -> Void)?
+    // Asked as a switch's freeze is about to be let go, Margin's window told the new holes (`untilDrawn`): the Margin
+    // window hosting's last push that changes its page area (a number, core page/drawn.rs) and a check that's true once
+    // its page said it drew it; nil: nothing to wait for (none hosting, its page not up or not on screen, every push
+    // drawn already).
+    var layoutDrawn: (() -> (mark: Int, drawn: () -> Bool)?)?
     // Told when a slow step starts for a host (its first open, its placing again: Margin's page area shows a loading
     // animation for it) and when it's over (nil).
     var loading: ((HostID?) -> Void)?
@@ -787,6 +792,7 @@ final class HostEngine {
         let staying = order.filter { t in hosts[t.id].map { $0.phase == .shown } == true && was.contains(t.id) }.map(\.id.raw)
         let run = core.layoutRunBegin(order: order.map(\.id.raw), staying: staying, held: held.map(\.raw), wasCount: was.count)
         var fresh: Set<HostID> = []
+        var drawnSaid: String?
         var shownAnswer: Bool?
         var countAnswer: Int?
         laying: while true {
@@ -861,12 +867,15 @@ final class HostEngine {
                 announceHosted()
                 // (The arriving one's loader off last: its hole and the others' new ones are said just before.)
                 if loadingHeld { loadingHeld = false; say(loading: nil) }
+                // (A switch: its freeze held until Margin's window has drawn its new holes, not only been told them.)
+                drawnSaid = await untilDrawn(switchFrozen)
                 break laying
             }
         }
         Diagnostics.note("host: layout: \(order.map { "\($0.id) \(roles[$0.id]?.rawValue ?? "?") \(results[$0.id].map { if case .shown = $0 { return "shown" }; return "failed" } ?? "?")" }.joined(separator: ", "))"
                          + "\(before.filter { roles[$0.id] == nil }.isEmpty ? "" : "; parked: " + before.filter { roles[$0.id] == nil }.map(\.id.description).joined(separator: ", "))"
-                         + ", focused \(shown.map(\.description) ?? "none") in \(ms(since: t0)) ms")
+                         + ", focused \(shown.map(\.description) ?? "none") in \(ms(since: t0)) ms"
+                         + (switchFrozen ? " under one freeze\(drawnSaid.map { " (\($0))" } ?? "")" : ""))
         return results
     }
 
@@ -3011,6 +3020,22 @@ final class HostEngine {
         if freezeHolds == 0 { sys.reveal() }
     }
 
+    // A switch's freeze (`frozen`: its own, taken) about to be let go, Margin's window told the new holes: held until
+    // that window's page says it has drawn them (its frame with them on its way), at most `layoutDrawnWait` (the core's
+    // host/layout_run.rs `hold_for_drawn`, step 8). Told is not drawn: let go at once, the frame after showed the layout
+    // before around the new windows (Tirth, 2026-11-30). Only when letting it go shows the screen (inside another's
+    // freeze, that one's end decides). For the switch's line: how long it waited, or that it was let go at the cap; nil:
+    // no wait.
+    private func untilDrawn(_ frozen: Bool) async -> String? {
+        // (Its page asked only for a freeze of its own: nothing to hold otherwise.)
+        guard frozen, let page = layoutDrawn?(), core.holdForDrawn(mine: frozen, holds: freezeHolds, mark: page.mark, drawn: page.drawn()) else { return nil }
+        let drawn = page.drawn
+        let t0 = sys.now()
+        let cap = HostCore.shared.constant("layoutDrawnWait") ?? 0.25
+        if await wait(cap, every: HostCore.shared.constant("layoutDrawnEvery") ?? 0.004, drawn) { return "its page drew the new holes \(ms(since: t0)) ms after" }
+        return "its page didn't say it drew the new holes within \(Int(cap * 1000)) ms: let go at the cap"
+    }
+
     // The host whose window is `number` (a Safari window the extension made: closed by its copy).
     func target(ofWindow number: Int) -> HostTarget? { hosts.values.first { $0.window == number }?.target }
 
@@ -3586,7 +3611,8 @@ final class HostEngine {
         // (Under the freeze only when its frame is set: a window parked at the page area's frame comes in as it is.)
         let atPage = !isNew && host.frameChanged && atPageArea(host)
         let frozen = atPage ? false : holdFreeze()
-        defer { releaseFreeze(frozen) }
+        var released = false
+        defer { if !released { releaseFreeze(frozen) } }
         let previous = before(host.id)
         // (The order and what a failure does: the core's run, host/show.rs; each step done here.)
         let run = core.showBegin(isNew: isNew, retrying: retrying, hasPrevious: previous != nil)
@@ -3663,8 +3689,13 @@ final class HostEngine {
         emit(.shown(host.id, ms: total))
         t0 = sys.now()
         let fronted = await front(host)
+        let frontMs = ms(since: t0)
+        // (Its hole is its window's bounds: the freeze let go once Margin's window has drawn it, as a layout's switch.)
+        let drawnSaid = await untilDrawn(frozen)
+        releaseFreeze(frozen)
+        released = true
         // (Shown again from parked: a switch, said as one.)
-        Diagnostics.note("host: \(host.id) \(isNew ? "shown in window mode" : "switched in") \(total) ms (\(isNew ? "" : "window mode: ")\(times.joined(separator: ", "))\(frozen ? "; under the freeze" : ""))\(placed ? "" : "; NOT fitted to the page area")\(fronted ? "; its app in front \(ms(since: t0)) ms after" : "")")
+        Diagnostics.note("host: \(host.id) \(isNew ? "shown in window mode" : "switched in") \(total) ms (\(isNew ? "" : "window mode: ")\(times.joined(separator: ", "))\(frozen ? "; under the freeze\(drawnSaid.map { ", \($0)" } ?? "")" : ""))\(placed ? "" : "; NOT fitted to the page area")\(fronted ? "; its app in front \(frontMs) ms after" : "")")
         return .shown(host.id, placed: placed)
     }
 

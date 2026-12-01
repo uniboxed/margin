@@ -1066,6 +1066,13 @@ nonisolated extension HostCore {
     func switching(was: Set<String>, order: [String], existing: [String]) -> Bool {
         call(["type": "switching", "was": was.sorted(), "order": order, "existing": existing.sorted()])["switching"] as? Bool ?? false
     }
+    // Whether a switch's freeze, about to be let go, waits for its page's word that it drew the new holes (layout_run.rs
+    // `hold_for_drawn`): `mark` the Margin window's last layout push (nil: no page to wait for), `drawn` its page's word.
+    func holdForDrawn(mine: Bool, holds: Int, mark: Int?, drawn: Bool) -> Bool {
+        var q: [String: Any] = ["type": "holdForDrawn", "mine": mine, "holds": max(0, holds), "drawn": drawn]
+        if let mark { q["mark"] = max(0, mark) }
+        return call(q)["hold"] as? Bool ?? false
+    }
     func layoutRunBegin(order: [String], staying: [String], held: [String], wasCount: Int) -> UInt64 {
         (call(["type": "layoutRunBegin", "order": order, "staying": staying.sorted(), "held": held.sorted(), "wasCount": wasCount])["run"] as? NSNumber)?.uint64Value ?? 0
     }

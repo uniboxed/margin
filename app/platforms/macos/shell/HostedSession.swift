@@ -368,10 +368,17 @@ protocol HostedWindow: AnyObject {
     // session reads at each frame of a drag, typed (docs/CORE-REFACTOR.md step 3 part 7). Nil: a window with no page in
     // the core (a test's), read through `hostedPlacement` and `paneLayout`.
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { get }
+    // The last push it was given that changes what its page area shows and that its page hasn't said it drew yet (a
+    // number, core page/drawn.rs); nil: nothing to wait for (every one drawn, or a page whose frames won't come). A
+    // switch's freeze waits until `drawnThrough` it (HostEngine `untilDrawn`).
+    func layoutMark() -> Int?
+    func drawnThrough(_ mark: Int) -> Bool
 }
 
 extension HostedWindow {
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { nil }
+    func layoutMark() -> Int? { nil }
+    func drawnThrough(_ mark: Int) -> Bool { true }
     func setShowing(_ label: String?) { setShowing(label, app: nil, pace: .usual) }
     func setShowing(_ label: String?, slow: Bool) { setShowing(label, app: nil, pace: slow ? .slow : .usual) }
     func setShowing(_ label: String?, app: String?) { setShowing(label, app: app, pace: .usual) }
@@ -1287,6 +1294,13 @@ final class HostedSession {
     func hostedTile(_ on: Bool) {
         guard let w = noticeWindow("hostedTile") else { return }
         w.setHostedTile(on)
+    }
+
+    // What a switch's freeze waits for before it's let go (HostEngine `layoutDrawn`): the Margin window hosting's last push
+    // that changes its page area, until its page says it drew it; nil: nothing to wait for there.
+    func layoutDrawn() -> (mark: Int, drawn: () -> Bool)? {
+        guard let w = noticeWindow("drawn"), let mark = w.layoutMark() else { return nil }
+        return (mark, { [weak w] in w?.drawnThrough(mark) ?? true })
     }
 
     // Every visible host's window (HostEngine `hostedWindows`), while more than one is: told to the Margin window hosting.

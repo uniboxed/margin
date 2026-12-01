@@ -535,7 +535,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             hostDisplay = nil
             Diagnostics.note("Margin's window \(id): hosting nothing: its launcher in the page area again")
         }
-        push(PageCore.pushMessage(.pageHosted, on: on))
+        pushLayout(PageCore.pushMessage(.pageHosted, on: on))
         saySlides()
         updatePage()
         settlePage()
@@ -551,7 +551,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // or makes room. Said only when it changed since the page was told: the hello says it first.)
     private func saySlides() {
         guard let on = core.slidesChange() else { return }
-        push(PageCore.pushMessage(.pageSlides, on: on))
+        pushLayout(PageCore.pushMessage(.pageSlides, on: on))
     }
 
     // A host's first open, or its placing again (the app's name; nil: over): the page card opaque with the loader at
@@ -642,7 +642,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard m != paneMinimums else { return }
         paneMinimums = m
         paneMinimumsJSON = text
-        push(#"{"type":"paneMin","items":"# + text + "}")
+        pushLayout(#"{"type":"paneMin","items":"# + text + "}")
     }
     // A split's pane whose window is opening beside the panes shown (HostedSession `paneLoadingStep`): its page draws a
     // loader over that pane's box only (behaviors/split.ts), the others shown. Said when it changes, and in each hello.
@@ -651,7 +651,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let next = item.map { (item: $0, label: label ?? "", app: app) }
         guard next?.item != paneLoading?.item || next?.label != paneLoading?.label || next?.app != paneLoading?.app else { return }
         paneLoading = next
-        push(#"{"type":"paneLoading","pane":"# + paneLoadingJSON + "}")
+        pushLayout(#"{"type":"paneLoading","pane":"# + paneLoadingJSON + "}")
     }
     var paneLoadingJSON: String {
         guard let p = paneLoading, let item = jsonString(p.item), let label = jsonString(p.label) else { return "null" }
@@ -664,7 +664,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func setPanesUnopened(_ items: [String]) {
         guard items != panesUnopened else { return }
         panesUnopened = items
-        push(#"{"type":"paneUnopened","items":"# + panesUnopenedJSON + "}")
+        pushLayout(#"{"type":"paneUnopened","items":"# + panesUnopenedJSON + "}")
     }
     var panesUnopenedJSON: String { "[" + panesUnopened.compactMap { jsonString($0) }.joined(separator: ",") + "]" }
     // Margin's covers over what Safari draws over its items' windows (margin-core host/chrome.rs), by item: its page
@@ -750,7 +750,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let json = hostedFramesJSON
         guard asked, json != hostedFramesSent, hostedFramesSent != nil || !visibleHosts.isEmpty else { return }
         hostedFramesSent = json
-        push(#"{"type":"hostedFrames","frames":"# + json + "}")
+        pushLayout(#"{"type":"hostedFrames","frames":"# + json + "}")
     }
     // `r` less `cut`: up to four rects (above, below, left, right of it). (The core's: core/page/holes.rs.)
     nonisolated static func subtract(_ r: CGRect, _ cut: CGRect) -> [CGRect] {
@@ -821,7 +821,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let w = width.map { $0.rounded(.up) }
         guard w != pageMinimum else { return }
         pageMinimum = w
-        push(#"{"type":"pageMin","width":"# + (w.map { String(Int($0)) } ?? "null") + "}")
+        pushLayout(#"{"type":"pageMin","width":"# + (w.map { String(Int($0)) } ?? "null") + "}")
     }
 
     func followsPage(_ on: Bool) {
@@ -969,7 +969,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             Diagnostics.note("Margin's window \(id): page \(state.rawValue)\(hole.map { " (the hole \(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))×\(Int($0.height)))" } ?? "")")
             pageStates.append(state.rawValue + (label.map { " " + $0 } ?? ""))
             if pageStates.count > 200 { pageStates.removeFirst(pageStates.count - 200) }
-            push(pageStateJSON)
+            pushLayout(pageStateJSON)
         }
         keepFront()
     }
@@ -982,7 +982,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func setCopySlow(_ on: Bool) {
         guard core.setCopySlow(on) else { return }
         settlePage()
-        push(pageStateJSON)
+        pushLayout(pageStateJSON)
     }
 
     // Margin's start held up (HostedSession `holdStartup`): what's wrong, on the start screen with its two choices.
@@ -1009,7 +1009,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let json = hostedFrameJSON
         guard asked, json != hostedFrameSent else { return }
         hostedFrameSent = json
-        push(#"{"type":"hostedFrame","rect":"# + json + "}")
+        pushLayout(#"{"type":"hostedFrame","rect":"# + json + "}")
     }
 
     // The hole: where the hosted window shows through, only while the page is `shown`: its bounds inside the page area
@@ -1839,6 +1839,23 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // ---- the page ----
 
+    // A push that changes what the page area shows (its card's state, the hosted windows' frames, the page hosted or
+    // sliding, the panes' minimums, a pane's loader or failure): numbered (`{"seq":n,…}`, core page/drawn.rs), its page
+    // saying once it drew it (`drawn`), which a switch's freeze waits for (HostEngine `untilDrawn`). Not said: no number.
+    func pushLayout(_ json: String) {
+        guard asked else { return }
+        push(core.tagPush(json) ?? json)
+    }
+    // The last layout push its page hasn't said it drew yet, to wait for (`drawnThrough`); nil: nothing to wait for (no
+    // push numbered, or every one drawn) or a page whose frames won't come (not up, closed, not on screen).
+    func layoutMark() -> Int? {
+        guard asked, isReady, !isClosed, options.harness || window.isVisible else { return nil }
+        let mark = core.drawnMark
+        return mark > 0 && !core.drawnThrough(mark) ? Int(mark) : nil
+    }
+    // Whether its page said it drew every layout push up to `mark` (`layoutMark`'s).
+    func drawnThrough(_ mark: Int) -> Bool { mark <= 0 || core.drawnThrough(UInt64(mark)) }
+
     // `kept`: false for a page's picture: the tests' list of what was pushed keeps only that one was (no page content kept).
     func push(_ json: String) { push(json, kept: true) }
     func push(_ json: String, kept: Bool) {
@@ -2060,6 +2077,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .log(let warn, let text):
             let line = "Margin's window \(id): \(text)"
             if warn { Diagnostics.warn(line) } else { Diagnostics.note(line) }
+        case .drawn:
+            // (Kept by the core: a switch's freeze reads it, HostEngine `untilDrawn`.)
+            break
         }
     }
 

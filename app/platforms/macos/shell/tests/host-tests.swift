@@ -1148,7 +1148,7 @@ final class FakeHostWorld: HostSystem {
     func destroyPrivateSpace(_ space: UInt64) -> Bool { noteDestroy(space); return privates.remove(space) != nil }
 
     // ---- the freeze, outside opens ----
-    func freeze() -> Bool { freezes += 1; frozen = true; frozenSince = clock; return true }
+    func freeze() -> Bool { onFreeze?(); freezes += 1; frozen = true; frozenSince = clock; return true }
     func reveal() { onReveal?(); reveals += 1; frozen = false; if let s = frozenSince { frozenFor.append(clock - s) }; frozenSince = nil }
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool { listeners[pid] = heard; return true }
     func stopWatchingOpens(pid: pid_t) { listeners[pid] = nil }
@@ -1183,6 +1183,7 @@ final class FakeHostWorld: HostSystem {
     var rejoinRelaysOnce = false // ...only the first time after a tile came into or left that Space (the real Mac, 23:52)
     var relayPending = false
     var onReveal: (() -> Void)?
+    var onFreeze: (() -> Void)?
     var emptyTiles: [UInt64: pid_t] = [:]
     // An app that answers each sizing of its tile with a window of its own at the tile's rect, `helperAfter` later, closed
     // `helperLife` after that; the close lays the first two of the Space out again, Margin's window told it narrowed
@@ -3335,9 +3336,19 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               w.wins[n]?.frame == page2 && w.wins[n]?.priv != nil && !w.calls.contains { $0.hasPrefix("frame \(n) ") } && !w.calls.contains("fullScreen false \(n)"), "\(w.calls)")
         check("window mode → full screen: Margin's window kept below TextEdit now", h.above.last == .some(tw) && e.shownWindow == tw, "\(h.above)")
         w.calls = []
+        // (Margin's window's page: its frame with the last push on its way 17 ms after it's asked: core page/drawn.rs.)
+        var askedAt = -1.0, revealedAt = -1.0, revealedCalls = -1
+        e.layoutDrawn = { askedAt = w.clock; return (mark: 3, drawn: { w.clock >= askedAt + 0.017 }) }
+        w.onReveal = { revealedAt = w.clock; revealedCalls = w.calls.count }
+        let freezesBefore = w.freezes
         let back = hostRun { await e.show(faceTime.id) }
         check("full screen → window mode: FaceTime back in Margin's Space at the page area, TextEdit parked still full screen", back == .shown(faceTime.id, placed: true) && w.spaces(window: n) == [FakeHostWorld.marginSpace]
               && w.bounds(window: n) == page && w.wins[tw]?.priv != nil && w.wins[tw]?.fullScreen == true && e.hosts[textEdit.id]?.phase == .parked && clean(w), "\(String(describing: back)) \(w.calls)")
+        check("full screen → window mode: its freeze (its hole is its window's bounds) let go once its page said it drew it, every move under it",
+              w.freezes == freezesBefore + 1 && !w.frozen && askedAt >= 0 && revealedAt - askedAt >= 0.017 && revealedAt - askedAt < 0.017 + 0.0041 + 0.001
+              && !w.calls.dropFirst(max(0, revealedCalls)).contains { $0.hasPrefix("move ") || $0.hasPrefix("frame ") }, "held after the ask \(revealedAt - askedAt), \(w.calls)")
+        e.layoutDrawn = nil
+        w.onReveal = nil
         check("full screen → window mode: Margin's window kept below FaceTime again, one private Space (TextEdit's)", w.inMargin == [n] && h.above.last == .some(n) && w.privates.count == 1)
 
         // quit: its frame back before it's quit

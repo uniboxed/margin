@@ -13049,3 +13049,44 @@ Mac's do; until now a close gave the window back and the quit gave every window 
 - **Seen on the PC:** Character Map started and hosted by Margin, Margin ended by force: at the next start its window
   given back (placement, taskbar button), the app asked to quit and gone 60 ms later, the marker gone.
 - **Uses** `feat/core-recovery-browser` (a copy's window matched against its own browser).
+
+## A switch's freeze held until Margin's page has drawn the new holes (`fix/split-smooth`, 2026-12-01)
+
+Tirth: switching from a split tab to a normal tab, or to another split, "sometimes it shows me the space of the last
+split tab for a brief time … we shouldn't see it, with 120 Hz". A switch whose windows all exist runs under one freeze
+(2026-11-29), but the freeze was let go as soon as Margin's window was *told* the new holes, before its page (and its
+own ground's layers) had drawn them: the frame after the reveal still showed the layout before around the new windows.
+
+- **The page's word (core page/drawn.rs):** each push of Margin's window that changes what its page area shows (the
+  card's state, `hostedFrame`, `hostedFrames`, `pageHosted`, `pageSlides`, `pageMin`, `paneMin`, `paneLoading`,
+  `paneUnopened`) carries `seq`, one more than the last (`Drawn::tagged`, MarginWindowController `pushLayout`). The page
+  (host-app.ts `drawnAfter`, the overlay's for the frames it takes itself) says `{op: "drawn", seq}` once the frame
+  with the highest number it took is on its way (two animation frames), once a frame at most, a number taken after the
+  first frame in the next round; nothing without such a push, never over a browser. The core keeps the word (said.rs
+  `drawn`: only a number given, never back).
+- **The engine (HostEngine `untilDrawn`):** a switch's own freeze, about to be let go after the holes are told, waits
+  for the Margin window hosting to have drawn its last layout push (the session's `layoutDrawn`: notice kind `drawn`,
+  the window hosting), looked at every `LAYOUT_DRAWN_EVERY` (4 ms), at most `LAYOUT_DRAWN_WAIT` (0.25 s), then let go
+  and said in the switch's line. The rule is the core's (layout_run.rs `hold_for_drawn`, step 8): only the switch's own
+  freeze, only when its end shows the screen (held inside another's, that one decides), only with a page whose frames
+  will come (up, on screen) and something not drawn yet. Never a fixed delay; a window that has to be opened still
+  never holds the screen (unchanged: its own loader).
+- **The switches that wait:** split→split, split→single and single→split (`applyLayout`'s `switching`: all three go
+  through it whenever several are or will be visible and every window exists; a single item shown while a split is up
+  is a layout of it alone, its freeze from before the first window's move); a window-mode app's switch
+  (`bringInWindow`: its hole is its window's bounds). Single→single between full-screen apps (`switchIn`) has no
+  freeze and the same hole: unchanged.
+- **The reveal:** `HostSystem.reveal` commits Margin's own pending layer changes first (`CATransaction.flush`), so its
+  ground's new holes reach the window server before the screen is shown, not at the end of the turn.
+- **Cost:** about two 120 Hz frames plus at most one 4 ms look per switch, said in the switch's line ("its page drew
+  the new holes N ms after"; or "let go at the cap").
+- **Not seen on the real screen yet:** that WebKit runs the page's animation frames while the screen is frozen
+  (SLSNewTransition: it should, the windows draw behind the snapshot; if not, every switch pays the 0.25 s cap, said in
+  its line); the actual frame count saved.
+- **Tests:** core: `Drawn` (numbers, tagging, the word only for a number given, never back), said.rs `drawn`,
+  `hold_for_drawn` and the constants through the JSON door, the `drawn` notice to the window hosting (margin-core 928).
+  Unit: the page says the highest number after two frames, a later one in the next round, nothing without a push, an
+  old or bad number, over a browser or once destroyed. Swift stand-ins (2400): split→split, split→single and
+  single→split each under one freeze from before the first move, every move under it, let go 17 ms after the ask when
+  the page answers then (no later than one look), at the cap when it never does, at once with nothing to wait for, no
+  wait without a switch; a window-mode switch the same; the session's `layoutDrawn` on the window hosting.
