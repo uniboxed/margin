@@ -143,10 +143,8 @@ const store = await import('../extension/background/store.ts');
 const { appLink } = await import('../extension/background/app-link.ts');
 const { handlers } = await import('../extension/background/handlers.ts');
 const { setHandoffTiming } = await import('../extension/background/handoff.ts');
-const { markMarginOpening, focusTab, resolveTab } = await import('../extension/background/tabs.ts');
-const { sleepIdle, setSleepTiming } = await import('../extension/background/sleep.ts');
+const { setSleepTiming } = await import('../extension/background/sleep.ts');
 const M = await import('../extension/state/model.ts');
-const { createLink } = await import('../extension/background/link.ts');
 type Said = import('../extension/background/link.ts').Said;
 type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 // The windows calls' answers as each test reads them: refused (late, or busy), or the window's state.

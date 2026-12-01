@@ -139,7 +139,6 @@ const store = await import('../extension/background/store.ts');
 const M = await import('../extension/state/model.ts');
 const V = await import('../extension/shared/view.ts');
 const { setSleepTiming } = await import('../extension/background/sleep.ts');
-const { capabilities } = await import('../extension/shared/capabilities.ts');
 setSleepTiming({ gapMs: 1, askMs: 100 });
 
 // Spaces as the test wants them, once the first sync is through.

@@ -5,7 +5,6 @@
 // be switched away from, bundled fonts with their licence, no addresses. Part of npm test and npm run test:security.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { checkPackage, sanitizeTheme } from '../../app/shared/ui/theme-loader.ts';
 import { auditTree } from '../theme/audit.ts';
 import { checkImport, missingWaysOut } from '../../app/shared/ui/theme-import.ts';

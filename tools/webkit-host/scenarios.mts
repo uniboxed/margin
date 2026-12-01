@@ -86,16 +86,9 @@ const reload = (tab: string) => ({ op: 'page', in: tab, js: 'location.reload(); 
 // The page as it is (Margin puts no box around it: the page box was removed 2026-11-16, DECISIONS.md "Hosted only").
 const bare = (tab: string) => checkPage(tab, `${tab}: the page as it is`, `getComputedStyle(document.documentElement).transform === 'none' && document.scrollingElement === document.documentElement && innerWidth === 1200`, 3000);
 
-const rect = (id: string) => `(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })()`;
-const near = (a: string | number, b: string | number, by = 2) => `Math.abs((${a}) - (${b})) <= ${by}`;
-// Margin.app linked, and a page.
-const startLinked = (name: string, url: string): Step[] => [appWith(), { op: 'open', name, url, active: true }, wait(800), { op: 'install' }, linked(name), bare(name)];
-const tick = 'await new Promise((resolve) => setTimeout(resolve, 80));';
 // A real key, no modifiers unless given (arrows: 125 down, 126 up, chars as AppKit's).
 const key = (tab: string, keyCode: number, chars: number, mods: string[] = []) => ({ op: 'key', in: tab, keyCode, chars: String.fromCharCode(chars), mods });
 const ARROW_DOWN: [number, number] = [125, 0xF701];
-const PAGE_DOWN: [number, number] = [121, 0xF72D];
-const pressIn = (tab: string, at: [number, number]) => [{ op: 'mouse', in: tab, type: 'down', at: `return ${JSON.stringify(at)}` }, { op: 'mouse', in: tab, type: 'up' }];
 
 // Sleeping tabs (background/sleep.ts): a pass asked for now, for tabs unused
 // for a millisecond (the setting is hours), and what it did.
