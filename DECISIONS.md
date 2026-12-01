@@ -14364,3 +14364,25 @@ cancels the hidden cleanup reload", which raced on a busy Mac and could never ru
 - **Tests:** tests/cut-off.test.ts: the switch still under way at the load's turn (passed before), and the switch landed
   before it (failed before, `todo` on `fix/webkit-host-update`; passes now).
 - **Held:** for Tirth's OK; not merged.
+
+## Chrome's and Edge's items in splits, each pane its item's own window (`feat/core-chromium-splits`, task 2 A, 2026-12-01)
+
+Tirth's task 2: Chrome and Edge in splits (and the card, later). MacPro's answers (2026-12-01): (1) each Chrome or Edge
+pane is its own item's popup (`HostTarget::BrowserItem`), never a profile's `#paneN` window as Safari has, so a split's
+switch is window moves alone (issue #43); Safari unchanged. (2) Stacked panes only with Chromium's band drawn between
+them; until then the core refuses a stacked layout of Chrome or Edge panes, so no build ever shows a pane's band.
+
+- **The core's gates lifted for them** (where the platform hosts the browser with a window per item,
+  `Options::item_windows`): `show_split` takes them as panes; `apply_layout_in` makes each part its item's own window
+  (`BrowserItem`, the browser's label), never a pane role; `show_tab` → `show_own_tab`: the item shown in its own window
+  by its copy the first time (`hostShow`; found in place when its popup was made around its tab), then never asked again
+  (open already in that host: nothing switched), the item used last and its profile's windows kept within the cap;
+  screen.rs `cover_list`, `same_panes`, `pick_hosts` know them by `own_window_host`. The layout's results contract is
+  unchanged (each host's id its item window's).
+- **Stacked refused** (layouts.rs, before anything moves): a Chrome or Edge pane whose rect starts below the split's
+  top (another pane above it) → "not laid out until the page draws its band between them", the item alone.
+- **Windows' engine** answers `setLayout` with no results until task 2 B (several visible hosts): a split of Edge items
+  there isn't shown yet (its panes "didn't open"). Windows' hosted mode isn't shipped; B is next.
+- **Tests:** layouts_tests.rs `an_edge_split_lays_out_each_pane_as_its_items_own_window_a_switch_window_moves_alone`,
+  `a_stacked_edge_split_is_refused_before_anything_moves`, `an_edge_splits_panes_covered_each_its_items_window` (each
+  failing first).

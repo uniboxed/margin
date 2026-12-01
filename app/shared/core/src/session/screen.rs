@@ -168,6 +168,17 @@ impl Core {
         }
     }
 
+    /// A Chrome or Edge item's own window's host (`<browser>:<profile>@<item>`), where its browser is hosted with a window
+    /// per item (`Options::item_windows`): how it's laid out beside others. None: not one, or not hosted so.
+    pub(crate) fn own_window_host(&self, item: &str) -> Option<String> {
+        let Some(Target::Web { browser, profile }) = self.target_of(item) else { return None };
+        let own = browser != "safari"
+            && self.hosts_browser(&browser)
+            && self.options.borrow().item_windows.contains(&browser);
+        let p = profile.filter(|p| own && !p.is_empty())?;
+        Some(HostTarget::BrowserItem(browser, p, item.to_string()).id())
+    }
+
     /// A split's panes as its cover lists them (`PickHold::Panes`): the ones it can host, as `show_split` takes them
     /// (an app once, a Safari page), each with its loader's words and icon, a Safari pane whose window isn't there yet
     /// held until the show's end; None: `item` isn't a split's pane, or fewer than two (shown alone), or Margin's windows
@@ -198,6 +209,11 @@ impl Core {
                     };
                     !self.ports.is_hosted(&HostTarget::Safari(p, role).id())
                 }
+                // (Chrome's or Edge's: its item's own window, held until it's there.)
+                Some(Target::Web { .. }) => match self.own_window_host(i) {
+                    Some(id) => !self.ports.is_hosted(&id),
+                    None => continue,
+                },
                 _ => continue,
             };
             let (label, app) = self.pick_label(i);
@@ -216,7 +232,7 @@ impl Core {
             .collect();
         let hostable = |p: &str| match self.target_of(p) {
             Some(Target::App { .. }) => true,
-            Some(Target::Web { browser, .. }) => browser == "safari",
+            Some(Target::Web { browser, .. }) => browser == "safari" || self.own_window_host(p).is_some(),
             _ => false,
         };
         let wanted: BTreeSet<&str> = s.panes.iter().map(String::as_str).filter(|p| hostable(p)).collect();
@@ -242,6 +258,7 @@ impl Core {
                     };
                     out.push(HostTarget::Safari(p, role).id());
                 }
+                Target::Web { .. } => out.push(self.own_window_host(i)?),
                 _ => return None,
             }
         }
