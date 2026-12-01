@@ -114,6 +114,10 @@ func until(_ seconds: Double, _ test: () -> Bool) async -> Bool {
   return test()
 }
 
+// A window of time watched as it is, never scaled by MARGIN_E2E_SLOW: what happens in it is the check (a back-off's asks
+// counted against the app's own clock, or nothing at all happening), so a longer one would ask something else.
+func watch(_ seconds: Double) async { _ = await until(seconds / slow, { false }) }
+
 func js(_ web: WKWebView, _ code: String) async -> Any? {
   try? await web.callAsyncJavaScript(code, arguments: [:], in: nil, contentWorld: .page)
 }

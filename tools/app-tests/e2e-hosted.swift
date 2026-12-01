@@ -211,7 +211,7 @@ func hostedScenario() async {
     check("the Space changes and its window is on the current one: asked at once, in full screen", spaceIn && w.fullScreenAsks == 1, "\(w.fullScreenAsks)")
     NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
     w.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: w.window))
-    _ = await until(0.8, { false })
+    await watch(0.8)
     check("in full screen: no event and no look asks again", w.fullScreenAsks == 1 && w.isFullScreen)
 
     // No event at all tells it: its own look finds out.
@@ -226,7 +226,7 @@ func hostedScenario() async {
     // macOS refuses it though everything looks right: asked again with the back-off, not in a loop, until it's in.
     macOSEnters = false
     let stubborn = always.open(o)
-    _ = await until(1.6, { false })
+    await watch(1.6)
     let refused = stubborn.fullScreenAsks
     check("macOS refuses the toggle: asked again and again with a back-off (after 1.6 s: the first ask and the looks at 0.3 and 0.9 s, not a loop), still not in", !stubborn.isFullScreen && (2...4).contains(refused), "\(refused)")
     macOSEnters = true
@@ -262,7 +262,7 @@ func hostedScenario() async {
   do {
     c.visible = { false }
     c.visibilityChanged("a test: hidden")
-    _ = await until(0.5, { false })
+    await watch(0.5)
     check("a test's window that didn't ask: never out", !c.pageOut && c.webView.superview === c.panel.contentView)
     var o = MarginWindowController.Options()
     o.pageOutAfter = 0.2
@@ -279,7 +279,7 @@ func hostedScenario() async {
     check("hidden: still in until its time is up", !w.pageOut && w.webView.superview === content)
     shown = true
     w.visibilityChanged("a test: shown again")
-    _ = await until(0.4, { false })
+    await watch(0.4)
     check("shown again before its time: never taken out", !w.pageOut && w.pageOuts == 0)
     shown = false
     w.visibilityChanged("a test: hidden")
@@ -310,7 +310,7 @@ func hostedScenario() async {
     let asked = await until(3, { w.keyAsks > asks })
     check("out, a field of Margin's wants the keys (the palette): its page back first", paletteOpen && asked && !w.pageOut && w.webView.superview === w.panel.contentView,
           "palette \(paletteOpen) asks \(w.keyAsks) out \(w.pageOut)")
-    _ = await until(0.5, { false })
+    await watch(0.5)
     check("… and never out while the field has the keys", !w.pageOut && w.pageOuts == 2)
     w.run(.newTab)
     _ = await waitJS(w.webView, "return marginApp.appWindow().palette === false")
