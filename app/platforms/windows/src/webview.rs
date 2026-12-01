@@ -35,6 +35,7 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::DirectComposition::{
     DCompositionCreateDevice2, IDCompositionDevice, IDCompositionTarget, IDCompositionVisual,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::Win32::UI::WindowsAndMessaging::HCURSOR;
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, PWSTR};
@@ -121,6 +122,9 @@ pub enum WebViewEvent {
     Crashed { kind: i32 },
     /// Alt+F4 pressed while it has the keyboard, taken from it (only with `catch_alt_f4` on: `--hosted`'s quit key).
     AltF4,
+    /// Ctrl+W pressed while it has the keyboard, taken from it (only with `catch_close_key` on: Margin's Close Tab in its
+    /// own window, `--hosted`'s, hosted/keys.rs `closes_tab`).
+    CloseKey,
 }
 
 /// One message from the page, and the way to answer it.
@@ -193,6 +197,8 @@ struct Inner {
     refused: Cell<u64>,
     /// Alt+F4 taken from the page and said (`WebViewEvent::AltF4`) instead of closing the window.
     catch_alt_f4: Cell<bool>,
+    /// Ctrl+W taken from the page and said (`WebViewEvent::CloseKey`).
+    catch_close_key: Cell<bool>,
     /// Its page's address (the overlay's, or another of Margin's own: `navigate_to`): the only navigation allowed and
     /// the only source of messages heard.
     page: RefCell<String>,
@@ -264,6 +270,11 @@ impl WebView {
 
     /// Alt+F4 taken from the page while it has the keyboard, said as `WebViewEvent::AltF4` (on), or left to close its
     /// window (off, the default: the overlay shell's).
+    /// Ctrl+W taken from the page while it has the keyboard, said as `WebViewEvent::CloseKey` (on), or left to it.
+    pub fn catch_close_key(&self, on: bool) {
+        self.0.catch_close_key.set(on);
+    }
+
     pub fn catch_alt_f4(&self, on: bool) {
         self.0.catch_alt_f4.set(on);
     }
@@ -477,6 +488,7 @@ fn setup(
             closed: Cell::new(false),
             refused: Cell::new(0),
             catch_alt_f4: Cell::new(false),
+            catch_close_key: Cell::new(false),
             page: RefCell::new(serve::PAGE.to_string()),
         });
         let mut token = 0i64;
@@ -672,16 +684,32 @@ fn setup(
         inner.controller.add_AcceleratorKeyPressed(
             &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
                 let (Some(args), Some(inner)) = (args, weak.upgrade()) else { return Ok(()) };
-                if !inner.catch_alt_f4.get() {
-                    return Ok(());
-                }
                 let mut kind = COREWEBVIEW2_KEY_EVENT_KIND(0);
                 let mut key = 0u32;
                 args.KeyEventKind(&mut kind)?;
                 args.VirtualKey(&mut key)?;
-                if kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN && key == 0x73 {
+                if inner.catch_alt_f4.get() && kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN && key == 0x73 {
                     args.SetHandled(true)?;
                     tell(&weak, WebViewEvent::AltF4);
+                    return Ok(());
+                }
+                if inner.catch_close_key.get() {
+                    let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+                    args.PhysicalKeyStatus(&mut status)?;
+                    // (Plain reads of the keyboard's state for this key's message: inside the block above's SAFETY.)
+                    let held = |vk: u16| GetKeyState(i32::from(vk)) < 0;
+                    let k = crate::hosted::keys::PageKey {
+                        vk: key,
+                        down: kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+                        repeat: status.WasKeyDown.as_bool(),
+                        ctrl: held(VK_CONTROL.0),
+                        shift: held(VK_SHIFT.0),
+                        alt: held(VK_MENU.0),
+                    };
+                    if crate::hosted::keys::closes_tab(k) {
+                        args.SetHandled(true)?;
+                        tell(&weak, WebViewEvent::CloseKey);
+                    }
                 }
                 Ok(())
             })),

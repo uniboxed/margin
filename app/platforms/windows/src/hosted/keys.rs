@@ -98,12 +98,41 @@ pub fn said(command: AppCommand) -> &'static str {
     command.name()
 }
 
+/// A key pressed while Margin's own page has the keyboard (its web view's accelerator key, before the page sees it).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PageKey {
+    /// Its virtual-key code; a key going down (not up); held down before (the keyboard's repeat).
+    pub vk: u32,
+    pub down: bool,
+    pub repeat: bool,
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+}
+
+/// Whether it's Margin's Close Tab in its own window: Ctrl+W, as the Mac's menu has ⌘W there.
+pub fn closes_tab(k: PageKey) -> bool {
+    k.vk == 0x57 && k.down && !k.repeat && k.ctrl && !k.shift && !k.alt
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use margin_core::shortcuts::{AppShortcuts, KeyRepeat, Os, default_bindings, hosted_active};
     use std::cell::RefCell;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn ctrl_w_in_margins_own_page_is_its_close_tab_once_per_press() {
+        let w = PageKey { vk: 0x57, down: true, ctrl: true, ..PageKey::default() };
+        assert!(closes_tab(w));
+        assert!(!closes_tab(PageKey { repeat: true, ..w }), "held: one item closed, not one per repeat");
+        assert!(!closes_tab(PageKey { down: false, ..w }), "its key going up");
+        assert!(!closes_tab(PageKey { ctrl: false, ..w }), "W alone: typed");
+        assert!(!closes_tab(PageKey { shift: true, ..w }), "Ctrl+Shift+W: not Close Tab");
+        assert!(!closes_tab(PageKey { alt: true, ..w }));
+        assert!(!closes_tab(PageKey { vk: 0x54, ..w }), "Ctrl+T: the palette's, a hot key");
+    }
 
     #[derive(Default)]
     struct Fake {

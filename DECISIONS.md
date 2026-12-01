@@ -13265,6 +13265,22 @@ it does, every `safari_windows` id is stale after one, which this doesn't addres
 slow backgrounds (a copy that doesn't come back within 10 s is still pressed for); the Try Again box when main is
 the pane that failed; the preparation's window now made at a split's launch and used by its main.
 
+## Ctrl+W in Margin's own window is its Close Tab, on Windows (`fix/windows-close-key`, 2026-12-01)
+
+- **hosted/keys.rs `closes_tab`:** Ctrl+W going down, not the keyboard's repeat, without Shift or Alt, while Margin's
+  own page has the keyboard. It's Margin's Close Tab in its window, as the Mac's menu has ⌘W there: the runner asks
+  the session `closeTab` with the window only, and the session closes the item it shows (margin-core session/ui.rs,
+  as the Mac's `ask("closeTab")`). Held down, it closes one item, not one per repeat.
+- **webview.rs:** WebView2's `AcceleratorKeyPressed` takes Ctrl+W from the page when `catch_close_key` is on
+  (`WebViewEvent::CloseKey`): only for `--hosted`'s Margin window, never an overlay's or the quit prompt's.
+- **Not changed:** Ctrl+W while a hosted app is in front stays the app's. The Mac's app-key guard takes ⌘W there, but on
+  Windows Ctrl+W is many apps' own close of a tab or document; taking it is a decision of its own.
+- **Seen on the PC:** Character Map and Calculator hosted, Ctrl+W with Margin's window in front: Calculator's item
+  closed (given back, its window closed, its app gone) and Character Map shown next. Before this, the same key did
+  nothing.
+- **Tests (failing first):** hosted/keys.rs (Ctrl+W once per press; a repeat, its key going up, W alone, Ctrl+Shift+W,
+  Ctrl+Alt+W and Ctrl+T aren't it).
+
 ## CI: the Mac jobs with reduce motion and reduce transparency off (`ci/mac-a11y-off`, 2026-12-01)
 
 The theme checks failed on GitHub's virtual Mac on every run since the hosted-only merge (2026-11-25) and passed on a
