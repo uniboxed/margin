@@ -293,6 +293,36 @@ impl Core {
         DEFAULT_PROFILE.into()
     }
 
+    /// Chrome's or Edge's profile `p` linked: its copy linked already, or its browser started by the platform in that
+    /// profile's folder (`ensureLinked { profile, browser }`, the folder learned by launch evidence: `browser_start`).
+    /// Not: the person told why in Margin's window (`browser-profile`: the browser runs and Margin can't tell its
+    /// folder; `browser-start`: it didn't start or link), and false.
+    pub(crate) async fn browser_linked(&self, p: &str, browser: &str, space: Option<&str>) -> bool {
+        if self.ports.profiles(browser).iter().any(|l| l == p) {
+            return true;
+        }
+        let answer = self.waker("ensureLinked", json!({ "profile": p, "browser": browser })).await;
+        if answer.get("linked").and_then(Value::as_bool) == Some(true) {
+            return true;
+        }
+        let why = answer.get("why").and_then(Value::as_str).unwrap_or("");
+        let kind = if why == "profile" { "browser-profile" } else { "browser-start" };
+        self.note(format!("{browser}: a space's profile not linked nor started: {kind} said"));
+        let name = space.and_then(|id| {
+            self.spaces()
+                .into_iter()
+                .find(|(s, _)| s == id)
+                .and_then(|(_, v)| v.get("name")?.as_str().map(str::to_string))
+        });
+        let near = self.read(|s| s.hosting_window.or(s.preparing_window));
+        let space: String = name.unwrap_or_default().chars().take(60).collect();
+        if let Some(w) = self.ports.window(near).or_else(|| self.ports.window(None)) {
+            let note = json!({ "type": "hostNote", "kind": kind, "browser": browser_name(browser), "space": space });
+            self.ports.push(w, &note.to_string());
+        }
+        false
+    }
+
     /// A profile's copy linked, woken through Safari's menu if it has no window (the Mac's SafariWaker).
     async fn ensure_linked(&self, p: &str) -> bool {
         self.ensure_linked_for(p, false).await

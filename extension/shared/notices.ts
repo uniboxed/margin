@@ -79,6 +79,24 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     tab: false,
     local: true,
   },
+  // Margin.app (margin-core session/hosting.rs `browser_linked`, host/browser_start.rs): a space's Chrome or Edge profile
+  // isn't linked and Margin couldn't start it. `browser-profile`: the browser runs and Margin doesn't know that profile's
+  // folder yet (it learns it once the profile is opened in the browser). `browser-start`: the browser didn't start or
+  // Margin's copy in it didn't link. `{browser}`: Chrome or Edge; `{space}`: the space's name as the person typed it.
+  'browser-profile': {
+    text: 'Margin couldn’t open the {browser} profile of “{space}”. Open that profile in {browser} once, then pick the item again.',
+    actions: [{ id: 'ok', label: 'OK' }],
+    ms: 20000,
+    tab: false,
+    local: true,
+  },
+  'browser-start': {
+    text: 'Margin couldn’t start {browser} for “{space}”. Check that {browser} opens and that Margin is turned on in it, then pick the item again.',
+    actions: [{ id: 'ok', label: 'OK' }],
+    ms: 20000,
+    tab: false,
+    local: true,
+  },
   // Margin.app (margin-core session/links.rs, docs/LINK-ROUTING.md): a link from another app a link rule opened in
   // another space than the one it was opened from. `{space}`: the rule's space's name; `{rule}`: the rule's pattern.
   'link-routed': {
@@ -118,8 +136,9 @@ export function fillNotice(text: string, values: Record<string, unknown> = {}): 
   const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) : '');
   // (`{space}`: a space's name as the person typed it.)
   // (`{rule}`: a link rule's site pattern, as the person made it.)
+  // (`{browser}`: Chrome's or Edge's name, as the core says it.)
   return text.replace(/\{app\}/g, clean(values.app) || 'An app').replace(/\{space\}/g, clean(values.space) || 'this space')
-    .replace(/\{rule\}/g, clean(values.rule) || 'this site');
+    .replace(/\{rule\}/g, clean(values.rule) || 'this site').replace(/\{browser\}/g, clean(values.browser) || 'your browser');
 }
 
 /** Whether `kind` is one of Margin's notices. */

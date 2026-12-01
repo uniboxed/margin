@@ -84,6 +84,8 @@ const FRAME: u32 = message_id(51);
 /// The relays' pipe and the copies' WebSockets: their events (links.rs).
 const PIPE: u32 = message_id(52);
 const TCP: u32 = message_id(53);
+/// A browser Margin started with a window of its own: that window looked for (its window events).
+const START_LOOK: u32 = message_id(54);
 /// A person's input this soon before a raise: theirs (a click in the hole), never a loop.
 const PERSON_MS: u32 = 500;
 /// The quit prompt's window (DIPs: the Mac's panel is 460 wide; tall enough for a three-line note).
@@ -100,6 +102,14 @@ const QUIT_TIMER: usize = 5;
 const RECOVERY_TIMER: usize = 6;
 /// The links' next deadline (their pings, a resync, a request's wait).
 const LINK_TIMER: usize = 7;
+/// A browser start's wait for its copy's link (super::starter).
+const START_TIMER: usize = 8;
+/// A browser's start window looked for again (its title comes after its window, and the browser's events aren't heard
+/// unless the engine watches it): until found or its wait is over.
+const START_LOOK_TIMER: usize = 9;
+const START_LOOK_MS: u32 = 100;
+/// The folders of Chrome's and Edge's copies Margin learned (margin-core host/browser_start.rs), in the data folder.
+const BROWSER_JSON: &str = "browser.json";
 /// The first Margin window's id.
 const WINDOW: i64 = 1;
 
@@ -312,6 +322,21 @@ struct Runner {
     /// The engine's browser window asks under way, by their call's id: the host and profile they're for.
     window_calls: RefCell<HashMap<u64, (String, String)>>,
     next_call: Cell<u64>,
+    /// Chrome or Edge started for a profile not linked (the session's `ensureLinked { profile, browser }`), the folders
+    /// learned kept in the data folder's `browser.json`.
+    starter: RefCell<super::starter::Starter>,
+    browser_json: std::path::PathBuf,
+    /// The windows browsers Margin started were started with (a browser with none quits at once): looked for by their
+    /// mark until found (hidden then) or their wait is over, closed as Margin quits.
+    start_windows: RefCell<Vec<StartWindow>>,
+    start_look_queued: Cell<bool>,
+}
+
+/// A browser's start window: its mark, its window once found, when it's no longer looked for.
+struct StartWindow {
+    mark: String,
+    hwnd: Option<i64>,
+    until: f64,
 }
 
 impl Runner {
@@ -370,6 +395,13 @@ impl Runner {
                             self.window_answered(&host, &profile, value);
                         }
                     }
+                    // (Chrome's or Edge's profile not linked: started, answered once its copy links.)
+                    margin_core::session::Command::Waker { op, args }
+                        if op == "ensureLinked" && args.get("browser").and_then(Value::as_str).is_some() =>
+                    {
+                        self.start_browser(id, args);
+                        continue;
+                    }
                     margin_core::session::Command::Cancel { id: ask, .. } => {
                         let done = self.desk.links.borrow_mut().as_mut().map(|l| l.cancel(*ask)).unwrap_or_default();
                         self.links_do(done);
@@ -411,6 +443,161 @@ impl Runner {
         self.pump_soon();
     }
 
+    // ---- Chrome or Edge started for a profile (super::starter) ----
+
+    /// The session's `ensureLinked { profile, browser }`: the browser looked at (its `lockfile`, its `Local State`),
+    /// the core's plan carried out.
+    fn start_browser(self: &Rc<Self>, id: u64, args: &Map<String, Value>) {
+        let browser = args.get("browser").and_then(Value::as_str).unwrap_or_default().to_string();
+        let profile = args.get("profile").and_then(Value::as_str).unwrap_or_default().to_string();
+        let look = crate::chromium::user_data(&browser).map(|(dir, _)| {
+            let state = std::fs::read_to_string(dir.join("Local State")).unwrap_or_default();
+            super::starter::Look {
+                running: crate::chromium::running(&dir),
+                last_used: margin_core::host::browser_start::local_state(&state).1,
+            }
+        });
+        let done = match look {
+            Some(look) => self.starter.borrow_mut().ensure(id, &browser, &profile, look, self.desk.now()),
+            None => {
+                let o = self.session().answer(id, json!({ "linked": false, "why": "start" }));
+                self.drive(o);
+                return;
+            }
+        };
+        self.start_do(done);
+    }
+
+    /// What the starter said, carried out; then its timer at its next deadline.
+    fn start_do(self: &Rc<Self>, list: Vec<super::starter::StartDo>) {
+        use super::starter::StartDo;
+        let mut more = Vec::new();
+        for d in list {
+            match d {
+                StartDo::Answer { command, value } => {
+                    let o = self.session().answer(command, value);
+                    self.drive(o);
+                }
+                StartDo::Launch { browser, folder, window } => {
+                    let exe = crate::chromium::exe_name(&browser).and_then(crate::chromium::executable);
+                    let extra = crate::chromium::user_data(&browser).map(|(_, a)| a).unwrap_or_default();
+                    // (Not running: one window of its own, off the screens, hidden once found by its mark.)
+                    let mark = if window { margin_core::hosted_browser::new_mark() } else { None };
+                    let args = match &mark {
+                        Some(m) => crate::chromium::start_args(&folder, m),
+                        None => crate::chromium::launch_args(&folder),
+                    };
+                    let started = match exe {
+                        Some(exe) => crate::chromium::launch(&exe, &args, &extra).map_err(|e| e.to_string()),
+                        None => Err("not installed".into()),
+                    };
+                    if let (Some(mark), Ok(_)) = (mark, &started) {
+                        let until = self.desk.now() + super::starter::START_WAIT;
+                        self.start_windows.borrow_mut().push(StartWindow { mark, hwnd: None, until });
+                        self.start_look_soon();
+                    }
+                    match started {
+                        Ok(pid) => log::note(format!("hosted: {browser} launched (pid {pid})")),
+                        Err(why) => more.extend(self.starter.borrow_mut().launch_failed(&browser, &why)),
+                    }
+                }
+                StartDo::Save(text) => {
+                    if let Err(e) = margin_core::data::store::write_atomically(text.as_bytes(), &self.browser_json) {
+                        log::warn(format!("hosted: {BROWSER_JSON} not written: {e}"));
+                    }
+                }
+                StartDo::Log(text) => log::note(format!("hosted: {text}")),
+            }
+        }
+        if !more.is_empty() {
+            return self.start_do(more);
+        }
+        self.arm_start();
+    }
+
+    /// Whether a start window is still looked for.
+    fn start_looking(&self) -> bool {
+        self.start_windows.try_borrow().is_ok_and(|l| l.iter().any(|w| w.hwnd.is_none()))
+    }
+
+    fn start_look_soon(&self) {
+        if !self.start_look_queued.replace(true) {
+            (self.msg.waker(START_LOOK))();
+        }
+    }
+
+    /// The start windows looked for: each found by its mark hidden (no taskbar button, not in Alt+Tab; it only keeps
+    /// its browser running), one past its wait no longer looked for.
+    fn start_look(self: &Rc<Self>) {
+        self.start_look_queued.set(false);
+        self.msg.kill_timer(START_LOOK_TIMER);
+        let now = self.desk.now();
+        let mut list = self.start_windows.borrow_mut();
+        list.retain(|w| {
+            let keep = w.hwnd.is_some() || w.until > now;
+            if !keep {
+                log::note("hosted: a browser's start window not found: it stays as the browser shows it");
+            }
+            keep
+        });
+        if list.iter().all(|w| w.hwnd.is_some()) {
+            return;
+        }
+        let windows = crate::browsers::candidates(|pid| pid);
+        for w in list.iter_mut().filter(|w| w.hwnd.is_none()) {
+            if let Some(h) = crate::chromium::start_window(&windows, &w.mark) {
+                // SAFETY: a top-level window of another process; ShowWindow on it only asks its thread to hide it.
+                let _ = unsafe {
+                    windows::Win32::UI::WindowsAndMessaging::ShowWindow(
+                        HWND(h as isize as *mut _),
+                        windows::Win32::UI::WindowsAndMessaging::SW_HIDE,
+                    )
+                };
+                w.hwnd = Some(h);
+                log::note(format!("hosted: a browser's start window found and hidden ({h:#x})"));
+            }
+        }
+        // (One still not found: looked for again shortly, until its wait is over.)
+        if list.iter().any(|w| w.hwnd.is_none()) {
+            let weak = Rc::downgrade(self);
+            self.msg.set_timer(START_LOOK_TIMER, START_LOOK_MS, move || {
+                if let Some(r) = weak.upgrade() {
+                    r.start_look();
+                }
+            });
+        }
+    }
+
+    /// Margin quits: the start windows closed first (never a browser's last window: its place isn't what it keeps).
+    fn close_start_windows(&self) {
+        for w in self.start_windows.borrow_mut().drain(..) {
+            let Some(h) = w.hwnd else { continue };
+            // SAFETY: posting to another process's top-level window; WM_CLOSE asks it to close as its own button does.
+            let _ = unsafe {
+                windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                    Some(HWND(h as isize as *mut _)),
+                    windows::Win32::UI::WindowsAndMessaging::WM_CLOSE,
+                    windows::Win32::Foundation::WPARAM(0),
+                    windows::Win32::Foundation::LPARAM(0),
+                )
+            };
+            log::note(format!("hosted: a browser's start window closed ({h:#x})"));
+        }
+    }
+
+    fn arm_start(self: &Rc<Self>) {
+        self.msg.kill_timer(START_TIMER);
+        let Some(at) = self.starter.borrow().next_deadline() else { return };
+        let ms = ((at - self.desk.now()).max(0.0) * 1000.0).ceil() as u32;
+        let weak = Rc::downgrade(self);
+        self.msg.set_timer(START_TIMER, ms.max(1), move || {
+            let Some(r) = weak.upgrade() else { return };
+            r.msg.kill_timer(START_TIMER);
+            let done = r.starter.borrow_mut().tick(r.desk.now().max(at));
+            r.start_do(done);
+        });
+    }
+
     // ---- the copies' links (super::links) ----
 
     /// What the links said, carried out: bytes written, connections ended, the session told (a copy linked, an ask
@@ -439,8 +626,13 @@ impl Runner {
                         p.close(conn);
                     }
                 }
-                LinkDo::Linked { profile } => {
+                LinkDo::Linked { browser, profile } => {
                     let _ = self.input(json!({ "type": "linked", "profile": profile }));
+                    let done = self.starter.borrow_mut().linked(&browser, &profile, self.desk.now());
+                    self.start_do(done);
+                    if self.start_looking() {
+                        self.start_look_soon();
+                    }
                 }
                 LinkDo::Answer { command, value } => {
                     let o = self.session().answer(command, value);
@@ -1301,6 +1493,7 @@ impl Runner {
         let _ = self.input(json!({ "type": "windowClosed", "window": WINDOW }));
         // (The core's quit of every host: each closed, the apps Margin started asked to quit; driven to its end at
         // its own pace, then Margin's window goes.)
+        self.close_start_windows();
         if let Some(engine) = self.engine() {
             engine.borrow_mut().quit_begin();
         }
@@ -1593,6 +1786,12 @@ pub fn run() -> i32 {
         tcp: RefCell::new(None),
         window_calls: RefCell::new(HashMap::new()),
         next_call: Cell::new(1 << 40),
+        starter: RefCell::new(super::starter::Starter::new(
+            std::fs::read_to_string(paths.data.join(BROWSER_JSON)).ok().as_deref(),
+        )),
+        browser_json: paths.data.join(BROWSER_JSON),
+        start_windows: RefCell::new(Vec::new()),
+        start_look_queued: Cell::new(false),
     });
     // (Nothing to prepare or show at launch until the links: the launcher. Margin's window hosts as it is, windowed or
     // maximized: no full screen of the Mac's kind.)
@@ -1625,6 +1824,12 @@ pub fn run() -> i32 {
         Ok(s) => *runner.pipe.borrow_mut() = Some(s),
         Err(e) => log::warn(format!("links: Chrome and Edge can't find Margin: {e}")),
     }
+    let weak = Rc::downgrade(&runner);
+    msg.on(START_LOOK, move |_, _| {
+        if let Some(r) = weak.upgrade() {
+            r.start_look();
+        }
+    });
     let (tcp_tx, tcp_rx) = crate::queue::ui_channel::<TcpEvent>(msg.waker(TCP));
     let weak = Rc::downgrade(&runner);
     msg.on(TCP, move |_, _| {
@@ -1815,6 +2020,9 @@ pub fn run() -> i32 {
         // an open under way read again then.)
         if matches!(e.kind, WindowEventKind::MoveSizeStart | WindowEventKind::MoveSizeEnd) {
             r.moves.borrow_mut().push((e.hwnd, e.kind == WindowEventKind::MoveSizeStart));
+        }
+        if r.start_looking() {
+            r.start_look_soon();
         }
         r.look_soon();
     });

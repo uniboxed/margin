@@ -363,7 +363,27 @@ opened in Margin's page area: the session asked the copy for a window (`newWindo
 124 ms), the engine found it by the mark in its title among Edge's windows that weren't there before (87 ms later; the
 profile's own window left alone), hosted it at the page area (the window route: Edge's toolbar shown) under Margin's
 window with the keys, and the item's tab shown in it (Example Domain). Margin's quit has its copy close it. **Not yet:**
-the framed and covered routes, Chrome (not testable here: below), a browser not running (`--no-startup-window`).
+the framed and covered routes, Chrome (not testable here: below). A browser not running: below.
+- **Chrome or Edge started for a space's profile** (feat/browser-start, `hosted/starter.rs`, DECISIONS "Chrome or Edge
+  started for a space's profile"). **Seen (2026-12-01, throwaway Edge folders only):** Edge not running started in
+  `Default` with its start window off the screens, found by its mark and hidden within a second, its copy linked and its
+  folder learned into `browser.json`; an ask for another profile answered `why: "start"` at 30 s with the
+  `browser-start` notice; Margin's quit closed the start window and Edge went with it. Edge started with no window
+  (`--no-startup-window`) while not running quits at once (exit 0): why the start window. **Not yet, for Tirth on his
+  own Edge and Chrome (Margin's copy installed in a profile, never a throwaway):**
+  1. Edge closed, an item of that profile's space picked: Edge starts with no window on any screen (none in the
+     taskbar or Alt+Tab; a flash is a fail), the item shows in Margin's page area, and margin.log says "a copy's folder
+     learned" (once; `browser.json` in `%LOCALAPPDATA%\Margin\data` has the profile's folder).
+  2. Edge closed again, the item picked again: the same, with "its folder known".
+  3. Edge open with that profile closed (another profile's window open): the item picked: its folder known, the profile
+     loads with no window, the item shows; with its folder not known yet: the `browser-profile` notice.
+  4. Edge's "Startup boost" or "Continue running background extensions" on: Edge counts as running (its `lockfile`
+     held): nothing learned, the `browser-profile` notice until the profile's folder is known.
+  5. A profile set to open its previous session ("Open tabs from the previous session"): whether its windows restore
+     on the desktop when Margin starts Edge (the start window's URL doesn't stop a restore).
+  6. Margin quit: Edge's start window gone, Edge itself gone when it has no window of the person's; Margin ended by
+     force: Edge left running with its start window hidden (open: closed at the next start, or left).
+  7. The same with Chrome (`chrome.exe` from App Paths, `%LOCALAPPDATA%\Google\Chrome\User Data`).
 - **The mark in the window's title.** In Chrome with Margin's extension linked (the overlay app), the copy's
   `newWindow { mark: "abcd1234" }` opens a window whose title is `Margin abcd1234 - Google Chrome` (Edge:
   `Margin abcd1234 - <profile> - Microsoft Edge`) until an item is shown there. **Seen for Edge** (above): the window found

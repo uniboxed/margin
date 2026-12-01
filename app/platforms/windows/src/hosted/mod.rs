@@ -20,6 +20,7 @@ pub mod open;
 pub mod ports;
 pub mod recovery;
 pub mod source;
+pub mod starter;
 #[cfg(test)]
 mod tests;
 #[cfg(windows)]

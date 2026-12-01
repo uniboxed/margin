@@ -1432,6 +1432,7 @@ fn edge_item(lib: &TestLibrary) {
 fn an_edge_item_where_edge_is_hosted_its_profiles_window_then_its_tab_shown() {
     let (s, world, lib) = session();
     s.input(&json!({ "type": "options", "options": { "browsers": ["edge"] } }));
+    world.profiles.borrow_mut().push("p-e1".into());
     edge_item(&lib);
     let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
     let seen = pump(&s, &world, out, &mut |c| match c {
@@ -1549,6 +1550,7 @@ fn safaris_flow_is_the_same_where_chrome_and_edge_are_hosted_too() {
 fn item_windows_world(n: usize) -> (Session, Rc<World>, Rc<TestLibrary>) {
     let (s, world, lib) = session();
     s.input(&json!({ "type": "options", "options": { "browsers": ["edge"], "itemWindows": ["edge"] } }));
+    world.profiles.borrow_mut().push("p-e1".into());
     for i in 1..=n {
         item(
             &lib,
@@ -1680,4 +1682,62 @@ fn closing_an_item_with_a_window_of_its_own_closes_that_window_by_its_copy() {
     let seen = pump(&s, &world, out, &mut engine);
     assert_eq!(kinds(&seen), ["engine close", "ask closeWindow", "reply"], "never a tab closed in it");
     assert_eq!(s.core().read(|st| st.item_windows.len()), 0);
+}
+
+#[test]
+fn an_edge_items_profile_not_linked_is_started_by_the_platform_or_the_person_told_why_not() {
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["edge"] } }));
+    lib.put(
+        "spaces",
+        "sp",
+        json!({ "name": "Work", "emoji": "", "color": "", "order": 0, "browser": "edge", "profile": "p-e1" }),
+    );
+    lib.put("windows", "1", json!({ "spaceId": "sp" }));
+    item(
+        &lib,
+        "w1",
+        json!({ "target": { "kind": "web", "browser": "edge", "profile": "p-e1" }, "url": "https://a/", "title": "", "spaceId": "sp" }),
+    );
+    // (Started, its copy linked: the show goes on.)
+    let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Waker { op, .. } if op == "ensureLinked" => {
+            world.profiles.borrow_mut().push("p-e1".into());
+            json!({ "linked": true })
+        }
+        c => usual(c),
+    });
+    assert_eq!(kinds(&seen)[0], "waker ensureLinked");
+    let Command::Waker { args, .. } = &seen[0] else { panic!() };
+    assert_eq!(Value::Object(args.clone()), json!({ "profile": "p-e1", "browser": "edge" }));
+    assert!(kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
+    // (Not: the person told, nothing opened.)
+    for (why, kind) in [("profile", "browser-profile"), ("start", "browser-start")] {
+        let (s, world, lib) = session();
+        s.input(&json!({ "type": "options", "options": { "browsers": ["edge"] } }));
+        lib.put(
+            "spaces",
+            "sp",
+            json!({ "name": "Work", "emoji": "", "color": "", "order": 0, "browser": "edge", "profile": "p-e1" }),
+        );
+        lib.put("windows", "1", json!({ "spaceId": "sp" }));
+        item(
+            &lib,
+            "w1",
+            json!({ "target": { "kind": "web", "browser": "edge", "profile": "p-e1" }, "url": "https://a/", "title": "", "spaceId": "sp" }),
+        );
+        let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
+        let seen = pump(&s, &world, out, &mut |c| match c {
+            Command::Waker { op, .. } if op == "ensureLinked" => json!({ "linked": false, "why": why }),
+            c => usual(c),
+        });
+        assert_eq!(kinds(&seen), ["waker ensureLinked"], "{why}");
+        let pushed = named(&acts(&world), "push");
+        assert!(
+            pushed.iter().any(|p| p[2].as_str().and_then(|t| serde_json::from_str::<Value>(t).ok())
+                == Some(json!({ "type": "hostNote", "kind": kind, "browser": "Edge", "space": "Work" }))),
+            "{why}: {pushed:?}"
+        );
+    }
 }

@@ -281,7 +281,9 @@ pub enum Command {
     /// The Safari waker's (Safari's own window mechanics, the Mac's): `ensureLinked` `{ profile }` → `{ linked }`
     /// (woken through Safari's menu if it has no window, `margin_session_link_wanted` read at each look),
     /// `closeWoken` `{ profile, except, why }`. (The launch's preparation's `ensureLinked` says `prepare`: its look
-    /// is `margin_session_prepare_wanted`.)
+    /// is `margin_session_prepare_wanted`.) Chrome's and Edge's, where a platform hosts them: `ensureLinked`
+    /// `{ profile, browser }` → `{ linked, why? }` (the browser started in that profile's folder: host/browser_start.rs;
+    /// not linked, `why` `"profile"` or `"start"`: hosting.rs `browser_linked`).
     Waker { op: String, args: Object },
     /// An `Ask` given up (its pick overtaken): `id` is that ask's command id. Carried out like it (`HostedLinks.cancel`:
     /// the link's `cancel`, the copy told), answered at once; the ask's own answer, if it still comes, is let go.
