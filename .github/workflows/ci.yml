@@ -136,6 +136,11 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
+      # GitHub's macOS image ships with both on (seen on ci/mac-vm-diagnostics, 2026-12-01): the browsers then report
+      # prefers-reduced-transparency, and prefers-reduced-motion once a test hands motion back to the system
+      # (emulateMedia({ reducedMotion: null })), so the checks of motion and translucent fills fail on every run.
+      - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The build (the tests load it)
         run: node scripts/build.ts
       - name: ${{ matrix.suite }}
@@ -209,6 +214,11 @@ jobs:
         run: node scripts/build.ts && tools/app-tests/run.sh unit
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
+      # GitHub's macOS image ships with both on (seen on ci/mac-vm-diagnostics, 2026-12-01): the browsers then report
+      # prefers-reduced-transparency, and prefers-reduced-motion once a test hands motion back to the system
+      # (emulateMedia({ reducedMotion: null })), so the checks of motion and translucent fills fail on every run.
+      - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The WebKit host (Safari's extension engine), its waits three times as long on a virtual Mac
         env:
           MARGIN_HOST_SLOW: "3"
