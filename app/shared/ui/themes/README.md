@@ -488,7 +488,13 @@ host. Immutable: rows that didn't change are the same objects.
   Search…), `emoji`, `isSearch` and `isOpen` (the typed text as a search or
   an address: draw an icon of your own), `isApp` (an installed app, in
   Margin.app: its `icon` is the app's own shape, best drawn without a
-  tile), `icon`, `letter`, `color`, `selected`, `goes`; `hasRows`, `noMatches` (nothing found, not a site search waiting), `site` and `siteHint` (site search)),
+  tile), `icon`, `letter`, `color`, `selected`, `goes`; a command of Margin's (Arc's command rows, the core's:
+  `isCommand`): `icon` its line drawing (black lines: tint it, `iconLight` the same in white for a dark ground
+  without a filter, `glyph` its name for one of your own), `parts[]` its title (`text`; `isText` words, else a
+  capsule: `isSpace` with `emoji` and `color`, or `isFolder`), `keys` and `keyCaps[]` (`label`, a cap each;
+  `hasKeys`), `disabled` (it can't run now: draw it greyed; `palette.run` on it does nothing); `hasRows`,
+  `noMatches` (nothing found, not a site search waiting), `site` and `siteHint` (site search; `site` is also the
+  Actions scope's pill, "Actions", while only commands are searched: Tab with nothing typed)),
   `menu` (`label`, `items[]`: `id`, `label`, `separator`, `danger`,
   `confirming`), `settingsForm` (`fields[]`, above), `editor` (`name`, `emoji`, `color`, `colors[]`,
   `themes[]` (`id`, `name`, `selected`: each theme the space can have, its own

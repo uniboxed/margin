@@ -442,6 +442,23 @@ img.fav.app, .tab.on img.fav.app { width: 22px; height: 22px; margin: -2px; bord
 .fav.glyph .ico { width: 14px; height: 14px; stroke-width: 3; }
 .fav.emoji { display: flex; align-items: center; justify-content: center; border: 0; background: none; font-size: 16px; line-height: 1; }
 .enter { font-size: 12px; font-weight: 700; }
+/* A command (Arc's Type-Travel row, Margin's): the board's tag ACTION in its yellow, its icon in an ink-bordered box
+   as a site's, its title's words, then a capsule for a space (its icon, else a dot; in its colour) or a folder (a
+   folder glyph, on paper), its keys a bordered cap each on the right. Greyed: faded. */
+.cmd-tag { background: var(--yellow); }
+.palette-row .cmd-icon { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); }
+.palette-row .cmd-icon img { width: 14px; height: 14px; }
+.palette-row .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.palette-row .cmd-words { flex-shrink: 0; }
+.palette-row .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; height: 24px; box-sizing: border-box; padding: 0 8px; border: 2px solid var(--ink); border-radius: 7px; background: color-mix(in srgb, var(--capsule, var(--paper)) 45%, var(--paper)); font-size: 13px; font-weight: 700; }
+.palette-row .cmd-chip.folder { background: var(--paper); }
+.palette-row .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.palette-row .cmd-chip-icon { flex-shrink: 0; font-size: 12px; }
+.palette-row .cmd-chip-dot { flex-shrink: 0; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--capsule, var(--paper)); }
+.palette-row .cmd-chip-folder { flex-shrink: 0; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; }
+.palette-row .keys { flex-shrink: 0; display: flex; gap: 4px; }
+.palette-row .cap { min-width: 22px; height: 22px; box-sizing: border-box; padding: 0 5px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); box-shadow: 2px 2px 0 var(--ink); font: 700 12px/18px 'Space Grotesk', system-ui, sans-serif; text-align: center; }
+.palette-row.disabled > * { opacity: .4; }
 
 /* Notices and prompts (Margin's words). */
 .notice { position: absolute; left: calc(var(--gutter) + 12px); bottom: calc(var(--gutter) + 12px); z-index: 14; max-width: 380px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border: 3px solid var(--ink); border-radius: 14px; background: var(--cream); box-shadow: 6px 6px 0 var(--ink); font-weight: 600; }

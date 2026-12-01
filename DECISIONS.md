@@ -14297,3 +14297,70 @@ shown, as an owned dialog is; it goes with the item on a switch and comes back w
   process's window (`own_to_show`), any other never touched. Tests: marker.rs
   `an_items_own_window_margin_hid_is_shown_again_after_a_crash`, engine_tests.rs
   `margins_quit_shows_an_items_own_window_again` (both failing first).
+
+## The command bar's commands, as Arc's (`feat/command-bar-commands`, 2026-12-01; docs/ARC-COMMAND-BAR.md step 5)
+
+- **Where the rules live.** The palette's matching and ranking were and stay the page's (extension/shared/search.ts
+  `rankPalette`: every row is ranked there, between keystrokes, with no call to the core), so the decisions about
+  commands went to margin-core and the page draws and ranks: **margin-core `library/commands.rs`** holds the
+  catalogue (`CATALOGUE`: id, title, Arc's aliases where Margin has the command, icon name, key command), what a
+  window can run now (`commands`: the window's space, its item in front and its open rows; a fixed command greyed
+  where it can't, a space's or folder's made only where it can), each command's steps (the UI's actions,
+  ui/actions.ts, by name and argument: an open item by its row's number) and the phrases it's matched by (`words`:
+  title and aliases, a space's or folder's name in them, lower case). Every Margin window's state says them after
+  `picks` (`"commands":{"item","row","list"}`), made each draw for the window the session draws (a few KB; no cache:
+  it depends on the window's front row). The old TS action rows (Pin current tab, New window, Settings, Archive,
+  Toggle sidebar, Switch to space, Margin full screen) are gone: one copy.
+- **The page** (display and ranking only): view-model rows (`isCommand`, the icon as a line drawing, `parts` with
+  capsules, `keys`/`keyCaps` from Margin's shortcut settings over the core's defaults as Settings shows them:
+  ui/command-view.ts `commandKeys`, `disabled`); the favorites setting picks between the core's `on` and
+  `onPerProfile` (Favorite Tab's scope is the setting's, which the library's state doesn't hold: the core says both);
+  a command on the item in front (`front`) is greyed while the page draws a switch ahead of the core's word; a Settings
+  category the platform's Settings doesn't draw is left out. Running one: `palette.run` → `palette.command` (local) →
+  each step through `dispatch` as Margin's own (`checkAction`, then `requestFor`): the existing paths only. A greyed
+  row's `palette.run` is refused and the bar stays open.
+- **Included:** Focus on <space>, Move to <space> (and … and Switch There), Pin/Unpin Tab, Favorite/Unfavorite Tab,
+  Pin to <folder> (Move to <folder> for a pinned tab), Open <folder>, Create New Folder, Collapse/Expand All Folders,
+  Rename Current Tab…, Duplicate Current Tab, Copy URL, Close Tab, Restore Last Closed Tab, Clear Unpinned Tabs, Add
+  Split View, Flip Split View, Close This Split Pane, Separate Page from Split View, Mute/Unmute All Tabs, Toggle
+  Sidebar, New Quick Tab, New Space…, View Library, View Archive, Settings and each category (Link Rules and Edit
+  Keyboard Shortcuts among them).
+- **Left out, and why:** New Window: Margin.app's page can't ask for one (the core's `ui_request` has no `newWindow`;
+  it fell through to the library and was refused), so the old palette row did nothing in the hosted app; ⌘N and the
+  menu work. The e2e palette test now asks the copy for the window as the app's key does. Undo/Redo: no undo stack.
+  Reset Tab, Replace Pin: not asked for here (the sidebar's menus have them). Margin full screen: the Chrome
+  extension's, which draws no UI now.
+- **The Actions scope:** Tab with nothing typed (Tab is already how the bar enters a scope: site search), Tab again
+  with nothing typed leaves it (Arc's toggle), as do Backspace on nothing and Escape. Its pill "Actions" in the space's
+  colour (its words dark on a light colour), commands only, all listed before anything is typed. Arc's own key for it
+  wasn't found in its binary (`toggleBetweenTypeTravelAndCommandBar` only); to ask Tirth.
+- **Ranking (basic; step 6 replaces it):** commands from two characters typed outside the scope (one inside); each
+  typed word must start a word of a phrase, or (three letters or more) be in it or its letters in order; an alias or
+  title typed in full comes first of all; otherwise among the tabs, pins and apps by score (a tab or pin that's a clear
+  match stays the top hit); a greyed one 30 lower and never first; none with nothing typed.
+- **Themes:** all five draw the row (icon in a box, words and capsules, key caps, greyed). Liquid Glass may have no
+  CSS `filter`, so it draws the white-line icon (`iconLight`) in dark instead of inverting; the others tint by
+  `filter`. Class names `cmd-*` (not `capsule`, Liquid Glass's glass class).
+- **Tests (failing first):** commands_tests.rs (catalogue, availability with nothing in front, a plain item, a pinned
+  one, a favorite, Margin's Settings page, pins and favorites that can't be, a split, folders, sound, the window's
+  space and the text; tests/fixtures/commands.json is the core's own text, `MARGIN_WRITE_FIXTURES=1` writes it);
+  object/routing/ffi tests for the state's `commands`; tests/command-bar-commands.test.ts (9: matching, ranking, the
+  scope, the page's choices, rows, key caps, icons); ui-actions.test.ts (every catalogue command's steps are UI actions
+  whose requests the core takes, or the UI's own); search, no-new-tab-page; tests/theme/command-rows.test.ts (the five
+  themes, WebKit and Chromium, light and dark: the scope, a space's, folder's, keyed and greyed row, Enter running one;
+  `MARGIN_SHOTS` writes pictures); Arcadia's View Archive.
+
+## A tab selected while its cleanup reload waits its turn isn't loaded again in front (`fix/cut-off-reload-active`, 2026-12-01)
+
+After an update, the open-tab repair loads again the pages behind that still run the gone copy and have nothing to lose
+(background/tabs.ts `repairCutOff`), one at a time, `CUT_OFF_GAP_MS` apart. A load waiting its turn was skipped only
+while a switch to its tab was under way (`showing()`: `forSwitch` or `isFocusing`). `isFocusing` ends as the switch
+lands, so a tab selected and shown before its turn came was then loaded again in front: the page reloading under the
+person a moment after they chose it. Found by a unit test written for the WebKit host's `update` check "selecting it
+cancels the hidden cleanup reload", which raced on a busy Mac and could never run on CI's Macs (`fix/webkit-host-update`).
+
+- **Fix:** at its turn the load also asks whether the tab is in front (`tabs.get(...).active`) and, if so, is skipped as
+  one under way is (`null`: it's kept in `reloadWhenLeft`, loaded again once it's left, as one found in front).
+- **Tests:** tests/cut-off.test.ts: the switch still under way at the load's turn (passed before), and the switch landed
+  before it (failed before, `todo` on `fix/webkit-host-update`; passes now).
+- **Held:** for Tirth's OK; not merged.

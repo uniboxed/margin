@@ -163,8 +163,9 @@ impl Library {
 
     /// What a Margin window draws (step 4 part 6): the kept snapshot with the session's open items as tabs (`open`,
     /// the session's `live_plan`, asked with [`Library::keeps`]), the items the actions would pick and the split's
-    /// limits (picks.rs `text`: the page draws a click with them ahead of its answer), then the profile's settings and
-    /// icons (`tail`), as [`Parts::state_text`] writes it. The session's own is
+    /// limits (picks.rs `text`: the page draws a click with them ahead of its answer), the command bar's commands for
+    /// that window (commands.rs `text`), then the profile's settings and icons (`tail`), as [`Parts::state_text`]
+    /// writes it. The session's own is
     /// [`crate::session::Session::state_text`].
     pub fn state_text(&self, open: Option<(i64, &[crate::session::LiveRow])>, tail: &str) -> String {
         let compare = &*self.compare;
@@ -173,8 +174,15 @@ impl Library {
             let picks = c.picks.get_or_insert_with(|| Rc::from(super::picks::text(&c.state, compare))).clone();
             (c.state.clone(), parts, picks)
         });
-        let mut after = String::with_capacity(picks.len() + 1 + tail.len());
+        // (The command bar's commands for the window drawn: its space, the item in front, its rows' sound.)
+        let rows: Vec<(&crate::session::LiveRow, &super::state::Item)> = open
+            .map(|(_, rows)| rows.iter().filter_map(|r| state.kept.get(&r.item).map(|k| (r, &**k))).collect())
+            .unwrap_or_default();
+        let commands = super::commands::text(&state, open.map(|(w, _)| w), &rows);
+        let mut after = String::with_capacity(picks.len() + commands.len() + 2 + tail.len());
         after.push_str(&picks);
+        after.push(',');
+        after.push_str(&commands);
         if !tail.is_empty() {
             after.push(',');
             after.push_str(tail);

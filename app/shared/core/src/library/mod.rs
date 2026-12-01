@@ -7,11 +7,13 @@
 //! - [`snapshot`]: what the UI draws, as its text.
 //! - [`model`]: model.ts's rules on the typed state.
 //! - [`actions`]: the 58 actions and `perform` over them.
+//! - [`commands`]: the command bar's commands (their catalogue, what a window can run now, what each runs).
 //! - [`import`]: each profile's set into the library once.
 //! - [`object`]: the library object ([`Library`]): the store, the state kept per revision, perform, the import once,
 //!   the host's env and observers, the session as the requests' sink; and library.js's entry ([`object::call`]).
 
 pub mod actions;
+pub mod commands;
 pub mod import;
 pub mod js;
 pub mod model;

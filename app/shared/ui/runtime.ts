@@ -868,6 +868,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // for a new tab keeps "+ New Tab" lit while another tab comes to the front.
     // A row that opens a new tab (a search, an address) draws that tab's row at
     // once instead, highlighted (shared/view.ts `opening`), until its tab is in front.
+    // (A row that can't run now, a greyed command: refused, the palette kept open.)
+    if (name === 'palette.run' && request.kind === 'none') return refuse(name, arg, request.reason);
     if (name === 'palette.run') {
       const wasNewTab = ui.palette.newTab;
       const opens = request.kind === 'send' && opensNewTab(request.type, request.payload);
@@ -1096,11 +1098,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'settings.toggle': setUi({ settingsOpen: !ui.settingsOpen, recording: null }); return true;
       case 'settings.run': return behaviors.settings.run(arg);
       case 'settings.category': setUi({ settingsCategory: arg, recording: null }); return true;
-      // The palette's own rows (shared/search.ts `local` actions). "Toggle
-      // sidebar" is the theme's sidebar.toggle: Keep open on or off.
-      case 'palette.toggleSidebar': return dispatch('sidebar.toggle', undefined, 'behavior');
-      // Archive (Margin.app's own window): the Library open at its Archive.
-      case 'palette.archive': behaviors.ends.section('archive'); return dispatch('library.open', undefined, 'behavior');
+      // The palette's own rows (shared/search.ts `local` actions).
+      // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.
+      case 'palette.command': {
+        let ran = false;
+        for (const step of Array.isArray(arg) ? arg : []) if (typeof step?.name === 'string') ran = dispatch(step.name, step.arg ?? undefined, 'behavior') !== false || ran;
+        return ran;
+      }
       case 'palette.navigate':
         if (host.perform?.('navigate', { url: arg.url })) return true;
         void send('newTab', { windowId: windowId() ?? undefined, url: arg.url });

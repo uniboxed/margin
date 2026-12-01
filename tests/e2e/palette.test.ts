@@ -1,7 +1,7 @@
 // The palette in the overlay, over real pages: the app's key opens it with
 // its field focused, typing ranks real titles, arrows and Enter, an address
 // opens, a search goes to Safari's engine (answered locally), archived tabs
-// and pins are found, New window. And the Safari profile's search engine:
+// and pins are found, a new window's palette. And the Safari profile's search engine:
 // Google with Safari's parameters until Safari searches, then the engine
 // Safari used (learned from its own search addresses, not a site's).
 import { test, before, after } from 'node:test';
@@ -135,11 +135,11 @@ test('a search from the extension\'s own palette goes to Google with Safari\'s p
   assert.deepEqual(m.leaks, []);
 });
 
+// (New window is ⌘N and Margin's menu, not a palette row: the command bar's commands are the core's, and Margin.app's
+// page can't ask for a window. The copy's own newWindow, as the app's key asks it.)
 test('New window: a second window, in full screen, with the palette open for its new tab', async (t) => {
   const first = m.shell.frontWindowId();
-  await openPalette();
-  await type('new window');
-  await ui.click('.palette .result[data-id="action:new-window"]');
+  await m.shell.request('newWindow', { fromWindowId: first }, first);
   const second = await m.until(() => m.shell.windows.find((w) => w.windowId !== first && w.state === 'fullscreen')?.windowId, { timeout: 8000, what: 'a second full-screen window' });
   const ui2 = await m.ui(second);
   const p = await m.until(async () => { const x = await palette(ui2); return x.open && x; }, { what: 'the palette in the new window' });
