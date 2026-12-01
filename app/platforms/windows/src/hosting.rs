@@ -27,6 +27,7 @@ use std::collections::BTreeMap;
 
 use margin_core::geometry::Rect;
 use margin_core::host::driver::{Applied, HostAdapter};
+use margin_core::host::evidence::{OffScreenRead, off_screen_count};
 use margin_core::host::guard::{LoopGuard, Verdict};
 use margin_core::host::kinds::WindowPlace;
 use margin_core::host::layout::{self, Edges, Size};
@@ -234,8 +235,11 @@ pub enum GaveBack {
 pub const FRAMED_MISSES: u32 = 2;
 /// The Mac's `late_watch` (margin-core host/waits.rs): a shown window off screen this soon after its show is waited for.
 pub const LATE_WATCH: f64 = 3.0;
-/// One read on Windows counts as the reconciler's two (`OFF_SCREEN_AFTER`, the stray rule): no transitions to wait out.
-const READS: u32 = 2;
+/// Windows' reads are final: no transitions to wait out (margin-core host/evidence.rs `reads_final`).
+const READS_FINAL: bool = true;
+/// A parked window seen on screen: the reconciler parks it again at its second read (its `stray_reads >= 2`), one read
+/// on Windows (final). (No evidence.rs count for it yet: asked of the core.)
+const STRAY_AFTER: u32 = 2;
 
 /// A frame within a pixel of another.
 fn near(a: &Rect, b: &Rect) -> bool {
@@ -471,13 +475,18 @@ impl<O: WinOs> Hosting<O> {
                     h.said_desktop = false;
                 }
             }
-            // (Windows' reads are final, with no Space transition to wait out: one read is the Mac's two.)
-            // (Off screen only once its show's late watch is over: within it, an app's own start-up is waited out.)
+            // (The core's count, Windows' reads final: no Space transition to wait out. Read at rest only once its show's
+            // late watch is over: within it, an app's own start-up is waited out.)
             let late = self.now - h.shown_at >= LATE_WATCH;
-            let off = shown && h.placed && (!f.visible || f.minimized) && !h.said_minimized && late;
-            h.off_screen_reads = if off { READS } else { 0 };
+            let read = OffScreenRead {
+                at_rest: shown && h.placed && late,
+                listed: f.visible && !f.minimized,
+                own_on_screen: false,
+                minimized: f.minimized,
+            };
+            h.off_screen_reads = off_screen_count(h.off_screen_reads, read, READS_FINAL);
             let stray = !shown && f.visible && !f.minimized;
-            h.stray_reads = if stray { READS } else { 0 };
+            h.stray_reads = if stray { STRAY_AFTER } else { 0 };
         }
     }
 

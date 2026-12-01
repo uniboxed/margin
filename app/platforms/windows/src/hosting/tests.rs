@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use margin_core::geometry::Rect;
 use margin_core::host::driver::{Applied, Driver};
 use margin_core::host::layout::{Edges, Size};
-use margin_core::host::reconciler::{Correction, Desired, Situation, step};
+use margin_core::host::reconciler::{Correction, Desired, OFF_SCREEN_AFTER, Situation, step};
 
 use super::*;
 use crate::marker::{Kept, Show};
@@ -202,6 +202,27 @@ fn hosted_at_its_rect_under_margins_window_its_taskbar_button_gone_then_settled(
     assert_eq!(settle(&mut d, &mut h, &mut t), vec![], "nothing more: no poll, no second placing");
     // As found first, for the give-back.
     assert_eq!(h.hosts[0].kept, Some(Kept { normal: Rect::new(100.0, 100.0, 800.0, 600.0), show: Show::Normal }));
+}
+
+#[test]
+fn off_screen_by_the_cores_count_one_final_read_past_the_late_watch_never_minimized() {
+    let mut h = hosting(Sim::with(10, 42, PAGE));
+    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:notepad", Some(PAGE));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    let off = |h: &mut Hosting<Sim>, at: f64| {
+        h.at(at);
+        h.observe();
+        h.hosts[0].off_screen_reads
+    };
+    h.os.win(10).visible = false;
+    assert_eq!(off(&mut h, 1.0), 0, "within its show's late watch: waited for");
+    assert_eq!(off(&mut h, LATE_WATCH + 0.1), OFF_SCREEN_AFTER, "past it: one read is enough (final)");
+    h.os.win(10).visible = true;
+    assert_eq!(off(&mut h, LATE_WATCH + 0.2), 0, "on screen again: none");
+    h.os.win(10).minimized = true;
+    assert_eq!(off(&mut h, LATE_WATCH + 0.3), 0, "minimized by the person: never counted");
 }
 
 #[test]
