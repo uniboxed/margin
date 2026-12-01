@@ -13182,3 +13182,11 @@ Safari item's tab was switched by its copy (`hostShow`) before the windows moved
   covered and let go then laid out when it comes, a split picked over never laid out (each failing before), the
   constants (margin-core 936). Swift (2407): a pick's hold around a switch let go after its page drew it, once; let go
   before a launch; let go at its cap; the session's `holdScreen` port on the engine.
+
+## Windows' stray count is the core's (`refactor/windows-stray-count`, 2026-12-01)
+
+- **hosting.rs:** a parked window seen on screen is counted by evidence.rs `stray_count(prev, stray, READS_FINAL)`
+  against `reconciler::STRAY_AFTER`; the adapter's own count and its local `STRAY_AFTER` are gone. Windows' reads are
+  final, so one read is enough, as before; the count is now never less than it was, as the core says.
+- **Tests (failing first):** hosting/tests.rs (none while hidden, `STRAY_AFTER` at the first read on screen, never less
+  than it was, none once minimized); it failed on the adapter's own count (2 where it was 5).
