@@ -1,7 +1,7 @@
 //! What margin.exe answers the session's commands it can't carry out yet (docs/HOSTED-WINDOWS-CHROMIUM.md §11 step
-//! 6a): no engine until 6b, no copies' links until 6c, no Mac jobs (`Run`, the Swift flows not yet in the core). Each
-//! answered at once, in the shape the core reads (session/hosting.rs, layouts.rs, start.rs), as a failure the session
-//! lives with, and said in the log. OS-neutral.
+//! 6a): the engine's operations it has none of yet, a copy's request with no links (links.rs answers the rest), no
+//! Mac jobs (`Run`, the Swift flows not yet in the core). Each answered at once, in the shape the core reads
+//! (session/hosting.rs, layouts.rs, start.rs), as a failure the session lives with, and said in the log. OS-neutral.
 
 use margin_core::session::Command;
 use serde_json::{Value, json};
@@ -15,7 +15,7 @@ pub fn answer(c: &Command) -> (Value, Option<String>) {
         // (The Mac's link says "not linked" for a profile with no copy: the session waits for a link, `Linked`.)
         Command::Ask { profile, kind, .. } => (
             json!({ "result": null, "error": "not linked" }),
-            Some(format!("{kind} for {profile}: not linked (the copies link in step 6c)")),
+            Some(format!("{kind} for {profile}: not linked (no links)")),
         ),
         Command::Cancel { .. } | Command::Reply { .. } | Command::Done { .. } => (json!({}), None),
         Command::Run { job } => {

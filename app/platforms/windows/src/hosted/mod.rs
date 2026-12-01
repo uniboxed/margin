@@ -15,6 +15,7 @@ pub mod engine;
 #[cfg(windows)]
 pub mod engine_win32;
 pub mod keys;
+pub mod links;
 pub mod open;
 pub mod ports;
 pub mod recovery;

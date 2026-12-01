@@ -88,17 +88,19 @@ impl Pipe {
     }
 
     /// Runs one overlapped operation to its end: done, failed, timed out or stopped. A pending operation is
-    /// always cancelled and waited for before this returns, so `OVERLAPPED` and the buffer outlive it.
+    /// always cancelled and waited for before this returns, so `OVERLAPPED` and the buffer outlive it. `start`'s
+    /// true: it was over as it started, nothing pending (`ConnectNamedPipe`'s connector already there).
     fn run(
         &self,
         event: &Handle,
         timeout_ms: u32,
-        start: impl FnOnce(*mut OVERLAPPED) -> windows::core::Result<()>,
+        start: impl FnOnce(*mut OVERLAPPED) -> windows::core::Result<bool>,
     ) -> io::Result<u32> {
         let mut ov = OVERLAPPED { hEvent: event.raw(), ..Default::default() };
         let p: *mut OVERLAPPED = &mut ov;
         match start(p) {
-            Ok(()) => {}
+            Ok(true) => return Ok(0),
+            Ok(false) => {}
             Err(e) if is(&e, ERROR_IO_PENDING) => {}
             Err(e) if is(&e, ERROR_BROKEN_PIPE) || is(&e, ERROR_NO_DATA) => return Ok(0),
             Err(e) => return Err(io::Error::other(error_text(e))),
@@ -131,7 +133,7 @@ impl Pipe {
         let len = buf.len().min(u32::MAX as usize);
         let buf = &mut buf[..len];
         // SAFETY: `buf` and the OVERLAPPED stay alive until `run` has seen the operation end.
-        self.run(&event, timeout_ms, |ov| unsafe { ReadFile(self.raw(), Some(buf), None, Some(ov)) })
+        self.run(&event, timeout_ms, |ov| unsafe { ReadFile(self.raw(), Some(buf), None, Some(ov)) }.map(|()| false))
             .map(|n| n as usize)
     }
 
@@ -141,7 +143,9 @@ impl Pipe {
         let len = buf.len().min(u32::MAX as usize);
         let buf = &buf[..len];
         // SAFETY: as in read_some.
-        let n = self.run(&event, timeout_ms, |ov| unsafe { WriteFile(self.raw(), Some(buf), None, Some(ov)) })?;
+        let n = self.run(&event, timeout_ms, |ov| {
+            unsafe { WriteFile(self.raw(), Some(buf), None, Some(ov)) }.map(|()| false)
+        })?;
         if n == 0 && !buf.is_empty() {
             return Err(io::Error::new(io::ErrorKind::BrokenPipe, "the other end closed"));
         }
@@ -385,6 +389,17 @@ fn stopping(shared: &Shared) -> bool {
     unsafe { WaitForSingleObject(shared.stopping.raw(), 0) == WAIT_OBJECT_0 }
 }
 
+/// Waits on this server instance for a connector (at most `timeout_ms`, or until it's stopped). One that opened it
+/// before the wait is taken at once: `ConnectNamedPipe` says so (ERROR_PIPE_CONNECTED) and starts nothing to wait for.
+fn listen(pipe: &Pipe, timeout_ms: u32) -> io::Result<u32> {
+    let event = pipe.read_event.lock().map_err(|_| io::Error::other("poisoned"))?;
+    // SAFETY: the OVERLAPPED stays alive until `run` has seen the operation end.
+    pipe.run(&event, timeout_ms, |ov| match unsafe { ConnectNamedPipe(pipe.raw(), Some(ov)) } {
+        Err(e) if is(&e, ERROR_PIPE_CONNECTED) => Ok(true),
+        other => other.map(|()| false),
+    })
+}
+
 fn accept_loop(shared: Arc<Shared>, first: Arc<Pipe>) {
     let mut current = Some(first);
     while !stopping(&shared) {
@@ -407,17 +422,7 @@ fn accept_loop(shared: Arc<Shared>, first: Arc<Pipe>) {
         if stopping(&shared) {
             break;
         }
-        let event = match pipe.read_event.lock() {
-            Ok(e) => e,
-            Err(_) => break,
-        };
-        // SAFETY: the OVERLAPPED stays alive until `run` has seen the operation end.
-        let connected = pipe.run(&event, INFINITE, |ov| match unsafe { ConnectNamedPipe(pipe.raw(), Some(ov)) } {
-            Err(e) if is(&e, ERROR_PIPE_CONNECTED) => Ok(()),
-            other => other,
-        });
-        drop(event);
-        match connected {
+        match listen(&pipe, INFINITE) {
             Ok(_) => {
                 // The next instance first, so the pipe's name is never without one of ours (a squatter could
                 // take a free name), even if this connection's thread closes its own at once.
@@ -505,4 +510,55 @@ fn serve(shared: Arc<Shared>, id: ConnId, pipe: Arc<Pipe>) {
     }
     pipe.stop();
     shared.events.send(PipeEvent::Closed { id, why });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// This user's pipe security, on a pipe of the test's own.
+    fn instance(name: &str) -> Pipe {
+        let sid = crate::security::current_user_sid().unwrap_or_default();
+        let sd = SecurityDescriptor::from_sddl(&crate::paths::pipe_sddl(&sid)).unwrap_or_else(|e| panic!("{e}"));
+        let h = create_instance(name, &sd, true).unwrap_or_else(|e| panic!("{e}"));
+        Pipe::new(h).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// A client's end opened on it (as the connector's `connect` opens it, without its check of the server).
+    fn open(name: &str) -> Handle {
+        // SAFETY: a null-terminated name; the handle it returns is owned by the Handle.
+        let h = unsafe {
+            CreateFileW(
+                &HSTRING::from(name),
+                0x8000_0000 | 0x4000_0000,
+                FILE_SHARE_NONE,
+                None,
+                OPEN_EXISTING,
+                FILE_FLAG_OVERLAPPED,
+                None,
+            )
+        }
+        .unwrap_or_else(|e| panic!("{e}"));
+        // SAFETY: CreateFileW gave a handle we own.
+        unsafe { Handle::new(h) }.unwrap_or_else(|| panic!("no handle"))
+    }
+
+    #[test]
+    fn a_connector_that_came_before_the_wait_is_taken_at_once() {
+        // Seen on the PC (2026-12-01): Edge's copy starts its native port's connector and a `wantLink`'s together;
+        // the second opened the next instance before the server waited on it (ERROR_PIPE_CONNECTED, nothing to wait
+        // for), and the accept loop waited for it forever: no instance after it, every connector after it busy.
+        let name = format!(r"\\.\pipe\Margin-test-{}-{}", std::process::id(), line!());
+        let pipe = Arc::new(instance(&name));
+        let client = open(&name);
+        let (tx, rx) = mpsc::channel();
+        let p = pipe.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(listen(&p, 5000).map_err(|e| e.to_string()));
+        });
+        let heard = rx.recv_timeout(std::time::Duration::from_secs(2));
+        pipe.stop();
+        drop(client);
+        assert!(matches!(heard, Ok(Ok(_))), "the early connector taken: {heard:?}");
+    }
 }

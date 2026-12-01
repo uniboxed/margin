@@ -13577,3 +13577,34 @@ rest reached the flyout, not restore. Seen at 200 %: the flyout from y 134 with 
   reveal it a move late. Not followed further.
 - **Tests:** hole.rs `the_window_controls_are_the_windows_client_pressed_by_margin_so_no_snap_layouts_flyout_covers_them`,
   failing first.
+
+## The copies' links in `--hosted` (`feat/hosted-links`, step 6c slice 1, 2026-12-01)
+
+`margin.exe --hosted` served no links: no listener, no pipe, every copy request of the session answered "not linked".
+It now runs the overlay shell's transports (tcp.rs, pipe.rs) into margin-core's `LinkHub`, joined to the session as
+the Mac's ShellHostedLinks joins it (hosted/links.rs, OS-neutral): a copy's hello is the session's `linked`; the
+session's `Ask` is a request on that profile's link and its reply the command's answer (`{ result, error }`, a
+refusal's words at most 160 characters, `down`/`lost` when the link failed it); its `Cancel` the request's cancel;
+a copy's push the session's `copy_message`. The ports' `link_epoch` and `link_slow` read the links. One timer, at
+the links' next deadline. At quit every link is told `bye` before the listeners go.
+
+- **One Margin a user, claimed first:** `--hosted` now takes the single-instance mutex the overlay shell takes, before
+  a crash's leftovers are given back (a second `--hosted` would have taken the first one's hosts back), and both
+  shells can't serve the relays' pipe at once. It also writes the browsers' host files at start, as the shell does.
+- **The pipe's accept loop hung on an early connector.** Edge's copy starts its native port's connector and a
+  `wantLink`'s at once; the second opened the server's next instance before the loop waited on it. `ConnectNamedPipe`
+  then says ERROR_PIPE_CONNECTED and starts nothing, but the loop took it as pending and waited for an event that never
+  came: that connector never served, no instance after it (every later one `PIPE_BUSY`: "Margin.app wasn't running"
+  in the copy's log, the connector starting a margin.exe that exits at once), and Margin's quit hung joining the loop.
+  `Pipe::run` now takes "over as it started" from its operation (pipe.rs `listen`). Never seen before: the relay
+  path hadn't run on Windows.
+- **Testing on the PC:** Edge 158 with a fresh `--user-data-dir` in the session's scratchpad per run and
+  `--load-extension` (Edge loads a command-line extension only on a profile's first launch, and disables it at the
+  next: `disable_reasons` 1<<24); never the person's profiles. Branded Chrome 158 ignores `--load-extension`: Chrome
+  for Testing would be needed, not downloaded (UNVERIFIED.md).
+- **Not yet:** nothing is asked of a Chromium copy (the core session is Safari's: slice 2); a connector that finds the
+  pipe busy for a moment says "not running" and starts margin.exe (which exits at once) rather than trying again; the
+  copy's retry links it within a second.
+- **Tests:** hosted/links.rs (a hello is `linked`; an ask answered by its reply, refused, cancelled, failed by its
+  link going down; a push routed with its browser, profile and window), pipe.rs
+  `a_connector_that_came_before_the_wait_is_taken_at_once` (failing first: it timed out).
