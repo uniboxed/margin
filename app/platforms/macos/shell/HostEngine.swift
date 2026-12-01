@@ -1350,6 +1350,7 @@ final class HostEngine {
     func poll() { sys.batch { pollNow() } }
 
     private func pollNow() {
+        if !picks.isEmpty { dropStalePicks() }
         // (A window out to a private Space and back (`outAndBack`, not always under `serial`): read mid-way it's "in no
         // Space", a stray brought back and placed alone (2026-11-22: a split's pane, the split gone). Held off as by an
         // operation.)
@@ -3020,6 +3021,48 @@ final class HostEngine {
         if freezeHolds == 0 { sys.reveal() }
     }
 
+    // ---- a pick's hold (margin-core session/screen.rs) ----
+
+    // The screen held from a person's pick that changes the page area's layout, every window it needs here already,
+    // until its show is over and Margin's page has drawn it: taken before its row is drawn in front (the session's,
+    // outside the engine's queue: it's a moment, nothing waits), its switch's own freeze inside it, let go by
+    // `releasePick`. Never held while a window is opened or launched (`openNew` lets go of every one), nor past
+    // `pickHoldMax` (an older one is let go at the next hold or poll: the freezer's own watchdog is 1.7 s).
+    private var picks: [Int: Double] = [:] // token: when it was taken
+    private var nextPick = 0
+    func holdPick() -> Int? {
+        dropStalePicks()
+        guard holdFreeze() else { return nil }
+        nextPick += 1
+        picks[nextPick] = sys.now()
+        return nextPick
+    }
+    // A pick's show is over: its hold let go once Margin's page has drawn what it picked (`untilDrawn`, when letting
+    // go shows the screen).
+    func releasePick(_ token: Int) async {
+        guard picks.removeValue(forKey: token) != nil else { return }
+        let t0 = sys.now()
+        let drawn = await untilDrawn(true)
+        releaseFreeze(true)
+        Diagnostics.note("host: a pick's hold of the screen let go \(ms(since: t0)) ms after its show\(drawn.map { " (\($0))" } ?? "")\(freezeHolds > 0 ? ", the screen still held" : "")")
+    }
+    private func dropStalePicks() {
+        let max = HostCore.shared.constant("pickHoldMax") ?? 1.5
+        for (t, at) in picks where sys.now() - at >= max {
+            picks[t] = nil
+            releaseFreeze(true)
+            Diagnostics.warn("host: a pick's hold of the screen held \(ms(since: at)) ms: let go")
+        }
+    }
+    // A window to open or launch: never under a pick's hold (its own loader is what's seen).
+    private func dropPicks(_ why: String) {
+        guard !picks.isEmpty else { return }
+        let n = picks.count
+        picks = [:]
+        for _ in 0..<n { releaseFreeze(true) }
+        Diagnostics.note("host: \(n == 1 ? "a pick's hold" : "\(n) picks' holds") of the screen let go: \(why)")
+    }
+
     // A switch's freeze (`frozen`: its own, taken) about to be let go, Margin's window told the new holes: held until
     // that window's page says it has drawn them (its frame with them on its way), at most `layoutDrawnWait` (the core's
     // host/layout_run.rs `hold_for_drawn`, step 8). Told is not drawn: let go at once, the frame after showed the layout
@@ -3123,6 +3166,7 @@ final class HostEngine {
 
     private func openNew(_ target: HostTarget) async -> HostResult {
         let id = target.id
+        dropPicks("\(id)'s window is opened")
         let started = sys.now()
         var times: [String] = []
         // 1-2. the app, and its window.

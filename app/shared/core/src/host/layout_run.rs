@@ -32,6 +32,10 @@ pub fn switching(was: &BTreeSet<String>, order: &[String], existing: &BTreeSet<S
 pub const LAYOUT_DRAWN_WAIT: f64 = 0.25;
 /// How often the page's word is looked for meanwhile: half a 120 Hz frame at most added to the switch.
 pub const LAYOUT_DRAWN_EVERY: f64 = 0.004;
+/// The longest a person's pick may hold the screen (margin-core session/screen.rs) before the engine lets go of it
+/// itself, its show not over (the freezer's own watchdog is 1.7 s; a chain of picks stops taking holds at
+/// `HOLD_CHAIN_MAX`, 0.8 s).
+pub const PICK_HOLD_MAX: f64 = 1.5;
 
 /// Whether a switch's freeze, about to be let go, waits for its page's word first: only the switch's own freeze
 /// (`mine`: taken, not refused), only when letting it go shows the screen (`holds`: the freeze's holders now, 1; held
@@ -221,6 +225,7 @@ mod tests {
         assert!(!hold_for_drawn(true, 1, Some(0), false), "no push numbered yet");
         assert!(!hold_for_drawn(true, 1, Some(7), true), "drawn already");
         const { assert!(LAYOUT_DRAWN_WAIT > 0.0 && LAYOUT_DRAWN_WAIT <= 0.25 && LAYOUT_DRAWN_EVERY <= 1.0 / 240.0) };
+        const { assert!(PICK_HOLD_MAX < 1.7 && PICK_HOLD_MAX > crate::session::screen::HOLD_CHAIN_MAX + LAYOUT_DRAWN_WAIT) };
     }
 
     #[test]

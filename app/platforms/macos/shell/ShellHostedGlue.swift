@@ -145,6 +145,8 @@ final class LateHostEngine: HostedEngine {
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { await resolve()?.chromeAct(id, action) ?? false }
     func chromeDrawn(_ id: HostID) { resolve()?.chromeDrawn(id) }
+    func holdPick() -> Int? { resolve()?.holdPick() }
+    func releasePick(_ token: Int) async { await resolve()?.releasePick(token) }
 }
 
 extension Shell {

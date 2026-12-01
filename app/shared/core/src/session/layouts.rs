@@ -407,12 +407,21 @@ impl Core {
         let mut tabbed: BTreeSet<String> = BTreeSet::new();
         let items: Vec<String> = parts.iter().map(|p| p.item.clone()).collect();
         for part in parts.clone() {
-            if part.profile.is_some()
-                && self.ports.is_hosted(&part.target.id())
-                && self.show_tab(&part, w, &items).await
-            {
-                tabbed.insert(part.item.clone());
+            if part.profile.is_some() && self.ports.is_hosted(&part.target.id()) {
+                // (A pick holding the screen: the tab before the windows move, or the page area's loader once it's
+                // slow: screen.rs.)
+                let label = self.title_of(&part.item).unwrap_or_else(|| "Safari".into());
+                if self.tab_under_hold(w, &label, self.show_tab(&part, w, &items)).await {
+                    tabbed.insert(part.item.clone());
+                }
             }
+        }
+        // (Picked over meanwhile, a tab's show given up for it: nothing moved, nothing kept; the newer pick lays itself
+        // out. Laid out all the same, its windows went where it says with the tabs they had.)
+        if !self.layout_wanted(w, &items) {
+            let next = self.requested_in(w).unwrap_or_default();
+            self.note(format!("layout: {main}: given up for {next} picked since: nothing moved"));
+            return;
         }
         after.pane_opens = true;
         let Some((placement, token, space)) = self.prepare(w, &parts[0].target).await else {
@@ -719,7 +728,7 @@ impl Core {
                 object(json!({ "windowId": window_id, "itemId": part.item, "url": url, "pinned": pinned }))
             }
         };
-        let wanted = || self.requested_in(w).is_none_or(|r| items.contains(&r)) && self.ports.window(Some(w)).is_some();
+        let wanted = || self.layout_wanted(w, items);
         let shown = self.ask_held(p, "hostShow", payload, wanted).await;
         let Some(result) = shown.result else {
             let why = shown.error.as_deref().unwrap_or("no answer");
@@ -732,6 +741,12 @@ impl Core {
             self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(part.item.clone(), tab));
         }
         true
+    }
+
+    /// Whether a layout of `items` in Margin window `w` is still wanted: nothing else picked there since, the window
+    /// still there.
+    fn layout_wanted(&self, w: i64, items: &[String]) -> bool {
+        self.requested_in(w).is_none_or(|r| items.contains(&r)) && self.ports.window(Some(w)).is_some()
     }
 
     /// Panes of a split shown in `w` that didn't come for want of room (below a pane's least or its window's minimum,

@@ -13090,3 +13090,40 @@ own ground's layers) had drawn them: the frame after the reveal still showed the
   single→split each under one freeze from before the first move, every move under it, let go 17 ms after the ask when
   the page answers then (no later than one look), at the cap when it never does, at once with nothing to wait for, no
   wait without a switch; a window-mode switch the same; the session's `layoutDrawn` on the window hosting.
+
+## The screen held from the pick, the Safari tab shown before the reveal (`fix/split-smooth`, 2026-12-01)
+
+The real screen, after the drawn wait above: in a fast round of switches a frame showed the sidebar on split C
+(msu | youtube) while the page area still showed split B (Reminders | Music). Two causes, both before the engine's own
+freeze: a pick draws its row in front at once (`library_request`) and the page lays out what it picked from then, while
+the windows move only when its show reaches the engine (after the queue, the copy's tab, the page's own layout); and a
+Safari item's tab was switched by its copy (`hostShow`) before the windows moved, inside the old split's pane.
+
+- **The rule (core session/screen.rs `pick_hold`), read at the pick, before its row is drawn:** a pick that changes
+  the page area's layout (into, out of or between splits; not a pane of the split shown, not one item for another,
+  nothing hosted) with every window it needs hosted already **holds** the screen (`Ports::hold_screen`: the engine's
+  freeze, HostEngine `holdPick`); its show runs under it and lets go after it (`releaseScreen`, HostEngine
+  `releasePick`, once the page has drawn it: the drawn word above, the state push now numbered too). A pick while one
+  is held chains onto it only while the first was taken less than `HOLD_CHAIN_MAX` (0.8 s) ago. One that needs a window
+  opened or launched (or would chain past the cap) never holds it: **covered**, the page area's loader at once (no
+  grace), gone when a show in that window that's still the pick ends.
+- **A Safari tab under the hold (`tab_under_hold`, `TAB_UNDER_HOLD` 0.12 s):** the copy's `hostShow` (a split's
+  hosted Safari panes in `apply_layout_in`, a single item's in `show_web`) is asked before the windows move, so what's
+  revealed is the wanted tab in the new layout. Not answered by then (Safari 27.2's background stalls: 27 s on the real
+  screen): the page area's loader ("Opening …") at once, every hold of that window let go, the tab still waited for;
+  never the tab before, never the layout before.
+- **Picked over meanwhile:** a layout whose tab's show was given up for a newer pick (`given up (no longer wanted)`) is
+  no longer laid out with the tabs its windows had (it was: its windows moved to the old pick's places showing stale
+  tabs until the newer show): "given up for … picked since: nothing moved", the newer pick lays itself out. The copy's
+  cancel goes before the newer `hostShow` on the same socket, so no older tab lands after a newer one.
+- **The engine's side:** `holdPick` is a moment's call outside the engine's queue; a switch inside it takes no freeze
+  of its own that shows (the holds count). A window to open or launch (`openNew`) lets go of every pick's hold first; a
+  hold older than `PICK_HOLD_MAX` (1.5 s, core host/layout_run.rs; the freezer's watchdog is 1.7 s) is let go at the
+  next hold or poll.
+- **Not seen on the real screen yet:** the frames of a fast round with it; how often Safari answers within 0.12 s
+  (each miss shows the loader for its wait).
+- **Tests:** core: `pick_hold` (held, covered, chained, left), the pick held before its row is drawn and let go after
+  its show with the Safari tab before the windows move, covered when a window has to open (gone after), a slow tab
+  covered and let go then laid out when it comes, a split picked over never laid out (each failing before), the
+  constants (margin-core 936). Swift (2407): a pick's hold around a switch let go after its page drew it, once; let go
+  before a launch; let go at its cap; the session's `holdScreen` port on the engine.

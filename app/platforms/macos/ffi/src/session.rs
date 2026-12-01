@@ -535,6 +535,10 @@ impl Ports for SwiftPorts {
     fn url_host(&self, url: &str) -> Option<String> {
         Self::string(&self.ask(json!({ "port": "urlHost", "url": url })), "host")
     }
+    fn hold_screen(&self, window: i64) -> Option<i64> {
+        // (Once a pick that changes the page area's layout: rare, JSON.)
+        json::int(self.ask(json!({ "port": "holdScreen", "window": window })).get("token"))
+    }
     fn window_number(&self, window: i64) -> i64 {
         if let Some(c) = self.call {
             let n = self.number(c, PortKind::WindowNumber, Some(window), false, [None; 3]);

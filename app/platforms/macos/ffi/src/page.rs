@@ -1916,6 +1916,17 @@ pub unsafe extern "C" fn margin_page_tag_push(
     Box::into_raw(text) as *mut u8
 }
 
+/// A layout push's number taken (page/drawn.rs `tag`), for a push the caller writes with it itself (the state's: too
+/// big to copy through `margin_page_tag_push`); 0: no page.
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_drawn_tag(page: *mut MarginPage) -> u64 {
+    // SAFETY: the contract above.
+    unsafe { page.as_mut() }.map_or(0, |p| p.page.drawn.tag())
+}
+
 /// The last number a layout push was given (0: none yet): what a switch ending now waits for its page to draw.
 ///
 /// # Safety

@@ -752,6 +752,7 @@ uint8_t *margin_page_state_message(const MarginPage *page, size_t *out_len); // 
 // A layout push numbered (`{"seq":n,...}`, page/drawn.rs), freed with margin_buffer_free; null: sent as it is. The last
 // number given, and whether its page said it drew up to a number.
 uint8_t *margin_page_tag_push(MarginPage *page, const uint8_t *json, size_t len, size_t *out_len);
+uint64_t margin_page_drawn_tag(MarginPage *page); // a number taken for a push written with it by the caller
 uint64_t margin_page_drawn_mark(const MarginPage *page);
 bool margin_page_drawn_through(const MarginPage *page, uint64_t mark);
 uint8_t *margin_page_margin_page_message(const uint8_t *page, size_t len, size_t *out_len); // page null: the launcher

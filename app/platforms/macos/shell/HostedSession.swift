@@ -140,6 +140,10 @@ protocol HostedEngine: AnyObject {
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool
     // Margin's page drew its backdrop over a host's sheet (HostEngine `chromeDrawn`).
     func chromeDrawn(_ id: HostID)
+    // The screen held from a pick until its show is over (margin-core session/screen.rs, HostEngine `holdPick`): its
+    // token; nil: not held. Let go once Margin's page has drawn what it picked (`releasePick`).
+    func holdPick() -> Int?
+    func releasePick(_ token: Int) async
     // A Safari the person opened (margin-core session/restart.rs, HostEngine): the one running (nil: none), and it
     // started again with Margin's hosting arguments.
     func safariRun() -> HostSafariRun?
@@ -268,6 +272,8 @@ extension HostedEngine {
     func focusPages(_ ids: [HostID]) async -> String? { nil }
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { false }
     func chromeDrawn(_ id: HostID) {}
+    func holdPick() -> Int? { nil }
+    func releasePick(_ token: Int) async {}
     func start(bundleId: String) async -> HostApp? { nil }
     func prepare(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> HostResult { .failed(.launch, "no engine to prepare it") }
     // (A stand-in hosts no Safari: nothing to ask about, nothing restarted.)
@@ -786,6 +792,12 @@ final class HostedSession {
                     // (Each result as the Swift writes it too, for the layout's line.)
                     self.drive(self.core.answer(id, ["results": results.map { [$0.key.raw, Self.json($0.value), "\($0.value)"] }]))
                 }
+            case "releaseScreen":
+                let token = int(args["token"]) ?? -1
+                startNow {
+                    await self.engine.releasePick(token)
+                    self.drive(self.core.answer(id, [:]))
+                }
             case "focusPages", "toolbarsRest":
                 let hosts = (args["hosts"] as? [String] ?? []).map(HostID.init(raw:)), focus = c["name"] as? String == "focusPages"
                 startNow {
@@ -919,6 +931,8 @@ final class HostedSession {
         case "linkSlow": return links.slow(of: ask["profile"] as? String ?? "").map { ["secs": $0] } ?? [:]
         case "idna": return ["ok": (ask["host"] as? String).map(SessionRules.idna) ?? false]
         case "urlHost": return (ask["url"] as? String).flatMap { URL(string: $0)?.host }.map { ["host": $0] } ?? [:]
+        // (A pick that changes the page area's layout, margin-core session/screen.rs: the screen held until its show is over.)
+        case "holdScreen": return engine.holdPick().map { ["token": $0] } ?? [:]
         // (A Safari show's question, margin-core session/restart.rs: the Safari running, as the engine reads it.)
         case "safariRun": return engine.safariRun().map { ["pid": Int($0.pid), "hosting": $0.hosting, "hosted": $0.hosted] } ?? [:]
         default: return [:]

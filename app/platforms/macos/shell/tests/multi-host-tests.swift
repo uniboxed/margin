@@ -130,6 +130,51 @@ func multiHostTests() {
         w.onReveal = nil
     }
 
+    // ---- a person's pick holds the screen from before its row is drawn until its show is over and its page drew it
+    // (margin-core session/screen.rs; Tirth's recording, 2026-12-01: the sidebar on split C, the page area split B) ----
+    do {
+        let (w, e) = world()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        _ = open(e, faceTime)
+        _ = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        var askedAt = -1.0, revealedAt = -1.0, reveals = 0
+        e.layoutDrawn = { askedAt = w.clock; return (mark: 4, drawn: { w.clock >= askedAt + 0.017 }) }
+        w.onReveal = { revealedAt = w.clock; reveals += 1 }
+        let f0 = w.freezes
+        let token = e.holdPick()
+        check("multi-host: a pick's hold: the screen frozen at once, a token for it", token != nil && w.frozen && w.freezes == f0 + 1, "\(String(describing: token))")
+        askedAt = -1
+        let r = layout(e, faceTime, left, [HostExtra(target: textEdit, role: .pane, rect: right)])
+        check("multi-host: …its switch runs inside it: no freeze of its own shown, never revealed at its end, its page not waited for there",
+              shown(r[faceTime.id]) && w.frozen && reveals == 0 && w.freezes == f0 + 1, "frozen \(w.frozen), reveals \(reveals), freezes \(w.freezes - f0)")
+        _ = hostRun { await e.releasePick(token ?? -1); return true }
+        check("multi-host: …let go once its show is over and its page drew it (no fixed delay), once",
+              !w.frozen && reveals == 1 && askedAt >= 0 && revealedAt - askedAt >= 0.017 && revealedAt - askedAt < 0.017 + 0.0041 + 0.001, "held after the ask \(revealedAt - askedAt), reveals \(reveals)")
+        _ = hostRun { await e.releasePick(token ?? -1); return true }
+        check("multi-host: …a token let go twice does nothing", !w.frozen && reveals == 1 && w.freezes == f0 + 1)
+
+        // A window to open under a pick's hold: let go before it's made (its own loader is what's seen).
+        let calculator = HostTarget.app("com.apple.calculator")
+        let t2 = e.holdPick()
+        let reveals2 = reveals
+        var revealCall = -1
+        w.onReveal = { if revealCall < 0 { revealCall = w.calls.count }; reveals += 1 }
+        _ = open(e, calculator)
+        let launchCall = w.calls.firstIndex { $0 == "launch com.apple.calculator" } ?? -1
+        check("multi-host: a pick's hold let go as a window has to be opened, before its launch",
+              t2 != nil && reveals > reveals2 && revealCall >= 0 && launchCall >= revealCall && !w.frozen, "revealed at \(revealCall), launched at \(launchCall), frozen \(w.frozen)")
+
+        // Never held past its cap, its show never over: let go at the next poll.
+        _ = e.holdPick()
+        let max = HostCore.shared.constant("pickHoldMax") ?? 0
+        w.clock += max + 0.01
+        e.poll()
+        check("multi-host: a pick's hold never ended: let go at the poll after \(max) s", max == 1.5 && !w.frozen, "frozen \(w.frozen)")
+        e.layoutDrawn = nil
+        w.onReveal = nil
+    }
+
     // ---- identity: a card's and a pane's ids, logged with their role; main's as before ----
     do {
         let main = HostTarget.safariWindow("Work").id, cardId = HostTarget.safariWindow("Work", .card).id, pane = HostTarget.safariWindow(nil, .pane(2)).id

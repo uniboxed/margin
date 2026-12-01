@@ -158,6 +158,8 @@ final class PageCore {
         defer { margin_buffer_free(p, len) }
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
+    // A number taken for a push written with it (the state's, too big to copy through `tagPush`).
+    func drawnTag() -> UInt64 { margin_page_drawn_tag(page) }
     // The last number a layout push was given (0: none yet), and whether its page said it drew up to `mark`.
     var drawnMark: UInt64 { margin_page_drawn_mark(page) }
     func drawnThrough(_ mark: UInt64) -> Bool { margin_page_drawn_through(page, mark) }

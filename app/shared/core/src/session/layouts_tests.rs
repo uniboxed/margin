@@ -32,7 +32,7 @@ fn split_world(s: &Session, world: &World, lib: &TestLibrary) {
 }
 
 /// The engine's layout: every host asked for shown, except those `failing` (with their words).
-fn laid_out<'a>(failing: &'a [(&'a str, &'a str)]) -> impl FnMut(&Command) -> Value + 'a {
+pub(super) fn laid_out<'a>(failing: &'a [(&'a str, &'a str)]) -> impl FnMut(&Command) -> Value + 'a {
     move |c| match c {
         Command::Engine { op, args } if op == "setLayout" => {
             let mut hosts = vec![args["main"].clone()];

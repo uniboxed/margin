@@ -1468,6 +1468,7 @@ impl HostCore {
                     "sheetDrawnWait": super::sheet::DRAWN_WAIT,
                     "layoutDrawnWait": super::layout_run::LAYOUT_DRAWN_WAIT,
                     "layoutDrawnEvery": super::layout_run::LAYOUT_DRAWN_EVERY,
+                    "pickHoldMax": super::layout_run::PICK_HOLD_MAX,
                     "waits": super::waits::Waits::default().json(),
                 })
             }
@@ -1527,6 +1528,7 @@ mod tests {
         );
         let k = call(&mut core, json!({ "type": "constants" }));
         assert_eq!((k["layoutDrawnWait"].as_f64(), k["layoutDrawnEvery"].as_f64()), (Some(0.25), Some(0.004)));
+        assert_eq!(k["pickHoldMax"].as_f64(), Some(super::super::layout_run::PICK_HOLD_MAX));
         let run = call(
             &mut core,
             json!({ "type": "layoutRunBegin", "order": ["a", "b"], "staying": [], "held": [], "wasCount": 0 }),

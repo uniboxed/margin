@@ -964,6 +964,14 @@ func hostedTests() {
           drawnWait?.mark == 4 && !waitedBefore && drawnWait?.drawn() == true && session.layoutDrawn() == nil, "\(String(describing: drawnWait?.mark))")
     window.layoutSent = 0
     window.layoutDrawnUpTo = 0
+    // A pick that changes the layout (margin-core session/screen.rs): the core's `holdScreen` holds the engine's freeze,
+    // its `releaseScreen` lets go of it.
+    let frozenBefore = w.frozen
+    let held = int(session.port(["port": "holdScreen", "window": 1])["token"])
+    let heldFrozen = w.frozen
+    if let held { hostRun { await engine.releasePick(held) } }
+    check("hosted: a pick's holdScreen holds the engine's freeze (a token back), let go by its release",
+          !frozenBefore && held != nil && heldFrozen && !w.frozen, "\(String(describing: held))")
     check("hosted: …and that it isn't in a tile (the tiles off here: its page area can't pass the window's edge, page_slides)",
           window.tiles.last == false, "\(window.tiles)")
     check("hosted: it's the window's item shown, open", session.shown[1] == editItem && session.open[editItem]?.host == HostTarget.app("com.apple.TextEdit").id && changes > 0)

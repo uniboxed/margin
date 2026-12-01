@@ -1886,7 +1886,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard asked, let owner else { return }
         followAppearance()
         let state = owner.source.stateText()
-        push(#"{"type":"state","state":"# + state + #","windows":"# + windowsJSON + "}")
+        // (Numbered as a layout push: it draws the row in front and the layout of what's picked, which a pick's hold of
+        // the screen waits for, margin-core session/screen.rs.)
+        push(#"{"seq":"# + String(core.drawnTag()) + #","type":"state","state":"# + state + #","windows":"# + windowsJSON + "}")
         if let theme = owner.theme(id, owner.source.spaceTheme(window: id)), theme != themeSent {
             themeSent = theme
             push(#"{"type":"theme","theme":"# + theme + "}")
