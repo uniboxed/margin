@@ -1,10 +1,12 @@
-# Margin's checks on every pull request and every push to main: npm run gate's parts, each where it's meaningful.
-# Linux: the type check and the unit tests (the security suite's unit half among them, with every theme package's
-# checks: no browser). macOS: the browser tests (theme, with the security suite's browser half, and end to end) in
-# Chromium and WebKit, the browsers Margin runs on, and the app's Swift checks and the WebKit host. Rust: on Linux with
-# both Windows targets checked, and tested on Windows itself. The app's own end-to-end checks drive real windows and
-# wait on macOS's window server, which a CI virtual machine is too slow for: they run in npm run gate, on a Mac, before
-# main.
+# Margin's checks on every pull request and every push to main: every part of npm run gate, each where it's meaningful.
+# Linux: the type check and the unit tests (npm test: the security suite's unit half among them, with every theme
+# package's checks: no browser). macOS: the browser tests (npm run test:theme, with the security suite's browser half,
+# and npm run test:e2e) in Chromium and WebKit, the browsers Margin runs on; Margin.app's Swift checks (run.sh unit) and
+# the WebKit host (npm run test:webkit) in one job, its end-to-end checks (run.sh e2e: real windows, off screen, against
+# the window server) in another, side by side; and npm run test:rust on a Mac (margin-ffi's macOS parts). Rust: also on
+# Linux with both Windows targets checked, and tested on Windows itself. On the virtual Macs the waits that end on
+# evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3) and frame-pacing budgets are only logged
+# (MARGIN_FRAME_BUDGET=off; judged on a real Mac: DECISIONS.md, "Frame pacing judged on a real Mac only").
 #
 # Each job runs only when the change can reach it (the `changes` job, scripts/ci-plan.mts: a docs-only change runs
 # nothing heavy), and the theme browser tests only for what it reaches: a theme's folder, that theme's tests; the UI
