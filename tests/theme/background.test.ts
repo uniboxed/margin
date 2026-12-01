@@ -96,6 +96,9 @@ for (const [engineName, engine] of ENGINES) {
             assert.equal(drawn.shown, true);
             assert.equal(drawn.sets.length, 1);
             assert.match(drawn.clip, /^path\(evenodd/, 'cut out of the page card');
+            // Margin's own page (the whole document): absolute over the window, painted with the page, never a layer of its
+            // own (fixed, WebKit composites it and splits the content above it into another: two window-sized stores).
+            assert.deepEqual([drawn.position, drawn.box], ['absolute', [0, 0, W, H]], 'over the whole window, absolute');
             const l = await layout();
             const px = await shot();
             const r = l.radius + 2;
@@ -181,6 +184,7 @@ for (const [engineName, engine] of ENGINES) {
             await set(LIGHT);
             const drawn = await ev(() => T.rtBackground());
             assert.deepEqual([drawn.shown, drawn.sets.length], [true, 1]);
+            assert.equal(drawn.position, 'fixed', 'fixed in a shadow root, as before');
             const l = await layout();
             const px = await shot();
             assert.ok(close(px(Math.round((l.left + W - l.right) / 2), Math.round(H / 2)), PAGE, 0), 'the page shows through');
@@ -227,6 +231,8 @@ for (const [engineName, engine] of ENGINES) {
               const inWindow = slidingIn(mid.sets), inPanel = slidingIn(mid.float!.sets);
               assert.ok(inWindow.length === 1 && Number(inWindow[0]) > 0 && Number(inWindow[0]) < 1, `the next space's part of the way in the window (${inWindow})`);
               assert.deepEqual(inPanel, inWindow, 'and in the panel, the same way along');
+              const layered = (sets: { sliding: boolean, willChange: string }[]) => sets.map((x) => [x.sliding, x.willChange]);
+              assert.deepEqual(layered(mid.sets), [[false, ''], [true, 'opacity']], 'the one sliding in a layer of its own while it slides (no repaint of the page each frame)');
               await ev((sel) => T.rtSwipeTrace(sel, 400), floatGround); // (the fingers resting before they lift: it goes back)
               await ev(() => T.rtWheelPhase('ended'));
               // (Let go: wherever it settles (Arcadia's goes back; Material's plain feel goes on, the test's host refusing the
@@ -235,6 +241,7 @@ for (const [engineName, engine] of ENGINES) {
               await settled();
               const back = await ev(() => T.rtBackground());
               assert.deepEqual([back.sets.length, back.float!.sets.length, back.sets.some((x) => x.sliding), await ev(() => (window as any).__rt.runtime.vm.space.id)], [1, 1, false, 'personal'], 'settled: each its own set only, this space\'s');
+              assert.deepEqual(back.sets.map((x) => x.willChange), [''], 'settled: no layer kept for it');
               await ev(() => T.rtChange('setBackground', 'work', null));
               // Its pixels the window's ground's: the panel's content hidden, the same place drawn with the sidebar docked
               // (clear, the window's background under it).
