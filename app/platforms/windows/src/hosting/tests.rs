@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use margin_core::geometry::Rect;
 use margin_core::host::driver::{Applied, Driver};
 use margin_core::host::layout::{Edges, Size};
-use margin_core::host::reconciler::{Correction, Desired, OFF_SCREEN_AFTER, Situation, step};
+use margin_core::host::reconciler::{Correction, Desired, OFF_SCREEN_AFTER, STRAY_AFTER, Situation, step};
 
 use super::*;
 use crate::marker::{Kept, Show};
@@ -223,6 +223,27 @@ fn off_screen_by_the_cores_count_one_final_read_past_the_late_watch_never_minimi
     assert_eq!(off(&mut h, LATE_WATCH + 0.2), 0, "on screen again: none");
     h.os.win(10).minimized = true;
     assert_eq!(off(&mut h, LATE_WATCH + 0.3), 0, "minimized by the person: never counted");
+}
+
+#[test]
+fn a_parked_window_seen_on_screen_by_the_cores_count_one_final_read_never_less_than_it_was() {
+    let mut h = hosting(Sim::with(10, 42, PAGE));
+    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:notepad", Some(PAGE));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    h.set_rect("app:notepad", None);
+    let stray = |h: &mut Hosting<Sim>| {
+        h.observe();
+        h.hosts[0].stray_reads
+    };
+    assert_eq!(stray(&mut h), 0, "parked and hidden: none");
+    h.os.win(10).visible = true;
+    assert_eq!(stray(&mut h), STRAY_AFTER, "seen on screen: one read is enough (final)");
+    h.hosts[0].stray_reads = STRAY_AFTER + 3;
+    assert_eq!(stray(&mut h), STRAY_AFTER + 3, "never less than it was");
+    h.os.win(10).minimized = true;
+    assert_eq!(stray(&mut h), 0, "minimized: not on screen, none");
 }
 
 #[test]

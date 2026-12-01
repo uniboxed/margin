@@ -13049,3 +13049,11 @@ Mac's do; until now a close gave the window back and the quit gave every window 
 - **Seen on the PC:** Character Map started and hosted by Margin, Margin ended by force: at the next start its window
   given back (placement, taskbar button), the app asked to quit and gone 60 ms later, the marker gone.
 - **Uses** `feat/core-recovery-browser` (a copy's window matched against its own browser).
+
+## Windows' stray count is the core's (`refactor/windows-stray-count`, 2026-12-01)
+
+- **hosting.rs:** a parked window seen on screen is counted by evidence.rs `stray_count(prev, stray, READS_FINAL)`
+  against `reconciler::STRAY_AFTER`; the adapter's own count and its local `STRAY_AFTER` are gone. Windows' reads are
+  final, so one read is enough, as before; the count is now never less than it was, as the core says.
+- **Tests (failing first):** hosting/tests.rs (none while hidden, `STRAY_AFTER` at the first read on screen, never less
+  than it was, none once minimized); it failed on the adapter's own count (2 where it was 5).

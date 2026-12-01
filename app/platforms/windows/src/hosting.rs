@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 
 use margin_core::geometry::Rect;
 use margin_core::host::driver::{Applied, HostAdapter};
-use margin_core::host::evidence::{OffScreenRead, off_screen_count};
+use margin_core::host::evidence::{OffScreenRead, off_screen_count, stray_count};
 use margin_core::host::guard::{LoopGuard, Verdict};
 use margin_core::host::kinds::WindowPlace;
 use margin_core::host::layout::{self, Edges, Size};
@@ -237,9 +237,6 @@ pub const FRAMED_MISSES: u32 = 2;
 pub const LATE_WATCH: f64 = 3.0;
 /// Windows' reads are final: no transitions to wait out (margin-core host/evidence.rs `reads_final`).
 const READS_FINAL: bool = true;
-/// A parked window seen on screen: the reconciler parks it again at its second read (its `stray_reads >= 2`), one read
-/// on Windows (final). (No evidence.rs count for it yet: asked of the core.)
-const STRAY_AFTER: u32 = 2;
 
 /// A frame within a pixel of another.
 fn near(a: &Rect, b: &Rect) -> bool {
@@ -475,8 +472,9 @@ impl<O: WinOs> Hosting<O> {
                     h.said_desktop = false;
                 }
             }
-            // (The core's count, Windows' reads final: no Space transition to wait out. Read at rest only once its show's
-            // late watch is over: within it, an app's own start-up is waited out.)
+            // (The core's counts, Windows' reads final: no Space transition to wait out. Read at rest only once its show's
+            // late watch is over: within it, an app's own start-up is waited out. A parked window seen on screen: one
+            // read, the reconciler's `STRAY_AFTER`.)
             let late = self.now - h.shown_at >= LATE_WATCH;
             let read = OffScreenRead {
                 at_rest: shown && h.placed && late,
@@ -486,7 +484,7 @@ impl<O: WinOs> Hosting<O> {
             };
             h.off_screen_reads = off_screen_count(h.off_screen_reads, read, READS_FINAL);
             let stray = !shown && f.visible && !f.minimized;
-            h.stray_reads = if stray { STRAY_AFTER } else { 0 };
+            h.stray_reads = stray_count(h.stray_reads, stray, READS_FINAL);
         }
     }
 
