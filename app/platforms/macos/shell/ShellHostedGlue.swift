@@ -174,7 +174,6 @@ extension Shell {
         host.others = { [weak session] number in session?.others(number) }
         host.front = { [weak session] read in session?.front(read) }
         host.onRoute = { [weak session] id, route in session?.routeChanged(id, route) }
-        host.onAsking = { [weak session] id in session?.appAsking(id) }
         host.onChrome = { [weak session] id, json in session?.chromeChanged(id, json) }
         host.onKeysHeld = { [weak session] id, bundle, keys in session?.keysHeld(id, bundle: bundle, keys) }
         // (All panes active: the apps kept active, for the pane click tap.)

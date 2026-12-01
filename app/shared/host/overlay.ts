@@ -1015,7 +1015,7 @@ function onMessage(msg: any) {
       return;
     // Margin.app's own word about a hosted app (HostEngine stepDown): its notice, its name filled in.
     case 'hostNote':
-      if (msg.kind === 'route-simpler' || msg.kind === 'app-asking') notices.say(msg.kind, { app: msg.app });
+      if (msg.kind === 'route-simpler') notices.say(msg.kind, { app: msg.app });
       if (msg.kind === 'safari-profile') notices.say(msg.kind, { space: msg.space });
       // (Margin.app's question about a Safari the person opened: its answer comes back through `local`.)
       if (msg.kind === 'safari-restart') notices.say(msg.kind);

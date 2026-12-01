@@ -135,7 +135,7 @@ const kinds = (kind: string) => pushed.filter((p) => p.msg.type === 'notice' && 
 // ---- the words ------------------------------------------------------------------
 
 test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happen gets the notice for why', () => {
-  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['app-asking', 'default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'route-simpler', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
+  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'route-simpler', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
   // Links from other apps (margin-core session/links.rs): a rule's link said with its space and rule, Open Here Instead;
   // the one question about the default browser, answered once whatever the answer.
   assert.equal(words.fillNotice(words.NOTICES['link-routed'].text, { space: 'Work', rule: 'github.com' }), 'Opened in Work: a link rule sends github.com there.');

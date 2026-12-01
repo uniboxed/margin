@@ -13,6 +13,10 @@ struct Apps2 {
     windows: Vec<(i64, i64)>,
     calls: Vec<String>,
     closed: Vec<i64>,
+    /// Windows with a dialog of their own up (asking something).
+    asking: Vec<i64>,
+    /// Windows a press doesn't close (an app asking to save).
+    sticky: Vec<i64>,
 }
 
 impl Apps for Apps2 {
@@ -57,7 +61,9 @@ impl Apps for Apps2 {
     }
     fn press(&mut self, window: i64) -> bool {
         self.calls.push(format!("press {window}"));
-        self.closed.push(window);
+        if !self.sticky.contains(&window) {
+            self.closed.push(window);
+        }
         true
     }
     fn started(&mut self, pid: i64) -> Option<f64> {
@@ -68,6 +74,9 @@ impl Apps for Apps2 {
     }
     fn owner(&mut self, window: i64) -> Option<u32> {
         self.windows.iter().find(|(w, _)| *w == window).map(|(_, p)| *p as u32)
+    }
+    fn asking(&mut self, window: i64) -> bool {
+        self.asking.contains(&window)
     }
 }
 
@@ -177,6 +186,48 @@ fn closing_an_app_margin_started_gives_it_back_closes_its_window_and_asks_it_to_
     let calls = &e.parts.apps.calls;
     assert!(calls.contains(&"press 16".to_string()) && calls.contains(&"quit 10".to_string()), "{calls:?}");
     assert!(!e.parts.is_hosted("app:calc") && e.shown().is_none());
+}
+
+#[test]
+fn closing_an_app_while_it_asks_something_reveals_it_in_place_answers_at_once_and_nothing_hides_it_again() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    let placed = e.parts.hosting.os.windows[&0x10].bounds;
+    e.parts.apps.asking.push(0x10);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    let after = e.pump(1.0, &always);
+    assert_eq!(after.answers, vec![(2, json!({}))], "the row's close answered at once (detached)");
+    assert_eq!(after.until, Some(1.0 + close::READ_EVERY), "read again soon while the person answers");
+    let w = &e.parts.hosting.os.windows[&0x10];
+    assert_eq!((w.bounds, w.visible, w.above_margin, w.taskbar), (placed, true, true, true), "in place, in front");
+    assert!(!e.parts.is_hosted("app:calc") && e.shown().is_none(), "no longer a host");
+    assert!(
+        e.parts.apps.calls.iter().all(|c| !c.starts_with("press") && !c.starts_with("quit")),
+        "{:?}",
+        e.parts.apps.calls
+    );
+    // The next item shown meanwhile: never parked or hidden by it, nor by a look.
+    e.op(1.5, 3, "open", &open_args("map", "i2"));
+    e.pump(1.5, &always);
+    e.look(1.6, false);
+    assert!(e.parts.hosting.os.windows[&0x10].visible, "revealed: the person's to answer");
+    // Answered: pressed, its window gone, its app asked to quit and watched.
+    e.parts.apps.asking.clear();
+    e.pump(3.0, &always);
+    let calls = &e.parts.apps.calls;
+    assert!(calls.contains(&"press 16".to_string()) && calls.contains(&"quit 10".to_string()), "{calls:?}");
+}
+
+#[test]
+fn a_rows_close_is_answered_as_it_detaches_before_its_window_has_closed() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    // (Its window doesn't close at its press: an app asking to save.)
+    e.parts.apps.sticky.push(0x10);
+    let after = e.pump(1.0, &always);
+    assert_eq!(after.answers, vec![(2, json!({}))], "never waits for its window's close");
+    assert!(after.until.is_some(), "its close goes on in the background");
 }
 
 #[test]

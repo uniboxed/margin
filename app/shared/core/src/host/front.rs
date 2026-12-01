@@ -14,6 +14,12 @@
 //!   one first seen right after an operation (`fresh`: it came with it), nor a full-screen window's toolbar strip, one
 //!   over Margin's sidebar, or one the observed model keeps behind (`kept_behind`: a leftover, a strip, a transient one).
 //!   No per-app rules.
+//!
+//! A window a close revealed (closing.rs `Reveal`: its app asking something as its row closed, or its window held open
+//! by a prompt after its press) comes before all of these: no longer a host, it's let in front at once while it's on
+//! screen (layer 0, visible), whatever its app, its place or its size (a tile at the page area too: Margin's window is
+//! over the page area's hole now), the frontmost of them first, until it's gone. Never hidden behind Margin's window
+//! again (2026-12-01, both OSes: a hidden app is never left running with a question up).
 
 use std::collections::BTreeMap;
 
@@ -66,6 +72,8 @@ pub struct Look {
     pub placement: Placement,
     /// An operation ran since the last look: what's first seen now came with it.
     pub fresh: bool,
+    /// Windows a close revealed (closing.rs `Reveal`): let in front before any other while they're on screen.
+    pub revealed: Vec<i64>,
 }
 
 /// What's kept from look to look.
@@ -94,6 +102,16 @@ impl Others {
 
     /// The window let in front now (None: none).
     pub fn look(&mut self, l: &Look) -> Option<i64> {
+        // (A revealed window on screen: in front at once, nothing else seen or confirmed meanwhile.)
+        let revealed = l
+            .windows
+            .iter()
+            .find(|w| l.revealed.contains(&w.number) && w.layer == 0 && w.alpha > 0.0 && w.pid != l.own_pid);
+        if let Some(w) = revealed {
+            self.since.clear();
+            self.said = Some(w.number);
+            return self.said;
+        }
         let page = l.placement.page.inset_by(-1.0, -1.0);
         let area = l.placement.area;
         let sidebar = sidebar(&l.placement);
@@ -192,6 +210,7 @@ mod tests {
             rects: vec![],
             placement: placement(),
             fresh,
+            revealed: vec![],
         }
     }
     // A window of the shown app reaching outside the page area (a second document window, over the page's top edge).
@@ -296,6 +315,34 @@ mod tests {
         o.look(&l);
         l.now = 0.3;
         assert_eq!(o.look(&l), None, "a card's toolbar strip is its own: never let in front");
+    }
+
+    // A window a close revealed (closing.rs `Reveal`): in front at once while it's on screen, whatever its app, place
+    // or size (a tile at the page area, another app's), the frontmost of them; gone, the usual rules again.
+    #[test]
+    fn a_revealed_window_comes_in_front_at_once_until_its_gone() {
+        let tile = win(70, 99, placement().page);
+        let mut l = look(0.0, vec![tile.clone(), second()], true);
+        l.revealed = vec![70];
+        let mut o = Others::default();
+        assert_eq!(o.look(&l), Some(70), "at once: another app's, at the page area, right after an operation");
+        let mut hidden = tile.clone();
+        hidden.alpha = 0.0;
+        l.windows = vec![hidden, second()];
+        l.now = 0.1;
+        l.fresh = false;
+        assert_eq!(o.look(&l), None, "not visible: not in front (its app's question gone with it, or ordered out)");
+        let mut two = look(0.2, vec![win(71, 98, Rect::new(500.0, 200.0, 400.0, 300.0)), tile.clone()], false);
+        two.revealed = vec![70, 71];
+        assert_eq!(o.look(&two), Some(71), "the frontmost of two");
+        let mut gone = look(0.3, vec![second()], false);
+        gone.revealed = vec![70, 71];
+        assert_eq!(o.look(&gone), None, "gone: the usual rules (its app's window seen first now)");
+        gone.now = 0.6;
+        assert_eq!(o.look(&gone), Some(30));
+        let mut own = look(0.0, vec![win(10, 1, placement().page)], false);
+        own.revealed = vec![10];
+        assert_eq!(Others::default().look(&own), None, "never Margin's own");
     }
 
     // The sidebar and a window covering a share of it (the Mac's window mode: one that couldn't be fitted, over at

@@ -82,7 +82,7 @@ pub unsafe extern "C" fn margin_exits_take_back(
 
 /// One of the close's decisions (`point`) with the host's facts (`facts`: host/close.rs `Facts`' fields as bits, in
 /// order), how it waits (`exit`: 0 waited, 1 watched, 2 at Margin's quit), whether its app quits (`quits`) and the
-/// point's own fact (`flag`: closed for 5, 6 and 8; in Margin's Space for 7 and 10). Points: 0 quit at once, 1 under
+/// point's own fact (`flag`: closed for 5, 6 and 8; in Margin's Space for 7 and 10). Points: 0 revealed, 1 under
 /// the freeze, 2 given back first (0 nothing, 1 its frame, 2 out of full screen), 3 its app quits, 4 its close button
 /// asked of its app, 5 home after, 6 where before the quit matters, 7 before the quit (0 nothing, 1 home, 2 out of
 /// sight), 8 a copy's window to the Desktop, 9 left to the person on the Desktop, 10 the marker keeps it (0 no, 1 yes,
@@ -96,7 +96,7 @@ pub extern "C" fn margin_close_decide(point: u8, exit: u8, facts: u32, quits: bo
         _ => Exit::Waited,
     };
     match point {
-        0 => u8::from(close::quit_at_once(exit, &f)),
+        0 => u8::from(close::reveals(exit, &f)),
         1 => u8::from(close::freeze(&f)),
         2 => match close::give_back(&f) {
             GiveBack::Nothing => 0,
