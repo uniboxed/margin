@@ -285,7 +285,9 @@ mod win {
             {
                 f.pid = owner;
             }
-            if !pids.contains(&f.pid) {
+            // (A packaged app's content window is a top-level window of its own process for a moment as it starts,
+            // before Windows moves it into its frame: never an app's window itself.)
+            if !pids.contains(&f.pid) || class_name(h) == "Windows.UI.Core.CoreWindow" {
                 continue;
             }
             let hwnd = h.0 as isize as i64;

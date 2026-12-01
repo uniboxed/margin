@@ -1,0 +1,664 @@
+//! The hosting engine on Windows (the Mac's HostEngine, the part the session asks of it: margin-core session/mod.rs
+//! `Command::Engine`): an app's open driven to its end across the OS's events (`super::open`), a hosted app shown
+//! again, parked, given back, placed again when the page area moves; the steady state the core's reconcile driver over
+//! the Windows adapter (hosting.rs). Each answer in the core's shapes (`{ shown, placed }`, `{ failed, why }`,
+//! `{ placed }`). Close gives the window back as it was found (a row's close asking its app to quit is the core's close,
+//! MacPro's step 7). OS-neutral over the adapter's `WinOs` and the apps' calls (`Apps`), tested against both simulated.
+//!
+//! Coordinates: the session's placements are the page's (CSS pixels of Margin's window's content); Windows' are
+//! physical screen pixels: `Frame` turns one into the other.
+
+use std::collections::VecDeque;
+
+use margin_core::geometry::Rect;
+use margin_core::host::driver::{Applied, Driver, HostAdapter};
+use margin_core::host::front::covers_sidebar;
+use margin_core::host::layout::Placement;
+use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep};
+use margin_core::host::waits::Waits;
+use serde_json::{Map, Value, json};
+
+use super::open::{AppRead, OpenOs, OpenRun, Outcome, Pumped, Said};
+use crate::hosting::{Event, GaveBack, Hosting, WinHost, WinOs, WinRoute};
+
+/// The apps' calls an open makes (hosting/apps.rs, hosted/apps_win32.rs on Windows).
+pub trait Apps {
+    /// Started by its id (`shell:AppsFolder\<id>`): whether Windows took it.
+    fn launch(&mut self, id: &str) -> bool;
+    /// Its processes now, oldest first.
+    fn instances(&mut self, id: &str) -> Vec<i64>;
+    /// These processes' windows, the hosted ones left out.
+    fn windows(&mut self, pids: &[i64], hosted: &[i64]) -> AppRead;
+    fn held(&mut self) -> Vec<String>;
+    fn minimized(&mut self, window: i64) -> Option<bool>;
+    /// Asked to quit (its windows asked to close), not waited for.
+    fn quit(&mut self, pid: i64);
+    /// Its executable's path (the routes' identity).
+    fn exe(&mut self, pid: i64) -> String;
+    /// The window's own process (a packaged app's frame is ApplicationFrameHost's, not the app's).
+    fn owner(&mut self, window: i64) -> Option<u32>;
+}
+
+/// Margin's window's content on the screen: its top left (physical pixels) and its scale (pixels per CSS pixel).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frame {
+    pub x: f64,
+    pub y: f64,
+    pub scale: f64,
+}
+
+impl Default for Frame {
+    fn default() -> Self {
+        Frame { x: 0.0, y: 0.0, scale: 1.0 }
+    }
+}
+
+impl Frame {
+    /// A page rect on the screen, at whole pixels.
+    pub fn to_screen(&self, r: &Rect) -> Rect {
+        let (x0, y0) = ((self.x + r.x * self.scale).round(), (self.y + r.y * self.scale).round());
+        let (x1, y1) =
+            ((self.x + (r.x + r.width) * self.scale).round(), (self.y + (r.y + r.height) * self.scale).round());
+        Rect::new(x0, y0, x1 - x0, y1 - y0)
+    }
+    /// A screen rect in the page's coordinates.
+    pub fn to_page(&self, r: &Rect) -> Rect {
+        let s = if self.scale > 0.0 { self.scale } else { 1.0 };
+        Rect::new((r.x - self.x) / s, (r.y - self.y) / s, r.width / s, r.height / s)
+    }
+}
+
+/// A rect as the session writes it (`[x, y, w, h]`).
+fn rect_of(v: Option<&Value>) -> Option<Rect> {
+    let a = v?.as_array()?;
+    let n = |i: usize| a.get(i).and_then(Value::as_f64);
+    Some(Rect::new(n(0)?, n(1)?, n(2)?, n(3)?))
+}
+
+/// A placement as the session sends it (`{ page, area, display, token? }`).
+pub fn placement_of(v: Option<&Value>) -> Option<Placement> {
+    let o = v?.as_object()?;
+    Some(Placement {
+        page: rect_of(o.get("page"))?,
+        area: rect_of(o.get("area")).unwrap_or(Rect::ZERO),
+        display: rect_of(o.get("display")).unwrap_or(Rect::ZERO),
+    })
+}
+
+/// An app's id from its host id (`app:<id>`).
+pub fn app_id(host: &str) -> Option<&str> {
+    host.strip_prefix("app:").filter(|id| !id.is_empty())
+}
+
+/// What the engine tells the shell after a call (the session's inputs, Margin's window's own steps, log lines).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Told {
+    /// A session input (`hostEvent`, `keysHeld`).
+    Input(Value),
+    MinimizeMargin,
+    MaximizeMargin,
+    Line {
+        warn: bool,
+        text: String,
+    },
+}
+
+/// The engine's state the open's runs act on (apart from the open itself, so both can be borrowed).
+pub struct Parts<O: WinOs, A: Apps> {
+    pub hosting: Hosting<O>,
+    pub driver: Driver,
+    pub apps: A,
+    pub waits: Waits,
+    pub frame: Frame,
+    /// The page area (the page's coordinates) the shown host is placed at; None: not measured.
+    pub placement: Option<Placement>,
+    /// The host shown now.
+    pub shown: Option<String>,
+    pub told: Vec<Told>,
+    /// Each host's app process (its window's own may be another's: a packaged app's frame), and the open's app's
+    /// processes as last read (the window events heard from them meanwhile).
+    pub app_pids: std::collections::HashMap<String, i64>,
+    pub live: Vec<i64>,
+    now: f64,
+}
+
+/// The open under way: the command it answers, its host, its Margin window and item (whether it's still wanted), the
+/// one shown before it.
+struct Pending {
+    command: u64,
+    host: String,
+    app: String,
+    window: i64,
+    item: String,
+    run: OpenRun,
+    previous: Option<String>,
+}
+
+pub struct Engine<O: WinOs, A: Apps> {
+    pub parts: Parts<O, A>,
+    open: Option<Pending>,
+    /// Opens asked while another is under way: started once it's over.
+    queued: VecDeque<(u64, Map<String, Value>)>,
+}
+
+/// What the shell does after a pump: the answers to send, and when to look again (None: at the next event only), with
+/// the pace meanwhile (the keys').
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct After {
+    pub answers: Vec<(u64, Value)>,
+    pub until: Option<f64>,
+    pub every: Option<f64>,
+}
+
+impl<O: WinOs, A: Apps> Parts<O, A> {
+    fn line(&mut self, text: impl Into<String>) {
+        self.told.push(Told::Line { warn: false, text: text.into() });
+    }
+
+    fn host_of(&self, window: i64) -> Option<String> {
+        self.hosting.hosts.iter().find(|h| h.window == window).map(|h| h.id.clone())
+    }
+
+    fn window_of(&self, host: &str) -> Option<i64> {
+        self.hosting.hosts.iter().find(|h| h.id == host).map(|h| h.window)
+    }
+
+    pub fn is_hosted(&self, host: &str) -> bool {
+        self.hosting.hosts.iter().any(|h| h.id == host)
+    }
+
+    /// The one shown parked (nothing shown from now).
+    fn retire(&mut self) -> bool {
+        if let Some(s) = self.shown.take() {
+            self.hosting.set_rect(&s, None);
+        }
+        true
+    }
+
+    /// Whether `host` can be shown again now: still hosted, parked, nothing shown.
+    fn ready_again(&self, host: Option<&str>) -> bool {
+        host.is_some_and(|h| self.shown.is_none() && self.hosting.hosts.iter().any(|x| x.id == h && x.rect.is_none()))
+    }
+
+    /// Shown at the page area: the adapter's placing through the core's driver (its budgets started again: a show), read
+    /// back; not at it, whether it covers the sidebar's share (the core's rule).
+    fn place(&mut self, window: i64) -> (bool, bool) {
+        let (Some(id), Some(p)) = (self.host_of(window), self.placement) else { return (false, false) };
+        let rect = self.frame.to_screen(&p.page);
+        self.hosting.set_rect(&id, Some(rect));
+        self.driver.shown(&id);
+        self.settle();
+        let placed = self.hosting.situation(&id).at_page == Some(true);
+        let covers = !placed && {
+            let (pid, margin) =
+                (self.hosting.hosts.iter().find(|h| h.id == id).map_or(0, |h| h.pid), self.hosting.margin);
+            let bounds = self.frame.to_page(&self.hosting.os.facts(window, pid, margin).bounds);
+            covers_sidebar(&bounds, &p, self.waits.sidebar_cover)
+        };
+        (placed, covers)
+    }
+
+    /// Every correction the driver makes now, until settled (a few at most).
+    fn settle(&mut self) {
+        self.hosting.at(self.now);
+        self.hosting.observe();
+        self.replacements();
+        for _ in 0..8 {
+            let Some((host, c, applied)) = self.driver.reconcile(self.now, &mut self.hosting) else { break };
+            if let Applied::Failed(why) = &applied {
+                self.line(format!("host: {host}: {} → {why}", c.text()));
+            }
+        }
+    }
+
+    /// A shown host's window hidden (not minimized) or gone: its app's main window now, if another, is its replacement
+    /// (the core adopts it: an app that replaces its window, a packaged app's first frame swapped for its own).
+    fn replacements(&mut self) {
+        let margin = self.hosting.margin;
+        let hosted: Vec<i64> = self.hosting.hosts.iter().map(|h| h.window).collect();
+        for i in 0..self.hosting.hosts.len() {
+            let (id, window, pid, shown) = {
+                let h = &self.hosting.hosts[i];
+                (h.id.clone(), h.window, h.pid, h.rect.is_some())
+            };
+            let f = self.hosting.os.facts(window, pid, margin);
+            let lost = !f.exists || (!f.visible && !f.minimized);
+            let mut found = None;
+            if shown
+                && lost
+                && let Some(app) = app_id(&id)
+            {
+                let pids = self.apps.instances(app);
+                let read = self.apps.windows(&pids, &hosted);
+                let main = read.listed.iter().find(|(w, minimized)| !minimized && *w != window).map(|(w, _)| *w);
+                found = main.and_then(|w| Some((w, self.apps.owner(w)?)));
+            }
+            if let Some((w, _)) = found
+                && self.hosting.hosts[i].replacement != found
+            {
+                self.line(format!("host: {id}: its window {window:#x} replaced by its app's {w:#x}"));
+            }
+            self.hosting.hosts[i].replacement = found;
+        }
+    }
+
+    fn keep_out(&mut self, window: i64) {
+        if let Some(id) = self.host_of(window) {
+            self.hosting.set_rect(&id, None);
+        }
+    }
+
+    /// Given back (its first open: nothing of it kept), or parked.
+    fn give_up(&mut self, window: i64, close: bool) {
+        let Some(id) = self.host_of(window) else { return };
+        if close {
+            let back = self.hosting.give_back(&id);
+            self.forget(&id);
+            self.line(format!("host: {id} given back: {back:?}"));
+        } else {
+            self.hosting.set_rect(&id, None);
+        }
+        if self.shown.as_deref() == Some(id.as_str()) {
+            self.shown = None;
+        }
+    }
+
+    /// Nothing kept of a host given back or gone.
+    fn forget(&mut self, id: &str) {
+        self.driver.forget(id);
+        self.app_pids.remove(id);
+        if self.shown.as_deref() == Some(id) {
+            self.shown = None;
+        }
+    }
+
+    /// A window-mode show of a host already hosted (the core's `ShowRun`, its steps done at once).
+    fn show(&mut self, host: &str, is_new: bool, retrying: bool) -> Result<bool, (&'static str, String, bool)> {
+        let Some(window) = self.window_of(host) else {
+            return Err(("window", format!("{host} isn't hosted"), false));
+        };
+        if self.shown.as_deref() == Some(host) {
+            return Ok(self.place(window).0);
+        }
+        let previous = self.shown.clone();
+        let mut run = ShowRun::new(is_new, retrying, previous.is_some());
+        let mut facts = ShowFacts::default();
+        loop {
+            facts.previous_ready = self.ready_again(previous.as_deref());
+            match run.next(&facts) {
+                ShowStep::Retire => facts.retired = Some(self.retire()),
+                ShowStep::MoveIn => facts.moved_in = Some(true),
+                ShowStep::Place => facts.placed = Some(self.place(window)),
+                ShowStep::KeepOut { show_previous } => {
+                    self.keep_out(window);
+                    return Err((ShowFail::Place.name(), "not fitted, over Margin's sidebar".into(), show_previous));
+                }
+                ShowStep::Shown { placed } => {
+                    self.shown = Some(host.to_string());
+                    return Ok(placed);
+                }
+                ShowStep::GiveUp { step, close, show_previous } => {
+                    self.give_up(window, close);
+                    return Err((step.name(), format!("{host}: its show failed"), show_previous));
+                }
+            }
+        }
+    }
+
+    /// The one shown before shown again after a failed show (a retry: it never shows another again).
+    fn show_previous(&mut self, previous: Option<&str>) {
+        let Some(p) = previous.filter(|p| self.ready_again(Some(p))) else { return };
+        let p = p.to_string();
+        match self.show(&p, false, true) {
+            Ok(_) => self.line(format!("host: {p} shown again")),
+            Err((step, why, _)) => self.line(format!("host: {p} not shown again ({step}: {why})")),
+        }
+    }
+}
+
+/// The open's runs over the engine's parts.
+struct Ctx<'a, O: WinOs, A: Apps> {
+    p: &'a mut Parts<O, A>,
+    app: &'a str,
+    host: &'a str,
+    wanted: bool,
+    previous: Option<&'a str>,
+}
+
+impl<O: WinOs, A: Apps> OpenOs for Ctx<'_, O, A> {
+    fn now(&self) -> f64 {
+        self.p.now
+    }
+    fn wanted(&self) -> bool {
+        self.wanted
+    }
+    fn live(&mut self) -> Vec<i64> {
+        let live = self.p.apps.instances(self.app);
+        self.p.live.clone_from(&live);
+        live
+    }
+    fn held(&mut self) -> Vec<String> {
+        self.p.apps.held()
+    }
+    fn launch(&mut self) -> bool {
+        self.p.apps.launch(self.app)
+    }
+    fn windows(&mut self, pids: &[i64]) -> AppRead {
+        let hosted: Vec<i64> = self.p.hosting.hosts.iter().map(|h| h.window).collect();
+        self.p.apps.windows(pids, &hosted)
+    }
+    fn minimized(&mut self, window: i64) -> Option<bool> {
+        self.p.apps.minimized(window)
+    }
+    fn pid_hosted(&self, pid: i64) -> bool {
+        self.p.app_pids.values().any(|p| *p == pid)
+    }
+    fn host(&mut self, window: i64, pid: i64, _launched_by_margin: bool) -> Result<(), String> {
+        let exe = self.p.apps.exe(pid);
+        let owner = self.p.apps.owner(window).unwrap_or(u32::try_from(pid).unwrap_or(0));
+        // (Given back as it was found, whoever started it, until the core's close (MacPro's step 7) says which apps a
+        // close quits.)
+        let h = WinHost::new(self.host, window, owner, exe, WinRoute::Window);
+        self.p
+            .hosting
+            .host(h)
+            .map(|()| {
+                self.p.app_pids.insert(self.host.to_string(), pid);
+            })
+            .map_err(|r| match r {
+                crate::hosting::Refusal::Elevated => {
+                    "it runs as administrator: Windows refuses Margin's calls on it".into()
+                }
+                crate::hosting::Refusal::AlreadyHosted => "it's hosted already".into(),
+            })
+    }
+    fn has_previous(&self) -> bool {
+        self.previous.is_some()
+    }
+    fn previous_ready(&self) -> bool {
+        self.p.ready_again(self.previous)
+    }
+    fn retire(&mut self) -> bool {
+        self.p.retire()
+    }
+    fn place(&mut self, window: i64) -> (bool, bool) {
+        self.p.place(window)
+    }
+    fn keep_out(&mut self, window: i64) {
+        self.p.keep_out(window)
+    }
+    fn give_up(&mut self, window: i64, close: bool) {
+        self.p.give_up(window, close)
+    }
+    fn quit(&mut self, pid: i64) {
+        self.p.apps.quit(pid)
+    }
+}
+
+impl<O: WinOs, A: Apps> Engine<O, A> {
+    pub fn new(hosting: Hosting<O>, apps: A) -> Self {
+        Engine {
+            parts: Parts {
+                hosting,
+                driver: Driver::new(),
+                apps,
+                waits: Waits::default(),
+                frame: Frame::default(),
+                placement: None,
+                shown: None,
+                told: Vec::new(),
+                app_pids: Default::default(),
+                live: Vec::new(),
+                now: 0.0,
+            },
+            open: None,
+            queued: VecDeque::new(),
+        }
+    }
+
+    pub fn shown(&self) -> Option<&str> {
+        self.parts.shown.as_deref()
+    }
+
+    /// An open is under way.
+    pub fn opening(&self) -> bool {
+        self.open.is_some()
+    }
+
+    /// What it told since the last call.
+    pub fn take_told(&mut self) -> Vec<Told> {
+        std::mem::take(&mut self.parts.told)
+    }
+
+    /// One of the session's engine operations: its answer now, or None (an open: answered by a later pump).
+    pub fn op(&mut self, now: f64, command: u64, op: &str, args: &Map<String, Value>) -> Option<Value> {
+        self.parts.now = now;
+        let host = || args.get("host").and_then(Value::as_str).unwrap_or("").to_string();
+        Some(match op {
+            "open" => {
+                self.queued.push_back((command, args.clone()));
+                return None;
+            }
+            "show" => {
+                let host = host();
+                match self.parts.show(&host, false, false) {
+                    Ok(placed) => json!({ "shown": host, "placed": placed }),
+                    Err((step, why, previous)) => {
+                        let before = self.parts.shown.clone();
+                        if previous {
+                            self.parts.show_previous(before.as_deref());
+                        }
+                        json!({ "failed": step, "why": why })
+                    }
+                }
+            }
+            "parkShown" => {
+                if let Some(s) = self.parts.shown.clone() {
+                    let why = args.get("why").and_then(Value::as_str).unwrap_or("");
+                    self.parts.line(format!("host: {s} parked ({why})"));
+                    self.parts.retire();
+                }
+                json!({})
+            }
+            "close" => {
+                let host = host();
+                let back = self.parts.hosting.give_back(&host);
+                self.parts.forget(&host);
+                if back != GaveBack::NotHosted {
+                    self.parts.line(format!("host: {host} closed: given back ({back:?})"));
+                }
+                json!({})
+            }
+            "pageRectChanged" => {
+                if let Some(p) = placement_of(args.get("placement")) {
+                    self.parts.placement = Some(p);
+                }
+                let window = self.parts.shown.clone().and_then(|s| self.parts.window_of(&s));
+                let placed = window.is_some_and(|w| self.parts.place(w).0);
+                json!({ "placed": placed })
+            }
+            "prepare" => json!({ "failed": "window", "why": "Windows makes nothing ready out of sight" }),
+            "setLayout" => json!({ "results": [] }),
+            "start" => json!({ "started": false }),
+            _ => json!({}),
+        })
+    }
+
+    /// The open under way (and those queued after it) driven as far as they go now; `wanted`: the session's word
+    /// whether an open for (its Margin window, its item) is still wanted.
+    pub fn pump(&mut self, now: f64, wanted: &dyn Fn(i64, &str) -> bool) -> After {
+        self.parts.now = now;
+        let mut after = After::default();
+        loop {
+            if self.open.is_none() {
+                let Some((command, args)) = self.queued.pop_front() else { break };
+                match self.begin(command, &args) {
+                    Ok(p) => self.open = Some(p),
+                    Err(answer) => {
+                        after.answers.push((command, answer));
+                        continue;
+                    }
+                }
+            }
+            let Some(mut o) = self.open.take() else { break };
+            let mut ctx = Ctx {
+                p: &mut self.parts,
+                app: &o.app,
+                host: &o.host,
+                wanted: wanted(o.window, &o.item),
+                previous: o.previous.as_deref(),
+            };
+            let pumped = o.run.pump(&mut ctx);
+            for s in std::mem::take(&mut o.run.said) {
+                match s {
+                    Said::Line(text) => self.parts.line(format!("host: {text}")),
+                    Said::KeysHeld(keys) => self.parts.told.push(Told::Input(json!({
+                        "type": "keysHeld", "host": o.host, "bundle": o.app, "keys": keys,
+                    }))),
+                }
+            }
+            match pumped {
+                Pumped::Wait { until, every } => {
+                    after.until = Some(until);
+                    after.every = every;
+                    self.open = Some(o);
+                    break;
+                }
+                Pumped::Over(outcome) => {
+                    let answer = match outcome {
+                        Outcome::Shown { window, pid, placed } => {
+                            self.parts.shown = Some(o.host.clone());
+                            self.parts.line(format!("host: {} opened (pid {pid}, window {window:#x})", o.host));
+                            json!({ "shown": o.host, "placed": placed })
+                        }
+                        Outcome::Failed { step, why, previous } => {
+                            if previous {
+                                self.parts.show_previous(o.previous.as_deref());
+                            }
+                            json!({ "failed": step, "why": why })
+                        }
+                    };
+                    after.answers.push((o.command, answer));
+                }
+            }
+        }
+        after
+    }
+
+    /// An open's start: its app's id, its Margin window and item.
+    fn begin(&mut self, command: u64, args: &Map<String, Value>) -> Result<Pending, Value> {
+        let target = args.get("target").and_then(Value::as_object);
+        let bundle = target.and_then(|t| t.get("bundle")).and_then(Value::as_str).unwrap_or("");
+        if target.and_then(|t| t.get("kind")).and_then(Value::as_str) != Some("app") || bundle.is_empty() {
+            return Err(json!({ "failed": "window", "why": "only apps are hosted on Windows yet" }));
+        }
+        if let Some(p) = placement_of(args.get("placement")) {
+            self.parts.placement = Some(p);
+        }
+        let host = format!("app:{bundle}");
+        // (Hosted already, parked: shown again, its open over at once.)
+        if self.parts.is_hosted(&host) {
+            return Err(match self.parts.show(&host, false, false) {
+                Ok(placed) => json!({ "shown": host, "placed": placed }),
+                Err((step, why, _)) => json!({ "failed": step, "why": why }),
+            });
+        }
+        Ok(Pending {
+            command,
+            host: host.clone(),
+            app: bundle.to_string(),
+            window: args.get("window").and_then(Value::as_i64).unwrap_or(0),
+            item: args.get("item").and_then(Value::as_str).unwrap_or("").to_string(),
+            run: OpenRun::new(host, self.parts.waits),
+            previous: self.parts.shown.clone(),
+        })
+    }
+
+    /// A look after Windows said something changed: what the person did to a shown host, the order under Margin's
+    /// window (`person`: their input just came before), every correction until settled, and what to tell the session.
+    pub fn look(&mut self, now: f64, person: bool) {
+        self.parts.now = now;
+        self.parts.hosting.at(now);
+        self.parts.hosting.observe();
+        self.parts.hosting.keep_order(person);
+        self.parts.settle();
+        for line in std::mem::take(&mut self.parts.hosting.said) {
+            self.parts.line(format!("host: {line}"));
+        }
+        for e in std::mem::take(&mut self.parts.hosting.events) {
+            match e {
+                Event::MinimizeMargin { .. } => self.parts.told.push(Told::MinimizeMargin),
+                Event::MaximizeMargin { .. } => self.parts.told.push(Told::MaximizeMargin),
+                Event::Closed { host } => {
+                    self.parts.forget(&host);
+                    let event = json!({ "type": "hostEvent", "kind": "windowClosed", "host": host });
+                    self.parts.told.push(Told::Input(event));
+                }
+                Event::Fallback { host, .. } => {
+                    if self.parts.shown.as_deref() == Some(host.as_str()) {
+                        self.parts.shown = None;
+                    }
+                    self.parts.told.push(Told::Input(json!({ "type": "hostEvent", "kind": "unshown", "host": host })));
+                }
+                Event::OtherDesktop { host } => self.parts.line(format!("host: {host} is on another virtual desktop")),
+                // (Said already, with the adapter's lines.)
+                Event::SteppedDown { .. } | Event::Stopped { .. } => {}
+            }
+        }
+    }
+
+    /// These processes ended: the hosts of their apps are gone (nothing to give back), told to the session as the
+    /// app quit (`quitByUser`: its items closed, the core's).
+    pub fn exited(&mut self, pids: &[u32]) {
+        let gone: Vec<String> = self
+            .parts
+            .app_pids
+            .iter()
+            .filter(|(_, p)| u32::try_from(**p).is_ok_and(|p| pids.contains(&p)))
+            .map(|(h, _)| h.clone())
+            .collect();
+        for host in gone {
+            self.parts.hosting.hosts.retain(|h| h.id != host);
+            self.parts.forget(&host);
+            self.parts.line(format!("host: {host}: its app quit"));
+            self.parts.told.push(Told::Input(json!({ "type": "hostEvent", "kind": "quitByUser", "host": host })));
+        }
+    }
+
+    /// Margin's window minimized or shown again: every host parked, or shown again at its rect.
+    pub fn margin_minimized(&mut self, now: f64, on: bool) {
+        self.parts.hosting.margin_minimized(on);
+        if !on && let Some(s) = self.parts.shown.clone() {
+            self.parts.driver.shown(&s);
+        }
+        self.look(now, false);
+    }
+
+    /// Margin's window moved, sized or its scale changed: the shown host placed again at the page area.
+    pub fn frame_changed(&mut self, now: f64, frame: Frame, area: Rect) {
+        self.parts.now = now;
+        self.parts.frame = frame;
+        self.parts.hosting.area = area;
+        if let (Some(s), Some(p)) = (self.parts.shown.clone(), self.parts.placement) {
+            let rect = frame.to_screen(&p.page);
+            self.parts.hosting.set_rect(&s, Some(rect));
+            self.parts.settle();
+        }
+    }
+
+    /// The shown host's window and process (for the hole and the keys).
+    pub fn shown_window(&self) -> Option<(i64, u32)> {
+        let s = self.parts.shown.as_deref()?;
+        self.parts.hosting.hosts.iter().find(|h| h.id == s).map(|h| (h.window, h.pid))
+    }
+
+    /// Every host given back (Margin's quit).
+    pub fn give_back_all(&mut self) -> Vec<(String, GaveBack)> {
+        self.parts.shown = None;
+        self.parts.hosting.give_back_all()
+    }
+}
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

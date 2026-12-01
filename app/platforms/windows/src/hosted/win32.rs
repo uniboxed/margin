@@ -6,7 +6,7 @@
 //! `super::answers`.
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::rc::{Rc, Weak};
 
 use margin_core::data::library::LibraryStore;
@@ -32,13 +32,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::answers;
+use super::engine::{Engine, Frame, Told};
+use super::engine_win32::WinApps;
 use super::keys::{KeyDo, Keys, QuitKey, Registrar};
-use super::ports::{Desk, LibRef, WinPorts};
+use super::ports::{Desk, EngineView, LibRef, WinPorts};
 use super::source::{KEPT, Source};
 use super::window::{Facts, Heard, MarginWindow, Surface};
 use crate::appwindow::{AppEvent, AppWindow, Shown};
 use crate::browsers::{WindowEventKind, WindowEvents};
 use crate::hole::Chrome;
+use crate::hosting::Hosting;
+use crate::hosting::apps::ExitWatch;
+use crate::hosting::caption::Anchored;
+use crate::hosting::win32::Win32;
 use crate::hotkeys::{HotKeyHit, HotKeys};
 use crate::log;
 use crate::msgwin::{MessageWindow, message_id};
@@ -60,11 +66,27 @@ const APPS: u32 = message_id(43);
 const KEYS: u32 = message_id(44);
 /// A choice in the quit prompt, carried out once the call that told it is over.
 const QUIT_CHOSEN: u32 = message_id(45);
+/// An engine operation as the session handed it out: its command, its name, its arguments.
+type EngineOp = (u64, String, Map<String, Value>);
+/// The engine's open driven on (an op that answers later, its timer), a look after Windows said something changed, the
+/// processes' exits, a hosted window's caption buttons read (from its worker thread).
+const ENGINE_PUMP: u32 = message_id(46);
+const ENGINE_LOOK: u32 = message_id(47);
+const EXITS: u32 = message_id(48);
+const CAPTION_READ: u32 = message_id(49);
+/// Engine operations that waited for it, and Margin's window's frame changed (each in a turn of its own).
+const ENGINE_OPS: u32 = message_id(50);
+const FRAME: u32 = message_id(51);
+/// A person's input this soon before a raise: theirs (a click in the hole), never a loop.
+const PERSON_MS: u32 = 500;
 /// The quit prompt's window (DIPs: the Mac's panel is 460 wide; tall enough for a three-line note).
 const QUIT_PROMPT_SIZE: (f64, f64) = (460.0, 214.0);
 /// The session's next deadline, and a window's loader grace.
 const DEADLINE_TIMER: usize = 1;
 const GRACE_TIMER: usize = 2;
+/// The engine's open's next time gate (or its keys' pace), and a look again while a hosted window is gone (its grace).
+const ENGINE_TIMER: usize = 3;
+const LOOK_TIMER: usize = 4;
 /// The first Margin window's id.
 const WINDOW: i64 = 1;
 
@@ -130,6 +152,12 @@ impl Surface for WinSurface {
         if let Some(w) = self.web.borrow().as_ref() {
             w.set_background(Some(rgb(colour)));
         }
+    }
+    fn holes(&self, holes: &[(Rect, [f64; 4])]) {
+        let s = self.app.scale();
+        let pieces: Vec<(PxRect, [i32; 4])> =
+            holes.iter().map(|(r, radii)| (self.px(*r), radii.map(|v| (v * s).round() as i32))).collect();
+        self.app.set_hole_pieces(&pieces);
     }
     fn grace(&self, until: Option<f64>) {
         self.msg.kill_timer(GRACE_TIMER);
@@ -236,6 +264,27 @@ struct Runner {
     env: OnceCell<Rc<WebViewEnv>>,
     quit_prompt: RefCell<Option<QuitPrompt>>,
     quit_choice: Cell<Option<QuitChoice>>,
+    /// The hosting engine (made with Margin's window), its pump and look asked for (coalesced), the person's move-size
+    /// loops heard since its last look, the window in front last heard, the processes' exits, and the shown window's
+    /// caption buttons (read off the UI thread, for the window they're of).
+    engine: OnceCell<RefCell<Engine<Win32, WinApps>>>,
+    pump_queued: Cell<bool>,
+    look_queued: Cell<bool>,
+    look_armed: Cell<bool>,
+    /// Engine operations that came while it was busy, the exits it's to hear, Margin's window minimized or shown again
+    /// (each carried out in a turn of its own), and its frame's look asked for.
+    deferred: RefCell<Vec<EngineOp>>,
+    exited: RefCell<Vec<u32>>,
+    minimized: Cell<Option<bool>>,
+    frame_queued: Cell<bool>,
+    /// The processes heard ending (pids aren't used again soon, but a wait on one is never set again).
+    ended: RefCell<HashSet<u32>>,
+    moves: RefCell<Vec<(isize, bool)>>,
+    front_hwnd: Cell<isize>,
+    exits: OnceCell<ExitWatch>,
+    caption: Cell<Option<Anchored>>,
+    caption_of: Cell<Option<i64>>,
+    caption_tx: OnceCell<crate::queue::UiSender<(i64, Option<Anchored>)>>,
 }
 
 impl Runner {
@@ -259,9 +308,19 @@ impl Runner {
                 if next.ready {
                     self.soon();
                 }
+                // (The page card's state may have settled: the hole as it is now.)
+                self.hole();
                 break;
             }
             for (id, c) in std::mem::take(&mut next.start) {
+                // (The engine's: answered now, or once its open is over, `engine_pump`.)
+                if let margin_core::session::Command::Engine { op, args } = &c {
+                    if let Some(value) = self.engine_op(id, op, args) {
+                        let o = self.session().answer(id, value);
+                        self.drive(o);
+                    }
+                    continue;
+                }
                 let (value, line) = answers::answer(&c);
                 if let Some(line) = line {
                     log::note(format!("hosted: {line}"));
@@ -270,6 +329,279 @@ impl Runner {
                 self.drive(o);
             }
             next = self.session().tick(0.0);
+        }
+    }
+
+    // ---- the hosting engine (super::engine): its operations, its open driven on, its looks ----
+
+    fn engine(&self) -> Option<&RefCell<Engine<Win32, WinApps>>> {
+        self.engine.get()
+    }
+
+    /// One of the session's engine operations: its answer now, or None (an open, answered by a pump in a turn of its
+    /// own: never inside the session's call).
+    fn engine_op(self: &Rc<Self>, id: u64, op: &str, args: &Map<String, Value>) -> Option<Value> {
+        let Some(engine) = self.engine() else { return Some(json!({ "failed": "window", "why": "no engine yet" })) };
+        // (The engine in a call of its own (a cross-process call let Windows deliver Margin's window's messages
+        // inside it): the operation waits for its turn, answered then.)
+        if engine.try_borrow_mut().is_err() {
+            self.deferred.borrow_mut().push((id, op.to_string(), args.clone()));
+            (self.msg.waker(ENGINE_OPS))();
+            return None;
+        }
+        self.keep_frame();
+        let now = self.desk.now();
+        let answer = engine.borrow_mut().op(now, id, op, args);
+        self.after_engine();
+        if answer.is_none() {
+            self.pump_soon();
+        }
+        answer
+    }
+
+    fn frame_soon(&self) {
+        if !self.frame_queued.replace(true) {
+            (self.msg.waker(FRAME))();
+        }
+    }
+
+    /// Margin's window moved, sized, minimized or shown again: the engine told (when it's free).
+    fn frame_changed(self: &Rc<Self>) {
+        self.frame_queued.set(false);
+        let Some(engine) = self.engine() else { return };
+        let Ok(mut e) = engine.try_borrow_mut() else { return self.frame_soon() };
+        if let Some(minimized) = self.minimized.take() {
+            e.margin_minimized(self.desk.now(), minimized);
+        }
+        drop(e);
+        self.keep_frame();
+        self.after_engine();
+    }
+
+    /// The operations that came while the engine was busy, in order.
+    fn engine_ops(self: &Rc<Self>) {
+        let ops = std::mem::take(&mut *self.deferred.borrow_mut());
+        for (id, op, args) in ops {
+            if let Some(value) = self.engine_op(id, &op, &args) {
+                let o = self.session().answer(id, value);
+                self.drive(o);
+            }
+        }
+    }
+
+    fn pump_soon(&self) {
+        if !self.pump_queued.replace(true) {
+            (self.msg.waker(ENGINE_PUMP))();
+        }
+    }
+
+    fn look_soon(&self) {
+        if !self.look_queued.replace(true) {
+            (self.msg.waker(ENGINE_LOOK))();
+        }
+    }
+
+    /// The open under way driven as far as it goes now (its reads at this event), its timer at its next gate, and the
+    /// answers of the opens that ended told to the session.
+    fn engine_pump(self: &Rc<Self>) {
+        self.pump_queued.set(false);
+        let Some(engine) = self.engine() else { return };
+        if engine.try_borrow_mut().is_err() {
+            return self.pump_soon();
+        }
+        let now = self.desk.now();
+        let after = {
+            let session = self.session();
+            engine.borrow_mut().pump(now, &|w, item| session.open_wanted(w, item))
+        };
+        self.after_engine();
+        self.msg.kill_timer(ENGINE_TIMER);
+        if let Some(until) = after.until {
+            let at = after.every.map_or(until, |e| until.min(now + e));
+            let ms = ((at - now).max(0.0) * 1000.0).ceil() as u32;
+            let weak = Rc::downgrade(self);
+            self.msg.set_timer(ENGINE_TIMER, ms.max(1), move || {
+                if let Some(r) = weak.upgrade() {
+                    r.msg.kill_timer(ENGINE_TIMER);
+                    r.engine_pump();
+                }
+            });
+        }
+        for (id, value) in after.answers {
+            log::note(format!("hosted: the engine's open answered: {value}"));
+            let o = self.session().answer(id, value);
+            self.drive(o);
+        }
+    }
+
+    /// A look after Windows said something changed: the person's move-size loops first, then the engine's look; an open
+    /// under way read again at this event too.
+    fn engine_look(self: &Rc<Self>) {
+        self.look_queued.set(false);
+        let Some(engine) = self.engine() else { return };
+        if engine.try_borrow_mut().is_err() {
+            return self.look_soon();
+        }
+        self.keep_frame();
+        let now = self.desk.now();
+        let exited = std::mem::take(&mut *self.exited.borrow_mut());
+        if !exited.is_empty() {
+            engine.borrow_mut().exited(&exited);
+        }
+        let moves = std::mem::take(&mut *self.moves.borrow_mut());
+        {
+            let mut e = engine.borrow_mut();
+            for (hwnd, on) in moves {
+                let host = e.parts.hosting.hosts.iter().find(|h| h.window as isize == hwnd).map(|h| h.id.clone());
+                if let Some(host) = host {
+                    e.parts.driver.move_size(&host, on);
+                }
+            }
+            e.look(now, person_just_acted());
+        }
+        self.after_engine();
+        if engine.borrow().opening() {
+            self.engine_pump();
+        }
+    }
+
+    /// Margin's window's content on the screen and its monitor's work area, as the engine places by.
+    fn keep_frame(&self) {
+        let (Some(engine), Some(w)) = (self.engine(), self.desk.window(WINDOW)) else { return };
+        let app = &w.surface.app;
+        let (x, y) = app.client_origin();
+        let frame = Frame { x: f64::from(x), y: f64::from(y), scale: app.scale() };
+        let a = app.work_area();
+        let area = Rect::new(f64::from(a.left), f64::from(a.top), f64::from(a.width()), f64::from(a.height()));
+        let Ok(mut e) = engine.try_borrow_mut() else { return };
+        if e.parts.frame != frame || e.parts.hosting.area != area {
+            e.frame_changed(self.desk.now(), frame, area);
+        }
+    }
+
+    /// What the engine told, carried out once its call is over: the session's inputs, Margin's window minimized or
+    /// maximized with its host, its lines; then what the session reads of it kept, the hosted window told to Margin's
+    /// window, the processes heard from, the hole, and Margin's keys.
+    fn after_engine(self: &Rc<Self>) {
+        let Some(engine) = self.engine() else { return };
+        // (Busy: its call carries it out when it's over.)
+        let Ok(mut e) = engine.try_borrow_mut() else { return self.look_soon() };
+        let (told, view, shown, watched) = {
+            let told = e.take_told();
+            let view = EngineView {
+                shown: e.shown().map(str::to_owned),
+                hosted: e.parts.hosting.hosts.iter().map(|h| h.id.clone()).collect(),
+            };
+            let mut pids: HashSet<u32> = e.parts.hosting.hosts.iter().map(|h| h.pid).collect();
+            pids.extend(e.parts.app_pids.values().filter_map(|p| u32::try_from(*p).ok()));
+            if e.opening() {
+                pids.extend(e.parts.live.iter().filter_map(|p| u32::try_from(*p).ok()));
+            }
+            // (The frames' host while anything is hosted or opened: a packaged app's window is ApplicationFrameHost's,
+            // and a frame it swaps is heard from there.)
+            if e.opening() || !e.parts.hosting.hosts.is_empty() {
+                pids.extend(
+                    crate::process::all()
+                        .into_iter()
+                        .filter(|(_, exe)| exe == "applicationframehost.exe")
+                        .map(|(pid, _)| pid),
+                );
+            }
+            (told, view, e.shown_window(), pids)
+        };
+        drop(e);
+        *self.desk.engine.borrow_mut() = view;
+        for t in told {
+            match t {
+                Told::Input(v) => {
+                    let _ = self.input(v);
+                }
+                Told::MinimizeMargin => {
+                    if let Some(w) = self.desk.window(WINDOW) {
+                        w.surface.app.minimize();
+                    }
+                }
+                Told::MaximizeMargin => {
+                    if let Some(w) = self.desk.window(WINDOW) {
+                        w.surface.app.maximize();
+                    }
+                }
+                Told::Line { warn, text } => say(warn, &format!("hosted: {text}")),
+            }
+        }
+        if let Some(w) = self.desk.window(WINDOW) {
+            w.set_hosted(shown.map(|(hwnd, _)| hwnd), self.desk.now());
+        }
+        if let Some(ev) = self.events.borrow_mut().as_mut() {
+            ev.watch(&watched);
+        }
+        if let Some(exits) = self.exits.get() {
+            // (A process already ended is never waited on again: its wait would end at once, again and again.)
+            let ended = self.ended.borrow();
+            for pid in watched.iter().filter(|p| !ended.contains(p)) {
+                exits.watch(*pid);
+            }
+        }
+        if let Some((hwnd, _)) = shown
+            && self.caption_of.get() != Some(hwnd)
+        {
+            self.read_caption(hwnd);
+        }
+        self.hole();
+        self.keys_front();
+        // (A hosted window gone, or a show's late watch running: looked at again soon, whatever else is heard.)
+        let unsettled = engine.try_borrow().is_ok_and(|e| e.parts.hosting.any_gone());
+        if unsettled && !self.look_armed.replace(true) {
+            let weak = Rc::downgrade(self);
+            self.msg.set_timer(LOOK_TIMER, 250, move || {
+                if let Some(r) = weak.upgrade() {
+                    r.msg.kill_timer(LOOK_TIMER);
+                    r.look_armed.set(false);
+                    r.look_soon();
+                }
+            });
+        }
+    }
+
+    /// The shown window's caption buttons read on a worker thread (each point a capped message: an app starting up
+    /// answers slowly), handed back for the window they're of (hosting/caption.rs).
+    fn read_caption(&self, hwnd: i64) {
+        self.caption_of.set(Some(hwnd));
+        self.caption.set(None);
+        let Some(tx) = self.caption_tx.get().cloned() else { return };
+        std::thread::spawn(move || {
+            let read = crate::hosting::caption::read(hwnd);
+            tx.send((hwnd, read));
+        });
+    }
+
+    /// The hole as the core cuts it: the shown window's visible frame and its caption buttons, in the page's
+    /// coordinates (Margin's window's region set only when it changed).
+    fn hole(&self) {
+        let (Some(engine), Some(w)) = (self.engine(), self.desk.window(WINDOW)) else { return };
+        let Ok((shown, frame)) = engine.try_borrow().map(|e| (e.shown_window(), e.parts.frame)) else { return };
+        let px =
+            |p: PxRect| Rect::new(f64::from(p.left), f64::from(p.top), f64::from(p.width()), f64::from(p.height()));
+        let mut at = None;
+        let mut buttons = None;
+        if let Some((hwnd, _)) = shown
+            && let Some(f) = crate::hosting::caption::frame(hwnd)
+        {
+            at = Some(frame.to_page(&px(f)));
+            if self.caption_of.get() == Some(hwnd)
+                && let Some(a) = self.caption.get()
+            {
+                buttons = Some(frame.to_page(&px(a.at(f))));
+            }
+        }
+        w.place_hole(at, buttons);
+    }
+
+    /// Every host given back (Margin quits).
+    fn give_back_all(&self) {
+        let Some(engine) = self.engine() else { return };
+        for (id, back) in engine.borrow_mut().give_back_all() {
+            log::note(format!("hosted: {id} given back: {back:?}"));
         }
     }
 
@@ -404,8 +736,26 @@ impl Runner {
     fn keys_front(&self) {
         let Some(hotkeys) = self.hotkeys.get() else { return };
         let open = !self.desk.windows.borrow().is_empty();
-        // (No hosted window yet: step 6b-2's engine says which are.)
-        let front = super::keys::front(self.front_pid.get(), std::process::id(), false, open, self.on_desktop());
+        // (The window in front read now, not only the last event's: an event from a window that never really took the
+        // front (seen on the PC: another app's popup) let go of Margin's keys, and Margin's own window, active all
+        // along, never said it was again.)
+        // SAFETY: plain reads; a null window when none is in front.
+        let (fg, fg_pid) = unsafe {
+            let h = GetForegroundWindow();
+            let mut pid = 0u32;
+            windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(h, Some(&mut pid));
+            (h.0 as isize, pid)
+        };
+        if fg != 0 && fg_pid != 0 {
+            self.front_hwnd.set(fg);
+            self.front_pid.set(Some(fg_pid));
+        }
+        // (A hosted window in front: the one the engine shows, by its window: a packaged app's frame isn't its process'.)
+        let hosted = self
+            .engine()
+            .and_then(|e| e.try_borrow().ok().and_then(|e| e.shown_window()))
+            .is_some_and(|(hwnd, _)| hwnd as isize == self.front_hwnd.get());
+        let front = super::keys::front(self.front_pid.get(), std::process::id(), hosted, open, self.on_desktop());
         let active = hosted_active(front);
         let os = WinKeys(hotkeys.clone());
         let mut registrar = Registrar { keys: &os, failed: Vec::new() };
@@ -611,6 +961,7 @@ impl Runner {
         log::note(format!("hosted: Margin quits ({why})"));
         let Some(w) = self.desk.window(WINDOW) else { return };
         let _ = self.input(json!({ "type": "windowClosed", "window": WINDOW }));
+        self.give_back_all();
         self.desk.windows.borrow_mut().clear();
         w.surface.app.destroy();
         // SAFETY: ends this thread's message loop.
@@ -667,6 +1018,10 @@ impl Runner {
                     }
                     Heard::Done => {}
                 }
+                // (Its page area moved while hosting: the session places the shown window again, pageRect.)
+                if w.take_page_moved() {
+                    let _ = self.input(json!({ "type": "pageRect", "window": w.id }));
+                }
             }
         }
     }
@@ -674,6 +1029,15 @@ impl Runner {
 
 fn say(warn: bool, text: &str) {
     if warn { log::warn(text) } else { log::note(text) }
+}
+
+/// The person's input came just now (a click in the hole raised the hosted window): theirs, never a loop.
+fn person_just_acted() -> bool {
+    use windows::Win32::System::SystemInformation::GetTickCount;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut info = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    // SAFETY: a LASTINPUTINFO with its size set; GetTickCount has no arguments.
+    unsafe { GetLastInputInfo(&mut info).as_bool() && GetTickCount().wrapping_sub(info.dwTime) <= PERSON_MS }
 }
 
 /// `--hosted`, until Margin's window closes. Its exit code.
@@ -742,9 +1106,25 @@ pub fn run() -> i32 {
         env: OnceCell::new(),
         quit_prompt: RefCell::new(None),
         quit_choice: Cell::new(None),
+        engine: OnceCell::new(),
+        pump_queued: Cell::new(false),
+        look_queued: Cell::new(false),
+        look_armed: Cell::new(false),
+        deferred: RefCell::new(Vec::new()),
+        exited: RefCell::new(Vec::new()),
+        minimized: Cell::new(None),
+        frame_queued: Cell::new(false),
+        ended: RefCell::new(HashSet::new()),
+        moves: RefCell::new(Vec::new()),
+        front_hwnd: Cell::new(0),
+        exits: OnceCell::new(),
+        caption: Cell::new(None),
+        caption_of: Cell::new(None),
+        caption_tx: OnceCell::new(),
     });
-    // (Nothing to prepare or show at launch until the engine and the links: the launcher.)
-    let options = json!({ "resumesLast": false, "preparesBrowser": false });
+    // (Nothing to prepare or show at launch until the links: the launcher. Margin's window hosts as it is, windowed or
+    // maximized: no full screen of the Mac's kind.)
+    let options = json!({ "resumesLast": false, "preparesBrowser": false, "hostsWindowed": true });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));
     let _ = runner.session.set(session);
@@ -760,6 +1140,67 @@ pub fn run() -> i32 {
     let kept = runner.source.borrow().kept_ground();
     let window = Rc::new(MarginWindow::new(WINDOW, surface, STARTUP_LABEL).with_ground(kept));
     desk.windows.borrow_mut().push(window.clone());
+
+    // The hosting engine, over Margin's window (every host directly under it), its crash marker's recovery
+    // aside (the next branch: hostcheck.rs's `recover` for --hosted).
+    {
+        let a = app.work_area();
+        let area = Rect::new(f64::from(a.left), f64::from(a.top), f64::from(a.width()), f64::from(a.height()));
+        let hosting = Hosting::new(Win32::new(), app.hwnd().0 as isize as i64, area);
+        let _ = runner.engine.set(RefCell::new(Engine::new(hosting, WinApps::default())));
+        let _ = runner.exits.set(ExitWatch::new(msg.waker(EXITS)));
+        let (tx, rx) = crate::queue::ui_channel(msg.waker(CAPTION_READ));
+        let _ = runner.caption_tx.set(tx);
+        let weak = Rc::downgrade(&runner);
+        msg.on(CAPTION_READ, move |_, _| {
+            let Some(r) = weak.upgrade() else { return };
+            for (hwnd, read) in rx.drain() {
+                // (Only the window shown now: a read of one shown before is dropped.)
+                if r.caption_of.get() == Some(hwnd) {
+                    log::note(format!("hosted: the hosted window's caption buttons: {read:?}"));
+                    r.caption.set(read);
+                    r.hole();
+                }
+            }
+        });
+        let weak = Rc::downgrade(&runner);
+        msg.on(ENGINE_OPS, move |_, _| {
+            if let Some(r) = weak.upgrade() {
+                r.engine_ops();
+            }
+        });
+        let weak = Rc::downgrade(&runner);
+        msg.on(FRAME, move |_, _| {
+            if let Some(r) = weak.upgrade() {
+                r.frame_changed();
+            }
+        });
+        let weak = Rc::downgrade(&runner);
+        msg.on(ENGINE_PUMP, move |_, _| {
+            if let Some(r) = weak.upgrade() {
+                r.engine_pump();
+            }
+        });
+        let weak = Rc::downgrade(&runner);
+        msg.on(ENGINE_LOOK, move |_, _| {
+            if let Some(r) = weak.upgrade() {
+                r.engine_look();
+            }
+        });
+        let weak = Rc::downgrade(&runner);
+        msg.on(EXITS, move |_, _| {
+            let Some(r) = weak.upgrade() else { return };
+            let gone = r.exits.get().map(|x| x.drain()).unwrap_or_default();
+            if gone.is_empty() {
+                return;
+            }
+            log::note(format!("hosted: processes ended: {gone:?}"));
+            r.ended.borrow_mut().extend(gone.iter().copied());
+            // (Told to the engine at its next look, in a turn of its own.)
+            r.exited.borrow_mut().extend(gone);
+            r.look_soon();
+        });
+    }
 
     let weak = Rc::downgrade(&runner);
     msg.on(TICK, move |_, _| {
@@ -782,8 +1223,13 @@ pub fn run() -> i32 {
         let t0 = std::time::Instant::now();
         let made = super::apps_win32::read().map(|items| {
             let found = super::apps::found(&items);
-            let json = margin_core::apps::catalog(&found, super::apps::OWN, &super::apps_win32::by_name, &|_| None);
-            (items.len(), found.iter().filter(|f| f.hostable).count(), json)
+            let own = margin_core::apps::app_token(super::apps::OWN).unwrap_or_default();
+            let json = margin_core::apps::catalog(&found, &own, &super::apps_win32::by_name, &|_| None);
+            let targets: std::collections::HashMap<String, Option<String>> =
+                items.iter().map(|i| (i.id.clone(), i.target.clone())).collect();
+            let names: std::collections::HashMap<String, String> =
+                found.iter().map(|f| (f.id.clone(), f.name.clone())).collect();
+            (items.len(), found.iter().filter(|f| f.hostable).count(), json, (targets, names))
         });
         apps_tx.send((made, t0.elapsed()));
     });
@@ -792,13 +1238,18 @@ pub fn run() -> i32 {
         let Some(r) = weak.upgrade() else { return };
         for (made, took) in apps_rx.drain() {
             match made {
-                Ok((all, hostable, json)) => {
+                Ok((all, hostable, json, (targets, names))) => {
+                    *r.desk.app_names.borrow_mut() = names;
                     log::note(format!(
                         "hosted: the apps: {all} in the shell's list, {hostable} hostable, read in {} ms",
                         took.as_millis()
                     ));
                     let message = margin_core::page::push::envelope("apps", "apps", &json);
                     *r.apps.borrow_mut() = json;
+                    match r.engine().map(|e| e.try_borrow_mut()) {
+                        Some(Ok(mut e)) => e.parts.apps.targets = targets,
+                        _ => log::warn("hosted: the apps' targets came while the engine was busy: not kept"),
+                    }
                     for w in r.desk.windows.borrow().clone() {
                         w.tell(&message);
                     }
@@ -841,8 +1292,15 @@ pub fn run() -> i32 {
         let Some(r) = weak.upgrade() else { return };
         if e.kind == WindowEventKind::Foreground {
             r.front_pid.set(Some(e.pid));
+            r.front_hwnd.set(e.hwnd);
             (r.msg.waker(KEYS))();
         }
+        // (The person's move-size loop on a window: recorded, the next look tells the core. Any event: a look, and
+        // an open under way read again then.)
+        if matches!(e.kind, WindowEventKind::MoveSizeStart | WindowEventKind::MoveSizeEnd) {
+            r.moves.borrow_mut().push((e.hwnd, e.kind == WindowEventKind::MoveSizeStart));
+        }
+        r.look_soon();
     });
     match started {
         Ok(ev) => *runner.events.borrow_mut() = Some(ev),
@@ -860,6 +1318,10 @@ pub fn run() -> i32 {
                 {
                     web.resize(width, height);
                 }
+                // (Minimized: every host parked with it; shown again: at its rect. In a turn of its own: this message
+                // may come inside the engine's own cross-process call.)
+                r.minimized.set(Some(shown == Shown::Minimized));
+                r.frame_soon();
             }
             AppEvent::Activated { on } => {
                 // (Margin's own window in front: its own process' foreground event isn't heard, this is.)
@@ -880,7 +1342,9 @@ pub fn run() -> i32 {
                     web.focus();
                 }
             }
-            AppEvent::Moved | AppEvent::MoveLoop { .. } | AppEvent::Scale { .. } => {}
+            // (Moved or its scale changed: the shown host follows it, the hole cut again.)
+            AppEvent::Moved | AppEvent::Scale { .. } => r.frame_soon(),
+            AppEvent::MoveLoop { .. } => {}
         }
     });
 
@@ -970,7 +1434,8 @@ pub fn run() -> i32 {
     });
 
     let code = crate::app::message_loop();
-    // (Its keys let go, its events stopped.)
+    // (Every host given back; its keys let go, its events stopped.)
+    runner.give_back_all();
     runner.events.borrow_mut().take();
     let _ = runner.input(json!({ "type": "quitting" }));
     log::note("hosted: Margin quits");

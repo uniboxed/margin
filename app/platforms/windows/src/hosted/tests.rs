@@ -42,6 +42,7 @@ impl Surface for Rc<Fake> {
     fn keyboard(&self, _on: bool) {}
     fn grace(&self, _until: Option<f64>) {}
     fn ground(&self, _colour: Rgba) {}
+    fn holes(&self, _holes: &[(Rect, [f64; 4])]) {}
 }
 
 struct Host;

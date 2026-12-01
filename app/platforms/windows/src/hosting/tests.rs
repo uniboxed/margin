@@ -11,43 +11,43 @@ use margin_core::host::reconciler::{Correction, Desired, Situation, step};
 use super::*;
 use crate::marker::{Kept, Show};
 
-const MARGIN: Hwnd = 1;
-const AREA: Rect = Rect::new(0.0, 0.0, 1920.0, 1040.0);
+pub(crate) const MARGIN: Hwnd = 1;
+pub(crate) const AREA: Rect = Rect::new(0.0, 0.0, 1920.0, 1040.0);
 const PAGE: Rect = Rect::new(300.0, 50.0, 1600.0, 980.0);
 /// Windows 10/11's invisible resize borders: 7 px left, right and bottom, none at the top.
 const BORDERS: Edges = Edges { left: 7.0, right: 7.0, top: 0.0, bottom: 7.0 };
 
 #[derive(Clone, Debug)]
-struct SimWin {
-    pid: u32,
-    visible: bool,
-    minimized: bool,
-    maximized: bool,
+pub(crate) struct SimWin {
+    pub(crate) pid: u32,
+    pub(crate) visible: bool,
+    pub(crate) minimized: bool,
+    pub(crate) maximized: bool,
     /// Its visible frame.
-    bounds: Rect,
-    resizable: bool,
-    min: Option<Size>,
-    above_margin: bool,
+    pub(crate) bounds: Rect,
+    pub(crate) resizable: bool,
+    pub(crate) min: Option<Size>,
+    pub(crate) above_margin: bool,
     /// Another app's window between Margin's and it in the z-order.
-    between: bool,
-    taskbar: bool,
-    desktop: bool,
+    pub(crate) between: bool,
+    pub(crate) taskbar: bool,
+    pub(crate) desktop: bool,
 }
 
 #[derive(Default)]
-struct Sim {
-    windows: BTreeMap<Hwnd, SimWin>,
-    elevated: BTreeSet<u32>,
-    calls: Calls,
+pub(crate) struct Sim {
+    pub(crate) windows: BTreeMap<Hwnd, SimWin>,
+    pub(crate) elevated: BTreeSet<u32>,
+    pub(crate) calls: Calls,
 }
 
 impl Sim {
-    fn with(window: Hwnd, pid: u32, bounds: Rect) -> Sim {
+    pub(crate) fn with(window: Hwnd, pid: u32, bounds: Rect) -> Sim {
         let mut s = Sim::default();
         s.add(window, pid, bounds);
         s
     }
-    fn add(&mut self, window: Hwnd, pid: u32, bounds: Rect) {
+    pub(crate) fn add(&mut self, window: Hwnd, pid: u32, bounds: Rect) {
         self.windows.insert(
             window,
             SimWin {
@@ -68,7 +68,7 @@ impl Sim {
     fn count(&mut self, what: &'static str) {
         *self.calls.entry(what).or_default() += 1;
     }
-    fn win(&mut self, w: Hwnd) -> &mut SimWin {
+    pub(crate) fn win(&mut self, w: Hwnd) -> &mut SimWin {
         self.windows.get_mut(&w).unwrap_or_else(|| panic!("no window {w}"))
     }
 }
