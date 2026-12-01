@@ -442,6 +442,7 @@ fn edge_open() -> Engine<Sim, Apps2> {
             profile: "p-e1".into(),
             role: "main".into(),
             item: None,
+            parked: false,
         }),
         "{told:?}"
     );
@@ -579,6 +580,7 @@ fn an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id() {
         profile: "p-e1".into(),
         role: "main".into(),
         item: Some("w1".into()),
+        parked: false,
     };
     assert!(told.contains(&asked), "{told:?}");
     e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
@@ -697,4 +699,42 @@ fn a_host_named_the_same_in_the_engines_lines_and_the_shells() {
     let once = margin_core::session::host_id::logged(raw);
     assert!(once.ends_with("@t-xyz") && !once.contains("abcdef"), "{once}");
     assert_eq!(said(&format!("{once}: failed")), said(&format!("{raw}: failed")));
+}
+
+// A new tab opened in the background (feat/new-tab-items): its item's window opened parked (`open { parked: true }`):
+// asked of the session as a background window (never the keys or the screen), bound as any item's popup, hosted and
+// hidden at once, never shown; the host shown before stays shown. Asked again for a window hosted already: parked as it is.
+#[test]
+fn an_items_window_opened_parked_is_hosted_hidden_never_shown() {
+    let mut e = engine();
+    let mut args = edge_args("t-new");
+    args["target"]["item"] = json!("t-new");
+    args.insert("parked".into(), json!(true));
+    assert_eq!(e.op(0.0, 7, "open", &args), None);
+    e.pump(0.0, &always);
+    let told = e.take_told();
+    assert!(
+        told.iter().any(|t| matches!(t, Told::AskWindow { item: Some(i), parked: true, .. } if i == "t-new")),
+        "{told:?}"
+    );
+    let at = Rect::new(20.0, 20.0, 1050.0, 732.0);
+    e.parts.hosting.os.add(0x50, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x50, 30));
+    e.parts.apps.browser.push(popup_window(0x50, "New page", at));
+    let answer =
+        json!({ "id": 95, "type": "popup", "bounds": { "x": 20.0, "y": 20.0, "width": 1050.0, "height": 732.0 } });
+    e.window_answer(0.2, "edge:p-e1@t-new", &answer, Some(30));
+    let after = e.pump(0.2, &always);
+    assert_eq!(after.answers, vec![(7, json!({ "parked": "edge:p-e1@t-new" }))]);
+    assert_eq!(e.shown(), None, "never shown");
+    let h = e.parts.hosting.hosts.iter().find(|h| h.id == "edge:p-e1@t-new").unwrap();
+    assert_eq!((h.window, h.rect), (0x50, None), "hosted, parked");
+    assert!(!e.parts.hosting.os.windows[&0x50].visible, "hidden at once");
+    assert_eq!(e.op(0.3, 8, "open", &args), None, "answered by a pump");
+    assert_eq!(
+        e.pump(0.3, &always).answers,
+        vec![(8, json!({ "parked": "edge:p-e1@t-new" }))],
+        "hosted already: as it is"
+    );
+    assert_eq!(e.shown(), None);
 }

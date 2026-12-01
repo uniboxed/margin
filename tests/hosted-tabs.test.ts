@@ -333,3 +333,35 @@ test('popupOut: a popup\'s tab moved into a normal window of the person\'s, or o
   assert.equal(f.tabs.get(100)!.windowId, 71);
   assert.equal(await h.popupOut(9, windows([{ id: 9, type: 'normal' }])), 'not a popup');
 });
+
+// A new tab a hosted item's page opens (feat/new-tab-items): Chromium reports it as a navigation target with the source
+// tab; one whose source is a Margin item's tab in a window the app hosts is said to the app (`hostTabOpened`, for the
+// source's window), with the new tab's window's type (a page's own sized window is a `popup`: the app leaves it). Then
+// the app makes the item and the tab is taken as its own (`adopt`), never made again.
+test('navigationTarget: a new tab from a hosted item\'s page said to the app with its window\'s type; adopt tags it', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 7, windowId: 70, url: 'https://own.example/', active: true }]);
+  const pushed: [number, Record<string, unknown>][] = [];
+  const h = createHostedTabs(() => withMove(f), async (d) => d, (w, msg) => pushed.push([w, msg]));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100 in window 9, hosted)
+  f.tabs.set(300, { id: 300, windowId: 70, url: '', active: true });
+  f.tabs.set(301, { id: 301, windowId: 71, url: '', active: false });
+  const types: Record<number, string> = { 70: 'normal', 71: 'popup' };
+  const windows = { async get(id: number) { return { id, type: types[id] }; } };
+  assert.equal(await h.navigationTarget({ sourceTabId: 100, tabId: 300, url: 'https://new.example/' }, windows), true);
+  assert.deepEqual(pushed[0], [9, { type: 'hostTabOpened', openerItemId: 't-aaaa', tabId: 300, url: 'https://new.example/', active: true, windowType: 'normal' }]);
+  assert.equal(await h.navigationTarget({ sourceTabId: 100, tabId: 301, url: 'https://auth.example/' }, windows), true);
+  assert.equal(pushed[1][1].windowType, 'popup', 'a page\'s own window: said as one, the app leaves it');
+  assert.equal(pushed[1][1].active, false);
+  // From the person's own tab, or one no item has: nothing said.
+  assert.equal(await h.navigationTarget({ sourceTabId: 7, tabId: 300, url: 'https://x.example/' }, windows), false);
+  assert.equal(await h.navigationTarget({ sourceTabId: 999, tabId: 300, url: 'https://x.example/' }, windows), false);
+  assert.equal(pushed.length, 2);
+  // Adopted: the tab the new item's, shown in place, never made again; an item's tab already, or gone: refused.
+  assert.equal(await h.adopt({ tabId: 300, itemId: 't-bbbb' }), true);
+  f.calls.length = 0;
+  const popup = await h.popupFor('t-bbbb', 'https://new.example/', async (p) => { f.tabs.get(p.tabId as number)!.windowId = 80; return { id: 80, type: 'popup' }; });
+  assert.equal(popup?.win.id, 80, 'its popup made around that very tab');
+  assert.deepEqual(f.calls, [], 'nothing reloaded, nothing made');
+  assert.equal(await h.adopt({ tabId: 100, itemId: 't-cccc' }), false, 'another item\'s tab');
+  assert.equal(await h.adopt({ tabId: 404, itemId: 't-dddd' }), false, 'gone');
+});

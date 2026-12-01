@@ -136,7 +136,7 @@ impl Core {
         });
     }
 
-    fn set_open(&self, item: &str, o: Option<OpenItem>) {
+    pub(crate) fn set_open(&self, item: &str, o: Option<OpenItem>) {
         self.edit(Field::Open, |s| match o {
             Some(o) => s.open.insert(item.to_string(), o),
             None => s.open.remove(item),
@@ -717,7 +717,7 @@ impl Core {
     /// A profile's own windows of items kept within `ITEM_WINDOWS`: past it, the least recently shown one not shown now
     /// whose page its copy says may go as sleep would let it go (`hostMayClose`: never-sleep sites, nothing playing,
     /// nothing typed and not sent) is closed by its copy, the next oldest when one may not; none may: over the cap, said.
-    async fn keep_item_windows(&self, p: &str) {
+    pub(crate) async fn keep_item_windows(&self, p: &str) {
         let sites = self.ports.settings().get("neverSleepSites").cloned().unwrap_or(Value::Null);
         loop {
             let (mine, shown): (Vec<String>, Vec<String>) = self.read(|s| {

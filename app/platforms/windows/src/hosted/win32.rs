@@ -422,13 +422,13 @@ impl Runner {
     // ---- the engine's browser windows: asked of the session, their answer handed back ----
 
     /// A browser window the engine wants: the session's `requestWindow` (its copy makes it), answered by a `Reply`.
-    fn ask_window(self: &Rc<Self>, host: String, profile: String, role: String, item: Option<String>) {
+    fn ask_window(self: &Rc<Self>, host: String, profile: String, role: String, item: Option<String>, parked: bool) {
         let id = self.next_call.get();
         self.next_call.set(id + 1);
         self.window_calls.borrow_mut().insert(id, (host, profile.clone()));
         let call = json!({
             "type": "call", "id": id, "flow": "requestWindow",
-            "args": { "profile": profile, "role": role, "item": item },
+            "args": { "profile": profile, "role": role, "item": item, "background": parked },
         });
         let _ = self.input(call);
     }
@@ -987,7 +987,9 @@ impl Runner {
                     }
                 }
                 Told::Line { warn, text } => say(warn, &format!("hosted: {}", said(&text))),
-                Told::AskWindow { host, profile, role, item } => self.ask_window(host, profile, role, item),
+                Told::AskWindow { host, profile, role, item, parked } => {
+                    self.ask_window(host, profile, role, item, parked)
+                }
                 Told::CloseWindow { profile, window_id } => {
                     let now = self.desk.now();
                     let done = self

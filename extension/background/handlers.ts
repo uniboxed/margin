@@ -837,7 +837,7 @@ export const handlers = {
   // `windowType: 'popup'` with `itemId` (the app's only: Windows' item windows, feat/item-popups): the item's own popup, made
   // around its tab (hosted.ts `popupFor`), answered with its type and its tab's title (the app finds it by them and its
   // bounds); the browser refusing: a window as below.
-  async newWindow({ fromWindowId, fullscreen, url, itemId, hosted, mark, windowType }: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string } = {}, sender?: BrowserMessageSender) {
+  async newWindow({ fromWindowId, fullscreen, url, itemId, hosted, mark, windowType, background }: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string, background?: boolean } = {}, sender?: BrowserMessageSender) {
     const from = Number.isInteger(fromWindowId) ? await api.windows.get(fromWindowId as number).catch(() => null) : null;
     const spaceId = from ? M.activeSpaceId(await load(), from.id) : null;
     const full = fullscreen ?? from?.state === 'fullscreen';
@@ -852,7 +852,8 @@ export const handlers = {
     let win;
     let popupTitle: string | undefined;
     if (sender?.app && windowType === 'popup' && typeof itemId === 'string' && itemId.length <= 80) {
-      const made = await hostedTabs.popupFor(itemId, typeof url === 'string' ? url : '', (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]));
+      // (`background`: a new tab opened in the background, its window parked by the app: never the keys.)
+      const made = await hostedTabs.popupFor(itemId, typeof url === 'string' ? url : '', (p) => api.windows.create({ ...p, focused: background !== true } as Parameters<typeof api.windows.create>[0]));
       if (made) {
         win = made.win;
         popupTitle = made.title;
@@ -1055,6 +1056,12 @@ export const handlers = {
   async hostClose(message: { itemId?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.close(message);
+  },
+  // The app's new item for a tab its hosted item's page opened (margin-core session/tab_opened.rs): that tab tagged as
+  // the item's (hosted.ts `adopt`), its window then made around it, nothing reloaded.
+  async hostAdoptTab(message: { tabId?: number, itemId?: string }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return { ok: await hostedTabs.adopt(message) };
   },
   async hostMayClose(message: { itemId?: string, neverSleepSites?: unknown }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

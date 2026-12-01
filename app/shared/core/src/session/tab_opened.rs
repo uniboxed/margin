@@ -1,0 +1,95 @@
+//! A new tab a hosted item's page opens (a link with `target=_blank`, `window.open`, a middle or Ctrl click: docs/
+//! HOSTED-WINDOWS-CHROMIUM.md §3.2 item 9, feat/new-tab-items): the copy's `hostTabOpened { openerItemId, tabId, url,
+//! active, windowType }`. Chromium puts such a tab in a normal window of the person's (never in the item's popup), so
+//! Margin makes it an item of its own: in its opener's space, with its opener's browser and profile, right after it in
+//! the sidebar; the tab the item's (`hostAdoptTab`: never made again, its page kept), its own popup made around it as an
+//! item's is. Opened in front (`active`): shown at once in the Margin window its opener is in. In the background (a
+//! middle or Ctrl click): its window opened parked, ready, never taking the screen or the keys, until it's picked.
+//!
+//! The evidence rule (Chromium's, seen on Windows): a page asking for a window of its own size (`window.open` with
+//! features: an OAuth or sign-in window) gets a new window of type `popup`; a tab to open gets a normal window's. The
+//! first is the page's, left as the browser's; only the second is Margin's to host. And only a tab an item open in Margin
+//! opened (its opener of this profile, open now): anything else is the person's.
+
+use serde_json::{Value, json};
+
+use super::hosting::HostTarget;
+use super::{Core, OpenItem, host_id, object, swift_int};
+use crate::json::{self, Object};
+
+impl Core {
+    pub(crate) fn tab_opened(&self, browser: &str, profile: &str, msg: &Object) {
+        let opener = json::string(msg.get("openerItemId")).unwrap_or("").to_string();
+        let Some(tab) = swift_int(msg.get("tabId")) else { return };
+        let url = json::string(msg.get("url")).unwrap_or("").to_string();
+        let active = json::flag(msg.get("active")) != Some(false);
+        if json::string(msg.get("windowType")) != Some("normal") {
+            return self.note("a page's own window (a size it asked for): left as the browser's".into());
+        }
+        let open = self.open_item(&opener).filter(|o| o.profile.as_deref() == Some(profile));
+        let Some(open) = open else {
+            return self.note("a new tab from a page that isn't an item open in Margin: left as the browser's".into());
+        };
+        if !self.web_address(&url) {
+            return self.note("a new tab not at a web address: left as the browser's".into());
+        }
+        let (Some(space), Some(target)) =
+            (self.space_of_item(&opener), self.item_value(&opener).and_then(|v| v.get("target").cloned()))
+        else {
+            return self.note("a new tab whose opener has no space: left as the browser's".into());
+        };
+        // (The Margin window its opener is shown in; else the hosting one, else the one in front.)
+        let w = self
+            .read(|s| s.shown.iter().find(|(_, i)| **i == opener).map(|(w, _)| *w).or(s.hosting_window))
+            .or_else(|| self.ports.window(None));
+        let mut payload = object(json!({ "spaceId": space, "target": target, "url": url }));
+        if let Some(w) = w {
+            payload.insert("windowId".into(), json!(w));
+        }
+        let out = self.perform("addItem", payload);
+        let made = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };
+        let Some(item) = made else {
+            return self.note(format!("a new tab: no item made ({})", out.error.as_deref().unwrap_or("?")));
+        };
+        self.perform("moveTab", object(json!({ "tabId": item, "nextTo": opener, "side": "after" })));
+        let how = if active { "shown" } else { "opened in the background" };
+        self.note(format!("{}: a new tab of its page made item {item}, {how}", host_id::logged(&open.host)));
+        let Some(c) = self.rc() else { return };
+        let p = profile.to_string();
+        let browser = browser.to_string();
+        if active && let Some(w) = w {
+            // (In front at once, as a sidebar pick: its row lit while it opens.)
+            self.set_requested(w, Some(&item));
+            self.ports.changed();
+        }
+        self.exec.enqueue(async move {
+            let adopted = c.ask(&p, "hostAdoptTab", object(json!({ "tabId": tab, "itemId": item }))).await;
+            if adopted.result.is_none() {
+                c.note(format!("{item}: its tab not taken as its own ({})", adopted.error.as_deref().unwrap_or("?")));
+            }
+            match (active, w) {
+                (true, Some(w)) => c.show(&item, Some(&url), None, Some(w)).await,
+                (false, Some(w)) => c.open_parked(&item, &browser, &p, w).await,
+                _ => {}
+            }
+        });
+    }
+
+    /// A web item's own window opened parked (the engine's `open { parked: true }`): made and hosted, ready to be shown
+    /// by window moves alone, never taking the screen or the keys; the item open in it.
+    pub(crate) async fn open_parked(&self, item: &str, browser: &str, p: &str, w: i64) {
+        let target = HostTarget::BrowserItem(browser.to_string(), p.to_string(), item.to_string());
+        let mut args = json!({ "target": target.json(), "window": w, "item": item, "parked": true });
+        if let Some((placement, token)) = self.ports.hosted_placement(w) {
+            args["placement"] = super::page_area::placement_json(&placement, token);
+        }
+        let result = self.engine("open", args).await;
+        let Some(id) = result.get("parked").and_then(Value::as_str) else {
+            let why = result.get("why").and_then(Value::as_str).unwrap_or("?");
+            return self.note(format!("{item}: its window not opened parked ({why})"));
+        };
+        self.note(format!("{}: opened parked", host_id::logged(id)));
+        self.set_open(item, Some(OpenItem { host: id.to_string(), profile: Some(p.to_string()) }));
+        self.keep_item_windows(p).await;
+    }
+}

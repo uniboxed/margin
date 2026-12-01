@@ -189,5 +189,7 @@ interface MarginBrowserApi {
   };
   webNavigation?: {
     onCommitted: BrowserEvent<(details: { tabId: number, frameId: number, documentId?: string, url: string, timeStamp: number, transitionType?: string }) => void>;
+    // A new tab or window a page opened, with its source tab (Chromium's; Safari's may not have it).
+    onCreatedNavigationTarget?: BrowserEvent<(details: { sourceTabId: number, sourceFrameId: number, tabId: number, url: string, timeStamp: number }) => void>;
   };
 }

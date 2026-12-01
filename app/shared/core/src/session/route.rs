@@ -81,6 +81,10 @@ impl Core {
     /// card's page as it changes, Esc and ⌘↩ in it: the session's own, never passed to a page as they come); the UI's
     /// (push.rs's table) for the Margin window it belongs in. Any other: left.
     pub(crate) fn copy_message(&self, browser: &str, profile: &str, window: Option<i64>, msg: &Object) {
+        // (Chrome's and Edge's too: a new tab a hosted item's page opened, tab_opened.rs.)
+        if json::string(msg.get("type")) == Some("hostTabOpened") {
+            return self.tab_opened(browser, profile, msg);
+        }
         if browser != "safari" {
             return;
         }
