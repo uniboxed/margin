@@ -294,10 +294,7 @@ test('cleanup reload after an update: a hidden tab selected while its load waits
   fake.hold = null;
 });
 
-// TODO (product, awaiting Tirth): fails today. The queued load checks only showing() (forSwitch or isFocusing), so a
-// switch that has landed before the load's turn leaves the tab, now in front, loaded again there. Checking the tab's
-// own `active` at its turn (as reloadBehind does) makes it pass.
-test('cleanup reload after an update: a hidden tab selected while its load waits its turn, the switch landed before that turn, isn\'t loaded again in front either', { todo: 'product gap: repairCutOff\'s queued load doesn\'t check the tab is in front by then' }, async () => {
+test('cleanup reload after an update: a hidden tab selected while its load waits its turn, the switch landed before that turn, isn\'t loaded again in front either', async () => {
   const tabs = await background();
   const [first, second] = [51, 52];
   const repairs = await queuedBehind(tabs, [first, second, 53], 10);
