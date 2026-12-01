@@ -14657,3 +14657,22 @@ and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part
 - **For Tirth:** Arcadia's CSS cap (above); the weights (history prior 5, visits 15) are a first cut; whether a client-side redirect should be
   told (it would need webNavigation); whether the preview card's pages should be history (they aren't: only items'
   tabs; a card expanded becomes an item and its next loads are); 10 minutes as "the same visit".
+
+## Windows tells each copy which windows Margin draws (`fix/windows-drawn`, 2026-12-01)
+
+MacPro's extension guard (fix/extension-hosted-guards: the copy acts only in windows Margin.app draws) needs the app to
+say `drawn` per window; Windows `--hosted` never did, so the person's own Chrome and Edge windows there still got
+Margin's keys and tab-following. Now it does, as the Mac's Shell `tellDrawn`.
+
+- **The core** (session/route.rs `drawn_windows`): a Chrome or Edge copy's drawn windows are its profile's window Margin
+  hosts and its items' own windows (`item_windows`), its profile that browser's; Safari's unchanged.
+- **Windows** (hosted/links.rs `tell_drawn`): each linked copy, once its state is here (the hub's mirror), told for every
+  window it lists whether Margin draws it (core `route::drawn`: only a change, per connection, forgotten as it goes);
+  the runner tells them after link traffic (a copy's state or window list came) and after engine work (a window became
+  Margin's or stopped being). The overlay mode is unchanged (its windows count as drawn while it lives).
+- **Seen on the PC (throwaway Edge):** its own normal window told "draws nothing" as its copy linked; an item's popup told
+  "draws" as it became Margin's, before its page was shown there.
+- **Not done:** the welcome's `hosts` (MacPro's branch's DECISIONS: the sub-second window before the first `hostShow`);
+  that branch isn't on this PC yet. Windows' `drawn` comes at the copy's first state, which is before any hostShow here.
+- **Tests:** routing_tests.rs `drawn_windows` for Edge (failing first); links.rs
+  `a_copy_told_which_of_its_windows_margin_draws_once_its_state_is_here_then_only_changes` (failing first).

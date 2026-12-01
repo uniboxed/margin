@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use margin_core::link::{Level, LinkError, Timing};
 use margin_core::link_hub::{HubOut, LinkHub, Which};
-use margin_core::protocol::{Hello, LinkMessage};
+use margin_core::protocol::{AppMessage, Hello, LinkMessage};
 use serde_json::{Map, Value, json};
 
 pub type ConnId = u64;
@@ -58,6 +58,8 @@ pub struct Links {
     /// The session's asks by their command's id: the link and the request's id there; and back.
     asks: BTreeMap<u64, (ConnId, i64)>,
     requests: BTreeMap<(ConnId, i64), u64>,
+    /// What each copy's windows were last told of `drawn`, by connection (only a change is said again).
+    drawn: BTreeMap<ConnId, BTreeMap<i64, bool>>,
 }
 
 /// A command's answer when the profile has no link (the Mac's words: the session waits for its `linked`).
@@ -93,7 +95,7 @@ impl Links {
     /// Over a hub made by the caller (the tests' secrets).
     pub fn with_hub(mut hub: LinkHub, wall: f64) -> Self {
         hub.set_wall_offset(wall);
-        Links { hub, up: BTreeMap::new(), asks: BTreeMap::new(), requests: BTreeMap::new() }
+        Links { hub, up: BTreeMap::new(), asks: BTreeMap::new(), requests: BTreeMap::new(), drawn: BTreeMap::new() }
     }
 
     pub fn next_deadline(&self) -> Option<f64> {
@@ -216,6 +218,28 @@ impl Links {
         self.carry(out)
     }
 
+    /// Each copy told which of its windows Margin draws (`drawn`: the Mac's Shell `tellDrawn`), once its state is here:
+    /// `hosted(browser, profile)` the windows Margin hosts of it (margin-core session `drawn_windows`), every other it
+    /// lists the person's own, never drawn (no Margin keys, no Margin UI there); only a change said (core session/route.rs
+    /// `drawn`).
+    pub fn tell_drawn(&mut self, hosted: &dyn Fn(&str, &str) -> Vec<i64>, now: f64) -> Vec<LinkDo> {
+        let mut done = Vec::new();
+        let up: Vec<(ConnId, Hello)> = self.up.iter().map(|(c, h)| (*c, h.clone())).collect();
+        for (conn, hello) in up {
+            let Some(m) = self.hub.mirror(conn).filter(|m| m.has_state()) else { continue };
+            let windows: Vec<i64> =
+                m.windows().iter().filter_map(|w| w.get("windowId").and_then(Value::as_i64)).collect();
+            let ours = hosted(&hello.browser, &hello.profile);
+            let changes = margin_core::session::route::drawn(&ours, &windows, self.drawn.entry(conn).or_default());
+            for (window_id, on) in changes {
+                let message = AppMessage::Drawn { epoch: hello.epoch.clone(), window_id, on };
+                let (_, out) = self.hub.send(conn, &message, now);
+                done.extend(self.carry(out));
+            }
+        }
+        done
+    }
+
     fn carry(&mut self, out: Vec<HubOut>) -> Vec<LinkDo> {
         let mut done = Vec::with_capacity(out.len());
         for o in out {
@@ -233,6 +257,7 @@ impl Links {
                 // (Its line is the hub's own.)
                 HubOut::Down { conn, .. } => {
                     self.up.remove(&conn);
+                    self.drawn.remove(&conn);
                 }
                 HubOut::Answer { conn, id, answer } => {
                     if let Some(command) = self.requests.remove(&(conn, id)) {
@@ -407,5 +432,40 @@ mod tests {
         };
         assert!(sent(&l.close_window("p-abc", 92, true, 2.0)).contains(r#""keepTabs":true"#));
         assert!(!sent(&l.close_window("p-abc", 93, false, 2.0)).contains("keepTabs"), "a row's close: closed");
+    }
+
+    // Which of a copy's windows Margin draws (`drawn`, docs/PROTOCOL.md; MacPro's extension guard, 2026-12-01): once
+    // its state is here, each window it lists told once, Margin's own (`hosted`) drawn, the person's own not; then only
+    // a change (margin-core session/route.rs `drawn`).
+    #[test]
+    fn a_copy_told_which_of_its_windows_margin_draws_once_its_state_is_here_then_only_changes() {
+        let mut l = links();
+        linked(&mut l, 1, "p-abc");
+        let sent = |out: &[LinkDo]| -> Vec<Value> {
+            out.iter()
+                .filter_map(|d| match d {
+                    LinkDo::Write { bytes, .. } => {
+                        let text = String::from_utf8_lossy(bytes).into_owned();
+                        let start = text.find('{')?;
+                        serde_json::from_str::<Value>(&text[start..]).ok().filter(|v| v["k"] == "drawn")
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let hosted = |b: &str, p: &str| if (b, p) == ("edge", "p-abc") { vec![5] } else { Vec::new() };
+        assert!(sent(&l.tell_drawn(&hosted, 1.0)).is_empty(), "no state yet: nothing said");
+        let snapshot =
+            json!({"k":"snapshot","epoch":"e1","seq":1,"state":{},"windows":[{"windowId":5},{"windowId":6}]});
+        l.tcp_bytes(1, &frame(snapshot), 1.1);
+        let told = sent(&l.tell_drawn(&hosted, 1.2));
+        let pairs: Vec<(i64, bool)> =
+            told.iter().map(|m| (m["windowId"].as_i64().unwrap_or(0), m["on"] == true)).collect();
+        assert_eq!(pairs, [(5, true), (6, false)], "Margin's own drawn, the person's not");
+        assert!(sent(&l.tell_drawn(&hosted, 1.3)).is_empty(), "no change: nothing said");
+        let both = |_: &str, _: &str| vec![5, 6];
+        let told = sent(&l.tell_drawn(&both, 1.4));
+        assert_eq!(told.len(), 1);
+        assert_eq!((told[0]["windowId"].as_i64(), told[0]["on"].clone()), (Some(6), json!(true)));
     }
 }
