@@ -1072,6 +1072,23 @@ pub unsafe extern "C" fn margin_session_link_wanted(s: *const MarginSession, pro
     }
 }
 
+/// Whether `profile`'s copy (`len` bytes of UTF-8) will link again by itself, a window Margin made of it still hosted
+/// (false for a null session or a profile that isn't text): the Safari waker's look before a press.
+///
+/// # Safety
+/// As [`margin_session_link_wanted`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_session_relink_expected(
+    s: *const MarginSession,
+    profile: *const u8,
+    len: usize,
+) -> bool {
+    match (session(s), text(profile, len)) {
+        (Some(s), Some(p)) => s.relink_expected(p),
+        _ => false,
+    }
+}
+
 /// Whether `item` (`len` bytes of UTF-8) is a pin's or a favourite's tab (false for a null session or an item that
 /// isn't text): Swift's applyLayout's `pinned`, each web pane. No JSON.
 ///

@@ -130,15 +130,34 @@ impl Core {
     /// Whether a show waiting on profile `p`'s link is still wanted: no other item asked for in a Margin window since.
     /// Nothing being shown for it: wanted. (Nothing allocated: the waker reads it at each look.)
     pub(crate) fn link_wanted(&self, p: &str) -> bool {
+        // (The launch's preparation: by the preparation's own rule, `prepare_wanted`, the one the waker reads for it. The
+        // start screen's last item is asked for (`requested`) from the first frame, and by `requested` alone the
+        // preparation's window ask was given up before it was sent, said by the engine as "no link": 2026-12-01
+        // 00:12:04.843.)
+        if self.read(|s| s.preparing_profile.as_deref() == Some(p)) {
+            return self.prepare_wanted();
+        }
         self.read(|s| {
-            if s.preparing_profile.as_deref() == Some(p) {
-                // (The launch's preparation: until the person asks for something.)
-                return s.requested.is_empty();
-            }
             let main = s.showing.iter().find(|(h, _)| h.strip_prefix("safari:") == Some(p));
             let Some((_, item)) = main else { return true };
             s.requested.values().all(|r| r == item)
         })
+    }
+
+    /// Whether profile `p`'s copy is expected to link again by itself: a window Margin made of it (any role's) is still
+    /// hosted by the engine. A copy that had linked and lost its link (Safari's extension background starting again) comes
+    /// back through that window: Safari's menu isn't pressed for it meanwhile (the waker's look; requests.rs `relinked` is
+    /// the same rule for a show). A press then opened a window to wake a profile that had one, and the link it brought was
+    /// swept as Safari's first: Margin's own hosted window closed (2026-12-01 00:12:06.352-.658).
+    pub(crate) fn relink_expected(&self, p: &str) -> bool {
+        let ours: Vec<String> = self.read(|s| {
+            s.safari_windows
+                .keys()
+                .filter(|(q, _)| q == p)
+                .map(|(q, r)| HostTarget::Safari(q.clone(), *r).id())
+                .collect()
+        });
+        ours.iter().any(|id| self.ports.is_hosted(id))
     }
 
     /// The engine's open (the first time) or show, into `w`'s page area, for `item`; Margin's window made ready first.

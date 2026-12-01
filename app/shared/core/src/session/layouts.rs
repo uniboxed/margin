@@ -146,10 +146,20 @@ impl Core {
     // ---- split view (docs/PEEK-SPLIT.md §4) ----
 
     /// A split's item picked in `w`: the whole split shown, `focus` with the keys. Its panes are the split's items
-    /// that can be hosted (web pages in Safari, Mac apps: each app once); fewer than two: false (the item is shown
+    /// that can be hosted (web pages in Safari, Mac apps: each app once); fewer than two: `Alone` (the item is shown
     /// alone). Main is the pane that keeps its window (the window's layout of this split already: its main; else the
-    /// split's first web pane, which uses its profile's main window, else its first pane). True: shown.
-    pub(crate) async fn show_split(&self, split: &super::Split, focus: &str, w: i64) -> bool {
+    /// split's first web pane, which uses its profile's main window, else its first pane).
+    ///
+    /// Main not shown is never the end of a split made (Tirth, 2026-11-29: a slow window never ends a split made), nor a
+    /// pane of it shown alone under the split's boxes (the page draws the split whenever the item in front is one of its
+    /// panes: 2026-12-01 00:12:21, one Safari page across both panes' boxes, the session "one item"):
+    /// - its window went while the split was laid out (its host gone: its tab's show answered "Window not found"): laid
+    ///   out again once, its window opened again, the panes shown kept;
+    /// - else (its window didn't open, or did so again): kept in the split, its box saying so with Try Again
+    ///   (`set_panes_unopened`), never asked again this time, and the next pane laid out as main. None left: `Ended`.
+    ///
+    /// Each pass ends on the engine's and the copy's answers; at most one per pane and one more.
+    pub(crate) async fn show_split(&self, split: &super::Split, focus: &str, w: i64) -> SplitShown {
         let (mut panes, mut apps, mut webs) = (Vec::new(), BTreeSet::new(), Vec::new());
         for id in &split.panes {
             match self.target_of(id) {
@@ -169,7 +179,7 @@ impl Core {
         }
         if panes.len() < 2 || !panes.iter().any(|p| p == focus) {
             self.note(format!("split {}: fewer than two panes to show: {focus} alone", split.id));
-            return false;
+            return SplitShown::Alone;
         }
         if self.requested_in(w).as_deref() != Some(focus) {
             // (The page lays the split out for the item in front.)
@@ -179,35 +189,72 @@ impl Core {
         let had = self
             .layout_of(w)
             .and_then(|l| (l.split.as_deref() == Some(split.id.as_str()) && panes.contains(&l.main)).then_some(l.main));
-        let main = had.or_else(|| webs.first().cloned()).unwrap_or_else(|| panes[0].clone());
-        // (A web pane's window not made yet is opened at its page, or blank when its tab is open elsewhere (moved in,
-        // the blank page closed then): never Safari's empty new-tab page, whose address field keeps Safari's toolbar
-        // down over the page. Its tab open elsewhere: the window made around that tab by the copy.)
-        for id in &webs {
-            let address =
-                if self.open_item(id).is_none() { self.item_url(id) } else { Some("about:blank".to_string()) };
-            self.panes.borrow_mut().address.insert(id.clone(), address);
-        }
-        for id in &webs {
-            if self.open_item(id).is_some() {
-                self.panes.borrow_mut().item.insert(id.clone(), id.clone());
+        let mut main = had.or_else(|| webs.first().cloned()).unwrap_or_else(|| panes[0].clone());
+        // (The panes kept in the split whose window didn't open as main: not asked again this time, their boxes saying so.)
+        let mut kept: Vec<String> = Vec::new();
+        let mut again = false;
+        loop {
+            // (A web pane's window not made yet is opened at its page, or blank when its tab is open elsewhere (moved in,
+            // the blank page closed then): never Safari's empty new-tab page, whose address field keeps Safari's toolbar
+            // down over the page. Its tab open elsewhere: the window made around that tab by the copy.)
+            for id in &webs {
+                let address =
+                    if self.open_item(id).is_none() { self.item_url(id) } else { Some("about:blank".to_string()) };
+                self.panes.borrow_mut().address.insert(id.clone(), address);
             }
+            for id in &webs {
+                if self.open_item(id).is_some() {
+                    self.panes.borrow_mut().item.insert(id.clone(), id.clone());
+                }
+            }
+            let extras: Vec<Extra> = panes
+                .iter()
+                .filter(|p| **p != main && !kept.contains(p))
+                .map(|p| Extra { item: p.clone(), role: host_role_name(HostRole::Pane).into(), rect: Rect::ZERO })
+                .collect();
+            let asked = Some((split.id.clone(), split.panes.clone()));
+            let laid = self.apply_layout_kept(Some(w), &main, None, extras, Some(focus), asked, &kept).await;
+            // (Its defers, in reverse: the addresses, then the items.)
+            self.panes.borrow_mut().address.clear();
+            self.panes.borrow_mut().item.clear();
+            if self.layout_of(w).and_then(|l| l.split).as_deref() == Some(split.id.as_str()) {
+                self.refresh_pane_minimums(w);
+                return SplitShown::Shown;
+            }
+            let gone = match laid {
+                Laid::MainNotShown { gone } => gone,
+                // (Never laid out, nothing moved: the item alone, as before.)
+                Laid::Before if kept.is_empty() && !again => return SplitShown::Alone,
+                _ => return SplitShown::Ended,
+            };
+            // (Another item asked for in its window meanwhile, or its window closed: that one's show decides.)
+            if self.ports.window(Some(w)).is_none() || self.requested_in(w).is_some_and(|r| !panes.contains(&r)) {
+                self.settle_hosting();
+                self.ports.changed();
+                return SplitShown::Ended;
+            }
+            if gone && !again {
+                again = true;
+                self.note(format!(
+                    "split {}: {main}: its window went while the split was laid out: laid out again, its window opened again",
+                    split.id
+                ));
+                continue;
+            }
+            kept.push(main.clone());
+            let rest: Vec<&String> = panes.iter().filter(|p| !kept.contains(p)).collect();
+            let Some(next) = rest.iter().find(|p| webs.contains(p)).or(rest.first()).map(|p| (*p).clone()) else {
+                self.note(format!("split {}: no pane's window opened: not shown", split.id));
+                self.settle_hosting();
+                self.ports.changed();
+                return SplitShown::Ended;
+            };
+            self.note(format!(
+                "split {}: {main}: its window didn't open as the split's main: kept in the split (its box says so, Try Again); {next} laid out as main",
+                split.id
+            ));
+            main = next;
         }
-        let extras: Vec<Extra> = panes
-            .iter()
-            .filter(|p| **p != main)
-            .map(|p| Extra { item: p.clone(), role: host_role_name(HostRole::Pane).into(), rect: Rect::ZERO })
-            .collect();
-        self.apply_layout(Some(w), &main, None, extras, Some(focus), Some((split.id.clone(), split.panes.clone())))
-            .await;
-        // (Its defers, in reverse: the addresses, then the items.)
-        self.panes.borrow_mut().address.clear();
-        self.panes.borrow_mut().item.clear();
-        if self.layout_of(w).and_then(|l| l.split).as_deref() != Some(split.id.as_str()) {
-            return false;
-        }
-        self.refresh_pane_minimums(w);
-        true
     }
 
     /// The split's panes as `w`'s page lays them out now, each pane's rect by its item (`items` in that order: the
@@ -288,11 +335,33 @@ impl Core {
         focused: Option<&str>,
         split: Option<SplitAsked>,
     ) {
+        if let Laid::MainNotShown { .. } =
+            self.apply_layout_kept(window, main, main_rect, extras, focused, split, &[]).await
+        {
+            self.settle_hosting();
+            self.ports.changed();
+        }
+    }
+
+    /// The same, a split's `kept` panes (whose window didn't open as its main) left out of the asks and kept in the split
+    /// unopened, their boxes saying so; how it ended for main.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn apply_layout_kept(
+        &self,
+        window: Option<i64>,
+        main: &str,
+        main_rect: Option<Rect>,
+        extras: Vec<Extra>,
+        focused: Option<&str>,
+        split: Option<SplitAsked>,
+        kept: &[String],
+    ) -> Laid {
         let Some(w) = self.ports.window(window) else {
-            return self.note("layout: no Margin window to lay it out in".into());
+            self.note("layout: no Margin window to lay it out in".into());
+            return Laid::Before;
         };
         let mut after = After::default();
-        self.apply_layout_in(w, main, main_rect, extras, focused, split.as_ref(), &mut after).await;
+        let laid = self.apply_layout_in(w, main, main_rect, extras, focused, split.as_ref(), kept, &mut after).await;
         // (Its defers, in reverse order of declaration, each only if it was reached.)
         if after.reveal {
             self.release_reveal(w);
@@ -305,6 +374,7 @@ impl Core {
             p.address_for.clear();
             p.item_for.clear();
         }
+        laid
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -316,8 +386,9 @@ impl Core {
         extras: Vec<Extra>,
         focused: Option<&str>,
         split: Option<&SplitAsked>,
+        kept: &[String],
         after: &mut After,
-    ) {
+    ) -> Laid {
         let had = self.layout_of(w);
         let had_items: Vec<String> = had.as_ref().map(|l| l.items().map(str::to_string).collect()).unwrap_or_default();
         let had_focus = had.map(|l| l.focused);
@@ -342,7 +413,7 @@ impl Core {
             let Some(t) = self.target_of(&item) else {
                 self.note(format!("layout: {item}: no target"));
                 if i == 0 {
-                    return;
+                    return Laid::Before;
                 }
                 continue;
             };
@@ -359,7 +430,7 @@ impl Core {
                     if browser != "safari" {
                         self.note(format!("layout: {item}: {browser} isn't hosted yet"));
                         if i == 0 {
-                            return;
+                            return Laid::Before;
                         }
                         continue;
                     }
@@ -396,13 +467,13 @@ impl Core {
                 Target::Margin { .. } => {
                     self.note(format!("layout: {item}: Margin's own page isn't laid out beside others"));
                     if i == 0 {
-                        return;
+                        return Laid::Before;
                     }
                 }
             }
         }
         if parts.first().is_none_or(|lead| lead.item != main) {
-            return;
+            return Laid::Before;
         }
         let mut tabbed: BTreeSet<String> = BTreeSet::new();
         let items: Vec<String> = parts.iter().map(|p| p.item.clone()).collect();
@@ -421,12 +492,12 @@ impl Core {
         if !self.layout_wanted(w, &items) {
             let next = self.requested_in(w).unwrap_or_default();
             self.note(format!("layout: {main}: given up for {next} picked since: nothing moved"));
-            return;
+            return Laid::Other;
         }
         after.pane_opens = true;
         let Some((placement, token, space)) = self.prepare(w, &parts[0].target).await else {
             self.settle_hosting();
-            return;
+            return Laid::Before;
         };
         // (A split: every pane's rect as the page lays the split out, docs/PEEK-SPLIT.md §4.)
         if let Some((split_id, items)) = split {
@@ -436,7 +507,7 @@ impl Core {
                     "layout: split {split_id}: Margin's window {w}'s page didn't lay its panes out within {wait} s: not shown"
                 ));
                 self.settle_hosting();
-                return;
+                return Laid::Before;
             };
             // (The preview card over the split keeps its own rect, its <m-preview-page>'s: it's no pane.)
             for p in parts.iter_mut().filter(|p| p.role != HostRole::Card) {
@@ -445,7 +516,7 @@ impl Core {
             if parts.iter().any(|p| p.rect.is_none()) {
                 self.note(format!("layout: split {split_id}: a pane with no rect from the page: not shown"));
                 self.settle_hosting();
-                return;
+                return Laid::Before;
             }
             // (Room, before any window moves: every pane within the page area and at its window's known minimum.)
             let had: Vec<&str> = had_items.iter().map(String::as_str).collect();
@@ -480,7 +551,7 @@ impl Core {
                     out.into_iter().map(|i| (i, Some(NO_ROOM_REASON.to_string()))).collect();
                 self.leave_split(split_id, &failed, &keep, w).await;
                 self.settle_hosting();
-                return;
+                return Laid::Other;
             }
         }
         let first = parts[0].clone();
@@ -548,7 +619,7 @@ impl Core {
         // (Given up for the item picked since: nothing of this layout kept or said; that item's own show lays it out.)
         if results.values().any(|r| r.superseded) {
             self.note(format!("layout: {main}: given up for the item picked since"));
-            return;
+            return Laid::Other;
         }
         let mut shown_items: Vec<String> = Vec::new();
         for part in &parts {
@@ -583,6 +654,14 @@ impl Core {
             if let Some((split_id, _)) = split {
                 self.set_unopened(w, split_id, Vec::new());
             }
+            // (A split's main not shown for another reason than room (its window didn't open, its tab wasn't shown):
+            // `show_split` decides what comes next, and settles hosting only if nothing does. `gone`: the engine showed
+            // its window in this layout and it's no longer hosted (it went while its tab was asked for).)
+            if split.is_some() && !main_failed_why.as_deref().is_some_and(is_no_room) {
+                let id = first.target.id();
+                let gone = results.get(&id).is_some_and(|r| r.shown) && !self.ports.is_hosted(&id);
+                return Laid::MainNotShown { gone };
+            }
             // (A split's main that found no room beside the panes coming in: they go, so main is laid out again alone.)
             if let Some((split_id, _)) = split
                 && main_failed_why.as_deref().is_some_and(is_no_room)
@@ -602,7 +681,7 @@ impl Core {
             }
             self.settle_hosting();
             self.ports.changed();
-            return;
+            return Laid::Other;
         }
         let focus =
             focused.filter(|f| shown_items.iter().any(|i| i == f)).map_or_else(|| main.to_string(), str::to_string);
@@ -616,9 +695,13 @@ impl Core {
             let why_of = |p: &Part| results.get(&p.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());
             let failed: Vec<&Part> =
                 parts[1..].iter().filter(|p| p.role == HostRole::Pane && !shown_items.contains(&p.item)).collect();
-            let (room, kept): (Vec<&Part>, Vec<&Part>) =
+            let (room, stay): (Vec<&Part>, Vec<&Part>) =
                 failed.iter().copied().partition(|p| why_of(p).as_deref().is_some_and(is_no_room));
-            for p in &kept {
+            // (Kept already as main: never asked this time, its box saying so.)
+            if let Some((_, order)) = split {
+                unopened.extend(order.iter().filter(|i| kept.contains(i)).cloned());
+            }
+            for p in &stay {
                 let why = why_of(p).unwrap_or_else(|| "not laid out".into());
                 self.note(format!(
                     "split {split_id}: {}: kept in the split (it didn't open: {why}); its box says so, tried again when it's shown",
@@ -686,6 +769,7 @@ impl Core {
         }
         self.ports.changed();
         self.note(format!("layout: {} item(s) shown in Margin's window {w}, {focus} focused", shown_items.len()));
+        Laid::Other
     }
 
     fn is_card_item(&self, item: &str) -> bool {
@@ -915,6 +999,31 @@ pub(crate) fn layout_args(args: &json::Object) -> (Option<Rect>, Vec<Extra>, Opt
 
 /// A split laid out: its id and its panes as the library has them (the page's `<m-pane>` order).
 pub(crate) type SplitAsked = (String, Vec<String>);
+
+/// How a split's show ended (`show_split`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SplitShown {
+    /// The split shown (some panes perhaps kept unopened, their boxes saying so).
+    Shown,
+    /// It can't be one (fewer than two panes that can be hosted): the item is shown alone.
+    Alone,
+    /// Not shown, and never a pane of it alone instead (main's window didn't open, another item picked, no room…).
+    Ended,
+}
+
+/// How a layout ended for its main (`apply_layout_kept`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Laid {
+    /// A split's main not shown (its window didn't open, or its tab wasn't shown), not for want of room; `gone`: its
+    /// window was shown in this layout and went before its tab was (not hosted now). Nothing settled yet: the caller
+    /// decides.
+    MainNotShown { gone: bool },
+    /// Not laid out at all, nothing asked of the engine and nothing moved (no target for main, no Margin window to
+    /// host, the page's panes not laid out in time): settled by the layout itself.
+    Before,
+    /// Anything else (laid out, given up for another pick, no room): settled by the layout itself.
+    Other,
+}
 
 /// Which of `apply_layout`'s defers were reached.
 #[derive(Default)]

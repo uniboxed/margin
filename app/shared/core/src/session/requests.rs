@@ -422,11 +422,20 @@ impl Core {
         let Some(target) = target.or_else(|| self.target_of(item)) else {
             return self.note(format!("{item}: no target"));
         };
-        // (A split's pane: the whole split, this pane focused; one that can't be: it alone.)
+        // (A split's pane: the whole split, this pane focused; one that can't be: it alone. One whose split was laid out
+        // and not shown is never shown alone instead while it's still in that split: the page draws the split's boxes
+        // for any of its panes in front, so one window would lie across them, and the session would say one item where
+        // the page says a split. One taken out of it meanwhile (no room for it) is an item of its own: shown alone.)
         if let Some(split) = self.split_of_item(item) {
-            if self.show_split(&split, item, w).await {
-                drawn.set(true);
-                return;
+            match self.show_split(&split, item, w).await {
+                super::layouts::SplitShown::Shown => {
+                    drawn.set(true);
+                    return;
+                }
+                super::layouts::SplitShown::Ended if self.split_of_item(item).is_some() => {
+                    return self.note(format!("{item}: its split {} not shown: not shown alone either", split.id));
+                }
+                _ => {}
             }
         }
         let address = url.map(str::to_string).or_else(|| self.item_url(item)).unwrap_or_default();

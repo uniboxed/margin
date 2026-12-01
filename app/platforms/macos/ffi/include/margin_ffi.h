@@ -544,6 +544,8 @@ uint8_t *margin_session_done(const MarginSession *session, size_t *out_len);
 bool margin_session_idle(const MarginSession *session);
 uint64_t margin_session_rev(const MarginSession *session, uint32_t field);
 bool margin_session_link_wanted(const MarginSession *session, const uint8_t *profile, size_t len);
+// Whether a profile's copy will link again by itself (a window Margin made of it still hosted): the waker's look.
+bool margin_session_relink_expected(const MarginSession *session, const uint8_t *profile, size_t len);
 bool margin_session_open_wanted(const MarginSession *session, int64_t window, const uint8_t *item, size_t len);
 // Whether an item is a pin's or a favourite's tab (the card's auto-preview, told with each hostShow): typed, no JSON
 // (Swift's applyLayout asks it for each web pane).

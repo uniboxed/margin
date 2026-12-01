@@ -143,6 +143,7 @@ final class FakeHostedLinks: HostedLinks {
     var onFocusWindow: ((Int) -> Void)? // the copy's id of a window brought in front by Safari (hostFocusWindow)
     var onCloseWindow: ((Int) -> Void)?
     var onHostShow: (() -> Void)? // (as the copy is asked for an item's tab)
+    var showAnswer: ((JSONObject) async -> String?)? // (a hostShow answered with this error; nil: as usual)
     var refuse: Set<String> = []
     // A copy not in charge (Safari running an older copy of Margin beside a newer one): this many newWindow asks answered
     // `stale`, the newer copy's link replacing it as it answers (a new epoch).
@@ -200,6 +201,7 @@ final class FakeHostedLinks: HostedLinks {
             return (["data": picture ?? NSNull()], nil)
         case "hostShow":
             onHostShow?()
+            if let answer = showAnswer, let error = await answer(payload) { return (nil, error) }
             nextTab += 1
             return (["tabId": nextTab - 1, "created": true], nil)
         case "hostPromotePeek":
@@ -296,11 +298,22 @@ func restoredSweepTests(_ library: Library) {
     s.sweepRestoredSafariWindows()
     hostRun { for _ in 0..<5 { await Task.yield() } }
     check("hosted sweep: once per link (the next poll closes nothing again)", closes().isEmpty, "\(closes())")
+    // A later link of the same run of Safari (its copy's background started again, a press, a link from another app
+    // opening a window of a profile that had none): what it lists isn't Safari's restored, never swept (2026-12-01
+    // 00:12:06.658: the split's main window, Margin's own, closed at the profile's second link).
     links.epochs["s-work"] = "e2"
-    links.restored["s-work"] = [11]
+    links.restored["s-work"] = [11, 300]
     s.sweepRestoredSafariWindows()
     hostRun { for _ in 0..<5 { await Task.yield() } }
-    check("hosted sweep: a profile linked again (Safari reopened it): swept again", closes() == ["s-work:11"], "\(closes())")
+    check("hosted sweep: a profile linked again in the same run of Safari: nothing of it closed (none of its windows Safari's restored)", closes().isEmpty, "\(closes())")
+    // Safari started again by Margin (a new run): its first link's restored windows swept.
+    stub.safariPid = 4343
+    links.epochs["s-work"] = "e3"
+    links.restored["s-work"] = [12]
+    links.restored["s-default"] = []
+    s.sweepRestoredSafariWindows()
+    hostRun { for _ in 0..<5 { await Task.yield() } }
+    check("hosted sweep: Safari started again by Margin: its first link's restored windows swept", closes() == ["s-work:12"], "\(closes())")
     links.asked = []
     s.options.closesRestoredSafariWindows = false
     links.epochs["s-default"] = "e3"

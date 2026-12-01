@@ -182,7 +182,9 @@ impl Core {
         if self.read(first_only) {
             return true;
         }
-        !self.ports.engine_shows() && self.read(|s| s.start.waiting || (s.resuming.is_none() && s.requested.is_empty()))
+        // (The state first: the waker reads this every 0.05 s while a profile links, and the engine's port is asked only
+        // when the state alone doesn't say no.)
+        self.read(|s| s.start.waiting || (s.resuming.is_none() && s.requested.is_empty())) && !self.ports.engine_shows()
     }
 
     // ---- the start screen's choices ----

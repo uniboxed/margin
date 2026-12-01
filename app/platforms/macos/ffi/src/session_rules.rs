@@ -15,7 +15,7 @@ use margin_core::session::layout::{self, PaneRoom};
 use margin_core::session::start::{self, Candidate};
 use margin_core::session::target::Target;
 use margin_core::session::window_source::{self, SetProfile, ThemePick};
-use margin_core::session::{choice, push, ui};
+use margin_core::session::{choice, push, restored, ui};
 use serde_json::{Value, json};
 
 use crate::data::{answer, text};
@@ -38,6 +38,26 @@ fn rule(req: &Object) -> Value {
             "startupNoLink": start::STARTUP_NO_LINK,
             "pageOutAfter": margin_core::page::hidden::PAGE_OUT_AFTER,
         }),
+        "restoredSweep" => {
+            // (SafariWaker's sweep: one linked profile of a Safari Margin started, at a look.)
+            let ids = |v: Option<&Value>| -> Vec<i64> {
+                json::array(v).into_iter().flatten().filter_map(Value::as_i64).collect()
+            };
+            let listed = req.get("listed").filter(|v| v.is_array()).map(|v| ids(Some(v)));
+            let ours = ids(req.get("ours"));
+            let look = restored::Look {
+                epoch: json::string(req.get("epoch")).unwrap_or(""),
+                first: json::string(req.get("first")),
+                swept: json::flag(req.get("swept")) == Some(true),
+                listed: listed.as_deref(),
+                ours: &ours,
+            };
+            match restored::sweep(&look) {
+                restored::Sweep::Wait => json!({ "sweep": "wait" }),
+                restored::Sweep::Never => json!({ "sweep": "never" }),
+                restored::Sweep::Close(close) => json!({ "sweep": "close", "close": close }),
+            }
+        }
         // (One of Margin's own pages it has, and a window's known minimums kept and written: core/page/push.rs.)
         "marginPage" => json!({ "page": margin_core::page::push::known_margin_page(json::string(req.get("page"))) }),
         "minimums" => {

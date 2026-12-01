@@ -61,9 +61,10 @@ impl Core {
                 .cloned()
                 .collect()
         });
+        // (Each closed in the queue, after what's under way: a split being laid out again around a new main window keeps
+        // its pane's window, said then; 2026-12-01 00:12:09.380 said it closed while the split's show was under way.)
         for (p, role) in panes {
-            self.note(format!("Safari window of {p}'s {}: closed with its profile's main window", role_name(role)));
-            self.close_pane_window(&p, role);
+            self.give_back_pane_window(&p, role, true);
         }
         self.forget_in_layouts(host);
         self.exec.notify();
@@ -237,14 +238,28 @@ impl Core {
     /// A profile's split-pane window given back, in the session's queue (in use again since: kept): its host closed, the
     /// window closed by its copy, its items left with no page.
     pub(crate) fn close_pane_window(&self, profile: &str, role: Role) {
+        self.give_back_pane_window(profile, role, false);
+    }
+
+    /// The same; `with_main`: its profile's main window went (said as it's closed, or kept).
+    fn give_back_pane_window(&self, profile: &str, role: Role, with_main: bool) {
         let Some(c) = self.rc() else { return };
         let profile = profile.to_string();
         self.exec.enqueue(async move {
             let id = HostTarget::Safari(profile.clone(), role).id();
             let in_use =
                 c.read(|s| s.layouts.values().any(|l| l.items().any(|i| s.open.get(i).is_some_and(|o| o.host == id))));
+            let role_name = role_name(role);
             if in_use {
+                if with_main {
+                    c.note(format!(
+                        "Safari window of {profile}'s {role_name}: kept, its profile's main window gone (its split shown again)"
+                    ));
+                }
                 return;
+            }
+            if with_main {
+                c.note(format!("Safari window of {profile}'s {role_name}: closed with its profile's main window"));
             }
             if c.ports.is_hosted(&id) {
                 c.engine("close", json!({ "host": id })).await;
