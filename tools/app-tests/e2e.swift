@@ -16,6 +16,9 @@ func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = ""
   if ok { passed += 1; print("ok   \(label)") } else { failures += 1; print("FAIL \(label)" + (detail().isEmpty ? "" : ": \(detail())")) }
 }
 let env = ProcessInfo.processInfo.environment
+// How much longer the waits for what does come may run: MARGIN_E2E_SLOW (CI's virtual Macs: 3), 1 on a real Mac. Only
+// the deadlines of waits that end on evidence grow; what a check asks for doesn't change.
+let slow = max(1, Double(env["MARGIN_E2E_SLOW"] ?? "") ?? 1)
 let browserPid: pid_t = 77_777
 let fakeBundle = "test.margin.fake-safari"
 
@@ -103,7 +106,7 @@ final class FakeKeys: HotKeyRegistrar {
 }
 
 func until(_ seconds: Double, _ test: () -> Bool) async -> Bool {
-  let end = Date().addingTimeInterval(seconds)
+  let end = Date().addingTimeInterval(seconds * slow)
   while Date() < end {
     if test() { return true }
     try? await Task.sleep(nanoseconds: 20_000_000)
@@ -122,7 +125,7 @@ func rect(_ v: Any?) -> CGRect? {
 }
 
 func waitJS(_ web: WKWebView, _ code: String) async -> Bool {
-  for _ in 0..<60 {
+  for _ in 0..<Int(60 * slow) {
     if await js(web, code) as? Bool == true { return true }
     try? await Task.sleep(nanoseconds: 50_000_000)
   }
@@ -197,7 +200,7 @@ final class Runner: NSObject, NSApplicationDelegate {
     app.setActivationPolicy(.accessory)
     let runner = Runner()
     app.delegate = runner
-    Timer.scheduledTimer(withTimeInterval: 180, repeats: false) { _ in print("FAIL timed out"); exit(1) }
+    Timer.scheduledTimer(withTimeInterval: 180 * slow, repeats: false) { _ in print("FAIL timed out"); exit(1) }
     withExtendedLifetime(runner) { app.run() }
   }
 }
