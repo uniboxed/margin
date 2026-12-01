@@ -71,7 +71,7 @@ const TIMING = {
 // the page said so itself as it was hidden): <html>'s, or <body>'s where the page scrolls it.
 // What a page (or frame) answers: may it sleep, and if not, why.
 export type SleepAnswer = { ok: boolean, why?: string, judged?: string, top: boolean, foreign?: number, scrollY?: number, apart?: boolean };
-export function sleepInPage(expected: string, until: number): SleepAnswer {
+export function sleepInPage(expected: string, until: number, anyVisibility = false): SleepAnswer {
   let top = true;
   let apart = false;
   try {
@@ -82,7 +82,7 @@ export function sleepInPage(expected: string, until: number): SleepAnswer {
   }
   try {
     if (Date.now() > until) return { ok: false, why: 'late', top };
-    if (document.visibilityState !== 'hidden') return { ok: false, why: 'shown', top };
+    if (!anyVisibility && document.visibilityState !== 'hidden') return { ok: false, why: 'shown', top };
     if (top && location.href !== expected) return { ok: false, why: 'moved', top };
     const playing = (doc: Document) => [...doc.querySelectorAll('audio, video')].some((el: any) => (!el.paused && !el.ended) || (typeof MediaStream !== 'undefined' && el.srcObject instanceof MediaStream));
     if (playing(document) || (navigator as any).mediaSession?.playbackState === 'playing' || (document as any).pictureInPictureElement || document.fullscreenElement) return { ok: false, why: 'playing', top };
@@ -250,14 +250,33 @@ async function sleepTab(record: import('../../types/margin').TabRecord, afterMs:
   return { line: `tab ${tab.id} ${how === 'discard' ? 'discarded' : 'closed, kept'}, unused ${Math.round((now() - lastUseOf(record)) / 60_000)} min, its page judged by ${answer.judged ?? 'nothing'}` };
 }
 
+// Whether a tab may lose its page now as sleep would let it, shown or not: Margin.app closing a web item's window past
+// its cap of windows (`hostMayClose`, background/hosted.ts), its window parked out of sight, which its page may not see as
+// hidden. Sleep's own checks: never a site on the never-sleep list (`sites`: the app's, sent with the ask; else this
+// copy's), nothing playing, nothing typed and not sent (its page asked, in every frame); a page that can't be asked, or
+// doesn't answer in time, kept. No tab: nothing to lose.
+export async function mayLose(tabId: number, sites?: unknown): Promise<{ ok: boolean, why?: string }> {
+  const tab = await api.tabs.get(tabId).catch(() => null);
+  if (!tab) return { ok: true, why: 'gone' };
+  const list = Array.isArray(sites) ? sites : cached()?.settings?.neverSleepSites;
+  if (neverSleeps(tab.url, list)) return { ok: false, why: 'never sleeps' };
+  if (tab.audible) return { ok: false, why: 'playing' };
+  if (!/^https?:/i.test(tab.url ?? '')) return { ok: true, why: 'not a web page' };
+  if (!(await mayAccess(tab.url))) return { ok: false, why: 'no access' };
+  const answer = await ask(tab.id as number, tab.url as string, true); // (got by its id; a web page's: its url)
+  if (answer === 'no page') return { ok: false, why: 'no page' };
+  if (answer == null) return { ok: false, why: 'no answer' };
+  return answer.ok ? { ok: true } : { ok: false, why: answer.why ?? 'refused' };
+}
+
 // sleepInPage's answer for the page, 'no page' (no script runs there), or
 // null (none in time). Asked in every frame: text in another site's frame
 // (a comment box, a form, a payment's) is a draft too. A browser that won't
 // run it in every frame is asked in the top frame alone (and a page with
 // frames it can't look into then stays awake: pageAnswer).
-async function ask(tabId: number, expected: string) {
+async function ask(tabId: number, expected: string, anyVisibility = false) {
   const until = Date.now() + TIMING.askMs;
-  const call = (allFrames: boolean) => Promise.resolve(api.scripting?.executeScript?.({ target: allFrames ? { tabId, allFrames: true } : { tabId }, func: sleepInPage, args: [expected, until] }));
+  const call = (allFrames: boolean) => Promise.resolve(api.scripting?.executeScript?.({ target: allFrames ? { tabId, allFrames: true } : { tabId }, func: sleepInPage, args: [expected, until, anyVisibility] }));
   let timer;
   const answer = await Promise.race([
     call(true).then(pageAnswer, () => call(false).then(pageAnswer, () => 'no page')),

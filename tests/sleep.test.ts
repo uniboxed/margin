@@ -455,3 +455,30 @@ test('Wake all, in Safari: nothing to wake (a sleeping tab is closed, and opens 
   assert.equal(await wakeAll(), 0);
   assert.deepEqual([fake.updates, fake.removed], [[], []]);
 });
+
+test('a page Margin.app would close past its windows\' cap is let go only as sleep would let it: never a site on the never list (the app\'s, or the copy\'s), nothing playing, nothing typed and not sent; shown or not (its window parked out of sight)', async () => {
+  const { mayLose } = await import('../extension/background/sleep.ts');
+  const tabs = [
+    { id: 1, url: 'https://kept.test/' },
+    { id: 2, url: 'https://sound.test/', audible: true },
+    { id: 3, url: 'https://draft.test/' },
+    { id: 4, url: 'https://video.test/' },
+    { id: 5, url: 'https://plain.test/' },
+    { id: 6, url: 'https://quiet.test/' },
+    { id: 7, url: 'https://denied.test/' },
+  ];
+  await setUp(tabs, { neverSleepSites: ['kept.test'] });
+  fake.denied = new Set(['denied.test']);
+  const answers: Record<number, Answer> = { 3: { ok: false, why: 'edited', judged: 'margin' }, 4: { ok: false, why: 'playing' }, 6: 'never' };
+  fake.page = (tabId, args) => (args?.[2] !== true ? { ok: false, why: 'shown' } : tabId in answers ? answers[tabId] : { ok: true });
+  assert.deepEqual(await mayLose(1), { ok: false, why: 'never sleeps' }, 'the copy\'s own list');
+  assert.deepEqual(await mayLose(5, ['plain.test']), { ok: false, why: 'never sleeps' }, 'the list the app sent');
+  assert.deepEqual(await mayLose(2), { ok: false, why: 'playing' });
+  assert.deepEqual(await mayLose(3), { ok: false, why: 'edited' }, 'a draft kept');
+  assert.deepEqual(await mayLose(4), { ok: false, why: 'playing' });
+  assert.deepEqual(await mayLose(5), { ok: true }, 'shown or not: asked in any visibility');
+  assert.deepEqual(await mayLose(6), { ok: false, why: 'no answer' }, 'no answer in time: kept');
+  assert.deepEqual(await mayLose(7), { ok: false, why: 'no access' }, 'its page can\'t be asked: kept');
+  assert.deepEqual(await mayLose(99), { ok: true, why: 'gone' }, 'no tab: nothing to lose');
+  assert.deepEqual([fake.updates, fake.removed], [[], []], 'nothing closed by asking');
+});

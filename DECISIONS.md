@@ -14029,3 +14029,41 @@ launch showing the split it showed last) it was the same loader, through the eng
 - **Not verified on the real screen:** the frames of a first open (the moment's hold and the page's drawn word, the
   pane-by-pane reveal of real apps, a Safari pane's loader to the end); the launch with a split shown last; how each
   theme's loader looks in a narrow (220 pt) pane and in dark mode.
+
+## A window per web item for Chrome and Edge (`feat/core-item-windows`, step 6c slice 4, 2026-12-01)
+
+Issue #43: one browser window per profile and role means a switch between two items of a profile switches the tab in
+that window under the pick's hold, and the loader shows while the browser does it. Chrome's and Edge's items now each have
+a window of their own where the platform says so (`Options::item_windows`; Windows: `["chrome", "edge"]`; the Mac's
+Safari keeps a window per profile and role, its #43 decision later): a switch between them moves windows alone.
+
+- **The session (margin-core):** such an item's host is `HostTarget::BrowserItem` (`<browser>:<profile>@<item>`, its
+  engine target `{ kind, profile, role: main, item }`); its window is asked of its copy with the item
+  (`requestWindow`'s `item`: kept as that item's, `item_windows`) and its page shown there once (`hostShow`); shown
+  again, the engine shows its window and nothing is asked of the copy. Its row's close closes its window by its copy
+  (engine `close`, `closeWindow`), never a tab in it.
+- **The cap (`ITEM_WINDOWS` = 6 a profile), measured on the PC** (Edge 158, a fresh profile per sample, six distinct
+  pages): six windows shown cost ~30 MB private each over tabs, six with five hidden as Margin parks them ~9 MB each
+  (less working set than tabs); six: ~50 MB a profile at most (the constant's comment has the numbers). Past it, the
+  least recently shown window not shown now whose page may go is closed by its copy, the item no longer open (its page
+  opened again in a window of its own when it's shown). **Sleep's protections first** (MacPro): the copy is asked
+  (`hostMayClose`, background/sleep.ts `mayLose`): never a site on the never-sleep list (the app's, sent with the ask),
+  nothing playing, nothing typed and not sent (its page asked in every frame, as a sleep asks), shown or not (a parked
+  window's page may not see itself hidden); one that may not is passed over for the next oldest, said; none may: over
+  the cap rather than a draft lost, said.
+- **Windows:** the engine hosts an item's window by its id, its window ask carrying the item; margin.exe turns
+  `itemWindows` on.
+- **Log lines:** a per-item host is said with its profile hashed and its item as it is (`edge:p1751@t-…`), the same by
+  the core and the shell.
+- **Seen on the PC:** two Edge items of a space, each in a window of its own (made 0.06 s and 0.23 s after their ask);
+  four switches between them: no `hostShow`, each the engine's show alone, answered at once; Margin's quit had both
+  closed by their copy.
+- **Not yet:** a Chrome or Edge item in a split or as the card (layouts and screen keep their Safari gates); the idle
+  sweep of item windows (the cap bounds them meanwhile).
+- **Tests:** requests_tests.rs `edge_items_each_in_a_window_of_its_own_shown_again_by_window_moves_alone`,
+  `an_items_window_asked_for_is_kept_as_that_items`,
+  `past_the_cap_the_oldest_window_its_page_may_lose_is_closed_by_its_copy_one_with_a_draft_kept`,
+  `past_the_cap_with_every_page_refusing_its_windows_stay_and_its_said`,
+  `closing_an_item_with_a_window_of_its_own_closes_that_window_by_its_copy`; tests/sleep.test.ts and
+  tests/hosted-tabs.test.ts (`hostMayClose`), each failing first; engine_tests.rs
+  `an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id`.

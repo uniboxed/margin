@@ -1542,3 +1542,142 @@ fn safaris_flow_is_the_same_where_chrome_and_edge_are_hosted_too() {
     assert_eq!(kinds(&mac.0), ["engine open", "ask hostShow", "ask newWindow", "waker closeWoken", "reply"]);
     assert_eq!(mac, run(Some(json!({ "browsers": ["safari", "edge"] }))));
 }
+
+// ---- a window per item (Chrome and Edge where the platform says so: slice 4) ----
+
+/// A session hosting Edge with a window per item, and `n` Edge items `w1`…`wn` of profile `p-e1`.
+fn item_windows_world(n: usize) -> (Session, Rc<World>, Rc<TestLibrary>) {
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["edge"], "itemWindows": ["edge"] } }));
+    for i in 1..=n {
+        item(
+            &lib,
+            &format!("w{i}"),
+            json!({ "target": { "kind": "web", "browser": "edge", "profile": "p-e1" }, "url": format!("https://{i}.example/"), "title": "" }),
+        );
+    }
+    (s, world, lib)
+}
+
+/// The engine's open of an item's window, as Windows' makes it (its copy's window `90 + n`), and the rest usual; the
+/// copy's `hostMayClose` answered by `may`.
+fn item_engine(s: &Session, may: fn(&str) -> Value) -> impl FnMut(&Command) -> Value + '_ {
+    let core = s.core();
+    move |c: &Command| match c {
+        Command::Engine { op, args } if op == "open" => {
+            let item = args["target"]["item"].as_str().unwrap_or("").to_string();
+            let n: i64 = item.trim_start_matches('w').parse().unwrap_or(0);
+            if !core.ports.is_hosted(&format!("edge:p-e1@{item}")) {
+                core.edit(Field::SafariWindows, |st| st.item_windows.insert(item.clone(), ("p-e1".into(), 90 + n)));
+            }
+            json!({ "shown": format!("edge:p-e1@{item}"), "placed": true })
+        }
+        Command::Ask { kind, payload, .. } if kind == "hostMayClose" => may(payload["itemId"].as_str().unwrap_or("")),
+        c => usual(c),
+    }
+}
+
+fn show_item(s: &Session, world: &World, item: &str, answer: &mut dyn FnMut(&Command) -> Value) -> Vec<Command> {
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": item, "windowId": 1 } }));
+    pump(s, world, out, answer)
+}
+
+#[test]
+fn edge_items_each_in_a_window_of_its_own_shown_again_by_window_moves_alone() {
+    let (s, world, _) = item_windows_world(2);
+    let ok = |_: &str| json!({ "result": { "ok": true } });
+    let mut engine = item_engine(&s, ok);
+    let seen = show_item(&s, &world, "w1", &mut engine);
+    assert_eq!(kinds(&seen), ["engine open", "ask hostShow"]);
+    let Command::Engine { args, .. } = &seen[0] else { panic!() };
+    assert_eq!(args["target"], json!({ "kind": "edge", "profile": "p-e1", "role": "main", "item": "w1" }));
+    let Command::Ask { payload, .. } = &seen[1] else { panic!() };
+    assert_eq!(payload["windowId"], 91);
+    assert_eq!(s.core().open_item("w1"), Some(OpenItem { host: "edge:p-e1@w1".into(), profile: Some("p-e1".into()) }));
+    let seen = show_item(&s, &world, "w2", &mut engine);
+    assert_eq!(kinds(&seen), ["engine open", "ask hostShow"]);
+    world.hosted.borrow_mut().extend(["edge:p-e1@w1".to_string(), "edge:p-e1@w2".to_string()]);
+    // (Back to the first: its own window shown again, no tab switched in it: nothing for the copy to do.)
+    let seen = show_item(&s, &world, "w1", &mut engine);
+    assert_eq!(kinds(&seen), ["engine open"], "window moves alone");
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("w1"));
+}
+
+#[test]
+fn an_items_window_asked_for_is_kept_as_that_items() {
+    let (s, world, _) = item_windows_world(1);
+    s.core().edit(Field::SafariWindows, |st| st.web_browsers.insert("p-e1".into(), "edge".into()));
+    let call = json!({ "type": "call", "id": 3, "flow": "requestWindow", "args": { "profile": "p-e1", "role": "main", "item": "w1" } });
+    let seen = pump(&s, &world, s.input(&call), &mut usual);
+    assert_eq!(kinds(&seen), ["ask newWindow", "reply"]);
+    assert_eq!(s.core().read(|st| st.item_windows.get("w1").cloned()), Some(("p-e1".to_string(), 90)));
+    assert_eq!(s.core().safari_window("p-e1", Role::Main), None, "not the profile's main window");
+}
+
+#[test]
+fn past_the_cap_the_oldest_window_its_page_may_lose_is_closed_by_its_copy_one_with_a_draft_kept() {
+    let n = ITEM_WINDOWS + 1;
+    let (s, world, _) = item_windows_world(n);
+    // (w1 has a draft: kept; w2 may go.)
+    let may = |item: &str| {
+        if item == "w1" {
+            json!({ "result": { "ok": false, "why": "edited" } })
+        } else {
+            json!({ "result": { "ok": true } })
+        }
+    };
+    let mut engine = item_engine(&s, may);
+    let mut seen = Vec::new();
+    for i in 1..=n {
+        seen = show_item(&s, &world, &format!("w{i}"), &mut engine);
+        world.hosted.borrow_mut().push(format!("edge:p-e1@w{i}"));
+    }
+    let asked: Vec<String> = seen
+        .iter()
+        .filter_map(|c| match c {
+            Command::Ask { kind, payload, .. } if kind == "hostMayClose" || kind == "closeWindow" => {
+                Some(format!("{kind} {}", payload.get("itemId").or(payload.get("windowId")).unwrap_or(&Value::Null)))
+            }
+            Command::Engine { op, args } if op == "close" => {
+                Some(format!("close {}", args["host"].as_str().unwrap_or("")))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked, ["hostMayClose \"w1\"", "hostMayClose \"w2\"", "close edge:p-e1@w2", "closeWindow 92"]);
+    assert_eq!(s.core().read(|st| st.item_windows.len()), ITEM_WINDOWS);
+    assert_eq!(s.core().open_item("w2"), None, "its page gone: not open, opened again when it's shown");
+    assert!(s.core().open_item("w1").is_some());
+    assert!(s.done().iter().any(|l| l.contains("w1: its window kept past the cap (edited)")));
+}
+
+#[test]
+fn past_the_cap_with_every_page_refusing_its_windows_stay_and_its_said() {
+    let n = ITEM_WINDOWS + 1;
+    let (s, world, _) = item_windows_world(n);
+    let refuse = |_: &str| json!({ "result": { "ok": false, "why": "playing" } });
+    let mut engine = item_engine(&s, refuse);
+    for i in 1..=n {
+        show_item(&s, &world, &format!("w{i}"), &mut engine);
+        world.hosted.borrow_mut().push(format!("edge:p-e1@w{i}"));
+    }
+    assert_eq!(s.core().read(|st| st.item_windows.len()), n, "over the cap rather than a page lost");
+    assert!(
+        s.done().iter().any(|l| l.contains("over the cap") && l.contains("none could be closed")),
+        "{:?}",
+        s.done()
+    );
+}
+
+#[test]
+fn closing_an_item_with_a_window_of_its_own_closes_that_window_by_its_copy() {
+    let (s, world, _) = item_windows_world(1);
+    let ok = |_: &str| json!({ "result": { "ok": true } });
+    let mut engine = item_engine(&s, ok);
+    show_item(&s, &world, "w1", &mut engine);
+    world.hosted.borrow_mut().push("edge:p-e1@w1".into());
+    let out = s.input(&json!({ "type": "call", "id": 5, "flow": "close", "args": { "item": "w1" } }));
+    let seen = pump(&s, &world, out, &mut engine);
+    assert_eq!(kinds(&seen), ["engine close", "ask closeWindow", "reply"], "never a tab closed in it");
+    assert_eq!(s.core().read(|st| st.item_windows.len()), 0);
+}

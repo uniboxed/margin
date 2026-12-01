@@ -10,7 +10,7 @@ import * as V from '../shared/view.ts';
 import * as S from '../shared/search.ts';
 import { api, load, mutate, newId, now, thisCopy } from './store.ts';
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openBehind, openTab, openedByMargin, resolveTab } from './tabs.ts';
-import { sleepIdle, wakeAll } from './sleep.ts';
+import { mayLose, sleepIdle, wakeAll } from './sleep.ts';
 import { setWindowState, windowCall } from './handoff.ts';
 import { iconInflight, iconUrlAllowed, learnIcon } from './site-icons.ts';
 import { navigate, NAV_ACTIONS, showSpace } from './navigation.ts';
@@ -1036,6 +1036,10 @@ export const handlers = {
   async hostClose(message: { itemId?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.close(message);
+  },
+  async hostMayClose(message: { itemId?: string, neverSleepSites?: unknown }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.mayClose(message, mayLose);
   },
   async hostMute(message: { itemId?: string, muted?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

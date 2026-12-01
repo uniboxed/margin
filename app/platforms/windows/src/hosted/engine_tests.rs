@@ -431,7 +431,12 @@ fn edge_open() -> Engine<Sim, Apps2> {
     assert!(after.answers.is_empty());
     let told = e.take_told();
     assert!(
-        told.contains(&Told::AskWindow { host: "edge:p-e1".into(), profile: "p-e1".into(), role: "main".into() }),
+        told.contains(&Told::AskWindow {
+            host: "edge:p-e1".into(),
+            profile: "p-e1".into(),
+            role: "main".into(),
+            item: None,
+        }),
         "{told:?}"
     );
     e
@@ -553,4 +558,26 @@ fn a_window_left_to_the_person_closed_later_leaves_another_open_window_of_its_ap
     e.parts.apps.closed.push(0x10);
     e.look(t + 2.0, false);
     assert!(e.parts.apps.calls.iter().all(|c| !c.starts_with("quit")), "{:?}", e.parts.apps.calls);
+}
+
+#[test]
+fn an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id() {
+    let mut e = engine();
+    let mut args = edge_args("w1");
+    args["target"]["item"] = json!("w1");
+    e.op(0.0, 7, "open", &args);
+    e.pump(0.0, &always);
+    let told = e.take_told();
+    let asked = Told::AskWindow {
+        host: "edge:p-e1@w1".into(),
+        profile: "p-e1".into(),
+        role: "main".into(),
+        item: Some("w1".into()),
+    };
+    assert!(told.contains(&asked), "{told:?}");
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.window_answer(0.2, "edge:p-e1@w1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    assert_eq!(e.pump(0.2, &always).answers, vec![(7, json!({ "shown": "edge:p-e1@w1", "placed": true }))]);
 }

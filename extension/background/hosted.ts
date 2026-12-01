@@ -15,6 +15,8 @@
 //   window, its toolbar out from its first read; Margin's toolbar trace). A tab opened at an address has the keys in
 //   its page, as a link opened in a new tab does. A blank item (about:blank) keeps the new-tab page: blank either way.)
 // - `hostClose { itemId }`: the item's tab closed (closed from Margin's sidebar). Answers `{ closed }`.
+// - `hostMayClose { itemId, neverSleepSites? }`: whether the item's own window may be closed as sleep would let its page
+//   go (Margin.app's cap of windows per item). Answers `{ ok, why? }`.
 // - `hostPicture { windowId, itemId }`: a picture of the item's page, as that window shows it, for its card in another
 //   Margin window (the app's `elsewhere`), asked just before the window leaves. Only while the item's tab is the one in
 //   front there (else it'd be of something else). JPEG, at most PICTURE.width px wide. Answers `{ data }` (a data
@@ -285,6 +287,15 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (tab.windowId != null && shownIn.has(tab.windowId)) await leaveBlank(tab.windowId);
       await tabs().remove(tab.id);
       return { closed: true };
+    },
+    // `hostMayClose { itemId, neverSleepSites? }`: whether the item's window may be closed, its page lost, as sleep
+    // would let it go (`check`: background/sleep.ts `mayLose`, asked of its tab): Margin.app closing a web item's own
+    // window past its cap of them. No tab: nothing to lose. Answers `{ ok, why? }`; nothing closed here.
+    async mayClose({ itemId, neverSleepSites }: { itemId?: unknown, neverSleepSites?: unknown }, check: (tabId: number, sites: unknown) => Promise<{ ok: boolean, why?: string }>) {
+      if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
+      const tab = await own(itemId, null);
+      if (tab?.id == null) return { ok: true, why: 'no tab' };
+      return check(tab.id, neverSleepSites);
     },
     async mute({ itemId, muted }: { itemId?: unknown, muted?: unknown }) {
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');

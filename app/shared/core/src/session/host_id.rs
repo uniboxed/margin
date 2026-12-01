@@ -49,7 +49,12 @@ pub fn logged(raw: &str) -> String {
             continue;
         }
         let (profile, role) = parts(raw, prefix);
-        let suffix = role.map(suffix).unwrap_or_default();
+        // (An item's own window, `<browser>:<profile>@<item>`: its profile hashed, its item's id said as it is.)
+        let (profile, item) = match profile.split_once('@') {
+            Some((p, i)) if prefix != SAFARI => (p, format!("@{i}")),
+            _ => (profile, String::new()),
+        };
+        let suffix = role.map(suffix).unwrap_or_default() + &item;
         if profile.is_empty() {
             return format!("{name}:default{suffix}");
         }
@@ -111,6 +116,7 @@ mod tests {
             ("edge:s-default#pane2", "edge:p8010#pane2"),
             ("edge:", "edge:default"),
             ("edgex:s", "edgex:s"),
+            ("edge:s-default@t-abc", "edge:p8010@t-abc"),
         ] {
             assert_eq!(logged(raw), said, "{raw}");
         }

@@ -298,6 +298,10 @@ pub struct State {
     /// Safari's. Kept with `safari_windows` (its revision), as the windows' own: keyed by profile, as theirs are (a
     /// copy's id is its own: Safari's `s-…`, Chromium's `p-…`).
     pub web_browsers: BTreeMap<String, String>,
+    /// A web item's own window (a browser with a window per item: `Options::item_windows`): its profile and the copy's
+    /// window id, kept with `safari_windows`' revision; and those items, the most recently shown last (the cap's order).
+    pub item_windows: BTreeMap<String, (String, i64)>,
+    pub item_used: Vec<String>,
     /// Each Margin window's item asked to be shown and not shown yet (the newest): drawn in front at once.
     pub requested: BTreeMap<i64, String>,
     pub hosting_window: Option<i64>,

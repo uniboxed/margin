@@ -438,6 +438,10 @@ pub struct Options {
     /// The browsers whose web items this platform hosts (the Mac: Safari; Windows: Chrome and Edge). A web item of
     /// another is said not hosted yet, never handed to the engine.
     pub browsers: Vec<String>,
+    /// The browsers whose web items each have a window of their own (Windows: Chrome and Edge), at most `ITEM_WINDOWS` of
+    /// a profile: a switch between them moves windows alone, no tab switched in a shared one (issue #43's loader). Safari
+    /// keeps one window per profile and role.
+    pub item_windows: Vec<String>,
 }
 
 impl Default for Options {
@@ -461,6 +465,7 @@ impl Default for Options {
             quit_wait: None,
             hosts_windowed: false,
             browsers: vec!["safari".into()],
+            item_windows: Vec::new(),
         }
     }
 }
@@ -492,9 +497,21 @@ impl Options {
             browsers: json::array(v.get("browsers"))
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_else(|| was.browsers.clone()),
+            item_windows: json::array(v.get("itemWindows"))
+                .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                .unwrap_or_else(|| was.item_windows.clone()),
         }
     }
 }
+
+/// A profile's web items with a window of their own at most (`Options::item_windows`): past it, the window of the one
+/// shown least recently whose page may go as sleep would let it (its copy's `hostMayClose`) is closed by its copy; none
+/// may: over the cap, said. Measured on Windows 11 (Edge 158, a fresh profile per sample, six distinct pages, all of the
+/// profile's processes 12 s after): six tabs in one window +56/+62 MB private, +94/+100 MB working set; six windows shown
+/// +248/+233 MB private, +161/+147 MB working set (~30 MB private a window over a tab); six windows, five hidden as
+/// Margin parks them, after 20 s: +111 MB private, +43 MB working set (~9 MB private a parked window over a tab, less
+/// working set than tabs: hidden windows' pages are backgrounded). Six: ~50 MB a profile at most over tabs.
+pub const ITEM_WINDOWS: usize = 6;
 
 /// Safari's bundle id (`safariIdentifier`).
 pub const SAFARI_BUNDLE: &str = "com.apple.Safari";

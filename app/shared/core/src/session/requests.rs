@@ -491,10 +491,20 @@ impl Core {
                     self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser.clone()));
                     p
                 };
-                let id = self.web_target(&p, Role::Main).id();
+                // (A browser whose items each have a window of their own: this item's.)
+                let own = self.item_windowed(&p);
+                let id = if own {
+                    HostTarget::BrowserItem(browser.clone(), p.clone(), item.to_string()).id()
+                } else {
+                    self.web_target(&p, Role::Main).id()
+                };
                 self.set_label(&id, browser_name(&browser));
                 self.set_showing_item(&id, Some(item));
-                let go = self.show_web(w, item, &p, &id, &address).await;
+                let go = if own {
+                    self.show_item_window(w, item, &browser, &p, &id, &address).await
+                } else {
+                    self.show_web(w, item, &p, &id, &address).await
+                };
                 // (Its window not the one shown: Margin's window told the item is being shown until it is. Another item
                 // asked for meanwhile, whose show may be under way while this one waited outside the queue: its loader
                 // and its host's marker are that show's, left as they are.)
@@ -651,6 +661,116 @@ impl Core {
         }
         self.note(format!("{item}: shown in {browser} window {window_id}"));
         Go::On
+    }
+
+    /// A web item's show in a window of its own (a browser with a window per item, `Options::item_windows`): its window
+    /// made the first time (its copy's, as the engine opens it) and its page shown there once; shown again later, the
+    /// window alone is moved in, nothing switched in it (issue #43's loader). Then its profile's windows kept within
+    /// `ITEM_WINDOWS`.
+    async fn show_item_window(&self, w: i64, item: &str, browser: &str, p: &str, id: &str, address: &str) -> Go {
+        let target = HostTarget::BrowserItem(browser.to_string(), p.to_string(), item.to_string());
+        let name = browser_name(browser);
+        let label = self.title_of(item).unwrap_or_else(|| name.into());
+        let there = self.read(|s| s.item_windows.contains_key(item)) && self.ports.is_hosted(id);
+        let comes = self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) || self.has_layout(w);
+        let pace = if there { Pace::Quick } else { Pace::Usual };
+        if comes {
+            self.ports.set_showing(w, Some(&label), None, pace);
+            if !self.host(&target, w, item).await {
+                return Go::Stop;
+            }
+        }
+        if !there {
+            let Some((_, window_id)) = self.read(|s| s.item_windows.get(item).cloned()) else {
+                self.note(format!("{item}: no {name} window of its own"));
+                return Go::Stop;
+            };
+            let url = if address.is_empty() { "about:blank" } else { address };
+            let pinned = self.pinned_or_favorite(item);
+            let payload = object(json!({ "windowId": window_id, "itemId": item, "url": url, "pinned": pinned }));
+            match self.ask_show(w, item, p, payload, &label, pace).await {
+                Asked::Tab(result) | Asked::Moved(result) => {
+                    if let Some(tab) = swift_int(result.get("tabId")) {
+                        self.set_safari_tab(item, Some(tab));
+                    }
+                }
+                Asked::Not => return Go::Stop,
+            }
+            self.note(format!("{item}: shown in its own {name} window {window_id}"));
+        }
+        self.set_open(item, Some(OpenItem { host: id.to_string(), profile: Some(p.to_string()) }));
+        self.edit(Field::SafariWindows, |s| {
+            s.item_used.retain(|i| i != item);
+            s.item_used.push(item.to_string());
+        });
+        self.keep_item_windows(p).await;
+        Go::On
+    }
+
+    /// A profile's own windows of items kept within `ITEM_WINDOWS`: past it, the least recently shown one not shown now
+    /// whose page its copy says may go as sleep would let it go (`hostMayClose`: never-sleep sites, nothing playing,
+    /// nothing typed and not sent) is closed by its copy, the next oldest when one may not; none may: over the cap, said.
+    async fn keep_item_windows(&self, p: &str) {
+        let sites = self.ports.settings().get("neverSleepSites").cloned().unwrap_or(Value::Null);
+        loop {
+            let (mine, shown): (Vec<String>, Vec<String>) = self.read(|s| {
+                let mine = s
+                    .item_used
+                    .iter()
+                    .filter(|i| s.item_windows.get(*i).is_some_and(|(q, _)| q == p))
+                    .cloned()
+                    .collect();
+                (mine, s.shown.values().cloned().collect())
+            });
+            if mine.len() <= super::ITEM_WINDOWS {
+                return;
+            }
+            let mut closed = false;
+            for candidate in mine.iter().filter(|i| !shown.contains(i)) {
+                let ask = object(json!({ "itemId": candidate, "neverSleepSites": sites }));
+                let answer = self.ask_held(p, "hostMayClose", ask, || true).await;
+                let ok = answer.result.as_ref().and_then(|r| r.get("ok")).and_then(Value::as_bool) == Some(true);
+                if ok {
+                    self.close_item_window(candidate).await;
+                    closed = true;
+                    break;
+                }
+                let why = answer
+                    .result
+                    .as_ref()
+                    .and_then(|r| r.get("why"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .or(answer.error)
+                    .unwrap_or_else(|| "refused".into());
+                self.note(format!("{candidate}: its window kept past the cap ({why})"));
+            }
+            if !closed {
+                let n = mine.len();
+                self.note(format!(
+                    "{n} windows of a profile's items, over the cap of {}: none could be closed",
+                    super::ITEM_WINDOWS
+                ));
+                return;
+            }
+        }
+    }
+
+    /// An item's own window closed (its row's close, or past the cap): given back by the engine, closed by its copy; the
+    /// item no longer open (its page gone: opened again in a window of its own when it's shown).
+    pub(crate) async fn close_item_window(&self, item: &str) {
+        let Some((p, window_id)) = self.read(|s| s.item_windows.get(item).cloned()) else { return };
+        let id = HostTarget::BrowserItem(self.browser_of(&p), p.clone(), item.to_string()).id();
+        self.edit(Field::SafariWindows, |s| {
+            s.item_windows.remove(item);
+            s.item_used.retain(|i| i != item);
+        });
+        if self.ports.is_hosted(&id) {
+            self.engine("close", json!({ "host": id })).await;
+        }
+        self.close_window(Some(&p), window_id).await;
+        self.set_open(item, None);
+        self.set_safari_tab(item, None);
     }
 
     /// The copy's `hostShow` (docs/LINK-RESILIENCE.md §1 rules 7–10), outside the session's queue while it waits for
@@ -898,6 +1018,10 @@ impl Core {
                 if self.ports.is_hosted(&id) && !self.read(|s| s.open.values().any(|o| o.host == id)) {
                     self.engine("close", json!({ "host": id })).await;
                 }
+            }
+            // (An item with a window of its own: that window closed by its copy; else its tab.)
+            Some(Target::Web { .. }) if self.read(|s| s.item_windows.contains_key(item)) => {
+                self.close_item_window(item).await;
             }
             Some(Target::Web { profile, .. }) => {
                 let p =
