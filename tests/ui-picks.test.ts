@@ -1,0 +1,66 @@
+// What the page reads of Margin's core's picks (app/shared/ui/picks.ts, the state's `picks` and `splitLimits`:
+// margin-core library/picks.rs): the row a space's switch shows, the row after a close, the item a split is made with,
+// a pane's least size and a split's most panes, each the core's, never the page's own guess; none said: none.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { afterCloseRow, itemOfRow, maxPanes, paneLeast, rowOfItem, spaceFrontRow, splitWith } from '../app/shared/ui/picks.ts';
+import { buildViewModel } from '../app/shared/ui/view-model.ts';
+import type { ViewModelInput } from '../app/shared/ui/view-model.ts';
+
+const W = 1;
+// Margin.app's window state: two items open in window 1 (rows 11 and 12), one kept (not open), a split of two.
+function state(picks: any = null, limits: any = null): any {
+  return {
+    spaces: [{ id: 's1', name: 'One', emoji: '', color: '' }, { id: 's2', name: 'Two', emoji: '', color: '' }],
+    activeSpaceByWindow: { [W]: 's1' },
+    tabs: {
+      11: { id: 11, windowId: W, index: 0, url: 'https://a.test/', title: 'A', active: true, lastActive: 5, mid: 't-a' },
+      12: { id: 12, windowId: W, index: 1, url: 'https://b.test/', title: 'B', active: false, lastActive: 9, mid: 't-b' },
+    },
+    tabSpace: { 11: 's1', 12: 's1' },
+    keptTabs: { 't-k': { id: 't-k', url: 'https://k.test/', title: 'K', spaceId: 's2', order: 9, lastActive: 99 } },
+    splits: [{ id: 'sp', spaceId: 's1', axis: 'horizontal', panes: ['t-a', 't-b'], ratios: [0.5, 0.5] }],
+    pins: [], folders: [], archive: [], favicons: {}, settings: {},
+    ...(picks ? { picks } : {}),
+    ...(limits ? { splitLimits: limits } : {}),
+  };
+}
+
+test('rows and items: an open row by its number, a kept row by its item\'s id', () => {
+  const s = state();
+  assert.equal(itemOfRow(s, 11), 't-a');
+  assert.equal(itemOfRow(s, 't-k'), 't-k');
+  assert.equal(itemOfRow(s, 99), null, 'no such row');
+  assert.equal(rowOfItem(s, 't-b', W), 12);
+  assert.equal(rowOfItem(s, 't-b', 2), 't-b', 'open in another window: its item');
+  assert.equal(rowOfItem(s, 't-k', W), 't-k');
+});
+
+test('the core\'s picks, as rows of this window; none said: none', () => {
+  const s = state({ spaces: { s1: 't-b', s2: 't-k' }, afterClose: { 't-a': 't-b', 't-b': 't-a' }, splitWith: { 't-a': 't-b', 't-k': 't-a' } });
+  assert.equal(spaceFrontRow(s, 's1', W), 12, 'open: its row');
+  assert.equal(spaceFrontRow(s, 's2', W), 't-k', 'a closed item the core shows: its kept row (the page\'s old guess looked only at open tabs)');
+  assert.equal(afterCloseRow(s, 11, W), 12);
+  assert.equal(afterCloseRow(s, 't-a', W), 12, 'by its item');
+  assert.equal(splitWith(s, 't-k'), 't-a');
+  assert.equal(splitWith(s, 't-b'), null);
+  for (const none of [state(), state({ spaces: null, afterClose: 'x', splitWith: [] })]) {
+    assert.equal(spaceFrontRow(none, 's1', W), null);
+    assert.equal(afterCloseRow(none, 11, W), null);
+    assert.equal(splitWith(none, 't-a'), null);
+  }
+});
+
+test('a pane\'s least and a split\'s most panes: the core\'s, never a copy; none said: none', () => {
+  const s = state(null, { paneLeast: { width: 300, height: 180 }, maxPanes: 3 });
+  assert.deepEqual(paneLeast(s), { width: 300, height: 180 });
+  assert.equal(maxPanes(s), 3);
+  assert.equal(paneLeast(state()), null);
+  assert.equal(maxPanes(state()), null);
+  assert.equal(paneLeast(state(null, { paneLeast: { width: -1, height: 2 } })), null, 'not a size');
+  // The split's menu offers another pane by the core's most panes.
+  const vm = (st: any) => buildViewModel({ state: st as ViewModelInput['state'], ui: { windowId: W } });
+  assert.equal(vm(s).split?.canAddPane, true, 'two of three');
+  assert.equal(vm(state(null, { paneLeast: { width: 220, height: 220 }, maxPanes: 2 })).split?.canAddPane, false, 'two of two');
+  assert.equal(vm(state()).split?.canAddPane, true, 'none said: offered, the core refuses past its most');
+});

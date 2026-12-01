@@ -1157,6 +1157,41 @@ const withRuntime = Object.assign(T, {
     }
     rt.host.setState(rt.mock.state);
   },
+  // What Margin's core picks for a click (the state's `picks`, margin-core library/picks.rs), as the core would say it;
+  // `splits`: the state's splits of items (in the front tab's space), when given.
+  rtPicks(picks: { spaces?: Record<string, string>, afterClose?: Record<string, string>, splitWith?: Record<string, string> }, splits: { id: string, panes: string[] }[] | null = null) {
+    const s = rt.mock.state as any;
+    const front = Object.values(s.tabs as Record<string, any>).find((t) => t.active)?.id;
+    s.picks = { spaces: {}, afterClose: {}, splitWith: {}, ...picks };
+    if (splits) s.splits = splits.map((g) => ({ spaceId: s.tabSpace[front], axis: 'horizontal', ratios: g.panes.map(() => 1 / g.panes.length), ...g }));
+    rt.host.setState(rt.mock.state);
+  },
+  // Each space's row a switch shows, said as Margin's core says it (`picks.spaces`, its items by id): here the space's
+  // open tab in window 1 used last (the fixture's stand-in for the core's answer), named as an item (`mid`).
+  rtSpaceFronts() {
+    const s = rt.mock.state as any;
+    const tabs = { ...s.tabs };
+    const spaces: Record<string, string> = {};
+    for (const sp of s.spaces as { id: string }[]) {
+      const best = Object.values(tabs as Record<string, any>).filter((t) => t.windowId === 1 && s.tabSpace[t.id] === sp.id)
+        .reduce((a: any, t: any) => (!a || (t.lastActive ?? 0) > (a.lastActive ?? 0) ? t : a), null);
+      if (!best) continue;
+      tabs[best.id] = { ...best, mid: `t-${best.id}` };
+      spaces[sp.id] = `t-${best.id}`;
+    }
+    rt.mock.state = { ...s, tabs, picks: { spaces, afterClose: {}, splitWith: {} } };
+    rt.host.setState(rt.mock.state);
+    return spaces;
+  },
+  // A space's switch as Margin's core picks its row (`picks.spaces`): a kept item (not open) in `spaceId`, used long
+  // before its open tabs, which the core names as the row the switch shows.
+  rtSpacePick(spaceId: string, id = 't-picked') {
+    const s = rt.mock.state as any;
+    s.keptTabs = { ...(s.keptTabs ?? {}), [id]: { id, url: 'https://picked.example/', title: 'Picked', spaceId, lastActive: 1, wasActive: true, target: { kind: 'web', browser: 'safari', profile: null } } };
+    s.picks = { spaces: { [spaceId]: id }, afterClose: {}, splitWith: {} };
+    rt.host.setState(rt.mock.state);
+    return Object.values(s.tabs as Record<string, any>).filter((t) => s.tabSpace[t.id] === spaceId).map((t) => t.id as number);
+  },
   rtVm() { const vm = rt.runtime!.vm!; return { space: vm.space.id, sidebar: vm.window.sidebar, palette: vm.palette.open, rows: vm.palette.rows.length, today: vm.space.today.length }; },
   rtCount(selector: string) { return rt.target.querySelectorAll(selector).length; },
   // The mark of where a dragged row would drop on the page (docs/FLEX-SPLIT.md step 2): its kind, box and look; none:

@@ -208,10 +208,16 @@ fn a_windows_space_theme_and_state() {
     lib.apply(&[space("c", 2, None)], 6.0);
     assert_eq!(lib.space_appearance(1), None, "its background gone: the system's");
 
-    // The state with no session's open items: the kept snapshot, the tail before its last brace.
+    // The state with no session's open items: the kept snapshot, then the items the actions would pick and the split's
+    // limits, then the tail, before its last brace.
     let text = lib.snapshot().text.clone();
-    assert_eq!(lib.state_text(None, ""), text);
-    assert_eq!(lib.state_text(None, r#""settings":{}"#), format!("{},\"settings\":{{}}}}", &text[..text.len() - 1]));
+    let picks = crate::library::picks::text(&lib.state(), lib.compare());
+    assert!(picks.starts_with("\"picks\":{\"spaces\":{") && picks.contains("\"splitLimits\":"), "{picks}");
+    assert_eq!(lib.state_text(None, ""), format!("{},{picks}}}", &text[..text.len() - 1]));
+    assert_eq!(
+        lib.state_text(None, r#""settings":{}"#),
+        format!("{},{picks},\"settings\":{{}}}}", &text[..text.len() - 1])
+    );
     assert!(!lib.keeps("t-a"));
     lib.apply(&[json!({ "collection": "tabs", "id": "t-a", "value": { "url": "https://a/", "spaceId": "a" } })], 4.0);
     assert!(lib.keeps("t-a") && !lib.keeps("t-b"), "kept: an item the snapshot has as a tab");

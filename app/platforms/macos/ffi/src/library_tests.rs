@@ -222,8 +222,15 @@ fn the_library_object_through_the_ffi_called_back_into() {
     );
     assert_eq!((drawn["settings"].clone(), drawn["favicons"].clone()), (json!({ "theme": "pixel" }), json!({})));
     // SAFETY: as above, no tail.
-    let plain = read(unsafe { crate::margin_session_state(session, std::ptr::null(), 0, &mut n) }, n);
-    assert_eq!(plain, snap, "no tail: the snapshot itself");
+    let mut plain = read(unsafe { crate::margin_session_state(session, std::ptr::null(), 0, &mut n) }, n);
+    // (What the library's actions would pick, said after the snapshot: margin-core library/picks.rs.)
+    let picks = plain.as_object_mut().and_then(|o| o.remove("picks"));
+    assert_eq!(picks.as_ref().map(|p| p["afterClose"].is_object()), Some(true), "the picks: {picks:?}");
+    assert_eq!(
+        plain.as_object_mut().and_then(|o| o.remove("splitLimits")).map(|l| l["maxPanes"].clone()),
+        Some(json!(16))
+    );
+    assert_eq!(plain, snap, "no tail: the snapshot itself, and the picks");
     // SAFETY: a null session.
     assert!(unsafe { crate::margin_session_state(std::ptr::null(), std::ptr::null(), 0, &mut n) }.is_null());
     let theme = |l: *const MarginLibrary, w: i64| {
