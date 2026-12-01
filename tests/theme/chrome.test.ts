@@ -189,8 +189,25 @@ for (const [name, engine] of ENGINES) {
         bhits = await ev(() => T.rtPageHits());
         assert.ok(!bhits.some((r) => overlaps(r, paneHole)), `its hole at its pane's sheet: ${JSON.stringify(bhits)} ${JSON.stringify(paneHole)}`);
         assert.ok(bhits.some(([l, t, w, h]) => l <= p.panes[0].left + 10 && l + w >= p.panes[0].left + 10 && t <= p.panes[0].top + 50 && t + h >= p.panes[0].top + 50), 'the other pane under it, Margin\'s to press');
+        // (A sheet wider than its pane crosses the split's divider (the real screen, 2026-11-30 22:58): with the backdrop
+        // up, the divider is neither drawn nor pressable, so the hole shows the sheet alone; back once the sheet's gone.)
+        const divs = await ev(() => T.rtDividers());
+        assert.ok(divs.length > 0 && divs.every((d) => d.visibility === 'hidden' && d.pointer === 'none'), `the split's dividers hidden under the backdrop: ${JSON.stringify(divs)}`);
+        const hitsUp = await ev(() => T.rtPageHits());
+        void hitsUp;
+        // (A hole crossing the divider, as a sheet wider than its pane does: inside it, the divider is no press of Margin's.)
+        const div = divs[0];
+        const crossX = div.left - p.panes[1].left - 60;
+        await ev((m) => T.rtHostChrome(m), { [second]: { bar: null, dialog: null, find: null, backdrop: { hole: [crossX, 30, 160, 200] } } });
+        await frames();
+        const crossHits = await ev(() => T.rtPageHits());
+        const mx = (div.left + div.right) / 2, my = p.panes[1].top + 130;
+        assert.ok(mx > p.panes[1].left + crossX && mx < p.panes[1].left + crossX + 160, `the test's hole crosses the divider: ${mx} ${JSON.stringify(div)}`);
+        assert.ok(!crossHits.some(([l, tp, w, h]) => mx >= l && mx <= l + w && my >= tp && my <= tp + h), `the divider inside the hole is no press of Margin's: ${JSON.stringify(crossHits)}`);
         await ev((m) => T.rtHostChrome(m), {});
         await frames();
+        const back = await ev(() => T.rtDividers());
+        assert.ok(back.length > 0 && back.every((d) => d.visibility === 'visible'), `the dividers back with the sheet gone: ${JSON.stringify(back)}`);
 
         // The theme's own look, light and dark: its CSS styles each part; each nearly opaque (it hides Safari's own under it:
         // a see-through bar would show Safari's toolbar), its words readable on it.

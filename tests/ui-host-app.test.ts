@@ -332,6 +332,14 @@ test("the app host in Margin's own window: Margin's covers over Safari's own chr
   host.chromeDrawn('t-other');
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'drawn: only for an item with a backdrop');
+  // (Its backdrop taken down: drawn without it still told, once, so Margin.app's freeze can end; never for one it never had.)
+  host.receive({ type: 'hostChrome', items: { 't-a': { backdrop: { hole: null } } } });
+  b.posts.length = 0;
+  host.chromeDrawn('t-b');
+  host.chromeDrawn('t-b');
+  host.chromeDrawn('t-z');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'a backdrop taken down: told once');
   host.receive({ type: 'hostChrome', items: [] });
   assert.deepEqual(host.hostChrome, {}, 'not an object: none');
   const over = createAppHost({ hello: hello(), post: b.post });
