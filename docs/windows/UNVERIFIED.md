@@ -381,9 +381,14 @@ at the next launch.
   the pointer reveals it at the window's edge (the page's `pointerWant`, carried out in step 6b).
 - **The window's own chrome:** the theme's window controls and drag regions (the page's `chrome` op, page coordinates
   times the scale) under the pointer: minimize, maximize, close, a drag by the title area, Windows 11's snap layouts on
-  maximize. **Not yet** pressed on the PC.
+  maximize. **Not yet** pressed on the PC. **Seen (2026-12-01):** Arcadia draws them in its sidebar, which stays slid
+  out of the windowed window (its `m-window-controls` and `m-drag-region` hidden, off the page's left edge) with the
+  pointer at the window's left edge: Margin's window then answers no caption and no buttons (only its resize edges),
+  and the sidebar's items can't be seen. It waits for the page's `pointerWant` (step 6b-3).
 - **A resize, a maximize, a move to a monitor at another scale:** the web view follows the window's size; the page lays
-  out again. **Not yet** checked.
+  out again. **Seen (2026-12-01):** eight resizes in a row, each followed (the page's size and the page area); a
+  maximize (the page 1280 × 752, the hosted window at the new page area to the pixel) and a restore. A monitor at
+  another scale: **not yet**.
 - **A field of Margin's taking the keys** (the palette, a rename): the window takes the keyboard (`take_keyboard`).
   **Not yet** checked.
 - **Chromium's occlusion check off** (`--disable-features=CalculateNativeWinOcclusion`, `--hosted`'s environment only, in
@@ -391,7 +396,9 @@ at the next launch.
   drew nothing. With it off, nothing pauses Margin's page when it's covered or minimized: its idle CPU then, **not yet**
   measured (step 6f). If the page never learns it's hidden it may keep animating behind other windows: then the window
   tells it itself, on `WM_SIZE` minimized and when it's cloaked (another virtual desktop), through the core's page-out
-  and `visible` facts, as the Mac's `pageOut` rule does.- **The budgets at rest** (`typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60`, private memory): **not yet**.
+  and `visible` facts, as the Mac's `pageOut` rule does. **Seen (2026-12-01):** minimized, the page still says
+  `visible`.
+- **The budgets at rest** (`typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60`, private memory): **not yet**.
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first
   launch, then the core's ground, kept). **Not yet:** dark mode's first launch (the system's colour should be dark),
   and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.
@@ -425,3 +432,31 @@ at the next launch.
   Mac; until then `asking` is always false, so its window is given back and pressed while its dialog is up (the dialog
   stays; the app may ask to save). Also **not yet:** the apps a row's close asked that didn't quit taken back
   (`TakeBackOverdue`), and the unfinished hosts kept for the crash marker (recovery).
+  **Seen (2026-12-01):** Character Map's own close (its window's `WM_CLOSE`) ended its item (`its app quit`). Paint
+  with a stroke not saved, closed by its row: given back to where it opened (under Margin's window), pressed, still
+  open after the press (`its window closed first: stillOpen`), the item forgotten; and no save prompt at all. Paint
+  doesn't act on a `WM_CLOSE` while it isn't the active window: the same message once it was brought in front showed
+  "Do you want to save your work?". So the app is left running behind Margin's window with nothing asked. Its prompt is
+  in its own window (XAML), not a window it owns, so reading `asking` wouldn't see it either. **Open:** how Windows
+  answers it (the window brought in front before its press, or after a press that left it open). The take-back
+  **seen:** 6 s after the row's close, `pid … didn't quit within its wait: Margin's again`; it quit once its prompt
+  was answered (its exit heard).
+- **The stray count** (refactor/windows-stray-count): **seen (2026-12-01)** Character Map, parked behind Calculator and
+  shown again from outside (`ShowWindow`), hidden again by Margin before the first read 4 ms later.
+- **Minimize, restore, maximize of Margin's window while hosting** (`WM_SYSCOMMAND`, as its taskbar button and
+  Win+arrows send): **seen (2026-12-01)** minimized, the hosted window hidden with it; restored, back at its rect under
+  Margin's window; maximized, at the new page area to the pixel.
+- **Windows at their own size and at their minimum:** **seen (2026-12-01)** Character Map (no sizing border) centred at
+  its own size (954 × 826 in a 2168 × 1328 page area), Paint at the page area to the pixel. Calculator's minimum
+  depends on its layout and is large at 200 % (a window of it 1404 wide held 2189 tall): hosted, it's at the minimum
+  it was learned at (4 px wider and 15 px taller than the page area, right edge and top at the page area's), and with
+  Margin's window made small it stays that size, its left part past Margin's window on the desktop (`layout::fit`'s
+  rule). A learned minimum is never lowered (an app whose minimum shrinks stays larger than it needs).
+- **Crash recovery** (feat/hosted-recovery): **seen again (2026-12-01)** with a packaged app: Calculator hosted, Margin
+  ended by force, at the next start its frame given back (maximized, as found), the app asked to quit and gone 100 ms
+  later, the marker gone.
+- **A check's own tool:** computer use (a screenshot, even a pointer move) minimizes the web view's own top-level window
+  (msedgewebview2's `Chrome_WidgetWin_1`, titled "Margin", a tool window at Margin's window's frame) to mask it: the
+  page then says `hidden`, draws nothing new and no longer follows Margin's window's size (`SetBounds` still called);
+  `ShowWindow(SW_SHOWNOACTIVATE)` on it brings it back. The checks above use Win32 reads, UI Automation and the page's
+  debugging port instead. **Not yet:** whether anything a person does (Win+M, a "minimize all") minimizes it too.
