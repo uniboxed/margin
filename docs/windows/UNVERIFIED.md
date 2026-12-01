@@ -385,10 +385,11 @@ at the next launch.
   (2026-12-01, feat/hosted-pointer, at 200 %):** the pointer at the left edge (the window's resize border) brought the
   sidebar out (the frame's moves are the page's too), over a hosted app it went; resting on the controls (the snap
   layouts' flyout up over maximize) it stayed, the controls lit; the sidebar out over Calculator was Margin's, the rest
-  Calculator's; minimize, maximize (Calculator following) and restore pressed. **Not yet:** close pressed, a drag by the
-  title area, a layout picked in the flyout. **Open:** the flyout opens at the bottom of Windows' own caption band,
-  over the controls' lower part: maximized, a press there after resting reaches the flyout, not restore
-  (DECISIONS.md, "The pointer at Margin's window's edge on Windows").
+  Calculator's; minimize, maximize (Calculator following) and restore pressed. **Since fix/windows-snap-flyout:** the
+  controls are the window's client, pressed by Margin: no snap layouts' flyout over them on a rest (Win+Z opens it),
+  each control pressed after a 1.5 s rest (maximize and restore three of three, twice over), close too (DECISIONS.md,
+  "The theme's window controls on Windows"). **Not yet:** a drag by the title area. **Open:** right after a restore by
+  the control, the sidebar comes out a move late (the page draws its hidden sidebar only at the next input).
 - **A resize, a maximize, a move to a monitor at another scale:** the web view follows the window's size; the page lays
   out again. **Seen (2026-12-01):** eight resizes in a row, each followed (the page's size and the page area); a
   maximize (the page 1280 × 752, the hosted window at the new page area to the pixel) and a restore. A monitor at
