@@ -145,7 +145,8 @@ enum LinkMessage {
     // and the UI's pushes (Shell.linkReceived): its message as its JSON's text, which the session takes as it is.
     case push(epoch: String, windowId: Int?, msg: Push)
     case theme(epoch: String, theme: Theme)
-    // The copy's shortcuts for the app's hot keys: { command: [combination] } (Shortcuts.swift).
+    // The copy's own shortcuts ({ command: [combination] }): decoded, not read on the Mac (Margin holds its own
+    // settings' keys: ShellHostedGlue.swift `hostedKeyBindings`).
     case keys(epoch: String, bindings: [String: [String]])
     case reply(id: Int, body: JSONObject)
     case tock

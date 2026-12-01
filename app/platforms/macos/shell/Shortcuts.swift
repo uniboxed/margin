@@ -5,8 +5,8 @@
 // moment it isn't (another app in front must get ⌃⌘← and ⌘T).
 //
 // Every rule is margin-core's (app/shared/core/src/shortcuts.rs, through margin-ffi's keys calls; docs/CORE-REFACTOR.md
-// step 1.1), the same on every OS: the commands and their default combinations, the copy's `keys` read, which keys are
-// held while an app is hosted, the gates (held, the quit guard, the hosted app's keys), a held key's repeat. This file
+// step 1.1), the same on every OS: the commands and their default combinations, Margin's own settings read as keys, which
+// keys are held while an app is hosted, the gates (held, the quit guard, the hosted app's keys), a held key's repeat. This file
 // keeps the Mac's mechanism: Carbon's hot keys, the repeat's timer, the Mac's key repeat settings, and the names the
 // rest of the app calls. Combinations are written as the extension's settings write them ("Ctrl+Meta+ArrowDown":
 // shared/shortcuts.ts) and cross as Carbon's key code and modifier bits.
@@ -15,8 +15,9 @@
 // Margin.app's own (copy the address, the address field, pin, reopen, Quick Tab, Add Split, ⌃1–9 spaces, ⌘1–9 rows),
 // each run by Margin's window's page as its own (ShellHostedGlue.swift runHosted). A held tab or space key repeats at
 // the Mac's key repeat (a hot key fires only once per press; requested 2026-11-05), each repeat marked as one. Which
-// combinations is the first linked copy's to say (its Settings shortcuts: the `keys` message, docs/PROTOCOL.md);
-// until it does, the defaults.
+// combinations is Margin's own settings' to say, the ones its Settings page edits (`shortcuts`, `appKeys`,
+// `sidebarShortcut`: margin-core `settings_bindings`, read by ShellHosted.swift's DataSetWindowSource `keyBindings`),
+// over the defaults; a linked copy's own `keys` message isn't read (2026-12-01).
 
 import AppKit
 import Carbon
@@ -135,11 +136,17 @@ enum ShortcutSet {
     // The defaults' bindings.
     static var bindings: [Combo: AppCommand] { KeysCore.bindings(KeysCore.answer { margin_keys_bindings(nil, 0, $0) }) }
 
-    // The copy's `keys` ({ command: [combination] }) as bindings: a command it doesn't name keeps its default; one it
-    // names with nothing usable has none; the palette is always ⌘T too; a combination two commands name goes to the
-    // first in the core's order (the copy's Settings refuse that anyway).
+    // `keys` ({ command: [combination] }) as bindings: a command it doesn't name keeps its default; one it names with
+    // nothing usable has none; the palette is always ⌘T too; a combination two commands name goes to the first in the
+    // core's order (Settings refuse that anyway).
     static func bindings(from keys: [String: [String]]) -> [Combo: AppCommand] {
         KeysCore.bindings(KeysCore.bytes(KeysCore.json(keys)) { p, n in KeysCore.answer { margin_keys_bindings(p, n, $0) } })
+    }
+
+    // The keys Margin holds from its own settings (the ones its window draws and its Settings page edits): the core's
+    // `settings_bindings`, every rule there (a field changed, an app key turned off with '', the defaults under them).
+    static func bindings(settings: JSONObject) -> [Combo: AppCommand] {
+        KeysCore.bindings(KeysCore.bytes(jsonString(settings) ?? "{}") { p, n in KeysCore.answer { margin_keys_settings_bindings(p, n, $0) } })
     }
 }
 
@@ -381,7 +388,8 @@ final class AppShortcuts {
         for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: a hosted Safari window keeps it") }
     }
 
-    // New combinations (the copy's `keys`): held at once if the keys are held now; the same ones again: nothing.
+    // New combinations (Margin's settings changed, or the app in front): held at once if the keys are held now, the
+    // ones dropped let go; the same ones again: nothing.
     func rebind(_ next: [Combo: AppCommand]) {
         let answer = KeysCore.bytes(KeysCore.list(next)) { p, n in KeysCore.answer { margin_keys_rebind(core, p, n, $0) } } as? [String: Any]
         taken(answer?["taken"], fresh: true)

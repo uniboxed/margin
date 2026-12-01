@@ -4,12 +4,15 @@
 // category clicked shows its own fields; in Margin.app's own window, Settings is never under the launcher's search
 // field (its own tab there). In a real engine, the theme's own buttons clicked.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 
-const PLATFORM = { browser: 'safari', os: 'mac', features: { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app' } };
+// (`shortcuts`: the core's defaults for the Mac, as its hello says them: tests/fixtures/shortcut-defaults.json.)
+export const MAC_KEYS = JSON.parse(readFileSync(new URL('../fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
+const PLATFORM = { browser: 'safari', os: 'mac', features: { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', shortcuts: MAC_KEYS } };
 
 export async function settingsPageChecks(page: Page) {
   const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);

@@ -4,6 +4,7 @@
 // the sanitizer allows for it; the view model and the action that run it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { settingsFields, saveField, runField, shortcutTaken, wokeText, SHORTCUT_HELP, SETTINGS_CATEGORIES, SETTINGS_CATEGORY_IDS, categoryOf, categoryNamed, fieldsIn, type SettingsField } from '../app/shared/ui/settings-form.ts';
 import type { CleanElement, CleanNode } from '../app/shared/ui/sanitize.ts';
 import type { UiState } from '../app/shared/ui/view-model.ts';
@@ -13,10 +14,13 @@ import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import { wrap } from './theme/payloads.ts';
 
-const SAFARI = { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', marginFullscreen: false };
+// The core's shortcut defaults for the Mac, as its hello says them (tests/fixtures/shortcut-defaults.json; Windows':
+// tests/shortcut-defaults.test.ts).
+const MAC_KEYS = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
+const SAFARI = { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', marginFullscreen: false, shortcuts: MAC_KEYS };
 // A browser whose sleeping tabs stay open, discarded (Chrome, Edge: Phase 5's), with Safari's other features.
 const DISCARDS = { ...SAFARI, sleepTabs: 'discard' };
-const CHROME = { sleepTabs: false, blockGestures: false, newTabHint: false, search: 'browser', marginFullscreen: true };
+const CHROME = { sleepTabs: false, blockGestures: false, newTabHint: false, search: 'browser', marginFullscreen: true, shortcuts: MAC_KEYS };
 // A setting saved (each valid value the tests give saves one).
 type Saved = { type: 'updateSettings', payload: { patch: Record<string, any> } };
 const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [f.id, f]));
@@ -82,11 +86,11 @@ test('Settings: what a field saves is checked against the field, never taken fro
   assert.equal(saveField(f.engine, 'x', {}), null, 'a paragraph saves nothing');
   const disabled = byId(settingsFields({ blockGestures: false }, SAFARI)).swipeNavigation;
   assert.equal(saveField(disabled, true, {}), null, 'a disabled field saves nothing');
-  assert.match(shortcutTaken('nextTab', 'Alt+KeyS', {})!, /already used for “Show or hide the sidebar”/);
-  assert.equal(shortcutTaken('sidebarShortcut', 'Alt+KeyS', {}), null, 'its own');
-  assert.match(shortcutTaken('nextTab', 'Meta+KeyT', {})!, /New tab/);
+  assert.match(shortcutTaken('nextTab', 'Alt+KeyS', {}, MAC_KEYS)!, /already used for “Show or hide the sidebar”/);
+  assert.equal(shortcutTaken('sidebarShortcut', 'Alt+KeyS', {}, MAC_KEYS), null, 'its own');
+  assert.match(shortcutTaken('nextTab', 'Meta+KeyT', {}, MAC_KEYS)!, /New tab/);
   assert.deepEqual(runField(byId(settingsFields({}, DISCARDS)).wakeAll), { type: 'wakeSleeping', payload: {} });
-  assert.equal((runField(f.resetShortcuts) as Saved).payload.patch.sidebarShortcut, 'Alt+KeyS');
+  assert.equal((runField(f.resetShortcuts, MAC_KEYS) as Saved).payload.patch.sidebarShortcut, 'Alt+KeyS');
   assert.equal(runField(f.theme), null);
   assert.deepEqual([wokeText(2), wokeText(1), wokeText(0), wokeText(undefined)], ['Woke 2 tabs.', 'Woke 1 tab.', 'No tabs are asleep.', 'Couldn’t reach Margin.']);
 });
@@ -217,12 +221,12 @@ test('Settings: Margin.app\'s own keys (⌘L, ⌘D, ⌃1–9, ⌘1–9…) can b
   assert.equal(shown.togglePin.value, '');
   assert.equal(shown.togglePin.placeholder, 'Off');
   // Taken: a numbered key's nine combinations count.
-  assert.match(shortcutTaken('togglePin', 'Meta+Digit3', {})!, /already used for “Go to favorite, pin or tab 1–9”/);
-  assert.equal(shortcutTaken('itemDigits', 'Meta+Digit4', {}), null, 'its own');
-  assert.match(shortcutTaken('spaceDigits', 'Meta+Digit2', {})!, /favorite, pin or tab/);
-  assert.match(shortcutTaken('copyUrl', 'Alt+KeyS', {})!, /sidebar/);
+  assert.match(shortcutTaken('togglePin', 'Meta+Digit3', {}, MAC_KEYS)!, /already used for “Go to favorite, pin or tab 1–9”/);
+  assert.equal(shortcutTaken('itemDigits', 'Meta+Digit4', {}, MAC_KEYS), null, 'its own');
+  assert.match(shortcutTaken('spaceDigits', 'Meta+Digit2', {}, MAC_KEYS)!, /favorite, pin or tab/);
+  assert.match(shortcutTaken('copyUrl', 'Alt+KeyS', {}, MAC_KEYS)!, /sidebar/);
   // Reset: their defaults too.
-  assert.equal((runField(f.resetShortcuts) as Saved).payload.patch.appKeys.togglePin, 'Meta+KeyD');
+  assert.equal((runField(f.resetShortcuts, MAC_KEYS) as Saved).payload.patch.appKeys.togglePin, 'Meta+KeyD');
   // What the app is told: every one named, [] off (so it never falls back to its default), the digits one each.
   const keys = keyBindings({ appKeys: { togglePin: '', itemDigits: 'Alt+Meta+Digit1' } });
   assert.deepEqual(keys['toggle-pin'], []);
@@ -238,7 +242,7 @@ test('Settings: Margin.app\'s own keys (⌘L, ⌘D, ⌃1–9, ⌘1–9…) can b
   assert.equal(saveField(f.paneFocus, 'Ctrl+Alt+KeyP', {}), null, 'an arrow key needs an arrow');
   assert.deepEqual(['left', 'right', 'up', 'down'].map((d) => keys[`focus-pane-${d}`]), [['Ctrl+Alt+ArrowLeft'], ['Ctrl+Alt+ArrowRight'], ['Ctrl+Alt+ArrowUp'], ['Ctrl+Alt+ArrowDown']]);
   assert.deepEqual(keys['move-pane-down'], ['Ctrl+Alt+Shift+ArrowDown']);
-  assert.match(shortcutTaken('copyUrl', 'Ctrl+Alt+ArrowDown', {})!, /Go to the pane beside/, 'its four combinations count');
+  assert.match(shortcutTaken('copyUrl', 'Ctrl+Alt+ArrowDown', {}, MAC_KEYS)!, /Go to the pane beside/, 'its four combinations count');
   assert.deepEqual(['left', 'right', 'up', 'down'].map((d) => keyBindings({ appKeys: { paneMove: '' } })[`move-pane-${d}`]), Array(4).fill([]), 'off: none');
 });
 

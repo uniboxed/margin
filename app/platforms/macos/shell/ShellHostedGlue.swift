@@ -207,6 +207,8 @@ extension Shell {
         let profiles = DataSetWindowSource(data: data, pick: { [weak self] in self?.hostedProfile() }, keeper: options.harness ? nil : .appDefaults,
                                            settingsKeeper: options.harness ? nil : .appDefaults)
         hostedSettings = profiles
+        // (A key changed in Margin's Settings held at once: the keys come from these settings.)
+        profiles.onKeys = { [weak self] in self?.hostedKeysChanged() }
         // (Margin as macOS's default browser: Settings › Browsing's switch, the core's one question: LINK-ROUTING.md.)
         if !options.harness { profiles.defaultBrowser = .system }
         // The engine looked up at each call: Margin's window (and so this session) is made when Margin is opened by hand,
@@ -308,29 +310,15 @@ extension Shell {
     // ---- Margin's keys while hosting (Shortcuts.swift ShortcutSet.hostedActive) ----
 
     // Held while Margin or an app it hosts is in front (with a Margin window on the current Space), let go otherwise;
-    // the combinations the first linked copy's Settings say, else the defaults. The quit guard (⌘Q, ⌥⌘Q) by the same
-    // rule, while Margin asks before it quits (ShellQuit.swift).
+    // the combinations Margin's own settings say (the ones its Settings page edits: `hostedKeyBindings`), over the
+    // defaults. The quit guard (⌘Q, ⌥⌘Q) by the same rule, while Margin asks before it quits (ShellQuit.swift).
     func updateHostedKeys() {
         let own = ProcessInfo.processInfo.processIdentifier
         let windows = marginWindows?.controllers ?? []
         let hostedPids = Set(host?.hosts.values.map(\.pid) ?? [])
         let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.window.isOnActiveSpace }
         let active = ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
-        if active {
-            // (Whose key settings: the core's, session/window_source.rs `keys_copy`.)
-            let copies: [JSONObject] = links.map { ["key": $0.key, "up": $0.value.connection.isUp, "hasKeys": $0.value.keys != nil] }
-            let said = (SessionRules.call(["rule": "keysCopy", "copies": copies])["key"] as? String).flatMap { links[$0]?.keys }
-            // (A hosted app in front: the sidebar key stays with it, and ⌘L, ⌘D, ⌘1–9… unless it's a browser (Safari's
-            // window, Chrome's or Edge's); a numbered key with no space or row behind it in the window the keys go to
-            // (runHosted's) isn't held, so the app in front gets the press.)
-            let front = host?.hosts.values.first { $0.pid == apps.frontPid }
-            let browser = front.map { ShortcutSet.hostIsBrowser(target: $0.target, safariWindow: $0.safariWindow, bundles: Set(options.bundleIds.values)) } ?? false
-            // (The window Margin's keys go to: the core's, app_keys.rs `key_window`.)
-            let target = hosted?.keysWindow().flatMap { id in windows.first { $0.id == id } }
-            let counts = target?.rowCounts
-            shortcuts.rebind(ShortcutSet.held(ShortcutSet.bindings(from: said ?? [:]), marginInFront: apps.frontPid == own, browser: browser,
-                                              spaces: counts?.spaces, items: counts?.items))
-        }
+        if active { rebindHostedKeys() }
         // (Which app took the front is said by its bundle id: 2026-11-17's log let go and held the keys again and again
         // and couldn't say which app came between.)
         if active != shortcuts.isActive {
@@ -354,6 +342,33 @@ extension Shell {
         shortcuts.setSafariKeyGuard(active: safariKeys)
         // (Its prompt up and neither Margin nor an app it hosts in front any more: never left up.)
         if !active, quitPrompt != nil { quitPrompt?.choose(.left) }
+    }
+
+    // The keys Margin holds, from its own settings (DataSetWindowSource `keyBindings`, the core's `settings_bindings`; no
+    // settings source yet: the defaults). A linked copy's own `keys` message isn't read: the extension's settings aren't
+    // what Margin's Settings edit (2026-12-01: a key changed there was kept and shown but never held).
+    var hostedKeyBindings: [Combo: AppCommand] { hostedSettings?.keyBindings ?? ShortcutSet.bindings }
+
+    // Those of them held for what's in front now. (A hosted app in front: the sidebar key stays with it, and ⌘L, ⌘D,
+    // ⌘1–9… unless it's a browser (Safari's window, Chrome's or Edge's); a numbered key with no space or row behind it
+    // in the window the keys go to (runHosted's) isn't held, so the app in front gets the press.)
+    func rebindHostedKeys() {
+        let own = ProcessInfo.processInfo.processIdentifier
+        let windows = marginWindows?.controllers ?? []
+        let front = host?.hosts.values.first { $0.pid == apps.frontPid }
+        let browser = front.map { ShortcutSet.hostIsBrowser(target: $0.target, safariWindow: $0.safariWindow, bundles: Set(options.bundleIds.values)) } ?? false
+        // (The window Margin's keys go to: the core's, app_keys.rs `key_window`.)
+        let target = hosted?.keysWindow().flatMap { id in windows.first { $0.id == id } }
+        let counts = target?.rowCounts
+        shortcuts.rebind(ShortcutSet.held(hostedKeyBindings, marginInFront: apps.frontPid == own, browser: browser,
+                                          spaces: counts?.spaces, items: counts?.items))
+    }
+
+    // Margin's settings changed (a key changed in its Settings, Reset, the set's own settings): held at once while the
+    // keys are held, the combinations dropped let go (AppShortcuts.rebind); let go now, kept for the next hold.
+    func hostedKeysChanged() {
+        rebindHostedKeys()
+        if shortcuts.isActive { Diagnostics.note("Margin's keys from its settings again: \(shortcuts.bindings.count) held") }
     }
 
     // A key of Margin's while hosting: to the Margin window hosting (else the front one), whose page does it as its own

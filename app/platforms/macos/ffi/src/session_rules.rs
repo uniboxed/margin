@@ -250,20 +250,6 @@ fn rule(req: &Object) -> Value {
             let text = margin_core::apps::json(&listed, &|id| json::string(icons.get(id)).map(str::to_string));
             json!({ "json": text })
         }
-        "keysCopy" => {
-            let copies: Vec<(String, bool, bool)> = json::array(req.get("copies"))
-                .into_iter()
-                .flatten()
-                .filter_map(|v| {
-                    Some((
-                        json::string(v.get("key"))?.to_string(),
-                        v.get("up").and_then(Value::as_bool) == Some(true),
-                        v.get("hasKeys").and_then(Value::as_bool) == Some(true),
-                    ))
-                })
-                .collect();
-            json!({ "key": window_source::keys_copy(&copies) })
-        }
         "cleanSettings" => {
             json!({ "settings": window_source::clean_settings(&json::object(req.get("raw")).cloned().unwrap_or_default()) })
         }

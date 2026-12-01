@@ -37,6 +37,9 @@ const ARROWS: [string, string][] = [['ArrowLeft', 'left'], ['ArrowRight', 'right
 export const isAppKey = (id: string): id is AppKeyId => Object.hasOwn(APP_KEYS, id);
 export const isDigitKey = (id: string) => DIGITS.has(id);
 export const isArrowKey = (id: string) => ARROW_KEYS.has(id);
+/** A key's command as Margin.app names it (a numbered one's for 1, an arrow one's for ←), or null: not one. */
+export const appKeyCommand = (id: string): string | null =>
+  (isAppKey(id) ? `${COMMANDS[id]}${isDigitKey(id) ? '1' : isArrowKey(id) ? 'left' : ''}` : null);
 
 /** A combination as a key's setting takes it ('' off), or null: not one (a numbered key's must end in a digit). */
 export function appKeyValue(id: string, combo: unknown): string | null {

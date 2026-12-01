@@ -273,6 +273,7 @@ fn a_copy_links_and_an_overlay_shows_with_its_hello() {
             "browser",
             "mode",
             "platform",
+            "shortcuts",
             "state",
             "windows",
             "across",
@@ -287,6 +288,7 @@ fn a_copy_links_and_an_overlay_shows_with_its_hello() {
     assert_eq!(hello["browser"], "edge");
     assert_eq!(hello["mode"], "fullscreen");
     assert_eq!(hello["platform"], json!({ "browser": "edge", "os": "win", "app": true }));
+    assert_eq!(hello["shortcuts"], crate::shortcuts::settings_defaults(crate::shortcuts::Os::Windows), "Windows' own");
     assert_eq!(hello["state"]["spaces"][0]["id"], "s1");
     assert_eq!(hello["windows"][0]["windowId"], 7);
     assert_eq!(hello["across"]["profile"], "p-a");

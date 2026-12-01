@@ -69,7 +69,7 @@ import type { SearchSuggestions } from '../../../extension/shared/search.ts';
 import { capabilities } from '../../../extension/shared/capabilities.ts';
 import { deviceOf } from './picker/feedback.ts';
 import { USER_THEME_ID } from './themes/packages.ts';
-import { REPORT_REASONS } from './settings-form.ts';
+import { REPORT_REASONS, keyDefaultsOf } from './settings-form.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
 
 // The engine as the app names it: `{ id, name }` (short words), else null.
@@ -536,10 +536,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // page gave them when Settings were drawn there.
   const platform = {
     browser: String(hello?.platform?.browser ?? hello?.browser ?? 'safari'),
-    // The app's OS as its hello says it (Margin.app: mac; Margin for Windows: win), the Mac's when it says none.
-    os: hello?.platform?.os === 'win' ? 'win' : 'mac', app: true,
+    // The app's OS as its hello says it (Margin.app: mac; Margin for Windows: windows in its own window's hello, core
+    // page/hello.rs, win in its shell's), the Mac's when it says none.
+    os: hello?.platform?.os === 'win' || hello?.platform?.os === 'windows' ? 'win' : 'mac', app: true,
     features: { sleepTabs: capabilities?.sleepTabs ?? false, blockGestures: !!capabilities?.blockGestures, marginFullscreen: false, newTabHint: !!capabilities?.newTabHint, search: capabilities?.search },
   };
+  // The keyboard shortcuts' defaults for this OS, the core's (its hello's `shortcuts`: core shortcuts.rs
+  // settings_defaults), which Settings shows and resets to; null: none said (Settings draws no shortcuts then).
+  (platform.features as any).shortcuts = keyDefaultsOf(hello?.shortcuts);
   // Themes: Margin.app imports them (its file picker), and keeps the index (`themes`: docs/PROTOCOL.md "User themes").
    (platform.features as any).importThemes = true;
    (platform.features as any).userThemes = Array.isArray(hello?.themes) ? hello.themes : [];

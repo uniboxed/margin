@@ -17,7 +17,7 @@ import { pageLoaderChecks, rgba, near, decodePng } from './page-card.ts';
 import { lookOf, appearanceOf } from '../../app/shared/ui/background-look.ts';
 import { backgroundOf } from '../../extension/state/model.ts';
 import type { SpaceBackground } from '../../types/margin';
-import { settingsPageChecks } from './settings-page.ts';
+import { MAC_KEYS, settingsPageChecks } from './settings-page.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { hitRects } from '../../app/shared/ui/host-app.ts';
 
@@ -391,7 +391,7 @@ for (const [name, engine] of ENGINES) {
       });
 
       await t.test('the launcher\'s Settings: Margin\'s inputs in the theme\'s settings part, each saving through its field', async () => {
-        const platform = { browser: 'safari', os: 'mac', features: { sleepTabs: 'discard', blockGestures: true, newTabHint: true, search: 'app', spaceThemes: true } };
+        const platform = { browser: 'safari', os: 'mac', features: { sleepTabs: 'discard', blockGestures: true, newTabHint: true, search: 'app', spaceThemes: true, shortcuts: MAC_KEYS } };
         await page.evaluate((p) => T.mountRuntime({ container: 'document', mode: 'inpage', inNewTab: true, platform: p, replies: { wakeSleeping: 0 } }), platform);
         await page.evaluate(() => T.rtSetUi({ settingsOpen: true }));
         const form = () => page.evaluate(() => {

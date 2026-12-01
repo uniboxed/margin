@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { settingsFields, saveThemeField, removePrompt, userThemeList, themeText, type SettingsField } from '../app/shared/ui/settings-form.ts';
 import { PREVIEW_MS } from '../app/shared/ui/theme-preview.ts';
+import { readFileSync } from 'node:fs';
 
 const LIST = [{ id: 'mine', name: 'Mine', version: '1.2.0', author: 'Me', bytes: 9 }, { id: 'arcadia', name: 'Fake Arcadia' }, { id: '../x', name: 'Bad' }, { id: 'rtl', name: 'Safe‮txt.exe', version: '1.0.0', author: 'A​B' }];
 const THEME = {
@@ -66,7 +67,8 @@ test('the active theme\'s own settings, from its theme.json: Margin\'s inputs, i
 });
 
 test('the theme\'s own settings come after Margin\'s, right before the keyboard shortcuts: Margin\'s rows never sit under "Settings of …"', () => {
-  const ids = settingsFields({}, { importThemes: true, userThemes: LIST }, { theme: THEME }).map((x) => x.id);
+  const keys = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac; // (the core's: drawn once it said them)
+  const ids = settingsFields({}, { importThemes: true, userThemes: LIST, shortcuts: keys }, { theme: THEME }).map((x) => x.id);
   const heading = ids.indexOf('themeSettings');
   const shortcuts = ids.indexOf('shortcuts');
   assert.ok(heading > 0 && shortcuts > heading, 'the heading before the shortcuts');
