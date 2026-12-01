@@ -1,12 +1,13 @@
 # Margin's checks on every pull request and every push to main: every part of npm run gate, each where it's meaningful.
 # Linux: the type check and the unit tests (npm test: the security suite's unit half among them, with every theme
 # package's checks: no browser). macOS: the browser tests (npm run test:theme, with the security suite's browser half,
-# and npm run test:e2e) in Chromium and WebKit, the browsers Margin runs on; Margin.app's Swift checks (run.sh unit) and
-# the WebKit host (npm run test:webkit) in one job, its end-to-end checks (run.sh e2e: real windows, off screen, against
-# the window server) in another, side by side; and npm run test:rust on a Mac (margin-ffi's macOS parts). Rust: also on
-# Linux with both Windows targets checked, and tested on Windows itself. On the virtual Macs the waits that end on
-# evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3) and frame-pacing budgets are only logged
-# (MARGIN_FRAME_BUDGET=off; judged on a real Mac: DECISIONS.md, "Frame pacing judged on a real Mac only").
+# and npm run test:e2e) in Chromium and WebKit, the browsers Margin runs on; npm run test:rust as a Mac runs it
+# (margin-ffi's macOS parts), Margin.app's Swift checks (run.sh unit) and the WebKit host (npm run test:webkit) in one
+# job, the app's end-to-end checks (run.sh e2e: real windows, off screen, against the window server) in another, side
+# by side. Rust: also on Linux with both Windows targets checked, and tested on Windows itself. On the virtual Macs the
+# waits that end on evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3), and timing budgets (frame pacing, how
+# fast a switch or a fallback is in place) are only logged, never failed on (MARGIN_FRAME_BUDGET=off): a real Mac judges
+# them (DECISIONS.md, "The whole gate in CI").
 #
 # Each job runs only when the change can reach it (the `changes` job, scripts/ci-plan.mts: a docs-only change runs
 # nothing heavy), and the theme browser tests only for what it reaches: a theme's folder, that theme's tests; the UI
@@ -197,12 +198,19 @@ jobs:
       - name: Tests on Windows
         run: cargo test --workspace --locked
 
+  # Margin.app's Swift checks and the WebKit host, with Rust on a Mac (npm run test:rust as a Mac runs it: margin-ffi's
+  # macOS parts and the system's sorter are only built here; the Windows targets are the Linux job's) in the same job:
+  # it has the toolchain and its cache already, and CI's Macs are few (about three at once), so a job of its own waited
+  # for a Mac longer than its run.
   macos:
-    name: Margin.app (macOS)
+    name: Margin.app and Rust (macOS)
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || ((needs.changes.outputs.app == 'true' || needs.changes.outputs.rust_mac == 'true') && needs.changes.outputs.macos == 'true')) }}
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
+    env:
+      APP: ${{ needs.changes.result != 'success' || needs.changes.outputs.app == 'true' }}
+      RUST: ${{ needs.changes.result != 'success' || needs.changes.outputs.rust_mac == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - name: The newest Xcode on the runner (not a beta)
@@ -213,9 +221,13 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Rust (stable, by the runner's own rustup)
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        run: rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Rust on a Mac (scripts/rust-test.sh)
+        if: env.RUST == 'true'
+        run: scripts/rust-test.sh
       - name: The app's Swift checks
+        if: env.APP == 'true'
         run: node scripts/build.ts && tools/app-tests/run.sh unit
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
@@ -225,6 +237,7 @@ jobs:
       - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
         run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The WebKit host (Safari's extension engine), its waits three times as long on a virtual Mac
+        if: env.APP == 'true'
         env:
           MARGIN_HOST_SLOW: "3"
         run: npm run test:webkit
@@ -263,17 +276,3 @@ jobs:
           MARGIN_FRAME_BUDGET: "off"
         run: tools/app-tests/run.sh e2e
 
-  rust-macos:
-    name: Rust (macOS)
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.rust_mac == 'true' && needs.changes.outputs.macos == 'true')) }}
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Rust (stable, by the runner's own rustup)
-        run: rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # (As npm run test:rust runs it on a Mac: margin-ffi's macOS parts and the system's sorter are only built here.
-      # The Windows targets are the Linux job's.)
-      - run: scripts/rust-test.sh

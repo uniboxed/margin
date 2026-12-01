@@ -14681,3 +14681,40 @@ budget loose enough to pass would let a slide drop 7 or 8 frames.
   the behaviour broken, and to pass with Chromium's CPU slowed 6x. The e2e stand-in's palette hold (1.5 s, the core's)
   is scaled by MARGIN_E2E_SLOW: unscaled, it dropped a new window's palette before the stand-in's overlay was ready
   ("each window has its own space", 15 of 57 runs).
+
+## The whole gate in CI (`ci/full-gate`, 2026-12-01)
+
+Asked by Tirth (2026-12-01): the local 30-minute gate blocks work, so the pull request's CI should run everything
+`npm run gate` runs, reliably, before the merge rule moves to "the pull request's CI" (a separate step; CLAUDE.md,
+SPEC.md and scripts/merge-gate.mts unchanged here).
+
+- **Added to CI** (`.github/workflows/ci.yml`): the app's end-to-end checks (`tools/app-tests/run.sh e2e`), a job of
+  their own, "Margin.app end to end (macOS)", beside the others; and `scripts/rust-test.sh` on a Mac (margin-ffi's
+  macOS parts and the system's sorter are only built there), in the "Margin.app and Rust (macOS)" job, which already
+  has the toolchain and its cache: CI's Macs are few (about three at once), and a job of its own waited for a Mac
+  longer than its 4-minute run. The plan (`scripts/ci-plan.mts`) has `rust_mac`: any Rust change but Windows' own
+  shell's. The app's end-to-end job runs when `app` does.
+- **Timing budgets are logged on CI, never failed on** (Tirth, 2026-12-01): with `MARGIN_FRAME_BUDGET=off` (every
+  macOS job that has such a check) each figure is printed and the rest of its check enforced; a real Mac (`npm run
+  gate`, and a nightly run on his Mac, idle and at low priority, reporting slowdowns, to come with the rule switch)
+  enforces them. Besides the theme slide's longest frame gap (above): e2e-glue's "switch back to a parked app under 120
+  ms"; e2e-hosted's "the theme drawn anyway by 600 ms" when the hosted window never comes (a virtual Mac ran the
+  page's 300 ms timer after 1.1 s); arcadia's space swipe "more than 3 frames drawn in its 250 ms spring" (a virtual
+  Mac drew 2: frames 100-250 ms apart).
+- **The app's end-to-end checks on a virtual Mac:**
+  - their waits for what does come scaled by `MARGIN_E2E_SLOW` (3 on CI): `until`, `waitJS` and the run's overall
+    timeout; the windows watched as they are (`watch`, never scaled), where what happens in them is the check (a
+    back-off's asks counted against the app's own clock: scaled, it counted 5 for 2-4).
+  - the glue stand-in's window numbers started at 50; on a freshly booted Mac Margin's own window (a real one) was 52,
+    Calculator's there, so the stand-in read Calculator as Margin's window: 15 checks failed after it. They start
+    past any number the window server gives now.
+  - the job turns Reduce motion and Reduce transparency off as the browser jobs do: the image has both on, and the
+    page card's loader then had no fade, which a check reads.
+- **The app's unit checks:** the loop guard's check (failed on 3 of 9 CI runs before this) counted every tile's rect
+  sent; on a virtual Mac the parked app's tile (Notes') is sometimes sized once for the new page area inside its 6 s,
+  the reconciler's live resize after a drag, never part of the loop. It counts Weather's own tile (at most 2) and any
+  other tile at most once; with the guard off it still fails. `hostRun`'s real-time cap (a safety net for a call
+  that never ends) is 60 s instead of 10 s and says when it's hit: under load a call that does end took longer.
+- **The theme checks** (with `fix/mac-ci-waits`' own): the dial's save at rest and its sideways swipe, the sidebar's
+  scroll come to rest (its position the same five frames running), and a drag's next press only once the last drop
+  has landed (a press while one lands starts no drag) are waited for on evidence instead of a fixed time.

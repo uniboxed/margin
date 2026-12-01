@@ -226,10 +226,14 @@ for (const [name, engine] of ENGINES) {
         const shown = settle.slice(0, settle.length - [...settle].reverse().findIndex((f) => f.settling) + 2); // (to two frames after it)
         const trace = JSON.stringify(shown.map((f) => [f.t.toFixed(1), f.drawn, f.settling ? 'settling' : '', f.pane, f.anim, f.animTime === null ? null : +f.animTime.toFixed(1), f.timeline === null ? null : +f.timeline.toFixed(1)]));
         const during = settle.filter((f) => f.settling);
-        assert.ok(during.length > 3 && during.every((f) => f.offset === -width), `the offset at its end at once: the browser moves it (${JSON.stringify(during.slice(0, 2))}; [t, drawn, settling, pane, transition, its time, timeline] ${trace})`);
+        // (How many frames are drawn in its 250 ms is frame pacing, a real Mac's to judge: MARGIN_FRAME_BUDGET=off, CI's
+        // virtual Macs, logs the count and keeps the rest: DECISIONS.md, "Frame pacing judged on a real Mac only".)
+        const budgets = process.env.MARGIN_FRAME_BUDGET !== 'off';
+        if (!budgets) console.log(`  (the swipe's settle: ${during.length} frames drawn while settling; more than 3 judged on a real Mac only)`);
+        assert.ok((during.length > 3 || (!budgets && during.length > 0)) && during.every((f) => f.offset === -width), `the offset at its end at once: the browser moves it (${JSON.stringify(during.slice(0, 2))}; [t, drawn, settling, pane, transition, its time, timeline] ${trace})`);
         assert.match(during[0].transition, /^transform \d+ms linear\(0, [\d., ]+, 1\)$/, 'its spring as one transition (a linear() easing)');
         const drawn = during.map((f) => f.drawn).filter((x): x is number => x != null);
-        assert.ok(drawn.length > 3 && drawn.some((x) => x > -width + 1 && x < -61), `drawn on its way between frames (${drawn.slice(0, 6)}; ${trace})`);
+        assert.ok((drawn.length > 3 || (!budgets && drawn.length > 0)) && drawn.some((x) => x > -width + 1 && x < -61), `drawn on its way between frames (${drawn.slice(0, 6)}; ${trace})`);
         const off = drawn.findIndex((x, i) => (i > 0 && x > drawn[i - 1] + 0.05) || x < -width - 0.5);
         assert.ok(off < 0, `toward the next space, never past it: settling frame ${off} drawn ${drawn[off]} after ${drawn[off - 1]}; [t, drawn, settling, pane, transition, its time, timeline] ${trace}`);
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'setSpace').at(-1)?.[1].spaceId), 'work', 'the next space asked for at the lift');
