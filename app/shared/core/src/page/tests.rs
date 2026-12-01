@@ -649,3 +649,36 @@ fn a_covered_panes_hold_the_layout_before_and_the_page_not_laid_out_yet() {
     assert_eq!(q.state(), PageState::Empty);
     assert_eq!(Page::default().panes_cover_message(), r#"{"type":"panesCover","panes":[]}"#);
 }
+
+// The covered route (Windows' Chrome and Edge, host/layout.rs `covered_strip`): the shown window's top band lies under
+// Margin's window above the page area; what doesn't fit in the page area's top inset is a strip Margin's page draws at
+// the page area's top, and the window's page (its placement) and its hole are below it. No band (an app, not covered):
+// none.
+#[test]
+fn a_covered_windows_band_past_the_page_areas_top_inset_is_a_strip_its_page_and_hole_below_it() {
+    let windowed = String::from_utf8(layout(true)).unwrap().replace("\"fullscreen\"", "\"windowed\"").into_bytes();
+    let mut p = Page::default();
+    p.set_hosts_windowed(true);
+    p.set_layout_bytes(&windowed);
+    p.set_hosting(true);
+    assert_eq!(p.update_page(C, None), Some((Some(PAGE), 10.0)));
+    p.set_hosted(Some(42));
+    p.settle(1.0);
+    assert_eq!(p.strip(), 0.0, "no band: none");
+    assert!(p.set_band(Some(80.0)), "a band past the top inset (8): a strip");
+    assert_eq!(p.strip(), 72.0);
+    let below = Rect::new(248.0, 80.0, 1256.0, 894.0);
+    assert_eq!(p.hosted_placement(C, None).map(|x| x.page), Some(below), "the window's page below the strip");
+    assert_eq!(p.page_rect(), Some(PAGE), "the page area itself as it is: the strip is the page's to draw");
+    // (The window placed: its frame from the content's top, its band under Margin's window.)
+    p.set_hosted_frame(Some(Rect::new(248.0, 0.0, 1256.0, 974.0)));
+    p.place_hole(C);
+    assert_eq!(p.hole(), Some(below), "its hole below the strip, never over it");
+    assert!(!p.set_band(Some(80.0)), "the same band: no change");
+    assert!(p.set_band(Some(6.0)), "a band the top inset holds: no strip");
+    assert_eq!((p.strip(), p.hosted_placement(C, None).map(|x| x.page)), (0.0, Some(PAGE)));
+    assert!(!p.set_band(None), "none: the same (no strip)");
+    p.set_band(Some(80.0));
+    p.set_hosting(false);
+    assert_eq!(p.strip(), 0.0, "not hosting: none");
+}

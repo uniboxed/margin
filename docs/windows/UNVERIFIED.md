@@ -384,6 +384,16 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
   6. Margin quit: Edge's start window gone, Edge itself gone when it has no window of the person's; Margin ended by
      force: Edge left running with its start window hidden (open: closed at the next start, or left).
   7. The same with Chrome (`chrome.exe` from App Paths, `%LOCALAPPDATA%\Google\Chrome\User Data`).
+- **The covered route** (feat/covered-route, DECISIONS "The covered route for Chrome and Edge on Windows"). **Seen
+  (2026-12-01, throwaway Edge, 200 %):** an Edge item's window with its band (160 px) under Margin's window, the page's
+  bar drawn over the strip (72 points), Margin's region opaque above the hole and the hole below the strip. **Not yet:**
+  1. Seen with eyes: no line of Edge's band at the strip's bottom edge, at 100 %, 125 %, 150 % and 200 %.
+  2. Edge's favorites bar shown (a taller band), and a side panel open (a second render widget): the band follows.
+  3. Margin's window resized, maximized and restored with a covered window shown: the strip and the window follow.
+  4. A switch from a covered Edge item to an app: the strip gone, the app's window at the whole page area.
+  5. Chrome (its band, its render widget's class).
+  6. Margin's window dragged high, its top above the screen's: Edge's window above the monitor's top (Edge may refit
+     it).
 - **The mark in the window's title.** In Chrome with Margin's extension linked (the overlay app), the copy's
   `newWindow { mark: "abcd1234" }` opens a window whose title is `Margin abcd1234 - Google Chrome` (Edge:
   `Margin abcd1234 - <profile> - Microsoft Edge`) until an item is shown there. **Seen for Edge** (above): the window found
