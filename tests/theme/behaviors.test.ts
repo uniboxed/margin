@@ -383,7 +383,9 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         assert.equal(typeof moved[1].nextToHint.url, 'string');
         assert.deepEqual(await ev(() => T.rtMarked()).then((m) => m.filter(([c]) => c !== 'm-drag-ghost')), [], 'marks cleared');
 
-        // Onto another space's chip.
+        // Onto another space's chip. (The drop above landed first: its copy gone. A press while it's still landing
+        // starts no drag (behaviors/drag.ts), and a slow machine lands it late.)
+        await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the drop landed, its copy gone'), 5000);
         await shown('.today .tab', 4);
         const row = await settled('.today .tab', 1);
         const chip = await settled('.chip', 1);
@@ -397,6 +399,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
 
         // Into a folder (its row, below its top quarter): pinned there.
         // Scroll to the top first so Lisbon stays clear of the 36 px auto-scroll edge even with the Mini Player shown.
+        await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the chip\'s drop over, its copy gone'), 5000);
         await shown('.folder-head', 0);
         const start = await settled('.today .tab', 2);
         const folder = await rect('.folder-head', 1);
