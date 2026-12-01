@@ -54,17 +54,44 @@ pub struct Record {
     /// A browser window a copy made for Margin: its link and window id (closed by that copy once it links again).
     #[serde(default)]
     pub browser_window: Option<(String, i64)>,
+    /// Its app's process when that isn't the window's own (a packaged app's frame is ApplicationFrameHost's), whether
+    /// it's the person's app (never quit), its executable's path (its identity), and its process's start.
+    #[serde(default)]
+    pub app_pid: Option<u32>,
+    #[serde(default)]
+    pub person: bool,
+    #[serde(default)]
+    pub exe: Option<String>,
+    #[serde(default)]
+    pub app_started: Option<u64>,
+}
+
+/// An app Margin started: its process, executable and start, and whether it was asked to quit (and still ran then).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct App {
+    pub pid: u32,
+    pub exe: String,
+    pub started: u64,
+    #[serde(default)]
+    pub quit_asked: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Marker {
     pub v: u32,
     pub records: Vec<Record>,
+    /// The apps Margin started (margin-core recovery's `apps`: quit after a crash while still that launch).
+    #[serde(default)]
+    pub apps: Vec<App>,
+    /// The Margin that wrote it (another Margin's marker, while it runs, is left alone).
+    #[serde(default)]
+    pub pid: Option<u32>,
 }
 
 impl Marker {
     pub fn new(records: Vec<Record>) -> Self {
-        Self { v: VERSION, records }
+        Self { v: VERSION, records, apps: Vec::new(), pid: None }
     }
 
     /// The marker in `dir`, or none (no file, another version, unreadable: nothing to give back).
@@ -73,10 +100,10 @@ impl Marker {
         serde_json::from_str::<Marker>(&text).ok().filter(|m| m.v == VERSION)
     }
 
-    /// Written atomically (a crash mid-write leaves the one before); with no record, the file removed.
+    /// Written atomically (a crash mid-write leaves the one before); with nothing in it, the file removed.
     pub fn write(&self, dir: &Path) -> io::Result<()> {
         let path = dir.join(FILE);
-        if self.records.is_empty() {
+        if self.records.is_empty() && self.apps.is_empty() {
             return match std::fs::remove_file(&path) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
                 _ => Ok(()),
@@ -133,6 +160,10 @@ mod tests {
             taskbar_removed: true,
             hidden: true,
             browser_window: None,
+            app_pid: None,
+            person: false,
+            exe: None,
+            app_started: None,
         }
     }
 

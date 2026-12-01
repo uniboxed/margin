@@ -89,6 +89,8 @@ const ENGINE_TIMER: usize = 3;
 const LOOK_TIMER: usize = 4;
 /// Margin's quit's next step.
 const QUIT_TIMER: usize = 5;
+/// A recovery's quit's cap.
+const RECOVERY_TIMER: usize = 6;
 /// The first Margin window's id.
 const WINDOW: i64 = 1;
 
@@ -289,6 +291,11 @@ struct Runner {
     caption: Cell<Option<Anchored>>,
     caption_of: Cell<Option<i64>>,
     caption_tx: OnceCell<crate::queue::UiSender<(i64, Option<Anchored>)>>,
+    /// Margin's folder (the crash marker's), the marker as last written, and the apps a recovery asked to quit, waited
+    /// for together (margin-core recovery's `QuitRun`).
+    root: std::path::PathBuf,
+    marker: RefCell<Option<crate::marker::Marker>>,
+    recovery_quit: RefCell<Option<margin_core::host::recovery::QuitRun>>,
 }
 
 impl Runner {
@@ -486,6 +493,92 @@ impl Runner {
     /// What the engine told, carried out once its call is over: the session's inputs, Margin's window minimized or
     /// maximized with its host, its lines; then what the session reads of it kept, the hosted window told to Margin's
     /// window, the processes heard from, the hole, and Margin's keys.
+    /// The crash marker as the engine's hosts and the apps Margin started are now (margin-core recovery's facts),
+    /// written only when it changed.
+    fn keep_marker(&self) {
+        let Some(engine) = self.engine() else { return };
+        let Ok(e) = engine.try_borrow() else { return };
+        let p = &e.parts;
+        let records: Vec<crate::marker::Record> = p
+            .hosting
+            .records()
+            .into_iter()
+            .map(|mut r| {
+                let app = p.app_pids.get(&r.host).and_then(|a| u32::try_from(*a).ok()).unwrap_or(r.pid);
+                r.app_pid = (app != r.pid).then_some(app);
+                r.person = !p.launched.contains(&r.host);
+                r.app_started = crate::process::started_at(app);
+                r
+            })
+            .collect();
+        let apps = p
+            .launched_pids
+            .iter()
+            .filter_map(|pid| {
+                let pid = u32::try_from(*pid).ok()?;
+                Some(crate::marker::App {
+                    pid,
+                    exe: crate::process::image_path(pid)?,
+                    started: crate::process::started_at(pid)?,
+                    quit_asked: p.asked.contains(&i64::from(pid)),
+                })
+            })
+            .collect();
+        drop(e);
+        let mut next = crate::marker::Marker::new(records);
+        next.apps = apps;
+        next.pid = Some(std::process::id());
+        if self.marker.borrow().as_ref() == Some(&next) {
+            return;
+        }
+        if let Err(e) = next.write(&self.root) {
+            log::warn(format!("hosted: the crash marker wasn't written: {e}"));
+        }
+        *self.marker.borrow_mut() = Some(next);
+    }
+
+    /// The apps a recovery asked to quit, waited for together within `quit` (their exits heard, the cap a timer).
+    fn recovery_pump(self: &Rc<Self>) {
+        use margin_core::host::recovery::QuitStep;
+        let now = self.desk.now();
+        let step = {
+            let mut q = self.recovery_quit.borrow_mut();
+            let Some(run) = q.as_mut() else { return };
+            let live: Vec<i64> = crate::process::all().into_iter().map(|(p, _)| i64::from(p)).collect();
+            run.next(now, &live)
+        };
+        match step {
+            QuitStep::Quit(pids) => {
+                if let Some(engine) = self.engine() {
+                    let mut e = engine.borrow_mut();
+                    for pid in &pids {
+                        super::engine::Apps::quit(&mut e.parts.apps, *pid);
+                        if let Some(x) = self.exits.get() {
+                            x.watch(u32::try_from(*pid).unwrap_or(0));
+                        }
+                    }
+                }
+                log::note(format!("hosted: recovery: the apps Margin started asked to quit: {pids:?}"));
+                self.recovery_pump();
+            }
+            QuitStep::Wait { until, .. } => {
+                let ms = ((until - now).max(0.0) * 1000.0).ceil() as u32;
+                let weak = Rc::downgrade(self);
+                self.msg.set_timer(RECOVERY_TIMER, ms.max(1), move || {
+                    if let Some(r) = weak.upgrade() {
+                        r.msg.kill_timer(RECOVERY_TIMER);
+                        r.recovery_pump();
+                    }
+                });
+            }
+            QuitStep::Done { quit, running } => {
+                self.msg.kill_timer(RECOVERY_TIMER);
+                self.recovery_quit.borrow_mut().take();
+                log::note(format!("hosted: recovery: quit {quit:?}, still running (left to the person) {running:?}"));
+            }
+        }
+    }
+
     fn after_engine(self: &Rc<Self>) {
         let Some(engine) = self.engine() else { return };
         // (Busy: its call carries it out when it's over.)
@@ -553,6 +646,7 @@ impl Runner {
         }
         self.hole();
         self.keys_front();
+        self.keep_marker();
         // (A hosted window gone, or a show's late watch running: looked at again soon, whatever else is heard.)
         let unsettled = engine.try_borrow().is_ok_and(|e| e.parts.hosting.any_gone());
         if unsettled && !self.look_armed.replace(true) {
@@ -1081,6 +1175,60 @@ fn say(warn: bool, text: &str) {
     if warn { log::warn(text) } else { log::note(text) }
 }
 
+/// After a crash: the marker the last Margin left, given to margin-core's recovery (`hosted::recovery`), its windows
+/// given back now, before anything is hosted; the apps Margin started that it says to quit, returned (quit once the
+/// engine runs, waited for together). The marker emptied after.
+fn recover(root: &std::path::Path) -> Vec<i64> {
+    use crate::hosting::WinOs;
+    let Some(marker) = crate::marker::Marker::read(root) else { return Vec::new() };
+    let own_exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let now = |pid: u32| crate::process::image_path(pid).zip(crate::process::started_at(pid));
+    let facts = super::recovery::facts(&marker, (std::process::id(), &own_exe), &now);
+    let plan = margin_core::host::recovery::plan(&facts);
+    if plan.another_margins {
+        log::note("hosted: recovery: another Margin's marker, and it runs: nothing touched");
+        return Vec::new();
+    }
+    let owner = |hwnd: i64| {
+        let mut pid = 0u32;
+        // SAFETY: a plain read of a window that may have gone (0 then).
+        unsafe {
+            windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId(
+                HWND(hwnd as isize as *mut core::ffi::c_void),
+                Some(&mut pid),
+            )
+        };
+        (pid != 0).then(|| (pid, crate::process::started_at(pid).unwrap_or(0)))
+    };
+    let (acts, quit) = super::recovery::acts(&marker, &plan, &owner);
+    let mut os = Win32::new();
+    for a in acts {
+        match a {
+            super::recovery::Act::GiveBack(r) => {
+                if r.taskbar_removed {
+                    os.taskbar(r.hwnd, true);
+                }
+                let ok = match &r.kept {
+                    Some(kept) => os.set_placement(r.hwnd, kept),
+                    None => os.place(r.hwnd, os.facts(r.hwnd, r.pid, 0).outer, 0, true),
+                };
+                log::note(format!("hosted: recovery: {}'s window given back: {ok}", r.host));
+            }
+            super::recovery::Act::CloseLater(r) => {
+                log::note(format!("hosted: recovery: {}'s browser window left for its copy to close", r.host))
+            }
+            super::recovery::Act::Drop(r) => {
+                log::note(format!("hosted: recovery: {}: not that window or launch any more: nothing touched", r.host))
+            }
+        }
+    }
+    if plan.clean_last_quit && !marker.apps.is_empty() {
+        log::note("hosted: recovery: the last quit was clean (its apps were still finishing)");
+    }
+    let _ = crate::marker::Marker::new(Vec::new()).write(root);
+    quit
+}
+
 /// The person's input came just now (a click in the hole raised the hosted window): theirs, never a loop.
 fn person_just_acted() -> bool {
     use windows::Win32::System::SystemInformation::GetTickCount;
@@ -1099,6 +1247,8 @@ pub fn run() -> i32 {
     log::init(&paths.logs, "hosted");
     log::note("hosted: Margin's window driven by the core's session (--hosted, step 6a)");
     super::apps_win32::own_process();
+    // (A crash's leftovers given back before anything else; the apps it started quit once the engine runs.)
+    let recovered_quit = recover(&paths.root);
     // SAFETY: once, on this (the UI) thread, before any COM object.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
     let msg = match MessageWindow::new() {
@@ -1172,6 +1322,9 @@ pub fn run() -> i32 {
         caption: Cell::new(None),
         caption_of: Cell::new(None),
         caption_tx: OnceCell::new(),
+        root: paths.root.clone(),
+        marker: RefCell::new(None),
+        recovery_quit: RefCell::new(None),
     });
     // (Nothing to prepare or show at launch until the links: the launcher. Margin's window hosts as it is, windowed or
     // maximized: no full screen of the Mac's kind.)
@@ -1200,6 +1353,11 @@ pub fn run() -> i32 {
         let hosting = Hosting::new(Win32::new(), app.hwnd().0 as isize as i64, area);
         let _ = runner.engine.set(RefCell::new(Engine::new(hosting, WinApps::default())));
         let _ = runner.exits.set(ExitWatch::new(msg.waker(EXITS)));
+        if !recovered_quit.is_empty() {
+            let w = margin_core::host::waits::Waits::default();
+            *runner.recovery_quit.borrow_mut() =
+                Some(margin_core::host::recovery::QuitRun::new(recovered_quit.clone(), w.quit, w.every));
+        }
         let (tx, rx) = crate::queue::ui_channel(msg.waker(CAPTION_READ));
         let _ = runner.caption_tx.set(tx);
         let weak = Rc::downgrade(&runner);
@@ -1244,6 +1402,9 @@ pub fn run() -> i32 {
             let gone = r.exits.get().map(|x| x.drain()).unwrap_or_default();
             if gone.is_empty() {
                 return;
+            }
+            if r.recovery_quit.borrow().is_some() {
+                r.recovery_pump();
             }
             log::note(format!("hosted: processes ended: {gone:?}"));
             r.ended.borrow_mut().extend(gone.iter().copied());
@@ -1403,6 +1564,8 @@ pub fn run() -> i32 {
     for input in super::launch_inputs(WINDOW) {
         let _ = runner.input(input);
     }
+    // (A crash's apps Margin started, asked to quit and waited for together, now the engine runs.)
+    runner.recovery_pump();
 
     // Its page: the overlay's files beside margin.exe, in one web view environment.
     let exe = std::env::current_exe().unwrap_or_default();

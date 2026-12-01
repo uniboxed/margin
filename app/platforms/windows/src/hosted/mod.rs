@@ -17,6 +17,7 @@ pub mod engine_win32;
 pub mod keys;
 pub mod open;
 pub mod ports;
+pub mod recovery;
 pub mod source;
 #[cfg(test)]
 mod tests;
