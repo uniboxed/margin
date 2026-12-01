@@ -1416,3 +1416,129 @@ fn profile_names_readable_moves_items_held_in_the_default_profile_into_their_own
     let seen = pump(&s, &world, out, &mut usual);
     assert!(seen.is_empty() && s.done()[n..].iter().all(|l| !l.contains("moved into their own")), "{seen:?}");
 }
+
+// ---- Chrome and Edge, where the platform hosts them (docs/HOSTED-WINDOWS-CHROMIUM.md §11 step 6c) ----
+
+/// An Edge space's item (its profile's copy's id, as its space has it).
+fn edge_item(lib: &TestLibrary) {
+    item(
+        lib,
+        "w1",
+        json!({ "target": { "kind": "web", "browser": "edge", "profile": "p-e1" }, "url": "https://a/", "title": "" }),
+    );
+}
+
+#[test]
+fn an_edge_item_where_edge_is_hosted_its_profiles_window_then_its_tab_shown() {
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["edge"] } }));
+    edge_item(&lib);
+    let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Engine { op, .. } if op == "open" => {
+            // (The engine asks for the window as it opens: the copy makes it.)
+            s.core().edit(Field::SafariWindows, |st| st.safari_windows.insert(("p-e1".into(), Role::Main), 90));
+            json!({ "shown": "edge:p-e1", "placed": true })
+        }
+        c => usual(c),
+    });
+    assert_eq!(kinds(&seen), ["engine open", "ask hostShow"]);
+    let Command::Engine { args, .. } = &seen[0] else { panic!() };
+    assert_eq!(args["target"], json!({ "kind": "edge", "profile": "p-e1", "role": "main" }));
+    let Command::Ask { payload, profile, .. } = &seen[1] else { panic!() };
+    assert_eq!(profile, "p-e1");
+    assert_eq!(
+        Value::Object(payload.clone()),
+        json!({ "windowId": 90, "itemId": "w1", "url": "https://a/", "pinned": false })
+    );
+    let done = s.done();
+    assert!(
+        done[0].starts_with("edge:p") && done[0].ends_with(": shown"),
+        "its id hashed, never the profile's: {done:?}"
+    );
+    assert!(!done[0].contains("p-e1"), "{done:?}");
+    assert_eq!(done[1], "w1: shown in Edge window 90");
+    assert_eq!(s.core().open_item("w1"), Some(OpenItem { host: "edge:p-e1".into(), profile: Some("p-e1".into()) }));
+    let a = acts(&world);
+    assert_eq!(named(&a, "setShowing")[0], json!(["setShowing", 1, "Edge", null, "usual"]), "no title: Edge's name");
+}
+
+#[test]
+fn an_edge_profiles_window_asked_hosted_with_a_mark_the_engine_binds_it_by() {
+    let (s, world, _) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["edge"] } }));
+    s.core().edit(Field::SafariWindows, |st| st.web_browsers.insert("p-e1".into(), "edge".into()));
+    let out = s.input(
+        &json!({ "type": "call", "id": 3, "flow": "requestWindow", "args": { "profile": "p-e1", "role": "main" } }),
+    );
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "newWindow" => {
+            json!({ "result": { "windowId": 91, "state": "normal", "bounds": { "left": 1, "top": 2, "width": 3, "height": 4 } } })
+        }
+        c => usual(c),
+    });
+    assert_eq!(kinds(&seen), ["ask newWindow", "reply"], "no Safari waker");
+    let Command::Ask { payload, profile, .. } = &seen[0] else { panic!() };
+    assert_eq!(profile, "p-e1");
+    let mark = payload.get("mark").and_then(Value::as_str).unwrap_or_default().to_string();
+    assert!(crate::hosted_browser::valid_mark(&mark), "{payload:?}");
+    assert_eq!(Value::Object(payload.clone()), json!({ "fullscreen": false, "hosted": true, "mark": mark }));
+    let Command::Reply { value, .. } = &seen[1] else { panic!() };
+    assert_eq!(
+        value,
+        &json!({ "id": 91, "bounds": { "x": 1.0, "y": 2.0, "width": 3.0, "height": 4.0 }, "mark": mark }),
+        "the mark the engine finds its window by"
+    );
+    assert_eq!(s.done(), ["Edge window 91 made for hosting"]);
+    assert_eq!(s.core().safari_window("p-e1", Role::Main), Some(91));
+}
+
+#[test]
+fn a_browser_its_platform_doesnt_host_is_refused_and_safari_stays_the_default() {
+    // (The Mac: Safari only, its options unchanged.)
+    let (s, world, lib) = session();
+    edge_item(&lib);
+    let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
+    assert!(pump(&s, &world, out, &mut usual).is_empty());
+    assert_eq!(s.done(), ["w1: edge isn't hosted yet"]);
+    // (Windows: Chrome and Edge, not Safari.)
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["chrome", "edge"] } }));
+    item(&lib, "w2", json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": "https://a/" }));
+    let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w2", "windowId": 1 } }));
+    assert!(pump(&s, &world, out, &mut usual).is_empty());
+    assert_eq!(s.done(), ["w2: safari isn't hosted yet"]);
+}
+
+#[test]
+fn safaris_flow_is_the_same_where_chrome_and_edge_are_hosted_too() {
+    // (Its item shown, a pane's window asked for: every command handed out and every line said, compared.)
+    let run = |options: Option<Value>| {
+        let (s, world, lib) = session();
+        if let Some(o) = options {
+            s.input(&json!({ "type": "options", "options": o }));
+            s.core().edit(Field::SafariWindows, |st| st.web_browsers.insert("p-e1".into(), "edge".into()));
+        }
+        world.profiles.borrow_mut().push("s-default".into());
+        item(
+            &lib,
+            "w1",
+            json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": "https://a/" }),
+        );
+        let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "w1", "windowId": 1 } }));
+        let mut seen = pump(&s, &world, out, &mut |c| match c {
+            Command::Engine { op, .. } if op == "open" => {
+                s.core()
+                    .edit(Field::SafariWindows, |st| st.safari_windows.insert(("s-default".into(), Role::Main), 90));
+                json!({ "shown": "safari:s-default", "placed": true })
+            }
+            c => usual(c),
+        });
+        let out = s.input(&json!({ "type": "call", "id": 2, "flow": "requestWindow", "args": { "profile": "s-default", "role": "card" } }));
+        seen.extend(pump(&s, &world, out, &mut usual));
+        (seen, s.done(), acts(&world))
+    };
+    let mac = run(None);
+    assert_eq!(kinds(&mac.0), ["engine open", "ask hostShow", "ask newWindow", "waker closeWoken", "reply"]);
+    assert_eq!(mac, run(Some(json!({ "browsers": ["safari", "edge"] }))));
+}
