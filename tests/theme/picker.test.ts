@@ -160,11 +160,14 @@ for (const [engineName, engine] of ENGINES) {
         const n = (await saves()).length;
         await page.mouse.move(dial.x, dial.y);
         await page.mouse.wheel(0, 44);
-        await page.waitForTimeout(450);
+        // (Saved once the wheel is at rest: waited for, not a fixed time, since a slow machine runs the rest's timer
+        // late; then nothing more comes. The swipe's texture the same way.)
+        const saved = (count: number) => page.waitForFunction((c) => T.rtSent().filter(([type]) => type === 'renameSpace').length >= c, count, { timeout: 3000 }).then(() => {}, () => {});
+        await saved(n + 1);
         assert.equal((await saves()).length, n + 1);
         assert.equal((await saves()).at(-1).background.amount, 0.35, 'two steps');
         await page.mouse.wheel(80, 0);
-        await page.waitForTimeout(50);
+        await page.waitForFunction(() => T.rtSent().filter(([type]) => type === 'renameSpace').at(-1)?.[1].background?.texture === 'denim', null, { timeout: 3000 }).catch(() => {});
         assert.equal((await saves()).at(-1).background.texture, 'denim');
         p = (await parts())!;
         assert.equal(p.dialValue, 'Denim, 35%');

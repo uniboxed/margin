@@ -428,7 +428,14 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(list.x, list.y);
         await page.mouse.wheel(0, 240);
         await wait(() => T.rtSent().some(([type, p]) => type === 'setSidebarScroll' && p.top > 300));
-        // (Once the scroll has come to rest: a smooth scroll is still moving when its first position is saved.)
+        // (Once the scroll has come to rest: a smooth scroll is still moving when its first position is saved. At rest:
+        // the list's position the same five frames running, so a slow machine's late frames never read a pause in the
+        // middle of it as its end, and its last position saved after the space switch below.)
+        await page.waitForFunction(() => new Promise<boolean>((done) => {
+          let last = T.rtScrollTop('.tabs'), still = 0;
+          const frame = () => { const now = T.rtScrollTop('.tabs'); still = now === last ? still + 1 : 0; last = now; if (still >= 5) done(true); else requestAnimationFrame(frame); };
+          requestAnimationFrame(frame);
+        }), null, { timeout: 5000 });
         await eventually(async () => {
           const saved = (await lastSent('setSidebarScroll'))!;
           assert.equal(saved[1].windowId, 1);
