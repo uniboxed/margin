@@ -98,9 +98,50 @@ pub fn said(command: AppCommand) -> &'static str {
     command.name()
 }
 
+/// What a hosted app's own key Margin took does, as the session answers it (margin-core session/app_keys.rs).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AppKeyDo {
+    /// Margin's Close Tab in that window.
+    CloseTab { window: i64 },
+    /// Nothing (its words for the log).
+    Nothing(String),
+}
+
+/// The session's input for a hosted app's own key, in the window of its that has the keys (`hosted`: the window
+/// Margin hosts, by its host's id; None: another of its windows, unread).
+pub fn app_key_input(key: margin_core::shortcuts::AppKey, hosted: Option<&str>) -> Value {
+    let index = margin_core::shortcuts::AppKey::ALL.iter().position(|k| *k == key).unwrap_or(usize::MAX);
+    let at = hosted.map_or(Value::Null, |h| serde_json::json!({ "kind": "hosted", "host": h }));
+    serde_json::json!({ "type": "appKey", "key": index, "at": at })
+}
+
+/// The session's answer to it.
+pub fn app_key_reply(v: &Value) -> AppKeyDo {
+    match (v.get("do").and_then(Value::as_str), v.get("window").and_then(Value::as_i64)) {
+        (Some("closeTab"), Some(window)) => AppKeyDo::CloseTab { window },
+        _ => AppKeyDo::Nothing(v.get("done").and_then(Value::as_str).unwrap_or("no answer").to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ctrl_f4_in_a_hosted_app_is_told_as_its_close_tab_and_its_answer_read() {
+        use margin_core::shortcuts::AppKey;
+        assert_eq!(
+            app_key_input(AppKey::CloseTab, Some("app:x")),
+            serde_json::json!({ "type": "appKey", "key": 0, "at": { "kind": "hosted", "host": "app:x" } })
+        );
+        assert_eq!(app_key_input(AppKey::CloseTab, None)["at"], Value::Null, "unread: the session does nothing");
+        assert_eq!(
+            app_key_reply(&serde_json::json!({ "do": "closeTab", "window": 1 })),
+            AppKeyDo::CloseTab { window: 1 }
+        );
+        assert_eq!(app_key_reply(&serde_json::json!({ "done": "nothing" })), AppKeyDo::Nothing("nothing".into()));
+        assert!(matches!(app_key_reply(&Value::Null), AppKeyDo::Nothing(_)));
+    }
     use margin_core::shortcuts::{AppShortcuts, KeyRepeat, Os, default_bindings, hosted_active};
     use std::cell::RefCell;
     use std::collections::BTreeMap;

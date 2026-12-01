@@ -750,6 +750,17 @@ pub const QUIT_KEYS: [(&str, bool); 2] = [("Meta+KeyQ", false), ("Alt+Meta+KeyQ"
 /// is in front, as ⌘Q does on the Mac (Tirth, 2026-11-30): never the hosted app's window alone, never Margin's tab.
 pub const WINDOWS_QUIT_KEYS: [(&str, bool); 1] = [("Alt+F4", false)];
 
+/// A hosted app's own key as Margin holds it on an OS (None: not held there). The Mac: each of [`AppKey`]'s. Windows
+/// (Tirth, 2026-12-01): only what would take the window out of Margin, Ctrl+F4 (a window's or document's own close),
+/// as Margin's Close Tab; Ctrl+W stays the app's own close of a tab or document, which never takes its window out of
+/// Margin, unlike ⌘W on the Mac; Alt+F4 is the quit guard's. No Safari window there.
+pub fn app_key_combo(key: AppKey, os: Os) -> Option<Combo> {
+    match os {
+        Os::Windows => (key == AppKey::CloseTab).then(|| Combo::parse("Ctrl+F4")).flatten(),
+        _ => Some(key.combo()),
+    }
+}
+
 /// The quit guard's combinations on an OS, and whether each keeps the windows.
 pub fn quit_keys(os: Os) -> &'static [(&'static str, bool)] {
     match os {
@@ -934,8 +945,10 @@ pub struct AppShortcuts {
     unavailable: Vec<Combo>,
     key_repeat: KeyRepeat,
     repeating: Option<Repeating>,
-    /// The quit guard's combinations (`quit_keys`): the Mac's unless told another OS's.
+    /// The quit guard's combinations (`quit_keys`) and the OS whose hosted app's keys are held (`app_key_combo`): the
+    /// Mac's unless told another OS's.
     quit: &'static [(&'static str, bool)],
+    os: Os,
 }
 
 impl AppShortcuts {
@@ -959,12 +972,15 @@ impl AppShortcuts {
             key_repeat,
             repeating: None,
             quit: &QUIT_KEYS,
+            os: Os::MacOs,
         }
     }
 
-    /// The quit guard's combinations of that OS (`quit_keys`) instead of the Mac's.
+    /// The quit guard's combinations of that OS (`quit_keys`), and its hosted app's keys (`app_key_combo`), instead of
+    /// the Mac's.
     pub fn with_quit_keys(mut self, os: Os) -> Self {
         self.quit = quit_keys(os);
+        self.os = os;
         self
     }
 
@@ -1002,7 +1018,7 @@ impl AppShortcuts {
             return Vec::new();
         }
         self.guards_app_keys = active;
-        Self::guard(registrar, active, &Self::app_keys(false))
+        Self::guard(registrar, active, &self.app_keys(false))
     }
 
     /// A hosted Safari window's print and save keys held or let go ([`guards_safari_keys`] says when). Returns the
@@ -1012,17 +1028,19 @@ impl AppShortcuts {
             return Vec::new();
         }
         self.guards_safari_keys = active;
-        Self::guard(registrar, active, &Self::app_keys(true))
+        Self::guard(registrar, active, &self.app_keys(true))
     }
 
-    /// The hosted app's keys (`safari`: the Safari-only ones, else the others) with their ids ([`AppKey::ALL`]'s order
-    /// from `APP_KEY_ID_BASE`).
-    fn app_keys(safari: bool) -> Vec<(u32, Combo)> {
+    /// The hosted app's keys held on its OS (`safari`: the Safari-only ones, else the others) with their ids
+    /// ([`AppKey::ALL`]'s order from `APP_KEY_ID_BASE`, whatever the OS holds).
+    fn app_keys(&self, safari: bool) -> Vec<(u32, Combo)> {
         AppKey::ALL
             .iter()
             .enumerate()
             .filter(|(_, k)| k.safari_only() == safari)
-            .map(|(i, k)| (Self::APP_KEY_ID_BASE + u32::try_from(i).unwrap_or(0), k.combo()))
+            .filter_map(|(i, k)| {
+                app_key_combo(*k, self.os).map(|c| (Self::APP_KEY_ID_BASE + u32::try_from(i).unwrap_or(0), c))
+            })
             .collect()
     }
 
@@ -1522,6 +1540,30 @@ mod tests {
         assert!(
             AppKey::ALL.iter().all(|k| k.combo().modifiers().contains(Modifiers::META) && k.combo().text() == k.text())
         );
+    }
+
+    #[test]
+    fn on_windows_the_hosted_apps_keys_margin_holds_are_only_ctrl_f4_its_close_tab() {
+        // (Tirth, 2026-12-01: Ctrl+W there is the app's own close of a tab or document, never out of Margin; only what
+        // would take the window out of Margin is held, Ctrl+F4 here, Alt+F4 by the quit guard.)
+        assert_eq!(app_key_combo(AppKey::CloseTab, Os::Windows), Combo::parse("Ctrl+F4"));
+        assert!(
+            AppKey::ALL.iter().filter(|k| **k != AppKey::CloseTab).all(|k| app_key_combo(*k, Os::Windows).is_none())
+        );
+        assert_eq!(app_key_combo(AppKey::CloseTab, Os::MacOs), Combo::parse("Meta+KeyW"), "the Mac's as before");
+        let mut fake = FakeRegistrar::default();
+        let mut keys_ =
+            AppShortcuts::new(default_bindings(Os::Windows), KeyRepeat::default()).with_quit_keys(Os::Windows);
+        assert!(keys_.set_app_key_guard(&mut fake, true).is_empty());
+        assert_eq!(fake.held.values().copied().collect::<Vec<_>>(), [c("Ctrl+F4")], "Ctrl+W left to the app");
+        let id = fake.id("Ctrl+F4");
+        assert_eq!(id, AppShortcuts::APP_KEY_ID_BASE, "Close Tab's id, as on the Mac");
+        assert_eq!(keys_.press(id, 0.0), Some(Hit::AppKey(AppKey::CloseTab)));
+        assert!(keys_.set_safari_key_guard(&mut fake, true).is_empty());
+        assert_eq!(fake.held.len(), 1, "no Safari window on Windows: nothing more held");
+        keys_.set_app_key_guard(&mut fake, false);
+        assert!(fake.held.is_empty());
+        assert_eq!(keys_.press(id, 0.0), None, "let go: the front app's again");
     }
 
     #[test]
