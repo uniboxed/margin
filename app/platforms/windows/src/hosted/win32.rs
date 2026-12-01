@@ -919,6 +919,13 @@ impl Runner {
         }
     }
 
+    /// Ctrl+W in Margin's own page: its Close Tab in its window, as the Mac's menu asks its source (`closeTab` with the
+    /// window only: the session closes the item it shows, margin-core session/ui.rs).
+    fn close_key(self: &Rc<Self>) {
+        let answer = self.ui("closeTab", json!({ "windowId": WINDOW }).as_object().cloned().unwrap_or_default());
+        log::note(format!("hosted: Ctrl+W in Margin's window: its Close Tab ({answer})"));
+    }
+
     /// Margin's quit prompt in a window of its own (an overlay window: not in Alt+Tab), centred a little above the
     /// middle of Margin's window and just above it, so above whatever it hosts; its page app/shared/ui/quit-prompt.html,
     /// its words margin-core's (`QuitSummary::note`). It takes the keys; losing them is `Left`.
@@ -1607,6 +1614,8 @@ pub fn run() -> i32 {
             // (Alt+F4 while the page has the keyboard: Margin's quit key, with or without the hot key, which another
             // app may hold.)
             web.catch_alt_f4(true);
+            // (Ctrl+W while the page has the keyboard: Margin's Close Tab in its window, as the Mac's menu has ⌘W.)
+            web.catch_close_key(true);
             let (window, runner) = (Rc::downgrade(&w), Rc::downgrade(&r));
             web.on_event(move |e| {
                 let Some(w) = window.upgrade() else { return };
@@ -1614,6 +1623,11 @@ pub fn run() -> i32 {
                     WebViewEvent::AltF4 => {
                         if let Some(r) = runner.upgrade() {
                             r.quit_key();
+                        }
+                    }
+                    WebViewEvent::CloseKey => {
+                        if let Some(r) = runner.upgrade() {
+                            r.close_key();
                         }
                     }
                     WebViewEvent::Loaded { ok } => {
