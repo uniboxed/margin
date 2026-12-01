@@ -77,6 +77,20 @@ extension Runner {
     case .panesActiveQuit(let a, let b): panesActiveQuit(a, b)
     case .panesActiveCrash(let a, let b): panesActiveCrash(a, b)
     case .idleCost(let label, let s): idleCostStep(label, seconds: s)
+    case .asksSwitches(let n, let mode):
+      if copyApp(n) != nil { log("  Chameleon \(n) is running: quit first (switches are read at launch)"); quitCopy(n) }
+      setSwitches(n, ["asks": mode])
+      // (Its window closed by its close button before its quit, as macOS's default has it: the person's global setting
+      // never decides the close's path. Put back with the copy's defaults at the end.)
+      sh("/usr/bin/defaults", ["write", copy(n).id, "NSQuitAlwaysKeepsWindows", "-bool", "NO"])
+      try? FileManager.default.removeItem(atPath: copy(n).logPath)
+    case .asksQuestionUp(let n): asksQuestionUp(n)
+    case .asksClose(let n, let atOnce): asksClose(n, atOnce: atOnce)
+    case .asksAnswer(let n, let b, let q): asksAnswer(n, b, quits: q)
+    case .asksNeverPressed(let n, let s): asksNeverPressed(n, seconds: s)
+    case .asksKept(let n, let among, let s): asksKept(n, among: among, seconds: s)
+    case .asksMarginQuit(let n, let others): asksMarginQuit(n, others: others)
+    case .asksPutBack(let n): asksPutBack(n)
     case .animations(let label):
       gate("asking the page")
       let line = ask(["say": "animations"], answer: "dev hook: animations:", within: 10)

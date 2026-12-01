@@ -6690,6 +6690,7 @@ final class HostEngine {
         // (Revealed: its window in front of Margin's, the person's from then (`revealed`); said closed as it came.)
         var revealedHere = false
         var released = false
+        var askingNow = false
         closing: while true {
             // (Margin quits meanwhile: a revealed window and its app left alone, never pressed or asked to quit again.)
             if revealedHere, quitting {
@@ -6706,7 +6707,10 @@ final class HostEngine {
             // there (the real screen's, `moveFronts`), over the one shown, so under the freeze as before.)
             let covered = hidden && !revealedHere && marginSpace > 0 && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace
                 && (sys.spaces(window: host.window)?.contains(marginSpace) == true || (shown == nil && visibleHosts.isEmpty))
-            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: asking(host), covered: covered), answer: answer)
+            // (A row's close: whether its app asks something read at each step, Accessibility's word too: what the observed
+            // model can't see, a sheet or an alert as macOS 27 draws it.)
+            askingNow = exit == .watched ? await isAsking(host) : asking(host)
+            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: askingNow, covered: covered), answer: answer)
             answer = nil
             switch next["step"] as? String {
             case "hide":
@@ -6764,9 +6768,17 @@ final class HostEngine {
                 if came {
                     revealedHere = true
                     released = released || !hidden
+                    // (Hidden first and under way since its detach: never under way once revealed, as one revealed at its
+                    // start. The person answers as long as they like, the poll goes on, Margin's quit never waits for it.)
+                    if let b = background {
+                        underWay[b] = nil
+                        background = nil
+                        activity()
+                    }
                 }
                 step(came ? "revealed" : "not revealed")
-                Diagnostics.note("host: \(id): \(again ? "still open after its press (a prompt holds it)" : "its app is asking something as its row closes"): its window \(came ? "revealed in front of Margin's with its keys, no longer a host" : "couldn't be revealed: \(again ? "taken home" : "hidden and closed as before")")")
+                let why = again ? "still open after its press (\(askingNow ? "its app asking: that press's question up" : "a prompt holds it"))" : "its app is asking something as its row closes"
+                Diagnostics.note("host: \(id): \(why): its window \(came ? "revealed in front of Margin's with its keys, no longer a host" : "couldn't be revealed: \(again ? "taken home" : "hidden and closed as before")")")
             case "left":
                 // (Still asking at `quit`, or still open after its press in front: its prompt cancelled, or still at it.
                 // Its app never asked to quit, its window never hidden, parked or moved by Margin; the item isn't
@@ -6816,7 +6828,7 @@ final class HostEngine {
                 // never pressed twice. A second press while a sheet is up is a no-op in AppKit (the window's close button
                 // is disabled under its sheet), but not every app's own prompt is a sheet; Windows' Paint took a second
                 // close as Cancel.)
-                if revealedHere, hidden, promptUp(host) {
+                if revealedHere, hidden, await promptUp(host) {
                     answer = true
                     Diagnostics.note("host: \(id): its first press's prompt is up: that press stands, not pressed again")
                 } else {
@@ -6831,7 +6843,10 @@ final class HostEngine {
                     Diagnostics.note("host: \(id): its window closed before its quit in \(ms(since: pressFrom)) ms")
                 case "notBrought": break // (said as it failed)
                 default:
-                    Diagnostics.note("host: \(id): its window didn't close by its close button in \(ms(since: pressFrom)) ms (\(end == "stillOpen" ? "pressed" : "not pressed")): quit with it open")
+                    // (Its app asking now: revealed next, never quit with it open.)
+                    let error = end == "stillOpen" ? nil : sys.pressError(window: host.window)
+                    let pressed = end == "stillOpen" ? "pressed" : "not pressed\(error.map { " by Accessibility's word (its error \($0))" } ?? "")"
+                    Diagnostics.note("host: \(id): its window didn't close by its close button in \(ms(since: pressFrom)) ms (\(pressed)): \(askingNow && hidden && !revealedHere ? "its app asking (that press's question up): revealed" : "quit with it open")")
                 }
                 releaseFreeze(pressFrozen)
                 pressFrozen = false
@@ -6952,6 +6967,7 @@ final class HostEngine {
         var app: HostApp?
         var tile: UInt64?
         var rect: CGRect?
+        var backs = 0 // brought in front by a move out and back since it was last seen in front (`keepRevealedInFront`)
     }
     private(set) var revealedWindows: [Int: Revealed] = [:]
 
@@ -7005,17 +7021,39 @@ final class HostEngine {
         return true
     }
 
-    // The poll's: a revealed window gone (closed by its app or the person) or its app quit, its close over, forgotten.
+    // The poll's: a revealed window gone (closed by its app or the person) or its app quit, its close over, forgotten;
+    // one left to the person and closed since finishes its row's close (`finishLeft`).
     private func lookAtRevealed() {
         for r in revealedWindows.values.sorted(by: { $0.window < $1.window }) where !r.closing {
-            if !sys.processRuns(pid: r.pid) { forgetRevealed(r.window, why: "its app quit") } else if sys.bounds(window: r.window) == nil { forgetRevealed(r.window, why: "closed") }
+            if !sys.processRuns(pid: r.pid) { forgetRevealed(r.window, why: "its app quit") } else if sys.bounds(window: r.window) == nil { finishLeft(r) }
         }
         if revealedWindows.values.contains(where: { sys.spaces(window: $0.window)?.contains(marginSpace) == true }) { Task { await self.keepRevealedInFront() } }
     }
 
+    // A window left to the person (its close's run over: `Left`), closed since (the person answered its question after
+    // it was left, Save or Don't Save, or closed it): its row's close finishes as it would have (core host/close.rs
+    // `left_gone_quits`): its app asked to quit and its exit watched, as a row's close asks, when Margin started it (that
+    // same launch), no host has its app now, nor another revealed window, and no other window of its app's is open (one
+    // in a Space, not tiny: the person's work). Else Margin's again as before (asked at Margin's quit). Without this, an
+    // app Margin started (no Dock icon) ran on with no window, unseen, until Margin quit.
+    private func finishLeft(_ r: Revealed) {
+        let same = r.app.map { a in sys.app(pid: r.pid).map { HostExits.sameLaunch(a.launchedAt, $0.launchedAt) } ?? false } ?? false
+        let shares = hosts.values.contains { $0.pid == r.pid } || revealedWindows.values.contains { $0.pid == r.pid && $0.window != r.window }
+        let others = (sys.serverWindows(pid: r.pid) ?? []).contains {
+            $0.number != r.window && $0.layer == 0 && $0.bounds.width >= 100 && $0.bounds.height >= 100 && !(sys.spaces(window: $0.number) ?? []).isEmpty
+        }
+        var f: HostClose.Facts = [.anApp]
+        if same { f.insert(.launchedByMargin) }
+        if shares { f.insert(.sharesApp) }
+        guard HostClose.leftGoneQuits(f, othersOpen: others) else { forgetRevealed(r.window, why: "closed"); return }
+        forgetRevealed(r.window, why: "closed", finishing: true)
+        askQuitWatched(r.pid, bundle: r.bundle, id: r.id)
+    }
+
     // A revealed window forgotten: its tile, a placeholder now, destroyed at the next look at Margin's Space's tiles;
-    // Margin's launch of its app, still running as that launch, Margin's again (asked at Margin's quit).
-    private func forgetRevealed(_ window: Int, why: String) {
+    // Margin's launch of its app, still running as that launch, Margin's again (asked at Margin's quit; `finishing`: asked
+    // now by its close, `finishLeft`).
+    private func forgetRevealed(_ window: Int, why: String, finishing: Bool = false) {
         guard let r = revealedWindows.removeValue(forKey: window) else { return }
         if let t = r.tile, sys.tiles(of: marginSpace)?.contains(t) == true {
             goneTiles.insert(t)
@@ -7028,7 +7066,8 @@ final class HostEngine {
         }
         saveMarker()
         observer.sync(observed())
-        Diagnostics.note("host: \(r.id): its revealed window \(window) \(why): forgotten\(back ? " (its app Margin's again, asked to quit at Margin's quit)" : "")")
+        let then = finishing ? " (left to the person before: its close finishes, its app asked to quit)" : back ? " (its app Margin's again, asked to quit at Margin's quit)" : ""
+        Diagnostics.note("host: \(r.id): its revealed window \(window) \(why): forgotten\(then)")
     }
 
     // Revealed tiles at the rect each had as it was revealed, sent again with the hosted ones' (only if it isn't that
@@ -7042,16 +7081,49 @@ final class HostEngine {
     }
 
     // Every revealed window in Margin's Space below a hosted window in the window server's order (an item shown or
-    // fronted after it: its app's activation raised its window): raised again, its app given the keys back. One list
-    // read; nothing while none is revealed or Margin quits.
+    // fronted after it: its app's activation raised its window): raised again, its app given the keys back, then read
+    // again. One list read; nothing while none is revealed or Margin quits, one at a time.
+    // Its raise not taken (the real screen, 2026-12-01: a window still a full-screen member in its tile, its sheet up so
+    // its exit from full screen refused, raised again ~30 times in 13 s and never over the next item's tile window): out
+    // to a private Space and straight back, as `outAndBack` brings a host in front (a window moved into Margin's Space
+    // comes in front of the others there), at most `revealedBacks` times until it's seen in front again (never a move
+    // at every poll); its tile's rect sent again after (`keepRevealedTiles`).
+    private var frontingRevealed = false
+    static let revealedBacks = 2
     private func keepRevealedInFront() async {
-        guard !revealedWindows.isEmpty, !quitting, let list = sys.onScreenWindows()?.map(\.number) else { return }
+        guard !revealedWindows.isEmpty, !quitting, !frontingRevealed, let list = sys.onScreenWindows()?.map(\.number) else { return }
+        frontingRevealed = true
+        defer { frontingRevealed = false }
         let hosted = Set(hosts.values.map(\.window))
+        func behind(_ n: Int, _ list: [Int]?) -> Bool {
+            guard let list, let i = list.firstIndex(of: n) else { return false }
+            return list.prefix(i).contains { hosted.contains($0) }
+        }
         for r in revealedWindows.values.sorted(by: { $0.at < $1.at }) {
-            guard let i = list.firstIndex(of: r.window), list.prefix(i).contains(where: { hosted.contains($0) }) else { continue }
+            guard behind(r.window, list) else {
+                if r.backs > 0 { revealedWindows[r.window]?.backs = 0 }
+                continue
+            }
             _ = await sys.frontmost(pid: r.pid)
             _ = await sys.activate(pid: r.pid, window: r.window)
-            Diagnostics.note("host: \(r.id): its revealed window \(r.window) was behind a hosted window: raised again, its app given the keys")
+            let raised = await wait(options.orderWait, every: options.memberEvery) { !behind(r.window, self.sys.onScreenWindows()?.map(\.number)) }
+            guard !raised, !quitting, revealedWindows[r.window] != nil, r.backs < Self.revealedBacks, sys.spaces(window: r.window) == [marginSpace], let priv = sys.createPrivateSpace() else {
+                Diagnostics.note("host: \(r.id): its revealed window \(r.window) was behind a hosted window: raised again, its app given the keys\(raised ? "" : " (still behind)")")
+                continue
+            }
+            revealedWindows[r.window]?.backs += 1
+            let t0 = sys.now()
+            var out = false, back = false
+            if sys.move(window: r.window, to: priv) { out = await wait(options.parkWait, every: options.memberEvery) { self.sys.spaces(window: r.window) == [] } }
+            if out || sys.spaces(window: r.window) != [marginSpace] {
+                if sys.move(window: r.window, to: marginSpace) { back = await wait(options.memberWait, every: options.memberEvery) { self.sys.spaces(window: r.window) == [self.marginSpace] } }
+            }
+            retirePrivate(priv)
+            keepRevealedTiles()
+            _ = await sys.frontmost(pid: r.pid)
+            _ = await sys.activate(pid: r.pid, window: r.window)
+            let now = await wait(options.orderWait, every: options.memberEvery) { !behind(r.window, self.sys.onScreenWindows()?.map(\.number)) }
+            Diagnostics.note("host: \(r.id): its revealed window \(r.window) was behind a hosted window and its raise didn't take: out to a private Space and back into Margin's (\(out ? "out" : "not out"), \(back ? "back" : "not back")) in \(ms(since: t0)) ms, its app given the keys: \(now ? "in front now" : "still behind")")
         }
     }
 
@@ -7115,11 +7187,20 @@ final class HostEngine {
         return app.windows.values.contains { $0.kind == .dialog && ($0.place == .margin || $0.onScreen == true) }
     }
 
-    // Whether its app shows something over its window now (a sheet hanging from it, an alert of its own): the observed
-    // model's dialog (`asking`), or the window server's word alone (a hidden close's app isn't followed any more): an
-    // on-screen window of its app's, not its own, no bigger than it and over it.
-    private func promptUp(_ host: Host) -> Bool {
+    // ...or by Accessibility's word, read now (HostSystem `asking`: a sheet on its window, a modal window of its app's):
+    // the observed model doesn't see a sheet or an alert as macOS 27 draws it (the real screen, 2026-12-01: Chameleon's
+    // sheet already up as its row closed, read as "another window of its app", hidden and pressed; its app-modal alert,
+    // above layer 0, transient). A row's close reads it at each of its steps.
+    private func isAsking(_ host: Host) async -> Bool {
         if asking(host) { return true }
+        return await sys.asking(pid: host.pid, window: host.window) == true
+    }
+
+    // Whether its app shows something over its window now (a sheet hanging from it, an alert of its own): `isAsking`,
+    // or the window server's word alone (a hidden close's app isn't followed any more): an on-screen window of its
+    // app's, not its own, no bigger than it and over it.
+    private func promptUp(_ host: Host) async -> Bool {
+        if await isAsking(host) { return true }
         guard let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return false }
         return list.contains { $0.number != host.window && $0.layer >= 0 && $0.onScreen && $0.bounds.width <= f.width && $0.bounds.height <= f.height && $0.bounds.intersects(f) }
     }

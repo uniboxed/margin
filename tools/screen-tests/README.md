@@ -26,7 +26,8 @@ today's engine: that's the baseline stage 3 (the reconciler) turns green.
   done); before each step it checks 60 s of idle (the suite's own posted events left out, also across parts through
   `build/handoff.json`); at the first sign of the person it stops and puts everything back (exit 6).
 - **Own test apps only** in the Chameleon parts: clicks and plain keys go only to a Chameleon copy or Margin's own
-  window, after the window list says the point is theirs. ⌃←/⌃→ only if Mission Control's keys are the default and only
+  window, after the window list says the point is theirs; Accessibility presses (close-asks: a question's buttons, its
+  close button) only in a Chameleon copy's own windows, its pid checked first. ⌃←/⌃→ only if Mission Control's keys are the default and only
   Desktops lie between; Control and Fn checked released after every press (else stop and restore, exit 11).
 - **Watchdog:** no word for 5 minutes, or 9¼ minutes in all, and the part restores and exits (12); SIGTERM, SIGINT and
   SIGHUP do the same (13); `run.sh` stops a part still running at 10 minutes and, if it doesn't end, kills it and runs
@@ -60,6 +61,7 @@ as a launch argument: no window, no window-server connection). Switches are its 
 | `noFullScreen`, `fixedSize` | no full-screen button; not resizable (400×300 or `WxH`) |
 | `minSize` | its main window's own minimum content size `WxH` (a full-screen tile narrower than it can't hold it: Weather's) |
 | `extraWindow` | another window on File › New Window, on its `test.margin.chameleon.extraWindow` notification, or `at:<s>` |
+| `asks` | unsaved work: its window's close answered with "Save changes?" (Save / Don't Save / Cancel): `sheet` a document-modal sheet, `app` an app-modal alert, `now[:<s>]` the sheet already up <s> s (3) after its first show; Save or Don't Save closes it (the app quits), Cancel keeps it; a quit asks first; its buttons pressed by the suite through Accessibility (their identifiers), only in its own window |
 
 It logs every window event it makes and gets (made, ordered in/out, closed, key/main, full screen, occlusion, Space
 changes, reopen and terminate asks, key codes, clicks with their count, its grid's drags and releases, the field's
@@ -129,6 +131,19 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
   stacked in 2's place, each one's window at its pane's box in Margin's Space; 11 passed, 2026-11-28.
   Then the split's keys (step 4): ⌃⌥↑ and ⌃⌥← posted (Margin.app's hot keys) move the focus to 2, then 1; ⌃⌥⇧→ trades
   1 and 2's places, each window at its box; every modifier checked released after each. 14 passed, 2026-11-28.
+- `close-asks` and `close-asks-quit` (a close's question revealed, `suite/Asks.swift`; DECISIONS.md "A close's window
+  revealed on the Mac"): Chameleon 1 and 2 hosted plain, Chameleon 3 with `asks` (and NSQuitAlwaysKeepsWindows NO in its
+  own defaults), its row closed from Margin by the dev hook (`ui tab.close` with its item). Each time: Margin's reveal
+  line (after the close's one press, or at once with its question already up), its window in front of Margin's window
+  and every hosted one in the window server's order, in Margin's Space, its question on screen, its app the front one,
+  the next copy shown under it, its row gone (`say: row`). (a) `sheet`, Don't Save pressed: its window closed, its app
+  quit; (b) `sheet`, Cancel: left in front, Margin's `left to the person`, never asked to quit, then switches to
+  Chameleon 1 and 2: raised again within 3 s and in front every read for 5 s, never parked, its row never back; (c)
+  `now:8`: revealed at once, never pressed through Margin's 6 s wait, left to the person; (e) `app`: an app-modal alert,
+  pressed once only, Don't Save; (d) Margin quit with it revealed: still running, its window open with its question
+  up, never asked to quit (its own log), where its window ends up said; then put back, no full-screen Space left. Its
+  question's buttons and its own close button pressed by Accessibility only in Chameleon's windows. Written 2026-12-01,
+  dry-run only so far.
 - `real-apps` (opt-in, `--real-apps`): Maps, Phone, Messages, Mail, WhatsApp, Safari, Notes, Calculator (the list at the
   top of `suite/RealApps.swift`; skipped if not installed). Recorded first (running, pid, windows, saved-state defaults
   keys, Margin's library items); each hosted through the dev hook only and its desired state held 30 s; a switch to

@@ -41,6 +41,17 @@
 //   extraWindow    menu | at:<s>          another main-kind window opened on demand: File › New Window (⌘N), a
 //                  `test.margin.chameleon.extraWindow` distributed notification naming its bundle id (the suite's
 //                  way: no permission), or by itself <s> after launch (like Safari's window woken for a profile).
+//   asks           sheet | app | now[:<s>]   unsaved work (TextEdit's): its main window answers a close (its close
+//                  button pressed by Accessibility, File › Close, performClose) with a question, "Save changes?" Save /
+//                  Don't Save / Cancel. `sheet`: a document-modal sheet on its window (an NSAlert as a sheet: AppKit
+//                  disables the window's close button under it); `app`: an app-modal alert (its close button stays
+//                  enabled); `now`: the sheet already up <s> s (default 3) after its main window is first on screen, a
+//                  question already asked (the person's ⌘W before Margin's close). Save or Don't Save: the work no longer
+//                  unsaved, the window closed (the app quits then, a single-window app); Cancel: the window stays, its
+//                  work still unsaved (the next close asks again). A quit asked with the work unsaved asks the same
+//                  question first (refused while one is up). Its buttons' Accessibility identifiers (`asksButtons`) are
+//                  what the suite presses, only in the copy's own window. Logged: `asks: close asked`, `asks: question
+//                  shown`, `asks: answered <button>`, `asks: closing window`, `asks: quit asked`.
 import Foundation
 import CoreGraphics
 
@@ -67,6 +78,7 @@ struct ChameleonSwitches: Equatable {
         var borderless: Bool
     }
     enum Extra: Equatable { case menu, at(Double) }
+    enum Asks: Equatable { case sheet, app, now(after: Double) }
 
     var restore: Restore?
     var windowless: Windowless?
@@ -82,10 +94,11 @@ struct ChameleonSwitches: Equatable {
     var fixedSize: CGSize?
     var minSize: CGSize?
     var extraWindow: Extra?
+    var asks: Asks?
     var errors: [String] = []
 
     static let names = ["restore", "windowless", "autoTerminate", "dialogMain", "ordersOut", "replacesWindow", "axBusy",
-                        "strip", "auxiliary", "noFullScreen", "implicitFullScreen", "fixedSize", "minSize", "extraWindow"]
+                        "strip", "auxiliary", "noFullScreen", "implicitFullScreen", "fixedSize", "minSize", "extraWindow", "asks"]
     // The defaults key of a switch: `Chameleon` and its name with a capital (ChameleonAxBusy).
     static func key(_ name: String) -> String { "Chameleon" + name.prefix(1).uppercased() + name.dropFirst() }
     // Keys the suite also sets: the priming launch (`restore` by the system), and where the app logs.
@@ -94,6 +107,10 @@ struct ChameleonSwitches: Equatable {
     // Its state asked (all panes active, Margin's PanesActive.swift): one `state` line, AppKit's own word (whether it's
     // the active app, its key and main windows, whether its field is being edited: its caret's there).
     static let stateNotification = "test.margin.chameleon.state"
+    // `asks`' question: its buttons in order (the alert's first, second and third button's responses), each with the
+    // Accessibility identifier the suite finds it by; `asksNow` the default wait of `now`.
+    static let asksButtons: [(title: String, id: String)] = [("Save", "chameleon-asks-save"), ("Don't Save", "chameleon-asks-dont-save"), ("Cancel", "chameleon-asks-cancel")]
+    static let asksNow = 3.0
     static let defaultFixedSize = CGSize(width: 400, height: 300)
     static let stripHeight: CGFloat = 88
 
@@ -232,6 +249,15 @@ struct ChameleonSwitches: Equatable {
             if Self.isYes(text) || text.lowercased() == "menu" { extraWindow = .menu; return true }
             guard let (k, v) = Self.tokens(text).first, k == "at", let s = Self.seconds(v) else { return false }
             extraWindow = .at(s)
+        case "asks":
+            let t = Self.tokens(text)
+            guard t.count == 1 else { return false }
+            switch t[0] {
+            case ("sheet", ""): asks = .sheet
+            case ("app", ""): asks = .app
+            case ("now", let v): guard let s = v.isEmpty ? Self.asksNow : Self.seconds(v) else { return false }; asks = .now(after: s)
+            default: return false
+            }
         default: return false
         }
         return true
@@ -267,6 +293,7 @@ struct ChameleonSwitches: Equatable {
         if let f = fixedSize { out.append("fixedSize=\(Int(f.width))x\(Int(f.height))") }
         if let m = minSize { out.append("minSize=\(Int(m.width))x\(Int(m.height))") }
         switch extraWindow { case .menu?: out.append("extraWindow=menu"); case .at(let s)?: out.append("extraWindow=at:\(n(s))"); case nil: break }
+        switch asks { case .sheet?: out.append("asks=sheet"); case .app?: out.append("asks=app"); case .now(let s)?: out.append("asks=now:\(n(s))"); case nil: break }
         return out
     }
 

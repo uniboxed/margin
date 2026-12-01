@@ -984,6 +984,9 @@ nonisolated enum HostClose {
     }
     // How the close waits: a failed open (waited), a row closed (watched), Margin's quit.
     enum Exit: UInt8 { case waited = 0, watched, atQuit }
+    // A window a row's close left to the person, gone since: whether its app is asked to quit now (host/close.rs
+    // `left_gone_quits`; `othersOpen`: another window of its app's open).
+    static func leftGoneQuits(_ f: Facts, othersOpen: Bool) -> Bool { margin_close_decide(11, Exit.watched.rawValue, f.rawValue, false, othersOpen) == 1 }
 }
 
 // ---- the apps a row's close asked to quit (host/exits.rs), in the engine's core: read typed (the poll's overdue, the

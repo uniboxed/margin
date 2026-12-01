@@ -106,6 +106,15 @@ enum Step: Equatable {
   case panesActiveHidden(Int, Int, alone: Int)    // the split hidden: the kept one let go after the grace
   case panesActiveQuit(Int, Int)                  // Margin quits: the kept one let go before the copies quit
   case panesActiveCrash(Int, Int)                 // Margin killed: the kept one still active; opened again: let go first
+  // a close's question revealed (Asks.swift; DECISIONS.md "A close's window revealed on the Mac")
+  case asksSwitches(Int, String)                  // the copy's `asks` switch, NSQuitAlwaysKeepsWindows NO in its own defaults
+  case asksQuestionUp(Int)                        // its question up by itself (asks now)
+  case asksClose(Int, atOnce: Bool)               // its row closed from Margin: revealed in front with its keys, the next item under it
+  case asksAnswer(Int, String, quits: Bool)       // a button of its question pressed (Accessibility, its own window)
+  case asksNeverPressed(Int, seconds: Double)     // left unanswered past Margin's wait: never pressed, left to the person
+  case asksKept(Int, among: [Int], seconds: Double) // switches after: never parked or hidden, its row never back
+  case asksMarginQuit(Int, others: [Int])         // Margin quits with it revealed: left alone
+  case asksPutBack(Int)                           // its question answered Don't Save (or the copy quit); no full-screen Space left
 
   var text: String {
     switch self {
@@ -170,6 +179,14 @@ enum Step: Equatable {
     case .panesActiveHidden(let a, let b, let alone): return "panes active: Chameleon \(alone) shown alone (dev hook): the kept one of Chameleon \(a) and \(b) let go after the grace (1 s), inactive"
     case .panesActiveQuit(let a, let b): return "panes active: quit Margin with Chameleon \(a) and \(b) in a split: Margin's `(Margin quits` let-go line, the kept copy's own resign logged before it's quit"
     case .panesActiveCrash(let a, let b): return "panes active: Margin killed (SIGKILL) with Chameleon \(a) and \(b) in a split: the kept copy still says it's active; Margin opened again: `a crashed Margin kept 1 app active: 1 let go`, the copy's resign logged before its quit"
+    case .asksSwitches(let n, let mode): return "Chameleon \(n)'s switches: asks=\(mode) (\(asksText(mode))); NSQuitAlwaysKeepsWindows NO in its own defaults (macOS's default, whatever the person's: Margin's close presses its close button before its quit)"
+    case .asksQuestionUp(let n): return "Chameleon \(n)'s question up by itself (asks now: its own log says it, its sheet on screen), before Margin's close"
+    case .asksClose(let n, let atOnce): return "close Chameleon \(n)'s row from Margin (dev hook `ui tab.close` with its item, as the row's menu): Margin says it revealed its window \(atOnce ? "at once (its app asking as its row closes), its close never pressed" : "after its close's one press (its question then up)"); its window in front of Margin's window and of every hosted window in the window server's order, in Margin's Space, its question on screen, its app the front one; the next item (another copy) shown under it at the page area; its row gone from the sidebar (dev hook `say: row`)"
+    case .asksAnswer(let n, let b, let q): return "press \"\(b)\" in Chameleon \(n)'s question (Accessibility, only in its own window): \(q ? "its window closed, its app quit, never hosted again" : "its window left where it is, in front with its keys, its question gone, its app never asked to quit; Margin says it left it to the person")"
+    case .asksNeverPressed(let n, let s): return "leave Chameleon \(n)'s question unanswered \(Int(s)) s (past Margin's 6 s wait): its close never asked (its own log), its question still up, in front with its keys, its app never asked to quit; Margin says it left it to the person"
+    case .asksKept(let n, let among, let s): return "switches: show Chameleon \(among.map(String.init).joined(separator: " then ")) (dev hook), each time Chameleon \(n)'s revealed window in front again within 3 s and every 0.5 s read for \(Int(s)) s (in Margin's Space, never parked or hidden, its app the front one), the copy shown under it; then its row never back, its app never hosted again"
+    case .asksMarginQuit(let n, let others): return "quit Margin with Chameleon \(n)'s revealed window up: Chameleon \(n) still running, its window open with its question up, never asked to quit (its own log); Chameleon \(others.map(String.init).joined(separator: " and ")) quit with Margin; where its window is after, said"
+    case .asksPutBack(let n): return "put back: Chameleon \(n)'s question answered \"Don't Save\" by Accessibility (its own close button pressed first if none is up), else the copy quit (forced if its question holds the quit); no full-screen Space left but the run's first ones (and Margin's while it runs)"
     case .settled(let t, let s): return "settled: \(t.text) shown and left alone \(Int(s)) s: Margin's Space's tiles laid out again by a change Margin didn't make at most 3 times (the loop guard's limit; 2026-11-18 13:30: 54 times in 18 s), \(t.text) at the page area in Margin's Space at the end"
     }
   }
@@ -215,7 +232,12 @@ func behaviour(_ name: String, _ title: String, _ switches: [String: String], fr
 }
 extension Step {
   var estimate: Double {
-    switch self { case .wait(let s, _): return s; case .hold(_, let s): return s; case .host: return 10; case .show: return 4; default: return 2 }
+    switch self {
+    case .wait(let s, _): return s; case .hold(_, let s): return s; case .host: return 10; case .show: return 4
+    case .asksClose: return 10; case .asksAnswer: return 6; case .asksQuestionUp: return 10; case .asksNeverPressed(_, let s): return s + 2
+    case .asksKept(_, let among, let s): return Double(among.count) * (s + 7) + 3; case .asksMarginQuit: return 20; case .asksPutBack: return 10
+    default: return 2
+    }
   }
 }
 let parkAndBack: [Step] = [.show(.copy(1), maxMs: nil), .wait(15, "parked: its windows in no user Space"), .expect(.running(.copy(3), true)), .show(.copy(3), maxMs: 99)]
@@ -445,6 +467,43 @@ let panesActiveCrashScenario = Scenario(name: "panes-active-crash", title: "Marg
   .panesActiveCrash(1, 2),
 ], estimate: 90)
 
+// A close's question revealed (Asks.swift; DECISIONS.md "A close's window revealed on the Mac"): Chameleon 1 and 2 hosted
+// plain (the items a close shows next), Chameleon 3 with `asks`, its row closed from Margin each time: (a) a sheet,
+// Don't Save: closed and quit; (b) a sheet, Cancel: left in front, kept through switches, its row never back; (c) the
+// sheet already up: revealed at once, never pressed; (e) an app-modal alert, Don't Save; (d) Margin's quit while a
+// revealed window is up: left alone. Its question's buttons pressed by Accessibility, only in Chameleon's own window.
+func asksText(_ mode: String) -> String {
+  switch ChameleonSwitches.parse(["asks": mode]).asks {
+  case .sheet?: return "its close answered with a \"Save changes?\" sheet"
+  case .app?: return "its close answered with a \"Save changes?\" app-modal alert"
+  case .now(let s)?: return "a \"Save changes?\" sheet already up \(Int(s)) s after its first show"
+  case nil: return "unread"
+  }
+}
+let asksSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 and 2 hosted plain (the items a close shows next)", copies: [1, 2], steps: [
+  .setSwitches(1, [:]), .setSwitches(2, [:]), .openMargin, .host(.copy(1)), .host(.copy(2)), .expect(.desired(Desired(target: .copy(2)))),
+], estimate: 55)
+func asksScenario(_ name: String, _ title: String, _ mode: String, _ then: [Step]) -> Scenario {
+  let on = ChameleonSwitches.parse(["asks": mode]).on.joined(separator: " ")
+  let steps: [Step] = [.asksSwitches(3, mode), .host(.copy(3)), .expect(.said(3, " on \(on)")), .expect(.desired(Desired(target: .copy(3))))] + then
+  return Scenario(name: name, title: title, copies: [3], steps: steps, estimate: steps.reduce(0) { $0 + $1.estimate })
+}
+let asksDiscard = asksScenario("asks-discard", "(a) a sheet at its close: revealed in front of Margin's window with its keys, the next item under it; Don't Save: closed, its app quit", "sheet", [
+  .asksClose(3, atOnce: false), .asksAnswer(3, "Don't Save", quits: true),
+])
+let asksCancel = asksScenario("asks-cancel", "(b) a sheet at its close, Cancel: left in front, never parked or hidden by the switches after, its row never back", "sheet", [
+  .asksClose(3, atOnce: false), .asksAnswer(3, "Cancel", quits: false), .asksKept(3, among: [1, 2], seconds: 5), .asksPutBack(3),
+])
+let asksAlready = asksScenario("asks-already", "(c) its sheet already up when its row closes: revealed at once, never pressed, left to the person", "now:8", [
+  .asksQuestionUp(3), .asksClose(3, atOnce: true), .asksNeverPressed(3, seconds: 8), .asksAnswer(3, "Don't Save", quits: true),
+])
+let asksAppModal = asksScenario("asks-app", "(e) an app-modal alert at its close (its close button stays enabled): revealed in front, pressed once only; Don't Save: closed, its app quit", "app", [
+  .asksClose(3, atOnce: false), .asksAnswer(3, "Don't Save", quits: true),
+])
+let asksMarginQuitScenario = asksScenario("asks-margin-quit", "(d) Margin's quit while a revealed window is up: left alone", "sheet", [
+  .asksClose(3, atOnce: false), .asksMarginQuit(3, others: [1, 2]), .asksPutBack(3),
+])
+
 // The parts: core; the behaviour scenarios in parts of about 6 minutes each (each from its own Margin launch);
 // the real apps' (opt-in).
 func parts(realApps withReal: Bool) -> [Part] {
@@ -468,6 +527,8 @@ func parts(realApps withReal: Bool) -> [Part] {
   out.append(Part(name: "panes-active-crash", scenarios: [panesActiveCrashScenario], realApps: false))
   out.append(Part(name: "cut-panes", scenarios: [cutPanes], realApps: false))
   out.append(Part(name: "split-drop", scenarios: [splitDrop], realApps: false))
+  out.append(Part(name: "close-asks", scenarios: [asksSetup, asksDiscard, asksCancel, asksAlready], realApps: false))
+  out.append(Part(name: "close-asks-quit", scenarios: [asksSetup, asksAppModal, asksMarginQuitScenario], realApps: false))
   if withReal { out.append(Part(name: "real-apps", scenarios: [realAppsScenario(installedRealApps())], realApps: true)) }
   if withReal, isInstalled(weather.bundle) { out.append(Part(name: "real-apps-min", scenarios: [realMinScenario(weather)], realApps: true, apps: [weather])) }
   if withReal, isInstalled(weather.bundle), isInstalled(maps.bundle) { out.append(Part(name: "real-apps-loop", scenarios: [realLoopScenario(weather, maps)], realApps: true, apps: [weather, maps])) }

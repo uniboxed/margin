@@ -44,6 +44,9 @@ func plan(_ p: Part) {
     print("    after: apps that weren't running quit politely (never forced); apps that were left running; every changed saved-state key written back, read again, differences reported; Margin's items removed only for apps that had none before")
   } else {
     print("  events posted: clicks and plain keys only on its own Chameleon copies and on Margin's own window (checked on the window list first), Escape; ⌃←/⌃→ (Mission Control's move-a-Space keys, only if they're the default and only Desktops are between); ⌃⌥ and ⌃⌥⇧ + arrows (Margin.app's split keys, split-drop), Control, Option, Shift and Fn checked released after each")
+    if p.scenarios.contains(where: { $0.steps.contains { if case .asksClose = $0 { return true }; return false } }) {
+      print("  close-asks: rows closed through Margin's dev hook only (`ui tab.close`); Accessibility presses ONLY in a Chameleon copy's own windows (its question's Save / Don't Save / Cancel buttons, by their identifiers, and its own close button to put it back); a copy whose question holds its quit is force-quit (the suite's own test app); its own defaults get NSQuitAlwaysKeepsWindows NO (put back with them)")
+    }
   }
   print("  window-server writes: none, except making Margin's Space or the starting Space current again (as check10)")
   for s in p.scenarios {

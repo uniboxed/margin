@@ -73,5 +73,10 @@ ChameleonMinSize|wide|unread minSize=wide
 ChameleonExtraWindow|menu|extraWindow=menu
 ChameleonExtraWindow|at:7|extraWindow=at:7
 ChameleonAxBusy|soon|unread axBusy=soon
+ChameleonAsks|sheet|asks=sheet
+ChameleonAsks|app|asks=app
+ChameleonAsks|now|asks=now:3
+ChameleonAsks|now:6|asks=now:6
+ChameleonAsks|later|unread asks=later
 CASES
 [ "$fails" -eq 0 ] && echo "ok   chameleon: $N copies in $OUT, every switch read" || { echo "chameleon: $fails switch check(s) failed"; exit 1; }

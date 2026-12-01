@@ -13698,3 +13698,126 @@ they disagreed, the wrong row lit for a moment. Rules live in the core, one copy
   (compile-checked only). **Left as is:** a combination Settings records that the core can't hold (Shift alone, e.g.
   ⇧K: the page's parser takes it) is shown but its default is held; a key of the user's equal to a guard's (⌘W) is
   registered twice (not checked which one Carbon keeps: as before this change).
+
+## A close's question, for the real screen: Chameleon `asks` and the close-asks parts (`test/chameleon-asks`, 2026-12-01)
+
+- **Why:** the close reveal (`feat/close-reveal`) had no real-screen check: no test app asked before closing.
+- **Chameleon `asks`** (Switches.swift, main.swift): its work unsaved, its main window's close (`windowShouldClose`:
+  its close button by Accessibility, File › Close) is refused and answered with "Save changes?" (Save / Don't Save /
+  Cancel): `sheet` an NSAlert as a document-modal sheet, `app` an app-modal alert run after the press returns (the
+  press's Accessibility call never held for the answer), `now[:<s>]` the sheet up by itself <s> s (3) after its first
+  show. Save or Don't Save: closed (the copy quits, single-window); Cancel: kept, still unsaved. A quit asked with the
+  work unsaved asks first, refused while a question is up (a wrong quit ask of Margin's shows in its log, and the copy
+  survives it). Buttons carry Accessibility identifiers (`asksButtons`). Every state is a `clog` line (`asks: close
+  asked`, `question shown`, `answered <button>`, `closing window`, `quit asked`).
+- **Parts `close-asks` (a, b, c) and `close-asks-quit` (e, d)** (suite/Asks.swift), in the normal plan: Chameleon 1, 2
+  plain, Chameleon 3 with `asks` and NSQuitAlwaysKeepsWindows NO in its own defaults (so the person's global setting
+  never changes the close's path: press first, then quit), its row closed by the dev hook `ui tab.close`. Checks:
+  Margin's reveal line and which way (after one press / at once), the window-server order (in front of Margin's panel
+  and window and every hosted copy), Margin's Space, the front app, the question on screen, the next copy under it, the
+  row gone. (a) Don't Save: closed and quit; (b) Cancel: left, then switches to 1 and 2 (raised again within 3 s, in
+  front every read for 5 s, never parked, never hosted again); (c) `now:8`: revealed at once, never pressed past the
+  6 s wait, left; (e) an app-modal alert, pressed once; (d) Margin's quit: the copy left running with its question,
+  never asked to quit. Each ends with the copy quit and no full-screen Space left.
+- **Expected from the core's waits:** a sheet's close is `Left` 0.6 s after its reveal (`close`), before any answer;
+  Don't Save then closes it and the copy quits by itself (Margin forgets it at its next poll).
+- **Verified without a screen:** Chameleon builds and reads every switch (`build.sh`, `asks` cases added), the suite
+  compiles, `--dry-run` lists both parts, `--self-check` passes, the stand-in world's switch tests updated (15 names).
+  Not run on the real screen yet.
+
+## A close's question seen as macOS 27 draws it, after any press, and a left window's close finished (`fix/close-reveal-gaps`, 2026-12-01)
+
+- **What the real screen found** (the `close-asks` parts, 2026-12-01 04:2x; scratchpad `screen-close-asks-full.log`,
+  `screen-close-asks-quit-full.log`). (a), (b) and (d) passed; (c) and (e) failed:
+  - **(c) its sheet already up as its row closed: hidden and pressed, revealed 7.7 s later.** Margin's model logged
+    `85286 auxiliary (another window of its app (410×356)), in [7123] (Margin's Space), on screen`. The window server
+    listed two windows for the sheet: #85286, 410×356, on screen, and #85285, 260×206, off screen, in no Space. Chameleon
+    says its sheet's NSWindow is 85285. On macOS 27 the NSWindow that Accessibility names for a sheet (an AXSheet child,
+    numbered 85285 by `_AXUIElementGetWindow`) stays off screen. What shows is another window of the app's, 75 pt bigger
+    on each side, that Accessibility doesn't know. So the kinds rules make 85285 a transient spare (rule 6, never
+    ordered in) and 85286 auxiliary (rule 11), and `asking` (the model's dialog kind) was false. The run took the hidden
+    path: 7 s trying to take it out of full screen (refused with a question up), one press (Chameleon logged 0 close
+    asks: its close button disabled under the sheet), still open at `close`, and then revealed.
+  - **(c) the revealed window below the next item's window.** Contrary to the brief, the re-raise did run: the log has
+    about 30 `its revealed window 85272 was behind a hosted window: raised again` lines in 13 s. None took. 85272 was
+    still a full-screen member in its own tile (its exit refused), and #85201, the next item's tile window, had come in
+    by a move. That matches 2026-11-21: in Margin's Space, AXRaise doesn't order a tile's window over another tile's
+    window, but a move in does. In (b), 85243 was raised again at once because it was out of full screen by then (a
+    plain window brought in by `bring`).
+  - **(e) an app-modal alert just after the press: taken home and quit.** Chameleon logged `close asked` at .850 and
+    `question shown app-modal alert` at .878. Margin's press read as not taken (its retries for `close_press` never
+    reached the app; the alert blocked them), so `NotPressed` sent it home and its app was asked to quit with the alert
+    up on the Desktop. The alert's windows (#85376 on screen at layer 8, #85375 off screen) also follow the macOS 27
+    pattern, and layer 8 makes them transient. So the model never sees an app-modal alert either.
+- **The core rule (host/closing.rs, both OSes): after the press, its app asking is a reveal, whatever the press said.**
+  This is a hidden row's close that isn't revealed yet. Its app asks something after a press that wasn't taken, during
+  its retries, after a press that was taken (in `Gone`, at once rather than at `close`), or during the new `Unpressed`
+  look. Then the run ends its close-button step (`ClosedFirst`: `NotPressed` or `StillOpen`, which releases a press
+  freeze) and goes to `Reveal { again }`. A hidden close's press that isn't taken is no longer `NotPressed` at once: its
+  window is looked at for `close` (`Unpressed`). Gone means the press took after all (`Closed`). Asking means it's
+  revealed. Neither means not pressed and home, as before. A failed open's close and Margin's quit are as before.
+- **Its press's question is the person's to answer, and the window isn't `Left` before they answer.** `Reveal { again }`
+  with its app asking goes to `Answering { pressed: true }` (up to `quit`), and the window is never pressed again. Once
+  the question is gone, the window is looked at for `close`. Gone (Save, Don't Save) means the close goes on: its app is
+  asked to quit, watched. Still open (Cancel) means `Left`. Still asking at `quit` also means `Left`. Before this, a
+  sheet's close was `Left` 0.6 s after its reveal, before any answer. A reveal after a press with nothing asked is
+  pressed once more, as before.
+- **A left window gone later finishes its row's close (host/close.rs `left_gone_quits`).** This covers someone who
+  answers after `Left`, or closes the window. Its app is asked to quit (watched, as a row's close asks) when three
+  things hold: Margin started it, no host has its app now, and no other window of its app is open. This was chosen
+  over keeping `Answering` open with no cap. On Windows, Margin's quit pumps every close to its end, so a run with no
+  cap would hold the quit for as long as the person keeps the window. On the Mac, an open of its app waits for its
+  close. The run ends at `Left` as before, and the OS side applies the rule when it sees the window gone.
+- **The Mac's mechanism (HostEngine.swift, HostSystem.swift):**
+  - **`asking` by Accessibility (`HostSystem.asking`).** This is an AXSheet among the hosted window's children, or a
+    window of its app's with AXModal true, read with a 0.25 s timeout. A row's close reads it (or the model's dialog,
+    when the model has one) at each step of its run (`isAsking`). `promptUp` uses it too.
+  - **A revealed window whose raise didn't take** is read again within `orderWait`. If it's still behind a hosted
+    window, it goes out to a private Space and straight back into Margin's, which fronts it as `outAndBack` does for
+    hosts. Its tile's rect is sent again. This happens at most twice until it's seen in front again, never at every
+    poll, and one window at a time.
+  - **A hidden close revealed after its press is no longer under way.** The poll goes on, and Margin's quit doesn't
+    wait for it, as for one revealed at the close's start.
+  - **`finishLeft`** (the poll's `lookAtRevealed`) applies `left_gone_quits`. Margin started it means the reveal's kept
+    launch, if it's still that launch. "Shares" means a host of its pid or another revealed window of it. "Another
+    window open" means one of its app's in a user Space, layer 0, at least 100 pt each way. When the rule says so, its
+    app is asked through `askQuitWatched`. Otherwise it's Margin's again, as before.
+  - **Logs.** Accessibility's error for a press it didn't take is kept (`pressError`) and shown in the
+    `didn't close by its close button` line. That line now says `its app asking (that press's question up): revealed`
+    rather than `quit with it open` when that's what follows. The reveal line keeps `still open after its press` (the
+    suite reads it) and adds `(its app asking: that press's question up)`.
+  - The FFI's `margin_close_decide` has a point 11 for the new rule (`HostClose.leftGoneQuits`).
+- **Windows** shares the run, and no Windows code changed:
+  - A row's close whose app shows a dialog after its `WM_CLOSE` is revealed at the next pump (0.1 s at most), not at
+    `close`.
+  - It then waits for the person's answer up to `quit`, with no second `WM_CLOSE`. Before, the first press stood and
+    it was `Left` at `close`.
+  - Margin's quit pumps such a close for up to `quit` (6 s). It did that already for a close revealed at its start.
+  - A press that isn't posted is looked at for `close` before it goes home. Windows' presses are posted, so this
+    almost never happens.
+  - `left_gone_quits` isn't wired on Windows yet. A left window's app stays in `launched_pids`, so Margin's quit asks
+    it to close its windows, and apps on Windows usually end with their last window. Paint's Don't Save ended it.
+- **Tests (failing first):**
+  - Core: 3 failed on the old code. closing/tests.rs has
+    `after_its_press_not_taken_its_app_asking_is_revealed_never_taken_home` and
+    `after_its_press_taken_its_app_asking_is_revealed_at_once_then_left_only_once_answered`; close/tests.rs has
+    `a_left_window_gone_later_finishes_its_rows_close`. `the_close_button_retried_only_when_brought...` changed with
+    the rule: a hidden close's unpressed window is looked at for `close` first, and a failed open's is as before.
+  - Mac stand-in (host-tests.swift): 7 checks failed on the old code. A question as macOS 27 draws it is played by
+    `question`, `sheetOn`, `appModal`, `alertOnPress` and `sheetOnPress`. The checks:
+    - (c) a sheet up at the close is revealed at once and never pressed. Its raise doesn't take after the next show, so
+      it's moved out and back and is in front again.
+    - (c) it's `Left` at `quit`. Don't Save after that asks its app to quit once.
+    - (e) an app-modal alert after a press that Accessibility called not taken is revealed. It isn't taken home or
+      quit, and is pressed once. Don't Save then asks its app to quit once.
+    - (a) a sheet from the press is revealed within 0.3 s and isn't left 2 s later.
+    - (b) Cancel leaves it, pressed once. Closed later, its app is asked to quit once.
+    - The existing check of a left window closed later now expects its app asked to quit as the window goes (once,
+      never again at Margin's quit).
+- **Counts:** `cargo test --workspace` green (margin-core 969, margin-windows 161), clippy clean, the app's unit checks
+  all 2469 passed (7 failed on the old code).
+- **The screen suite's expectations are unchanged.** (c) and (e) were right, and each line they read is still said.
+- **Not verified on the real screen:**
+  - that AXModal reads true for Chameleon's app-modal NSAlert, and AXSheet for its sheet, on macOS 27;
+  - that the move out and back brings a member's tile window (with its sheet) in front, and its sheet with it;
+  - what Accessibility's error was for (e)'s press (now logged).

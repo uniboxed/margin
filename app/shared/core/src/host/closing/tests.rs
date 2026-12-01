@@ -245,12 +245,20 @@ fn the_close_button_retried_only_when_brought_its_window_waited_for_within_close
     assert_eq!(r.next(&at(1.1, f, Some(true))), CloseStep::Press);
     assert_eq!(r.next(&at(1.2, f, Some(false))), CloseStep::Wait { until: 1.1 + 0.3, every: 0.05 });
     assert_eq!(r.next(&at(1.25, f, None)), CloseStep::Press);
-    assert_eq!(r.next(&at(1.1 + 0.3, f, Some(false))), CloseStep::ClosedFirst(CloseFirstEnd::NotPressed));
-    assert_eq!(r.next(&at(1.4, f, None)), CloseStep::Home, "not closed: a window-mode one goes home");
-    assert_eq!(r.next(&at(1.4, f, None)), CloseStep::Read(CloseRead::InMargin));
+    // (A hidden close's press not taken: its app's answer looked for `close` all the same, then not pressed.)
+    assert_eq!(r.next(&at(1.1 + 0.3, f, Some(false))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(2.0, f, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::NotPressed));
+    assert_eq!(r.next(&at(2.0, f, None)), CloseStep::Home, "not closed: a window-mode one goes home");
+    assert_eq!(r.next(&at(2.0, f, None)), CloseStep::Read(CloseRead::InMargin));
     // Where it is: pressed once, no retry.
     let mut r = CloseRun::new(Exit::Watched, W);
     start(&mut r);
+    assert_eq!(r.next(&at(1.0, f, Some(true))), CloseStep::Press);
+    assert_eq!(r.next(&at(1.0, f, Some(false))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(1.6, f, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::NotPressed));
+    // (A failed open's: not pressed at once, as before.)
+    let mut r = CloseRun::new(Exit::Waited, W);
+    drive(&mut r, 0.0, f, &[None, None, None, Some(false), None]);
     assert_eq!(r.next(&at(1.0, f, Some(true))), CloseStep::Press);
     assert_eq!(r.next(&at(1.0, f, Some(false))), CloseStep::ClosedFirst(CloseFirstEnd::NotPressed));
     // Not brought: quit with it open.
@@ -589,4 +597,110 @@ fn margins_quit_waits_for_a_close_still_finishing_in_the_background() {
     let mut r = QuitAllRun::new(8.0, 0.02);
     r.next(&closing(1.0, true));
     assert_eq!(r.next(&closing(9.0, true)), QuitAllStep::Held { over: false, after: 8.0 });
+}
+
+// ---- after its press, its app asking (a question up): revealed, whatever the press said (the real screen, 2026-12-01:
+// an app-modal alert run just after its press returned, the press read as not taken, the window taken home and its
+// app asked to quit with the alert unseen on the Desktop; a sheet up after its press revealed only at `close`) ----
+
+#[test]
+fn after_its_press_not_taken_its_app_asking_is_revealed_never_taken_home() {
+    // (Out of full screen first, then brought where its button is pressed, as on the Mac.)
+    let f = Facts { window_mode: true, ..app() };
+    let asking = Facts { asking: true, ..f };
+    let answered = Facts { asking: false, ..f };
+    let start = |r: &mut CloseRun| {
+        drive(r, 0.0, f, &[None, None, None, None, Some(false), None]);
+        assert_eq!(r.next(&at(1.0, f, Some(false))), CloseStep::Bring);
+        assert_eq!(r.next(&at(1.0, f, Some(true))), CloseStep::Press);
+        // (Not taken by Accessibility's word; its alert comes a moment after.)
+        assert_eq!(r.next(&at(1.0, f, Some(false))), CloseStep::Wait { until: 1.3, every: 0.05 });
+    };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    start(&mut r);
+    assert_eq!(
+        r.next(&at(1.05, asking, None)),
+        CloseStep::ClosedFirst(CloseFirstEnd::NotPressed),
+        "never pressed again"
+    );
+    assert_eq!(r.next(&at(1.05, asking, None)), CloseStep::Reveal, "its question seen: never home, never quit");
+    // (Revealed with that press's question up: the person answers it, as long as `quit`, never pressed again.)
+    assert_eq!(r.next(&at(1.05, asking, Some(true))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(1.05, asking, Some(true))), CloseStep::Wait { until: 7.05, every: 0.05 });
+    // Don't Save: the question gone, then its window: the close goes on, its app asked to quit.
+    assert_eq!(r.next(&at(2.0, answered, None)), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(2.0, answered, Some(true))), CloseStep::Read(CloseRead::Open), "its window waited for");
+    assert_eq!(r.next(&at(2.1, answered, Some(false))), CloseStep::ClosedFirst(CloseFirstEnd::Closed));
+    assert_eq!(r.next(&at(2.1, answered, None)), CloseStep::ReleaseOthers);
+    assert_eq!(r.next(&at(2.1, answered, None)), CloseStep::AskQuitWatched);
+    assert_eq!(r.next(&at(2.1, answered, None)), CloseStep::Closed);
+    // Its question there already as the press answers: revealed at once.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, f, &[None, None, None, None, Some(false), None, Some(false), Some(true)]);
+    assert_eq!(r.next(&at(1.0, asking, Some(false))), CloseStep::ClosedFirst(CloseFirstEnd::NotPressed));
+    assert_eq!(r.next(&at(1.0, asking, None)), CloseStep::Reveal);
+    // Where it is (pressed once, no retry): its app's answer to that press looked for `close` before it goes home.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, f, &[None, None, None, None, Some(false), None]);
+    assert_eq!(r.next(&at(1.0, f, Some(true))), CloseStep::Press);
+    assert_eq!(r.next(&at(1.0, f, Some(false))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(1.0, f, Some(true))), CloseStep::Wait { until: 1.6, every: 0.05 });
+    assert_eq!(r.next(&at(1.05, asking, None)), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(1.05, asking, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::NotPressed));
+    assert_eq!(r.next(&at(1.05, asking, None)), CloseStep::Reveal);
+    // ...gone within it (the press took after all): closed first, the close goes on.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, f, &[None, None, None, None, Some(false), None, Some(true)]);
+    assert_eq!(r.next(&at(1.0, f, Some(false))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(1.2, f, Some(false))), CloseStep::ClosedFirst(CloseFirstEnd::Closed));
+    // ...neither: not pressed, home as before.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, f, &[None, None, None, None, Some(false), None, Some(true)]);
+    assert_eq!(r.next(&at(1.0, f, Some(false))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(1.6, f, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::NotPressed));
+    assert_eq!(r.next(&at(1.6, f, None)), CloseStep::Home);
+    // (Margin's quit: never revealed, as before.)
+    let mut r = CloseRun::new(Exit::AtQuit, W);
+    drive(&mut r, 0.0, f, &[None, None, None, Some(false), None]);
+    assert_eq!(r.next(&at(0.0, asking, Some(true))), CloseStep::Press);
+    assert_eq!(r.next(&at(0.0, asking, Some(false))), CloseStep::ClosedFirst(CloseFirstEnd::NotPressed));
+    assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::Home);
+}
+
+#[test]
+fn after_its_press_taken_its_app_asking_is_revealed_at_once_then_left_only_once_answered() {
+    let f = Facts { window_mode: true, ..app() };
+    let asking = Facts { asking: true, ..f };
+    let answered = Facts { asking: false, ..f };
+    let pressed = |r: &mut CloseRun| {
+        drive(r, 0.0, f, &[None, None, None, None, Some(false), None]);
+        assert_eq!(r.next(&at(1.0, f, Some(true))), CloseStep::Press);
+        assert_eq!(r.next(&at(1.0, f, Some(true))), CloseStep::Read(CloseRead::Open));
+    };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    pressed(&mut r);
+    // (Its sheet up 0.1 s after the press: revealed then, never at `close`.)
+    assert_eq!(r.next(&at(1.1, asking, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::StillOpen));
+    assert_eq!(r.next(&at(1.1, asking, None)), CloseStep::Reveal);
+    assert_eq!(r.next(&at(1.1, asking, Some(true))), CloseStep::Read(CloseRead::Open));
+    // Still asking past `close`: never left before the person answers.
+    assert_eq!(r.next(&at(1.8, asking, Some(true))), CloseStep::Wait { until: 7.1, every: 0.05 });
+    // Cancel: its question gone, its window kept `close` later: left, never pressed again, its app never asked.
+    assert_eq!(r.next(&at(3.0, answered, None)), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(3.0, answered, Some(true))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(3.0, answered, Some(true))), CloseStep::Wait { until: 3.6, every: 0.05 });
+    assert_eq!(r.next(&at(3.6, answered, None)), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(3.6, answered, Some(true))), CloseStep::Left);
+    assert_eq!(r.next(&at(3.6, answered, None)), CloseStep::Closed);
+    // Never answered: left at `quit`.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    pressed(&mut r);
+    drive(&mut r, 1.1, asking, &[Some(true), None, Some(true)]);
+    assert_eq!(r.next(&at(7.1, asking, Some(true))), CloseStep::Left);
+    // (Not asking, still open at `close`: revealed and pressed once more, as before.)
+    let mut r = CloseRun::new(Exit::Watched, W);
+    pressed(&mut r);
+    assert_eq!(r.next(&at(1.6, f, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::StillOpen));
+    assert_eq!(r.next(&at(1.6, f, None)), CloseStep::Reveal);
+    assert_eq!(r.next(&at(1.6, f, Some(true))), CloseStep::Press);
 }

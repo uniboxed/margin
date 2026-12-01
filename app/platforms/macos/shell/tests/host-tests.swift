@@ -604,9 +604,67 @@ final class FakeHostWorld: HostSystem {
     // Its close button pressed by Accessibility: only for a window Accessibility reads on the current Space (when
     // axCurrentOnly) and lists; the app saves its frame as it closes.
     var onClose: ((Int) -> Void)? // (a test's: told of each press taken)
+    // A question as macOS 27 draws it (the real screen, 2026-12-01): Accessibility's sheet or alert an NSWindow kept off
+    // screen (ordered out, in no Space), what's on screen another window of its app's 150 pt bigger with no role of its
+    // own (the observed model: "another window of its app"). `sheetOn`: a window's sheet (its close button disabled
+    // under it: a press refused); `appModal`: an app-modal alert of the app's up (a press on another of its windows
+    // refused while it runs). `alertOnPress`: the app answers its window's next press with an app-modal alert run just
+    // after the press returns, Accessibility calling that press not taken (Chameleon's `asks app`).
+    var sheetOn: [Int: Int] = [:]
+    var appModal: [pid_t: Int] = [:]
+    var alertOnPress: Set<pid_t> = []
+    var sheetOnPress: Set<pid_t> = [] // ...or with a sheet on that window, the press taken
+    var lastQuestion: (Int, Int)?
+    var pressErrors: [Int: Int32] = [:]
+    func pressError(window: Int) -> Int32? { pressErrors[window] }
+    func asking(pid: pid_t, window: Int) async -> Bool? {
+        guard !fail.contains("ax"), apps[pid] != nil else { return nil }
+        return sheetOn[window] != nil || appModal[pid] != nil
+            || wins.contains { $0.value.pid == pid && $0.value.axRole == "AXSheet" && !orderedOut.contains($0.key) && !$0.value.spaces.isEmpty }
+    }
+    // A question's two windows as macOS 27 draws them: its picture on screen (no role) over `over`, its NSWindow off
+    // screen (`role`: AXSheet, or AXWindow/AXDialog). Their numbers (picture, Accessibility's).
+    func question(pid: pid_t, over: Int, role: String) -> (Int, Int) {
+        let f = bounds(window: over) ?? Self.defaultFrame
+        let shown = nextWindow, named = nextWindow + 1
+        nextWindow += 2
+        var picture = Win(pid: pid, spaces: wins[over]?.spaces ?? [Self.marginSpace], frame: CGRect(x: f.midX - 205, y: f.minY + 60, width: 410, height: 356))
+        picture.canFullScreen = false
+        picture.resizable = false
+        var ns = Win(pid: pid, spaces: [], frame: CGRect(x: f.midX - 130, y: f.minY + 135, width: 260, height: 206))
+        ns.axRole = role
+        ns.canFullScreen = false
+        wins[shown] = picture
+        wins[named] = ns
+        orderedOut.insert(named)
+        apps[pid]?.windows.append(contentsOf: [shown, named])
+        lastQuestion = (shown, named)
+        return (shown, named)
+    }
+    // The question answered: its two windows gone.
+    func unask(pid: pid_t, _ q: (Int, Int)) {
+        for n in [q.0, q.1] { wins[n] = nil; orderedOut.remove(n) }
+        apps[pid]?.windows.removeAll { $0 == q.0 || $0 == q.1 }
+        sheetOn = sheetOn.filter { $0.value != q.1 }
+        if appModal[pid] == q.1 { appModal[pid] = nil }
+    }
     func close(pid: pid_t, window: Int) async -> Bool {
         calls.append("close \(window)")
         guard !fail.contains("ax"), !fail.contains("close"), let w = wins[window], w.pid == pid, !axHides(pid), !axCurrentOnly || onCurrent(window), axLists(window) || axSeen.contains(window) && onCurrent(window) else { return false }
+        // (Its close button disabled under its sheet; every other window's press refused while an app-modal alert runs.)
+        if sheetOn[window] != nil || appModal[pid] != nil { pressErrors[window] = -25204; return false }
+        if alertOnPress.remove(pid) != nil {
+            onClose?(window)
+            appModal[pid] = question(pid: pid, over: window, role: "AXWindow").1
+            pressErrors[window] = -25204 // (kAXErrorCannotComplete: the app took it all the same)
+            return false
+        }
+        if sheetOnPress.remove(pid) != nil {
+            onClose?(window)
+            sheetOn[window] = question(pid: pid, over: window, role: "AXSheet").1
+            return true
+        }
+        pressErrors[window] = nil
         onClose?(window)
         if apps[pid]?.refusesQuit == true { return true } // (pressed: it asks about its unsaved work, its window stays)
         if let bundle = apps[pid]?.bundle { saved[bundle] = w.frame ?? Self.defaultFrame; frameAtQuit[bundle] = w.frame ?? Self.defaultFrame; fullScreenAtQuit[bundle] = w.fullScreen }
@@ -2361,11 +2419,12 @@ func hostTests() {
         hostRun { await e.close(textEdit.id) }
         let left = e.revealedWindows[aw]?.closing == false
         w.closeWindow(aw) // (the person answers its prompt: Don't Save)
-        e.poll()
         let quitFrom = w.calls.count
+        e.poll()
+        let asked = w.calls.dropFirst(quitFrom).filter { $0 == "terminate \(p)" }.count
         hostRun { await e.quitAll() }
-        check("host: … closed by the person once it's left: forgotten, its app Margin's again: asked to quit at Margin's quit, once",
-              left && e.revealedWindows.isEmpty && w.calls.dropFirst(quitFrom).filter { $0 == "terminate \(p)" }.count == 1, "\(left) \(w.calls.dropFirst(quitFrom))")
+        check("host: … closed by the person once it's left: forgotten, its row's close finished: its app asked to quit as its window went, once (never again at Margin's quit)",
+              left && e.revealedWindows.isEmpty && asked == 1 && w.calls.dropFirst(quitFrom).filter { $0 == "terminate \(p)" }.count == 1, "\(left) \(w.calls.dropFirst(quitFrom))")
         w.apps[p]?.refusesQuit = false
     }
     // Its first press's prompt up (a sheet of its app's over its window): that press stands, never pressed twice; saved
@@ -2406,6 +2465,121 @@ func hostTests() {
               prompt != nil && saved && calls.filter { $0 == "close \(aw)" }.count == 1 && calls.filter { $0 == "terminate \(p)" }.count == 1 && w.apps[p] == nil, "\(calls)")
         e.poll()
         check("host: … forgotten", e.revealedWindows.isEmpty && clean(w))
+    }
+
+    // ---- a close's question as macOS 27 draws it (the real screen, 2026-12-01, Chameleon `asks`): the NSWindow
+    // Accessibility names off screen, its picture another window of its app's with no role: the observed model sees no
+    // dialog; Accessibility's own word (`asking`) does ----
+    // (c) its sheet already up as its row closes: revealed at once, never pressed or taken out of full screen; the next
+    // item shown over it with its raise not taking (a member's tile): out to a private Space and back, in front again;
+    // left unanswered at `quit`, then Don't Save: its window gone, its row's close finished (its app asked to quit).
+    do {
+        let w = FakeHostWorld()
+        w.autoOnScreen = true
+        w.byRaise = true
+        w.moveFronts = true
+        let ax = FakeObservation(w)
+        let e = HostEngine(system: w, marker: nil, pid: 1, observation: ax)
+        e.options.privateRetire = 0
+        e.observer.schedule = { _, run in run() }
+        let lets = Lets()
+        e.others = { lets.others.append($0) }
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), aw = window(w, "com.apple.TextEdit")
+        let q = w.question(pid: p, over: aw, role: "AXSheet")
+        w.sheetOn[aw] = q.1
+        ax.post(p, .created, q.0)
+        e.poll()
+        hostRun { await w.sleep(0.3) }
+        e.poll()
+        let kind = e.modelKind(pid: p, window: q.0)
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        let calls = Array(w.calls.dropFirst(before))
+        check("host: (c) a row closed with its sheet up as macOS 27 draws it (the model: no dialog): revealed at once, its app the front one, Margin's window letting it in front; never pressed, taken out of full screen, moved or asked to quit",
+              kind != .dialog && e.revealedWindows[aw]?.closing == true && !e.isHosted(textEdit.id) && lets.others.last == .some(aw) && w.front == p
+              && !calls.contains { $0.hasPrefix("close ") || $0.hasPrefix("fullScreen") || $0.hasPrefix("terminate") || $0.hasPrefix("move \(aw)") },
+              "\(String(describing: kind)) \(String(describing: e.revealedWindows[aw])) \(lets.others) \(calls)")
+        w.unraisable.insert(aw) // (a member's tile: its raise doesn't take over another tile's window)
+        let r = open(e, notes)
+        let nw = window(w, "com.apple.Notes")
+        e.poll()
+        hostRun { await w.sleep(0.5) }
+        let moves = w.calls.dropFirst(before).filter { $0.hasPrefix("move \(aw) ") }
+        check("host: (c) … the next item shown; the revealed window behind it, its raise not taking: out to a private Space and straight back, in front of it again with its app's keys, in Margin's Space",
+              r == .shown(notes.id, placed: true) && w.inFront(aw, of: nw) == true && w.spaces(window: aw) == [FakeHostWorld.marginSpace] && w.front == p && moves.count == 2
+              && moves.last == "move \(aw) \(FakeHostWorld.marginSpace)", "\(w.raised) \(moves) \(w.calls.dropFirst(before))")
+        hostRun { await e.closesOver() }
+        let left = e.revealedWindows[aw]?.closing == false && !w.calls.dropFirst(before).contains { $0 == "close \(aw)" || $0 == "terminate \(p)" }
+        w.unask(pid: p, q)
+        w.closeWindow(aw) // (Don't Save, after it was left)
+        e.poll()
+        let asked = w.calls.dropFirst(before).filter { $0 == "terminate \(p)" }.count
+        check("host: (c) … left unanswered at `quit`, never pressed; Don't Save later: its window gone, its row's close finished: its app (Margin's, no Dock icon) asked to quit once, forgotten",
+              left && asked == 1 && e.revealedWindows.isEmpty && w.apps[p] == nil, "\(left) \(asked) \(w.calls.dropFirst(before))")
+        hostRun { await e.quitAll() }
+    }
+    // (e) an app-modal alert run just after its press returned, Accessibility calling that press not taken: revealed
+    // after it (never taken home, never asked to quit with it open), never pressed again; Don't Save: closed, its app
+    // asked to quit once.
+    do {
+        let (w, e, _) = world()
+        w.autoOnScreen = true
+        w.byRaise = true
+        let lets = Lets()
+        e.others = { lets.others.append($0) }
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), aw = window(w, "com.apple.TextEdit")
+        w.alertOnPress.insert(p)
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        hostRun { await w.sleep(2) }
+        let calls = Array(w.calls.dropFirst(before))
+        check("host: (e) an app-modal alert just after its press (Accessibility: not taken): revealed after that press, its app the front one, Margin's window letting it in front, in Margin's Space; pressed once, never taken home or asked to quit; still the person's to answer 2 s on",
+              w.appModal[p] != nil && e.revealedWindows[aw]?.closing == true && lets.others.last == .some(aw) && w.front == p && w.spaces(window: aw) == [FakeHostWorld.marginSpace]
+              && calls.filter { $0 == "close \(aw)" }.count == 1 && !calls.contains("terminate \(p)"),
+              "\(String(describing: w.appModal[p])) \(String(describing: e.revealedWindows[aw])) \(lets.others) \(String(describing: w.spaces(window: aw))) \(calls)")
+        if let q = w.lastQuestion { w.unask(pid: p, q) }
+        w.closeWindow(aw) // (Don't Save)
+        hostRun { await e.closesOver() }
+        e.poll()
+        let after = Array(w.calls.dropFirst(before))
+        check("host: (e) … Don't Save: its window closed, the close goes on: its app asked to quit once and gone, forgotten, never pressed again",
+              after.filter { $0 == "terminate \(p)" }.count == 1 && w.apps[p] == nil && e.revealedWindows.isEmpty && after.filter { $0 == "close \(aw)" }.count == 1, "\(after)")
+    }
+    // (a, b) a sheet brought by its press (taken): revealed as it's seen, never left before the person answers (`close`
+    // long passed); Cancel: left, never pressed again; Don't Save after: its row's close finished.
+    do {
+        let (w, e, _) = world()
+        w.autoOnScreen = true
+        w.byRaise = true
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), aw = window(w, "com.apple.TextEdit")
+        w.sheetOnPress.insert(p)
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        var revealedAt: Double?
+        let t0 = w.clock
+        hostRun {
+            while w.clock - t0 < 2 {
+                if revealedAt == nil, e.revealedWindows[aw] != nil { revealedAt = w.clock }
+                await w.sleep(0.05)
+            }
+        }
+        let pressedAt = w.calls.dropFirst(before).firstIndex(of: "close \(aw)") != nil
+        check("host: (a) a sheet brought by its one press: revealed within 0.3 s of it, not left 2 s on (the person still answering), its app never asked to quit",
+              pressedAt && (revealedAt.map { $0 - t0 < 0.3 } ?? false) && e.revealedWindows[aw]?.closing == true && !w.calls.dropFirst(before).contains("terminate \(p)"),
+              "\(String(describing: revealedAt.map { $0 - t0 })) \(String(describing: e.revealedWindows[aw])) \(w.calls.dropFirst(before))")
+        if let q = w.lastQuestion { w.unask(pid: p, q) } // (Cancel: its window kept)
+        hostRun { await e.closesOver() }
+        let left = e.revealedWindows[aw]?.closing == false
+        check("host: (b) … Cancel: left to the person, pressed once in all, its app never asked to quit",
+              left && w.calls.dropFirst(before).filter { $0 == "close \(aw)" }.count == 1 && !w.calls.dropFirst(before).contains("terminate \(p)") && w.apps[p] != nil,
+              "\(w.calls.dropFirst(before))")
+        w.closeWindow(aw) // (closed by the person later)
+        e.poll()
+        check("host: (b) … closed later: its row's close finished, its app asked to quit once, forgotten",
+              w.calls.dropFirst(before).filter { $0 == "terminate \(p)" }.count == 1 && w.apps[p] == nil && e.revealedWindows.isEmpty, "\(w.calls.dropFirst(before))")
     }
 
     // ---- the page area changing while one is parked: placed again lazily, when it's next shown ----
