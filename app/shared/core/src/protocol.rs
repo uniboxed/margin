@@ -660,8 +660,12 @@ fn strings(v: Option<&Value>) -> Option<Vec<String>> {
 #[derive(Clone, Debug, PartialEq)]
 pub enum AppMessage {
     /// First, on a connection the app accepted: its `key` is the app's proof that it's the app (Transport, step 4).
+    /// `own_keys` (`ownKeys: true`, said only when so): the app holds Margin's keys itself in each window it draws,
+    /// from its own settings (the Mac's hosted Margin.app, its Carbon hot keys), so a copy's page listener stands
+    /// aside there; not said (Windows' overlay shell, an older app): the page's listener is how those keys work.
     Welcome {
         key: String,
+        own_keys: bool,
     },
     /// Every 5 s; the copy answers `tock` with the same `seq` (counted from 1 on each link).
     Tick {
@@ -727,10 +731,13 @@ impl AppMessage {
             o.insert(k.to_owned(), v);
         };
         match self {
-            Self::Welcome { key } => {
+            Self::Welcome { key, own_keys } => {
                 put("k", "welcome".into());
                 put("v", VERSION.into());
                 put("key", key.clone().into());
+                if *own_keys {
+                    put("ownKeys", true.into());
+                }
             }
             Self::Tick { seq } => {
                 put("k", "tick".into());
@@ -1505,8 +1512,10 @@ mod tests {
 
     #[test]
     fn app_messages() {
-        let w = sent(&AppMessage::Welcome { key: "K".into() });
+        let w = sent(&AppMessage::Welcome { key: "K".into(), own_keys: false });
         assert_eq!(Value::Object(w), json!({"k":"welcome","v":2,"key":"K"}));
+        let own = sent(&AppMessage::Welcome { key: "K".into(), own_keys: true });
+        assert_eq!(Value::Object(own), json!({"k":"welcome","v":2,"key":"K","ownKeys":true}), "the app holds its keys");
 
         let req = AppMessage::Req {
             id: 3,

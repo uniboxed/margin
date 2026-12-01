@@ -20,7 +20,7 @@ import { startMedia } from './media.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
 import { fromStorage, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
-import { APP_LINK_KEY, appDraws, drawsWindow } from '../shared/app-link.ts';
+import { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow } from '../shared/app-link.ts';
 import { startScrollRecord } from './scroll-record.ts';
 import type { MessageType, Request, Result } from '../../types/margin';
 
@@ -152,10 +152,10 @@ export function startCore() {
 
   const trackpad = startTrackpad(page);
   // ⌘⌥↓/↑ next/previous tab, ⌘⌥→/← next/previous space (none while Margin is
-  // out of the way, nor in a window Margin.app draws: its own keys there, from
-  // Margin's Settings). The background does the work; nothing here draws.
+  // out of the way, nor where Margin.app holds them itself: its own keys there,
+  // from Margin's Settings). The background does the work; nothing here draws.
   const navSettings = () => (active() ? state?.settings : null);
-  shortcuts.installNavigation({ send, getSettings: navSettings, isDrawn: () => drawnHere() });
+  shortcuts.installNavigation({ send, getSettings: navSettings, appHoldsKeys: () => !dormant && appLink !== undefined && appHoldsKeys(appLink, windowId ?? helloWindowId) });
   // Going in or out of full screen (Chrome): Margin's keys and gestures come, or go.
   // The background tells the window's pages; a resize, or coming back to a
   // tab (moved to another window meanwhile), asks again.

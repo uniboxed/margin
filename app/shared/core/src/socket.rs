@@ -215,6 +215,12 @@ impl SocketLink {
         self.link.set_wall_offset(self.wall);
     }
 
+    /// Whether the copies are told (the welcome's `ownKeys`) that the app holds Margin's keys itself in each window it
+    /// draws, from its own settings: the Mac's (margin-ffi `margin_link_new`); Windows' overlay shell, not.
+    pub fn set_own_keys(&mut self, on: bool) {
+        self.link.set_own_keys(on);
+    }
+
     /// `Timing.keep` (30 s) and `Timing.safariSettled` (2 s), as the tests have them.
     pub fn set_keep(&mut self, keep: Secs, safari_settled: Secs) {
         self.keep = keep;

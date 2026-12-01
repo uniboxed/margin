@@ -321,6 +321,9 @@ pub unsafe extern "C" fn margin_link_new(
     let (timing, keep, settled) = timing(json::object(o.get("timing")));
     let mut link = SocketLink::new(timing, version);
     link.set_keep(keep, settled);
+    // (Margin.app holds Margin's keys itself in the windows it draws, its Carbon hot keys from its own settings: the
+    // copies' page listeners stand aside there. The welcome says so.)
+    link.set_own_keys(true);
     if let Some(pid) = o.get("pid").and_then(Value::as_u64).and_then(|p| u32::try_from(p).ok()) {
         link.publish_notes(pid);
     }

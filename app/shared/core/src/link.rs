@@ -179,6 +179,8 @@ const SLOW_REPLY: Secs = 0.1;
 pub struct Link {
     timing: Timing,
     welcome_key: String,
+    /// The welcome's `ownKeys` (protocol.rs `AppMessage::Welcome`): the app holds Margin's keys itself where it draws.
+    own_keys: bool,
     /// Opened, no hello yet: when each was accepted.
     opening: BTreeMap<ConnId, Secs>,
     /// By `Hello::key`.
@@ -203,6 +205,7 @@ impl Link {
         Self {
             timing,
             welcome_key,
+            own_keys: false,
             opening: BTreeMap::new(),
             links: BTreeMap::new(),
             ended: BTreeSet::new(),
@@ -229,6 +232,11 @@ impl Link {
     /// The key the next connections' `welcome` carries (the secrets changed: [`crate::socket::SocketLink`]).
     pub fn set_welcome_key(&mut self, key: String) {
         self.welcome_key = key;
+    }
+
+    /// Whether the next connections' `welcome` says the app holds Margin's keys itself where it draws (`ownKeys`).
+    pub fn set_own_keys(&mut self, on: bool) {
+        self.own_keys = on;
     }
 
     /// `connections`: every link up, by key.
@@ -283,7 +291,9 @@ impl Link {
         }
         self.opening.insert(conn, accepted);
         note(&mut out, "socket open".into());
-        if let Some(text) = (AppMessage::Welcome { key: self.welcome_key.clone() }).encode(self.at_ms(now)) {
+        if let Some(text) =
+            (AppMessage::Welcome { key: self.welcome_key.clone(), own_keys: self.own_keys }).encode(self.at_ms(now))
+        {
             out.push(Action::Send { conn, text });
         }
         out
@@ -691,6 +701,12 @@ mod tests {
         assert_eq!(sends(&out), vec![(1, json!({"k":"welcome","v":2,"key":"K"}))]);
         link.set_welcome_key("K2".into());
         assert_eq!(sends(&link.on_open(2, 0.0)), vec![(2, json!({"k":"welcome","v":2,"key":"K2"}))], "new secrets");
+        link.set_own_keys(true);
+        assert_eq!(
+            sends(&link.on_open(3, 0.0)),
+            vec![(3, json!({"k":"welcome","v":2,"key":"K2","ownKeys":true}))],
+            "an app that holds Margin's keys itself says so"
+        );
     }
 
     #[test]
