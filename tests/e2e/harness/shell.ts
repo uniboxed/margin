@@ -46,8 +46,14 @@ type Truthy<T> = Exclude<T, false | null | undefined | 0 | ''>;
 // Safari's id for the profile the copy runs in, as its extension handler gives it (the default profile's).
 export const SAFARI_PROFILE = 's-default';
 const RECONNECT_GRACE_MS = 6000;
-const UNWANTED_GRACE_MS = 1500;
-const PALETTE_HOLD_MS = 1500;
+// The core's palette hold and unwanted-window grace (app/shared/core/src/shell/mod.rs `palette_hold: 1.5`), times
+// MARGIN_E2E_SLOW as margin.ts's waits are: on a virtual Mac this stand-in's overlay (a fresh WebKit page) can take
+// longer than 1.5 s to be ready, and an unscaled hold dropped a new window's palette before it could be shown
+// ("each window has its own space", 15 of 57 CI runs from 2026-11-26 to 12-01). It measured the harness's page
+// open, never the app's.
+const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
+const UNWANTED_GRACE_MS = 1500 * SLOW;
+const PALETTE_HOLD_MS = 1500 * SLOW;
 const HELD_TYPES = new Set(['notice', 'loading']);
 
 const half = (v: unknown) => Math.round(Number(v) * 2) / 2;
