@@ -178,6 +178,27 @@ async function open(browser: Browser, o: LoaderLook, options: BrowserContextOpti
   return { context, page, ev, frames, hosted, place, shot, errors };
 }
 
+/** The page card's fade as it goes, at most: its delay and duration (app/shared/ui/themes/README.md "The page card's state"). */
+export const LOADER_FADE_MS = 150;
+// The loader's transitions running now: each one's name and its end time by its own timing (delay plus duration, ms).
+// (Run in the page: nothing from here.)
+const loaderTransitions = () => document.getAnimations()
+  .filter((a) => a instanceof CSSTransition && !!(a.effect as KeyframeEffect | null)?.target?.closest('m-page-loader'))
+  .map((a) => ({ name: `transition:${(a as CSSTransition).transitionProperty}`, end: Number(a.effect!.getComputedTiming().endTime) }));
+
+/**
+ * The page card told to go (`shown`, `empty`, the data drawn while starting): each of the loader's transitions ends
+ * within 150 ms by its own timing (a long delay too, and the visibility step), then none of them is left. Read from
+ * the transitions rather than slept on: a slow machine starts a transition late (GitHub's virtual Macs draw a frame
+ * in 100 ms or more), which says nothing of the theme, while a fade that never ends still fails the bounded wait.
+ */
+export async function loaderFaded(page: Page, what: string) {
+  const fading = await page.evaluate(loaderTransitions);
+  assert.deepEqual(fading.filter((a) => !(a.end <= LOADER_FADE_MS)), [], `${what}: the card's fade over in at most ${LOADER_FADE_MS} ms, its delay included (${JSON.stringify(fading)})`);
+  const left = await page.waitForFunction(`(${loaderTransitions})().length === 0`, null, { timeout: 2000 }).then(() => [], () => page.evaluate(loaderTransitions));
+  assert.deepEqual(left, [], `${what}: the card's fade finished, none of the loader's transitions left`);
+}
+
 /** The loader's box over the page's place, within half a pixel. */
 function over(lo: { left: number, top: number, width: number, height: number }, box: Box) {
   return Math.abs(lo.left - box.left) <= 0.5 && Math.abs(lo.top - box.top) <= 0.5 && Math.abs(lo.width - (box.right - box.left)) <= 0.5 && Math.abs(lo.height - (box.bottom - box.top)) <= 0.5;
@@ -234,7 +255,7 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     assert.deepEqual(shown.loader, { own: true, text: '' }, 'shown: the part taken out at once');
     const fading = (await ev(() => T.rtLoader()))!;
     assert.ok(fading.pointer === 'none' && parseFloat(fading.transition) > 0 && parseFloat(fading.transition) <= 0.15, `shown: the pointer let through at once, the card fading in at most 150 ms (${fading.transition})`);
-    await page.waitForTimeout(260);
+    await loaderFaded(page, 'shown');
     const gone = (await ev(() => T.rtLoader()))!;
     assert.deepEqual([gone.opacity, gone.visibility], [0, 'hidden'], '… and gone');
     at = await shot();
@@ -286,7 +307,7 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     // ---- empty: the launcher; the loader gone, nothing of it running ----
     const empty = await ev(() => T.rtPageState('empty'));
     assert.deepEqual([empty.attr, empty.loader], ['empty', { own: true, text: '' }]);
-    await page.waitForTimeout(300);
+    await loaderFaded(page, 'empty');
     const none = (await ev(() => T.rtLoader()))!;
     assert.deepEqual([none.opacity, none.visibility, none.pointer], [0, 'hidden', 'none'], 'empty: the card hidden');
     assert.deepEqual((await ev(() => T.rtAnimations())).filter((a) => a.loader), [], 'empty: no animation of the loader\'s');
@@ -355,7 +376,7 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     await iconOf('Notes', 'com.apple.Notes');
     await ev(() => T.rtPageState('shown'));
     assert.deepEqual(await ev(() => T.rtLoaderIcons()), [], 'shown: the icon taken out with the part');
-    await page.waitForTimeout(260);
+    await loaderFaded(page, 'shown');
     assert.deepEqual((await ev(() => T.rtAnimations())).filter((a) => a.loader), [], 'shown: nothing of the loader\'s moving');
     assert.deepEqual(errors, []);
     await context.close();
@@ -419,11 +440,11 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     // The data: starting until a frame after it's drawn, then nothing of the skeleton left.
     assert.equal(await ev(() => T.rtArrive()), true, 'still starting in the frame the data is drawn');
     await frames();
-    await page.waitForTimeout(200);
     assert.equal(await ev(() => (window as any).__rt.runtime.view.rootElement().hasAttribute('m-starting')), false, 'no longer starting');
     assert.deepEqual(await drawnOf(pseudos), pseudos.map(() => 'none'), 'the skeleton\'s boxes gone');
+    // (The card's own fade then, as it goes for `empty`; the skeleton's pulses with it, at once.)
+    await loaderFaded(page, 'the data drawn');
     assert.deepEqual((await ev((names) => T.rtAnimations().filter((a) => a.loader || names.includes(a.name)), o.starting)), [], 'none of its animations left');
-    await page.waitForTimeout(160);
     const done = (await ev(() => T.rtLoader()))!;
     assert.deepEqual([done.visibility, done.opacity, done.pointer], ['hidden', 0, 'none'], 'the card gone: the launcher there');
     assert.equal(await ev(() => T.rtShown('.launcher')), true);

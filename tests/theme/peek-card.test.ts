@@ -46,6 +46,20 @@ for (const [name, engine] of ENGINES) {
         const LABELS: Record<string, string> = { 'preview.back': 'Back', 'preview.forward': 'Forward', 'preview.copyUrl': 'Copy URL', 'preview.close': 'Close' };
         const button = (action: string) => (id === 'default' ? `[m-preview-button="${action}"]` : action === 'preview.expand' ? '.preview-bar .primary' : `.preview-bar [aria-label="${LABELS[action]}"]`);
         assert.equal(await ev(() => T.rtCount('m-preview-page')), 0, 'no card: nothing drawn');
+        // The card's motion over, and the card gone, waited on (bounded) rather than slept: a slow machine (GitHub's
+        // virtual Macs) draws a frame in 100 ms or more and runs a timer late, which says nothing of the card. Its
+        // motion's 150 ms is read from its stylesheet below (its animation's name and duration).
+        // Its motion over: its slot there and none of its animations running but what loops (a spinner while it
+        // loads). A card that isn't there isn't settled: the wait times out rather than passing.
+        const settled = () => page.waitForFunction((s) => {
+          const el = document.querySelector(s);
+          return !!el && el.getAnimations({ subtree: true }).every((a) => a.playState !== 'running' || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+        }, slot, { timeout: 2000 });
+        // Gone: its slot taken out once its close's motion is over (card.ts CARD_MOTION_MS, a timer).
+        const gone = async (what: string) => {
+          await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: 2000 }).catch(() => {});
+          assert.equal(await ev((s) => T.rtCount(s), slot), 0, what);
+        };
 
         // Preview: the app's word, its window not in place yet.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', title: 'The Guide', loading: true }));
@@ -54,7 +68,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await ev(() => T.rtPeekVm()), { loading: true, ready: false, closing: false, quickTab: false, host: 'docs.example.org', url: 'https://docs.example.org/guide' });
         assert.ok((await ev(() => T.rtText('*'))).some((t) => t.includes('docs.example.org')), 'its address in the bar');
         // Where the card's window goes: centred in the page area, 8% each side and 7% above and below at most, a bar over it.
-        await page.waitForTimeout(200); // (its open's animation over: measured as laid out either way)
+        await settled(); // (its open's animation over: measured as laid out either way)
         const r = (await ev(() => T.rtPeekPage()))!;
         assert.ok(r, 'the card\'s page measured ' + JSON.stringify([await ev(() => T.rtCount('m-preview-page')), await ev(() => T.rtRect('m-preview-page')), await ev(() => T.rtComputed('m-preview-page', 'display')), await ev(() => T.rtCount('.preview-backdrop'))]));
         const cardBox = (await ev((s) => T.rtRect(s), card))!;
@@ -104,7 +118,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(anim[1], '0.15s');
 
         // Its buttons, really pressed (once its open's motion is over: never a scaled button's place).
-        const press = async (sel: string) => { await page.waitForTimeout(180); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };
+        const press = async (sel: string) => { await settled(); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };
         const before = (await ev(() => T.rtPerformedFull())).length;
         await press(button('preview.back'));
         await press(button('preview.forward'));
@@ -116,8 +130,7 @@ for (const [name, engine] of ENGINES) {
         const expand = (await ev(() => T.rtPerformedFull())).at(-1)!;
         assert.equal(expand[0], 'peek.expand');
         assert.equal((await ev(() => T.rtPeekVm()))!.closing, true, 'expanded: the card goes (its window covered first)');
-        await page.waitForTimeout(220);
-        assert.equal(await ev((s) => T.rtCount(s), slot), 0, 'gone after its close');
+        await gone('gone after its close');
 
         // Close: the reverse of the open, then gone; the app told.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
@@ -126,14 +139,12 @@ for (const [name, engine] of ENGINES) {
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
         assert.match(String(await ev((s) => T.rtComputed(s, 'animation-name'), card)), /preview-out$/);
         assert.notEqual(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'covered as it goes');
-        await page.waitForTimeout(220);
-        assert.equal(await ev((s) => T.rtCount(s), slot), 0);
+        await gone('closed: gone');
         // The app closing it (its null): the same, nothing asked of the app.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
         const asked = (await ev(() => T.rtPerformedFull())).length;
         await ev(() => T.rtCard(null));
-        await page.waitForTimeout(220);
-        assert.equal(await ev((s) => T.rtCount(s), slot), 0);
+        await gone('the app\'s null: gone');
         assert.equal((await ev(() => T.rtPerformedFull())).length, asked, 'the app\'s own close isn\'t sent back');
 
         // Esc in Margin's UI closes it; ⌘↩ expands it.
@@ -142,13 +153,13 @@ for (const [name, engine] of ENGINES) {
         await press(bar);
         await page.keyboard.press('Meta+Enter');
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.expand');
-        await page.waitForTimeout(220);
+        await gone('⌘↩: gone');
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
         await ev(() => T.rtFrames(2));
         await press(bar);
         await page.keyboard.press('Escape');
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
-        await page.waitForTimeout(220);
+        await gone('Esc: gone');
 
         // Quick Tab: Margin's field, no page yet; an address taken as the palette takes it.
         await ev(() => T.rtDispatch('quickTab.open'));
@@ -164,7 +175,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual((await ev(() => T.rtPeekVm()))!.loading, true, 'then Preview: its card loading');
         assert.ok(await ev(() => T.rtPeekPage()), 'its page measured for the window');
         await ev(() => T.rtCard(null));
-        await page.waitForTimeout(220);
+        await gone('Quick Tab, the app\'s null: gone');
         // A search; Escape closes it.
         await ev(() => T.rtDispatch('quickTab.open'));
         await ev(() => T.rtFrames(2));
@@ -172,13 +183,12 @@ for (const [name, engine] of ENGINES) {
         await page.keyboard.press('Enter');
         assert.deepEqual((await ev(() => T.rtPerformedFull())).at(-1)![1]?.query, 'margin themes');
         await ev(() => T.rtCard(null));
-        await page.waitForTimeout(220);
+        await gone('a search, the app\'s null: gone');
         await ev(() => T.rtDispatch('quickTab.open'));
         await ev(() => T.rtFrames(2));
         await page.keyboard.press('Escape');
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
-        await page.waitForTimeout(220);
-        assert.equal(await ev((s) => T.rtCount(s), slot), 0);
+        await gone('Quick Tab, Esc: gone');
 
         // Reduce Motion: a fade only. Dark: drawn too, its dim deeper.
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });

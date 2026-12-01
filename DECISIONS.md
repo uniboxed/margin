@@ -14378,3 +14378,13 @@ budget loose enough to pass would let a slide drop 7 or 8 frames.
 - **Next, with the app's end-to-end checks in CI:** e2e-glue.swift's "switch under 120 ms" figure, the same way.
 - Everything else that failed on the virtual Macs waits on its condition instead of a fixed time; nothing else is
   skipped there.
+- **The rest, waiting on their condition** (same branch): every other theme check that failed on the virtual Macs
+  slept a fixed 30-450 ms or counted a fixed number of frames next to a short animation. Each now waits, bounded, on
+  what it checks: the slow host's answers held until released, so "lit before the answer" is an order of events, not a
+  race with a 400 ms timer (intents); the loader's transitions read from their own timing, then waited out (page card,
+  page state); the slide's and spring's progress checked against the time each frame was drawn (arcadia); the preview
+  card, the command bar, the dial and the drop zones waited until settled; media and pointer state restored in
+  `finally`, so one failure no longer turns later checks red (background, picker). Each was shown to still fail with
+  the behaviour broken, and to pass with Chromium's CPU slowed 6x. The e2e stand-in's palette hold (1.5 s, the core's)
+  is scaled by MARGIN_E2E_SLOW: unscaled, it dropped a new window's palette before the stand-in's overlay was ready
+  ("each window has its own space", 15 of 57 runs).

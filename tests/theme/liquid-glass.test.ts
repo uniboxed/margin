@@ -177,7 +177,8 @@ for (const [name, engine] of ENGINES) {
           await mount({ height });
           await ev(() => T.rtDispatch('palette.open'));
           assert.ok(await count('.palette-row') > 8);
-          await page.waitForTimeout(220); // (it drops in)
+          // (It drops in (lg-drop, 0.16 s from a little smaller): measured once that has run, however late it starts.)
+          await page.waitForFunction(() => T.rtStill('.palette'), null, { timeout: 2000 });
           const box = await rect('.palette');
           assert.ok(box.top >= 0 && box.bottom <= height, `${height}: the box stays in the window (${box.top}–${box.bottom})`);
           assert.ok(Math.abs(box.x - 720) <= 1 && box.width === 680, `${height}: centred, 680 wide (${box.left}–${box.right})`);

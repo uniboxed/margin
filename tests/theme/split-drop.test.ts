@@ -51,8 +51,10 @@ for (const [name, engine] of ENGINES) {
         await frames();
 
         // Pressed on a row and moved past the drag's start, then to a point; the mark there (eventually: a redraw).
-        // (The row's box read until it holds over two frames: the sidebar just drawn again may still be moving its rows.)
+        // (The sidebar just drawn again may still be sliding its rows (a split's tabs leave the list): pressed once none
+        // is, however late a slow machine runs the slide, and the row's box read until it holds over two frames.)
         const drag = async (tab: number, x: number, y: number) => {
+          await page.waitForFunction(() => T.rtRowsStill(), null, { timeout: 3000 });
           let row = (await ev((i) => T.rtRowBox(i), tab))!;
           for (let i = 0; i < 20; i++) {
             await frames();

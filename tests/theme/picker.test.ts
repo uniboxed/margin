@@ -174,25 +174,36 @@ for (const [engineName, engine] of ENGINES) {
       await t.test('the dial turned by its ring, and its centre dragged: drawn as it goes, saved once at the end, the texture kept', async () => {
         const dial = centre((await parts())!.dial);
         const n = (await saves()).length;
+        // (A turn is drawn on the next frame (ui/picker/controls.ts live), which a slow machine draws late: what it shows
+        // waited for while the button is still down. The button let go whatever happens: the dial holds the pointer, and
+        // a press left down would be ended by the next check's click.)
+        const drawn = (value: string) => page.waitForFunction((v) => T.rtPicker()?.dialValue === v, value, { timeout: 2000 }).then(() => {}, () => {});
         // The ring (radius 40, from bottom left round to bottom right): its top is half, its right 225/270 of it.
         await page.mouse.move(dial.x, dial.y - 40);
         await page.mouse.down();
-        await page.waitForTimeout(50);
-        assert.equal((await parts())!.dialValue, 'Denim, 50%', 'turned to where it was pressed');
-        await page.mouse.move(dial.x + 40, dial.y, { steps: 4 });
-        await page.waitForTimeout(50);
-        assert.equal((await parts())!.dialValue, 'Denim, 85%');
-        assert.equal((await saves()).length, n, 'nothing sent while turning');
-        await page.mouse.up();
+        try {
+          await drawn('Denim, 50%');
+          assert.equal((await parts())!.dialValue, 'Denim, 50%', 'turned to where it was pressed');
+          await page.mouse.move(dial.x + 40, dial.y, { steps: 4 });
+          await drawn('Denim, 85%');
+          assert.equal((await parts())!.dialValue, 'Denim, 85%');
+          assert.equal((await saves()).length, n, 'nothing sent while turning');
+        } finally {
+          await page.mouse.up();
+        }
         assert.equal((await saves()).length, n + 1);
         assert.deepEqual([(await saves()).at(-1).background.texture, (await saves()).at(-1).background.amount], ['denim', 0.85]);
         // The centre: dragged down 75 px, 150 px a full turn.
         await page.mouse.move(dial.x, dial.y);
         await page.mouse.down();
-        await page.mouse.move(dial.x, dial.y + 75, { steps: 6 });
-        await page.waitForTimeout(50);
-        assert.equal((await saves()).length, n + 1, 'nothing sent while dragging');
-        await page.mouse.up();
+        try {
+          await page.mouse.move(dial.x, dial.y + 75, { steps: 6 });
+          await drawn('Denim, 35%');
+          assert.equal((await parts())!.dialValue, 'Denim, 35%', 'dragged half a turn back');
+          assert.equal((await saves()).length, n + 1, 'nothing sent while dragging');
+        } finally {
+          await page.mouse.up();
+        }
         assert.equal((await saves()).length, n + 2);
         assert.deepEqual([(await saves()).at(-1).background.texture, (await saves()).at(-1).background.amount], ['denim', 0.35], 'a drag, not a click: the texture kept');
         await apply();
