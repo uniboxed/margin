@@ -232,6 +232,12 @@ pub trait Ports {
     fn draws_panes(&self) -> bool {
         true
     }
+    /// The band its page draws above a Chrome or Edge pane stacked below another (page points: their windows' top band,
+    /// lying under Margin's window in the gap, the page's `hostBand`); None: none drawn (the Mac's), so a stacked split
+    /// of them is never laid out (layout.rs `band_short`).
+    fn pane_band(&self, _window: i64) -> Option<f64> {
+        None
+    }
     fn follows_page(&self, window: i64, on: bool);
     fn hosted_moved(&self, window: i64);
     /// The engine's: a Margin window's full-screen Space, every app's windows' known minimum (by bundle id), a host's

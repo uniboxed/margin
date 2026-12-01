@@ -20,6 +20,26 @@ pub fn is_no_room(why: &str) -> bool {
     ["below a pane's least", "below its window's minimum", "no room for it"].iter().any(|n| contains_characters(why, n))
 }
 
+/// A Chrome or Edge pane stacked below another whose gap above it is short of its band (`None`: none short). Its window's
+/// top band (tabs, address bar) lies above its page in that gap, under Margin's window, so the page draws a band at least
+/// as tall there (`hostBand`); a gap short of it shows the band in the pane above (MacPro, 2026-12-01: never shown).
+/// `panes`: each pane's rect and whether it's a Chrome or Edge window's; `band`: the band the page draws (page points,
+/// None: none known, every stacked one short). Its gap: from the lowest bottom above it among the panes across from it.
+/// Some((gap, band)) for the first one short (half a point of slack).
+pub fn band_short(panes: &[(Rect, bool)], band: Option<f64>) -> Option<(f64, Option<f64>)> {
+    let top = panes.iter().map(|(r, _)| r.y).fold(f64::INFINITY, f64::min);
+    panes.iter().filter(|(r, chromium)| *chromium && r.y > top + 1.0).find_map(|(r, _)| {
+        let above = panes
+            .iter()
+            .map(|(o, _)| o)
+            .filter(|o| o.max_y() <= r.y + 0.5 && o.x < r.max_x() && r.x < o.max_x())
+            .map(Rect::max_y)
+            .fold(top, f64::max);
+        let gap = r.y - above;
+        band.is_none_or(|b| gap < b - 0.5).then_some((gap, band))
+    })
+}
+
 /// One pane of a split laid out, as `no_room` weighs it: its item, its role, its rect (none: not laid out), its
 /// window's known minimum.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,6 +115,29 @@ mod tests {
     const PAGE: Rect = Rect::new(240.0, 41.0, 1264.0, 933.0);
     fn r(x: f64, y: f64, w: f64, h: f64) -> Option<Rect> {
         Some(Rect::new(x, y, w, h))
+    }
+
+    // ---- a stacked Chrome or Edge pane's band (band_short) ----
+
+    #[test]
+    fn a_stacked_chromium_pane_needs_a_gap_at_least_its_band() {
+        let up = Rect::new(0.0, 8.0, 600.0, 400.0);
+        let at = |gap: f64, chromium: bool| (Rect::new(0.0, 408.0 + gap, 600.0, 300.0), chromium);
+        assert_eq!(band_short(&[(up, true), at(70.0, true)], Some(70.0)), None, "the band's gap");
+        assert_eq!(band_short(&[(up, true), at(69.6, true)], Some(70.0)), None, "half a point of slack");
+        assert_eq!(band_short(&[(up, true), at(8.0, true)], Some(70.0)), Some((8.0, Some(70.0))), "short");
+        assert_eq!(band_short(&[(up, true), at(70.0, true)], None), Some((70.0, None)), "no band known: short");
+        assert_eq!(band_short(&[(up, true), at(8.0, false)], None), None, "another app's pane below: no band");
+        // Side by side: none below another.
+        let right = (Rect::new(608.0, 8.0, 600.0, 400.0), true);
+        assert_eq!(band_short(&[(up, true), right], None), None);
+        // Under a row: the gap from the lowest pane across from it, not one beside it.
+        let low_left = Rect::new(0.0, 8.0, 300.0, 500.0);
+        let short_right = Rect::new(308.0, 8.0, 292.0, 300.0);
+        let under = (Rect::new(0.0, 578.0, 600.0, 300.0), true);
+        assert_eq!(band_short(&[(low_left, false), (short_right, true), under], Some(70.0)), None);
+        let under = (Rect::new(0.0, 516.0, 600.0, 300.0), true);
+        assert_eq!(band_short(&[(low_left, false), (short_right, true), under], Some(70.0)), Some((8.0, Some(70.0))));
     }
 
     // ---- T/split-real-use-tests.swift splitRoomTests, and T/session-rules-tests.swift's edges ----

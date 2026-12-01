@@ -286,6 +286,9 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn draws_panes(&self) -> bool {
         true
     }
+    fn pane_band(&self, window: i64) -> Option<f64> {
+        self.0.window(window).and_then(|w| w.pane_band())
+    }
     fn follows_page(&self, _window: i64, _on: bool) {}
     fn hosted_moved(&self, _window: i64) {}
     fn full_screen_space(&self, _number: i64) -> Option<u64> {

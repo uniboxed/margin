@@ -14733,3 +14733,39 @@ Playwright 1.65.1 brings Chromium 159.0.8154.6 (1.65.0 had 158.0.8127.18); its W
   known slow-runner flakes (keep full screen, the page card's icon, the intents' frame checks, the space's colour in a
   slide, `site.test.ts` "every page loads whole"), each failing the same way on main's own runs. With Chromium 159 on
   this Mac, `background`, `keep-fullscreen`, `liquid-glass`, `intents`, `material` and `arcadia` pass.
+
+## Chrome's and Edge's splits stacked on Windows, their band between the panes (`feat/windows-stacked-splits`, task 2 B2, 2026-12-01)
+
+A Chrome or Edge pane's window has its own top band (title and address bar) above its page; on the covered route it
+lies under Margin's window. Below another pane it lies in the gap between them, so the page draws that gap as tall as
+the band, and the core lays a stacked split out only when it is (MacPro: no build ever shows a pane's band).
+
+- **The core** (session/layout.rs `band_short`): a Chrome or Edge pane below another needs the gap above it (from the
+  lowest pane above it across from it) at least the band its page draws (`Ports::pane_band`, half a point of slack).
+  Short, the page is asked to lay out again until it is, within the page's wait; never, or no band known (the Mac's,
+  `None`), refused before anything moves, the item alone, said with the gap and the band. This replaces task 2 A's
+  plain refusal of any stacked Chrome or Edge pane.
+- **The band** (`Page::set_pane_band`, push `hostBand`): the tallest top band among Margin's covered windows, shown or
+  not (engine `pane_band`, page points, a whole point up), kept while none is hosted; the page draws the band above a
+  stacked web pane that tall instead of Safari's 52 (behaviors/split.ts `bandOf`: the dividers, each kid's floor, the
+  room check for another pane, the sidebar's floor); 0 or never said, Safari's. The lower pane's window is placed at
+  its pane with its band above it (the covered route's insets), the upper one's page below the strip as before.
+- **Two B1 bugs found on the way (Windows only):**
+  - `keep_order` wanted every shown host *directly* under Margin's window, which only one can be: with two panes each
+    restack pushed the other down until the loop guard stopped ("restack 3 times within 5 s: left in front" at every
+    Edge split, side by side too). Now a host under Margin's window with only the other shown hosts between is in order
+    (`WinOs::under_hosts`); another app's window between still puts it back. The Sim models the z-order for it.
+  - Windows never told the page `hostedFrames`, so every split's own drawing waited its 1.5 s fallback ("its windows
+    not in place in 1500 ms: drawn anyway"). Margin's window tells them as they change (the core's
+    `hosted_frames_json`), and `[]` once when one is shown alone again.
+- **Seen on the PC (throwaway Edge, 200 %):** two Edge items stacked: the band 58 px (29 points), the page's band 29
+  points, the lower popup's frame from 724 px, where the upper one ends, its band in the gap; the upper pane's bar in the
+  strip; no restack loop, no 1.5 s wait, Margin's window above both.
+- **Not yet:** the card (C); a divider's drag followed live; other scales, a real profile (docs/windows/UNVERIFIED.md).
+- **Tests:** layout.rs `a_stacked_chromium_pane_needs_a_gap_at_least_its_band`; layouts_tests.rs
+  `a_stacked_edge_split_is_laid_out_once_its_page_draws_the_band_between_them`,
+  `a_stacked_edge_splits_short_gap_waits_for_its_page_to_draw_the_band`,
+  `a_stacked_edge_split_whose_page_never_draws_the_band_is_refused`; page `a_stacked_panes_band_is_the_windows_band_at_a_whole_point`;
+  window.rs `a_stacked_panes_band_is_told_its_page_once_a_change` and the frames in
+  `several_hosts_visible_each_one_its_hole_within_its_pane`; hosting `a_splits_panes_one_under_another_under_margins_window_are_in_order`
+  (failing on the old rule); ui-host-app.test.ts `hostBand`; split-view.test.ts and the theme test's band from the host.

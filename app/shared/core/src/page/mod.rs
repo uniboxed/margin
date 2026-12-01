@@ -205,6 +205,8 @@ pub struct Page {
     hosted_frame: Option<Rect>,
     /// The shown window's top band lying under Margin's window (the covered route: `set_band`), page points.
     band: Option<f64>,
+    /// The band drawn above a Chrome or Edge pane stacked below another (set_pane_band), page points.
+    pane_band: Option<f64>,
     /// The hosted window's own caption buttons (`set_hosted_buttons`), and each visible host's (`set_buttons`).
     hosted_buttons: Option<Rect>,
     buttons: Vec<(i64, Rect)>,
@@ -276,6 +278,7 @@ impl Page {
             full_screen: false,
             hosts_windowed: false,
             band: None,
+            pane_band: None,
             hosting: false,
             hosted: None,
             closed: None,
@@ -523,6 +526,23 @@ impl Page {
             (Some(band), Some(l)) if self.hosting => layout::covered_strip(band, l.top),
             _ => 0.0,
         }
+    }
+
+    /// The covered route's band above a stacked pane: Chrome's and Edge's windows' top band (page points, rounded up to
+    /// a whole point; None: none known), which the page draws between stacked panes (`hostBand`) for their band to lie
+    /// in, under Margin's window. Whether it changed (its page then told).
+    pub fn set_pane_band(&mut self, band: Option<f64>) -> bool {
+        let band = band.filter(|b| b.is_finite() && *b > 0.0).map(f64::ceil);
+        if band == self.pane_band {
+            return false;
+        }
+        self.pane_band = band;
+        true
+    }
+
+    /// The band its page draws above a stacked Chrome or Edge pane (`set_pane_band`); None: none.
+    pub fn pane_band(&self) -> Option<f64> {
+        self.pane_band
     }
 
     /// Its window hosts as it is, windowed or maximized (Windows): the page area from its windowed layout too.

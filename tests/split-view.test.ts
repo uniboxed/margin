@@ -383,6 +383,7 @@ test('split view, UI: a tree\'s least size, its bands, each pane\'s edges and ma
   assert.equal(treeMin(nested, 'horizontal', least, safari), 2 * 220 + 8);
   assert.equal(treeMin(nested, 'vertical', least, safari), 2 * 220 + 52, 'the band above the Safari pane below');
   assert.deepEqual(nodeDividers(nested.kids[1] as SplitNode, safari), [52]);
+  assert.equal(treeMin(nested, 'vertical', least, safari, 8, 70), 2 * 220 + 70, 'Chrome\'s or Edge\'s band where Margin.app says it (`hostBand`)');
   assert.deepEqual(topPanes({ axis: 'vertical', kids: [{ axis: 'horizontal', kids: ['a', 'b'], ratios: [1, 1] }, 'c'], ratios: [1, 1] }), ['a', 'b']);
   const edges = paneEdges(nested);
   assert.deepEqual(edges.get('a'), { top: true, right: false, bottom: true, left: true });

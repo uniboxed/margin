@@ -73,6 +73,9 @@ pub trait WinOs {
     fn hide(&mut self, window: Hwnd) -> bool;
     /// Moved directly under `margin` in the z-order, nothing else changed (its keyboard kept).
     fn restack(&mut self, window: Hwnd, margin: Hwnd) -> bool;
+    /// Whether `window` is under `margin` with nothing shown between them but `hosts` (the other hosts shown with it:
+    /// a split's panes are each under Margin's window, one under another).
+    fn under_hosts(&self, window: Hwnd, margin: Hwnd, hosts: &[Hwnd]) -> bool;
     /// Lifted over Margin's window where it is: shown without activating if hidden, raised, and Margin's own window put
     /// directly under it (Windows doesn't let Margin raise another process's window over its own foreground window;
     /// moving its own is always Margin's to do); its place and size never changed, the keyboard left where it is (a
@@ -506,13 +509,20 @@ impl<O: WinOs> Hosting<O> {
     pub fn keep_order(&mut self, person: bool) -> usize {
         let margin = self.margin;
         let mut done = 0;
+        // (Several shown, a split's panes: each under Margin's window with only the others between, never each one
+        // directly under it, which only one can be: put back one by one, they'd push each other down for ever.)
+        let shown_windows: Vec<Hwnd> =
+            self.hosts.iter().filter(|h| h.rect.is_some() && h.placed && !self.minimized).map(|h| h.window).collect();
         for i in 0..self.hosts.len() {
             let (id, window, pid, shown) = {
                 let h = &self.hosts[i];
                 (h.id.clone(), h.window, h.pid, h.rect.is_some() && h.placed && !self.minimized)
             };
             let f = self.os.facts(window, pid, margin);
-            if !shown || !f.exists || (!f.above_margin && f.under_margin) {
+            if !shown || !f.exists {
+                continue;
+            }
+            if !f.above_margin && (f.under_margin || self.os.under_hosts(window, margin, &shown_windows)) {
                 continue;
             }
             if person {

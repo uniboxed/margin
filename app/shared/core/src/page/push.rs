@@ -148,6 +148,12 @@ pub fn host_strip(height: f64) -> String {
     let height = if height.is_finite() { height.max(0.0) } else { 0.0 };
     format!("{{\"type\":\"hostStrip\",\"height\":{height}}}")
 }
+/// The band the page draws above a Chrome or Edge pane stacked below another (`Page::set_pane_band`), points; 0: none
+/// (Safari's toolbar band, the page's own).
+pub fn host_band(height: f64) -> String {
+    let height = if height.is_finite() { height.max(0.0) } else { 0.0 };
+    format!("{{\"type\":\"hostBand\",\"height\":{height}}}")
+}
 pub fn page_slides(on: bool) -> String {
     format!("{{\"type\":\"pageSlides\",\"on\":{on}}}")
 }

@@ -970,7 +970,7 @@ impl Runner {
         let Some(engine) = self.engine() else { return };
         // (Busy: its call carries it out when it's over.)
         let Ok(mut e) = engine.try_borrow_mut() else { return self.look_soon() };
-        let (told, view, shown, watched, band) = {
+        let (told, view, shown, watched, band, pane_band) = {
             let told = e.take_told();
             let view = EngineView {
                 shown: e.shown().map(str::to_owned),
@@ -993,7 +993,7 @@ impl Runner {
                         .map(|(pid, _)| pid),
                 );
             }
-            (told, view, e.shown_window(), pids, e.shown_band())
+            (told, view, e.shown_window(), pids, e.shown_band(), e.pane_band())
         };
         drop(e);
         *self.desk.engine.borrow_mut() = view;
@@ -1033,6 +1033,11 @@ impl Runner {
             // (The covered route's band: the page's strip; changed, the shown window placed again below it.)
             if w.set_band(band) {
                 let _ = self.input(json!({ "type": "pageRect", "window": w.id }));
+            }
+            // (The band above a stacked Chrome or Edge pane, once a covered window's is read: kept while none is hosted,
+            // the page's dividers left as they are.)
+            if pane_band.is_some() {
+                w.set_pane_band(pane_band);
             }
         }
         if let Some(ev) = self.events.borrow_mut().as_mut() {

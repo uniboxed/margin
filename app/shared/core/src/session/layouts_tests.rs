@@ -801,6 +801,63 @@ fn a_stacked_edge_split_is_refused_before_anything_moves() {
     assert!(s.done().iter().any(|l| l.contains("stacked")), "{:?}", s.done());
 }
 
+/// The stacked split's panes with `gap` between them (the upper pane 460 tall from 8).
+fn stacked_rects(gap: f64) -> PaneLayout {
+    let y = 8.0 + 460.0 + gap;
+    (
+        "sp".into(),
+        vec![
+            ("w1".into(), Rect::new(260.0, 8.0, 1244.0, 460.0)),
+            ("w2".into(), Rect::new(260.0, y, 1244.0, 941.0 - y)),
+        ],
+    )
+}
+
+// The page draws Chromium's band above a stacked Chrome or Edge pane (`hostBand`, the band Margin's window knows): a gap
+// at least that band lays the split out, the lower pane's window at its pane (its band in the gap, under Margin's window).
+#[test]
+fn a_stacked_edge_split_is_laid_out_once_its_page_draws_the_band_between_them() {
+    let (s, world, _lib) = edge_split_world(true);
+    world.pane_band.set(Some(70.0));
+    *world.panes.borrow_mut() = Some(stacked_rects(70.0));
+    let mut engine = item_layout(&s);
+    let seen = show_split(&s, &world, "w1", &mut engine);
+    let Some(Command::Engine { args, .. }) =
+        seen.iter().find(|c| matches!(c, Command::Engine { op, .. } if op == "setLayout"))
+    else {
+        panic!("{:?} {:?}", kinds(&seen), s.done())
+    };
+    assert_eq!(args["extras"][0]["rect"], json!([260.0, 538.0, 1244.0, 403.0]));
+}
+
+// A gap short of the band (the page not yet told it, or a theme's): the page asked to lay out again until it draws it,
+// within the page's wait; drawn, laid out.
+#[test]
+fn a_stacked_edge_splits_short_gap_waits_for_its_page_to_draw_the_band() {
+    let (s, world, _lib) = edge_split_world(true);
+    world.pane_band.set(Some(70.0));
+    *world.relayout.borrow_mut() = Some(stacked_rects(70.0));
+    let mut engine = item_layout(&s);
+    let seen = show_split(&s, &world, "w1", &mut engine);
+    assert!(kinds(&seen).contains(&"engine setLayout".to_string()), "{:?} {:?}", kinds(&seen), s.done());
+    assert!(!named(&acts(&world), "remeasure").is_empty());
+}
+
+// Never drawn within the wait (or no band known): refused before anything moves, said with the gap and the band.
+#[test]
+fn a_stacked_edge_split_whose_page_never_draws_the_band_is_refused() {
+    let (s, world, _lib) = edge_split_world(true);
+    world.pane_band.set(Some(70.0));
+    let mut engine = item_layout(&s);
+    let seen = show_split(&s, &world, "w1", &mut engine);
+    assert!(!kinds(&seen).contains(&"engine setLayout".to_string()), "{:?}", kinds(&seen));
+    assert!(
+        s.done().iter().any(|l| l.contains("stacked") && l.contains("gap 8") && l.contains("band 70")),
+        "{:?}",
+        s.done()
+    );
+}
+
 // A split of Chrome's or Edge's items covered pane by pane (`PickHold::Panes`, where Margin's window draws panes): each
 // pane its item's own window, held until it's there; the picks' hosts named as the layout names them.
 #[test]
