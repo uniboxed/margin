@@ -13280,3 +13280,41 @@ the pane that failed; the preparation's window now made at a split's launch and 
   nothing.
 - **Tests (failing first):** hosted/keys.rs (Ctrl+W once per press; a repeat, its key going up, W alone, Ctrl+Shift+W,
   Ctrl+Alt+W and Ctrl+T aren't it).
+## The space background painted with the page, not a window-sized layer of its own (`perf/background-unpinned`, 2026-12-01)
+
+The memory pass (Margin's page in WebKit: 91 MB of graphics at rest for a window that's mostly a see-through hole, about
+four of the window's backing stores at 1512 × 982 points, 2×). The biggest cause found: the space's background.
+
+- **Why it cost two stores:** `<margin-background>` was `position: fixed` with a z-index (a stacking context) over the
+  whole window. WebKit on the Mac gives every such element on screen a composited layer of its own (Web Inspector:
+  "Element has “position: fixed” style"), here the window's size; and because it lies under the root's content
+  (z-index below everything), the root's content above it is split into a layer of its own too (the root's
+  foreground). So: the page's tiles, the background's layer, the foreground's layer, each about 24 MB.
+- **What changed (ui/background.ts):** in a document (Margin's own page, overlay.html, whose root never scrolls: html
+  and body 100%, overflow hidden) the layer is `position: absolute` at inset 0, which is the same box, painted into the
+  page's own tiles under everything. In a shadow root it stays fixed, as before. Its cut, its sets and its fades are
+  unchanged; a fade (`.set`'s 0.3 s transition) is composited while it runs, as an animated opacity is. The set a slide
+  draws over the one shown (`blend`, its opacity set each frame) gets `will-change: opacity` while it slides and loses
+  it when it lands or goes, so a frame of the slide changes only how it's composited, never the page's tiles under the
+  sidebar (before, each frame repainted the fixed layer's whole window).
+- **Measured (headless Chromium 158, 1512 × 982 at 2×, tools/memory-probe on `perf/memory-probe`: a 1,600-item library,
+  93 apps, every space with a background):** Arcadia at rest 30 layers / 126.9 MB of painted layer area → 27 / 58.8 MB
+  (the background's layer, the root's content split above it and one more window-sized layer gone); Neubrutalism 106.4
+  → 38.3, Pixel 103.5 → 35.3, Liquid Glass 103.7 → 35.5, Material 111.3 → 43.2. The same with Settings open (145.3 →
+  77.1) and after 20 switches (126.9 → 58.8). Chromium's layer decisions aren't WebKit's: what carries over is which
+  elements were window-sized layers, not the bytes.
+- **Expected on the Mac (not measured: no WebKit for macOS here):** the WebContent process's graphics down by about two
+  of the window's stores, ~45-50 MB of the 91, with any space background shown. With no background shown it changes
+  nothing (the layer is `display: none` then).
+- **Pixels:** the probe's screenshots before and after (Arcadia, all four states) differ by at most 4 of 255 on about
+  1,600 of 5.9 million pixels: the card's rounded corners (the cut's edge, clipped while painting rather than masked)
+  and the sidebar's top icons (blended in one layer rather than two). Run to run the old build differs by 0. The theme
+  tests (Chromium) pass as on main; the same six fail on main in this container (drag and drop, scroll memory, a tab
+  dropped on the page: Neubrutalism and Pixel), and every WebKit test fails to launch here (Playwright's WebKit isn't
+  installed, CLAUDE.md: never `playwright install`).
+- **Risks:** a document whose root scrolls would carry the background with its content (none does: overlay.html's root
+  is fixed at the window's size). A slide's set is a window-sized layer while it slides (as the old fixed layer was all
+  the time). WebKit's text antialiasing over the background may differ by a level where the sidebar's content used to
+  be in its own layer.
+- **Tests:** tests/theme/background.test.ts: in the whole document the layer is absolute and the window's box, in a
+  shadow root fixed; a slide's set has `will-change: opacity` while it slides and none once settled.
