@@ -1343,11 +1343,6 @@ final class HostedSession {
         drive(core.input(["type": "hostNote", "kind": "route-simpler", "host": id.raw, "route": route]))
     }
 
-    // An app closed while it was asking something didn't quit (HostEngine `onAsking`): said in the sidebar.
-    func appAsking(_ id: HostID) {
-        drive(core.input(["type": "hostNote", "kind": "app-asking", "host": id.raw]))
-    }
-
     // Another app's normal window on screen in Margin's Space that came while nothing was being opened (HostEngine
     // `others`: a hosted app's Settings, a second document), or none any more: the Margin window there lets it in front.
     func others(_ number: Int?) {

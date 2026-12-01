@@ -94,13 +94,6 @@ pub fn reveals(exit: Exit, f: &Facts) -> bool {
     hides_first(exit, f) && f.asking
 }
 
-/// No longer the run's (`reveals` took its place, 2026-12-01): read only by the Mac's FFI until its side switches.
-/// A row closed while its app is asking something: asked to quit at once with its window where it is (an app Margin
-/// started, its only host).
-pub fn quit_at_once(exit: Exit, f: &Facts) -> bool {
-    exit == Exit::Watched && f.launched_by_margin && !f.copy_window && f.asking && !f.shares_app && f.an_app
-}
-
 /// A row's close of an app hides it first and lets the engine's queue go (closing.rs `Hide`, `Detach`): what the
 /// person sees is the next item at once, whatever its app's close and quit take (Music: 0.7-1.1 s, 2026-11-30). Not a
 /// Safari window's host nor a copy's window (their copies close them, the session after), not Margin's quit (every host

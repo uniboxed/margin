@@ -935,10 +935,12 @@ nonisolated extension HostCore {
     // The shown app's window let in front of Margin's window now (nil: none), from a look at rest: the window server's
     // list front to back (`ServerWindow.coreJSON`, with `keptBehind` and `marginOnly`).
     // `visiblePids`, `rects`: several visible (docs/PEEK-SPLIT.md §1): every visible host's app, each one's own rect.
+    // `revealed`: the windows a close revealed (host/closing.rs `Reveal`), in front before any other while on screen.
     func front(now: Double, windows: [[String: Any]], ownPid: pid_t, marginWindow: Int, hosted: [Int], shownPid: pid_t?, visiblePids: [pid_t] = [], rects: [CGRect] = [],
-               placement: HostPlacement, fresh: Bool) -> Int? {
+               placement: HostPlacement, fresh: Bool, revealed: [Int] = []) -> Int? {
         var look: [String: Any] = ["now": now, "windows": windows, "ownPid": Int(ownPid), "marginWindow": marginWindow, "hosted": hosted,
                                    "placement": placement.coreJSON, "fresh": fresh]
+        if !revealed.isEmpty { look["revealed"] = revealed }
         if !visiblePids.isEmpty { look["visiblePids"] = visiblePids.map { Int($0) } }
         if !rects.isEmpty { look["rects"] = rects.map(\.coreJSON) }
         if let shownPid { look["shownPid"] = Int(shownPid) }
@@ -1144,11 +1146,6 @@ nonisolated extension HostCore {
     func quitAllNext(_ run: UInt64, now: Double, aheadOver: Bool, shown: HostID?, hosts: [HostID], launched: [pid_t], asked: [pid_t], closing: Bool = false) -> [String: Any] {
         call(["type": "quitAllNext", "run": run, "now": now, "aheadOver": aheadOver, "shown": shown.map { $0.raw as Any } ?? NSNull(),
               "hosts": hosts.map(\.raw), "launched": launched.map(Int.init), "asked": asked.map(Int.init), "closing": closing])
-    }
-    // A host closed while its app was asking something, looked at now (core host/closing.rs `prompt_holds`): "nothing",
-    // "askRuns" (read whether its process runs and ask again with it) or "say".
-    func promptHolds(askedAt: Double, said: Bool, now: Double, quitWait: Double, runs: Bool?) -> String {
-        call(["type": "promptHolds", "askedAt": askedAt, "said": said, "now": now, "quitWait": quitWait, "runs": runs.map { $0 as Any } ?? NSNull()])["hold"] as? String ?? "nothing"
     }
     // An app said to have quit (core host/gone.rs): kept (its process runs; `say` the first time while it's ours), or
     // quit with its hosts forgotten unless an operation is under way (`forget`).

@@ -781,38 +781,5 @@ pub fn quit_order(shown: Option<&str>, hosts: &[String]) -> Vec<String> {
     shown.map(str::to_string).into_iter().chain(rest).collect()
 }
 
-/// A host closed while its app was asking something (`QuitAtOnce`, asked at `asked_at`), looked at now.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PromptHold {
-    Nothing,
-    /// Due: read whether its process still runs, and ask again with it.
-    AskRuns,
-    /// Its prompt holds it (still running `quit` after the ask): said once, kept in Margin, never on the Desktop.
-    Say,
-}
-
-impl PromptHold {
-    pub fn name(self) -> &'static str {
-        match self {
-            PromptHold::Nothing => "nothing",
-            PromptHold::AskRuns => "askRuns",
-            PromptHold::Say => "say",
-        }
-    }
-}
-
-/// `said`: said already; `runs`: its process read again (None: not read yet). Due `quit` after its ask.
-pub fn prompt_holds(asked_at: Option<f64>, said: bool, now: f64, quit: f64, runs: Option<bool>) -> PromptHold {
-    let Some(asked) = asked_at else { return PromptHold::Nothing };
-    if said || now - asked < quit {
-        return PromptHold::Nothing;
-    }
-    match runs {
-        None => PromptHold::AskRuns,
-        Some(true) => PromptHold::Say,
-        Some(false) => PromptHold::Nothing,
-    }
-}
-
 #[cfg(test)]
 mod tests;

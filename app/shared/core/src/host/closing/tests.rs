@@ -480,17 +480,10 @@ fn margins_quit_held_at_most_quit_held_then_every_host_at_once_shown_first_then_
 }
 
 #[test]
-fn the_quit_order_and_a_prompt_that_holds_its_app() {
+fn the_quit_order() {
     let ids = vec!["app:z".to_string(), "safari:1".into(), "app:m".into()];
     assert_eq!(quit_order(Some("app:m"), &ids), ["app:m", "app:z", "safari:1"]);
     assert_eq!(quit_order(None, &ids), ["app:m", "app:z", "safari:1"]);
-    // (Asked at 10, quit = 6.)
-    assert_eq!(prompt_holds(None, false, 100.0, 6.0, None), PromptHold::Nothing, "nothing asked");
-    assert_eq!(prompt_holds(Some(10.0), false, 15.9, 6.0, None), PromptHold::Nothing, "not due yet");
-    assert_eq!(prompt_holds(Some(10.0), false, 16.0, 6.0, None), PromptHold::AskRuns);
-    assert_eq!(prompt_holds(Some(10.0), false, 16.0, 6.0, Some(true)), PromptHold::Say);
-    assert_eq!(prompt_holds(Some(10.0), false, 16.0, 6.0, Some(false)), PromptHold::Nothing, "quit: the poll hears it");
-    assert_eq!(prompt_holds(Some(10.0), true, 20.0, 6.0, Some(true)), PromptHold::Nothing, "said once");
 }
 
 // ---- a row's close: out of sight at once, the slow part in the background (fix/instant-close) ----

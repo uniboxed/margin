@@ -13308,3 +13308,50 @@ the pane that failed; the preparation's window now made at a split's launch and 
     twice) and engine_tests (revealed in place and answered at once, never hidden by the next show; a row's close
     answered as it detaches).
   - The never-pressed-twice test was written before its code and not run against the code before it.
+
+## A close's window revealed on the Mac (`feat/close-reveal`, 2026-12-01)
+
+- **The Mac side of `Reveal` and `Left`** (HostEngine.swift `closeNow`, `reveal`; core host/front.rs `revealed`): the
+  window stays where it is in Margin's Space (a tile at the page area, a window-mode window centred in it), Margin's
+  window lets it in front the way it lets in a window the person opened (MarginWindowController `yield`: the normal
+  level, ordered right below it), and its app is made the front one by Accessibility with the window raised
+  (`frontmost`, `activate`). It came when its app took the keys and the window is on screen. It's released then: out of
+  `hosts`, said closed, its app out of `launched`, its tile kept by the engine (not a host's), out of the marker.
+- **Why in place, not the person's Desktop (b), nor a hole in Margin's backdrop (a, the print sheet's way):** an app
+  asking something doesn't leave full screen (Books, 2026-11-18: refused for 7 s), its activation on a Desktop takes the
+  person out of Margin's Space, and an app Margin started has no Dock icon to find it by once it's covered there. The
+  sheet's backdrop is Safari's chrome covers with Margin's window lifted over the window, which stays Margin's and is
+  put back after: the opposite of a window no longer Margin's. With the yield, the sidebar stays seen around it, and the
+  next item shows in the hole under it.
+- **Never hidden again:** the core's front rule lets a revealed window on screen in front first, at once (no second
+  look, any app, any place, a tile at the page area too), until it's gone. A show's activation raises the item it
+  shows over it, so after every queued operation and every `front` the revealed window below a hosted one is raised
+  again with its app's keys (`keepRevealedInFront`, one list read, nothing while none is revealed). A tile added to
+  Margin's Space lays the first two of its layout out again: a revealed tile's rect is sent back with the hosted ones'
+  (`keepRevealedTiles`). The reconciler never takes it for a leftover or a replacement, an open of its app never hosts
+  it (`chooseWindow`), and an open of its app waits while its close still runs (it may yet quit its app).
+- **The run on the Mac:** `detach` with a reveal first isn't said under way: the poll goes on (it reads the person's
+  answer, their app's dialog gone from the observed model, which follows a revealed app while its close runs) and
+  Margin's quit never waits for it. Margin quits meanwhile: the run ends as left, never pressed or asked to quit. A
+  hidden close revealed after its press comes out of the background closes and out of the exits (its quit not asked
+  yet); its close asks it again if the window goes within `close`. Gone later (the person answered after `Left`):
+  forgotten at the next poll, its tile destroyed, its app Margin's again (asked at Margin's quit) unless its close asked.
+- **The second press:** AppKit disables a window's close button while a sheet hangs from it, so a press on it then is a
+  no-op (refused by Accessibility). An app-modal alert leaves it enabled, and an app's own prompt (Electron's, a
+  Catalyst one) may take a second close as a second prompt or as its cancel (Windows' Paint did). So the Mac uses the
+  same rule: after a reveal that came after a press, its app showing something over its window (the model's dialog, or
+  the window server's word: an on-screen window of its app's over it, no bigger than it), that press stands.
+- **Removed:** `quitAtOnce` (Mac), `close::quit_at_once` (the FFI's point 0 is `reveals` now), `prompt_holds` and its
+  api door, the sidebar's `app-asking` notice and its route (HostEngine `onAsking`, the session's `appAsking`).
+- **Tests:** host-tests.swift (asking at the close: revealed at once with the keys, the next show under it never
+  held, never parked by switches after, Left on cancel, closed and quit on save, Left at `quit` never pressed, Margin's
+  quit meanwhile ends it as left, a tile kept at its rect and destroyed once gone; a hidden close still open: revealed
+  and pressed once more then left, Margin's quit leaving it, gone later and asked at Margin's quit; the first press
+  standing with its sheet up, saved within `close`), front.rs (`revealed`). The tests of an app that doesn't quit now
+  keep their windows across a quit (never pressed), and the row's-close test's press closes its window slowly (0.4 s):
+  their window held open by a press is revealed now. Written with the code, not run against the code before it.
+- **Not verified on the real screen:** the yield over a revealed tile (Margin's window at the normal level right below
+  it, the next item's tile under both), whether AXRaise brings it back over a new item's tile every time, an app-modal
+  alert of a parked app (its window moved into Margin's Space to be revealed), a revealed window left when Margin quits
+  (its tile stays in Margin's Space, which may outlive Margin's window), and whether a disabled close button refuses
+  the press or takes it silently.

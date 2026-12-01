@@ -21,19 +21,6 @@ fn a_row_closed_while_its_app_asks_something_reveals_it_whoever_started_it() {
 }
 
 #[test]
-fn a_row_closed_while_its_app_asks_something_quits_it_at_once() {
-    let asking = Facts { asking: true, ..app() };
-    assert!(quit_at_once(Exit::Watched, &asking));
-    assert!(!quit_at_once(Exit::Waited, &asking), "a failed open: waited as any");
-    assert!(!quit_at_once(Exit::AtQuit, &asking));
-    assert!(!quit_at_once(Exit::Watched, &app()), "not asking");
-    assert!(!quit_at_once(Exit::Watched, &Facts { shares_app: true, ..asking }), "another host shares its app");
-    assert!(!quit_at_once(Exit::Watched, &Facts { launched_by_margin: false, ..asking }), "the person's: never quit");
-    assert!(!quit_at_once(Exit::Watched, &Facts { copy_window: true, ..asking }));
-    assert!(!quit_at_once(Exit::Watched, &Facts { an_app: false, ..asking }), "a Safari window's host");
-}
-
-#[test]
 fn what_is_given_back_first_and_whether_it_is_seen() {
     assert_eq!(give_back(&Facts { window_mode: true, member: true, ..app() }), GiveBack::Frame);
     assert_eq!(give_back(&Facts { member: true, ..app() }), GiveBack::OutOfFullScreen);

@@ -69,8 +69,6 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     tab: false,
     local: true,
   },
-  // Margin.app (app/platforms/macos/shell/HostEngine.swift `onAsking`): an app whose row was closed while it was asking
-  // something (its own sheet or alert) didn't quit: its prompt holds it. Kept in Margin, never put on the Desktop.
   // Margin.app (HostedSession.swift `profileFallback`): a space's Safari profile couldn't be opened (Margin doesn't know
   // its name: Safari's profiles not readable), so its page opened in the default profile. `{space}`: the space's name
   // as the person typed it. Allow opens the picker on Safari's folder (SafariFolderGrant.swift).
@@ -78,13 +76,6 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     text: 'Margin couldn’t open the Safari profile of “{space}”, so this page opened in your default profile. Allow Margin to see your Safari profiles to fix this.',
     actions: [{ id: 'allow', label: 'Allow…' }, { id: 'ok', label: 'Not now' }],
     ms: 20000,
-    tab: false,
-    local: true,
-  },
-  'app-asking': {
-    text: '{app} is waiting for an answer, so it didn’t close. Open it, answer it, then close it.',
-    actions: [{ id: 'ok', label: 'OK' }],
-    ms: 12000,
     tab: false,
     local: true,
   },

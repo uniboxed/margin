@@ -125,10 +125,11 @@ fn the_engines_notices_go_to_the_window_hosting_or_being_prepared_or_in_front() 
     assert_eq!(notice(&s, "cover")["window"], json!(2), "a browser made ready out of sight: the window prepared");
     assert_eq!(notice(&s, "hosted")["window"], Value::Null, "what it shows: only the window hosting");
     set(&s, json!({ "hostingWindow": { "put": [[1]] } }));
-    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "drawn", "cover", "others", "appAsking"] {
+    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "drawn", "cover", "others"] {
         assert_eq!(notice(&s, kind)["window"], json!(1), "{kind}: the window hosting first");
     }
     assert_eq!(notice(&s, "nonsense")["window"], Value::Null);
+    assert_eq!(notice(&s, "appAsking")["window"], Value::Null, "no such notice any more: a close reveals its window");
     // The minimum: the split's panes told again only while the window hosting shows a split.
     assert_eq!(notice(&s, "minimum")["refreshPanes"], json!(false));
     set(&s, json!({ "layouts": { "put": [[1, "a", null, [["b", "pane", [0, 0, 10, 10]]], "a", "sp"]] } }));
@@ -156,10 +157,7 @@ fn a_hosted_apps_notes_named_as_margins_app_list_has_it_to_its_window() {
     );
     assert_eq!(note("route-simpler", "safari:p", Some("covered"))[0].1["app"], json!("Safari"), "a web item's: Safari");
     assert_eq!(note("route-simpler", "app:com.x", None)[0].1["app"], json!("com.x"), "not in the list: its bundle id");
-    assert_eq!(
-        note("app-asking", "app:com.apple.Maps", None),
-        [(json!(1), json!({ "type": "hostNote", "kind": "app-asking", "app": "Maps" }))]
-    );
+    assert!(note("app-asking", "app:com.apple.Maps", None).is_empty(), "gone: a close reveals its window instead");
     assert!(note("nonsense", "app:com.apple.Maps", None).is_empty(), "no such note: nothing said");
 }
 
