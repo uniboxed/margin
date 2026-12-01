@@ -1,0 +1,66 @@
+# A one-off look at GitHub's virtual Mac (ci/mac-vm-diagnostics; not for main): its accessibility settings, its
+# display, what Chromium and WebKit report, and the theme checks that fail there, run before and after reduce motion
+# and reduce transparency are turned off. Plus the WebKit host's `update` scenario alone, with its log.
+name: Mac VM diagnostics
+
+on:
+  push:
+    branches: [ci/mac-vm-diagnostics]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "26"
+
+jobs:
+  look:
+    name: What the virtual Mac reports
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Playwright's browsers
+        run: npx playwright install chromium webkit
+      - name: The Mac, its display and its accessibility settings
+        run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          system_profiler SPDisplaysDataType || true
+          for k in reduceMotion reduceTransparency increaseContrast differentiateWithoutColor; do
+            printf '%s: ' "$k"; defaults read com.apple.universalaccess "$k" 2>&1 || true
+          done
+          printf 'AppleInterfaceStyle: '; defaults read -g AppleInterfaceStyle 2>&1 || true
+          printf 'AppleShowScrollBars: '; defaults read -g AppleShowScrollBars 2>&1 || true
+      - name: The build
+        run: node scripts/build.ts
+      - name: What the browsers report (as the runner comes)
+        run: node scripts/diag/mac-vm-probe.mts
+      - name: The failing theme checks (as the runner comes)
+        continue-on-error: true
+        run: node --test --test-concurrency=1 tests/theme/background.test.ts tests/theme/liquid-glass.test.ts 2>&1 | grep -E "^# |✖|AssertionError" | head -80
+      - name: Reduce motion and reduce transparency turned off
+        run: |
+          for k in reduceMotion reduceTransparency increaseContrast; do
+            defaults write com.apple.universalaccess "$k" -bool false 2>&1 || sudo defaults write com.apple.universalaccess "$k" -bool false 2>&1 || true
+            printf '%s now: ' "$k"; defaults read com.apple.universalaccess "$k" 2>&1 || true
+          done
+      - name: What the browsers report (after)
+        run: node scripts/diag/mac-vm-probe.mts
+      - name: The failing theme checks (after)
+        continue-on-error: true
+        run: node --test --test-concurrency=1 tests/theme/background.test.ts tests/theme/liquid-glass.test.ts 2>&1 | grep -E "^# |✖|AssertionError" | head -80
+      - name: Xcode and Rust, for the WebKit host
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
+          rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - name: The WebKit host's update scenario alone (slow x3, as CI)
+        continue-on-error: true
+        env:
+          MARGIN_HOST_SLOW: "3"
+        run: tools/webkit-host/run.sh update
