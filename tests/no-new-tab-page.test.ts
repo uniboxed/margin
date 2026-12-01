@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { rankPalette } from '../extension/shared/search.ts';
 import { smallState, W } from './ui/fixtures.ts';
+import { readFileSync } from 'node:fs';
 import type { State } from '../types/margin.d.ts';
 
 const platform = { browser: 'safari', os: 'mac', features: {} };
@@ -29,9 +30,10 @@ test('a browser\'s own launcher (not Margin.app\'s window) keeps its field, pins
   assert.equal(l.hasPins, smallState().pins.length > 0);
 });
 
-test('the palette\'s Archive: the Library\'s in Margin.app\'s window, the launcher\'s elsewhere', () => {
-  const ctx = { windowId: W, tabId: null, inNewTab: false, canToggleSidebar: true, canFullscreen: false };
-  const archive = (c: Parameters<typeof rankPalette>[2]) => rankPalette(smallState() as unknown as State, 'archive', c).find((r) => r.id === 'action:launcher')!;
-  assert.deepEqual(archive({ ...ctx, appWindow: true }).action, { local: 'archive' });
-  assert.deepEqual(archive(ctx).action, { type: 'openLauncher', windowId: W });
+test('the palette\'s Archive: the core\'s View Archive, the Library open at its Archive', () => {
+  const ctx = { windowId: W, tabId: null, inNewTab: false };
+  const commands = JSON.parse(readFileSync(new URL('./fixtures/commands.json', import.meta.url), 'utf8'));
+  const state = { ...smallState(), commands } as unknown as State;
+  const archive = rankPalette(state, 'archive', ctx).find((r) => r.id === 'cmd:archive')!;
+  assert.deepEqual(archive.action, { run: [{ name: 'library.section', arg: 'archive' }, { name: 'library.open', arg: undefined }] });
 });

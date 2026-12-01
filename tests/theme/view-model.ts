@@ -31,6 +31,8 @@ export type MockStored = {
   /** What Margin's core picks for a click and its split's limits (margin-core library/picks.rs, ui/picks.ts). */
   picks?: { spaces: Record<string, string>, afterClose: Record<string, string>, splitWith: Record<string, string> },
   splitLimits?: { paneLeast: { width: number, height: number }, maxPanes: number },
+  /** The command bar's commands for the window (margin-core library/commands.rs; tests/fixtures/commands.json). */
+  commands?: unknown,
 };
 type Rgb = [number, number, number];
 

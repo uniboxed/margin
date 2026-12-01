@@ -4,7 +4,8 @@
 // keeps its block, field and all, for the next time); typing re-ranks the
 // rows (the view model ranks them: shared/search.ts); ↓/↑ (and ⌃N/⌃P) move
 // the selection, wrapping; Enter runs the selected row (palette.run); Escape
-// closes. The pointer resting on a row selects it, and pressing one keeps
+// closes. Tab: a site's search (on a site's name), or the Actions scope (with
+// nothing typed: Margin's commands only; Tab again leaves it). The pointer resting on a row selects it, and pressing one keeps
 // the focus in the field. The new-tab palette (`palette.newTab`) is the same.
 // Closed, the focus goes back where it was, unless what was chosen opens a
 // new tab (what's typed meanwhile would go into the page left).
@@ -15,6 +16,7 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { siteFor } from '../../../../extension/shared/site-search.ts';
+import { ACTIONS_SCOPE } from '../../../../extension/shared/search.ts';
 
 export function installPalette(rt: Rt) {
   const { view, container } = rt;
@@ -61,21 +63,26 @@ export function installPalette(rt: Rt) {
       }
       return;
     }
-    // Site search (Arc's): Tab on a site's name or domain searches that site (its pill in the field, what was typed
-    // kept to come back to); a Backspace in the empty field, or Escape, leaves it, what was typed back. Tab otherwise
-    // keeps the focus in the field.
-    if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      e.preventDefault();
-      const p = rt.ui.palette;
-      const site = p.site ? null : siteFor(p.query ?? '');
-      if (site) rt.setUi({ palette: { ...p, site: site.id, before: p.query ?? '', query: '', selected: 0, noComplete: true } });
-      return;
-    }
     const leaveSite = () => {
       const p = rt.ui.palette;
       rt.setUi({ palette: { ...p, site: null, query: p.before ?? '', before: undefined, selected: 0, noComplete: true } });
       rt.host.suggest?.(p.before ?? '');
     };
+    // Site search (Arc's): Tab on a site's name or domain searches that site (its pill in the field, what was typed
+    // kept to come back to); a Backspace in the empty field, or Escape, leaves it, what was typed back. Tab otherwise
+    // keeps the focus in the field.
+    // The Actions scope (Arc's, its "Actions" pill: Margin's commands only, shared/search.ts ACTIONS_SCOPE): Tab with
+    // nothing typed, and Tab again with nothing typed back out (Arc's toggle between the two), or as a site's.
+    if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      const p = rt.ui.palette;
+      const typed = p.query ?? '';
+      if (p.site === ACTIONS_SCOPE) { if (!typed) leaveSite(); return; }
+      const site = p.site ? null : siteFor(typed);
+      if (site) rt.setUi({ palette: { ...p, site: site.id, before: typed, query: '', selected: 0, noComplete: true } });
+      else if (!p.site && !typed.trim()) rt.setUi({ palette: { ...p, site: ACTIONS_SCOPE, before: typed, query: '', selected: 0, noComplete: true } });
+      return;
+    }
     if (rt.ui.palette.site && e.key === 'Backspace' && (e.target as HTMLInputElement).value === '') { e.preventDefault(); leaveSite(); return; }
     if (rt.ui.palette.site && e.key === 'Escape') { e.preventDefault(); leaveSite(); return; }
     if (e.key === 'ArrowDown' || (e.key === 'n' && e.ctrlKey)) move(1);

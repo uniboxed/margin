@@ -230,7 +230,10 @@ fn the_library_object_through_the_ffi_called_back_into() {
         plain.as_object_mut().and_then(|o| o.remove("splitLimits")).map(|l| l["maxPanes"].clone()),
         Some(json!(16))
     );
-    assert_eq!(plain, snap, "no tail: the snapshot itself, and the picks");
+    // (The command bar's commands, after them: margin-core library/commands.rs.)
+    let commands = plain.as_object_mut().and_then(|o| o.remove("commands"));
+    assert_eq!(commands.as_ref().map(|c| c["list"].is_array()), Some(true), "the commands: {commands:?}");
+    assert_eq!(plain, snap, "no tail: the snapshot itself, the picks and the commands");
     // SAFETY: a null session.
     assert!(unsafe { crate::margin_session_state(std::ptr::null(), std::ptr::null(), 0, &mut n) }.is_null());
     let theme = |l: *const MarginLibrary, w: i64| {

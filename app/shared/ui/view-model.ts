@@ -23,7 +23,9 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
-import { rankPalette } from '../../../extension/shared/search.ts';
+import { ACTIONS_SCOPE, rankPalette, type CommandPart, type PaletteCtx } from '../../../extension/shared/search.ts';
+import { commandIcon, commandKeys } from './command-view.ts';
+import { contrast, hexToRgb } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
 import { checkIconUrl } from './sanitize.ts';
 import { appIcon, appOfItem, isBundleId } from '../../../extension/shared/apps.ts';
@@ -50,7 +52,8 @@ export type UiState = {
   palette?: { open?: boolean, query?: string, selected?: number, newTab?: boolean, selectAll?: boolean,
     /** No completion in the field until the next character typed (a Backspace took it, as Arc's). */
     noComplete?: boolean,
-    /** Searching a site (shared/site-search.ts: its id), and what was typed before Tab took it there (restored on leaving). */
+    /** Searching a site (shared/site-search.ts: its id; `actions`, shared/search.ts ACTIONS_SCOPE: Margin's commands
+     *  only), and what was typed before Tab took it there (restored on leaving). */
     site?: string | null, before?: string },
   toast?: { id: string, text: string } | null,
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
@@ -245,7 +248,21 @@ export type PaletteRow = {
   selected: boolean, goes: boolean, section: string, sectionStart: boolean,
   /** an installed app (Margin.app, hosting on): its icon is the app's own shape, drawn without a tile */
   isApp: boolean,
+  /**
+   * One of Margin's commands (the core's, margin-core library/commands.rs), as Arc's: its icon (`icon`, a line drawing
+   * to put in a rounded box; `glyph`, its name, for a theme's own), its title in `parts` (words and capsules: a space's
+   * name with its icon and colour, a folder's name), its key caps on the right (`keys`), greyed when it can't run now
+   * (`disabled`).
+   */
+  isCommand: boolean, glyph: string, parts: CommandPartRow[], keys: string, hasKeys: boolean, disabled: boolean,
+  /** The command's icon in white lines (`icon`'s are black): for a dark ground, drawn without a CSS filter. */
+  iconLight: string | null,
+  /** `keys` as Arc draws them, a cap each: every modifier, then the key ("⌘", "D"). */
+  keyCaps: { id: string, label: string }[],
 };
+/** A part of a command's title: words (`isText`), or a capsule: a space's (`isSpace`: its `emoji`, its `color`) or a
+ *  folder's (`isFolder`). */
+export type CommandPartRow = { id: string, text: string, isText: boolean, isSpace: boolean, isFolder: boolean, emoji: string, color: string };
 export type MenuRow = { id: string, label: string, separator: boolean, danger: boolean, confirming: boolean,
   /** Drawn, doing nothing (Arc's Boost), `hint` saying so; its key (`⌘T`); its glyph's name. */
   inert: boolean, hint: string, keys: string, hasKeys: boolean, icon: string };
@@ -778,11 +795,13 @@ function fresh(input: ViewModelInput): ViewModel {
   let completion = '';
   let fieldIcon: string | null = null;
   if (paletteUi.open) {
-    const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, input.platform));
+    const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, input.platform, state));
     const at = items.length ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
     rows = items.map((item, i) => {
+      const isCommand = item.kind === 'command';
       const { letter, color } = V.letterAvatar((appOfItem(item) ? '' : hostOf(item.url)) || item.title || '?');
-      const icon = item.favIconUrl;
+      const icon = isCommand ? commandIcon(String(item.icon ?? '')) : item.favIconUrl;
+      const keys = isCommand && typeof item.keys === 'string' ? item.keys : '';
       return {
         id: item.id,
         kind: item.kind,
@@ -804,6 +823,9 @@ function fresh(input: ViewModelInput): ViewModel {
         goes: GOES.has(item.kind),
         section: item.section ?? '',
         sectionStart: !!item.sectionStart,
+        isCommand, glyph: isCommand ? String(item.icon ?? '') : '', parts: isCommand ? commandParts(item.parts) : EMPTY_PARTS,
+        iconLight: isCommand ? commandIcon(String(item.icon ?? ''), true) : null,
+        keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: isCommand && item.disabled === true,
       };
     });
     selected = at >= 0 ? items[at].id : null;
@@ -886,8 +908,7 @@ function fresh(input: ViewModelInput): ViewModel {
   let settingsTab: ViewModel['settingsTab'] = null;
   // (Themes, the theme store, only where Margin.app offers it: `features.themeStore`; Apps only in Margin.app's window:
   // `features.appDock` on the Mac.)
-  const fx = input.platform?.features;
-  const offered = SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!fx?.themeStore) && (c.id !== 'apps' || !!fx?.appDock));
+  const offered = settingsCategoriesOffered(input.platform?.features);
   const named = categoryNamed(ui.settingsCategory);
   const category = offered.some((c) => c.id === named) ? named : offered[0].id;
   if (launcher && ui.settingsPage) {
@@ -1021,7 +1042,7 @@ function fresh(input: ViewModelInput): ViewModel {
     tab,
     archive,
     hasArchive: !ui.settingsPage && archive.length > 0,
-    palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows, hasRows: rows.length > 0, selected, completion, fieldIcon, ...siteOf(paletteUi), noMatches: !!paletteUi.open && rows.length === 0 && !siteById(paletteUi.site) },
+    palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows, hasRows: rows.length > 0, selected, completion, fieldIcon, ...siteOf(paletteUi, space.color), noMatches: !!paletteUi.open && rows.length === 0 && !siteById(paletteUi.site) },
     menu,
     picker: ui.picker ? pickerView(ui.picker) : null,
     editing,
@@ -1183,19 +1204,43 @@ const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', e
 // page, a search or a suggestion (Arc's).
 const GOES = new Set(['tab', 'pin', 'app']);
 
-// The site searched and the "Search <site>" hint (shared/site-search.ts), for the palette's view.
-function siteOf(p: NonNullable<UiState['palette']>) {
+// The Actions scope's pill (shared/search.ts ACTIONS_SCOPE: Arc's "Actions"), in the space's colour (a grey with none).
+const ACTIONS_GREY = '#6e6e73';
+// The site searched and the "Search <site>" hint (shared/site-search.ts), for the palette's view; the Actions scope
+// as a site's pill (`spaceColor`: its colour).
+function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
+  if (p.site === ACTIONS_SCOPE) {
+    const color = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(spaceColor) ? spaceColor : ACTIONS_GREY;
+    // (Its words white, or dark on a light colour: whichever reads better on it.)
+    const rgb = hexToRgb(color);
+    const ink = rgb && contrast(rgb, { r: 17 / 255, g: 17 / 255, b: 17 / 255 }) > contrast(rgb, { r: 1, g: 1, b: 1 }) ? '#111111' : '#ffffff';
+    return { site: { name: 'Actions', color, ink, verb: 'Search' }, siteHint: null };
+  }
   const site = siteById(p.site);
   if (site) return { site: { name: site.name, color: site.color, ink: siteInk(site), verb: siteVerb(site) }, siteHint: null };
   const named = p.open ? siteFor(p.query ?? '') : null;
   return { site: null, siteHint: named ? { name: named.name, verb: siteVerb(named) } : null };
 }
 
+/** The Settings categories this platform's Settings draws (Themes where Margin.app has its store, Apps with its Dock
+ *  setting), in their order. */
+export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
+  return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!features?.themeStore) && (c.id !== 'apps' || !!features?.appDock));
+}
+
 /**
- * What shared/search.ts ranks the palette for: this window and tab.
+ * What shared/search.ts ranks the palette for: this window and tab, the site (or the Actions scope) searched, and for
+ * the core's commands: their key caps (Margin's shortcut settings over the core's defaults), the Settings categories
+ * drawn here, and a switch drawn ahead of the core's word.
  * */
-export function paletteContext(ui: UiState, platform: ViewModelInput['platform']) {
-  return { windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, canToggleSidebar: true, canFullscreen: !!platform?.marginFullscreen, appWindow: !!ui.appWindow, site: ui.palette?.site ?? null };
+export function paletteContext(ui: UiState, platform: ViewModelInput['platform'], state?: { settings?: unknown } | null): PaletteCtx {
+  const features = platform?.features ?? null;
+  return {
+    windowId: ui.windowId ?? null, tabId: ui.tabId ?? null, inNewTab: !!ui.inNewTab, site: ui.palette?.site ?? null,
+    keyFor: (command: string) => commandKeys(command, state?.settings, features?.shortcuts ?? null),
+    categories: settingsCategoriesOffered(features).map((c) => c.id),
+    switching: ui.switchingTo === NEW_TAB ? null : ui.switchingTo ?? null,
+  };
 }
 
 /**
@@ -1205,7 +1250,33 @@ export function paletteContext(ui: UiState, platform: ViewModelInput['platform']
 export function paletteItems(rawState: any, ui: UiState, platform: ViewModelInput['platform']) {
   const state = usable(rawState);
   if (!state || !ui.palette?.open) return [];
-  return rankPalette(state, ui.palette.query ?? '', paletteContext(ui, platform));
+  return rankPalette(state, ui.palette.query ?? '', paletteContext(ui, platform, state));
+}
+
+const EMPTY_PARTS: CommandPartRow[] = Object.freeze([]) as unknown as CommandPartRow[];
+const EMPTY_CAPS: { id: string, label: string }[] = Object.freeze([]) as unknown as { id: string, label: string }[];
+const MODIFIER_CAPS = new Set(['⌃', '⌥', '⇧', '⌘']);
+/** Key caps ("⌥⌘N" → ⌥, ⌘, N): each modifier its own, the rest one. */
+function capsOf(keys: string) {
+  const chars = [...keys];
+  let i = 0;
+  while (i < chars.length - 1 && MODIFIER_CAPS.has(chars[i])) i++;
+  return [...chars.slice(0, i), chars.slice(i).join('')].map((label, n) => ({ id: `k${n}`, label }));
+}
+const PART_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+/** A command's title as the theme draws it: words, a space's capsule (its name, icon, colour), a folder's. */
+function commandParts(parts: unknown): CommandPartRow[] {
+  if (!Array.isArray(parts)) return EMPTY_PARTS;
+  return (parts as CommandPart[]).flatMap((p: any, i): CommandPartRow[] => {
+    const id = `p${i}`;
+    if (typeof p?.text === 'string') return [{ id, text: p.text, isText: true, isSpace: false, isFolder: false, emoji: '', color: '' }];
+    if (p?.space && typeof p.space.name === 'string') {
+      const color = typeof p.space.color === 'string' && PART_COLOR.test(p.space.color) ? p.space.color : '';
+      return [{ id, text: p.space.name, isText: false, isSpace: true, isFolder: false, emoji: typeof p.space.emoji === 'string' ? p.space.emoji.slice(0, 16) : '', color }];
+    }
+    if (p?.folder && typeof p.folder.name === 'string') return [{ id, text: p.folder.name, isText: false, isSpace: false, isFolder: true, emoji: '', color: '' }];
+    return [];
+  });
 }
 
 // ---------------------------------------------------------------------------

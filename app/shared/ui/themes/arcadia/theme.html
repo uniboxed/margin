@@ -413,7 +413,21 @@
           <m-for each="palette.rows" as="r">
             <!-- A run of rows from one place (iCloud Tabs: "On Nora's iPhone"): its heading. -->
             <m-if test="r.sectionStart"><div class="result-section" aria-hidden="true">{{r.section}}</div></m-if>
-            <a class="result" role="option" data-id="{{r.id}}" title="{{r.title}}" m-attr:aria-selected="{{r.selected}}" m-attr:aria-description="{{r.section}}" m-action="palette.run" m-arg="{{r.id}}">
+            <a class="result" role="option" data-id="{{r.id}}" title="{{r.title}}" m-class:command="{{r.isCommand}}" m-class:disabled="{{r.disabled}}" m-attr:aria-selected="{{r.selected}}" m-attr:aria-disabled="{{r.disabled}}" m-attr:aria-description="{{r.section}}" m-action="palette.run" m-arg="{{r.id}}">
+              <!-- One of Margin's commands, as Arc's: its icon in a rounded box, its title's words and capsules (a space's
+                   name with its icon or colour, a folder's), its keys on the right; greyed when it can't run now. -->
+              <m-if test="r.isCommand">
+                <span class="cmd-icon" aria-hidden="true"><img alt="" m-icon="{{r.icon}}"></span>
+                <span class="cmd-title">
+                  <m-for each="r.parts" as="p">
+                    <m-if test="p.isText"><span class="cmd-words">{{p.text}}</span>
+                      <m-else><span class="cmd-chip" m-class:folder="{{p.isFolder}}" m-style:--capsule="{{p.color}}"><m-if test="p.emoji"><span class="cmd-chip-icon" aria-hidden="true">{{p.emoji}}</span><m-else><m-if test="p.isFolder"><svg class="cmd-chip-folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2h7.2a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path></svg><m-else><span class="cmd-chip-dot" aria-hidden="true"></span></m-else></m-if></m-else></m-if><span class="cmd-chip-name">{{p.text}}</span></span></m-else>
+                    </m-if>
+                  </m-for>
+                </span>
+                <span class="spacer"></span>
+                <m-if test="r.hasKeys"><span class="keys" m-attr:aria-label="{{r.keys}}"><m-for each="r.keyCaps" as="k"><kbd class="cap">{{k.label}}</kbd></m-for></span></m-if>
+                <m-else>
                 <m-if test="r.isSearch">
                   <span class="avatar search-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.5 3.3a7.2 7.2 0 1 0 0 14.4 7.2 7.2 0 0 0 0-14.4Z"></path><path d="M15.6 15.6 19.5 19.5"></path></svg></span>
                   <m-else>
@@ -435,6 +449,8 @@
                 <m-if test="r.goes">
                   <span class="go-button"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14.5"></path><path d="M12 4.5l7.5 7.5-7.5 7.5"></path></svg></span>
                 </m-if>
+                </m-else>
+              </m-if>
             </a>
           </m-for>
           <m-if test="palette.noMatches">

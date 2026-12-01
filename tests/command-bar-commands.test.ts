@@ -1,0 +1,162 @@
+// The command bar's commands (docs/ARC-COMMAND-BAR.md step 5): the core says which there are, their words, whether
+// they can run and what they run (margin-core library/commands.rs; tests/fixtures/commands.json is its own text, its
+// Rust test checks it); the page draws them as Arc's rows (an icon in a box, a title of words and capsules, the key
+// caps, greyed when they can't run) and ranks them among its rows (basic: exact alias first, below a clear match of a
+// tab or pin, from two characters typed), and the Actions scope lists them alone.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as M from '../extension/state/model.ts';
+import { ACTIONS_SCOPE, commandMatch, commandsOf, rankPalette } from '../extension/shared/search.ts';
+import { buildViewModel, paletteItems, type UiState } from '../app/shared/ui/view-model.ts';
+import { COMMAND_ICONS, commandIcon, commandKeys } from '../app/shared/ui/command-view.ts';
+import { checkIconUrl } from '../app/shared/ui/sanitize.ts';
+import type { State } from '../types/margin.d.ts';
+
+const COMMANDS = JSON.parse(readFileSync(new URL('./fixtures/commands.json', import.meta.url), 'utf8'));
+const MAC_KEYS = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
+
+function state(extra: Record<string, unknown> = {}) {
+  let s = M.defaultState();
+  s = M.createSpace(s, { id: 'work', name: 'Work', emoji: '💼' });
+  s = M.upsertTab(s, { id: 7, windowId: 1, index: 0, url: 'https://a.example/', title: 'Settled article', active: true } as BrowserTab, 7);
+  s = M.upsertTab(s, { id: 8, windowId: 1, index: 1, url: 'https://pinterest.example/', title: 'Pinterest board' } as BrowserTab, 8);
+  return { ...s, commands: COMMANDS, ...extra } as unknown as State;
+}
+const ctx = { windowId: 1, tabId: null, inNewTab: false };
+const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+const platform = { browser: 'safari', os: 'mac', app: true, features: { shortcuts: MAC_KEYS, themeStore: true } };
+const vm = (s: State, palette: UiState['palette'], ui: Partial<UiState> = {}) =>
+  buildViewModel({ state: s, now: 0, ui: { windowId: 1, mode: 'fullscreen', palette: { open: true, selected: 0, ...palette }, ...ui } as UiState, platform }, null);
+
+test('the core\'s word read as it is: its list, each one\'s shape checked; nothing said, none', () => {
+  const said = commandsOf({ commands: COMMANDS })!;
+  assert.equal(said.item, 't-a');
+  assert.equal(said.row, 7);
+  assert.ok(said.list.length > 30);
+  assert.equal(commandsOf({}), null);
+  assert.equal(commandsOf({ commands: { list: 'x' } }), null);
+  const odd = commandsOf({ commands: { item: 1, row: 'x', list: [{ id: 'bad id!', title: [], words: [], run: [], on: true }, null, { id: 'ok', title: [], words: [], run: [], on: true }] } })!;
+  assert.deepEqual([odd.item, odd.row, ids(odd.list)], [null, null, ['ok']], 'an id an action can\'t name, or no shape: left out');
+});
+
+test('matching: each typed word the start of a word of the title or an alias (capsules\' names in them), three letters inside one; an alias typed in full is exact', () => {
+  const words = ['focus on work', 'switch to work', 'go to work'];
+  assert.ok(commandMatch('swi wo', words).score > -Infinity);
+  assert.ok(commandMatch('work', words).score > -Infinity, 'the space\'s name alone');
+  assert.equal(commandMatch('xo', words).score, -Infinity, 'two letters inside a word: no');
+  assert.ok(commandMatch('ork', words).score > -Infinity, 'three letters inside one: yes');
+  assert.ok(commandMatch('focus work', words).score > commandMatch('ork', words).score, 'word starts score more');
+  assert.equal(commandMatch('Switch  to Work', words).exact, true, 'any case, any spaces');
+  assert.equal(commandMatch('switch to', words).exact, false);
+});
+
+test('ranked among the rows: an alias typed in full first of all; otherwise below a tab or pin that\'s a clear match; never for one letter', () => {
+  const s = state();
+  assert.equal(rankPalette(s, 'pin', ctx)[0].id, 'cmd:pin', 'an alias typed in full ("Pin"): first, above the tab it starts');
+  assert.equal(rankPalette(s, 'pin', ctx)[1].id, 'tab:8', 'then the tab, the top hit');
+  const pint = rankPalette(s, 'pint', ctx);
+  assert.equal(pint[0].id, 'tab:8', 'a tab\'s title typed from its start: the top hit');
+  assert.ok(ids(pint).indexOf('cmd:pin') > 1, 'not typed in full: Pin Tab (its letters in order) below it and the search');
+  const settled = rankPalette(s, 'set', ctx);
+  assert.equal(settled[0].id, 'tab:7', 'a tab typed from its title\'s start stays first');
+  assert.ok(ids(settled).includes('cmd:settings'), 'Settings below it');
+  assert.ok(!rankPalette(s, 's', ctx).some((r) => r.kind === 'command'), 'one letter: no commands');
+  assert.equal(rankPalette(s, 'toggle side', ctx)[0].id, 'cmd:toggle-sidebar', 'each word starting one of its words: the top hit');
+  // A greyed one never comes first; it's drawn below the ones that run.
+  const flip = rankPalette(s, 'flip split', ctx);
+  assert.notEqual(flip[0].id, 'cmd:flip-split');
+  assert.equal(flip.find((r) => r.id === 'cmd:flip-split')!.disabled, true);
+  const close = rankPalette(s, 'close', ctx).filter((r) => r.kind === 'command').map((r) => [r.id, r.disabled]);
+  assert.deepEqual(close.slice(0, 1), [['cmd:close-tab', false]], 'the ones that run first: Close Tab');
+});
+
+test('the Actions scope: commands only, all of them in the core\'s order with nothing typed; typed, the best first', () => {
+  const s = state();
+  const all = rankPalette(s, '', { ...ctx, site: ACTIONS_SCOPE });
+  assert.ok(all.every((r) => r.kind === 'command'));
+  assert.deepEqual(ids(all).slice(0, 3), ['cmd:focus-space:work', 'cmd:focus-space:play', 'cmd:move-to-space:work']);
+  assert.equal(all.length, COMMANDS.list.filter((c: { category?: string }) => !c.category).length + 7, 'every Settings category without a list of drawn ones');
+  const typed = rankPalette(s, 'f', { ...ctx, site: ACTIONS_SCOPE });
+  assert.ok(typed.length && typed.every((r) => r.kind === 'command'), 'one letter is enough there');
+  assert.equal(rankPalette(s, 'new quick tab', { ...ctx, site: ACTIONS_SCOPE })[0].id, 'cmd:quick-tab');
+  assert.deepEqual(rankPalette(s, 'zzz', { ...ctx, site: ACTIONS_SCOPE }), []);
+});
+
+test('the page draws what the core says: Favorite Tab by the favorites setting; the item\'s commands wait for a switch drawn ahead; Settings categories this platform draws', () => {
+  const list = COMMANDS.list.map((c: any) => (c.id === 'favorite' ? { ...c, on: false, onPerProfile: true } : c));
+  const s = state({ commands: { ...COMMANDS, list } });
+  const fav = (settings: object, extra = {}) => rankPalette({ ...s, settings: { ...(s as any).settings, ...settings } } as State, 'favorite tab', { ...ctx, ...extra }).find((r) => r.id === 'cmd:favorite')!;
+  assert.equal(fav({}).disabled, true, 'favorites everyone\'s: the core\'s `on`');
+  assert.equal(fav({ favoritesScope: 'profile' }).disabled, false, 'per profile: its `onPerProfile`');
+  const close = (switching: number | null) => rankPalette(state(), 'close tab', { ...ctx, switching }).find((r) => r.id === 'cmd:close-tab')!;
+  assert.equal(close(null).disabled, false);
+  assert.equal(close(7).disabled, false, 'switching to the core\'s own row');
+  assert.equal(close(8).disabled, true, 'a switch to another row drawn ahead of the core: the item\'s commands wait');
+  assert.equal(close(8).action.disabled, true);
+  const rows = (categories: string[] | null) => ids(rankPalette(state(), '', { ...ctx, site: ACTIONS_SCOPE, categories }));
+  assert.ok(!rows(['appearance', 'tabs', 'browsing', 'keyboard']).includes('cmd:settings-themes'), 'no Themes where Settings draws none');
+  assert.ok(rows(['appearance', 'themes']).includes('cmd:settings-themes'));
+  assert.ok(rows(['appearance']).includes('cmd:settings'), 'Settings itself always');
+});
+
+test('the view model\'s rows: the icon in its box, the title\'s words and capsules, the key caps, greyed', () => {
+  const s = state();
+  const v = vm(s, { query: 'switch to work' });
+  const work = v.palette.rows[0];
+  assert.equal(work.id, 'cmd:focus-space:work');
+  assert.deepEqual([work.isCommand, work.glyph, work.hasKeys, work.keys, work.disabled, work.goes, work.isSearch], [true, 'space', true, '⌃2', false, false, false]);
+  assert.ok(checkIconUrl(work.icon), 'its icon: a data: image Margin\'s view takes');
+  assert.deepEqual(work.parts.map((p) => [p.text, p.isText, p.isSpace, p.emoji, p.color]), [['Focus on', true, false, '', ''], ['Work', false, true, '💼', '#ff6633']]);
+  const folder = vm(s, { query: 'pin to reading' }).palette.rows.find((r) => r.id === 'cmd:pin-to-folder:f-read')!;
+  assert.deepEqual(folder.parts.map((p) => [p.text, p.isFolder]), [['Pin to', false], ['Reading', true]]);
+  const pin = vm(s, { query: 'pin tab' }).palette.rows.find((r) => r.id === 'cmd:pin')!;
+  assert.deepEqual([pin.keys, pin.title, pin.parts.length], ['⌘D', 'Pin Tab', 1]);
+  assert.deepEqual(pin.keyCaps.map((k) => k.label), ['⌘', 'D'], 'a cap each');
+  const quick = vm(s, { query: 'new quick tab' }).palette.rows.find((r) => r.id === 'cmd:quick-tab')!;
+  assert.deepEqual(quick.keyCaps.map((k) => k.label), ['⌥', '⌘', 'N']);
+  const flip = vm(s, { query: 'flip split view', site: ACTIONS_SCOPE }).palette.rows.find((r) => r.id === 'cmd:flip-split')!;
+  assert.equal(flip.disabled, true);
+  // A tab's row: none of a command's.
+  const tab = vm(s, { query: 'pinterest' }).palette.rows.find((r) => r.id === 'tab:8')!;
+  assert.deepEqual([tab.isCommand, tab.parts.length, tab.hasKeys, tab.keyCaps.length, tab.disabled], [false, 0, false, 0, false]);
+});
+
+test('the key caps: Margin\'s shortcut settings over the core\'s defaults; none turned off; none before the core said them', () => {
+  assert.equal(commandKeys('toggle-pin', {}, MAC_KEYS), '⌘D');
+  assert.equal(commandKeys('toggle-pin', { appKeys: { togglePin: 'Shift+Meta+KeyP' } }, MAC_KEYS), '⇧⌘P');
+  assert.equal(commandKeys('toggle-pin', { appKeys: { togglePin: '' } }, MAC_KEYS), '', 'turned off');
+  assert.equal(commandKeys('toggle-sidebar', { sidebarShortcut: 'Ctrl+KeyB' }, MAC_KEYS), '⌃B');
+  assert.equal(commandKeys('space-3', {}, MAC_KEYS), '⌃3');
+  assert.equal(commandKeys('space-3', { appKeys: { spaceDigits: 'Alt+Digit1' } }, MAC_KEYS), '⌥3');
+  assert.equal(commandKeys('new-window', {}, MAC_KEYS), '⌘N', 'no setting: the core\'s default');
+  assert.equal(commandKeys('little-arc', {}, MAC_KEYS), '⌥⌘N');
+  assert.equal(commandKeys('toggle-pin', {}, null), '', 'not said yet');
+  const win = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).windows;
+  assert.equal(commandKeys('toggle-pin', {}, win), '', 'a key Windows hasn\'t');
+});
+
+test('every icon the core names is drawn', () => {
+  const named = new Set(COMMANDS.list.map((c: { icon: string }) => c.icon));
+  for (const icon of ['unpin', 'star-off', 'flip', 'close-pane', 'separate', 'unmute']) named.add(icon);
+  for (const icon of named) assert.ok(COMMAND_ICONS.includes(icon as string), `${icon} drawn`);
+  assert.ok(checkIconUrl(commandIcon('pin')) && checkIconUrl(commandIcon('nope')), 'an unknown one: a plain square');
+  assert.notEqual(commandIcon('pin'), commandIcon('nope'));
+});
+
+test('the Actions scope in the view: its pill in the space\'s colour, "Search…", No matches when nothing matches', () => {
+  const s = state();
+  const v = vm(s, { query: '', site: ACTIONS_SCOPE });
+  assert.equal(v.palette.site?.name, 'Actions');
+  assert.equal(v.palette.site?.verb, 'Search');
+  assert.match(v.palette.site!.color, /^#/);
+  // Its words white on a dark colour, dark on a light one (a yellow space's).
+  const space = (color: string) => vm({ ...s, spaces: s.spaces.map((sp: { id: string }) => (sp.id === 'personal' ? { ...sp, color } : sp)) } as State, { query: '', site: ACTIONS_SCOPE }).palette.site!;
+  assert.deepEqual([space('#1d4ed8').color, space('#1d4ed8').ink], ['#1d4ed8', '#ffffff']);
+  assert.deepEqual([space('#ffd23f').ink, space('').color], ['#111111', '#6e6e73'], 'a space with no colour: grey');
+  assert.equal(v.palette.siteHint, null);
+  assert.ok(v.palette.rows.length > 20 && v.palette.rows.every((r) => r.isCommand));
+  assert.equal(vm(s, { query: 'zzz', site: ACTIONS_SCOPE }).palette.noMatches, true);
+  // The rows the runtime runs are the same ones (ui/view-model.ts paletteItems).
+  assert.deepEqual(ids(paletteItems(s, { windowId: 1, palette: { open: true, query: 'new quick', site: ACTIONS_SCOPE } } as UiState, platform)), ['cmd:quick-tab']);
+});

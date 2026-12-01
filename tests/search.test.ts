@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as model from '../extension/state/model.ts';
 import * as search from '../extension/shared/search.ts';
+import { readFileSync } from 'node:fs';
 
 const { DEFAULT_SETTINGS, normalizeState } = model;
 
@@ -80,7 +81,11 @@ function paletteState() {
 }
 // The palette's context: what a test leaves out is off (the view model gives every field).
 type Ctx = Parameters<typeof rankPalette>[2];
-const ctx = { windowId: 1, tabId: 3, canToggleSidebar: true } as Ctx;
+const ctx = { windowId: 1, tabId: 3, inNewTab: false } as Ctx;
+// The core's commands for a library (tests/fixtures/commands.json: margin-core library/commands.rs's own, its Rust test
+// checks it): Home, Work and Play; `t-a` in front, its row 7.
+const COMMANDS = JSON.parse(readFileSync(new URL('./fixtures/commands.json', import.meta.url), 'utf8'));
+const withCommands = <T extends object>(s: T) => ({ ...s, commands: COMMANDS }) as T;
 
 test('palette: searches tabs in all spaces, pins, archive; current space ranks first', () => {
   const s = paletteState();
@@ -98,17 +103,15 @@ test('palette: multi-token queries need every token', () => {
   assert.ok(!ids.includes('archive:a1'));
 });
 
-test('palette: actions are offered and searchable', () => {
-  const s = paletteState();
+test('palette: Margin\'s actions are the core\'s commands, searchable, none before anything is typed', () => {
+  const s = withCommands(paletteState());
   const empty = rankPalette(s, '', ctx).map((i) => i.id);
-  for (const id of ['action:pin-current', 'action:toggle-sidebar', 'action:space:work']) assert.ok(empty.includes(id), id);
-  assert.ok(!empty.includes('action:new-tab'), 'the palette is the new tab, no "New tab" row');
+  assert.ok(!empty.some((id) => id.startsWith('cmd:')), 'nothing typed: no commands (the Actions scope lists them)');
   assert.ok(!empty.includes('tab:3'), 'the current tab is not suggested');
-  assert.ok(!empty.includes('action:space:personal'), 'no switch to the current space');
-  assert.equal(rankPalette(s, 'switch work', ctx)[0].id, 'action:space:work');
-  const pinned = M.addPin(s, { id: 'p2', spaceId: 'personal', url: 'https://current.example/', title: 'C' });
-  assert.ok(!rankPalette(pinned, '', ctx).some((i) => i.id === 'action:pin-current'));
-  assert.ok(!rankPalette(s, '', { ...ctx, canToggleSidebar: false }).some((i) => i.id === 'action:toggle-sidebar'));
+  assert.equal(rankPalette(s, 'switch work', ctx)[0].id, 'cmd:focus-space:work', 'an alias, the space\'s name in it');
+  assert.equal(rankPalette(s, 'focus play', ctx)[0].id, 'cmd:focus-space:play');
+  assert.ok(!rankPalette(s, 'focus home', ctx).some((i) => i.id === 'cmd:focus-space:home'), 'the space shown: none (the core\'s)');
+  assert.ok(!rankPalette(paletteState(), 'switch work', ctx).some((i) => i.kind === 'command'), 'no commands said (a state from before): none');
 });
 
 test('palette: URLs open first; in the new tab they navigate in place', () => {
@@ -119,35 +122,20 @@ test('palette: URLs open first; in the new tab they navigate in place', () => {
   assert.deepEqual(inNewTab.action, { local: 'navigate', url: 'https://example.com' });
 });
 
-test('palette: Settings is directly available; Archive is offered on web pages', () => {
-  const s = paletteState();
-  assert.deepEqual(rankPalette(s, 'settings', ctx)[0].action, { type: 'openLauncher', windowId: 1, settings: true });
-  assert.ok(!rankPalette(s, '', { ...ctx, inNewTab: true }).some((i) => i.id === 'action:launcher'));
+test('palette: Settings and View Archive are the core\'s commands, their steps the UI\'s actions', () => {
+  const s = withCommands(paletteState());
+  assert.deepEqual(rankPalette(s, 'settings', ctx)[0].action, { run: [{ name: 'settings.open', arg: undefined }] });
+  assert.deepEqual(rankPalette(s, 'margin://settings', ctx).map((i) => i.id), ['cmd:settings']);
+  assert.deepEqual(rankPalette(s, 'view archive', ctx)[0].action, { run: [{ name: 'library.section', arg: 'archive' }, { name: 'library.open', arg: undefined }] });
 });
 
-test('palette: "New window" is always offered, from the window it\'s in (a Margin window of its own on its space: docs/BROWSER-WINDOWS.md §5)', () => {
-  const s = paletteState();
-  assert.deepEqual(rankPalette(s, 'new window', ctx)[0].action, { type: 'newWindow', fromWindowId: ctx.windowId });
-  assert.deepEqual(rankPalette(s, 'new window', { ...ctx, windowId: undefined } as Partial<Ctx> as Ctx)[0].action, { type: 'newWindow' });
-  assert.ok(rankPalette(s, '', { ...ctx, inNewTab: true }).some((i) => i.id === 'action:new-window'));
-});
-
-test('palette: "Margin full screen" only where the browser has it (Chrome)', () => {
-  const state = M.normalizeState({ tabs: { 1: { id: 1, windowId: 1, url: 'https://a.com/', title: 'A' } }, tabSpace: { 1: 'personal' } });
-  const has = (ctx: Partial<Ctx>) => rankPalette(state, 'full screen', ctx as Ctx).some((i) => i.id === 'action:fullscreen');
-  assert.equal(has({ windowId: 1, tabId: 1, canFullscreen: true }), true);
-  assert.equal(has({ windowId: 1, tabId: 1 }), false);
-  const item = rankPalette(state, 'full screen', { windowId: 1, tabId: 1, canFullscreen: true } as Ctx).find((i) => i.id === 'action:fullscreen');
-  assert.deepEqual(item!.action, { type: 'toggleFullscreen', windowId: 1 });
-});
-
-test('Settings has a direct palette action and an internal address alias', () => {
-  const s = model.defaultState();
-  const context = { windowId: 1, tabId: null, inNewTab: false, canToggleSidebar: false, canFullscreen: false };
+test('Settings: the core\'s command, first for its name and for its internal address', () => {
+  const s = withCommands(model.defaultState());
+  const context = { windowId: 1, tabId: null, inNewTab: false };
   for (const query of ['settings', 'margin://settings', 'MARGIN://SETTINGS/']) {
     const first = search.rankPalette(s, query, context)[0];
     assert.equal(first.title, 'Settings');
-    assert.deepEqual(first.action, { type: 'openLauncher', windowId: 1, settings: true });
+    assert.deepEqual(first.action, { run: [{ name: 'settings.open', arg: undefined }] });
   }
 });
 
@@ -183,7 +171,7 @@ test('palette: a top hit: a title or site typed from its start, an app, a comman
   assert.equal(rankPalette(s, 'gmail', ctx)[0].id, 'tab:2', 'its title');
   assert.equal(rankPalette(s, 'mail.goo', ctx)[0].id, 'go', 'an address typed: "Open" first');
   assert.equal(rankPalette(s, 'calen', ctx)[0].id, 'pin:p1', 'a pin');
-  assert.equal(rankPalette(s, 'switch work', ctx)[0].id, 'action:space:work', 'a command, by its words');
+  assert.equal(rankPalette(withCommands(s), 'switch work', ctx)[0].id, 'cmd:focus-space:work', 'a command, by its words');
   assert.equal(rankPalette(s, 'g', ctx)[0].id, 'go', 'one letter: no top hit');
   assert.equal(rankPalette(s, 'pull', ctx)[0].id, 'go', 'one word, inside a title: "Search for" first');
   assert.equal(rankPalette(s, 'pull inbox', ctx)[0].id, 'go', 'words of two titles: no top hit');

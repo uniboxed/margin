@@ -1145,6 +1145,31 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
 .palette .arrow-icon { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 /* Selected, Arc's white box with the arrow in the row's colour. */
 .palette [aria-selected="true"] .go-button { background: #fff; color: var(--space-color); }
+/* A command (Arc's Type-Travel row): its icon in a 22 pt rounded box in the icon's 24 pt slot, the line drawing 14 pt in
+   the text's colour (black lines: darkened in light, made white in dark and on the selected row); its title's words,
+   then a capsule for a space (its icon, else a dot in its colour, on a tint of it) or a folder (a folder glyph); its
+   keys, a cap each, on the right. Greyed (it can't run now): its parts faded, its row selectable as any. */
+.palette .cmd-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 1px; border-radius: 5px; background: var(--bar-box); }
+.palette .cmd-icon img { width: 14px; height: 14px; opacity: 0.75; }
+.palette [aria-selected="true"] .cmd-icon { background: rgba(255, 255, 255, 0.22); }
+.palette [aria-selected="true"] .cmd-icon img { filter: invert(1); opacity: 1; }
+.palette .cmd-title { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 500; }
+.palette .cmd-words { flex: none; }
+.palette .cmd-chip { --capsule-tint: var(--capsule, var(--bar-muted)); flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 22px; padding: 0 8px; border-radius: 11px; background: color-mix(in srgb, var(--capsule-tint) 16%, transparent); font-weight: 600; }
+.palette .cmd-chip.folder { background: var(--bar-box); }
+.palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.palette .cmd-chip-icon { flex: none; font-size: 12px; }
+.palette .cmd-chip-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--capsule-tint); }
+.palette .cmd-chip-folder { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; opacity: 0.7; }
+.palette [aria-selected="true"] .cmd-chip { background: rgba(255, 255, 255, 0.22); }
+.palette [aria-selected="true"] .cmd-chip-dot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
+.palette .keys { flex: none; display: inline-flex; gap: 3px; }
+.palette .cap { box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--bar-box); color: var(--bar-muted); font: 600 11px/20px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; text-align: center; }
+.palette [aria-selected="true"] .cap { background: rgba(255, 255, 255, 0.22); color: rgba(255, 255, 255, 0.92); }
+.palette .result.disabled > * { opacity: 0.42; }
+@media (prefers-color-scheme: dark) {
+  .palette .cmd-icon img { filter: invert(1); opacity: 0.85; }
+}
 
 /* ---- Margin's covers over Safari's own chrome (behaviors/chrome.ts) -------- */
 

@@ -1,0 +1,1063 @@
+{
+  "item": "t-a",
+  "row": 7,
+  "list": [
+    {
+      "id": "focus-space:work",
+      "command": "focus-space",
+      "title": [
+        {
+          "text": "Focus on"
+        },
+        {
+          "space": {
+            "name": "Work",
+            "emoji": "💼",
+            "color": "#ff6633"
+          }
+        }
+      ],
+      "words": [
+        "focus on work",
+        "switch to work",
+        "go to work",
+        "open work",
+        "work space"
+      ],
+      "icon": "space",
+      "key": "space-2",
+      "on": true,
+      "run": [
+        [
+          "space.switch",
+          "work"
+        ]
+      ]
+    },
+    {
+      "id": "focus-space:play",
+      "command": "focus-space",
+      "title": [
+        {
+          "text": "Focus on"
+        },
+        {
+          "space": {
+            "name": "Play",
+            "emoji": "",
+            "color": "#22aa55"
+          }
+        }
+      ],
+      "words": [
+        "focus on play",
+        "switch to play",
+        "go to play",
+        "open play",
+        "play space"
+      ],
+      "icon": "space",
+      "key": "space-3",
+      "on": true,
+      "run": [
+        [
+          "space.switch",
+          "play"
+        ]
+      ]
+    },
+    {
+      "id": "move-to-space:work",
+      "command": "move-to-space",
+      "title": [
+        {
+          "text": "Move to"
+        },
+        {
+          "space": {
+            "name": "Work",
+            "emoji": "💼",
+            "color": "#ff6633"
+          }
+        }
+      ],
+      "words": [
+        "move to work",
+        "move tab to work",
+        "send to work"
+      ],
+      "icon": "move",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.moveToSpace",
+          {
+            "tab": 7,
+            "space": "work"
+          }
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "move-to-space:play",
+      "command": "move-to-space",
+      "title": [
+        {
+          "text": "Move to"
+        },
+        {
+          "space": {
+            "name": "Play",
+            "emoji": "",
+            "color": "#22aa55"
+          }
+        }
+      ],
+      "words": [
+        "move to play",
+        "move tab to play",
+        "send to play"
+      ],
+      "icon": "move",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.moveToSpace",
+          {
+            "tab": 7,
+            "space": "play"
+          }
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "move-to-space-switch:work",
+      "command": "move-to-space-switch",
+      "title": [
+        {
+          "text": "Move to"
+        },
+        {
+          "space": {
+            "name": "Work",
+            "emoji": "💼",
+            "color": "#ff6633"
+          }
+        },
+        {
+          "text": "and Switch There"
+        }
+      ],
+      "words": [
+        "move to work and switch there",
+        "move tab to work and switch",
+        "move and switch to work"
+      ],
+      "icon": "move",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.moveToSpace",
+          {
+            "tab": 7,
+            "space": "work"
+          }
+        ],
+        [
+          "space.switch",
+          "work"
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "move-to-space-switch:play",
+      "command": "move-to-space-switch",
+      "title": [
+        {
+          "text": "Move to"
+        },
+        {
+          "space": {
+            "name": "Play",
+            "emoji": "",
+            "color": "#22aa55"
+          }
+        },
+        {
+          "text": "and Switch There"
+        }
+      ],
+      "words": [
+        "move to play and switch there",
+        "move tab to play and switch",
+        "move and switch to play"
+      ],
+      "icon": "move",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.moveToSpace",
+          {
+            "tab": 7,
+            "space": "play"
+          }
+        ],
+        [
+          "space.switch",
+          "play"
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "pin",
+      "command": "pin",
+      "title": [
+        {
+          "text": "Pin Tab"
+        }
+      ],
+      "words": [
+        "pin tab",
+        "pin",
+        "pin current tab",
+        "save"
+      ],
+      "icon": "pin",
+      "key": "toggle-pin",
+      "on": true,
+      "run": [
+        [
+          "tab.pin",
+          7
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "favorite",
+      "command": "favorite",
+      "title": [
+        {
+          "text": "Favorite Tab"
+        }
+      ],
+      "words": [
+        "favorite tab",
+        "add to favorites",
+        "favorite"
+      ],
+      "icon": "star",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "favorite.add",
+          7
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "pin-to-folder:f-read",
+      "command": "pin-to-folder",
+      "title": [
+        {
+          "text": "Pin to"
+        },
+        {
+          "folder": {
+            "name": "Reading"
+          }
+        }
+      ],
+      "words": [
+        "pin to reading",
+        "move to reading",
+        "add to reading",
+        "pin in reading"
+      ],
+      "icon": "folder",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.pinAt",
+          {
+            "tab": 7,
+            "folder": "f-read",
+            "before": null
+          }
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "pin-to-folder:f-later",
+      "command": "pin-to-folder",
+      "title": [
+        {
+          "text": "Pin to"
+        },
+        {
+          "folder": {
+            "name": "Later"
+          }
+        }
+      ],
+      "words": [
+        "pin to later",
+        "move to later",
+        "add to later",
+        "pin in later"
+      ],
+      "icon": "folder",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.pinAt",
+          {
+            "tab": 7,
+            "folder": "f-later",
+            "before": null
+          }
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "open-folder:f-later",
+      "command": "open-folder",
+      "title": [
+        {
+          "text": "Open"
+        },
+        {
+          "folder": {
+            "name": "Later"
+          }
+        }
+      ],
+      "words": [
+        "open later",
+        "expand later",
+        "show later"
+      ],
+      "icon": "folder-open",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "folder.toggle",
+          "f-later"
+        ]
+      ]
+    },
+    {
+      "id": "new-folder",
+      "command": "new-folder",
+      "title": [
+        {
+          "text": "Create New Folder"
+        }
+      ],
+      "words": [
+        "create new folder",
+        "new folder",
+        "add folder",
+        "create folder"
+      ],
+      "icon": "folder-new",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "folder.new",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "collapse-folders",
+      "command": "collapse-folders",
+      "title": [
+        {
+          "text": "Collapse All Folders"
+        }
+      ],
+      "words": [
+        "collapse all folders",
+        "close all folders",
+        "clean up folders"
+      ],
+      "icon": "collapse",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "folder.toggle",
+          "f-read"
+        ]
+      ]
+    },
+    {
+      "id": "expand-folders",
+      "command": "expand-folders",
+      "title": [
+        {
+          "text": "Expand All Folders"
+        }
+      ],
+      "words": [
+        "expand all folders",
+        "open folders",
+        "open all folders",
+        "reveal all folders"
+      ],
+      "icon": "expand",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "folder.toggle",
+          "f-later"
+        ]
+      ]
+    },
+    {
+      "id": "rename-tab",
+      "command": "rename-tab",
+      "title": [
+        {
+          "text": "Rename Current Tab…"
+        }
+      ],
+      "words": [
+        "rename current tab…",
+        "rename tab",
+        "rename"
+      ],
+      "icon": "rename",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.rename",
+          7
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "duplicate-tab",
+      "command": "duplicate-tab",
+      "title": [
+        {
+          "text": "Duplicate Current Tab"
+        }
+      ],
+      "words": [
+        "duplicate current tab",
+        "duplicate tab",
+        "duplicate",
+        "copy tab"
+      ],
+      "icon": "duplicate",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.duplicate",
+          7
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "copy-url",
+      "command": "copy-url",
+      "title": [
+        {
+          "text": "Copy URL"
+        }
+      ],
+      "words": [
+        "copy url",
+        "copy link",
+        "copy address"
+      ],
+      "icon": "copy",
+      "key": "copy-url",
+      "on": true,
+      "run": [
+        [
+          "tab.copyUrl",
+          7
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "close-tab",
+      "command": "close-tab",
+      "title": [
+        {
+          "text": "Close Tab"
+        }
+      ],
+      "words": [
+        "close tab",
+        "archive tab",
+        "close current tab",
+        "exit tab"
+      ],
+      "icon": "close",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.close",
+          7
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "reopen-closed",
+      "command": "reopen-closed",
+      "title": [
+        {
+          "text": "Restore Last Closed Tab"
+        }
+      ],
+      "words": [
+        "restore last closed tab",
+        "reopen closed tab",
+        "reopen tab",
+        "undo close tab"
+      ],
+      "icon": "restore",
+      "key": "reopen-archived",
+      "on": true,
+      "run": [
+        [
+          "archive.restoreLast",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "clear-today",
+      "command": "clear-today",
+      "title": [
+        {
+          "text": "Clear Unpinned Tabs"
+        }
+      ],
+      "words": [
+        "clear unpinned tabs",
+        "close unpinned tabs",
+        "clear tabs",
+        "clear today"
+      ],
+      "icon": "clear",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "today.clear",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "add-split",
+      "command": "add-split",
+      "title": [
+        {
+          "text": "Add Split View"
+        }
+      ],
+      "words": [
+        "add split view",
+        "new split view",
+        "split view",
+        "split",
+        "create split view pane",
+        "add pane"
+      ],
+      "icon": "split",
+      "key": "add-split",
+      "on": true,
+      "run": [
+        [
+          "split.new",
+          null
+        ]
+      ],
+      "front": true
+    },
+    {
+      "id": "flip-split",
+      "command": "flip-split",
+      "title": [
+        {
+          "text": "Flip Split View"
+        }
+      ],
+      "words": [
+        "flip split view",
+        "rotate split view",
+        "horizontal split",
+        "vertical split",
+        "change split direction"
+      ],
+      "icon": "flip",
+      "key": null,
+      "on": false,
+      "run": [],
+      "front": true
+    },
+    {
+      "id": "close-pane",
+      "command": "close-pane",
+      "title": [
+        {
+          "text": "Close This Split Pane"
+        }
+      ],
+      "words": [
+        "close this split pane",
+        "close split view",
+        "close pane"
+      ],
+      "icon": "close-pane",
+      "key": null,
+      "on": false,
+      "run": [],
+      "front": true
+    },
+    {
+      "id": "separate-pane",
+      "command": "separate-pane",
+      "title": [
+        {
+          "text": "Separate Page from Split View"
+        }
+      ],
+      "words": [
+        "separate page from split view",
+        "separate from split view",
+        "separate tab",
+        "break out of split view"
+      ],
+      "icon": "separate",
+      "key": null,
+      "on": false,
+      "run": [],
+      "front": true
+    },
+    {
+      "id": "mute-all",
+      "command": "mute-all",
+      "title": [
+        {
+          "text": "Mute All Tabs"
+        }
+      ],
+      "words": [
+        "mute all tabs",
+        "mute",
+        "mute tabs",
+        "silence tabs"
+      ],
+      "icon": "mute",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "tab.mute",
+          7
+        ]
+      ]
+    },
+    {
+      "id": "unmute-all",
+      "command": "unmute-all",
+      "title": [
+        {
+          "text": "Unmute All Tabs"
+        }
+      ],
+      "words": [
+        "unmute all tabs",
+        "unmute",
+        "unmute tabs"
+      ],
+      "icon": "unmute",
+      "key": null,
+      "on": false,
+      "run": []
+    },
+    {
+      "id": "toggle-sidebar",
+      "command": "toggle-sidebar",
+      "title": [
+        {
+          "text": "Toggle Sidebar"
+        }
+      ],
+      "words": [
+        "toggle sidebar",
+        "show sidebar",
+        "hide sidebar",
+        "sidebar"
+      ],
+      "icon": "sidebar",
+      "key": "toggle-sidebar",
+      "on": true,
+      "run": [
+        [
+          "sidebar.toggle",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "quick-tab",
+      "command": "quick-tab",
+      "title": [
+        {
+          "text": "New Quick Tab"
+        }
+      ],
+      "words": [
+        "new quick tab",
+        "quick tab",
+        "quick lookup",
+        "mini window",
+        "floating window"
+      ],
+      "icon": "quick-tab",
+      "key": "little-arc",
+      "on": true,
+      "run": [
+        [
+          "quickTab.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "new-space",
+      "command": "new-space",
+      "title": [
+        {
+          "text": "New Space…"
+        }
+      ],
+      "words": [
+        "new space…",
+        "create new space",
+        "create space",
+        "add space"
+      ],
+      "icon": "space-new",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "newSpace.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "library",
+      "command": "library",
+      "title": [
+        {
+          "text": "View Library"
+        }
+      ],
+      "words": [
+        "view library",
+        "library",
+        "media",
+        "downloads"
+      ],
+      "icon": "library",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "library.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "archive",
+      "command": "archive",
+      "title": [
+        {
+          "text": "View Archive"
+        }
+      ],
+      "words": [
+        "view archive",
+        "archive",
+        "archived tabs",
+        "closed tabs"
+      ],
+      "icon": "archive",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "library.section",
+          "archive"
+        ],
+        [
+          "library.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "settings",
+      "command": "settings",
+      "title": [
+        {
+          "text": "Settings"
+        }
+      ],
+      "words": [
+        "settings",
+        "preferences",
+        "options",
+        "open settings"
+      ],
+      "icon": "settings",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.open",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "settings-appearance",
+      "command": "settings-appearance",
+      "title": [
+        {
+          "text": "Appearance Settings"
+        }
+      ],
+      "words": [
+        "appearance settings",
+        "appearance",
+        "theme settings"
+      ],
+      "icon": "appearance",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "appearance"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "appearance"
+    },
+    {
+      "id": "settings-themes",
+      "command": "settings-themes",
+      "title": [
+        {
+          "text": "Themes"
+        }
+      ],
+      "words": [
+        "themes",
+        "theme store",
+        "browse themes",
+        "get themes"
+      ],
+      "icon": "themes",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "themes"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "themes"
+    },
+    {
+      "id": "settings-tabs",
+      "command": "settings-tabs",
+      "title": [
+        {
+          "text": "Tab Settings"
+        }
+      ],
+      "words": [
+        "tab settings",
+        "sleeping tabs",
+        "archive settings",
+        "tab sleep"
+      ],
+      "icon": "tabs",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "tabs"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "tabs"
+    },
+    {
+      "id": "settings-browsing",
+      "command": "settings-browsing",
+      "title": [
+        {
+          "text": "Browsing Settings"
+        }
+      ],
+      "words": [
+        "browsing settings",
+        "search settings",
+        "search engine",
+        "gestures",
+        "default browser"
+      ],
+      "icon": "browsing",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "browsing"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "browsing"
+    },
+    {
+      "id": "link-rules",
+      "command": "link-rules",
+      "title": [
+        {
+          "text": "Link Rules"
+        }
+      ],
+      "words": [
+        "link rules",
+        "link preferences",
+        "link routing",
+        "open links in space"
+      ],
+      "icon": "link",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "browsing"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "browsing"
+    },
+    {
+      "id": "settings-apps",
+      "command": "settings-apps",
+      "title": [
+        {
+          "text": "App Settings"
+        }
+      ],
+      "words": [
+        "app settings",
+        "apps",
+        "dock icon"
+      ],
+      "icon": "apps",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "apps"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "apps"
+    },
+    {
+      "id": "edit-shortcuts",
+      "command": "edit-shortcuts",
+      "title": [
+        {
+          "text": "Edit Keyboard Shortcuts"
+        }
+      ],
+      "words": [
+        "edit keyboard shortcuts",
+        "keyboard shortcuts",
+        "shortcuts",
+        "keyboard",
+        "key bindings"
+      ],
+      "icon": "keyboard",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "settings.category",
+          "keyboard"
+        ],
+        [
+          "settings.open",
+          null
+        ]
+      ],
+      "category": "keyboard"
+    }
+  ]
+}

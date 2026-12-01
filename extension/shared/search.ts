@@ -123,8 +123,6 @@ function matchScore(query: string, item: PaletteItem) {
 
 // ---- palette items --------------------------------------------------------
 
-const isWebUrl = (url: string | null | undefined) => /^https?:/i.test(url ?? '');
-
 // One thing the palette can offer: a tab, a pin, an archived tab, an action, an installed app. `boost` lifts it in
 // the ranking, `recency` breaks ties (its last use); `action`, what choosing it asks for.
 export type PaletteItem = {
@@ -142,11 +140,10 @@ export type PaletteItem = {
   [extra: string]: unknown,
 };
 
-// Everything the palette can offer for this window. `ctx`:
-// { windowId, tabId, inNewTab, canToggleSidebar, canFullscreen }.
-function paletteItems(state: State, ctx: { windowId: number | null; tabId: number | null; inNewTab: boolean; canToggleSidebar: boolean; canFullscreen: boolean; appWindow?: boolean; }) {
-  const view = V;
-  const spaceId = view.activeSpaceId(state, ctx.windowId);
+// The person's things the palette can offer for this window (Margin's own actions are the core's commands:
+// `commandItems`). `ctx`: { windowId, tabId }.
+function paletteItems(state: State, ctx: { windowId: number | null; tabId: number | null; }) {
+  const spaceId = V.activeSpaceId(state, ctx.windowId);
   const spaceOf = (id: string | undefined) => state.spaces.find((s) => s.id === id);
   // (Each with its boost: the ranking adds it.)
   const items: (PaletteItem & { boost: number })[] = [];
@@ -218,35 +215,121 @@ function paletteItems(state: State, ctx: { windowId: number | null; tabId: numbe
     });
   }
 
-  const action = (id: string, title: string, act: Record<string, any>, extra = {}) =>
-    items.push({ id: `action:${id}`, kind: 'action', title, subtitle: '', boost: 12, action: act, ...extra });
-  // (No tab yet: none current.)
-  const current = state.tabs?.[ctx.tabId as number];
-  const currentSpace = state.tabSpace?.[ctx.tabId as number];
-  if (current && isWebUrl(current.url) && !state.pins.some((p) => p.spaceId === currentSpace && view.normalizeUrl(p.url) === view.normalizeUrl(current.url))) {
-    action('pin-current', 'Pin current tab', { type: 'pinTab', tabId: ctx.tabId }, { emoji: '📌' });
-  }
-  // ⌘T opens this palette instead of the launcher page, so the launcher
-  // (and its Settings) is reachable from here.
-  // A real window even when macOS turns ⌘N into a tab ("Prefer tabs when
-  // opening documents", which defaults to doing that in full screen).
-  // A Margin window of its own, in full screen like this one, on its space (background/handlers.ts newWindow).
-  action('new-window', 'New window', { type: 'newWindow', ...(ctx.windowId != null ? { fromWindowId: ctx.windowId } : {}) }, { emoji: '⧉' });
-  action('settings', 'Settings', { type: 'openLauncher', windowId: ctx.windowId, settings: true }, { emoji: '⚙︎' });
-  // Archive: the Library's (Arc's) in Margin.app's own window, which has no launcher page; else the launcher's.
-  if (ctx.appWindow) action('launcher', 'Archive', { local: 'archive' }, { emoji: '◷' });
-  else if (!ctx.inNewTab) action('launcher', 'Archive', { type: 'openLauncher', windowId: ctx.windowId }, { emoji: '◷' });
-  if (ctx.canToggleSidebar) action('toggle-sidebar', 'Toggle sidebar', { local: 'toggleSidebar' }, { emoji: '◧' });
-  // Chrome: full screen with no toolbar (extension/engines/chromium/fullscreen.ts).
-  if (ctx.canFullscreen) action('fullscreen', 'Margin full screen (no toolbar) on/off', { type: 'toggleFullscreen', windowId: ctx.windowId }, { emoji: '⛶' });
-  for (const s of state.spaces) {
-    if (s.id === spaceId) continue;
-    action(`space:${s.id}`, `Switch to space ${s.name}`, { type: 'setSpace', windowId: ctx.windowId, spaceId: s.id }, { emoji: s.emoji });
-  }
   return items;
 }
 
-const KIND_ORDER: Record<string, number> = { tab: 0, action: 1, pin: 2, archive: 3 };
+// ---- Margin's commands (the core's: margin-core library/commands.rs) ----------------------------------------------
+// The core says which commands there are for this window now (the state's `commands`): each one's title (words and
+// capsules), the phrases it's matched by (its title and aliases, lower case, a space's or folder's name in them),
+// its icon, its key's command (Margin's shortcut settings name the combination: `ctx.keyFor`), whether it can run
+// now and what it runs (the UI's own actions, each checked and run as a click's: ui/runtime.ts). The page decides
+// none of it: it draws them, and ranks them here among its other rows (basic: step 6 replaces it).
+export type CommandPart = { text: string } | { space: { name: string, emoji: string, color: string } } | { folder: { name: string } };
+export type CoreCommand = {
+  id: string, command: string, title: CommandPart[], words: string[], icon: string, key: string | null, on: boolean,
+  /** Its `on` with favorites per profile (the favorites setting), when that differs (Favorite Tab's). */
+  onPerProfile?: boolean,
+  run: [string, unknown][],
+  /** A Settings command's category (the page leaves out one its Settings doesn't draw). */
+  category?: string,
+  /** It acts on the item in front (`CommandsSaid.row`). */
+  front?: boolean,
+};
+export type CommandsSaid = { item: string | null, row: number | null, list: CoreCommand[] };
+/** The Actions scope (Arc's `typeTravel` scoped search): the palette's `site` when only commands are searched. */
+export const ACTIONS_SCOPE = 'actions';
+// A row's id: an action's argument (ui/actions.ts ID_TEXT).
+const COMMAND_ID = /^[A-Za-z0-9_:-]{1,60}$/;
+// Commands outside the Actions scope only from two characters typed (as apps), so a letter isn't swamped by them; a
+// greyed one below the rest of its match; an exact alias first of all.
+const COMMAND_MIN = 2;
+const COMMAND_BOOST = 12;
+const COMMAND_OFF = 30;
+
+/** The core's commands as the state says them, each one's shape checked; null: none said (a state from before). */
+export function commandsOf(state: unknown): CommandsSaid | null {
+  const said = (state as { commands?: any } | null)?.commands;
+  if (!said || typeof said !== 'object' || !Array.isArray(said.list)) return null;
+  const list = said.list.filter((c: any) => c && typeof c === 'object' && typeof c.id === 'string' && COMMAND_ID.test(c.id)
+    && Array.isArray(c.title) && Array.isArray(c.words) && Array.isArray(c.run) && typeof c.on === 'boolean');
+  return { item: typeof said.item === 'string' ? said.item : null, row: Number.isInteger(said.row) ? said.row : null, list };
+}
+
+/** A command's title as plain words (its capsules' names in their places). */
+export function commandTitle(c: CoreCommand) {
+  return c.title.map((p: any) => (typeof p?.text === 'string' ? p.text : p?.space?.name ?? p?.folder?.name ?? '')).filter(Boolean).join(' ');
+}
+
+/**
+ * A query's match of a command (higher better; -Infinity none): the best of its phrases, where every typed word starts
+ * a word of the phrase (any length) or, three letters or more, is found in it (inside a word, or its letters in order:
+ * fuzzyScore), the start of a word scoring more. A phrase typed in full is `exact`.
+ */
+function commandMatch(q: string, words: string[]): { score: number, exact: boolean } {
+  const typed = q.toLowerCase().trim().replace(/\s+/g, ' ');
+  if (!typed) return { score: 0, exact: false };
+  const tokens = typed.split(' ');
+  let best = -Infinity;
+  let exact = false;
+  words.forEach((phrase, i) => {
+    if (typeof phrase !== 'string') return;
+    let total = 0;
+    for (const t of tokens) {
+      const at = wordStartAt(phrase, t);
+      const score = at >= 0 ? 100 + (at === 0 ? 40 : 20) + t.length * 2 : t.length >= 3 ? fuzzyScore(t, phrase) - 40 : -Infinity;
+      if (score === -Infinity) { total = -Infinity; break; }
+      total += score;
+    }
+    if (total === -Infinity) return;
+    // (Its title a little above its aliases.)
+    total += i === 0 ? 5 : 0;
+    if (phrase === typed) exact = true;
+    best = Math.max(best, total);
+  });
+  return { score: best, exact };
+}
+
+type CommandCtx = {
+  /** The combination Margin's shortcut settings hold for a key's command (`toggle-pin`), as its key cap ("⌘D"); ''. */
+  keyFor?: ((command: string) => string) | null,
+  /** The Settings categories this platform's Settings draws (null: every one). */
+  categories?: readonly string[] | null,
+  /** A switch the page is drawing ahead of the core (ui `switchingTo`): commands on the item in front wait for it. */
+  switching?: number | string | null,
+};
+
+/** The core's commands as the palette's items (`kind: 'command'`), in the core's order. */
+function commandItems(state: State, ctx: CommandCtx): (PaletteItem & { boost: number })[] {
+  const said = commandsOf(state);
+  if (!said) return [];
+  const perProfile = (state as { settings?: { favoritesScope?: unknown } }).settings?.favoritesScope === 'profile';
+  // (A switch drawn ahead of the core's word: the item in front isn't the one the commands name yet.)
+  const ahead = ctx.switching != null && ctx.switching !== said.row;
+  const out: (PaletteItem & { boost: number })[] = [];
+  for (const c of said.list) {
+    if (c.category && ctx.categories && !ctx.categories.includes(c.category)) continue;
+    const on = (perProfile && typeof c.onPerProfile === 'boolean' ? c.onPerProfile : c.on) && !(c.front && ahead) && c.run.length > 0;
+    const keys = typeof c.key === 'string' && ctx.keyFor ? ctx.keyFor(c.key) : '';
+    out.push({
+      id: `cmd:${c.id}`, kind: 'command', title: commandTitle(c), subtitle: '', badge: '', boost: COMMAND_BOOST,
+      parts: c.title, words: c.words.filter((w) => typeof w === 'string'), icon: typeof c.icon === 'string' ? c.icon : '', keys,
+      disabled: !on, command: c.command,
+      action: on ? { run: c.run.filter((step) => Array.isArray(step) && typeof step[0] === 'string').map(([name, arg]) => ({ name, arg: arg ?? undefined })) } : { run: [], disabled: true },
+    });
+  }
+  return out;
+}
+
+/** The commands matching `q`, best first (a greyed one lower), each with its score; `exact`: a phrase typed in full. */
+function commandMatches(items: (PaletteItem & { boost: number })[], q: string, min = COMMAND_MIN) {
+  if (q.trim().length < min) return [];
+  return items
+    .map((item) => ({ item, ...commandMatch(q, item.words as string[]) }))
+    .filter((r) => r.score > -Infinity)
+    .map((r) => ({ ...r, score: r.score + r.item.boost - (r.item.disabled ? COMMAND_OFF : 0) }));
+}
+
+const KIND_ORDER: Record<string, number> = { tab: 0, pin: 2, archive: 3 };
 
 // Installed apps (Margin.app with hosting on: shared/apps.ts, the state's
 // `apps`) matching what's typed, ranked among Margin's own rows. Never before
@@ -308,16 +391,18 @@ const OWN_MAX = 6;
 const ARCHIVE_MAX = 3;
 // A clear match (at least two characters typed): a tab or pin whose title or site's address (no www.) starts with
 // what's typed, or, two words or more typed, each of which starts a word of its title ("quiet city": The Quiet City);
-// an app typed from its name's start (APP_PREFIX); an action each typed word of which starts a word of its name
-// ("switch work": Switch to space Work); never a search page.
+// an app typed from its name's start (APP_PREFIX); a command each typed word of which starts a word of its title or
+// an alias ("switch work": Focus on Work); never a search page.
 function isTopHit(item: PaletteItem, q: string) {
-  if (q.length < 2 || !['tab', 'pin', 'app', 'action'].includes(item.kind)) return false;
+  if (q.length < 2 || !['tab', 'pin', 'app', 'command'].includes(item.kind)) return false;
   if (item.kind === 'app') return (item.boost ?? 0) >= APP_PREFIX;
   if (isSearchPage(item.url)) return false;
   const typed = q.toLowerCase();
   const words = typed.split(/\s+/);
   const everyWordStarts = () => words.every((t) => wordStartAt(item.title.toLowerCase(), t) >= 0);
-  if (item.kind === 'action') return everyWordStarts();
+  // (A command: each typed word the start of a word of its title or one alias, Margin's capsules named; one greyed
+  // never comes first.)
+  if (item.kind === 'command') return !item.disabled && ((item.words as string[] | undefined) ?? []).some((p) => words.every((t) => wordStartAt(p, t) >= 0));
   if (item.title.toLowerCase().startsWith(typed) || (words.length > 1 && everyWordStarts())) return true;
   const host = (() => { try { return new URL(item.url ?? '').hostname.replace(/^www\./, ''); } catch { return ''; } })();
   return !!host && host.startsWith(typed);
@@ -363,10 +448,22 @@ function asArc(item: PaletteItem): PaletteItem {
   }
 }
 
-// Ranked palette results for `query`: with nothing typed, Margin's own rows; typed, the order above, its "Open URL"
-// row first when the text is an address.
-function rankPalette(state: State, query: string, ctx: { windowId: number | null; tabId: number | null; inNewTab: boolean; canToggleSidebar: boolean; canFullscreen: boolean; appWindow?: boolean; site?: string | null; }, limit = 40) {
+// Ranked palette results for `query`: with nothing typed, Margin's own rows (no commands: the Actions scope lists
+// them); typed, the order above, its "Open URL" row first when the text is an address. A command whose title or alias
+// is typed in full comes first of all; others rank among the person's things (a clear match of each typed word to its
+// words may be the top hit, unless a tab or pin is one). In the Actions scope (`ctx.site` ACTIONS_SCOPE): commands
+// only, all of them with nothing typed, in the core's order.
+type PaletteCtx = { windowId: number | null; tabId: number | null; inNewTab: boolean; site?: string | null; } & CommandCtx;
+function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
   const q = (query ?? '').trim();
+  if (ctx.site === ACTIONS_SCOPE) {
+    const all = commandItems(state, ctx);
+    if (!q) return all.slice(0, limit).map(asArc);
+    return commandMatches(all, q, 1)
+      .sort((a, b) => Number(b.exact) - Number(a.exact) || b.score - a.score)
+      .slice(0, limit)
+      .map((r) => asArc(r.item));
+  }
   // Searching a site (Arc's site search, shared/site-search.ts): one row, what's typed searched there; none before.
   const site = siteById(ctx.site);
   if (site) {
@@ -383,17 +480,23 @@ function rankPalette(state: State, query: string, ctx: { windowId: number | null
       .slice(0, limit)
       .map(asArc);
   }
-  if (/^margin:\/\/settings\/?$/i.test(q)) return items.filter((i) => i.id === 'action:settings').map(asArc);
-  const scored = [...items.map((item) => ({ item, score: matchScore(q, item) })).filter((r) => r.score > -Infinity), ...appMatches(state, q)]
+  const all = commandItems(state, ctx);
+  if (/^margin:\/\/settings\/?$/i.test(q)) return all.filter((c) => c.command === 'settings').map(asArc);
+  const commands = commandMatches(all, q);
+  // (A command typed in full, Arc's exact alias: first of all, the best one if more.)
+  const exact = commands.filter((r) => r.exact && !r.item.disabled).sort((a, b) => b.score - a.score)[0]?.item ?? null;
+  const scored = [...items.map((item) => ({ item, score: matchScore(q, item) })).filter((r) => r.score > -Infinity), ...appMatches(state, q), ...commands.filter((r) => r.item !== exact)]
     // (A search page below the person's other things.)
-    .map((r) => ({ ...r, score: r.score + r.item.boost - (isSearchPage(r.item.url) ? 60 : 0) }))
+    .map((r) => ({ ...r, score: r.score + (r.item.kind === 'command' ? 0 : r.item.boost) - (isSearchPage(r.item.url) ? 60 : 0) }))
     .sort((a, b) => b.score - a.score || (b.item.recency ?? 0) - (a.item.recency ?? 0))
     .map((r) => r.item);
   const own = scored.filter((i) => i.kind !== 'archive');
   const archived = scored.filter((i) => i.kind === 'archive' && !isSearchPage(i.url)).slice(0, ARCHIVE_MAX);
   const target = resolveInput(q);
   const isUrl = target?.kind === 'url';
-  const top = !isUrl && own.length && isTopHit(own[0], q) ? own[0] : null;
+  // (The top hit: the best of the person's things when it's a clear match; a command only when no tab or pin is one.)
+  const siteHit = own.find((i) => (i.kind === 'tab' || i.kind === 'pin') && isTopHit(i, q)) ?? null;
+  const top = isUrl || !own.length || !isTopHit(own[0], q) ? null : own[0].kind === 'command' && siteHit ? siteHit : own[0];
   const searchAction = (text: string) => (ctx.inNewTab ? { local: 'search', query: text } : { type: 'search', query: text, windowId: ctx.windowId });
   const go: PaletteItem | null = target ? {
     id: 'go',
@@ -412,10 +515,11 @@ function rankPalette(state: State, query: string, ctx: { windowId: number | null
     id: `suggest:${i}`, kind: 'suggestion', title: text, subtitle: '', emoji: '⌕', search: true, action: searchAction(text),
   }));
   const rest = own.filter((i) => i !== top).slice(0, OWN_MAX - (top ? 1 : 0)); // (the top hit one of them)
-  return [...(top ? [top] : []), ...(go ? [go] : []), ...suggested, ...rest, ...archived].slice(0, limit).map(asArc);
+  return [...(exact ? [exact] : []), ...(top ? [top] : []), ...(go ? [go] : []), ...suggested, ...rest, ...archived].slice(0, limit).map(asArc);
 }
 
+export type { PaletteCtx };
 export {
   SAFARI_ENGINES, SAFARI_DEFAULT, searchEngineOf, searchUrl, engineLabel,
-  resolveInput, fuzzyScore, paletteItems, rankPalette, isSearchPage,
+  resolveInput, fuzzyScore, paletteItems, rankPalette, isSearchPage, commandMatch,
 };

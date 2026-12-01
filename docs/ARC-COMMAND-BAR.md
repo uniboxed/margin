@@ -654,12 +654,47 @@ actions. Tirth, 2026-11-27: **Arc's position**, its look and **all its functiona
 | 2 | Inline completion | the selected row's completion written after what's typed (selected), its icon in the field; ↑/↓ rewrite both; no completion after a Backspace |
 | 3 | Rows as Arc's | the site row (title — domain) from tabs, pins, favourites and the top sites; "Switch to Tab"; a favourite's space pill; the plain search; suggestions; deletable history rows (where there's history) |
 | 4 | Site search | Tab (and Space, a setting) on a site row; the pill in the site's colour, "Search …", the list emptied; Backspace at the start or Escape leaving it, what was typed restored; the built-in sites (Part 2's table) and the person's own |
-| 5 | Commands | Margin's actions as Arc's commands: titles, aliases, an Actions scope; "Focus on <space>", "Move to … in <space>", "Pin to <folder>", folders, split view, mute all, rename, duplicate, archive, Settings panes … (those Margin has) |
+| 5 | Commands (done 2026-12-01, below) | Margin's actions as Arc's commands: titles, aliases, an Actions scope; "Focus on <space>", "Move to … in <space>", "Pin to <folder>", folders, split view, mute all, rename, duplicate, archive, Settings panes … (those Margin has) |
 | 6 | Ranking | one flat list ranked as Arc's: match (title, address, aliases), recency, frequency, exact-domain and exact-alias boosts, the current tab lowered, what was picked for a query learned |
 | 7 | History and bookmarks | Safari's history and bookmarks (a one-time pick of Safari's data folder, proven 2026-11-18, not built), Chrome's and Edge's through their APIs |
 | 8 | ⏎ with modifiers | open in a split or a peek (which modifier: to check on screen) |
 
 Each step its own branch, tests in both engines, the gate once before main.
+
+### Step 5, commands: done (2026-12-01, `feat/command-bar-commands`)
+
+- **Where the rules live.** The palette's ranking and matching are the page's (extension/shared/search.ts
+  `rankPalette`: every row of the bar is ranked there, and the page can't ask the core between keystrokes), so the
+  split is: **margin-core** (`library/commands.rs`) holds the catalogue (each command's title, Arc's aliases where
+  Margin has the command, its icon, its key's command), what a window can run now (its space, the item in front, the
+  open rows' sound: a greyed row where it can't), what each one runs (the UI's own actions, ui/actions.ts) and the
+  phrases each is matched by (title and aliases with a space's or folder's name in them); it says them in every
+  Margin window's state (`"commands"`, after `picks`), for the window the session draws. **The page** draws them
+  (view-model rows: icon, title parts with capsules, key caps from Margin's shortcut settings over the core's
+  defaults, greyed) and ranks them with its other rows; a run goes through `palette.run` → `palette.command` → each
+  step's action, checked and run as Margin's own (`dispatch`), never a side path.
+- **Commands in:** Focus on <space> (key ⌃1–9), Move to <space> and … and Switch There, Pin / Unpin Tab (⌘D),
+  Favorite / Unfavorite Tab, Pin to <folder> (a pinned tab: Move to <folder>), Open <folder>, Create New Folder (the
+  sidebar's own name field), Collapse / Expand All Folders, Rename Current Tab…, Duplicate Current Tab, Copy URL (⇧⌘C),
+  Close Tab (Archive Tab), Restore Last Closed Tab (⇧⌘T), Clear Unpinned Tabs, Add Split View (⌃⇧=: a new split, or a
+  pane more), Flip Split View (to Stacked / to Side by Side), Close This Split Pane, Separate Page from Split View,
+  Mute / Unmute All Tabs (the open rows of the window drawn, `muteTab` each), Toggle Sidebar (⌥S), New Quick Tab
+  (⌥⌘N), New Space…, View Library, View Archive, Settings, each Settings category (Appearance, Themes, Tab, Browsing,
+  App Settings, Link Rules, Edit Keyboard Shortcuts; one the platform's Settings doesn't draw is left out).
+- **Left out:** New Window (Margin.app's page can't ask for a window: the core's `ui_request` has no `newWindow`, so
+  the old palette row did nothing in the hosted app; ⌘N and Margin's menu do it), Undo / Redo (no undo stack), Reset
+  Tab / Replace Pin (not asked; the sidebar's menus have them), Margin full screen (Chrome extension only, no UI there
+  now), Arc's Notes, Easels, Boosts, extensions, Join meeting, Arc Max.
+- **The Actions scope** (Arc's `typeTravel`): **Tab with nothing typed** (as Tab enters a site's search; Tab again with
+  nothing typed leaves it, Arc's toggle; Backspace on nothing or Escape too): its pill "Actions" in the space's colour,
+  commands only, all of them in the catalogue's order before anything is typed.
+- **Ranking (basic, step 6 replaces it):** outside the scope, commands from two characters typed, matched when every
+  typed word starts a word of the title or an alias (three letters or more: anywhere in it, or its letters in order);
+  an alias or title typed in full comes first of all; otherwise they rank among the tabs, pins and apps (a tab or pin
+  that's a clear match stays the top hit); a greyed one lower, never first. No commands with nothing typed.
+- **Still to do:** Space as the scope's or a site's key (a setting); learning what's picked (step 6); Reset Tab and
+  Replace Pin; New Window from the page (a request the shells act on); a glyph set themes can recolour without a
+  filter (`iconLight` is the stopgap); a key cap for ⌘W (Margin's own close, not a setting today).
 
 ### Still to check on screen
 - The width at another window size (fixed 766, or a share?); the corner radius exactly; the shadow's numbers.
