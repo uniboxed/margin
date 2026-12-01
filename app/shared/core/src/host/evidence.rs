@@ -6,7 +6,7 @@
 //! screen or off its page only at the second read in a row (`reconciler::OFF_SCREEN_AFTER`, `OFF_PAGE_AFTER`). A shell
 //! whose reads are final (Windows: no transitions to wait out) says so (`reads_final`): one read counts as all of them.
 
-use super::reconciler::{OFF_PAGE_AFTER, OFF_SCREEN_AFTER};
+use super::reconciler::{OFF_PAGE_AFTER, OFF_SCREEN_AFTER, STRAY_AFTER};
 
 /// What a read says of the shown window in Margin's place at rest (`noteOffScreen`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -28,6 +28,16 @@ pub fn off_screen_count(prev: u32, r: OffScreenRead, reads_final: bool) -> u32 {
         return 0;
     }
     if reads_final { OFF_SCREEN_AFTER.max(prev) } else { prev + 1 }
+}
+
+/// The stray count after a read: a parked window seen on screen (`stray`, as the shell reads it: shown, not
+/// minimized, while it should be parked) counts toward the reconciler parking it again at `STRAY_AFTER`; not seen so,
+/// none.
+pub fn stray_count(prev: u32, stray: bool, reads_final: bool) -> u32 {
+    if !stray {
+        return 0;
+    }
+    if reads_final { STRAY_AFTER.max(prev) } else { prev + 1 }
 }
 
 /// What a read says of a shown window's place against its page area (`noteOffPage`).
@@ -198,6 +208,16 @@ mod tests {
             assert_eq!(off_screen_count(1, r, false), 0, "{r:?}");
             assert_eq!(off_screen_count(1, r, true), 0, "{r:?}");
         }
+    }
+
+    #[test]
+    fn a_stray_at_the_second_read_or_the_first_final_one() {
+        assert_eq!(stray_count(0, true, false), 1);
+        assert_eq!(stray_count(1, true, false), STRAY_AFTER);
+        assert_eq!(stray_count(0, true, true), STRAY_AFTER, "a final read counts as all of them");
+        assert_eq!(stray_count(5, true, true), 5, "never less than it was");
+        assert_eq!(stray_count(1, false, false), 0, "parked again: none");
+        assert_eq!(stray_count(STRAY_AFTER, false, true), 0);
     }
 
     #[test]

@@ -12876,3 +12876,11 @@ panel isn't replaced, and a page that handles ⌘P or ⌘S itself (Google Docs, 
   window off its box's middle centred, kept while it's up, put back after. Unit: the host's backdrop and `chromeDrawn`.
   Theme (all five, both engines, light and dark): the backdrop over the page area and both panes, opaque, nothing to
   press over the hole, Margin's around it.
+
+## A stray counted by the core's evidence (`feat/core-stray-count`, 2026-12-01)
+
+- **host/evidence.rs `stray_count(prev, stray, reads_final)`**: a parked window seen on screen counts toward the
+  reconciler parking it again; a shell with final reads (Windows) counts one read as all of them, as
+  `off_screen_count` and `off_page_count` do. The threshold is named (`reconciler::STRAY_AFTER`, 2) and the reconciler
+  compares with it, not a bare 2. Asked by Windows, whose adapter counted strays itself; it switches in its own branch.
+- **Tests:** evidence.rs (the second read, the first final one, never less than it was, none once parked again).
