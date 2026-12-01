@@ -1,10 +1,10 @@
 // A theme's actions (app/shared/ui/actions.ts): every argument checked against
-// the host's state before anything is sent, and each action mapped to the
-// background's real handler (background/handlers.ts) with the payload
-// Arcadia's sidebar and palette send today.
+// the host's state before anything is sent, and each action mapped to a
+// request Margin.app's core takes (app/shared/core: the library's actions and
+// the session's own) with the payload Arcadia's sidebar and palette send.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTIONS, ACTION_MAP, BEHAVIOR_ONLY, checkAction, contextFromState, createDispatcher, requestFor, type ActionRequest } from '../app/shared/ui/actions.ts';
+import { ACTIONS, BEHAVIOR_ONLY, checkAction, contextFromState, requestFor, type ActionRequest } from '../app/shared/ui/actions.ts';
 import { paletteItems } from '../app/shared/ui/view-model.ts';
 import { readFileSync } from 'node:fs';
 import { smallState, W } from './ui/fixtures.ts';
@@ -12,6 +12,21 @@ import { smallState, W } from './ui/fixtures.ts';
 // The background's handler names, from its source (importing it needs a browser).
 const HANDLERS = new Set([...readFileSync(new URL('../extension/background/handlers.ts', import.meta.url), 'utf8').matchAll(/^  async (\w+)\(/gm)].map((m) => m[1]));
 const handlers = Object.fromEntries([...HANDLERS].map((name) => [name, () => {}]));
+
+// What Margin.app's core takes from the page, from its sources: the library's actions (library/actions.rs
+// ACTION_NAMES) and the requests the session answers itself (session/ui.rs ui_request's own arms, QUIET).
+const coreSource = (path: string) => readFileSync(new URL(`../app/shared/core/src/${path}`, import.meta.url), 'utf8');
+const LIBRARY_ACTIONS = (() => {
+  const rs = coreSource('library/actions.rs');
+  const list = rs.slice(rs.indexOf('pub const ACTION_NAMES'), rs.indexOf('];', rs.indexOf('pub const ACTION_NAMES')));
+  return new Set([...list.matchAll(/"(\w+)"/g)].map((m) => m[1]));
+})();
+const SESSION_REQUESTS = (() => {
+  const rs = coreSource('session/ui.rs');
+  const fn = rs.slice(rs.indexOf('fn ui_request('), rs.indexOf('fn search_address('));
+  const quiet = rs.slice(rs.indexOf('pub const QUIET'), rs.indexOf(';', rs.indexOf('pub const QUIET')));
+  return new Set([...[...fn.matchAll(/"(\w+)"(?=[^\n]*=>)/g)].map((m) => m[1]), ...[...quiet.matchAll(/"(\w+)"/g)].map((m) => m[1])]);
+})();
 
 const state = smallState();
 const ctx = contextFromState(state, ['tab:12', 'go'], { menuIds: ['i0', 'i1'], colorIds: ['c0'] });
@@ -57,11 +72,25 @@ test('arguments are checked against the state: open tabs (any window), spaces, f
   assert.equal(contextFromState({ tabs: Object.create({ 5: { id: 5 } }) }).hasTab(5), false);
 });
 
-test('every action has a way out, and the mapping table covers exactly the list', () => {
-  assert.deepEqual(Object.keys(ACTION_MAP).sort(), Object.keys(ACTIONS).sort());
-  for (const way of Object.values(ACTION_MAP)) {
-    for (const part of way.split(' | ')) if (!['local', 'host', 'none', 'row'].includes(part)) assert.equal(typeof handlers[part], 'function', `${part} is a background handler`);
+test('every action has a way out, and every request one becomes is one Margin.app\'s core takes', () => {
+  assert.ok(LIBRARY_ACTIONS.size > 50 && SESSION_REQUESTS.has('openLauncher') && SESSION_REQUESTS.has('updateSettings'), 'the core\'s lists read');
+  // Each action is mapped (none falls to requestFor's `no mapping`; a throw on the bare argument is a mapping reached).
+  for (const name of Object.keys(ACTIONS)) {
+    let r: ActionRequest | null = null;
+    try { r = requestFor(name, {}, { state, ui: { windowId: W } }); } catch {}
+    assert.ok(!(r?.kind === 'none' && /no mapping/.test(r.reason)), `${name} has a way out`);
   }
+  // The requests it sends, from its source (each `send('type', …)` and the history's fallbacks).
+  const source = readFileSync(new URL('../app/shared/ui/actions.ts', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('export function requestFor('));
+  const nav = /const NAV = \{([^}]*)\}/.exec(source)![1];
+  const sent = new Set([...[...body.matchAll(/send\('(\w+)'/g)].map((m) => m[1]), ...[...nav.matchAll(/: '(\w+)'/g)].map((m) => m[1])]);
+  assert.ok(sent.size > 40, 'the requests read');
+  // toggleFullscreen: only where the platform says `marginFullscreen` (an extension's page); Margin.app's never does
+  // (ui/host-app.ts), so the window's own button is the host's there.
+  sent.delete('toggleFullscreen');
+  assert.deepEqual(requestFor('window.fullscreen', undefined, { state, ui: { windowId: W }, platform: {} }), { kind: 'host', name: 'window.fullscreen' });
+  for (const type of sent) assert.ok(LIBRARY_ACTIONS.has(type) || SESSION_REQUESTS.has(type), `${type}: the core takes it`);
 });
 
 const ui = { windowId: W, sidebar: 'open' };
@@ -182,14 +211,10 @@ test('menu items, swatches and menus a button opens are checked too', () => {
 
 test('only behaviors and menus run two-value actions and space.delete; a theme\'s click never does', () => {
   assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['favorite.move', 'favorite.setTitle', 'folder.move', 'folder.nest', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.setTitle', 'space.delete', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.move', 'tab.moveToSpace', 'tab.pinAt', 'tab.setTitle']);
-  const ran: [string, unknown][] = [];
-  const log: { name: string, arg: unknown, reason: string }[] = [];
-  const dispatch = createDispatcher({ context: () => ctx, run: (n, a) => ran.push([n, a]), log: (e) => log.push(e) });
-  assert.equal(dispatch('tab.moveToSpace', { tab: 14, space: 'work' }), false);
-  assert.equal(dispatch('space.delete', 'side'), false);
-  assert.equal(dispatch('folder.delete', 'f1'), true, 'a folder\'s pins stay: a button may delete it');
-  assert.deepEqual(ran, [['folder.delete', 'f1']]);
-  assert.match(log[0].reason, /only Margin's behaviors/);
+  // (The runtime refuses these from a theme's click before any check: tests/theme/browser.test.ts.)
+  assert.equal(checkAction('tab.moveToSpace', { tab: 14, space: 'work' }, ctx).ok, true, 'a good move, still only Margin\'s');
+  assert.equal(BEHAVIOR_ONLY.has('folder.delete'), false, 'a folder\'s pins stay: a button may delete it');
+  assert.equal(checkAction('folder.delete', 'f1', ctx).ok, true);
 });
 
 test('the mapping: the behaviors\' and menus\' actions become the requests today\'s sidebar sends', () => {
@@ -225,7 +250,6 @@ test('notices and prompts: a button of the one shown, checked by its id; closing
   }
   for (const [name, arg] of [['notice.run', 'go'], ['notice.close', undefined], ['prompt.run', 'ok'], ['prompt.close', undefined], ['launcher.more', undefined]] as [string, string | undefined][]) {
     assert.deepEqual(requestFor(name, arg, { state, ui: { windowId: W } }), arg === undefined ? { kind: 'local', name } : { kind: 'local', name, arg });
-    assert.equal((ACTION_MAP as Readonly<Record<string, string>>)[name], 'local'); // by any name
     assert.equal(BEHAVIOR_ONLY.has(name), false, 'a theme\'s button runs them');
   }
 });

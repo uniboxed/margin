@@ -372,6 +372,8 @@ for (const [name, engine] of ENGINES) {
         // (Both open in Margin's window, as on the real screen: rows of a number, the menu's add names them so.)
         await ev(() => T.rtKept('t-notes', 'app://com.apple.Notes', { lastActive: 1000, name: 'Notes', row: 902 }));
         await ev(() => T.rtKept('t-web', 'https://maps.example/', { lastActive: 2000, wasActive: true, row: 901 }));
+        // (Who each is split with, as Margin's core picks it and says it in the state: library/picks.rs.)
+        await ev(() => T.rtPicks({ splitWith: { 't-web': 't-notes', 't-notes': 't-web' } }));
         const ownRowRoomy = await ev(({ w }) => T.rtSplitAdd(901, w), { w: 1264 });
         assert.deepEqual(ownRowRoomy.sent, ['addToSplit'], 'the front tab\'s own row beside Notes in 1264: added (Notes shown cut)');
         assert.match(ownRowRoomy.note ?? '', /^split add: com\.apple\.Notes \+ web need \d+×220 in 1264×\d+ \(horizontal\): fits;/, `the check said: ${ownRowRoomy.note}`);
@@ -384,9 +386,21 @@ for (const [name, engine] of ENGINES) {
         assert.match(notesRow.note ?? '', /^split add: web \+ com\.apple\.Notes need \d+×220 in 440×\d+ \(horizontal\): refused;/, `the check said: ${notesRow.note}`);
         // Notes closed (a kept item, by its id), the tab open: the same pair.
         await ev(() => T.rtKept('t-notes2', 'app://com.apple.Notes', { lastActive: 1500, name: 'Notes' }));
+        await ev(() => T.rtPicks({ splitWith: { 't-web': 't-notes2', 't-notes': 't-web' } }));
         const closedNotes = await ev(({ w }) => T.rtSplitAdd(901, w), { w: 440 });
         assert.deepEqual(closedNotes.sent, [], 'beside a closed Notes item used before it, in 440: refused');
         assert.match(closedNotes.note ?? '', /^split add: com\.apple\.Notes \+ web need /, `the check said: ${closedNotes.note}`);
+        // The core's partner, never the page's own guess: here the core pairs the tab with Notes (t-notes), a pane of a
+        // split already: three panes, which don't fit 600 pt (3 × 220 and the gaps). The page's old guess paired it with
+        // the item used last as it saw them (t-notes2, alone: two panes, 448 pt) and let it through.
+        await ev(() => T.rtPicks({ splitWith: { 't-web': 't-notes' } }, [{ id: 'spv-notes', panes: ['t-notes', 't-other'] }]));
+        const corePair = await ev(({ w }) => T.rtSplitAdd(901, w), { w: 600 });
+        assert.deepEqual(corePair.sent, [], `beside the core's pick, a split of two, in 600: refused: ${corePair.note}`);
+        assert.equal(corePair.toast, 'Not enough room for another pane');
+        assert.match(corePair.note ?? '', /^split add: com\.apple\.Notes \+ web \(no address\) \+ web need \d+×220 in 600×/, `the check said: ${corePair.note}`);
+        // No partner said (alone in its space, or a state from before the core said them): let through, the core answers.
+        await ev(() => T.rtPicks({}, []));
+        assert.deepEqual((await ev(({ w }) => T.rtSplitAdd(901, w), { w: 440 })).sent, ['addToSplit'], 'none said: asked of the core');
         await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
         await ev((m) => T.rtAppMin(m), {});
         const roomy = await ev(({ t, w }) => T.rtSplitAdd(t, w), { t: tabs[2], w: 1200 });

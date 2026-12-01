@@ -142,6 +142,15 @@ for (const [name, engine] of ENGINES) {
         ]);
         assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back'], 'the page\'s history is the host\'s');
         assert.deepEqual(await page.evaluate(() => T.rtRefused()), [], 'nothing refused');
+        // A theme's click on what only Margin's behaviors and menus run, or on a tab that isn't open: refused, said why,
+        // nothing sent (ui/runtime.ts dispatch).
+        const sentBefore = (await sentNow()).length;
+        assert.equal(await page.evaluate(() => T.rtDispatch('space.delete', 'work')), false);
+        assert.equal(await page.evaluate(() => T.rtDispatch('tab.close', 999999)), false);
+        const refused = await page.evaluate(() => T.rtRefused());
+        assert.deepEqual(refused.map(([name]) => name), ['space.delete', 'tab.close']);
+        assert.match(refused[0][1], /only Margin's behaviors/);
+        assert.equal((await sentNow()).length, sentBefore, 'nothing sent');
 
         // The palette: "New tab" opens it (local), a row runs its own request and closes it.
         await click('.new-tab');

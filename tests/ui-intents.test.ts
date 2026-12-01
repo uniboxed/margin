@@ -4,7 +4,7 @@
 // ui/view-model.ts `front`), which rows slide (ui/row-motion.ts rowsChanged) and app icons (Face.isApp).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createIntents, nextFront, OPEN_MS, CLOSE_MS, ANSWER_GRACE_MS } from '../app/shared/ui/intents.ts';
+import { createIntents, OPEN_MS, CLOSE_MS, ANSWER_GRACE_MS } from '../app/shared/ui/intents.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import type { UiState, ViewModelInput } from '../app/shared/ui/view-model.ts';
 import { rowsChanged } from '../app/shared/ui/row-motion.ts';
@@ -68,13 +68,21 @@ test('a close of a Margin tab not open, and of an item open in Margin.app (by it
   assert.equal(two.apply(hosted, hosted).state.tabs[7], undefined, 'its open row (mid) out too');
 });
 
-test('a close of the row in front: the row in front next drawn at once (the space\'s most recent other row), until the state has one', () => {
+// Margin.app's shape: each open row's item (`mid`, `t-<number>`), and what Margin's core picks (the state's `picks`,
+// margin-core library/picks.rs): the row after each item's close.
+const picked = (s: any, afterClose: Record<string, string>) => ({
+  ...s, tabs: Object.fromEntries(Object.entries(s.tabs).map(([k, t]: [string, any]) => [k, { ...t, mid: `t-${k}` }])),
+  picks: { spaces: {}, afterClose, splitWith: {} },
+});
+
+test('a close of the row in front: the row in front next drawn at once (as Margin\'s core picks it), until the state has one', () => {
   const intents = createIntents();
-  const s = state();
-  assert.equal(nextFront(s, 1, W), 2, 'tab 2: used last (9), before the Margin tab (7)');
-  assert.equal(nextFront(s, 3, W), null, 'not in front: none');
+  const s = picked(state(), { 't-1': 't-2', 't-3': 't-1' });
+  const other = createIntents();
+  other.close(3, s, W, null);
+  assert.equal(other.apply(s, s).front, null, 'not in front: nothing else drawn');
   intents.close(1, s, W, null);
-  assert.deepEqual(intents.apply(s, s).front, { tab: 2, pin: null });
+  assert.deepEqual(intents.apply(s, s).front, { tab: 2, pin: null }, 'the core\'s pick, by its open row\'s number');
   // The state lost the row but has nothing in front yet (Margin.app's queue busy): still drawn.
   const gone = without(s, 1);
   assert.deepEqual(intents.apply(gone, gone).front, { tab: 2, pin: null });
@@ -88,6 +96,34 @@ test('a close of the row in front: the row in front next drawn at once (the spac
   const p = two.apply(s, s);
   const vm = buildViewModel({ state: p.state as ViewModelInput['state'], ui: { windowId: W, front: p.front } });
   assert.deepEqual(vm.space.today.filter((t) => t.active).map((t) => t.id), [2]);
+});
+
+test('a close of the row in front: the core\'s pick where the page\'s own guess differed, and none drawn when it says none', () => {
+  // Tabs 2 and 3 used at the same time: the page's old guess kept the first it saw (2); the core breaks the tie by the
+  // selected one, then the id (library/model/kept.rs `front_item_of`), or picks a split's next pane: here 3.
+  const tie = state();
+  tie.tabs[3] = { ...tie.tabs[3], lastActive: 9 };
+  const s = picked(tie, { 't-1': 't-3' });
+  const one = createIntents();
+  one.close(1, s, W, null);
+  assert.deepEqual(one.apply(s, s).front, { tab: 3, pin: null }, 'the core\'s, not the first seen');
+  // An item not open picked (its kept row): by its id.
+  const kept = picked(state(), { 't-1': 't-k' });
+  const two = createIntents();
+  two.close(1, kept, W, null);
+  assert.deepEqual(two.apply(kept, kept).front, { tab: 't-k', pin: null });
+  // Closed by its item's id (the row's `mid`): the same.
+  const three = createIntents();
+  three.close('t-1', s, W, null);
+  assert.deepEqual(three.apply(s, s).front, { tab: 3, pin: null });
+  // Nothing picked (alone in its space), or a state that doesn't say: the row out, nothing drawn in front ahead.
+  for (const none of [picked(state(), {}), state()]) {
+    const four = createIntents();
+    four.close(1, none, W, null);
+    const out = four.apply(none, none);
+    assert.equal(out.front, null);
+    assert.equal(out.state.tabs[1], undefined, 'the row out at once all the same');
+  }
 });
 
 test('a close corrected: its request failed, or answered and the state still has the row a while later', async () => {
@@ -171,7 +207,7 @@ test('a pin\'s open corrected (its request answers nothing: it failed) or timed 
 
 test('a second click while one is pending: the newest wins', () => {
   const intents = createIntents();
-  const s = { ...state(), pins: [...state().pins, { id: 'p2', spaceId: 's1', url: 'https://pin2.test/', title: 'Pin 2', pos: 1 }] };
+  const s = picked({ ...state(), pins: [...state().pins, { id: 'p2', spaceId: 's1', url: 'https://pin2.test/', title: 'Pin 2', pos: 1 }] }, { 't-1': 't-2' });
   intents.open(s.pins[0], W, null);
   intents.open(s.pins[1], W, null);
   assert.deepEqual(intents.apply(s, s).front, { tab: null, pin: 'p2' }, 'another pin: that one');

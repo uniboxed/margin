@@ -1,6 +1,7 @@
 // Theme packages (app/shared/ui/theme-schema.ts, theme-loader.ts): theme.json
 // against its schema, the settings' value checks and CSS variables, the size
-// caps, reading a built-in theme's files, and the stored format of a user's.
+// caps, reading a built-in theme's files (background/theme-package.ts), and
+// the stored format of an imported one.
 // Loading into a document (fonts, sheets) runs in real engines:
 // tests/theme/browser.test.ts.
 import { test } from 'node:test';
@@ -10,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { THEME_SCHEMA, checkManifest, settingValueOk, MODES } from '../app/shared/ui/theme-schema.ts';
 import {
   BUILTIN_THEMES, PACKAGE_LIMITS, checkPackage, sanitizeTheme, resolveSettings, settingsCss, settingVar,
-  readBuiltinTheme, encodeStoredTheme, decodeStoredTheme, saveUserTheme, userThemeKey, USER_THEMES, type ThemePackage,
+  encodeStoredTheme, type ThemePackage,
 } from '../app/shared/ui/theme-loader.ts';
+import { readThemePackage } from '../extension/background/theme-package.ts';
 import { readTheme, NEO } from './theme/package.ts';
 
 const base = { format: 2, id: 'my-theme', name: 'My theme', version: '1.2.3' };
@@ -241,46 +243,36 @@ test('the whole package: Neubrutalism sanitizes with nothing removed; images onl
 
 test('a built-in theme is read from its files: theme.json first, then only what it names', async () => {
   const read: string[] = [];
-  const pkg = await readBuiltinTheme('neubrutalism', { readFile: async (path) => { read.push(path); return readFile(new URL(path, `file://${NEO}`)); } });
+  const fetchFile = async (path: string) => { read.push(path); return new Response(await readFile(new URL(path, `file://${NEO}`))); };
+  const msg = await readThemePackage('neubrutalism', { fetchFile });
   assert.deepEqual(read.slice(0, 3), ['theme.json', 'theme.html', 'theme.css']);
   assert.deepEqual(read.slice(3).sort(), ['fonts/archivo-black-latin-ext.woff2', 'fonts/archivo-black-latin.woff2', 'fonts/space-grotesk-latin-ext.woff2', 'fonts/space-grotesk-latin.woff2']);
-  assert.equal(typeof pkg.manifest, 'string');
-  assert.ok(pkg.files['fonts/archivo-black-latin.woff2'] instanceof Uint8Array);
+  assert.equal(msg.id, 'neubrutalism');
+  assert.equal(typeof msg.manifest, 'string');
+  const pkg: ThemePackage = { ...msg, files: Object.fromEntries(Object.entries(msg.files).map(([p, b64]) => [p, new Uint8Array(Buffer.from(b64, 'base64'))])) };
   assert.deepEqual(checkPackage(pkg), []);
   assert.equal(sanitizeTheme({ ...pkg, files: Object.keys(pkg.files) }).ok, true);
-  await assert.rejects(readBuiltinTheme('gone', { readFile: async () => '' }), /no built-in theme/);
+  await assert.rejects(readThemePackage('gone', { fetchFile: async () => new Response('') }), /no built-in theme/);
   // A manifest naming a path outside the package: never asked for.
   const asked: string[] = [];
-  await readBuiltinTheme('neubrutalism', { readFile: async (p) => { asked.push(p); return p === 'theme.json' ? JSON.stringify({ ...base, fonts: [{ family: 'A', file: '../../../secret.woff2' }, { family: 'B', file: 'https://evil.test/x.woff2' }] }) : ''; } });
+  await readThemePackage('neubrutalism', { fetchFile: async (p) => { asked.push(p); return new Response(p === 'theme.json' ? JSON.stringify({ ...base, fonts: [{ family: 'A', file: '../../../secret.woff2' }, { family: 'B', file: 'https://evil.test/x.woff2' }] }) : ''); } });
   assert.deepEqual(asked, ['theme.json', 'theme.html', 'theme.css']);
 });
 
-test('a user\'s theme, stored: one key per theme and an index; checked again as it comes back', async () => {
+test('an imported theme, stored: its files as base64, checked as it\'s stored', () => {
   const t = neo();
   const { value, entry } = encodeStoredTheme(t, { now: 42 });
   assert.equal(value.format, 2);
   assert.equal(value.id, 'neubrutalism');
   assert.deepEqual(Object.keys(value.files).sort(), Object.keys(t.files).sort());
-  assert.ok(Object.values(value.files).every((v) => typeof v === 'string'), 'bytes as base64 (storage holds JSON)');
+  assert.ok(Object.values(value.files).every((v) => typeof v === 'string'), 'bytes as base64 (stored as JSON)');
   assert.deepEqual({ ...entry, bytes: 0 }, { id: 'neubrutalism', name: 'Neubrutalism', version: '0.1.0', author: 'Margin', bytes: 0, savedAt: 42 });
   assert.ok(entry.bytes < PACKAGE_LIMITS.storedBytes);
-  const back = decodeStoredTheme(JSON.parse(JSON.stringify(value)))!; // just encoded: it decodes
+  const back = JSON.parse(JSON.stringify(value)); // as it's read back
   assert.equal(back.manifest, t.manifest);
   assert.equal(back.html, t.html);
-  for (const [path, b] of Object.entries(t.files)) assert.deepEqual([...back.files[path]], [...b], path);
-  for (const bad of [null, 'x', { ...value, format: 1 }, { ...value, html: 3 }, { ...value, files: { 'a.png': 5 } }, { ...value, files: { 'a.png': '%%%' } }]) assert.equal(decodeStoredTheme(bad), null);
+  for (const [path, b] of Object.entries(t.files)) assert.deepEqual([...Buffer.from(back.files[path], 'base64')], [...b], path);
   // Refused as it's stored: caps and checks.
   assert.throws(() => encodeStoredTheme({ ...t, html: '<div></div>' }), /m-page/);
   assert.throws(() => encodeStoredTheme({ ...t, files: { ...t.files, 'x.js': bytes(1) } }), /not a file a theme may bundle/);
-  // Saving: the theme and the index in one write, a built-in's id refused.
-  const store: Record<string, any> = { [USER_THEMES]: [{ id: 'other', name: 'Other' }] }; // stored JSON
-  const storage = { get: async (keys: string[]) => Object.fromEntries(keys.filter((k) => k in store).map((k) => [k, store[k]])), set: async (items: Record<string, any>) => { writes.push(Object.keys(items)); Object.assign(store, items); } };
-  const writes: string[][] = [];
-  const mine = { ...t, manifest: JSON.stringify({ ...JSON.parse(t.manifest), id: 'mine', name: 'Mine' }) };
-  assert.equal(await saveUserTheme(mine, { ...storage, now: 7 }), 'mine');
-  assert.deepEqual(writes, [[userThemeKey('mine'), USER_THEMES]]);
-  assert.deepEqual(store[USER_THEMES].map((e: { id: string }) => e.id), ['other', 'mine']);
-  await saveUserTheme(mine, { ...storage, now: 8 });
-  assert.deepEqual(store[USER_THEMES].map((e: { id: string, savedAt?: number }) => [e.id, e.savedAt]), [['other', undefined], ['mine', 8]], 'saved again: replaced, not listed twice');
-  await assert.rejects(saveUserTheme(t, storage), /built-in/);
 });

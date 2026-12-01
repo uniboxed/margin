@@ -16,7 +16,8 @@
 // list, the space, the whole model) IS `prev`'s object. The renderer skips a
 // row whose item is the same object (ui/render.ts), so this is what keeps an
 // update down to the rows that changed. Pure: no browser APIs, runs in Node.
-import { canonical, mapLeaves, MAX_SPLIT_PANES, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
+import { canonical, mapLeaves, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
+import { maxPanes } from './picks.ts';
 import { themeChoices, spaceThemeId, spaceThemesOn } from './space-theme.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
@@ -1003,7 +1004,8 @@ function fresh(input: ViewModelInput): ViewModel {
       isVertical: activeSplitRow.axis === 'vertical',
       panes: activeSplitRow.panes,
       dividers,
-      canAddPane: activeSplitRow.panes.length < MAX_SPLIT_PANES,
+      // (Margin's core's most panes, the state's `splitLimits`; none said: the core's answer refuses.)
+      canAddPane: activeSplitRow.panes.length < (maxPanes(state) ?? Infinity),
       tree: activeSplitRow.tree,
       labels: { swap: 'Swap Panes', breakOut: 'Break Out', closePane: 'Close Pane', toggleAxis: activeSplitRow.axis === 'horizontal' ? 'Stack Vertically' : 'Place Side by Side' },
     };

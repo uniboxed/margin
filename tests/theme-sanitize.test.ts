@@ -7,7 +7,7 @@ import {
   sanitizeTemplate, sanitizeCss, sanitizeDeclarations, checkCssValue, checkIconUrl,
   tokenizeCss, parseInterpolation, isBundledPath, LIMITS, VISUAL_EFFECTS,
 } from '../app/shared/ui/sanitize.ts';
-import { ACTIONS, checkAction, contextFromState, createDispatcher, isAction } from '../app/shared/ui/actions.ts';
+import { ACTIONS, checkAction, contextFromState, isAction } from '../app/shared/ui/actions.ts';
 import { checkManifest, wantsSystemMaterials } from '../app/shared/ui/theme-schema.ts';
 import { sanitizeTheme } from '../app/shared/ui/theme-loader.ts';
 import { HTML_PAYLOADS, CSS_PAYLOADS, ACTION_PAYLOADS, wrap } from './theme/payloads.ts';
@@ -402,7 +402,7 @@ for (const [name, action, arg] of ACTION_PAYLOADS as [string, string, unknown][]
   });
 }
 
-test('good actions pass the checks; refused ones are logged and never run', () => {
+test('good actions pass the checks; refused ones say why', () => {
   const tab = mock.vm.space.today[0].id;
   assert.equal(checkAction('tab.activate', tab, ctx).ok, true);
   assert.equal(checkAction('space.switch', 'work', ctx).ok, true);
@@ -411,13 +411,10 @@ test('good actions pass the checks; refused ones are logged and never run', () =
   assert.equal(checkAction('tab.new', 'studio', ctx).ok, true);
   assert.equal(checkAction('tab.moveToSpace', { tab, space: 'work' }, ctx).ok, true);
   assert.equal(checkAction('archive.restore', 'a1', ctx).ok, true);
-  const ran: [string, unknown][] = [];
-  const log: { name: string, arg: unknown, reason: string }[] = [];
-  const dispatch = createDispatcher({ context: () => ctx, run: (n, a) => ran.push([n, a]), log: (e) => log.push(e) });
-  assert.equal(dispatch('tab.close', tab), true);
-  assert.equal(dispatch('tab.close', 999999), false);
-  assert.equal(dispatch('eval', 'alert(1)'), false);
-  assert.deepEqual(ran, [['tab.close', tab]]);
-  assert.deepEqual(log.map((e) => e.name), ['tab.close', 'eval']);
-  assert.match(log[1].reason, /unknown action/);
+  assert.equal(checkAction('tab.close', tab, ctx).ok, true);
+  assert.equal(checkAction('tab.close', 999999, ctx).ok, false);
+  const evil = checkAction('eval', 'alert(1)', ctx);
+  assert.equal(evil.ok, false);
+  assert.match((evil as { reason: string }).reason, /unknown action/);
+  // (A refused one logged and never run: the runtime's, tests/theme/browser.test.ts.)
 });

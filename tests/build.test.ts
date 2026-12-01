@@ -61,11 +61,11 @@ test('each build loads one bundled script per context', () => {
     // Margin.app); no theme script is registered.
     for (const id of PACKAGE_THEMES) for (const f of ['theme.json', 'theme.html', 'theme.css']) assert.ok(statSync(join(dir, `themes/${id}/${f}`)).size > 0, `${target}/themes/${id}/${f}`);
     // Pages draw none of Margin's UI (Margin 2 Phase 2 step 5): the UI
-    // runtime, the theme loader and the in-page host aren't in the content
+    // runtime and the theme loader aren't in the content
     // script or the new-tab page.
     for (const file of ['content/content.bundle.js', 'newtab/newtab.bundle.js', 'away/away.bundle.js']) {
       const text = readFileSync(join(dir, file), 'utf8');
-      for (const word of ['createRuntime', 'createInPageHost', 'loadTheme', 'sanitizeCss', 'attachShadow']) assert.ok(!text.includes(word), `${target}/${file}: no ${word}`);
+      for (const word of ['createRuntime', 'loadTheme', 'sanitizeCss', 'attachShadow']) assert.ok(!text.includes(word), `${target}/${file}: no ${word}`);
     }
   }
 });

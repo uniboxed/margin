@@ -86,7 +86,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { smallState } from '../../tests/ui/fixtures.ts';
 import { toStorage } from '../../extension/shared/stored.ts';
-import { readBuiltinTheme } from '../../app/shared/ui/theme-loader.ts';
+import { readThemePackage } from '../../extension/background/theme-package.ts';
 import { dataSetFromStorage, stateFromDataSet } from '../../extension/shared/data-set.ts';
 import { liveValues } from '../../extension/shared/data-merge.ts';
 import { normalizeState } from '../../extension/state/model.ts';
@@ -134,9 +134,8 @@ const themes = new Map<string, Msg>();
 async function themeMessage(id: string) {
   if (!themes.has(id)) {
     const dir = fileURLToPath(new URL(`../../app/shared/ui/themes/${id}/`, import.meta.url));
-    const pkg = await readBuiltinTheme(id, { readFile: async (p: string) => { const b = readFileSync(dir + p); return /\.(json|html|css)$/.test(p) ? b.toString('utf8') : new Uint8Array(b); } });
-    // background/theme-package.ts ThemeMessage: the files' bytes as base64.
-    themes.set(id, { id, manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: Object.fromEntries(Object.entries(pkg.files).map(([p, b]) => [p, Buffer.from(b).toString('base64')])) });
+    // As the extension reads it (background/theme-package.ts ThemeMessage: the files' bytes as base64), from disk.
+    themes.set(id, await readThemePackage(id, { fetchFile: async (p: string) => new Response(readFileSync(dir + p)) }));
   }
   return themes.get(id);
 }

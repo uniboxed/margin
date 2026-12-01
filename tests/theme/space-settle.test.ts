@@ -27,6 +27,8 @@ for (const [engineName, engine] of [['webkit', webkit], ['chromium', chromium]] 
         await page.emulateMedia({ reducedMotion: 'reduce' });
         assert.equal((await page.evaluate(([pkg, name]) => T.loadBuiltin(pkg, name), [themeForPage(dir), id] as const)).ok, true);
         await page.evaluate(() => T.mountRuntime({ staysOnScreen: true, replies: { setSpace: {} } }));
+        // (The row each space's switch shows, as Margin's core says it in the state: library/picks.rs.)
+        await page.evaluate(() => T.rtSpaceFronts());
         // Click the real Work chip: the native host has not committed the selected space yet.
         const chip = await page.evaluate(() => T.rtRect('.chip', 1));
         assert.ok(chip);

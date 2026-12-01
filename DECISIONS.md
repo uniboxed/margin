@@ -13548,3 +13548,63 @@ non-client too: they couldn't be reached, and the page drew no hover on them.
   `the_page_hears_the_pointer_over_the_whole_window_and_its_leaving_only_once_off_it` and
   `windows_snap_layouts_flyout_over_the_maximize_control_isnt_a_leave_until_the_pointer_is_off_both`; hosted/window.rs
   `what_the_theme_draws_over_the_hole_takes_the_pointer_and_the_whole_window_when_it_asks`, each failing first.
+
+## Dead code removed from the shared UI (`refactor/ui-dead-code`, 2026-12-01)
+
+An audit (knip, `tsc --noUnusedLocals`, a hand check) listed code in `app/shared/ui/` that nothing in a build reaches;
+each item was checked again on this branch (no importer in `app/`, `extension/`, `scripts/build.ts`'s entries or a
+theme's HTML or CSS) before it went. No behaviour changes.
+- **`host.ts createInPageHost`** (the host drawn in each page, Margin 1's): no build draws Margin's UI in pages since
+  Phase 2 step 5; Margin.app's overlay (Mac and Windows) uses `host-app.ts`. Only `tests/ui-host.test.ts` used it
+  (deleted). `createMockHost` moved to `tests/theme/mock-host.ts` (the theme harness's only).
+- **`theme-loader.ts` `readBuiltinTheme`, `loadBuiltinTheme`, and the storage.local user themes** (`saveUserTheme`,
+  `loadUserTheme`, `decodeStoredTheme`, `userThemeKey`, `USER_THEMES`): the extension-era reads. Built-in packages
+  reach the app from `background/theme-package.ts readThemePackage` and `scripts/build.ts themePackage`; imported
+  themes are kept by the overlay (`encodeStoredTheme`, kept) and read back by core's `data/themes.rs`. The reading test
+  (`tests/ui-theme.test.ts`) and the app tests' fake extension now use `readThemePackage`; the theme harness keeps its
+  own small reader (the theme suite stays off the background: `tests/ci-plan.test.ts`).
+- **`actions.ts createDispatcher`** (a copy of the runtime's dispatch): the harness keeps a local one for bare views;
+  the runtime's refusal of a theme's behavior-only or bad action is now checked on the real runtime
+  (`tests/theme/browser.test.ts`).
+- **`actions.ts ACTION_MAP`** (a third copy of `requestFor`'s table, checked only against the extension's handlers):
+  `tests/ui-actions.test.ts` now checks every action reaches a mapping in `requestFor`, and every request it sends is one
+  Margin.app's core takes (library/actions.rs `ACTION_NAMES`, session/ui.rs `ui_request`), `toggleFullscreen` aside
+  (sent only when a platform says `marginFullscreen`, which Margin.app's host never does).
+- **`render.ts render()`, `behaviors/split.ts paneFloors`/`panesFit` and its unused `checkIconUrl` import,
+  `background-look.ts groundRange`, `themes/index.ts themeFor`:** test-only. `groundRange` moved into
+  `tests/ui-background.test.ts`; `themeFor`'s fallback test now checks the live `activeThemeId`.
+- **Kept:** the "not Margin's own window" branches (Windows' default mode draws the overlay over Chrome and Edge); the
+  theme actions `linkRules.toggle`, `split.open`, `split.closePane` (public theme API); exports used inside their own
+  file that tests also reach.
+
+## The page's guesses of the core's picks moved into margin-core (`refactor/ui-predictions-core`, 2026-12-01)
+
+An audit found the page (app/shared/ui) predicting decisions margin-core makes, each a TS copy of a core rule: where
+they disagreed, the wrong row lit for a moment. Rules live in the core, one copy; the page draws its answers.
+- **One copy in the core:** library/picks.rs `space_front` (`setSpace`), `after_close` (`closeTab`: the split's next
+  pane, else the space's item used last but it), `split_partner` (`addToSplit` with no `nextTo`), `split_next`
+  (moved from actions.rs). The actions call them; the vectors still pass unchanged.
+- **The channel: the state the core already pushes.** Every Margin window's state (Library `state_text`, both
+  platforms) now ends with `"picks":{"spaces":{space:item},"afterClose":{item:item},"splitWith":{item:item}}` and
+  `"splitLimits":{"paneLeast":{"width","height"},"maxPanes"}` (the session's `PANE_LEAST`, `MAX_SPLIT_PANES`). Made
+  once per library revision and kept with the snapshot (0.2 ms and 36 KB for 1,000 items in 10 spaces, release build:
+  `picks_cost`). Chosen over waiting for the core's reply: the highlight stays on the click's frame, the drop target's
+  "won't fit" look stays live during a drag, and no request is added. The snapshot's own text (JS parity) is unchanged.
+- **The page (ui/picks.ts) reads them** and maps an item to its row (an open row's number by `mid`, else the kept row):
+  a close's next row (intents.ts; `nextFront` removed), a space switch's highlight (runtime.ts; `recentTabOf` removed),
+  `refusesAdd`'s partner and most panes, `dropPlace`'s room for another pane, the view model's `canAddPane`, and every
+  pane floor (`treeMin`, `expandSizes` take the least given; `PANE_FLOOR` removed). Not said (a state from before):
+  nothing drawn ahead, no room checked, the core's answer shows what happens.
+- **Behaviour changes (the old guesses that were wrong):** a close or a space switch whose items were used at the same
+  time lit the first one the page saw; the core breaks the tie by the selected one, then the id. A space switch lit
+  the window's most recent open tab; the core shows the space's item used last, closed ones too. Closing a split's
+  focused pane lit the space's most recent row; the core shows the split's next pane. `refusesAdd` judged the selected
+  item by the row being active in this window (the core: `selected` in its space), and a split's room check could
+  pair with a different item than the core would, letting through a pane that couldn't fit or refusing one that could.
+- **Kept on the page:** `refusesAdd`'s path for a row of no library item (only the theme tests' browser-shaped rows),
+  and ⌃⇧= `nextSplitPane` (a page-only choice of which row to add, asked of the core by id).
+- **Tests (failing first):** picks_tests.rs (each pick, the actions agreeing, the state's text, 200 random states with
+  ties against the functions); routing, object and FFI tests for the window's state; tests/ui-picks.test.ts and
+  tests/ui-intents.test.ts (a tie where the old guess differed now follows the core; a closed item; none said); the
+  theme suite's split add (the core's partner in a split of two refused in 600 pt where the old guess let it through)
+  and a space switch lighting the core's closed item at once.

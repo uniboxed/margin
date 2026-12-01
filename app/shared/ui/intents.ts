@@ -14,6 +14,7 @@
 // Pure: no DOM, no timers (the runtime re-draws at `nextDeadline`); `now` is given.
 import type { State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
+import { afterCloseRow } from './picks.ts';
 
 /** A pin's open waits this long for the state to have it in front (a hosted app's show takes seconds). */
 export const OPEN_MS = 8000;
@@ -25,7 +26,7 @@ export const ANSWER_GRACE_MS = 1000;
 export type RowId = number | string;
 type Close = {
   kind: 'close', id: RowId, windowId: number | null, at: number, answeredAt: number | null,
-  /** The row in front next, as Margin will choose it (the space's most recent other one), when the closed one was in front. */
+  /** The row in front next, as Margin's core picks it (the state's `picks`), when the closed one was in front. */
   next: RowId | null, gone: boolean,
 };
 type Open = { kind: 'open', pinId: string, url: string, spaceId: string, windowId: number | null, at: number, answeredAt: number | null };
@@ -41,22 +42,12 @@ const frontOf = (state: AnyState, windowId: number | null) =>
 // Whether the state still has the row: an open tab by its id (or, in Margin.app, by its item's: `mid`), a Margin tab.
 const hasRow = (state: AnyState, id: RowId) => (typeof id === 'number' ? !!state?.tabs?.[id] : !!state?.keptTabs?.[id] || Object.values(state?.tabs ?? {}).some((t: any) => t?.mid === id));
 
-/**
- * The row in front after `id` closes, as Margin chooses it (library.ts frontOf, background/handlers.ts closeTab): the
- * most recently used other row of its space in this window, open or not. Null when `id` isn't the row in front.
- */
-export function nextFront(state: AnyState, id: RowId, windowId: number | null): RowId | null {
-  if (!state?.tabs) return null;
+// The row in front after `id` closes when it's the row in front, as Margin's core picks it (the state's `picks`:
+// margin-core library/picks.rs `after_close`, ui/picks.ts); null when it isn't, or the state doesn't say.
+const nextAfter = (state: AnyState, id: RowId, windowId: number | null): RowId | null => {
   const front = frontOf(state, windowId);
-  if (!front || (front.id !== id && front.mid !== id)) return null;
-  const spaceId = state.tabSpace?.[front.id];
-  if (spaceId == null) return null;
-  let best: { id: RowId, at: number } | null = null;
-  const consider = (rowId: RowId, at: unknown) => { const n = Number(at) || 0; if (!best || n > best.at) best = { id: rowId, at: n }; };
-  for (const t of Object.values(state.tabs) as any[]) if (t && t.id !== front.id && t.windowId === windowId && state.tabSpace?.[t.id] === spaceId) consider(t.id, t.lastActive);
-  for (const k of Object.values(state.keptTabs ?? {}) as any[]) if (k && k.id !== id && k.spaceId === spaceId) consider(k.id, k.lastActive);
-  return (best as { id: RowId } | null)?.id ?? null;
-}
+  return front && (front.id === id || front.mid === id) ? afterCloseRow(state, front.id, windowId) : null;
+};
 
 export function createIntents({ now = Date.now, onChange = () => {} }: { now?: () => number, onChange?: () => void } = {}) {
   let list: Intent[] = [];
@@ -105,7 +96,7 @@ export function createIntents({ now = Date.now, onChange = () => {} }: { now?: (
      */
     close(id: RowId, state: AnyState, windowId: number | null, request?: Promise<unknown> | null) {
       if (list.some((i) => i.kind === 'close' && i.id === id)) return;
-      const intent: Close = { kind: 'close', id, windowId, at: now(), answeredAt: null, next: nextFront(state, id, windowId), gone: false };
+      const intent: Close = { kind: 'close', id, windowId, at: now(), answeredAt: null, next: nextAfter(state, id, windowId), gone: false };
       list.push(intent);
       // (A close's answer is nothing on success: only a rejection says it failed.)
       follow(intent, request, () => false);

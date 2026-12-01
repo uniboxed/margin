@@ -1,8 +1,9 @@
 // A space's item used last (the selected one breaks a tie, then its id): the item a split is made with when another is
-// added to it (Margin.app's library, app/shared/library/library.ts `addToSplit`), and the one the page's room check
-// pairs the added one with (ui/behaviors/split.ts `refusesAdd`). One rule for both: the real screen, 2026-11-21 19:32,
-// "Add to Split View" on the row of the Safari tab in front split it with Notes (used before it), while the page's check
-// measured that tab beside itself (574 + 574: fits), so a split that couldn't fit (Notes' 701 + 574 in 1264) was made.
+// added to it (app/shared/library/library.ts `addToSplit`, the TS library the core's vectors come from). Margin.app's own
+// copy is margin-core's (library/model/kept.rs `front_item_of`, library/picks.rs), which says its picks to the page in the
+// state (app/shared/ui/picks.ts): the page never applies this rule itself. (The real screen, 2026-11-21 19:32: "Add to
+// Split View" on the row of the Safari tab in front split it with Notes, used before it, while the page's own guess
+// measured that tab beside itself.)
 export type FrontCandidate = { id: string, spaceId?: unknown, lastActive?: unknown, wasActive?: unknown };
 
 const finite = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);

@@ -6,12 +6,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrast, hexToRgb, luminance, oklch, oklchOf, over, rgbCss, rgbToHex } from '../app/shared/ui/color.ts';
-import { appearanceOf, drawnColor, groundAt, groundRange, layerAt, layerCss, lookOf } from '../app/shared/ui/background-look.ts';
+import { SAMPLES, appearanceOf, drawnColor, groundAt, layerAt, layerCss, lookOf, type Look } from '../app/shared/ui/background-look.ts';
 import { backgroundCss, cutOut } from '../app/shared/ui/background.ts';
 import { cornerFill } from '../app/shared/ui/host-app.ts';
 import { checkCssValue } from '../app/shared/ui/sanitize.ts';
 import { backgroundOf } from '../extension/state/model.ts';
 import type { SpaceBackground } from '../types/margin.d.ts';
+
+// The darkest and the lightest of the ground sampled as the palette's contrast reads it (background-look.ts samplesOf:
+// a 7 × 5 grid over the box, its edges included).
+function groundRange(look: Look, size: { width: number, height: number }) {
+  const g: ReturnType<typeof groundAt>[] = [];
+  for (let j = 0; j < SAMPLES.rows; j++) for (let i = 0; i < SAMPLES.cols; i++) g.push(groundAt(look, (i / (SAMPLES.cols - 1)) * size.width, (j / (SAMPLES.rows - 1)) * size.height, size.width, size.height));
+  const lums = g.map(luminance);
+  return { darkest: g[lums.indexOf(Math.min(...lums))], lightest: g[lums.indexOf(Math.max(...lums))] };
+}
 
 const bg = (v: Record<string, unknown>) => backgroundOf(v) as SpaceBackground;
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
