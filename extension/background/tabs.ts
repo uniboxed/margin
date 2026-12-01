@@ -667,8 +667,10 @@ export async function repairCutOff(tab: any, { ms = 1000, forSwitch = false }: {
     cutOffLoadedAt.set(tab.id, Date.now());
     reloadWhenLeft.delete(tab.id);
     const load = cutOffLoads.then(async () => {
-      // (A switch to it started while this waited its turn: not now.)
-      if (showing()) return null;
+      // (A switch to it started while this waited its turn, or already landed
+      // there (isFocusing ends with the switch): not now, it's in front. Loaded
+      // again once it's left, as one found in front.)
+      if (showing() || (await api.tabs.get(tab.id).then((t) => t?.active === true, () => false))) return null;
       // A GET of its address (a reload would send a form again); with a
       // #fragment, where that would only scroll, the browser's reload.
       const ok = await (tab.url.includes('#') ? api.tabs.reload(tab.id) : api.tabs.update(tab.id, { url: tab.url })).then(() => true, () => false);

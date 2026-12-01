@@ -13506,3 +13506,18 @@ Both Mac jobs now turn them off before the tests, beside the scroll-bar step (`.
 - **Still open:** the 3 left are Chromium on that machine: frames at 33 ms p50 and 117 ms p95 leave the 450 ms
   cross-fade unfinished (and the pixel check after it), and "the system turned dark: followed". The WebKit host's
   `update` and `B and C (hidden)` timeouts are unchanged by these settings: a separate fix.
+
+## A tab selected while its cleanup reload waits its turn isn't loaded again in front (`fix/cut-off-reload-active`, 2026-12-01)
+
+After an update, the open-tab repair loads again the pages behind that still run the gone copy and have nothing to lose
+(background/tabs.ts `repairCutOff`), one at a time, `CUT_OFF_GAP_MS` apart. A load waiting its turn was skipped only
+while a switch to its tab was under way (`showing()`: `forSwitch` or `isFocusing`). `isFocusing` ends as the switch
+lands, so a tab selected and shown before its turn came was then loaded again in front: the page reloading under the
+person a moment after they chose it. Found by a unit test written for the WebKit host's `update` check "selecting it
+cancels the hidden cleanup reload", which raced on a busy Mac and could never run on CI's Macs (`fix/webkit-host-update`).
+
+- **Fix:** at its turn the load also asks whether the tab is in front (`tabs.get(...).active`) and, if so, is skipped as
+  one under way is (`null`: it's kept in `reloadWhenLeft`, loaded again once it's left, as one found in front).
+- **Tests:** tests/cut-off.test.ts: the switch still under way at the load's turn (passed before), and the switch landed
+  before it (failed before, `todo` on `fix/webkit-host-update`; passes now).
+- **Held:** for Tirth's OK; not merged.
