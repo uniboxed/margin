@@ -12885,3 +12885,11 @@ panel isn't replaced, and a page that handles ⌘P or ⌘S itself (Google Docs, 
   its width, taller than a strip; only while something says a sheet is up); the backdrop is drawn only with its hole,
   never whole (till then Margin's bar); and the key's run waits under the freeze for the box (`HOLE_WAIT` 0.5 s) before
   it covers. Stand-in checks for a never-raised sheet, with and without the key.
+- **Fixed after the second recording (2026-11-30 22:38):** still Margin's bar, no backdrop, and the panel cut under the
+  sidebar in a split. Measured on the recording: Print's top is 156 pt below its window's (not the 52 the stand-in
+  assumed), so `SHEET_TOP_WITHIN` (was 120) never matched; the panel was listed 1.3 s after the key (`HOLE_WAIT` was
+  0.5 s) and nothing looked again when it came. Now: `SHEET_TOP_WITHIN` 240 with the sheet shorter than its window (a
+  window being made isn't one), `HOLE_WAIT` 1.5 s, a look as soon as a new window of Safari's is listed while its toolbar
+  is out, and `sheet_shift`: a sheet wider than its pane slid with its window (a tile) so it stays inside the page area,
+  under the freeze (the run's `Shift` step), put back with the rest. The stand-in's sheet now sits where Safari's does
+  (156 pt down, 780×623, at its window's layer).

@@ -400,6 +400,12 @@ pub enum Request {
         #[serde(default)]
         runs: Option<bool>,
     },
+    /// How far a window slides so its sheet stays inside the page area (sheet.rs `sheet_shift`); `dx` null: inside.
+    SheetShift {
+        hole: [f64; 4],
+        area: [f64; 4],
+        tolerance: f64,
+    },
     /// A window-mode show (show.rs): its run begun. Answers its run's number.
     #[serde(rename_all = "camelCase")]
     ShowBegin {
@@ -448,6 +454,10 @@ pub enum Request {
         sheet: bool,
         #[serde(default)]
         hole: bool,
+        #[serde(default)]
+        shift: Option<f64>,
+        #[serde(default)]
+        shifted: Option<bool>,
         #[serde(default)]
         covered: bool,
         #[serde(default)]
@@ -1093,6 +1103,9 @@ impl HostCore {
                     }
                 }
             }
+            Request::SheetShift { hole, area, tolerance } => {
+                json!({ "dx": super::sheet::sheet_shift(hole, area, tolerance) })
+            }
             Request::ShowBegin { is_new, retrying, has_previous } => {
                 self.next_run += 1;
                 self.shows.insert(self.next_run, super::show::ShowRun::new(is_new, retrying, has_previous));
@@ -1138,6 +1151,8 @@ impl HostCore {
                 passed,
                 sheet,
                 hole,
+                shift,
+                shifted,
                 covered,
                 drawn,
                 put_back,
@@ -1145,8 +1160,20 @@ impl HostCore {
             } => {
                 use super::sheet::{SheetFacts, SheetStep};
                 let Some(r) = self.sheets.get_mut(&run) else { return json!({ "error": "no such run" }) };
-                let step =
-                    r.next(&SheetFacts { now, frozen, moved, passed, sheet, hole, covered, drawn, put_back, unfrozen });
+                let step = r.next(&SheetFacts {
+                    now,
+                    frozen,
+                    moved,
+                    passed,
+                    sheet,
+                    hole,
+                    shift,
+                    shifted,
+                    covered,
+                    drawn,
+                    put_back,
+                    unfrozen,
+                });
                 if r.is_done() {
                     self.sheets.remove(&run);
                 }
@@ -1155,6 +1182,7 @@ impl HostCore {
                     SheetStep::Move { x } => json!({ "step": "move", "x": x }),
                     SheetStep::PassKey => json!({ "step": "passKey" }),
                     SheetStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    SheetStep::Shift { dx } => json!({ "step": "shift", "dx": dx }),
                     SheetStep::Cover => json!({ "step": "cover" }),
                     SheetStep::PutBack => json!({ "step": "putBack" }),
                     SheetStep::Unfreeze => json!({ "step": "unfreeze" }),

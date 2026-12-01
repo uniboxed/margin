@@ -118,6 +118,8 @@ func chromeTests() {
     // B2. The real screen's sheet (2026-11-30 22:04): Print at its window's own layer, never raised, hanging from its
     // window's top below the toolbar it forced down: Margin's backdrop with its hole at the sheet, lifted, no bar.
     w.sheetRaises = false
+    w.sheetTop = 156
+    w.sheetSize = CGSize(width: 780, height: 623)
     w.showSheet(main)
     w.chromeShows[main] = HostChromeRead(focus: "other", sheet: true, dialog: nil, find: nil)
     look()
@@ -128,6 +130,8 @@ func chromeTests() {
     w.hideSheet(main)
     w.chromeShows[main] = nil
     w.sheetRaises = true
+    w.sheetTop = Double(FakeHostWorld.toolbarHeight)
+    w.sheetSize = CGSize(width: 520, height: 610)
     look()
     check("chrome: that sheet gone: the backdrop gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid)")
 
@@ -232,19 +236,23 @@ func chromeTests() {
     // its sheet seen by the toolbar it forced down, its box found hanging from the window's top, the backdrop with that
     // hole drawn under the freeze: never a whole backdrop over the sheet.
     w.sheetRaises = false
+    w.sheetTop = 156
+    w.sheetSize = CGSize(width: 780, height: 623)
     let saidB = window.chromeSaid.count, freezesB = w.freezes
     w.sheetWindow = main
     hostRun { done = await engine.sheetKey(safari, pid: pid, .print); while engine.chromeBusy { await Task.yield() } }
     let shownB = window.chromeSaid.last
     let holeB = (covers(shownB?.json)?["backdrop"] as? [String: Any])?["hole"] as? [Double]
     check("sheet key: ⌘P with a sheet never raised: its backdrop with the sheet's own hole, never whole, no bar, one freeze",
-          w.freezes == freezesB + 1 && shownB?.item == a && holeB.map { $0[2] == 520 && $0[3] == 610 } == true
+          w.freezes == freezesB + 1 && shownB?.item == a && holeB.map { $0[1] == 156 && $0[2] == 780 && $0[3] == 623 } == true
             && !window.chromeSaid.dropFirst(saidB).contains { c in (covers(c.json)?["backdrop"] as? [String: Any]).map { $0["hole"] is NSNull } == true }
             && !window.chromeSaid.dropFirst(saidB).contains { covers($0.json)?["bar"] != nil } && done.contains("its sheet seen"),
           "\(done) \(window.chromeSaid.dropFirst(saidB))")
     w.sheetWindow = nil
     w.hideSheet(main)
     w.sheetRaises = true
+    w.sheetTop = Double(FakeHostWorld.toolbarHeight)
+    w.sheetSize = CGSize(width: 520, height: 610)
     look()
     check("sheet key: that sheet gone: the backdrop gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid.suffix(2))")
 
