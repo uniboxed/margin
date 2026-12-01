@@ -13,6 +13,7 @@ use super::state::{Card, Extra, Layout};
 use super::target::Target;
 use super::{Core, Field, host_id, object, swift_int, swift_max, swift_min};
 use crate::geometry::{Rect, cg};
+use crate::host::layout::TOOLBAR_ROOM;
 use crate::hosted_browser::Role;
 use crate::json::{self, Object};
 
@@ -383,12 +384,18 @@ impl Core {
             return answer(false, "too late: the page opened it");
         }
         let Some(window_id) = window_id else { return answer(false, "no window") };
-        // (Its window: any Margin hosts for that profile, main's, a split's pane's or the card's.)
+        // (Its window: any Margin hosts for that profile, main's, a split's pane's or the card's; Chrome's and Edge's
+        // item windows too, each its own item's.)
         let role = self.read(|s| {
             s.safari_windows.iter().find(|((p, _), id)| p == profile && **id == window_id).map(|((_, r), _)| *r)
         });
-        let Some(role) = role else { return answer(false, "not a window Margin hosts") };
-        let from_card = role == Role::Card;
+        let own_item = self.read(|s| {
+            s.item_windows.iter().find(|(_, (p, id))| p == profile && *id == window_id).map(|(i, _)| i.clone())
+        });
+        if role.is_none() && own_item.is_none() {
+            return answer(false, "not a window Margin hosts");
+        }
+        let from_card = role == Some(Role::Card);
         let Some(wid) = self.hosting() else { return answer(false, "nothing hosted") };
         let Some(w) = self.ports.window(Some(wid)) else { return answer(false, "nothing hosted") };
         let layout = self.layout_of(wid);
@@ -396,8 +403,15 @@ impl Core {
         let Some(main) = main.filter(|m| !is_card_item(m) && self.open_item(m).is_some()) else {
             return answer(false, "nothing shown under it");
         };
-        // (The item the clicked page shows: the one in that window (a split's pane), else main (the card's own clicks).)
-        let host = HostTarget::Safari(profile.to_string(), role).id();
+        // (The item the clicked page shows: the one in that window (a split's pane, an item's own window), else main
+        // (the card's own clicks).)
+        let host = match (role, &own_item) {
+            (Some(role), _) => self.web_target(profile, role).id(),
+            (None, Some(item)) => {
+                HostTarget::BrowserItem(self.browser_of(profile), profile.to_string(), item.clone()).id()
+            }
+            (None, None) => String::new(),
+        };
         let hosted_by = |i: &str| self.open_item(i).is_some_and(|o| o.host == host);
         let clicked = if from_card {
             Some(main.clone())
@@ -560,6 +574,19 @@ impl Core {
         if page_rect.is_none() {
             self.note("Preview: the theme has no <m-preview-page>: Margin's default place for the card".into());
         }
+        // (Chrome's and Edge's card popup: its own top band lies just above its page, under the theme's opaque bar of
+        // 52 points (themes/README.md); a band taller than that would show past it: refused, said.)
+        if self.browser_of(profile) != "safari"
+            && let Some(band) = self.ports.pane_band(w).filter(|b| *b > TOOLBAR_ROOM + 0.5)
+        {
+            self.note(format!(
+                "Preview: its window's top band ({} points) is taller than the card's bar ({}): not shown",
+                band.round(),
+                TOOLBAR_ROOM
+            ));
+            self.ports.push(w, r#"{"type":"toast","text":"Not enough room for that card"}"#);
+            return self.drop_card(profile, w);
+        }
         let base = self.layout_of(w);
         let main = base.as_ref().map_or(c.opener.clone(), |b| b.main.clone());
         let item = card_item(profile);
@@ -703,7 +730,8 @@ impl Core {
         self.card_used(&p, Some(self.ports.now()));
         self.push_peek(w, None);
         let space = self.space_named(space, || c.space.clone().or_else(|| self.space_of_window(w)));
-        let target = Target::Web { browser: "safari".into(), profile: Some(p.clone()) };
+        let browser = self.browser_of(&p);
+        let target = Target::Web { browser: browser.clone(), profile: Some(p.clone()) };
         let mut payload =
             object(json!({ "windowId": w, "url": c.url, "title": c.title, "target": target.json(), "front": true }));
         if let Some(space) = &space {
@@ -726,7 +754,9 @@ impl Core {
         let Some(core) = self.rc() else { return };
         let url = c.url.clone();
         self.exec.enqueue(async move {
-            if let Some(main) = core.safari_window(&p, Role::Main) {
+            if browser != "safari" && core.item_windowed(&p) {
+                core.expand_in_place(&p, &browser, &item).await;
+            } else if let Some(main) = core.safari_window(&p, Role::Main) {
                 let payload = object(json!({ "fromItemId": CARD_TAG, "toWindowId": main, "toItemId": item }));
                 let moved = core.ask_aside(&p, "hostPromotePeek", payload).await;
                 if moved.result.as_ref().and_then(|r| json::flag(r.get("ok"))) != Some(true) {
@@ -741,6 +771,48 @@ impl Core {
             core.show(&item, Some(&url), None, Some(w)).await;
             core.settle_hosting();
         });
+    }
+
+    /// Chrome's and Edge's Expand (items each in a popup of their own; a tab never moves into a popup): the card's popup
+    /// becomes the new item's own, its tab the item's, its host renamed, nothing moved (its page kept, no new window).
+    /// Else its tab the item's where it is, its own popup made around it as the item is shown; else the card closed,
+    /// the item shown at its address.
+    async fn expand_in_place(&self, p: &str, browser: &str, item: &str) {
+        let ok = |a: &super::Asked| a.result.as_ref().and_then(|r| json::flag(r.get("ok"))) == Some(true);
+        if let Some(window) = self.safari_window(p, Role::Card) {
+            let payload = object(json!({ "fromItemId": CARD_TAG, "toItemId": item, "inPlace": true }));
+            if ok(&self.ask_aside(p, "hostPromotePeek", payload).await) {
+                let (from, to) = (
+                    self.web_target(p, Role::Card).id(),
+                    HostTarget::BrowserItem(browser.to_string(), p.to_string(), item.to_string()).id(),
+                );
+                self.edit(Field::SafariWindows, |s| {
+                    s.safari_windows.remove(&(p.to_string(), Role::Card));
+                    s.item_windows.insert(item.to_string(), (p.to_string(), window));
+                });
+                let renamed = self.engine("rename", json!({ "from": from, "to": to })).await;
+                if json::flag(renamed.get("renamed")) == Some(true) {
+                    self.note(format!("Preview: the card's window is item {item}'s own now"));
+                    return;
+                }
+                // (Not renamed: the window left as the card's; the item's own popup made around its tab as it shows.)
+                self.edit(Field::SafariWindows, |s| {
+                    s.item_windows.remove(item);
+                    s.safari_windows.insert((p.to_string(), Role::Card), window);
+                });
+                self.note(format!(
+                    "Preview: the card's window not taken as the item's ({renamed}): its popup made around its tab"
+                ));
+                return;
+            }
+        }
+        let payload = object(json!({ "fromItemId": CARD_TAG, "toItemId": item }));
+        let retagged = self.ask_aside(p, "hostPromotePeek", payload).await;
+        if !ok(&retagged) {
+            let why = retagged.error.as_deref().unwrap_or("refused");
+            self.note(format!("Preview: the card's tab not taken ({why}): the item opened at its address"));
+            self.tell(p, "hostCardClose", Object::new()).await;
+        }
     }
 
     /// The card's Back and Forward: its page's history (the copy's goBack/goForward for the card's window's tab).
@@ -763,7 +835,7 @@ impl Core {
         let gone: Vec<(String, i64)> = self.read(|s| {
             s.cards
                 .iter()
-                .filter(|(p, _)| HostTarget::Safari((*p).clone(), Role::Card).id() == id)
+                .filter(|(p, _)| self.web_target(p, Role::Card).id() == id)
                 .map(|(p, c)| (p.clone(), c.window))
                 .collect()
         });
@@ -775,7 +847,7 @@ impl Core {
         }
         let used: Vec<String> = self.read(|s| s.card_used_at.keys().cloned().collect());
         for p in used {
-            if HostTarget::Safari(p.clone(), Role::Card).id() == id {
+            if self.web_target(&p, Role::Card).id() == id {
                 self.card_used(&p, None);
             }
         }
@@ -813,7 +885,7 @@ impl Core {
             if self.card(&p).is_some_and(|c| !c.open) {
                 self.set_card(&p, None);
             }
-            let id = HostTarget::Safari(p.clone(), Role::Card).id();
+            let id = self.web_target(&p, Role::Card).id();
             if !self.ports.is_hosted(&id) {
                 continue;
             }

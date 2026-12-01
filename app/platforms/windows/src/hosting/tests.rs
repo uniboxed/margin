@@ -79,9 +79,13 @@ impl Sim {
     }
     /// Directly under Margin's window in the modelled order, as SetWindowPos puts it: the ones below move down.
     fn under_margin_now(&mut self, w: Hwnd) {
+        self.under_now(w, MARGIN);
+    }
+    /// Directly under `after` in the modelled order.
+    fn under_now(&mut self, w: Hwnd, after: Hwnd) {
         if let Some(i) = self.at(w) {
             self.order.remove(i);
-            let m = self.at(MARGIN).map_or(0, |m| m + 1);
+            let m = self.at(after).map_or(0, |m| m + 1);
             self.order.insert(m, w);
         }
     }
@@ -156,9 +160,9 @@ impl WinOs for Sim {
         };
         i > m && self.order[m + 1..i].iter().all(|x| hosts.contains(x))
     }
-    fn restack(&mut self, window: Hwnd, _margin: Hwnd) -> bool {
+    fn restack(&mut self, window: Hwnd, after: Hwnd) -> bool {
         self.count("restack");
-        self.under_margin_now(window);
+        self.under_now(window, after);
         self.windows
             .get_mut(&window)
             .map(|w| {
@@ -412,6 +416,35 @@ fn a_splits_panes_one_under_another_under_margins_window_are_in_order() {
     h.os.order = vec![MARGIN, 11, 99, 10];
     assert_eq!(h.keep_order(false), 1);
     assert_eq!(h.os.order, vec![MARGIN, 10, 11, 99]);
+}
+
+// The card over its item (a layout's order, `front`: the card's in front): the card under Margin's window, the item
+// under the card; the card fallen behind the item put back directly under Margin's, the item left; one put back behind
+// goes directly under the one before it, never over it.
+#[test]
+fn a_card_kept_in_front_of_its_item_under_margins_window() {
+    let page = Rect::new(300.0, 50.0, 1600.0, 980.0);
+    let card = Rect::new(500.0, 200.0, 900.0, 600.0);
+    let mut sim = Sim::with(10, 42, page);
+    sim.add(11, 42, card);
+    let mut h = hosting(sim);
+    h.host(host("edge:p@a", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.host(host("edge:p#card", 11, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("edge:p@a", Some(page));
+    h.set_rect("edge:p#card", Some(card));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    h.front = vec!["edge:p#card".into(), "edge:p@a".into()];
+    h.os.order = vec![MARGIN, 10, 11];
+    h.at(10.0);
+    assert_eq!(h.keep_order(false), 1);
+    assert_eq!(h.os.order, vec![MARGIN, 11, 10], "the card in front of its item");
+    assert_eq!(h.keep_order(false), 0, "in order: nothing more");
+    // (The item fallen in front of Margin's window: put back under the card, never over it.)
+    h.os.order = vec![10, MARGIN, 11];
+    h.at(11.0);
+    assert_eq!(h.keep_order(false), 1);
+    assert_eq!(h.os.order, vec![MARGIN, 11, 10]);
 }
 
 #[test]

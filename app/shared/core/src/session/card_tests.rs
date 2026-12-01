@@ -354,6 +354,232 @@ fn bad_card_inputs_refused_once_a_kind() {
     assert!(!s.pinned_or_favorite("b1"));
 }
 
+// ---- Chrome's and Edge's card (task 2 C: items each in a popup of their own, the card a popup of its own) ----
+
+/// Window 1 hosting Edge item `w1` of profile `p-e1` in its own popup (the copy's 91), the profile's card popup 95.
+fn edge_hosted() -> (Session, Rc<World>, Rc<TestLibrary>) {
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["edge"], "itemWindows": ["edge"], "itemWindowType": "popup" } }));
+    world.profiles.borrow_mut().push("p-e1".into());
+    lib.put(
+        "tabs",
+        "w1",
+        json!({ "url": "https://b.example/", "spaceId": "home", "target": { "kind": "web", "browser": "edge", "profile": "p-e1" } }),
+    );
+    lib.put("spaces", "home", json!({ "name": "Home", "profile": "p-e1", "browser": "edge" }));
+    set(
+        &s,
+        json!({ "shown": { "put": [[1, "w1"]] }, "open": { "put": [["w1", "edge:p-e1@w1", "p-e1"]] },
+                "safariWindows": { "put": [["p-e1", "card", 95]] }, "hostingWindow": { "put": [[1]] } }),
+    );
+    s.core().edit(Field::SafariWindows, |st| {
+        st.web_browsers.insert("p-e1".into(), "edge".into());
+        st.item_windows.insert("w1".into(), ("p-e1".into(), 91));
+    });
+    world.hosted.borrow_mut().extend(["edge:p-e1@w1".to_string(), "edge:p-e1#card".to_string()]);
+    *world.shown.borrow_mut() = Some("edge:p-e1@w1".into());
+    world.card_rects.borrow_mut().insert(1, RECT);
+    world.pages.borrow_mut().insert(1, Rect::new(260.0, 41.0, 1244.0, 933.0));
+    (s, world, lib)
+}
+
+/// Edge's engine: every host of a layout shown (`<kind>:<profile>@<item>`, or `#<role>`), a host renamed (taken as
+/// hosted under its new id), an open shown; the copy's in-place promote answered `in_place`, its retag `retag`.
+fn edge_laid_out<'a>(world: &'a World, in_place: bool, retag: bool) -> impl FnMut(&Command) -> Value + 'a {
+    let id = |t: &Value| {
+        let s = |k: &str| t[k].as_str().unwrap_or("").to_string();
+        match t["item"].as_str().filter(|i| !i.is_empty()) {
+            Some(i) => format!("{}:{}@{i}", s("kind"), s("profile")),
+            None if s("role") == "main" || s("role").is_empty() => format!("{}:{}", s("kind"), s("profile")),
+            None => format!("{}:{}#{}", s("kind"), s("profile"), s("role")),
+        }
+    };
+    move |c| match c {
+        Command::Engine { op, args } if op == "setLayout" => {
+            let mut hosts = vec![args["main"].clone()];
+            hosts.extend(json::array(args.get("extras")).into_iter().flatten().map(|e| e["target"].clone()));
+            let results: Vec<Value> = hosts
+                .iter()
+                .map(|t| json!([id(t), { "shown": id(t), "placed": true }, format!("shown({}, placed: true)", id(t))]))
+                .collect();
+            json!({ "results": results })
+        }
+        Command::Engine { op, args } if op == "rename" => {
+            let to = args["to"].as_str().unwrap_or("").to_string();
+            world.hosted.borrow_mut().retain(|h| Some(h.as_str()) != args["from"].as_str());
+            world.hosted.borrow_mut().push(to);
+            json!({ "renamed": true })
+        }
+        Command::Engine { op, args } if op == "open" => {
+            json!({ "shown": id(&args["target"]), "placed": true })
+        }
+        Command::Ask { kind, payload, .. } if kind == "hostPromotePeek" => {
+            let ok = if payload.contains_key("inPlace") { in_place } else { retag };
+            json!({ "result": { "ok": ok } })
+        }
+        c => super::requests_tests::usual(c),
+    }
+}
+
+fn edge_click(s: &Session, window: i64) -> Out {
+    let msg =
+        json!({ "type": "peekOpen", "id": "peek-1", "url": "https://docs.example.org/guide", "notAfter": later() });
+    s.copy_message("edge", "p-e1", Some(window), msg.to_string().as_bytes())
+}
+
+// A page's click in an Edge item's own popup: answered at once, the card laid out over the item in the profile's card
+// popup (`edge:p-e1#card`), its page shown there as the card's.
+#[test]
+fn an_edge_items_click_opens_the_card_in_the_profiles_card_popup() {
+    let (s, world, _) = edge_hosted();
+    let out = edge_click(&s, 91);
+    let seen = pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+    assert_eq!(kinds(&seen), ["ask peekAnswer", "ask hostShow", "engine setLayout"], "{:?}", s.done());
+    let Command::Ask { payload, .. } = &seen[1] else { panic!() };
+    assert_eq!(
+        Value::Object(payload.clone()),
+        json!({ "windowId": 95, "itemId": "peek-card", "url": "https://docs.example.org/guide", "role": "card", "fresh": true })
+    );
+    let Command::Engine { args, .. } = &seen[2] else { panic!() };
+    assert_eq!(
+        (args["main"].clone(), args["focused"].clone(), args["extras"][0]["target"].clone()),
+        (
+            json!({ "kind": "edge", "profile": "p-e1", "role": "main", "item": "w1" }),
+            json!("edge:p-e1#card"),
+            json!({ "kind": "edge", "profile": "p-e1", "role": "card" })
+        )
+    );
+    assert!(s.core().card("p-e1").is_some_and(|c| c.open && c.ready && c.opener == "w1"));
+    // (Its page's word from its popup: its bar follows; from another window, or a browser not hosted here: left.)
+    let page = json!({ "type": "cardPage", "url": "https://docs.example.org/two", "title": "Two" });
+    s.copy_message("edge", "p-e1", Some(95), page.to_string().as_bytes());
+    assert_eq!(s.core().card("p-e1").map(|c| c.title), Some("Two".into()));
+    let other = json!({ "type": "cardPage", "url": "https://docs.example.org/x", "title": "X" });
+    s.copy_message("edge", "p-e1", Some(91), other.to_string().as_bytes());
+    s.copy_message("chrome", "p-e1", Some(95), other.to_string().as_bytes());
+    assert_eq!(s.core().card("p-e1").map(|c| c.title), Some("Two".into()));
+}
+
+// A click from a window Margin doesn't draw (the person's own Edge window): refused, the page opens the link itself.
+#[test]
+fn an_edge_click_outside_margins_windows_is_refused() {
+    let (s, world, _) = edge_hosted();
+    let out = edge_click(&s, 7);
+    pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+    assert_eq!(s.done(), ["Preview asked by a page: refused (not a window Margin hosts)"]);
+    assert!(s.core().card("p-e1").is_none());
+}
+
+// Its popup's band taller than the theme's bar (52 points): refused, said, the toast; at most that: shown.
+#[test]
+fn an_edge_card_whose_band_is_taller_than_the_bar_is_refused() {
+    let (s, world, _) = edge_hosted();
+    world.pane_band.set(Some(60.0));
+    let out = edge_click(&s, 91);
+    let seen = pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+    assert!(!kinds(&seen).contains(&"engine setLayout".to_string()), "{:?}", kinds(&seen));
+    assert!(
+        s.done().iter().any(|l| l.contains("top band (60 points) is taller than the card's bar")),
+        "{:?}",
+        s.done()
+    );
+    assert!(pushes(&acts(&world)).iter().any(|p| p["text"] == json!("Not enough room for that card")));
+    assert!(s.core().card("p-e1").is_none());
+    world.pane_band.set(Some(52.0));
+    let out = edge_click(&s, 91);
+    let seen = pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+    assert!(kinds(&seen).contains(&"engine setLayout".to_string()));
+}
+
+// Expand: the card's popup becomes the new item's own (its tab retagged by its copy in place, its host renamed),
+// nothing moved; the item shown there.
+#[test]
+fn an_edge_cards_expand_makes_its_popup_the_new_items_own() {
+    let (s, world, lib) = edge_hosted();
+    let out = edge_click(&s, 91);
+    pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+    let out = peek(&s, "expand", json!({ "window": 1 }));
+    let item = s.core().requested_in(1).expect("its item in front");
+    assert_eq!(
+        lib.lib.item("tabs", &item).unwrap()["target"],
+        json!({ "kind": "web", "browser": "edge", "profile": "p-e1" })
+    );
+    let seen = pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+    assert_eq!(kinds(&seen)[..2], ["ask hostPromotePeek", "engine rename"], "{:?}", kinds(&seen));
+    let Command::Ask { payload, .. } = &seen[0] else { panic!() };
+    assert_eq!(Value::Object(payload.clone()), json!({ "fromItemId": "peek-card", "toItemId": item, "inPlace": true }));
+    let Command::Engine { args, .. } = &seen[1] else { panic!() };
+    assert_eq!(Value::Object(args.clone()), json!({ "from": "edge:p-e1#card", "to": format!("edge:p-e1@{item}") }));
+    assert_eq!(s.core().read(|st| st.item_windows.get(&item).cloned()), Some(("p-e1".to_string(), 95)));
+    assert_eq!(s.core().safari_window("p-e1", Role::Card), None, "never the card's again");
+    assert_eq!(s.core().open_item(&item).map(|o| o.host), Some(format!("edge:p-e1@{item}")));
+    assert!(s.done().iter().any(|l| *l == format!("Preview: the card's window is item {item}'s own now")));
+}
+
+// Not taken in place: its tab the item's where it is (its own popup made around it as it's shown); not even that: the
+// card closed, the item opened at its address.
+#[test]
+fn an_edge_cards_expand_falls_back_to_a_popup_around_its_tab_then_its_address() {
+    let (s, world, _) = edge_hosted();
+    let out = edge_click(&s, 91);
+    pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+    let out = peek(&s, "expand", json!({ "window": 1 }));
+    let item = s.core().requested_in(1).unwrap();
+    let seen = pump(&s, &world, out, &mut edge_laid_out(&world, false, true));
+    let promotes: Vec<Value> = seen
+        .iter()
+        .filter_map(|c| match c {
+            Command::Ask { kind, payload, .. } if kind == "hostPromotePeek" => Some(Value::Object(payload.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        promotes,
+        [
+            json!({ "fromItemId": "peek-card", "toItemId": item, "inPlace": true }),
+            json!({ "fromItemId": "peek-card", "toItemId": item })
+        ]
+    );
+    assert!(
+        !kinds(&seen).contains(&"engine rename".to_string())
+            && !kinds(&seen).contains(&"ask hostCardClose".to_string())
+    );
+    assert_eq!(s.core().safari_window("p-e1", Role::Card), Some(95), "still the card's");
+
+    let out = edge_click(&s, 91);
+    pump(&s, &world, out, &mut edge_laid_out(&world, false, false));
+    let out = peek(&s, "expand", json!({ "window": 1 }));
+    let seen = pump(&s, &world, out, &mut edge_laid_out(&world, false, false));
+    assert!(kinds(&seen).contains(&"ask hostCardClose".to_string()), "{:?}", kinds(&seen));
+}
+
+// The card's popup asked for (Windows: requestWindow, role card): a popup at the card's page, its tab the card's;
+// kept as the profile's card window, never an item's (nor counted in their cap).
+#[test]
+fn an_edge_card_window_is_asked_as_a_popup_and_kept_as_the_cards() {
+    let (s, world, _) = edge_hosted();
+    let out = edge_click(&s, 91);
+    pump(&s, &world, out, &mut edge_laid_out(&world, true, true));
+    s.core().edit(Field::SafariWindows, |st| st.safari_windows.remove(&("p-e1".to_string(), Role::Card)));
+    let asked: RefCell<Vec<Object>> = RefCell::new(Vec::new());
+    let call =
+        json!({ "type": "call", "id": 5, "flow": "requestWindow", "args": { "profile": "p-e1", "role": "card" } });
+    pump(&s, &world, s.input(&call), &mut |c| match c {
+        Command::Ask { kind, payload, .. } if kind == "newWindow" => {
+            asked.borrow_mut().push(payload.clone());
+            json!({ "result": { "windowId": 97, "type": "popup", "title": "Guide" } })
+        }
+        c => super::requests_tests::usual(c),
+    });
+    let p = asked.borrow()[0].clone();
+    assert_eq!(
+        (p.get("windowType"), p.get("itemId"), p.get("url")),
+        (Some(&json!("popup")), Some(&json!("peek-card")), Some(&json!("https://docs.example.org/guide")))
+    );
+    assert_eq!(s.core().safari_window("p-e1", Role::Card), Some(97));
+    assert!(s.core().read(|st| st.item_windows.values().all(|(_, w)| *w != 97)));
+}
+
 // ---- web_host: Foundation's `URL(string:)?.host` on macOS 27.2 (2026-11-23) ----
 
 #[test]

@@ -419,8 +419,10 @@ impl Core {
             // (The preview card: its profile's card window at the card's page, HostedPeek.swift.)
             if i > 0 {
                 if let Some((p, url)) = self.card_part(&item) {
-                    let target = HostTarget::Safari(p.clone(), Role::Card);
-                    self.edit(Field::Labels, |s| s.labels.insert(target.id(), "Safari".into()));
+                    // (Its profile's browser's card window: Safari's, or Chrome's and Edge's own popup.)
+                    let target = self.web_target(&p, Role::Card);
+                    let label = super::hosting::browser_name(&self.browser_of(&p)).to_string();
+                    self.edit(Field::Labels, |s| s.labels.insert(target.id(), label));
                     parts.push(Part { item, target, profile: Some(p), url, role: HostRole::Card, rect });
                     continue;
                 }
@@ -871,7 +873,10 @@ impl Core {
         if let (Some(p), HostTarget::BrowserItem(..)) = (&part.profile, &part.target) {
             return self.show_own_tab(part, p, w, items).await;
         }
-        let (Some(p), HostTarget::Safari(_, role)) = (&part.profile, &part.target) else { return false };
+        let (Some(p), HostTarget::Safari(_, role) | HostTarget::Browser(_, _, role)) = (&part.profile, &part.target)
+        else {
+            return false;
+        };
         let Some(window_id) = self.safari_window(p, *role) else { return false };
         let payload = match self.card_show_payload(&part.item, window_id) {
             Some(o) => o,

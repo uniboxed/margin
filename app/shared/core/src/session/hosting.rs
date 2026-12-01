@@ -413,6 +413,12 @@ impl Core {
                 payload.insert("url".into(), json!(url));
             }
         }
+        // (Chrome's and Edge's preview card where items are popups: its own popup at the card's page, its tab the
+        // card's (never an item's window, never in their cap: kept as the profile's card window).)
+        if !safari && role == Role::Card && self.options.borrow().item_popups && self.item_windowed(p) {
+            payload.insert("windowType".into(), json!("popup"));
+            payload.insert("itemId".into(), json!(super::card::CARD_TAG));
+        }
         // (A parked open's window, a new tab opened in the background: made without the keys or the screen.)
         if background {
             payload.insert("background".into(), json!(true));

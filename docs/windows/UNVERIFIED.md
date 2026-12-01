@@ -551,3 +551,9 @@ at the next launch.
   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (the debugging port) replaces Margin's own `--disable-features=CalculateNativeWinOcclusion`:
   add it to the variable (the page was seen `hidden` after a computer-use screenshot, above, so the two weren't told apart); and the page is read from
   `target\release\app`, which `npm run build` doesn't refresh (copy `dist\app` there).
+- **Chrome's and Edge's card** (feat/windows-card): **seen (2026-12-01, throwaway Edge, 200 %)** as in DECISIONS.md.
+  **For Tirth:** the card popup's band stays under the theme's 52 pt bar at 100 %, 125 % and 150 % and with Edge's own
+  title-bar settings (its vertical tabs, a title bar shown or not): the log's `top band (N points)` line refuses a card
+  past 52; a real Shift+click in an item's page (the click the person makes, not a debugging one): the item never left
+  above Margin's window; a link in the card's page that opens a new tab (it opens in a normal window: not the card's);
+  Chrome's popup (only Edge's seen); the card at quit and after a crash.

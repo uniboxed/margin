@@ -14769,3 +14769,41 @@ the band, and the core lays a stacked split out only when it is (MacPro: no buil
   window.rs `a_stacked_panes_band_is_told_its_page_once_a_change` and the frames in
   `several_hosts_visible_each_one_its_hole_within_its_pane`; hosting `a_splits_panes_one_under_another_under_margins_window_are_in_order`
   (failing on the old rule); ui-host-app.test.ts `hostBand`; split-view.test.ts and the theme test's band from the host.
+
+## Chrome's and Edge's preview card on Windows (`feat/windows-card`, task 2 C, 2026-12-01)
+
+The card was Safari's only (refused or dropped in four places). Now a Chrome or Edge profile whose items are popups
+has a card of its own: a popup at the card's page, laid out over the item as Safari's card is (MacPro approved the
+design, ASK 1 (a) and ASK 2 (a)).
+
+- **Opening** (route.rs, card.rs): a Chromium copy's `peekOpen`, `peekCancel`, `cardPage` and `cardKey` reach the card
+  where Margin hosts that browser; a click is taken only from a window Margin draws, an item's own popup included (the
+  clicked item is that window's). Quick Tab the same.
+- **Its window**: `HostTarget::Browser(browser, profile, Card)`, host `edge:<profile>#card`; asked as
+  `newWindow { windowType: 'popup', itemId: 'peek-card', url }` and bound by popup evidence (the strict rule), kept as
+  the profile's card window (`safari_windows`), never an item's and never in their cap.
+- **On screen**: its page at the theme's `<m-preview-page>` (Windows' `card_rect` port is real now, the page's
+  `peekRect`), its band just above, under the theme's opaque 52 pt bar (themes/README.md): the core refuses a card whose
+  popup band is taller than `TOOLBAR_ROOM` (log line, "Not enough room for that card"). The windows keep an order
+  front to back (`Hosting::front`: the card, the focused pane, the rest; `keep_order` puts one back directly under the
+  one before it).
+- **Close**: the copy blanks its page in place (`about:blank`, its tab still the card's) and the popup is kept parked
+  for the next card; Chromium puts a tab made in a popup into a normal window (seen on throwaway Edge), so the copy
+  never leaves a blank tab in any popup now. At quit the card's popup is closed with its page (no `keepTabs`); after a
+  crash it's in the marker with the other browser windows.
+- **Expand in place**: the new item made, then `hostPromotePeek { inPlace: true }`: the copy retags the card's tab as the
+  item's, the core moves the window to `item_windows`, the engine renames the host (`rename`), and the item is shown
+  there at the page area; nothing moves, no new window. Fallbacks: the tab retagged where it is (the item's popup then
+  made around it), else `hostCardClose` and the item opened at its address.
+- **Found on the way (Windows only):** a layout with no main rect (a card over one item) placed main at a zero rect, now
+  the page area; a layout's focused host shown alone stayed at its layout rect with the others visible, now it leaves
+  the layout (the others parked, itself never hidden first).
+- **Seen on the PC (throwaway Edge, 200 %):** a Shift+click in an item's popup opened the card (its popup made, bound,
+  at the card's page); from Quick Tab the card's popup in front of the item's under Margin's window, the band's place
+  Margin's (WindowFromPoint), the card's page the popup's; Expand renamed the popup the item's and showed it at the page
+  area, the old item parked; close blanked the popup's page and parked it, no tab left in a normal window. A CDP click
+  isn't the person's input, so the loop guard stopped restacking the clicked item after it (a real click never counts).
+- **Tests:** card_tests.rs (six, Edge: the click, outside Margin's windows, the band check, Expand in place, its
+  fallbacks, the card's popup); engine_tests.rs (the card popup hosted and renamed, main at the page area with the card
+  in front, a layout's focused host shown alone); hosting (the card kept in front of its item); window.rs (`peekRect`
+  kept); hosted-tabs.test.ts (the card's popup closed and expanded in place, the retag fallback).

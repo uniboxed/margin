@@ -55,6 +55,8 @@ pub enum Heard {
     Log { warn: bool, text: String },
     /// Its ground changed (the layout's fills, the core's `fill::ground`): told to its surface, to be kept.
     Ground(Rgba),
+    /// The preview card's place (its page's `<m-preview-page>`) moved: the session lays the card out there again.
+    CardRect,
 }
 
 /// The facts the hello reads that aren't the window's own: the library's state, the themes, the apps (JSON), the
@@ -86,6 +88,8 @@ pub struct MarginWindow<S: Surface> {
     /// The visible hosts' frames its page was last told while several were (`hostedFrames`; None: none said since one
     /// was shown alone, then `[]` once).
     frames_sent: RefCell<Option<String>>,
+    /// The preview card's page box as its page last said it (`peekRect`, page coordinates; None: no card drawn).
+    card_rect: Cell<Option<Rect>>,
 }
 
 impl<S: Surface> MarginWindow<S> {
@@ -108,6 +112,7 @@ impl<S: Surface> MarginWindow<S> {
             holes: RefCell::new((Vec::new(), Vec::new())),
             page_moved: Cell::new(false),
             frames_sent: RefCell::new(None),
+            card_rect: Cell::new(None),
         }
     }
 
@@ -191,6 +196,14 @@ impl<S: Surface> MarginWindow<S> {
                 Heard::Ask { name, arg }
             }
             Said::Log { warn, text } => Heard::Log { warn, text },
+            // (The card's page box: kept for the session (`card_rect`), a change told.)
+            Said::PeekRect(r) => {
+                if self.card_rect.replace(r) != r && r.is_some() {
+                    Heard::CardRect
+                } else {
+                    Heard::Done
+                }
+            }
             // (What takes the pointer over the page area: the holes cut again around it.)
             Said::Hits { .. } => {
                 self.cut();
@@ -315,6 +328,11 @@ impl<S: Surface> MarginWindow<S> {
             let height = self.page.borrow().pane_band().unwrap_or(0.0);
             self.tell(&push::host_band(height));
         }
+    }
+
+    /// The preview card's page box as its page last said it (page coordinates); None: none drawn.
+    pub fn card_rect(&self) -> Option<Rect> {
+        self.card_rect.get()
     }
 
     /// The band its page draws above a stacked Chrome or Edge pane; None: none told.
@@ -630,6 +648,18 @@ mod tests {
         assert!(w.set_band(None));
         assert_eq!(pushed(&w).last().map(String::as_str), Some(r#"{"type":"hostStrip","height":0}"#));
         assert_eq!(w.surface.holes.borrow().last().map(|h| h.0[0].0), Some(page));
+    }
+
+    // The card's page box (`peekRect`): kept for the session, a change told once; none drawn: none.
+    #[test]
+    fn the_cards_page_box_is_kept_and_a_change_told() {
+        let (w, _) = hosting_shown();
+        let rect = |r: Value| w.said("peekRect", json!({ "rect": r }).to_string().as_bytes());
+        assert_eq!(rect(json!([360, 150, 1044, 700])), Heard::CardRect);
+        assert_eq!(w.card_rect(), Some(Rect::new(360.0, 150.0, 1044.0, 700.0)));
+        assert_eq!(rect(json!([360, 150, 1044, 700])), Heard::Done, "the same: nothing told");
+        assert_eq!(rect(Value::Null), Heard::Done);
+        assert_eq!(w.card_rect(), None);
     }
 
     // The band above a stacked Chrome or Edge pane: told its page (`hostBand`) at a whole point, once a change.

@@ -87,6 +87,9 @@ export const CARD_ITEM = 'peek-card';
 export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false) {
   const byItem = new Map<string, number>();
   const cards = new Set<number>(); // the card windows (one per copy: its profile's)
+  // The popups made for the app (Windows' item windows and the card's): Chromium puts a tab made in a popup into a normal
+  // window (the person's), so none is ever left in one; the card's closed by blanking its page there instead.
+  const popups = new Set<number>();
   // The windows made for the app (its `newWindow`), before any item is shown in them: with `shownIn` and `cards`, the
   // windows the app hosts (`isHosted`), whose state is the app's (Chromium's own "Margin full screen" leaves them
   // alone: background.ts).
@@ -105,6 +108,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // card's, main's. Its creation heard by `tabCreated` is Margin's own: never taken for the card's page.)
   const blanking = new Map<number, number>();
   async function leaveBlank(windowId: number, t = tabs) {
+    if (popups.has(windowId)) return;
     const left = await t().query({ windowId }).catch(() => [] as Tab[]);
     if (left.length > 1) return;
     blanking.set(windowId, (blanking.get(windowId) ?? 0) + 1);
@@ -203,6 +207,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       if (win?.id == null) return null;
       shownIn.add(win.id);
+      popups.add(win.id);
       const first = win.tabs?.[0];
       const title = first?.status === 'complete' && first.title ? String(first.title).slice(0, 512) : '';
       return title ? { win, title } : { win };
@@ -442,11 +447,30 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       return { ok: true, tabId: tab.id };
     },
     /** Promote a preview / Quick Tab Safari tab into the main hosted Space window (preserving logins, cookies, scroll). */
-    async promotePeek({ fromItemId, toWindowId, toItemId }: { fromItemId?: unknown, toWindowId?: unknown, toItemId?: unknown }) {
+    async promotePeek({ fromItemId, toWindowId, toItemId, inPlace }: { fromItemId?: unknown, toWindowId?: unknown, toItemId?: unknown, inPlace?: unknown }) {
       if (typeof fromItemId !== 'string' || !ITEM.test(fromItemId)) throw new Error('no source item');
       if (typeof toItemId !== 'string' || !ITEM.test(toItemId)) throw new Error('no target item');
-      if (!Number.isInteger(toWindowId)) throw new Error('no target window');
       const tab = await own(fromItemId, null);
+      // (Windows' Chrome and Edge, items each in a popup of their own (a tab never moves into a popup): `inPlace`, the
+      // card's popup becomes the item's own, its tab the item's, nothing moved; no window named, its tab the item's
+      // where it is, the item's own popup then made around it (`popupFor`).)
+      if (inPlace === true) {
+        if (fromItemId !== CARD_ITEM || tab?.id == null || tab.windowId == null || !cards.has(tab.windowId) || !popups.has(tab.windowId)) return { ok: false };
+        cards.delete(tab.windowId);
+        shownIn.add(tab.windowId);
+        byItem.delete(fromItemId);
+        byItem.set(toItemId, tab.id);
+        tellPage(tab.id, false);
+        return { ok: true, tabId: tab.id, inPlace: true };
+      }
+      if (toWindowId === undefined) {
+        if (tab?.id == null) return { ok: false };
+        byItem.delete(fromItemId);
+        byItem.set(toItemId, tab.id);
+        if (fromItemId === CARD_ITEM) tellPage(tab.id, false);
+        return { ok: true, tabId: tab.id, moved: false };
+      }
+      if (!Number.isInteger(toWindowId)) throw new Error('no target window');
       if (tab?.id == null) return { ok: false };
       const move = tabs().move;
       if (move) {
@@ -467,6 +491,13 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     /** The preview card closed (Margin.app's `hostCardClose`): its tab closed, a blank one left so its window stays (parked). */
     async closeCard() {
       const tab = await own(CARD_ITEM, null);
+      // (The card's popup (Windows): its page blanked where it is, its tab kept as the card's, the popup kept for the
+      // next card; a tab made in a popup would land in the person's own window.)
+      if (tab?.id != null && tab.windowId != null && popups.has(tab.windowId)) {
+        tellPage(tab.id, false);
+        await tabs().update(tab.id, { url: 'about:blank' }).catch(() => null);
+        return { closed: true, blanked: true };
+      }
       byItem.delete(CARD_ITEM);
       if (tab?.id == null) return { closed: false };
       if (tab.windowId != null) await leaveBlank(tab.windowId);
@@ -504,6 +535,6 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       return false;
     },
     /** A window closed: not the card's any more. */
-    windowRemoved(windowId: number) { cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); },
+    windowRemoved(windowId: number) { cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId); },
   };
 }
