@@ -1677,6 +1677,43 @@
 .m3 m-divider[m-axis="column"][m-dragging]::after { background: var(--accent); transform: translate(-50%, -50%) scale(1.34, 1.5); }
 .m3 m-pane[m-focused] { box-shadow: 0 0 0 2px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .m3 m-divider::after { transition: none; } }
+/* A pane's own loader (Margin's <m-pane-loader>: its app's icon, a spinner and Margin's words, over the pane's box while
+   its window opens; a split picked whose windows aren't all open yet: in every pane still opening, the split drawn at
+   once): the page card's loader in the pane, opaque, on the surface: Material 3 Expressive's loading indicator (the
+   many-lobed shape turning and breathing in its round container), or with the app's icon, the icon in the container and
+   a circular progress arc around it; the words under it. */
+.m3 m-pane > m-pane-loader {
+  --load-bg: var(--surface);
+  --load-tile: var(--primary-container);
+  --load-ring: var(--primary);
+  --load-fg: var(--on-surface-variant);
+  container-type: size;
+  display: grid;
+  grid-template: "mark" 64px "label" auto / minmax(0, auto);
+  place-content: center;
+  justify-items: center;
+  align-items: center;
+  row-gap: 16px;
+  background: var(--load-bg);
+  color: var(--load-fg);
+  font-family: var(--font);
+  font-weight: 400;
+}
+.m3 m-pane > m-pane-loader::before { content: ""; grid-area: mark; width: 64px; height: 64px; border-radius: 50%; background: var(--load-tile); }
+.m3 m-pane > m-pane-loader[m-with-icon]::before { background: var(--sc-high); }
+.m3 m-pane-loader > img[m-pane-icon] { grid-area: mark; }
+.m3 m-pane-loader > m-pane-spinner { grid-area: mark; width: 38px; height: 38px; border: 0; border-radius: 42% 58% 46% 54% / 56% 44% 56% 44%; background: var(--load-ring); animation: m3-morph 1.6s var(--ease) infinite; }
+.m3 m-pane-loader[m-with-icon] > m-pane-spinner {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: conic-gradient(var(--load-ring) 0 28%, transparent 28%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  animation: m3-spin 1s linear infinite;
+}
+.m3 m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 14px; letter-spacing: 0.25px; }
+@media (prefers-reduced-motion: reduce) { .m3 m-pane-loader > m-pane-spinner { animation: none; } }
 
 /* ---- Margin's covers over Safari's own chrome (behaviors/chrome.ts) -------------------------------------
    Drawn in the item's box (the page card, or its pane), so their top corners follow the card's. The bar over Safari's

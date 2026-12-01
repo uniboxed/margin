@@ -121,6 +121,11 @@ impl Page {
                 let _ = write!(o, ",\"{key}\":{v}");
             }
         }
+        // (A split's panes covered by their own loaders: the ones still loading, cover.rs.)
+        if let Some(c) = self.panes_cover() {
+            o.push_str(",\"panesCover\":");
+            o.push_str(&c.loading_json());
+        }
         o.push_str(",\"pageState\":\"");
         o.push_str(self.state().as_str());
         o.push_str("\",\"pageOpening\":");

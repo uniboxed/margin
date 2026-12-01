@@ -29,8 +29,12 @@
 // - Each pane a card of its own: its corners where it meets another pane masked in the theme's ground, the page card's
 //   own corners left to it (`--m-pane-clip`, `maskClip`).
 // - A pane whose window is opening beside the panes shown (Margin.app's `paneLoading`: its item): `<m-pane m-loading>`
-//   with Margin's loader in it (`<m-pane-loader>`: a spinner, "Opening …"), over that pane's box only; the other panes
-//   stay shown and usable (never the page card's loader over the whole page area).
+//   with Margin's loader in it (`<m-pane-loader>`: its app's icon, `<img m-pane-icon>`, when known; a spinner, "Opening
+//   …"), over that pane's box only; the other panes stay shown and usable (never the page card's loader over the whole
+//   page area). A split picked whose windows aren't all open yet (Margin.app's `panesCover`, margin-core page/cover.rs;
+//   Tirth 2026-12-01: "it shows one loader with no split view and then loads the split view"): the split drawn at once,
+//   its frames and dividers (no `m-moving`: Margin.app keeps the layout before out of sight), each pane still loading
+//   its own loader, opaque, gone pane by pane as each window is let through. The theme styles it (`m-pane-loader`).
 // - A pane kept in the split whose window didn't open (Margin.app's `paneUnopened`: Safari slow at a launch, its app not
 //   starting; Tirth 2026-11-29: a slow window never ends a split made): `<m-pane m-unopened>` with Margin's word in it
 //   (`<m-pane-unopened>`: "Couldn’t open …" and a Try Again button, `<m-pane-retry>`), which takes the pointer
@@ -61,6 +65,8 @@ import { besideLeaf, mapLeaves, treeOf, turned, type SplitKid, type SplitNode, t
 import type { Rt } from '../runtime.ts';
 import { letGoWords, type ViewModel } from '../view-model.ts';
 import { maxPanes, paneLeast, splitWith, type PaneLeast } from '../picks.ts';
+import { appIcon, type InstalledApp } from '../../../../extension/shared/apps.ts';
+import { checkIconUrl } from '../sanitize.ts';
 
 /** No least size known (a state from before the core said it): panes laid out from nothing up. */
 const NO_LEAST: PaneLeast = Object.freeze({ width: 0, height: 0 });
@@ -354,7 +360,7 @@ export function installSplit(rt: Rt) {
   let placedKey = '';
   let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string } | null, keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -428,8 +434,13 @@ export function installSplit(rt: Rt) {
     return node.ratios;
   }
 
-  // A pane's own loader while its window opens (`name`: what's opening; null: none): Margin's elements, its words.
-  function loader(p: HTMLElement, name: string | null) {
+  // The installed apps' icons as the state has them, for the loaders' (what changes them: their list).
+  const appsOf = () => (rt.state as { apps?: InstalledApp[] | null } | null)?.apps ?? null;
+  const appsKey = () => appsOf()?.length ?? 0;
+  // A pane's own loader while its window opens (`name`: what's opening; null: none; `bundleId`: the app whose icon it
+  // shows, the browser's for a web page, as the page card's loader): Margin's elements, its words, the installed app's
+  // icon (never bytes of Margin.app's message; checked as a row's).
+  function loader(p: HTMLElement, name: string | null, bundleId: string | null = null) {
     let el = [...p.children].find((c) => c.localName === 'm-pane-loader') as HTMLElement | undefined;
     if (name == null) {
       if (p.hasAttribute('m-loading')) p.removeAttribute('m-loading');
@@ -440,6 +451,11 @@ export function installSplit(rt: Rt) {
     if (!el) {
       el = doc.createElement('m-pane-loader');
       el.setAttribute('role', 'status');
+      const icon = doc.createElement('img');
+      icon.setAttribute('m-pane-icon', '');
+      icon.setAttribute('alt', '');
+      icon.setAttribute('aria-hidden', 'true');
+      el.appendChild(icon);
       el.appendChild(doc.createElement('m-pane-spinner'));
       el.appendChild(doc.createElement('m-pane-label'));
       p.appendChild(el);
@@ -448,6 +464,11 @@ export function installSplit(rt: Rt) {
     // (The keys an app reads as it starts held: its words say to let go of them, the start waits for them.)
     const text = letGoWords(host().keysHeld, name) ?? (name ? `Opening ${name}…` : 'Opening…');
     if (label.textContent !== text) label.textContent = text;
+    const icon = el.querySelector('img[m-pane-icon]');
+    const found = bundleId ? appIcon(appsOf(), bundleId) : null;
+    const src = checkIconUrl(found) ? found : null;
+    if (icon && icon.getAttribute('src') !== src) { if (src) icon.setAttribute('src', src); else icon.removeAttribute('src'); }
+    if (src) { if (!el.hasAttribute('m-with-icon')) el.setAttribute('m-with-icon', ''); } else if (el.hasAttribute('m-with-icon')) el.removeAttribute('m-with-icon');
   }
 
   // A pane kept in the split whose window didn't open (`name`: its title or app; null: it opened, or is opening):
@@ -638,6 +659,9 @@ export function installSplit(rt: Rt) {
     const panes = allPanes(el);
     const key = `${split.id}:${panes.map((p) => p.getAttribute('m-pane-id')).join(',')}`;
     if (key === placedKey) return set(false);
+    // (Its panes covered by their own loaders while its windows come: nothing of the layout before is seen, Margin.app
+    // lets each window through only once it's in its pane: the split drawn at once.)
+    if (host().panesCover?.length) return done(key);
     const c = (rt.container as { host?: Element }).host?.getBoundingClientRect?.() ?? { left: 0, top: 0 };
     // (A pane kept whose window didn't open has none to wait for: its box is Margin's word.)
     const kept = host().panesUnopened ?? [];
@@ -724,13 +748,14 @@ export function installSplit(rt: Rt) {
     const tree = treeOfSplit(split);
     const nodes = nodesOf(tree);
     const opening = host().paneLoading ?? null;
+    const cover = host().panesCover ?? [];
     const kept = host().panesUnopened ?? [];
     const treeShape = JSON.stringify(shapeOf(tree));
     const sameShape = treeShape === shape && !!el.querySelector('m-pane');
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
-    const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, host().keysHeld ?? null,
-      kept, open ? [...open.sizes] : null]);
+    const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, cover, host().keysHeld ?? null,
+      kept, open ? [...open.sizes] : null, appsKey()]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);
@@ -784,8 +809,9 @@ export function installSplit(rt: Rt) {
       if (!pane || id == null) continue;
       if (p.getAttribute('m-pane-id') !== id) p.setAttribute('m-pane-id', id);
       if (pane.active) { if (!p.hasAttribute('m-focused')) p.setAttribute('m-focused', ''); } else if (p.hasAttribute('m-focused')) p.removeAttribute('m-focused');
-      const loading = !!opening && opening.item === id;
-      loader(p, loading ? opening.name : null);
+      // (Its window opening beside the panes shown, or the split's panes covered while its windows come: its loader.)
+      const loading = opening && opening.item === id ? opening : cover.find((c) => c.item === id) ?? null;
+      loader(p, loading ? loading.name : null, loading?.bundleId ?? null);
       unopened(p, !loading && kept.includes(id) ? (pane.title || pane.host || '') : null);
       const clip = maskClip(edges.get(id) ?? { top: true, right: true, bottom: true, left: true });
       if (p.style.getPropertyValue('--m-pane-clip') !== clip) p.style.setProperty('--m-pane-clip', clip);

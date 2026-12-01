@@ -258,6 +258,37 @@ test("the app host in Margin's own window: a split pane's loader (`paneLoading`)
   over.receive({ type: 'paneLoading', pane: { item: 't-a', label: 'Notes' } });
   assert.equal(over.paneLoading, null, 'over a browser: none');
 });
+test("the app host in Margin's own window: a split's panes covered by their own loaders (`panesCover`): each pane still loading, checked, at once and pane by pane; none over a browser", () => {
+  // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split view."
+  // A split picked whose windows aren't open: the page card stays `shown` (its split drawn), each pane its loader.)
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'shown' }), post: b.post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  const covered = () => host.panesCover; // (read anew: an assertion narrows a property read)
+  assert.deepEqual(covered(), []);
+  const both = [{ item: 't-te', label: 'TextEdit', bundleId: 'com.apple.TextEdit' }, { item: 't-notes', label: 'Notes', bundleId: 'com.apple.Notes' }];
+  host.receive({ seq: 3, type: 'panesCover', panes: both });
+  assert.deepEqual(covered(), [{ item: 't-te', name: 'TextEdit', bundleId: 'com.apple.TextEdit' }, { item: 't-notes', name: 'Notes', bundleId: 'com.apple.Notes' }], 'every pane at once');
+  assert.equal(host.pageState, 'shown', 'never the page card\'s loader');
+  assert.equal(emits, 1);
+  host.receive({ seq: 4, type: 'panesCover', panes: both });
+  assert.equal(emits, 1, 'said again as it is: nothing drawn again');
+  host.receive({ seq: 5, type: 'panesCover', panes: [both[1]] });
+  assert.deepEqual(covered().map((p) => p.item), ['t-notes'], 'TextEdit\'s window let through: its loader gone, Notes\' kept');
+  host.receive({ type: 'panesCover', panes: [{ item: '<b>', label: 'x' }, { item: 't-a', label: 'x'.repeat(500), bundleId: '../evil' }, 7, null, ...Array.from({ length: 30 }, (_, i) => ({ item: `t-${i}`, label: 'n' }))] });
+  assert.equal(covered().length, 16, 'at most 16 looked at, the bad ones dropped');
+  assert.deepEqual([covered()[0].item, covered()[0].name.length, covered()[0].bundleId], ['t-a', 120, null], 'its name cut, a bundle id checked');
+  host.receive({ type: 'panesCover', panes: [] });
+  assert.deepEqual(covered(), [], 'over');
+  host.receive({ type: 'panesCover', panes: 'nope' });
+  assert.deepEqual(covered(), []);
+  const again = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', panesCover: [both[1]] }), post: b.post });
+  assert.deepEqual(again.panesCover, [{ item: 't-notes', name: 'Notes', bundleId: 'com.apple.Notes' }], 'a page loaded again mid-open: its hello has them');
+  const over = createAppHost({ hello: hello(), post: b.post });
+  over.receive({ type: 'panesCover', panes: both });
+  assert.deepEqual(over.panesCover, [], 'over a browser: none');
+});
 test("the app host in Margin's own window: a split's panes kept whose window didn't open (`paneUnopened`): their items, checked; none over a browser", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });

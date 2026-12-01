@@ -643,6 +643,10 @@ impl Ports for SwiftPorts {
     fn set_panes_unopened(&self, window: i64, items: &[String]) {
         self.ask(json!({ "port": "setPanesUnopened", "window": window, "items": items }));
     }
+    fn set_panes_cover(&self, window: i64, panes: &[margin_core::page::cover::CoverPane]) {
+        let list = margin_core::page::cover::CoverPane::list_json(panes);
+        self.ask(json!({ "port": "setPanesCover", "window": window, "panes": list }));
+    }
     fn follows_page(&self, window: i64, on: bool) {
         self.ask(json!({ "port": "followsPage", "window": window, "on": on }));
     }

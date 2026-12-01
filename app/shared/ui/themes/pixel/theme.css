@@ -792,6 +792,47 @@ img.fav.app { width: 22px; height: 22px; margin: -2px; box-shadow: none; backgro
 .pixel m-divider[m-axis="column"]:is(:hover, :focus-visible)::after { background: repeating-linear-gradient(to right, var(--yellow) 0 4px, transparent 4px 8px); }
 .pixel m-divider[m-dragging]::after { background: var(--yellow); }
 .pixel m-pane[m-focused] { box-shadow: 0 -3px 0 var(--yellow), 0 3px 0 var(--yellow), -3px 0 0 var(--yellow), 3px 0 0 var(--yellow); }
+/* A pane's own loader (Margin's <m-pane-loader>: its app's icon, a spinner and Margin's words, over the pane's box while
+   its window opens; a split picked whose windows aren't all open yet: in every pane still opening, the split drawn at
+   once): the page card's loader in the pane, opaque, on its dotted ground: the app's icon, Margin's words in the pixel
+   type and a block cursor, and under them the meter of eight cells filling in steps in the space's colour (its dark
+   slot, the fill, the frame whose bars part the cells). */
+.pixel m-pane > m-pane-loader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  grid-template-rows: auto 28px;
+  align-content: center;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 24px;
+  container-type: size;
+  padding: 0 24px;
+  background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px var(--ground);
+  color: var(--ink);
+  font-weight: 400;
+}
+.pixel m-pane > m-pane-loader:not([m-with-icon]) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+/* (The meter across the whole width, centred: it never widens the head's columns.) */
+.pixel m-pane > m-pane-loader::before { content: ""; grid-row: 2; grid-column: 1 / -1; justify-self: center; z-index: 0; width: 246px; height: 28px; background: var(--side); }
+.pixel m-pane-loader > m-pane-spinner { grid-row: 2; grid-column: 1 / -1; justify-self: center; z-index: 1; width: 240px; height: 28px; margin-right: 6px; border: 0; border-radius: 0; background: var(--space); transform-origin: left; transform: scaleX(0); animation: px-fill 1.8s steps(9, jump-none) infinite; }
+.pixel m-pane > m-pane-loader::after {
+  content: "";
+  grid-row: 2;
+  grid-column: 1 / -1;
+  justify-self: center;
+  z-index: 2;
+  width: 246px;
+  height: 28px;
+  background:
+    linear-gradient(var(--deep), var(--deep)) 0 0 / 100% 6px no-repeat,
+    linear-gradient(var(--deep), var(--deep)) 0 100% / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, var(--deep) 0 6px, transparent 6px 30px);
+  box-shadow: var(--pxb);
+}
+.pixel m-pane-loader > img[m-pane-icon] { grid-row: 1; grid-column: 2; image-rendering: pixelated; }
+.pixel m-pane-loader > m-pane-label { grid-row: 1; grid-column: -3; min-width: 0; max-width: calc(100cqw - 96px); opacity: 1; font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 12px; line-height: 1.5; text-transform: uppercase; color: var(--ink); }
+.pixel m-pane-loader > m-pane-label::after { content: ""; display: inline-block; width: 8px; height: 14px; margin-left: 6px; vertical-align: -2px; background: var(--green); }
+@media (prefers-reduced-motion: reduce) { .pixel m-pane-loader > m-pane-spinner { animation: none; transform: scaleX(.5); } }
 
 /* Site search (shared/site-search.ts, as Arc's): the site searched as a pill in its brand colour; "Search <site>" and
    a Tab key cap while what's typed names one. */

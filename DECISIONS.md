@@ -13918,3 +13918,65 @@ platform says it hosts, as Safari's, one window per profile and role (the window
   `an_edge_profiles_window_asked_hosted_with_a_mark_the_engine_binds_it_by`,
   `a_browser_its_platform_doesnt_host_is_refused_and_safari_stays_the_default`; host_id.rs
   `chrome_and_edge_windows_logged_as_safaris_are_never_their_profiles_id`, each failing first.
+
+## A split's first open: drawn at once, a loader in each pane, each window let through as it comes (`fix/split-first-open-panes`, 2026-12-01)
+
+Tirth, one of his split smoothness items: "When it first loads, it shows one loader with no split view and then loads
+the split view. That doesn't look good." A split picked whose windows weren't open (the first time after Margin's
+launch, its apps not running) was `PickHold::Cover`: the page area's one loader ("Opening …") from the pick until both
+windows were in (1.6–1.8 s on the real screen), then the split. Nothing hosted yet (a pick from the launcher, Margin's
+launch showing the split it showed last) it was the same loader, through the engine's slow step for main.
+
+- **The decision (core session/screen.rs `pick_hold`, `PickHold::Panes`):** a pick that changes the page area's layout
+  into a split laid out as one (two panes or more it can host, `cover_list`) with a window to open or launch covers its
+  panes, hosting or not (the launcher, Margin's own page); never the page area's one loader. A row's close whose next is
+  such a split the same (`close_hold`). Margin's launch showing such a split last (start.rs, after the start screen if
+  it's up) the same (`resume_cover`). Kept as before: one item (`Cover`), a split whose windows are all hosted (`Hold`),
+  a chain of those past its cap (`Cover`: nothing opens, no pane would say anything), a split shown alone (fewer than
+  two panes it can host), and a platform whose windows don't draw a split's panes (`Ports::draws_panes`: Windows', whose
+  splits aren't hosted yet). The page area's one loader is kept for a split only in those cases: its layout is always
+  known otherwise (the page lays the split out from the item picked, `requested`, from its first frame; hello included).
+- **The cover (`set_panes_cover`: each pane's item, its loader's name and icon's app, and `hold`):** every pane of the
+  split, those whose windows are hosted too (they're in the layout before's places until the layout moves them). A
+  Safari pane whose window isn't there yet is held until the show's end (its tab and toolbar settle after its layout:
+  layouts.rs `revealHeld`). Over when the pick's show is (`after_pick`, the pick not superseded), or at once when a newer
+  pick takes a hold or the page area's loader there (`screen_as`); a newer split pick replaces the list.
+- **The first frame:** something hosted there, the screen is held a moment at the pick (`hold_screen`), the panes
+  covered under it, let go by a spawned `releaseScreen` once the page has drawn them (its drawn word, page/drawn.rs);
+  never while a window opens (the engine drops a pick's hold before any open). So the first frame after the pick is the
+  frozen frame before, then the split with its loaders: never the new frames over the old window, never a frame of
+  plain ground between.
+- **The page core (page/cover.rs):** while covered, the page card is `shown` (hosting) whatever slow step or show is
+  said, so the split is drawn and never the page card's loader. The windows hosted or visible as it began are never let
+  through until the engine says them again (hosted, or visible in the new layout; another split's panes covered
+  meanwhile start it again, a frame kept of a window no longer visible is forgotten); a window said since is let through
+  only inside the covered pane it lies most in (its frame ∩ the pane's box ∩ the page area): never in a gap, never in
+  another pane, none while the page's layout isn't the split's. The panes still loading are the ones with no hole yet (or
+  held); Margin's window tells its page (`panesCover`, numbered) after each placing of the holes, so a pane's loader
+  goes only once its window's hole is open under it. The engine reveals an app's window as soon as it's in place
+  (`revealNow`): its pane opens then, the other still loading; Safari's come with the layout's end.
+- **The page (behaviors/split.ts, host-app.ts):** `panesCover` (the hello's too, checked as `paneLoading`, 16 at most):
+  each pane in it draws its `<m-pane m-loading>` loader, now with its app's icon (`<img m-pane-icon>`, the installed
+  app's, checked as a row's; `[m-with-icon]`), and the split's drawing isn't held back (`m-moving` off: nothing of the
+  layout before is seen). The default loader takes the pane's corners (`border-radius: inherit`).
+- **Themes:** none styled the pane loader (Margin's plain Canvas default). Each now draws its page card loader in the
+  pane, opaque: Arcadia the soft tile in the space's colour with the icon and the turning ring, the words under;
+  Material the many-lobed indicator in its round container (the progress arc around the icon); Liquid Glass the lit
+  ground and the capsule (the same glass rule as the card's, the one `@supports` block); Neubrutalism the dotted paper,
+  the icon's bordered square and its words over the bar with its running block; Pixel the dotted ground, the icon, the
+  words in the pixel type with the cursor, over the stepping meter. Reduced motion stills them. Themes README updated.
+- **Tests (failing first):** core: `pick_hold` (panes, from the launcher, single → split, chained, a pane added; one item,
+  shown alone, nothing to open keep theirs), screen_tests.rs (split C with its app to open: held a moment, covered before
+  its row, let go before `setLayout`, never `setShowing` slow, over after; one item keeps its loader; from the launcher
+  no hold; a newer pick ends it; a close into such a split), start_tests.rs (a split shown last at launch), page core
+  (`a_splits_panes_covered_open_pane_by_pane…`, `a_covered_panes_hold_the_layout_before…`), cover.rs's list
+  (margin-core 992). Swift (`split-first-open-tests.swift`, 2491 checks): Calculator shown alone, a split of TextEdit and
+  Notes picked with neither running, the real engine and the real core page: never the page card's loader, every hole
+  seen inside a pane whose own window is in place there, a frame with one pane in and the other loading, a pane's loader
+  never gone before its hole; pane-fronting and split real use 1 count the pick's moment (0 ms here) before their one
+  freeze. Unit (`ui-host-app`): the push and hello, checked. Theme (`pane-cover.test.ts`, both engines, all five): the
+  split drawn at once over a whole-page window, both loaders in their boxes with icon, words and motion, opaque edge to
+  edge (screenshot alpha), their ground the page card loader's, gone pane by pane.
+- **Not verified on the real screen:** the frames of a first open (the moment's hold and the page's drawn word, the
+  pane-by-pane reveal of real apps, a Safari pane's loader to the end); the launch with a split shown last; how each
+  theme's loader looks in a narrow (220 pt) pane and in dark mode.

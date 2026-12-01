@@ -607,6 +607,29 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         updateHole()
     }
 
+    // A split's panes covered by their own loaders while its windows come (the session's, margin-core session/screen.rs
+    // `PickHold::Panes`; its page core's page/cover.rs): the page card shown (the split drawn, never the page area's one
+    // loader), no window of the layout before seen, each pane's window let through within its pane once it's said, and
+    // its page told the panes still loading only after their holes are placed (`sayPanesCover`). `json`: the session's
+    // list (`[]`: over).
+    func setPanesCover(_ json: String) {
+        guard core.setPanesCover(json) else { return }
+        Diagnostics.note("Margin's window \(id): \(json == "[]" ? "the split's panes no longer covered" : "the split's panes covered by their own loaders")")
+        // (Its page told the panes' loaders before the card's state: never a frame of the split with empty panes.)
+        sayPanesCover()
+        settlePage()
+        updateHole()
+    }
+    // The panes still loading, said to the page when they change, after the holes (`updateHole`): a pane's loader goes
+    // only once its window's hole is open under it.
+    private var panesCoverSent = #"{"type":"panesCover","panes":[]}"#
+    private func sayPanesCover() {
+        let json = core.panesCoverMessage
+        guard json != panesCoverSent else { return }
+        panesCoverSent = json
+        pushLayout(json)
+    }
+
     // The hosted window was placed again where it is (a window-mode app moved, one kept at the frame it had): its
     // bounds read again, the hole and the pointer's slot with them.
     func hostedMoved() {
@@ -1032,6 +1055,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The pointer's way looked at again whenever the slot changes (`pointerAgain`).
     private func updateHole() {
         if placeHole() { pointerAgain() }
+        sayPanesCover()
         owner?.paneSceneChanged()
     }
     private func placeHole() -> Bool {
@@ -1933,6 +1957,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let theme = owner.theme(id, owner.source.spaceTheme(window: id))
         themeSent = theme
         hostedFrameSent = hostedFrameJSON
+        panesCoverSent = core.panesCoverMessage // (in the hello: the core's, `panesCover`)
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }

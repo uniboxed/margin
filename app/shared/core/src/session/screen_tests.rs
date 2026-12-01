@@ -88,22 +88,94 @@ fn a_pick_into_another_split_holds_the_screen_before_its_row_is_drawn_and_lets_g
 }
 
 #[test]
-fn a_pick_that_needs_a_window_opened_never_holds_the_screen_its_loader_at_once_then_gone() {
+fn a_split_picked_with_a_window_to_open_covers_its_panes_never_the_page_areas_loader() {
+    // (Tirth, 2026-12-01: "When it first loads, it shows one loader with no split view and then loads the split
+    // view." Split C's app isn't open: its split drawn at once, each pane its own loader.)
     let (s, world, _lib) = two_splits(false);
     world.holds_screen.set(true);
     acts(&world);
     let out = pick_c(&s);
     let a = acts(&world);
-    assert_eq!(at(&a, "holdScreen"), None, "a window to open: never held");
-    let cover = a.iter().position(|v| *v == json!(["setShowing", 1, "MSU", "com.apple.Safari", "slow"]));
-    assert!(cover.is_some() && cover < at(&a, "changed"), "its loader at once, before its row is drawn: {a:?}");
+    let cover = json!(["setPanesCover", 1, [["w1", "MSU", "com.apple.Safari", false], ["c1", "C", "com.c", false]]]);
+    let (held, covered, drawn) = (at(&a, "holdScreen"), a.iter().position(|v| *v == cover), at(&a, "changed"));
+    assert!(
+        held.is_some() && held < covered && covered < drawn,
+        "held a moment, its panes covered, then its row: {a:?}"
+    );
+    assert!(named(&a, "setShowing").is_empty(), "never the page area's loader: {a:?}");
+    assert!(!s.core().holding(1), "no hold kept for its show: a window to open never holds the screen");
     let seen = pump(&s, &world, out, &mut laid_out(&[]));
-    assert!(!kinds(&seen).contains(&"engine releaseScreen".to_string()));
+    let k = kinds(&seen);
+    let pos = |what: &str| k.iter().position(|x| x == what);
+    assert_eq!(k.iter().filter(|x| *x == "engine releaseScreen").count(), 1, "{k:?}");
+    assert!(pos("engine releaseScreen") < pos("engine setLayout"), "let go before any window opens: {k:?}");
+    let a = acts(&world);
+    assert!(named(&a, "setShowing").iter().all(|v| v[4] != json!("slow")), "never the page area's loader: {a:?}");
+    assert_eq!(named(&a, "setPanesCover").last(), Some(&json!(["setPanesCover", 1, []])), "over after its show");
+    assert_eq!(s.core().layout_of(1).and_then(|l| l.split).as_deref(), Some("sc"));
+    assert!(
+        s.done().iter().any(|l| l
+            == "w1: picked in Margin's window 1: its split drawn at once, each pane its own loader until its window is in"),
+        "{:?}",
+        s.done()
+    );
+}
+
+#[test]
+fn one_item_picked_with_a_window_to_open_keeps_the_page_areas_loader() {
+    // (Single items keep today's cover: the page area's one loader at once, gone after.)
+    let (s, world, lib) = two_splits(true);
+    item(&lib, "y1", json!({ "target": { "kind": "app", "bundleId": "com.y", "name": "Y" } }));
+    world.holds_screen.set(true);
+    acts(&world);
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "y1", "windowId": 1 } }));
+    let a = acts(&world);
+    assert_eq!(at(&a, "holdScreen"), None, "a window to open: never held");
+    assert!(a.contains(&json!(["setShowing", 1, "Y", "com.y", "slow"])), "its loader at once: {a:?}");
+    assert!(named(&a, "setPanesCover").is_empty());
+    let _ = pump(&s, &world, out, &mut laid_out(&[]));
     assert_eq!(
         named(&acts(&world), "setShowing").last(),
         Some(&json!(["setShowing", 1, null, null, "usual"])),
         "gone after"
     );
+}
+
+#[test]
+fn a_split_picked_from_the_launcher_covers_its_panes_with_no_hold() {
+    // (Nothing hosted there yet: a first open after Margin's launch. No hold to take; the split drawn once hosting.)
+    let (s, world, _lib) = two_splits(false);
+    world.holds_screen.set(true);
+    *world.shown.borrow_mut() = None;
+    s.core().set_layout_of(1, None);
+    s.core().edit(Field::Shown, |st| st.shown.clear());
+    s.core().set_hosting(None);
+    acts(&world);
+    let out = pick_c(&s);
+    let a = acts(&world);
+    assert_eq!(at(&a, "holdScreen"), None, "{a:?}");
+    assert_eq!(named(&a, "setPanesCover").len(), 1, "{a:?}");
+    let seen = pump(&s, &world, out, &mut laid_out(&[]));
+    assert!(!kinds(&seen).contains(&"engine releaseScreen".to_string()));
+    assert_eq!(named(&acts(&world), "setPanesCover").last(), Some(&json!(["setPanesCover", 1, []])));
+}
+
+#[test]
+fn a_newer_pick_ends_a_panes_cover_its_own_way() {
+    // (Split C picked, its app to open, then X alone (its window there) before C's show: X's hold ends C's cover at
+    // once; the page area never kept covered for a split no longer picked.)
+    let (s, world, _lib) = two_splits(false);
+    world.holds_screen.set(true);
+    let first = pick_c(&s);
+    acts(&world);
+    let second =
+        s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "x1", "windowId": 1 } }));
+    let a = acts(&world);
+    let (over, held) = (a.iter().position(|v| *v == json!(["setPanesCover", 1, []])), at(&a, "holdScreen"));
+    assert!(over.is_some() && held.is_some(), "{a:?}");
+    let _ = pump(&s, &world, first, &mut laid_out(&[]));
+    let _ = pump(&s, &world, second, &mut laid_out(&[]));
+    assert!(named(&acts(&world), "setPanesCover").is_empty(), "nothing covered again");
 }
 
 #[test]
@@ -209,20 +281,22 @@ fn a_close_whose_next_is_one_hosted_item_holds_it_too_the_hide_and_the_show_one_
 }
 
 #[test]
-fn a_close_whose_next_needs_a_window_opened_covers_the_page_area_at_once_never_holds() {
+fn a_close_whose_next_is_a_split_with_a_window_to_open_covers_its_panes() {
     let (s, world, _lib) = x_shown(false);
     world.holds_screen.set(true);
     acts(&world);
     let out = close_x(&s, json!("w1"));
     let a = acts(&world);
-    assert_eq!(at(&a, "holdScreen"), None, "a window to open: never held");
-    assert!(a.contains(&json!(["setShowing", 1, "MSU", "com.apple.Safari", "slow"])), "its loader at once: {a:?}");
+    assert!(named(&a, "setShowing").is_empty(), "never the page area's loader: {a:?}");
+    assert_eq!(named(&a, "setPanesCover").len(), 1, "{a:?}");
+    assert!(!s.core().holding(1), "a window to open: no hold kept for its show");
     let seen = pump(&s, &world, out, &mut laid_out(&[]));
-    assert!(!kinds(&seen).contains(&"engine releaseScreen".to_string()));
-    assert_eq!(
-        named(&acts(&world), "setShowing").last(),
-        Some(&json!(["setShowing", 1, null, null, "usual"])),
-        "gone after"
+    assert_eq!(kinds(&seen).iter().filter(|x| *x == "engine releaseScreen").count(), 1, "the moment's hold let go");
+    assert_eq!(named(&acts(&world), "setPanesCover").last(), Some(&json!(["setPanesCover", 1, []])), "over after");
+    assert!(
+        s.done()
+            .iter()
+            .any(|l| l == "x1: closed in Margin's window 1: w1's split drawn at once, each pane its own loader")
     );
 }
 
