@@ -1039,6 +1039,13 @@ const withRuntime = Object.assign(T, {
   },
   // Margin's backdrop over a sheet (`<m-chrome m-backdrop>` on the page area): the page area's box, the backdrop's box,
   // whether it takes the pointer itself, its clip (the hole), and the shields around the hole that do.
+  rtDividers() {
+    return [...rt.target.querySelectorAll('m-page m-divider')].map((d) => {
+      const st = getComputedStyle(d);
+      const r = d.getBoundingClientRect();
+      return { visibility: st.visibility, pointer: st.pointerEvents, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    });
+  },
   rtChromeBackdrop() {
     const page = rt.target.querySelector('m-page')!;
     const pb = page.getBoundingClientRect();

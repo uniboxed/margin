@@ -28,8 +28,27 @@ import type { HostChromeCovers } from '../host-app.ts';
 
 type Face = { title?: string, host?: string, url?: string };
 
+// While a sheet's backdrop is up (`m-sheet-up` on the page area), nothing of Margin's own is drawn or pressable under it
+// in the page area: a split's dividers, its panes' rings, loaders and titles (the real screen, 2026-11-30 22:58: a
+// sheet wider than its pane crossed the split's divider, drawn over it through the backdrop's hole). The backdrop alone
+// covers the page area then; its hole shows Safari's sheet and nothing else. One sheet of rules for every theme
+// (adopted: the page's style policy allows it).
+const SHEET_UP_CSS = `m-page[m-sheet-up] :is(m-divider, m-pane-loader, m-pane-unopened, m-band-title),
+m-page[m-sheet-up] m-pane::before, m-page[m-sheet-up] m-pane::after { visibility: hidden !important; pointer-events: none !important; }`;
+let sheetUpSheet: CSSStyleSheet | null = null;
+
 export function installChrome(rt: Rt) {
   const { view, doc } = rt;
+  // (Its rules adopted by the page's own root, once.)
+  const adoptSheetUp = (area: HTMLElement) => {
+    const root = area.getRootNode() as Document | ShadowRoot;
+    if (!('adoptedStyleSheets' in root) || typeof CSSStyleSheet === 'undefined') return;
+    if (!sheetUpSheet) {
+      sheetUpSheet = new CSSStyleSheet();
+      sheetUpSheet.replaceSync(SHEET_UP_CSS);
+    }
+    if (!root.adoptedStyleSheets.includes(sheetUpSheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheetUpSheet];
+  };
   const host = () => rt.host as typeof rt.host & { appWindow?: boolean, hostChrome?: Record<string, HostChromeCovers>, chromeAction?: (item: string, action: string, title?: string) => void, chromeDrawn?: (item: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
 
@@ -98,6 +117,11 @@ export function installChrome(rt: Rt) {
       root.appendChild(e);
     }
     // (Drawn: told once the frame with it is on its way, the app's freeze may end then.)
+    drawnSoon(item);
+  }
+
+  // The app told, once the frame with the backdrop's change is on its way (two animation frames), that it's drawn.
+  function drawnSoon(item: string) {
     const win = doc.defaultView;
     const said = () => host().chromeDrawn?.(item);
     if (win?.requestAnimationFrame) win.requestAnimationFrame(() => win.requestAnimationFrame(said));
@@ -179,14 +203,25 @@ export function installChrome(rt: Rt) {
     for (const old of [...area.querySelectorAll('m-chrome')] as HTMLElement[]) {
       const item = old.getAttribute('m-item') ?? '';
       const gone = old.hasAttribute('m-backdrop') ? !all[item]?.backdrop || old.parentElement !== area || !boxOf(item) : !boxed(all[item]) || old.parentElement !== boxOf(item);
-      if (gone) old.remove();
+      if (gone) {
+        old.remove();
+        // (A backdrop taken down is said too, once its frame is on its way: the app holds its freeze till then, so its
+        // sheet's window put back is never seen through the old hole.)
+        if (old.hasAttribute('m-backdrop')) drawnSoon(item);
+      }
     }
+    let sheetUp = false;
     for (const [item, c] of Object.entries(all)) {
       const box = boxOf(item);
       if (!box) continue;
       if (boxed(c)) draw(box, item, c, faceOf(item, box));
-      if (c.backdrop) drawBackdrop(area, box, item, c.backdrop.hole);
+      if (c.backdrop) {
+        drawBackdrop(area, box, item, c.backdrop.hole);
+        sheetUp = true;
+      }
     }
+    if (sheetUp) adoptSheetUp(area);
+    if (sheetUp !== area.hasAttribute('m-sheet-up')) area.toggleAttribute('m-sheet-up', sheetUp);
   }
 
   // A cover's button or field: Safari's own under it.

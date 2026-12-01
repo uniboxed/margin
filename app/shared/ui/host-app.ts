@@ -257,7 +257,12 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
         // (Through a split's groups too: its tree, docs/FLEX-SPLIT.md step 3.)
         const inSplit = (g: Element) => {
           for (const d of (g.children as any) as Element[]) {
-            if (d.localName === 'm-divider') { add(d.getBoundingClientRect()); continue; }
+            // (A divider takes presses as it's drawn: not while hidden under a sheet's backdrop, chrome.ts `m-sheet-up`.)
+            if (d.localName === 'm-divider') {
+              const st = getStyle(d);
+              if (st.pointerEvents !== 'none' && st.visibility !== 'hidden') add(d.getBoundingClientRect());
+              continue;
+            }
             if (d.localName === 'm-split-group') { inSplit(d); continue; }
             if (d.localName !== 'm-pane') continue;
             chromeIn(d);
@@ -483,6 +488,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // host/chrome.rs): its toolbar's bar (its height), a page dialog's card, the find bar; by item (behaviors/chrome.ts).
   // Margin's own window only; at most 8 items, every word bounded.
   let hostChrome = hostChromeOf(appWindow, hello?.hostChrome);
+  // The items whose backdrop was just taken down: their page's word that it's drawn without it still goes to Margin.app
+  // (its freeze waits for it: the window put back after a sheet never seen through the old hole), once.
+  const backdropGone = new Set<string>();
   // The hosted windows on screen in Margin's own window (the overlay's, from Margin.app's `hostedFrame` and `hostedFrames`:
   // overlay.ts), each one's box in the page's coordinates (the content's top left); undefined: never said (over a
   // browser, or not yet). A split drawn waits for them before its own drawing shows (behaviors/split.ts).
@@ -652,7 +660,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     // "findNext", "findDone", "focusFind"): Safari's own control under it, through Margin.app.
     // (Its backdrop over a sheet drawn: Margin.app's print or save key may release the screen, HostEngine `sheetKey`.)
     chromeDrawn(item: string) {
-      if (!appWindow || !hostChrome[item]?.backdrop) return;
+      if (!appWindow || !(hostChrome[item]?.backdrop || backdropGone.delete(item))) return;
       void send('chromeDrawn', { item });
     },
     chromeAction(item: string, action: string, title?: string) {
@@ -938,6 +946,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'hostChrome': {
           const next = hostChromeOf(appWindow, msg.items);
           if (JSON.stringify(next) === JSON.stringify(hostChrome)) return;
+          for (const [item, c] of Object.entries(hostChrome)) if (c.backdrop && !next[item]?.backdrop) backdropGone.add(item);
+          for (const item of Object.keys(next)) if (next[item]?.backdrop) backdropGone.delete(item);
           hostChrome = next;
           return emit();
         }

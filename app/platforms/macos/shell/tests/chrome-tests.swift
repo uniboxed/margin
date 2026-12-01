@@ -256,6 +256,30 @@ func chromeTests() {
     look()
     check("sheet key: that sheet gone: the backdrop gone", window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true, "\(window.chromeSaid.suffix(2))")
 
+    // H1c. ⌘S right after Print's Cancel (the real screen, 2026-11-30 22:58): the closing print panel (780×623, larger)
+    // still listed as the key is passed; the save panel (880×448) comes after. Its hole is the save panel's, never the
+    // closing one's, and never the bar meanwhile.
+    w.sheetRaises = false
+    w.sheetTop = 156
+    let stale = ServerWindow(number: 98_001, pid: pid, layer: 0, bounds: CGRect(x: page.midX - 390, y: page.minY + 156, width: 780, height: 623), onScreen: true)
+    w.serverExtra.append(stale)
+    w.sheetSize = CGSize(width: 880, height: 448)
+    let saidC = window.chromeSaid.count
+    w.sheetWindow = main
+    hostRun { done = await engine.sheetKey(safari, pid: pid, .save); while engine.chromeBusy { await Task.yield() } }
+    let holeC = (covers(window.chromeSaid.last?.json)?["backdrop"] as? [String: Any])?["hole"] as? [Double]
+    check("sheet key: ⌘S with the closing print panel still listed: the save panel's hole, never the old one's, no bar",
+          holeC.map { $0[2] == 880 && $0[3] == 448 } == true && !window.chromeSaid.dropFirst(saidC).contains { covers($0.json)?["bar"] != nil }
+            && !window.chromeSaid.dropFirst(saidC).contains { c in ((covers(c.json)?["backdrop"] as? [String: Any])?["hole"] as? [Double]).map { $0[2] == 780 } == true },
+          "\(done) \(window.chromeSaid.dropFirst(saidC))")
+    w.serverExtra.removeAll { $0.number == stale.number }
+    w.sheetWindow = nil
+    w.hideSheet(main)
+    w.sheetRaises = true
+    w.sheetTop = Double(FakeHostWorld.toolbarHeight)
+    w.sheetSize = CGSize(width: 520, height: 610)
+    look()
+
     // H2. A page that takes ⌘P itself (Google Docs): the key passed on, no sheet by the cap: the screen released after it,
     // nothing drawn, nothing moved.
     let said2 = window.chromeSaid.count, freezes1 = w.freezes, tileCalls = w.calls.filter { $0.hasPrefix("tileRect") }.count

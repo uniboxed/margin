@@ -12893,3 +12893,13 @@ panel isn't replaced, and a page that handles ⌘P or ⌘S itself (Google Docs, 
   is out, and `sheet_shift`: a sheet wider than its pane slid with its window (a tile) so it stays inside the page area,
   under the freeze (the run's `Shift` step), put back with the rest. The stand-in's sheet now sits where Safari's does
   (156 pt down, 780×623, at its window's layer).
+- **Fixed after the third recording (2026-11-30 22:58):** Print now right; three left. (1) ⌘S right after Print's
+  Cancel: the closing print panel, still listed, was taken for Save's (its box, then the bar for 1.3 s): Safari's
+  windows on screen just before the key are never its sheet while that sheet's run and sheet last (`sheetBefore`).
+  (2) In a split, the split's divider showed through the hole as a line across a sheet wider than its pane, and took
+  presses there: with a backdrop up, the page area's own parts (dividers, panes' rings, loaders, titles) are hidden
+  and pressless (chrome.ts `m-sheet-up`, one adopted sheet for every theme; host-app.ts counts a divider a press only
+  as it's drawn). (3) Its window put back after the sheet was seen through the old hole: the backdrop is taken down
+  under the same freeze and the screen released once the page says it's drawn without it (the page tells a backdrop
+  taken down too, once). Each with a check: Swift (a closing panel still listed), theme (a hole crossing the divider:
+  neither drawn nor Margin's to press, every theme, both engines), host app (told once when taken down).

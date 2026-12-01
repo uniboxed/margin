@@ -1598,7 +1598,7 @@ final class HostEngine {
         for id in dialogSeen.keys where !list.contains(where: { $0.id == id }) { dialogSeen[id] = nil }
         // (A host no longer shown in full screen: its print or save key's hold let go (its layout placed it since); never
         // while its run is under way.)
-        for id in sheetKeys.keys where sheetKeys[id] == "up" && !list.contains(where: { $0.id == id }) { sheetKeys[id] = nil }
+        for id in sheetKeys.keys where sheetKeys[id] == "up" && !list.contains(where: { $0.id == id }) { sheetKeys[id] = nil; sheetBefore[id] = nil }
         for id in movedForSheet where !list.contains(where: { $0.id == id }) && !puttingBack.contains(id) && sheetKeys[id] == nil { movedForSheet.remove(id) }
     }
 
@@ -1654,7 +1654,7 @@ final class HostEngine {
     // window's top). Accessibility can't say while Safari draws a print preview.
     private func windowsAround(_ h: Host) -> (window: [Double]?, others: [[Double]]) {
         guard let list = sys.serverWindows(pid: h.pid) else { return (nil, []) }
-        let hosted = Set(hosts.values.map(\.window)), box = pageOf(h)
+        let hosted = Set(hosts.values.map(\.window)).union(sheetKeys[h.id] != nil ? sheetBefore[h.id] ?? [] : []), box = pageOf(h)
         func rel(_ b: CGRect) -> [Double] { [Double(b.minX - box.minX), Double(b.minY - box.minY), Double(b.width), Double(b.height)] }
         let window = list.first { $0.number == h.window }.map { rel($0.bounds) }
         return (window, list.filter { $0.number != h.window && !hosted.contains($0.number) && $0.onScreen }.map { rel($0.bounds) })
@@ -1689,6 +1689,7 @@ final class HostEngine {
             // engine's own placing, under the backdrop: the core's, chrome.rs `sheet_over`, `put_back`.)
             if (answer["sheetOver"] as? Bool) == true, sheetKeys[h.id] == "up" {
                 sheetKeys[h.id] = nil
+                sheetBefore[h.id] = nil
                 Diagnostics.note("host: \(h.id): its print or save sheet gone")
             }
             if (answer["putBack"] as? Bool) == true { putBackAfterSheet(h) }
@@ -1803,6 +1804,7 @@ final class HostEngine {
                 said.append(slid ? "its window slid \(Int(dx)) pt so its sheet stays inside the page area" : "its window not slid (its tile's rect didn't take)")
             case "passKey":
                 backdropDrawn.remove(id)
+                sheetBefore[id] = Set((sys.serverWindows(pid: pid) ?? []).filter(\.onScreen).map(\.number))
                 let passed = passKey(pid: pid, key)
                 a["passed"] = passed
                 said.append(passed ? "the key passed on" : "the key not passed on (refused)")
@@ -1828,6 +1830,7 @@ final class HostEngine {
                 let sheet = step["sheet"] as? Bool ?? false
                 if !sheet {
                     sheetKeys[id] = nil
+                    sheetBefore[id] = nil
                     movedForSheet.remove(id)
                     said.append("no sheet within \(Int((HostCore.shared.constant("sheetWait") ?? 1) * 1000)) ms (the page took the key, or none came): nothing covered")
                 } else if a["drawn"] as? Bool != true {
@@ -1839,6 +1842,7 @@ final class HostEngine {
                 // (Not an answer of the run's: nothing held.)
                 releaseFreeze(frozen && a["unfrozen"] == nil)
                 sheetKeys[id] = nil
+                sheetBefore[id] = nil
                 if movedForSheet.contains(id) { _ = await place(h); movedForSheet.remove(id) }
                 return "the run's answer unread (\(step["error"] as? String ?? "?")): released"
             }
@@ -1869,6 +1873,16 @@ final class HostEngine {
             if let placed { back = await self.place(placed) }
             self.movedForSheet.remove(id)
             self.puttingBack.remove(id)
+            // (Its backdrop taken down under the same freeze, the screen released once its page says it's drawn so (at
+            // most `sheetDrawnWait`): the window put back never seen through the old hole.)
+            if let placed {
+                self.backdropDrawn.remove(id)
+                let last = self.chromeLast[id]
+                self.chromeApply([placed], [self.chromeFacts(placed, read: HostChromeRead(focus: last?.focus ?? "unread", sheet: false, dialog: last?.dialog, find: last?.find))], act: false)
+                if self.chromeSent[id] == nil {
+                    _ = await self.wait(HostCore.shared.constant("sheetDrawnWait") ?? 0.25) { self.backdropDrawn.contains(id) }
+                }
+            }
             self.releaseFreeze(frozen)
             Diagnostics.note("host: \(id): its sheet gone: its window \(placed == nil ? "not shown any more: left to its layout" : back ? "put back where its layout says" : "not put back (its placing didn't take: the reconciler's next)")")
             self.lookAtChrome()
@@ -1885,6 +1899,10 @@ final class HostEngine {
     private var toolbarWasOut: [HostID: Bool] = [:]
     private var toolbarWasRaised: [HostID: Bool] = [:]
     private var toolbarOthers: [HostID: Set<Int>] = [:]
+    // Safari's windows on screen just before a print or save key was passed on: never its sheet while that sheet's run
+    // and sheet last (the real screen, 2026-11-30 22:58: ⌘S right after Print's Cancel took the closing print panel for
+    // Save's, covered with its box, then the bar for 1.3 s).
+    private var sheetBefore: [HostID: Set<Int>] = [:]
     private func keepChromeTick() {
         let front = sys.frontApp()
         let want = options.chromeTick != nil && chromeHosts.contains { $0.pid == front }
