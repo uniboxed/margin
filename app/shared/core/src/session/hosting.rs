@@ -25,6 +25,8 @@ pub enum HostTarget {
     App(String),
     Safari(String, Role),
     Browser(String, String, Role),
+    /// A Chrome or Edge web item's own window (its browser, profile and item: `Options::item_windows`).
+    BrowserItem(String, String, String),
 }
 
 impl HostTarget {
@@ -36,6 +38,7 @@ impl HostTarget {
             HostTarget::Safari(p, role) => format!("safari:{p}#{}", role_name(*role)),
             HostTarget::Browser(b, p, Role::Main) => format!("{b}:{p}"),
             HostTarget::Browser(b, p, role) => format!("{b}:{p}#{}", role_name(*role)),
+            HostTarget::BrowserItem(b, p, item) => format!("{b}:{p}@{item}"),
         }
     }
 
@@ -46,6 +49,7 @@ impl HostTarget {
             HostTarget::App(bundle) => json!({ "kind": "app", "bundle": bundle }),
             HostTarget::Safari(p, role) => json!({ "kind": "safari", "profile": p, "role": role_name(*role) }),
             HostTarget::Browser(b, p, role) => json!({ "kind": b, "profile": p, "role": role_name(*role) }),
+            HostTarget::BrowserItem(b, p, item) => json!({ "kind": b, "profile": p, "role": "main", "item": item }),
         }
     }
 }
@@ -144,6 +148,12 @@ impl Core {
     /// A profile's browser: Chrome's or Edge's as its items said it, else Safari.
     pub(crate) fn browser_of(&self, p: &str) -> String {
         self.read(|s| s.web_browsers.get(p).cloned()).unwrap_or_else(|| "safari".into())
+    }
+
+    /// Whether a profile's web items each have a window of their own (its browser's: `Options::item_windows`).
+    pub(crate) fn item_windowed(&self, p: &str) -> bool {
+        let b = self.browser_of(p);
+        self.options.borrow().item_windows.contains(&b)
     }
 
     /// A profile's window in a role, as hosted.
@@ -297,20 +307,27 @@ impl Core {
 
     /// A window for the engine from a profile's copy (`newWindow`), in its role; its id and bounds.
     /// Chrome's and Edge's with the mark the engine finds the window by (`newWindow { hosted, mark }`).
+    /// `item`: a web item's own window (`Options::item_windows`), kept as that item's.
     pub(crate) async fn request_window(
         &self,
         profile: Option<&str>,
         role: Role,
+        item: Option<&str>,
     ) -> Option<(i64, Option<Rect>, Option<String>)> {
         let p = self.resolve(profile);
         // (The restored-window sweep leaves this profile alone meanwhile.)
         self.edit(Field::Requesting, |s| s.requesting.insert(p.clone()));
-        let made = self.request_window_in(&p, role).await;
+        let made = self.request_window_in(&p, role, item).await;
         self.edit(Field::Requesting, |s| s.requesting.remove(&p));
         made
     }
 
-    async fn request_window_in(&self, p: &str, role: Role) -> Option<(i64, Option<Rect>, Option<String>)> {
+    async fn request_window_in(
+        &self,
+        p: &str,
+        role: Role,
+        item: Option<&str>,
+    ) -> Option<(i64, Option<Rect>, Option<String>)> {
         let browser = self.browser_of(p);
         let safari = browser == "safari";
         let name = browser_name(&browser);
@@ -414,7 +431,14 @@ impl Core {
             ));
             return None;
         };
-        self.edit(Field::SafariWindows, |s| s.safari_windows.insert((p.to_string(), role), m.window_id));
+        match item.filter(|_| self.item_windowed(p)) {
+            Some(item) => self.edit(Field::SafariWindows, |s| {
+                s.item_windows.insert(item.to_string(), (p.to_string(), m.window_id));
+            }),
+            None => self.edit(Field::SafariWindows, |s| {
+                s.safari_windows.insert((p.to_string(), role), m.window_id);
+            }),
+        }
         self.edit(Field::Made, |s| s.made.insert(m.window_id));
         if role == Role::Main {
             self.window_made(p);
@@ -621,7 +645,7 @@ impl Core {
                 }
                 "requestWindow" => {
                     let role = s("role").and_then(|r| super::state::role_named(&r)).unwrap_or(Role::Main);
-                    match c.request_window(s("profile").as_deref(), role).await {
+                    match c.request_window(s("profile").as_deref(), role, s("item").as_deref()).await {
                         Some((id, bounds, mark)) => {
                             let mut v = json!({
                                 "id": id,

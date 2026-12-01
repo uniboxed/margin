@@ -390,12 +390,14 @@ impl Runner {
     // ---- the engine's browser windows: asked of the session, their answer handed back ----
 
     /// A browser window the engine wants: the session's `requestWindow` (its copy makes it), answered by a `Reply`.
-    fn ask_window(self: &Rc<Self>, host: String, profile: String, role: String) {
+    fn ask_window(self: &Rc<Self>, host: String, profile: String, role: String, item: Option<String>) {
         let id = self.next_call.get();
         self.next_call.set(id + 1);
         self.window_calls.borrow_mut().insert(id, (host, profile.clone()));
-        let call =
-            json!({ "type": "call", "id": id, "flow": "requestWindow", "args": { "profile": profile, "role": role } });
+        let call = json!({
+            "type": "call", "id": id, "flow": "requestWindow",
+            "args": { "profile": profile, "role": role, "item": item },
+        });
         let _ = self.input(call);
     }
 
@@ -789,7 +791,7 @@ impl Runner {
                     }
                 }
                 Told::Line { warn, text } => say(warn, &format!("hosted: {}", said(&text))),
-                Told::AskWindow { host, profile, role } => self.ask_window(host, profile, role),
+                Told::AskWindow { host, profile, role, item } => self.ask_window(host, profile, role, item),
                 Told::CloseWindow { profile, window_id } => {
                     let now = self.desk.now();
                     let done = self.desk.links.borrow_mut().as_mut().map(|l| l.close_window(&profile, window_id, now));
@@ -1598,6 +1600,8 @@ pub fn run() -> i32 {
         "preparesBrowser": false,
         "hostsWindowed": true,
         "browsers": ["chrome", "edge"],
+        // (Each of their items in a window of its own: a switch moves windows alone, issue #43.)
+        "itemWindows": ["chrome", "edge"],
     });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));
