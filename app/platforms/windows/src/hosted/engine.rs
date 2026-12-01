@@ -367,6 +367,17 @@ impl<O: WinOs, A: Apps> CloseOs for Closer<'_, O, A> {
     fn runs(&mut self, pid: i64) -> bool {
         self.p.apps.runs(pid)
     }
+    fn reveal(&mut self, host: &str, window: i64) -> bool {
+        let came = self.p.hosting.reveal(host, window);
+        if self.p.shown.as_deref() == Some(host) {
+            self.p.shown = None;
+        }
+        self.p.line(format!("host: {host} revealed ({}): the person answers", if came { "in front" } else { "not" }));
+        came
+    }
+    fn asking(&mut self, window: i64) -> bool {
+        self.p.apps.asking(window)
+    }
 }
 
 /// The open's runs over the engine's parts.
@@ -789,7 +800,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         self.parts.asked.push(pid);
                         // (A row's close: its exit watched, overdue at `quit`; Margin's own quit asks once, never.)
                         // (Gone already, closed by its window's press: nothing to watch.)
-                        if self.closes[i].0.is_some() && self.parts.apps.runs(pid) {
+                        if self.closes[i].1.watched() && self.parts.apps.runs(pid) {
                             let e = Exiting {
                                 pid,
                                 bundle: self.parts.apps.exe(pid),
@@ -801,6 +812,12 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         }
                     }
                 }
+            }
+            // (Detached: the row's close answered now, its slow part going on; the next item's show never waits.)
+            if self.closes[i].1.detached
+                && let Some(command) = self.closes[i].0.take()
+            {
+                after.answers.push((command, json!({})));
             }
             match pumped {
                 close::Pumped::Wait { until } => {

@@ -2,10 +2,14 @@
 //! (host/closing.rs), driven over what Windows does (`CloseOs`). Every decision is the core's; Windows' meaning of its
 //! steps: its window given back as it was found (its placement, its taskbar button), its close button pressed as
 //! `WM_CLOSE` (a person's close: its app may ask to save), its app asked to quit as its other windows asked to close,
-//! never ended by force. Windows has no freeze, no Spaces and no full screen of the Mac's kind: those steps do nothing,
-//! its window is always where it can be pressed and never in a private place. Each pump goes as far as the run lets
-//! it and ends at a wait (read again at the next event, `until` at the latest) or at its end. OS-neutral, tested against
-//! a simulated Windows.
+//! never ended by force. Its window revealed (`Reveal`) where it is: no longer a host, in front of every window, its
+//! keys given to its dialog if it has one up (hosting.rs `reveal`); a press after a reveal that came after a press is
+//! the first press standing (an app's prompt from it is up). Whether its app asks something (a dialog its window owns)
+//! read at each pump of a row's close. `Detach` answers the row's close at once. Windows has no freeze, no Spaces and no
+//! full screen of the Mac's kind: those steps do nothing, and `Hide` does nothing yet. Its window is always where it
+//! can be pressed and never in a private place. Each pump goes as far as the run lets it and ends at a wait (read again
+//! at the next event, or `READ_EVERY`, `until` at the latest) or at its end. OS-neutral, tested against a simulated
+//! Windows.
 
 use margin_core::host::close::{Exit, Facts};
 use margin_core::host::closing::{CloseFacts, CloseRead, CloseRun, CloseStep, CloseWaits};
@@ -23,6 +27,10 @@ pub trait CloseOs {
     fn ask_quit(&mut self, pid: i64);
     /// Whether its app's process still runs.
     fn runs(&mut self, pid: i64) -> bool;
+    /// Its window revealed where it is (hosting.rs `reveal`: no longer a host, in front, its keys): whether it came.
+    fn reveal(&mut self, host: &str, window: i64) -> bool;
+    /// Its app asks something now (a dialog its window owns up: hosting/apps.rs `asking`).
+    fn asking(&mut self, window: i64) -> bool;
 }
 
 /// What a close tells the engine along the way.
@@ -68,7 +76,18 @@ pub struct Closing {
     run: CloseRun,
     answer: Option<bool>,
     pub said: Vec<Said>,
+    /// The rest goes on in the background (`Detach`): the row's close answered now, the next item's show never waits.
+    pub detached: bool,
+    /// A row's close (its exit watched).
+    watched: bool,
+    /// Revealed (in front, its keys given to it); pressed once already (`WM_CLOSE` posted).
+    revealed: bool,
+    pressed: bool,
 }
+
+/// How soon a waiting close is read again at the latest (the run's `every`, never more often): no event says a
+/// revealed window's dialog was answered, or that a pressed window closed.
+pub const READ_EVERY: f64 = 0.1;
 
 /// A pump's steps at most (a run that never waits is a bug: read again soon rather than spin).
 const STEPS: usize = 64;
@@ -96,7 +115,16 @@ impl Closing {
             run: CloseRun::new(exit, CloseWaits::default()),
             answer: None,
             said: Vec::new(),
+            detached: false,
+            watched: exit == Exit::Watched,
+            revealed: false,
+            pressed: false,
         }
+    }
+
+    /// A row's close (not Margin's quit's): its app's exit watched once it's asked.
+    pub fn watched(&self) -> bool {
+        self.watched
     }
 
     fn line(&mut self, text: String) {
@@ -110,6 +138,12 @@ impl Closing {
 
     /// As far as the run goes now.
     pub fn pump(&mut self, os: &mut impl CloseOs) -> Pumped {
+        // (Whether its app asks something, read again at each pump of a row's close: a revealed window's dialog
+        // answered is what lets its press come.)
+        if self.watched {
+            self.facts.asking = os.asking(self.window);
+        }
+
         for _ in 0..STEPS {
             let f = CloseFacts { now: os.now(), host: self.facts, answer: self.answer.take() };
             match self.run.next(&f) {
@@ -118,14 +152,26 @@ impl Closing {
                 CloseStep::Read(CloseRead::Pressable) => self.answer = Some(true),
                 CloseStep::Read(CloseRead::Open) => self.answer = Some(os.open(self.window)),
                 CloseStep::Read(CloseRead::Runs) => self.answer = Some(os.runs(self.pid)),
-                CloseStep::Wait { until, .. } => return Pumped::Wait { until },
-                CloseStep::QuitAtOnce => {
-                    self.ask(os);
-                    return Pumped::Done { forgotten: false };
+                CloseStep::Wait { until, every } => {
+                    return Pumped::Wait { until: until.min(f.now + every.max(READ_EVERY)) };
                 }
+                CloseStep::Reveal => {
+                    self.revealed = os.reveal(&self.host, self.window);
+                    self.answer = Some(self.revealed);
+                }
+                CloseStep::Detach => self.detached = true,
+                CloseStep::Left => self.line("left to the person (in front, its app not asked to quit)".into()),
                 CloseStep::GiveBack(_) => os.give_back(&self.host),
                 CloseStep::Bring => self.answer = Some(true),
-                CloseStep::Press => self.answer = Some(os.press(self.window)),
+                // (Revealed after a press: that press stands, never another. An app's prompt from it is up (only hidden
+                // under Margin's window until the reveal), and Paint's own prompt goes at the next close as it came at
+                // the first (seen on the PC): a press once more would take away what the person is to answer.)
+                CloseStep::Press if self.revealed && self.pressed => self.answer = Some(true),
+                CloseStep::Press => {
+                    let took = os.press(self.window);
+                    self.pressed |= took;
+                    self.answer = Some(took);
+                }
                 CloseStep::ClosedFirst(end) => self.line(format!("its window closed first: {}", end.name())),
                 CloseStep::CloseByCopy => self.answer = Some(false),
                 CloseStep::AskQuit | CloseStep::AskQuitWatched => self.ask(os),
@@ -138,7 +184,6 @@ impl Closing {
                 CloseStep::Closed => return Pumped::Done { forgotten: true },
                 CloseStep::Freeze
                 | CloseStep::Hide { .. }
-                | CloseStep::Detach
                 | CloseStep::CloseFirst { .. }
                 | CloseStep::Home
                 | CloseStep::HomeBeforeQuit

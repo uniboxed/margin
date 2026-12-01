@@ -8,6 +8,19 @@ fn app() -> Facts {
 }
 
 #[test]
+fn a_row_closed_while_its_app_asks_something_reveals_it_whoever_started_it() {
+    let asking = Facts { asking: true, ..app() };
+    assert!(reveals(Exit::Watched, &asking));
+    assert!(reveals(Exit::Watched, &Facts { launched_by_margin: false, person: true, ..asking }), "the person's too");
+    assert!(reveals(Exit::Watched, &Facts { shares_app: true, ..asking }), "another host shares its app");
+    assert!(!reveals(Exit::Watched, &app()), "not asking: hidden first");
+    assert!(!reveals(Exit::Waited, &asking), "a failed open: waited as any");
+    assert!(!reveals(Exit::AtQuit, &asking), "Margin's quit: every host at once");
+    assert!(!reveals(Exit::Watched, &Facts { copy_window: true, ..asking }), "its copy closes it");
+    assert!(!reveals(Exit::Watched, &Facts { an_app: false, ..asking }), "a Safari window's host");
+}
+
+#[test]
 fn a_row_closed_while_its_app_asks_something_quits_it_at_once() {
     let asking = Facts { asking: true, ..app() };
     assert!(quit_at_once(Exit::Watched, &asking));

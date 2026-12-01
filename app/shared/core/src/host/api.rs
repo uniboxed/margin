@@ -660,7 +660,6 @@ fn close_step_json(step: super::closing::CloseStep) -> Value {
     match step {
         S::Read(what) => json!({ "step": "read", "what": what.name() }),
         S::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
-        S::QuitAtOnce => plain("quitAtOnce"),
         S::Hide { finishing } => json!({ "step": "hide", "finishing": finishing }),
         S::Detach => plain("detach"),
         S::Freeze => plain("freeze"),
@@ -673,6 +672,8 @@ fn close_step_json(step: super::closing::CloseStep) -> Value {
         S::Bring => plain("bring"),
         S::Press => plain("press"),
         S::ClosedFirst(end) => json!({ "step": "closedFirst", "end": end.name() }),
+        S::Reveal => plain("reveal"),
+        S::Left => plain("left"),
         S::Home => plain("home"),
         S::HomeBeforeQuit => plain("homeBeforeQuit"),
         S::OutOfSight => plain("outOfSight"),

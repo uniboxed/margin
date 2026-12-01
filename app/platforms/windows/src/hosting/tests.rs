@@ -155,6 +155,17 @@ impl WinOs for Sim {
         self.count("close");
         self.windows.remove(&window).is_some()
     }
+    fn reveal(&mut self, window: Hwnd) -> bool {
+        self.count("reveal");
+        self.windows
+            .get_mut(&window)
+            .map(|w| {
+                w.visible = true;
+                w.minimized = false;
+                w.above_margin = true;
+            })
+            .is_some()
+    }
     fn higher_integrity(&self, pid: u32) -> Option<bool> {
         Some(self.elevated.contains(&pid))
     }
@@ -244,6 +255,29 @@ fn a_parked_window_seen_on_screen_by_the_cores_count_one_final_read_never_less_t
     assert_eq!(stray(&mut h), STRAY_AFTER + 3, "never less than it was");
     h.os.win(10).minimized = true;
     assert_eq!(stray(&mut h), 0, "minimized: not on screen, none");
+}
+
+#[test]
+fn revealed_where_it_is_in_front_its_taskbar_button_back_and_no_longer_a_host() {
+    let mut h = hosting(Sim::with(10, 42, PAGE));
+    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:notepad", Some(PAGE));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    assert!(h.reveal("app:notepad", 10));
+    let w = &h.os.windows[&10];
+    assert_eq!((w.bounds, w.visible, w.above_margin, w.taskbar), (PAGE, true, true, true), "in place, in front");
+    assert!(h.get("app:notepad").is_none(), "no longer a host");
+    assert_eq!(h.os.calls.get("set placement"), None, "never put back where it was found");
+    // Nothing of Margin's moves it again: no restack under Margin's window, no stray parked again.
+    assert_eq!(h.keep_order(false), 0);
+    h.observe();
+    assert!(h.os.windows[&10].visible && h.os.windows[&10].above_margin);
+    // (Given back already, as a close's give-back does first: revealed all the same.)
+    let mut h = hosting(Sim::with(10, 42, PAGE));
+    h.os.win(10).visible = false;
+    assert!(h.reveal("app:notepad", 10), "not hosted: still revealed");
+    assert!(h.os.windows[&10].visible);
 }
 
 #[test]

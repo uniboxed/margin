@@ -51,15 +51,110 @@ fn a_row_closed_window_mode_its_frame_back_its_close_button_then_asked_to_quit_a
 }
 
 #[test]
-fn a_row_closed_while_its_app_asks_something_is_asked_to_quit_at_once_and_nothing_else() {
-    let asking = Facts { asking: true, shown: true, member: true, ..app() };
+fn a_row_closed_while_its_app_asks_something_is_revealed_answered_then_pressed_and_quit() {
+    let asking = Facts { asking: true, shown: true, window_mode: true, frame_changed: true, ..app() };
+    let answered = Facts { asking: false, ..asking };
     let mut r = CloseRun::new(Exit::Watched, W);
-    assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::QuitAtOnce);
-    assert!(r.is_done() && CloseStep::QuitAtOnce.is_last());
+    assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::Reveal, "in front of Margin, its keys: never hidden");
+    assert_eq!(r.next(&at(0.0, asking, Some(true))), CloseStep::Detach, "the next item's show never waits");
+    assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(0.0, asking, Some(true))), CloseStep::Wait { until: 6.0, every: 0.05 }, "the person answers");
+    // Answered (its dialog gone), its window still open: pressed as the row's close asked.
+    assert_eq!(r.next(&at(2.0, answered, None)), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(2.0, answered, Some(true))), CloseStep::Press);
+    assert_eq!(r.next(&at(2.0, answered, Some(true))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(2.1, answered, Some(false))), CloseStep::ClosedFirst(CloseFirstEnd::Closed));
+    assert_eq!(r.next(&at(2.1, answered, None)), CloseStep::ReleaseOthers);
+    assert_eq!(r.next(&at(2.1, answered, None)), CloseStep::AskQuitWatched);
+    assert_eq!(r.next(&at(2.1, answered, None)), CloseStep::Closed);
+    // Its window closed while it was answered (its app's own close): the close goes on, nothing pressed.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, asking, &[None, Some(true), None]);
+    assert_eq!(r.next(&at(1.0, asking, Some(false))), CloseStep::ReleaseOthers);
+    assert_eq!(r.next(&at(1.0, asking, None)), CloseStep::AskQuitWatched);
     // (At Margin's quit, or a failed open: given back as any.)
     let mut r = CloseRun::new(Exit::AtQuit, W);
     assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::Freeze);
-    assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::GiveBack(GiveBack::OutOfFullScreen));
+    assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::GiveBack(GiveBack::Frame));
+}
+
+#[test]
+fn a_revealed_window_never_answered_or_cancelled_is_left_to_the_person_never_hidden_or_quit() {
+    let asking = Facts { asking: true, shown: true, window_mode: true, ..app() };
+    // Still asking at `quit` after its reveal: the person's from now on.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, asking, &[None, Some(true), None, Some(true)]);
+    assert_eq!(r.next(&at(6.0, asking, None)), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(6.0, asking, Some(true))), CloseStep::Left);
+    assert_eq!(r.next(&at(6.0, asking, None)), CloseStep::Closed, "forgotten: its app never asked to quit");
+    // Answered, pressed, still open at `close` (its own prompt cancelled): left where the person put it.
+    let answered = Facts { asking: false, ..asking };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, asking, &[None, Some(true), None, Some(true)]);
+    drive(&mut r, 1.0, answered, &[None, Some(true), Some(true)]);
+    assert_eq!(r.next(&at(1.0, answered, Some(true))), CloseStep::Wait { until: 1.6, every: 0.05 });
+    assert_eq!(r.next(&at(1.7, answered, None)), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(1.7, answered, Some(true))), CloseStep::Left);
+    assert_eq!(r.next(&at(1.7, answered, None)), CloseStep::Closed);
+    // The person's app asking: revealed and left, never pressed (it was going home anyway).
+    let persons = Facts { launched_by_margin: false, person: true, ..asking };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    assert_eq!(r.next(&at(0.0, persons, None)), CloseStep::Reveal);
+    assert_eq!(r.next(&at(0.0, persons, Some(true))), CloseStep::Detach);
+    assert_eq!(r.next(&at(0.0, persons, None)), CloseStep::Closed);
+    // Couldn't be brought in front: hidden and closed as any row's close.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::Reveal);
+    assert_eq!(r.next(&at(0.0, asking, Some(false))), CloseStep::Hide { finishing: true });
+    assert_eq!(r.next(&at(0.0, asking, None)), CloseStep::Detach);
+}
+
+#[test]
+fn a_hidden_rows_close_its_window_still_open_after_its_press_is_revealed_and_pressed_once_more() {
+    let f = Facts { shown: true, window_mode: true, frame_changed: true, ..app() };
+    let to_press = |r: &mut CloseRun| {
+        let steps = drive(r, 0.0, f, &[None, None, None, None, None, Some(false), None, Some(true), Some(true)]);
+        assert_eq!(steps.last(), Some(&CloseStep::Read(CloseRead::Open)), "{steps:?}");
+        assert_eq!(r.next(&at(0.0, f, Some(true))), CloseStep::Wait { until: 0.6, every: 0.05 });
+        assert_eq!(r.next(&at(0.6, f, None)), CloseStep::Read(CloseRead::Open));
+        assert_eq!(r.next(&at(0.6, f, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::StillOpen));
+        assert_eq!(r.next(&at(0.6, f, None)), CloseStep::Reveal, "its prompt (or what holds it) seen and answered");
+        assert_eq!(r.next(&at(0.6, f, Some(true))), CloseStep::Press, "pressed once more, in front");
+    };
+    // Saved or discarded: closed, the close goes on.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    to_press(&mut r);
+    assert_eq!(r.next(&at(0.6, f, Some(true))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(0.8, f, Some(false))), CloseStep::ClosedFirst(CloseFirstEnd::Closed));
+    assert_eq!(r.next(&at(0.8, f, None)), CloseStep::ReleaseOthers);
+    assert_eq!(r.next(&at(0.8, f, None)), CloseStep::AskQuitWatched);
+    assert_eq!(r.next(&at(0.8, f, None)), CloseStep::Closed);
+    // Cancelled: still open at `close` after that press, left to the person.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    to_press(&mut r);
+    assert_eq!(r.next(&at(0.6, f, Some(true))), CloseStep::Read(CloseRead::Open));
+    assert_eq!(r.next(&at(1.3, f, Some(true))), CloseStep::Left);
+    assert_eq!(r.next(&at(1.3, f, None)), CloseStep::Closed, "never asked to quit, never hidden again");
+    // Its press once more never took (it never came to the front within `close_press`): left to the person all the
+    // same, never asked to quit.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    to_press(&mut r);
+    assert_eq!(r.next(&at(0.6, f, Some(false))), CloseStep::Wait { until: 0.6 + 0.3, every: 0.05 }, "pressed again");
+    assert_eq!(r.next(&at(0.7, f, None)), CloseStep::Press);
+    assert_eq!(r.next(&at(0.9, f, Some(false))), CloseStep::Left);
+    assert_eq!(r.next(&at(0.9, f, None)), CloseStep::Closed);
+    // Couldn't be revealed: as before (home, then its app asked).
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, f, &[None, None, None, None, None, Some(false), None, Some(true), Some(true), Some(true)]);
+    drive(&mut r, 0.6, f, &[None, Some(true), None]);
+    assert_eq!(r.next(&at(0.6, f, Some(false))), CloseStep::Home);
+    // (Margin's quit: a window still open after its press is kept for the marker, never revealed.)
+    let mut r = CloseRun::new(Exit::AtQuit, W);
+    let steps = drive(&mut r, 0.0, f, &[None, None, None, Some(false), None, Some(true), Some(true)]);
+    assert_eq!(steps.last(), Some(&CloseStep::Read(CloseRead::Open)), "{steps:?}");
+    drive(&mut r, 0.0, f, &[Some(true)]);
+    assert_eq!(r.next(&at(0.6, f, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::StillOpen));
+    assert_ne!(r.next(&at(0.6, f, None)), CloseStep::Reveal);
 }
 
 #[test]
@@ -440,7 +535,7 @@ fn a_rows_close_of_an_app_hides_it_and_lets_the_queue_go_before_anything_slow() 
 #[test]
 fn nothing_slow_or_seen_before_the_queue_goes_whatever_the_app() {
     // (Every combination of an app's facts a row's close can meet, its app Margin's or the person's: only the hide
-    // before the queue is let go, or the at-once quit of an app asking something, which ends the run.)
+    // before the queue is let go, or the reveal of an app asking something, then the queue let go all the same.)
     let bits = [0u32, 2, 3, 5, 6, 7, 8, 10, 11, 12, 15, 16];
     for mask in 0..(1u32 << bits.len()) {
         let raw =
@@ -448,8 +543,9 @@ fn nothing_slow_or_seen_before_the_queue_goes_whatever_the_app() {
         let f = Facts::from_bits(raw);
         let mut r = CloseRun::new(Exit::Watched, W);
         let first = r.next(&at(0.0, f, None));
-        if first == CloseStep::QuitAtOnce {
-            assert!(close::quit_at_once(Exit::Watched, &f) && r.is_done());
+        if f.asking {
+            assert_eq!(first, CloseStep::Reveal, "{f:?}");
+            assert_eq!(r.next(&at(0.0, f, Some(true))), CloseStep::Detach, "{f:?}");
             continue;
         }
         assert_eq!(first, CloseStep::Hide { finishing: close::quits(&f) }, "{f:?}");

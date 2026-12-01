@@ -93,6 +93,7 @@ impl Apps for WinApps {
     fn asking(&mut self, window: i64) -> bool {
         apps::asking_now(window)
     }
+
     fn runs(&mut self, pid: i64) -> bool {
         u32::try_from(pid).is_ok_and(|p| crate::process::all().iter().any(|(q, _)| *q == p))
     }

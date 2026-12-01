@@ -6,12 +6,17 @@
 //! point. The OS's own ideas (the Mac's freeze, Spaces, full screen, Accessibility's press) are steps the shell does.
 //!
 //! One host's close (`CloseRun`), in order:
-//! 1. A row closed while its app is asking something: asked to quit at once, its window where it is; the run is over
-//!    (`QuitAtOnce`). One its prompt holds `quit` later is said (`prompt_holds`).
+//! 1. A row's close of an app (close.rs `hides_first`) hides it at once (`Hide`: out of sight, no longer a host, its
+//!    app finishing from now when this close quits it) and lets the engine's queue go (`Detach`): the next item's show
+//!    never waits for what follows. Everything after runs with Margin's window over it (`covered`): no freeze.
 //!
-//!    Else a row's close of an app (close.rs `hides_first`) hides it at once (`Hide`: out of sight, no longer a host,
-//!    its app finishing from now when this close quits it) and lets the engine's queue go (`Detach`): the next item's
-//!    show never waits for what follows. Everything after runs with Margin's window over it (`covered`): no freeze.
+//!    Its app asking something (close.rs `reveals`): never hidden. Its window revealed instead (`Reveal`: in front of
+//!    Margin, its keys, no longer a host), the queue let go, and the person answers: the person's app is theirs from
+//!    then; one this close quits is pressed once its question is answered (gone meanwhile: the close goes on), or left
+//!    to the person still asking at `quit` (`Left`). A hidden row's close whose window is still open after its press
+//!    (something holds it: a prompt the person can't see) is revealed and pressed once more: gone within `close`, the
+//!    close goes on; still open (its prompt cancelled, or still being answered), left where the person puts it, its
+//!    app never asked to quit.
 //! 2. Under the freeze when its giving back is seen; what's given back first (its frame, or out of full screen).
 //! 3. Its app quits (one Margin started no other host shares). Its window may be closed by its close button first:
 //!    asked of its app (does it keep its windows across a quit); if not, brought where it can be pressed (failed: quit
@@ -162,9 +167,6 @@ pub enum CloseStep {
         until: f64,
         every: f64,
     },
-    /// Its app asked to quit at once, its window where it is (its ask's time kept for `prompt_holds`). The run is over;
-    /// the host stays.
-    QuitAtOnce,
     /// A row's close of an app: out of sight at once, before anything else (the Mac: Margin's window over it, no
     /// longer the window shown in its page area), and no longer a host for anything else (said closed);
     /// `finishing`: its app is asked to quit by this close (decided now, kept to the end), so it's finishing from now
@@ -190,6 +192,13 @@ pub enum CloseStep {
     Press,
     /// Closing it by its close button ended.
     ClosedFirst(CloseFirstEnd),
+    /// A row's close of an app asking something, or whose window stayed open after its press: its window in front of
+    /// Margin's, the keys given to it, so the person sees and answers what it asks (never hidden or parked again, no
+    /// longer a host); give whether it came.
+    Reveal,
+    /// A revealed window still asking at `quit`, or still open at `close` after its press once more (its prompt
+    /// cancelled): left where the person puts it, its app never asked to quit. Forgotten next.
+    Left,
     /// Take its window home (its Desktop, as it was).
     Home,
     /// Not waiting for its app: its window home before the ask (away meanwhile).
@@ -221,7 +230,7 @@ pub enum CloseStep {
 impl CloseStep {
     /// Whether the run is over with this step.
     pub fn is_last(&self) -> bool {
-        matches!(self, CloseStep::QuitAtOnce | CloseStep::Closed)
+        matches!(self, CloseStep::Closed)
     }
 }
 
@@ -237,6 +246,14 @@ enum Phase {
     CloseFirst,
     Pressable,
     Bring,
+    /// Its window revealed (`again`: after a press that left it open, then pressed once more).
+    Reveal {
+        again: bool,
+    },
+    /// Revealed while asking: the person answers until `until`; then pressed, or left to them.
+    Answering {
+        until: f64,
+    },
     /// Its press: pressed again until `until` (set at the first press) when it was just brought.
     Press {
         until: Option<f64>,
@@ -276,6 +293,9 @@ pub struct CloseRun {
     /// Its window closed by its close button; just brought where it can be pressed.
     closed: bool,
     brought: bool,
+    /// Hidden first (a row's close of an app); revealed since (in front, the person's to answer).
+    hidden: bool,
+    revealed: bool,
 }
 
 impl CloseRun {
@@ -289,6 +309,8 @@ impl CloseRun {
             decided: false,
             closed: false,
             brought: false,
+            hidden: false,
+            revealed: false,
         }
     }
 
@@ -305,23 +327,68 @@ impl CloseRun {
             match &mut self.phase {
                 Phase::Done => return CloseStep::Closed,
                 Phase::Start => {
-                    if close::quit_at_once(self.exit, h) {
-                        self.phase = Phase::Done;
-                        return CloseStep::QuitAtOnce;
-                    }
                     if close::hides_first(self.exit, h) {
                         self.shares = h.shares_app;
                         self.quits = close::quits(h);
                         self.decided = true;
+                        if close::reveals(self.exit, h) {
+                            self.phase = Phase::Reveal { again: false };
+                            continue;
+                        }
+                        self.hidden = true;
                         self.phase = Phase::Detach;
                         return CloseStep::Hide { finishing: self.quits };
                     }
                     self.phase = Phase::Freeze;
                 }
+                Phase::Reveal { again } => {
+                    let again = *again;
+                    match answer.take() {
+                        None => return CloseStep::Reveal,
+                        Some(true) => {
+                            self.revealed = true;
+                            if again {
+                                self.brought = true;
+                                self.phase = Phase::Press { until: None };
+                            } else {
+                                self.phase = Phase::Detach;
+                            }
+                        }
+                        // (Not brought in front: closed as before, hidden first or taken home.)
+                        Some(false) if again => self.phase = Phase::Home,
+                        Some(false) => {
+                            self.hidden = true;
+                            self.phase = Phase::Detach;
+                            return CloseStep::Hide { finishing: self.quits };
+                        }
+                    }
+                }
                 Phase::Detach => {
-                    self.phase = Phase::Freeze;
+                    // (Revealed: nothing given back, frozen or taken home; the person answers, or it's theirs.)
+                    self.phase = match (self.revealed, self.quits) {
+                        (false, _) => Phase::Freeze,
+                        (true, true) => Phase::Answering { until: f.now + w.quit },
+                        (true, false) => Phase::Forget,
+                    };
                     return CloseStep::Detach;
                 }
+                Phase::Answering { until } => match answer.take() {
+                    None => return CloseStep::Read(CloseRead::Open),
+                    // (Its app closed it meanwhile: the close goes on, nothing to press.)
+                    Some(false) => {
+                        self.closed = true;
+                        self.phase = Phase::Home;
+                    }
+                    Some(true) if h.asking && f.now >= *until => {
+                        self.phase = Phase::Forget;
+                        return CloseStep::Left;
+                    }
+                    Some(true) if h.asking => return CloseStep::Wait { until: *until, every: w.look_every },
+                    Some(true) => {
+                        self.brought = true;
+                        self.phase = Phase::Press { until: None };
+                    }
+                },
                 Phase::Freeze => {
                     self.phase = Phase::GiveBack;
                     if close::freeze(h) {
@@ -373,6 +440,11 @@ impl CloseRun {
                     (Some(true), _) => self.phase = Phase::Gone { until: f.now + w.close },
                     (Some(false), cap) => {
                         let cap = cap.unwrap_or(f.now);
+                        // (Revealed, its press never took: it's the person's all the same, never quit unseen.)
+                        if f.now >= cap && self.revealed {
+                            self.phase = Phase::Forget;
+                            return CloseStep::Left;
+                        }
                         if f.now >= cap {
                             self.phase = Phase::Home;
                             return CloseStep::ClosedFirst(CloseFirstEnd::NotPressed);
@@ -388,7 +460,13 @@ impl CloseRun {
                         return CloseStep::ClosedFirst(CloseFirstEnd::Closed);
                     }
                     Some(true) if f.now >= *until => {
-                        self.phase = Phase::Home;
+                        // (Revealed and pressed in front, still open: its prompt cancelled, or the person still at it.)
+                        if self.revealed {
+                            self.phase = Phase::Forget;
+                            return CloseStep::Left;
+                        }
+                        // (Hidden with something holding it open, a prompt the person can't see: revealed.)
+                        self.phase = if self.hidden { Phase::Reveal { again: true } } else { Phase::Home };
                         return CloseStep::ClosedFirst(CloseFirstEnd::StillOpen);
                     }
                     Some(true) => return CloseStep::Wait { until: *until, every: w.look_every },

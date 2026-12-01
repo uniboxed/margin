@@ -81,6 +81,9 @@ pub trait WinOs {
     fn set_placement(&mut self, window: Hwnd, kept: &Kept) -> bool;
     /// Asked to close (`WM_CLOSE`: its app may ask to save).
     fn close(&mut self, window: Hwnd) -> bool;
+    /// Revealed where it is: shown if hidden or minimized, raised over every other window (Margin's too), the keyboard
+    /// given to it (to the dialog it has up, if any); whether it's on screen now.
+    fn reveal(&mut self, window: Hwnd) -> bool;
     /// Whether its process runs at a higher integrity level than Margin's (None: can't be read).
     fn higher_integrity(&self, pid: u32) -> Option<bool>;
     /// Its process's start time (with the pid, the process itself: marker.rs).
@@ -552,6 +555,20 @@ impl<O: WinOs> Hosting<O> {
             ));
         }
         ok
+    }
+
+    /// Revealed where it is (a close's: its app asking something, or holding its window open after its press): no
+    /// longer a host (never parked, restacked or taken as a stray again), its taskbar button back, nothing put back
+    /// where it was found; in front of every window, its keys given to it. A window given back already (a close's
+    /// give-back comes first) is revealed all the same. Whether it's on screen now.
+    pub fn reveal(&mut self, id: &str, window: Hwnd) -> bool {
+        if let Some(at) = self.hosts.iter().position(|h| h.id == id) {
+            let h = self.hosts.remove(at);
+            if h.taskbar_removed {
+                self.os.taskbar(h.window, true);
+            }
+        }
+        self.os.reveal(window)
     }
 
     /// Given back: put back as it was found (or closed, if Margin made it), its taskbar button back. Gone from the list.

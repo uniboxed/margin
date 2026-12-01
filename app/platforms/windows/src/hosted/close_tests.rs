@@ -10,6 +10,9 @@ struct Sim {
     /// A press closes its window (else it stays open: an app asking to save).
     closes: bool,
     runs: bool,
+    /// Its app asks something (a dialog of its own up).
+    asking: bool,
+
     calls: Vec<String>,
 }
 
@@ -36,6 +39,13 @@ impl CloseOs for Sim {
     fn runs(&mut self, _pid: i64) -> bool {
         self.runs
     }
+    fn reveal(&mut self, host: &str, window: i64) -> bool {
+        self.calls.push(format!("reveal {host} {window}"));
+        true
+    }
+    fn asking(&mut self, _window: i64) -> bool {
+        self.asking
+    }
 }
 
 fn sim() -> Sim {
@@ -48,25 +58,39 @@ fn known() -> Known {
 }
 
 #[test]
-fn asking_an_app_margin_started_is_asked_to_quit_at_once_its_window_left_where_it_is() {
-    let mut os = sim();
+fn asking_its_window_revealed_never_hidden_then_pressed_once_answered_and_its_app_asked_to_quit() {
+    let mut os = Sim { asking: true, ..sim() };
     let mut c = Closing::new("app:notes", 9, 41, Exit::Watched, Known { asking: true, ..known() });
-    assert_eq!(c.pump(&mut os), Pumped::Done { forgotten: false }, "the host stays until its app quits");
-    assert_eq!(os.calls, ["ask quit 41"], "never given back, never pressed: its dialog stays answerable");
-    assert!(c.said.contains(&Said::Asked(41)));
-    // The person's app, or another host of the same app: given back as before, its dialog with it.
-    let mut os = sim();
+    let Pumped::Wait { until } = c.pump(&mut os) else { panic!("the person answers its dialog") };
+    assert_eq!(until, READ_EVERY, "read again soon (no event says its dialog was answered), `quit` at most");
+    assert_eq!(os.calls, ["reveal app:notes 9"], "never given back or hidden: its dialog in front, answerable");
+    assert!(c.detached, "the row's close answered: the next item's show never waits for the person");
+    os.now = 1.0;
+    assert!(matches!(c.pump(&mut os), Pumped::Wait { .. }), "still asking: read again");
+    os.asking = false;
+    os.now = 2.0;
+    assert_eq!(c.pump(&mut os), Pumped::Done { forgotten: true });
+    assert_eq!(os.calls, ["reveal app:notes 9", "press 9", "ask quit 41"]);
+    // The person's app asking: revealed and theirs, nothing pressed or asked.
+    let mut os = Sim { asking: true, ..sim() };
     let mut c =
         Closing::new("app:notes", 9, 41, Exit::Watched, Known { asking: true, launched_by_margin: false, ..known() });
     assert_eq!(c.pump(&mut os), Pumped::Done { forgotten: true });
-    assert_eq!(os.calls, ["give back app:notes"]);
-    // Margin's quit: every host closed as always (nothing kept for later).
-    let mut os = sim();
+    assert_eq!(os.calls, ["reveal app:notes 9"]);
+    // Never answered by `quit`: left to the person, its app not asked.
+    let mut os = Sim { asking: true, ..sim() };
+    let mut c = Closing::new("app:notes", 9, 41, Exit::Watched, Known { asking: true, ..known() });
+    c.pump(&mut os);
+    os.now = 6.0;
+    assert_eq!(c.pump(&mut os), Pumped::Done { forgotten: true });
+    assert_eq!(os.calls, ["reveal app:notes 9"]);
+    assert!(c.said.iter().any(|s| matches!(s, Said::Line(l) if l.contains("left to the person"))), "{:?}", c.said);
+    // Margin's quit: every host closed as always (nothing revealed).
+    let mut os = Sim { asking: true, ..sim() };
     let mut c = Closing::new("app:notes", 9, 41, Exit::AtQuit, Known { asking: true, ..known() });
     assert_eq!(c.pump(&mut os), Pumped::Done { forgotten: true });
     assert_eq!(os.calls.first().map(String::as_str), Some("give back app:notes"));
 }
-
 #[test]
 fn an_app_margin_started_given_back_its_window_closed_then_its_app_asked_to_quit() {
     let mut os = sim();
@@ -93,21 +117,51 @@ fn another_host_of_its_app_keeps_it_running() {
 }
 
 #[test]
-fn a_window_still_open_after_its_press_waits_its_cap_then_its_app_is_asked_all_the_same() {
+fn a_window_still_open_after_its_press_is_revealed_then_closed_by_the_persons_answer_or_left_to_them() {
+    // Its prompt (up since its press, hidden under Margin's window) answered once revealed, saved or discarded:
+    // closed, its app asked to quit.
     let mut os = Sim { closes: false, ..sim() };
     let mut c = Closing::new("app:notes", 9, 41, Exit::Watched, known());
     let Pumped::Wait { until } = c.pump(&mut os) else { panic!("waits for its window to close") };
-    assert!(until > 0.0 && until <= 0.6 + 1e-9, "{until}");
+    assert!(until > 0.0 && until <= READ_EVERY + 1e-9, "read again soon: {until}");
+    let mut done = None;
     os.now = until;
-    assert_eq!(c.pump(&mut os), Pumped::Done { forgotten: true });
+    for _ in 0..100 {
+        if os.calls.iter().any(|c| c.starts_with("reveal")) {
+            os.open = false;
+        }
+        match c.pump(&mut os) {
+            Pumped::Wait { until } => os.now = until,
+            d => {
+                done = Some(d);
+                break;
+            }
+        }
+    }
+    assert_eq!(done, Some(Pumped::Done { forgotten: true }));
     assert!(c.said.iter().any(|s| matches!(s, Said::Line(l) if l.contains("stillOpen"))), "{:?}", c.said);
-    assert_eq!(os.calls.last().map(String::as_str), Some("ask quit 41"));
+    assert_eq!(os.calls, ["give back app:notes", "press 9", "reveal app:notes 9", "ask quit 41"]);
 }
-
 #[test]
 fn margins_quit_asks_once_and_its_window_closed_is_done() {
     let mut os = sim();
     let mut c = Closing::new("app:calc", 7, 40, Exit::AtQuit, known());
     assert_eq!(c.pump(&mut os), Pumped::Done { forgotten: true });
     assert_eq!(os.calls.iter().filter(|c| c.starts_with("ask quit")).count(), 1);
+}
+
+#[test]
+fn a_revealed_window_already_pressed_is_never_pressed_again_its_prompt_from_that_press_kept_up() {
+    // (Seen on the PC: Paint's own prompt comes at a close and goes at the next one; the first press brought it up
+    // while its window was given back under Margin's, so a press once more after the reveal would take it away.)
+    let mut os = Sim { closes: false, ..sim() };
+    let mut c = Closing::new("app:notes", 9, 41, Exit::Watched, known());
+    for _ in 0..20 {
+        match c.pump(&mut os) {
+            Pumped::Wait { until } => os.now = until,
+            Pumped::Done { .. } => break,
+        }
+    }
+    assert_eq!(os.calls, ["give back app:notes", "press 9", "reveal app:notes 9"], "pressed once only");
+    assert!(c.said.iter().any(|s| matches!(s, Said::Line(l) if l.contains("left to the person"))), "{:?}", c.said);
 }

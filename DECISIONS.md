@@ -13264,3 +13264,47 @@ Not verified on the real screen: whether Safari renumbers a copy's windows at a 
 it does, every `safari_windows` id is stale after one, which this doesn't address); the relink wait on Safari 27.2's
 slow backgrounds (a copy that doesn't come back within 10 s is still pressed for); the Try Again box when main is
 the pane that failed; the preparation's window now made at a split's launch and used by its main.
+
+## A close's window revealed, never hidden with a question up (`feat/close-reveal`, with `feat/hosted-asking`, 2026-12-01)
+
+- **The rule (margin-core host/close.rs `reveals`, host/closing.rs `Reveal`, `Left`), for every OS:** a row's close of
+  an app asking something (a sheet, an alert, a dialog of its own up) is never hidden. Its window is revealed instead:
+  in front of Margin's, its keys given to it, no longer a host. The queue is let go all the same, so the next item's
+  show never waits. The person's app is theirs from then. One the close quits is pressed once its question is answered
+  (its window gone meanwhile: the close goes on), or left to the person if it's still asking at `quit`. A hidden row's
+  close whose window is still open after its press (something holds it: a prompt the person can't see) is revealed and
+  pressed once more. Gone within `close`: the close goes on (its app asked to quit and watched). Still open, or the
+  press never took: `Left`, where the person puts it, its app never asked to quit, and nothing hides it again (it's no
+  longer a host, so neither the next show nor the stray count takes it). The item isn't brought back.
+- **`QuitAtOnce` is gone from the run**, for both OSes. On Windows it left Paint running hidden with unsaved work: its
+  app ignored the quit while a modal dialog was up, the next item's show parked the kept window, and its dialog was left
+  alone on the screen. On the Mac, the next switch parks a kept window too. `close::quit_at_once` and `prompt_holds`
+  stay only for the Mac's FFI and Swift until its side switches.
+- **Windows' `asking` (hosting/apps.rs):** the window disabled and a visible, enabled window owned by it (or through
+  another window it owns) up. Windows disables a modal dialog's owner. A modeless window it owns (a Find) leaves it
+  enabled, so it's not asking. A packaged app's own prompt is drawn inside its window (XAML) and isn't seen here; the
+  still-open path covers it. Read at the close's start and at each pump of a row's close.
+- **Windows' reveal (hosting.rs `reveal`, `WinOs::reveal`):** the host released in place (taskbar button back, nothing
+  put back where it was found), then shown if hidden or minimized, raised over every window, and the foreground given to
+  its last active popup (its dialog, if any). A press after a reveal that came after a press counts as the first press
+  standing, never posted again: Paint's own save prompt comes at a `WM_CLOSE` and goes at the next one (seen on the PC).
+  Its first press had brought the prompt up while the window was given back under Margin's; a second press took it
+  away. A waiting close is read again at least every 0.1 s (`READ_EVERY`): no event says a dialog was answered.
+  `Detach` now answers a row's close at once on Windows; `Hide` still does nothing there.
+- **Seen on the PC:**
+  - Paint with a stroke not saved and its Open dialog up, its row closed: revealed in front with the keys on the dialog,
+    the row answered in 6 ms and Character Map shown under it. The dialog cancelled: pressed 0.12 s later, Paint's save
+    prompt in front, the close left to the person; "Don't save" ended Paint.
+  - Paint with a stroke and no dialog: pressed, still open at 0.6 s, revealed with its prompt (from that press) in
+    front and the keys. Cancelled, then another item shown: Paint stayed on screen, never hidden.
+  - An elevated app's window couldn't be revealed or closed (Windows refuses), as before.
+- **Tests (failing first):**
+  - core: closing/tests.rs (the asking reveal answered, pressed and quit; never answered or cancelled, left; the
+    person's revealed and left; not brought, hidden as before; a hidden close still open, revealed and pressed once
+    more, closed or left, its press never taking left) and close/tests.rs (`reveals`). The every-app sweep now expects
+    a reveal for an asking app.
+  - Windows: apps.rs `asking`, hosting/tests.rs (revealed in place, no longer a host, never moved again), close_tests
+    (asking revealed then pressed; left at `quit`; the person's; still open revealed then closed or left; never pressed
+    twice) and engine_tests (revealed in place and answered at once, never hidden by the next show; a row's close
+    answered as it detaches).
+  - The never-pressed-twice test was written before its code and not run against the code before it.
