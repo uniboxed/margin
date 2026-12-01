@@ -919,6 +919,8 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 @media (prefers-contrast: more) { .lg m-chrome { --chrome-fill: var(--pop-fill); } }
 .lg m-chrome-bar, .lg m-chrome-find { box-sizing: border-box; background: var(--chrome-fill); color: var(--label); border-bottom: 1px solid var(--separator); border-radius: var(--chrome-corner) var(--chrome-corner) 0 0; }
 .lg m-chrome-bar { gap: 6px; padding: 0 16px; }
+/* A sheet up: the chrome's solid fill over the whole page area (no glass: Safari's page must never show through). */
+.lg m-chrome-backdrop { border-radius: var(--chrome-corner); background: var(--chrome-fill); }
 .lg m-chrome-title { font-size: 13px; font-weight: 600; }
 .lg m-chrome-host { font-size: 12.5px; color: var(--secondary); opacity: 1; }
 .lg m-chrome-find { gap: 6px; padding: 0 10px; }

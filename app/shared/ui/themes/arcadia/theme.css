@@ -1156,6 +1156,9 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
    own has them). Light and dark through the theme's own variables. */
 .arcadia m-chrome { font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 .arcadia m-chrome-caret { width: 2px; background: var(--accent); }
+/* A sheet up (Print, Save As): the frame's ground over the whole page area, the page card's corners, only Safari's
+   panel through its hole. */
+.arcadia m-chrome-backdrop { border-radius: var(--card-radius); background: var(--frame); }
 /* The bar: the frame's ground, its corners the page card's; on a space's background, its colour and words. */
 .arcadia m-chrome-bar {
   gap: 10px;

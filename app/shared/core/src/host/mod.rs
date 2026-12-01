@@ -23,6 +23,8 @@
 //! - `launch`: an app made ready: its running instance reused, or started once its held keys are let go.
 //! - `exits`: an app's exit and its pid used again (the same launch), the apps a row's close asked to quit.
 //! - `driver`: the reconcile loop against an OS's adapter (`HostAdapter`): what every OS shares of the steady state.
+//! - `sheet`: a print or save key in a hosted Safari window: the screen frozen, its window centred on its pane, the key
+//!   passed, its sheet waited for and covered.
 //! - `show`: a host shown in window mode, and what a failed show or open does.
 //! - `recovery`: after a crash, the marker's records still ours and each one's action, its apps quit together.
 //! - `waits`: how long the engine waits for each thing it asks of the OS (caps, never sleeps).
@@ -54,5 +56,6 @@ pub mod reconciler;
 pub mod recovery;
 pub mod routes;
 pub mod schedule;
+pub mod sheet;
 pub mod show;
 pub mod waits;

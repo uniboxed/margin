@@ -81,7 +81,10 @@ function engineOf(v: any): { id: string, name: string } | null {
 // Margin's covers over Safari's own chrome (behaviors/chrome.ts): as Margin.app says them, checked.
 export type HostChromeDialog = { kind: 'alert' | 'confirm' | 'prompt' | 'leave', from: string, message: string, value: string | null, buttons: string[], rect: [number, number, number, number] | null };
 export type HostChromeFind = { value: string, matches: string, height: number };
-export type HostChromeCovers = { bar: number | null, dialog: HostChromeDialog | null, find: HostChromeFind | null };
+// Margin's backdrop over the whole page area while a sheet is up (Print, Save As), with one hole at the sheet's own box
+// (x, y, width, height, pt from the item's box's top left; null: not read yet, the backdrop whole).
+export type HostChromeBackdrop = { hole: [number, number, number, number] | null };
+export type HostChromeCovers = { bar: number | null, dialog: HostChromeDialog | null, find: HostChromeFind | null, backdrop?: HostChromeBackdrop | null };
 // The keys that hold an app's start, in macOS's order (margin-core host/keys.rs `ORDER`).
 const HELD_KEYS = ['⌃', '⌥', '⇧', '⌘'];
 export const CHROME_ACTIONS = new Set(['press', 'focusField', 'findPrevious', 'findNext', 'findDone', 'focusFind']);
@@ -92,6 +95,13 @@ const rectOf = (v: unknown): [number, number, number, number] | null => {
   if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   const [x, y, w, h] = v as number[];
   return w > 0 && h > 0 && w <= 4000 && h <= 4000 && x >= -100 && y >= -100 && x <= 6000 && y <= 6000 ? [x, y, w, h] : null;
+};
+// A sheet's box from its item's box's top left (x, y, width, height, pt), sane; null: none said. (It may start left of or
+// above its box: a sheet wider than a split's narrow pane.)
+const holeOf = (v: unknown): [number, number, number, number] | null => {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const [x, y, w, h] = v as number[];
+  return w > 0 && h > 0 && w <= 8000 && h <= 8000 && Math.abs(x) <= 8000 && Math.abs(y) <= 8000 ? [x, y, w, h] : null;
 };
 const pt = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(v, max) : null);
 export function hostChromeOf(appWindow: boolean, v: any): Record<string, HostChromeCovers> {
@@ -108,8 +118,10 @@ export function hostChromeOf(appWindow: boolean, v: any): Record<string, HostChr
     const f = c.find;
     const find: HostChromeFind | null = f && typeof f === 'object' ? { value: words(f.value, 1000), matches: words(f.matches, 64), height: pt(f.height, 120) ?? 43 } : null;
     const bar = pt(c.bar, 120);
-    if (bar == null && !dialog && !find) continue;
-    out[item] = { bar, dialog, find };
+    const b = c.backdrop;
+    const backdrop: HostChromeBackdrop | null = b && typeof b === 'object' && !Array.isArray(b) ? { hole: holeOf(b.hole) } : null;
+    if (bar == null && !dialog && !find && !backdrop) continue;
+    out[item] = backdrop ? { bar, dialog, find, backdrop } : { bar, dialog, find };
   }
   return out;
 }
@@ -397,7 +409,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -638,6 +650,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get hostChrome() { return hostChrome; },
     // One of those covers acted on (its item; "press" a dialog's button by its title, "focusField", "findPrevious",
     // "findNext", "findDone", "focusFind"): Safari's own control under it, through Margin.app.
+    // (Its backdrop over a sheet drawn: Margin.app's print or save key may release the screen, HostEngine `sheetKey`.)
+    chromeDrawn(item: string) {
+      if (!appWindow || !hostChrome[item]?.backdrop) return;
+      void send('chromeDrawn', { item });
+    },
     chromeAction(item: string, action: string, title?: string) {
       if (!appWindow || !CHROME_ACTIONS.has(action) || !(item in hostChrome)) return;
       void send('chromeAction', title == null ? { item, action } : { item, action, title });

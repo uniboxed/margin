@@ -12816,3 +12816,63 @@ can't reach the Mac. `scripts/merge-gate.mts <base>...<branch>` decides it from 
   on meanwhile under `nice -n 15`.
 - Checked against the day's branches: feat/hosted-engine-ports would have been `ci`; feat/hosted-keys and
   feat/hosted-quit-prompt (both changed the shared core) `local`, as gated.
+
+## Print and Save in a hosted Safari over Margin's backdrop, centred on its pane (`fix/print-save-sheet`, 2026-11-30)
+
+Tirth: ⌘P or ⌘S in a Safari page hosted in Margin showed Safari's own toolbar first (AppKit forces a full-screen
+window's toolbar down for any sheet), then Margin's bar over it; he wants neither, only the print or save panel over a
+calm backdrop. In a split the panel opened toward a side of its pane, or was cut. Safari still prints and saves: its
+panel isn't replaced, and a page that handles ⌘P or ⌘S itself (Google Docs, editors) must still get the key.
+
+- **The keys (shortcuts.rs):** `AppKey::Print` and `AppKey::Save`, Safari only (`safari_only`), held by their own guard
+  (`guards_safari_keys`: the hosted app's keys are held and the host in front is a Safari window; `set_safari_key_guard`,
+  ids 927 and 928 in `AppKey::ALL`'s order). Another hosted app's ⌘P and ⌘S stay its own. The session's answer
+  (app_keys.rs): `sheetKey` in the window Margin hosts, `passKey` in another of Safari's windows or unread. A held hot
+  key swallows the press, so the shell always passes it on, every fallback included. Windows' table is unchanged (it
+  holds none of the hosted app's keys yet).
+- **The run (host/sheet.rs `SheetRun`, `next(facts) -> step`):** the screen frozen; a window off its pane's middle moved
+  sideways so its middle is the pane's (`centre_for_sheet(pane, window, tolerance)`: a sheet hangs from its window's top
+  edge at its middle; the window keeps its width, what passes its pane is under the backdrop); the key passed on as
+  pressed; its sheet waited for on the window server's word (its window raised, or its toolbar newly down), at most
+  `SHEET_WAIT` (1 s) after the key; seen: covered (`SheetKey::Up`, Margin lifted), then the screen released once the page
+  says the backdrop's drawn, at most `DRAWN_WAIT` (0.25 s). No sheet by the cap: the window put back, then the screen
+  released, nothing else. A refused freeze, move or key never leaves anything held.
+- **The cover (chrome.rs `decide`):** a sheet up (Accessibility's word, its window raised, its box listed, or its toolbar
+  down right after its key) is never a bar any more: `backdrop` over the whole page area, every pane of a split, lifted,
+  with one hole at the sheet's box once it's listed (`sheet_rect`: the largest window of Safari's at the raised layer
+  that isn't a strip, from the window server, in the item's box's coordinates; whole until then). This changes
+  2026-11-29's rule (a sheet's toolbar covered by Margin's bar): its tests were updated to the backdrop. The address
+  field's bar and the bar for a toolbar down for a reason not known yet are unchanged. While its key's sheet is awaited
+  nothing is drawn (the screen is frozen). Once the sheet's gone: `sheet_over` (the run's hold let go) and, for a window
+  moved for it, `put_back`, the backdrop kept until it's back.
+- **The Mac:** `HostSystem.passKey` posts key down and key up to Safari's process (CGEvent `postToPid`, a private event
+  source, the flags only on those two events; never at the HID tap, so the system's modifier state is never touched; it
+  checks nothing was left held). `HostEngine.sheetKey` drives the run in the engine's queue: a tile's rect moved sideways
+  (a window not in a tile isn't moved), the evidence read every `every`, the backdrop told at once from the window
+  server's word. The reconciler leaves a window moved for its sheet alone; once the sheet's gone it's put back by the
+  engine's own `place` (its tile's rect for the layout), under the freeze, then the backdrop goes and Margin un-lifts.
+  Its page's word that the backdrop is drawn comes as `chromeDrawn`.
+- **The page (behaviors/chrome.ts):** `<m-chrome m-backdrop>` on the page area itself, its `<m-chrome-backdrop>` opaque in
+  the theme's look with the hole cut by an even-odd clip path (it never takes the pointer); transparent
+  `<m-chrome-shield>`s around the hole take it, so a click in the hole reaches Safari's panel and one beside it nothing
+  under the backdrop. Each built-in theme styles it from its own ground: Arcadia's frame, Liquid Glass's solid chrome
+  fill, Material's low surface, Neubrutalism's cream paper, Pixel's deep panel.
+- **Facts relied on:** 2026-11-29's (the forced toolbar, the window, toolbar and sheet raised to layer 8,
+  Accessibility stalling while Safari draws a print preview). **Not yet seen on the real screen:** that the window
+  server lists the sheet as a window of Safari's at layer 8 with its own bounds; that a key posted to Safari's process
+  isn't caught by Margin's own hot key and reaches the page first (WebKit offers key equivalents to the page before
+  Safari's menu, so Google Docs keeps ⌘P); that window reads and a tile's move take while the screen is frozen; that the
+  page's animation frames run under the freeze (if not, the 0.25 s cap releases it).
+- **Limits:** a page's own `print()` or Safari's menu isn't caught first: covered as it comes (Margin's bar can show for
+  the moment before Safari raises its window, a reason not known yet, then the backdrop), its window not centred. A
+  sheet wider than the room between its pane's middle and the display's edge passes that edge. The hole is the sheet's
+  rectangle: its rounded corners show slivers of what's under them. A page that takes the key itself has the screen
+  frozen for up to 1 s first. The key waits for the engine's queue.
+- **Tests:** core: the key table, the guard and the session's answers; `centre_for_sheet`; the run's order (freeze, move,
+  pass, wait, cover, unfreeze; no sheet: put back, unfreeze; each refusal; the drawn cap); `decide`'s backdrop (no bar
+  for a sheet, whole before its box, the hole after, the strip never the hole, the run's states, put back, the address
+  field's bar unchanged, nothing for other apps) and the doors (margin-core 917). Swift (2386): the guard; chrome tests B
+  and F now expect the backdrop; H: ⌘P under one freeze with the hole, ⌘P again passed on, a page that takes it, a
+  window off its box's middle centred, kept while it's up, put back after. Unit: the host's backdrop and `chromeDrawn`.
+  Theme (all five, both engines, light and dark): the backdrop over the page area and both panes, opaque, nothing to
+  press over the hole, Margin's around it.

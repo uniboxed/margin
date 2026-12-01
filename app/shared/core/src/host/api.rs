@@ -422,6 +422,39 @@ pub enum Request {
         #[serde(default)]
         previous_ready: bool,
     },
+    /// A print or save key in a hosted Safari window (sheet.rs): its run begun, its window's move worked out from its
+    /// pane and its frame (`centre_for_sheet`; either unread: not moved). Answers its run's number and `moveTo`.
+    #[serde(rename_all = "camelCase")]
+    SheetKeyBegin {
+        #[serde(default)]
+        pane: Option<Rect>,
+        #[serde(default)]
+        window: Option<Rect>,
+        tolerance: f64,
+        every: f64,
+    },
+    /// Its next step from the answers so far; a run's last step forgets it.
+    #[serde(rename_all = "camelCase")]
+    SheetKeyNext {
+        run: u64,
+        now: f64,
+        #[serde(default)]
+        frozen: Option<bool>,
+        #[serde(default)]
+        moved: Option<bool>,
+        #[serde(default)]
+        passed: Option<bool>,
+        #[serde(default)]
+        sheet: bool,
+        #[serde(default)]
+        covered: bool,
+        #[serde(default)]
+        drawn: bool,
+        #[serde(default)]
+        put_back: bool,
+        #[serde(default)]
+        unfrozen: bool,
+    },
     /// A failed first open: the one before shown again (show.rs `show_previous_after_open`); a full screen that
     /// failed: shown in window mode instead (`falls_back_to_window`).
     #[serde(rename_all = "camelCase")]
@@ -770,6 +803,8 @@ pub struct HostCore {
     pub layout_runs: BTreeMap<u64, super::layout_run::LayoutRun>,
     /// The window-mode shows under way (show.rs), by run number.
     pub shows: BTreeMap<u64, super::show::ShowRun>,
+    /// The print or save keys' runs under way (sheet.rs), by run number.
+    pub sheets: BTreeMap<u64, super::sheet::SheetRun>,
     /// The opens' windows being found (acquire.rs), by run number.
     pub acquires: BTreeMap<u64, super::acquire::AcquireRun>,
     /// The hosts' closes under way (closing.rs: one run each, several at once at Margin's quit), the apps' quits
@@ -1084,6 +1119,34 @@ impl HostCore {
                     }
                 }
             }
+            Request::SheetKeyBegin { pane, window, tolerance, every } => {
+                let move_to = match (pane, window) {
+                    (Some(p), Some(w)) => super::sheet::centre_for_sheet(p, w, tolerance),
+                    _ => None,
+                };
+                self.next_run += 1;
+                self.sheets.insert(self.next_run, super::sheet::SheetRun::new(move_to, every));
+                json!({ "run": self.next_run, "moveTo": move_to })
+            }
+            Request::SheetKeyNext { run, now, frozen, moved, passed, sheet, covered, drawn, put_back, unfrozen } => {
+                use super::sheet::{SheetFacts, SheetStep};
+                let Some(r) = self.sheets.get_mut(&run) else { return json!({ "error": "no such run" }) };
+                let step =
+                    r.next(&SheetFacts { now, frozen, moved, passed, sheet, covered, drawn, put_back, unfrozen });
+                if r.is_done() {
+                    self.sheets.remove(&run);
+                }
+                match step {
+                    SheetStep::Freeze => json!({ "step": "freeze" }),
+                    SheetStep::Move { x } => json!({ "step": "move", "x": x }),
+                    SheetStep::PassKey => json!({ "step": "passKey" }),
+                    SheetStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
+                    SheetStep::Cover => json!({ "step": "cover" }),
+                    SheetStep::PutBack => json!({ "step": "putBack" }),
+                    SheetStep::Unfreeze => json!({ "step": "unfreeze" }),
+                    SheetStep::Done { sheet, moved } => json!({ "step": "done", "sheet": sheet, "moved": moved }),
+                }
+            }
             Request::ShowRules { superseded, previous_ready, is_app, preparing } => json!({
                 "showPrevious": super::show::show_previous_after_open(superseded, previous_ready),
                 "fallsBack": super::show::falls_back_to_window(is_app, preparing),
@@ -1346,6 +1409,8 @@ impl HostCore {
                     "stripMaxHeight": kinds::STRIP_MAX_HEIGHT,
                     "guardLimit": super::guard::LIMIT,
                     "guardWithin": super::guard::WITHIN,
+                    "sheetWait": super::sheet::SHEET_WAIT,
+                    "sheetDrawnWait": super::sheet::DRAWN_WAIT,
                     "waits": super::waits::Waits::default().json(),
                 })
             }
@@ -1577,12 +1642,51 @@ mod tests {
         );
         assert_eq!(got["chrome"][0]["focusPage"], true);
         assert_eq!(got["chrome"][0]["bar"], 52.0, "covered while the keys are handed back");
-        assert_eq!(got["chrome"][1]["bar"], 52.0);
+        assert_eq!(got["chrome"][1]["bar"], Value::Null, "a sheet's toolbar: no bar");
+        assert_eq!(
+            got["chrome"][1]["backdrop"],
+            json!({ "hole": null }),
+            "Margin's backdrop, whole until the sheet's box is read"
+        );
         assert_eq!(got["chrome"][1]["lift"], true);
         assert_eq!(
             got["chrome"][2],
-            json!({ "focusPage": false, "bar": null, "dialog": null, "find": null, "lift": false })
+            json!({ "focusPage": false, "bar": null, "dialog": null, "find": null, "lift": false, "backdrop": null, "sheetOver": false, "putBack": false })
         );
+    }
+
+    #[test]
+    fn a_print_or_save_keys_run_through_the_door() {
+        let mut core = HostCore::new();
+        let begun = call(
+            &mut core,
+            json!({ "type": "sheetKeyBegin", "pane": { "x": 800, "y": 33, "width": 400, "height": 900 },
+                    "window": { "x": 800, "y": 33, "width": 700, "height": 900 }, "tolerance": 1, "every": 0.02 }),
+        );
+        assert_eq!(begun["moveTo"], 650.0, "a cut pane's window centred on its pane");
+        let run = begun["run"].clone();
+        let next = |core: &mut HostCore, f: Value| {
+            let mut v = json!({ "type": "sheetKeyNext", "run": run, "now": 0 });
+            for (k, x) in f.as_object().unwrap() {
+                v[k] = x.clone();
+            }
+            call(core, v)
+        };
+        assert_eq!(next(&mut core, json!({}))["step"], "freeze");
+        assert_eq!(next(&mut core, json!({ "frozen": true })), json!({ "step": "move", "x": 650.0 }));
+        assert_eq!(next(&mut core, json!({ "frozen": true, "moved": true }))["step"], "passKey");
+        let f = json!({ "frozen": true, "moved": true, "passed": true });
+        assert_eq!(next(&mut core, f.clone()), json!({ "step": "wait", "until": 1.0, "every": 0.02 }));
+        let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true });
+        assert_eq!(next(&mut core, f)["step"], "cover");
+        let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true, "covered": true, "drawn": true });
+        assert_eq!(next(&mut core, f)["step"], "unfreeze");
+        let f = json!({ "frozen": true, "moved": true, "passed": true, "sheet": true, "covered": true, "drawn": true, "unfrozen": true });
+        assert_eq!(next(&mut core, f), json!({ "step": "done", "sheet": true, "moved": true }));
+        assert_eq!(next(&mut core, json!({}))["error"], "no such run", "forgotten once done");
+        // (Its pane or frame unread: not moved.)
+        let begun = call(&mut core, json!({ "type": "sheetKeyBegin", "tolerance": 1, "every": 0.02 }));
+        assert_eq!(begun["moveTo"], Value::Null);
     }
 
     #[test]

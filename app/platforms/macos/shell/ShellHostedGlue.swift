@@ -144,6 +144,7 @@ final class LateHostEngine: HostedEngine {
     func toolbarsRest(_ ids: [HostID]) async -> String? { await resolve()?.toolbarsRest(ids) }
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { await resolve()?.chromeAct(id, action) ?? false }
+    func chromeDrawn(_ id: HostID) { resolve()?.chromeDrawn(id) }
 }
 
 extension Shell {
@@ -341,6 +342,12 @@ extension Shell {
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         shortcuts.setAppKeyGuard(active: appKeys)
+        // (⌘P and ⌘S only while the host in front is a Safari window: passed on to it under Margin's backdrop.)
+        let frontSafari = host?.hosts.values.contains { $0.pid == apps.frontPid && $0.safariWindow != nil } ?? false
+        let safariKeys = ShortcutSet.guardsSafariKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
+                                                      marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here, frontSafari: frontSafari)
+        if safariKeys != shortcuts.guardsSafariKeys { Diagnostics.note("a hosted Safari window's ⌘P, ⌘S \(safariKeys ? "are Margin's while it's in front (passed on to it)" : "let go")") }
+        shortcuts.setSafariKeyGuard(active: safariKeys)
         // (Its prompt up and neither Margin nor an app it hosts in front any more: never left up.)
         if !active, quitPrompt != nil { quitPrompt?.choose(.left) }
     }
@@ -364,7 +371,11 @@ extension Shell {
         if hostedKeysRun.count > 50 { hostedKeysRun.removeFirst(hostedKeysRun.count - 50) }
     }
     func runAppKey(_ key: AppKey) {
-        guard let host, let pid = apps.frontPid, host.hosts.values.contains(where: { $0.pid == pid }) else { return }
+        guard let host, let pid = apps.frontPid, host.hosts.values.contains(where: { $0.pid == pid }) else {
+            // (⌘P and ⌘S are never swallowed: whatever's in front now has them as pressed.)
+            if key.safariOnly, let host, let pid = apps.frontPid { _ = host.passKey(pid: pid, key) }
+            return
+        }
         let started = Diagnostics.now()
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -387,7 +398,15 @@ extension Shell {
             case "minimizeOther":
                 let n = int(r["number"]) ?? 0
                 done = await host.minimizeOther(pid: pid, window: n) ? "its window \(n) minimized" : "its window \(n) didn't minimize: nothing"
-            default: break
+            case "sheetKey":
+                // (A hosted Safari window's ⌘P or ⌘S: passed on under Margin's backdrop, its window centred on its pane;
+                // the run is the core's, host/sheet.rs.)
+                done = await host.sheetKey(HostID(raw: r["host"] as? String ?? ""), pid: pid, key)
+            case "passKey":
+                done = host.passKey(pid: pid, key) ? "passed on to its app as pressed" : "not passed on (refused)"
+            default:
+                // (⌘P and ⌘S never swallowed, even with no session's word.)
+                if key.safariOnly { done = host.passKey(pid: pid, key) ? "passed on to its app as pressed (\(done))" : "not passed on (refused)" }
             }
             Diagnostics.note("\(key.name) in a hosted app: \(done), \(Diagnostics.ms(since: started))")
             self.hostedKeysRun.append("\(key.name) → \(done)")

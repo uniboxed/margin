@@ -1,8 +1,9 @@
 // What the host engine (HostEngine.swift) runs on: the system's (RealHostSystem), or a test's stand-in. Every
 // write here is to a window Margin hosts or a Space Margin made or was given. The one window Accessibility moves or
 // resizes is a window-mode host's (`setFrame`), and only after the engine recorded its frame, which it gives back
-// before that window leaves Margin's Space and before its app is quit (apps save their frames). Nothing posts a click
-// or a key.
+// before that window leaves Margin's Space and before its app is quit (apps save their frames). Nothing posts a click;
+// the one key posted is one Margin's guard took from a hosted Safari window (⌘P, ⌘S), passed on to it as pressed
+// (`passKey`).
 
 import AppKit
 import ApplicationServices
@@ -104,6 +105,10 @@ protocol HostSystem: AnyObject {
     // started while some are held reads them as it starts (Music's safe mode with ⌥⌘).
     func heldModifierKeys() -> [String]
     func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool
+    // A key Margin's guard took (a hosted Safari window's ⌘P or ⌘S: its Carbon hot key swallowed it) passed on to its app
+    // exactly as pressed: key down then key up, posted to its process alone, with `flags` on those two events only (a
+    // source of their own: the session's and the system's modifier state never changed, nothing left held). True: posted.
+    func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool
     func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool
     func unwatchChrome(pid: pid_t)
     func pointer() -> CGPoint? // the pointer, top-left coordinates (nil: unread)
@@ -242,6 +247,7 @@ extension HostSystem {
     // (A stand-in that doesn't play Safari's chrome: unread, never taken, never watched.)
     func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? { nil }
     func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool { false }
+    func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool { false }
     func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool { false }
     func unwatchChrome(pid: pid_t) {}
     // (A stand-in that doesn't play it: unread.)
@@ -1004,6 +1010,25 @@ final class RealHostSystem: HostSystem {
     func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool {
         guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
         return await chrome.act(pid: pid, window: window, action)
+    }
+    func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool {
+        guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
+        // (Posted to its process, never at the HID tap: the system's modifier state isn't touched (simulated keys with
+        // modifier flags posted there left Control and Fn held for the whole Mac, 2026-11-14). A private source: the
+        // session's combined state isn't either.)
+        let modifiers: CGEventFlags = [.maskCommand, .maskShift, .maskAlternate, .maskControl, .maskSecondaryFn]
+        let before = CGEventSource.flagsState(.hidSystemState).intersection(modifiers)
+        let source = CGEventSource(stateID: .privateState)
+        guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else { return false }
+        down.flags = flags
+        up.flags = flags
+        down.postToPid(pid)
+        up.postToPid(pid)
+        // (Nothing left held that wasn't before: the person's own ⌘, still down, was.)
+        let left = CGEventSource.flagsState(.hidSystemState).intersection(modifiers).subtracting(before)
+        if !left.isEmpty { Diagnostics.warn("host: a key passed on to pid \(pid) left modifiers held (\(left.rawValue)): not ours to post at the HID tap, check") }
+        return true
     }
     func watchChrome(pid: pid_t, _ heard: @escaping () -> Void) -> Bool { chrome.watch(pid: pid, heard) }
     func unwatchChrome(pid: pid_t) { chrome.unwatch(pid: pid) }
