@@ -678,3 +678,23 @@ fn an_items_popup_bound_by_its_bounds_and_title_never_a_guess() {
     let after = e.pump(0.2, &always);
     assert_eq!(after.answers[0].1["failed"], "window");
 }
+
+// The engine's own words name a host as the log says it (its failures: `logged`), and the shell says every line again
+// (`said`): the same host, the same way, never hashed twice (seen: `edge:p2586@t-…` and `edge:p1850@t-…` for one open).
+#[test]
+fn a_host_named_the_same_in_the_engines_lines_and_the_shells() {
+    let mut e = edge_open();
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    e.pump(0.2, &always);
+    let after = e.pump(5.3, &always);
+    let why = after.answers[0].1["why"].as_str().unwrap_or_default().to_string();
+    let host = margin_core::session::host_id::logged("edge:p-e1");
+    assert!(why.starts_with(&host), "{why}");
+    assert_eq!(said(&why), why, "said again: as it was");
+    assert_eq!(said("host: edge:p-e1 opened"), format!("host: {host} opened"), "the shell's own: the same name");
+    // An item's own window: its profile hashed once, its item's id as it is.
+    let raw = "edge:p-abcdef0123456789abcd@t-xyz";
+    let once = margin_core::session::host_id::logged(raw);
+    assert!(once.ends_with("@t-xyz") && !once.contains("abcdef"), "{once}");
+    assert_eq!(said(&format!("{once}: failed")), said(&format!("{raw}: failed")));
+}

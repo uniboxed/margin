@@ -14200,3 +14200,16 @@ the covered route's strip over Arcadia's top inset is 21 points, not 72. Approve
   engine_tests.rs `an_items_popup_bound_by_its_bounds_and_title_never_a_guess` (failing first); session
   `an_items_window_asked_as_a_popup_around_its_item_its_type_and_title_in_the_reply` (failing first); links.rs
   `keepTabs` at quit only; hosted-tabs.test.ts `popupFor`, `popupOut` (failing first).
+
+## A host named once in the log on Windows (`fix/item-host-logged`, 2026-12-01)
+
+One open's lines named the same Edge item host two ways (`edge:p2586@t-…` in the session's, `edge:p1850@t-…` in the
+engine's answer): the engine writes host ids as the log says them in its own words (its failures: `logged`), and the
+shell says every line again (`said`), which hashed `p2586` as if it were a profile's id. Now margin-core's
+`host_id::logged` leaves a Chrome or Edge host already in the log's form as it is (`p` and 1 to 4 digits, or
+`default`, with its role and `@<item>`: never a copy's id, `p-` and 20 letters), so a line said twice says it once.
+Safari's form stays exactly the Mac's `HostID` (Swift's vector: Safari ids never take that form, and the Mac never says a
+line twice). MacPro's ask (2026-12-01).
+
+- **Tests:** host_id.rs `a_chrome_or_edge_host_already_said_as_the_log_says_it_is_never_hashed_again` (failing first);
+  engine_tests.rs `a_host_named_the_same_in_the_engines_lines_and_the_shells` (failing without the rule).
