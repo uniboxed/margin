@@ -210,6 +210,10 @@ struct World {
     layout_mode: RefCell<Option<String>>,
     placement: RefCell<Option<Placement>>,
     panes: RefCell<Option<PaneLayout>>,
+    // (The band its page draws above a Chrome or Edge pane stacked, None: none; the layout its page makes at the next
+    // remeasure, once.)
+    pane_band: Cell<Option<f64>>,
+    relayout: RefCell<Option<PaneLayout>>,
     minimums: RefCell<BTreeMap<String, Size>>,
     follows: Cell<bool>,
     // (Margin's windows not in full screen, with no page area while hosting or at their launcher; the engine's
@@ -472,6 +476,12 @@ impl Ports for Reentrant {
     fn remeasure(&self, window: i64) {
         self.reenter("remeasure");
         self.0.act(json!(["remeasure", window]));
+        if let Some(p) = self.0.relayout.borrow_mut().take() {
+            *self.0.panes.borrow_mut() = Some(p);
+        }
+    }
+    fn pane_band(&self, _: i64) -> Option<f64> {
+        self.0.pane_band.get()
     }
     fn to_full_screen(&self, window: i64) {
         self.reenter("toFullScreen");

@@ -1118,6 +1118,26 @@ test("the app host in Margin's own window: the covered route's strip (`hostStrip
   browser.receive({ type: 'hostStrip', height: 32 });
   assert.deepEqual(browser.hostChrome, {}, 'over a browser: never');
 });
+test("the app host in Margin's own window: the band above a stacked pane (`hostBand`, Windows' Chrome and Edge), checked; over a browser never", () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'windowed' }), post: bridge().post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.equal(host.paneBand, 0, 'none: Safari\'s toolbar band (behaviors/split.ts)');
+  host.receive({ type: 'hostBand', height: 70 });
+  assert.equal(host.paneBand, 70);
+  const before = emits;
+  host.receive({ type: 'hostBand', height: 70 });
+  assert.equal(emits, before, 'the same: nothing drawn again');
+  host.receive({ type: 'hostBand', height: 9999 });
+  assert.equal(host.paneBand, 200, 'bounded');
+  for (const height of [0, -4, 'x', null]) {
+    host.receive({ type: 'hostBand', height });
+    assert.equal(host.paneBand, 0, `${height}: none`);
+  }
+  const browser = createAppHost({ hello: hello({}), post: bridge().post });
+  browser.receive({ type: 'hostBand', height: 70 });
+  assert.equal(browser.paneBand, 0, 'over a browser: never');
+});
 test("the app host in Margin's own window: the covered strip over a split's panes side by side: each pane's own bar", () => {
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'windowed' }), post: bridge().post });
   host.receive({ type: 'pageHosted', on: true });

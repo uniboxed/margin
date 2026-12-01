@@ -83,6 +83,9 @@ pub struct MarginWindow<S: Surface> {
     /// last told (`take_page_moved`).
     holes: RefCell<(Holes, Vec<Rect>)>,
     page_moved: Cell<bool>,
+    /// The visible hosts' frames its page was last told while several were (`hostedFrames`; None: none said since one
+    /// was shown alone, then `[]` once).
+    frames_sent: RefCell<Option<String>>,
 }
 
 impl<S: Surface> MarginWindow<S> {
@@ -104,6 +107,7 @@ impl<S: Surface> MarginWindow<S> {
             margin_page: RefCell::new(None),
             holes: RefCell::new((Vec::new(), Vec::new())),
             page_moved: Cell::new(false),
+            frames_sent: RefCell::new(None),
         }
     }
 
@@ -304,6 +308,20 @@ impl<S: Surface> MarginWindow<S> {
         true
     }
 
+    /// The band its page draws above a stacked Chrome or Edge pane (margin-core `Page::set_pane_band`): told to its page
+    /// (`hostBand`) when it changed, which lays its split out again with that band.
+    pub fn set_pane_band(&self, band: Option<f64>) {
+        if self.page.borrow_mut().set_pane_band(band) {
+            let height = self.page.borrow().pane_band().unwrap_or(0.0);
+            self.tell(&push::host_band(height));
+        }
+    }
+
+    /// The band its page draws above a stacked Chrome or Edge pane; None: none told.
+    pub fn pane_band(&self) -> Option<f64> {
+        self.page.borrow().pane_band()
+    }
+
     /// Where the hosted window goes (the core's, from its page's layout drawn hosting); None: not measured yet.
     pub fn hosted_placement(&self) -> Option<margin_core::host::layout::Placement> {
         self.page.borrow().hosted_placement(self.surface.content(), None)
@@ -332,6 +350,10 @@ impl<S: Surface> MarginWindow<S> {
             p.set_hosted_buttons(buttons);
         }
         self.cut();
+        // (One again: its page told once that several no longer are.)
+        if self.frames_sent.borrow_mut().take().is_some() {
+            self.tell(r#"{"type":"hostedFrames","frames":[]}"#);
+        }
     }
 
     /// A split's panes as its page lays them out now (margin-core `Page::panes`): the split and each pane's rect by its
@@ -351,6 +373,13 @@ impl<S: Surface> MarginWindow<S> {
             p.set_frames(frames);
         }
         self.cut();
+        // (Their frames to its page as they change, the Mac's `hostedFrames`: a split's own drawing shows once a window
+        // is in each pane, behaviors/split.ts `placedIn`, never after its 1.5 s fallback.)
+        let json = self.page.borrow().hosted_frames_json(self.surface.content());
+        if self.asked.get() && self.frames_sent.borrow().as_deref() != Some(json.as_str()) {
+            self.tell(&format!(r#"{{"type":"hostedFrames","frames":{json}}}"#));
+            *self.frames_sent.borrow_mut() = Some(json);
+        }
     }
 
     /// A split's panes covered pane by pane while they open (margin-core page/cover.rs, `PickHold::Panes`): its page
@@ -603,6 +632,19 @@ mod tests {
         assert_eq!(w.surface.holes.borrow().last().map(|h| h.0[0].0), Some(page));
     }
 
+    // The band above a stacked Chrome or Edge pane: told its page (`hostBand`) at a whole point, once a change.
+    #[test]
+    fn a_stacked_panes_band_is_told_its_page_once_a_change() {
+        let (w, _) = hosting_shown();
+        let pushed = |w: &MarginWindow<Fake>| {
+            w.surface.pushed.borrow().iter().filter(|p| p.contains("hostBand")).cloned().collect::<Vec<_>>()
+        };
+        w.set_pane_band(Some(69.6));
+        w.set_pane_band(Some(70.0));
+        assert_eq!(pushed(&w), [r#"{"type":"hostBand","height":70}"#]);
+        assert_eq!(w.pane_band(), Some(70.0));
+    }
+
     #[test]
     fn what_the_theme_draws_over_the_hole_takes_the_pointer_and_the_whole_window_when_it_asks() {
         let (w, page) = hosting_shown();
@@ -760,8 +802,22 @@ mod tests {
         let rects: Vec<Rect> = holes.iter().map(|h| h.0).collect();
         assert_eq!(rects.len(), 2, "{rects:?}");
         assert!(rects.contains(&left) && rects.contains(&right), "{rects:?}");
-        // Back to one alone: one hole again.
+        // Their frames told its page (`hostedFrames`), once each change.
+        let frames = |w: &MarginWindow<Fake>| {
+            w.surface.pushed.borrow().iter().filter(|p| p.contains("hostedFrames")).cloned().collect::<Vec<_>>()
+        };
+        w.place_visible(&list, vec![(0x10, left), (0x11, right)]);
+        assert_eq!(
+            frames(&w),
+            [
+                r#"{"type":"hostedFrames","frames":[{"role":"main","focused":false,"z":0,"rect":[280,48,400,622]},{"role":"pane","focused":true,"z":1,"rect":[690,48,400,622]}]}"#
+            ]
+        );
+        // Back to one alone: one hole again, its page told once that several no longer are.
         w.place_hole(Some(left), None);
         assert_eq!(w.surface.holes.borrow().last().map(|h| h.0.len()), Some(1));
+        w.place_hole(Some(left), None);
+        assert_eq!(frames(&w).last().map(String::as_str), Some(r#"{"type":"hostedFrames","frames":[]}"#));
+        assert_eq!(frames(&w).len(), 2);
     }
 }

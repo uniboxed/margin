@@ -30,7 +30,7 @@ use crate::host::model::Role as HostRole;
 use crate::hosted_browser::Role;
 use crate::json;
 
-use super::layout::{NO_ROOM_REASON, PANE_LEAST, PaneRoom, is_no_room, no_room};
+use super::layout::{NO_ROOM_REASON, PANE_LEAST, PaneRoom, band_short, is_no_room, no_room};
 use crate::page::Pace;
 
 /// The addresses and items the panes being laid out open at (HostedSession `paneAddress`, `paneItem` by item, kept
@@ -273,13 +273,7 @@ impl Core {
     /// split's, as the page has them), waited for (`pageWait`), the page asked to measure again at each look; None:
     /// not laid out so in time.
     async fn pane_rects(&self, w: i64, split: &str, items: &[String]) -> Option<BTreeMap<String, Rect>> {
-        let now = || -> Option<BTreeMap<String, Rect>> {
-            let (id, panes) = self.ports.pane_layout(w)?;
-            if id != split || panes.len() != items.len() || panes.iter().zip(items).any(|(p, i)| &p.0 != i) {
-                return None;
-            }
-            Some(panes.into_iter().collect())
-        };
+        let now = || self.pane_rects_now(w, split, items);
         if let Some(r) = now() {
             return Some(r);
         }
@@ -297,6 +291,15 @@ impl Core {
             return None;
         }
         now()
+    }
+
+    /// Every pane's rect as the page lays split `split` out now, by item (None: another split, or other panes).
+    fn pane_rects_now(&self, w: i64, split: &str, items: &[String]) -> Option<BTreeMap<String, Rect>> {
+        let (id, panes) = self.ports.pane_layout(w)?;
+        if id != split || panes.len() != items.len() || panes.iter().zip(items).any(|(p, i)| &p.0 != i) {
+            return None;
+        }
+        Some(panes.into_iter().collect())
     }
 
     /// Every app's windows' known minimum as the page names their panes: a web page's (Safari's) as `web`, an app's by
@@ -525,7 +528,7 @@ impl Core {
         };
         // (A split: every pane's rect as the page lays the split out, docs/PEEK-SPLIT.md §4.)
         if let Some((split_id, items)) = split {
-            let Some(rects) = self.pane_rects(w, split_id, items).await else {
+            let Some(mut rects) = self.pane_rects(w, split_id, items).await else {
                 let wait = super::hosting::swift_double(self.options.borrow().page_wait);
                 self.note(format!(
                     "layout: split {split_id}: Margin's window {w}'s page didn't lay its panes out within {wait} s: not shown"
@@ -542,21 +545,41 @@ impl Core {
                 self.settle_hosting();
                 return Laid::Before;
             }
-            // (A Chrome or Edge pane below another, stacked: its own band would show between them until the page draws
-            // Chromium's band there (MacPro, 2026-12-01: never shown). Refused before anything moves: the item alone.)
-            let top = parts
-                .iter()
-                .filter(|p| p.role != HostRole::Card)
-                .filter_map(|p| p.rect)
-                .map(|r| r.y)
-                .fold(f64::INFINITY, f64::min);
-            let below = parts
-                .iter()
-                .filter(|p| matches!(p.target, HostTarget::BrowserItem(..)))
-                .any(|p| p.rect.is_some_and(|r| r.y > top + 1.0));
-            if below {
+            // (A Chrome or Edge pane below another, stacked: its window's band lies in the gap above it, under Margin's
+            // window, once the page draws a band that tall there (`hostBand`); short (the page not told yet), the page
+            // asked to lay out again within its wait; never, refused before anything moves, the item alone (MacPro,
+            // 2026-12-01: a pane's band never shown).)
+            let short_of = |parts: &[Part], rects: &BTreeMap<String, Rect>| {
+                let list: Vec<(Rect, bool)> = parts
+                    .iter()
+                    .filter(|p| p.role != HostRole::Card)
+                    .filter_map(|p| Some((*rects.get(&p.item)?, matches!(p.target, HostTarget::BrowserItem(..)))))
+                    .collect();
+                band_short(&list, self.ports.pane_band(w))
+            };
+            if short_of(&parts, &rects).is_some_and(|(_, band)| band.is_some()) {
+                let wait = self.options.borrow().page_wait;
+                let drawn = self
+                    .wait(wait, || {
+                        if self.pane_rects_now(w, split_id, items).is_some_and(|r| short_of(&parts, &r).is_none()) {
+                            return true;
+                        }
+                        self.ports.remeasure(w);
+                        false
+                    })
+                    .await;
+                if drawn && let Some(again) = self.pane_rects_now(w, split_id, items) {
+                    for p in parts.iter_mut().filter(|p| p.role != HostRole::Card) {
+                        p.rect = again.get(&p.item).copied();
+                    }
+                    rects = again;
+                }
+            }
+            if let Some((gap, band)) = short_of(&parts, &rects) {
+                let band = band.map_or("none known".to_string(), |b| format!("band {}", int(b)));
                 self.note(format!(
-                    "layout: split {split_id}: a Chrome or Edge pane below another (stacked): not laid out until the page draws its band between them"
+                    "layout: split {split_id}: a Chrome or Edge pane below another (stacked), gap {} above it, {band}: not laid out until the page draws its band between them",
+                    int(gap)
                 ));
                 self.settle_hosting();
                 return Laid::Before;

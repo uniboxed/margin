@@ -1367,6 +1367,20 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             .reduce(f64::max)
     }
 
+    /// The band above a stacked Chrome or Edge pane (page points; None: no covered window hosted): the tallest top band
+    /// among Margin's covered windows, shown or not (margin-core `Page::set_pane_band`, the page's `hostBand`), so a pane
+    /// opened into a stacked split has its band's room drawn before it's placed.
+    pub fn pane_band(&self) -> Option<f64> {
+        let scale = if self.parts.frame.scale > 0.0 { self.parts.frame.scale } else { 1.0 };
+        self.parts
+            .hosting
+            .hosts
+            .iter()
+            .filter(|h| h.route == WinRoute::Covered && h.insets.top > 0.0)
+            .map(|h| h.insets.top / scale)
+            .reduce(f64::max)
+    }
+
     /// A layout asked (`setLayout { main, mainRect, extras: [{ target, role, rect }], focused, placement }`): main first,
     /// then the others back to front (margin-core's order), each its spec.
     fn begin_layout(&mut self, command: u64, args: &Map<String, Value>) -> LayoutJob {
