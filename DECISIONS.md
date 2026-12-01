@@ -13280,3 +13280,45 @@ the pane that failed; the preparation's window now made at a split's launch and 
   nothing.
 - **Tests (failing first):** hosted/keys.rs (Ctrl+W once per press; a repeat, its key going up, W alone, Ctrl+Shift+W,
   Ctrl+Alt+W and Ctrl+T aren't it).
+## The memory probe: what Margin's page holds, measured headless (`perf/memory-probe`, 2026-12-01)
+
+The memory pass's measuring tool and what it found (the Mac's numbers, `footprint` on Tirth's library with Arcadia: the
+page's WebContent process 175 MB at rest, 91 MB of it graphics and 65 MB WebKit Malloc; Margin's own process 108 MB,
+43 MB malloc and 45 MB IOSurface).
+
+- **tools/memory-probe/probe.mts:** Margin's own page (dist/app/overlay.html, built to dist/probe-app, served with the
+  app's Content Security Policy) in headless Chromium at 1512 × 982 points, 2×, with a stand-in for Margin.app's bridge
+  (Margin's own window, a 1,600-item library, 93 apps with icons, every space with a background). States: at rest,
+  Settings open and closed, the first switch with the loader up and fading, after 20 switches. For each: every painting
+  layer (element, size, Chromium's reason, bytes as a full store), the elements a compositor is likely to make a layer
+  of (computed styles: engine-independent), the JS heap, the DOM, the renderer's private memory (Linux). `--heap` writes
+  a heap snapshot; `--alloc` samples what the switches allocate, by function. Not a test: nothing runs it but a person.
+- **What it can't see:** WebKit's own layer decisions and bytes (Playwright's WebKit isn't installed in the cloud
+  container, and its layer tree isn't readable anyway), WebKit's malloc, the GPU process, Margin.app's Swift. Chromium
+  tiles big layers, so a tall scroller's figure is an upper bound.
+- **Main, Arcadia (Chromium 158):** at rest 30 layers, 25 painting, 126.9 MB of layer area, renderer 94.9 MB private,
+  JS heap 6.9 MB, 1,284 DOM nodes; Settings open 145.3 MB / 1,514 nodes, closed again 126.9 / 1,284 (its DOM goes with
+  it); the loader fading 145.3 (its 18.3 MB layer while the opacity runs); after 20 switches 126.9 / 1,284, JS heap 7.6
+  (nothing kept from the switches). Each switch allocates about 6.6 MB of short-lived JS (the view model built fresh
+  then shared, `hitRects`' walk of every element, each row's `face`), all collected.
+- **The graphics (most of the Mac's 91 MB):** three of the window-sized layers are the space background's (fixed:
+  `perf/background-unpinned`). What's left at rest is the page's own tiles and the sidebar's scroller; the loader is a
+  page-area layer only while it fades (120 ms), as an opacity animation must be.
+- **Settings, the theme editor, the store and the pickers loaded on demand: not done.** Measured: the whole page script
+  loaded a second time, never run (573 kB of code), costs the renderer 1.2-1.5 MB; those parts are about 100 kB of it,
+  so under 0.3 MB at rest (JavaScriptCore, like V8, compiles a function only when it first runs). Their DOM already goes
+  when they close. A second bundle with its own load path, on the Mac and Windows, isn't worth that.
+- **The page's data:** the JS heap holds no copies worth having: the biggest objects are the page script's source
+  (1.1 MB as UTF-16), the bundled Arcadia's script source kept as a string (0.7 MB: `arcadia.js`, loaded only for a
+  window with no theme from the app), the theme's CSS and HTML as text (0.5 and 0.16 MB). The library's rows cost the
+  renderer about 9 MB (1,600 items against none), most of it the DOM of the space shown (about 940 nodes), not JS. Arcadia
+  itself costs 13-17 MB more than the other built-in themes (its 256 kB style sheet, half of it keyframes), the theme's
+  own, left as it is.
+- **Margin's own process (read, not measured):** no screen capture or snapshot in the shell (the switches' screen hold
+  is the window server's, SLSNewTransition). Two windows of Margin's draw a plain colour through AppKit, which most
+  likely costs each a window-sized store (3024 × 1964 × 4, 23.7 MB, about the 45 MB IOSurface): `MarginBackdrop` (opaque,
+  the display's frame, `backgroundColor`) and `MarginPanel` while it has no hole (`backgroundColor = fill`). A layer's
+  `backgroundColor` draws the same colour with no store. The backdrop is ordered out, not closed, when it isn't wanted,
+  and isn't one-shot, so its store is probably kept while it's hidden. To check on the Mac before changing anything:
+  `vmmap --summary <Margin's pid>` (IOSurface regions and sizes) with the backdrop shown and hidden. The app icons are
+  64 px PNGs kept as their JSON (about 750 kB for 93), not decoded images: not worth changing.
