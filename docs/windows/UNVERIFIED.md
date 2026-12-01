@@ -394,6 +394,20 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
   5. Chrome (its band, its render widget's class).
   6. Margin's window dragged high, its top above the screen's: Edge's window above the monitor's top (Edge may refit
      it).
+- **An item's own window a popup** (feat/item-popups, DECISIONS "An item's own window a popup on Windows"). **Seen
+  (2026-12-01, throwaway Edge):** an item's popup made around its address, bound by its bounds and title, covered (a
+  21-point strip); Margin's quit moved its tab into the throwaway's own normal window. **Must fix before Windows
+  ships:** a `target=_blank` link or `window.open` from a page in a popup opens a normal Edge window outside Margin.
+  **Not yet:**
+  1. An item open in the profile's main window first, then given its own popup: its page kept (scroll, a typed field),
+     no reload.
+  2. Two items opened quickly one after the other: each bound to its own popup (never "2 candidates" for long).
+  3. Margin's quit with the person's own Edge window closed: a normal window made around each popup's tab, not focused;
+     with it open: the tabs in it.
+  4. A popup's page that changes its title while it's being found (a page still loading): bound by bounds alone when
+     the copy had no title for it; a title that changed after the answer: the open fails at 5 s (the Try Again card).
+  5. Edge's own popup rules: a popup asking for full screen, a site's `window.resizeTo`, Edge's "Open in new window".
+  6. Chrome.
 - **The mark in the window's title.** In Chrome with Margin's extension linked (the overlay app), the copy's
   `newWindow { mark: "abcd1234" }` opens a window whose title is `Margin abcd1234 - Google Chrome` (Edge:
   `Margin abcd1234 - <profile> - Microsoft Edge`) until an item is shown there. **Seen for Edge** (above): the window found

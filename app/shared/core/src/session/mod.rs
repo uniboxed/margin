@@ -444,6 +444,10 @@ pub struct Options {
     /// a profile: a switch between them moves windows alone, no tab switched in a shared one (issue #43's loader). Safari
     /// keeps one window per profile and role.
     pub item_windows: Vec<String>,
+    /// Those windows popups (`itemWindowType: "popup"`, Windows): made by the copy around the item's own tab, with no
+    /// tab strip (a band of 29 DIPs, not a normal window's 80: the covered route's strip smaller), found by their
+    /// bounds and title (the platform's strict evidence: their title is the page's, never Margin's mark).
+    pub item_popups: bool,
 }
 
 impl Default for Options {
@@ -468,6 +472,7 @@ impl Default for Options {
             hosts_windowed: false,
             browsers: vec!["safari".into()],
             item_windows: Vec::new(),
+            item_popups: false,
         }
     }
 }
@@ -502,6 +507,7 @@ impl Options {
             item_windows: json::array(v.get("itemWindows"))
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_else(|| was.item_windows.clone()),
+            item_popups: v.get("itemWindowType").and_then(Value::as_str).map_or(was.item_popups, |t| t == "popup"),
         }
     }
 }
@@ -896,6 +902,9 @@ pub(crate) struct Core {
     /// at (`paneAddress`, `paneItem` by item; `paneAddressFor`, `paneItemFor` by profile and role); the Margin window
     /// whose sidebar's edge is dragged, whether the one shown follows it live, a placing queued.
     panes: RefCell<layouts::PaneOpens>,
+    /// The address a web item is being shown at (`show_in`'s), by item: its own popup made there when the library has
+    /// none for it yet (`request_window`).
+    showing_at: RefCell<std::collections::HashMap<String, String>>,
     resizing: Cell<Option<i64>>,
     following: Cell<bool>,
     placing: Cell<bool>,
@@ -951,6 +960,7 @@ impl Session {
             errors_said: RefCell::default(),
             depth: Cell::new(0),
             panes: RefCell::default(),
+            showing_at: RefCell::default(),
             resizing: Cell::new(None),
             following: Cell::new(false),
             placing: Cell::new(false),

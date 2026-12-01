@@ -335,7 +335,7 @@ impl Core {
         answer.get("linked").and_then(Value::as_bool) == Some(true)
     }
 
-    /// A window for the engine from a profile's copy (`newWindow`), in its role; its id and bounds.
+    /// A window for the engine from a profile's copy (`newWindow`), in its role (`MadeWindow`).
     /// Chrome's and Edge's with the mark the engine finds the window by (`newWindow { hosted, mark }`).
     /// `item`: a web item's own window (`Options::item_windows`), kept as that item's.
     pub(crate) async fn request_window(
@@ -343,7 +343,7 @@ impl Core {
         profile: Option<&str>,
         role: Role,
         item: Option<&str>,
-    ) -> Option<(i64, Option<Rect>, Option<String>)> {
+    ) -> Option<MadeWindow> {
         let p = self.resolve(profile);
         // (The restored-window sweep leaves this profile alone meanwhile.)
         self.edit(Field::Requesting, |s| s.requesting.insert(p.clone()));
@@ -352,12 +352,7 @@ impl Core {
         made
     }
 
-    async fn request_window_in(
-        &self,
-        p: &str,
-        role: Role,
-        item: Option<&str>,
-    ) -> Option<(i64, Option<Rect>, Option<String>)> {
+    async fn request_window_in(&self, p: &str, role: Role, item: Option<&str>) -> Option<MadeWindow> {
         let browser = self.browser_of(p);
         let safari = browser == "safari";
         let name = browser_name(&browser);
@@ -401,6 +396,20 @@ impl Core {
             payload.insert("hosted".into(), json!(true));
             if let Some(m) = &mark {
                 payload.insert("mark".into(), json!(m));
+            }
+        }
+        // (An item's own window a popup: made by its copy around the item's own tab (its page kept), or at its address
+        // when it has none; no tab strip.)
+        let popup = !safari && self.options.borrow().item_popups && item.is_some_and(|_| self.item_windowed(p));
+        if let (true, Some(item)) = (popup, item) {
+            payload.insert("windowType".into(), json!("popup"));
+            self.note(format!("{name} window for an item asked as a popup around its own tab"));
+            payload.insert("itemId".into(), json!(item));
+            // (The library's address, or the one it's being shown at: a new item's may not be in the library yet.)
+            let at =
+                self.item_url(item).filter(|u| !u.is_empty()).or_else(|| self.showing_at.borrow().get(item).cloned());
+            if let Some(url) = at.filter(|u| u.to_lowercase().starts_with("http") || u == "about:blank") {
+                payload.insert("url".into(), json!(url));
             }
         }
         // (The link the ask went on: one replaced while it was answered counts as back.)
@@ -480,7 +489,15 @@ impl Core {
         if safari {
             self.waker_tell("closeWoken", json!({ "profile": p, "except": m.window_id, "why": "" })).await;
         }
-        Some((m.window_id, m.bounds, mark))
+        // (A popup the copy made: its type and its tab's title then, the platform's evidence.)
+        let result = answer.result.as_ref();
+        let made_popup = result.and_then(|r| r.get("type")).and_then(Value::as_str) == Some("popup");
+        let title = result
+            .and_then(|r| r.get("title"))
+            .and_then(Value::as_str)
+            .filter(|t| made_popup && !t.is_empty())
+            .map(|t| t.chars().take(512).collect());
+        Some(MadeWindow { id: m.window_id, bounds: m.bounds, mark, popup: made_popup, title })
     }
 
     /// A window a profile's copy made for Margin, closed by that copy (by the copy's id). True: the copy asked Safari,
@@ -676,13 +693,19 @@ impl Core {
                 "requestWindow" => {
                     let role = s("role").and_then(|r| super::state::role_named(&r)).unwrap_or(Role::Main);
                     match c.request_window(s("profile").as_deref(), role, s("item").as_deref()).await {
-                        Some((id, bounds, mark)) => {
+                        Some(made) => {
                             let mut v = json!({
-                                "id": id,
-                                "bounds": bounds.map(|b| json!({ "x": b.x, "y": b.y, "width": b.width, "height": b.height })),
+                                "id": made.id,
+                                "bounds": made.bounds.map(|b| json!({ "x": b.x, "y": b.y, "width": b.width, "height": b.height })),
                             });
-                            if let Some(m) = mark {
+                            if let Some(m) = made.mark {
                                 v["mark"] = json!(m);
+                            }
+                            if made.popup {
+                                v["type"] = json!("popup");
+                            }
+                            if let Some(t) = made.title {
+                                v["title"] = json!(t);
                             }
                             v
                         }
@@ -736,6 +759,17 @@ impl Core {
             }
         });
     }
+}
+
+/// A window a profile's copy made for Margin (`request_window`): its id and bounds as the browser gave them, the mark
+/// it was asked with (Chrome's and Edge's), and for an item's popup (`Options::item_popups`) that it is one and its
+/// tab's title then (the platform's evidence for a window whose title isn't the mark).
+pub(crate) struct MadeWindow {
+    pub id: i64,
+    pub bounds: Option<Rect>,
+    pub mark: Option<String>,
+    pub popup: bool,
+    pub title: Option<String>,
 }
 
 #[cfg(test)]

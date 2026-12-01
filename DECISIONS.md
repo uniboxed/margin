@@ -14156,3 +14156,47 @@ was the approved one.
   `a_browser_window_whose_band_isnt_read_is_shown_as_it_is`; window.rs
   `a_covered_windows_band_is_a_strip_its_page_draws_the_hole_below_it`; ui-host-app.test.ts the strip as the page
   area's bar (failing first).
+
+## An item's own window a popup on Windows (`feat/item-popups`, step 6c, 2026-12-01)
+
+Chrome's and Edge's items on Windows each have a window of their own (slice 4); those windows are popups now
+(`itemWindowType: "popup"`, `Options::item_popups`): no tab strip, a band of 29 DIPs instead of a normal window's 80, so
+the covered route's strip over Arcadia's top inset is 21 points, not 72. Approved by MacPro with a strict evidence rule
+(2026-12-01).
+
+- **Chromium never moves a tab into a popup** (seen: `tabs.move` into one is refused, "Tabs can only be moved to and
+  from normal windows"; `tabs.create` with a popup's id lands in a normal window). So the copy makes the popup around
+  the item's own tab, `windows.create({ type: 'popup', tabId })` (its page kept: nothing reloads), a blank left in a
+  Margin window it would empty; an item with no tab: at its address, that tab tagged as the item's (hosted.ts
+  `popupFor`). `showIn` then finds it there. The session asks it with `newWindow { windowType: 'popup', itemId, url }`:
+  the address the library has, or the one the item is being shown at (a new item's may not be in the library yet:
+  `showing_at`). Not `type`: a request's own `type` is its name and took the field's place on the link (seen: the copy
+  made a normal window until it was renamed).
+- **Its title is the page's, never the mark**, so Windows finds it by bounds: chromium.rs `bind_popup`, the fallback
+  `bind` had for normal windows (unused there: the mark is their evidence) made strict because it replaces the mark.
+  A candidate is a top-level frame of that browser's main process (the copy's hello's pid; unknown: the open fails,
+  never bound by bounds alone), not there before the ask, a popup (its title has no browser suffix: a popup's title is
+  its page's alone, `browser_titled`; its window styles are the same as a normal window's), visible, at the bounds the
+  copy answered within a DIP each way (GetWindowRect in DIPs, `Candidate::outer`: seen equal to the copy's own), and
+  titled as the copy's tab was when it answered, where it had one (`title`, only for a page drawn). Exactly one: bound.
+  None or several: never a guess, waited for until the cap (5 s), then the open fails with the count in its words
+  ("… (2 candidates)", the item's Try Again card). Normal windows keep the mark alone.
+- **Never closed with its page as Margin quits:** `closeWindow { windowId, keepTabs: true }` (the shell's quit and its
+  give-back of every host) has the copy move a popup's tabs into one of the person's own normal windows of that profile
+  (never one of Margin's), or one made around each, not focused; the empty popup closes with them (hosted.ts
+  `popupOut`); a move that fails leaves it open. A row's close and the cap's close (after sleep's checks) still close
+  it, as their rules say. Splits of Chromium items aren't built yet (their tabs would move out the same way).
+- **Must fix before Windows ships:** a link with `target=_blank` (or `window.open`) from a page in a popup opens in a
+  normal browser window of the person's, outside Margin (Chromium's own rule for popups). Margin's own new-tab routing
+  for item windows has to take it (UNVERIFIED).
+- **Seen on the PC** (throwaway Edge folder, 200 %): an Edge test space's item opened in its own popup ("Example
+  Domain", no suffix), bound 66 ms after the copy's answer, hosted covered: its band 58 px, the page's bar 21 points,
+  its height (664 − 21) × 2 + 58 = 1344. Margin's quit: the popup's tab moved into the throwaway's own normal window,
+  the popup gone. Before the field's rename: the copy made a normal window and the mark's bind failed at its cap, as
+  it should.
+- **Logged:** the session's "… window for an item asked as a popup around its own tab"; the shell's "its copy made a
+  popup" or "a window"; the copy's "an item's popup not made: …" when the browser refuses (then a window as before).
+- **Tests:** chromium.rs `a_browser_windows_own_title_and_a_popups`, `a_popup_bound_only_by_strict_evidence`;
+  engine_tests.rs `an_items_popup_bound_by_its_bounds_and_title_never_a_guess` (failing first); session
+  `an_items_window_asked_as_a_popup_around_its_item_its_type_and_title_in_the_reply` (failing first); links.rs
+  `keepTabs` at quit only; hosted-tabs.test.ts `popupFor`, `popupOut` (failing first).

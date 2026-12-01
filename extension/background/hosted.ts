@@ -155,6 +155,54 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       shownIn.add(win.id);
       return win;
     },
+    /** An item's own popup (Windows' item windows, `itemWindowType: "popup"`; docs/HOSTED-WINDOWS-CHROMIUM.md §4.4):
+     * Chromium never moves a tab into a popup, so it's made around the item's own tab wherever it is (its page kept: no
+     * reload), a blank left in a Margin window it would empty; an item with no tab: at its address, that tab tagged as
+     * the item's. With its tab's title once its page is drawn (the app finds the window by it and its bounds: its
+     * title is the page's, never Margin's mark). Null: no address it may open, or the browser refused. */
+    async popupFor<W extends { id?: number, tabs?: (Tab & { title?: string, status?: string })[] }>(itemId: string, url: string, create: (props: Record<string, unknown>) => Promise<W | null>): Promise<{ win: W, title?: string } | null> {
+      const tab = await own(itemId, null);
+      let win: W | null;
+      // (Refused: said in the copy's log, the caller makes a window as before.)
+      const refused = (e: unknown) => { appLog(`an item's popup not made: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; };
+      if (tab?.id != null && tab.windowId != null) {
+        if (shownIn.has(tab.windowId)) await leaveBlank(tab.windowId);
+        win = await create({ type: 'popup', tabId: tab.id, focused: true }).catch(refused);
+      } else {
+        if (typeof url !== 'string' || !SHOWN.test(url) || url.length > 8192) return null;
+        win = await create({ type: 'popup', url, focused: true }).catch(refused);
+        const first = win?.tabs?.[0];
+        if (first?.id != null) byItem.set(itemId, first.id);
+      }
+      if (win?.id == null) return null;
+      shownIn.add(win.id);
+      const first = win.tabs?.[0];
+      const title = first?.status === 'complete' && first.title ? String(first.title).slice(0, 512) : '';
+      return title ? { win, title } : { win };
+    },
+    /** A popup's tabs back in a normal window as Margin quits (never closed with their pages): into one of the
+     * person's own normal windows (never one of Margin's), or one made around each, not focused. The popup then has
+     * none and closes. `not a popup`: nothing done (the caller closes it as before). */
+    async popupOut(windowId: number, wins: { getAll(q?: unknown): Promise<{ id?: number, type?: string }[]>, create(p: Record<string, unknown>): Promise<{ id?: number } | null> }): Promise<'moved' | 'made' | 'not a popup' | 'failed'> {
+      const all = await wins.getAll({ windowTypes: ['normal', 'popup'] }).catch(() => [] as { id?: number, type?: string }[]);
+      if (all.find((w) => w.id === windowId)?.type !== 'popup') return 'not a popup';
+      const target = all.find((w) => w.type === 'normal' && w.id != null && !made.has(w.id) && !shownIn.has(w.id) && !cards.has(w.id));
+      const list = await tabs().query({ windowId }).catch(() => [] as Tab[]);
+      const move = tabs().move;
+      let out: 'moved' | 'made' = 'moved';
+      for (const t of list) {
+        if (t.id == null) continue;
+        if (target?.id != null && move) {
+          const moved = await move.call(tabs(), t.id, { windowId: target.id, index: -1 }).catch(() => null);
+          if (moved?.id != null) continue;
+        }
+        const w = await wins.create({ tabId: t.id, focused: false }).catch(() => null);
+        if (w?.id == null) return 'failed';
+        out = 'made';
+      }
+      shownIn.delete(windowId);
+      return out;
+    },
     /** Whether a show brought this tab to the front within RAISED_MS (its activation is the app's own: background.ts). */
     raisedByShow(tabId: number) {
       const at = raising.get(tabId);

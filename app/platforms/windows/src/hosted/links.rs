@@ -195,11 +195,15 @@ impl Links {
         }
     }
 
-    /// A window its copy made for Margin closed by that copy (`closeWindow`: Margin quitting, its answer not waited for).
-    pub fn close_window(&mut self, profile: &str, window_id: i64, now: f64) -> Vec<LinkDo> {
+    /// A window its copy made for Margin closed by that copy (`closeWindow`, its answer not waited for); `keep_tabs`:
+    /// Margin quitting, an item's popup's tabs moved into a normal window first, never closed with their pages.
+    pub fn close_window(&mut self, profile: &str, window_id: i64, keep_tabs: bool, now: f64) -> Vec<LinkDo> {
         let Some(conn) = self.conn_of(profile) else { return Vec::new() };
         let mut payload = Map::new();
         payload.insert("windowId".into(), json!(window_id));
+        if keep_tabs {
+            payload.insert("keepTabs".into(), json!(true));
+        }
         let (_, out) = self.hub.request(conn, "closeWindow", payload, None, now);
         self.carry(out)
     }
@@ -386,11 +390,22 @@ mod tests {
     fn a_window_its_copy_made_closed_by_that_copy_its_answer_not_waited_for() {
         let mut l = links();
         linked(&mut l, 1, "p-abc");
-        let out = l.close_window("p-abc", 91, 1.0);
+        let out = l.close_window("p-abc", 91, false, 1.0);
         assert!(out.iter().any(|d| matches!(d, LinkDo::Write { which: Which::Tcp, conn: 1, .. })), "{out:?}");
         assert!(answers(&out).is_empty());
         let out = l.tcp_bytes(1, &frame(json!({"k":"reply","id":1,"ok":true,"result":{}})), 1.2);
         assert!(answers(&out).is_empty(), "no command waits for it");
-        assert!(l.close_window("p-none", 91, 1.0).is_empty(), "no link: nothing");
+        assert!(l.close_window("p-none", 91, false, 1.0).is_empty(), "no link: nothing");
+        // Margin quitting: an item's popup's tabs kept (its copy moves them into a normal window: hosted.ts `popupOut`).
+        let sent = |out: &[LinkDo]| {
+            out.iter()
+                .filter_map(|d| match d {
+                    LinkDo::Write { bytes, .. } => Some(String::from_utf8_lossy(bytes).into_owned()),
+                    _ => None,
+                })
+                .collect::<String>()
+        };
+        assert!(sent(&l.close_window("p-abc", 92, true, 2.0)).contains(r#""keepTabs":true"#));
+        assert!(!sent(&l.close_window("p-abc", 93, false, 2.0)).contains("keepTabs"), "a row's close: closed");
     }
 }
