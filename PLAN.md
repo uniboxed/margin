@@ -4,6 +4,8 @@ Draft plan, 2026-11-04. Nothing here is built yet. Once it is approved, the deci
 
 **Hosted only (2026-11-16):** the page box is removed, for every browser (`DECISIONS.md` "Hosted only: the page box removed"): Margin.app hosts the browser's window in its page area, sized by macOS (`docs/MARGIN-APP.md`). What this plan says of the page box, its first paint and its layout per window is history; Chrome and Edge get no page fitting until they're hosted like Safari.
 
+**Windows (planned 2026-11-09, status 2026-12-01):** Margin for Windows is planned (`DECISIONS.md` "Margin for Windows planned"), superseding this plan's "macOS only" (sections 1 and 11). It's Phase 8 below; its own plan is `docs/HOSTED-WINDOWS-CHROMIUM.md` and its brief `docs/windows/BRIEF.md`. Where this plan says "the Mac", the hosted design now holds on Windows too, with the rules in margin-core and only the mechanism per OS.
+
 **Mission Control follow-up (2026-11-10):** Preserve an already shown own-Space layout at its independently validated model geometry while the window server presents a scaled preview. Opt those layers into Mission Control only after that exact browser window passes the read-only geometry check; keep transient hiding when unavailable. No additional resident helper work, view reload, snapshot cache or timer. See SPEC.md, DECISIONS.md and `tools/mission-control-lab/README.md`; actual compositor alignment remains a manual check.
 
 ## 1. What we're building, in one picture
@@ -31,7 +33,7 @@ Decided already (2026-11-04):
 - Safari's own blink in the page area during a switch is accepted. A switch is a plain `tabs.update({active: true})`. All the machinery that hid the blink goes (section 8).
 - Margin.app draws every Margin element: sidebar, borders and frame, palette, prompts, window controls, future UI. The page area itself is left to the browser.
 - No Accessibility permission, no private macOS calls. Tested: window tracking with the window server's list, panels over full-screen windows, app-registered shortcuts, typing in a panel without Safari losing focus, and moving the browser's window through the extension (`windows.update`), all without permissions.
-- On the Mac the app is used for every browser (Safari, Chrome, Edge). Mac users without the app are asked to install it (decided 2026-11-04); they don't get an in-page UI. Margin 2 ships for macOS only (decided 2026-11-04): Windows and Linux are not planned for now, so no product build runs the UI inside pages.
+- On the Mac the app is used for every browser (Safari, Chrome, Edge). Mac users without the app are asked to install it (decided 2026-11-04); they don't get an in-page UI. No product build runs the UI inside pages, on any OS. *(Margin 2 shipped for macOS only from 2026-11-04 until 2026-11-09, when Margin for Windows was planned: Phase 8. Linux stays later and undecided.)*
 - Distribution: **Developer ID** (notarized, outside the App Store, with Margin's own updates). No App Store version (decided 2026-11-04).
 - In a normal window, Margin covers the browser's toolbar (no browser can hide it), and dragging Margin's frame moves the browser window through the extension. Margin's windows move to wherever the browser reports it landed, and the frame's edges reach a little past the window's edges, more on fast drags. Checked by hand: it works, a bit laggy, accepted for now.
 
@@ -49,7 +51,7 @@ New in this plan (decided 2026-11-04):
 | Margin UI runtime | The state mirror, rendering the theme, the action list, the behaviors (drag and drop, resize, peek, palette keys, context menus, inline rename), measuring the theme's page slot | Talk to the browser: everything goes through the host |
 | Theme | Structure (HTML), look (CSS), layout (where the page slot is), fonts and images bundled with it, its settings (as CSS variables) | Any script, any network request, any action Margin doesn't list |
 | Margin.app host | Native windows per browser window, following the window, the link to each browser's extension, app shortcuts, keyboard focus for the palette, the window drag in windowed mode, and **the lasting data on the Mac** (section 6, "Where data lives") | Live tab state: tab ids exist only inside the running browser |
-| In-page host | The runtime and theme in a closed shadow root (`ui/host.ts`), for the browser tests only (`tests/theme/`). It drew Margin in pages until Phase 2 step 5, when it left the extension | Ship, or run in the extension: Margin is Mac-only, and without the app pages are left as they are and the new-tab page says the app isn't running (the install prompt: Phase 7) |
+| In-page host | The runtime and theme in a closed shadow root (`ui/host.ts`), for the browser tests only (`tests/theme/`). It drew Margin in pages until Phase 2 step 5, when it left the extension | Ship, or run in the extension: Margin's UI is the app's on every OS (Margin.app on the Mac, `margin.exe` on Windows), and without the app pages are left as they are and the new-tab page says the app isn't running (the install prompt: Phase 7) |
 
 ## 3. Themes, version 2
 
@@ -263,6 +265,21 @@ Each phase ends with the unit tests passing, the WebKit host scenarios that appl
 
 - Developer ID signing and notarization, Sparkle updates, starting at login as an optional setting (for a faster first paint; the extension starts the app on demand anyway), the set-up window extended to Chrome and Edge, the install-the-app prompt for Mac users without it (in place of the new-tab page's plain notice from Phase 2 step 5), removing the remaining development diagnostics.
 
+### Phase 8: Margin for Windows (planned 2026-11-09, under way)
+
+`margin.exe`, a Rust shell over margin-core, on the hosted design: Margin's window (WebView2, the same page as the Mac's) hosts other apps' windows in its page area, Chrome and Edge as its browsers. The steps are `docs/HOSTED-WINDOWS-CHROMIUM.md` §11; where each stands (2026-12-01):
+
+- **Steps 1–5, done (2026-11-22):** the plan; the Chromium copy's hosted windows and mark; margin-core `hosted_browser`; the Windows adapter (OS-neutral half over a simulated Windows, then Win32), Margin's own window, the hole, `margin.exe --host-check`.
+- **Step 6, the session plugged in, behind `margin.exe --hosted`, in progress.** Each sub-step was seen on a real Windows 11 PC as well as tested:
+  - 6a (2026-11-30): Margin's window driven by margin-core's session and window source, its ground before the page draws, the first launch making the first space.
+  - 6b-1 and 6b-2 (2026-11-30 to 12-01): the installed apps (AppsFolder ids, the palette's list, starting one); the hosting engine on margin-core's runs (launch, acquire, show, close, Margin's quit, the apps a close asked to quit, crash recovery from the marker).
+  - 6d-1 (2026-11-30): Margin's keys (`RegisterHotKey` through the core's rules); Alt+F4 asks Margin's quit prompt.
+  - Not yet: the pointer (6b-3: the sidebar's reveal at the window's edge, so its window controls); the browsers' windows (6c); a hosted app's own keys and the Alt+F4 guard over it (6d); splits and the preview card; an app's own save prompt read on close; the budgets at rest (6f).
+- **Step 7, Chrome and Edge hosted on the Mac:** not started (margin-core still says "Chrome and Edge aren't hosted yet").
+- **Step 8, the import per set** on both OSes, the old Windows profile switch and `across` retired: not started.
+- **Step 9, hosted by default on Windows** once a real-PC run passes `docs/windows/UNVERIFIED.md`'s hosting list, and the old overlay shell removed: not started.
+- **Still open:** the keys' defaults (provisional: Ctrl+Alt+arrows, Ctrl+T, Alt+S, Ctrl+N); the crash watchdog (chosen 2026-11-22, not built: recovery happens at the next start); distribution on Windows; Linux.
+
 ## 11. Decisions and open questions
 
 Decided (2026-11-04):
@@ -270,13 +287,13 @@ Decided (2026-11-04):
 - Distribution: Developer ID, no App Store.
 - Mac users without Margin.app are asked to install it; no in-page UI on the Mac.
 - Ask, mini player and favorites: future features (section 13).
-- macOS only: Windows and Linux are not planned for now.
+- ~~macOS only: Windows and Linux are not planned for now.~~ Superseded 2026-11-09: Margin for Windows is planned (Phase 8); Linux stays later and undecided.
 - Bundling the canvas fonts (Archivo Black, Space Grotesk, Press Start 2P, Pixelify Sans; all SIL Open Font License) in the themes: OK.
 - Margin's sidebar is the real list of tabs: tabs lost when a window closes or Safari quits, crashes or doesn't restore them stay in their spaces as not-open tabs and reopen on click; a tab closed on its own goes to the archive. Sleeping tabs are closed and kept the same way (Chrome and Edge keep `tabs.discard`), replacing the sleep page.
 - On the Mac, Margin.app owns the lasting data; the extension keeps the live tab state and a cache (section 6).
 - User themes: imported from a file for now; a theme gallery comes later (section 13). Importing shows no extra note about what a theme can see.
 
-Still open: nothing. Phase 0 settled the drawing method (section 14).
+Still open: nothing. Phase 0 settled the drawing method (section 14). Windows' open questions are Phase 8's.
 
 ## 12. Changes to SPEC.md, once approved
 
