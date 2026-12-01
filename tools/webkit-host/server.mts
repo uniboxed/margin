@@ -12,7 +12,7 @@
 //              later (window.__textAt), its load at 3s; window.__liftAt: when Margin's loading cover lifted)
 //   /x/<name>  a fixture (FIXTURES: pages with one thing a scenario needs)
 //   /posted    where the POST form goes
-//   /slow?ms=N an image that arrives N ms after it's asked for
+//   /slow?ms=N an image that arrives N ms after it's asked for (10 s at most)
 //   POST /log  one log line, printed with a timestamp
 import { createServer } from 'node:http';
 
@@ -80,7 +80,7 @@ createServer((req, res) => {
     return setTimeout(() => {
       res.setHeader('content-type', 'image/gif');
       res.end(Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64'));
-    }, Number(slow[1]));
+    }, Math.min(Number(slow[1]), 10_000));
   }
   if (req.url!.startsWith('/posted')) {
     console.log(`${stamp()} SERVER ${req.method} ${req.url}`);

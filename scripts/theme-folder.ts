@@ -22,7 +22,7 @@ export function folderFiles(dir: string) {
         if (depth >= IMPORT_LIMITS.depth) throw new Error(`${rel}: more than ${IMPORT_LIMITS.depth} folders deep`);
         walk(rel, depth + 1);
       } else if (st.isFile()) {
-        if (KEEP.test(name) && !name.startsWith('.') && (sub || /^theme\.|\.(txt|md)$/i.test(name))) files[rel] = new Uint8Array(readFileSync(join(dir, rel)));
+        if (KEEP.test(name) && !name.startsWith('.') && (sub || /^theme\./i.test(name) || /\.(txt|md)$/i.test(name))) files[rel] = new Uint8Array(readFileSync(join(dir, rel)));
         else left.push(rel);
       }
     }

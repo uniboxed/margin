@@ -60,9 +60,9 @@ function folderMap(space: SpaceView | null | undefined) {
 
 function depthOf(byId: Map<string, FolderRow>, id: string): number {
   let d = 0;
-  let cur: string | null = id;
+  let cur = id;
   const seen = new Set<string>();
-  while (cur && !seen.has(cur)) {
+  while (!seen.has(cur)) {
     seen.add(cur);
     const parent: string | null = byId.get(cur)?.parentFolderId ?? null;
     if (!parent) break;

@@ -57,7 +57,6 @@ for (const [name, engine] of ENGINES) {
               cv.width = cv.height = 1;
               const x = cv.getContext('2d')!;
               x.clearRect(0, 0, 1, 1);
-              x.fillStyle = '#000';
               x.fillStyle = c;
               x.fillRect(0, 0, 1, 1);
               return [...x.getImageData(0, 0, 1, 1).data];
