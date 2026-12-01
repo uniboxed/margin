@@ -92,6 +92,7 @@ fn a_split_shown_at_its_pages_rects_an_app_once_room_checked_first() {
     assert_eq!(
         s.done(),
         [
+            "a2: picked in Margin's window 1: its split drawn at once, each pane its own loader until its window is in",
             "split sp: a3: com.b is in it already (an app is one pane)",
             "layout: 2 item(s) shown in Margin's window 1, a2 focused"
         ]

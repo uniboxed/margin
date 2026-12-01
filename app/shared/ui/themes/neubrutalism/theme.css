@@ -763,6 +763,30 @@ img.fav.app, .tab.on img.fav.app { width: 22px; height: 22px; margin: -2px; bord
 .nb m-divider:is(:hover, :focus-visible)::after { background: var(--yellow); }
 .nb m-divider[m-dragging]::after { background: var(--ink); }
 .nb m-pane[m-focused] { box-shadow: 0 0 0 var(--edge) var(--ink), 0 0 0 calc(var(--edge) + 2px) var(--m-pane-ground), 0 0 0 calc(var(--edge) + 4px) var(--ink), var(--pane-drop); }
+/* A pane's own loader (Margin's <m-pane-loader>: its app's icon, a spinner and Margin's words, over the pane's box while
+   its window opens; a split picked whose windows aren't all open yet: in every pane still opening, the split drawn at
+   once): the page card's loader in the pane, opaque, on its dotted paper: the app's icon in a bordered square with
+   Margin's words beside it, and under them the bar in the space's colour with the striped block running along it. */
+.nb m-pane > m-pane-loader {
+  --bar: min(300px, 100cqw - 48px);
+  container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  grid-template-rows: auto 48px;
+  align-content: center;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 22px;
+  background: radial-gradient(rgba(17, 17, 17, .1) 1.2px, transparent 1.2px) 0 0 / 18px 18px var(--cream);
+  color: var(--ink);
+}
+.nb m-pane > m-pane-loader:not([m-with-icon]) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+/* (The bar across the whole width, centred: it never widens the head's columns.) */
+.nb m-pane > m-pane-loader::before { content: ""; grid-row: 2; grid-column: 1 / -1; justify-self: center; box-sizing: border-box; width: var(--bar); height: 48px; border: 3px solid var(--ink); border-radius: 12px; background: var(--space); box-shadow: 6px 6px 0 var(--ink); }
+.nb m-pane-loader > m-pane-spinner { grid-row: 2; grid-column: 1 / -1; justify-self: center; z-index: 1; box-sizing: border-box; width: calc((var(--bar) - 18px) * .2873); height: 30px; border: 3px solid var(--ink); border-radius: 6px; background: repeating-linear-gradient(-45deg, var(--ink) 0 5px, var(--paper) 5px 10px); transform: translateX(-124%); animation: nb-run .7s cubic-bezier(.7, 0, .3, 1) infinite alternate; }
+.nb m-pane-loader > img[m-pane-icon] { grid-row: 1; grid-column: 2; box-sizing: border-box; width: 48px; height: 48px; padding: 5px; border: 3px solid var(--ink); border-radius: 12px; background: var(--paper); box-shadow: 4px 4px 0 var(--ink); }
+.nb m-pane-loader > m-pane-label { grid-row: 1; grid-column: -3; min-width: 0; max-width: calc(100cqw - 120px); opacity: 1; font-family: 'Archivo Black', sans-serif; font-size: clamp(16px, 5cqw, 26px); line-height: 1.15; letter-spacing: -.5px; text-transform: uppercase; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .nb m-pane-loader > m-pane-spinner { animation: none; transform: none; } }
 
 /* Site search (shared/site-search.ts, as Arc's): the site searched as a pill in its brand colour; "Search <site>" and
    a Tab key cap while what's typed names one. */

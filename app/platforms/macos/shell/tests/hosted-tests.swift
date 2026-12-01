@@ -37,7 +37,7 @@ final class FakeHostedWindow: HostedWindow {
     func setHosted(_ number: Int?) { guard number != hosted else { return }; hosted = number; hosteds.append(number); onSaid?("setHosted") }
     var closedHoles: [Int] = [] // each closeHole(of:), in order
     func closeHole(of number: Int) { closedHoles.append(number); onSaid?("closeHole") }
-    var onSaid: ((String) -> Void)? // (setHosted, closeHole, setVisibleHosts and setShowing, as each is said)
+    var onSaid: ((String) -> Void)? // (setHosted, closeHole, setVisibleHosts, setShowing and setPanesCover, as each is said)
     var tiles: [Bool] = [] // what the engine said of the hosted window's tile, in order
     func setHostedTile(_ on: Bool) { tiles.append(on) }
     // Its page's layout pushes (core page/drawn.rs): the last one given, and the last one its page said it drew.
@@ -78,7 +78,7 @@ final class FakeHostedWindow: HostedWindow {
     var loading: String?
     var loadings: [String?] = [] // each setLoading, in order
     var loadingApps: [String?] = [] // the app each setLoading named for the loader's icon, in order
-    func setLoading(_ label: String?, app: String?) { guard label != loading else { return }; loading = label; loadings.append(label); loadingApps.append(app) }
+    func setLoading(_ label: String?, app: String?) { guard label != loading else { return }; loading = label; loadings.append(label); loadingApps.append(app); onSaid?("setLoading") }
     var remeasures = 0
     func remeasure() { remeasures += 1 }
     var loadingTabs: [Int] = []
@@ -125,6 +125,8 @@ final class FakeHostedWindow: HostedWindow {
     func setPaneMinimums(_ minimums: [String: CGSize]) { paneMinimumsSaid.append(minimums) }
     var panesUnopenedSaid: [[String]] = [] // each setPanesUnopened, in order
     func setPanesUnopened(_ items: [String]) { panesUnopenedSaid.append(items) }
+    var panesCoverSaid: [String] = [] // each setPanesCover (the session's list as JSON; "[]": over), in order
+    func setPanesCover(_ json: String) { panesCoverSaid.append(json); onSaid?("setPanesCover") }
     var chromeSaid: [(item: String, json: String?)] = [] // each setChrome, in order
     func setChrome(item: String, _ json: String?) { chromeSaid.append((item, json)) }
     var keysSaid: [(keys: [String]?, app: String?)] = [] // each setKeysHeld, in order

@@ -23,6 +23,7 @@
 //! the buffers have grown, the layout report's parse among them (report.rs: read into the layout kept, no `Value`).
 
 pub mod area;
+pub mod cover;
 pub mod drawn;
 pub mod fill;
 pub mod front;
@@ -245,6 +246,8 @@ pub struct Page {
     said_rects: Vec<Rect>,
     /// Its layout pushes' numbers and the last one its page said it drew (drawn.rs).
     pub drawn: drawn::Drawn,
+    /// A split's panes covered by their own loaders while its windows come (cover.rs); None: none.
+    cover: Option<cover::Cover>,
 }
 
 impl Default for Page {
@@ -313,6 +316,7 @@ impl Page {
             scratch: [Vec::new(), Vec::new()],
             said_rects: Vec::new(),
             drawn: drawn::Drawn::default(),
+            cover: None,
         }
     }
 
@@ -536,6 +540,11 @@ impl Page {
             self.showing_app = None;
             self.showing_pace = Pace::Usual;
             self.copy_slow = false;
+            // (Nothing hosted: nothing of before to keep out of sight, no frame said.)
+            if let Some(c) = self.cover.as_mut() {
+                c.old.clear();
+                c.frames.clear();
+            }
         }
         Some(had)
     }
@@ -613,8 +622,11 @@ impl Page {
             return if number.is_some() { HostedSaid::Moved } else { HostedSaid::Same };
         }
         self.hosted = number;
-        if number.is_some() {
+        if let Some(n) = number {
             self.closed = None;
+            if let Some(c) = self.cover.as_mut() {
+                c.said(n);
+            }
         }
         HostedSaid::Changed
     }
@@ -661,6 +673,9 @@ impl Page {
     /// The hosted window's bounds as the window server read them (None: unread, or nothing hosted).
     pub fn set_hosted_frame(&mut self, frame: Option<Rect>) {
         self.hosted_frame = frame;
+        if let (Some(c), Some(n)) = (self.cover.as_mut(), self.hosted) {
+            c.frame(n, frame);
+        }
     }
 
     /// `setVisibleHosts`: every visible host's window while several are (none: one host). Whether anything but their
@@ -672,6 +687,16 @@ impl Page {
         // (The closed window said visible again: a reopen took it back, shown again.)
         if list.iter().any(|v| Some(v.window) == self.closed) {
             self.closed = None;
+        }
+        // (A panes cover: the windows said visible are the new layout's, in place; a frame kept of one no longer among
+        // them is forgotten.)
+        if let Some(c) = self.cover.as_mut() {
+            for v in list {
+                c.said(v.window);
+            }
+            if !list.is_empty() {
+                c.frames.retain(|(w, _)| list.iter().any(|v| v.window == *w));
+            }
         }
         self.visible.clear();
         self.visible.extend_from_slice(list);
@@ -714,7 +739,8 @@ impl Page {
         let ready = self.hosting && self.hosted.is_some() && self.loading.is_none() && self.showing.is_none();
         if !self.hosting {
             if self.elsewhere.is_some() { PageState::Elsewhere } else { PageState::Empty }
-        } else if ready {
+        } else if ready || self.cover.is_some() {
+            // (A split's panes covered: each pane's own loader says it, never the page area's: cover.rs.)
             PageState::Shown
         } else {
             PageState::Loading
@@ -773,6 +799,9 @@ impl Page {
     /// left).
     pub fn place_hole(&mut self, content: Rect) -> HolePlaced {
         self.ground = if self.hosting { self.layout_ground } else { None };
+        if self.cover.is_some() {
+            return self.place_cover_holes(content);
+        }
         if self.visible.len() > 1 {
             return self.place_holes(content);
         }

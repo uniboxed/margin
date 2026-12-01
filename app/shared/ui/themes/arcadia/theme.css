@@ -1628,6 +1628,53 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
 .arcadia m-divider[m-dragging]::after { background: var(--accent); }
 .arcadia m-pane[m-focused]::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--space-shown); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .arcadia m-divider::after { transition: none; } }
+/* A pane's own loader (Margin's <m-pane-loader>: its app's icon, a spinner and Margin's words, over the pane's box while
+   its window opens; a split picked whose windows aren't all open yet: in every pane still opening, the split drawn at
+   once): the page card's loader in the pane, opaque, on the card's ground: the soft tile in the space's colour with the
+   app's icon in it, the thin ring turning around it, the words under it. */
+.arcadia m-pane > m-pane-loader {
+  --load-bg: #fff;
+  --load-tile: color-mix(in srgb, var(--space-color) 24%, #fff);
+  --load-ring: color-mix(in srgb, var(--space-color) 58%, #26252b);
+  --load-arc: conic-gradient(transparent 12%, var(--load-ring));
+  --load-edge: 0 0 0 0 transparent;
+  --load-fg: rgba(0, 0, 0, 0.5);
+  container-type: size;
+  display: grid;
+  grid-template: "mark" 56px "label" auto / minmax(0, auto);
+  place-content: center;
+  justify-items: center;
+  align-items: center;
+  row-gap: 14px;
+  background: var(--load-bg);
+  color: var(--load-fg);
+  font-weight: 400;
+}
+.arcadia m-pane > m-pane-loader::before { content: ""; grid-area: mark; width: 56px; height: 56px; border-radius: 16px; background: var(--load-tile); box-shadow: inset var(--load-edge); }
+.arcadia m-pane-loader > img[m-pane-icon] { grid-area: mark; }
+.arcadia m-pane-loader > m-pane-spinner {
+  grid-area: mark;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--load-arc);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation: arcadia-spin 900ms linear infinite;
+}
+.arcadia m-pane-loader[m-with-icon] > m-pane-spinner { width: 46px; height: 46px; }
+.arcadia m-pane-loader > m-pane-label { grid-area: label; max-width: min(420px, 100cqw - 48px); opacity: 1; font-size: 13px; }
+@media (prefers-color-scheme: dark) {
+  .arcadia m-pane > m-pane-loader { --load-bg: #1b1b1f; --load-tile: color-mix(in srgb, var(--space-color) 26%, #1b1b1f); --load-ring: color-mix(in srgb, var(--space-color) 72%, #fff); --load-fg: rgba(255, 255, 255, 0.55); }
+}
+@media (prefers-contrast: more) {
+  .arcadia m-pane > m-pane-loader { --load-tile: var(--load-bg); --load-ring: #000; --load-fg: #000; --load-arc: conic-gradient(transparent 25%, var(--load-ring) 0); --load-edge: 0 0 0 2px var(--load-ring); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  .arcadia m-pane > m-pane-loader { --load-bg: #000; --load-ring: #fff; --load-fg: #fff; }
+}
+@media (prefers-reduced-motion: reduce) { .arcadia m-pane-loader > m-pane-spinner { animation: none; } }
 
 
 /* ---- The ends of the spaces, as Arc's (docs/ARC-SIDEBAR.md "The ends of the spaces") ------------------------------

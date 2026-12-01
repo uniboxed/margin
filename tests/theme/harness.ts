@@ -858,6 +858,8 @@ const withRuntime = Object.assign(T, {
     rt.host.setState(rt.mock.state);
     return Object.values(tabs).filter((t) => t.loading).length;
   },
+  // The page card's state as the theme's root has it now (`m-page-state`).
+  rtPageStateNow() { return rt.runtime!.view.rootElement()?.getAttribute('m-page-state') ?? null; },
   rtComputed(selector: string, prop: string) { const el = rt.target.querySelector(selector); return el ? getComputedStyle(el).getPropertyValue(prop) : null; },
   // Whether an element is drawn: in the layout, not hidden, not transparent.
   // Drawn, whatever its opacity this instant: for what blinks or fades, which rtVisible would call hidden in the moment
@@ -1123,6 +1125,9 @@ const withRuntime = Object.assign(T, {
     });
   },
   rtPaneLoading(pane: { item: string, name: string } | null) { Object.assign(rt.host, { paneLoading: pane ? { ...pane, bundleId: null } : null }); rt.host.setState(rt.mock.state); },
+  // A split's panes covered by their own loaders while its windows come (Margin.app's `panesCover`, margin-core
+  // page/cover.rs): the ones still loading (each its item, name and the app whose icon it shows); []: over.
+  rtPanesCover(panes: { item: string, name: string, bundleId?: string | null }[]) { Object.assign(rt.host, { panesCover: panes.map((p) => ({ bundleId: null, ...p })) }); rt.host.setState(rt.mock.state); },
   rtPaneLoaders() {
     const page = rt.target.querySelector('m-page');
     return [...(page?.querySelectorAll(':scope > m-pane') ?? [])].map((p) => {
@@ -1130,7 +1135,11 @@ const withRuntime = Object.assign(T, {
       const b = (l ?? p).getBoundingClientRect(), pb = p.getBoundingClientRect();
       const spin = l?.querySelector('m-pane-spinner');
       return { id: p.getAttribute('m-pane-id'), loading: p.hasAttribute('m-loading'), text: l?.textContent ?? null, inside: !!l && b.left >= pb.left - 0.5 && b.right <= pb.right + 0.5 && b.top >= pb.top - 0.5 && b.bottom <= pb.bottom + 0.5,
-        visible: !!l && b.width > 0 && b.height > 0 && getComputedStyle(l).visibility !== 'hidden' && getComputedStyle(l).display !== 'none', spinning: !!spin && getComputedStyle(spin).animationName !== 'none', color: l ? getComputedStyle(l).color : null, background: l ? getComputedStyle(l).backgroundColor : null };
+        visible: !!l && b.width > 0 && b.height > 0 && getComputedStyle(l).visibility !== 'hidden' && getComputedStyle(l).display !== 'none', spinning: !!spin && getComputedStyle(spin).animationName !== 'none', color: l ? getComputedStyle(l).color : null, background: l ? getComputedStyle(l).backgroundColor : null,
+        // (Its app's icon, shown; its box, its middle; the loader's corners against its pane's.)
+        icon: (() => { const i = l?.querySelector('img[m-pane-icon]'); if (!i || !i.getAttribute('src')) return null; const ib = i.getBoundingClientRect(); return getComputedStyle(i).display !== 'none' && ib.width > 0 ? { width: ib.width, height: ib.height } : null; })(),
+        box: { left: b.left, top: b.top, width: b.width, height: b.height, x: b.left + b.width / 2, y: b.top + b.height / 2 },
+        radii: l ? [getComputedStyle(l).borderTopLeftRadius, getComputedStyle(p).borderTopLeftRadius].map((v) => parseFloat(v) || 0) : null };
     });
   },
   // Add to Split View (the UI's `split.add`) with the page area `width` wide as Margin.app last measured it: what was

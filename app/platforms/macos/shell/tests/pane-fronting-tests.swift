@@ -160,7 +160,8 @@ private func paneFrontingCase(stacked: Bool, restsAfter: Double?, band: Bool = f
           "\(String(describing: session.layout[1])) \(engine.visible)")
     check("\(name) C: the pane born in full screen under one freeze, macOS's switch never seen, main kept until the pane was in",
           lines.contains { $0.contains("host: \(pane1): full screen by the early path") && $0.contains("born in full screen") }
-          && w.switchesSeen == switches && w.frozenFor.count == freezes + 1 && !mainMovedEarly && paneInAt != nil,
+          // (The pick's moment first, its panes covered under it, let go before anything opens: screen.rs `PickHold::Panes`.)
+          && w.switchesSeen == switches && w.frozenFor.count == freezes + 2 && w.frozenFor.dropFirst(freezes).first == 0 && !mainMovedEarly && paneInAt != nil,
           "\(w.switchesSeen - switches) \(w.frozenFor.dropFirst(freezes)) \(mainMovedEarly)")
     if stacked, !band {
         // (Stacked with a gap smaller than its toolbar: the pane's toolbar reaches into the pane above: their order is

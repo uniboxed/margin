@@ -220,6 +220,16 @@ pub trait Ports {
     /// A split's panes kept in it whose window didn't open (`HostedWindow.setPanesUnopened`): their boxes say so, with a
     /// way to try again; none: `[]`.
     fn set_panes_unopened(&self, window: i64, items: &[String]);
+    /// A split's panes covered by their own loaders while its windows come (`HostedWindow.setPanesCover`, its page core's
+    /// page/cover.rs: each pane's item, loader's words, icon's app, and whether it's held until the cover ends); none:
+    /// over.
+    fn set_panes_cover(&self, window: i64, panes: &[crate::page::cover::CoverPane]);
+    /// Whether Margin's windows here draw a split's panes and their own loaders (the Mac's; not Windows' yet, whose
+    /// splits aren't hosted): a split picked with a window to open covers its panes (screen.rs `PickHold::Panes`), else
+    /// the page area's one loader as for one item.
+    fn draws_panes(&self) -> bool {
+        true
+    }
     fn follows_page(&self, window: i64, on: bool);
     fn hosted_moved(&self, window: i64);
     /// The engine's: a Margin window's full-screen Space, every app's windows' known minimum (by bundle id), a host's

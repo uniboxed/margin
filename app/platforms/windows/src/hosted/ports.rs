@@ -279,6 +279,11 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn set_app_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_pane_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_panes_unopened(&self, _window: i64, _items: &[String]) {}
+    // (Windows' hosted window has no split yet: nothing to cover.)
+    fn set_panes_cover(&self, _window: i64, _panes: &[margin_core::page::cover::CoverPane]) {}
+    fn draws_panes(&self) -> bool {
+        false
+    }
     fn follows_page(&self, _window: i64, _on: bool) {}
     fn hosted_moved(&self, _window: i64) {}
     fn full_screen_space(&self, _number: i64) -> Option<u64> {

@@ -495,6 +495,11 @@ impl Ports for Reentrant {
         self.reenter("setPanesUnopened");
         self.0.act(json!(["setPanesUnopened", window, items]));
     }
+    fn set_panes_cover(&self, window: i64, panes: &[crate::page::cover::CoverPane]) {
+        self.reenter("setPanesCover");
+        let list: Vec<Value> = panes.iter().map(|p| json!([p.item, p.label, p.app, p.hold])).collect();
+        self.0.act(json!(["setPanesCover", window, list]));
+    }
     fn follows_page(&self, window: i64, on: bool) {
         self.reenter("followsPage");
         self.0.act(json!(["followsPage", window, on]));

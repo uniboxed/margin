@@ -371,6 +371,10 @@ protocol HostedWindow: AnyObject {
     // A split's panes kept in it whose window didn't open (their items; []: none): their boxes say so on its page, with a
     // way to try again (the core's, session/layouts.rs).
     func setPanesUnopened(_ items: [String])
+    // A split's panes covered by their own loaders while its windows come (margin-core session/screen.rs
+    // `PickHold::Panes`): the session's list as JSON (`[{ item, label, app, hold }]`; `[]`: over). Its page core draws
+    // the split shown with no hole but each pane's window said since, and its page each pane's loader until then.
+    func setPanesCover(_ json: String)
     // Margin's covers over what Safari draws over an item's window (margin-core host/chrome.rs: its toolbar's bar, a
     // page dialog's card, the find bar), their JSON; nil: none. Its page draws them over that item's box.
     func setChrome(item: String, _ json: String?)
@@ -410,6 +414,7 @@ extension HostedWindow {
     func setAppMinimums(_ minimums: [String: CGSize]) {}
     func setPaneLoading(_ item: String?, label: String?, app: String?) {}
     func setPanesUnopened(_ items: [String]) {}
+    func setPanesCover(_ json: String) {}
     func setChrome(item: String, _ json: String?) {}
     func setKeysHeld(_ keys: [String]?, app: String?) {}
 }
@@ -929,6 +934,7 @@ final class HostedSession {
         case "setHosted": held(int(ask["window"]))?.setHosted(int(ask["number"])); return [:]
         case "setPaneMinimums": held(int(ask["window"]))?.setPaneMinimums(Self.sizes(ask["minimums"])); return [:]
         case "setPanesUnopened": held(int(ask["window"]))?.setPanesUnopened((ask["items"] as? [Any] ?? []).compactMap { $0 as? String }); return [:]
+        case "setPanesCover": held(int(ask["window"]))?.setPanesCover(ask["panes"] as? String ?? "[]"); return [:]
         case "followsPage": held(int(ask["window"]))?.followsPage(ask["on"] as? Bool == true); return [:]
         case "hostedMoved": held(int(ask["window"]))?.hostedMoved(); return [:]
         case "minimum": return engine.minimum(of: HostID(raw: ask["host"] as? String ?? "")).map { ["size": [Double($0.width), Double($0.height)]] } ?? [:]
