@@ -276,7 +276,7 @@ mod win {
                     (r, g.radii.map(|v| v.round() as i32))
                 })
                 .collect();
-            self.app.set_hole_pieces(&client);
+            self.app.set_hole_pieces(&client, &[]);
         }
 
         /// The page area from Margin's window as it is now: the hole cut, the host's rect set.
@@ -583,7 +583,7 @@ mod win {
                     log::note(format!("host check: Margin's window {}", if on { "being moved" } else { "moved" }))
                 }
                 AppEvent::Activated { .. } => c.soon(),
-                AppEvent::Focused => {}
+                AppEvent::Focused | AppEvent::FramePointer => {}
                 AppEvent::CloseAsked => c.close(),
             }
         });

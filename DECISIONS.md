@@ -13506,3 +13506,35 @@ Both Mac jobs now turn them off before the tests, beside the scroll-bar step (`.
 - **Still open:** the 3 left are Chromium on that machine: frames at 33 ms p50 and 117 ms p95 leave the 450 ms
   cross-fade unfinished (and the pixel check after it), and "the system turned dark: followed". The WebKit host's
   `update` and `B and C (hidden)` timeouts are unchanged by these settings: a separate fix.
+
+## The pointer at Margin's window's edge on Windows: its frame's moves told, the theme's hits Margin's again (`feat/hosted-pointer`, step 6b-3, 2026-12-01)
+
+With its sidebar hidden, Arcadia brings it out when the pointer is in its reveal zone at the window's left edge (10 CSS
+px, ui/behaviors/peek.ts). On Windows the page never heard the pointer there. Margin's window is client all over, and
+its `WM_NCHITTEST` answers the edges as its resize border (8 px at 96 DPI), so the moves there are Windows' non-client
+ones, which the web view never gets; past the border the hole starts. Seen on the PC at 200 %: the zone 0 to 20 px, the
+border 0 to 16, the hole from 16. The theme's window controls and its drag region are in the sidebar, so they couldn't
+be reached either.
+
+- **Its frame's moves told as the core says.** A move over the frame (`WM_NCMOUSEMOVE`) and its leaving it
+  (`WM_NCMOUSELEAVE`, asked with `TME_NONCLIENT`) read where the pointer is and hand it to margin-core's
+  `PagePointer::moved`, which says what the page is told (`pointer` while the page wants that position: its
+  `pointerWant` edges, every one while the sidebar is out; `pointerLeft` once it's out of the window). Only the frame's:
+  the page hears its client moves itself (the mouse handed to the web view, overlay.rs `mouse`), and pointer over the
+  hole is the hosted app's (no hook, no poll). Windows' own handling follows each, so the snap layouts' flyout stays.
+- **What the theme draws over the hole is Margin's again.** The sidebar out over the page area lay over the hole, so a
+  press on it reached the hosted app. The holes are now cut with the core's catch region (`PagePointer::region`): the
+  page's `hits` filled again over them, and its whole window when the page asks for it (`all`: the core's
+  `capture_all`). Cut again on each `hits` (`MarginWindow::cut`), told to the window only when it changed. The sidebar
+  going away is the page's own: the pointer leaving its region over the hole is the web view's `mouseout`.
+- **Seen on the PC (200 %):** Character Map hosted, the pointer at the left edge (x 3 of the window): the sidebar came
+  out; over Character Map: it went. Calculator hosted at the whole page area: the sidebar out over it was Margin's (the
+  window under the pointer Margin's), over the rest Calculator's; once it went, Calculator's again. The theme's maximize
+  control pressed: maximized, Calculator following; maximized, the edge (now client, no resize border) revealed it
+  again, and its restore control restored it.
+- **Still open:** the pointer over the theme's window controls and drag region is Windows' non-client area, so the page
+  draws no hover there (the Mac's `hoverAt` is for what's under its page, not this). A top, right or bottom reveal edge
+  is told the same way, unseen (Arcadia's is the left).
+- **Tests:** hole.rs `what_the_theme_draws_over_a_hole_is_margins_again`; hosted/window.rs
+  `what_the_theme_draws_over_the_hole_takes_the_pointer_and_the_whole_window_when_it_asks` and
+  `the_pointer_over_its_frame_is_told_to_its_page_where_the_page_wants_it`, each failing first.

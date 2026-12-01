@@ -70,6 +70,30 @@ pub fn window_region(window: PxRect, client: PxRect, pieces: &[(PxRect, [i32; 4]
     region_of(window.width(), window.height(), &moved)
 }
 
+/// `window_region` with what the theme draws over the holes (`fills`, client pixels: margin-core's catch region's hits)
+/// Margin's again, each cut to the window. Disjoint rectangles, top to bottom.
+pub fn window_region_with(
+    window: PxRect,
+    client: PxRect,
+    pieces: &[(PxRect, [i32; 4])],
+    fills: &[PxRect],
+) -> Vec<PxRect> {
+    let mut parts = window_region(window, client, pieces);
+    let (dx, dy) = (client.left - window.left, client.top - window.top);
+    let (w, h) = (window.width(), window.height());
+    for f in fills {
+        let f = PxRect::new((f.left + dx).max(0), (f.top + dy).max(0), (f.right + dx).min(w), (f.bottom + dy).min(h));
+        if f.width() <= 0 || f.height() <= 0 {
+            continue;
+        }
+        parts = parts.iter().flat_map(|p| subtract(p, &f)).collect();
+        parts.push(f);
+    }
+    parts.retain(|p| p.width() > 0 && p.height() > 0);
+    parts.sort_by_key(|p| (p.top, p.left));
+    parts
+}
+
 /// The window's region from holes that each have their own corners (margin-core's `GroundHole`s: a hole cut by its
 /// window's caption buttons is pieces, rounded only on the outside): the whole window (`width` × `height`) less each
 /// piece, each piece's rounded corners (squares of their radius) kept as Margin's. Disjoint rectangles, top to bottom.
@@ -353,6 +377,24 @@ mod tests {
         assert!(contains(&parts, 3875, 1000), "the window's right edge, past the hole: Margin's");
         assert!(!contains(&parts, 2000, 1000), "the page area: the hole");
         assert!(contains(&parts, 845, 1000), "the sidebar's edge, left of the hole: Margin's");
+    }
+
+    #[test]
+    fn what_the_theme_draws_over_a_hole_is_margins_again() {
+        // Maximized as above: the sidebar slid out over the hole (client pixels) filled again, where the client is.
+        let (window, client) = (PxRect::new(-18, -18, 3858, 2034), PxRect::new(0, 0, 3840, 2016));
+        let hole = PxRect::new(30, 30, 3810, 1986);
+        let sidebar = PxRect::new(0, 0, 840, 2016);
+        let parts = window_region_with(window, client, &[(hole, [30; 4])], &[sidebar]);
+        assert!(contains(&parts, 18 + 400, 18 + 1000), "over the sidebar: Margin's");
+        assert!(!contains(&parts, 18 + 2000, 18 + 1000), "the hole beside it: the window's");
+        assert!(contains(&parts, 18 + 839, 18 + 1985) && !contains(&parts, 18 + 840, 18 + 1000));
+        assert_eq!(
+            window_region_with(window, client, &[(hole, [30; 4])], &[]),
+            window_region(window, client, &[(hole, [30; 4])])
+        );
+        let past = window_region_with(window, client, &[(hole, [30; 4])], &[PxRect::new(-500, -500, 10, 10)]);
+        assert!(past.iter().all(|p| p.left >= 0 && p.top >= 0), "a fill past the window cut to it: {past:?}");
     }
 
     #[test]

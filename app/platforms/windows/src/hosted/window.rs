@@ -7,12 +7,13 @@
 
 use std::cell::{Cell, RefCell};
 
-use margin_core::geometry::Rect;
+use margin_core::geometry::{Point, Rect};
 use margin_core::json::Object;
 use margin_core::page::fill::{self, Rgba};
 use margin_core::page::hello::HelloFacts;
 use margin_core::page::said::Said;
 use margin_core::page::{Pace, Page, Settled, push};
+use margin_core::passthrough::Push;
 use serde_json::Value;
 
 /// What the OS's window does for it.
@@ -35,8 +36,8 @@ pub trait Surface {
     /// nothing yet (before its first frame, while it loads again).
     fn ground(&self, colour: Rgba);
     /// The holes the hosted window shows through (page coordinates, each with its corners' radii), cut from the
-    /// window's region; none: Margin's window whole.
-    fn holes(&self, holes: &[(Rect, [f64; 4])]);
+    /// window's region, and what the theme draws over them (`fills`), Margin's again; no holes: Margin's window whole.
+    fn holes(&self, holes: &[(Rect, [f64; 4])], fills: &[Rect]);
 }
 
 /// Holes in the page's coordinates, each with its corners' radii.
@@ -79,8 +80,9 @@ pub struct MarginWindow<S: Surface> {
     /// The theme's ground last known (its page's last layout, or kept from before it).
     ground: Cell<Option<Rgba>>,
     margin_page: RefCell<Option<String>>,
-    /// The holes last cut, and whether its page area moved since the session was last told (`take_page_moved`).
-    holes: RefCell<Holes>,
+    /// The holes last cut with what's Margin's again over them, and whether its page area moved since the session was
+    /// last told (`take_page_moved`).
+    holes: RefCell<(Holes, Vec<Rect>)>,
     page_moved: Cell<bool>,
 }
 
@@ -101,7 +103,7 @@ impl<S: Surface> MarginWindow<S> {
             theme_sent: RefCell::new(None),
             ground: Cell::new(None),
             margin_page: RefCell::new(None),
-            holes: RefCell::new(Vec::new()),
+            holes: RefCell::new((Vec::new(), Vec::new())),
             page_moved: Cell::new(false),
         }
     }
@@ -186,6 +188,11 @@ impl<S: Surface> MarginWindow<S> {
                 Heard::Ask { name, arg }
             }
             Said::Log { warn, text } => Heard::Log { warn, text },
+            // (What takes the pointer over the page area: the holes cut again around it.)
+            Said::Hits { .. } => {
+                self.cut();
+                Heard::Done
+            }
             // (The page area kept by the core; its ground, the colour most of its corners have, the last one known.)
             Said::Layout(_) => {
                 // (Its page area kept by the core; a move while hosting told to the session, `take_page_moved`.)
@@ -208,8 +215,8 @@ impl<S: Surface> MarginWindow<S> {
                     _ => Heard::Done,
                 }
             }
-            // (The page area, the hits, the pointer, the sidebar's drag, the full screen, a haptic tick, the card's
-            // rect: kept by the core, carried out with the engine, step 6b.)
+            // (The positions the page wants: kept by the core, read on each move over the frame, `frame_pointer`. The
+            // sidebar's drag, the full screen, a haptic tick, the card's rect: kept by the core, not carried out yet.)
             _ => Heard::Done,
         }
     }
@@ -305,22 +312,55 @@ impl<S: Surface> MarginWindow<S> {
     /// coordinates; None: unread), the page card's state deciding whether there's a hole at all. Told to its surface
     /// only when they changed.
     pub fn place_hole(&self, frame: Option<Rect>, buttons: Option<Rect>) {
-        let content = self.surface.content();
-        let holes: Holes = {
+        {
             let mut p = self.page.borrow_mut();
             p.set_hosted_frame(frame);
             p.set_hosted_buttons(buttons);
-            match p.place_hole(content).ground {
+        }
+        self.cut();
+    }
+
+    /// The holes cut again (`place_hole`'s, its frame and buttons as they were): the core's catch region over them,
+    /// what the theme draws there (its `hits`) Margin's again, the whole window when the page asked for it.
+    fn cut(&self) {
+        let content = self.surface.content();
+        let (holes, fills): (Holes, Vec<Rect>) = {
+            let mut p = self.page.borrow_mut();
+            let holes = match p.place_hole(content).ground {
                 margin_core::page::Ground::None => Vec::new(),
                 margin_core::page::Ground::One => vec![(p.ground_hole().rect, p.ground_hole().radii)],
                 margin_core::page::Ground::Several => {
                     p.ground_holes().iter().map(|g| (g.rect, if g.has_radii { g.radii } else { [0.0; 4] })).collect()
                 }
+            };
+            if p.pointer.slot().is_some_and(|s| s.capture_all) {
+                (Vec::new(), Vec::new())
+            } else {
+                let region = p.pointer.region();
+                let fills = if region.all || holes.is_empty() { Vec::new() } else { region.hits.to_vec() };
+                (holes, fills)
             }
         };
-        if *self.holes.borrow() != holes {
-            self.surface.holes(&holes);
-            *self.holes.borrow_mut() = holes;
+        let now = (holes, fills);
+        if *self.holes.borrow() != now {
+            self.surface.holes(&now.0, &now.1);
+            *self.holes.borrow_mut() = now;
+        }
+    }
+
+    /// The pointer over its window's frame (the resize edges, the theme's title and window controls), where its page
+    /// doesn't hear it, and where it is when it leaves the frame (page coordinates): told to its page as the core's
+    /// pointer says (`PagePointer::moved`: the positions it wants, and its leaving the window).
+    pub fn frame_pointer(&self, at: Point, now: f64) {
+        if !self.asked.get() {
+            return;
+        }
+        let content = self.surface.content();
+        let moved = self.page.borrow_mut().pointer.moved(at, content, false, now);
+        match moved.push {
+            Push::At(p) => self.surface.push(&push::pointer(p.x, p.y)),
+            Push::Left(p) => self.surface.push(&push::pointer_left(p.x, p.y)),
+            Push::None => {}
         }
     }
 
@@ -408,7 +448,7 @@ mod tests {
         keys: RefCell<Vec<bool>>,
         grace: Cell<Option<f64>>,
         grounds: RefCell<Vec<Rgba>>,
-        holes: RefCell<Vec<Holes>>,
+        holes: RefCell<Vec<(Holes, Vec<Rect>)>>,
     }
 
     impl Surface for Fake {
@@ -439,8 +479,8 @@ mod tests {
         fn ground(&self, colour: Rgba) {
             self.grounds.borrow_mut().push(colour);
         }
-        fn holes(&self, holes: &[(Rect, [f64; 4])]) {
-            self.holes.borrow_mut().push(holes.to_vec());
+        fn holes(&self, holes: &[(Rect, [f64; 4])], fills: &[Rect]) {
+            self.holes.borrow_mut().push((holes.to_vec(), fills.to_vec()));
         }
     }
 
@@ -496,12 +536,71 @@ mod tests {
         w.set_hosted(Some(0x10), 0.0);
         w.place_hole(Some(page), None);
         let holes = w.surface.holes.borrow().last().cloned().unwrap_or_default();
-        assert_eq!(holes, vec![(page, [10.0; 4])]);
+        assert_eq!(holes, (vec![(page, [10.0; 4])], vec![]));
         w.place_hole(Some(page), None);
         assert_eq!(w.surface.holes.borrow().len(), 1, "the same holes: not told again");
         w.set_hosting(false, 0.0);
         w.place_hole(None, None);
-        assert_eq!(w.surface.holes.borrow().last(), Some(&vec![]), "hosting nothing: whole again");
+        assert_eq!(w.surface.holes.borrow().last(), Some(&(vec![], vec![])), "hosting nothing: whole again");
+    }
+
+    /// Hosting windowed with its window shown at the page area (the hole cut).
+    fn hosting_shown() -> (MarginWindow<Fake>, Rect) {
+        let w = window();
+        w.hello(&FACTS);
+        let said = |v: Value| w.said("layout", v["json"].as_str().unwrap().as_bytes());
+        w.set_hosting(true, 0.0);
+        said(windowed_layout(true));
+        let page = Rect::new(280.0, 48.0, 810.0, 622.0);
+        w.set_hosted(Some(0x10), 0.0);
+        w.place_hole(Some(page), None);
+        (w, page)
+    }
+
+    #[test]
+    fn what_the_theme_draws_over_the_hole_takes_the_pointer_and_the_whole_window_when_it_asks() {
+        let (w, page) = hosting_shown();
+        // (The sidebar slid out over the page area: the core's catch region fills it again over the hole.)
+        let sidebar = Rect::new(0.0, 0.0, 300.0, 680.0);
+        said(&w, "hits", json!({ "rects": [[0, 0, 300, 680]], "all": false }));
+        assert_eq!(w.surface.holes.borrow().last(), Some(&(vec![(page, [10.0; 4])], vec![sidebar])));
+        said(&w, "hits", json!({ "rects": [[0, 0, 300, 680]], "all": false }));
+        assert_eq!(w.surface.holes.borrow().len(), 2, "the same: not told again");
+        // (More than it could list: Margin's whole window.)
+        said(&w, "hits", json!({ "rects": [], "all": true }));
+        assert_eq!(w.surface.holes.borrow().last(), Some(&(vec![], vec![])));
+        said(&w, "hits", json!({ "rects": [], "all": false }));
+        assert_eq!(w.surface.holes.borrow().last(), Some(&(vec![(page, [10.0; 4])], vec![])), "back to the hole");
+    }
+
+    fn told(w: &MarginWindow<Fake>) -> Vec<String> {
+        w.surface.pushed.borrow().iter().filter(|m| m.contains("\"type\":\"pointer")).cloned().collect()
+    }
+
+    #[test]
+    fn the_pointer_over_its_frame_is_told_to_its_page_where_the_page_wants_it() {
+        let (w, _) = hosting_shown();
+        // (Its sidebar hidden: the positions at its left edge, as the page says.)
+        said(&w, "pointerWant", json!({ "mode": "edges", "edges": ["left"], "zone": 24 }));
+        w.frame_pointer(Point::new(3.0, 300.0), 1.0);
+        w.frame_pointer(Point::new(600.0, 2.0), 2.0);
+        assert_eq!(told(&w), vec![r#"{"type":"pointer","x":3.0,"y":300.0}"#], "the top edge isn't one it wants");
+        // (Out over the page: every position, and its leaving the window.)
+        said(&w, "pointerWant", json!({ "mode": "all", "edges": ["left"], "zone": 24 }));
+        w.frame_pointer(Point::new(600.0, 2.0), 3.0);
+        w.frame_pointer(Point::new(-4.0, 300.0), 4.0);
+        assert_eq!(
+            told(&w)[1..],
+            [r#"{"type":"pointer","x":600.0,"y":2.0}"#, r#"{"type":"pointerLeft","x":-4.0,"y":300.0}"#]
+        );
+        // (Docked: none.)
+        said(&w, "pointerWant", json!({ "mode": "none" }));
+        w.frame_pointer(Point::new(3.0, 300.0), 5.0);
+        assert_eq!(told(&w).len(), 3);
+        // (Before its page asked for its hello: nothing told.)
+        let fresh = window();
+        fresh.frame_pointer(Point::new(3.0, 300.0), 1.0);
+        assert!(fresh.surface.pushed.borrow().is_empty());
     }
 
     #[test]

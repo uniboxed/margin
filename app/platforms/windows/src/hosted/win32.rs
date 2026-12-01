@@ -11,7 +11,7 @@ use std::rc::{Rc, Weak};
 
 use margin_core::data::library::LibraryStore;
 use margin_core::data::store::DataStore;
-use margin_core::geometry::Rect;
+use margin_core::geometry::{Point, Rect};
 use margin_core::library::actions::Env;
 use margin_core::library::{Library, LibraryHost};
 use margin_core::page::fill::Rgba;
@@ -21,7 +21,7 @@ use margin_core::shortcuts::{
     AppShortcuts, Hit, KeyRepeat, Os, default_bindings, guards_app_keys, guards_quit, hosted_active,
 };
 use serde_json::{Map, Value, json};
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
 };
@@ -29,7 +29,7 @@ use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetP
 use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::PostQuitMessage;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowRect, SPI_GETKEYBOARDDELAY, SPI_GETKEYBOARDSPEED,
+    GetCursorPos, GetForegroundWindow, GetWindowRect, SPI_GETKEYBOARDDELAY, SPI_GETKEYBOARDSPEED,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow, SystemParametersInfoW,
 };
 
@@ -159,11 +159,12 @@ impl Surface for WinSurface {
             w.set_background(Some(rgb(colour)));
         }
     }
-    fn holes(&self, holes: &[(Rect, [f64; 4])]) {
+    fn holes(&self, holes: &[(Rect, [f64; 4])], fills: &[Rect]) {
         let s = self.app.scale();
         let pieces: Vec<(PxRect, [i32; 4])> =
             holes.iter().map(|(r, radii)| (self.px(*r), radii.map(|v| (v * s).round() as i32))).collect();
-        self.app.set_hole_pieces(&pieces);
+        let fills: Vec<PxRect> = fills.iter().map(|r| self.px(*r)).collect();
+        self.app.set_hole_pieces(&pieces, &fills);
     }
     fn grace(&self, until: Option<f64>) {
         self.msg.kill_timer(GRACE_TIMER);
@@ -1597,6 +1598,17 @@ pub fn run() -> i32 {
             // (Moved or its scale changed: the shown host follows it, the hole cut again.)
             AppEvent::Moved | AppEvent::Scale { .. } => r.frame_soon(),
             AppEvent::MoveLoop { .. } => {}
+            // (The pointer over its frame, or leaving it: where it is now, in its page's coordinates.)
+            AppEvent::FramePointer => {
+                let mut p = POINT::default();
+                // SAFETY: an out-parameter.
+                if unsafe { GetCursorPos(&mut p) }.is_ok() {
+                    let (ox, oy) = w.surface.app.client_origin();
+                    let s = w.surface.app.scale();
+                    let at = Point::new(f64::from(p.x - ox) / s, f64::from(p.y - oy) / s);
+                    w.frame_pointer(at, r.desk.now());
+                }
+            }
         }
     });
 

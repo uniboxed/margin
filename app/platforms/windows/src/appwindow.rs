@@ -41,8 +41,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowPos, ShowWindow, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CLOSE, WM_DPICHANGED, WM_ENTERSIZEMOVE,
     WM_ERASEBKGND, WM_EXITSIZEMOVE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN,
     WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_MOVE, WM_NCACTIVATE, WM_NCCALCSIZE,
-    WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCPAINT, WM_PAINT,
-    WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSCOMMAND,
+    WM_NCDESTROY, WM_NCHITTEST, WM_NCLBUTTONDBLCLK, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCMOUSEMOVE, WM_NCPAINT,
+    WM_PAINT, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSCOMMAND,
     WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_EX_NOREDIRECTIONBITMAP,
     WS_OVERLAPPEDWINDOW,
 };
@@ -50,6 +50,10 @@ use windows::core::{HSTRING, w};
 
 use crate::hole::{ButtonCommand, Chrome, Hit, button_command, chrome_hit};
 use crate::overlay::{MouseSink, Pointer, WM_MOUSELEAVE, mouse};
+use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TME_NONCLIENT, TRACKMOUSEEVENT, TrackMouseEvent};
+
+/// WM_NCMOUSELEAVE (winuser.h; not in the windows crate's WindowsAndMessaging).
+const WM_NCMOUSELEAVE: u32 = 0x02A2;
 use crate::screens::PxRect;
 use crate::win::error_text;
 
@@ -86,6 +90,9 @@ pub enum AppEvent {
     /// The keyboard came to the window itself (`WM_SETFOCUS`: an activation, a click): the shell moves it on to its
     /// web view (WebView2's way when it's hosted as a visual), as a Mac window's web view is its first responder.
     Focused,
+    /// The pointer moved over its frame (its resize edges, the theme's title and window controls: Windows' non-client
+    /// area, which its web view never hears), or left it: the shell reads where it is now.
+    FramePointer,
 }
 
 type Listener = RefCell<Option<Box<dyn FnMut(AppEvent)>>>;
@@ -99,6 +106,8 @@ struct State {
     keys_stay_with: Cell<Option<isize>>,
     /// The theme's window control pressed, until it's let go.
     pressed: Cell<Option<Hit>>,
+    /// Its frame's leave asked for (`TrackMouseEvent`'s non-client leave), until it comes.
+    frame_tracking: Cell<bool>,
     /// The resize border's width (pixels at its scale), none while full screen.
     full_screen: Cell<bool>,
     /// GDI's colour for a window without a web view (`--host-check`).
@@ -252,12 +261,13 @@ impl AppWindow {
     /// The holes (client pixels) cut from its region, each one's corners (`radius`) kept; none: no region at all.
     pub fn set_holes(&self, holes: &[PxRect], radius: i32) -> bool {
         let pieces: Vec<(PxRect, [i32; 4])> = holes.iter().map(|h| (*h, [radius; 4])).collect();
-        self.set_hole_pieces(&pieces)
+        self.set_hole_pieces(&pieces, &[])
     }
 
     /// The holes as margin-core's page gives them (its `holes()` with each one's corners, client pixels): cut from its
-    /// region, each one's rounded corners kept as Margin's; none: no region at all.
-    pub fn set_hole_pieces(&self, pieces: &[(PxRect, [i32; 4])]) -> bool {
+    /// region, each one's rounded corners kept as Margin's, and what the theme draws over them (`fills`, client pixels)
+    /// Margin's again; no holes: no region at all.
+    pub fn set_hole_pieces(&self, pieces: &[(PxRect, [i32; 4])], fills: &[PxRect]) -> bool {
         if pieces.is_empty() {
             // SAFETY: our window; no region (the whole window).
             return unsafe { SetWindowRgn(self.hwnd, None, true) } != 0;
@@ -267,10 +277,11 @@ impl AppWindow {
         let mut at = RECT::default();
         // SAFETY: our window; an out-parameter.
         let _ = unsafe { GetWindowRect(self.hwnd, &mut at) };
-        let parts = crate::hole::window_region(
+        let parts = crate::hole::window_region_with(
             PxRect::new(at.left, at.top, at.right, at.bottom),
             PxRect::new(cx, cy, cx + w, cy + h),
             pieces,
+            fills,
         );
         // SAFETY (the block): a region made from rectangles, owned by the system once SetWindowRgn takes it; the
         // pieces combined into it are deleted here.
@@ -460,6 +471,28 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             unsafe { DefWindowProcW(hwnd, msg, wparam, LPARAM(-1)) }
         }
         WM_NCPAINT => LRESULT(0),
+        // The pointer over its frame: told to the shell (the page wants some of those positions: the sidebar's reveal
+        // at the window's edge), its leaving asked for once, then Windows' own handling (the snap layouts' flyout).
+        WM_NCMOUSEMOVE | WM_NCMOUSELEAVE => {
+            if msg == WM_NCMOUSEMOVE && !state.frame_tracking.get() {
+                let mut t = TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE | TME_NONCLIENT,
+                    hwndTrack: hwnd,
+                    dwHoverTime: 0,
+                };
+                // SAFETY: a filled TRACKMOUSEEVENT for our window.
+                if unsafe { TrackMouseEvent(&mut t) }.is_ok() {
+                    state.frame_tracking.set(true);
+                }
+            }
+            if msg == WM_NCMOUSELEAVE {
+                state.frame_tracking.set(false);
+            }
+            tell(&state, AppEvent::FramePointer);
+            // SAFETY: plain default handling.
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+        }
         // The theme's window controls: Windows runs none of them for a window whose client is the whole window (a
         // press on HTMINBUTTON and the others does nothing), so Margin's window does, as a button: a press, then its
         // release on the same control.
