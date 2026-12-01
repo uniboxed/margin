@@ -329,24 +329,32 @@ export const SCENARIOS: Record<string, Step[]> = {
     { op: 'show', name: 'A' }, wait(2000),
     checkPage('A', 'A (the other copy\'s world, still running): not loaded again', 'window.__before === true', 1000),
   ],
-  // S4 (2026-11-04): the next-tab key (⌥⌘↓ since 2026-11-08, ⌃⌘↓ before) on a
-  // page that takes ArrowDown at every level goes to the next tab, through
-  // Margin's listener (the host has no Safari menu: no command), and the page
-  // never sees it. In Safari the command came only after the page had turned
-  // the key down, so such a page ate it.
+  // The next-tab key (⌥⌘↓) on a page that takes ArrowDown at every level, with no app linked: Margin does nothing
+  // there (2026-12-01, DECISIONS.md "Nothing outside Margin's windows"): its listener stands aside, the key is the page's
+  // and Safari's (⌥⌘ arrows are Safari's own tab keys; the host has no Safari menu, so nothing else happens). Before,
+  // S4 (2026-11-04): Margin's listener took it ahead of the page and showed the next tab.
   commandkeys: [
     { op: 'open', name: 'A', url: '/p/A', active: true }, wait(500), { op: 'install' }, ready('A'), wait(300),
     { op: 'open', name: 'E', url: '/x/eats-arrows', active: true }, { op: 'open', name: 'B', url: '/p/B' }, ready('E'), ready('B'), wait(300),
-    key('E', ...ARROW_DOWN, ['option', 'command']),
-    checkPage('E', 'the next tab is shown (E left)', `document.hidden`, 2500),
-    checkPage('E', 'E never saw the key', `__eaten.window === 0 && __eaten.document === 0 && __eaten.body === 0`),
-    { op: 'show', name: 'E' }, wait(200),
+    key('E', ...ARROW_DOWN, ['option', 'command']), wait(600),
+    checkPage('E', 'not linked: ⌥⌘↓ isn\'t taken (E stays, and saw the key)', `!document.hidden && __eaten.window === 1`),
     { op: 'page', in: 'E', js: `document.getElementById('t').focus(); return document.activeElement.id` },
-    key('E', ...ARROW_DOWN, ['option', 'command']),
-    checkPage('E', 'from a text field too', `document.hidden && __eaten.window === 0`, 2500),
-    { op: 'show', name: 'E' }, wait(200),
+    key('E', ...ARROW_DOWN, ['option', 'command']), wait(600),
+    checkPage('E', 'from a text field too', `!document.hidden && __eaten.window === 2`),
     key('E', ...ARROW_DOWN, []),
-    checkPage('E', 'a bare arrow is still the page\'s (E stays, and took it)', `!document.hidden && __eaten.window === 1`, 300),
+    checkPage('E', 'a bare arrow is the page\'s (E stays, and took it)', `!document.hidden && __eaten.window === 3`, 300),
+  ],
+  // Where Margin.app draws the window (linked to its real end of the link, which says it holds Margin's keys itself:
+  // `ownKeys`): the page's listener stands aside there too (in Safari the app's hot key takes ⌥⌘↓ before any page), and
+  // the app's next-tab (its `navigate`) shows the next tab, a page that eats arrows or not. The listener taking the
+  // keys itself (an app that leaves them to the pages: Windows' overlay shell) is tests/e2e/navigation.test.ts's.
+  'commandkeys-drawn': [
+    appWith(), { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, linked('A'),
+    { op: 'open', name: 'E', url: '/x/eats-arrows', active: true }, { op: 'open', name: 'B', url: '/p/B' }, ready('E'), ready('B'), linked('E'), wait(300),
+    key('E', ...ARROW_DOWN, ['option', 'command']), wait(600),
+    checkPage('E', 'linked, the app holding its keys: the page\'s listener leaves ⌥⌘↓ (E stays, saw it)', `!document.hidden && __eaten.window === 1`),
+    { op: 'appReq', type: 'navigate', payload: { action: 'next-tab' } },
+    checkPage('E', 'the app\'s next-tab: the next tab is shown (E left), whatever E does with arrows', `document.hidden`, 2500),
   ],
   behindleft: [
     { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, ready('A'), wait(600),

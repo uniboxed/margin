@@ -14469,8 +14469,12 @@ drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in 
   copy's, an earlier build's sleep page, stand-ins left over, scripts added to open pages); and the reload of a page
   still bound to a copy that's gone after an update (`repairCutOff`): left, as it also runs at the background's start
   before the link says anything, and gating it there would leave Margin's own windows' pages cut off.
-- **Not verified here:** the WebKit host (its `no-ui`, `undrawn` and `pinch` scenarios changed to the new rule: ⌘T in
-  the page makes no tab of Margin's; the pinch run linked) and the real browsers. Windows `--hosted` says nothing of
+- **The WebKit host** (all 41 scenarios pass): `no-ui` and `undrawn` changed to the new rule (⌘T in the page makes no
+  tab of Margin's), `pinch` runs linked, `commandkeys` is the unlinked case (⌥⌘↓ not taken: the page keeps it), and
+  `commandkeys-drawn` the drawn one, linked to the app's real end of the link: it says `ownKeys`, so the listener stands
+  aside there too, and the app's next-tab shows the next tab from a page that eats arrows. The listener taking the keys
+  itself (an app that leaves them to the pages) stays covered by tests/e2e/navigation.test.ts. Not verified: the real
+  browsers. Windows `--hosted` says nothing of
   `drawn` either, so the person's own windows there count as drawn for keys and following until it does; its
   archive and sleep are off by `hosts`.
 - **Cleanup, no behaviour change:** `closingNow`, `PeekAnswers`, `SplitPreset`, background.ts's unused `capabilities`
