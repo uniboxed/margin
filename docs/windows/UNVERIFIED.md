@@ -383,10 +383,12 @@ at the next launch.
   times the scale) under the pointer: minimize, maximize, close, a drag by the title area, Windows 11's snap layouts on
   maximize. Arcadia draws them in its sidebar, hidden until the pointer is at the window's left edge. **Seen
   (2026-12-01, feat/hosted-pointer, at 200 %):** the pointer at the left edge (the window's resize border) brought the
-  sidebar out (the frame's moves told to the page as margin-core's pointer says), over a hosted app it went; the
-  sidebar out over Calculator was Margin's, the rest Calculator's; maximize pressed: maximized, Calculator following;
-  restore pressed: restored. **Not yet:** minimize and close pressed, a drag by the title area, the snap layouts'
-  flyout; the controls' hover (the page doesn't hear the pointer over Windows' non-client area).
+  sidebar out (the frame's moves are the page's too), over a hosted app it went; resting on the controls (the snap
+  layouts' flyout up over maximize) it stayed, the controls lit; the sidebar out over Calculator was Margin's, the rest
+  Calculator's; minimize, maximize (Calculator following) and restore pressed. **Not yet:** close pressed, a drag by the
+  title area, a layout picked in the flyout. **Open:** the flyout opens at the bottom of Windows' own caption band,
+  over the controls' lower part: maximized, a press there after resting reaches the flyout, not restore
+  (DECISIONS.md, "The pointer at Margin's window's edge on Windows").
 - **A resize, a maximize, a move to a monitor at another scale:** the web view follows the window's size; the page lays
   out again. **Seen (2026-12-01):** eight resizes in a row, each followed (the page's size and the page area); a
   maximize (the page 1280 × 752, the hosted window at the new page area to the pixel) and a restore. A monitor at

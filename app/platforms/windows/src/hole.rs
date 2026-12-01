@@ -126,6 +126,41 @@ pub fn region_of(width: i32, height: i32, pieces: &[(PxRect, [i32; 4])]) -> Vec<
     parts
 }
 
+/// What Margin's web view is told of a pointer event its own handling (the client's moves and presses, overlay.rs
+/// `mouse`) doesn't cover: a move over the window's frame, or a leave of its client area or of its frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameMouse {
+    /// A move to this point (client pixels): the page hears the pointer over the whole window.
+    Move { x: i32, y: i32 },
+    /// The pointer left the page.
+    Leave,
+    /// Another window over the theme's window controls (Windows 11's snap layouts' flyout over the maximize control):
+    /// a move to this point for now, the pointer looked at again soon.
+    Watch { x: i32, y: i32 },
+}
+
+/// A frame's move (`leave` false), or a leave of the client or the frame (`leave` true), with the pointer now at `at`
+/// (client pixels) and `on_window`: whether the window under it is Margin's (its frame or its client, not a hole).
+pub fn frame_mouse(leave: bool, at: (i32, i32), on_window: bool) -> FrameMouse {
+    frame_mouse_over(leave, at, on_window, None)
+}
+
+/// The same with the theme's window controls (client pixels; None: none drawn).
+pub fn frame_mouse_over(_leave: bool, at: (i32, i32), on_window: bool, controls: Option<PxRect>) -> FrameMouse {
+    let (x, y) = at;
+    // (A leave into the frame or the client is no leave: the page keeps the pointer, as WebView2 has it over the
+    // whole window; so a move there, which also keeps peek's sidebar out and lights what's under it.)
+    if on_window {
+        return FrameMouse::Move { x, y };
+    }
+    // (Another window over the controls themselves: the snap layouts' flyout, whose pointer Margin never hears, its
+    // sidebar kept out until the pointer is off both.)
+    match controls {
+        Some(c) if x >= c.left && x < c.right && y >= c.top && y < c.bottom => FrameMouse::Watch { x, y },
+        _ => FrameMouse::Leave,
+    }
+}
+
 /// Whether a point is in the region.
 pub fn contains(parts: &[PxRect], x: i32, y: i32) -> bool {
     parts.iter().any(|p| x >= p.left && x < p.right && y >= p.top && y < p.bottom)
@@ -395,6 +430,36 @@ mod tests {
         );
         let past = window_region_with(window, client, &[(hole, [30; 4])], &[PxRect::new(-500, -500, 10, 10)]);
         assert!(past.iter().all(|p| p.left >= 0 && p.top >= 0), "a fill past the window cut to it: {past:?}");
+    }
+
+    #[test]
+    fn the_page_hears_the_pointer_over_the_whole_window_and_its_leaving_only_once_off_it() {
+        assert_eq!(frame_mouse(false, (6, 700), true), FrameMouse::Move { x: 6, y: 700 }, "the resize edge");
+        assert_eq!(frame_mouse(false, (102, 64), true), FrameMouse::Move { x: 102, y: 64 }, "the window controls");
+        // (From the sidebar onto its window controls: the client's leave, the pointer still over Margin's window.)
+        assert_eq!(frame_mouse(true, (102, 64), true), FrameMouse::Move { x: 102, y: 64 });
+        // (From the frame into the client: its moves follow, the page keeps the pointer.)
+        assert_eq!(frame_mouse(true, (40, 700), true), FrameMouse::Move { x: 40, y: 700 });
+        // (Into a hole, or off the window: gone.)
+        assert_eq!(frame_mouse(true, (900, 700), false), FrameMouse::Leave);
+        assert_eq!(frame_mouse(true, (-5, 700), false), FrameMouse::Leave);
+        // (A frame's move read with another window there already: nothing to say but that it left.)
+        assert_eq!(frame_mouse(false, (900, 700), false), FrameMouse::Leave);
+    }
+
+    #[test]
+    fn windows_snap_layouts_flyout_over_the_maximize_control_isnt_a_leave_until_the_pointer_is_off_both() {
+        // Seen at 200 %: resting on the theme's maximize control, Windows 11 opens its snap layouts' flyout
+        // (`Xaml_WindowedPopupClass`, explorer's) over the control's bottom; the pointer then is over that window.
+        let controls = Some(PxRect::new(40, 48, 164, 80));
+        assert_eq!(
+            frame_mouse_over(true, (102, 64), false, controls),
+            FrameMouse::Watch { x: 102, y: 64 },
+            "over another window, still on the controls: kept, looked at again"
+        );
+        assert_eq!(frame_mouse_over(true, (102, 300), false, controls), FrameMouse::Leave, "off them: gone");
+        assert_eq!(frame_mouse_over(true, (102, 64), true, controls), FrameMouse::Move { x: 102, y: 64 });
+        assert_eq!(frame_mouse_over(true, (102, 64), false, None), FrameMouse::Leave, "no controls drawn");
     }
 
     #[test]

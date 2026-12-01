@@ -7,13 +7,12 @@
 
 use std::cell::{Cell, RefCell};
 
-use margin_core::geometry::{Point, Rect};
+use margin_core::geometry::Rect;
 use margin_core::json::Object;
 use margin_core::page::fill::{self, Rgba};
 use margin_core::page::hello::HelloFacts;
 use margin_core::page::said::Said;
 use margin_core::page::{Pace, Page, Settled, push};
-use margin_core::passthrough::Push;
 use serde_json::Value;
 
 /// What the OS's window does for it.
@@ -215,8 +214,9 @@ impl<S: Surface> MarginWindow<S> {
                     _ => Heard::Done,
                 }
             }
-            // (The positions the page wants: kept by the core, read on each move over the frame, `frame_pointer`. The
-            // sidebar's drag, the full screen, a haptic tick, the card's rect: kept by the core, not carried out yet.)
+            // (The positions the page wants: kept by the core, none told, as the page hears the pointer over the whole
+            // window itself: appwindow.rs. The sidebar's drag, the full screen, a haptic tick, the card's rect: kept by
+            // the core, not carried out yet.)
             _ => Heard::Done,
         }
     }
@@ -345,22 +345,6 @@ impl<S: Surface> MarginWindow<S> {
         if *self.holes.borrow() != now {
             self.surface.holes(&now.0, &now.1);
             *self.holes.borrow_mut() = now;
-        }
-    }
-
-    /// The pointer over its window's frame (the resize edges, the theme's title and window controls), where its page
-    /// doesn't hear it, and where it is when it leaves the frame (page coordinates): told to its page as the core's
-    /// pointer says (`PagePointer::moved`: the positions it wants, and its leaving the window).
-    pub fn frame_pointer(&self, at: Point, now: f64) {
-        if !self.asked.get() {
-            return;
-        }
-        let content = self.surface.content();
-        let moved = self.page.borrow_mut().pointer.moved(at, content, false, now);
-        match moved.push {
-            Push::At(p) => self.surface.push(&push::pointer(p.x, p.y)),
-            Push::Left(p) => self.surface.push(&push::pointer_left(p.x, p.y)),
-            Push::None => {}
         }
     }
 
@@ -571,36 +555,6 @@ mod tests {
         assert_eq!(w.surface.holes.borrow().last(), Some(&(vec![], vec![])));
         said(&w, "hits", json!({ "rects": [], "all": false }));
         assert_eq!(w.surface.holes.borrow().last(), Some(&(vec![(page, [10.0; 4])], vec![])), "back to the hole");
-    }
-
-    fn told(w: &MarginWindow<Fake>) -> Vec<String> {
-        w.surface.pushed.borrow().iter().filter(|m| m.contains("\"type\":\"pointer")).cloned().collect()
-    }
-
-    #[test]
-    fn the_pointer_over_its_frame_is_told_to_its_page_where_the_page_wants_it() {
-        let (w, _) = hosting_shown();
-        // (Its sidebar hidden: the positions at its left edge, as the page says.)
-        said(&w, "pointerWant", json!({ "mode": "edges", "edges": ["left"], "zone": 24 }));
-        w.frame_pointer(Point::new(3.0, 300.0), 1.0);
-        w.frame_pointer(Point::new(600.0, 2.0), 2.0);
-        assert_eq!(told(&w), vec![r#"{"type":"pointer","x":3.0,"y":300.0}"#], "the top edge isn't one it wants");
-        // (Out over the page: every position, and its leaving the window.)
-        said(&w, "pointerWant", json!({ "mode": "all", "edges": ["left"], "zone": 24 }));
-        w.frame_pointer(Point::new(600.0, 2.0), 3.0);
-        w.frame_pointer(Point::new(-4.0, 300.0), 4.0);
-        assert_eq!(
-            told(&w)[1..],
-            [r#"{"type":"pointer","x":600.0,"y":2.0}"#, r#"{"type":"pointerLeft","x":-4.0,"y":300.0}"#]
-        );
-        // (Docked: none.)
-        said(&w, "pointerWant", json!({ "mode": "none" }));
-        w.frame_pointer(Point::new(3.0, 300.0), 5.0);
-        assert_eq!(told(&w).len(), 3);
-        // (Before its page asked for its hello: nothing told.)
-        let fresh = window();
-        fresh.frame_pointer(Point::new(3.0, 300.0), 1.0);
-        assert!(fresh.surface.pushed.borrow().is_empty());
     }
 
     #[test]
