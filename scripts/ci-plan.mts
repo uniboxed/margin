@@ -36,6 +36,8 @@ const REACH = {
   rust: /\.rs$|(^|\/)Cargo\.(toml|lock)$|^rustfmt\.toml$|^scripts\/rust-test\.sh$|^tests\/fixtures\//,
   app: /^(app|tools|extension|tests\/fixtures)\/|\.swift$/,
 };
+// Windows' own shell (app/platforms/windows/): never the Mac app's.
+const WINDOWS_SHELL = /^app\/platforms\/windows\//;
 const TEST_FILE = /^[a-z0-9-]+\.test\.ts$/;
 
 const listTests = (root: string, dir: string): string[] => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((n) => TEST_FILE.test(n)).sort().map((n) => `${dir}/${n}`) : []);
@@ -89,7 +91,8 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   const unit = reaches(REACH.unit);
   const e2e = reaches(REACH.e2e);
   const rust = reaches(REACH.rust);
-  const app = reaches(REACH.app);
+  // (Windows' own shell can't reach the Mac app: its Rust is built and tested by the Rust jobs, on Linux and Windows.)
+  const app = all || files.some((f) => REACH.app.test(f) && !WINDOWS_SHELL.test(f));
 
   const themeTests = listTests(root, 'tests/theme');
   const own = new Map(PACKAGE_THEMES.map((id): [string, string] => [id, `tests/theme/${id}.test.ts`]).filter(([, f]) => themeTests.includes(f)));
