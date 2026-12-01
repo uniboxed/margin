@@ -461,7 +461,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let paneMinimums = paneMinOf(hello?.paneMin);
   // Every app's windows' known minimum (its bundle id; `web`: the web pages Safari hosts), whether a window of it is open
   // or not (docs/PEEK-SPLIT.md §4): no pane laid out below its app's, a pane that can't fit refused before anything is
-  // opened (behaviors/split.ts `paneFloors`). At most 64, each a sane size.
+  // opened (behaviors/split.ts `refusesAdd`). At most 64, each a sane size.
   let appMinimums = paneMinOf(hello?.appMin, 64);
   // A split's pane whose window is opening beside the panes shown (its item, its name, its app): its loader over that
   // pane's box only (behaviors/split.ts), never the page card's over all of them. Margin's own window only.

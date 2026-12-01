@@ -4,7 +4,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import * as M from '../extension/state/model.ts';
 import { fromStorage, storedName } from '../extension/shared/stored.ts';
 import { dataSetFromStorage } from '../extension/shared/data-set.ts';
-import { THEMES, DEFAULT_THEME, themeFor } from '../app/shared/ui/themes/index.ts';
+import { THEMES, DEFAULT_THEME } from '../app/shared/ui/themes/index.ts';
+import { activeThemeId } from '../extension/background/theme-package.ts';
 import arcadia, { WIDTH, snapWidth, clampWidth, sidebarWidth } from '../app/shared/ui/themes/arcadia/theme.ts';
 
 const root = new URL('../app/shared/ui/', import.meta.url);
@@ -12,9 +13,11 @@ const root = new URL('../app/shared/ui/', import.meta.url);
 test('Margin ships Arcadia, the default theme; an unknown theme falls back to it', () => {
   assert.equal(DEFAULT_THEME, 'arcadia');
   assert.deepEqual(Object.keys(THEMES), ['arcadia']);
-  assert.equal(themeFor({ theme: 'arcadia' }), arcadia);
-  assert.equal(themeFor({ theme: 'gone' }), arcadia);
-  assert.equal(themeFor(undefined), arcadia);
+  assert.equal(THEMES[DEFAULT_THEME], arcadia);
+  // The theme the background sends Margin.app (background/theme-package.ts): an unknown or missing one, the default.
+  assert.equal(activeThemeId({ theme: 'pixel' }), 'pixel');
+  assert.equal(activeThemeId({ theme: 'gone' }), 'arcadia');
+  assert.equal(activeThemeId(undefined), 'arcadia');
 });
 
 test('every theme has its folder: theme.ts (settings) beside its package', () => {

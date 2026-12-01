@@ -8,6 +8,3 @@ import arcadia from './arcadia/theme.ts';
 // (By id: a theme's settings, for the ones whose settings the background knows.)
 export const THEMES: Readonly<Record<string, typeof arcadia>> = Object.freeze({ [arcadia.id]: arcadia });
 export const DEFAULT_THEME = arcadia.id;
-
-// The active theme (an unknown or missing id falls back to the default).
-export const themeFor = (settings: any) => THEMES[settings?.theme] ?? THEMES[DEFAULT_THEME];

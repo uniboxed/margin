@@ -13453,3 +13453,31 @@ loader; then the split, its right pane empty for a frame.
 - **Tests (failing first):** shortcuts.rs (on Windows only Ctrl+F4, id 920, Close Tab, nothing for Safari; the Mac's
   unchanged) and hosted/keys.rs (Ctrl+F4 told as `appKey` Close Tab in the hosted window, unread elsewhere; the answer
   read).
+
+## Dead code removed from the shared UI (`refactor/ui-dead-code`, 2026-12-01)
+
+An audit (knip, `tsc --noUnusedLocals`, a hand check) listed code in `app/shared/ui/` that nothing in a build reaches;
+each item was checked again on this branch (no importer in `app/`, `extension/`, `scripts/build.ts`'s entries or a
+theme's HTML or CSS) before it went. No behaviour changes.
+- **`host.ts createInPageHost`** (the host drawn in each page, Margin 1's): no build draws Margin's UI in pages since
+  Phase 2 step 5; Margin.app's overlay (Mac and Windows) uses `host-app.ts`. Only `tests/ui-host.test.ts` used it
+  (deleted). `createMockHost` moved to `tests/theme/mock-host.ts` (the theme harness's only).
+- **`theme-loader.ts` `readBuiltinTheme`, `loadBuiltinTheme`, and the storage.local user themes** (`saveUserTheme`,
+  `loadUserTheme`, `decodeStoredTheme`, `userThemeKey`, `USER_THEMES`): the extension-era reads. Built-in packages
+  reach the app from `background/theme-package.ts readThemePackage` and `scripts/build.ts themePackage`; imported
+  themes are kept by the overlay (`encodeStoredTheme`, kept) and read back by core's `data/themes.rs`. The reading test
+  (`tests/ui-theme.test.ts`) and the app tests' fake extension now use `readThemePackage`; the theme harness keeps its
+  own small reader (the theme suite stays off the background: `tests/ci-plan.test.ts`).
+- **`actions.ts createDispatcher`** (a copy of the runtime's dispatch): the harness keeps a local one for bare views;
+  the runtime's refusal of a theme's behavior-only or bad action is now checked on the real runtime
+  (`tests/theme/browser.test.ts`).
+- **`actions.ts ACTION_MAP`** (a third copy of `requestFor`'s table, checked only against the extension's handlers):
+  `tests/ui-actions.test.ts` now checks every action reaches a mapping in `requestFor`, and every request it sends is one
+  Margin.app's core takes (library/actions.rs `ACTION_NAMES`, session/ui.rs `ui_request`), `toggleFullscreen` aside
+  (sent only when a platform says `marginFullscreen`, which Margin.app's host never does).
+- **`render.ts render()`, `behaviors/split.ts paneFloors`/`panesFit` and its unused `checkIconUrl` import,
+  `background-look.ts groundRange`, `themes/index.ts themeFor`:** test-only. `groundRange` moved into
+  `tests/ui-background.test.ts`; `themeFor`'s fallback test now checks the live `activeThemeId`.
+- **Kept:** the "not Margin's own window" branches (Windows' default mode draws the overlay over Chrome and Edge); the
+  theme actions `linkRules.toggle`, `split.open`, `split.closePane` (public theme API); exports used inside their own
+  file that tests also reach.

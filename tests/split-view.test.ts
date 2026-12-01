@@ -9,7 +9,7 @@ import * as L from '../app/shared/library/library.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, paneFloors, panesFit, placedIn, PANE_FLOOR, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PANE_FLOOR, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import * as M from '../extension/state/model.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
@@ -284,13 +284,8 @@ test('split view, UI: a divider moves the two panes beside it, each stopping at 
   // Arc's least (its split view's `minimumPaneWidth`, 220, its least height stacked too), whatever the pane's window
   // needs: a window wider than its pane is shown cut (docs/PEEK-SPLIT.md §4b).
   assert.deepEqual(PANE_FLOOR, { width: 220, height: 220 });
-  const mixed = [{ id: 'a', url: 'https://a.example/' }, { id: 'n', url: 'app://com.apple.Notes' }, { id: 'x', url: 'app://com.example.Other' }];
-  assert.deepEqual(paneFloors({ axis: 'horizontal', panes: mixed }), [220, 220, 220]);
-  assert.deepEqual(paneFloors({ axis: 'vertical', panes: mixed }), [220, 220, 220]);
   assert.equal(appKeyOf('app://com.apple.Notes'), 'com.apple.Notes');
   assert.equal(appKeyOf('https://a.example/x'), 'web');
-  assert.equal(panesFit(paneFloors({ axis: 'horizontal', panes: [mixed[0], mixed[0], mixed[0]] }), 1264, 8), true, '3 Safari panes in 1264: yes now (each 220 at least, cut where its window needs more)');
-  assert.equal(panesFit(paneFloors({ axis: 'horizontal', panes: [0, 0, 0, 0, 0, 0] }), 1264, 8), false, 'six of 220 and the gaps: no');
   const r = dragRatios([600, 600], [220, 220], 0, -100);
   assert.deepEqual(r.map((v) => Math.round(v * 1200)), [500, 700]);
   assert.deepEqual(dragRatios([600, 600], [500, 220], 0, -400).map((v) => Math.round(v * 1200)), [500, 700], 'stops at the left one\'s floor');
@@ -305,8 +300,6 @@ test('split view, UI: a divider moves the two panes beside it, each stopping at 
   assert.deepEqual(dragRatios([400, 400, 400], [220, 220, 220], 1, 5, SNAP).map((v) => Math.round(v * 1200)), [400, 400, 400], 'even of the two beside it, the others as they are');
   assert.deepEqual(dragRatios([500, 700], [220, 220], 0, 90).map((v) => Math.round(v * 1200)), [590, 610], 'no snap asked (keys, Home/End): where it moved');
   assert.deepEqual(equalRatios(3).map((v) => Math.round(v * 300)), [100, 100, 100]);
-  assert.equal(panesFit([500, 500], 1008, 8), true);
-  assert.equal(panesFit([500, 500], 1000, 8), false);
 });
 
 test('split view, UI: a pane opened to fit its app (docs/FLEX-SPLIT.md step 1): its minimum, the others just narrower, none below its floor', () => {
@@ -408,11 +401,6 @@ test('split view, UI: stacked, the gap above a Safari pane is a band its full-sc
   assert.deepEqual(dividerSizes({ axis: 'vertical', panes: [app('a'), web('b')] }, 60), [60], 'a theme\'s gap wider than the band: the gap');
   assert.deepEqual(dividerSizes({ axis: 'horizontal', panes: [web('a'), web('b'), web('c')] }, 10), [10, 10], 'side by side: the toolbars rest under Margin\'s top frame, no band');
   assert.deepEqual(dividerSizes({ axis: 'vertical', panes: [web('a'), { id: 'm', url: 'margin://settings' }] }, 8), [8], 'Margin\'s own page has no toolbar');
-  // The room check takes the bands: three stacked web panes need 3 floors and 2 bands.
-  const floors = [140, 140, 140];
-  assert.equal(panesFit(floors, 436, 8), true, 'with plain gaps it would fit');
-  assert.equal(panesFit(floors, 436, dividerSizes({ axis: 'vertical', panes: [web('a'), web('b'), web('c')] }, 8)), false, 'with the bands it doesn\'t');
-  assert.equal(panesFit(floors, 524, [52, 52]), true);
 });
 
 test('split view, UI: ⌃⇧= adds the item used last that isn\'t in front or a pane; none: null (the palette then)', () => {

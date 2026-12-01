@@ -1277,13 +1277,3 @@ function baseSheet(doc: Document) {
   }
   return sheet;
 }
-
-/**
- * Renders a template with a view model into a container, and returns the
- * view for later updates.
- */
-export function render(container: ShadowRoot | Document, template: DocumentFragment, vm: unknown, options: ViewOptions) {
-  const view = new View(container, template, options);
-  view.update(vm);
-  return view;
-}

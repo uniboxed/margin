@@ -60,7 +60,6 @@ import { frontItemOf } from '../../../../extension/shared/front-item.ts';
 import { besideLeaf, mapLeaves, MAX_SPLIT_PANES, treeOf, turned, type SplitKid, type SplitNode, type SplitSide } from '../../../../extension/shared/split-tree.ts';
 import type { Rt } from '../runtime.ts';
 import { letGoWords, type ViewModel } from '../view-model.ts';
-import { checkIconUrl } from '../sanitize.ts';
 
 /** The smallest a pane is laid out (Margin's points): Arc's split view's `minimumPaneWidth`, 220, its least height
  *  stacked too (read from Arc 1.174.0's binary, 2026-11-21). */
@@ -110,12 +109,6 @@ type Axis = 'horizontal' | 'vertical';
 export function appKeyOf(url: unknown): string {
   const m = /^app:\/\/([^/?#]+)/i.exec(String(url ?? ''));
   return m ? m[1] : 'web';
-}
-
-/** Each pane's floor along the axis: Arc's least, PANE_FLOOR, whatever its window needs (that's shown cut). */
-export function paneFloors(split: { axis: string, panes: readonly unknown[] }): number[] {
-  const least = split.axis !== 'vertical' ? PANE_FLOOR.width : PANE_FLOOR.height;
-  return split.panes.map(() => least);
 }
 
 /**
@@ -255,13 +248,6 @@ export const inSafari = (pane: { url?: string | null }) => { const u = String(pa
 export function dividerSizes(split: { axis: string, panes: { url?: string | null }[] }, gap = SPLIT_GAP, band = SAFARI_TOOLBAR): number[] {
   const column = split.axis === 'vertical';
   return split.panes.slice(1).map((p) => (column && inSafari(p) ? Math.max(gap, band) : gap));
-}
-
-/** Whether `count` panes with these floors fit along `room` px with the gaps between them (`gap`: one for every
- *  divider, or each divider's own: `dividerSizes`). */
-export function panesFit(floors: number[], room: number, gap: number | number[] = SPLIT_GAP) {
-  const gaps = Array.isArray(gap) ? gap.reduce((a, b) => a + b, 0) : gap * Math.max(0, floors.length - 1);
-  return floors.reduce((a, b) => a + b, 0) + gaps <= room + 0.5;
 }
 
 /** The panes along a kid's top edge (a leaf itself; a row's every kid's; a column's first kid's). */

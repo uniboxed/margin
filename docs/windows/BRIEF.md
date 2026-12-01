@@ -95,7 +95,7 @@ Then: do it in its own worktree and session, so macOS work goes on in the main c
   UI, and the themes are HTML/CSS.
 - **No Chrome side panel:** it has Chrome's own header and width limits. Margin draws its own overlay, as on the Mac.
 - **No in-page sidebar as the product:** no product build draws the sidebar in pages (DECISIONS.md, "Margin 2 ships
-  for macOS only", 2026-11-04). `createInPageHost` (`app/shared/ui/host.ts`) remains a development/test host only.
+  for macOS only", 2026-11-04). `createInPageHost` was removed (2026-12-01): the overlay's host (`app/shared/ui/host-app.ts`, Mac and Windows) is the only one.
 - **Linux: later, undecided.** Under Wayland an app can't follow or cover another app's windows. The options to choose
   from when it comes up: the in-page host as Linux's product, X11 only, or Margin as its own Chromium browser.
 - **Testing:** on real Windows, later. Nothing here can run on Windows from this Mac: compile-check the
