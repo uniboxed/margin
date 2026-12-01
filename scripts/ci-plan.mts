@@ -80,7 +80,7 @@ export function themeSuiteReach(root = ROOT) {
 }
 
 export type Plan = {
-  unit: boolean, e2e: boolean, rust: boolean, app: boolean, browsers_any: boolean,
+  unit: boolean, e2e: boolean, rust: boolean, rust_mac: boolean, app: boolean, browsers_any: boolean,
   themes: { files: string[], scope: string, shards: number, why: string },
   browsers: { include: { suite: string, kind: 'theme' | 'e2e', files: string, themes: string, shard: string }[] },
 };
@@ -91,6 +91,9 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   const unit = reaches(REACH.unit);
   const e2e = reaches(REACH.e2e);
   const rust = reaches(REACH.rust);
+  // Rust on a Mac (scripts/rust-test.sh there: margin-ffi's macOS parts, the system's sorter, the connector's socket):
+  // any Rust change but Windows' own shell's, which the Linux and Windows jobs build and test.
+  const rust_mac = all || files.some((f) => REACH.rust.test(f) && !WINDOWS_SHELL.test(f));
   // (Windows' own shell can't reach the Mac app: its Rust is built and tested by the Rust jobs, on Linux and Windows.)
   const app = all || files.some((f) => REACH.app.test(f) && !WINDOWS_SHELL.test(f));
 
@@ -135,7 +138,7 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
     const list = listTests(root, 'tests/e2e');
     for (let k = 1; k <= 2; k++) include.push({ suite: `end to end ${k} of 2`, kind: 'e2e', files: list.join(' '), themes: '', shard: `${k}/2` });
   }
-  return { unit, e2e, rust, app, browsers_any: include.length > 0, themes, browsers: { include } };
+  return { unit, e2e, rust, rust_mac, app, browsers_any: include.length > 0, themes, browsers: { include } };
 }
 
 function summary(p: Plan, files: string[], macos: string, everything: boolean) {
@@ -143,7 +146,8 @@ function summary(p: Plan, files: string[], macos: string, everything: boolean) {
     `| unit tests (with every theme package's checks) | ${p.unit} |`,
     `| theme browser tests (macOS: ${macos}) | ${p.themes.files.length ? `${p.themes.files.length} files, ${p.themes.scope ? `MARGIN_TEST_THEMES=${p.themes.scope}` : 'every theme'}, ${p.themes.shards} Mac${p.themes.shards > 1 ? 's' : ''}` : 'false'} |`,
     `| end-to-end tests (macOS: ${macos}) | ${p.e2e} |`,
-    `| Rust | ${p.rust} |`, `| Margin.app (macOS: ${macos}) | ${p.app} |`,
+    `| Rust | ${p.rust} |`, `| Rust on macOS (macOS: ${macos}) | ${p.rust_mac} |`,
+    `| Margin.app, its Swift checks, WebKit host and end-to-end checks (macOS: ${macos}) | ${p.app} |`,
     '', `Theme tests: ${p.themes.why}.`, ''];
   if (p.themes.files.length) out.push(`<details><summary>theme test files</summary>`, '', '```', ...p.themes.files, '```', '</details>', '');
   if (everything) out.push('Everything runs (a nightly run, by hand, or no base to compare with).');
@@ -156,7 +160,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = everything ? [] : readFileSync(0, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
   const p = plan(files, { everything });
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, (['unit', 'rust', 'app', 'browsers_any'] as const).map((k) => `${k}=${p[k]}\n`).join('') + `browsers=${JSON.stringify(p.browsers)}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, (['unit', 'rust', 'rust_mac', 'app', 'browsers_any'] as const).map((k) => `${k}=${p[k]}\n`).join('') + `browsers=${JSON.stringify(p.browsers)}\n`);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(p, files, process.env.MACOS ?? '', everything));
   } else console.log(JSON.stringify(p, null, 2));
 }

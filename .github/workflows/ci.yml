@@ -46,6 +46,7 @@ jobs:
     outputs:
       unit: ${{ steps.plan.outputs.unit }}
       rust: ${{ steps.plan.outputs.rust }}
+      rust_mac: ${{ steps.plan.outputs.rust_mac }}
       app: ${{ steps.plan.outputs.app }}
       browsers_any: ${{ steps.plan.outputs.browsers_any }}
       browsers: ${{ steps.plan.outputs.browsers }}
@@ -225,3 +226,43 @@ jobs:
         env:
           MARGIN_HOST_SLOW: "3"
         run: npm run test:webkit
+
+  app-e2e:
+    name: Margin.app end to end (macOS)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: The newest Xcode on the runner (not a beta)
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Rust (stable, by the runner's own rustup), for the hosting core the shell links
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The build (the checks load its page)
+        run: node scripts/build.ts
+      - name: The app's end-to-end checks (tools/app-tests/run.sh e2e), their waits three times as long on a virtual Mac
+        env:
+          MARGIN_E2E_SLOW: "3"
+        run: tools/app-tests/run.sh e2e
+
+  rust-macos:
+    name: Rust (macOS)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.rust_mac == 'true' && needs.changes.outputs.macos == 'true')) }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust (stable, by the runner's own rustup)
+        run: rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # (As npm run test:rust runs it on a Mac: margin-ffi's macOS parts and the system's sorter are only built here.
+      # The Windows targets are the Linux job's.)
+      - run: scripts/rust-test.sh

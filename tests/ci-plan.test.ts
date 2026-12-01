@@ -14,13 +14,13 @@ const kinds = (p: Plan) => p.browsers.include.map((j) => `${j.kind} ${j.shard}${
 
 test('docs only: nothing heavy runs', () => {
   const p = plan(['README.md', 'docs/HANDOFF.md']);
-  assert.deepEqual([p.unit, p.e2e, p.rust, p.app, p.browsers_any], [false, false, false, false, false]);
+  assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any], [false, false, false, false, false, false]);
   assert.deepEqual(p.browsers.include, []);
 });
 
 test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, on two Macs', () => {
   for (const p of [plan([], { everything: true }), plan(['.github/workflows/ci.yml']), plan(['package-lock.json'])]) {
-    assert.deepEqual([p.unit, p.e2e, p.rust, p.app, p.browsers_any], [true, true, true, true, true]);
+    assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any], [true, true, true, true, true, true]);
     assert.deepEqual(p.themes.files, THEME_TESTS);
     assert.equal(p.themes.scope, '');
     assert.deepEqual(kinds(p), ['theme 1/2', 'theme 2/2', 'e2e 1/2', 'e2e 2/2']);
@@ -101,8 +101,14 @@ test('MARGIN_TEST_THEMES: every theme by default; ids; the reference theme, or a
 
 test('windows\' own shell: rust and unit, never the mac app job; anything else in app/ still reaches it', () => {
   const p = plan(['app/platforms/windows/src/hosted/engine.rs', 'app/platforms/windows/Cargo.toml', 'docs/windows/UNVERIFIED.md']);
-  assert.deepEqual([p.rust, p.unit, p.app], [true, true, false]);
+  assert.deepEqual([p.rust, p.unit, p.app, p.rust_mac], [true, true, false, false]);
   assert.equal(plan(['app/platforms/windows/src/main.rs', 'app/shared/core/src/apps.rs']).app, true, 'with the shared core: the mac app too');
+  assert.equal(plan(['app/platforms/windows/src/main.rs', 'app/shared/core/src/apps.rs']).rust_mac, true, 'with the shared core: rust on a mac too');
   assert.equal(plan(['app/platforms/macos/shell/HostEngine.swift']).app, true);
   assert.equal(plan(['app/platforms/windows-old/x.rs']).app, true, 'a look-alike folder: reached');
+});
+
+test('rust on a mac: any rust change but windows\' own shell\'s (margin-ffi, the core, the connector, the lockfile, the script)', () => {
+  for (const f of ['app/platforms/macos/ffi/src/collation.rs', 'app/shared/core/src/apps.rs', 'app/shared/connector/src/unix.rs', 'Cargo.lock', 'scripts/rust-test.sh', 'rustfmt.toml']) assert.equal(plan([f]).rust_mac, true, f);
+  for (const f of ['app/platforms/windows/src/main.rs', 'app/platforms/windows/Cargo.toml', 'app/platforms/macos/shell/HostEngine.swift', 'README.md']) assert.equal(plan([f]).rust_mac, false, f);
 });
