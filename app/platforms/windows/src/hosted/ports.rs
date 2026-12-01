@@ -1,7 +1,7 @@
 //! The session's ports on Windows (margin-core session/mod.rs `Ports`): what it reads of Margin's windows, the clock
-//! and the log, answered during the call. Margin's windows' are theirs (`MarginWindow`); the engine's, the copies' and
-//! the OS's that step 6b and on bring are answered as none (nothing hosted, no copy linked, no Safari); the Mac's own
-//! (Safari's waker, its full-screen Spaces) are none here. OS-neutral.
+//! and the log, answered during the call. Margin's windows' are theirs (`MarginWindow`); the engine's and the copies'
+//! links' as the runner keeps them; the Mac's own (Safari, its waker, its full-screen Spaces) are none here.
+//! OS-neutral.
 //!
 //! Re-entrant as the core asks: no borrow is held across a call out; `changed` only marks the windows to draw again,
 //! the runner draws them after the session's call is over (it reads the session).
@@ -43,6 +43,8 @@ pub struct Desk<S: Surface> {
     pub engine: RefCell<EngineView>,
     /// Each app's name by its id, as the apps' list has it.
     pub app_names: RefCell<std::collections::HashMap<String, String>>,
+    /// The copies' links (None until the runner has them).
+    pub links: RefCell<Option<super::links::Links>>,
     started: Instant,
     /// The runner asked for a turn (to draw what changed).
     wake: Box<dyn Fn()>,
@@ -58,6 +60,7 @@ impl<S: Surface> Desk<S> {
             settings: RefCell::new(json!({})),
             engine: RefCell::new(EngineView::default()),
             app_names: RefCell::new(Default::default()),
+            links: RefCell::new(None),
             started: Instant::now(),
             wake: Box::new(wake),
             log: Box::new(log),
@@ -133,12 +136,13 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn safari_profiles(&self) -> Vec<String> {
         Vec::new()
     }
-    // (The copies' links: step 6c.)
-    fn link_epoch(&self, _profile: &str) -> Option<String> {
-        None
+    // (The copies' links, as the runner keeps them: none while they're in a call of their own.)
+    fn link_epoch(&self, profile: &str) -> Option<String> {
+        self.0.links.try_borrow().ok()?.as_ref()?.epoch(profile)
     }
-    fn link_slow(&self, _profile: &str) -> Option<f64> {
-        None
+    fn link_slow(&self, profile: &str) -> Option<f64> {
+        let now = self.0.now();
+        self.0.links.try_borrow().ok()?.as_ref()?.slow(profile, now)
     }
     // (The apps' list's names; whether one runs: the engine's open reads it.)
     fn app_name(&self, bundle: &str) -> Option<String> {

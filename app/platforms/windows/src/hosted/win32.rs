@@ -35,6 +35,7 @@ use super::answers;
 use super::engine::{Engine, Frame, Told};
 use super::engine_win32::WinApps;
 use super::keys::{AppKeyDo, KeyDo, Keys, QuitKey, Registrar};
+use super::links::{LinkDo, Links};
 use super::ports::{Desk, EngineView, LibRef, WinPorts};
 use super::source::{KEPT, Source};
 use super::window::{Facts, Heard, MarginWindow, Surface};
@@ -50,9 +51,12 @@ use crate::log;
 use crate::msgwin::{MessageWindow, message_id};
 use crate::overlay::{Overlay, OverlayEvent};
 use crate::paths::Paths;
+use crate::pipe::{PipeEvent, PipeServer};
 use crate::screens::PxRect;
 use crate::serve::OverlayFiles;
+use crate::tcp::{TcpEvent, TcpServer};
 use crate::webview::{IncomingOp, WebView, WebViewEnv, WebViewEvent};
+use margin_core::link_hub::Which;
 
 /// The session's ready tasks run (posted: after the code that made them, as a main-actor task).
 const TICK: u32 = message_id(40);
@@ -77,6 +81,9 @@ const CAPTION_READ: u32 = message_id(49);
 /// Engine operations that waited for it, and Margin's window's frame changed (each in a turn of its own).
 const ENGINE_OPS: u32 = message_id(50);
 const FRAME: u32 = message_id(51);
+/// The relays' pipe and the copies' WebSockets: their events (links.rs).
+const PIPE: u32 = message_id(52);
+const TCP: u32 = message_id(53);
 /// A person's input this soon before a raise: theirs (a click in the hole), never a loop.
 const PERSON_MS: u32 = 500;
 /// The quit prompt's window (DIPs: the Mac's panel is 460 wide; tall enough for a three-line note).
@@ -91,6 +98,8 @@ const LOOK_TIMER: usize = 4;
 const QUIT_TIMER: usize = 5;
 /// A recovery's quit's cap.
 const RECOVERY_TIMER: usize = 6;
+/// The links' next deadline (their pings, a resync, a request's wait).
+const LINK_TIMER: usize = 7;
 /// The first Margin window's id.
 const WINDOW: i64 = 1;
 
@@ -297,6 +306,9 @@ struct Runner {
     root: std::path::PathBuf,
     marker: RefCell<Option<crate::marker::Marker>>,
     recovery_quit: RefCell<Option<margin_core::host::recovery::QuitRun>>,
+    /// The relays' pipe and the copies' WebSockets (the links themselves are the desk's: the ports read them).
+    pipe: RefCell<Option<PipeServer>>,
+    tcp: RefCell<Option<TcpServer>>,
 }
 
 impl Runner {
@@ -333,6 +345,27 @@ impl Runner {
                     }
                     continue;
                 }
+                // (A copy's request: on its profile's link, answered by its reply; a cancel, that request's.)
+                match &c {
+                    margin_core::session::Command::Ask { profile, kind, payload } => {
+                        let now = self.desk.now();
+                        let done = self
+                            .desk
+                            .links
+                            .borrow_mut()
+                            .as_mut()
+                            .map(|l| l.ask(id, profile, kind, payload.clone(), now));
+                        if let Some(done) = done {
+                            self.links_do(done);
+                            continue;
+                        }
+                    }
+                    margin_core::session::Command::Cancel { id: ask, .. } => {
+                        let done = self.desk.links.borrow_mut().as_mut().map(|l| l.cancel(*ask)).unwrap_or_default();
+                        self.links_do(done);
+                    }
+                    _ => {}
+                }
                 let (value, line) = answers::answer(&c);
                 if let Some(line) = line {
                     log::note(format!("hosted: {line}"));
@@ -344,6 +377,105 @@ impl Runner {
         }
     }
 
+    // ---- the copies' links (super::links) ----
+
+    /// What the links said, carried out: bytes written, connections ended, the session told (a copy linked, an ask
+    /// answered, a push), lines said; then their timer at their next deadline.
+    fn links_do(self: &Rc<Self>, list: Vec<LinkDo>) {
+        for d in list {
+            match d {
+                LinkDo::Write { which: Which::Tcp, conn, bytes } => {
+                    if let Some(t) = self.tcp.borrow().as_ref() {
+                        t.write(conn, bytes);
+                    }
+                }
+                LinkDo::Write { which: Which::Relay, conn, bytes } => {
+                    let sent = self.pipe.borrow().as_ref().is_some_and(|p| p.send(conn, bytes));
+                    if !sent {
+                        log::note(format!("links: relay {conn} gone, a message not sent"));
+                    }
+                }
+                LinkDo::End { which: Which::Tcp, conn } => {
+                    if let Some(t) = self.tcp.borrow().as_ref() {
+                        t.end(conn);
+                    }
+                }
+                LinkDo::End { which: Which::Relay, conn } => {
+                    if let Some(p) = self.pipe.borrow().as_ref() {
+                        p.close(conn);
+                    }
+                }
+                LinkDo::Linked { profile } => {
+                    let _ = self.input(json!({ "type": "linked", "profile": profile }));
+                }
+                LinkDo::Answer { command, value } => {
+                    let o = self.session().answer(command, value);
+                    self.drive(o);
+                }
+                LinkDo::Push { browser, profile, window, msg } => {
+                    let o = self.session().copy_message(&browser, &profile, window, &msg);
+                    self.drive(o);
+                }
+                LinkDo::Log { warn, text } => say(warn, &format!("links: {text}")),
+            }
+        }
+        self.arm_links();
+    }
+
+    /// The links' one timer, at their next deadline (none: none).
+    fn arm_links(self: &Rc<Self>) {
+        self.msg.kill_timer(LINK_TIMER);
+        let next = self.desk.links.try_borrow().ok().and_then(|l| l.as_ref().and_then(Links::next_deadline));
+        let Some(at) = next.filter(|d| d.is_finite()) else { return };
+        let ms = ((at - self.desk.now()).max(0.0) * 1000.0).ceil() as u32;
+        let weak = Rc::downgrade(self);
+        self.msg.set_timer(LINK_TIMER, ms.max(1), move || {
+            let Some(r) = weak.upgrade() else { return };
+            r.msg.kill_timer(LINK_TIMER);
+            let now = r.desk.now().max(at);
+            let done = r.desk.links.borrow_mut().as_mut().map(|l| l.tick(now)).unwrap_or_default();
+            r.links_do(done);
+        });
+    }
+
+    fn pipe_event(self: &Rc<Self>, event: PipeEvent) {
+        let now = self.desk.now();
+        let done = {
+            let mut links = self.desk.links.borrow_mut();
+            let Some(l) = links.as_mut() else { return };
+            match event {
+                PipeEvent::Connected { id, client_pid } => {
+                    log::note(format!("links: relay {id}: Margin's connector (pid {client_pid}) connected"));
+                    l.relay_open(id);
+                    Vec::new()
+                }
+                PipeEvent::Bytes { id, bytes } => l.relay_bytes(id, &bytes, now),
+                PipeEvent::Closed { id, .. } => {
+                    l.relay_ended(id);
+                    Vec::new()
+                }
+                PipeEvent::Refused { why } => vec![LinkDo::Log { warn: true, text: why }],
+                PipeEvent::Trouble { why } => vec![LinkDo::Log { warn: true, text: format!("the pipe: {why}") }],
+            }
+        };
+        self.links_do(done);
+    }
+
+    fn tcp_event(self: &Rc<Self>, event: TcpEvent) {
+        let now = self.desk.now();
+        let done = {
+            let mut links = self.desk.links.borrow_mut();
+            let Some(l) = links.as_mut() else { return };
+            match event {
+                TcpEvent::Listening { port } => l.listening(port, now),
+                TcpEvent::Opened { id } => l.tcp_accept(id, now),
+                TcpEvent::Bytes { id, bytes } => l.tcp_bytes(id, &bytes, now),
+                TcpEvent::Ended { id, error } => l.tcp_ended(id, error.as_deref(), now),
+                TcpEvent::Log { warn, text } => vec![LinkDo::Log { warn, text }],
+            }
+        };
+        self.links_do(done);
+    }
     // ---- the hosting engine (super::engine): its operations, its open driven on, its looks ----
 
     fn engine(&self) -> Option<&RefCell<Engine<Win32, WinApps>>> {
@@ -1301,11 +1433,33 @@ pub fn run() -> i32 {
     let _ = paths.create_all();
     log::init(&paths.logs, "hosted");
     log::note("hosted: Margin's window driven by the core's session (--hosted, step 6a)");
+    // (One Margin a user: before a crash's leftovers are given back, never another Margin's hosts. The overlay shell's
+    // claim, so the two never run together: both serve the browsers' relays.)
+    let sid = match crate::security::current_user_sid() {
+        Ok(s) => s,
+        Err(e) => {
+            log::warn(format!("hosted: no user id ({e})"));
+            return 1;
+        }
+    };
+    let _instance = match crate::instance::claim(&sid) {
+        Ok(crate::instance::Claim::First(i)) => Some(i),
+        Ok(crate::instance::Claim::Running) => {
+            log::note("hosted: another Margin is running: this one exits");
+            return 0;
+        }
+        Err(e) => {
+            log::warn(format!("hosted: the single-instance check failed ({e}): starting anyway"));
+            None
+        }
+    };
     super::apps_win32::own_process();
     // (A crash's leftovers given back before anything else; the apps it started quit once the engine runs.)
     let recovered_quit = recover(&paths.root);
     // SAFETY: once, on this (the UI) thread, before any COM object.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    // (Chrome's and Edge's host files, so their copies find Margin's connector.)
+    crate::app::install_host_files(&std::env::current_exe().unwrap_or_default());
     let msg = match MessageWindow::new() {
         Ok(m) => Rc::new(m),
         Err(e) => {
@@ -1384,6 +1538,8 @@ pub fn run() -> i32 {
         root: paths.root.clone(),
         marker: RefCell::new(None),
         recovery_quit: RefCell::new(None),
+        pipe: RefCell::new(None),
+        tcp: RefCell::new(None),
     });
     // (Nothing to prepare or show at launch until the links: the launcher. Margin's window hosts as it is, windowed or
     // maximized: no full screen of the Mac's kind.)
@@ -1392,6 +1548,34 @@ pub fn run() -> i32 {
     library.set_sink(Some(session.sink()));
     let _ = runner.session.set(session);
     runner.settings_changed();
+
+    // The copies' links: Chrome's and Edge's relays (the connector's pipe) and the copies' WebSockets.
+    let wall = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
+    *desk.links.borrow_mut() = Some(Links::new(crate::VERSION, wall - desk.now()));
+    let (pipe_tx, pipe_rx) = crate::queue::ui_channel::<PipeEvent>(msg.waker(PIPE));
+    let weak = Rc::downgrade(&runner);
+    msg.on(PIPE, move |_, _| {
+        let Some(r) = weak.upgrade() else { return };
+        for e in pipe_rx.drain() {
+            r.pipe_event(e);
+        }
+    });
+    match PipeServer::start(&sid, pipe_tx) {
+        Ok(s) => *runner.pipe.borrow_mut() = Some(s),
+        Err(e) => log::warn(format!("links: Chrome and Edge can't find Margin: {e}")),
+    }
+    let (tcp_tx, tcp_rx) = crate::queue::ui_channel::<TcpEvent>(msg.waker(TCP));
+    let weak = Rc::downgrade(&runner);
+    msg.on(TCP, move |_, _| {
+        let Some(r) = weak.upgrade() else { return };
+        for e in tcp_rx.drain() {
+            r.tcp_event(e);
+        }
+    });
+    match TcpServer::start(tcp_tx) {
+        Ok(s) => *runner.tcp.borrow_mut() = Some(s),
+        Err(e) => log::warn(format!("links: no listener: {e}")),
+    }
 
     let surface = WinSurface {
         app: app.clone(),
@@ -1718,6 +1902,11 @@ pub fn run() -> i32 {
     runner.give_back_all();
     runner.events.borrow_mut().take();
     let _ = runner.input(json!({ "type": "quitting" }));
+    // (Every link told `bye`, then the listeners dropped: the pipe at once, the socket's writes given their moment.)
+    let stopped = runner.desk.links.borrow_mut().as_mut().map(|l| l.stop("Margin quit", runner.desk.now()));
+    runner.links_do(stopped.unwrap_or_default());
+    runner.pipe.borrow_mut().take();
+    runner.tcp.borrow_mut().take();
     log::note("hosted: Margin quits");
     code
 }

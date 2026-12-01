@@ -36,6 +36,15 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
 
 ### The connector and the pipe (pipe.rs, app/shared/connector/src/windows.rs)
 
+**Seen on the PC (2026-12-01, feat/hosted-links, `margin.exe --hosted`, Edge 158 on a throwaway profile with the
+unpacked build, never the person's):** Edge starts the connector (its native port's, and one per `wantLink`); both
+pass the pipe's checks (no `refused`); the relay hands the link on (`wantLink: link handed to Edge`) and the copy's
+WebSocket says hello (`linked: edge:p-…`) within a second of the browser's start; Margin's quit tells it `bye` and
+exits in 0.2 s. Found and fixed on the way: a connector that opened the pipe's next instance before the server waited
+on it (`ConnectNamedPipe`'s ERROR_PIPE_CONNECTED) left the accept loop waiting forever, every later connector
+`PIPE_BUSY` and the quit hung in the server's drop (DECISIONS.md, "The copies' links in `--hosted`"). Still
+unseen: Chrome (its branded build ignores `--load-extension`: a test needs Chrome for Testing, not downloaded), the
+items below not named here.
 - **Chrome starts the host through `cmd.exe /d /c`, so the browser is the connector's grandparent.** If Chrome starts
   it directly or through something else, `browser` or `pid` is wrong. Check: the copy's hello in margin.log
   (`hello: chrome:p-…`) and its windows getting overlays; the connector's pid's parent chain in Process Explorer ends
