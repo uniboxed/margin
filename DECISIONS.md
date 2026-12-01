@@ -14717,3 +14717,19 @@ is in the branch's report; Tirth dismisses on GitHub, nothing was dismissed from
 - **js/useless-assignment-to-local (2), -property (2), js/unused-local-variable (16).** #165, #166 split-view test's
   unused `arrows =`; #144, #167 a fresh canvas's `fillStyle = '#000'` (already its default); #129–143, #162 unused
   imports and helpers in tests and tools/webkit-host/scenarios.mts: removed, no behaviour change.
+
+## Playwright 1.65.1 and @types/node 26.6.11 (`deps/playwright-1.65.1`, Dependabot's #34, 2026-12-01)
+
+Playwright 1.65.1 brings Chromium 159.0.8154.6 (1.65.0 had 158.0.8127.18); its WebKit stays build 2388.
+
+- **The one failure the bump causes:** `tests/theme/background-picture.test.ts`, "contain and tile drawn so", in
+  Chromium. Chromium 159 writes an inline `background` back in its shortest form, leaving out the default `repeat` as
+  well as the default `auto` size: `url(…) 0 0 / auto repeat` reads back as `url(…) 0px 0px`. The same value, drawn the
+  same; Margin never reads the string back (each part is redrawn by its `data-k` key). The check now takes the
+  `repeat` as optional, and still fails on `no-repeat`, a size or another position.
+- **Its other failures on #34 were CI's, not the bump's:** the cross-fades, "less motion" and Liquid Glass's plain look
+  (#34's base was before `ci/mac-a11y-off`, so the runner had Reduce motion and Reduce transparency on), the WebKit
+  host's "A is the tab shown" and "B and C (hidden)" in `Margin.app (macOS)` (never passed on GitHub CI), and the
+  known slow-runner flakes (keep full screen, the page card's icon, the intents' frame checks, the space's colour in a
+  slide, `site.test.ts` "every page loads whole"), each failing the same way on main's own runs. With Chromium 159 on
+  this Mac, `background`, `keep-fullscreen`, `liquid-glass`, `intents`, `material` and `arcadia` pass.
