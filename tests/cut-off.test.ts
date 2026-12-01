@@ -165,7 +165,7 @@ test('cut off: a world found so gets a listener (once) that keeps the commands\'
 // What a page answers the probe (cutOffInPage), given its arguments.
 type Probe = (tabId: number, args: any[]) => { cutOff: boolean, busy?: boolean, hidden?: boolean, proven?: boolean, quiet?: boolean };
 // session, local: stored JSON.
-const fake = { tabs: new Map(), updates: [] as { id: number, change: Parameters<MarginBrowserApi['tabs']['update']>[1] & { reload?: boolean }, at: number }[], removed: [] as (number | number[])[], scripts: [] as { tabId: number, func?: (...args: any[]) => unknown, args?: any[] }[], session: {} as Record<string, any>, local: {} as Record<string, any>, probe: (() => ({ cutOff: false })) as Probe };
+const fake = { tabs: new Map(), updates: [] as { id: number, change: Parameters<MarginBrowserApi['tabs']['update']>[1] & { reload?: boolean }, at: number }[], removed: [] as (number | number[])[], scripts: [] as { tabId: number, func?: (...args: any[]) => unknown, args?: any[] }[], session: {} as Record<string, any>, local: {} as Record<string, any>, probe: (() => ({ cutOff: false })) as Probe, hold: null as null | ((id: number, change: any) => unknown) };
 async function background() {
   globalThis.chrome = fakeBrowser({
     runtime: { id: 'x', getURL: (path) => `${OWN}${path}`, getManifest: () => ({ version: '0', content_scripts: [{ js: ['content/main.ts'] }] }) },
@@ -175,7 +175,13 @@ async function background() {
     tabs: {
       get: async (id) => { const t = fake.tabs.get(id); if (!t) throw new Error('no tab'); return { ...t }; },
       query: async ({ active, windowId } = {}) => [...fake.tabs.values()].filter((t) => (active == null || t.active === active) && (windowId == null || t.windowId === windowId)).map((t) => ({ ...t })),
-      update: async (id, change) => { fake.updates.push({ id, change, at: Date.now() }); return { ...fake.tabs.get(id) }; },
+      // (`hold`: Safari carrying a change out late; an activation makes the tab the one in front of its window.)
+      update: async (id, change) => {
+        fake.updates.push({ id, change, at: Date.now() });
+        await fake.hold?.(id, change);
+        if (change?.active) for (const t of fake.tabs.values()) if (t.windowId === fake.tabs.get(id)?.windowId) t.active = t.id === id;
+        return { ...fake.tabs.get(id) };
+      },
       reload: async (id) => { fake.updates.push({ id, change: { reload: true }, at: Date.now() }); },
       remove: async (id) => { fake.removed.push(id); fake.tabs.delete(id); },
       sendMessage: async () => null,
@@ -252,6 +258,55 @@ test('cut off, with a switch to it under way (behind still): put out of sight in
   tabs.tabLeft(7);
   await sleepMs(700);
   assert.equal(loadsOf(7).length, 1);
+});
+
+// The cleanup reload after an update (repairCutOff) of a tab behind waits its turn (one load
+// every CUT_OFF_GAP_MS). A tab selected while its load waits isn't loaded then: the load would
+// commit in front (the WebKit host's `update` checked this until 2026-12-01, where it raced).
+// Two hidden cut-off tabs: the first one's load goes at once and holds the queue for its gap;
+// the second's waits behind it, and the second is selected meanwhile.
+async function queuedBehind(tabs: Awaited<ReturnType<typeof background>>, ids: [number, number, number], windowId: number) {
+  const [first, second, front] = ids;
+  fake.updates = [];
+  fake.hold = null;
+  fake.tabs = new Map([[first, { id: first, windowId, url: `https://first${first}.test/`, active: false, status: 'complete' }], [second, { id: second, windowId, url: `https://second${second}.test/`, active: false, status: 'complete' }], [front, { id: front, windowId, url: `https://front${front}.test/`, active: true, status: 'complete' }]]);
+  fake.probe = (id) => (id === first || id === second ? { cutOff: true, busy: false, hidden: true, proven: true } : { cutOff: false });
+  const repairs = [tabs.repairCutOff({ ...fake.tabs.get(first) }), tabs.repairCutOff({ ...fake.tabs.get(second) })];
+  // The first's load is out (its gap running), the second's waits behind it.
+  while (!loadsOf(first).length) await sleepMs(5);
+  assert.deepEqual(loadsOf(second), [], 'the second waits its turn');
+  return repairs;
+}
+
+test('cleanup reload after an update: a hidden tab selected while its load waits its turn, the switch still under way at that turn, isn\'t loaded again (in front)', async () => {
+  const tabs = await background();
+  const [first, second] = [41, 42];
+  const repairs = await queuedBehind(tabs, [first, second, 43], 9);
+  // Safari slow to carry the activation out: the switch is under way when the second's turn comes.
+  fake.hold = (id, change) => (id === second && change?.active ? sleepMs(400) : undefined);
+  const switching = tabs.focusTab(second, { source: 'test' });
+  const [, secondRepair] = await Promise.all(repairs);
+  await switching;
+  await sleepMs(300);
+  assert.equal(fake.tabs.get(second).active, true, 'selected');
+  assert.deepEqual(loadsOf(second), [], `not loaded again: ${JSON.stringify(fake.updates)}`);
+  assert.equal(secondRepair, 'quiet', 'put out of sight instead (loaded again once it\'s left)');
+  fake.hold = null;
+});
+
+// TODO (product, awaiting Tirth): fails today. The queued load checks only showing() (forSwitch or isFocusing), so a
+// switch that has landed before the load's turn leaves the tab, now in front, loaded again there. Checking the tab's
+// own `active` at its turn (as reloadBehind does) makes it pass.
+test('cleanup reload after an update: a hidden tab selected while its load waits its turn, the switch landed before that turn, isn\'t loaded again in front either', { todo: 'product gap: repairCutOff\'s queued load doesn\'t check the tab is in front by then' }, async () => {
+  const tabs = await background();
+  const [first, second] = [51, 52];
+  const repairs = await queuedBehind(tabs, [first, second, 53], 10);
+  // Safari answers the activation at once: the switch is done well before the first's gap is over.
+  await tabs.focusTab(second, { source: 'test' });
+  assert.equal(fake.tabs.get(second).active, true, 'selected, the switch done');
+  await Promise.all(repairs);
+  await sleepMs(300);
+  assert.deepEqual(loadsOf(second), [], `the tab in front not loaded again: ${JSON.stringify(fake.updates)}`);
 });
 
 // Margin 2 Phase 3: Margin's sleep page is gone. A tab an earlier build left
