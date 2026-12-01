@@ -161,7 +161,8 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtComputed('.palette-input', 'user-select') || T.rtComputed('.palette-input', '-webkit-user-select')), 'text');
         assert.equal(await computed('.lg', 'overscroll-behavior-y'), 'none', 'the window doesn\'t bounce');
         assert.equal(await computed('.tabs', 'overscroll-behavior-y'), 'contain', 'the list does, alone');
-        assert.match((await computed('.lg', 'font-family'))!, /^-apple-system|system-ui/);
+        const family = (await computed('.lg', 'font-family'))!;
+        assert.ok(family.startsWith('-apple-system') || family.includes('system-ui'), family);
         await page.keyboard.press('Escape');
         // A label dragged over selects nothing.
         const title = await rect('.space-name');

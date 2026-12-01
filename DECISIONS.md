@@ -14701,6 +14701,63 @@ Margin's keys and tab-following. Now it does, as the Mac's Shell `tellDrawn`.
 - **Tests:** routing_tests.rs `drawn_windows` for Edge (failing first); links.rs
   `a_copy_told_which_of_its_windows_margin_draws_once_its_state_is_here_then_only_changes` (failing first).
 
+## Code scanning: the 49 open CodeQL alerts triaged (`fix/code-scanning`, 2026-12-01)
+
+No real vulnerability found. 25 alerts fixed in code, 24 proposed for dismissal (the list with one-line evidence each
+is in the branch's report; Tirth dismisses on GitHub, nothing was dismissed from here).
+
+- **rust/hard-coded-cryptographic-value (2).** #163 `ffi/src/theme_store.rs` `register.request`: the "nonce" is the
+  store's proof-of-work answer, not a key or IV, and the store's key is made per install (`InstallKey`), never in the
+  repo. But a missing challenge or nonce fell back to `""` and was still signed and sent: **fixed**, refused before
+  any key is made or request signed (failing-first test `a_registration_without_its_challenge_or_work_is_never_signed`;
+  Swift always sends both, so no change for it). #160 `core/src/link_hub.rs:719`: a test's wantLink id inside
+  `#[cfg(test)]`: dismiss, used in tests.
+- **rust/access-invalid-pointer (14).** #146–158: each a handle from its `margin_*_new`, null-checked before the
+  deref (`(!p.is_null()).then(|| unsafe { &*p })`, a guard the query can't see inside the closure), each with its
+  `// SAFETY:` comment and the function's `# Safety` contract: dismiss, false positive. #159 `link.rs:279`
+  dereferences no pointer (an owned `Option<Vec<Object>>`): false positive. No comment or check was missing at any of
+  the 14. **Found while checking, not flagged, and fixed:** every safe `extern "C" fn` of the ffi crate that read a
+  caller's pointer is now `unsafe extern "C"` with its `# Safety` section: the 18 `margin_keys_*` that take a buffer,
+  `out_len` or the holder, `margin_link_protocol`, `margin_themes_protocol` and `margin_data_file_name`; keys.rs's
+  own `text`, `answer` and `holder` helpers are `unsafe fn` too. The C header and Swift are unchanged (an ABI-level
+  no-op). Left safe: `margin_keys_new` (stores `ctx`, reads nothing) and `margin_keys_gate` (no pointer). Not
+  changed: the callback types (`MarginLibraryEnv` and others) are safe fn-pointer types Swift implements; the crate's
+  shared `data.rs` helpers (`text`, `answer`, `bytes`, `library`) stay crate-private safe fns used by every module (a
+  wider change, for later if wanted).
+- **js/regex/missing-regexp-anchor (5).** #161 `scripts/theme-folder.ts`: the `^theme\.|\.(txt|md)$` alternation
+  split into two tests, same matches: fixed. #125 `tests/theme/liquid-glass.test.ts`: written as `startsWith` /
+  `includes`, same check: fixed. #168 `scripts/ci-plan.mts:37` (a path prefix or a `.swift` suffix, each anchored as
+  meant): false positive. #169, #170 (a row's display text in a test): used in tests.
+- **js/incomplete-url-substring-sanitization (1), js/incomplete-multi-character-sanitization (1), js/log-injection
+  (2).** #122, #123, #117, #124: all in tests (a test's text assertion, a comment strip of the repo's own theme
+  before a wording check, the e2e relay's and test site's verbose logs on 127.0.0.1): used in tests. No product log
+  was flagged.
+- **js/resource-exhaustion (1).** #118 `tools/webkit-host/server.mts` `/slow?ms=N`: capped at 10 s as the e2e site's
+  `?wait=` already is (its pages ask 3 s): fixed.
+- **js/missing-await (2).** #120 handlers.ts:793, #127 kept.ts:38: the in-flight promise compared by identity in
+  `finally`, awaited on the same line: false positive.
+- **js/trivial-conditional (1).** #126 drop-rules.ts `depthOf`: `cur` never null (the loop breaks before a null
+  parent); `cur &&` dropped, the same depths (an empty id still 0): fixed.
+- **js/useless-assignment-to-local (2), -property (2), js/unused-local-variable (16).** #165, #166 split-view test's
+  unused `arrows =`; #144, #167 a fresh canvas's `fillStyle = '#000'` (already its default); #129–143, #162 unused
+  imports and helpers in tests and tools/webkit-host/scenarios.mts: removed, no behaviour change.
+
+## Playwright 1.65.1 and @types/node 26.6.11 (`deps/playwright-1.65.1`, Dependabot's #34, 2026-12-01)
+
+Playwright 1.65.1 brings Chromium 159.0.8154.6 (1.65.0 had 158.0.8127.18); its WebKit stays build 2388.
+
+- **The one failure the bump causes:** `tests/theme/background-picture.test.ts`, "contain and tile drawn so", in
+  Chromium. Chromium 159 writes an inline `background` back in its shortest form, leaving out the default `repeat` as
+  well as the default `auto` size: `url(…) 0 0 / auto repeat` reads back as `url(…) 0px 0px`. The same value, drawn the
+  same; Margin never reads the string back (each part is redrawn by its `data-k` key). The check now takes the
+  `repeat` as optional, and still fails on `no-repeat`, a size or another position.
+- **Its other failures on #34 were CI's, not the bump's:** the cross-fades, "less motion" and Liquid Glass's plain look
+  (#34's base was before `ci/mac-a11y-off`, so the runner had Reduce motion and Reduce transparency on), the WebKit
+  host's "A is the tab shown" and "B and C (hidden)" in `Margin.app (macOS)` (never passed on GitHub CI), and the
+  known slow-runner flakes (keep full screen, the page card's icon, the intents' frame checks, the space's colour in a
+  slide, `site.test.ts` "every page loads whole"), each failing the same way on main's own runs. With Chromium 159 on
+  this Mac, `background`, `keep-fullscreen`, `liquid-glass`, `intents`, `material` and `arcadia` pass.
+
 ## The whole gate in CI (`ci/full-gate`, 2026-12-01)
 
 Asked by Tirth (2026-12-01): the local 30-minute gate blocks work, so the pull request's CI should run everything

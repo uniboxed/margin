@@ -202,12 +202,11 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.move(ar.x, ar.y);
         await page.mouse.down();
         await page.mouse.up();
-        arrows = await eventually(async () => {
+        await eventually(async () => {
           await frames();
           const a = await ev(() => T.rtPaneArrows());
           assert.ok(near(a[1].width, need, 2) && near(a[0].width, room - need, 2), `opened to its app's minimum, the other narrower: ${a.map((x) => x.width)} of ${need}`);
           assert.ok(a[1].arrow?.opened && a[1].arrow.edge === 'right' && /^Back /.test(a[1].arrow.label ?? ''), `its arrow pointing back: ${JSON.stringify(a[1].arrow)}`);
-          return a;
         });
         assert.equal(await page.evaluate(() => document.querySelectorAll('m-pane-card, m-pane[m-folded]').length), 0, 'no card, nothing folded');
         await eventually(async () => {
@@ -224,11 +223,10 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.move(arrows[1].arrow!.x, arrows[1].arrow!.y);
         await page.mouse.down();
         await page.mouse.up();
-        arrows = await eventually(async () => {
+        await eventually(async () => {
           await frames();
           const a = await ev(() => T.rtPaneArrows());
           assert.ok(near(a[0].width, a[1].width, 3) && a[1].arrow && !a[1].arrow.opened, `back at its sizes, its arrow pointing out again: ${JSON.stringify(a.map((x) => [x.width, x.arrow?.opened]))}`);
-          return a;
         });
         assert.deepEqual((await ev(() => T.rtSent())).filter(([t]) => t === 'resizeSplit').length, 0, 'opening never saves the ratios');
         // The left pane cut (not at the page's end): its arrow on its left edge; pressed, it opens. Its need past the room

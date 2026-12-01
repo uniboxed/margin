@@ -83,8 +83,8 @@ for (const [engineName, engine] of ENGINES) {
         assert.match((await drawn()).sets[0].picture, /\) 0% 100% \/ contain no-repeat$/);
         await ev((b) => T.rtChange('setBackground', 'personal', b), { ...PICTURED, image: { id: ID, fit: 'tile', focus: [0.5, 0.5] } });
         await ev(() => T.rtFrames(2));
-        // (WebKit writes it back without the default `auto` size.)
-        assert.match((await drawn()).sets[0].picture, /\) 0(px)? 0(px)? (\/ auto )?repeat$/);
+        // (WebKit writes it back without the default `auto` size, Chromium 159 without the default `repeat` too.)
+        assert.match((await drawn()).sets[0].picture, /\) 0(px)? 0(px)?( \/ auto)?( repeat)?$/);
       });
 
       await t.test('a picture that fails to load: drawn without it, nothing thrown', async () => {

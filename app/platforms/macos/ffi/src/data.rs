@@ -163,8 +163,11 @@ fn effects_json(fx: &Effects) -> Value {
 }
 
 /// A name as the store writes it on disk (`DataStore::file_name`: a–z, 0–9, `_`, `-` as they are, the rest `%XX`).
+///
+/// # Safety
+/// `name` null or `len` readable bytes; `out_len` null (no answer) or writable.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_data_file_name(name: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
+pub unsafe extern "C" fn margin_data_file_name(name: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
     answer(&Value::String(DataStore::file_name(text(name, len).unwrap_or(""))), out_len)
 }
 
