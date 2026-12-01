@@ -330,10 +330,11 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
     }
     let text = lib.lib.snapshot().text.clone();
     let picks = crate::library::picks::text(&lib.lib.state(), lib.lib.compare());
+    let commands = crate::library::commands::text(&lib.lib.state(), None, &[]);
     assert_eq!(
         s.state_text(&lib.lib, ""),
-        format!("{},{picks}}}", &text[..text.len() - 1]),
-        "nothing open: the snapshot as it is, the items the actions would pick after it"
+        format!("{},{picks},{commands}}}", &text[..text.len() - 1]),
+        "nothing open: the snapshot as it is, the items the actions would pick and the command bar's commands after it"
     );
     set(
         &s,
@@ -364,6 +365,15 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
     assert_eq!(drawn["picks"]["afterClose"]["t-b"], json!("t-a"), "{}", drawn["picks"]);
     assert_eq!(drawn["picks"]["splitWith"].as_object().map(|o| o.len()), Some(4), "t-c alone in its space: none");
     assert_eq!(drawn["splitLimits"]["paneLeast"]["width"], json!(220));
+    // The command bar's commands for the window drawn (library/commands.rs): its item in front, by its row's number.
+    assert_eq!(
+        (drawn["commands"]["item"].clone(), drawn["commands"]["row"].clone()),
+        (json!("t-b"), json!(numbers[1]))
+    );
+    let close = drawn["commands"]["list"].as_array().and_then(|l| l.iter().find(|c| c["id"] == "close-tab")).cloned();
+    assert_eq!(close.map(|c| c["run"].clone()), Some(json!([["tab.close", numbers[1]]])));
+    let mute = drawn["commands"]["list"].as_array().and_then(|l| l.iter().find(|c| c["id"] == "mute-all")).cloned();
+    assert_eq!(mute.map(|c| c["run"].clone()), Some(json!([["tab.mute", numbers[0]]])), "the open row that plays");
 }
 
 #[test]

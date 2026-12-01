@@ -1372,6 +1372,27 @@
 .palette .go-button { width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
 .palette [aria-selected="true"] .go-button { background: var(--primary); color: var(--on-primary); }
 .palette .result-section { padding: 12px 14px 6px; font-size: 12px; font-weight: 500; letter-spacing: 0.5px; }
+/* A command (Arc's Type-Travel row, Margin's): its icon in a tonal rounded square, in the surface's ink; its title's
+   words, then an assist chip for a space (its icon, else a dot in its colour) or a folder (a folder glyph); its keys a
+   tonal cap each on the right. Greyed: its parts at 38% (M3's disabled). */
+.palette .cmd-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.palette .cmd-icon img { width: 16px; height: 16px; opacity: 0.78; }
+.palette [aria-selected="true"] .cmd-icon { background: var(--sc-lowest); }
+.palette .cmd-title { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 500; }
+.palette .cmd-words { flex: none; }
+.palette .cmd-chip { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--outline-variant); border-radius: 8px; background: color-mix(in srgb, var(--capsule, var(--on-surface)) 12%, transparent); font-size: 13px; font-weight: 500; }
+.palette .cmd-chip.folder { background: transparent; }
+.palette .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.palette .cmd-chip-icon { flex: none; font-size: 12px; }
+.palette .cmd-chip-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--capsule, var(--on-surface-variant)); }
+.palette .cmd-chip-folder { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; opacity: 0.75; }
+.palette .keys { flex: none; display: inline-flex; gap: 4px; }
+.palette .cap { box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, var(--on-surface) 8%, transparent); color: var(--on-surface-variant); font: 500 12px/24px inherit; font-family: inherit; text-align: center; }
+.palette [aria-selected="true"] .cap { background: var(--sc-lowest); color: var(--on-secondary-container); }
+.palette .result.disabled > * { opacity: 0.38; }
+@media (prefers-color-scheme: dark) {
+  .palette .cmd-icon img { filter: invert(1); opacity: 0.85; }
+}
 
 /* ---- The launcher: a search bar, cards, a list ------------------------------ */
 .launcher-slot { --bg: var(--surface); --fg: var(--on-surface); --muted: var(--on-surface-variant); --card: var(--sc-low); --border: var(--outline-variant); font-size: 14px; }

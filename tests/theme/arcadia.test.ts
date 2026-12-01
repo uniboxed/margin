@@ -10,6 +10,7 @@
 // with it in Phase 1 step 4.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
 import { absent } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
@@ -25,6 +26,8 @@ import { hitRects } from '../../app/shared/ui/host-app.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 
+// The core's commands for its test library (margin-core library/commands.rs's own text).
+const COMMANDS = JSON.parse(readFileSync(new URL('../fixtures/commands.json', import.meta.url), 'utf8'));
 const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
 const script = harnessScript();
 const pkg = themeForPage(ARCADIA);
@@ -1378,12 +1381,14 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtDispatch('newSpace.cancel'));
       });
 
-      await t.test('Margin.app\'s window: the palette\'s Archive opens the Library at its Archive (no launcher page there)', async () => {
+      await t.test('Margin.app\'s window: the palette\'s View Archive (the core\'s command) opens the Library at its Archive', async () => {
         await fresh({ appWindow: true });
+        // (The core's commands, as Margin.app's window's state has them: tests/fixtures/commands.json.)
+        await ev((commands) => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, commands }; rt.host.setState(rt.mock.state); }, COMMANDS);
         await ev(() => T.rtDispatch('palette.open'));
         await page.keyboard.type('archive');
-        await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.some((r: any) => r.id === 'action:launcher'), null, { timeout: 2000 });
-        await ev(() => T.rtDispatch('palette.run', 'action:launcher'));
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.some((r: any) => r.id === 'cmd:archive'), null, { timeout: 2000 });
+        await ev(() => T.rtDispatch('palette.run', 'cmd:archive'));
         await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open && (window as any).__rt.runtime.vm.library.section === 'archive', null, { timeout: 2000 });
         assert.equal((await ev(() => T.rtUi())).palette.open, false, 'the palette closed');
         await ev(() => T.rtDispatch('library.close'));

@@ -9,6 +9,9 @@ import { paletteItems } from '../app/shared/ui/view-model.ts';
 import { readFileSync } from 'node:fs';
 import { smallState, W } from './ui/fixtures.ts';
 
+// The core's commands for its test library (tests/fixtures/commands.json: margin-core library/commands.rs's own text).
+const COMMANDS = JSON.parse(readFileSync(new URL('./fixtures/commands.json', import.meta.url), 'utf8'));
+
 // The background's handler names, from its source (importing it needs a browser).
 const HANDLERS = new Set([...readFileSync(new URL('../extension/background/handlers.ts', import.meta.url), 'utf8').matchAll(/^  async (\w+)\(/gm)].map((m) => m[1]));
 const handlers = Object.fromEntries([...HANDLERS].map((name) => [name, () => {}]));
@@ -147,9 +150,6 @@ test('palette.run: the row\'s own request, as shared/search.ts made it', () => {
   const run = (id: string, extra: Partial<ReqOptions> = {}) => req('palette.run', id, { row: row(id), ...extra });
   assert.deepEqual(run('tab:12'), { kind: 'send', type: 'activateTab', payload: { tabId: 12 } });
   assert.deepEqual(run('tab:12', { ui: { windowId: W, sidebar: 'peek' } }).payload, { tabId: 12, show: true });
-  assert.deepEqual(run('action:new-window'), { kind: 'send', type: 'newWindow', payload: { fromWindowId: W } });
-  assert.deepEqual(run('action:space:work'), { kind: 'send', type: 'setSpace', payload: { windowId: W, spaceId: 'work' } });
-  assert.deepEqual(run('action:toggle-sidebar'), { kind: 'local', name: 'palette.toggleSidebar', arg: { local: 'toggleSidebar' } });
   const typed = paletteItems(state, { ...pui, palette: { open: true, query: 'example.org' } }, {});
   assert.deepEqual(req('palette.run', 'go', { row: typed.find((i) => i.id === 'go') }), { kind: 'send', type: 'newTab', payload: { windowId: W, url: 'https://example.org' } });
   const inNewTab = paletteItems(state, { ...pui, inNewTab: true, palette: { open: true, query: 'cats and dogs' } }, {});
@@ -157,6 +157,40 @@ test('palette.run: the row\'s own request, as shared/search.ts made it', () => {
   assert.equal(req('palette.run', 'tab:999', { row: undefined }).kind, 'none');
   // Every request a row can make is a background handler.
   for (const item of [...items, ...typed]) if (!item.action.local) assert.equal(typeof handlers[item.action.type], 'function', item.action.type);
+  // A command: its steps, run by the runtime as Margin's own actions (palette.command); greyed, nothing.
+  const said = { ...state, commands: COMMANDS };
+  const cmds = paletteItems(said, { ...pui, palette: { open: true, query: 'toggle sidebar', site: 'actions' } }, {});
+  assert.deepEqual(req('palette.run', 'cmd:toggle-sidebar', { row: cmds.find((i) => i.id === 'cmd:toggle-sidebar') }), { kind: 'local', name: 'palette.command', arg: [{ name: 'sidebar.toggle', arg: undefined }] });
+  const greyed = paletteItems(said, { ...pui, palette: { open: true, query: 'flip', site: 'actions' } }, {}).find((i) => i.id === 'cmd:flip-split');
+  assert.deepEqual(req('palette.run', 'cmd:flip-split', { row: greyed }), { kind: 'none', reason: 'palette.run: not available now' });
+});
+
+test('every command the core has maps to the UI\'s actions, each one a request the core takes or one the UI does', () => {
+  // Every catalogue entry (margin-core library/commands.rs CATALOGUE) and every step of every command it makes for
+  // the fixture's library (tests/fixtures/commands.json, the core's own text).
+  const rs = coreSource('library/commands.rs');
+  const catalogue = rs.slice(rs.indexOf('pub const CATALOGUE'), rs.indexOf('];', rs.indexOf('pub const CATALOGUE')));
+  const ids = [...catalogue.matchAll(/spec\(\s*"([a-z-]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 35, `the catalogue read: ${ids.length}`);
+  const said = COMMANDS.list as { id: string, command: string, run: [string, unknown][] }[];
+  for (const id of ids) assert.ok(said.some((c) => c.command === id) || ['unpin', 'unfavorite'].includes(id), `${id}: in the fixture (or its pair)`);
+  // The steps the core writes anywhere (its source: each `("action.name", …)`), and the fixture's.
+  const fn = rs.slice(rs.indexOf('pub fn commands('), rs.indexOf('fn part_json('));
+  const written = new Set([...fn.matchAll(/\("([a-z]+\.[A-Za-z]+)",/g)].map((m) => m[1]));
+  for (const c of said) for (const [name] of c.run) written.add(name);
+  assert.ok(written.size > 25, `the steps read: ${[...written]}`);
+  // (A state where the fixture's items, spaces, folders, split and row 7 exist.)
+  const anything = { hasTab: () => true, hasSpace: () => true, hasFolder: () => true, hasPin: () => true, hasFavorite: () => true, hasSplit: () => true, hasRule: () => true, hasArchived: () => true, hasPaletteRow: () => true };
+  const LOCAL_RUN = new Set(['split.new', 'tab.rename', 'pin.rename', 'favorite.rename', 'tab.copyUrl', 'quickTab.open', 'newSpace.open', 'library.open', 'library.section', 'settings.category']);
+  for (const name of written) {
+    assert.ok(Object.hasOwn(ACTIONS, name), `${name}: one of the UI's actions`);
+    const step = said.flatMap((c) => c.run).find(([n]) => n === name);
+    const arg = step ? step[1] ?? undefined : ACTIONS[name as keyof typeof ACTIONS] === 'none' ? undefined : 7;
+    if (step) assert.equal(checkAction(name, arg, anything).ok, true, `${name} ${JSON.stringify(arg)}: its argument as the action takes it`);
+    const r = requestFor(name, arg, { state, ui: { windowId: W } }) as Req;
+    if (r.kind === 'send') assert.ok(LIBRARY_ACTIONS.has(r.type) || SESSION_REQUESTS.has(r.type), `${name} → ${r.type}: the core takes it`);
+    else assert.ok(r.kind === 'local' && LOCAL_RUN.has(name), `${name}: ${JSON.stringify(r)}`);
+  }
 });
 
 test('two-value actions: exactly their fields, each checked against the state', () => {

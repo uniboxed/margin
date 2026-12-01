@@ -396,11 +396,13 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | palette.open, .close | none            | local                         |                                         |
 // | palette.run        | row id            | the row's own request         | shared/search.ts rankPalette's action:  |
 // |                    |                   |                               | activateTab, openPin, restoreArchive,   |
-// |                    |                   |                               | setSpace, newTab, search, pinTab,       |
-// |                    |                   |                               | newWindow, openLauncher,                |
-// |                    |                   |                               | toggleFullscreen; or local:             |
-// |                    |                   |                               | toggleSidebar, navigate, search; or     |
-// |                    |                   |                               | host: app.open { bundleId, name }       |
+// |                    |                   |                               | newTab, search; or local: navigate,     |
+// |                    |                   |                               | search; or host: app.open { bundleId,   |
+// |                    |                   |                               | name }; or a command's steps (local     |
+// |                    |                   |                               | palette.command: each one of these      |
+// |                    |                   |                               | actions, checked and run as Margin's    |
+// |                    |                   |                               | own; margin-core library/commands.rs);  |
+// |                    |                   |                               | a greyed command: none                  |
 // | menu.open          | 'add', 'space',   | local: that menu, at the button (the space's: the one in front; |        |
 // |                    | 'profile'         | the profile: Create a Space's profiles)                         |        |
 // | menu.run           | item id           | the item's own action         | (ui/behaviors/menu-items.ts)            |
@@ -511,6 +513,9 @@ export function requestFor(name: string, arg: any, { state, ui, platform, row }:
     case 'palette.run': {
       const action = row?.action;
       if (!action) return { kind: 'none', reason: 'palette.run: no such row' };
+      // A command (the core's: shared/search.ts commandItems): its steps, each one of these actions (the runtime runs
+      // each through its checks, as Margin's own); greyed, nothing.
+      if (Array.isArray(action.run)) return action.disabled || !action.run.length ? { kind: 'none', reason: 'palette.run: not available now' } : { kind: 'local', name: 'palette.command', arg: action.run };
       if (action.local) return { kind: 'local', name: `palette.${action.local}`, arg: action };
       // What only the app does (an installed app opened in the page area: `app.open`).
       if (typeof action.perform === 'string') return { kind: 'host', name: action.perform, arg: action.arg };

@@ -492,6 +492,28 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .tag::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--tag, var(--tertiary)); }
 .enter { width: 15px; height: 15px; color: var(--tertiary); opacity: 0; }
 .palette-row.on .enter { opacity: 1; }
+/* A command (Arc's Type-Travel row, Margin's): its icon in a small glass-tinted rounded square, in the label's ink
+   (its black lines in light, its white ones in dark: no filter); its title's words, then a capsule for a space (its icon, else a dot in its colour) or a folder
+   (a folder glyph), as the row's place capsule; its keys a soft cap each on the right. Greyed: its parts faded. */
+.palette-row .cmd-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 -3px; border-radius: 7px; background: var(--control); }
+.palette-row .cmd-icon img { width: 15px; height: 15px; opacity: .72; }
+.palette-row .cmd-icon .ink-light { display: none; opacity: .82; }
+.palette-row .cmd-title { flex: 0 1 auto; display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.palette-row .cmd-words { flex: none; }
+.palette-row .cmd-chip { flex: 0 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; height: 22px; box-sizing: border-box; padding: 0 9px; border-radius: 999px; background: color-mix(in srgb, var(--capsule, var(--secondary)) 18%, var(--control)); font-size: 12.5px; font-weight: 600; }
+.palette-row .cmd-chip.folder { background: var(--control); }
+.palette-row .cmd-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.palette-row .cmd-chip-icon { flex: none; font-size: 11.5px; }
+.palette-row .cmd-chip-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--capsule, var(--tertiary)); }
+.palette-row .cmd-chip-folder { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; opacity: .7; }
+.palette-row .keys { flex: none; display: flex; gap: 3px; }
+.palette-row .cap { box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: var(--control); color: var(--secondary); font-size: 11px; font-weight: 600; line-height: 20px; text-align: center; }
+.palette-row.disabled > * { opacity: .4; }
+@media (prefers-color-scheme: dark) { .palette-row .cmd-icon .ink-dark { display: none; } .palette-row .cmd-icon .ink-light { display: block; } }
+.lg[m-background][m-appearance="light"] .palette-row .cmd-icon .ink-dark { display: block; }
+.lg[m-background][m-appearance="light"] .palette-row .cmd-icon .ink-light { display: none; }
+.lg[m-background][m-appearance="dark"] .palette-row .cmd-icon .ink-dark { display: none; }
+.lg[m-background][m-appearance="dark"] .palette-row .cmd-icon .ink-light { display: block; }
 
 /* ---- Notices and prompts (Margin's words) ---------------------------------- */
 /* A notice: over the panel's foot, where it's seen whatever the page area shows. */

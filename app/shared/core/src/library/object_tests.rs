@@ -209,14 +209,16 @@ fn a_windows_space_theme_and_state() {
     assert_eq!(lib.space_appearance(1), None, "its background gone: the system's");
 
     // The state with no session's open items: the kept snapshot, then the items the actions would pick and the split's
-    // limits, then the tail, before its last brace.
+    // limits, the command bar's commands, then the tail, before its last brace.
     let text = lib.snapshot().text.clone();
     let picks = crate::library::picks::text(&lib.state(), lib.compare());
     assert!(picks.starts_with("\"picks\":{\"spaces\":{") && picks.contains("\"splitLimits\":"), "{picks}");
-    assert_eq!(lib.state_text(None, ""), format!("{},{picks}}}", &text[..text.len() - 1]));
+    let commands = crate::library::commands::text(&lib.state(), None, &[]);
+    assert!(commands.starts_with("\"commands\":{\"item\":null,"), "{commands}");
+    assert_eq!(lib.state_text(None, ""), format!("{},{picks},{commands}}}", &text[..text.len() - 1]));
     assert_eq!(
         lib.state_text(None, r#""settings":{}"#),
-        format!("{},{picks},\"settings\":{{}}}}", &text[..text.len() - 1])
+        format!("{},{picks},{commands},\"settings\":{{}}}}", &text[..text.len() - 1])
     );
     assert!(!lib.keeps("t-a"));
     lib.apply(&[json!({ "collection": "tabs", "id": "t-a", "value": { "url": "https://a/", "spaceId": "a" } })], 4.0);
