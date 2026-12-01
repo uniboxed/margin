@@ -417,3 +417,11 @@ at the next launch.
 - **The runs' reads** (feat/hosted-engine-ports): **seen** Calculator (packaged, UWP) and Character Map. **Not yet:** an
   app with several windows (`main`, `focused`), a minimized one, a desktop app whose shortcut names its executable
   (Chrome's), a second process started by a reopen.
+- **A host's close and Margin's quit** (feat/hosted-close): **seen** an app Margin started closed by its item (given
+  back, `WM_CLOSE`, gone) and Margin's quit closing Paint before the window went. **Not yet:** an app asking something
+  as it's closed. The core's `asking` (a Mac app's sheet or alert) has a Windows equivalent: a modal dialog the app's
+  window owns (an enabled window owned by the hosted one, with the hosted one disabled, `IsWindowEnabled` false). Read,
+  it would make a row's close ask the app to quit at once and leave its window where it is (`QuitAtOnce`), as on the
+  Mac; until then `asking` is always false, so its window is given back and pressed while its dialog is up (the dialog
+  stays; the app may ask to save). Also **not yet:** the apps a row's close asked that didn't quit taken back
+  (`TakeBackOverdue`), and the unfinished hosts kept for the crash marker (recovery).
