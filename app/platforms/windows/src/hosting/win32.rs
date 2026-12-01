@@ -200,6 +200,16 @@ impl WinOs for Win32 {
         }
     }
 
+    fn unhide(&mut self, window: Hwnd) -> bool {
+        // SAFETY: as above: shown where it is, never activated.
+        unsafe {
+            if !IsWindowVisible(hwnd(window)).as_bool() {
+                let _ = ShowWindow(hwnd(window), SW_SHOWNOACTIVATE);
+            }
+            IsWindowVisible(hwnd(window)).as_bool()
+        }
+    }
+
     fn lift(&mut self, window: Hwnd, margin: Hwnd) -> bool {
         // SAFETY: as above: shown without activating, raised, then Margin's own window put directly under it; only
         // places in the z-order: nothing moved, sized or given the keyboard.

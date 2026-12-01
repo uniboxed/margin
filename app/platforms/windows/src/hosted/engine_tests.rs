@@ -784,3 +784,22 @@ fn an_items_own_window_kept_above_margin_while_it_is_shown_hidden_with_it_never_
     assert_eq!(lifts(&e), before);
     assert_eq!(e.parts.hosting.os.calls.get("close"), None, "never closed by Margin");
 }
+
+// Margin's quit with an item's own window hidden (its item not shown): shown again, never left hidden; forgotten.
+#[test]
+fn margins_quit_shows_an_items_own_window_again() {
+    let mut e = edge_open();
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.window_answer(0.2, "edge:p-e1", &json!({ "id": 91, "mark": "abcdEFGH1234" }), Some(30));
+    e.pump(0.2, &always);
+    e.parts.hosting.os.add(0x60, 30, Rect::new(611.0, 400.0, 978.0, 789.0));
+    e.parts.own.push(("edge:p-e1".into(), 0x60));
+    e.op(1.0, 10, "parkShown", json!({ "why": "a test" }).as_object().unwrap());
+    e.look(1.1, false);
+    assert!(!e.parts.hosting.os.windows[&0x60].visible, "hidden with its item");
+    e.quit_begin();
+    assert!(e.parts.hosting.os.windows[&0x60].visible, "shown again as Margin quits");
+    assert!(e.parts.own.is_empty());
+}

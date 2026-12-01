@@ -1362,6 +1362,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
     /// Margin's quit begins (the core's `QuitAllRun`): the open under way waited for, every host closed, the apps
     /// Margin started asked to quit.
     pub fn quit_begin(&mut self) {
+        // (Hosted items' own windows Margin hid, a sign-in page's: shown again, never left hidden; forgotten.)
+        for (host, w) in std::mem::take(&mut self.parts.own) {
+            if self.parts.hosting.os.unhide(w) {
+                self.parts.line(format!("host: {host}: its page's own window {w:#x} shown again as Margin quits"));
+            }
+        }
+        self.parts.own_asks.clear();
         let w = self.parts.waits;
         self.quitting.get_or_insert_with(|| QuitAllRun::new(w.quit_held, w.every));
     }

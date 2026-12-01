@@ -115,6 +115,10 @@ impl WinOs for Sim {
         self.count("hide");
         self.windows.get_mut(&window).map(|w| w.visible = false).is_some()
     }
+    fn unhide(&mut self, window: Hwnd) -> bool {
+        self.count("unhide");
+        self.windows.get_mut(&window).map(|w| w.visible = true).is_some()
+    }
     fn lift(&mut self, window: Hwnd, _margin: Hwnd) -> bool {
         self.count("lift");
         self.windows

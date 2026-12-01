@@ -78,6 +78,9 @@ pub trait WinOs {
     /// moving its own is always Margin's to do); its place and size never changed, the keyboard left where it is (a
     /// hosted item's own window, a sign-in page's: kept above Margin as a dialog its window owns is).
     fn lift(&mut self, window: Hwnd, margin: Hwnd) -> bool;
+    /// Shown again where it is, without activating (a window Margin hid that it doesn't host: Margin quitting, a
+    /// crash's recovery), nothing else changed.
+    fn unhide(&mut self, window: Hwnd) -> bool;
     /// Its taskbar button: removed (`ITaskbarList::DeleteTab`) or given back (`AddTab`).
     fn taskbar(&mut self, window: Hwnd, shown: bool) -> bool;
     /// Its placement (`GetWindowPlacement` and whether it's visible), before Margin touches it.

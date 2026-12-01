@@ -77,6 +77,16 @@ pub struct App {
     pub quit_asked: bool,
 }
 
+/// A hosted item's own window (a sign-in page's: feat/item-own-popups), never hosted itself but hidden by Margin while
+/// its item isn't shown: shown again after a crash while it's still that process's window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Own {
+    pub hwnd: i64,
+    pub pid: u32,
+    pub started: u64,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Marker {
     pub v: u32,
@@ -87,11 +97,14 @@ pub struct Marker {
     /// The Margin that wrote it (another Margin's marker, while it runs, is left alone).
     #[serde(default)]
     pub pid: Option<u32>,
+    /// Hosted items' own windows Margin keeps (and may have hidden): shown again at the next start.
+    #[serde(default)]
+    pub own: Vec<Own>,
 }
 
 impl Marker {
     pub fn new(records: Vec<Record>) -> Self {
-        Self { v: VERSION, records, apps: Vec::new(), pid: None }
+        Self { v: VERSION, records, apps: Vec::new(), pid: None, own: Vec::new() }
     }
 
     /// The marker in `dir`, or none (no file, another version, unreadable: nothing to give back).
@@ -103,7 +116,7 @@ impl Marker {
     /// Written atomically (a crash mid-write leaves the one before); with nothing in it, the file removed.
     pub fn write(&self, dir: &Path) -> io::Result<()> {
         let path = dir.join(FILE);
-        if self.records.is_empty() && self.apps.is_empty() {
+        if self.records.is_empty() && self.apps.is_empty() && self.own.is_empty() {
             return match std::fs::remove_file(&path) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
                 _ => Ok(()),
@@ -112,6 +125,12 @@ impl Marker {
         let text = serde_json::to_vec_pretty(self).map_err(io::Error::other)?;
         margin_core::data::store::write_atomically(&text, &path)
     }
+}
+
+/// The own windows to show again at the next start (`owner(hwnd)`: the window's process now and its start): those still
+/// that process's window; any other (gone, or its handle another process's now) never touched.
+pub fn own_to_show(marker: &Marker, owner: impl Fn(i64) -> Option<(u32, u64)>) -> Vec<i64> {
+    marker.own.iter().filter(|o| owner(o.hwnd) == Some((o.pid, o.started))).map(|o| o.hwnd).collect()
 }
 
 /// What to do with one record at the next start.
@@ -204,5 +223,21 @@ mod tests {
         assert_eq!(plan[1], Recover::Drop(m.records[1].clone()));
         assert_eq!(plan[2], Recover::Drop(m.records[2].clone()));
         assert_eq!(plan[3], Recover::CloseByCopy(made));
+    }
+
+    // A hosted item's own window Margin hid (a sign-in page's, while its item isn't shown: feat/item-own-popups): kept in
+    // the marker on its own, so a crash never leaves it hidden; at the next start shown again while it's still that
+    // process's window, any other left as it is.
+    #[test]
+    fn an_items_own_window_margin_hid_is_shown_again_after_a_crash() {
+        let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+        let mut m = Marker::new(vec![]);
+        m.own = vec![Own { hwnd: 0x60, pid: 9, started: 5 }, Own { hwnd: 0x61, pid: 9, started: 5 }];
+        m.write(dir.path()).unwrap_or_else(|e| panic!("{e}"));
+        let back = Marker::read(dir.path()).expect("written: its own windows alone are worth a marker");
+        assert_eq!(back.own, m.own);
+        let shown = own_to_show(&back, |hwnd| (hwnd == 0x60).then_some((9, 5)));
+        assert_eq!(shown, vec![0x60], "the one still that process's; the other gone");
+        assert_eq!(own_to_show(&back, |_| Some((9, 6))), Vec::<i64>::new(), "another launch: never touched");
     }
 }

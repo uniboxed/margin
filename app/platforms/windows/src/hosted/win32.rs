@@ -885,9 +885,19 @@ impl Runner {
                 })
             })
             .collect();
+        // (Hosted items' own windows, a sign-in page's: shown again after a crash, never left hidden.)
+        let own = p
+            .own
+            .iter()
+            .filter_map(|(host, w)| {
+                let pid = p.hosting.hosts.iter().find(|h| h.id == *host)?.pid;
+                Some(crate::marker::Own { hwnd: *w, pid, started: crate::process::started_at(pid)? })
+            })
+            .collect();
         drop(e);
         let mut next = crate::marker::Marker::new(records);
         next.apps = apps;
+        next.own = own;
         next.pid = Some(std::process::id());
         if self.marker.borrow().as_ref() == Some(&next) {
             return;
@@ -1665,6 +1675,10 @@ fn recover(root: &std::path::Path) -> Vec<i64> {
                 log::note(format!("hosted: recovery: {}: not that window or launch any more: nothing touched", r.host))
             }
         }
+    }
+    for w in crate::marker::own_to_show(&marker, owner) {
+        let ok = os.unhide(w);
+        log::note(format!("hosted: recovery: an item's own window {w:#x} shown again: {ok}"));
     }
     if plan.clean_last_quit && !marker.apps.is_empty() {
         log::note("hosted: recovery: the last quit was clean (its apps were still finishing)");

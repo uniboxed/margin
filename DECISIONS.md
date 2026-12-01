@@ -14290,3 +14290,10 @@ shown, as an owned dialog is; it goes with the item on a switch and comes back w
 - **Tests:** session `a_pages_own_sized_window_is_its_items_own_kept_with_it` (failing first); engine_tests.rs
   `an_items_own_window_kept_above_margin_while_it_is_shown_hidden_with_it_never_moved` (failing first);
   hosted-tabs.test.ts the popup's bounds said.
+- **Never left hidden** (MacPro, before the gate): Margin hides a window it doesn't host, so it puts it back as a host's
+  frame is. Margin's quit (the engine's `quit_begin`) shows every kept own window again and forgets them; the crash
+  marker keeps them (`marker::Own`: the window, its process and that process's start, written with the hosts), and the
+  next start shows each again (`WinOs::unhide`: without activating, nothing else changed) while it's still that
+  process's window (`own_to_show`), any other never touched. Tests: marker.rs
+  `an_items_own_window_margin_hid_is_shown_again_after_a_crash`, engine_tests.rs
+  `margins_quit_shows_an_items_own_window_again` (both failing first).
