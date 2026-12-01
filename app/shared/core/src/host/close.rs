@@ -51,6 +51,12 @@ pub struct Facts {
     pub ax_refused: bool,
     /// Its last exit from full screen wasn't confirmed.
     pub exit_unconfirmed: bool,
+    /// Out of sight already, Margin's window over it wherever its close puts it now: a row's close hid it first
+    /// (`hides_first`), Margin's place is where the OS acts, and its window is in Margin's place already (behind
+    /// Margin's window and behind whatever comes in after it, the next item's window) or nothing shows through
+    /// Margin's page area. The Mac: Margin's Space current; a window brought in from a private Space comes in front
+    /// of the others there, so a parked one brought in while something is shown isn't covered.
+    pub covered: bool,
 }
 
 impl Facts {
@@ -75,6 +81,7 @@ impl Facts {
             safari: on(14),
             ax_refused: on(15),
             exit_unconfirmed: on(16),
+            covered: on(17),
         }
     }
 }
@@ -85,10 +92,25 @@ pub fn quit_at_once(exit: Exit, f: &Facts) -> bool {
     exit == Exit::Watched && f.launched_by_margin && !f.copy_window && f.asking && !f.shares_app && f.an_app
 }
 
+/// A row's close of an app hides it first and lets the engine's queue go (closing.rs `Hide`, `Detach`): what the
+/// person sees is the next item at once, whatever its app's close and quit take (Music: 0.7-1.1 s, 2026-11-30). Not a
+/// Safari window's host nor a copy's window (their copies close them, the session after), not Margin's quit (every host
+/// at once already) nor a failed open's (waited for).
+pub fn hides_first(exit: Exit, f: &Facts) -> bool {
+    exit == Exit::Watched && f.an_app && !f.copy_window
+}
+
 /// Whether its giving back is seen (a window-mode window shown or moved, a member out of full screen on the current
-/// Space): under the freeze.
+/// Space): under the freeze. Never once it's covered (Margin's window over it, hidden first): the screen stays live for
+/// the next item's show.
 pub fn freeze(f: &Facts) -> bool {
-    (f.shown && f.window_mode) || (f.window_mode && f.frame_changed) || (f.member && !f.via_copy)
+    !f.covered && ((f.shown && f.window_mode) || (f.window_mode && f.frame_changed) || (f.member && !f.via_copy))
+}
+
+/// Whether its window, brought where its close button is pressed and pressed, would be seen: under the freeze from its
+/// start to its end. Not once it's covered.
+pub fn press_freeze(f: &Facts) -> bool {
+    !f.covered
 }
 
 /// What's given back first.

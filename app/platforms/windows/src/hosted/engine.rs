@@ -846,6 +846,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 hosts: p.hosting.hosts.iter().map(|h| h.id.clone()).collect(),
                 launched: p.launched_pids.clone(),
                 asked: p.asked.clone(),
+                // (Windows' closes are pumped to their end before the quit's run: none in the background.)
+                closing: false,
             };
             match run.next(&f) {
                 QuitAllStep::Wait { until, .. } => {

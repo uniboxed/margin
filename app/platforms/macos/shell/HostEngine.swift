@@ -437,6 +437,16 @@ final class HostEngine {
         core.list(id, host?.handle)
     }
     private func host(_ h: UInt32?) -> Host? { h.flatMap { byHandle[$0] } }
+    // Whether this host (not another of its id: a reopen's, while this one's close goes on in the background) is shown.
+    private func isShown(_ host: Host) -> Bool { shown == host.id && hosts[host.id] === host }
+    // Hosts whose row's close goes on in the background (core host/closing.rs `Hide`, `Detach`), by handle: out of
+    // `hosts` from the moment they're out of sight, so nothing else acts on them; in the marker until they're done; an
+    // open of their app waits for them (launch.rs `closing`), as Margin's quit does (`QuitAllRun`).
+    private var closingHosts: [UInt32: Host] = [:]
+    private var closingTasks: [UInt32: Task<Void, Never>] = [:]
+    // Whether a close goes on in the background now; every one over (the tests' word).
+    var closingInBackground: Bool { !closingHosts.isEmpty }
+    func closesOver() async { while let t = closingTasks.values.first { await t.value } }
     // The focused host (docs/PEEK-SPLIT.md §1): the visible host with the keys. With one visible host, the one shown.
     // The core's (host/model/visible.rs `shown`): set through it (a new one's time it was shown; the layout follows it
     // outside a whole layout's change: `set_shown`), then Margin's window told. Its id read here without a call, kept as
@@ -1089,10 +1099,26 @@ final class HostEngine {
     // A row closed (Margin keeps running): given back as Margin's quit does it (its frame first, closed first when
     // that's harmless, else home), its app (Margin's) asked to quit once and forgotten at once; the queue is released
     // without waiting for that exit (Maps holds its quit 5 s, its own watchdog), which is heard in the background.
-    func close(_ id: HostID) async {
-        await serial(planned: true) {
-            await self.closeNow(id, why: "closed", exit: .watched)
-            self.checkListed("after \(id)'s close")
+    // An app's (core host/closing.rs `Hide`, `Detach`): out of sight at once, Margin's window over it, then the queue
+    // let go; the rest of its close goes on in the background (`closingHosts`), never before the next item's show.
+    // `closeOutOfSight` answers then (the session's); `close` once all of it is over (the tests', and a stand-in's).
+    func close(_ id: HostID) async { await closeHiding(id)?.value }
+    func closeOutOfSight(_ id: HostID) async { _ = await closeHiding(id) }
+    // The close begun in its own task, waited for in the queue until it's out of sight and lets the queue go (or is
+    // over: a Safari window's host, closed by its copy as before). Its task, for whoever waits for all of it.
+    private func closeHiding(_ id: HostID) async -> Task<Void, Never>? {
+        await serial(planned: true) { () -> Task<Void, Never>? in
+            guard let handle = self.hosts[id]?.handle else { return nil }
+            let detached = HostGate()
+            let task = Task {
+                await self.closeNow(id, why: "closed", exit: .watched, detached: detached)
+                detached.pass()
+                self.closingTasks[handle] = nil
+            }
+            self.closingTasks[handle] = task
+            await detached.wait()
+            self.checkListed("after \(id)'s close\(self.closingHosts.isEmpty ? "" : " (out of sight; the rest in the background)")")
+            return task
         }
     }
 
@@ -1151,7 +1177,7 @@ final class HostEngine {
         // (The operation under way waited for `quitHeldWait` at most: the run's hold, read as often as `every`.)
         let held: (@escaping () -> Bool) async -> Double? = { over in
             while true {
-                let next = self.core.quitAllNext(run, now: self.sys.now(), aheadOver: over(), shown: nil, hosts: [], launched: [], asked: [])
+                let next = self.core.quitAllNext(run, now: self.sys.now(), aheadOver: over(), shown: nil, hosts: [], launched: [], asked: [], closing: self.closingInBackground)
                 switch next["step"] as? String {
                 case "wait": await self.sys.sleep((next["every"] as? NSNumber)?.doubleValue ?? self.options.every)
                 case "held": return next["over"] as? Bool == true ? nil : (next["after"] as? NSNumber)?.doubleValue ?? self.options.quitHeldWait
@@ -1166,9 +1192,13 @@ final class HostEngine {
             var order: [HostID] = []
             quitting: while true {
                 let next = self.core.quitAllNext(run, now: self.sys.now(), aheadOver: true, shown: self.shown, hosts: Array(self.hosts.keys),
-                                                 launched: Array(self.launched.keys), asked: Array(self.quitAsked))
+                                                 launched: Array(self.launched.keys), asked: Array(self.quitAsked), closing: self.closingInBackground)
                 switch next["step"] as? String {
-                case "held", "wait": continue quitting // (nothing was under way: no hold)
+                // (No operation before it to hold it: a row's close still going on in the background held for alone.)
+                case "wait": await self.sys.sleep((next["every"] as? NSNumber)?.doubleValue ?? self.options.every); continue quitting
+                case "held":
+                    if next["over"] as? Bool == false { Diagnostics.warn("host: quit: a close in the background (\(self.underWayLine ?? "?")) not over within \(Int(self.options.quitHeldWait)) s: gone on without it") }
+                    continue quitting
                 case "close":
                     // (The one shown first, then the others by id, each in a run of its own, all at once.)
                     order = (next["ids"] as? [String] ?? []).map { HostID(raw: $0) }
@@ -3869,9 +3899,18 @@ final class HostEngine {
         func done(_ outcome: ReadyOutcome) -> Ready {
             Ready(outcome: outcome, docked: docked, exitsWaited: exitsFrom.map { ms(since: $0) })
         }
+        var closingFrom: Double?
+        var closingSaid = false
         while true {
             live = liveInstances(of: bundle)
-            let step = core.launchNext(run, now: sys.now(), live: live.map(\.pid), held: sys.heldModifierKeys(), wanted: wanted?() ?? true, asked: asked)
+            // (An instance of it whose row's close goes on in the background: that close waited for first, the core's.)
+            let closing = !closingHosts.isEmpty && live.contains { app in closingHosts.values.contains { $0.pid == app.pid } }
+            if closing, closingFrom == nil { closingFrom = sys.now() }
+            if !closing, let from = closingFrom, !closingSaid {
+                closingSaid = true
+                Diagnostics.note("host: \(id?.description ?? bundle): its last instance's close (in the background) waited for \(ms(since: from)) ms")
+            }
+            let step = core.launchNext(run, now: sys.now(), live: live.map(\.pid), held: sys.heldModifierKeys(), wanted: wanted?() ?? true, asked: asked, closing: closing)
             let pid = (step["pid"] as? NSNumber).map { pid_t(truncating: $0) }
             switch step["step"] as? String {
             case "wait":
@@ -5041,7 +5080,7 @@ final class HostEngine {
         host.privateSpace = priv
         host.away = true
         host.phase = .parked
-        if shown == host.id { shown = nil }
+        if isShown(host) { shown = nil }
         saveMarker()
         if emitting { emit(.parked(host.id)) }
         return true
@@ -5757,7 +5796,7 @@ final class HostEngine {
         guard let tile = host.tile else { return }
         host.tile = nil
         // (The one shown out of its tile: its page area can't pass the window's edge any more, Margin's window told.)
-        if host.id == shown { hostedTile?(false) }
+        if isShown(host) { hostedTile?(false) }
         tilesSettled = false
         // (Still in Margin's Space with no window of the host's: a tile its window left; gone with the next look.)
         if sys.tiles(of: marginSpace)?.contains(tile) == true { goneTiles.insert(tile) }
@@ -6509,7 +6548,7 @@ final class HostEngine {
         host.fullScreenSpace = nil
         host.member = false
         host.placedPage = nil
-        if shown == host.id { shown = nil }
+        if isShown(host) { shown = nil }
         saveMarker()
     }
 
@@ -6519,7 +6558,7 @@ final class HostEngine {
         if host.mode == .window { await restoreFrame(host) }
         if host.privateSpace == nil { _ = await parkMember(host, emitting: false) }
         host.phase = .parked
-        if shown == host.id { shown = nil }
+        if isShown(host) { shown = nil }
         saveMarker()
     }
 
@@ -6542,7 +6581,10 @@ final class HostEngine {
     // its quit refused, then left on the Desktop). Asked to quit at once with its window left where it is: one that quits
     // is gone as any (the poll hears it); one its prompt holds stays Margin's, shown until something else is (a switch
     // parks it then, as any), said in the sidebar once `quitWait` has passed (`prompt_holds`).
-    private func closeNow(_ id: HostID, why: String, exit: CloseExit = .waited, quiet: Bool = false) async {
+    // `detached`: passed once the run lets the queue go (`detach`, a row's close of an app, out of sight by then); the
+    // caller's operation ends there, the rest of this close runs on outside the queue, said under way (the poll held off
+    // as for any operation), its host in `closingHosts` until it's over.
+    private func closeNow(_ id: HostID, why: String, exit: CloseExit = .waited, quiet: Bool = false, detached: HostGate? = nil) async {
         guard let host = hosts[id] else { return }
         let kind: HostClose.Exit = exit == .watched ? .watched : exit == .atQuit ? .atQuit : .waited
         let run = core.closeBegin(kind, waits: options)
@@ -6552,6 +6594,18 @@ final class HostEngine {
         func step(_ name: String) { times.append("\(name) \(ms(since: t0))"); t0 = sys.now() }
         var frozen = false
         defer { releaseFreeze(frozen) }
+        // (Hidden first: out of `hosts`, said closed then; under way in the background from its detach to its end.)
+        var hidden = false
+        var background: Int?
+        defer {
+            if let background {
+                // (As an operation's end, but what's visible: settled already as it hid, in the queue.)
+                underWay[background] = nil
+                activity()
+                observer.sync(observed())
+            }
+            closingHosts[host.handle] = nil
+        }
         // (Its close button: under the freeze from its start to its end; the current Space read once, at its start.)
         var pressFrozen = false
         defer { releaseFreeze(pressFrozen) }
@@ -6560,10 +6614,42 @@ final class HostEngine {
         var answer: Bool?
         let bundle = { self.sys.app(pid: host.pid)?.bundleId ?? id.raw }
         closing: while true {
-            let sharesApp = hosts.values.contains { $0.id != id && $0.pid == host.pid }
-            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: asking(host)), answer: answer)
+            let sharesApp = hosts.values.contains { $0 !== host && $0.pid == host.pid }
+            // (Hidden: Margin's window over it, while Margin's Space is the one showing, and either it's in Margin's Space
+            // already (shown when its row closed: behind Margin's window, and behind any window that comes in after it, as
+            // the next item's does) or nothing shows through Margin's page area now. Not a parked one brought in from its
+            // private Space while something is shown: a window moved in from a private Space comes in front of the others
+            // there (the real screen's, `moveFronts`), over the one shown, so under the freeze as before.)
+            let covered = hidden && marginSpace > 0 && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace
+                && (sys.spaces(window: host.window)?.contains(marginSpace) == true || (shown == nil && visibleHosts.isEmpty))
+            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: asking(host), covered: covered), answer: answer)
             answer = nil
             switch next["step"] as? String {
+            case "hide":
+                // Out of sight at once (Tirth, 2026-11-30: "close tabs immediately, stop showing whatever we're showing"):
+                // no longer the window Margin's page area shows (its hole closed: Margin's window over it, the next item's
+                // show comes next), out of `hosts` so nothing else acts on it (a reopen of its app waits for this close:
+                // `closingHosts`, launch.rs), said closed. Its app, when this close quits it, finishing from now: out of
+                // `launched`, in the exits as asked (an open of that app meanwhile waits for its exit, or takes it back).
+                hidden = true
+                closingHosts[host.handle] = host
+                setHost(id, nil)
+                core.resetTries(host: id.raw)
+                if shown == id { shown = nil }
+                announceHosted() // (several visible: the holes without it)
+                if next["finishing"] as? Bool == true, let app = launched.removeValue(forKey: host.pid) ?? sys.app(pid: host.pid) {
+                    core.exitsAsked(Exiting(app: app, id: id, askedAt: sys.now()))
+                }
+                saveMarker()
+                step("out of sight")
+                if !quiet { emit(.closed(id)) }
+            case "detach":
+                // (The queue let go: the caller's operation ends here, the next item's show goes first. The rest is said
+                // under way, as an operation is: the poll held off, Margin's quit waits for it.)
+                turns += 1
+                background = turns
+                underWay[turns] = ("close of \(id) (in the background)", sys.now())
+                detached?.pass()
             case "read":
                 switch next["what"] as? String {
                 case "keepsWindows": answer = sys.keepsWindowsAtQuit(pid: host.pid) // (asked of its app only when the core says it may be closed first)
@@ -6596,7 +6682,7 @@ final class HostEngine {
                     step("out of full screen")
                 default: break
                 }
-                if shown == id { shown = nil }
+                if isShown(host) { shown = nil }
             case "closeFirst":
                 // Its window closed by its close button before its app's quit (its frame back first: closing saves it as it
                 // is), when that's harmless: an app that doesn't keep its windows across a quit (macOS's default, "Close
@@ -6608,7 +6694,7 @@ final class HostEngine {
                 // brought to the current Space first, under the freeze, and pressed again a moment (`closePressWait`: listed
                 // late); one already there is pressed once. Gone by the window server's reading within `closeWait`.
                 pressFrom = sys.now()
-                pressFrozen = holdFreeze()
+                pressFrozen = next["freeze"] as? Bool == false ? false : holdFreeze()
             case "bring":
                 guard let current else { answer = false; continue closing }
                 host.away = true
@@ -6703,12 +6789,16 @@ final class HostEngine {
             }
         }
         if let priv = host.privateSpace { retirePrivate(priv) }
-        setHost(id, nil)
-        core.resetTries(host: id.raw)
+        // (Hidden first: out of `hosts` already, and a new host of its id since, a reopen's, is never touched.)
+        if hosts[id] === host {
+            setHost(id, nil)
+            core.resetTries(host: id.raw)
+        }
+        closingHosts[host.handle] = nil
         if !hosts.values.contains(where: { $0.pid == host.pid }) { sys.stopWatchingOpens(pid: host.pid) }
         saveMarker()
-        Diagnostics.note("host: \(id) closed (\(why)) in \(ms(since: started)) ms\(times.isEmpty ? "" : " (" + times.joined(separator: ", ") + ")")")
-        if !quiet { emit(.closed(id)) }
+        Diagnostics.note("host: \(id) closed (\(why)) in \(ms(since: started)) ms\(times.isEmpty ? "" : " (" + times.joined(separator: ", ") + ")")\(hidden ? " (out of sight from its first step, the rest in the background)" : "")")
+        if !quiet, !hidden { emit(.closed(id)) }
     }
 
     // A window's kind as the observed model has it (the tests read it).
@@ -6741,8 +6831,9 @@ final class HostEngine {
 
     // A host's facts for the close's decisions (host/close.rs), as they are now (`sharesApp`, `asking`: the caller's,
     // read when it reads them).
-    private func closeFacts(_ host: Host, sharesApp: Bool = false, asking: Bool = false) -> HostClose.Facts {
+    private func closeFacts(_ host: Host, sharesApp: Bool = false, asking: Bool = false, covered: Bool = false) -> HostClose.Facts {
         var f: HostClose.Facts = []
+        if covered { f.insert(.covered) }
         if host.launchedByMargin { f.insert(.launchedByMargin) }
         if host.safariWindow != nil { f.insert(.copyWindow) }
         if asking { f.insert(.asking) }
@@ -6808,7 +6899,13 @@ final class HostEngine {
     // by the poll, an open of that app, or Margin's quit, whichever comes first. An open of the same app meanwhile
     // waits for that exit (`makeReady`): the dying instance is never hosted.
     private func askQuitWatched(_ pid: pid_t, bundle: String, id: HostID) {
-        guard let now = sys.app(pid: pid) else { launched[pid] = nil; leftSafariWindows.removeAll { $0.pid == pid }; saveMarker(); return }
+        guard let now = sys.app(pid: pid) else {
+            launched[pid] = nil
+            leftSafariWindows.removeAll { $0.pid == pid }
+            exited(pid) // (finishing since its close hid it: gone already)
+            saveMarker()
+            return
+        }
         core.exitsAsked(Exiting(app: launched.removeValue(forKey: pid) ?? now, id: id, askedAt: sys.now()))
         if !sys.terminate(pid: pid) { Diagnostics.note("host: \(bundle) (pid \(pid)): its quit ask not taken (macOS takes none from an app already quitting, as one whose last window just closed): its exit waited for as for any") }
         saveMarker()
@@ -6986,8 +7083,15 @@ final class HostEngine {
         exited(pid)
         if actives.kept[pid] != nil || actives.touched[pid] != nil { actives.gone(pid); onKeptActive?(Set(actives.kept.keys)) }
         let gone = hosts.values.filter { $0.pid == pid }
+        // (A host whose close goes on in the background: its own run finishes it; its tile, a placeholder now, goes at
+        // the next look.)
+        var closingTile = false
+        for c in closingHosts.values where c.pid == pid { if let tile = c.tile { goneTiles.insert(tile); c.tile = nil; closingTile = true } }
         let wasLaunched = launched.removeValue(forKey: pid) != nil
-        guard !gone.isEmpty || wasLaunched else { return }
+        guard !gone.isEmpty || wasLaunched else {
+            if closingTile { saveMarker(); lookAtTiles(force: true) }
+            return
+        }
         if let e = parkedOthers.removeValue(forKey: pid) { retirePrivate(e.space) }
         for host in gone {
             if !said.forget { continue } // the operation running decides (it quit it, or its waits fail)
@@ -7002,7 +7106,7 @@ final class HostEngine {
             emit(.quitByUser(host.id))
         }
         saveMarker()
-        if gone.contains(where: { $0.tile != nil }) { lookAtTiles(force: true) } // (its tile out of Margin's Space, or a placeholder: every rect again now)
+        if closingTile || gone.contains(where: { $0.tile != nil }) { lookAtTiles(force: true) } // (its tile out of Margin's Space, or a placeholder: every rect again now)
         checkOrphans("after an app quit")
     }
 
@@ -7283,15 +7387,16 @@ final class HostEngine {
     private func saveMarker() {
         announceHosted()
         guard let markerURL else { return }
-        var m = HostMarker(pid: ownPid, marginSpace: hosts.isEmpty && leftWindows.isEmpty && goneTiles.isEmpty && anchorTiles.isEmpty ? nil : marginSpace)
+        var m = HostMarker(pid: ownPid, marginSpace: hosts.isEmpty && closingHosts.isEmpty && leftWindows.isEmpty && goneTiles.isEmpty && anchorTiles.isEmpty ? nil : marginSpace)
         m.apps = launched.values.sorted { $0.pid < $1.pid }.map {
             HostMarker.App(pid: $0.pid, bundleId: $0.bundleId, launchedAt: $0.launchedAt, quitAsked: quitting && quitAsked.contains($0.pid) ? true : nil)
         } + core.exitsAll().map { HostMarker.App(pid: $0.app.pid, bundleId: $0.app.bundleId, launchedAt: $0.app.launchedAt, quitAsked: true) }
-        m.windows = hosts.values.sorted { $0.window < $1.window }.map(markerWindow) + leftWindows
+        // (A host whose close goes on in the background too: given back by the next launch's recovery after a crash.)
+        m.windows = (Array(hosts.values) + closingHosts.values).sorted { $0.window < $1.window }.map(markerWindow) + leftWindows
         m.leftSpaces = leftSpaces.sorted()
         m.leftSafariWindows = leftSafariWindows.isEmpty ? nil : leftSafariWindows
         // (Live resize: Margin's own tile, and tiles of hosts that went still to destroy: the next launch's after a crash.)
-        if !hosts.isEmpty || !goneTiles.isEmpty { m.marginTile = marginTile; m.goneTiles = goneTiles.isEmpty ? nil : goneTiles.sorted() }
+        if !hosts.isEmpty || !closingHosts.isEmpty || !goneTiles.isEmpty { m.marginTile = marginTile; m.goneTiles = goneTiles.isEmpty ? nil : goneTiles.sorted() }
         // (The anchors: a killed Margin's stay in its Space and keep it listed; its next launch destroys them.)
         if !anchorTiles.isEmpty { m.anchors = anchorTiles; m.marginTile = marginTile }
         // (All panes active: apps sent active, for the next launch to let go after a crash.)
@@ -7531,6 +7636,23 @@ final class HostEngine {
 
 // Whether the operation before one is over (`serial`'s `held`: set by a task of its own, read by the hold).
 private final class TurnOver { var over = false }
+
+// A moment waited for once (a close out of sight, its queue let go): passed once; whoever waits then or after goes on.
+final class HostGate {
+    private var passed = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    func pass() {
+        guard !passed else { return }
+        passed = true
+        let all = waiting
+        waiting = []
+        for c in all { c.resume() }
+    }
+    func wait() async {
+        if passed { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+}
 
 // (Once a wait is over: `capped`'s first answer taken, any later one dropped.)
 final class HostOnce { var done = false }

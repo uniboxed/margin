@@ -13049,3 +13049,58 @@ Mac's do; until now a close gave the window back and the quit gave every window 
 - **Seen on the PC:** Character Map started and hosted by Margin, Margin ended by force: at the next start its window
   given back (placement, taskbar button), the app asked to quit and gone 60 ms later, the marker gone.
 - **Uses** `feat/core-recovery-browser` (a copy's window matched against its own browser).
+
+## A tab's close at once: out of sight first, the rest in the background (`fix/instant-close`, 2026-12-01)
+
+Tirth (2026-11-30): "When I close a tab with ⌘W or the close icon, sometimes the app tabs, or tabs in general, don't
+close immediately ... stop showing whatever we're showing in the page content of that tab, and the rest can happen in
+the background." His log, closing Music: "its window didn't close by its close button in 695 ms (pressed): quit with it
+open". The whole close (frame or full screen given back, the close button's press and its wait, home, the quit's ask)
+ran in the engine's one-at-a-time queue, under the freeze from its first step: for 0.7–1.1 s the screen held Music's
+last frame and the next tab's show waited behind it, in the engine's queue and in the core's.
+
+- **The order, the core's** (host/closing.rs `CloseRun`, close.rs `hides_first`): a row's close of an app (not a
+  Safari window's host or a copy's window, which their copies close; not Margin's quit or a failed open) is `Hide`
+  first, then `Detach`, then the close as it was. An app asking something is still asked to quit at once, before any of
+  it (`QuitAtOnce`).
+  - `Hide { finishing }`: out of sight at once (the Mac: no longer the window shown in Margin's page area, so its hole
+    closes and Margin's window, at its raised level, is over it), out of the engine's hosts (nothing else acts on it:
+    the poll, the reconciler, a layout, Margin's quit's list), said closed. `finishing`: its app is asked to quit by
+    this close, decided at the hide and kept to the end (another host of its app arriving meanwhile doesn't change
+    it), so it's in the exits as asked from that moment.
+  - `Detach`: the engine's queue let go. The engine answers the session's `close` here (`closeOutOfSight`), so the
+    session's next step, the next item's show, goes into the queue at once.
+  - The rest runs in a task of its own, outside the queue, said under way (`underWay`: the poll is held off as for any
+    operation), its host in `closingHosts` (in the crash marker until it's over).
+- **No freeze once it's covered** (close.rs `freeze`, `press_freeze`, the fact `covered`): the freeze kept the old
+  frame on screen and would now hide the next item's show. A hidden host is covered when Margin's Space is the current
+  one and its window is in Margin's Space already (it was shown) or nothing shows through the page area. Why that's
+  out of sight: Margin's window is above every hosted window everywhere but its hole; the hole is now the next item's
+  window, which came into Margin's Space after it and was fronted (a window moved in comes in front of the others there,
+  the stand-in's `moveFronts`, as the real screen showed), so the closed window stays behind it while it leaves full
+  screen and its close button is pressed in place. A parked one closed from its row while something is shown is not
+  covered (brought in from its private Space it would come in front of the one shown): under the freeze as before,
+  still never holding the queue. A Space swiped to meanwhile: not covered, frozen as before. (`tileLeft`'s own short
+  freeze, a tile's re-layout, is unchanged.)
+- **A reopen while it closes** (launch.rs `closing`): an open of an app with an instance still being closed in the
+  background waits for that close first (`quit` at most), so a window being given back is never taken for the open's
+  and an instance about to be asked to quit is never reused; then the exits as before (registered at the hide): its exit
+  waited for, or taken back at its cap and reused. The person's app (never quit) is reused once its close is over.
+- **Margin's quit while one closes** (`QuitAllRun`, `QuitAllFacts::closing`): waited for as the operation under way is,
+  `quitHeldWait` at most; its app is asked by its own close, never twice.
+- **A second close** of it finds no host (out of `hosts` at the hide): nothing. A new host of the same id (a reopen
+  taken back) is never touched by the old close's end (`isShown`, by identity).
+- **Web tabs** were already not waited on: `hostClose` goes to the copy as a `tell` (handed out, its answer awaited by
+  nothing), and the next tab's show follows at once.
+- **Windows**: the new steps are no-ops there (its closes are pumped by its engine already), `closing` false.
+- **Tests:** margin-core (failing first): the hide and detach before anything slow over every combination of an app's
+  facts; no freeze once covered, the freeze kept when not; finishing decided at the hide; a reopen waiting for the close
+  then the exit, the person's app reused after it, the cap; Margin's quit held by a close in the background.
+  host-tests.swift on the stand-in (`byRaise`, `moveFronts`, Music's refused press): the hole closed at the press, the
+  next item in its hole at once while the close's press and wait take 0.6 s, its app asked only after that show,
+  nothing of its window in or over the hole at any step of the clock, no freeze over the show; a parked one closed
+  under the freeze, answered at once; a reopen during it (a new instance after the exit; one that never quits taken
+  back and hosted again); Margin's quit during it.
+- **Not verified on the real screen:** that macOS keeps the closed window behind the next one as it leaves full
+  screen and its button is pressed (no reorder by the exit's animation), and how the first switch after a tile leaves
+  looks while the screen isn't frozen.

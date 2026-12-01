@@ -8,6 +8,10 @@
 //! One host's close (`CloseRun`), in order:
 //! 1. A row closed while its app is asking something: asked to quit at once, its window where it is; the run is over
 //!    (`QuitAtOnce`). One its prompt holds `quit` later is said (`prompt_holds`).
+//!
+//!    Else a row's close of an app (close.rs `hides_first`) hides it at once (`Hide`: out of sight, no longer a host,
+//!    its app finishing from now when this close quits it) and lets the engine's queue go (`Detach`): the next item's
+//!    show never waits for what follows. Everything after runs with Margin's window over it (`covered`): no freeze.
 //! 2. Under the freeze when its giving back is seen; what's given back first (its frame, or out of full screen).
 //! 3. Its app quits (one Margin started no other host shares). Its window may be closed by its close button first:
 //!    asked of its app (does it keep its windows across a quit); if not, brought where it can be pressed (failed: quit
@@ -21,7 +25,8 @@
 //!    `quit` (`QuitRun`: not gone then, its window on the Desktop from a private place, and the host failed `quit`).
 //! 7. At Margin's quit, what's unfinished for the marker (a window still open), then the host forgotten (`Closed`).
 //!
-//! Margin's quit (`QuitAllRun`): the operation under way waited for `quit_held` at most; every host closed at once,
+//! Margin's quit (`QuitAllRun`): the operation under way (and a row's close finishing in the background) waited for
+//! `quit_held` at most; every host closed at once,
 //! the one shown first then the others by id (each its own `CloseRun`, interleaved: never one run for all); the
 //! shell's own leftovers; the apps a row's close asked that didn't quit taken back; every app Margin started not asked
 //! yet asked, in pid order; the shell's finish.
@@ -160,12 +165,25 @@ pub enum CloseStep {
     /// Its app asked to quit at once, its window where it is (its ask's time kept for `prompt_holds`). The run is over;
     /// the host stays.
     QuitAtOnce,
+    /// A row's close of an app: out of sight at once, before anything else (the Mac: Margin's window over it, no
+    /// longer the window shown in its page area), and no longer a host for anything else (said closed);
+    /// `finishing`: its app is asked to quit by this close (decided now, kept to the end), so it's finishing from now
+    /// (exits.rs: an open of that app meanwhile waits for it).
+    Hide {
+        finishing: bool,
+    },
+    /// The rest of the close goes on in the background: the engine's queue let go (whatever is asked next, the next
+    /// item's show first, never waits for the slow part).
+    Detach,
     /// Hold the freeze until the run is over (its giving back is seen).
     Freeze,
     /// Give this back first (then it's no longer the one shown).
     GiveBack(GiveBack),
-    /// Closing it by its close button begins (the Mac: under the freeze until `ClosedFirst`).
-    CloseFirst,
+    /// Closing it by its close button begins (`freeze`: under the freeze until `ClosedFirst`, the Mac's, when its
+    /// window brought where it's pressed would be seen).
+    CloseFirst {
+        freeze: bool,
+    },
     /// Bring its window where it can be pressed; give whether it came.
     Bring,
     /// Press its close button; give whether it took.
@@ -211,6 +229,8 @@ impl CloseStep {
 #[derive(Clone, Debug)]
 enum Phase {
     Start,
+    Detach,
+    Freeze,
     GiveBack,
     Quits,
     KeepsWindows,
@@ -248,9 +268,11 @@ pub struct CloseRun {
     exit: Exit,
     waits: CloseWaits,
     phase: Phase,
-    /// Decided at the point its app's quit is (another host sharing its app then; whether its app quits).
+    /// Decided at the point its app's quit is (another host sharing its app then; whether its app quits), or as it hid
+    /// (`decided`: kept, so what `Hide` said of its finishing is what's done).
     shares: bool,
     quits: bool,
+    decided: bool,
     /// Its window closed by its close button; just brought where it can be pressed.
     closed: bool,
     brought: bool,
@@ -258,7 +280,16 @@ pub struct CloseRun {
 
 impl CloseRun {
     pub fn new(exit: Exit, waits: CloseWaits) -> Self {
-        CloseRun { exit, waits, phase: Phase::Start, shares: false, quits: false, closed: false, brought: false }
+        CloseRun {
+            exit,
+            waits,
+            phase: Phase::Start,
+            shares: false,
+            quits: false,
+            decided: false,
+            closed: false,
+            brought: false,
+        }
     }
 
     pub fn is_done(&self) -> bool {
@@ -278,6 +309,20 @@ impl CloseRun {
                         self.phase = Phase::Done;
                         return CloseStep::QuitAtOnce;
                     }
+                    if close::hides_first(self.exit, h) {
+                        self.shares = h.shares_app;
+                        self.quits = close::quits(h);
+                        self.decided = true;
+                        self.phase = Phase::Detach;
+                        return CloseStep::Hide { finishing: self.quits };
+                    }
+                    self.phase = Phase::Freeze;
+                }
+                Phase::Detach => {
+                    self.phase = Phase::Freeze;
+                    return CloseStep::Detach;
+                }
+                Phase::Freeze => {
                     self.phase = Phase::GiveBack;
                     if close::freeze(h) {
                         return CloseStep::Freeze;
@@ -288,8 +333,10 @@ impl CloseRun {
                     return CloseStep::GiveBack(close::give_back(h));
                 }
                 Phase::Quits => {
-                    self.shares = h.shares_app;
-                    self.quits = close::quits(h);
+                    if !self.decided {
+                        self.shares = h.shares_app;
+                        self.quits = close::quits(h);
+                    }
                     self.phase = if close_first_asks(self.quits, h) { Phase::KeepsWindows } else { Phase::Home };
                 }
                 Phase::KeepsWindows => match answer.take() {
@@ -299,7 +346,7 @@ impl CloseRun {
                 },
                 Phase::CloseFirst => {
                     self.phase = Phase::Pressable;
-                    return CloseStep::CloseFirst;
+                    return CloseStep::CloseFirst { freeze: close::press_freeze(h) };
                 }
                 Phase::Pressable => match answer.take() {
                     None => return CloseStep::Read(CloseRead::Pressable),
@@ -548,6 +595,8 @@ pub struct QuitAllFacts {
     /// The apps Margin started (pids), and those asked to quit by a close so far.
     pub launched: Vec<i64>,
     pub asked: Vec<i64>,
+    /// A row's close still going on in the background (its window out of sight already, `Detach`).
+    pub closing: bool,
 }
 
 /// What the shell does now for Margin's quit.
@@ -606,10 +655,13 @@ impl QuitAllRun {
         loop {
             match &mut self.phase {
                 QuitAllPhase::Hold { until } => {
+                    // (A row's close still finishing in the background is under way too: its app asked by its own
+                    // close, its window where it belongs, before every host is closed.)
                     let cap = *until.get_or_insert(f.now + self.quit_held);
-                    if f.ahead_over || f.now >= cap {
+                    let over = f.ahead_over && !f.closing;
+                    if over || f.now >= cap {
                         self.phase = QuitAllPhase::Close;
-                        return QuitAllStep::Held { over: f.ahead_over, after: self.quit_held };
+                        return QuitAllStep::Held { over, after: self.quit_held };
                     }
                     return QuitAllStep::Wait { until: cap, every: self.every };
                 }

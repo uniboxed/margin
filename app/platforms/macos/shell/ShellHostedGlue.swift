@@ -98,6 +98,7 @@ final class LateHostEngine: HostedEngine {
     }
     func show(_ id: HostID) async -> HostResult { await engine.show(id) }
     func close(_ id: HostID) async { await engine.close(id) }
+    func closeOutOfSight(_ id: HostID) async { await engine.closeOutOfSight(id) }
     func pageRectChanged(_ placement: HostPlacement) async -> Bool { await engine.pageRectChanged(placement) }
     func parkShown(why: String) async { await engine.parkShown(why: why) }
     var shown: HostID? { engine.shown }

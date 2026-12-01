@@ -65,6 +65,9 @@ protocol HostedEngine: AnyObject {
     func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> HostResult
     func show(_ id: HostID) async -> HostResult
     func close(_ id: HostID) async
+    // A row's close: answered once the host is out of sight and the engine's queue let go (an app's: the rest of its
+    // close goes on in the background, HostEngine `closeOutOfSight`); a stand-in's, once it's closed.
+    func closeOutOfSight(_ id: HostID) async
     func pageRectChanged(_ placement: HostPlacement) async -> Bool
     func parkShown(why: String) async
     var shown: HostID? { get }
@@ -235,6 +238,7 @@ struct HostedLayout: Equatable {
 }
 
 extension HostedEngine {
+    func closeOutOfSight(_ id: HostID) async { await close(id) }
     // (A stand-in that doesn't play them: nothing started or prepared, nothing hidden.)
     func hideWoken(bundleId: String) {}
     func stopHidingWoken(bundleId: String) {}
@@ -747,9 +751,11 @@ final class HostedSession {
                     self.drive(self.core.answer(id, [:]))
                 }
             case "close":
+                // (Answered once it's out of sight: what the session does next, the next item's show, never waits for the
+                // rest of an app's close, which goes on in the background.)
                 let host = HostID(raw: args["host"] as? String ?? "")
                 startNow {
-                    await self.engine.close(host)
+                    await self.engine.closeOutOfSight(host)
                     self.drive(self.core.answer(id, [:]))
                 }
             case "show":

@@ -22,15 +22,21 @@ const W: CloseWaits = CloseWaits { quit: 6.0, close: 0.6, close_press: 0.3, ever
 fn a_row_closed_window_mode_its_frame_back_its_close_button_then_asked_to_quit_and_watched() {
     let f = Facts { shown: true, window_mode: true, frame_changed: true, ..app() };
     let mut r = CloseRun::new(Exit::Watched, W);
-    let steps =
-        drive(&mut r, 0.0, f, &[None, None, None, Some(false), None, Some(true), Some(true), Some(false), None, None]);
+    let steps = drive(
+        &mut r,
+        0.0,
+        f,
+        &[None, None, None, None, None, Some(false), None, Some(true), Some(true), Some(false), None, None],
+    );
     assert_eq!(
         steps,
         [
+            CloseStep::Hide { finishing: true },
+            CloseStep::Detach,
             CloseStep::Freeze,
             CloseStep::GiveBack(GiveBack::Frame),
             CloseStep::Read(CloseRead::KeepsWindows),
-            CloseStep::CloseFirst,
+            CloseStep::CloseFirst { freeze: true },
             CloseStep::Read(CloseRead::Pressable),
             CloseStep::Press,
             CloseStep::Read(CloseRead::Open),
@@ -87,7 +93,7 @@ fn at_margins_quit_an_app_keeping_its_windows_goes_home_first_then_is_asked_and_
     assert_eq!(r.next(&at(0.0, f, Some(false))), CloseStep::Closed, "its window closed: nothing kept");
     // (A row's close never reads what's unfinished.)
     let mut r = CloseRun::new(Exit::Watched, W);
-    drive(&mut r, 0.0, f, &[None, None, None, Some(true), Some(true), None]);
+    drive(&mut r, 0.0, f, &[None, None, None, None, None, Some(true), Some(true), None]);
     assert_eq!(r.next(&at(0.0, f, None)), CloseStep::AskQuitWatched);
     assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Closed);
 }
@@ -107,6 +113,8 @@ fn each_decision_asked_with_the_facts_read_at_its_point() {
     // (Shares its app when it's asked whether it quits: neither released nor quit, though the facts change after.)
     let shared = Facts { shares_app: true, window_mode: true, ..app() };
     let mut r = CloseRun::new(Exit::Watched, W);
+    assert_eq!(r.next(&at(0.0, shared, None)), CloseStep::Hide { finishing: false });
+    assert_eq!(r.next(&at(0.0, shared, None)), CloseStep::Detach);
     assert_eq!(r.next(&at(0.0, shared, None)), CloseStep::GiveBack(GiveBack::Frame));
     assert_eq!(r.next(&at(0.0, shared, None)), CloseStep::Home, "not quit: nothing closed first, home");
     assert_eq!(r.next(&at(0.0, app(), None)), CloseStep::Closed, "no release, no quit");
@@ -134,7 +142,7 @@ fn the_persons_app_is_never_quit_its_window_home() {
 #[test]
 fn the_close_button_retried_only_when_brought_its_window_waited_for_within_close() {
     let f = Facts { window_mode: true, ..app() };
-    let start = |r: &mut CloseRun| drive(r, 0.0, f, &[None, None, Some(false), None]);
+    let start = |r: &mut CloseRun| drive(r, 0.0, f, &[None, None, None, None, Some(false), None]);
     // Brought: its press retried until `close_press` after the first.
     let mut r = CloseRun::new(Exit::Watched, W);
     start(&mut r);
@@ -166,6 +174,7 @@ fn the_close_button_retried_only_when_brought_its_window_waited_for_within_close
     // (Accessibility refused its frame: never pressed; its app never asked whether it keeps its windows.)
     let mut r = CloseRun::new(Exit::Watched, W);
     let refused = Facts { ax_refused: true, ..f };
+    drive(&mut r, 0.0, refused, &[None, None]);
     assert_eq!(r.next(&at(0.0, refused, None)), CloseStep::GiveBack(GiveBack::Frame));
     assert_eq!(r.next(&at(0.0, refused, None)), CloseStep::Home);
 }
@@ -268,7 +277,7 @@ fn closes_run_interleaved_each_its_own_sequence() {
     assert_eq!(rb.next(&at(0.1, b, None)), CloseStep::GiveBack(GiveBack::OutOfFullScreen));
     assert_eq!(ra.next(&at(0.2, a, None)), CloseStep::Read(CloseRead::KeepsWindows));
     assert_eq!(rb.next(&at(0.2, b, None)), CloseStep::Read(CloseRead::KeepsWindows));
-    assert_eq!(rb.next(&at(0.3, b, Some(false))), CloseStep::CloseFirst);
+    assert_eq!(rb.next(&at(0.3, b, Some(false))), CloseStep::CloseFirst { freeze: true });
     assert_eq!(ra.next(&at(0.3, a, Some(true))), CloseStep::Home, "a keeps its windows: home");
     assert_eq!(rb.next(&at(0.4, b, None)), CloseStep::Read(CloseRead::Pressable));
     assert_eq!(rb.next(&at(0.4, b, Some(true))), CloseStep::Press);
@@ -342,6 +351,7 @@ fn qa(now: f64, ahead_over: bool) -> QuitAllFacts {
         hosts: vec!["app:c".into(), "app:b".into(), "app:a".into()],
         launched: vec![30, 10, 20],
         asked: vec![20],
+        closing: false,
     }
 }
 
@@ -386,4 +396,108 @@ fn the_quit_order_and_a_prompt_that_holds_its_app() {
     assert_eq!(prompt_holds(Some(10.0), false, 16.0, 6.0, Some(true)), PromptHold::Say);
     assert_eq!(prompt_holds(Some(10.0), false, 16.0, 6.0, Some(false)), PromptHold::Nothing, "quit: the poll hears it");
     assert_eq!(prompt_holds(Some(10.0), true, 20.0, 6.0, Some(true)), PromptHold::Nothing, "said once");
+}
+
+// ---- a row's close: out of sight at once, the slow part in the background (fix/instant-close) ----
+
+#[test]
+fn a_rows_close_of_an_app_hides_it_and_lets_the_queue_go_before_anything_slow() {
+    // (Music shown, a full-screen member Margin started: out of sight and the queue let go first; then, Margin's window
+    // over it, given back with no freeze, its close button pressed with none, its app asked and watched.)
+    let f = Facts { shown: true, member: true, ..app() };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Hide { finishing: true }, "hidden before anything else");
+    assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Detach, "then the queue let go");
+    let hidden = Facts { covered: true, shown: false, ..f };
+    let steps =
+        drive(&mut r, 0.1, hidden, &[None, None, Some(false), None, Some(true), Some(true), Some(false), None, None]);
+    assert_eq!(
+        steps,
+        [
+            CloseStep::GiveBack(GiveBack::OutOfFullScreen),
+            CloseStep::Read(CloseRead::KeepsWindows),
+            CloseStep::CloseFirst { freeze: false },
+            CloseStep::Read(CloseRead::Pressable),
+            CloseStep::Press,
+            CloseStep::Read(CloseRead::Open),
+            CloseStep::ClosedFirst(CloseFirstEnd::Closed),
+            CloseStep::ReleaseOthers,
+            CloseStep::AskQuitWatched,
+        ],
+        "covered by Margin's window: nothing of it seen, no freeze over the next item's show"
+    );
+    assert_eq!(r.next(&at(0.1, hidden, None)), CloseStep::Closed);
+    // (Margin's place not where the OS acts by then, a Space swiped to: given back under the freeze as before.)
+    let mut r = CloseRun::new(Exit::Watched, W);
+    drive(&mut r, 0.0, f, &[None, None]);
+    let seen = Facts { shown: false, ..f };
+    assert_eq!(r.next(&at(0.1, seen, None)), CloseStep::Freeze);
+    assert_eq!(r.next(&at(0.1, seen, None)), CloseStep::GiveBack(GiveBack::OutOfFullScreen));
+    assert_eq!(r.next(&at(0.1, seen, None)), CloseStep::Read(CloseRead::KeepsWindows));
+    assert_eq!(r.next(&at(0.1, seen, Some(false))), CloseStep::CloseFirst { freeze: true });
+}
+
+#[test]
+fn nothing_slow_or_seen_before_the_queue_goes_whatever_the_app() {
+    // (Every combination of an app's facts a row's close can meet, its app Margin's or the person's: only the hide
+    // before the queue is let go, or the at-once quit of an app asking something, which ends the run.)
+    let bits = [0u32, 2, 3, 5, 6, 7, 8, 10, 11, 12, 15, 16];
+    for mask in 0..(1u32 << bits.len()) {
+        let raw =
+            bits.iter().enumerate().fold(1 << 4, |acc, (i, b)| if mask & (1 << i) != 0 { acc | 1 << b } else { acc });
+        let f = Facts::from_bits(raw);
+        let mut r = CloseRun::new(Exit::Watched, W);
+        let first = r.next(&at(0.0, f, None));
+        if first == CloseStep::QuitAtOnce {
+            assert!(close::quit_at_once(Exit::Watched, &f) && r.is_done());
+            continue;
+        }
+        assert_eq!(first, CloseStep::Hide { finishing: close::quits(&f) }, "{f:?}");
+        assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Detach, "{f:?}");
+    }
+    // (A Safari window's host, a copy's window, Margin's quit and a failed open: as before, nothing hidden first.)
+    let copy = Facts { copy_window: true, shown: true, member: true, via_copy: true, ..Facts::default() };
+    assert!(!matches!(CloseRun::new(Exit::Watched, W).next(&at(0.0, copy, None)), CloseStep::Hide { .. }));
+    let safari = Facts { safari: true, shown: true, member: true, ..Facts::default() };
+    assert!(!matches!(CloseRun::new(Exit::Watched, W).next(&at(0.0, safari, None)), CloseStep::Hide { .. }));
+    let shown = Facts { shown: true, member: true, ..app() };
+    assert_eq!(CloseRun::new(Exit::AtQuit, W).next(&at(0.0, shown, None)), CloseStep::Freeze);
+    assert_eq!(CloseRun::new(Exit::Waited, W).next(&at(0.0, shown, None)), CloseStep::Freeze);
+}
+
+#[test]
+fn its_quit_decided_as_it_hides_holds_to_the_end() {
+    // (Finishing from the hide: asked at the end, though another host of its app came meanwhile.)
+    let f = Facts { member: true, ..app() };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Hide { finishing: true });
+    r.next(&at(0.0, f, None));
+    let later = Facts { shares_app: true, covered: true, ..f };
+    let steps = drive(&mut r, 0.1, later, &[None, None, Some(true), None, Some(true), None, None]);
+    assert!(steps.contains(&CloseStep::AskQuitWatched), "{steps:?}");
+    // (Not finishing from the hide: never asked, though nothing shares its app any more by the end.)
+    let shared = Facts { shares_app: true, window_mode: true, ..app() };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    assert_eq!(r.next(&at(0.0, shared, None)), CloseStep::Hide { finishing: false });
+    assert_eq!(r.next(&at(0.0, shared, None)), CloseStep::Detach);
+    let alone = Facts { shares_app: false, covered: true, ..shared };
+    let steps = drive(&mut r, 0.1, alone, &[None, None, None]);
+    assert_eq!(steps, [CloseStep::GiveBack(GiveBack::Frame), CloseStep::Home, CloseStep::Closed]);
+    // (The person's app: hidden, never finishing, its window home.)
+    let person = Facts { person: true, an_app: true, shown: true, member: true, ..Facts::default() };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    assert_eq!(r.next(&at(0.0, person, None)), CloseStep::Hide { finishing: false });
+}
+
+#[test]
+fn margins_quit_waits_for_a_close_still_finishing_in_the_background() {
+    let closing = |now: f64, closing: bool| QuitAllFacts { closing, ..qa(now, true) };
+    let mut r = QuitAllRun::new(8.0, 0.02);
+    assert_eq!(r.next(&closing(1.0, true)), QuitAllStep::Wait { until: 9.0, every: 0.02 }, "its close not over");
+    assert_eq!(r.next(&closing(1.4, false)), QuitAllStep::Held { over: true, after: 8.0 }, "over: then the quit");
+    assert!(matches!(r.next(&closing(1.4, false)), QuitAllStep::Close(_)));
+    // (One never over: gone on without it at the cap, as with an operation under way.)
+    let mut r = QuitAllRun::new(8.0, 0.02);
+    r.next(&closing(1.0, true));
+    assert_eq!(r.next(&closing(9.0, true)), QuitAllStep::Held { over: false, after: 8.0 });
 }

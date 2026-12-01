@@ -317,6 +317,9 @@ pub enum Request {
         wanted: bool,
         #[serde(default)]
         asked: Option<bool>,
+        /// An instance of the app still being closed in the background (launch.rs `closing`).
+        #[serde(default)]
+        closing: bool,
     },
     /// A run given up by the shell (its operation ended otherwise).
     LaunchEnd {
@@ -388,6 +391,9 @@ pub enum Request {
         launched: Vec<i64>,
         #[serde(default)]
         asked: Vec<i64>,
+        /// A row's close still going on in the background (closing.rs `QuitAllFacts::closing`).
+        #[serde(default)]
+        closing: bool,
     },
     /// A host closed while its app was asking something, looked at now (closing.rs `prompt_holds`).
     #[serde(rename_all = "camelCase")]
@@ -645,13 +651,15 @@ fn close_step_json(step: super::closing::CloseStep) -> Value {
         S::Read(what) => json!({ "step": "read", "what": what.name() }),
         S::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
         S::QuitAtOnce => plain("quitAtOnce"),
+        S::Hide { finishing } => json!({ "step": "hide", "finishing": finishing }),
+        S::Detach => plain("detach"),
         S::Freeze => plain("freeze"),
         S::GiveBack(g) => json!({ "step": "giveBack", "what": match g {
             GiveBack::Nothing => "nothing",
             GiveBack::Frame => "frame",
             GiveBack::OutOfFullScreen => "outOfFullScreen",
         } }),
-        S::CloseFirst => plain("closeFirst"),
+        S::CloseFirst { freeze } => json!({ "step": "closeFirst", "freeze": freeze }),
         S::Bring => plain("bring"),
         S::Press => plain("press"),
         S::ClosedFirst(end) => json!({ "step": "closedFirst", "end": end.name() }),
@@ -1042,10 +1050,10 @@ impl HostCore {
                 self.launches.insert(self.next_run, LaunchRun::new(dying, waits));
                 json!({ "run": self.next_run })
             }
-            Request::LaunchNext { run, now, live, held, wanted, asked } => {
+            Request::LaunchNext { run, now, live, held, wanted, asked, closing } => {
                 use super::launch::{KeysEnd, LaunchFacts, LaunchFail, LaunchStep};
                 let Some(r) = self.launches.get_mut(&run) else { return json!({ "error": "no such run" }) };
-                let step = r.next(&LaunchFacts { now, live, held, wanted, asked });
+                let step = r.next(&LaunchFacts { now, live, held, wanted, asked, closing });
                 if r.is_done() {
                     self.launches.remove(&run);
                 }
@@ -1334,10 +1342,10 @@ impl HostCore {
                 self.quit_alls.insert(self.next_run, super::closing::QuitAllRun::new(quit_held, every));
                 json!({ "run": self.next_run })
             }
-            Request::QuitAllNext { run, now, ahead_over, shown, hosts, launched, asked } => {
+            Request::QuitAllNext { run, now, ahead_over, shown, hosts, launched, asked, closing } => {
                 use super::closing::{QuitAllFacts, QuitAllStep};
                 let Some(r) = self.quit_alls.get_mut(&run) else { return json!({ "error": "no such run" }) };
-                let step = r.next(&QuitAllFacts { now, ahead_over, shown, hosts, launched, asked });
+                let step = r.next(&QuitAllFacts { now, ahead_over, shown, hosts, launched, asked, closing });
                 if r.is_done() {
                     self.quit_alls.remove(&run);
                 }
@@ -1546,6 +1554,8 @@ mod tests {
         let next = |core: &mut HostCore, answer: Value| {
             call(core, json!({ "type": "closeNext", "run": run, "now": 0.0, "facts": facts, "answer": answer }))
         };
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "hide", "finishing": true }));
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "detach" }));
         assert_eq!(next(&mut core, Value::Null), json!({ "step": "freeze" }));
         assert_eq!(next(&mut core, Value::Null), json!({ "step": "giveBack", "what": "frame" }));
         assert_eq!(next(&mut core, Value::Null), json!({ "step": "read", "what": "keepsWindows" }));

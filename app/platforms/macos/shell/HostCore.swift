@@ -978,6 +978,7 @@ nonisolated enum HostClose {
         static let viaCopy = Facts(rawValue: 1 << 9), ownSpace = Facts(rawValue: 1 << 10), person = Facts(rawValue: 1 << 11)
         static let privateSpace = Facts(rawValue: 1 << 12), madeByMargin = Facts(rawValue: 1 << 13), safari = Facts(rawValue: 1 << 14)
         static let axRefused = Facts(rawValue: 1 << 15), exitUnconfirmed = Facts(rawValue: 1 << 16)
+        static let covered = Facts(rawValue: 1 << 17)
     }
     // How the close waits: a failed open (waited), a row closed (watched), Margin's quit.
     enum Exit: UInt8 { case waited = 0, watched, atQuit }
@@ -1030,8 +1031,9 @@ nonisolated extension HostCore {
         (call(["type": "launchBegin", "bundle": bundle, "quitWait": quitWait, "keysWait": keysWait, "keysEvery": keysEvery,
                "launchWait": launchWait, "every": every])["run"] as? NSNumber)?.uint64Value ?? 0
     }
-    func launchNext(_ run: UInt64, now: Double, live: [pid_t], held: [String], wanted: Bool, asked: Bool?) -> [String: Any] {
-        call(["type": "launchNext", "run": run, "now": now, "live": live.map(Int.init), "held": held, "wanted": wanted, "asked": asked.map { $0 as Any } ?? NSNull()])
+    func launchNext(_ run: UInt64, now: Double, live: [pid_t], held: [String], wanted: Bool, asked: Bool?, closing: Bool = false) -> [String: Any] {
+        call(["type": "launchNext", "run": run, "now": now, "live": live.map(Int.init), "held": held, "wanted": wanted, "asked": asked.map { $0 as Any } ?? NSNull(),
+              "closing": closing])
     }
     func launchEnd(_ run: UInt64) { _ = call(["type": "launchEnd", "run": run]) }
     // The evidence that a host is shown where it should be, and the reads that say it isn't (core host/evidence.rs).
@@ -1132,9 +1134,9 @@ nonisolated extension HostCore {
     func quitAllBegin(quitHeld: Double, every: Double) -> UInt64 {
         (call(["type": "quitAllBegin", "quitHeld": quitHeld, "every": every])["run"] as? NSNumber)?.uint64Value ?? 0
     }
-    func quitAllNext(_ run: UInt64, now: Double, aheadOver: Bool, shown: HostID?, hosts: [HostID], launched: [pid_t], asked: [pid_t]) -> [String: Any] {
+    func quitAllNext(_ run: UInt64, now: Double, aheadOver: Bool, shown: HostID?, hosts: [HostID], launched: [pid_t], asked: [pid_t], closing: Bool = false) -> [String: Any] {
         call(["type": "quitAllNext", "run": run, "now": now, "aheadOver": aheadOver, "shown": shown.map { $0.raw as Any } ?? NSNull(),
-              "hosts": hosts.map(\.raw), "launched": launched.map(Int.init), "asked": asked.map(Int.init)])
+              "hosts": hosts.map(\.raw), "launched": launched.map(Int.init), "asked": asked.map(Int.init), "closing": closing])
     }
     // A host closed while its app was asking something, looked at now (core host/closing.rs `prompt_holds`): "nothing",
     // "askRuns" (read whether its process runs and ask again with it) or "say".
