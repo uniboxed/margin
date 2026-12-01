@@ -382,6 +382,8 @@ impl Situation {
 pub const OFF_SCREEN_AFTER: u32 = 2;
 /// How long a shown window that went is given for its app to show another main window before its item is closed.
 pub const GONE_GRACE: f64 = 1.0;
+/// Reads in a row a parked window has to be seen on screen before it's parked again (a stray).
+pub const STRAY_AFTER: u32 = 2;
 /// Reads in a row a shown member has to be off the page area before it's placed again.
 pub const OFF_PAGE_AFTER: u32 = 2;
 
@@ -408,7 +410,7 @@ pub fn step(s: &Situation, d: Desired) -> Vec<Correction> {
                     return out;
                 }
             }
-            if s.place.placed() && s.place != WindowPlace::Parked && s.stray_reads >= 2 && !s.busy {
+            if s.place.placed() && s.place != WindowPlace::Parked && s.stray_reads >= STRAY_AFTER && !s.busy {
                 add(&mut out, Correction::ParkAgain);
             }
             if s.tile && s.tile_stale && !s.busy && !s.dragging {
