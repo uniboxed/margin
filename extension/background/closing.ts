@@ -36,6 +36,3 @@ export async function closeTabs(ids: number | number[], how: 'keep' | 'done', wh
     await Promise.all(list.map((id) => Promise.resolve(api.tabs.remove(id)).catch(() => { closing.delete(id); })));
   }
 }
-
-/** For tests. */
-export const closingNow = () => new Map(closing);

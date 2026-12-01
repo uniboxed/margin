@@ -78,6 +78,11 @@ const M = await import('../extension/state/model.ts');
 const V = await import('../extension/shared/view.ts');
 const { mutate, load } = await import('../extension/background/store.ts');
 const away = await import('../extension/background/away.ts');
+// Linked to an app that draws both windows (tabs follow only between windows Margin.app draws: background/app-link.ts
+// marginWindow). A window it draws nothing over, or no app: tests below.
+const { appLink } = await import('../extension/background/app-link.ts');
+let drawn: Record<number, boolean> | null = {}; // null: not linked
+appLink.drawsWindow = (w) => drawn != null && drawn[w as number] !== false;
 const STAND_IN = 'safari-web-extension://test/away/away.html';
 away.setAwayTiming({ settleMs: 5 });
 
@@ -267,4 +272,22 @@ test('no stand-in could be made: the tab isn\'t moved (its window would lose it,
   assert.deepEqual(fake.moves, []);
   assert.equal(fake.tabs.get(1).windowId, 1);
   assert.deepEqual((await load()).awayByWindow, {});
+});
+
+test('never into or out of a window Margin.app doesn\'t draw (the person\'s own), nor with no app linked: the tab is only shown where it is (DECISIONS.md "Nothing outside Margin\'s windows")', async () => {
+  try {
+    for (const [what, said] of [['window 2 the person\'s own', { 2: false }], ['window 1 the person\'s own', { 1: false }], ['no app linked', null]] as const) {
+      await setup();
+      drawn = said;
+      assert.equal(away.follows(2), said != null && said[2 as keyof typeof said] !== false, `${what}: follows window 2`);
+      await away.showTab(1, 2, { source: 'test' });
+      away.focusChanged(1);
+      await sleep(20);
+      assert.equal(fake.tabs.get(1).windowId, 1, `${what}: never moved`);
+      assert.deepEqual([fake.moves, fake.captures, fake.created], [[], [], []], `${what}: no move, picture or stand-in`);
+      assert.deepEqual((await load()).awayByWindow ?? {}, {}, `${what}: nothing away`);
+    }
+  } finally {
+    drawn = {};
+  }
 });

@@ -29,3 +29,15 @@ export const appLink = createLink({
     return got[STORED_THEME]?.id === id && got[STORED_THEME]?.pkg ? got[STORED_THEME].pkg : themePackage(id);
   },
 });
+
+// Where Margin acts on its own (DECISIONS.md "Nothing outside Margin's windows", 2026-12-01): only in a window Margin.app
+// draws (linked or reconnecting, and not said `drawn` false: the Mac's hosted windows, Windows' overlay windows, which
+// it says nothing of). In the person's own windows (`drawn` false: the Mac's rule for every window it doesn't host,
+// Safari's and Mac Chrome's and Edge's alike), and in a copy not linked to the app, the browser is as it is without
+// Margin: no keys, no archive or sleep, no tab moved, focused or reloaded for Margin's spaces. Read at each call (the
+// tests stand in for the link's answers on `appLink`).
+export const marginWindow = (windowId: number | null | undefined) => appLink.drawsWindow(windowId);
+// Whether the copy's own archive and sleep passes may act on a tab in this window (null: a tab that isn't open): where
+// Margin acts, in a copy whose windows the app doesn't host. A hosted copy's items are the app's (Margin.app's
+// library, margin-core's rules: the archive, the item windows' cap with `hostMayClose`): it runs neither.
+export const copyKeeps = (windowId: number | null | undefined) => !appLink.hosts() && appLink.drawsWindow(windowId);

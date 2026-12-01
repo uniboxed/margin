@@ -50,12 +50,14 @@ export function startTrackpad(page: any) {
   const { marks } = page;
   // Safari: keep trackpad swipes, pinches and the page bounce from leaving or
   // distorting the page (setting); re-synced on every render.
-  // Not in a copy that stood back for a newer one (content/core.ts): that one's guard is enough.
+  // Not in a copy that stood back for a newer one (content/core.ts): that one's guard is enough. Nor in a window
+  // Margin doesn't act in (`page.outside`: the person's own, or no app linked): Safari's own gestures there.
   // Its wheel listener there by the setting alone: a page that stood back is
   // asked per event (it may be shown again before its next render).
+  const off = () => !!page.dormant?.() || !!page.outside?.();
   const gestureGuard = !capabilities?.blockGestures ? null : installGestureGuard({
-    getSettings: () => (page.dormant?.() ? { blockGestures: false } : page.state()?.settings),
-    wanted: () => page.state()?.settings?.blockGestures !== false,
+    getSettings: () => (off() ? { blockGestures: false } : page.state()?.settings),
+    wanted: () => !page.outside?.() && page.state()?.settings?.blockGestures !== false, // (no wheel listener outside)
     // Safari's own (but for what opens its tab overview); none in an element's full screen.
     pinch: () => (document.fullscreenElement ? 'block' : 'native'),
   });
@@ -72,7 +74,7 @@ export function startTrackpad(page: any) {
   let pullStuckTimer: Timer | null = null;
   // Also while an earlier copy is still in the page (its pull reloads too: the
   // same reload), unlike swipe below (two would go back twice).
-  const pullEnabled = () => !page.dormant?.() && page.state()?.settings?.blockGestures !== false && page.state()?.settings?.pullToRefresh !== false;
+  const pullEnabled = () => !off() && page.state()?.settings?.blockGestures !== false && page.state()?.settings?.pullToRefresh !== false;
   const tellPull = gestureTeller('pull', (g) => page.tellGesture?.(g));
   const tellSwipe = gestureTeller('swipe', (g) => page.tellGesture?.(g));
   function showPull(pull: { state: string, progress?: number }) {
@@ -106,7 +108,7 @@ export function startTrackpad(page: any) {
   // Margin's: swipe sideways where nothing scrolls
   // sideways, past the threshold, and let go to go back (fingers moving
   // right) or forward. The gesture logic is shared/pull.ts (axis x).
-  const swipeEnabled = () => !page.dormant?.() && page.state()?.settings?.blockGestures !== false && page.state()?.settings?.swipeNavigation !== false;
+  const swipeEnabled = () => !off() && page.state()?.settings?.blockGestures !== false && page.state()?.settings?.swipeNavigation !== false;
   function showSwipe(swipe: { state: string, progress?: number, direction?: number }) {
     const { state: phase, direction } = swipe;
     tellSwipe(swipe);

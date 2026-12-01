@@ -140,12 +140,17 @@ function worldAlive(): Promise<boolean> {
 // answers, kept from the page's own listeners (stopImmediatePropagation, not
 // preventDefault: WebKit gives a key the page didn't turn down to the menu);
 // the Settings keys go to the page, as nothing else can take them there.
-// `appHoldsKeys`: whether Margin.app holds Margin's keys itself in this page's window (it draws it and its welcome
-// said `ownKeys`: shared/app-link.ts appHoldsKeys; the Mac's Margin.app, its hot keys from its own settings, which
-// reach it before any page). There it steps aside, every key the page's: a key moved in Margin's Settings must not
-// still act from this copy's settings (2026-12-01). Elsewhere (Windows' overlay shell, Chrome's own windows,
-// unlinked) it's how the navigation keys work, as before.
-function installNavigation({ send, getSettings, target = globalThis, commands = commandKeys(), appHoldsKeys }: { send: (type: 'navigate', payload: { action: string }) => Promise<unknown> | undefined, getSettings: () => any, target?: { addEventListener: typeof addEventListener }, commands?: Record<string, string>, appHoldsKeys?: () => boolean }) {
+// `standAside`: whether the keys aren't this listener's in this page's window; it then steps aside, every key the
+// page's (and Safari's), untouched. Two cases (the callers: content/core.ts, newtab/newtab.ts):
+// - a window Margin.app doesn't draw (the person's own, or no app linked: shared/app-link.ts drawsWindow): the browser
+//   is as it is without Margin there, and Safari's ⌥⌘ arrows are its own tab keys (DECISIONS.md "Nothing outside
+//   Margin's windows", 2026-12-01);
+// - one where Margin.app holds Margin's keys itself (it draws it and its welcome said `ownKeys`: shared/app-link.ts
+//   appHoldsKeys; the Mac's Margin.app, its hot keys from its own settings, which reach it before any page): a key
+//   moved in Margin's Settings must not still act from this copy's settings (2026-12-01).
+// Where Margin.app draws and leaves the keys to the pages (Windows' overlay shell, an older app), it's how the
+// navigation keys work, as before.
+function installNavigation({ send, getSettings, target = globalThis, commands = commandKeys(), standAside }: { send: (type: 'navigate', payload: { action: string }) => Promise<unknown> | undefined, getSettings: () => any, target?: { addEventListener: typeof addEventListener }, commands?: Record<string, string>, standAside?: () => boolean }) {
   let aside = false;
   let asking: Promise<boolean> | null = null;
   const askAlive = () => {
@@ -165,7 +170,7 @@ function installNavigation({ send, getSettings, target = globalThis, commands = 
   };
   target.addEventListener('keydown', (event) => {
     const settings = getSettings();
-    if (settings === null || appHoldsKeys?.()) return;
+    if (settings === null || standAside?.()) return;
     const keys = navigationFor(settings);
     const own = Object.keys(keys).find((n) => matches(event, keys[n]));
     const command = own ? null : Object.keys(commands).find((n) => matches(event, commands[n]) && !matches(event, settings?.sidebarShortcut));

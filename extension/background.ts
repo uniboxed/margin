@@ -13,7 +13,7 @@ import { takeClosing } from './background/closing.ts';
 import * as restore from './background/restore.ts';
 import { ensureCurrent, focusTab, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, resolveTab, setActivationHook, shownAt, switchAsked, tabClosed, tabLeft, tabShown, userSwitched } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
-import { handlers, hostedTabs, mediaHub, newTabHandOff, newTabKey } from './background/handlers.ts';
+import { handlers, hostedTabs, mediaHub, newTabHandOff } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
@@ -21,8 +21,7 @@ import { archiveStale, archiveStaleThrottled, ARCHIVE_ALARM } from './background
 import { sleepIdle, sleepIdleThrottled } from './background/sleep.ts';
 import { navActivated, navigate, NAV_ACTIONS } from './background/navigation.ts';
 import { tabGone, tabUpdated } from './background/tab-updates.ts';
-import { capabilities } from './shared/capabilities.ts';
-import { appLink } from './background/app-link.ts';
+import { appLink, marginWindow } from './background/app-link.ts';
 import * as handoff from './background/handoff.ts';
 import * as pageLoads from './background/page-loads.ts';
 import * as away from './background/away.ts';
@@ -115,10 +114,13 @@ async function startWorkDue() {
   void Promise.resolve(api.storage.session?.set({ startWorkAt: Date.now() })).catch(() => {});
   return true;
 }
+// (The archive's pass once the link has started: it acts only where Margin.app draws, which the link says:
+// background/archive.ts.)
 firstSync.then(async () => {
   if (!isOwner() || !isSynced()) return;
   if (!(await startWorkDue())) return;
   void engine.onboarding?.reportAccess(); // to Margin's Mac app, if it's open (its set-up window)
+  await linkStarted;
   return archiveStale();
 }).catch((err) => { if (!(err instanceof StaleError)) console.error('[margin]', err); });
 
@@ -211,6 +213,8 @@ const STAY_MS = 1500;
 const closedShown = new Map(); // windowId → { spaceId, at, tabId }: removed while in front
 const lastFollow = new Map(); // windowId → { from, at, prevTabId }: the space followTab just left, and the tab in front then
 function stayInSpace(windowId: number, spaceId: string, closedId: number) {
+  // (Only in a window Margin.app draws: in the person's own, the browser's pick stands: app-link.ts marginWindow.)
+  if (!marginWindow(windowId)) return;
   mutate((s) => {
     const stay = M.recentTabOfSpace(s, windowId, spaceId, closedId);
     if (!stay) return s; // nothing left there: the window follows the browser's pick
@@ -312,7 +316,8 @@ api.tabs.onDetached?.addListener(owned(() => resync({ fresh: false })));
 // Chrome: a window going full screen becomes Margin full screen, except a window Margin.app hosts: its state is the
 // app's (it puts it in full screen itself; an exit and an entry here would fight it: docs/HOSTED-WINDOWS-CHROMIUM.md).
 const { fullscreen } = engine;
-if (fullscreen) api.windows?.onBoundsChanged?.addListener(owned((win) => (win.id == null || hostedTabs.isHosted(win.id) ? undefined : fullscreen.followFullscreen(win.id))));
+// Not in a window the app draws nothing over, nor with no app linked (app-link.ts marginWindow): the browser's own.
+if (fullscreen) api.windows?.onBoundsChanged?.addListener(owned((win) => (win.id == null || hostedTabs.isHosted(win.id) || !marginWindow(win.id) ? undefined : fullscreen.followFullscreen(win.id))));
 api.windows?.onRemoved.addListener(owned((windowId) => {
   away.windowGone(windowId);
   return mutate((s) => {
@@ -341,7 +346,7 @@ async function withTab(message: Record<string, any>, sender: BrowserMessageSende
 // A copy that doesn't own the state answers `stale`: its pages then stay out
 // of the way (content/core.ts). Requests that name no tab (a page starting,
 // its scroll and icon) don't wait for the first sync.
-const BEFORE_SYNC = new Set(['hello', 'owner', 'sidebarScroll', 'setSidebarScroll', 'pageIcon', 'windowState', 'newTabKey', 'pageLoading', 'pageScale', 'gesture']);
+const BEFORE_SYNC = new Set(['hello', 'owner', 'sidebarScroll', 'setSidebarScroll', 'pageIcon', 'windowState', 'pageLoading', 'pageScale', 'gesture']);
 // Requests whose page stops waiting at their `deadline` (content/core.ts
 // TIMED_REQUESTS) are answered before it, whatever is still under way: by
 // REPLY_GUARD_MS before it, an answer that the switch didn't happen (it
@@ -424,7 +429,7 @@ function route(message: any, sender: any, deadline: number = Infinity) {
 
 // ---- Margin.app (background/link.ts) ---------------------------------------------
 // Started once this copy knows it owns the state, with the settings it has.
-firstSync.then(async () => {
+const linkStarted = firstSync.then(async () => {
   if (!isOwner()) return;
   const s = await load().catch(() => null);
   await appLink.start({ route, settings: s?.settings ?? null });
@@ -498,6 +503,7 @@ if (api.alarms) {
   // Then the tabs unused for a while put to sleep (background/sleep.ts).
   api.alarms.onAlarm.addListener(owned(async (alarm) => {
     if (alarm.name !== ARCHIVE_ALARM) return;
+    await linkStarted; // (a background the alarm started: what the link says first; both act only where it draws)
     await archiveStale();
     await sleepIdle();
   }));
@@ -517,33 +523,19 @@ globalThis.margin = { archiveNow: archiveStale, sleepNow: (ms: number | undefine
 // While Margin.app draws the UI (linked, or reconnecting), its keys are the
 // app's (Carbon hot keys following the Settings shortcuts: the `keys`
 // message): a UI command that reaches the extension anyway (⌘T, the
-// palette's, the sidebar's) does nothing visible here. In a window the app said it draws nothing over
-// (`drawn`), its hot keys aren't on: ⌘T and the palette's key go the
-// unlinked way, and the sidebar's is logged (there's no sidebar there).
-// Not linked, there's no palette or sidebar to show
-// (pages draw none of Margin's UI): ⌘T and the palette's key open Margin's
-// new-tab page (its notice that the app isn't running, and an address
-// field), the sidebar's does nothing. Navigation works either way: it draws
-// nothing.
+// palette's, the sidebar's) does nothing visible here; the navigation
+// commands are the copy's (Windows' overlay shell, Chrome's ⌃⌘ arrows).
+// Anywhere else (a window the app draws nothing over, or not linked) a
+// command does nothing (DECISIONS.md "Nothing outside Margin's windows",
+// background/app-link.ts marginWindow): ⌘T there only tells Margin.app's
+// set-up window that it reached Margin (its ⌘T check).
 const APP_KEYS = new Set(['new-tab', 'open-palette', 'toggle-sidebar']);
 api.commands?.onCommand.addListener(owned(async (command, tabArg) => {
-  if (APP_KEYS.has(command) && appLink.pageState() !== 'off') {
-    const windowId = tabArg?.windowId ?? (await Promise.resolve(api.windows?.getLastFocused?.()).catch(() => null))?.id ?? null;
-    if (appLink.drawsWindow(windowId)) {
-      console.info(`[margin] ${command} heard while Margin.app draws the UI: left to the app`);
-      return;
-    }
-    if (command === 'toggle-sidebar') {
-      appLink.note(`toggle-sidebar heard in window ${windowId}: Margin.app draws nothing over it, so there's no sidebar to show`);
-      return;
-    }
-    console.info(`[margin] ${command} in window ${windowId}: Margin.app draws nothing over it: Margin's new-tab page`);
-  }
+  const windowId = tabArg?.windowId ?? (await Promise.resolve(api.windows?.getLastFocused?.()).catch(() => null))?.id ?? null;
+  if (command === 'new-tab') engine.onboarding?.reportEvent('cmdTKey');
+  if (!marginWindow(windowId)) return void console.info(`[margin] ${command} in window ${windowId}: not a window Margin.app draws: nothing`);
+  if (APP_KEYS.has(command)) return void console.info(`[margin] ${command} heard while Margin.app draws the UI: left to the app`);
+  if (!NAV_ACTIONS.has(command)) return;
   await untilSynced();
-  if (command === 'new-tab' || command === 'open-palette') return newTabKey(tabArg);
-  if (NAV_ACTIONS.has(command)) {
-    const windowId = tabArg?.windowId ?? (await api.windows?.getLastFocused())?.id;
-    return navigate(command, 'command', windowId);
-  }
-  console.info(`[margin] ${command}: nothing to show, Margin.app isn't linked`);
+  return navigate(command, 'command', windowId);
 }));

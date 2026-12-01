@@ -294,8 +294,9 @@ export const SCENARIOS: Record<string, Step[]> = {
     check('A', 'A: the change reached it (linked)', `Margin.content.appDraws() === true`, 3000),
   ],
   // A pinch: Safari's own, smooth, Margin out of it, except what would open the overview.
+  // (Linked: Margin's gestures are only in a window Margin.app draws, 2026-12-01.)
   pinch: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, ready('A'), 
+    appWith(), { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, linked('A'), ready('A'),
     bare('A'), wait(300),
     { op: 'page', in: 'A', js: `window.__pinch = []; for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, (e) => __pinch.push(t + ':' + e.defaultPrevented), false); return 'listening'` },
     { op: 'pinch', deltas: Array(14).fill(0.03) }, wait(300),
@@ -619,8 +620,7 @@ Object.assign(SCENARIOS, {
   // What Margin adds to a page: nothing (Margin 2 Phase 2 step 5). Not
   // linked to Margin.app: no element of Margin's, no frame, none of
   // Margin's page scripts, on a page open at install and on one loaded
-  // since; ⌘T in a page opens
-  // Margin's new-tab page, which hands the tab to Safari's own (2026-11-27).
+  // since; ⌘T in a page is left to Safari (2026-12-01).
   'no-ui': [
     { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, ready('A'),
     nothingDrawn('A'), bare('A'),
@@ -628,9 +628,11 @@ Object.assign(SCENARIOS, {
     check('A', 'A: not linked, nothing drawn here', `Margin.content.appDraws() === false && Margin.content.runtime === undefined`),
     { op: 'open', name: 'B', url: '/p/B', active: true }, ready('B'), nothingDrawn('B'), bare('B'),
     checkPage('B', 'B (loaded since): none of Margin\'s page scripts either', `!window[Symbol.for('margin.page')]`),
+    // ⌘T in the page, not linked: left to Safari (its own New Tab; the host has no menu, so nothing), no tab of Margin's
+    // (2026-12-01: nothing outside Margin's windows).
     { op: 'key', in: 'B', keyCode: 17, chars: 't', mods: ['command'] },
-    checkPage('new1', 'new1: ⌘T in the page: handed to the browser\'s own new tab, off Margin\'s page', HANDED, 4000),
-    check('B', 'B: one new tab for the press', `const { tabs } = await ${STATE}('tabs'); return Object.values(tabs).filter((t) => t.url.includes('/newtab/newtab.html')).length === 1`, 2000),
+    wait(600),
+    check('B', 'B: ⌘T in the page: no tab made by Margin', `const { tabs } = await ${STATE}('tabs'); return Object.keys(tabs).length === 2`, 2000),
   ],
   // Linked: still nothing of Margin's in a page, on one open and one loaded
   // since. The link dropping (the app killed): reconnecting; once the grace
@@ -782,22 +784,18 @@ Object.assign(SCENARIOS, {
     check('A', 'A: its first read took no theme package (a 3 MB one stored)', `!('uiTheme' in Margin.content.getState().state)`),
     bare('A'),
   ],
-  // A window Margin.app draws nothing over (Margin 2: Safari reliability): the shell tells the copy
-  // `drawn` false for a window it hasn't bound, or one not in full screen (here `appDrawn`). ⌘T in
-  // that window opens Margin's new-tab page, which hands the tab to Safari's own start page and draws
-  // nothing (2026-11-27); the copy keeps the tab (no palette to hand it to).
+  // A window Margin.app draws nothing over (the person's own): the shell tells the copy `drawn` false
+  // (here `appDrawn`). ⌘T in that window is left to Safari (2026-12-01: nothing outside Margin's
+  // windows; the host has no menu, so nothing happens), and no tab of Margin's is made.
   'undrawn': [
     appWith(), { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, linked('A'), bare('A'),
     { op: 'appDrawn', on: false },
     check('A', 'A: the copy keeps the app\'s word that it draws nothing over the window', `const { appLink } = await browser.storage.local.get('appLink'); return !!appLink?.drawn && Object.values(appLink.drawn).includes(false)`, 2000),
     bare('A'),
-    // ⌘T there (the app's hot key isn't on over a window it doesn't draw): the unlinked way, Margin's
-    // new-tab page, and it stays (no palette to hand it to).
     { op: 'show', name: 'A' }, shown('A'),
     { op: 'key', in: 'A', keyCode: 17, chars: 't', mods: ['command'] },
-    checkPage('new1', 'new1: handed to the browser\'s own new tab, off Margin\'s page', HANDED, 4000),
     wait(1000),
-    check('A', 'A: the new tab for the press kept (not closed for a palette that isn\'t drawn)', `const { tabs } = await ${STATE}('tabs'); return Object.values(tabs).length === 2`, 2000),
+    check('A', 'A: ⌘T there: no tab made by Margin', `const { tabs } = await ${STATE}('tabs'); return Object.values(tabs).length === 1`, 2000),
   ],
 });
 

@@ -14418,3 +14418,68 @@ popup (task 2 A), side by side. Stacked panes stay refused by the core until B2 
   `a_host_out_of_the_layout_is_parked_one_left_alone_at_the_page_area` (failing first); window.rs
   `several_hosts_visible_each_one_its_hole_within_its_pane`; page `a_splits_panes_along_the_top_are_below_the_covered_strip`
   and the covered test's page-area-whole check (both failing first); ui-host-app.test.ts each pane's bar (failing first).
+
+## Nothing outside Margin's windows; a hosted copy's own archive and sleep off (`fix/extension-hosted-guards`, 2026-12-01)
+
+Found by an audit of the extension (read, not run): the copy's 12 h auto-archive and 4 h idle sleep ran over every tab
+of the copy, the hosted ones too, by the copy's old pins and settings; and in Safari's own windows (and with no app
+linked) the page listener took ⌥⌘↑↓←→, Safari's own tab keys, cycled the copy's out-of-date spaces, and could move a tab
+between windows (`away.showTab`), against the rule newtab.ts states (2026-11-27: with Margin.app not running, or in a
+window that isn't Margin's, the browser is as it is without Margin). Tirth, the same day: outside the windows Margin
+draws (the person's own browser windows, or a copy not linked to the app) the extension does nothing: no keys, no
+auto-archive, no idle sleep, no space or tab tracking that changes anything; Windows' overlay windows still count as
+drawn while that mode lives; Mac Chrome and Edge, linked but not hosted, are in the "nothing" mode too.
+
+- **Where Margin acts** (`background/app-link.ts marginWindow`, `shared/app-link.ts drawsWindow`): a window Margin.app
+  draws: linked or reconnecting, and not said `drawn` false. The Mac's rule (margin-core `route::drawn`) says true only
+  for the windows it hosts and false for every other window of every linked copy (Safari's, Mac Chrome's and Edge's),
+  so on the Mac that's the hosted windows; Windows' overlay shell says nothing of `drawn`, so its windows stay Margin's.
+- **The copy's own archive and sleep** (`copyKeeps`): only in a copy whose windows the app doesn't host, over tabs in
+  windows Margin draws (a tab not open: only then too). A copy the app hosts runs neither pass. Why off, not "skip the
+  hosted tabs": in the hosted design Margin.app and margin-core own the items, their places and the archive (the core
+  refactor, step 4, commit 3 piece 2), and its windows' cap decides what goes (`hostMayClose`, asking sleep's own checks:
+  `mayLose`, unchanged); the copy's old pins and settings don't describe those items. And the hosted copy's other
+  windows are the person's (`drawn` false), where nothing runs anyway, so "hosted tabs only" left nothing to do.
+- **How the copy knows it's hosted** (`background/link.ts` `hosts`, `hosting()`): the app's `hostShow` or a `newWindow`
+  made for it (`hosted`, a mark, an item) says so. Kept while reconnecting, across a new epoch and a background's start
+  (in `appLink`, restored with it); gone when off. Not from `drawn` true: the e2e stand-in shell (an overlay) says it
+  of full-screen windows too, and the archive must go on there. Not from `ownKeys`: that's the keys, not hosting.
+  Open: the moment between a fresh link and the app's first `hostShow` (well under a second) isn't covered; a welcome
+  word (`hosts` beside `ownKeys`) would be exact, and needs the core and both shells.
+- **The passes wait for the link**: the background's start pass and the alarm's run once the link has started
+  (`linkStarted`), so a background the alarm woke judges by what the link says, not by the "off" it starts with. A pass
+  asked for by hand (`sleepNow`/`margin.sleepNow(ms)`: the console, the WebKit host) is a development check and runs as
+  asked.
+- **Keys** (`shared/app-link.ts pageKeysAside`, the listener's `standAside`, was `appHoldsKeys`): a page's listener
+  (web pages and Margin's new-tab page) takes the navigation keys only where the app draws and leaves them to the pages
+  (Windows' overlay shell, an older app); in the person's own window, with no app linked, or before the link is known,
+  it steps aside, every key untouched (Safari's ⌥⌘ arrows its own). A page's ⌘T is the same: taken (for the app's hot
+  key) only in a window Margin draws, else Safari's. The background answers a page's `navigate` from such a window with
+  no switch. Commands: outside, nothing but a log line; the `new-tab` one still tells the Mac's set-up window it reached
+  Margin (its ⌘T check reads that). `newTabKey` (Margin's new-tab page for ⌘T outside the app's windows) is gone with
+  its handler: nothing sends it now.
+- **Tabs never follow** into or out of a window Margin doesn't draw (`away.ts follows`): before, an unlinked copy took
+  every window as followed (`drawn` not said).
+- **Also off outside:** the close-in-front stay in a space (`stayInSpace`'s switch), Chrome's own "Margin full screen"
+  following a window's full screen, and the page's gestures (Safari's swipe and pinch guard, the bounce, Margin's pull
+  and swipe, its wheel listener: `trackpad.ts`, `page.outside`).
+- **What stays outside Margin's windows:** the copy's records (its tabs and their spaces in storage, synced with the
+  app's data set: the overlay's library, left for a later branch); what a page tells the background (its loads, icon,
+  media, scroll record, drafts for `mayLose`); Margin's own pages' upkeep (a page of a copy that's gone sent to this
+  copy's, an earlier build's sleep page, stand-ins left over, scripts added to open pages); and the reload of a page
+  still bound to a copy that's gone after an update (`repairCutOff`): left, as it also runs at the background's start
+  before the link says anything, and gating it there would leave Margin's own windows' pages cut off.
+- **Not verified here:** the WebKit host (its `no-ui`, `undrawn` and `pinch` scenarios changed to the new rule: ⌘T in
+  the page makes no tab of Margin's; the pinch run linked) and the real browsers. Windows `--hosted` says nothing of
+  `drawn` either, so the person's own windows there count as drawn for keys and following until it does; its
+  archive and sleep are off by `hosts`.
+- **Cleanup, no behaviour change:** `closingNow`, `PeekAnswers`, `SplitPreset`, background.ts's unused `capabilities`
+  import, `changesFrom` and `pruneTombstones` (only tests used them; their test parts went) deleted; `userThemesFrom` is
+  used inside data-set.ts, so only its `export` went. docs/PROTOCOL.md: margin-core does send `hostMute` (`muteTab`) and
+  `hostNavigate` (an item's reset, `open_by`).
+- **Tests:** tests/outside-margin.test.ts (not linked: no archive or sleep, commands and a page's press do nothing; the
+  person's own window left alone while a drawn window's tabs are archived and slept; a hosted copy runs neither pass,
+  `hostMayClose` still asks; a hosted request says so; a drawn window's next-tab command switches), link.test.ts
+  (`hosts` kept through a drop and a new epoch, gone when off; `pageKeysAside`), away.test.ts (never follows into or
+  out of the person's window or with no app), newtab-page.test.ts (the page's keys by the link), hosted-chromium (Chrome
+  full screen only where drawn), undrawn-window and no-ui-in-pages (commands do nothing). Each failed on the code before.
