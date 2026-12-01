@@ -12885,3 +12885,27 @@ and calls. It uses `feat/core-hosts-windowed` (a Margin window that hosts as it 
   visible host against Margin's window: every host is window mode, directly under Margin's window, kept there by
   `keep_order`). The stray count stays the adapter's until the core's `stray_count` is in main.
 - **Tests:** hosting/tests.rs (within the late watch none; past it one read; on screen again none; minimized never).
+
+## A host's close and Margin's quit on Windows, through the core's runs (`feat/hosted-close`, 2026-12-01)
+
+The engine's `close` and Margin's quit now go through margin-core's runs (host/closing.rs, MacPro's step 7), as the
+Mac's do; until now a close gave the window back and the quit gave every window back.
+
+- **A close** (`hosted/close.rs`, OS-neutral, tested over a simulated Windows): `CloseRun` with Windows' facts (an
+  app's window in window mode, its frame Margin's while hosted, Margin's own app or the person's). Its steps on
+  Windows: given back as it was found (placement, taskbar button); its close button pressed as `WM_CLOSE` (a person's
+  close: its app may ask to save), the window read until it's gone within `close`; its app asked to quit as its other
+  windows asked to close, never ended by force. The Mac's freeze, Spaces, full screen and copies' windows do nothing
+  here; the window is always where it can be pressed and never in a private place. So: the person's app is given back
+  and left running; an app Margin started that no other host shares is closed and asked to quit.
+- **The engine**: `close` is answered once its run is over (a press waits for the window at most `close`, 0.6 s);
+  an app's exit heard while it's closing is that close's, not told as the app's own quit.
+- **Margin's quit** (`QuitAllRun`): the open under way waited for at most `quit_held`, every host closed (the one shown
+  first), then every app Margin started and not asked yet asked to quit, once each; Margin's window goes once that's
+  over (its own timer, never a sleep).
+- **Seen on the PC:** Character Map (started by Margin) closed by its item: given back, its window closed, its app
+  gone, the item answered closed in 0.6 s; Paint hosted (started by Margin), then Margin quit: Paint given back,
+  closed and gone, Margin gone 0.65 s after the quit began.
+- **Not yet:** an app asking something (a save prompt of its own) isn't read (`asking` false: its quit isn't asked at
+  once); the apps a row's close asked that didn't quit aren't taken back (`TakeBackOverdue`: exits.rs's, next); the
+  crash marker's unfinished hosts (`Unfinished`) aren't kept yet (recovery, after this).

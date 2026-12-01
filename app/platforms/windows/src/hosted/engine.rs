@@ -18,8 +18,11 @@ use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep};
 use margin_core::host::waits::Waits;
 use serde_json::{Map, Value, json};
 
+use super::close::{self, CloseOs, Closing};
 use super::open::{AppRead, OpenOs, OpenRun, Outcome, Pumped, Said};
 use crate::hosting::{Event, GaveBack, Hosting, WinHost, WinOs, WinRoute};
+use margin_core::host::close::Exit;
+use margin_core::host::closing::{QuitAllFacts, QuitAllRun, QuitAllStep};
 
 /// The apps' calls an open makes (hosting/apps.rs, hosted/apps_win32.rs on Windows).
 pub trait Apps {
@@ -37,6 +40,10 @@ pub trait Apps {
     fn exe(&mut self, pid: i64) -> String;
     /// The window's own process (a packaged app's frame is ApplicationFrameHost's, not the app's).
     fn owner(&mut self, window: i64) -> Option<u32>;
+    /// The window still open; its close button pressed (`WM_CLOSE`: posted); its process still running.
+    fn window_open(&mut self, window: i64) -> bool;
+    fn press(&mut self, window: i64) -> bool;
+    fn runs(&mut self, pid: i64) -> bool;
 }
 
 /// Margin's window's content on the screen: its top left (physical pixels) and its scale (pixels per CSS pixel).
@@ -118,6 +125,11 @@ pub struct Parts<O: WinOs, A: Apps> {
     /// Each host's app process (its window's own may be another's: a packaged app's frame), and the open's app's
     /// processes as last read (the window events heard from them meanwhile).
     pub app_pids: std::collections::HashMap<String, i64>,
+    /// The hosts whose app Margin started (their close quits it), the apps Margin started (pids), and those asked to
+    /// quit so far (Margin's quit asks each once).
+    pub launched: std::collections::HashSet<String>,
+    pub launched_pids: Vec<i64>,
+    pub asked: Vec<i64>,
     pub live: Vec<i64>,
     now: f64,
 }
@@ -137,6 +149,9 @@ struct Pending {
 pub struct Engine<O: WinOs, A: Apps> {
     pub parts: Parts<O, A>,
     open: Option<Pending>,
+    /// The closes under way (the command each answers; None: Margin's quit's), and Margin's quit.
+    closes: Vec<(Option<u64>, Closing)>,
+    quitting: Option<QuitAllRun>,
     /// Opens asked while another is under way: started once it's over.
     queued: VecDeque<(u64, Map<String, Value>)>,
 }
@@ -316,6 +331,36 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
     }
 }
 
+/// A close's steps over the engine's parts.
+struct Closer<'a, O: WinOs, A: Apps> {
+    p: &'a mut Parts<O, A>,
+}
+
+impl<O: WinOs, A: Apps> CloseOs for Closer<'_, O, A> {
+    fn now(&self) -> f64 {
+        self.p.now
+    }
+    fn give_back(&mut self, host: &str) {
+        let back = self.p.hosting.give_back(host);
+        if self.p.shown.as_deref() == Some(host) {
+            self.p.shown = None;
+        }
+        self.p.line(format!("host: {host} given back ({back:?})"));
+    }
+    fn open(&mut self, window: i64) -> bool {
+        self.p.apps.window_open(window)
+    }
+    fn press(&mut self, window: i64) -> bool {
+        self.p.apps.press(window)
+    }
+    fn ask_quit(&mut self, pid: i64) {
+        self.p.apps.quit(pid)
+    }
+    fn runs(&mut self, pid: i64) -> bool {
+        self.p.apps.runs(pid)
+    }
+}
+
 /// The open's runs over the engine's parts.
 struct Ctx<'a, O: WinOs, A: Apps> {
     p: &'a mut Parts<O, A>,
@@ -409,10 +454,15 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 told: Vec::new(),
                 app_pids: Default::default(),
                 live: Vec::new(),
+                launched: Default::default(),
+                launched_pids: Vec::new(),
+                asked: Vec::new(),
                 now: 0.0,
             },
             open: None,
             queued: VecDeque::new(),
+            closes: Vec::new(),
+            quitting: None,
         }
     }
 
@@ -462,12 +512,9 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             }
             "close" => {
                 let host = host();
-                let back = self.parts.hosting.give_back(&host);
-                self.parts.forget(&host);
-                if back != GaveBack::NotHosted {
-                    self.parts.line(format!("host: {host} closed: given back ({back:?})"));
-                }
-                json!({})
+                let Some(c) = self.closing(&host, Exit::Watched) else { return Some(json!({})) };
+                self.closes.push((Some(command), c));
+                return None;
             }
             "pageRectChanged" => {
                 if let Some(p) = placement_of(args.get("placement")) {
@@ -528,6 +575,12 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                     let answer = match outcome {
                         Outcome::Shown { window, pid, placed } => {
                             self.parts.shown = Some(o.host.clone());
+                            if o.run.launched_by_margin() {
+                                self.parts.launched.insert(o.host.clone());
+                                if !self.parts.launched_pids.contains(&pid) {
+                                    self.parts.launched_pids.push(pid);
+                                }
+                            }
                             self.parts.line(format!("host: {} opened (pid {pid}, window {window:#x})", o.host));
                             json!({ "shown": o.host, "placed": placed })
                         }
@@ -542,6 +595,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 }
             }
         }
+        self.pump_closes(&mut after);
         after
     }
 
@@ -615,6 +669,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             .app_pids
             .iter()
             .filter(|(_, p)| u32::try_from(**p).is_ok_and(|p| pids.contains(&p)))
+            // (One closing: its close is over the exit, never told as the app's own quit.)
+            .filter(|(h, _)| !self.closes.iter().any(|(_, c)| c.host == **h))
             .map(|(h, _)| h.clone())
             .collect();
         for host in gone {
@@ -650,6 +706,114 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
     pub fn shown_window(&self) -> Option<(i64, u32)> {
         let s = self.parts.shown.as_deref()?;
         self.parts.hosting.hosts.iter().find(|h| h.id == s).map(|h| (h.window, h.pid))
+    }
+
+    /// A host's close, its facts now (None: not hosted).
+    fn closing(&self, host: &str, exit: Exit) -> Option<Closing> {
+        let p = &self.parts;
+        let window = p.window_of(host)?;
+        let pid = p.app_pids.get(host).copied().unwrap_or(0);
+        let shares = p.app_pids.iter().any(|(h, x)| h != host && *x == pid);
+        let shown = p.shown.as_deref() == Some(host);
+        Some(Closing::new(host, window, pid, exit, p.launched.contains(host), shares, shown))
+    }
+
+    /// The closes under way driven as far as they go now: the answers of those over, and the soonest wait.
+    fn pump_closes(&mut self, after: &mut After) {
+        let mut i = 0;
+        while i < self.closes.len() {
+            let pumped = {
+                let (_, c) = &mut self.closes[i];
+                let mut os = Closer { p: &mut self.parts };
+                c.pump(&mut os)
+            };
+            for s in std::mem::take(&mut self.closes[i].1.said) {
+                match s {
+                    close::Said::Line(text) => self.parts.line(format!("host: {text}")),
+                    close::Said::Asked(pid) => self.parts.asked.push(pid),
+                }
+            }
+            match pumped {
+                close::Pumped::Wait { until } => {
+                    after.until = Some(after.until.map_or(until, |u| u.min(until)));
+                    i += 1;
+                }
+                close::Pumped::Done { forgotten } => {
+                    let (command, c) = self.closes.remove(i);
+                    if forgotten {
+                        self.parts.forget(&c.host);
+                        self.parts.launched.remove(&c.host);
+                        self.parts.line(format!("host: {} closed", c.host));
+                    }
+                    if let Some(command) = command {
+                        after.answers.push((command, json!({})));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Margin's quit begins (the core's `QuitAllRun`): the open under way waited for, every host closed, the apps
+    /// Margin started asked to quit.
+    pub fn quit_begin(&mut self) {
+        let w = self.parts.waits;
+        self.quitting.get_or_insert_with(|| QuitAllRun::new(w.quit_held, w.every));
+    }
+
+    /// Margin's quit driven as far as it goes now: None, it's over; Some(until), read again then at the latest.
+    pub fn quit_pump(&mut self, now: f64) -> Option<f64> {
+        self.parts.now = now;
+        let mut run = self.quitting.take()?;
+        for _ in 0..64 {
+            // (Its hosts' closes first: every one done before the quit's next step.)
+            if !self.closes.is_empty() {
+                let mut after = After::default();
+                self.pump_closes(&mut after);
+                if !self.closes.is_empty() {
+                    self.quitting = Some(run);
+                    return Some(after.until.unwrap_or(now + self.parts.waits.every));
+                }
+            }
+            let p = &self.parts;
+            let f = QuitAllFacts {
+                now,
+                ahead_over: self.open.is_none(),
+                shown: p.shown.clone(),
+                hosts: p.hosting.hosts.iter().map(|h| h.id.clone()).collect(),
+                launched: p.launched_pids.clone(),
+                asked: p.asked.clone(),
+            };
+            match run.next(&f) {
+                QuitAllStep::Wait { until, .. } => {
+                    self.quitting = Some(run);
+                    return Some(until);
+                }
+                QuitAllStep::Held { over, after } => {
+                    if !over {
+                        self.parts.line(format!("host: Margin quits without the open under way ({after} s)"));
+                        self.open = None;
+                    }
+                }
+                QuitAllStep::Close(hosts) => {
+                    for h in hosts {
+                        if let Some(c) = self.closing(&h, Exit::AtQuit) {
+                            self.closes.push((None, c));
+                        }
+                    }
+                }
+                QuitAllStep::Tidy | QuitAllStep::TakeBackOverdue => {}
+                QuitAllStep::AskQuit(pids) => {
+                    for pid in pids {
+                        self.parts.apps.quit(pid);
+                        self.parts.asked.push(pid);
+                        self.parts.line(format!("host: pid {pid} (started by Margin) asked to quit"));
+                    }
+                }
+                QuitAllStep::Finish => return None,
+            }
+        }
+        self.quitting = Some(run);
+        Some(now + self.parts.waits.every)
     }
 
     /// Every host given back (Margin's quit).

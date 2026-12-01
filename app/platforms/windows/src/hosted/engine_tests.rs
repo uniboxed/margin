@@ -12,6 +12,7 @@ struct Apps2 {
     running: Vec<(String, i64)>,
     windows: Vec<(i64, i64)>,
     calls: Vec<String>,
+    closed: Vec<i64>,
 }
 
 impl Apps for Apps2 {
@@ -50,6 +51,17 @@ impl Apps for Apps2 {
     }
     fn exe(&mut self, _pid: i64) -> String {
         "C:\\Windows\\System32\\charmap.exe".into()
+    }
+    fn window_open(&mut self, window: i64) -> bool {
+        self.windows.iter().any(|(w, _)| *w == window) && !self.closed.contains(&window)
+    }
+    fn press(&mut self, window: i64) -> bool {
+        self.calls.push(format!("press {window}"));
+        self.closed.push(window);
+        true
+    }
+    fn runs(&mut self, pid: i64) -> bool {
+        self.running.iter().any(|(_, p)| *p == pid)
     }
     fn owner(&mut self, window: i64) -> Option<u32> {
         self.windows.iter().find(|(w, _)| *w == window).map(|(_, p)| *p as u32)
@@ -129,10 +141,57 @@ fn parked_then_closed_gives_the_window_back_as_it_was_found() {
     assert_eq!(e.op(0.1, 2, "parkShown", &json!({ "why": "test" }).as_object().cloned().unwrap()), Some(json!({})));
     assert_eq!(e.shown(), None);
     assert!(!e.parts.hosting.os.windows[&0x10].visible);
-    e.op(0.2, 3, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    assert_eq!(e.op(0.2, 3, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap()), None);
+    assert_eq!(e.pump(0.2, &always).answers, vec![(3, json!({}))], "answered once its close is over");
     let w = &e.parts.hosting.os.windows[&0x10];
     assert_eq!((w.bounds, w.visible, w.taskbar), (Rect::new(10.0, 10.0, 640.0, 480.0), true, true), "as found");
     assert!(!e.parts.is_hosted("app:calc"));
+    assert!(e.parts.apps.calls.is_empty(), "the person's app: never closed or asked to quit");
+}
+
+/// An open of an app not running yet: Margin starts it (its process listed at once, its window there).
+fn started(e: &mut Engine<Sim, Apps2>, app: &str, item: &str, command: u64) {
+    e.parts.apps.running.retain(|(a, _)| a != app);
+    e.op(0.0, command, "open", &open_args(app, item));
+    e.pump(0.0, &always);
+    let pid = if app == "calc" { 10 } else { 20 };
+    e.parts.apps.running.push((app.into(), pid));
+    let after = e.pump(0.1, &always);
+    assert!(after.answers.iter().any(|(c, v)| *c == command && v.get("shown").is_some()), "{after:?}");
+}
+
+#[test]
+fn closing_an_app_margin_started_gives_it_back_closes_its_window_and_asks_it_to_quit() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    assert_eq!(e.op(1.0, 2, "close", &json!({ "host": "app:calc" }).as_object().cloned().unwrap()), None);
+    e.exited(&[10]); // (its exit heard while it closes)
+    assert!(
+        e.take_told().iter().all(|t| !matches!(t, Told::Input(v) if v["kind"] == "quitByUser")),
+        "its close, not its app's quit"
+    );
+    assert_eq!(e.pump(1.0, &always).answers, vec![(2, json!({}))]);
+    let calls = &e.parts.apps.calls;
+    assert!(calls.contains(&"press 16".to_string()) && calls.contains(&"quit 10".to_string()), "{calls:?}");
+    assert!(!e.parts.is_hosted("app:calc") && e.shown().is_none());
+}
+
+#[test]
+fn margins_quit_closes_every_host_and_asks_each_app_it_started_once() {
+    let mut e = engine();
+    started(&mut e, "calc", "i1", 1);
+    e.op(1.0, 2, "open", &open_args("map", "i2"));
+    e.pump(1.0, &always); // (the person's Character Map: hosted, never quit)
+    e.quit_begin();
+    let mut t = 1.0;
+    while let Some(until) = e.quit_pump(t) {
+        assert!(until >= t && t < 10.0, "it ends");
+        t = until.max(t + 0.01);
+    }
+    assert!(e.parts.hosting.hosts.is_empty(), "every host closed");
+    assert_eq!(e.parts.apps.calls.iter().filter(|c| *c == "quit 10").count(), 1, "{:?}", e.parts.apps.calls);
+    assert!(!e.parts.apps.calls.contains(&"quit 20".to_string()), "the person's app left running");
+    assert!(e.parts.hosting.os.windows[&0x20].visible, "given back as found");
 }
 
 #[test]

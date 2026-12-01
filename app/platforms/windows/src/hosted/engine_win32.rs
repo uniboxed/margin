@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{GetWindowThreadProcessId, IsIconic, PostMessageW, WM_CLOSE};
+use windows::Win32::UI::WindowsAndMessaging::{GetWindowThreadProcessId, IsIconic, IsWindow, PostMessageW, WM_CLOSE};
 
 use super::engine::Apps;
 use super::open::AppRead;
@@ -80,6 +80,18 @@ impl Apps for WinApps {
         // SAFETY: a plain read of a window that may have gone (0 then).
         unsafe { GetWindowThreadProcessId(HWND(window as isize as *mut core::ffi::c_void), Some(&mut pid)) };
         (pid != 0).then_some(pid)
+    }
+    fn window_open(&mut self, window: i64) -> bool {
+        // SAFETY: a plain read of a window that may have gone (false then).
+        unsafe { IsWindow(Some(HWND(window as isize as *mut core::ffi::c_void))) }.as_bool()
+    }
+    fn press(&mut self, window: i64) -> bool {
+        // (A person's close: its app may ask to save.)
+        // SAFETY: a message posted to a window that may have gone (then it fails).
+        unsafe { PostMessageW(Some(HWND(window as isize as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok()
+    }
+    fn runs(&mut self, pid: i64) -> bool {
+        u32::try_from(pid).is_ok_and(|p| crate::process::all().iter().any(|(q, _)| *q == p))
     }
     fn exe(&mut self, pid: i64) -> String {
         u32::try_from(pid).ok().and_then(crate::process::image_path).unwrap_or_default()
