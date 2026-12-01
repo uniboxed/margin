@@ -757,6 +757,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         const res = typeof text === 'string' ? JSON.parse(text) : text;
         const r = res?.ok ? res.result : null;
         if (!r || destroyed || historyAsked !== asked) return;
+        // ("Keep history" off, the core says: nothing kept here either.)
+        if (r.off === true) { if (history) setHistory(null); return; }
         const rows = historyRowsOf(r.rows);
         const had = history?.rows ?? [];
         const before = new Set(had.map((x: HistoryRow) => x.key));

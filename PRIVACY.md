@@ -24,8 +24,9 @@ browsing anywhere.
   pages, never a private or incognito window's, never a tab of your own outside Margin. Kept in Margin.app's folder
   only (`data/app/history/`), on this computer: never in the browser's storage or its sync, never in Margin's logs
   (they say how many, not which), never sent anywhere. At most 90 days and 50,000 visits, the oldest going first.
-  Margin never reads your browser's own history. Settings › Browsing: "Keep history" turns it off (and offers to clear
-  what was kept); "Clear history…" removes the last hour, today or all of it; a page's ✕ in the command bar removes it.
+  Margin never reads your browser's own history. Settings › Browsing: "Keep history" turns it off (nothing more is
+  kept and none is shown; it offers to clear what was kept); "Clear history…" removes the last hour, today or all of
+  it; a page's ✕ in the command bar removes it.
 - **The link between the extension and Margin.app** is a connection on your own computer (`127.0.0.1`) protected by
   a secret only the two of them know. Nothing on it goes over the network.
 

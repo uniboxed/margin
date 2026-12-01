@@ -138,6 +138,18 @@ for (const [engineName, engine] of ENGINES) {
             await page.keyboard.press('Escape');
           });
 
+          await t.test(`${scheme}: "Keep history" off: no History rows`, async () => {
+            await ev(() => T.rtSettings({ keepHistory: false }));
+            await open();
+            await ev((rows) => T.rtHistory('rust', rows), ROWS);
+            await page.keyboard.type('rust');
+            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.length > 0, null, { timeout: 3000 });
+            assert.equal(await ev(() => (window as any).__rt.runtime.vm.palette.rows.filter((r: { isHistory: boolean }) => r.isHistory).length), 0);
+            assert.equal(await ev(() => document.querySelectorAll('.row-x').length), 0, 'no ✕ drawn');
+            await page.keyboard.press('Escape');
+            await ev(() => T.rtSettings({ keepHistory: true }));
+          });
+
           assert.deepEqual(errors, []);
           await ev(() => T.unmountRuntime());
           await context.close();

@@ -768,8 +768,8 @@ Each step its own branch, tests in both engines, the gate once before main.
   cases), and draws an answer's new pages below the rows already shown (the first 8), never above them; the next key
   ranks them freely. ✕ on the hovered or selected row, or ⇧⌫ on a row reached with ↑/↓ (⇧⌫ right after typing a
   capital stays a letter's delete), or ⇧⌦: the page's visits removed (`historyDelete`), the bar open.
-- **Settings › Browsing** (Margin.app): "Keep history" (on unless turned off; off: nothing more kept, and Margin's
-  prompt offers to clear: The Last Hour, Today, All History, Keep It), "Clear history…" (the same ranges, Today since
+- **Settings › Browsing** (Margin.app): "Keep history" (on unless turned off; off: nothing more kept, no History rows
+  shown (the core answers none; the store stays until cleared), and Margin's prompt offers to clear: The Last Hour, Today, All History, Keep It), "Clear history…" (the same ranges, Today since
   this computer's midnight). "Clear what the command bar learned" stays its own.
 
 ### Still to check on screen

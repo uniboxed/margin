@@ -69,6 +69,14 @@ test('history rows: "History", the address after the title, the site\'s icon whe
   assert.ok(vm.palette.rows.filter((r) => r.kind !== 'history').every((r) => !r.deletable && !r.isHistory));
 });
 
+test('"Keep history" off: no History rows, whatever the page kept', () => {
+  const rows = [row('https://www.rust-lang.org/', 'Rust', 'hist:00000000000000a1')];
+  const on = withHistory('rust', rows);
+  assert.ok(rankPalette(on, 'rust', palette).some((r) => r.kind === 'history'));
+  const off = { ...on, settings: { ...on.settings, keepHistory: false } } as State;
+  assert.ok(!rankPalette(off, 'rust', palette).some((r) => r.kind === 'history'));
+});
+
 test('an open tab beats its history row (Switch to Tab); a pin, a favourite and an archived page too', () => {
   const pages = [
     row('https://mail.example/', 'Mail', 'hist:0000000000000001'),           // tab 12, open
@@ -167,6 +175,15 @@ test('the app host asks the core for what\'s typed, keeps its answer (the new pa
   await host.clearHistory!('all');
   assert.deepEqual(posts.filter((p) => p.type === 'historyClear').at(-1)!.payload, { range: 'all' });
   assert.equal(await host.clearHistory!('everything' as never), undefined, 'no such range: nothing asked');
+  // "Keep history" off (the core's answer says so): the rows kept dropped.
+  answers.ru = { query: 'ru', rows: [b] };
+  host.searchHistory!('ru');
+  await tick();
+  assert.ok(history()?.rows.length);
+  answers.rub = { query: 'rub', rows: [], off: true };
+  host.searchHistory!('rub');
+  await tick();
+  assert.equal(history(), null, 'off: nothing kept on the page');
   // Never a visit: that's the core's own, from the copies (its request is refused there anyway).
   assert.ok(!posts.some((p) => p.type === 'historyVisit'));
   // A browser's overlay (not Margin.app's window): no history.

@@ -220,6 +220,12 @@ impl Core {
             // Margin's history (library/history.rs): the command bar's search of it, a row's ✕, Settings' Clear
             // History…: the library object's, through the edits' path. A visit is the session's only (visits.rs,
             // from a copy's push under its rules): never a page's.
+            // ("Keep history" off: no rows at all, `off` said so the page drops the ones it kept; the store stays
+            // until it's cleared.)
+            "history.search" if self.ports.settings().get("keepHistory").and_then(Value::as_bool) == Some(false) => {
+                let query = json::string(payload.get("query")).unwrap_or("");
+                return json!({ "route": "answer", "value": { "ok": true, "result": { "query": query, "rows": [], "off": true } } });
+            }
             "history.search" | "historyDelete" | "historyClear" => {}
             "historyVisit" => {
                 return json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } });

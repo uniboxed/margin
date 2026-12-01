@@ -538,6 +538,18 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
     *world.settings.borrow_mut() = json!({ "keepHistory": false });
     visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "https://c.example/" }));
     assert_eq!(counts(), (3, 3));
+    // …and no history rows: the search answers nothing while it's off (the store kept until cleared).
+    assert_eq!(
+        ui(&s, "history.search", json!({ "query": "api", "windowId": 1 })),
+        json!({ "route": "answer", "value": { "ok": true, "result": { "query": "api", "rows": [], "off": true } } })
+    );
+    *world.settings.borrow_mut() = json!({});
+    assert_eq!(
+        ui(&s, "history.search", json!({ "query": "api", "windowId": 1 }))["route"],
+        json!("perform"),
+        "on again: searched"
+    );
+    *world.settings.borrow_mut() = json!({ "keepHistory": false });
     // A page can't say a visit; its ✕ and Settings' clear go to the library object.
     assert_eq!(
         ui(&s, "historyVisit", json!({ "url": "https://evil.example/", "load": true })),

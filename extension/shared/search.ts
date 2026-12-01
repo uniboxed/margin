@@ -415,7 +415,8 @@ function offeredPages(state: State, items: Ranked[]) {
 // Margin's new-tab page); deletable (its ✕, "Delete Suggestion": `forget`).
 function historyItems(state: State, ctx: { windowId: number | null, inNewTab: boolean }, offered: Set<string>): Ranked[] {
   const said = (state as { history?: HistoryAnswer | null }).history;
-  if (!said || !Array.isArray(said.rows)) return [];
+  // ("Keep history" off: no History rows, whatever is kept; the core answers none then too.)
+  if (!said || !Array.isArray(said.rows) || (state.settings as { keepHistory?: unknown } | undefined)?.keepHistory === false) return [];
   const out: Ranked[] = [];
   for (const h of said.rows) {
     const page = pageKey(h.url);

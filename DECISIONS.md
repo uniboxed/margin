@@ -14623,7 +14623,10 @@ and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part
   themed prompt offers to clear: The Last Hour, Today, All History, Keep It) and "Clear history…" (the same prompt:
   The Last Hour, Today, All History, Cancel; its line under the button says how many visits went). Today is since this
   computer's midnight, which only the page knows: it sends `since`, the core takes it only within the last 25 hours.
-  "Clear what the command bar learned" stays its own. A page can't record a visit: `historyVisit` from the UI is
+  "Clear what the command bar learned" stays its own. **Off also hides it** (the coordinator, 2026-12-01): the core
+  answers `history.search` with no rows and `off: true` while "Keep history" is off (session/ui.rs, before the
+  library), the page drops the rows it kept and draws no History row (search.ts reads the setting too); the store stays
+  as it is until cleared, and turning it on again shows it again. A page can't record a visit: `historyVisit` from the UI is
   refused in `session/ui.rs`.
 - **Themes:** all five draw the row with their own parts and a ✕ in their style (Arcadia's in its go button's own
   box, a ring on hover; Material's an M3 icon button; Liquid Glass a round control; Neubrutalism an ink box going
@@ -14653,5 +14656,4 @@ and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part
   bar's rows not left out (core); the hold off, the page's dedupe off (page).
 - **For Tirth:** Arcadia's CSS cap (above); the weights (history prior 5, visits 15) are a first cut; whether a client-side redirect should be
   told (it would need webNavigation); whether the preview card's pages should be history (they aren't: only items'
-  tabs; a card expanded becomes an item and its next loads are); 10 minutes as "the same visit"; and whether "Keep
-  history" off should also hide the history rows (now it only stops recording).
+  tabs; a card expanded becomes an item and its next loads are); 10 minutes as "the same visit".
