@@ -56,7 +56,8 @@ fn asking_an_app_margin_started_is_asked_to_quit_at_once_its_window_left_where_i
     assert!(c.said.contains(&Said::Asked(41)));
     // The person's app, or another host of the same app: given back as before, its dialog with it.
     let mut os = sim();
-    let mut c = Closing::new("app:notes", 9, 41, Exit::Watched, Known { asking: true, launched_by_margin: false, ..known() });
+    let mut c =
+        Closing::new("app:notes", 9, 41, Exit::Watched, Known { asking: true, launched_by_margin: false, ..known() });
     assert_eq!(c.pump(&mut os), Pumped::Done { forgotten: true });
     assert_eq!(os.calls, ["give back app:notes"]);
     // Margin's quit: every host closed as always (nothing kept for later).
