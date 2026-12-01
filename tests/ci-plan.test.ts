@@ -98,3 +98,11 @@ test('MARGIN_TEST_THEMES: every theme by default; ids; the reference theme, or a
   assert.deepEqual(themesInScope(pkgs, (p) => p.id, 'pixel'), [{ id: null }], 'a package with no id (MARGIN_THEMES) is always kept');
   assert.throws(() => themesInScope(three, undefined, 'arcadai'), /isn't a built-in theme/);
 });
+
+test('windows\' own shell: rust and unit, never the mac app job; anything else in app/ still reaches it', () => {
+  const p = plan(['app/platforms/windows/src/hosted/engine.rs', 'app/platforms/windows/Cargo.toml', 'docs/windows/UNVERIFIED.md']);
+  assert.deepEqual([p.rust, p.unit, p.app], [true, true, false]);
+  assert.equal(plan(['app/platforms/windows/src/main.rs', 'app/shared/core/src/apps.rs']).app, true, 'with the shared core: the mac app too');
+  assert.equal(plan(['app/platforms/macos/shell/HostEngine.swift']).app, true);
+  assert.equal(plan(['app/platforms/windows-old/x.rs']).app, true, 'a look-alike folder: reached');
+});
