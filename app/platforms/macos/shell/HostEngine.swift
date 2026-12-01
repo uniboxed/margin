@@ -510,6 +510,9 @@ final class HostEngine {
     // Told the window of the host now shown in Margin's Space (nil: none is): Margin's window is in front of it, its
     // page area a hole over it (MarginWindowController `setHosted`).
     var hostedWindow: ((Int?) -> Void)?
+    // Told the window of a host its row's close takes out of sight (core host/closing.rs `Hide`), before `hostedWindow`
+    // says it's no longer the one shown: its hole closed at once, never kept (MarginWindowController `closeHole`).
+    var hostedClosed: ((Int) -> Void)?
     // Whether the window shown lies in a tile of Margin's Space (`shownFillsPage`: it can be placed past the display's
     // edge), said before each window `hostedWindow` says and when its tile goes: Margin's window decides with it whether
     // its page area may pass the window's edge (the core's `page_slides`).
@@ -6713,6 +6716,10 @@ final class HostEngine {
                 // `closingHosts`, launch.rs), said closed. Its app, when this close quits it, finishing from now: out of
                 // `launched`, in the exits as asked (an open of that app meanwhile waits for its exit, or takes it back).
                 hidden = true
+                // (Its hole closed first, while it's still the window shown: a switch's grace keeps the hole as it was
+                // until the next window is in front of it; a closed window is never seen again, whatever the page draws
+                // before the next item's show, its layout's boxes see-through: Tirth's screen, 2026-12-01 01:49:35.)
+                if shown == id || visibleHosts.contains(where: { $0 === host }) { hostedClosed?(host.window) }
                 closingHosts[host.handle] = host
                 setHost(id, nil)
                 core.resetTries(host: id.raw)

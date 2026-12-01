@@ -725,6 +725,7 @@ bool margin_page_set_stuck(MarginPage *page, const uint8_t *why, size_t len, boo
 bool margin_page_set_copy_slow(MarginPage *page, bool on); // the browser's copy slow for the item shown, or no longer
 bool margin_page_copy_slow(const MarginPage *page); // the loader says so
 uint8_t margin_page_set_hosted(MarginPage *page, bool has, int64_t number); // 0 the same none, 1 the same window, 2 another
+bool margin_page_hosted_closed(MarginPage *page, int64_t number); // its row's close took it out of sight: no hole of it; true: place the holes again
 void margin_page_set_hosted_frame(MarginPage *page, const MarginRect *frame); // NULL: unread
 bool margin_page_set_visible(MarginPage *page, const MarginShown *list, size_t len); // true: more than their rects changed
 void margin_page_set_frames(MarginPage *page, const MarginFrame *list, size_t len);

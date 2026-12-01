@@ -19,6 +19,19 @@
 //!   the wanted tab is what's revealed in the new layout. A copy that doesn't answer within it (Safari's background
 //!   stalls: 27 s on 2026-12-01) never holds the screen: the page area's loader ("Opening …") at once, the hold let go,
 //!   the tab still waited for; never the tab before, never the layout before.
+//! - **The same split, another layout** (`PickFacts::relaid`, fix/close-next-hold, 2026-12-01): a split's arrangement
+//!   edited (its panes swapped, its axis turned, a preset: a `showSplit` with no item), a pane added or taken out (the
+//!   split's panes not the ones laid out), or one item picked while a split is laid out (taken out of it) changes the
+//!   page area's layout though it's the same split or the item shown: held or covered as any other change.
+//! - **A row's close** (`close_hold`, fix/close-next-hold): the item shown after it in the window that showed it (the
+//!   library's `next`), and a split shown again without it where it was a pane not focused, take the same decision as a
+//!   pick, before its row goes: a close that takes a window out of the page area (an app's host it closes, its `Hide`;
+//!   a pane of the split laid out) is a change of the page area by itself, so held when every window the next item
+//!   needs is hosted (the hide and the next show come out as one change), covered by the page area's loader at once
+//!   otherwise; nothing when the next is no hosted item (Margin's own page, none: the hole closed at the hide is what's
+//!   seen, then the page's own). A Safari page closed alone keeps its window: one item for another, as a pick's. Tirth's screen, 2026-12-01
+//!   01:49:35: Calculator closed, the next a split of hosted windows, its boxes drawn see-through over Calculator for
+//!   100 ms, then the loader, then the split.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -63,14 +76,29 @@ pub struct PickFacts {
     pub all_hosted: bool,
     /// How long ago the screen's oldest pick hold still held was taken; None: none held.
     pub held_for: Option<f64>,
+    /// The page area's layout changes though it's the same split or the item shown (module docs: an edit of the split,
+    /// its panes not the ones laid out, one item while a split is laid out, a row's close).
+    pub relaid: bool,
 }
 
 /// The pick's hold (module docs).
 pub fn pick_hold(f: &PickFacts) -> PickHold {
-    if !f.hosting || f.same || f.same_split || !(f.several_before || f.several_after) {
+    if !f.hosting || (!f.relaid && (f.same || f.same_split || !(f.several_before || f.several_after))) {
         return PickHold::None;
     }
     if f.all_hosted && f.held_for.is_none_or(|t| t < HOLD_CHAIN_MAX) { PickHold::Hold } else { PickHold::Cover }
+}
+
+/// What a row's close does to the screen, before its row goes, in a Margin window it changes (module docs): `next_hosted`,
+/// the item shown there after it is hosted in the page area (an app, a Safari page; not Margin's own page, another
+/// browser's, none); `f`, `pick_hold`'s facts for that item (its split, every window hosted and none the close's own),
+/// `relaid` when the close takes a window out of the page area (an app's host it closes, a pane of the split laid out).
+/// A Safari page closed alone keeps its window there: one item for another as a pick's.
+pub fn close_hold(next_hosted: bool, f: &PickFacts) -> PickHold {
+    if !next_hosted {
+        return PickHold::None;
+    }
+    pick_hold(f)
 }
 
 /// The pick holds still held (each with its window, its item and the engine's token for it), when the oldest was
@@ -83,15 +111,23 @@ pub(crate) struct Holds {
 }
 
 impl Core {
-    /// What `pick_hold` reads for a pick of `item` in Margin window `w`, before its row is drawn in front.
-    pub(crate) fn pick_facts(&self, w: i64, item: &str) -> PickFacts {
+    /// What `pick_hold` reads for a pick of `item` in Margin window `w`, before its row is drawn in front. `edit`: a
+    /// split shown again for an edit of its arrangement (a `showSplit` with no item: its panes swapped, its axis, a
+    /// preset).
+    pub(crate) fn pick_facts(&self, w: i64, item: &str, edit: bool) -> PickFacts {
         let split = self.split_of_item(item);
         let layout = self.layout_of(w);
         let asked = self.requested_in(w);
         let all_hosted =
             self.pick_hosts(item, split.as_ref()).is_some_and(|hosts| hosts.iter().all(|h| self.ports.is_hosted(h)));
         let since = self.holds.borrow().since;
+        let relaid = match (&layout, &split) {
+            (Some(l), Some(s)) if l.split.as_deref() == Some(s.id.as_str()) => edit || !self.same_panes(w, l, s),
+            (Some(l), None) => l.split.is_some(),
+            _ => false,
+        };
         PickFacts {
+            relaid,
             hosting: self.hosting() == Some(w) && self.ports.engine_shows(),
             same: self.shown_in(w).as_deref() == Some(item) || asked.as_deref() == Some(item),
             several_before: layout.is_some() || asked.is_some_and(|a| self.split_of_item(&a).is_some()),
@@ -102,6 +138,23 @@ impl Core {
             all_hosted,
             held_for: since.map(|t| self.ports.now() - t),
         }
+    }
+
+    /// The split laid out in `w` (`l`) has the panes `s` has: those that can be hosted (an app, a Safari page), its
+    /// panes kept unopened counted as laid out, a preview card over it not one of them.
+    fn same_panes(&self, w: i64, l: &super::Layout, s: &super::Split) -> bool {
+        let unopened = self.unopened_in(w, &s.id);
+        let laid: BTreeSet<&str> = std::iter::once(l.main.as_str())
+            .chain(l.extras.iter().filter(|e| e.role != "card").map(|e| e.item.as_str()))
+            .chain(unopened.iter().map(String::as_str))
+            .collect();
+        let hostable = |p: &str| match self.target_of(p) {
+            Some(Target::App { .. }) => true,
+            Some(Target::Web { browser, .. }) => browser == "safari",
+            _ => false,
+        };
+        let wanted: BTreeSet<&str> = s.panes.iter().map(String::as_str).filter(|p| hostable(p)).collect();
+        laid == wanted
     }
 
     /// The hosts a pick lays out (its split's panes', or its own), as the layout names them; None: one that isn't
@@ -142,23 +195,86 @@ impl Core {
 
     /// At a pick (`library_request`), before its row is drawn in front: the screen held, or the page area covered, or
     /// nothing (`pick_hold`). True: a hold was taken, let go by `after_pick`.
-    pub(crate) fn screen_at_pick(&self, w: i64, item: &str) -> bool {
-        let facts = self.pick_facts(w, item);
-        match pick_hold(&facts) {
-            PickHold::None => false,
+    pub(crate) fn screen_at_pick(&self, w: i64, item: &str, edit: bool) -> bool {
+        let facts = self.pick_facts(w, item, edit);
+        let held = self.screen_as(w, item, pick_hold(&facts));
+        if held == Some(false) {
+            self.note(format!("{item}: picked in Margin's window {w}: a window to open first: its loader at once"));
+        }
+        held == Some(true)
+    }
+
+    /// A row's close of `closed` (the library's `closeTab` or `unloadTab`, `next` the item it names), before its row
+    /// goes: in the window showing it, the next item's decision; in each window whose split has it as a pane not
+    /// focused, its focus's (the split shown again without it); each `close_hold`. The windows and items held or
+    /// covered, each let go by `after_pick` once the close's shows are over.
+    pub(crate) fn screen_at_close(&self, closed: &str, next: Option<&str>) -> Vec<(i64, String)> {
+        // (As the close's own handling picks them: of several windows showing it, the lowest.)
+        let showing: Vec<i64> = self.read(|s| s.shown.iter().filter(|(_, i)| *i == closed).map(|(w, _)| *w).collect());
+        let mut around = self.layouts_with(closed);
+        around.retain(|w| self.shown_in(*w).as_deref() != Some(closed));
+        around.sort_unstable();
+        let mut shows: Vec<(i64, String)> = Vec::new();
+        if let (Some(next), Some(&w)) = (next, showing.first()) {
+            shows.push((w, next.to_string()));
+        }
+        shows.extend(around.into_iter().filter_map(|w| self.shown_in(w).map(|f| (w, f))));
+        // (The app the close takes away, when no other item has it open: never a window the next one can count on.)
+        let gone = match self.target_of(closed) {
+            Some(Target::App { bundle, .. }) => {
+                let id = HostTarget::App(bundle).id();
+                let shared = self.read(|s| s.open.iter().any(|(i, o)| i != closed && o.host == id));
+                (!shared).then_some(id)
+            }
+            _ => None,
+        };
+        shows.retain(|(w, item)| {
+            let split = self.split_of_item(item);
+            let hosts = self.pick_hosts(item, split.as_ref());
+            let laid_out = self.layout_of(*w).is_some();
+            let facts = PickFacts {
+                hosting: self.hosting() == Some(*w) && self.ports.engine_shows(),
+                several_before: laid_out,
+                several_after: split.is_some(),
+                relaid: gone.is_some() || laid_out,
+                all_hosted: hosts
+                    .as_ref()
+                    .is_some_and(|hs| hs.iter().all(|h| self.ports.is_hosted(h) && Some(h) != gone.as_ref())),
+                held_for: self.holds.borrow().since.map(|t| self.ports.now() - t),
+                ..PickFacts::default()
+            };
+            let held = self.screen_as(*w, item, close_hold(hosts.is_some(), &facts));
+            match held {
+                Some(true) => {
+                    self.note(format!("{closed}: closed in Margin's window {w}: the screen held until {item}'s show"))
+                }
+                Some(false) => self.note(format!(
+                    "{closed}: closed in Margin's window {w}: {item} needs a window opened first: its loader at once"
+                )),
+                None => {}
+            }
+            held.is_some()
+        });
+        shows
+    }
+
+    /// The decision carried out for `item` in `w`: Some(true) held (its token kept), Some(false) covered, None nothing
+    /// (or a hold the engine didn't take).
+    fn screen_as(&self, w: i64, item: &str, decision: PickHold) -> Option<bool> {
+        match decision {
+            PickHold::None => None,
             PickHold::Hold => {
-                let Some(token) = self.ports.hold_screen(w) else { return false };
+                let token = self.ports.hold_screen(w)?;
                 let now = self.ports.now();
                 let mut h = self.holds.borrow_mut();
                 h.held.push((w, item.to_string(), token));
                 h.since.get_or_insert(now);
-                true
+                Some(true)
             }
             PickHold::Cover => {
                 let (label, app) = self.pick_label(item);
                 self.cover(w, &label, app.as_deref());
-                self.note(format!("{item}: picked in Margin's window {w}: a window to open first: its loader at once"));
-                false
+                Some(false)
             }
         }
     }
@@ -264,6 +380,26 @@ mod tests {
         assert_eq!(pick_hold(&PickFacts { held_for: Some(0.3), ..facts() }), PickHold::Hold);
         assert_eq!(pick_hold(&PickFacts { held_for: Some(HOLD_CHAIN_MAX), ..facts() }), PickHold::Cover);
         const { assert!(HOLD_CHAIN_MAX + TAB_UNDER_HOLD < 1.7) };
+    }
+
+    #[test]
+    fn the_same_split_relaid_or_a_close_holds_or_covers_like_any_change() {
+        let relaid = PickFacts { several_after: true, same_split: true, relaid: true, ..facts() };
+        assert_eq!(pick_hold(&relaid), PickHold::Hold, "an edit of the split shown");
+        assert_eq!(pick_hold(&PickFacts { same: true, relaid: true, ..facts() }), PickHold::Hold, "taken out of it");
+        assert_eq!(pick_hold(&PickFacts { all_hosted: false, ..relaid }), PickHold::Cover);
+        assert_eq!(pick_hold(&PickFacts { hosting: false, ..relaid }), PickHold::None, "nothing hosted");
+        // A close that takes a window out of the page area: single → single too (its hide is a change by itself),
+        // covered when a window has to open, nothing with no hosted item next; a Safari page closed alone (its window
+        // stays) one item for another, as a pick.
+        let single = PickFacts { hosting: true, all_hosted: true, relaid: true, ..PickFacts::default() };
+        assert_eq!(close_hold(true, &single), PickHold::Hold);
+        assert_eq!(close_hold(true, &PickFacts { relaid: false, ..single }), PickHold::None, "a page for a page");
+        assert_eq!(close_hold(true, &PickFacts { relaid: false, several_after: true, ..single }), PickHold::Hold);
+        assert_eq!(close_hold(true, &PickFacts { all_hosted: false, ..single }), PickHold::Cover);
+        assert_eq!(close_hold(true, &PickFacts { held_for: Some(HOLD_CHAIN_MAX), ..single }), PickHold::Cover);
+        assert_eq!(close_hold(false, &single), PickHold::None);
+        assert_eq!(close_hold(true, &PickFacts { hosting: false, ..single }), PickHold::None);
     }
 
     #[test]
