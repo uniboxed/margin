@@ -489,6 +489,11 @@ const withRuntime = Object.assign(T, {
   },
   rtSent() { return rt.host.sent.map((s): [string, any] => [s.type, s.payload]); }, // (a request's type and payload, as the host has it)
   rtPalettePicks() { return rt.host.picks.map((p): [string, string] => [p[0], p[1]]); }, // (the palette's picks told to the host)
+  /** Margin's history in the state (the core's answer for `query`, ui/host-app.ts `history`): its pages, `fresh` none. */
+  rtHistory(query: string, rows: unknown[]) { rt.mock.state = { ...rt.mock.state, history: { query, rows, fresh: [] } } as typeof rt.mock.state; rt.host.setState(rt.mock.state); },
+  /** The pages the palette's ✕ forgot (`forgetHistory`) and the texts it asked history for. */
+  rtForgotten() { return [...(rt.host as unknown as { forgotten: string[] }).forgotten]; },
+  rtHistoryAsked() { return [...(rt.host as unknown as { historyAsked: string[] }).historyAsked]; },
   // What's drawn at a point of the window: the element's classes, and its ancestors'.
   rtHitClasses(x: number, y: number) {
     let el = rt.target.elementFromPoint(x, y);

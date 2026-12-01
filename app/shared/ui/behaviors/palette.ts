@@ -6,7 +6,8 @@
 // the selection, wrapping; Enter runs the selected row (palette.run); Escape
 // closes. Tab: a site's search (on a site's name), or the Actions scope (with
 // nothing typed: Margin's commands only; Tab again leaves it). The pointer resting on a row selects it, and pressing one keeps
-// the focus in the field. The new-tab palette (`palette.newTab`) is the same.
+// the focus in the field. A history row's ✕ (and ⇧⌫ on one reached with ↑/↓, ⇧⌦ on the selected one) deletes it.
+// The new-tab palette (`palette.newTab`) is the same.
 // Closed, the focus goes back where it was, unless what was chosen opens a
 // new tab (what's typed meanwhile would go into the page left).
 // Also the new-tab launcher's field (`m-input="launcher"`): Enter runs it.
@@ -24,6 +25,9 @@ export function installPalette(rt: Rt) {
   let field: HTMLInputElement | null = null; // the field last shown (it stays in its block while closed)
   let restoreFocus: any = null;
   let reveal = false; // the selection moved by a key: keep it in view
+  // The selection moved to a row by ↑/↓ since the last thing typed: ⇧⌫ deletes a history row then (typing a capital
+  // and correcting it with ⇧ still held never deletes one).
+  let navigated = false;
   let launcherShown = false;
   let drawn = false; // the runtime's first drawing is past
   const editable = (el: Element | null) => !!el && (el.localName === 'input' || el.localName === 'textarea' || el.localName === 'select' || (el as HTMLElement).isContentEditable);
@@ -40,6 +44,7 @@ export function installPalette(rt: Rt) {
     const at = rows.findIndex((r) => r.selected);
     const next = ((at < 0 ? 0 : at) + delta + rows.length) % rows.length;
     reveal = true;
+    navigated = true;
     rt.setUi({ palette: { ...rt.ui.palette, selected: next } });
   }
 
@@ -60,6 +65,7 @@ export function installPalette(rt: Rt) {
       if (field.selectionEnd === field.value.length && field.selectionStart === (rt.ui.palette.query ?? '').length) {
         rt.setUi({ palette: { ...rt.ui.palette, query: field.value, noComplete: true } });
         rt.host.suggest?.(field.value);
+        rt.host.searchHistory?.(field.value);
       }
       return;
     }
@@ -67,6 +73,7 @@ export function installPalette(rt: Rt) {
       const p = rt.ui.palette;
       rt.setUi({ palette: { ...p, site: null, query: p.before ?? '', before: undefined, selected: 0, noComplete: true } });
       rt.host.suggest?.(p.before ?? '');
+      rt.host.searchHistory?.(p.before ?? '');
     };
     // Site search (Arc's): Tab on a site's name or domain searches that site (its pill in the field, what was typed
     // kept to come back to); a Backspace in the empty field, or Escape, leaves it, what was typed back. Tab otherwise
@@ -84,6 +91,16 @@ export function installPalette(rt: Rt) {
       return;
     }
     if (rt.ui.palette.site && e.key === 'Backspace' && (e.target as HTMLInputElement).value === '') { e.preventDefault(); leaveSite(); return; }
+    // A history row deleted from the keys (Arc's "Delete Suggestion"): ⇧⌫ on one reached with ↑/↓, or ⇧⌦ (Chrome's
+    // ⇧Delete) on the selected one. The palette stays open, the next row in its place.
+    if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && ((e.key === 'Backspace' && navigated) || e.key === 'Delete')) {
+      const row = rt.vm?.palette.rows.find((r) => r.selected);
+      if (row?.deletable) {
+        e.preventDefault();
+        rt.dispatch('palette.forget', row.id, 'behavior');
+        return;
+      }
+    }
     if (rt.ui.palette.site && e.key === 'Escape') { e.preventDefault(); leaveSite(); return; }
     if (e.key === 'ArrowDown' || (e.key === 'n' && e.ctrlKey)) move(1);
     else if (e.key === 'ArrowUp' || (e.key === 'p' && e.ctrlKey)) move(-1);
@@ -98,12 +115,13 @@ export function installPalette(rt: Rt) {
   rt.listen(container, 'pointermove', (e: PointerEvent) => {
     if (!rt.ui.palette.open) return;
     const hit = view.actionAt(e.target);
-    if (hit?.name !== 'palette.run') return;
+    if (hit?.name !== 'palette.run' && hit?.name !== 'palette.forget') return;
     const index = (rt.vm?.palette.rows ?? []).findIndex((r) => r.id === hit.arg);
     if (index >= 0 && index !== rt.ui.palette.selected) rt.setUi({ palette: { ...rt.ui.palette, selected: index } });
   });
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
-    if (rt.ui.palette.open && view.actionAt(e.target)?.name === 'palette.run') e.preventDefault();
+    const name = view.actionAt(e.target)?.name;
+    if (rt.ui.palette.open && (name === 'palette.run' || name === 'palette.forget')) e.preventDefault();
   });
   // A click outside the palette's own layer (the field's ancestor at the top of the theme's tree: its backdrop and
   // its panel), its press begun with it open, closes it, and goes on to what it's on: a theme that leaves the sidebar the person's while it's open
@@ -135,7 +153,12 @@ export function installPalette(rt: Rt) {
       const shrank = value.length <= (rt.ui.palette.query ?? '').length;
       rt.setUi({ palette: { ...rt.ui.palette, query: value, selected: 0, noComplete: shrank } });
       // (The engine's suggestions, where the host has them: Margin.app's window; none while a site is searched, as Arc's.)
-      if (!rt.ui.palette.site) rt.host.suggest?.(value);
+      navigated = false;
+      if (!rt.ui.palette.site) {
+        rt.host.suggest?.(value);
+        // (Margin's own history's pages for it, the core's: Margin.app's window. None while a site is searched.)
+        rt.host.searchHistory?.(value);
+      }
     },
     afterRender(vm: ViewModel) {
       // The launcher's field has the focus as the new-tab page shows it
@@ -164,6 +187,7 @@ export function installPalette(rt: Rt) {
             if (vm.palette.completion) input.setSelectionRange(vm.palette.query.length, want.length);
           }
           if (!wasOpen) {
+            navigated = false;
             const was = active();
             restoreFocus = was && !isField(was) ? was : null;
             input.focus({ preventScroll: true });

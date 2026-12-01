@@ -802,7 +802,7 @@ fn context(name: &str, what: &str, e: io::Error) -> io::Error {
 }
 
 /// The renames made lasting (unix only: Windows can't open a folder as a file to flush it).
-fn sync_directory(dir: &Path) {
+pub(crate) fn sync_directory(dir: &Path) {
     #[cfg(unix)]
     if let Ok(d) = fs::File::open(dir) {
         let _ = d.sync_all();

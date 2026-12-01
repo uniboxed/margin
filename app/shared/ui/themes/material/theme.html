@@ -289,6 +289,8 @@
                 <m-if test="r.subtitle"><span class="detail">— {{r.subtitle}}</span></m-if>
                 <span class="spacer"></span>
                 <m-if test="r.badge"><span class="badge">{{r.badge}}</span></m-if>
+                <!-- A page of Margin's history: its ✕ (Arc's "Delete Suggestion"), on the hovered or selected row. -->
+                <m-if test="r.deletable"><button class="row-x" type="button" aria-label="Delete Suggestion" title="Delete Suggestion" m-action="palette.forget" m-arg="{{r.id}}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></button></m-if>
                 <m-if test="r.goes">
                   <span class="go-button"><svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h14.5"></path><path d="M12 4.5l7.5 7.5-7.5 7.5"></path></svg></span>
                 </m-if>

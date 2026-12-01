@@ -656,7 +656,7 @@ actions. Tirth, 2026-11-27: **Arc's position**, its look and **all its functiona
 | 4 | Site search | Tab (and Space, a setting) on a site row; the pill in the site's colour, "Search …", the list emptied; Backspace at the start or Escape leaving it, what was typed restored; the built-in sites (Part 2's table) and the person's own |
 | 5 | Commands (done 2026-12-01, below) | Margin's actions as Arc's commands: titles, aliases, an Actions scope; "Focus on <space>", "Move to … in <space>", "Pin to <folder>", folders, split view, mute all, rename, duplicate, archive, Settings panes … (those Margin has) |
 | 6 | Ranking (done 2026-12-01, below) | one flat list ranked as Arc's: match (title, address, aliases), recency, frequency, exact-domain and exact-alias boosts, the current tab lowered, what was picked for a query learned |
-| 7 | History and bookmarks | Safari's history and bookmarks (a one-time pick of Safari's data folder, proven 2026-11-18, not built), Chrome's and Edge's through their APIs |
+| 7 | History (done 2026-12-01, below) | Margin's own history (decided with Tirth 2026-12-01): the pages visited in the tabs Margin hosts, from the moment Margin is used, never Safari's (no Full Disk Access, no folder pick); its rows deletable (✕, "Delete Suggestion"). Bookmarks are Margin's pins and favorites. An import from Safari: not now |
 | 8 | ⏎ with modifiers | open in a split or a peek (which modifier: to check on screen) |
 
 Each step its own branch, tests in both engines, the gate once before main.
@@ -735,6 +735,42 @@ Each step its own branch, tests in both engines, the gate once before main.
   the command bar learned" (`paletteForget`: the file and its backup removed).
 - **New Window** is the core's command (⌘N's key cap), `window.new` → `newWindow` → the core's `newWindow` route →
   the Mac's MarginWindows.open (as ⌘N); Windows has one Margin window yet, so it's greyed there (`newWindows: false`).
+
+### Step 7, history: done (2026-12-01, `feat/margin-history`)
+
+- **What's recorded** (margin-core `library/history.rs`, `session/visits.rs`): a visit (the address, the page's title,
+  the time, the item and its space) for a page loaded in a tab Margin hosts: Safari on the Mac, Chrome and Edge on
+  Windows `--hosted`. The signal is the copy's (`push visit`, from the `tabs.onUpdated` the hosted module already
+  hears: a load done, a site's own address change once loaded, the title after), only for its tabs tagged as items in
+  the windows the app hosts, never a private window's or the person's own; the core checks the item is open in Margin
+  for that profile (Safari: in one of its hosted windows), a web item, the address `http(s)` with a host and no user
+  name (so never about:, data:, blob:, file:, an extension's or Margin's own page), "Keep history" on. A redirect's hops
+  aren't said (the address the load ended on); a page that sends itself on with a script once loaded can't be told
+  from a page the person went to.
+- **One visit for repeated loads:** the same page (its fragment and a last `/` aside) loaded again within 10 minutes of
+  its last load, in any tab, is that visit (its time moved on): a reload, a page that says it loaded twice, going back
+  to it. Its title: a load's, and the title said within a minute of its load; never emptied.
+- **Where:** `data/app/history/visits.jsonl` beside the library (never in its set, never synced, never in a window's
+  state, the log counts only). Lines appended by a thread of its own (several waiting in one write); written whole
+  (temporary file, flushed, renamed, no backup kept) when it has grown past twice its visits, when old visits went, and
+  at once after a delete or a clear. Read on that thread as Margin starts. Bounded: 90 days (looked at hourly as pages
+  load, and as it's read) and 50,000 visits (past that, the oldest go, down to 49,500).
+- **The search:** the page sends what's typed (`history.search`, the session's request path), the core answers its
+  best 8 pages, ranked by step 6's rule with a history kind: `prior` 5 (under every tab and pin), `visits` `15 × n /
+  (n + 3)`, `recency` of its last visit, the exact-domain boost, what was learned (`hist:<16 hex>` keys, no address in
+  learned.json); matched by a word's start, or from three letters inside a word, never by scattered letters. The pages
+  the bar offers already (an item's, open or not; a pin's; a favourite's; an archived page's) are left out: an open
+  tab beats its history row ("Switch to Tab"). Measured with 50,000 visits over 20,000 pages (release build, this
+  Mac): 6.5 ms for one letter matching nearly every page, about 1 ms from two letters.
+- **The rows:** title, its address after it, "History" on the right, the site's icon when Margin has it; ⏎ opens the
+  page in a new tab (over Margin's new-tab page: there). The page keeps the last answer and the pages before it that
+  may still match, ranks them with every keystroke by the same TypeScript rule (the shared vectors have ten history
+  cases), and draws an answer's new pages below the rows already shown (the first 8), never above them; the next key
+  ranks them freely. ✕ on the hovered or selected row, or ⇧⌫ on a row reached with ↑/↓ (⇧⌫ right after typing a
+  capital stays a letter's delete), or ⇧⌦: the page's visits removed (`historyDelete`), the bar open.
+- **Settings › Browsing** (Margin.app): "Keep history" (on unless turned off; off: nothing more kept, no History rows
+  shown (the core answers none; the store stays until cleared), and Margin's prompt offers to clear: The Last Hour, Today, All History, Keep It), "Clear history…" (the same ranges, Today since
+  this computer's midnight). "Clear what the command bar learned" stays its own.
 
 ### Still to check on screen
 - The width at another window size (fixed 766, or a share?); the corner radius exactly; the shadow's numbers.

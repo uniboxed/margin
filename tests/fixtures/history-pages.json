@@ -1,0 +1,125 @@
+{
+  "about": "margin-core library/history.rs: a page's key (the bar's own rows left out by it) and whether it's a search's results. Written by its test (MARGIN_WRITE_FIXTURES=1); shared/search.ts must say the same.",
+  "cases": [
+    {
+      "url": "https://github.com/",
+      "key": "https://github.com",
+      "searchPage": false
+    },
+    {
+      "url": "https://github.com",
+      "key": "https://github.com",
+      "searchPage": false
+    },
+    {
+      "url": "HTTPS://GitHub.com/pulls/",
+      "key": "https://github.com/pulls",
+      "searchPage": false
+    },
+    {
+      "url": "https://github.com/pulls#files",
+      "key": "https://github.com/pulls",
+      "searchPage": false
+    },
+    {
+      "url": "http://example.com:80/a?b=1",
+      "key": "http://example.com/a?b=1",
+      "searchPage": false
+    },
+    {
+      "url": "https://example.com:8443/x",
+      "key": "https://example.com:8443/x",
+      "searchPage": false
+    },
+    {
+      "url": "https://café.example/menu",
+      "key": "https://xn--caf-dma.example/menu",
+      "searchPage": false
+    },
+    {
+      "url": "https://user:pw@example.com/",
+      "key": null,
+      "searchPage": false
+    },
+    {
+      "url": "about:blank",
+      "key": null,
+      "searchPage": false
+    },
+    {
+      "url": "data:text/plain,x",
+      "key": null,
+      "searchPage": false
+    },
+    {
+      "url": "file:///tmp/x.html",
+      "key": null,
+      "searchPage": false
+    },
+    {
+      "url": "safari-web-extension://abc/newtab.html",
+      "key": null,
+      "searchPage": false
+    },
+    {
+      "url": "margin://settings",
+      "key": null,
+      "searchPage": false
+    },
+    {
+      "url": "https://www.google.com/search?q=x",
+      "key": "https://www.google.com/search?q=x",
+      "searchPage": true
+    },
+    {
+      "url": "https://www.google.co.uk/search?q=x",
+      "key": "https://www.google.co.uk/search?q=x",
+      "searchPage": true
+    },
+    {
+      "url": "https://www.google.com/maps",
+      "key": "https://www.google.com/maps",
+      "searchPage": false
+    },
+    {
+      "url": "https://google.com/search?q=x",
+      "key": "https://google.com/search?q=x",
+      "searchPage": false
+    },
+    {
+      "url": "https://www.bing.com/search?q=x",
+      "key": "https://www.bing.com/search?q=x",
+      "searchPage": true
+    },
+    {
+      "url": "https://duckduckgo.com/?q=x",
+      "key": "https://duckduckgo.com/?q=x",
+      "searchPage": true
+    },
+    {
+      "url": "https://duckduckgo.com/about",
+      "key": "https://duckduckgo.com/about",
+      "searchPage": false
+    },
+    {
+      "url": "https://www.ecosia.org/search?q=x",
+      "key": "https://www.ecosia.org/search?q=x",
+      "searchPage": true
+    },
+    {
+      "url": "https://search.yahoo.com/search?p=x",
+      "key": "https://search.yahoo.com/search?p=x",
+      "searchPage": true
+    },
+    {
+      "url": "https://uk.search.yahoo.com/search;_ylt=abc?p=x",
+      "key": "https://uk.search.yahoo.com/search;_ylt=abc?p=x",
+      "searchPage": true
+    },
+    {
+      "url": "https://search.yahoo.com/search/x",
+      "key": "https://search.yahoo.com/search/x",
+      "searchPage": false
+    }
+  ]
+}

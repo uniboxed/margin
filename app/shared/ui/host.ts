@@ -84,6 +84,15 @@ export type Host = {
    * `key`: the row's, shared/search.ts PaletteItem `key`). Nowhere else: a browser's extension learns nothing.
    */
   picked?(query: string, key: string): void,
+  /**
+   * Margin's own history (Margin.app's own window: margin-core library/history.rs). `searchHistory`: what's typed in
+   * the palette, at each change (the core's best pages for it come as the state's `history`); `forgetHistory`: a
+   * history row's ✕ ("Delete Suggestion"), its page's visits removed; `clearHistory`: Settings' Clear History… for a
+   * range (`hour`, `today`, `all`), answered with how many visits went (undefined: not reached).
+   */
+  searchHistory?(query: string): void,
+  forgetHistory?(url: string): void,
+  clearHistory?(range: 'hour' | 'today' | 'all'): Promise<number | undefined>,
   /** Why the last request failed, if it did just now (taken once): Margin.app's (ui/host-app.ts). */
   takeFailure?(): { type: string, error: string } | null,
   /**
