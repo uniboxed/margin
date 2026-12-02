@@ -6,17 +6,32 @@
 //
 //   node scripts/ci-test-run.mts [--retry] [--shard k/n] file...
 //
-// The shard: the files sorted, every n-th from the k-th (as node --test-shard picks them).
+// The shard: the files spread by how long each took on CI (tests/ci-times.json, the seconds a run's "== times" line
+// printed; a file not in it counts as the table's median), the longest first, each to the shard with the least so far; with
+// no times, every n-th from the k-th of the files sorted (as node --test-shard picks them). Every shard's job works it
+// out alike, so each file runs in exactly one.
 import { spawn } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noteFlake } from './flaky.mts';
 
-/** This shard's files: sorted, every n-th from the k-th; null when k/n makes no sense. */
-export function shardOf(files: string[], k: number, n: number): string[] | null {
+/** This shard's files (see above), in name order; null when k/n makes no sense. */
+export function shardOf(files: string[], k: number, n: number, times: Record<string, number> = {}): string[] | null {
   if (!(Number.isInteger(k) && Number.isInteger(n) && k >= 1 && k <= n)) return null;
-  return [...files].sort().filter((_, i) => i % n === k - 1);
+  const sorted = [...new Set(files)].sort();
+  const known = Object.values(times).filter((t) => typeof t === 'number' && t >= 0).sort((a, b) => a - b);
+  if (!known.length) return sorted.filter((_, i) => i % n === k - 1);
+  const median = known[Math.floor(known.length / 2)];
+  const weight = (f: string) => (typeof times[f] === 'number' && times[f] >= 0 ? times[f] : median);
+  const load = new Array<number>(n).fill(0);
+  const mine: string[] = [];
+  for (const f of [...sorted].sort((a, b) => weight(b) - weight(a) || a.localeCompare(b))) {
+    const at = load.indexOf(Math.min(...load));
+    load[at] += weight(f);
+    if (at === k - 1) mine.push(f);
+  }
+  return mine.sort();
 }
 
 /** The names of the tests a `node --test` spec report failed (its "✖ failing tests:" list at the end), suites too. */
@@ -63,7 +78,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const shardAt = args.indexOf('--shard');
   const [k, n] = shardAt >= 0 ? args[shardAt + 1].split('/').map(Number) : [1, 1];
   const files = args.filter((a, i) => !a.startsWith('--') && (shardAt < 0 || i !== shardAt + 1));
-  const mine = shardOf(files, k, n);
+  const timesFile = fileURLToPath(new URL('../tests/ci-times.json', import.meta.url));
+  const mine = shardOf(files, k, n, existsSync(timesFile) ? JSON.parse(readFileSync(timesFile, 'utf8')) : {});
   if (!mine?.length) {
     console.error(`ci-test-run: no files for shard ${k}/${n} of ${files.length}`);
     process.exit(files.length ? 1 : 0);

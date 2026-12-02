@@ -16,6 +16,18 @@ test('the shard: the files sorted, every n-th from the k-th; nothing for a k/n t
   for (const [k, n] of [[0, 3], [4, 3], [Number.NaN, 2]]) assert.equal(shardOf(files, k, n), null);
 });
 
+test('the shard by CI\'s times: the longest first, each to the shard with the least; every file in exactly one', () => {
+  const times = { 'a.ts': 100, 'b.ts': 60, 'c.ts': 50, 'd.ts': 40, 'e.ts': 10 };
+  // a (100) → 1, b (60) → 2, c (50) → 3, d (40) → 3 (50 the least), e (10) → 2 (60 against 90 and 100).
+  const shards = [1, 2, 3].map((k) => shardOf(['e.ts', 'd.ts', 'c.ts', 'b.ts', 'a.ts'], k, 3, times)!);
+  assert.deepEqual(shards, [['a.ts'], ['b.ts', 'e.ts'], ['c.ts', 'd.ts']]);
+  // A file with no time counts as the table's median (50): a → 1, b → 2, new → 2 (60 against 100).
+  const withNew = [1, 2].map((k) => shardOf(['a.ts', 'b.ts', 'new.ts'], k, 2, times)!);
+  assert.deepEqual(withNew, [['a.ts'], ['b.ts', 'new.ts']]);
+  // Times for none of the files: every n-th, as before.
+  assert.deepEqual(shardOf(['x.ts', 'y.ts', 'z.ts'], 2, 2, {}), ['y.ts']);
+});
+
 test('the failing tests: read from the report\'s list at the end, nested ones too, each once', () => {
   const report = [
     '✖ early output that looks like a failure (3ms)',
