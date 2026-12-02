@@ -14928,6 +14928,37 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
   it now reads a mark in the page. behaviors' drag-and-drop read rows while they still moved: now once the fonts are
   in, the animations over, the box held for 3 frames and the row the one under its middle; a failure says what was
   under the press. hostShow's slow-show test read a timer firing 1 ms early as too quick: it reads at least the mark.
+- **Run 46812522719's arcadia failures (Chromium, theme 1 of 3), each to its cause** (reproduced here with Chromium's
+  CPU throttled 10x over CDP, `Emulation.setCPUThrottlingRate`, a local-only hook not committed):
+  - "motion as Arc's" ("out: shrunk and hidden" read with the menu already gone): **a product bug.** A closing slot
+    with a way out (`--m-exit`) was taken away at once when no `animationstart` had come by the second frame (meant
+    for Reduce Motion). Under load Chromium's compositor holds a CSS animation's start for frames, so the popover and
+    the right-click menus went at once, their way out never drawn (the page's log: closing at 33 ms, gone at 65, no
+    animation event). render.ts `SlotBinding.leave` now reads the style the mark gave instead: no animation named on
+    the slot or in its part (Reduce Motion's `animation: none`) goes at once, otherwise it waits for their events (at
+    most 400 ms, as before). The themes README says so. The check itself also raced (a 70 ms way out over before the
+    test's next read): the slot is watched on the page from before the click or Escape, read the moment its part comes
+    in and the moment it's marked closing; the menu shown again from its fade's `animationstart` (truly mid-fade), and
+    "it stays" read once the page's clock is past the slot's 400 ms cap; a failure prints the slot's marks and
+    animation events with their times.
+  - "the space's colour in a slide" ("the blend given while it slides (5 of 8)"; already in tests/flaky.json once):
+    the product is right. The colour is given where the space is drawn, and under load the slide's transition sat at
+    0 for 3 frames before its start (the same compositor hold), so no blend there. The check asked for a blend on
+    all but 2 frames; it now asks for one on every frame the space is drawn moved (a frame's lag after the first move
+    allowed, as before), and a failure prints every frame's place and blend.
+  - `"+" as Arc's` ("its right edge on the button's", 200 wide for 210): not fallout from the earlier failure (the
+    test mounts afresh); read 220 ms after the click by a fixed wait, mid-grow (0.95 of 210). Read now once the
+    popover is there and nothing of its grow or the "+" turning runs; Boost's "nothing happens" read after two of the
+    page's frames, New Tab's and the second menu's waited for, times `MARGIN_E2E_SLOW`.
+  - "past the last space, Arc's pull" ("its '+' going" false): `m-pull-leaving` lasts 160 ms of the page's timer from
+    the release, a frame after the lift; read 60 ms after the lift from here, it was over. The lift is now watched on
+    the page from the event (the mark seen, and Create a Space open as it's marked when armed), the rest waited for;
+    a failure prints the pull's marks with their times.
+  - Under the throttle "into Spaces and out" also timed out: the swipe back out of the Library (24 wheel events) then
+    settles back instead of closing (a lift's speed lost to a 10x slower page). Not seen on CI; its wait is now times
+    `MARGIN_E2E_SLOW` and a failure says the Library's state.
+  - Locally the arcadia file passed 3 runs in a row (116 of 116) at `nice -n 15` beside 8 busy cores, and the four
+    checks above passed under the 10x throttle.
 - **Times** (run 46810470771, all green, no flakes): 16.6 min in all, the longest "Margin.app and Rust (macOS)" at
   16.4; theme shards 7-8.3, browser e2e 4.6-5.3, the app's end to end 4.9, Windows end to end 4.4.
 
