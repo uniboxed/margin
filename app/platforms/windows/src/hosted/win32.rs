@@ -265,6 +265,20 @@ impl LibraryHost for WinLibraryHost {
     }
 }
 
+/// The import, once (margin-core `Library::import_once` over `library::import::sources`): every profile's set under
+/// the data root, each browser's spaces in the person's order; said in the log. Nothing when it ran already.
+fn import_once(library: &Library, data: &std::path::Path) {
+    if library.is_imported() {
+        return;
+    }
+    let mut sets = margin_core::data::sync::DataSync::new(DataStore::new(data));
+    let (sources, order) = margin_core::library::import::sources(&mut sets);
+    library.import_once(&sources, &order);
+    for n in library.take_log() {
+        if n.warn { log::warn(format!("hosted: {}", n.text)) } else { log::note(format!("hosted: {}", n.text)) }
+    }
+}
+
 fn wall_ms() -> f64 {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
     (s * 1000.0).round()
@@ -2058,6 +2072,10 @@ pub fn run() -> i32 {
         Box::new(WinLibraryHost { draw: msg.waker(DRAW) }),
         Box::new(crate::collation::SystemCollation::preferred()),
     ));
+    // Every browser profile's set Margin keeps imported into the library the first time (the Mac's Library.importOnce:
+    // margin-core's `import_once`, its marker `imports.done` in the same save, the profiles' files read only), before
+    // the session's first run looks for spaces.
+    import_once(&library, &paths.data);
     let desk = Rc::new(Desk::new(
         {
             let wake = msg.waker(DRAW);

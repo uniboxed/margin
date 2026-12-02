@@ -14991,6 +14991,20 @@ Every failed check was about which A it saw.
   taken for an app Margin started itself, or the core's `reopen_after` is per OS.
 - **Tests:** open_tests.rs `a_slow_launch_ends_its_pump_so_its_window_wait_starts_after_it_never_launched_twice`.
 
+## Windows imports every profile's set into the library once, at hosted start (`feat/windows-import-once`, 2026-12-02)
+
+Overlay retirement's D: hosted mode on Windows never ran the library's import, so the spaces, pins, folders and tabs
+an overlay-mode Margin kept in its profiles' sets (`data\<browser>\<profile>\`) didn't reach the library.
+
+- **As the Mac does** (ShellLibrary.swift `openLibrary`, Library.importOnce): at hosted start, right after the library
+  opens and before the session's first run looks for spaces, margin-core's `Library::import_once` over
+  `library::import::sources` (a `DataSync` over the data root, read only): every profile's set, each browser's spaces
+  in the person's order, ids namespaced, its marker `imports.done` in the same save; the profiles' files never
+  written. Said in the log (`hosted: library: imported N profile set(s): …`). Once: nothing when the marker is there.
+- **Windows-only:** the rules are the core's already (no core change).
+- **e2e:** a profile set the run writes before Margin's first start (`data\edge\p-e2e-import\`, one space) is
+  imported: said, its space on the page; after Margin's restart the import isn't said again (25/25 on the PC).
+
 ## Margin's own settings, theme settings and site icons in the library's set (`feat/app-settings-store`, 2026-12-02)
 
 Overlay retirement's C (design agreed with MacPro, his changes in). Until now neither OS kept them in Margin's own
