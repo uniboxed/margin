@@ -1483,6 +1483,9 @@ final class HostedSession {
         if let browser { input["browser"] = browser }
         drive(core.input(input))
     }
+    /// Margin's own settings changed (one kept from its Settings): the core tells the linked copies their page features
+    /// again (margin-core session/page_settings.rs).
+    func settingsChanged() { drive(core.input(["type": "settingsChanged"])) }
     // Margin quits (before the engine's quitAll): the core's copy requests made for it aren't waited for once unread.
     func marginQuits() { drive(core.input(["type": "quitting"])) }
     func startupSkip() { drive(core.input(["type": "startupSkip"])) }
@@ -1836,6 +1839,7 @@ final class LibraryWindowSource: MarginWindowSource {
         let before = session.onChange
         session.onChange = { [weak self] in before?(); self?.onChange?() }
         session.uiSettings = { [weak profileSource] in profileSource?.drawnSettings }
+        profileSource.onSettings = { [weak session] in session?.settingsChanged() }
     }
 
     func stateText() -> String { session.stateText(tail: profileSource.drawnText()) }

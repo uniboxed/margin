@@ -84,6 +84,9 @@ final class DataSetWindowSource {
     // The keys Margin holds may have changed (a setting changed here, or the seed): the shell's
     // (ShellHostedGlue.swift `hostedKeysChanged`), which holds `keyBindings` again at once.
     var onKeys: (() -> Void)?
+    // A setting was kept (any of `updateSettings`/`updateThemeSettings`): the session tells the core, whose copies'
+    // page features follow Margin's own settings (core session/page_settings.rs).
+    var onSettings: (() -> Void)?
     // The theme chosen in Margin's own Settings (nil: none chosen).
     var chosenTheme: String? { drawnSettings["theme"] as? String }
 
@@ -200,6 +203,7 @@ final class DataSetWindowSource {
         guard library.performSetting(type, payload) else { return nil }
         edits += 1
         onChange?()
+        onSettings?()
         if type == "updateSettings" { onKeys?() }
         return nil
     }

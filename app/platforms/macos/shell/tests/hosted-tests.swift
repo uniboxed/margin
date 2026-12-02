@@ -1098,7 +1098,11 @@ func hostedTests() {
     check("hosted: the open items are the window's tabs, the one shown in front, the others kept",
           tabs.count == 3 && front?["mid"] as? String == aItem && int(front?["windowId"]) == 1 && kept[aItem] == nil && kept[editItem] == nil, "\(tabs) \(kept.keys)")
     let source = LibraryWindowSource(library: library, session: session, profileSource: DataSetWindowSource(data: DataSync(root: tempFolder("hosted-profile")), library: library, pick: { nil }))
-    source.profileSource.perform("updateSettings", ["patch": ["sidebarPinnedOpen": false], "windowId": 1])
+    let markSettings = links.asked.count
+    run { _ = source.profileSource.perform("updateSettings", ["patch": ["sidebarPinnedOpen": false], "windowId": 1]) }
+    run {} // (The core's ask, made ready by the input, goes out in the next turn.)
+    check("hosted: a setting kept: the linked copy told its page features again (pageSettings: margin-core page_settings.rs)",
+          links.types(since: markSettings) == ["pageSettings"], "\(links.types(since: markSettings))")
     let drawnWhole = (try? JSONSerialization.jsonObject(with: Data(source.stateText().utf8))) as? JSONObject
     check("hosted: what Margin's window is pushed: the session's state, the profile's settings and site icons spliced in",
           ((drawnWhole?["openTabs"] as? JSONObject)?["tabs"] as? JSONObject)?.count == 3 && (drawnWhole?["settings"] as? JSONObject)?["sidebarPinnedOpen"] as? Bool == false
@@ -1106,7 +1110,7 @@ func hostedTests() {
     let bNumber = session.number(ofItem: bItem)
     let mark3 = links.asked.count
     run { _ = source.perform("activateTab", ["windowId": 1, "tabId": bNumber, "hint": ["url": "https://b.example/"]]) }
-    check("hosted: a press on an open item's row (its number): that item shown", session.shown[1] == bItem && links.types(since: mark3) == ["hostShow"])
+    check("hosted: a press on an open item's row (its number): that item shown", session.shown[1] == bItem && links.types(since: mark3) == ["hostShow"], "\(session.shown[1] ?? "none") \(links.types(since: mark3))")
     let searched = source.perform("search", ["windowId": 1, "query": "margin app"])
     check("hosted: a search typed in the palette: a web item at the engine's address", searched?["ok"] as? Bool == true
           && library.items(space: home).contains { ($0.value["url"] as? String)?.hasPrefix("https://www.google.com/search?") == true && ($0.value["url"] as? String)?.contains("q=margin%20app") == true })
