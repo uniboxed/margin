@@ -102,6 +102,11 @@ const DEADLINE_TIMER: usize = 1;
 const fn grace_timer(window: i64) -> usize {
     0x4752_0000 + window as usize
 }
+
+/// A Margin window's close held while what it shows is parked: its cap's timer, by its id.
+const fn close_timer(window: i64) -> usize {
+    0x434c_0000 + window as usize
+}
 /// The engine's open's next time gate (or its keys' pace), and a look again while a hosted window is gone (its grace).
 const ENGINE_TIMER: usize = 3;
 const LOOK_TIMER: usize = 4;
@@ -389,7 +394,7 @@ fn add_window(r: &Rc<Runner>, id: i64, app: Rc<AppWindow>) -> Rc<MarginWindow<Wi
                 // (Minimized: every host parked with it; shown again: at its rect. In a turn of its own: this message
                 // may come inside the engine's own cross-process call.)
                 // (The engine follows the window that hosts.)
-                if r.desk.hosting_window().is_some_and(|h| h.id == id) {
+                if r.engine_window.get() == id {
                     r.minimized.set(Some(shown == Shown::Minimized));
                 }
                 r.frame_soon();
@@ -413,7 +418,8 @@ fn add_window(r: &Rc<Runner>, id: i64, app: Rc<AppWindow>) -> Rc<MarginWindow<Wi
                     r.look_soon();
                 }
             }
-            AppEvent::CloseAsked => r.quit("its window closed"),
+            // (The last one: Margin quits, as before; another: held while what it shows is parked, then closed.)
+            AppEvent::CloseAsked => r.close_asked(id),
             // (The keyboard came to the window itself, an activation's or a click's: on to its web view.)
             AppEvent::Focused => {
                 if let Some(web) = w.surface.web.borrow().as_ref() {
@@ -594,6 +600,13 @@ struct Runner {
     theme_tx: OnceCell<crate::queue::UiSender<Option<margin_core::data::themes::ThemeFile>>>,
     /// The Margin window whose page asked for the theme picker (its choice told there).
     theme_window: Cell<Option<i64>>,
+    /// The Margin window the engine hosts in (its anchor: `Hosting.margin`, the frame and holes): the one an engine
+    /// operation names (one Margin window hosts at a time), and the next window's id.
+    engine_window: Cell<i64>,
+    next_window: Cell<i64>,
+    /// The windows closing while what they show is parked (`windowClosing`'s `then` → its window), the next `then`.
+    closing: RefCell<HashMap<u64, i64>>,
+    next_then: Cell<u64>,
     picking: Cell<bool>,
     /// The spaces' pictures' folder (margin-core's `BackgroundStore`), the page's picture requests waiting for their
     /// thread (each its reply), and where their threads say what came of them.
@@ -691,6 +704,13 @@ impl Runner {
                     {
                         self.start_browser(id, args);
                         continue;
+                    }
+                    // (A Margin window's close held while what it showed was parked: closed now.)
+                    margin_core::session::Command::Done { then } => {
+                        let window = self.closing.borrow_mut().remove(then);
+                        if let Some(window) = window {
+                            self.close_window(window);
+                        }
                     }
                     margin_core::session::Command::Cancel { id: ask, .. } => {
                         let done = self.desk.links.borrow_mut().as_mut().map(|l| l.cancel(*ask)).unwrap_or_default();
@@ -1029,6 +1049,10 @@ impl Runner {
             (self.msg.waker(ENGINE_OPS))();
             return None;
         }
+        // (An operation in a Margin window: the engine follows it, the one Margin window that hosts.)
+        if let Some(window) = args.get("window").and_then(Value::as_i64) {
+            self.retarget(window);
+        }
         self.keep_frame();
         let now = self.desk.now();
         let answer = engine.borrow_mut().op(now, id, op, args);
@@ -1147,7 +1171,7 @@ impl Runner {
 
     /// Margin's window's content on the screen and its monitor's work area, as the engine places by.
     fn keep_frame(&self) {
-        let (Some(engine), Some(w)) = (self.engine(), self.desk.hosting_window()) else { return };
+        let (Some(engine), Some(w)) = (self.engine(), self.anchor()) else { return };
         let app = &w.surface.app;
         let (x, y) = app.client_origin();
         let frame = Frame { x: f64::from(x), y: f64::from(y), scale: app.scale() };
@@ -1250,12 +1274,12 @@ impl Runner {
                     let _ = self.input(v);
                 }
                 Told::MinimizeMargin => {
-                    if let Some(w) = self.desk.hosting_window() {
+                    if let Some(w) = self.anchor() {
                         w.surface.app.minimize();
                     }
                 }
                 Told::MaximizeMargin => {
-                    if let Some(w) = self.desk.hosting_window() {
+                    if let Some(w) = self.anchor() {
                         w.surface.app.maximize();
                     }
                 }
@@ -1275,7 +1299,7 @@ impl Runner {
                 }
             }
         }
-        if let Some(w) = self.desk.hosting_window() {
+        if let Some(w) = self.anchor() {
             w.set_hosted(shown.map(|(hwnd, _)| hwnd), self.desk.now());
             // (The covered route's band: the page's strip; changed, the shown window placed again below it.)
             if w.set_band(band) {
@@ -1335,7 +1359,7 @@ impl Runner {
     /// The hole as the core cuts it: the shown window's visible frame and its caption buttons, in the page's
     /// coordinates (Margin's window's region set only when it changed).
     fn hole(&self) {
-        let (Some(engine), Some(w)) = (self.engine(), self.desk.hosting_window()) else { return };
+        let (Some(engine), Some(w)) = (self.engine(), self.anchor()) else { return };
         let Ok((shown, frame, several)) =
             engine.try_borrow().map(|e| (e.shown_window(), e.parts.frame, e.visible_layout()))
         else {
@@ -1828,13 +1852,129 @@ impl Runner {
                 Value::Null
             }
             Some("suggest") => field("value").unwrap_or(Value::Null),
-            // (The command bar's New Window: greyed here, the core told `newWindows: false`; asked anyway, refused.)
+            // (The command bar's New Window, the page's: from the window that asked.)
             Some("newWindow") => {
-                log::note("hosted: New Window: one Margin window on Windows yet");
-                json!({ "ok": false, "error": "One Margin window on Windows yet." })
+                let from = payload.get("fromWindowId").or(payload.get("windowId")).and_then(Value::as_i64);
+                self.new_window(from);
+                json!({ "ok": true, "result": null })
             }
             _ => Value::Null,
         }
+    }
+
+    /// The Margin window the engine hosts in (else the one that hosts, the one in front).
+    fn anchor(&self) -> Option<Rc<MarginWindow<WinSurface>>> {
+        self.desk.window(self.engine_window.get()).or_else(|| self.desk.hosting_window())
+    }
+
+    /// The engine pointed at Margin window `window` (an operation there: the Mac's `marginWindow` set at each open,
+    /// layout and prepare): its z-order anchor, its frame and work area; the window it hosted in before left with no
+    /// hole and nothing hosted.
+    fn retarget(&self, window: i64) {
+        if window == self.engine_window.get() {
+            return;
+        }
+        let (Some(engine), Some(w)) = (self.engine(), self.desk.window(window)) else { return };
+        let Ok(mut e) = engine.try_borrow_mut() else { return };
+        e.parts.hosting.margin = w.surface.app.hwnd().0 as isize as i64;
+        drop(e);
+        if let Some(old) = self.desk.window(self.engine_window.replace(window)) {
+            old.place_hole(None, None);
+            old.set_hosted(None, self.desk.now());
+        }
+        log::note(format!("hosted: the engine hosts in Margin's window {window} now"));
+    }
+
+    /// New Window (Ctrl+N, the command bar's, the page's): the next id, cascaded from the window in front, its page, the
+    /// session told (`windowOpened { window, from }`: margin-core's window_space.rs gives it the space of `from`).
+    fn new_window(self: &Rc<Self>, from: Option<i64>) {
+        let id = self.next_window.get();
+        let app = match AppWindow::create("Margin", true, 1100.0, 680.0) {
+            Ok(a) => Rc::new(a),
+            Err(e) => return log::warn(format!("hosted: a new Margin window wasn't made: {e}")),
+        };
+        self.next_window.set(id + 1);
+        // (Cascaded: 32 px right and down of the window it came from, else the one in front, as big as it.)
+        if let Some(at) = from.and_then(|f| self.desk.window(f)).or_else(|| self.desk.front_window()) {
+            let mut r = RECT::default();
+            // SAFETY: our windows; a RECT to fill, then the new one placed (never activated by this call).
+            unsafe {
+                if GetWindowRect(at.surface.app.hwnd(), &mut r).is_ok() {
+                    let _ = windows::Win32::UI::WindowsAndMessaging::SetWindowPos(
+                        app.hwnd(),
+                        None,
+                        r.left + 32,
+                        r.top + 32,
+                        r.right - r.left,
+                        r.bottom - r.top,
+                        windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER
+                            | windows::Win32::UI::WindowsAndMessaging::SWP_NOACTIVATE,
+                    );
+                }
+            }
+        }
+        add_window(self, id, app);
+        let mut opened = json!({ "type": "windowOpened", "window": id });
+        if let Some(f) = from {
+            opened["from"] = json!(f);
+        }
+        let _ = self.input(opened);
+        log::note(format!("hosted: Margin's window {id} opened (New Window)"));
+        self.draw();
+    }
+
+    /// A Margin window's close asked (its close button, Alt+F4 on its frame): the last one quits Margin, as before;
+    /// another is held while what it shows is parked (`windowClosing`, its `then` answered by a `Done`), then closed;
+    /// at most 3 s.
+    fn close_asked(self: &Rc<Self>, window: i64) {
+        if self.desk.windows.borrow().len() <= 1 {
+            return self.quit("its window closed");
+        }
+        let then = self.next_then.get();
+        self.next_then.set(then + 1);
+        self.closing.borrow_mut().insert(then, window);
+        let reply = self.input(json!({ "type": "windowClosing", "window": window, "then": then }));
+        if reply.reply != Some(Value::Bool(true)) {
+            self.closing.borrow_mut().remove(&then);
+            return self.close_window(window);
+        }
+        let weak = Rc::downgrade(self);
+        self.msg.set_timer(close_timer(window), 3000, move || {
+            let Some(r) = weak.upgrade() else { return };
+            r.msg.kill_timer(close_timer(window));
+            let held = r.closing.borrow().iter().find(|(_, w)| **w == window).map(|(t, _)| *t);
+            if let Some(then) = held {
+                r.closing.borrow_mut().remove(&then);
+                log::note(format!("hosted: Margin's window {window}: its park took too long: closed"));
+                r.close_window(window);
+            }
+        });
+    }
+
+    /// A Margin window gone (not the last): out of the desk, its timers stopped, its window destroyed, the session told
+    /// (`windowClosed`, by the person: its space forgotten while another is open); the engine's anchor moved to the
+    /// window in front.
+    fn close_window(self: &Rc<Self>, window: i64) {
+        let Some(w) = self.desk.window(window) else { return };
+        self.msg.kill_timer(grace_timer(window));
+        self.msg.kill_timer(close_timer(window));
+        self.desk.windows.borrow_mut().retain(|x| x.id != window);
+        if self.desk.front.get() == Some(window) {
+            self.desk.front.set(None);
+        }
+        let _ = self.input(json!({ "type": "windowClosed", "window": window }));
+        if self.engine_window.get() == window
+            && let Some(next) = self.desk.front_window()
+        {
+            self.retarget(next.id);
+        }
+        w.surface.web.borrow_mut().take();
+        w.surface.app.destroy();
+        log::note(format!(
+            "hosted: Margin's window {window} closed ({} open, Margin keeps running)",
+            self.desk.windows.borrow().len()
+        ));
+        self.draw();
     }
 
     /// Margin's window in front on the virtual desktop shown (true when it can't be read).
@@ -1949,7 +2089,10 @@ impl Runner {
                 }
             }
             KeyDo::Refused(why) => log::note(format!("hosted: {} not now: {why}", run.command.name())),
-            KeyDo::NewWindow => log::note(format!("hosted: {}: one Margin window on Windows yet", run.command.name())),
+            KeyDo::NewWindow => {
+                let from = self.desk.front.get();
+                self.new_window(from);
+            }
             KeyDo::Nothing => {}
         }
     }
@@ -2572,6 +2715,10 @@ pub fn run(login: bool) -> i32 {
         caption_tx: OnceCell::new(),
         theme_tx: OnceCell::new(),
         theme_window: Cell::new(None),
+        engine_window: Cell::new(FIRST_WINDOW),
+        next_window: Cell::new(FIRST_WINDOW + 1),
+        closing: RefCell::new(HashMap::new()),
+        next_then: Cell::new(1),
         picking: Cell::new(false),
         pictures_root: pictures_root.clone(),
         picture_calls: RefCell::new(HashMap::new()),
@@ -2602,8 +2749,8 @@ pub fn run(login: bool) -> i32 {
         // (Each of their items in a window of its own: a switch moves windows alone, issue #43.)
         "itemWindows": ["chrome", "edge"],
         "itemWindowType": "popup",
-        // (One Margin window yet: the command bar's New Window greyed.)
-        "newWindows": false,
+        // (New Window: Ctrl+N, the command bar's, the page's.)
+        "newWindows": true,
     });
     let session = Session::new(Box::new(WinPorts(desk.clone())), Box::new(LibRef(library.clone())), &options);
     library.set_sink(Some(session.sink()));

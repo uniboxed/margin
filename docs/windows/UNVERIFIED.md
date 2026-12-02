@@ -481,3 +481,14 @@ at the next launch.
 - **A large picture's time.** Decoding and encoding a 48-megapixel photo on its own thread; the page waits for the
   answer. Check: a large phone photo kept within a few seconds, the page's picker waiting meanwhile.
 
+### Several Margin windows (New Window: hosted/win32.rs)
+
+- **A Chrome or Edge item's elsewhere card has no picture.** The core asks the page for a picture only of Safari's main
+  window (`page_picture`), and Windows' `set_elsewhere` drops the argument: the card shows its words alone. DWM
+  thumbnails are planned (docs/HOSTED-WINDOWS-CHROMIUM.md §9). Check: an Edge item shown in window 2, window 1's card.
+- **An item moving to a window on another monitor or scale.** The engine's anchor and frame follow the window an
+  operation names; checked with two windows on one monitor only. Check: window 2 on a 150% monitor beside a 100% one, an
+  app shown there, then taken back in window 1.
+- **A close held while what it shows is parked.** Capped at 3 s (the Mac's `closeWait` shape). Check: close window 2
+  while a slow app is shown there: parked, then the window gone.
+

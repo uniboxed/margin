@@ -15235,3 +15235,27 @@ called.
   forgets, quitting keeps, the last one closed by the person keeps its space and the run's next window opens there.
 - **Swift** (small, written on the PC: the Mac gate is its first build): `HostedSession.windowClosed(_:quitting:)`,
   `MarginWindows.onClosed` with the quitting flag, the glue passing it.
+
+## Windows: New Window (`feat/windows-new-window`, 2026-12-02)
+
+New Window's step (ii) (agreed with MacPro; on step (i), `refactor/windows-margin-windows`, and the core rule,
+`feat/new-window-space`). The Mac's model, nothing new in the core: one engine, one Margin window hosts at a time
+(`hosting_window`), the others show the elsewhere card, the window brought in front takes its item back.
+
+- **Opened** by Ctrl+N (`AppCommand::NewWindow`), the command bar's New Window (`newWindows: true` now) or the page's
+  `newWindow`: the next id (2, 3, … per run, as on the Mac), cascaded 32 px right and down of the window it came from
+  (else the one in front) at its size, no frame kept; `add_window` and `page_for` (step (i)); `windowOpened { window,
+  from }`, so the core gives it the space of the window it came from, set quietly (its launcher). Launch still opens one
+  window.
+- **The engine follows the window an operation names** (`retarget`: the Mac's `marginWindow` set at each open, layout
+  and prepare): an engine operation carrying a Margin window points `Hosting.margin` (the z-order anchor) at its hwnd,
+  and its frame, work area, holes, band and minimize-following follow it (`anchor`); the window it hosted in before is
+  left with no hole and nothing hosted. The core parks what the other window showed and puts its card there.
+- **Closed:** the last window quits Margin, as before (MacPro's Q1: a Margin nobody can see or quit is worse); another
+  is held while what it shows is parked (`windowClosing { then }`, its `then` answered by the core's `Done`, at most 3 s),
+  then gone: out of the desk, its timers stopped, its web view and window destroyed, `windowClosed` (by the person: its
+  space forgotten while another is open), the engine's anchor moved to the window in front. Margin keeps running.
+- **Known gap** (UNVERIFIED.md, MacPro: fine for now): a Chrome or Edge item's elsewhere card has no picture on Windows.
+- **e2e:** a second window opened from the first (on its space, nothing taken from the first), app B shown in it (the
+  engine follows: "hosts in Margin's window 2", A parked, the first window's card), the first window in front (A taken
+  back, the engine back in window 1, B parked), the second closed (Margin keeps running, A still hosted): 30/30 on the PC.
