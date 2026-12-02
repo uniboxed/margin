@@ -15288,3 +15288,27 @@ UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no re
 - **Sign-in:** a real sign-out would end the session the checks run in; it stays for a person (the e2e's `--login`
   start covers the rest).
 - e2e: 31/31 on the PC.
+
+## A hosted item's sound from its copy's own word (`feat/item-sound-from-copy`, 2026-12-02)
+
+Step a of the TS copy's retirement (DECISIONS.md 2026-12-02, "the vectors as the spec"; the copy keeps nothing new):
+the items' sound (the rows' playing and muted marks, the mini player's Unmute) no longer comes from a copy's own state.
+
+- **Until now** (Mac only): Shell.swift read each Safari copy's mirrored `openTabs` (written by model.ts's `upsertTab`
+  and `seenTab`, the copy's own tracking) and handed it to the core's `copy_tabs`, matched to items by the copy's tab
+  numbers (`safariTabs`). Windows had no sound marks: it never reads the copies' states.
+- **Now:** the copy says each hosted item's sound itself, `hostSound { itemId, audible, muted }` (hosted.ts `sound`):
+  its tab's own `audible` and `mutedInfo`, from the tab changes it already hears (`tabUpdated`) and at a show (from the
+  tab the show has, no call of its own), only when it differs from what it last said (quiet and not muted at first:
+  nothing). The same windows as `visit`'s: never the person's own tab, a private window's, one outside the windows the
+  app hosts, the card's. The core takes it for any browser (route.rs `item_sound`): an item open in Margin in that
+  copy's profile; quiet and not muted, nothing kept; the windows drawn again only on a change.
+- **Gone:** the core's `Session::copy_tabs` and `route.rs` `copy_tabs`, margin-ffi's `margin_session_copy_tabs` and
+  its header line, SessionCore's and HostedSession's `copyTabs`, Shell.swift's `openTabs` read, StateMirror's `data`
+  (its only reader). Written on the PC: the Mac's build and its Swift test (hosted-tests.swift, now sending `hostSound`
+  through `copyMessage`) are MacPro's gate.
+- **Windows gains** Chrome's and Edge's items' sound marks (the same `copy_message` path as `visit`). Not seen on a PC
+  yet: an Edge item playing, its row marked.
+- Tests: routing_tests.rs (an item's sound as its copy says it, any browser, only on change; another profile's, an
+  item not open, an app's: nothing), hosted-tabs.test.ts (said on change and at a show; never the person's own tab, a
+  private window's, the card's).
