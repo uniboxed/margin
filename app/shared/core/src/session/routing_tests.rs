@@ -163,23 +163,40 @@ fn the_mini_players_window_and_its_standing_push_taken_back() {
 }
 
 #[test]
-fn the_copys_tabs_sound_drawn_again_only_on_change() {
+fn an_items_sound_as_its_copy_says_it_drawn_again_only_on_change() {
     let (s, world, _) = session();
     set(
         &s,
-        json!({ "open": { "put": [["a", "safari:s-default", "s-default"]] }, "safariTabs": { "put": [["a", 500]] } }),
+        json!({ "open": { "put": [["a", "safari:s-default", "s-default"], ["e", "edge:p-e@e", "p-e"], ["n", "app:com.n", null]] } }),
     );
-    let tabs = |v: Value| json!({ "tabs": v }).to_string();
-    s.copy_tabs("s-default", tabs(json!({ "500": { "audible": true, "muted": 1 } })).as_bytes());
+    // (The copy says each hosted item's sound itself: hosted.ts `hostSound`, any browser; not its own state's mirror.)
+    let sound = |browser: &str, profile: &str, v: Value| {
+        let mut m = json!({ "type": "hostSound" });
+        for (k, x) in v.as_object().cloned().unwrap_or_default() {
+            m[k] = x;
+        }
+        s.copy_message(browser, profile, Some(90), m.to_string().as_bytes())
+    };
+    let audio = |item: &str| s.core().read(|st| st.safari_audio.get(item).copied());
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": true, "muted": true }));
     assert_eq!(acts(&world), [json!(["changed"])]);
-    assert_eq!(s.core().read(|st| st.safari_audio.get("a").copied()), Some((true, true)));
-    s.copy_tabs("s-default", tabs(json!({ "500": { "audible": true, "muted": true } })).as_bytes());
-    s.copy_tabs("s-work", tabs(json!({ "500": {} })).as_bytes());
-    s.copy_tabs("s-default", b"{\"tabs\":5}");
+    assert_eq!(audio("a"), Some((true, true)));
+    // The same again; another profile's word for it; an item not open, an app's, none named, not an object's fields.
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": true, "muted": true }));
+    sound("safari", "s-work", json!({ "itemId": "a", "audible": false, "muted": false }));
+    sound("safari", "s-default", json!({ "itemId": "z", "audible": true }));
+    sound("safari", "s-default", json!({ "itemId": "n", "audible": true }));
+    sound("safari", "s-default", json!({ "audible": true }));
+    sound("safari", "s-default", json!({ "itemId": 5, "audible": true }));
     assert!(acts(&world).is_empty());
-    s.copy_tabs("s-default", tabs(json!({})).as_bytes());
+    assert_eq!((audio("z"), audio("n")), (None, None));
+    // Edge's item, from Edge's copy (Windows' items windows): the same.
+    sound("edge", "p-e", json!({ "itemId": "e", "audible": true, "muted": false }));
+    assert_eq!((acts(&world), audio("e")), (vec![json!(["changed"])], Some((true, false))));
+    // Quiet and not muted: nothing kept of it.
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": false, "muted": false }));
     assert_eq!(acts(&world), [json!(["changed"])]);
-    assert_eq!(s.core().read(|st| st.safari_audio.get("a").copied()), None);
+    assert_eq!(audio("a"), None);
     assert_eq!(s.drawn_windows("safari", "s-default"), Vec::<i64>::new());
     set(
         &s,

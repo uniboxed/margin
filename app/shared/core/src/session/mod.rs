@@ -1088,18 +1088,6 @@ impl Session {
         })
     }
 
-    /// A Safari copy's `openTabs` as its state has it (`state`: that key's JSON): its items' tabs' sound.
-    pub fn copy_tabs(&self, profile: &str, state: &[u8]) -> Out {
-        self.0.call(false, |c| {
-            if let Ok(Value::Object(open)) = serde_json::from_slice::<Value>(state)
-                && let Some(tabs) = json::object(open.get("tabs"))
-            {
-                c.copy_tabs(profile, tabs);
-            }
-            (None, None)
-        })
-    }
-
     /// The UI's number for an item (given now if it has none), the item of a number, an open item's row.
     pub fn number(&self, item: &str) -> i64 {
         self.0.number(item)

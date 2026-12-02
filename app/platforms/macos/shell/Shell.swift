@@ -258,12 +258,8 @@ final class Shell: ExtensionLinkDelegate {
             guard state.outcome == .applied else { return }
             if state.kind == .snapshot { profilesSoon(); themesTellCopy(entry) }
             if state.kind == .delta, state.keys.contains("spaces") { profilesSoon() }
-            // A Safari copy's tabs: the hosted items' sound (playing, muted), for the UI's rows (HostedSession.copyTabs: the
-            // value's JSON as the core keeps it, read there).
-            let tabsChanged = state.kind == .snapshot || (state.kind == .delta && state.keys.contains("openTabs"))
-            if tabsChanged, connection.hello.browser == "safari", let hosted, let data = entry.mirror.data("openTabs") {
-                data.withUnsafeBytes { hosted.copyTabs(profile: connection.hello.profile, openTabs: $0.bindMemory(to: UInt8.self)) }
-            }
+            // (The hosted items' sound comes as the copy's own `hostSound` push, core/session/route.rs `item_sound`: never
+            // read from its state's `openTabs`, which a copy no longer keeps.)
             tellDrawn(entry)
             soon()
         case .theme(let epoch, let theme):

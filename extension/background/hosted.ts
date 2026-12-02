@@ -143,6 +143,24 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     if (visits.size > 500) visits.delete(visits.keys().next().value!);
     push(tab.windowId, { type: 'visit', itemId: item, tabId, url, title, load });
   }
+  // A hosted item's sound, for Margin's rows (the mini player, Unmute: margin-core session/route.rs `item_sound`): its
+  // tab's own `audible` and `mutedInfo`, said as `hostSound { itemId, audible, muted }` when they change (the tab changes
+  // heard here already) and at a show (from the tab the show has: no call of its own), only when it differs from what
+  // was last said (quiet and not muted at first: nothing). The same windows as `visit`'s: never the person's own tab, a
+  // private window's, one outside the windows the app hosts, the card's. (Not the copy's own state: it keeps none.)
+  const sounds = new Map<number, string>(); // tab → "audible,muted" last said
+  function sound(tabId: number, tab: Tab & { audible?: boolean, mutedInfo?: { muted?: boolean }, incognito?: boolean }) {
+    const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
+    if (!item || item === CARD_ITEM || tab?.incognito === true || tab?.windowId == null || !hostedWindow(tab.windowId)) return;
+    const audible = tab.audible === true;
+    const muted = tab.mutedInfo?.muted === true;
+    const now = `${audible},${muted}`;
+    if ((sounds.get(tabId) ?? 'false,false') === now) return;
+    sounds.delete(tabId);
+    sounds.set(tabId, now);
+    if (sounds.size > 500) sounds.delete(sounds.keys().next().value!);
+    push(tab.windowId, { type: 'hostSound', itemId: item, audible, muted });
+  }
   // The tabs a show brought to the front, and when it asked Safari to (`raisedByShow`).
   const raising = new Map<number, number>();
   // The windows the app has shown items in (its hosted windows of this profile: main, a card, a split's panes; docs/
@@ -372,6 +390,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       if (tab?.id == null) throw new Error('no tab');
       byItem.set(itemId, tab.id);
+      sound(tab.id, { ...tab, windowId: tab.windowId ?? win });
       if (!created) {
         raising.set(tab.id, Date.now()); // (before the call: Safari's activation can come before its answer)
         await tabsNow().update(tab.id, { active: true }); // (one made or sent there is in front already)
@@ -525,13 +544,14 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
      * page's address or title, told to Margin.app for the card's bar; a page loaded in an item's tab, told for
      * Margin's history (`visit`). True: the card's.
      */
-    tabUpdated(tabId: number, change: { url?: string, title?: string, status?: string }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
+    tabUpdated(tabId: number, change: { url?: string, title?: string, status?: string, audible?: boolean, mutedInfo?: unknown }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
       if (byItem.get(CARD_ITEM) === tabId) {
         if (!(change?.url || change?.title !== undefined)) return false;
         sayCard(tab);
         return true;
       }
       visit(tabId, change ?? {}, tab);
+      if (change && ('audible' in change || 'mutedInfo' in change)) sound(tabId, tab);
       return false;
     },
     /** A window closed: not the card's any more. */

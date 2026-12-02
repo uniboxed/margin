@@ -2,7 +2,7 @@
 // app's library items, against a stand-in for the tabs API.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHostedTabs, SLOW_SHOW_MS } from '../extension/background/hosted.ts';
+import { CARD_ITEM, createHostedTabs, SLOW_SHOW_MS } from '../extension/background/hosted.ts';
 import { switchLogTo } from '../extension/background/switch-log.ts';
 
 const NEW_TAB = 'safari-web-extension://abc/newtab/newtab.html';
@@ -88,7 +88,7 @@ test('hostShow: an item\'s tab gone or in another window: found by its address, 
   assert.deepEqual((await h.show({ windowId: 7, itemId: 't-aaaa', url: 'https://a.example/' })).created, true);
 });
 
-// Several hosted windows per profile (docs/PEEK-SPLIT.md §1: a split's panes, the preview card): an item's tab in another of
+// Several hosted windows per profile (docs/PEEK-SPLIT.md Â§1: a split's panes, the preview card): an item's tab in another of
 // the app's windows is moved where it's shown (its page kept), never made again.
 function withMove(f: ReturnType<typeof fakeTabs>) {
   return {
@@ -230,7 +230,7 @@ test('windowAround: a pane\'s window made with its item\'s tab in it (full scree
   assert.equal(await k.windowAround('t-cccc', async () => null, false), null);
 });
 
-// The windows the app hosts (docs/HOSTED-WINDOWS-CHROMIUM.md §3.2: Chromium's "Margin full screen" leaves them alone).
+// The windows the app hosts (docs/HOSTED-WINDOWS-CHROMIUM.md Â§3.2: Chromium's "Margin full screen" leaves them alone).
 test('isHosted: a window made for the app, one an item or the card was shown in; none once it closes', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 2, windowId: 5, url: NEW_TAB, active: true }]);
   const h = createHostedTabs(() => f.api);
@@ -433,9 +433,9 @@ test('history: a load done in a hosted item\'s tab is said (`visit`), at the add
   h.tabUpdated(100, { status: 'complete' }, tab({}));
   assert.deepEqual(said, [[9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/next', title: 'Next', load: true }]]);
   // Its title as it comes; the same title again: nothing.
-  h.tabUpdated(100, { title: 'Next — A' }, tab({ title: 'Next — A' }));
-  h.tabUpdated(100, { title: 'Next — A' }, tab({ title: 'Next — A' }));
-  assert.deepEqual(said.slice(1), [[9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/next', title: 'Next — A', load: false }]]);
+  h.tabUpdated(100, { title: 'Next â€” A' }, tab({ title: 'Next â€” A' }));
+  h.tabUpdated(100, { title: 'Next â€” A' }, tab({ title: 'Next â€” A' }));
+  assert.deepEqual(said.slice(1), [[9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/next', title: 'Next â€” A', load: false }]]);
   // A site's own address change of a page loaded (no load of the browser's): a load again.
   h.tabUpdated(100, { url: 'https://a.example/app#/inbox' }, tab({ url: 'https://a.example/app#/inbox', title: 'Inbox' }));
   assert.deepEqual(said.at(-1), [9, { type: 'visit', itemId: 't-aaaa', tabId: 100, url: 'https://a.example/app#/inbox', title: 'Inbox', load: true }]);
@@ -443,6 +443,42 @@ test('history: a load done in a hosted item\'s tab is said (`visit`), at the add
   const n = said.length;
   h.tabUpdated(100, { title: 'Other' }, tab({ url: 'https://a.example/other', title: 'Other', status: 'loading' }));
   assert.equal(said.length, n);
+});
+
+test('sound: a hosted item\'s tab playing or muted is said (`hostSound`) as it changes, and at a show; never the person\'s own tab, a private window\'s, the card\'s', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 7, windowId: 3, url: 'https://own.example/', active: true }]);
+  const said: [number, Record<string, unknown>][] = [];
+  const h = createHostedTabs(() => f.api, async (d) => d, (w, m) => { said.push([w, m]); return true; });
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  assert.deepEqual(said, [], 'quiet at its show: nothing to say');
+  const tab = (over: object) => ({ id: 100, windowId: 9, url: 'https://a.example/', status: 'complete', ...over });
+  h.tabUpdated(100, { audible: true } as object, tab({ audible: true }));
+  assert.deepEqual(said, [[9, { type: 'hostSound', itemId: 't-aaaa', audible: true, muted: false }]]);
+  h.tabUpdated(100, { audible: true } as object, tab({ audible: true }));
+  h.tabUpdated(100, { title: 'A' } as object, tab({ audible: true, title: 'A' }));
+  assert.equal(said.length, 1, 'the same again, or another change: nothing');
+  h.tabUpdated(100, { mutedInfo: { muted: true } } as object, tab({ audible: true, mutedInfo: { muted: true } }));
+  h.tabUpdated(100, { audible: false } as object, tab({ audible: false, mutedInfo: { muted: true } }));
+  h.tabUpdated(100, { mutedInfo: { muted: false } } as object, tab({ audible: false, mutedInfo: { muted: false } }));
+  assert.deepEqual((said as [number, Record<string, unknown>][]).slice(1).map(([, m]) => [m.audible, m.muted]), [[true, true], [false, true], [false, false]]);
+  // The person's own tab, a private window's, the card's: nothing.
+  const n = said.length;
+  h.tabUpdated(7, { audible: true } as object, { id: 7, windowId: 3, url: 'https://own.example/', audible: true } as never);
+  h.tabUpdated(100, { audible: true } as object, tab({ audible: true, incognito: true }));
+  await h.show({ windowId: 11, itemId: CARD_ITEM, url: 'https://c.example/', role: 'card' });
+  const card = h.tags().get(CARD_ITEM)!;
+  h.tabUpdated(card, { audible: true } as object, { id: card, windowId: 11, url: 'https://c.example/', audible: true } as never);
+  assert.equal((said as [number, Record<string, unknown>][]).filter(([, m]) => m.type === 'hostSound').length, n);
+});
+
+test('sound: an item shown while its tab plays (moved from another window, or its own again): said at the show', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const said: Record<string, unknown>[] = [];
+  const h = createHostedTabs(() => f.api, async (d) => d, (_w, m) => { said.push(m); return true; });
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  Object.assign(f.tabs.get(100)!, { audible: true });
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  assert.deepEqual(said.filter((m) => m.type === 'hostSound'), [{ type: 'hostSound', itemId: 't-aaaa', audible: true, muted: false }]);
 });
 
 test('history: never the person\'s own tab, a private window, a window Margin.app doesn\'t host, the card, a page that isn\'t on the web', async () => {

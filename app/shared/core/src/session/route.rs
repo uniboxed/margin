@@ -2,7 +2,7 @@
 //! and `tellDrawn`, HostedSession.swift `copyPush`, `uiNumber`, `copyTabs`): a copy's push as it came (its JSON's
 //! bytes, never a Swift dictionary), by its type: the loading bar's, the preview card's (HostedPeek.swift, the Mac's
 //! until part 4 moves), the UI's (UIPush's table, push.rs) to the Margin window it belongs in; which of a copy's
-//! windows Margin draws; the copy's tabs' sound.
+//! windows Margin draws; a hosted item's sound (`hostSound`).
 
 use std::collections::BTreeMap;
 
@@ -88,6 +88,10 @@ impl Core {
         // (Any browser's: a page loaded in a tab Margin hosts, for Margin's history: visits.rs.)
         if json::string(msg.get("type")) == Some("visit") {
             return self.visit(browser, profile, window, msg);
+        }
+        // (Any browser's: a hosted item's sound, as its tab plays or is muted: hosted.ts `hostSound`.)
+        if json::string(msg.get("type")) == Some("hostSound") {
+            return self.item_sound(profile, msg);
         }
         if browser != "safari" {
             // (Chrome's and Edge's preview card, where Margin hosts that browser: a page's click in a window Margin
@@ -215,32 +219,25 @@ impl Core {
         Some((item, n))
     }
 
-    /// A Safari copy's tabs, as its state says them now (`openTabs.tabs`): for each item with a tab in that profile's
-    /// hosted window (`safariTabs`), whether it plays sound and is muted. The windows draw again when that changed.
-    pub(crate) fn copy_tabs(&self, profile: &str, tabs: &Object) {
-        let mine: Vec<(String, i64)> = self.read(|s| {
-            s.safari_tabs
-                .iter()
-                .filter(|(i, _)| s.open.get(*i).is_some_and(|o| o.profile.as_deref() == Some(profile)))
-                .map(|(i, t)| (i.clone(), *t))
-                .collect()
+    /// A hosted item's sound as its copy says it (`hostSound { itemId, audible, muted }`, hosted.ts: its tab's own, at a
+    /// show and on each change; any browser): whether it plays sound and is muted, for an item open in Margin in that
+    /// copy's profile; quiet and not muted, nothing kept of it. The windows draw again when that changed. (Until
+    /// 2026-12-02 read from a Safari copy's own state, its `openTabs`, which a copy no longer keeps.)
+    pub(crate) fn item_sound(&self, profile: &str, msg: &Object) {
+        let Some(item) = json::string(msg.get("itemId")) else { return };
+        if !self.read(|s| s.open.get(item).is_some_and(|o| o.profile.as_deref() == Some(profile))) {
+            return;
+        }
+        let now = (json::flag(msg.get("audible")) == Some(true), json::flag(msg.get("muted")) == Some(true));
+        let now = (now.0 || now.1).then_some(now);
+        if self.read(|s| s.safari_audio.get(item).copied()) == now {
+            return;
+        }
+        self.edit(Field::SafariAudio, |s| match now {
+            Some(n) => s.safari_audio.insert(item.to_string(), n),
+            None => s.safari_audio.remove(item),
         });
-        let mut changed = false;
-        for (item, tab) in mine {
-            let now = json::object(tabs.get(&tab.to_string()))
-                .map(|r| (json::flag(r.get("audible")) == Some(true), json::flag(r.get("muted")) == Some(true)));
-            let had = self.read(|s| s.safari_audio.get(&item).copied());
-            if now.map(|n| n.0) != had.map(|h| h.0) || now.map(|n| n.1) != had.map(|h| h.1) {
-                self.edit(Field::SafariAudio, |s| match now {
-                    Some(n) => s.safari_audio.insert(item.clone(), n),
-                    None => s.safari_audio.remove(&item),
-                });
-                changed = true;
-            }
-        }
-        if changed {
-            self.ports.changed();
-        }
+        self.ports.changed();
     }
 
     /// The windows Margin draws of a copy's (`drawn`'s `hosted`): a Safari copy's every role's hosted window for its
