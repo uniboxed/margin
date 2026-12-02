@@ -1,0 +1,7 @@
+# The built-in themes' texts always checked out with LF, on Windows too (core.autocrlf): the sanitizer's limits count a
+# line ending as one LF anyway (app/shared/ui/sanitize.ts longerThan), but a checkout should give every machine the same
+# bytes for what the build ships (scripts/build.ts) and what the tests compare. (Not the whole folder: its fonts are
+# binary, and the OFL licence texts are kept with the CRLF they came with.)
+app/shared/ui/themes/**/*.css text eol=lf
+app/shared/ui/themes/**/*.html text eol=lf
+app/shared/ui/themes/**/*.json text eol=lf

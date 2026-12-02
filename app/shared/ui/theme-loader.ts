@@ -106,6 +106,9 @@ export function contentMatches(path: string, bytes: Uint8Array) {
 }
 
 const byteLength = (s: string) => (typeof s === 'string' ? new TextEncoder().encode(s).length : 0);
+// A text file's bytes as the caps count them: a line ending is one byte, LF, however it's written (CRLF: as ui/sanitize.ts
+// longerThan measures the texts).
+const textBytes = (s: string) => (typeof s === 'string' ? byteLength(s.replace(/\r\n/g, '\n')) : 0);
 
 /**
  * The size caps and which files a package may hold: fonts (.woff2), images,
@@ -119,7 +122,7 @@ export function checkPackage(pkg: ThemePackage): string[] {
   const files = pkg.files && typeof pkg.files === 'object' ? pkg.files : {};
   const paths = Object.keys(files);
   if (paths.length > PACKAGE_LIMITS.files) errors.push(`package: more than ${PACKAGE_LIMITS.files} files`);
-  let total = byteLength(pkg.manifest) + byteLength(pkg.html) + byteLength(pkg.css);
+  let total = textBytes(pkg.manifest) + textBytes(pkg.html) + textBytes(pkg.css);
   // Paths that differ only by case are one file on the Mac's disk.
   const folded = new Set<any>();
   for (const path of paths) {

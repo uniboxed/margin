@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIST, TARGETS, buildTo, manifestFor } from '../scripts/build.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { LIMITS, sanitizeCss } from '../app/shared/ui/sanitize.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // What the tests read of a built manifest (parsed JSON): a content script's entry, a command.
@@ -68,6 +69,35 @@ test('each build loads one bundled script per context', () => {
       for (const word of ['createRuntime', 'loadTheme', 'sanitizeCss', 'attachShadow']) assert.ok(!text.includes(word), `${target}/${file}: no ${word}`);
     }
   }
+});
+
+// Every built-in theme as dist/ ships it (each engine's themes/<id>/, Margin.app's theme.<id>.json and its fallback
+// Arcadia) under the sanitizer's limits with room to spare: at least 10% of each limit free, so the next change to a
+// theme can't silently reach it (Arcadia's theme.css came within 31 bytes of 256 KB, and over it with CRLF on
+// GitHub's Windows runner, 2026-12-01). And still accepted as it is, minified (scripts/build.ts minifyThemeCss).
+const HEADROOM = 0.1;
+const fits = (where: string, kind: 'css' | 'html', text: string) => {
+  const limit = kind === 'css' ? LIMITS.cssBytes : LIMITS.htmlBytes;
+  const room = 1 - text.replace(/\r\n/g, '\n').length / limit;
+  assert.ok(room >= HEADROOM, `${where}: ${text.length} of ${limit} (${(room * 100).toFixed(1)}% free, under ${HEADROOM * 100}%)`);
+};
+test('every built-in theme in dist/ is under the sanitizer\'s limits with at least 10% to spare, and accepted', () => {
+  for (const id of PACKAGE_THEMES) {
+    const packages: [string, { html: string, css: string }][] = TARGETS.map((target) => {
+      const dir = join(root, 'dist', DIST[target], 'themes', id);
+      return [`dist/${DIST[target]}/themes/${id}`, { html: readFileSync(join(dir, 'theme.html'), 'utf8'), css: readFileSync(join(dir, 'theme.css'), 'utf8') }];
+    });
+    packages.push([`dist/app/theme.${id}.json`, JSON.parse(readFileSync(join(root, 'dist', 'app', `theme.${id}.json`), 'utf8'))]);
+    for (const [where, pkg] of packages) {
+      fits(`${where} theme.css`, 'css', pkg.css);
+      fits(`${where} theme.html`, 'html', pkg.html);
+      const css = sanitizeCss(pkg.css, { files: [] });
+      assert.deepEqual(css.errors, [], `${where}: its theme.css accepted`);
+    }
+  }
+  // The fallback Arcadia bundled with Margin.app's overlay: the same package.
+  const fallback = readFileSync(join(root, 'dist', 'app', 'arcadia.js'), 'utf8');
+  assert.ok(fallback.includes(JSON.stringify(JSON.parse(readFileSync(join(root, 'dist', 'app', 'theme.arcadia.json'), 'utf8')).css)), 'arcadia.js: the shipped theme.css');
 });
 
 test('each build has its own engine\'s profile and modules, and none of the other\'s', () => {

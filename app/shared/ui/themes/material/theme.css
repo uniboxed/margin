@@ -1202,7 +1202,6 @@
   50% { transform: rotate(180deg) scale(0.84); }
   100% { transform: rotate(360deg) scale(1); }
 }
-}
 .m3[m-page-state="elsewhere"] .opening-mark::after { animation: none; }
 .m3 > m-page-picture > [m-picture-label] { background: var(--inverse-surface); color: var(--inverse-on-surface); }
 /* The page's loading bar: Material's linear indicator, in the primary colour. */
