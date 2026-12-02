@@ -1246,6 +1246,13 @@ impl Runner {
             let view = EngineView {
                 shown: e.shown().map(str::to_owned),
                 hosted: e.parts.hosting.hosts.iter().map(|h| h.id.clone()).collect(),
+                pictured: e
+                    .parts
+                    .hosting
+                    .hosts
+                    .iter()
+                    .filter_map(|h| Some((h.id.clone(), h.window, h.rect?)))
+                    .collect(),
             };
             let mut pids: HashSet<u32> = e.parts.hosting.hosts.iter().map(|h| h.pid).collect();
             pids.extend(e.parts.app_pids.values().filter_map(|p| u32::try_from(*p).ok()));

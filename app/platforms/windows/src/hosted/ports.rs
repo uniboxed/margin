@@ -28,6 +28,8 @@ type Say = dyn Fn(bool, &str);
 pub struct EngineView {
     pub shown: Option<String>,
     pub hosted: Vec<String>,
+    /// Each host shown now: its window and its page (screen pixels), for its picture (`host_picture`).
+    pub pictured: Vec<(String, i64, margin_core::geometry::Rect)>,
 }
 
 /// Margin's windows and what the ports tell the runner.
@@ -211,6 +213,22 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn set_elsewhere(&self, window: i64, label: Option<&str>, app: Option<&str>, picture: Option<&str>) {
         let now = self.0.now();
         self.0.with(window, |w| w.set_elsewhere(label, app, picture, now));
+    }
+    fn host_picture(&self, host: &str, wait: f64) -> Option<String> {
+        let (window, page) =
+            self.0.engine.borrow().pictured.iter().find(|(h, _, _)| h == host).map(|(_, w, p)| (*w, *p))?;
+        let t = std::time::Instant::now();
+        let picture = crate::window_picture::taken(window, page, std::time::Duration::from_secs_f64(wait.max(0.0)));
+        // (Its time and whether it came: never the picture, nor the host.)
+        let ms = t.elapsed().as_millis();
+        self.0.say(
+            false,
+            &format!(
+                "hosted: a hosted window pictured from its own surface: {} in {ms} ms",
+                if picture.is_some() { "taken" } else { "none" }
+            ),
+        );
+        picture
     }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         self.0.with(window, |w| w.set_stuck(why));

@@ -9,10 +9,11 @@ use margin_core::data::backgrounds::{ATTEMPTS, MAX_BYTES, MAX_INPUT_BYTES, fitte
 use std::mem::ManuallyDrop;
 use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_ContainerFormatHeif, GUID_ContainerFormatJpeg, GUID_ContainerFormatPng,
-    GUID_ContainerFormatTiff, GUID_ContainerFormatWebp, GUID_WICPixelFormat24bppBGR, GUID_WICPixelFormat32bppBGRA,
-    IWICBitmapFrameDecode, IWICBitmapSource, IWICImagingFactory, IWICPixelFormatInfo2, WICBitmapDitherTypeNone,
-    WICBitmapEncoderNoCache, WICBitmapInterpolationModeHighQualityCubic, WICBitmapPaletteTypeCustom,
-    WICBitmapTransformFlipHorizontal, WICBitmapTransformOptions, WICDecodeMetadataCacheOnDemand,
+    GUID_ContainerFormatTiff, GUID_ContainerFormatWebp, GUID_WICPixelFormat24bppBGR, GUID_WICPixelFormat32bppBGR,
+    GUID_WICPixelFormat32bppBGRA, IWICBitmapFrameDecode, IWICBitmapSource, IWICImagingFactory, IWICPixelFormatInfo2,
+    WICBitmapDitherTypeNone, WICBitmapEncoderNoCache, WICBitmapInterpolationModeHighQualityCubic,
+    WICBitmapPaletteTypeCustom, WICBitmapTransformFlipHorizontal, WICBitmapTransformOptions,
+    WICDecodeMetadataCacheOnDemand,
 };
 use windows::Win32::System::Com::StructuredStorage::{CreateStreamOnHGlobal, IPropertyBag2, PROPBAG2, PROPVARIANT};
 use windows::Win32::System::Com::{
@@ -71,8 +72,9 @@ fn make(input: &[u8]) -> Result<Vec<u8>, &'static str> {
         }
         let alpha = container != GUID_ContainerFormatJpeg && has_alpha(&wic, &frame);
         let (quarters, flip) = upright(orientation(&frame));
+        let source: IWICBitmapSource = frame.cast().map_err(|_| UNREADABLE)?;
         for (side, quality) in ATTEMPTS {
-            let Some(bytes) = encoded(&wic, &frame, (w, h), side, quality, alpha, quarters, flip) else {
+            let Some(bytes) = encoded(&wic, &source, (w, h), side, quality, alpha, quarters, flip) else {
                 return Err(UNREADABLE);
             };
             if bytes.len() <= MAX_BYTES {
@@ -81,6 +83,32 @@ fn make(input: &[u8]) -> Result<Vec<u8>, &'static str> {
         }
         Err(TOO_BIG)
     }
+}
+
+/// A window's pixels (top-down 32-bit BGR, the fourth byte unused: GDI's) as a JPEG at most `side` on its long side, at
+/// `quality` (0 to 1): a card's picture (window_picture.rs). None: WIC couldn't. COM as `made`'s, on the caller's
+/// thread.
+pub fn jpeg_of(pixels: &[u8], (w, h): (u32, u32), side: u32, quality: f64) -> Option<Vec<u8>> {
+    if w == 0 || h == 0 || pixels.len() != (w as usize) * (h as usize) * 4 {
+        return None;
+    }
+    // SAFETY: this thread's own apartment for WIC's objects, undone below once every one of them is gone.
+    let inited = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+    // SAFETY (the block): WIC's objects on this thread; the bitmap copies `pixels` (WICBitmapCacheOnLoad).
+    let out = unsafe {
+        (|| {
+            let wic: IWICImagingFactory =
+                CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+            let bitmap = wic.CreateBitmapFromMemory(w, h, &GUID_WICPixelFormat32bppBGR, w * 4, pixels).ok()?;
+            let source: IWICBitmapSource = bitmap.cast().ok()?;
+            encoded(&wic, &source, (w, h), side, quality, false, 0, false)
+        })()
+    };
+    if inited {
+        // SAFETY: pairs the CoInitializeEx above, on the same thread, after every COM object is gone.
+        unsafe { CoUninitialize() };
+    }
+    out
 }
 
 /// Whether the frame's pixels can be transparent (its pixel format's word).
@@ -110,11 +138,11 @@ unsafe fn orientation(frame: &IWICBitmapFrameDecode) -> u16 {
     }
 }
 
-/// One try: the frame at most `side` on its long side, upright, encoded (PNG with `alpha`, else JPEG at `quality`).
+/// One try: the picture at most `side` on its long side, upright, encoded (PNG with `alpha`, else JPEG at `quality`).
 #[allow(clippy::too_many_arguments)]
 unsafe fn encoded(
     wic: &IWICImagingFactory,
-    frame: &IWICBitmapFrameDecode,
+    source: &IWICBitmapSource,
     (w, h): (u32, u32),
     side: u32,
     quality: f64,
@@ -124,7 +152,7 @@ unsafe fn encoded(
 ) -> Option<Vec<u8>> {
     // SAFETY (the block): WIC's objects on this thread, each source alive while the next reads it.
     unsafe {
-        let mut source: IWICBitmapSource = frame.cast().ok()?;
+        let mut source = source.clone();
         let (sw, sh) = fitted(w, h, side);
         if (sw, sh) != (w, h) {
             let scaler = wic.CreateBitmapScaler().ok()?;

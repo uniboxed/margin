@@ -30,6 +30,7 @@ pub mod queue;
 pub mod screens;
 pub mod serve;
 pub mod tcp;
+pub mod window_picture;
 
 // Windows.
 #[cfg(windows)]
