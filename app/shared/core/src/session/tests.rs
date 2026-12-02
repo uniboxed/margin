@@ -227,6 +227,9 @@ struct World {
     // (The engine's freeze for a pick's hold, screen.rs: off unless a test turns it on; the tokens given.)
     holds_screen: Cell<bool>,
     hold_tokens: Cell<i64>,
+    // (The OS's own pictures of hosts' windows, by host id (Windows': from the window's surface); the waits asked.)
+    host_pictures: RefCell<BTreeMap<String, String>>,
+    picture_waits: RefCell<Vec<f64>>,
 }
 
 impl World {
@@ -426,6 +429,11 @@ impl Ports for Reentrant {
     fn hosted_page(&self, window: i64) -> Option<Rect> {
         self.reenter("hostedPage");
         self.0.pages.borrow().get(&window).copied()
+    }
+    fn host_picture(&self, host: &str, wait: f64) -> Option<String> {
+        self.reenter("hostPicture");
+        self.0.picture_waits.borrow_mut().push(wait);
+        self.0.host_pictures.borrow().get(host).cloned()
     }
     fn hold_screen(&self, window: i64) -> Option<i64> {
         self.reenter("holdScreen");

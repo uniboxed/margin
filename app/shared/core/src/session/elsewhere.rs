@@ -60,15 +60,20 @@ impl Core {
         }
     }
 
-    /// A web item's page as its window shows it now (the copy's `hostPicture`: Safari's, Chrome's or Edge's profile's
-    /// main window, or the item's own window), or None: not a web item, its copy not linked, no picture (one it
-    /// couldn't take: a browser's own page), or none within `pictureWait` (the move isn't held longer: the card alone).
+    /// An item's window as it shows now: the OS's own picture of its host's window first (`Ports::host_picture`,
+    /// Windows': any hosted window, an app's too), else for a web item its copy's (`hostPicture`: Safari's, Chrome's or
+    /// Edge's profile's main window, or the item's own window); or None: none taken, its copy not linked, no picture
+    /// (one it couldn't take: a browser's own page), or none within `pictureWait` (the move isn't held longer: the card
+    /// alone).
     pub(crate) async fn page_picture(&self, item: &str) -> Option<String> {
         let wait = self.options.borrow().picture_wait;
         if wait <= 0.0 {
             return None;
         }
         let open = self.open_item(item)?;
+        if let Some(own) = self.ports.host_picture(&open.host, wait).filter(|d| picture(Some(d)).is_some()) {
+            return Some(own);
+        }
         let p = open.profile?;
         let window_id = if open.host == self.web_target(&p, Role::Main).id() {
             self.safari_window(&p, Role::Main)?
