@@ -462,7 +462,7 @@ func glueScenario() async {
     var closeHolds: [() -> Void] = []
     made.onClosing = { _, done in closeHolds.append(done) }
     var closedIds: [Int] = []
-    made.onClosed = { closedIds.append($0) }
+    made.onClosed = { id, _ in closedIds.append(id) }
     let firstPress = other.windowShouldClose(other.window)
     let againPress = other.windowShouldClose(other.window)
     let heldOpen = !other.isClosed && closedIds.isEmpty && made.controllers.contains { $0 === other }
