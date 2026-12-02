@@ -14950,3 +14950,22 @@ and a space's tooltip no profile name (the overlay shell kept them with the core
   write follows the hosting, so a crash in those few milliseconds leaves its window changed with nothing to give it back
   (seen: the kill landed mid-write, an empty temporary file and no `hosted.json`). The check now crashes Margin only
   once the marker names its app. Writing the marker before a window is changed would close it: noted for later.
+
+## Windows' crash marker written before a window is changed (`fix/windows-marker-first`, 2026-12-02)
+
+The crash check found it (`fix/windows-profiles`): the marker was written after the engine's turn, so the window it
+named had been placed, parked or its taskbar button taken a few milliseconds before (and removed once nothing was
+hosted, a new host's first write came after its window changed). A crash then left the window changed with nothing to
+give it back. The safety net had a hole, so it's closed now (MacPro: before C).
+
+- **Written ahead** (engine.rs `Parts::journal`, the runner's `marker_of` and `write_marker`): the marker written at once
+  as a window is taken, before anything's done to it: an app's window hosted (the open run), a browser's window hosted,
+  a hosted item's own window bound (before it's lifted or hidden). The write after each engine turn stays (a host's
+  state then: parked, shown). Removed only when it holds nothing: after the last host was given back.
+- **Not a core rule:** margin-core's `host::recovery` plans what a start does with a marker; when it's written is Windows'
+  call order (the Mac's own engine writes its own).
+- **The e2e check** kills Margin the moment the app's window is hosted, no wait for anything else, and still gets the
+  window back. The harness also waits until the Start menu lists each test app at this run's own copy (a run just
+  before leaves its entries at copies gone for a while).
+- **Tests:** engine_tests.rs `a_hosts_crash_marker_is_written_before_its_window_is_touched` (the journal sees the host
+  listed, its window where it was found, its taskbar button there).

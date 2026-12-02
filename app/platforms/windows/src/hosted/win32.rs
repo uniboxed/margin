@@ -325,7 +325,7 @@ struct Runner {
     /// Margin's folder (the crash marker's), the marker as last written, and the apps a recovery asked to quit, waited
     /// for together (margin-core recovery's `QuitRun`).
     root: std::path::PathBuf,
-    marker: RefCell<Option<crate::marker::Marker>>,
+    marker: Rc<RefCell<Option<crate::marker::Marker>>>,
     recovery_quit: RefCell<Option<margin_core::host::recovery::QuitRun>>,
     /// The relays' pipe and the copies' WebSockets (the links themselves are the desk's: the ports read them).
     pipe: RefCell<Option<PipeServer>>,
@@ -888,55 +888,10 @@ impl Runner {
     fn keep_marker(&self) {
         let Some(engine) = self.engine() else { return };
         let Ok(e) = engine.try_borrow() else { return };
-        let p = &e.parts;
-        let records: Vec<crate::marker::Record> = p
-            .hosting
-            .records()
-            .into_iter()
-            .map(|mut r| {
-                let app = p.app_pids.get(&r.host).and_then(|a| u32::try_from(*a).ok()).unwrap_or(r.pid);
-                r.app_pid = (app != r.pid).then_some(app);
-                r.person = !p.launched.contains(&r.host);
-                r.app_started = crate::process::started_at(app);
-                r
-            })
-            .collect();
-        let apps = p
-            .launched_pids
-            .iter()
-            .filter_map(|pid| {
-                let pid = u32::try_from(*pid).ok()?;
-                Some(crate::marker::App {
-                    pid,
-                    exe: crate::process::image_path(pid)?,
-                    started: crate::process::started_at(pid)?,
-                    quit_asked: p.asked.contains(&i64::from(pid)),
-                })
-            })
-            .collect();
-        // (Hosted items' own windows, a sign-in page's: shown again after a crash, never left hidden.)
-        let own = p
-            .own
-            .iter()
-            .filter_map(|(host, w)| {
-                let pid = p.hosting.hosts.iter().find(|h| h.id == *host)?.pid;
-                Some(crate::marker::Own { hwnd: *w, pid, started: crate::process::started_at(pid)? })
-            })
-            .collect();
+        let next = marker_of(&e.parts);
         drop(e);
-        let mut next = crate::marker::Marker::new(records);
-        next.apps = apps;
-        next.own = own;
-        next.pid = Some(std::process::id());
-        if self.marker.borrow().as_ref() == Some(&next) {
-            return;
-        }
-        if let Err(e) = next.write(&self.root) {
-            log::warn(format!("hosted: the crash marker wasn't written: {e}"));
-        }
-        *self.marker.borrow_mut() = Some(next);
+        write_marker(&self.root, &self.marker, next);
     }
-
     /// The apps a recovery asked to quit, waited for together within `quit` (their exits heard, the cap a timer).
     fn recovery_pump(self: &Rc<Self>) {
         use margin_core::host::recovery::QuitStep;
@@ -1865,6 +1820,62 @@ fn say(warn: bool, text: &str) {
 /// After a crash: the marker the last Margin left, given to margin-core's recovery (`hosted::recovery`), its windows
 /// given back now, before anything is hosted; the apps Margin started that it says to quit, returned (quit once the
 /// engine runs, waited for together). The marker emptied after.
+/// The crash marker of what the engine holds now: every host (its window's place as found, its app, whether Margin
+/// started it), the apps Margin started, the hosted items' own windows (shown again after a crash, never left hidden).
+fn marker_of<O: crate::hosting::WinOs, A: super::engine::Apps>(
+    p: &super::engine::Parts<O, A>,
+) -> crate::marker::Marker {
+    let records: Vec<crate::marker::Record> = p
+        .hosting
+        .records()
+        .into_iter()
+        .map(|mut r| {
+            let app = p.app_pids.get(&r.host).and_then(|a| u32::try_from(*a).ok()).unwrap_or(r.pid);
+            r.app_pid = (app != r.pid).then_some(app);
+            r.person = !p.launched.contains(&r.host);
+            r.app_started = crate::process::started_at(app);
+            r
+        })
+        .collect();
+    let apps = p
+        .launched_pids
+        .iter()
+        .filter_map(|pid| {
+            let pid = u32::try_from(*pid).ok()?;
+            Some(crate::marker::App {
+                pid,
+                exe: crate::process::image_path(pid)?,
+                started: crate::process::started_at(pid)?,
+                quit_asked: p.asked.contains(&i64::from(pid)),
+            })
+        })
+        .collect();
+    let own = p
+        .own
+        .iter()
+        .filter_map(|(host, w)| {
+            let pid = p.hosting.hosts.iter().find(|h| h.id == *host)?.pid;
+            Some(crate::marker::Own { hwnd: *w, pid, started: crate::process::started_at(pid)? })
+        })
+        .collect();
+    let mut next = crate::marker::Marker::new(records);
+    next.apps = apps;
+    next.own = own;
+    next.pid = Some(std::process::id());
+    next
+}
+
+/// The crash marker written when it changed (removed with nothing in it: the last host given back), kept as written.
+fn write_marker(root: &std::path::Path, kept: &RefCell<Option<crate::marker::Marker>>, next: crate::marker::Marker) {
+    if kept.borrow().as_ref() == Some(&next) {
+        return;
+    }
+    if let Err(e) = next.write(root) {
+        log::warn(format!("hosted: the crash marker wasn't written: {e}"));
+    }
+    *kept.borrow_mut() = Some(next);
+}
+
 fn recover(root: &std::path::Path) -> Vec<i64> {
     use crate::hosting::WinOs;
     let Some(marker) = crate::marker::Marker::read(root) else { return Vec::new() };
@@ -2069,7 +2080,7 @@ pub fn run() -> i32 {
         theme_tx: OnceCell::new(),
         picking: Cell::new(false),
         root: paths.root.clone(),
-        marker: RefCell::new(None),
+        marker: Rc::new(RefCell::new(None)),
         recovery_quit: RefCell::new(None),
         pipe: RefCell::new(None),
         tcp: RefCell::new(None),
@@ -2152,7 +2163,11 @@ pub fn run() -> i32 {
         let a = app.work_area();
         let area = Rect::new(f64::from(a.left), f64::from(a.top), f64::from(a.width()), f64::from(a.height()));
         let hosting = Hosting::new(Win32::new(), app.hwnd().0 as isize as i64, area);
-        let _ = runner.engine.set(RefCell::new(Engine::new(hosting, WinApps::default())));
+        let mut engine = Engine::new(hosting, WinApps::default());
+        // (The crash marker written as a window is taken, before anything's done to it: not only after the engine's turn.)
+        let (root, kept) = (runner.root.clone(), runner.marker.clone());
+        engine.parts.journal = Some(Box::new(move |p| write_marker(&root, &kept, marker_of(p))));
+        let _ = runner.engine.set(RefCell::new(engine));
         let _ = runner.exits.set(ExitWatch::new(msg.waker(EXITS)));
         if !recovered_quit.is_empty() {
             let w = margin_core::host::waits::Waits::default();

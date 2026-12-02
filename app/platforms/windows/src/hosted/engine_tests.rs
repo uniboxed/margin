@@ -121,6 +121,30 @@ fn always(_: i64, _: &str) -> bool {
     true
 }
 
+// The crash marker is written as a window is taken, before anything's done to it: the journal sees the host listed with
+// its window still where it was found, its taskbar button there, nothing hidden (a crash then gives it back as found).
+#[test]
+fn a_hosts_crash_marker_is_written_before_its_window_is_touched() {
+    let mut e = engine();
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    let seen: Rc<RefCell<Vec<(Vec<String>, Rect, bool, bool)>>> = Rc::new(RefCell::new(Vec::new()));
+    let kept = seen.clone();
+    e.parts.journal = Some(Box::new(move |p| {
+        let w = &p.hosting.os.windows[&0x10];
+        let ids = p.hosting.hosts.iter().map(|h| h.id.clone()).collect();
+        kept.borrow_mut().push((ids, w.bounds, w.taskbar, w.visible));
+    }));
+    e.op(0.0, 7, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    let seen = seen.borrow();
+    let first = seen.first().expect("the journal called");
+    assert_eq!(first.0, ["app:calc"], "the host in it");
+    assert_eq!((first.1, first.2, first.3), (Rect::new(10.0, 10.0, 640.0, 480.0), true, true), "its window untouched");
+    let w = &e.parts.hosting.os.windows[&0x10];
+    assert!(w.bounds != first.1 && !w.taskbar, "then placed, its taskbar button taken");
+}
+
 #[test]
 fn an_open_is_answered_when_its_runs_end_shown_at_the_page_area() {
     let mut e = engine();

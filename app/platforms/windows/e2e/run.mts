@@ -204,11 +204,14 @@ function testApps() {
 // The Start menu's apps (the AppsFolder Margin reads at its start) listing every test app: a new shortcut takes a few
 // seconds to reach it.
 async function menuListed() {
-  await until('the test apps in the Start menu', () => {
-    const names = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
-      "(New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items() | Where-Object { $_.Name -like 'Margin Test App *' } | ForEach-Object { $_.Name }"], { encoding: 'utf8' });
-    return APPS.every((k) => names.includes(appName(k)));
-  }, 30);
+  // (Each name at this run's own copy: a run just before leaves its entries, at copies gone, until Windows reads the
+  // folder again.)
+  await until('the test apps in the Start menu, at this run\'s copies', () => {
+    const listed = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      "(New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items() | Where-Object { $_.Name -like 'Margin Test App *' } | ForEach-Object { $_.Name + '|' + $_.Path }"], { encoding: 'utf8' })
+      .split(/\r?\n/).map((l) => l.trim().toLowerCase());
+    return APPS.every((k) => listed.includes(`${appName(k)}|${join(appsDir, `margin-test-app-${k}.exe`)}`.toLowerCase()));
+  }, 60);
 }
 // (The Start menu's folder removed whatever happened; Explorer may hold it a moment: tried again, then by PowerShell.)
 // A theme to import, the run's own: a built-in theme's folder copied under another id and name.
