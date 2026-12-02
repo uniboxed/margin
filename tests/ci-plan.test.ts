@@ -18,12 +18,12 @@ test('docs only: nothing heavy runs', () => {
   assert.deepEqual(p.browsers.include, []);
 });
 
-test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, on two Macs', () => {
+test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, on three Macs', () => {
   for (const p of [plan([], { everything: true }), plan(['.github/workflows/ci.yml']), plan(['package-lock.json'])]) {
     assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any], [true, true, true, true, true, true]);
     assert.deepEqual(p.themes.files, THEME_TESTS);
     assert.equal(p.themes.scope, '');
-    assert.deepEqual(kinds(p), ['theme 1/2', 'theme 2/2', 'e2e 1/2', 'e2e 2/2']);
+    assert.deepEqual(kinds(p), ['theme 1/3', 'theme 2/3', 'theme 3/3', 'e2e 1/2', 'e2e 2/2']);
   }
 });
 

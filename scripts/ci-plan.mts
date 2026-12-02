@@ -3,7 +3,7 @@
 // reach, and the browser jobs' matrix, with the theme tests scoped to what the change reaches:
 //
 // - the workflow, the lockfiles, the build script or this plan changed, a nightly run, by hand, or no base to compare
-//   with: everything, every theme, both engines (the theme tests on two Macs);
+//   with: everything, every theme, both engines (the theme tests on three Macs);
 // - a theme's folder changed (app/shared/ui/themes/<id>/): that theme's own browser tests (tests/theme/<id>.test.ts) and
 //   its entries in the tests that loop over the themes (those calling themesInScope), nobody else's;
 // - what the theme suite's code reaches changed (app/shared/ui/, app/shared/host/, the harness and helpers in
@@ -98,13 +98,16 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   const app = all || files.some((f) => REACH.app.test(f) && !WINDOWS_SHELL.test(f));
 
   const themeTests = listTests(root, 'tests/theme');
+  // Every theme in both engines on three Macs: on two, one ran 12-14 min with a virtual Mac's load moving failures
+  // around from run to run (DECISIONS.md, "The whole gate in CI").
+  const THEME_SHARDS = 3;
   const own = new Map(PACKAGE_THEMES.map((id): [string, string] => [id, `tests/theme/${id}.test.ts`]).filter(([, f]) => themeTests.includes(f)));
   const owns = new Set(own.values());
   const looped = themeTests.filter((f) => readFileSync(join(root, f), 'utf8').includes('themesInScope('));
   const agnostic = themeTests.filter((f) => !owns.has(f));
 
   let themes: Plan['themes'];
-  if (all) themes = { files: themeTests, scope: '', shards: 2, why: everything ? 'everything runs' : 'the workflow, a lockfile, the build or the plan changed' };
+  if (all) themes = { files: themeTests, scope: '', shards: THEME_SHARDS, why: everything ? 'everything runs' : 'the workflow, a lockfile, the build or the plan changed' };
   else {
     const inTheme = (f: string) => PACKAGE_THEMES.some((id) => f.startsWith(`app/shared/ui/themes/${id}/`));
     const changedThemes = PACKAGE_THEMES.filter((id) => files.some((f) => f.startsWith(`app/shared/ui/themes/${id}/`)));
@@ -126,7 +129,7 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
       changedTests.length ? `theme tests changed (${changedTests.join(', ')})` : null,
     ].filter(Boolean).join('; ') || 'nothing the theme tests load changed';
     const list = themeTests.filter((f) => picked.has(f));
-    themes = { files: list, scope, shards: list.length ? (scope === '' && list.length > 4 ? 2 : 1) : 0, why };
+    themes = { files: list, scope, shards: list.length ? (scope === '' && list.length > 4 ? THEME_SHARDS : 1) : 0, why };
   }
 
   const include: Plan['browsers']['include'] = [];

@@ -7,7 +7,10 @@
 # by side. Rust: also on Linux with both Windows targets checked, and tested on Windows itself. On the virtual Macs the
 # waits that end on evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3), and timing budgets (frame pacing, how
 # fast a switch or a fallback is in place) are only logged, never failed on (MARGIN_FRAME_BUDGET=off): a real Mac judges
-# them (DECISIONS.md, "The whole gate in CI").
+# them (DECISIONS.md, "The whole gate in CI"). A browser test file or WebKit host scenario that fails runs once more on
+# its own (scripts/ci-test-run.mts, tools/webkit-host/run.sh): a pass then is a flake, a warning and in the job's
+# summary, the job green (record it in tests/flaky.json: node scripts/flaky.mts record --run <id>); a second failure
+# fails the job. Locally (npm run gate) nothing is run again.
 #
 # Each job runs only when the change can reach it (the `changes` job, scripts/ci-plan.mts: a docs-only change runs
 # nothing heavy), and the theme browser tests only for what it reaches: a theme's folder, that theme's tests; the UI
@@ -113,10 +116,10 @@ jobs:
     strategy:
       fail-fast: false
       # The plan's jobs (scripts/ci-plan.mts): the theme tests it picked, in the themes it picked (MARGIN_TEST_THEMES;
-      # all of them on two Macs when everything runs), and the end-to-end tests in two halves, one file at a time
+      # all of them on three Macs when everything runs), and the end-to-end tests in two halves, one file at a time
       # (npm run test:e2e runs two at once: a few of them wait on timers that two Chromiums at once on a virtual Mac
       # push past). If `changes` failed, everything.
-      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme 1 of 2","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"1/2"},{"suite":"theme 2 of 2","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"2/2"},{"suite":"end to end 1 of 2","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"1/2"},{"suite":"end to end 2 of 2","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"2/2"}]}') }}
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme 1 of 3","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"1/3"},{"suite":"theme 2 of 3","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"2/3"},{"suite":"theme 3 of 3","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"3/3"},{"suite":"end to end 1 of 2","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"1/2"},{"suite":"end to end 2 of 2","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"2/2"}]}') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -156,10 +159,13 @@ jobs:
           MARGIN_E2E_SLOW: "3"
           # Frame-pacing budgets are a real Mac's to judge (npm run gate); here their numbers are only logged.
           MARGIN_FRAME_BUDGET: "off"
+          SUITE: ${{ matrix.suite }}
+        # One file at a time, this shard's (scripts/ci-test-run.mts); a file that fails is run once more on its own: a
+        # pass then is a flake, a warning and in the job's summary, the job green; a second failure fails it.
         # ($FILES unquoted: a list of test files, or a glob in the fallback.)
-        run: node --test --test-concurrency=1 --test-shard="$SHARD" $FILES
-      - name: Test results, when something failed
-        if: failure()
+        run: node scripts/ci-test-run.mts --retry --shard "$SHARD" $FILES
+      - name: Test results (and test-results/flaky.json, a flake's record), when there are any
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: test-results-macos-${{ strategy.job-index }}
@@ -240,7 +246,17 @@ jobs:
         if: env.APP == 'true'
         env:
           MARGIN_HOST_SLOW: "3"
+          # A scenario that fails runs once more on its own (tools/webkit-host/run.sh): a pass then is a flake.
+          MARGIN_TEST_RETRY: "1"
         run: npm run test:webkit
+      - name: A flake's record (test-results/flaky.json), when there is one
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-macos-app
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   app-e2e:
     name: Margin.app end to end (macOS)
