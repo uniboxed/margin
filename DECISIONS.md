@@ -15101,3 +15101,25 @@ was planned).
   `args.rs`, `instance.rs` (the test's keys, Windows' Startup bytes); e2e: registered at the first start, the switch
   off and on, Windows' Startup switch said and never overridden, a start at sign-in with no window shown, a second
   launch showing it, a removed registration not made again (27/27 on the PC).
+
+## Windows' overlay shell removed (`chore/windows-overlay-removed`, 2026-12-02)
+
+Overlay retirement's H: after G made hosted mode Margin's only launch, the overlay shell's Windows code goes.
+
+- **Removed:** `host.rs` (the overlay shell's driver: margin-core's `shell` over the browsers' windows, the overlays,
+  the pointer poll, the keys), `pointer.rs`, and app.rs's boot and run. What only they used: `browsers.rs`'
+  `WinWindowSource` (core's `WindowSource` for the shell) and `BrowserWindow`; the overlay window's following of a
+  browser window (`restack`, `hide`, pass-through, alpha, `hand_back`…); hotkeys.rs' register-all-while-active model
+  (`set`, `set_active`, `Failure`); the web view's overlay-only calls; appwindow's `restore`, `set_holes` and
+  `set_full_screen`, unused since.
+- **Kept, now hosted mode's:** `overlay.rs` (the window type, Margin's quit prompt over its window: its doc says so
+  now), app.rs's message loop and the connector's install, hotkeys.rs' `register_one` / `unregister_one`, browsers.rs'
+  `server_window` (a free function now, for hosting/apps.rs), `picker::chosen_theme_path` (moved from host.rs, its test
+  with it).
+- **Left as they were:** code that's dead but isn't the overlay shell's (hole.rs' region and page layout from an
+  earlier hosted design, screens.rs' DIP-to-pixel conversions), and what the connector uses (pipe.rs' client half,
+  process.rs' `ancestor_not_named`): not this branch's.
+- **margin-core's `shell` and `planner`:** no longer used by Windows; MacPro removes them (plan I).
+- **Docs:** the Windows README (Margin's only shell, its start, its folders), BRIEF, UNVERIFIED (the overlays' and the
+  shell glue's sections gone, the keys' kept), and the modules' docs that named the overlay shell.
+- **Checks:** clippy (with e2e), the Windows unit tests (222: host.rs' own went with it), e2e on the PC.

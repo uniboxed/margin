@@ -263,7 +263,7 @@ mod win {
         let windows: Vec<Owned> = top_level().into_iter().filter(|h| pid_of(*h) == pid).map(read).collect();
         super::asking(window, read(w).enabled, &windows)
     }
-    use crate::browsers::{WinWindowSource, class_name, facts, top_level};
+    use crate::browsers::{class_name, facts, server_window, top_level};
     use crate::queue::Wake;
     use crate::screens::ScreenMap;
 
@@ -382,7 +382,7 @@ mod win {
             });
             if (f.visible || f.minimized)
                 && !hosted.contains(&hwnd)
-                && let Some(w) = WinWindowSource::server_window(&screens, &f, order)
+                && let Some(w) = server_window(&screens, &f, order)
             {
                 candidates.push(w);
             }

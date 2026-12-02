@@ -11,7 +11,7 @@
 use serde_json::{Map, Value};
 
 /// The web view's browser arguments: nothing in the background (no component updates, no metrics, no field trials over
-/// the network), then `more` (`--hosted`'s; none for the overlay shell, whose arguments stay exactly these).
+/// the network), then `more` (hosted mode's).
 pub fn browser_arguments(more: &str) -> String {
     if more.is_empty() {
         "--disable-background-networking".to_string()

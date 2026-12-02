@@ -237,10 +237,6 @@ impl AppWindow {
         // SAFETY: our window.
         let _ = unsafe { ShowWindow(self.hwnd, SW_MAXIMIZE) };
     }
-    pub fn restore(&self) {
-        // SAFETY: our window.
-        let _ = unsafe { ShowWindow(self.hwnd, SW_RESTORE) };
-    }
     /// Shown (or restored, when minimized) and brought to the front: Margin opened again by the person.
     pub fn bring_forward(&self) {
         // SAFETY: our window; IsIconic only reads it; the foreground asked for (allowed: the launch that asked for this
@@ -277,12 +273,6 @@ impl AppWindow {
     /// A plain colour for a window without a web view.
     pub fn set_paint(&self, rgb: (u8, u8, u8)) {
         self.state.paint.set(Some(COLORREF(rgb.0 as u32 | (rgb.1 as u32) << 8 | (rgb.2 as u32) << 16)));
-    }
-
-    /// The holes (client pixels) cut from its region, each one's corners (`radius`) kept; none: no region at all.
-    pub fn set_holes(&self, holes: &[PxRect], radius: i32) -> bool {
-        let pieces: Vec<(PxRect, [i32; 4])> = holes.iter().map(|h| (*h, [radius; 4])).collect();
-        self.set_hole_pieces(&pieces, &[])
     }
 
     /// The holes as margin-core's page gives them (its `holes()` with each one's corners, client pixels): cut from its
@@ -368,10 +358,6 @@ impl AppWindow {
     pub fn take_keyboard(&self) -> bool {
         // SAFETY: our window.
         unsafe { SetForegroundWindow(self.hwnd) }.as_bool()
-    }
-
-    pub fn set_full_screen(&self, on: bool) {
-        self.state.full_screen.set(on);
     }
 
     /// Whether it's full screen (`toggle_full_screen`).
@@ -761,7 +747,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
 }
 
 /// Margin's window and its web view wired together (as overlay.rs's `connect`): the mouse to the page, the page's
-/// cursor to the window. The page's ops (`layout`, `chrome`) are the shell's: hole.rs `page_layout`, `Chrome::from_op`.
+/// cursor to the window. The page's ops (`layout`, `chrome`) are hosted mode's: `Chrome::from_op`.
 pub fn attach(app: &Rc<AppWindow>, webview: &crate::webview::WebView) {
     app.set_mouse_sink(webview.mouse_sink());
     let weak = Rc::downgrade(app);

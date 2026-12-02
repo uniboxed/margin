@@ -23,7 +23,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 use margin_core::geometry::Rect;
-use margin_core::system::{ServerWindow, WindowSource};
+use margin_core::system::ServerWindow;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -31,48 +31,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CHILDID_SELF, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
     EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED,
     EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND,
-    EVENT_SYSTEM_MOVESIZESTART, EnumChildWindows, EnumWindows, GA_ROOT, GW_HWNDPREV, GW_OWNER, GWL_EXSTYLE,
-    GetAncestor, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetLayeredWindowAttributes, GetShellWindow,
-    GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-    LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, OBJID_CLIENT, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    EVENT_SYSTEM_MOVESIZESTART, EnumChildWindows, EnumWindows, GA_ROOT, GW_OWNER, GWL_EXSTYLE, GetAncestor,
+    GetClassNameW, GetDesktopWindow, GetLayeredWindowAttributes, GetWindow, GetWindowLongPtrW, GetWindowRect,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, OBJID_CLIENT,
+    OBJID_WINDOW, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows::core::BOOL;
 
 use crate::screens::{PxRect, ScreenMap};
-
-/// Chrome's (and Edge's) top-level frame class.
-pub const FRAME_CLASS: &str = "Chrome_WidgetWin_1";
-
-/// The browser a process is, by its executable's name: `chrome` or `edge`; `None` for any other.
-pub fn browser_for_exe(file_name_lower: &str) -> Option<&'static str> {
-    match file_name_lower {
-        "chrome.exe" => Some("chrome"),
-        "msedge.exe" => Some("edge"),
-        _ => None,
-    }
-}
-
-/// One of a browser's windows.
-#[derive(Clone, Debug, PartialEq)]
-pub struct BrowserWindow {
-    pub hwnd: isize,
-    pub pid: u32,
-    /// `chrome` or `edge`.
-    pub browser: &'static str,
-    /// The visible frame, in DIPs.
-    pub bounds: Rect,
-    /// GetWindowRect in DIPs: what `windows.get` reports, invisible borders included.
-    pub outer: Rect,
-    /// The visible frame, in physical pixels (where an overlay goes).
-    pub px: PxRect,
-    pub minimized: bool,
-    pub cloaked: bool,
-    /// Visible, not minimized, not cloaked.
-    pub on_screen: bool,
-    /// Its place among all top-level windows, front to back.
-    pub order: usize,
-}
 
 /// What a window is, read once per enumeration.
 pub(crate) struct Facts {
@@ -225,161 +191,16 @@ pub fn candidates(root: impl Fn(u32) -> u32) -> Vec<crate::chromium::Candidate> 
         .collect()
 }
 
-/// The OS's windows, for the shell and the binder.
-#[derive(Default)]
-pub struct WinWindowSource {
-    /// Each process's executable name (lowercase), read once per process. Pruned at each read.
-    names: RefCell<HashMap<u32, String>>,
-}
-
-impl WinWindowSource {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    fn exe_name(&self, pid: u32) -> String {
-        if let Some(n) = self.names.borrow().get(&pid) {
-            return n.clone();
-        }
-        let name = crate::process::image_path(pid).map(|p| crate::paths::file_name_lower(&p)).unwrap_or_default();
-        self.names.borrow_mut().insert(pid, name.clone());
-        name
-    }
-
-    fn prune(&self, seen: &HashSet<u32>) {
-        self.names.borrow_mut().retain(|pid, _| seen.contains(pid));
-    }
-
-    fn is_frame(&self, f: &Facts) -> Option<&'static str> {
-        let browser = browser_for_exe(&self.exe_name(f.pid))?;
-        let frame = f.visible && !f.owned && f.ex_style & WS_EX_TOOLWINDOW.0 == 0 && class_name(f.hwnd) == FRAME_CLASS;
-        frame.then_some(browser)
-    }
-
-    /// Every Chrome and Edge window, front to back.
-    pub fn browser_windows(&self) -> Vec<BrowserWindow> {
-        let screens = ScreenMap::read();
-        let mut seen = HashSet::new();
-        let mut out = Vec::new();
-        for (order, h) in top_level().into_iter().enumerate() {
-            let f = facts(h);
-            seen.insert(f.pid);
-            let Some(browser) = self.is_frame(&f) else { continue };
-            let Some(px) = frame_px(h) else { continue };
-            let outer = outer_px(h).unwrap_or(px);
-            out.push(BrowserWindow {
-                hwnd: hwnd_value(h),
-                pid: f.pid,
-                browser,
-                bounds: screens.to_dip(&px),
-                outer: screens.to_dip(&outer),
-                px,
-                minimized: f.minimized,
-                cloaked: f.cloaked,
-                on_screen: f.visible && !f.minimized && !f.cloaked,
-                order,
-            });
-        }
-        self.prune(&seen);
-        out
-    }
-
-    /// The processes that have a browser window now.
-    pub fn browser_pids(&self) -> HashSet<u32> {
-        self.browser_windows().into_iter().map(|w| w.pid).collect()
-    }
-
-    /// The window in front (it has the keyboard) and its process.
-    pub fn foreground() -> Option<(isize, u32)> {
-        // SAFETY: no arguments; a null window when none is in front.
-        let h = unsafe { GetForegroundWindow() };
-        if h.is_invalid() {
-            return None;
-        }
-        let mut pid = 0;
-        // SAFETY: an out-parameter for a window that exists or just went (pid 0 then).
-        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-        Some((hwnd_value(h), pid))
-    }
-
-    pub(crate) fn server_window(screens: &ScreenMap, f: &Facts, order: usize) -> Option<ServerWindow> {
-        let px = frame_px(f.hwnd)?;
-        let mut w = ServerWindow::new(hwnd_value(f.hwnd) as i64, f.pid, screens.to_dip(&px));
-        w.layer = i32::from(f.ex_style & WS_EX_TOPMOST.0 != 0);
-        w.on_screen = f.visible && !f.minimized && !f.cloaked;
-        w.alpha = alpha(f.hwnd, f.ex_style);
-        w.order = order;
-        Some(w)
-    }
-
-    /// Whether a window of another process could be over a browser window: on screen, not the desktop, not empty.
-    fn counts_on_screen(f: &Facts, desktop: HWND) -> bool {
-        if !f.visible || f.minimized || f.cloaked || f.hwnd == desktop {
-            return false;
-        }
-        let class = class_name(f.hwnd);
-        class != "Progman" && class != "WorkerW"
-    }
-}
-
-impl WindowSource for WinWindowSource {
-    /// The windows of `pids` (a browser's: its frames only; any other's, Margin's own included: its visible
-    /// windows), plus every on-screen window of other processes, front to back. Never `None` on Windows:
-    /// EnumWindows always gives a list.
-    fn read(&self, pids: &HashSet<u32>) -> Option<Vec<ServerWindow>> {
-        let screens = ScreenMap::read();
-        // SAFETY: no arguments.
-        let desktop = unsafe { GetShellWindow() };
-        let mut seen = HashSet::new();
-        let mut out = Vec::new();
-        for (order, h) in top_level().into_iter().enumerate() {
-            let f = facts(h);
-            seen.insert(f.pid);
-            let take = if pids.contains(&f.pid) {
-                if browser_for_exe(&self.exe_name(f.pid)).is_some() { self.is_frame(&f).is_some() } else { f.visible }
-            } else {
-                Self::counts_on_screen(&f, desktop)
-            };
-            if take && let Some(w) = Self::server_window(&screens, &f, order) {
-                out.push(w);
-            }
-        }
-        self.prune(&seen);
-        Some(out)
-    }
-
-    /// The on-screen windows in front of `window`, front to back (walking the z-order up from it).
-    fn above(&self, window: i64) -> Option<Vec<ServerWindow>> {
-        let screens = ScreenMap::read();
-        // SAFETY: no arguments.
-        let desktop = unsafe { GetShellWindow() };
-        let mut h = HWND(window as isize as *mut _);
-        let mut up = Vec::new();
-        for _ in 0..4096 {
-            // SAFETY: GetWindow on a window that may have gone fails: the walk ends there.
-            match unsafe { GetWindow(h, GW_HWNDPREV) } {
-                Ok(prev) if !prev.is_invalid() => {
-                    up.push(prev);
-                    h = prev;
-                }
-                _ => break,
-            }
-        }
-        // `up` runs nearest first; front to back is the other way.
-        let out = up
-            .into_iter()
-            .rev()
-            .enumerate()
-            .filter_map(|(i, h)| {
-                let f = facts(h);
-                if !Self::counts_on_screen(&f, desktop) {
-                    return None;
-                }
-                Self::server_window(&screens, &f, i)
-            })
-            .collect::<Vec<_>>();
-        Some(out)
-    }
+/// A window as the window server's record (margin-core's `ServerWindow`): its frame in DIPs, topmost or not, on screen,
+/// its alpha and its place front to back (hosting/apps.rs `windows_of`).
+pub(crate) fn server_window(screens: &ScreenMap, f: &Facts, order: usize) -> Option<ServerWindow> {
+    let px = frame_px(f.hwnd)?;
+    let mut w = ServerWindow::new(hwnd_value(f.hwnd) as i64, f.pid, screens.to_dip(&px));
+    w.layer = i32::from(f.ex_style & WS_EX_TOPMOST.0 != 0);
+    w.on_screen = f.visible && !f.minimized && !f.cloaked;
+    w.alpha = alpha(f.hwnd, f.ex_style);
+    w.order = order;
+    Some(w)
 }
 
 // The events.

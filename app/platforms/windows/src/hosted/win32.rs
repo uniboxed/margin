@@ -1370,7 +1370,7 @@ impl Runner {
                 let spawned = std::thread::Builder::new().name("margin-theme-picker".into()).spawn(move || {
                     let chosen = crate::picker::pick(owner, &crate::picker::THEME);
                     tx.send(
-                        chosen.map(|p| margin_core::data::themes::read_chosen(&crate::host::chosen_theme_path(&p))),
+                        chosen.map(|p| margin_core::data::themes::read_chosen(&crate::picker::chosen_theme_path(&p))),
                     );
                 });
                 if let Err(e) = spawned {
@@ -2111,8 +2111,8 @@ pub fn run(login: bool) -> i32 {
             root.display()
         ));
     }
-    // (One Margin a user: before a crash's leftovers are given back, never another Margin's hosts. The overlay shell's
-    // claim, so the two never run together: both serve the browsers' relays.)
+    // (One Margin a user: before a crash's leftovers are given back, never another Margin's hosts; a second launch asks
+    // the running one to show its window.)
     let sid = match crate::security::current_user_sid() {
         Ok(s) => s,
         Err(e) => {
@@ -2587,7 +2587,7 @@ pub fn run(login: bool) -> i32 {
         OverlayFiles::default()
     });
     let weak = Rc::downgrade(&runner);
-    // (Its own user data, beside the overlay shell's: an environment's arguments are one per folder. Chromium's occlusion
+    // (Its own user data folder: an environment's arguments are one per folder. Chromium's occlusion
     // check off: on the PC it took Margin's shown window for hidden (`document.visibilityState` "hidden", 2026-11-30) and
     // paused its page, which then drew nothing; with the check off, "visible" and drawn.)
     let user_data = paths.root.join("WebView2Hosted");

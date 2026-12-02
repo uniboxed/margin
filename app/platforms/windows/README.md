@@ -2,9 +2,9 @@
 
 Two programs, side by side in one folder (docs/windows/BRIEF.md):
 
-- **`margin.exe`** (this crate, `margin-windows`): the app. It follows Chrome's and Edge's windows, draws the overlay
-  page over them, holds Margin's keys, keeps the lasting data, and links to each copy of Margin's extension over the
-  copy's own WebSocket to `127.0.0.1`, as Margin.app does on the Mac (`margin_core::shell`, driven by `src/host.rs`).
+- **`margin.exe`** (this crate, `margin-windows`): Margin. Its own window hosts apps and Chrome's and Edge's windows
+  in its page (`src/hosted/`, driven by margin-core's session), holds Margin's keys, keeps the lasting data, and links
+  to each copy of Margin's extension over the copy's own WebSocket to `127.0.0.1`, as Margin.app does on the Mac.
 - **`margin-connector.exe`** (`app/shared/connector/`, the same program on every OS): the browsers' native-messaging
   host. Chrome or Edge starts it for the extension; it finds the running app over its named pipe and hands the copy
   the link (the port, a token, a key). It never carries the link itself. The app runs `margin-connector.exe
@@ -49,17 +49,16 @@ Nothing of it runs on the Mac: there it's compile-checked (`npm run test:rust` r
 5. **The extension.** Load `dist\chromium` unpacked in `chrome://extensions` (or `edge://extensions`, Developer mode).
    Its manifest's `key` gives it Margin's id (`njeebbcmlenfopaecfbphgcfihbdmkec`), the one the host file allows
    (`app/engines/chromium/src/lib.rs` `EXTENSION_IDS`), and it has `nativeMessaging`.
-6. **Start it.** Run `margin.exe` (no arguments). It has no window of its own: it runs the connector's install, listens
-   on its pipe and on 127.0.0.1, and once a linked Chrome or Edge is in front follows its windows and draws the overlay
-   over each one: over the whole window in full screen (F11), as Margin.app does over full-screen Safari, and over the
-   page area, under the tabs and toolbar, of a window that isn't. A second launch exits at once; so does a `margin.exe`
-   started by a browser as its host (an older registration, before the connector). To quit it: Task Manager, or
-   `taskkill /im margin.exe`. The connector starts the app when a copy asks for it and it isn't running.
+6. **Start it.** Run `margin.exe` (no arguments; `--hosted` is the same). It runs the connector's install, listens
+   on its pipe and on 127.0.0.1, and opens Margin's window. It opens at sign-in too (`--login`, out of sight until
+   Margin is opened; Settings › Browsing turns it off). A second launch shows the running Margin's window and exits; a
+   `margin.exe` started by a browser as its host (an older registration, before the connector) exits at once. The
+   connector starts Margin when a copy asks for it and it isn't running.
 
 ### The hosted design's check (`--host-check`)
 
-The hosted design (docs/HOSTED-WINDOWS-CHROMIUM.md) is being built beside the overlay shell; the default launch is
-unchanged. Its Windows mechanism (Margin's own window with a hole cut for the page area, another window hosted there
+The hosted design (docs/HOSTED-WINDOWS-CHROMIUM.md) is Margin's only shell on Windows since 2026-12-02 (the overlay
+shell removed). Its Windows mechanism (Margin's own window with a hole cut for the page area, another window hosted there
 under it, kept there by margin-core's reconcile driver on window events) runs on its own with
 `margin.exe --host-check <program | window>`: a program Margin starts (its first window to come in front is hosted, and
 closed when Margin's window closes), or a window already open, by its handle (given back as it was found). Quit the
@@ -94,8 +93,9 @@ or titles. Follow it live with `Get-Content -Wait "$env:LOCALAPPDATA\Margin\logs
 
 ### Data folders
 
-All under `%LOCALAPPDATA%\Margin`: `data`, `themes`, `logs` and `WebView2` (the overlay's web view's user data), and
-the connector's host file. Opening at sign-in is the value `Margin` of
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (`"<margin.exe>" --login`), which the shell turns on and off.
+All under `%LOCALAPPDATA%\Margin`: `data`, `themes`, `logs` and `WebView2Hosted` (Margin's window's web view's user
+data; `WebView2` was the overlay shell's), and the connector's host file. Opening at sign-in is the value `Margin` of
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (`"<margin.exe>" --login`): registered once at the first start,
+turned on and off in Settings › Browsing.
 
 What couldn't be checked without Windows: `docs/windows/UNVERIFIED.md`.
