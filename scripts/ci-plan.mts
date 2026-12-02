@@ -38,6 +38,10 @@ const REACH = {
 };
 // Windows' own shell (app/platforms/windows/): never the Mac app's.
 const WINDOWS_SHELL = /^app\/platforms\/windows\//;
+// Margin for Windows end to end (app/platforms/windows/e2e/, on a Windows runner): what margin.exe --hosted is built from
+// and drives (the shell, the shared core, the page and its host, the connector and the Chromium crate, the extension in
+// Edge), the Rust build's own files, and the plan.
+const WINDOWS_E2E = /^(app\/platforms\/windows|app\/shared\/(core|host|ui|connector)|app\/engines\/chromium|extension|types)\/|(^|\/)Cargo\.(toml|lock)$/;
 const TEST_FILE = /^[a-z0-9-]+\.test\.ts$/;
 
 const listTests = (root: string, dir: string): string[] => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((n) => TEST_FILE.test(n)).sort().map((n) => `${dir}/${n}`) : []);
@@ -80,7 +84,7 @@ export function themeSuiteReach(root = ROOT) {
 }
 
 export type Plan = {
-  unit: boolean, e2e: boolean, rust: boolean, rust_mac: boolean, app: boolean, browsers_any: boolean,
+  unit: boolean, e2e: boolean, rust: boolean, rust_mac: boolean, app: boolean, windows_e2e: boolean, browsers_any: boolean,
   themes: { files: string[], scope: string, shards: number, why: string },
   browsers: { include: { suite: string, kind: 'theme' | 'e2e', files: string, themes: string, shard: string }[] },
 };
@@ -96,6 +100,7 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   const rust_mac = all || files.some((f) => REACH.rust.test(f) && !WINDOWS_SHELL.test(f));
   // (Windows' own shell can't reach the Mac app: its Rust is built and tested by the Rust jobs, on Linux and Windows.)
   const app = all || files.some((f) => REACH.app.test(f) && !WINDOWS_SHELL.test(f));
+  const windows_e2e = reaches(WINDOWS_E2E);
 
   const themeTests = listTests(root, 'tests/theme');
   // Every theme in both engines on three Macs: on two, one ran 12-14 min with a virtual Mac's load moving failures
@@ -141,7 +146,7 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
     const list = listTests(root, 'tests/e2e');
     for (let k = 1; k <= 2; k++) include.push({ suite: `end to end ${k} of 2`, kind: 'e2e', files: list.join(' '), themes: '', shard: `${k}/2` });
   }
-  return { unit, e2e, rust, rust_mac, app, browsers_any: include.length > 0, themes, browsers: { include } };
+  return { unit, e2e, rust, rust_mac, app, windows_e2e, browsers_any: include.length > 0, themes, browsers: { include } };
 }
 
 function summary(p: Plan, files: string[], macos: string, everything: boolean) {
@@ -151,6 +156,7 @@ function summary(p: Plan, files: string[], macos: string, everything: boolean) {
     `| end-to-end tests (macOS: ${macos}) | ${p.e2e} |`,
     `| Rust | ${p.rust} |`, `| Rust on macOS (macOS: ${macos}) | ${p.rust_mac} |`,
     `| Margin.app, its Swift checks, WebKit host and end-to-end checks (macOS: ${macos}) | ${p.app} |`,
+    `| Margin for Windows end to end | ${p.windows_e2e} |`,
     '', `Theme tests: ${p.themes.why}.`, ''];
   if (p.themes.files.length) out.push(`<details><summary>theme test files</summary>`, '', '```', ...p.themes.files, '```', '</details>', '');
   if (everything) out.push('Everything runs (a nightly run, by hand, or no base to compare with).');
@@ -163,7 +169,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = everything ? [] : readFileSync(0, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
   const p = plan(files, { everything });
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, (['unit', 'rust', 'rust_mac', 'app', 'browsers_any'] as const).map((k) => `${k}=${p[k]}\n`).join('') + `browsers=${JSON.stringify(p.browsers)}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, (['unit', 'rust', 'rust_mac', 'app', 'windows_e2e', 'browsers_any'] as const).map((k) => `${k}=${p[k]}\n`).join('') + `browsers=${JSON.stringify(p.browsers)}\n`);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(p, files, process.env.MACOS ?? '', everything));
   } else console.log(JSON.stringify(p, null, 2));
 }

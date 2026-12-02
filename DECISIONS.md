@@ -14968,3 +14968,39 @@ Margin's page never drew (PR #54's first run). A theme author on Windows would h
   theme-import.test.ts (a CRLF theme just under the limit read from a zip and checked; one line more refused);
   build.test.ts (every built-in theme in dist/, each engine's and the app's, under each limit with at least 10% free,
   and accepted); theme-minify.test.ts (above).
+
+## Margin for Windows end to end on GitHub's Windows runners (`test/windows-e2e`, 2026-12-02)
+
+The Mac's `tools/app-tests` e2e has a Windows counterpart now: `margin.exe --hosted` driving real windows on a
+`windows-latest` runner, checked from outside (app/platforms/windows/e2e/README.md). MacPro approved the design; CI
+alone gates this one change (Tirth's direction to move the gate to CI), with three green runs of the new job.
+
+- **Its own programs, never shipped:** `margin-test-app` (a plain Win32 window, its name and mode from its file's name:
+  renamed copies are other apps to the Start menu) and `margin-e2e-probe` (Win32 reads, keys, a dialog's button), both
+  `required-features = ["e2e"]`; `release.yml` builds without the feature and zips margin.exe and the connector only.
+- **The harness** (`e2e/run.mts`, Node, no packages): Margin's page over WebView2's DevTools port, Edge's copy over Edge's,
+  windows through the probe, Margin's log. Waits on evidence, capped, times `MARGIN_E2E_SLOW` (CI: 3); timings said,
+  never failed on. Keys only into a window of the run's own once it has the keyboard.
+- **`MARGIN_DATA_ROOT` is a test override**: everything Margin keeps goes under that folder (paths.rs `test_root`);
+  Margin says it in its log at start (a warning) when it's set, so a machine left with it is plain to see. So is
+  `MARGIN_TEST_DEVTOOLS_PORT`: the page's DevTools on that port, added to Margin's own WebView2 arguments (bridge.rs
+  `test_devtools`); on the runner WebView2 took no `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (no DevTools port was opened).
+- **CRLF:** the job checks out with `core.autocrlf false`: on the runner the themes came out with CRLF line ends, which
+  put Arcadia's CSS past the sanitizer's size limit (measured before the line ends were normalised: MacPro's
+  `fix/theme-size-crlf`), and every theme was refused (the page never drew).
+- **Minimize**: the probe minimizes and restores Margin's window by ShowWindow; a posted `WM_SYSCOMMAND` was left undone
+  on the runner (Margin follows its window's `WM_SIZE` either way).
+- **The Start menu**: a `Margin E2E` folder of shortcuts to the test apps (the AppsFolder Margin reads at start; a new
+  shortcut takes about 3 s to reach it, waited for), removed after the run whatever happened, and again by CI.
+- **CI**: `scripts/ci-plan.mts` plans `windows_e2e` (the Windows shell, the shared core, the page and its host, the
+  connector, the Chromium crate, the extension, the Cargo files, the plan, the workflow); the job "Margin for Windows end
+  to end" builds the page and the extension, then margin.exe with the e2e feature, runs the checks, and uploads the run's
+  folder when one failed.
+- **Two Windows bugs the checks found (B1's):** a split turned (stacked ↔ side by side) or its panes moved with the page
+  area as it was left the windows where they were until the next show: Margin's window now counts a change of the split's
+  panes as a move (`Page::panes` before and after a layout), and the engine's `pageRectChanged` takes the session's
+  `rects` (each host's pane) before placing them again.
+- **Seen on the PC:** 19 of 19 checks green (apps, keys, splits, Edge, the card, quit, crash), nothing left after a run
+  (no test app, no Edge, no Start menu folder, no key held).
+- **Tests:** ci-plan.test.ts (the new key, and the Mac jobs planned as before); window.rs (a split's panes laid out anew
+  are a move); engine_tests.rs (the panes moved by the page placed again).

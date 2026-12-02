@@ -15,6 +15,20 @@ path = "src/lib.rs"
 name = "margin"
 path = "src/main.rs"
 
+# The end-to-end checks' own programs (e2e/README.md), never shipped: built only with `--features e2e`.
+[[bin]]
+name = "margin-test-app"
+path = "e2e/test_app.rs"
+required-features = ["e2e"]
+
+[[bin]]
+name = "margin-e2e-probe"
+path = "e2e/probe.rs"
+required-features = ["e2e"]
+
+[features]
+e2e = []
+
 [dependencies]
 margin-core = { path = "../../shared/core" }
 serde.workspace = true

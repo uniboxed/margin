@@ -47,6 +47,13 @@ pub fn boot(login: bool) -> Result<Option<App>, String> {
     }
     log::init(&paths.logs, "margin");
     log::note(format!("Margin {VERSION} starting{}", if login { " at sign-in" } else { "" }));
+    if let Some(root) = crate::paths::test_root() {
+        log::warn(format!(
+            "{} is set: everything kept under {} (a test's override)",
+            crate::paths::DATA_ROOT_VAR,
+            root.display()
+        ));
+    }
     let sid = crate::security::current_user_sid()?;
     let instance = match crate::instance::claim(&sid) {
         Ok(Claim::First(i)) => Some(i),

@@ -85,7 +85,14 @@ impl WebViewEnv {
         // SAFETY: plain setters of the options object, before it's handed over.
         unsafe {
             // Nothing in the background: no component updates, no metrics, no field trials over the network.
-            options.set_additional_browser_arguments(crate::bridge::browser_arguments(more));
+            // (The end-to-end checks' DevTools port, a test override, after Margin's own.)
+            let devtools = crate::bridge::test_devtools(std::env::var(crate::bridge::DEVTOOLS_VAR).ok().as_deref());
+            let more = match devtools {
+                Some(d) if more.is_empty() => d,
+                Some(d) => format!("{more} {d}"),
+                None => more.to_string(),
+            };
+            options.set_additional_browser_arguments(crate::bridge::browser_arguments(&more));
 
             options.set_enable_tracking_prevention(true);
         }

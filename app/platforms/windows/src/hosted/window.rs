@@ -42,6 +42,11 @@ pub trait Surface {
 /// Holes in the page's coordinates, each with its corners' radii.
 pub type Holes = Vec<(Rect, [f64; 4])>;
 
+/// A split's panes as its page lays them out (`Page::panes`): its id and each pane's item and rect; None: no split.
+fn pane_list(page: &Page, content: Rect) -> Option<(String, Vec<(String, Rect)>)> {
+    page.panes(content).map(|(s, l)| (s.to_string(), l.map(|(i, r)| (i.to_string(), r)).collect()))
+}
+
 /// What an op of its page leaves for the caller.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Heard {
@@ -168,10 +173,12 @@ impl<S: Surface> MarginWindow<S> {
     pub fn said(&self, op: &str, body: &[u8]) -> Heard {
         let content = self.surface.content();
         // (The core's answer taken, the page let go, before the window is called: it may call back in.)
-        let (said, rects) = {
+        let (said, rects, laid) = {
             let mut page = self.page.borrow_mut();
+            // (A split's panes as laid out before a new layout: one that moves them places their windows again.)
+            let laid = if op == "layout" { pane_list(&page, content) } else { None };
             let said = page.said(op, body, content);
-            (said, page.said_rects().to_vec())
+            (said, page.said_rects().to_vec(), laid)
         };
         match said {
             Said::Ready => {
@@ -212,11 +219,12 @@ impl<S: Surface> MarginWindow<S> {
             // (The page area kept by the core; its ground, the colour most of its corners have, the last one known.)
             Said::Layout(_) => {
                 // (Its page area kept by the core; a move while hosting told to the session, `take_page_moved`.)
+                // (A split's panes laid out anew (turned, resized) count as a move too: their windows placed again.)
                 let moved = {
                     let mut page = self.page.borrow_mut();
                     let before = page.page_rect();
                     page.update_page(content, None);
-                    page.hosting() && page.page_rect() != before
+                    page.hosting() && (page.page_rect() != before || pane_list(&page, content) != laid)
                 };
                 if moved {
                     self.page_moved.set(true);
@@ -588,6 +596,25 @@ mod tests {
             "insets": { "left": 280, "top": 48, "right": 10, "bottom": 10 }, "radius": 10, "radii": [10, 10, 10, 10],
             "container": { "width": 1100, "height": 680 }, "mode": "windowed", "pageHosted": hosted,
         }).to_string() })
+    }
+
+    // A split's panes laid out anew (turned stacked, a divider moved) with the page area as it was: a move all the same,
+    // so the session places their windows again (found by the end-to-end checks: a split turned stayed side by side).
+    #[test]
+    fn a_splits_panes_laid_out_anew_are_a_move_of_the_page_area() {
+        let (w, _) = hosting_shown();
+        let split = |panes: Value| {
+            let mut v: Value = serde_json::from_str(windowed_layout(true)["json"].as_str().unwrap()).unwrap();
+            v["split"] = json!("sp");
+            v["panes"] = panes;
+            w.said("layout", v.to_string().as_bytes())
+        };
+        split(json!([{ "id": "a", "rect": [280, 48, 400, 622] }, { "id": "b", "rect": [690, 48, 400, 622] }]));
+        let _ = w.take_page_moved();
+        split(json!([{ "id": "a", "rect": [280, 48, 400, 622] }, { "id": "b", "rect": [690, 48, 400, 622] }]));
+        assert!(!w.take_page_moved(), "the same panes: nothing");
+        split(json!([{ "id": "a", "rect": [280, 48, 810, 307] }, { "id": "b", "rect": [280, 363, 810, 307] }]));
+        assert!(w.take_page_moved(), "turned stacked: a move");
     }
 
     #[test]

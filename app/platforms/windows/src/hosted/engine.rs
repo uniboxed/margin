@@ -875,7 +875,21 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 if let Some(p) = placement_of(args.get("placement")) {
                     self.parts.placement = Some(p);
                 }
-                if self.parts.layout.is_some() {
+                if let Some(l) = &mut self.parts.layout {
+                    // (A split's panes as the page lays them out now (the session's `rects`: `[host, x, y, w, h]`, page
+                    // points), turned or resized: each window at its pane again.)
+                    for row in args.get("rects").and_then(Value::as_array).into_iter().flatten() {
+                        let n = |i: usize| row.get(i).and_then(Value::as_f64);
+                        let (Some(host), Some(x), Some(y), Some(w), Some(h)) =
+                            (row.get(0).and_then(Value::as_str), n(1), n(2), n(3), n(4))
+                        else {
+                            continue;
+                        };
+                        for (id, r) in l.rects.iter_mut().filter(|(id, _)| id == host) {
+                            let _ = id;
+                            *r = Rect::new(x, y, w, h);
+                        }
+                    }
                     self.parts.place_visible();
                     return Some(json!({ "placed": true }));
                 }

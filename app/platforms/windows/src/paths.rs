@@ -37,11 +37,21 @@ impl Paths {
         Ok(())
     }
 
-    /// The paths for this user, or `None` when Windows gave no `%LOCALAPPDATA%`.
+    /// The paths for this user, or `None` when Windows gave no `%LOCALAPPDATA%`; under the end-to-end checks' own
+    /// folder instead when `MARGIN_DATA_ROOT` names one (`test_root`).
     #[cfg(windows)]
     pub fn for_user() -> Option<Self> {
-        local_app_data().map(|p| Self::under(&p))
+        test_root().or_else(local_app_data).map(|p| Self::under(&p))
     }
+}
+
+/// The variable that puts everything Margin keeps under another folder: a test override (the end-to-end checks',
+/// app/platforms/windows/e2e/), never set for a person; Margin says it in its log once at start when it is.
+pub const DATA_ROOT_VAR: &str = "MARGIN_DATA_ROOT";
+
+/// The folder `MARGIN_DATA_ROOT` names (an absolute path), if set.
+pub fn test_root() -> Option<PathBuf> {
+    std::env::var_os(DATA_ROOT_VAR).map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
 /// The overlay page's files (`npm run build`'s `dist/app/`), in a folder `app` beside `margin.exe`.
