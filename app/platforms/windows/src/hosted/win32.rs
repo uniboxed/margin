@@ -96,7 +96,10 @@ const PERSON_MS: u32 = 500;
 const QUIT_PROMPT_SIZE: (f64, f64) = (460.0, 214.0);
 /// The session's next deadline, and a window's loader grace.
 const DEADLINE_TIMER: usize = 1;
-const GRACE_TIMER: usize = 2;
+/// A Margin window's loader grace: its own timer, by its id.
+const fn grace_timer(window: i64) -> usize {
+    0x4752_0000 + window as usize
+}
 /// The engine's open's next time gate (or its keys' pace), and a look again while a hosted window is gone (its grace).
 const ENGINE_TIMER: usize = 3;
 const LOOK_TIMER: usize = 4;
@@ -115,10 +118,12 @@ const START_LOOK_MS: u32 = 100;
 /// The folders of Chrome's and Edge's copies Margin learned (margin-core host/browser_start.rs), in the data folder.
 const BROWSER_JSON: &str = "browser.json";
 /// The first Margin window's id.
-const WINDOW: i64 = 1;
+const FIRST_WINDOW: i64 = 1;
 
 /// Margin's window as the core's `MarginWindow` sees it.
 struct WinSurface {
+    /// Its Margin window's id.
+    id: i64,
     app: Rc<AppWindow>,
     web: RefCell<Option<WebView>>,
     msg: Rc<MessageWindow>,
@@ -191,14 +196,15 @@ impl Surface for WinSurface {
         self.app.set_hole_pieces(&pieces, &fills);
     }
     fn grace(&self, until: Option<f64>) {
-        self.msg.kill_timer(GRACE_TIMER);
+        let (timer, id) = (grace_timer(self.id), self.id);
+        self.msg.kill_timer(timer);
         let (Some(until), Some(r)) = (until, self.runner.upgrade()) else { return };
         let ms = ((until - r.desk.now()).max(0.0) * 1000.0).ceil() as u32;
         let runner = self.runner.clone();
-        self.msg.set_timer(GRACE_TIMER, ms.max(1), move || {
+        self.msg.set_timer(timer, ms.max(1), move || {
             let Some(r) = runner.upgrade() else { return };
-            r.msg.kill_timer(GRACE_TIMER);
-            if let Some(w) = r.desk.window(WINDOW) {
+            r.msg.kill_timer(timer);
+            if let Some(w) = r.desk.window(id) {
                 w.grace_over();
             }
         });
@@ -299,6 +305,151 @@ fn sign_in_at_start(library: &Library, keys: Option<&crate::instance::SignInKeys
     }
 }
 
+/// A Margin window made (its id, its AppWindow): its surface, its place in the desk, its events (each by its id); its
+/// page once the web view environment is there (`page_for`).
+fn add_window(r: &Rc<Runner>, id: i64, app: Rc<AppWindow>) -> Rc<MarginWindow<WinSurface>> {
+    let surface = WinSurface {
+        id,
+        app: app.clone(),
+        web: RefCell::new(None),
+        msg: r.msg.clone(),
+        runner: Rc::downgrade(r),
+        focused: Cell::new(false),
+    };
+    let kept = r.source.borrow().kept_ground();
+    let window = Rc::new(MarginWindow::new(id, surface, STARTUP_LABEL).with_ground(kept));
+    r.desk.windows.borrow_mut().push(window.clone());
+    let weak = Rc::downgrade(r);
+    app.set_listener(move |e| {
+        let Some(r) = weak.upgrade() else { return };
+        let Some(w) = r.desk.window(id) else { return };
+        match e {
+            AppEvent::Resized { width, height, shown } => {
+                if shown != Shown::Minimized
+                    && let Some(web) = w.surface.web.borrow().as_ref()
+                {
+                    web.resize(width, height);
+                }
+                // (Minimized: every host parked with it; shown again: at its rect. In a turn of its own: this message
+                // may come inside the engine's own cross-process call.)
+                // (The engine follows the window that hosts.)
+                if r.desk.hosting_window().is_some_and(|h| h.id == id) {
+                    r.minimized.set(Some(shown == Shown::Minimized));
+                }
+                r.frame_soon();
+            }
+            AppEvent::Activated { on } => {
+                // (Margin's own window in front: its own process' foreground event isn't heard, this is.)
+                if on {
+                    r.front_pid.set(Some(std::process::id()));
+                    (r.msg.waker(KEYS))();
+                }
+                w.surface.focused.set(on);
+                if on {
+                    r.desk.front.set(Some(id));
+                } else if r.desk.front.get() == Some(id) {
+                    r.desk.front.set(None);
+                }
+                if on {
+                    let _ = r.input(json!({ "type": "windowFocused", "window": id }));
+                    // (Margin's window came over everything: a look, so a shown item's own window, a sign-in page's,
+                    // is lifted over it again: engine `keep_own`.)
+                    r.look_soon();
+                }
+            }
+            AppEvent::CloseAsked => r.quit("its window closed"),
+            // (The keyboard came to the window itself, an activation's or a click's: on to its web view.)
+            AppEvent::Focused => {
+                if let Some(web) = w.surface.web.borrow().as_ref() {
+                    web.focus();
+                }
+            }
+            // (Moved or its scale changed: the shown host follows it, the hole cut again.)
+            AppEvent::Moved | AppEvent::Scale { .. } => r.frame_soon(),
+            AppEvent::MoveLoop { .. } => {}
+        }
+    });
+    page_for(r, &window);
+    window
+}
+
+/// A Margin window's page in a web view of its own (the environment's, once it's there; none yet: made then).
+fn page_for(r: &Rc<Runner>, w: &Rc<MarginWindow<WinSurface>>) {
+    let Some(env) = r.env.get().cloned() else { return };
+    if w.surface.web.borrow().is_some() {
+        return;
+    }
+    let (id, app) = (w.id, w.surface.app.clone());
+    let weak = Rc::downgrade(r);
+    WebView::create(&env, app.hwnd(), app.client_size(), move |made| {
+        let Some(r) = weak.upgrade() else { return };
+        let Some(w) = r.desk.window(id) else { return };
+        let web = match made {
+            Ok(web) => web,
+            Err(e) => return log::warn(format!("hosted: Margin's window has no page: {e}")),
+        };
+        crate::appwindow::attach(&w.surface.app, &web);
+        let (runner, window) = (Rc::downgrade(&r), Rc::downgrade(&w));
+        web.on_op(move |op| {
+            if let (Some(r), Some(w)) = (runner.upgrade(), window.upgrade()) {
+                r.op(&w, op);
+            }
+        });
+        // (Alt+F4 while the page has the keyboard: Margin's quit key, with or without the hot key, which another
+        // app may hold.)
+        web.catch_alt_f4(true);
+        // (Ctrl+W while the page has the keyboard: Margin's Close Tab in its window, as the Mac's menu has ⌘W.)
+        web.catch_close_key(true);
+        let (window, runner) = (Rc::downgrade(&w), Rc::downgrade(&r));
+        web.on_event(move |e| {
+            let Some(w) = window.upgrade() else { return };
+            match e {
+                WebViewEvent::AltF4 => {
+                    if let Some(r) = runner.upgrade() {
+                        r.quit_key();
+                    }
+                }
+                WebViewEvent::CloseKey => {
+                    if let Some(r) = runner.upgrade() {
+                        r.close_key(w.id);
+                    }
+                }
+                WebViewEvent::Loaded { ok } => {
+                    if !ok {
+                        log::warn("hosted: Margin's window's page didn't load");
+                    }
+                }
+                WebViewEvent::Crashed { kind } => {
+                    log::warn(format!("hosted: Margin's window's page ended ({kind}): loaded again"));
+                    if let Some(web) = w.surface.web.borrow().as_ref() {
+                        web.navigate();
+                    }
+                }
+            }
+        });
+        // (Shown now, not once its page says it's drawn as the Mac's is: a window not shown, or cloaked, has
+        // its web view's frames paused by Chromium, and the page says it's drawn after its next frame.)
+        // (Where its page draws nothing yet: the theme's ground last known, the core's; none known yet (a first
+        // launch): the system's window colour until its first layout says it.)
+        let ground = w.ground().map(rgb).or_else(|| {
+            let system = system_ground();
+            log::note(format!(
+                "hosted: no ground known yet: the system's window colour {system:?} until the page says it"
+            ));
+            system
+        });
+        web.set_background(ground);
+        // (At sign-in: kept out of sight, its page drawn once it's shown, as Margin is opened.)
+        if r.hidden.get() {
+            log::note("hosted: started at sign-in: Margin's window not shown until Margin is opened");
+        } else {
+            w.surface.app.show();
+        }
+        web.navigate();
+        *w.surface.web.borrow_mut() = Some(web);
+    });
+}
+
 /// The import, once (margin-core `Library::import_once` over `library::import::sources`): every profile's set under
 /// the data root, each browser's spaces in the person's order; said in the log. Nothing when it ran already.
 fn import_once(library: &Library, data: &std::path::Path) {
@@ -385,6 +536,8 @@ struct Runner {
     caption_tx: OnceCell<crate::queue::UiSender<(i64, Option<Anchored>)>>,
     /// The theme picker's choice, read on the picker's thread (None: nothing chosen); whether it's up.
     theme_tx: OnceCell<crate::queue::UiSender<Option<margin_core::data::themes::ThemeFile>>>,
+    /// The Margin window whose page asked for the theme picker (its choice told there).
+    theme_window: Cell<Option<i64>>,
     picking: Cell<bool>,
     /// Margin's folder (the crash marker's), the marker as last written, and the apps a recovery asked to quit, waited
     /// for together (margin-core recovery's `QuitRun`).
@@ -932,7 +1085,7 @@ impl Runner {
 
     /// Margin's window's content on the screen and its monitor's work area, as the engine places by.
     fn keep_frame(&self) {
-        let (Some(engine), Some(w)) = (self.engine(), self.desk.window(WINDOW)) else { return };
+        let (Some(engine), Some(w)) = (self.engine(), self.desk.hosting_window()) else { return };
         let app = &w.surface.app;
         let (x, y) = app.client_origin();
         let frame = Frame { x: f64::from(x), y: f64::from(y), scale: app.scale() };
@@ -1035,12 +1188,12 @@ impl Runner {
                     let _ = self.input(v);
                 }
                 Told::MinimizeMargin => {
-                    if let Some(w) = self.desk.window(WINDOW) {
+                    if let Some(w) = self.desk.hosting_window() {
                         w.surface.app.minimize();
                     }
                 }
                 Told::MaximizeMargin => {
-                    if let Some(w) = self.desk.window(WINDOW) {
+                    if let Some(w) = self.desk.hosting_window() {
                         w.surface.app.maximize();
                     }
                 }
@@ -1060,7 +1213,7 @@ impl Runner {
                 }
             }
         }
-        if let Some(w) = self.desk.window(WINDOW) {
+        if let Some(w) = self.desk.hosting_window() {
             w.set_hosted(shown.map(|(hwnd, _)| hwnd), self.desk.now());
             // (The covered route's band: the page's strip; changed, the shown window placed again below it.)
             if w.set_band(band) {
@@ -1120,7 +1273,7 @@ impl Runner {
     /// The hole as the core cuts it: the shown window's visible frame and its caption buttons, in the page's
     /// coordinates (Margin's window's region set only when it changed).
     fn hole(&self) {
-        let (Some(engine), Some(w)) = (self.engine(), self.desk.window(WINDOW)) else { return };
+        let (Some(engine), Some(w)) = (self.engine(), self.desk.hosting_window()) else { return };
         let Ok((shown, frame, several)) =
             engine.try_borrow().map(|e| (e.shown_window(), e.parts.frame, e.visible_layout()))
         else {
@@ -1216,9 +1369,10 @@ impl Runner {
     /// What every window draws, again (once the session's or the library's call is over).
     fn draw(&self) {
         self.desk.dirty.set(false);
-        let (tail, theme) = self.drawn(WINDOW);
+        let tail = self.tail();
         let state = self.session().state_text(&self.library, &tail);
         for w in self.desk.windows.borrow().clone() {
+            let theme = self.theme_of(w.id);
             w.draw(&state, theme.as_deref());
         }
         self.tell_profiles();
@@ -1279,10 +1433,14 @@ impl Runner {
         if self.profiles_said.borrow().as_deref() == Some(message.as_str()) {
             return;
         }
-        if let Some(w) = self.desk.window(WINDOW).filter(|w| w.ready()) {
-            w.tell(&message);
-            *self.profiles_said.borrow_mut() = Some(message);
+        let ready: Vec<_> = self.desk.windows.borrow().iter().filter(|w| w.ready()).cloned().collect();
+        if ready.is_empty() {
+            return;
         }
+        for w in ready {
+            w.tell(&message);
+        }
+        *self.profiles_said.borrow_mut() = Some(message);
     }
 
     /// Opening at sign-in as the page draws it (margin-core `sign_in::drawn`): Windows' registration read now, never
@@ -1320,7 +1478,7 @@ impl Runner {
             "hosted: Margin opened again: its window {}",
             if was_hidden { "shown" } else { "brought to the front" }
         ));
-        if let Some(w) = self.desk.window(WINDOW) {
+        if let Some(w) = self.desk.front_window() {
             w.surface.app.bring_forward();
         }
     }
@@ -1347,10 +1505,20 @@ impl Runner {
     /// What a window's draw takes from the source: the settings and icons spliced into the state, and the theme's
     /// package for the space it shows (the source let go before the session is read).
     fn drawn(&self, window: i64) -> (String, Option<String>) {
-        let space = self.library.space_theme(window);
+        (self.tail(), self.theme_of(window))
+    }
+
+    /// What every window's draw splices into the state: the settings (Windows' own, opening at sign-in, laid over) and
+    /// the site icons.
+    fn tail(&self) -> String {
         let extra = self.sign_in_drawn();
-        let mut s = self.source.borrow_mut();
-        (s.tail(&self.library, &extra), s.theme(&self.library, space.as_deref()))
+        self.source.borrow().tail(&self.library, &extra)
+    }
+
+    /// The theme's package a window draws, for the space it shows.
+    fn theme_of(&self, window: i64) -> Option<String> {
+        let space = self.library.space_theme(window);
+        self.source.borrow_mut().theme(&self.library, space.as_deref())
     }
 
     /// A theme asked for by Margin's page (the core's `theme` route; ShellThemes.swift's, as far as Windows goes):
@@ -1366,7 +1534,9 @@ impl Runner {
                     return;
                 }
                 let Some(tx) = self.theme_tx.get().cloned() else { return self.picking.set(false) };
-                let owner = self.desk.window(WINDOW).map_or(0, |w| w.surface.app.hwnd().0 as isize);
+                let asking = self.desk.window_or_front(payload.get("windowId").and_then(Value::as_i64));
+                self.theme_window.set(asking.as_ref().map(|w| w.id));
+                let owner = asking.map_or(0, |w| w.surface.app.hwnd().0 as isize);
                 let spawned = std::thread::Builder::new().name("margin-theme-picker".into()).spawn(move || {
                     let chosen = crate::picker::pick(owner, &crate::picker::THEME);
                     tx.send(
@@ -1398,7 +1568,7 @@ impl Runner {
                     Err(e) => {
                         log::warn(format!("hosted: themes: one refused for storing: {e}"));
                         let message = json!({ "type": "themeSaved", "ok": false, "error": format!("Margin couldn\u{2019}t keep that theme ({e}).") });
-                        if let Some(w) = self.desk.window(WINDOW) {
+                        if let Some(w) = self.desk.window_or_front(payload.get("windowId").and_then(Value::as_i64)) {
                             w.tell(&message.to_string());
                         }
                     }
@@ -1432,7 +1602,7 @@ impl Runner {
     fn theme_picked(&self, file: Option<margin_core::data::themes::ThemeFile>) {
         let Some(file) = file else { return log::note("hosted: themes: the picker closed with nothing chosen") };
         log::note(format!("hosted: themes: a {} read ({} bytes)", file.kind, file.bytes));
-        if let Some(w) = self.desk.window(WINDOW) {
+        if let Some(w) = self.desk.window_or_front(self.theme_window.take()) {
             w.tell(&file.message.to_string());
         }
     }
@@ -1440,7 +1610,7 @@ impl Runner {
     /// The imported themes' list told to Margin's page again (Settings lists them).
     fn themes_changed(&self) {
         let list = self.source.borrow().themes_list();
-        if let Some(w) = self.desk.window(WINDOW) {
+        for w in self.desk.windows.borrow().clone() {
             w.tell(&format!(r#"{{"type":"themes","list":{list}}}"#));
         }
     }
@@ -1464,7 +1634,8 @@ impl Runner {
         // (Margin's own window in full screen over its monitor, or back: its page told (its windows' list), its hosted
         // windows following its page area as it lays it out.)
         if kind == "toggleFullscreen" {
-            let Some(w) = self.desk.window(WINDOW) else { return json!({ "ok": false, "error": "no window" }) };
+            let asking = self.desk.window_or_front(payload.get("windowId").and_then(Value::as_i64));
+            let Some(w) = asking else { return json!({ "ok": false, "error": "no window" }) };
             let on = w.surface.app.toggle_full_screen();
             log::note(format!("hosted: Margin's window {}", if on { "in full screen" } else { "out of full screen" }));
             self.draw();
@@ -1538,9 +1709,9 @@ impl Runner {
         }
     }
 
-    /// Margin's window on the virtual desktop shown (true when it can't be read).
+    /// Margin's window in front on the virtual desktop shown (true when it can't be read).
     fn on_desktop(&self) -> bool {
-        let Some(w) = self.desk.window(WINDOW) else { return false };
+        let Some(w) = self.desk.front_window() else { return false };
         // SAFETY: COM on the UI thread (an apartment since launch); a window of ours, alive.
         let manager = self.desktops.get_or_init(|| unsafe {
             CoCreateInstance::<_, IVirtualDesktopManager>(&VirtualDesktopManager, None, CLSCTX_ALL).ok()
@@ -1689,8 +1860,8 @@ impl Runner {
 
     /// Ctrl+W in Margin's own page: its Close Tab in its window, as the Mac's menu asks its source (`closeTab` with the
     /// window only: the session closes the item it shows, margin-core session/ui.rs).
-    fn close_key(self: &Rc<Self>) {
-        let answer = self.ui("closeTab", json!({ "windowId": WINDOW }).as_object().cloned().unwrap_or_default());
+    fn close_key(self: &Rc<Self>, window: i64) {
+        let answer = self.ui("closeTab", json!({ "windowId": window }).as_object().cloned().unwrap_or_default());
         log::note(format!("hosted: Ctrl+W in Margin's window: its Close Tab ({answer})"));
     }
 
@@ -1698,7 +1869,8 @@ impl Runner {
     /// middle of Margin's window and just above it, so above whatever it hosts; its page app/shared/ui/quit-prompt.html,
     /// its words margin-core's (`QuitSummary::note`). It takes the keys; losing them is `Left`.
     fn show_quit_prompt(self: &Rc<Self>) {
-        let (Some(env), Some(w)) = (self.env.get().cloned(), self.desk.window(WINDOW)) else {
+        // (Over the window that hosts, else the one in front: the Mac's ShellQuit.swift.)
+        let (Some(env), Some(w)) = (self.env.get().cloned(), self.desk.hosting_window()) else {
             return log::warn("hosted: no web view: no quit prompt, Margin stays");
         };
         // (The counts are the engine's, step 6b-2: none hosted or opened yet.)
@@ -1780,9 +1952,10 @@ impl Runner {
     /// The quit prompt's window fitted to its card's height (CSS pixels, from its page), between 120 and 400, centred
     /// a little above the middle of Margin's window as it was shown.
     fn fit_quit_prompt(&self, height: f64) {
-        let (Some(w), Some(prompt)) =
-            (self.desk.window(WINDOW), self.quit_prompt.borrow().as_ref().map(|p| (p.overlay.clone(), p.web.clone())))
-        else {
+        let (Some(w), Some(prompt)) = (
+            self.desk.hosting_window(),
+            self.quit_prompt.borrow().as_ref().map(|p| (p.overlay.clone(), p.web.clone())),
+        ) else {
             return;
         };
         let (overlay, web) = prompt;
@@ -1835,7 +2008,11 @@ impl Runner {
             return;
         }
         log::note(format!("hosted: Margin quits ({why})"));
-        let _ = self.input(json!({ "type": "windowClosed", "window": WINDOW }));
+        // (Each window closed as Margin quits: its space kept for the next launch, margin-core's window_space.rs.)
+        let ids: Vec<i64> = self.desk.windows.borrow().iter().map(|w| w.id).collect();
+        for id in ids {
+            let _ = self.input(json!({ "type": "windowClosed", "window": id, "quitting": true }));
+        }
         // (The core's quit of every host: each closed, the apps Margin started asked to quit; driven to its end at
         // its own pace, then Margin's window goes.)
         self.close_start_windows();
@@ -1880,8 +2057,8 @@ impl Runner {
     fn quit_over(self: &Rc<Self>) {
         // (Anything left, given back as found: none, once the core's quit is over.)
         self.give_back_all();
-        if let Some(w) = self.desk.window(WINDOW) {
-            self.desk.windows.borrow_mut().clear();
+        let windows = std::mem::take(&mut *self.desk.windows.borrow_mut());
+        for w in windows {
             w.surface.app.destroy();
         }
         // SAFETY: ends this thread's message loop.
@@ -2243,6 +2420,7 @@ pub fn run(login: bool) -> i32 {
         caption_of: Cell::new(None),
         caption_tx: OnceCell::new(),
         theme_tx: OnceCell::new(),
+        theme_window: Cell::new(None),
         picking: Cell::new(false),
         root: paths.root.clone(),
         marker: Rc::new(RefCell::new(None)),
@@ -2311,16 +2489,7 @@ pub fn run(login: bool) -> i32 {
         Err(e) => log::warn(format!("links: no listener: {e}")),
     }
 
-    let surface = WinSurface {
-        app: app.clone(),
-        web: RefCell::new(None),
-        msg: msg.clone(),
-        runner: Rc::downgrade(&runner),
-        focused: Cell::new(false),
-    };
-    let kept = runner.source.borrow().kept_ground();
-    let window = Rc::new(MarginWindow::new(WINDOW, surface, STARTUP_LABEL).with_ground(kept));
-    desk.windows.borrow_mut().push(window.clone());
+    add_window(&runner, FIRST_WINDOW, app.clone());
 
     // The hosting engine, over Margin's window (every host directly under it), its crash marker's recovery
     // aside (the next branch: hostcheck.rs's `recover` for --hosted).
@@ -2529,52 +2698,8 @@ pub fn run(login: bool) -> i32 {
         Err(e) => log::warn(format!("hosted: no window events ({e}): Margin's keys follow only its own window")),
     }
 
-    let weak = Rc::downgrade(&runner);
-    app.set_listener(move |e| {
-        let Some(r) = weak.upgrade() else { return };
-        let Some(w) = r.desk.window(WINDOW) else { return };
-        match e {
-            AppEvent::Resized { width, height, shown } => {
-                if shown != Shown::Minimized
-                    && let Some(web) = w.surface.web.borrow().as_ref()
-                {
-                    web.resize(width, height);
-                }
-                // (Minimized: every host parked with it; shown again: at its rect. In a turn of its own: this message
-                // may come inside the engine's own cross-process call.)
-                r.minimized.set(Some(shown == Shown::Minimized));
-                r.frame_soon();
-            }
-            AppEvent::Activated { on } => {
-                // (Margin's own window in front: its own process' foreground event isn't heard, this is.)
-                if on {
-                    r.front_pid.set(Some(std::process::id()));
-                    (r.msg.waker(KEYS))();
-                }
-                w.surface.focused.set(on);
-                r.desk.front.set(on.then_some(WINDOW));
-                if on {
-                    let _ = r.input(json!({ "type": "windowFocused", "window": WINDOW }));
-                    // (Margin's window came over everything: a look, so a shown item's own window, a sign-in page's,
-                    // is lifted over it again: engine `keep_own`.)
-                    r.look_soon();
-                }
-            }
-            AppEvent::CloseAsked => r.quit("its window closed"),
-            // (The keyboard came to the window itself, an activation's or a click's: on to its web view.)
-            AppEvent::Focused => {
-                if let Some(web) = w.surface.web.borrow().as_ref() {
-                    web.focus();
-                }
-            }
-            // (Moved or its scale changed: the shown host follows it, the hole cut again.)
-            AppEvent::Moved | AppEvent::Scale { .. } => r.frame_soon(),
-            AppEvent::MoveLoop { .. } => {}
-        }
-    });
-
     // The library open (the first run's space), then the window, before its page loads.
-    for input in super::launch_inputs(WINDOW) {
+    for input in super::launch_inputs(FIRST_WINDOW) {
         let _ = runner.input(input);
     }
     // (A crash's apps Margin started, asked to quit and waited for together, now the engine runs.)
@@ -2593,83 +2718,16 @@ pub fn run(login: bool) -> i32 {
     let user_data = paths.root.join("WebView2Hosted");
     WebViewEnv::create_with(&user_data, files, "--disable-features=CalculateNativeWinOcclusion", move |made| {
         let Some(r) = weak.upgrade() else { return };
-        let env = match made {
+        match made {
             Ok(env) => {
-                let _ = r.env.set(env.clone());
-                env
+                let _ = r.env.set(env);
             }
             Err(e) => return log::warn(format!("hosted: no web view: {e}")),
-        };
-        let Some(w) = r.desk.window(WINDOW) else { return };
-        let app = w.surface.app.clone();
-        let weak = Rc::downgrade(&r);
-        WebView::create(&env, app.hwnd(), app.client_size(), move |made| {
-            let Some(r) = weak.upgrade() else { return };
-            let Some(w) = r.desk.window(WINDOW) else { return };
-            let web = match made {
-                Ok(web) => web,
-                Err(e) => return log::warn(format!("hosted: Margin's window has no page: {e}")),
-            };
-            crate::appwindow::attach(&w.surface.app, &web);
-            let (runner, window) = (Rc::downgrade(&r), Rc::downgrade(&w));
-            web.on_op(move |op| {
-                if let (Some(r), Some(w)) = (runner.upgrade(), window.upgrade()) {
-                    r.op(&w, op);
-                }
-            });
-            // (Alt+F4 while the page has the keyboard: Margin's quit key, with or without the hot key, which another
-            // app may hold.)
-            web.catch_alt_f4(true);
-            // (Ctrl+W while the page has the keyboard: Margin's Close Tab in its window, as the Mac's menu has ⌘W.)
-            web.catch_close_key(true);
-            let (window, runner) = (Rc::downgrade(&w), Rc::downgrade(&r));
-            web.on_event(move |e| {
-                let Some(w) = window.upgrade() else { return };
-                match e {
-                    WebViewEvent::AltF4 => {
-                        if let Some(r) = runner.upgrade() {
-                            r.quit_key();
-                        }
-                    }
-                    WebViewEvent::CloseKey => {
-                        if let Some(r) = runner.upgrade() {
-                            r.close_key();
-                        }
-                    }
-                    WebViewEvent::Loaded { ok } => {
-                        if !ok {
-                            log::warn("hosted: Margin's window's page didn't load");
-                        }
-                    }
-                    WebViewEvent::Crashed { kind } => {
-                        log::warn(format!("hosted: Margin's window's page ended ({kind}): loaded again"));
-                        if let Some(web) = w.surface.web.borrow().as_ref() {
-                            web.navigate();
-                        }
-                    }
-                }
-            });
-            // (Shown now, not once its page says it's drawn as the Mac's is: a window not shown, or cloaked, has
-            // its web view's frames paused by Chromium, and the page says it's drawn after its next frame.)
-            // (Where its page draws nothing yet: the theme's ground last known, the core's; none known yet (a first
-            // launch): the system's window colour until its first layout says it.)
-            let ground = w.ground().map(rgb).or_else(|| {
-                let system = system_ground();
-                log::note(format!(
-                    "hosted: no ground known yet: the system's window colour {system:?} until the page says it"
-                ));
-                system
-            });
-            web.set_background(ground);
-            // (At sign-in: kept out of sight, its page drawn once it's shown, as Margin is opened.)
-            if r.hidden.get() {
-                log::note("hosted: started at sign-in: Margin's window not shown until Margin is opened");
-            } else {
-                w.surface.app.show();
-            }
-            web.navigate();
-            *w.surface.web.borrow_mut() = Some(web);
-        });
+        }
+        // (Every window's page, each in its own web view of the one environment.)
+        for w in r.desk.windows.borrow().clone() {
+            page_for(&r, &w);
+        }
     });
 
     let code = crate::app::message_loop();
