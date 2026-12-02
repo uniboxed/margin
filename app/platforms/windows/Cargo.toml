@@ -76,6 +76,8 @@ windows = { version = "0.62", features = [
 
 [dev-dependencies]
 tempfile.workspace = true
+# The library's shared vectors, run here through the system's sorter (icu.dll), as margin-ffi runs them through libicucore.
+margin-core = { path = "../../shared/core", features = ["vectors"] }
 
 [lints]
 workspace = true
