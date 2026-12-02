@@ -57,9 +57,16 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
     const click = async (selector: string, nth = 0) => { const b = await shown(selector, nth); assert.ok(b, selector); await page.mouse.click(b.x, b.y); };
     const today = () => ev(() => T.rtTodayIds(8));
     // The fonts in, and every animation that ends (rows sliding: ui/row-motion.ts; a drop's copy landing) over: a
-    // virtual Mac draws 100-250 ms apart, so a box read twice 50 ms apart can match while the row is on its way.
-    const still = () => page.waitForFunction(() => document.fonts.status === 'loaded' && document.getAnimations().every((a) =>
-      (a.playState !== 'running' && !a.pending) || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime))), undefined, { timeout: 5000 });
+    // virtual Mac draws 100-250 ms apart, so a box read twice 50 ms apart can match while the row is on its way. The
+    // runtime's own root's too: the document's list leaves out a shadow root's (the sidebar's, here), so this once
+    // passed while the rows were still sliding, and a press or a scroll into view went by where they were drawn on
+    // their way (CI, 2026-12-02).
+    const still = () => page.waitForFunction(() => {
+      const root = (window as any).__rt?.target as Document | ShadowRoot | undefined;
+      const all = [...document.getAnimations(), ...(root && root !== document ? root.getAnimations() : [])];
+      return document.fonts.status === 'loaded' && all.every((a) =>
+        (a.playState !== 'running' && !a.pending) || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+    }, undefined, { timeout: 5000 * SLOW });
     // Its box once it has stopped moving: its animations over, then the same over three frames running, read in the
     // page at each frame, and the element itself what's under its middle (after a drop the list is drawn again, and
     // a scroll into view moves it, a frame or more later on a slow machine: a virtual Mac's frames come 100-250 ms
@@ -73,21 +80,24 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
           const now = JSON.stringify(T.rtRect(s, n));
           same = now === last ? same + 1 : 0;
           last = now;
-          if ((same >= 2 && T.rtHit(s, n)) || ++frames > 240) done(); else requestAnimationFrame(tick);
+          if ((same >= 2 && T.rtRowsStill() && T.rtHit(s, n)) || ++frames > 240) done(); else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       }), { s: selector, n: nth });
       return rect(selector, nth);
     };
     // A drag's two ends at once: each into view in its list, then read in the same frame, once neither has moved over
-    // three frames running and each is what's under its middle (two settled one after the other could each be right
-    // and the list move between them: CI run 46843565005 pressed where the first had been, the rows 43-93 px lower by
-    // then). The list's scroll watched from here to the drop (`scrolls`, for a failure's message).
-    // (`false` third: read where it is, not scrolled into view.)
+    // three frames running, no row is sliding (a slide not started yet holds a row still where it's going from) and
+    // each is what's under its middle (two settled one after the other could each be right and the list move between
+    // them: CI run 46843565005 pressed where the first had been, the rows 43-93 px lower by then). Scrolled into view
+    // once the rows are still: a row's box mid-slide is where it's drawn on its way, and a scroll to it then left it
+    // above the list once it had landed (CI run 46849592038). The list's scroll watched from here to the drop
+    // (`scrolls`, for a failure's message). (`false` third: read where it is, not scrolled into view.)
     const ends = async (...items: ([string, number] | [string, number, false])[]) => {
+      await still();
       for (const [s, n, into] of items) if (into !== false) await shown(s, n);
       await still();
-      const r = await ev(({ list, ms }) => new Promise<{ ok: boolean, rects: ReturnType<Harness['rtRect']>[], waited: number }>((done) => {
+      const r = await ev(({ list, ms }) => new Promise<{ ok: boolean, rects: ReturnType<Harness['rtRect']>[], waited: number, rowsStill: boolean, hits: boolean[], under: (ReturnType<Harness['rtAt']> | null)[] }>((done) => {
         const w = window as any;
         const scroller = (w.__rt.target as Document | ShadowRoot).querySelector('.tabs');
         w.__scrolls = [`0 ms: ${scroller?.scrollTop}`];
@@ -100,8 +110,11 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
           same = now === last ? same + 1 : 0;
           last = now;
           const waited = Math.round(performance.now() - t0);
-          if (same >= 2 && list.every(([s, n]) => T.rtHit(s, n))) return done({ ok: true, rects, waited });
-          if (waited > ms) return done({ ok: false, rects, waited });
+          const rowsStill = T.rtRowsStill();
+          const hits = list.map(([s, n]) => T.rtHit(s, n));
+          const at = () => rects.map((b) => (b ? T.rtAt(b.x, b.y) : null));
+          if (same >= 2 && rowsStill && hits.every(Boolean)) return done({ ok: true, rects, waited, rowsStill, hits, under: [] });
+          if (waited > ms) return done({ ok: false, rects, waited, rowsStill, hits, under: at() });
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
