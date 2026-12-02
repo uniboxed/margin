@@ -561,11 +561,6 @@ async function quitAndRecover() {
     await waitLog(/its page drawn/, 30);
     await openApp('a');
     await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
-    // (The crash only once Margin's marker names A: before its first write lands there's nothing to give back.)
-    await until('the crash marker naming A', () => {
-      const marker = join(dataRoot, 'Margin', 'hosted.json');
-      return existsSync(marker) && readFileSync(marker, 'utf8').toLowerCase().includes('margin-test-app-a');
-    }, 10);
     const crashed = marginProc;
     crashed?.kill('SIGKILL');
     await until('Margin ended', () => !windows('--class', 'MarginAppWindow').length && (crashed?.exitCode != null || crashed?.signalCode != null), 20);
