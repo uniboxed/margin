@@ -1,67 +1,22 @@
-// Tabs not used for a while, put to sleep to free their memory (as Arc does):
-// `settings.sleepAfterHours` (4; 0: never) since the tab was last used,
-// except sites on `settings.neverSleepSites`. Safari keeps every tab's page
-// process alive, however long it's been hidden (a real Mac's 35 tabs: 16.5 GB),
-// and gives extensions no tabs.discard (WebKit's extension engine has none,
-// 2026-11-04). So in Safari Margin closes the browser tab and keeps its
-// Margin tab, not open, in its space (Margin 2, PLAN.md §6:
-// capabilities.sleepTabs 'close'; state/model.ts keepTab): all its memory goes,
-// nothing is left running, and nothing breaks if Margin is removed; it opens
-// again when clicked. Chrome and Edge: tabs.discard ('discard').
-//
-// Which tabs (state/model.ts sleepyTabs, then each tab as the browser has it
-// now): a web page, not in front, not asleep already, not playing sound, not
-// loading, not one Safari unloaded itself (nothing to free), not one a switch
-// is going to, and, asked in the page itself (sleepInPage,
-// in every frame: another site's frame can hold a draft too), hidden, nothing
-// typed into it and not sent (content/edits.ts), nothing playing; a page that
-// doesn't answer in time is left for a later pass. A page that said no isn't
-// asked again for an hour unless its tab is used (asking resumes its
-// process). Whether the tab is still unused is looked at again before the
-// ask and before it's sent to sleep: a pass takes a while, and a tab shown
-// meanwhile (Safari's tab bar, ⌘1–9) has been used.
-// Pinned tabs sleep too. A few per pass (PER_RUN), one at a time, none while
-// a switch is asked for or under way. A pass runs
-// with the auto-archive's (every 15
-// minutes: background.ts). A pass that found tabs due is a line in Margin.app's
-// log (switch-log.ts appLog): how many, which slept, why the others didn't.
-// Only where the copy keeps its own tabs (background/app-link.ts copyKeeps): tabs in a window the app said it draws, in
-// a copy it doesn't host (no shell does since the overlay shell went). Not linked, in the person's own windows, or in a
-// copy the app hosts (Margin.app and margin-core own its items: their windows' cap asks `mayLose` below):
-// nothing. A pass asked for by hand (`afterMs`: the console, the WebKit host) is a development check and runs as asked.
-import * as M from '../state/model.ts';
-import { api, cached, isOwner, load, now } from './store.ts';
-import { capabilities } from '../shared/capabilities.ts';
+// What a page says of whether it may lose its page now, as sleep would let it: Margin.app closing a web item's window
+// past its cap of windows (`hostMayClose`, background/hosted.ts mayLose). The copy puts no tab to sleep of its own
+// (its sleep and archive passes went with its own spaces: DECISIONS.md 2026-12-02, the TS copy's retirement).
+import { api, cached } from './store.ts';
 import { neverSleeps } from '../shared/sleep.ts';
-import { foundWithNoPage, isFocusing, mayAccess, switchBusy } from './tabs.ts';
-import { appLog } from './switch-log.ts';
-import { noteClosing, takeClosing } from './closing.ts';
-import { keepScroll } from './scroll-record.ts';
-import { copyKeeps } from './app-link.ts';
+import { mayAccess } from './tabs.ts';
 
 // Times (tests shorten them: setSleepTiming).
 const TIMING = {
-  // Tabs put to sleep in one pass, at most (the rest wait for the next one).
-  perRun: 5,
-  // A page's answer, at most (then it's left for the next pass). A tab
-  // unused for hours has a process Safari suspended: the script resumes it,
-  // at background priority (a median 279 ms in Safari's log, seconds at worst).
+  // A page's answer, at most. A tab unused for hours has a process Safari suspended: the script resumes it, at
+  // background priority (a median 279 ms in Safari's log, seconds at worst).
   askMs: 3000,
-  // Between two tabs.
-  gapMs: 1000,
-  // "Wake all": between two tabs.
-  wakeGapMs: 250,
-  // A pass on tab events, where there are no alarms: at most this often.
-  throttleMs: 5 * 60_000,
-  // A page that refused isn't asked again for this long, unless its tab is used.
-  refusedMs: 60 * 60_000,
 };
 
 // Executed in each of the tab's frames (allFrames), in Margin's content-script
 // world (sent as source: self-contained). Whether the page may sleep as it is
 // now. The top frame (`top: true`, the answer that counts for the page):
-// still `expected` (no other address since it was looked at), hidden,
-// nothing playing, nothing typed and not sent (Margin's own watch,
+// still `expected` (no other address since it was looked at), hidden (unless
+// `anyVisibility`), nothing playing, nothing typed and not sent (Margin's own watch,
 // content/edits.ts; a page without it, an earlier copy's or none, judged
 // generously: any text in a field or an editor).
 // Any other frame (another site's: a comment box, a form, a payment's, where
@@ -71,11 +26,8 @@ const TIMING = {
 // frames in it it can't look into (`foreign`): each of those must answer
 // for itself (pageAnswer). Not past `until` (the background no longer waits
 // for the answer then).
-// The top frame's answer that the page may sleep, or has a draft, says where it's scrolled too, when
-// it isn't at the top (`scrollY`: the scroll record, background/scroll-record.ts; back at the top,
-// the page said so itself as it was hidden): <html>'s, or <body>'s where the page scrolls it.
 // What a page (or frame) answers: may it sleep, and if not, why.
-export type SleepAnswer = { ok: boolean, why?: string, judged?: string, top: boolean, foreign?: number, scrollY?: number, apart?: boolean };
+export type SleepAnswer = { ok: boolean, why?: string, judged?: string, top: boolean, foreign?: number, apart?: boolean };
 export function sleepInPage(expected: string, until: number, anyVisibility = false): SleepAnswer {
   let top = true;
   let apart = false;
@@ -125,139 +77,11 @@ export function sleepInPage(expected: string, until: number, anyVisibility = fal
     } catch {}
     const judged = typeof edited === 'boolean' ? (own.late ? 'margin-late' : 'margin') : top ? 'page' : 'frame';
     if (typeof edited !== 'boolean') edited = inUse(document);
-    const y = top ? Math.round(Math.max(document.scrollingElement?.scrollTop ?? 0, document.body?.scrollTop ?? 0)) : 0;
-    const scrolled = y > 0 ? { scrollY: y } : {};
-    if (edited) return { ok: false, why: 'edited', judged, top, ...scrolled };
-    return { ok: true, judged, top, foreign: foreignIn(document), ...scrolled, ...(top ? {} : { apart }) };
+    if (edited) return { ok: false, why: 'edited', judged, top };
+    return { ok: true, judged, top, foreign: foreignIn(document), ...(top ? {} : { apart }) };
   } catch {
     return { ok: false, why: 'error', top };
   }
-}
-
-// ---- a pass ----------------------------------------------------------------------
-export type Pass = { due: number, slept: number, skipped: Record<string, number>, stopped: string | null };
-let running: Promise<Pass | null> | null = null;
-// A pass (one at a time). `afterMs`: tabs unused for this long instead of the
-// setting's hours (a pass asked for by hand: the background's console,
-// `margin.sleepNow(ms)`, or the WebKit host); `max`: in place of TIMING.perRun.
-export function sleepIdle(options: { afterMs?: number | null, max?: number } = {}): Promise<Pass | null> {
-  if (!capabilities?.sleepTabs) return Promise.resolve(null);
-  return (running ??= run(options).finally(() => { running = null; }));
-}
-let lastRun = 0;
-// Where there are no alarms: on tab events, at most every TIMING.throttleMs.
-export function sleepIdleThrottled() {
-  if (now() - lastRun < TIMING.throttleMs) return;
-  lastRun = now();
-  void sleepIdle();
-}
-
-async function run({ afterMs = null, max = TIMING.perRun }: { afterMs?: number | null, max?: number }): Promise<Pass> {
-  const startedAt = Date.now();
-  const s = await load();
-  const due = dueNow(s, afterMs);
-  // A pass asked for by hand asks every page again (its refusals still count).
-  const byHand = afterMs != null;
-  if (due.length) await readRefusals();
-  const skipped: Record<string, number> = {};
-  const skip = (why: string) => { skipped[why] = (skipped[why] ?? 0) + 1; };
-  let slept = 0;
-  /** the tabs put to sleep, for the log */
-  const sleptLines: string[] = [];
-  let stopped: string | null = null;
-  for (const [i, record] of due.entries()) {
-    if (slept >= max) {
-      skip('next pass');
-      continue;
-    }
-    if (!byHand && refusedLately(record)) {
-      skip('asked lately');
-      continue;
-    }
-    stopped = !isOwner() ? 'not in charge' : switchBusy() ? 'switch' : null;
-    if (stopped) break;
-    const outcome = await sleepTab(record, afterMs);
-    if (typeof outcome === 'string') {
-      skip(outcome);
-      continue;
-    }
-    sleptLines.push(outcome.line);
-    slept++;
-    if (slept < max && i < due.length - 1) await pause(TIMING.gapMs);
-  }
-  if (refusalsChanged) writeRefusals();
-  if (due.length) {
-    const skips = Object.entries(skipped).map(([why, n]) => `${why} ${n}`).join(', ');
-    appLog(`sleep: ${due.length} due, ${slept} put to sleep${sleptLines.length ? ` (${sleptLines.join('; ')})` : ''}${skips ? `; skipped: ${skips}` : ''}${stopped ? `; stopped: ${stopped}` : ''} (${Date.now() - startedAt} ms)`);
-  }
-  return { due: due.length, slept, skipped, stopped };
-}
-
-// A tab's last use: since then it's been unused (state/model.ts sleepyTabs).
-const lastUseOf = (record: any) => Math.max(record?.lastActive ?? 0, record?.wokeAt ?? 0);
-// Still due as the state is now: a tab used since the pass began (in front a
-// moment, through Margin or Safari's own tab bar or ⌘1–9: its last use moves)
-// isn't put to sleep seconds after.
-function stillDue(tabId: number, afterMs: number | null) {
-  const s = cached();
-  return !!s && dueNow(s, afterMs).some((t) => t.id === tabId);
-}
-// The tabs due (state/model.ts sleepyTabs): on a pass of its own, only where the copy keeps its tabs (copyKeeps).
-function dueNow(s: import('../../types/margin').State, afterMs: number | null) {
-  const due = M.sleepyTabs(s, now(), { afterMs });
-  return afterMs != null ? due : due.filter((t) => copyKeeps(t.windowId));
-}
-
-// One tab: once it's asleep, its line for the log; else why not.
-async function sleepTab(record: import('../../types/margin').TabRecord, afterMs: number | null): Promise<{ line: string } | string> {
-  if (!stillDue(record.id, afterMs)) return 'used';
-  const tab = await api.tabs.get(record.id).catch(() => null);
-  if (!tab) return 'gone';
-  if (tab.active) return 'in front';
-  if (tab.discarded) return 'asleep';
-  if (!/^https?:/i.test(tab.url ?? '')) return 'not a web page';
-  if (neverSleeps(tab.url, cached()?.settings?.neverSleepSites)) return 'never sleeps';
-  if (tab.status !== 'complete') return 'loading';
-  if (tab.audible) return 'playing';
-  if (isFocusing(tab.id)) return 'switching';
-  // Safari unloaded it already: nothing to free.
-  if (foundWithNoPage(tab.id)) return 'no page';
-  if (!(await mayAccess(tab.url))) return 'no access';
-  const how = capabilities?.sleepTabs === 'discard' ? 'discard' : 'close';
-  if (how === 'discard' && typeof api.tabs.discard !== 'function') return 'no discard';
-  if (!stillDue(record.id, afterMs)) return 'used';
-  const answer = await ask(tab.id, tab.url as string); // (mayAccess: it has its url)
-  // Its page said no (or nothing): not asked again for a while (refusedLately).
-  const refused = (why: string) => {
-    noteRefusal(record);
-    return why;
-  };
-  if (answer === 'no page') return refused('no page');
-  if (answer == null) return refused('no answer');
-  if (!answer.ok) return refused(answer.why ?? 'refused');
-  // Still hidden, at the same address, unused, and nothing to give way to
-  // (its page's answer took a moment).
-  const live = await api.tabs.get(tab.id).catch(() => null);
-  if (!live) return 'gone';
-  if (live.active || isFocusing(tab.id)) return 'switching';
-  if (live.url !== tab.url) return 'moved';
-  if (switchBusy()) return 'switch';
-  if (!stillDue(record.id, afterMs)) return 'used';
-  if (how === 'discard') {
-    if (!(await api.tabs.discard(tab.id).then(() => true, () => false))) return 'discard failed';
-  } else {
-    // Its browser tab closed, its Margin tab kept, not open, in its space
-    // (background.ts tabs.onRemoved: closing.ts says it's Margin's, to keep),
-    // with where its page was scrolled (queued before the close's change).
-    if (Number.isFinite(answer.scrollY)) void keepScroll(tab.id, tab.url as string, answer.scrollY as number); // (finite: a number)
-    noteClosing([tab.id], 'keep', 'sleep');
-    if (!(await Promise.resolve(api.tabs.remove(tab.id)).then(() => true, () => false))) {
-      takeClosing(tab.id);
-      return 'not closed';
-    }
-  }
-  forgetRefusal(record.id);
-  return { line: `tab ${tab.id} ${how === 'discard' ? 'discarded' : 'closed, kept'}, unused ${Math.round((now() - lastUseOf(record)) / 60_000)} min, its page judged by ${answer.judged ?? 'nothing'}` };
 }
 
 // Whether a tab may lose its page now as sleep would let it, shown or not: Margin.app closing a web item's window past
@@ -293,7 +117,7 @@ async function ask(tabId: number, expected: string, anyVisibility = false) {
     new Promise<any>((resolve) => { timer = setTimeout(() => resolve(null), TIMING.askMs + 200); }),
   ]);
   clearTimeout(timer);
-  return (answer as { ok: boolean, why?: string, judged?: string, scrollY?: number } | 'no page' | null);
+  return (answer as { ok: boolean, why?: string, judged?: string } | 'no page' | null);
 }
 
 // The page's answer from its frames' (executeScript's results): the top
@@ -323,70 +147,10 @@ export function pageAnswer(rows: unknown) {
   return top.result;
 }
 
-// ---- pages that said no ---------------------------------------------------------
-// A page that refused (a draft, playing, shown, no answer) isn't asked again
-// each pass: asking resumes a process Safari suspended and costs up to the
-// ask's time. Not until the tab has been used since (its last use moves) or
-// TIMING.refusedMs has gone by. Kept in storage.session (a pass every 15
-// minutes is often in a background started for it), here too for a
-// browser without it. tabId → { use: its last use then, until }.
-const REFUSED_KEY = 'sleepRefused';
-let refusals: Record<string, { use: number, until: number }> = {};
-let refusalsChanged = false;
-async function readRefusals() {
-  if (typeof api.storage?.session?.get === 'function') {
-    const stored = await Promise.resolve(api.storage.session.get(REFUSED_KEY)).catch(() => null);
-    const kept = stored?.[REFUSED_KEY];
-    refusals = kept && typeof kept === 'object' ? { ...kept } : {};
-  }
-  const at = now();
-  for (const [id, r] of Object.entries(refusals)) {
-    if (!(r?.until > at)) {
-      delete refusals[id];
-      refusalsChanged = true;
-    }
-  }
-}
-function writeRefusals() {
-  refusalsChanged = false;
-  void Promise.resolve(api.storage?.session?.set?.({ [REFUSED_KEY]: refusals })).catch(() => {});
-}
-function refusedLately(record: any) {
-  const r = refusals[String(record.id)];
-  if (!r) return false;
-  if (r.until > now() && r.use === lastUseOf(record)) return true;
-  delete refusals[String(record.id)];
-  refusalsChanged = true;
-  return false;
-}
-function noteRefusal(record: any) {
-  refusals[String(record.id)] = { use: lastUseOf(record), until: now() + TIMING.refusedMs };
-  refusalsChanged = true;
-}
-function forgetRefusal(tabId: number) {
-  if (!(String(tabId) in refusals)) return;
-  delete refusals[String(tabId)];
-  refusalsChanged = true;
-}
 
-const pause = (ms: number) => new Promise<any>((resolve) => setTimeout(resolve, ms));
-
-// ---- waking ----------------------------------------------------------------------
-// Settings' "Wake all sleeping tabs", where sleeping tabs are discarded
-// (Chrome, Edge): each tab discarded loaded again, one after another (a tab in
-// front wakes itself). How many it woke. Safari closes sleeping tabs: none
-// open to wake (each opens as it's clicked).
-export async function wakeAll() {
-  if (capabilities?.sleepTabs !== 'discard') return 0;
-  const open = await api.tabs.query({}).catch(() => []);
-  let woke = 0;
-  for (const tab of open) {
-    if (tab.active || tab.discarded !== true) continue;
-    if (await Promise.resolve(api.tabs.reload(tab.id)).then(() => true, () => false)) woke++;
-    await pause(TIMING.wakeGapMs);
-  }
-  return woke;
-}
+// A sleep pass's word, as the copy's own pass (gone) said it: tests/e2e/sleep.test.ts still names it (the e2e's
+// retirement of the copy's own spaces is step f2's).
+export type Pass = { due: number, slept: number, skipped: Record<string, number>, stopped: string | null };
 
 // For tests.
 export function setSleepTiming(given: Partial<typeof TIMING>) {

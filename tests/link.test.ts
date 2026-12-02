@@ -143,8 +143,10 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   assert.ok(pageKeysAside({ state: 'off', drawn: {} }, 8) && pageKeysAside(null, 8) && pageKeysAside(undefined, 8), 'no app linked, or not known yet: aside');
   assert.ok(pageKeysAside(owns, 8), 'where the app holds them itself: aside');
   assert.ok(STATE_KEYS.includes('openTabs') && !STATE_KEYS.includes('uiTheme'));
-  for (const type of ['activateTab', 'openHere', 'search']) assert.ok(APP_REQUESTS.has(type), type);
+  for (const type of ['goBack', 'goForward', 'reload', 'importSet', 'pageSettings']) assert.ok(APP_REQUESTS.has(type), type);
   for (const type of ['hello', 'reloadForUpdate', 'getZoom', 'injectPage', 'fetchStyle']) assert.ok(!APP_REQUESTS.has(type), type);
+  // The copy's own spaces' requests: the library's (margin-core), never the copy's (the TS copy's retirement, step f).
+  for (const type of ['activateTab', 'openHere', 'search', 'newTab', 'closeTab', 'pinTab', 'createSpace', 'setSpace', 'navigate', 'restoreArchive', 'clearToday', 'wakeSleeping']) assert.ok(!APP_REQUESTS.has(type), type);
 });
 
 test('link: the link in the extension handler\'s answer (the app\'s note): linked at once, with nothing dispatched; a stale or foreign one is never used', async () => {
@@ -539,20 +541,20 @@ test('link: ticks, requests as the window\'s, deltas, windows, resync', async ()
   const routed: { m: Said, sender: unknown }[] = [];
   const { link } = makeLink(api);
   try {
-    await link.start({ route: async (m, sender) => { routed.push({ m, sender }); return m.type === 'closeTab' ? { ok: false, error: 'That tab is no longer open' } : { ok: true, result: { shown: 5 } }; } });
+    await link.start({ route: async (m, sender) => { routed.push({ m, sender }); return m.type === 'hostClose' ? { ok: false, error: 'That tab is no longer open' } : { ok: true, result: { shown: 5 } }; } });
     const hello = (await app.next('hello'))!;
     await app.next('data.hello');
     const from = app.received.length;
     app.send({ k: 'tick', at: 1 });
     assert.ok(await app.next('tock', { from }));
-    app.send({ k: 'req', id: 1, epoch: hello.epoch, windowId: 7, type: 'activateTab', payload: { tabId: 5, hint: { url: 'https://a' } }, at: 1 });
+    app.send({ k: 'req', id: 1, epoch: hello.epoch, windowId: 7, type: 'goBack', payload: { tabId: 5, hint: { url: 'https://a' } }, at: 1 });
     const r1 = (await app.next('reply', { from, test: (m) => m.id === 1 }))!;
     assert.deepEqual(r1, { k: 'reply', id: 1, ok: true, result: { shown: 5 } });
-    assert.deepEqual(routed[0].m, { type: 'activateTab', tabId: 5, hint: { url: 'https://a' }, windowId: 7 }, 'the window stands in for the page\'s');
+    assert.deepEqual(routed[0].m, { type: 'goBack', tabId: 5, hint: { url: 'https://a' }, windowId: 7 }, 'the window stands in for the page\'s');
     assert.deepEqual(routed[0].sender, { app: true, tab: { windowId: 7 } }, 'as sender.tab.windowId');
-    app.send({ k: 'req', id: 2, epoch: hello.epoch, windowId: 7, type: 'closeTab', payload: { tabId: 9 } });
+    app.send({ k: 'req', id: 2, epoch: hello.epoch, windowId: 7, type: 'hostClose', payload: { tabId: 9 } });
     assert.equal((await app.next('reply', { from, test: (m) => m.id === 2 }))!.error, 'That tab is no longer open');
-    app.send({ k: 'req', id: 3, epoch: 'old', windowId: 7, type: 'activateTab', payload: {} });
+    app.send({ k: 'req', id: 3, epoch: 'old', windowId: 7, type: 'goBack', payload: {} });
     assert.equal((await app.next('reply', { from, test: (m) => m.id === 3 }))!.ok, false, 'another epoch\'s: refused');
     app.send({ k: 'req', id: 4, epoch: hello.epoch, windowId: 7, type: 'injectPage', payload: {} });
     assert.match((await app.next('reply', { from, test: (m) => m.id === 4 }))!.error, /not a request/, 'only what the UI asks');
@@ -1189,7 +1191,7 @@ test('link: a req is acked before its handler resolves; a repeated id runs once,
     assert.ok(await until(() => replies(app, from, 1).length === 2), 'answered already: its reply again');
     assert.deepEqual(replies(app, from, 1)[1], replies(app, from, 1)[0]);
     assert.equal(routed.length, 1, 'run once');
-    app.send({ k: 'req', id: 2, epoch: 'old', windowId: 7, type: 'activateTab', payload: {} });
+    app.send({ k: 'req', id: 2, epoch: 'old', windowId: 7, type: 'goBack', payload: {} });
     assert.ok(await app.next('ack', { from, test: (m) => m.id === 2 }), 'every req read is acked, even one refused');
     app.send({ k: 'tick', at: 1, seq: 4 });
     assert.equal((await app.next('tock', { from, test: (m) => m.seq != null }))!.seq, 4, 'the tick\'s number, echoed');

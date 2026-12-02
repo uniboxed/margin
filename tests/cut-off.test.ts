@@ -309,17 +309,16 @@ test('cleanup reload after an update: a hidden tab selected while its load waits
 // Margin 2 Phase 3: Margin's sleep page is gone. A tab an earlier build left
 // there (its address no longer opens) is handled once, as Margin starts after
 // the update (the open-tab repair) or as the tab comes to the front.
-test('a tab an earlier build left on Margin\'s sleep page: hidden, closed as Margin\'s own close and kept, asleep; in front, loaded at its page\'s address; one naming no web page left as it is', async () => {
+test('a tab an earlier build left on Margin\'s sleep page: loaded at its page\'s address, in front or hidden (the copy keeps no tab asleep of its own); one naming no web page left as it is', async () => {
   const tabs = await background();
-  const { takeClosing } = await import('../extension/background/closing.ts');
   fake.updates = [];
   fake.removed = [];
   const asleep = (u: string) => `${OLD}sleep/sleep.html?${new URLSearchParams({ u, t: 'Title', k: 'k1' })}`;
   const tab = (id: number, url: string, active = false) => [id, { id, windowId: 4, url, active, status: 'complete' }] as const;
   fake.tabs = new Map([tab(11, asleep('https://hidden.test/a')), tab(12, asleep('https://front.test/x?y=1'), true), tab(13, asleep('javascript:alert(1)')), tab(14, 'https://awake.test/')]);
   for (const id of [11, 12, 13, 14]) await tabs.ensureCurrent(id);
-  assert.deepEqual(fake.removed, [11], 'the hidden one closed');
-  assert.deepEqual(takeClosing(11), { how: 'keep', why: 'sleep' }, 'to be kept as its Margin tab, asleep (state/model.ts closedTab)');
+  assert.deepEqual(fake.removed, [], 'none closed (its page would be lost)');
+  assert.deepEqual(loadsOf(11).map((u) => u.change.url), ['https://hidden.test/a'], 'the hidden one at its page\'s address');
   assert.deepEqual(loadsOf(12).map((u) => u.change.url), ['https://front.test/x?y=1'], 'the one in front at its page\'s address');
   assert.deepEqual([loadsOf(13), loadsOf(14)], [[], []], 'no web address: left; a web page: not this');
 });

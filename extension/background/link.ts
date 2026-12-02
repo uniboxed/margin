@@ -139,19 +139,17 @@ const FAST_CLOSE_MS = 100; // a kept link closed this soon: refused (nothing lis
 // shared/stored.ts fromStorage). Not the theme package (sent as `theme`), the
 // data set's times, this link's own key, page zoom or user themes.
 export const STATE_KEYS = ['openTabs', 'spaces', 'pins', 'favorites', 'airTraffic', 'splits', 'folders', 'archive', 'settings', 'favicons', 'owner'];
-// What the app's UI may ask (ui/actions.ts, shared/search.ts rows,
-// app/platforms/macos/shell/Shell.swift's keys), and nothing else.
+// What Margin.app may ask (margin-core's `Command::Ask` kinds: session/hosting.rs, navigate.rs, card.rs, requests.rs,
+// copy_set.rs, page_settings.rs, hosted_browser.rs; the Mac shell's ShellThemes.swift), and nothing else. The copy's
+// own spaces, pins, folders, favorites, splits, tabs and archive are the library's (the TS copy's retirement, step f):
+// none of their requests is the copy's now.
 export const APP_REQUESTS = new Set([
-  'activateTab', 'closeTab', 'newTab', 'pinTab', 'unpin', 'moveTabToSpace', 'moveTab', 'openPin', 'movePin',
-  'resetPin', 'renamePin', 'renameTab', 'nestFolder',
-  'addFavorite', 'removeFavorite', 'openFavorite', 'resetFavorite', 'renameFavorite', 'moveFavorite',
-  'addAirTrafficRule', 'removeAirTrafficRule', 'toggleAirTrafficRule', 'routeUrl',
-  'createSplit', 'addToSplit', 'openSplit', 'breakOutSplit', 'removeFromSplit', 'closeSplitPane', 'swapSplit', 'resizeSplit', 'toggleSplitAxis', 'arrangeSplit',
-  'duplicateTab', 'muteTab', 'unloadTab', 'restoreLastArchive',
-  'setFolderOpen', 'createFolder', 'renameFolder', 'deleteFolder', 'moveFolder', 'createSpace',
-  'renameSpace', 'setSpaceTheme', 'deleteSpace', 'clearToday', 'goBack', 'goForward', 'reload', 'restoreArchive', 'openLauncher',
-  'newWindow', 'search', 'toggleFullscreen', 'updateSettings', 'updateThemeSettings', 'sidebarScroll',
-  'setSidebarScroll', 'wakeSleeping', 'windowState', 'openHere', 'cancelNewTab',
+  // A web item's history (margin-core session/navigate.rs; the card's Back and Forward, card.rs).
+  'goBack', 'goForward', 'reload',
+  // A window of this profile Margin.app makes (session/hosting.rs); Chrome's Margin full screen for a window.
+  'newWindow', 'toggleFullscreen',
+  // Margin's Settings the Mac shell sets on the copy (its theme: ShellThemes.swift), and a theme's own.
+  'updateSettings', 'updateThemeSettings',
   // A button of one of Margin's notices the overlay put up (background/notices.ts).
   'noticeAction',
   // Margin.app's host (app/platforms/macos/shell/HostedSession.swift): a window it made closed, a window's state

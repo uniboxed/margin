@@ -178,6 +178,7 @@ interface MarginBrowserApi {
   alarms?: {
     get(name: string): Promise<{ name: string, scheduledTime: number, periodInMinutes?: number } | undefined>;
     create(name: string, info: { when?: number, delayInMinutes?: number, periodInMinutes?: number }): void | Promise<void>;
+    clear?(name: string): Promise<boolean> | void;
     onAlarm: BrowserEvent<(alarm: { name: string, scheduledTime: number }) => void>;
   };
   commands?: {

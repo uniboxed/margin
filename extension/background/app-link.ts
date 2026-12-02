@@ -37,10 +37,6 @@ export const appLink = createLink({
 // Margin: no keys, no archive or sleep, no tab moved, focused or reloaded for Margin's spaces. Read at each call (the
 // tests stand in for the link's answers on `appLink`).
 export const marginWindow = (windowId: number | null | undefined) => appLink.drawsWindow(windowId);
-// Whether the copy's own archive and sleep passes may act on a tab in this window: one the app said it draws
-// (`drawn` true), in a copy whose windows it doesn't host. Never a tab that isn't open (null), nor a window the app
-// said nothing of (Windows' overlay shell, gone: every window Margin draws is hosted now), nor the person's own
-// (`drawn` false: Mac Chrome's and Edge's copies, linked and not hosted, keep nothing: DECISIONS.md 2026-12-02). A
-// hosted copy's items are the app's (Margin.app's library, margin-core's rules: the archive, the item windows' cap with
-// `hostMayClose`): it runs neither.
-export const copyKeeps = (windowId: number | null | undefined) => windowId != null && !appLink.hosts() && appLink.drawn(windowId) === true;
+// (The copy's own archive and sleep passes, and the rule of where they acted, `copyKeeps`, went with its own spaces:
+// DECISIONS.md 2026-12-02, the TS copy's retirement, step f. A hosted copy's items are the app's: the archive, the item
+// windows' cap with `hostMayClose`.)

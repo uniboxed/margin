@@ -12,9 +12,6 @@ import { smallState, W } from './ui/fixtures.ts';
 // The core's commands for its test library (tests/fixtures/commands.json: margin-core library/commands.rs's own text).
 const COMMANDS = JSON.parse(readFileSync(new URL('./fixtures/commands.json', import.meta.url), 'utf8'));
 
-// The background's handler names, from its source (importing it needs a browser).
-const HANDLERS = new Set([...readFileSync(new URL('../extension/background/handlers.ts', import.meta.url), 'utf8').matchAll(/^  async (\w+)\(/gm)].map((m) => m[1]));
-const handlers = Object.fromEntries([...HANDLERS].map((name) => [name, () => {}]));
 
 // What Margin.app's core takes from the page, from its sources: the library's actions (library/actions.rs
 // ACTION_NAMES) and the requests the session answers itself (session/ui.rs ui_request's own arms, QUIET).
@@ -159,8 +156,8 @@ test('palette.run: the row\'s own request, as shared/search.ts made it', () => {
   const inNewTab = paletteItems(state, { ...pui, inNewTab: true, palette: { open: true, query: 'cats and dogs' } }, {});
   assert.deepEqual(req('palette.run', 'go', { row: inNewTab.find((i) => i.id === 'go') }), { kind: 'local', name: 'palette.search', arg: { local: 'search', query: 'cats and dogs' } });
   assert.equal(req('palette.run', 'tab:999', { row: undefined }).kind, 'none');
-  // Every request a row can make is a background handler.
-  for (const item of [...items, ...typed]) if (!item.action.local) assert.equal(typeof handlers[item.action.type], 'function', item.action.type);
+  // Every request a row can make is one Margin.app's core takes (the copy's own handlers of them went in the TS copy's retirement).
+  for (const item of [...items, ...typed]) if (!item.action.local) assert.ok(LIBRARY_ACTIONS.has(item.action.type) || SESSION_REQUESTS.has(item.action.type), `${item.action.type}: the core takes it`);
   // A command: its steps, run by the runtime as Margin's own actions (palette.command); greyed, nothing.
   const said = { ...state, commands: COMMANDS };
   const cmds = paletteItems(said, { ...pui, palette: { open: true, query: 'toggle sidebar', site: 'actions' } }, {});

@@ -85,7 +85,6 @@ const BUNDLES = {
   content: 'content/content.bundle.js',
   background: 'background.bundle.js',
   newtab: 'newtab/newtab.bundle.js',
-  away: 'away/away.bundle.js',
 };
 // What every bundle is built with: its engine's code for `#engine` (package.json "imports"), on top of
 // esbuild's own conditions.
@@ -125,8 +124,8 @@ function bundle(out: string, manifest: Record<string, any>, profile: Target) {
   if (bg.service_worker) bg.service_worker = BUNDLES.background;
   else bg.scripts = [BUNDLES.background];
 
-  // The new-tab page and the stand-in for a tab shown in another window (modules: they await at the top level).
-  for (const [page, file] of [['newtab', BUNDLES.newtab], ['away', BUNDLES.away]]) {
+  // The new-tab page (a module: it awaits at the top level).
+  for (const [page, file] of [['newtab', BUNDLES.newtab]]) {
     const html = readFileSync(`${out}/${page}/${page}.html`, 'utf8');
     const tag = /<script src="([^"]+)" type="module"><\/script>/.exec(html);
     if (!tag) throw new Error(`${page}.html: module script not found`);

@@ -20,7 +20,6 @@ import { PEEK_ANSWER_MS, startCardKeys, startPeek } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
 import { fromStorage, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
 import { APP_LINK_KEY, appDraws, drawsWindow } from '../shared/app-link.ts';
-import { startScrollRecord } from './scroll-record.ts';
 import type { MessageType, Request, Result } from '../../types/margin';
 
 // Starts Margin in this page; false when it shouldn't (or already did).
@@ -268,10 +267,6 @@ export function startCore() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') shown(); });
   addEventListener('pageshow', (event) => event.persisted && shown());
 
-  // Where the page is scrolled, kept with its Margin tab and taken once when it's opened again
-  // (content/scroll-record.ts).
-  const scrollRecord = startScrollRecord({ send, retired });
-
   // The state taken: this page's tab and window, the gestures' settings.
   let firstRender = true; // until the page first takes the state
   function render() {
@@ -279,7 +274,6 @@ export function startCore() {
     if (fullscreenOnly() && fullscreen === null) return; // until the background says (above)
     // Known tab → its window. Until the background answers `hello`, guess.
     windowId = state.tabs?.[tabId as number]?.windowId ?? helloWindowId ?? V.guessWindow(state, location.href);
-    if (tabId != null) scrollRecord.take(!!state.tabs?.[tabId]?.restoreScroll);
     trackpad.update();
     if (firstRender) {
       firstRender = false;

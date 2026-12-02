@@ -155,9 +155,6 @@ async function read() {
   const next = M.normalizeState(stored);
   // First run: persist defaults so readers (content scripts) see a full state.
   const missing = M.STATE_KEYS.filter((key) => !(storedName(key) in raw));
-  // Tabs from before Margin's own tab ids (state/model.ts), or an earlier
-  // build's lost tabs, given ids now: written, so they keep them.
-  if (role === 'owner' && M.tabIdsAdded(stored, next)) missing.push(...OPEN_TABS_KEYS, 'lostTabs');
   // What the lasting data set's items were when this copy last wrote them
   // (shared/data-set.ts): the queue for the app is kept from here (flush). A
   // collection with none yet (storage from before it, or wiped) starts from
@@ -420,22 +417,19 @@ async function flush() {
   return true;
 }
 
-// Serialize every read-modify-write so concurrent tab events can't clobber
+// Serialize every read-modify-write so concurrent changes can't clobber
 // each other, and persist only the keys that changed. Not in a copy that
 // doesn't own the storage: nothing runs, the state stays as it is.
 // `within(state)`: ms the write may wait (null: none), from the state before
 // the change. The change is in the state at once, in order with every other,
-// and written within that time, or sooner with any write made before then
-// (background/tab-updates.ts: a hidden tab's title and address, gathered;
-// background.ts: a tab switch Margin.app's show made).
+// and written within that time, or sooner with any write made before then.
 // Every page hears each write (storage.onChanged), so fewer are cheaper.
 export function mutate(fn: (state: State) => State | void | Promise<State | void>, { within }: { within?: (state: State) => number | null } = {}): Promise<State> {
   const run = queue.then(async () => {
     const prev = await load();
     if (role !== 'owner') return prev;
     const wait = within?.(prev) ?? null;
-    // (Splits checked against the Margin tabs left after every change: state/model.ts settleSplits.)
-    const next = M.settleSplits(((await fn(prev)) ?? prev) as State);
+    const next = ((await fn(prev)) ?? prev) as State;
     // Changed by value: a tab event with nothing new (a page that finished
     // loading again, the same title) rebuilds its records, but isn't written.
     // A real change still goes through flush, which asks first whether this
@@ -478,41 +472,12 @@ export const newId = () => crypto.randomUUID().slice(0, 8);
 export const now = () => Date.now();
 
 // A browser restart gives every tab and window a new id. storage.session is
-// cleared on restart, so an empty one means "fresh"; without it we fall back
-// to runtime.onStartup.
-async function isFreshSession() {
+// cleared on restart, so an empty one means "fresh" (its open pages are repaired
+// at once: background.ts); without it, runtime.onStartup says so.
+export async function freshSession() {
   if (!api.storage.session) return false;
   const { alive } = await api.storage.session.get('alive');
   if (alive) return false;
   await api.storage.session.set({ alive: true });
   return true;
-}
-
-// Safari's open tabs, asked by a sync (a question of its own: what changed
-// since is in it), and the question under way, if any: a switch looking for
-// its tab by address before the first sync (tabs.ts resolveTab) takes that
-// one rather than queueing a second behind it, on a Safari slow after a
-// relaunch.
-let openAsked: Promise<any[]> | null = null;
-function askOpenTabs() {
-  const asking = Promise.resolve().then(() => api.tabs.query({}));
-  openAsked = asking;
-  const over = () => { if (openAsked === asking) openAsked = null; };
-  asking.then(over, over);
-  return asking;
-}
-export const openTabsAsked = () => openAsked ?? askOpenTabs();
-// `onSync({ state, renumbered, fresh, tabs })`: told after the sync (in the queue), with Safari's open tabs.
-// Any sync that went through lets pages trust the stored tabs (markSynced).
-export function resync({ fresh, onSync }: { fresh?: boolean, onSync?: (sync: { state: State, renumbered: boolean, fresh: boolean, tabs: any[] }) => void } = {}) {
-  return mutate(async (s) => {
-    const tabs = await askOpenTabs();
-    const isFresh = fresh ?? (await isFreshSession());
-    const next = M.syncTabs(s, tabs, { fresh: isFresh, now: now() });
-    onSync?.({ state: next, renumbered: M.isRenumbered(s, tabs, { fresh: isFresh }), fresh: isFresh, tabs });
-    return next;
-  }).then(async (next) => {
-    await markSynced();
-    return next;
-  });
 }

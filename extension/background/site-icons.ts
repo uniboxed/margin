@@ -1,12 +1,10 @@
-import * as M from '../state/model.ts';
 import * as I from '../shared/icons.ts';
-import { load, mutate, now } from './store.ts';
+import { now } from './store.ts';
 
-// Safari gives extensions no tab.favIconUrl. Each page reports its best icon
-// link (content/core.ts → pageIcon); the background fetches it once per
-// site — no cookies, no third-party service — shrinks it to 32×32 where the
-// browser can, and stores a data: URL in state.favicons[origin]. Showing it
-// later makes no network request.
+// Safari gives extensions no tab.favIconUrl. A page in a window Margin.app hosts reports its best icon link
+// (content/core.ts → pageIcon); the background fetches it (no cookies, no third-party service), shrinks it to 32×32
+// where the browser can, and says it to Margin.app as a data: URL (sayIcon). The copy keeps none: the library keeps the
+// site icons (margin-core).
 const ICON_MAX_AGE = 7 * 24 * 3600_000;
 export const iconInflight = new Map(); // origin → promise
 const iconFailed = new Set<any>(); // `${origin} ${href}` that yielded nothing (this worker's lifetime)
@@ -69,25 +67,16 @@ export async function iconData(origin: string, href: string) {
   return null;
 }
 
-export async function learnIcon(origin: string, href: string) {
-  const s = await load();
-  const known = s.favicons[origin];
-  if (known && known.href === href && now() - known.at < ICON_MAX_AGE) return;
-  const data = await iconData(origin, href);
-  if (data) await mutate((st) => M.rememberFavicon(st, origin, { data, href, at: now() }));
-}
-
 // A hosted page's site icon, said to Margin.app (`hostIcon { origin, data, href }`: margin-core session/route.rs
 // `site_icon`, which keeps it in the library's `siteIcons` by its rules): for a page in a window the app hosts only
 // (the caller's check: hosted.ts `hostedItemTab`), once per site and link a week (this worker's memory: a restart says
-// it again, which the app takes as no change). Its data: the copy's own kept one when it's fresh for that link (Safari's
-// `pageIcon` learns it first), else fetched (Chrome's and Edge's `favIconUrl`), never kept here.
+// it again, which the app takes as no change). Fetched each time it's said (Safari's `pageIcon`, Chrome's and Edge's
+// `favIconUrl`), never kept here.
 const iconSaid = new Map<string, { href: string, at: number }>(); // origin → the link said, and when
-export async function sayIcon(origin: string, href: string, windowId: number, push: (windowId: number, msg: Record<string, unknown>) => unknown, kept?: { data?: string, href?: string, at?: number }) {
+export async function sayIcon(origin: string, href: string, windowId: number, push: (windowId: number, msg: Record<string, unknown>) => unknown) {
   const was = iconSaid.get(origin);
   if (was && was.href === href && now() - was.at < ICON_MAX_AGE) return false;
-  const fresh = kept?.data && kept.href === href && now() - (kept.at ?? 0) < ICON_MAX_AGE;
-  const data = fresh ? kept!.data! : await iconData(origin, href);
+  const data = await iconData(origin, href);
   if (!data) return false;
   iconSaid.delete(origin);
   iconSaid.set(origin, { href, at: now() });
