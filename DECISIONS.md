@@ -14967,6 +14967,24 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
   under its middle (5 s times `MARGIN_E2E_SLOW`, then a failure, not a silent go-ahead), and the list's scroll is
   logged on the page from that read to the drop and printed with a failure. Not reproduced here (3 runs at `nice -n
   15` beside 8 busy cores, and Chromium throttled 10x, all green); what moved the list is for that log to say.
+- **Run 46849592038: behaviors' "drag and drop" again** (WebKit's neubrutalism and liquid-glass: the two ends never
+  under their middles for 15 s, the rows still, the list scrolled to 679 and 594 where a local run has 148 and 98;
+  Chromium's pixel: no drop mark, the drag a folder's, by Margin's own note, though the press was read on a tab's row).
+  Two causes, traced frame by frame on the page:
+  - The test's `still()` read `document.getAnimations()`, which leaves out a shadow root's: the sidebar's rows (in a
+    closed shadow root here) were sliding after Reading was folded while `still()` said all was over. The scroll into
+    view then went by a row's box mid-slide, hundreds of pixels from where it lands, and left the rows above the list
+    once they had landed (WebKit); or the two ends read still while their slide hadn't started yet (a pending slide
+    holds a row where it goes from), and the press came as Lisbon's row slid by under it (Chromium's pixel: its
+    folder's drag). `still()` now reads the runtime's root's animations too, `ends()` waits for them before scrolling
+    into view and reads the ends only with no row sliding (`rtRowsStill`), as `settled()` does, and a failure prints
+    each end's hit and what's under its middle. (Not the auto-scroll edge or the spaces bar: the drop point was 74 px
+    above the list's bottom.)
+  - A product bug under it: `row-motion.ts` gave a slide one keyframe with no offset, which Web Animations takes as
+    the animation's end, so the rows went to their places at once, slid back to where they'd been and jumped again
+    (a folded folder's rows 646 px down and back), and a new row faded out and popped in, in both engines. The lone
+    keyframe now has `offset: 0` (from there to the row's own value, as its comment always said), and the intents
+    test's close checks the next row only ever moves up, from where it was to its place (it fails without the fix).
 - **Times** (run 46810470771, all green, no flakes): 16.6 min in all, the longest "Margin.app and Rust (macOS)" at
   16.4; theme shards 7-8.3, browser e2e 4.6-5.3, the app's end to end 4.9, Windows end to end 4.4.
 
