@@ -892,3 +892,110 @@ fn a_split_shown_last_drawn_at_once_each_pane_its_own_loader() {
     let _ = pump(&s, &world, out, 100, &mut usual);
     assert_eq!(named(&acts(&world), "setPanesCover").last(), Some(&json!(["setPanesCover", 1, []])), "over after");
 }
+
+// ---- a new Margin window's space (2026-12-02: the space of the window it came from, as Arc's) ----
+
+fn two_spaces(lib: &TestLibrary) {
+    put(lib, "spaces", "a", json!({ "name": "A", "order": 0 }));
+    put(lib, "spaces", "b", json!({ "name": "B", "order": 1 }));
+    put(
+        lib,
+        "tabs",
+        "t-abcdefghij",
+        json!({ "spaceId": "b", "url": "https://b.example/", "selected": true, "lastUsed": 5, "title": "T" }),
+    );
+}
+
+fn window_space(lib: &TestLibrary, w: i64) -> Option<String> {
+    lib.lib.item("windows", &w.to_string()).and_then(|v| v["spaceId"].as_str().map(str::to_string))
+}
+
+#[test]
+fn a_new_window_shows_the_space_of_the_window_it_came_from_nothing_shown_in_it() {
+    let (s, world, lib) = session();
+    two_spaces(&lib);
+    put(&lib, "windows", "1", json!({ "spaceId": "b" }));
+    // (The run's first window, its launcher: nothing shown again at launch.)
+    input(&s, json!({ "type": "options", "options": { "preparesBrowser": false, "resumesLast": false } }));
+    input(&s, json!({ "type": "windowOpened", "window": 1 }));
+    world.windows.borrow_mut().push(2);
+    acts(&world);
+    let out = input(&s, json!({ "type": "windowOpened", "window": 2, "from": 1 }));
+    assert_eq!(window_space(&lib, 2).as_deref(), Some("b"), "the space of the window it came from");
+    let seen = pump(&s, &world, out, 20, &mut usual);
+    let in_2: Vec<String> = seen
+        .iter()
+        .filter(|c| matches!(c, Command::Engine { args, .. } if args.get("window") == Some(&json!(2))))
+        .map(|c| format!("{c:?}"))
+        .collect();
+    assert!(in_2.is_empty(), "its launcher: nothing shown in it: {in_2:?}");
+    assert_eq!((s.core().requested_in(2), s.core().hosting()), (None, None));
+    let a = acts(&world);
+    assert!(a.iter().all(|x| !(x[0] == json!("setHosting") && x[1] == json!(2))), "{a:?}");
+}
+
+#[test]
+fn with_no_window_named_the_one_in_front_never_itself() {
+    let (s, world, lib) = session();
+    two_spaces(&lib);
+    put(&lib, "windows", "1", json!({ "spaceId": "b" }));
+    world.windows.borrow_mut().push(3);
+    input(&s, json!({ "type": "windowOpened", "window": 3 }));
+    assert_eq!(window_space(&lib, 3).as_deref(), Some("b"), "the front window's space");
+    // (From itself, or a window that's gone: the front one's.)
+    world.windows.borrow_mut().push(4);
+    input(&s, json!({ "type": "windowOpened", "window": 4, "from": 9 }));
+    assert_eq!(window_space(&lib, 4).as_deref(), Some("b"));
+}
+
+#[test]
+fn the_runs_first_window_keeps_the_space_it_showed_last() {
+    let (s, _world, lib) = session();
+    two_spaces(&lib);
+    put(&lib, "windows", "1", json!({ "spaceId": "b" }));
+    input(&s, json!({ "type": "windowOpened", "window": 1 }));
+    assert_eq!(window_space(&lib, 1).as_deref(), Some("b"), "no other window: as it was");
+}
+
+#[test]
+fn an_id_used_again_after_a_restart_never_inherits_its_old_space() {
+    let (s, world, lib) = session();
+    two_spaces(&lib);
+    put(&lib, "windows", "1", json!({ "spaceId": "b" }));
+    // (Window 2 of an earlier run showed A, and wasn't closed by the person: Margin quit.)
+    put(&lib, "windows", "2", json!({ "spaceId": "a" }));
+    world.windows.borrow_mut().push(2);
+    input(&s, json!({ "type": "windowOpened", "window": 2 }));
+    assert_eq!(window_space(&lib, 2).as_deref(), Some("b"), "the front window's, not the stale one");
+}
+
+#[test]
+fn a_window_closed_by_the_person_forgets_its_space_one_closed_as_margin_quits_keeps_it() {
+    let (s, world, lib) = session();
+    two_spaces(&lib);
+    put(&lib, "windows", "1", json!({ "spaceId": "b" }));
+    put(&lib, "windows", "2", json!({ "spaceId": "a" }));
+    world.windows.borrow_mut().push(2);
+    world.windows.borrow_mut().retain(|w| *w != 2);
+    input(&s, json!({ "type": "windowClosed", "window": 2 }));
+    assert_eq!(window_space(&lib, 2), None, "closed: forgotten");
+    world.windows.borrow_mut().clear();
+    input(&s, json!({ "type": "windowClosed", "window": 1, "quitting": true }));
+    assert_eq!(window_space(&lib, 1).as_deref(), Some("b"), "Margin quitting: kept for the next launch");
+}
+
+#[test]
+fn the_last_window_closed_by_the_person_keeps_its_space_and_the_next_window_opens_there() {
+    let (s, world, lib) = session();
+    two_spaces(&lib);
+    put(&lib, "windows", "1", json!({ "spaceId": "b" }));
+    // (The Mac: its last window closed, Margin left running.)
+    world.windows.borrow_mut().clear();
+    input(&s, json!({ "type": "windowClosed", "window": 1 }));
+    assert_eq!(window_space(&lib, 1).as_deref(), Some("b"), "the last one: kept");
+    // The next window of the run (a new id, none other open): where the person was.
+    put(&lib, "windows", "3", json!({ "spaceId": "a" }));
+    world.windows.borrow_mut().push(3);
+    input(&s, json!({ "type": "windowOpened", "window": 3 }));
+    assert_eq!(window_space(&lib, 3).as_deref(), Some("b"), "the last closed window's space, not the stale one");
+}

@@ -90,6 +90,8 @@ const TCP: u32 = message_id(53);
 const START_LOOK: u32 = message_id(54);
 /// The theme picker's choice read (on its own thread): to the page that asked.
 const THEME_PICKED: u32 = message_id(55);
+/// A space's picture chosen or dropped, made and kept (or not) on a thread of its own.
+const PICTURE_DONE: u32 = message_id(56);
 /// A person's input this soon before a raise: theirs (a click in the hole), never a loop.
 const PERSON_MS: u32 = 500;
 /// The quit prompt's window (DIPs: the Mac's panel is 460 wide; tall enough for a three-line note).
@@ -257,6 +259,60 @@ struct LocalNames {
     written: std::time::SystemTime,
     folders: String,
     names: Vec<margin_core::data::profiles::ReadProfile>,
+}
+
+/// What came of a page's picture request (`backgroundChoose`, `backgroundAdd`): kept by its id, the picker closed with
+/// nothing, or refused (words for the page).
+enum Picked {
+    Kept(String),
+    Cancelled,
+    Refused(String),
+}
+
+/// A picture request's source: the picker, or a file dropped on the page's picker (its bytes, base64).
+enum PictureFrom {
+    Picker { owner: isize },
+    Dropped(String),
+}
+
+/// The page's picture request carried out (the Mac's ShellBackgrounds.swift `performBackground`): read (at most
+/// `MAX_INPUT_BYTES`), made by WIC (pictures.rs), kept by margin-core's `BackgroundStore` in `root`. On a thread of its
+/// own.
+fn picture_made(from: PictureFrom, root: std::path::PathBuf) -> Picked {
+    use margin_core::data::backgrounds::{BackgroundError, BackgroundStore, MAX_INPUT_BYTES};
+    let bytes = match from {
+        PictureFrom::Picker { owner } => {
+            let Some(path) = crate::picker::pick(owner, &crate::picker::PICTURE) else { return Picked::Cancelled };
+            match std::fs::metadata(&path) {
+                Ok(m) if m.len() > MAX_INPUT_BYTES as u64 => return Picked::Refused(crate::pictures::TOO_BIG.into()),
+                Ok(m) if m.is_file() => match std::fs::read(&path) {
+                    Ok(b) => b,
+                    Err(_) => return Picked::Refused(crate::pictures::UNREADABLE.into()),
+                },
+                _ => return Picked::Refused(crate::pictures::UNREADABLE.into()),
+            }
+        }
+        PictureFrom::Dropped(text) => {
+            use base64::Engine;
+            // (Checked before it's decoded: base64 of at most the input cap.)
+            if text.len() > (MAX_INPUT_BYTES / 3 + 1) * 4 {
+                return Picked::Refused(crate::pictures::TOO_BIG.into());
+            }
+            match base64::engine::general_purpose::STANDARD.decode(text.as_bytes()) {
+                Ok(b) => b,
+                Err(_) => return Picked::Refused(crate::pictures::UNREADABLE.into()),
+            }
+        }
+    };
+    let made = match crate::pictures::made(&bytes) {
+        Ok(m) => m,
+        Err(words) => return Picked::Refused(words.into()),
+    };
+    match BackgroundStore::new(root).add(&made) {
+        Ok(kept) => Picked::Kept(kept.id),
+        Err(BackgroundError::Refused(words)) => Picked::Refused(words),
+        Err(BackgroundError::Io(_)) => Picked::Refused("Margin couldn\u{2019}t keep that picture.".into()),
+    }
 }
 
 struct WinLibraryHost {
@@ -539,6 +595,12 @@ struct Runner {
     /// The Margin window whose page asked for the theme picker (its choice told there).
     theme_window: Cell<Option<i64>>,
     picking: Cell<bool>,
+    /// The spaces' pictures' folder (margin-core's `BackgroundStore`), the page's picture requests waiting for their
+    /// thread (each its reply), and where their threads say what came of them.
+    pictures_root: std::path::PathBuf,
+    picture_calls: RefCell<HashMap<u64, (crate::webview::Reply, bool)>>,
+    next_picture: Cell<u64>,
+    picture_tx: OnceCell<crate::queue::UiSender<(u64, Picked)>>,
     /// Margin's folder (the crash marker's), the marker as last written, and the apps a recovery asked to quit, waited
     /// for together (margin-core recovery's `QuitRun`).
     root: std::path::PathBuf,
@@ -1483,6 +1545,75 @@ impl Runner {
         }
     }
 
+    /// The page's picture request (`backgroundChoose`: the picker; `backgroundAdd { bytes }`: a file dropped on its
+    /// picker), carried out on a thread of its own and answered when it's done (`picture_done`).
+    fn picture_asked(&self, kind: &str, payload: &Map<String, Value>, reply: crate::webview::Reply) {
+        let answer = |v: Value| Value::String(v.to_string());
+        let from = if kind == "backgroundChoose" {
+            if self.picking.replace(true) {
+                return reply.ok(answer(json!({ "ok": false, "error": "A picker is open already." })));
+            }
+            PictureFrom::Picker {
+                owner: self
+                    .desk
+                    .window_or_front(payload.get("windowId").and_then(Value::as_i64))
+                    .map_or(0, |w| w.surface.app.hwnd().0 as isize),
+            }
+        } else {
+            match payload.get("bytes").and_then(Value::as_str) {
+                Some(text) => PictureFrom::Dropped(text.to_owned()),
+                None => return reply.ok(answer(json!({ "ok": false, "error": crate::pictures::UNREADABLE }))),
+            }
+        };
+        let choose = matches!(from, PictureFrom::Picker { .. });
+        let Some(tx) = self.picture_tx.get().cloned() else {
+            if choose {
+                self.picking.set(false);
+            }
+            return reply.ok(answer(json!({ "ok": false, "error": crate::pictures::UNREADABLE })));
+        };
+        let call = self.next_picture.get();
+        self.next_picture.set(call + 1);
+        self.picture_calls.borrow_mut().insert(call, (reply, choose));
+        let root = self.pictures_root.clone();
+        let spawned = std::thread::Builder::new()
+            .name("margin-picture".into())
+            .spawn(move || tx.send((call, picture_made(from, root))));
+        if let Err(e) = spawned {
+            log::warn(format!("hosted: the picture's thread couldn't start: {e}"));
+            if choose {
+                self.picking.set(false);
+            }
+            if let Some((r, _)) = self.picture_calls.borrow_mut().remove(&call) {
+                r.ok(answer(json!({ "ok": false, "error": crate::pictures::UNREADABLE })));
+            }
+        }
+    }
+
+    /// A picture request's thread done: its answer to the page (`{ ok, result: { id } }`, `{ ok, result: null }` for a
+    /// picker closed with nothing, `{ ok: false, error }`), said in the log by what happened, never a name or path.
+    fn picture_done(&self, call: u64, picked: Picked) {
+        let Some((reply, choose)) = self.picture_calls.borrow_mut().remove(&call) else { return };
+        if choose {
+            self.picking.set(false);
+        }
+        let answer = match picked {
+            Picked::Kept(id) => {
+                log::note("hosted: backgrounds: a picture kept");
+                json!({ "ok": true, "result": { "id": id } })
+            }
+            Picked::Cancelled => {
+                log::note("hosted: backgrounds: the picker closed with nothing chosen");
+                json!({ "ok": true, "result": null })
+            }
+            Picked::Refused(words) => {
+                log::note("hosted: backgrounds: a picture refused");
+                json!({ "ok": false, "error": words })
+            }
+        };
+        reply.ok(Value::String(answer.to_string()));
+    }
+
     /// A browser's own names for its profiles (its `Local State`, read only: margin-core's `local_state_names`), each
     /// with the copy learned to be that folder's; read again only when the file or the folders learned changed. None:
     /// none read (no such browser here).
@@ -1640,9 +1771,6 @@ impl Runner {
             log::note(format!("hosted: Margin's window {}", if on { "in full screen" } else { "out of full screen" }));
             self.draw();
             return json!({ "ok": true, "result": on });
-        }
-        if kind == "backgroundChoose" || kind == "backgroundAdd" {
-            return json!({ "ok": false, "error": "Pictures aren\u{2019}t available here." });
         }
         let out = self.input(json!({ "type": "ui", "kind": kind, "payload": payload }));
         let reply = out.reply.unwrap_or(Value::Null);
@@ -2081,6 +2209,10 @@ impl Runner {
                     return reply.err("no type");
                 }
                 let payload = body.get("payload").and_then(Value::as_object).cloned().unwrap_or_default();
+                // (A picture: answered once its thread has made and kept it.)
+                if kind == "backgroundChoose" || kind == "backgroundAdd" {
+                    return self.picture_asked(&kind, &payload, reply);
+                }
                 let answer = self.ui(&kind, payload);
                 reply.ok(Value::String(answer.to_string()));
             }
@@ -2275,6 +2407,12 @@ pub fn run(login: bool) -> i32 {
             crate::bridge::DEVTOOLS_VAR
         ));
     }
+    if crate::picker::test_pick_of(crate::picker::TEST_PICK_PICTURE_VAR).is_some() {
+        log::warn(format!(
+            "hosted: {} is set: the picture picker answered by it, no dialog (a test's override)",
+            crate::picker::TEST_PICK_PICTURE_VAR
+        ));
+    }
     if crate::picker::test_pick().is_some() {
         log::warn(format!(
             "hosted: {} is set: every picker answered by it, no dialog (a test's override)",
@@ -2374,6 +2512,19 @@ pub fn run(login: bool) -> i32 {
     }
     let sign_in_keys = crate::instance::sign_in_keys(test_run_key.as_deref(), crate::paths::test_root().is_some());
     sign_in_at_start(&library, sign_in_keys.as_ref(), &exe);
+    // The spaces' pictures (margin-core's `BackgroundStore`, beside the library): the files no space names removed now,
+    // not as a space changes (so Edit Theme Color's undo can bring one back while Margin runs).
+    let pictures_root = paths.data.join("app").join("backgrounds");
+    match library.prune_pictures(&margin_core::data::backgrounds::BackgroundStore::new(pictures_root.clone())) {
+        Ok(margin_core::library::object::PicturesPruned::Removed(0)) => {}
+        Ok(margin_core::library::object::PicturesPruned::Removed(n)) => {
+            log::note(format!("hosted: backgrounds: {n} picture file(s) no space names removed"))
+        }
+        Ok(margin_core::library::object::PicturesPruned::LeftAlone(why)) => {
+            log::note(format!("hosted: backgrounds: no picture removed: {why}"))
+        }
+        Err(e) => log::warn(format!("hosted: backgrounds: the cleanup failed: {e}")),
+    }
     // (Margin's own settings in the library's set: seeded once from what a window drew before, said in the log.)
     source.seed(&library, wall_ms(), &|t| log::note(format!("hosted: {t}")));
     let key_bindings = source.key_bindings(&library);
@@ -2422,6 +2573,10 @@ pub fn run(login: bool) -> i32 {
         theme_tx: OnceCell::new(),
         theme_window: Cell::new(None),
         picking: Cell::new(false),
+        pictures_root: pictures_root.clone(),
+        picture_calls: RefCell::new(HashMap::new()),
+        next_picture: Cell::new(1),
+        picture_tx: OnceCell::new(),
         root: paths.root.clone(),
         marker: Rc::new(RefCell::new(None)),
         recovery_quit: RefCell::new(None),
@@ -2508,6 +2663,15 @@ pub fn run(login: bool) -> i32 {
             *runner.recovery_quit.borrow_mut() =
                 Some(margin_core::host::recovery::QuitRun::new(recovered_quit.clone(), w.quit, w.every));
         }
+        let (picture_tx, picture_rx) = crate::queue::ui_channel(msg.waker(PICTURE_DONE));
+        let _ = runner.picture_tx.set(picture_tx);
+        let weak = Rc::downgrade(&runner);
+        msg.on(PICTURE_DONE, move |_, _| {
+            let Some(r) = weak.upgrade() else { return };
+            for (call, picked) in picture_rx.drain() {
+                r.picture_done(call, picked);
+            }
+        });
         let (theme_tx, theme_rx) = crate::queue::ui_channel(msg.waker(THEME_PICKED));
         let _ = runner.theme_tx.set(theme_tx);
         let weak = Rc::downgrade(&runner);
@@ -2720,6 +2884,7 @@ pub fn run(login: bool) -> i32 {
         let Some(r) = weak.upgrade() else { return };
         match made {
             Ok(env) => {
+                env.serve_pictures(margin_core::data::backgrounds::BackgroundStore::new(r.pictures_root.clone()));
                 let _ = r.env.set(env);
             }
             Err(e) => return log::warn(format!("hosted: no web view: {e}")),

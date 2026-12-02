@@ -51,6 +51,8 @@ pub mod overlay;
 #[cfg(windows)]
 pub mod picker;
 #[cfg(windows)]
+pub mod pictures;
+#[cfg(windows)]
 pub mod pipe;
 #[cfg(windows)]
 pub mod process;

@@ -186,6 +186,10 @@ impl Core {
     /// card hidden with its opener), then handled in the session's queue.
     pub(crate) fn library_request(&self, body: &Object) {
         let Some(r) = Request::read(body) else { return self.refused("library", "a request with no type") };
+        // (A window opening: its space set quietly, nothing shown in it: window_space.rs.)
+        if self.quiet_request(&r.kind, r.window()) {
+            return;
+        }
         // (The screen held, or the page area covered, before its row is drawn in front: screen.rs. Its show's end lets
         // go of either.)
         let mut picked: Vec<(i64, String)> = Vec::new();

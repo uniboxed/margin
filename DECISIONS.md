@@ -15176,3 +15176,62 @@ twenty places. Each now finds the window it means, with one window still open, n
   held a moment, and the check read it in between. Both checks now wait (`backAt`) for the app shown, not minimized, at
   its frame before, and say what it was last seen as when it never is. Not a product race: the app is placed once the
   hold is over (the next check found it there).
+
+## Windows: spaces' pictures; the Mac's tries the core's (`feat/windows-background-pictures`, 2026-12-02)
+
+Overlay retirement's A2 (agreed with MacPro: Margin's own scheme on WebView2, the app's own resources only). Windows'
+page offered pictures (it has `pictureUrl`) but refused `backgroundChoose` and `backgroundAdd`, and nothing served them.
+
+- **Served** at the Mac's address, `margin-app://app/background/<id>`: `margin-app` registered with the WebView2
+  environment (secure, its allowed origin the page's `https://margin.invalid`, an authority), the page's policy's
+  `img-src` naming it (on the Mac it's the page's own scheme, `'self'`). Only `background/<64 hex>` (serve.rs
+  `requested_picture`); the file looked up by id alone in margin-core's `BackgroundStore` (`data\app\backgrounds`) and
+  streamed from it (`SHCreateStreamOnFileEx`: never read on the UI thread); no such picture 404, anything else 403.
+- **Chosen or dropped** (the Mac's ShellBackgrounds.swift): `backgroundChoose` opens the picture picker (picker.rs
+  `PICTURE`: JPEG, PNG, HEIC, WebP, TIFF), `backgroundAdd { bytes }` takes a file dropped on the page's picker (base64,
+  its length checked before it's decoded). On a thread of their own, answered when done: `{ ok, result: { id } }`,
+  `{ ok, result: null }` for a picker closed with nothing, `{ ok: false, error }` with the Mac's words. The log says what
+  happened, never a name or a path.
+- **Made by WIC** (pictures.rs; the Mac's ImageIO `prepare`): decoded (JPEG, PNG, HEIC, WebP, TIFF only), turned
+  upright by its EXIF orientation, at most the try's long side (never larger), encoded again (JPEG; PNG when its pixel
+  format can be transparent) with none of its metadata, each of the core's tries in turn until it fits. The store
+  checks the result again by its bytes.
+- **The rules in margin-core** (`data::backgrounds`): `ATTEMPTS` (the four tries: long side and JPEG quality),
+  `fitted` (a long side brought within a cap, never larger), `upright` (EXIF orientation to quarter turns and a flip).
+  The Mac reads them too (MacPro: the same rule twice otherwise): the FFI's `constants` carry `attempts`, a pure
+  `margin_backgrounds_fitted` gives the thumbnail's size, and BackgroundStore.swift's `prepare` takes the tries as a
+  parameter (its decode and encode stay ImageIO's; ImageIO turns a picture upright itself).
+- **Removed at the start** when no space names them (`Library::prune_pictures`), as on the Mac.
+- **Test override:** `MARGIN_TEST_PICK_PICTURE` answers the picture picker (said at start), beside `MARGIN_TEST_PICK`.
+- **Tests:** core `backgrounds` (the tries, `fitted`, `upright`), ffi (the tries in `constants`, `fitted`), Windows
+  `pictures.rs` (WIC's own PNG and JPEG made and read back as PNG and JPEG, a long side past the cap brought to it,
+  junk and an input past the cap refused in the Mac's words), `serve.rs` (the picture's address, nothing else of the
+  scheme, the policy), the Swift background-store tests passing the core's tries; e2e: chosen, kept as PNG, loaded by
+  the page at its address, an unknown id and another of the scheme's addresses not loaded, the same picture dropped
+  giving the same id, junk refused, the unnamed picture removed at the next start.
+- **Not verified on the PC** (UNVERIFIED.md): orientation on a real photo, HEIC without the HEIF extension, a large
+  photo's time. The Swift was written on the PC: the Mac gate is its first build.
+
+## A new Margin window's space: the one it came from; forgotten only when the person closes a window (`feat/new-window-space`, 2026-12-02)
+
+Agreed with MacPro for New Window on Windows (step (ii)'s core part; the Mac follows the same rule). Until now a new
+window showed `windows[<its id>]` from the library, persisted from whatever window of that id an earlier run had (a
+stale space), else the first space; the page's `fromWindowId` was sent but read by nothing, and `forgetWindow` was never
+called.
+
+- **Opened** (`windowOpened { window, from? }`, margin-core `session/window_space.rs`): the space of the window it came
+  from (`from`, else the window in front, never itself), as Arc does. Set quietly: the library's `setSpace` asks for the
+  space's front item to be shown, and a new window opens on its launcher, so the session lets that one ask go
+  (`quiet_space`, checked first in `library_request`): nothing is shown in it, nothing taken from the window that hosts.
+  The run's first window (no other open) keeps the space it showed last.
+- **Closed** (`windowClosed { window, quitting? }`): by the person with another Margin window still open, its space
+  forgotten (`forgetWindow`); the last one closed by the person (the Mac: Margin left running) keeps it, and the run's
+  next window, opened with none other, shows it (MacPro: the next window opens where the person was); as Margin quits
+  (`quitting: true`), kept, so the next launch's first window shows it again. The Mac sends `quitting` from
+  `MarginWindows.closeAll` (its `closingAll`), Windows from its quit.
+- **Tests** (core `start_tests.rs`): new from a window (its space, nothing shown in it: the engine never asked to open
+  in it, checked failing without the quiet ask), new with no window named (the front one's, never itself, a window
+  that's gone ignored), the run's first window keeps its space, an id used again after a restart never inherits, closed
+  forgets, quitting keeps, the last one closed by the person keeps its space and the run's next window opens there.
+- **Swift** (small, written on the PC: the Mac gate is its first build): `HostedSession.windowClosed(_:quitting:)`,
+  `MarginWindows.onClosed` with the quitting flag, the glue passing it.
