@@ -595,7 +595,9 @@ fn an_app_picked_in_the_palette() {
         let n = s.done().len();
         let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": null } }));
         pump(&s, &world, out, &mut usual);
-        let edits: Vec<Value> = performed(&world).iter().map(|e| e[1].clone()).collect();
+        // (Not auto-archive's writes of an item out of use: archive_tests.)
+        let edits: Vec<Value> =
+            performed(&world).iter().filter(|e| e[2].get("usedAt").is_none()).map(|e| e[1].clone()).collect();
         assert_eq!(edits, want, "{bundle}");
         // (The flow's own line; a new item's show says its own after it, `t-…: …`.)
         let own = s.done()[n..].iter().find(|l| !l.starts_with("t-")).cloned();

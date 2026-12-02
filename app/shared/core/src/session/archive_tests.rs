@@ -110,6 +110,7 @@ fn an_item_left_counts_as_used_until_it_left_the_window() {
     // Shown for 13 hours since it was picked: still kept, and kept 12 hours after it left (the default).
     later(&s, &world, 5.0 * HOUR);
     set(&s, json!({ "shown": { "del": [1] } }));
+    later(&s, &world, 0.0);
     later(&s, &world, 11.0 * HOUR);
     assert!(kept(&lib, "t-long"), "used until it left");
     later(&s, &world, HOUR + 1.0);
@@ -162,4 +163,90 @@ fn nothing_archived_while_margin_quits() {
     s.core().preparation_over();
     later(&s, &world, 0.0);
     assert!(kept(&lib, "t-old"));
+}
+
+fn last_used(lib: &TestLibrary, id: &str) -> Option<f64> {
+    lib.lib.item("tabs", id).and_then(|v| v.get("lastUsed").and_then(Value::as_f64))
+}
+
+#[test]
+fn an_item_out_of_use_is_written_as_used_until_then_kept_across_a_restart() {
+    // (Picked at 9:00, read until 20:00, Margin quit at 20:05 and opened again at 21:30: 1.5 h unused, not 12.5.)
+    let (s, world, lib) = world_with_space();
+    put(&lib, "t-read", 13.0, json!({}));
+    put(&lib, "t-still", 13.0, json!({}));
+    set(&s, json!({ "shown": { "put": [[1, "t-read"], [2, "t-still"]] } }));
+    later(&s, &world, 5.0 * HOUR);
+    set(&s, json!({ "shown": { "del": [1] } }));
+    later(&s, &world, 0.0);
+    assert_eq!(last_used(&lib, "t-read"), Some((WALL + 5.0 * HOUR) * 1000.0), "in the library: kept by a restart");
+    assert_eq!(last_used(&lib, "t-still"), Some(used_ago(13.0)));
+    // What's in use when Margin quits: used until then.
+    later(&s, &world, HOUR);
+    s.input(&json!({ "type": "quitting" }));
+    assert_eq!(last_used(&lib, "t-still"), Some((WALL + 6.0 * HOUR) * 1000.0));
+}
+
+#[test]
+fn an_item_never_used_counts_from_when_this_run_first_saw_it() {
+    let (s, world, lib) = world_with_space();
+    lib.put(
+        "tabs",
+        "t-new",
+        json!({ "url": "https://new.example/", "title": "New", "spaceId": "sp", "target": web() }),
+    );
+    put(&lib, "t-zero", 0.0, json!({ "lastUsed": 0 }));
+    s.core().preparation_over();
+    later(&s, &world, 0.0);
+    assert!(kept(&lib, "t-new") && kept(&lib, "t-zero"), "never 12 hours after 1970");
+    later(&s, &world, 12.0 * HOUR - 2.0);
+    assert!(kept(&lib, "t-new") && kept(&lib, "t-zero"));
+    later(&s, &world, 3.0);
+    assert!(!kept(&lib, "t-new") && !kept(&lib, "t-zero"));
+}
+
+#[test]
+fn an_item_playing_is_in_use_and_counts_as_used_until_it_stops() {
+    let (s, world, lib) = world_with_space();
+    put(&lib, "t-song", 13.0, json!({}));
+    put(&lib, "t-paused", 13.0, json!({}));
+    put(&lib, "t-loud", 13.0, json!({ "target": { "kind": "web", "browser": "edge", "profile": "p-e" } }));
+    set(
+        &s,
+        json!({ "open": { "put": [["t-song", "safari:s-default", "s-default"], ["t-paused", "safari:s-default", "s-default"],
+                                  ["t-loud", "edge:p-e@e", "p-e"]] },
+                "safariWindows": { "put": [["s-default", "main", 90]] } }),
+    );
+    let media = |sources: Value| {
+        s.copy_message(
+            "safari",
+            "s-default",
+            Some(90),
+            json!({ "type": "media", "sources": sources }).to_string().as_bytes(),
+        );
+    };
+    let sound = |audible: bool| {
+        let m = json!({ "type": "hostSound", "itemId": "t-loud", "audible": audible, "muted": false });
+        s.copy_message("edge", "p-e", Some(91), m.to_string().as_bytes());
+    };
+    // Safari's mini player plays one (the other paused); Edge's page plays sound (its copy's `hostSound`).
+    media(
+        json!([{ "tabId": 1, "itemId": "t-song", "playing": true }, { "tabId": 2, "itemId": "t-paused", "playing": false }]),
+    );
+    sound(true);
+    s.core().preparation_over();
+    later(&s, &world, 0.0);
+    assert!(kept(&lib, "t-song") && kept(&lib, "t-loud"), "playing: in use");
+    assert!(!kept(&lib, "t-paused"));
+    // Stopped an hour on: used until then, archived 12 hours after.
+    later(&s, &world, HOUR);
+    media(json!([]));
+    sound(false);
+    later(&s, &world, 0.0);
+    assert_eq!(last_used(&lib, "t-song"), Some((WALL + HOUR) * 1000.0));
+    assert_eq!(last_used(&lib, "t-loud"), Some((WALL + HOUR) * 1000.0));
+    later(&s, &world, 12.0 * HOUR - 2.0);
+    assert!(kept(&lib, "t-song") && kept(&lib, "t-loud"));
+    later(&s, &world, 3.0);
+    assert!(!kept(&lib, "t-song") && !kept(&lib, "t-loud"));
 }

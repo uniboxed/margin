@@ -794,6 +794,12 @@ fn update_item(s: &LibState, cx: &mut Cx) -> Done {
             if let Some(icon) = cx.str("icon") {
                 item.fav_icon_url = js::slice16(icon, ICON_MAX).into();
             }
+            // (The core's auto-archive, session/archive.rs: used until it left view, wall ms; only ever later.)
+            if let Some(at) =
+                cx.get("usedAt").and_then(Value::as_f64).filter(|t| t.is_finite() && *t > item.last_active)
+            {
+                item.last_active = at;
+            }
             done(replaced(item))
         }
     }

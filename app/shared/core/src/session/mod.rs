@@ -983,10 +983,13 @@ pub(crate) struct Core {
     first_space: RefCell<Option<String>>,
     /// The pick holds of the screen held, and the windows a pick covered (screen.rs).
     holds: RefCell<screen::Holds>,
-    /// Auto-archive's (archive.rs): the items in view at the last change of what's in view; when each item left it
-    /// (wall seconds); its passes' run (0: not begun).
+    /// Auto-archive's (archive.rs): the items in use at the last change of what's in use; those that left it, their
+    /// use not yet written; when this run first saw an item never used (wall seconds); the items each Safari copy's
+    /// window plays in its mini player (its last `media` push); its passes' run (0: not begun).
     in_view: RefCell<std::collections::BTreeSet<String>>,
-    seen: RefCell<std::collections::BTreeMap<String, f64>>,
+    leaving: RefCell<std::collections::BTreeSet<String>>,
+    first_seen: RefCell<std::collections::BTreeMap<String, f64>>,
+    playing: RefCell<std::collections::BTreeMap<(String, i64), Vec<String>>>,
     archive_run: Cell<u64>,
 }
 
@@ -1035,7 +1038,9 @@ impl Session {
             first_space: RefCell::new(None),
             holds: RefCell::default(),
             in_view: RefCell::default(),
-            seen: RefCell::default(),
+            leaving: RefCell::default(),
+            first_seen: RefCell::default(),
+            playing: RefCell::default(),
             archive_run: Cell::new(0),
         }));
         s.0.archive_with_nothing_to_prepare();
@@ -1422,6 +1427,7 @@ impl Core {
                 if self.quit_at.get().is_none() {
                     self.quit_at.set(Some(self.ports.now()));
                 }
+                self.archive_quitting();
                 self.exec.notify();
             }
         }
@@ -1452,8 +1458,8 @@ impl Core {
         if matches!(f, Field::Start | Field::Requested) {
             self.exec.notify();
         }
-        // (What's in view: when each item left it, auto-archive's: archive.rs.)
-        if matches!(f, Field::Shown | Field::Layouts | Field::Requested) {
+        // (What's in use: each item that left it counted as used until then, auto-archive's: archive.rs.)
+        if matches!(f, Field::Shown | Field::Layouts | Field::Requested | Field::SafariAudio) {
             self.view_changed();
         }
     }

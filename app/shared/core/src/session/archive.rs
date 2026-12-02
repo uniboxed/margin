@@ -1,19 +1,21 @@
 //! Auto-archive (MacPro, 2026-12-02: the feature kept, as one rule in the core): a web item that isn't pinned, isn't a
-//! favorite and isn't shown in a window, unused for more than `archiveAfterHours` (Settings › Tabs; 12 when unset or
-//! not a number of hours, 0: never), goes to the archive the same way a close does (the library's `closeTab`: its
-//! archive entry, its live page closed by the close's own request).
+//! favorite and isn't in use, unused for more than `archiveAfterHours` (Settings › Tabs; 12 when unset or not a number
+//! of hours, 0: never), goes to the archive the same way a close does (the library's `closeTab`: its archive entry, its
+//! live page closed by the close's own request).
 //!
-//! - **Unused since:** the later of the library's `lastUsed` (set when it's picked) and the moment it was last in view
-//!   (`seen`, on the session's clock, which never calls back into it from inside a state change; a computer asleep
-//!   may stop that clock, which only makes an item count as used later: an item shown for hours counts as used until
-//!   it left, not from when it was picked). In view: shown in a
-//!   Margin window, a pane of a window's layout, or asked for in one (on its way).
+//! - **In use:** shown in a Margin window, a pane of a window's layout, asked for in one (on its way), or playing: its
+//!   page plays sound (its copy's `hostSound`, any browser) or plays in a Safari copy's mini player (its `media` push:
+//!   a source `playing`). Archiving one would close its page and stop its sound, as the old extension never did.
+//! - **Unused since:** the library's `lastUsed` (wall ms), set when it's picked and again when it stops being in use
+//!   (`updateItem`'s `usedAt`, written after the state change that took it out of use, never from inside it; and for
+//!   each item in use when Margin quits): an item shown for hours counts as used until it left, also after a restart.
+//!   An item never used (`lastUsed` 0 or missing) counts as used when this run first saw it.
 //! - **When:** passes on the session's own deadlines (`sleep`), never a timer of the platform's: the first once the
 //!   start is over (`preparation_over`: never before the start shows its last item again; where nothing is prepared at
-//!   the start, Windows', with the session), then at the earliest
-//!   item's due time, at most an hour apart (a change the session isn't told of, such as a pin removed, and a
-//!   computer asleep, whose monotonic clock may stop, are caught up within the hour). A settings change runs a pass at
-//!   once, with the new hours. Off (0): no pass, no deadline. Nothing while Margin quits.
+//!   the start, Windows', with the session), then at the earliest item's due time, at most an hour apart (a change the
+//!   session isn't told of, such as a pin removed, and a computer asleep, whose monotonic clock may stop, are caught up
+//!   within the hour). A settings change runs a pass at once, with the new hours. Off (0): no pass, no deadline.
+//!   Nothing while Margin quits.
 
 use std::collections::BTreeSet;
 
@@ -37,30 +39,74 @@ impl Core {
         (hours > 0.0).then_some(hours * 3600.0)
     }
 
-    /// The items in view now: shown in a Margin window, a pane of a window's layout, asked for in one.
+    /// The items in use now: shown in a Margin window, a pane of a window's layout, asked for in one, playing.
     fn in_view_now(&self) -> BTreeSet<String> {
-        self.read(|s| {
+        let mut now: BTreeSet<String> = self.read(|s| {
             s.shown
                 .values()
                 .chain(s.requested.values())
                 .cloned()
                 .chain(s.layouts.values().flat_map(|l| l.items().map(str::to_string).collect::<Vec<_>>()))
+                .chain(s.safari_audio.iter().filter(|(_, (audible, _))| *audible).map(|(i, _)| i.clone()))
                 .collect()
-        })
+        });
+        now.extend(self.playing.borrow().values().flatten().cloned());
+        now
     }
 
-    /// What's in view changed (the shown items, the layouts, a window's item asked for): each item that left is
-    /// counted as used until now.
+    /// What's in use changed (the shown items, the layouts, a window's item asked for, an item's sound, the mini
+    /// player's): each item that left it written as used until now, once the change is over (no port is read inside
+    /// a state change: the ports call back into the session).
     pub(crate) fn view_changed(&self) {
         let now = self.in_view_now();
         let left: Vec<String> = self.in_view.borrow().difference(&now).cloned().collect();
         *self.in_view.borrow_mut() = now;
-        // (On the session's own clock, the one port that never calls back: this runs inside a state change.)
-        if !left.is_empty() {
-            let at = self.ports.now();
-            let mut seen = self.seen.borrow_mut();
-            for item in left {
-                seen.insert(item, at);
+        if left.is_empty() {
+            return;
+        }
+        // (One write for each, however many changes come before it: the task queued takes them all.)
+        let queued = !self.leaving.borrow().is_empty();
+        self.leaving.borrow_mut().extend(left);
+        if queued {
+            return;
+        }
+        let Some(c) = self.rc() else { return };
+        self.exec.spawn(async move {
+            let items: Vec<String> = std::mem::take(&mut *c.leaving.borrow_mut()).into_iter().collect();
+            c.used_now(&items);
+        });
+    }
+
+    /// What a Safari copy's window plays in its mini player now (its `media` push's sources `playing`; route.rs).
+    pub(crate) fn playing_in(&self, profile: &str, window: i64, items: Vec<String>) {
+        let key = (profile.to_string(), window);
+        {
+            let mut playing = self.playing.borrow_mut();
+            if playing.get(&key) == Some(&items) || (items.is_empty() && !playing.contains_key(&key)) {
+                return;
+            }
+            if items.is_empty() {
+                playing.remove(&key);
+            } else {
+                playing.insert(key, items);
+            }
+        }
+        self.view_changed();
+    }
+
+    /// Margin quits: what's in use now written as used until now (it isn't in use again before the next start's
+    /// first pass, or, on Windows, at all).
+    pub(crate) fn archive_quitting(&self) {
+        let items: Vec<String> = self.in_view.borrow().iter().cloned().collect();
+        self.used_now(&items);
+    }
+
+    /// Each of these web items written as used until now (`updateItem`'s `usedAt`: never earlier than it was).
+    fn used_now(&self, items: &[String]) {
+        let at = self.ports.wall() * 1000.0;
+        for id in items {
+            if matches!(self.target_of(id), Some(Target::Web { .. })) {
+                self.perform("updateItem", object(json!({ "tabId": id, "usedAt": at })));
             }
         }
     }
@@ -82,8 +128,7 @@ impl Core {
     }
 
     /// Where nothing is prepared at the start and no last item is shown again (`preparesBrowser` and `resumesLast`
-    /// false: Windows'), the passes
-    /// begun with the session, or with the options that say so; never twice.
+    /// false: Windows'), the passes begun with the session, or with the options that say so; never twice.
     pub(crate) fn archive_with_nothing_to_prepare(&self) {
         let nothing = {
             let o = self.options.borrow();
@@ -107,21 +152,23 @@ impl Core {
             return None;
         }
         let wall = self.ports.wall();
-        let now = self.ports.now();
         let in_view = self.in_view_now();
         let mut next: Option<f64> = None;
         let mut due: Vec<String> = Vec::new();
         for (id, v) in self.library.collection("tabs") {
+            // (One that left use, its use not written yet, is still in use.)
             if in_view.contains(&id)
+                || self.leaving.borrow().contains(&id)
                 || self.pinned_or_favorite(&id)
                 || !matches!(self.target_of(&id), Some(Target::Web { .. }))
             {
                 continue;
             }
-            let picked = v.get("lastUsed").and_then(Value::as_f64).filter(|t| t.is_finite()).unwrap_or(0.0) / 1000.0;
-            // (When it left view, on the session's clock: as long ago on the wall's.)
-            let left = self.seen.borrow().get(&id).map(|at| wall - (now - at).max(0.0));
-            let used = left.map_or(picked, |left| left.max(picked));
+            let picked = v.get("lastUsed").and_then(Value::as_f64).filter(|t| t.is_finite() && *t > 0.0);
+            let used = match picked {
+                Some(ms) => ms / 1000.0,
+                None => *self.first_seen.borrow_mut().entry(id.clone()).or_insert(wall),
+            };
             let at = used + after;
             if at <= wall {
                 due.push(id);
@@ -133,7 +180,7 @@ impl Core {
             let hours = format!("{:.3}", after / 3600.0);
             let hours = hours.trim_end_matches('0').trim_end_matches('.');
             self.note(format!("auto-archive: {id} unused for more than {hours} h: archived"));
-            self.seen.borrow_mut().remove(&id);
+            self.first_seen.borrow_mut().remove(&id);
             self.perform("closeTab", object(json!({ "tabId": id })));
         }
         next

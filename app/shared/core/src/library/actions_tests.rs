@@ -262,6 +262,35 @@ fn what_three_breaks_showed() {
     assert_eq!(out.requests[0]["type"], "activateTab");
 }
 
+#[test]
+fn update_items_used_at_only_moves_a_web_items_last_use_later() {
+    // (The core's auto-archive, session/archive.rs: an item that left view counted as used until then, kept across a
+    // restart.)
+    let s = lib(json!({
+        "spaces": { "a": { "order": 0 } },
+        "tabs": {
+            "t-1": { "url": "https://a.com/", "title": "A", "spaceId": "a", "order": 0, "lastUsed": 100 },
+            "t-2": { "url": "app://com.apple.Notes", "spaceId": "a", "order": 1, "lastUsed": 100,
+                     "target": { "kind": "app", "bundleId": "com.apple.Notes" } },
+        },
+    }));
+    let used = |out: &Outcome| {
+        out.changes.iter().find(|c| c.collection() == "tabs").map(|c| c.to_json()["value"]["lastUsed"].clone())
+    };
+    let out = run(&s, "updateItem", json!({ "tabId": "t-1", "usedAt": 250 }), &[]);
+    assert!(out.ok);
+    assert_eq!(used(&out), Some(json!(250)));
+    let item = out.changes.iter().find(|c| c.collection() == "tabs").unwrap().to_json();
+    assert_eq!((item["value"]["title"].clone(), item["value"]["url"].clone()), (json!("A"), json!("https://a.com/")));
+    // Never earlier, never a time that isn't one, never an app's.
+    for at in [json!(50), json!(-1), json!("300"), json!(null)] {
+        let out = run(&s, "updateItem", json!({ "tabId": "t-1", "usedAt": at }), &[]);
+        assert!(used(&out).is_none_or(|u| u == json!(100)), "{at}");
+    }
+    let out = run(&s, "updateItem", json!({ "tabId": "t-2", "usedAt": 250 }), &[]);
+    assert!(used(&out).is_none_or(|u| u == json!(100)));
+}
+
 // ---- the cost ----------------------------------------------------------------------------------------------------------
 
 fn median(runs: usize, mut f: impl FnMut(usize)) -> f64 {
