@@ -9,7 +9,7 @@
 - `test_app.rs`: Margin's own test app (the Mac's Chameleon), a plain Win32 window; never a person's app. Its title
   says who it is and its state (`Margin Test App B [open]`, `[asking]` while its close asks to save). Its name and
   mode come from its file's name, so renamed copies are other apps to the Start menu: `margin-test-app-a.exe`,
-  `-b.exe`, and `-ask.exe` (its close asks "Save changes?").
+  `-b.exe`, `-ask.exe` (its close asks "Save changes?") and `-slow.exe` (its window made 3 s after it starts).
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
   back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore).
   Every key chord lets go of every modifier after it.
@@ -45,7 +45,8 @@ sleep. Timings are said in the output, never failed on.
 Margin's window and page; the test apps among its apps; an app hosted at the page area under Margin's window;
 another, the first parked; back to the first; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; Copy Link on the clipboard;
 a split side by side, then stacked;
-Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); Ctrl+F4 in a
+Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
+to show its window started once; Ctrl+F4 in a
 hosted app; Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a crash and the next start's recovery.
