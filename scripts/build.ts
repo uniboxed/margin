@@ -7,7 +7,7 @@
 // tests), they pick either engine's by the extension's URL. Usage: node scripts/build.ts
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildSync } from 'esbuild';
+import { buildSync, transformSync } from 'esbuild';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
@@ -67,6 +67,7 @@ export function buildTo(outDir: string | URL, { profile, manifest = profile }: {
   // The built-in themes' files, at themes/<id>/ as before they moved to app/shared/ui/themes/ (2026-11-22): the
   // background still reads the active one from its own URL (background/theme-package.ts) until step 4 removes it.
   cpSync(fileURLToPath(THEMES), `${out}/themes`, { recursive: true, filter: (src) => !src.endsWith('/.DS_Store') });
+  for (const id of BUILTIN_THEMES) writeFileSync(`${out}/themes/${id}/theme.css`, builtinThemeCss(id));
   const built = manifestFor(manifest);
   bundle(out, built, profile);
   dropSources(out);
@@ -205,7 +206,23 @@ export function themePackage(id: string) {
   const raw = JSON.parse(manifest);
   const named: string[] = [...(raw.fonts ?? []).map((f: { file: string }) => f.file), ...(raw.images ?? [])];
   const files = Object.fromEntries(named.map((p) => [p, readFileSync(new URL(p, dir)).toString('base64')]));
-  return { id, manifest, html: readFileSync(new URL('theme.html', dir), 'utf8'), css: readFileSync(new URL('theme.css', dir), 'utf8'), files };
+  return { id, manifest, html: readFileSync(new URL('theme.html', dir), 'utf8'), css: builtinThemeCss(id), files };
+}
+// A built-in theme's theme.css as Margin ships it (each engine's themes/<id>/, the app's theme.<id>.json and
+// arcadia.js), minified: its comments and the whitespace between tokens taken out, so a theme keeps room under the
+// sanitizer's 256 KB (ui/sanitize.ts LIMITS.cssBytes: Arcadia's readable source came within 31 bytes of it,
+// 2026-12-01). The source stays as written, comments and all.
+export function builtinThemeCss(id: string) {
+  return minifyThemeCss(readFileSync(new URL(`${id}/theme.css`, THEMES), 'utf8'));
+}
+// esbuild's CSS printer with whitespace minifying only: comments and the whitespace no token needs dropped, and
+// attribute selectors' quotes where the value is a plain name ([a="b"] as [a=b]); nothing else rewritten (no
+// syntax minifying: it merges and rewrites rules, more change than the room needs), and
+// non-ASCII characters kept as they are (the sanitizer refuses escapes outside strings). Its tokens are the source's
+// (tests/theme-minify.test.ts checks every built-in theme's, the sanitizer's output token for token), and it keeps what
+// the browser would drop as it is (a stray `}`, which takes the next rule with it, stays in).
+export function minifyThemeCss(css: string) {
+  return transformSync(css, { loader: 'css', minifyWhitespace: true, legalComments: 'none', charset: 'utf8', target: 'esnext', logLevel: 'silent' }).code;
 }
 function fallbackScript() {
   return `// Arcadia for Margin.app's overlay to fall back on (scripts/build.ts fallbackPackage).\nglobalThis.marginFallbackTheme = ${JSON.stringify(fallbackPackage())};\n`;

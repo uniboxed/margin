@@ -14,7 +14,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent } from './engines.ts';
-import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
+import { harnessScript, readTheme, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
+import { minifyThemeCss } from '../../scripts/build.ts';
 import { decodePng } from './page-card.ts';
 import { lookOf } from '../../app/shared/ui/background-look.ts';
 import { backgroundOf } from '../../extension/state/model.ts';
@@ -288,9 +289,11 @@ for (const [engineName, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const pkg = themeForPage(NEO);
-        // Neubrutalism with every rule that reads m-background taken out (whole lines, as written).
-        const bare = { ...pkg, css: pkg.css.split('\n').filter((line) => !line.includes('[m-background]')).join('\n') };
-        assert.ok(pkg.css.includes('[m-background]') && !bare.css.includes('[m-background]'));
+        // Neubrutalism with every rule that reads m-background taken out (whole lines of its source, as written), then
+        // minified as Margin ships it.
+        const source = readTheme(NEO).css;
+        const bare = { ...pkg, css: minifyThemeCss(source.split('\n').filter((line) => !line.includes('[m-background]')).join('\n')) };
+        assert.ok(source.includes('[m-background]') && pkg.css.includes('[m-background]') && !bare.css.includes('[m-background]'));
         assert.equal((await page.evaluate((p) => T.loadBuiltin(p, 'neubrutalism', []), bare)).ok, true);
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'fullscreen' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
