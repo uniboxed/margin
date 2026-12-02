@@ -24,7 +24,7 @@ use windows::core::{GUID, HSTRING, Interface, PWSTR};
 
 /// Words for the page when a picture can't be kept (the Mac's).
 pub const UNREADABLE: &str = "Margin couldn\u{2019}t read that picture.";
-pub const TOO_BIG: &str = "That picture is too big to use.";
+pub const TOO_BIG: &str = "That picture is too large (over 40 MB).";
 
 /// The picture as Margin keeps it (JPEG or PNG bytes), or words for the page.
 pub fn made(input: &[u8]) -> Result<Vec<u8>, &'static str> {
@@ -117,7 +117,7 @@ unsafe fn encoded(
     frame: &IWICBitmapFrameDecode,
     (w, h): (u32, u32),
     side: u32,
-    quality: f32,
+    quality: f64,
     alpha: bool,
     quarters: u8,
     flip: bool,
@@ -153,7 +153,7 @@ unsafe fn encoded(
         encoder.CreateNewFrame(&mut target, &mut props).ok()?;
         let target = target?;
         if !alpha && let Some(props) = &props {
-            set_quality(props, quality);
+            set_quality(props, quality as f32);
         }
         target.Initialize(props.as_ref()).ok()?;
         target.SetSize(ow, oh).ok()?;
@@ -261,5 +261,6 @@ mod tests {
         assert_eq!(made(b"<html>not a picture</html>"), Err(UNREADABLE));
         assert_eq!(made(&[]), Err(UNREADABLE));
         assert_eq!(made(&vec![0u8; MAX_INPUT_BYTES + 1]), Err(TOO_BIG));
+        assert!(TOO_BIG.contains(&format!("over {} MB", MAX_INPUT_BYTES / 1_048_576)), "the core's cap in its words");
     }
 }

@@ -34,7 +34,7 @@ pub const MAX_INPUT_BYTES: usize = 40 * 1024 * 1024;
 /// How a platform makes what it keeps of a picture the person chose, each try in turn until the result fits MAX_BYTES:
 /// its long side at most (never made larger) and the JPEG quality (0 to 1; a PNG, a picture with transparency, ignores
 /// it). BackgroundStore.swift `prepare`'s steps, Windows' WIC the same.
-pub const ATTEMPTS: [(u32, f32); 4] = [(MAX_SIDE, 0.9), (MAX_SIDE, 0.8), (2560, 0.85), (1920, 0.85)];
+pub const ATTEMPTS: [(u32, f64); 4] = [(MAX_SIDE, 0.9), (MAX_SIDE, 0.8), (2560, 0.85), (1920, 0.85)];
 
 /// A long side `long` brought within `max` (never larger): the scale's two sides for `width` × `height`, each at
 /// least 1.

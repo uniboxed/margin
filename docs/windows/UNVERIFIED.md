@@ -557,3 +557,17 @@ at the next launch.
   past 52; a real Shift+click in an item's page (the click the person makes, not a debugging one): the item never left
   above Margin's window; a link in the card's page that opens a new tab (it opens in a normal window: not the card's);
   Chrome's popup (only Edge's seen); the card at quit and after a crash.
+
+### A space's picture (pictures.rs, WIC; webview.rs's `margin-app` scheme)
+
+- **Turned upright by its EXIF orientation.** WIC's metadata names tried: `/app1/ifd/{ushort=274}` (JPEG),
+  `/ifd/{ushort=274}` (TIFF), `/heifProps/{ushort=274}` (HEIF); the turn and flip are margin-core's `upright`. Only
+  pictures without one are checked (the e2e's, made by WIC or by hand). Check: a phone's portrait JPEG (orientation 6)
+  and a HEIC, chosen as a background, stand upright.
+- **HEIC needs Windows' HEIF extension, WebP its codec.** Without them WIC can't decode it: refused ("Margin couldn't
+  read that picture."). Check: a HEIC on a PC without the HEIF Image Extensions: refused, said; with them: kept.
+- **The scheme from the page's https origin.** `margin-app` registered as secure, its allowed origin the page's, the
+  policy's `img-src` naming it. Check (the e2e does): the picture loads in an `<img>`; nothing else of the scheme.
+- **A large picture's time.** Decoding and encoding a 48-megapixel photo on its own thread; the page waits for the
+  answer. Check: a large phone photo kept within a few seconds, the page's picker waiting meanwhile.
+

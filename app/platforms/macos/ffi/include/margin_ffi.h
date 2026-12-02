@@ -463,6 +463,8 @@ void margin_backgrounds_free(MarginBackgrounds *store);
 uint8_t *margin_backgrounds_add(MarginBackgrounds *store, const uint8_t *bytes, size_t len, size_t *out_len);
 uint8_t *margin_backgrounds_call(MarginBackgrounds *store, const uint8_t *request, size_t len, size_t *out_len);
 uint8_t *margin_backgrounds_prune_unused(MarginBackgrounds *store, const MarginLibrary *library, size_t *out_len);
+// A long side brought within `max`, never larger (the core's `backgrounds::fitted`): pure, any thread.
+void margin_backgrounds_fitted(uint32_t width, uint32_t height, uint32_t max, uint32_t *out_width, uint32_t *out_height);
 
 // The themes a person imported, the built-ins' packages, what the picker chose (data/themes.rs, ffi themes.rs). The
 // store: one object over its folder, one JSON call (list, has, save, remove), the package a window draws typed (its
