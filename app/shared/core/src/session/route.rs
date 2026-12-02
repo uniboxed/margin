@@ -90,6 +90,17 @@ impl Core {
             return self.visit(browser, profile, window, msg);
         }
         if browser != "safari" {
+            // (Chrome's and Edge's preview card, where Margin hosts that browser: a page's click in a window Margin
+            // draws, the copy giving up on one, the card's page, Esc and ⌘↩ in it (card.rs checks each window).)
+            if self.hosts_browser(browser) {
+                match json::string(msg.get("type")) {
+                    Some("peekOpen") => self.peek_open(profile, window, msg),
+                    Some("peekCancel") => self.peek_cancel(profile, msg),
+                    Some("cardPage") => self.card_page(profile, window, msg),
+                    Some("cardKey") => self.card_key(profile, window, json::string(msg.get("key")).unwrap_or("")),
+                    _ => {}
+                }
+            }
             return;
         }
         let Some(kind) = json::string(msg.get("type")) else { return };

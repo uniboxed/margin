@@ -1142,7 +1142,9 @@ impl Runner {
             if let crate::hosting::GaveBack::CloseByCopy { link, window_id } = &back {
                 log::note(format!("hosted: {}: closed by its copy (its window {window_id})", said(&id)));
                 let now = self.desk.now();
-                let done = self.desk.links.borrow_mut().as_mut().map(|l| l.close_window(link, *window_id, true, now));
+                // (An item's popup's tabs kept in a normal window; the card's popup closed with its page, Margin's own.)
+                let keep = !id.ends_with("#card");
+                let done = self.desk.links.borrow_mut().as_mut().map(|l| l.close_window(link, *window_id, keep, now));
                 self.links_do(done.unwrap_or_default());
                 continue;
             }
@@ -1666,6 +1668,9 @@ impl Runner {
                         let (r, g, b) = rgb(c);
                         log::note(format!("hosted: Margin's window {}: its ground rgb({r}, {g}, {b})", w.id));
                         self.source.borrow_mut().keep_ground(c, &|t| log::warn(format!("hosted: {t}")));
+                    }
+                    Heard::CardRect => {
+                        let _ = self.input(json!({ "type": "peek", "kind": "rect", "window": w.id }));
                     }
                     Heard::Done => {}
                 }

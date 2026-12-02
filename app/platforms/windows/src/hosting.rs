@@ -71,8 +71,9 @@ pub trait WinOs {
     fn place(&mut self, window: Hwnd, outer: Rect, margin: Hwnd, restore: bool) -> bool;
     /// Hidden (`SW_HIDE`).
     fn hide(&mut self, window: Hwnd) -> bool;
-    /// Moved directly under `margin` in the z-order, nothing else changed (its keyboard kept).
-    fn restack(&mut self, window: Hwnd, margin: Hwnd) -> bool;
+    /// Moved directly under `after` in the z-order (Margin's window, or the host in front of it), nothing else changed
+    /// (its keyboard kept).
+    fn restack(&mut self, window: Hwnd, after: Hwnd) -> bool;
     /// Whether `window` is under `margin` with nothing shown between them but `hosts` (the other hosts shown with it:
     /// a split's panes are each under Margin's window, one under another).
     fn under_hosts(&self, window: Hwnd, margin: Hwnd, hosts: &[Hwnd]) -> bool;
@@ -347,6 +348,9 @@ pub struct Hosting<O: WinOs> {
     guard: LoopGuard,
     /// Margin's window is minimized: every host parked whatever its rect.
     minimized: bool,
+    /// Several shown together (a layout): their order front to back (the card's in front of the panes), by host id;
+    /// empty: each only under Margin's window.
+    pub front: Vec<String>,
     now: f64,
 }
 
@@ -361,6 +365,7 @@ impl<O: WinOs> Hosting<O> {
             said: Vec::new(),
             guard: LoopGuard::new(),
             minimized: false,
+            front: Vec::new(),
             now: 0.0,
         }
     }
@@ -509,11 +514,16 @@ impl<O: WinOs> Hosting<O> {
     pub fn keep_order(&mut self, person: bool) -> usize {
         let margin = self.margin;
         let mut done = 0;
-        // (Several shown, a split's panes: each under Margin's window with only the others between, never each one
-        // directly under it, which only one can be: put back one by one, they'd push each other down for ever.)
-        let shown_windows: Vec<Hwnd> =
-            self.hosts.iter().filter(|h| h.rect.is_some() && h.placed && !self.minimized).map(|h| h.window).collect();
-        for i in 0..self.hosts.len() {
+        // (Several shown, a split's panes: each under Margin's window with only the others before it in `front`
+        // between (the card's in front of the panes), never each one directly under it, which only one can be: put back
+        // one by one, they'd push each other down for ever. One put back goes directly under the one before it.)
+        let mut order: Vec<usize> =
+            (0..self.hosts.len()).filter(|i| self.hosts[*i].rect.is_some() && self.hosts[*i].placed).collect();
+        let rank = |id: &str| self.front.iter().position(|f| f == id).unwrap_or(usize::MAX);
+        order.sort_by_key(|i| rank(&self.hosts[*i].id));
+        let ordered = !self.front.is_empty();
+        let others: Vec<usize> = (0..self.hosts.len()).filter(|i| !order.contains(i)).collect();
+        for (k, i) in order.iter().copied().chain(others).enumerate() {
             let (id, window, pid, shown) = {
                 let h = &self.hosts[i];
                 (h.id.clone(), h.window, h.pid, h.rect.is_some() && h.placed && !self.minimized)
@@ -522,15 +532,22 @@ impl<O: WinOs> Hosting<O> {
             if !shown || !f.exists {
                 continue;
             }
-            if !f.above_margin && (f.under_margin || self.os.under_hosts(window, margin, &shown_windows)) {
+            let before: Vec<Hwnd> = order.iter().take(k).map(|j| self.hosts[*j].window).collect();
+            let allowed: Vec<Hwnd> = if ordered {
+                before.clone()
+            } else {
+                order.iter().map(|j| self.hosts[*j].window).filter(|w| *w != window).collect()
+            };
+            if !f.above_margin && ((k == 0 && f.under_margin) || self.os.under_hosts(window, margin, &allowed)) {
                 continue;
             }
+            let after = if ordered { before.last().copied().unwrap_or(margin) } else { margin };
             if person {
                 self.guard.person(Some(&id));
             }
             match self.guard.react(self.now, &id, "restack") {
                 Verdict::Go => {
-                    if self.os.restack(window, margin) {
+                    if self.os.restack(window, after) {
                         done += 1;
                     }
                 }

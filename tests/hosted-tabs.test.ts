@@ -315,6 +315,55 @@ test('popupFor: an item\'s popup made around its own tab, or at its address when
   assert.equal(await h.popupFor('t-dddd', 'https://d.example/', async () => null), null);
 });
 
+// The card's popup (Windows' Chrome and Edge, task 2 C): Chromium puts a tab made in a popup into the person's own normal
+// window, so none is ever left in one. Closed, its page is blanked where it is (the popup kept for the next card);
+// Expand in place makes it the new item's own popup, its tab the item's, nothing moved.
+test('the card\'s popup: closed by blanking its page in place, never a tab made in it; expanded in place, the item\'s own', async () => {
+  const f = fakeTabs([]);
+  const h = createHostedTabs(() => withMove(f));
+  const create = async (p: Record<string, unknown>) => {
+    const t = { id: 300, windowId: 80, url: String(p.url), active: true };
+    f.tabs.set(300, t);
+    return { id: 80, type: 'popup', tabs: [{ ...t, title: '', status: 'loading' }] };
+  };
+  assert.equal((await h.popupFor('peek-card', 'https://docs.example.org/', create))?.win.id, 80);
+  await h.show({ windowId: 80, itemId: 'peek-card', url: 'https://docs.example.org/', role: 'card' });
+  assert.ok(h.isCard(80));
+  f.calls.length = 0;
+  assert.deepEqual(await h.closeCard(), { closed: true, blanked: true });
+  assert.deepEqual(f.calls, ['update 300 about:blank'], 'its page blanked where it is: no tab made, none closed');
+  // The next card: the same tab sent to its page.
+  f.calls.length = 0;
+  await h.show({ windowId: 80, itemId: 'peek-card', url: 'https://two.example/', role: 'card', fresh: true });
+  assert.deepEqual(f.calls.filter((c) => c.startsWith('update 300 https')), ['update 300 https://two.example/ active']);
+  // Expand in place: the popup the item's own, nothing moved.
+  f.calls.length = 0;
+  assert.deepEqual(await h.promotePeek({ fromItemId: 'peek-card', toItemId: 't-new1', inPlace: true }), { ok: true, tabId: 300, inPlace: true });
+  assert.ok(!h.isCard(80) && h.isHosted(80));
+  assert.deepEqual(f.calls.filter((c) => !c.startsWith('update')), [], 'never a tab made, moved or closed');
+  assert.deepEqual(await h.show({ windowId: 80, itemId: 't-new1', url: 'https://two.example/' }), { tabId: 300, created: false });
+  // Not the card's popup any more: in place refused; its tab retagged where it is (no window named) instead.
+  assert.deepEqual(await h.promotePeek({ fromItemId: 'peek-card', toItemId: 't-new2', inPlace: true }), { ok: false });
+});
+
+test('the card\'s tab retagged where it is (Expand\'s fallback): the item\'s, its own popup then made around it; never a blank left in a popup', async () => {
+  const f = fakeTabs([]);
+  const h = createHostedTabs(() => withMove(f));
+  const create = async (p: Record<string, unknown>) => {
+    if (p.tabId != null) { const t = f.tabs.get(p.tabId as number)!; t.windowId = 81; return { id: 81, type: 'popup', tabs: [{ ...t }] }; }
+    const t = { id: 301, windowId: 80, url: String(p.url), active: true };
+    f.tabs.set(301, t);
+    return { id: 80, type: 'popup', tabs: [{ ...t }] };
+  };
+  await h.popupFor('peek-card', 'https://docs.example.org/', create);
+  await h.show({ windowId: 80, itemId: 'peek-card', url: 'https://docs.example.org/', role: 'card' });
+  assert.deepEqual(await h.promotePeek({ fromItemId: 'peek-card', toItemId: 't-new3' }), { ok: true, tabId: 301, moved: false });
+  f.calls.length = 0;
+  const made = await h.popupFor('t-new3', 'https://docs.example.org/', create);
+  assert.equal(made?.win.id, 81, 'around its tab');
+  assert.deepEqual(f.calls, [], 'no blank made in the card\'s popup (it would land in the person\'s window)');
+});
+
 // A popup's tab back in a normal window as Margin quits (MacPro, 2026-12-01: never closed with its page): into one of the
 // person's own normal windows of the profile (never one of Margin's), or one made around it, not focused.
 test('popupOut: a popup\'s tab moved into a normal window of the person\'s, or one made around it; never into Margin\'s', async () => {

@@ -296,6 +296,8 @@ fn host_of_target(t: &Value) -> String {
         "app" => format!("app:{}", s("bundle")),
         kind => match t.get("item").and_then(Value::as_str).filter(|i| !i.is_empty()) {
             Some(item) => format!("{kind}:{}@{item}", s("profile")),
+            // (Chrome's and Edge's preview card: the profile's card popup, `<browser>:<profile>#card`.)
+            None if s("role") == "card" => format!("{kind}:{}#card", s("profile")),
             None => format!("{kind}:{}", s("profile")),
         },
     }
@@ -366,6 +368,39 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
         }
     }
 
+    /// A host's id changed (Expand: the card's popup now the item's own): its window, place, order and process kept,
+    /// the layout's and the shown one's names with it. False: no such host, or the new id taken.
+    pub fn rename(&mut self, from: &str, to: &str) -> bool {
+        if from == to || to.is_empty() || self.is_hosted(to) {
+            return false;
+        }
+        let Some(h) = self.hosting.hosts.iter_mut().find(|h| h.id == from) else { return false };
+        h.id = to.to_string();
+        if self.shown.as_deref() == Some(from) {
+            self.shown = Some(to.to_string());
+        }
+        if let Some(l) = &mut self.layout {
+            for (id, _) in l.rects.iter_mut().filter(|(id, _)| id == from) {
+                *id = to.to_string();
+            }
+            if l.focused == from {
+                l.focused = to.to_string();
+            }
+        }
+        for (id, _) in self.own.iter_mut().filter(|(id, _)| id == from) {
+            *id = to.to_string();
+        }
+        for id in self.hosting.front.iter_mut().filter(|id| *id == from) {
+            *id = to.to_string();
+        }
+        if let Some(pid) = self.app_pids.remove(from) {
+            self.app_pids.insert(to.to_string(), pid);
+        }
+        self.driver.shown(to);
+        self.line(format!("host: {from} is {to} now (the same window)"));
+        true
+    }
+
     fn host_of(&self, window: i64) -> Option<String> {
         self.hosting.hosts.iter().find(|h| h.window == window).map(|h| h.id.clone())
     }
@@ -389,6 +424,7 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
                 self.hosting.set_rect(&id, None);
             }
         }
+        self.hosting.front.clear();
         true
     }
 
@@ -551,7 +587,15 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
         let Some(window) = self.window_of(host) else {
             return Err(("window", format!("{host} isn't hosted"), false));
         };
+        // (Shown already: placed again at the page area; one of a layout's (the focused pane, the card just made an
+        // item's own) shown alone from it, the others parked, never itself hidden first.)
         if self.shown.as_deref() == Some(host) {
+            if let Some(l) = self.layout.take() {
+                for (id, _) in l.rects.iter().filter(|(id, _)| id != host) {
+                    self.hosting.set_rect(id, None);
+                }
+                self.hosting.front.clear();
+            }
             return Ok(self.place(window).0);
         }
         let previous = self.shown.clone();
@@ -806,6 +850,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 }
                 json!({})
             }
+            // (The card's popup taken as the new item's own (Expand in place): the same window under the item's id,
+            // nothing moved or asked of Windows.)
+            "rename" => {
+                let s = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+                let renamed = self.parts.rename(&s("from"), &s("to"));
+                json!({ "renamed": renamed })
+            }
             "parkShown" => {
                 if let Some(s) = self.parts.shown.clone() {
                     let why = args.get("why").and_then(Value::as_str).unwrap_or("");
@@ -1048,8 +1099,10 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         let s = |k: &str| target.and_then(|t| t.get(k)).and_then(Value::as_str).unwrap_or("").to_string();
         let (browser, profile, role) = (s("kind"), s("profile"), s("role"));
         let role = if role.is_empty() { "main".to_string() } else { role };
-        if profile.is_empty() || role != "main" {
-            return Err(json!({ "failed": "window", "why": "only a profile's main window is hosted on Windows yet" }));
+        if profile.is_empty() || (role != "main" && role != "card") {
+            return Err(
+                json!({ "failed": "window", "why": "only a profile's main window and its card are hosted on Windows yet" }),
+            );
         }
         if let Some(p) = placement_of(args.get("placement")) {
             self.parts.placement = Some(p);
@@ -1059,6 +1112,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             target.and_then(|t| t.get("item")).and_then(Value::as_str).filter(|i| !i.is_empty()).map(str::to_string);
         let host = match &own {
             Some(item) => format!("{browser}:{profile}@{item}"),
+            None if role == "card" => format!("{browser}:{profile}#card"),
             None => format!("{browser}:{profile}"),
         };
         let parked = args.get("parked").and_then(Value::as_bool) == Some(true);
@@ -1394,7 +1448,10 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             a.remove("extras");
             (host_of_target(t), a, r)
         };
-        let mut specs = vec![spec(args.get("main").unwrap_or(&Value::Null), rect(args.get("mainRect")))];
+        // (Main with no rect of its own (a card over one item, no split): the page area's.)
+        let page = self.parts.placement.map_or(Rect::ZERO, |p| p.page);
+        let main_rect = rect_of(args.get("mainRect")).unwrap_or(page);
+        let mut specs = vec![spec(args.get("main").unwrap_or(&Value::Null), main_rect)];
         let extras: Vec<Value> = args.get("extras").and_then(Value::as_array).cloned().unwrap_or_default();
         for e in extras.iter().rev() {
             specs.push(spec(e.get("target").unwrap_or(&Value::Null), rect(e.get("rect"))));
@@ -1483,8 +1540,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         .or_else(|| rects.first().map(|(id, _)| id.clone()));
                     job.count = Some(rects.len());
                     if rects.len() > 1 {
+                        // (Their order front to back: the card's in front of the panes, then the focused one.)
+                        let mut front: Vec<String> = rects.iter().map(|(id, _)| id.clone()).collect();
+                        front.sort_by_key(|id| (!id.ends_with("#card"), Some(id) != focused.as_ref()));
+                        self.parts.hosting.front = front;
                         self.parts.layout = Some(WinLayout { rects, focused: focused.clone().unwrap_or_default() });
                     } else {
+                        self.parts.hosting.front.clear();
                         // (One left alone: at the page area, as any shown alone.)
                         self.parts.layout = None;
                         if let Some(p) = self.parts.placement {
@@ -1541,7 +1603,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             .enumerate()
             .filter_map(|(i, (id, r))| {
                 let h = self.parts.hosting.hosts.iter().find(|h| h.id == *id && h.rect.is_some())?;
-                let role = if i == 0 { margin_core::page::role::MAIN } else { margin_core::page::role::PANE };
+                let role = if id.ends_with("#card") {
+                    margin_core::page::role::CARD
+                } else if i == 0 {
+                    margin_core::page::role::MAIN
+                } else {
+                    margin_core::page::role::PANE
+                };
                 Some((h.window, self.parts.page_at(id, *r, &p), *id == l.focused, role))
             })
             .collect()

@@ -228,8 +228,8 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn settings(&self) -> Value {
         self.0.settings.borrow().clone()
     }
-    fn card_rect(&self, _window: i64) -> Option<Rect> {
-        None
+    fn card_rect(&self, window: i64) -> Option<Rect> {
+        self.0.window(window).and_then(|w| w.card_rect())
     }
     fn hosted_page(&self, window: i64) -> Option<Rect> {
         self.0.window(window).and_then(|w| w.hosted_placement()).map(|p| p.page)

@@ -590,6 +590,38 @@ fn an_edge_items_own_window_asked_for_that_item_and_hosted_by_its_id() {
     assert_eq!(e.pump(0.2, &always).answers, vec![(7, json!({ "shown": "edge:p-e1@w1", "placed": true }))]);
 }
 
+// Chrome's and Edge's preview card: the profile's card popup asked for (role card, no item) and hosted as
+// `<browser>:<profile>#card`; Expand renames it the new item's own, the same window, nothing moved; its id in a
+// layout is the card's role on the page.
+#[test]
+fn an_edge_card_popup_hosted_by_its_id_then_renamed_the_items_own() {
+    let mut e = engine();
+    let mut args = edge_args("w1");
+    args["target"]["role"] = json!("card");
+    e.op(0.0, 7, "open", &args);
+    e.pump(0.0, &always);
+    let asked = Told::AskWindow {
+        host: "edge:p-e1#card".into(),
+        profile: "p-e1".into(),
+        role: "card".into(),
+        item: None,
+        parked: false,
+    };
+    assert!(e.take_told().contains(&asked));
+    e.parts.hosting.os.add(0x40, 30, Rect::new(10.0, 10.0, 640.0, 480.0));
+    e.parts.apps.windows.push((0x40, 30));
+    e.parts.apps.browser.push(edge_window(0x40, "Margin abcdEFGH1234 - Personal - Microsoft Edge"));
+    e.window_answer(0.2, "edge:p-e1#card", &json!({ "id": 95, "mark": "abcdEFGH1234" }), Some(30));
+    assert_eq!(e.pump(0.2, &always).answers, vec![(7, json!({ "shown": "edge:p-e1#card", "placed": true }))]);
+    let bounds = e.parts.hosting.os.windows[&0x40].bounds;
+    let rename = json!({ "from": "edge:p-e1#card", "to": "edge:p-e1@t-new" });
+    assert_eq!(e.op(1.0, 8, "rename", rename.as_object().unwrap()), Some(json!({ "renamed": true })));
+    assert!(e.parts.is_hosted("edge:p-e1@t-new") && !e.parts.is_hosted("edge:p-e1#card"));
+    assert_eq!(e.shown(), Some("edge:p-e1@t-new"));
+    assert_eq!(e.parts.hosting.os.windows[&0x40].bounds, bounds, "never moved");
+    assert_eq!(e.op(1.0, 9, "rename", rename.as_object().unwrap()), Some(json!({ "renamed": false })), "gone");
+}
+
 // The covered route (docs/HOSTED-WINDOWS-CHROMIUM.md §4.4): a browser window whose top band is read is hosted with it
 // lying under Margin's window, its page at the page area. The band past the room above the page area (the
 // placement's page top less its area's, the content's) is the core's strip (host/layout.rs `covered_strip`): the
@@ -871,6 +903,33 @@ fn a_split_of_two_edge_items_each_window_at_its_pane_the_focused_one_shown() {
     );
     assert!(!e.parts.hosting.os.windows[&0x42].visible, "the other pane parked");
     assert_eq!(e.visible_hosts().len(), 1);
+    // The focused one of a layout shown alone (a card just made an item's own): at the page area, the others parked,
+    // never hidden itself.
+    let args = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w2");
+    e.op(2.0, 9, "setLayout", &args);
+    e.pump(2.0, &always);
+    assert_eq!(e.shown(), Some("edge:p-e1@w2"));
+    let shown = e.op(3.0, 10, "show", json!({ "host": "edge:p-e1@w2" }).as_object().unwrap()).unwrap();
+    assert_eq!(shown["shown"], "edge:p-e1@w2");
+    let w2 = e.parts.hosting.os.windows[&0x42].clone();
+    assert!(w2.visible && !e.parts.hosting.os.windows[&0x41].visible, "alone, the other parked");
+    assert_eq!((w2.bounds.x, w2.bounds.width), (100.0 + 280.0 * 1.5, 800.0 * 1.5), "at the page area");
+    assert!(e.visible_layout().is_empty(), "no layout any more");
+}
+
+// A layout with no rect for main (a card over one item, no split): main at the page area, the card in front of it.
+#[test]
+fn a_card_over_one_item_main_at_the_page_area_the_card_in_front() {
+    let mut e = engine();
+    edge_item_host(&mut e, "w1", 0x41);
+    edge_item_host(&mut e, "w2", 0x42);
+    let mut args = layout_args("w1", [0.0, 0.0, 0.0, 0.0], &[("w2", [400.0, 150.0, 300.0, 300.0])], "edge:p-e1@w2");
+    args.insert("mainRect".into(), Value::Null);
+    e.op(0.0, 7, "setLayout", &args);
+    e.pump(0.0, &always);
+    let w1 = e.parts.hosting.os.windows[&0x41].clone();
+    assert_eq!((w1.bounds.x, w1.bounds.width), (100.0 + 280.0 * 1.5, 800.0 * 1.5), "main at the page area");
+    assert_eq!(e.parts.hosting.front.first().map(String::as_str), Some("edge:p-e1@w2"), "the focused one in front");
 }
 
 #[test]
