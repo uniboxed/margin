@@ -393,17 +393,25 @@ func hostedScenario() async {
       // The window at Neubrutalism's page area; Arcadia's is bigger: held until the window says it's there.
       await send(["type": "hostedFrame", "rect": small])
       let n = (await swaps()).count
-      await send(["type": "theme", "theme": arcadia])
-      // (The page's own clock starts as it takes the message, a few ms to tens after it's sent: its wait reads under 120
-      // ms, never 0 (drawn at once) nor 300 (the window never coming).)
-      try? await Task.sleep(nanoseconds: 120_000_000)
-      await send(["type": "hostedFrame", "rect": big])
+      // The window's move told once the page holds the theme (its stats say so), in the page itself: no round trip to
+      // here between them, so the 300 ms the page gives the window is the page's alone, however slow the Mac.
+      let holding = (try? await c.webView.callAsyncJavaScript("""
+        marginApp.receive(theme);
+        const from = performance.now();
+        while (marginApp.stats().themeHolding !== 'arcadia') {
+          if (performance.now() - from > deadline) return false;
+          await new Promise((r) => setTimeout(r, 2));
+        }
+        marginApp.receive(frame);
+        return true;
+        """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "frame": jsonString(["type": "hostedFrame", "rect": big]) ?? "", "deadline": 3000 * slow],
+        in: nil, contentWorld: .page)) as? Bool == true
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n)")
       let held = (await swaps()).last
       let heldDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia') && !document.querySelector('.nb')")
       let waited = (held?["waitedMs"] as? NSNumber)?.intValue ?? -1
-      check("a bigger page area: the theme before held until the hosted window took it (~120 ms here), then drawn in one go", held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 50 && waited < 290
-            && heldDrawn, "\(String(describing: held))")
+      check("a bigger page area: the theme before held until the hosted window took it, then drawn in one go", holding && held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 0 && waited < 290
+            && heldDrawn, "holding \(holding) \(String(describing: held))")
       // The window never coming: drawn anyway after 300 ms, never stuck. (By 600 ms: a real-time budget, a real Mac's to
       // judge; MARGIN_FRAME_BUDGET=off logs the figure. A virtual Mac ran the page's 300 ms timer after 1.1 s, 2026-12-01.)
       await send(["type": "theme", "theme": neo])
