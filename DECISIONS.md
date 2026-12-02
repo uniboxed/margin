@@ -14821,7 +14821,7 @@ alone gates this one change (Tirth's direction to move the gate to CI), with thr
   windows through the probe, Margin's log. Waits on evidence, capped, times `MARGIN_E2E_SLOW` (CI: 3); timings said,
   never failed on. Keys only into a window of the run's own once it has the keyboard.
 - **`MARGIN_DATA_ROOT` is a test override**: everything Margin keeps goes under that folder (paths.rs `test_root`);
-  Margin says it in its log at start (a warning) when it's set, so a machine left with it is plain to see.
+  Margin says it in its log at start (a warning) when it's set, so a machine left with it is plain to see. So is`n  `MARGIN_TEST_DEVTOOLS_PORT`: the page's DevTools on that port, added to Margin's own WebView2 arguments (bridge.rs`n  `test_devtools`); on the runner WebView2 took no `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (no DevTools port was opened).`n- **CRLF:** the job checks out with `core.autocrlf false`: on the runner the themes came out with CRLF line ends and`n  Margin's sanitizer refused every one (the page never drew).
 - **The Start menu**: a `Margin E2E` folder of shortcuts to the test apps (the AppsFolder Margin reads at start; a new
   shortcut takes about 3 s to reach it, waited for), removed after the run whatever happened, and again by CI.
 - **CI**: `scripts/ci-plan.mts` plans `windows_e2e` (the Windows shell, the shared core, the page and its host, the

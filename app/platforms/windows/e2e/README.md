@@ -33,7 +33,7 @@ sleep. Timings are said in the output, never failed on.
 ## What it never touches
 
 - Margin's own data: everything goes under the run's folder (`MARGIN_DATA_ROOT`, a test override Margin says in its
-  log at start).
+  log at start). The page's DevTools open on a port of the run's own (`MARGIN_TEST_DEVTOOLS_PORT`, the same kind).
 - Edge: a throwaway `--user-data-dir` in the run's folder, with `dist/chromium` loaded; its processes ended after.
 - The Start menu: a `Margin E2E` folder of shortcuts to the test apps, removed after the run whatever happened (CI
   removes it again in a step that always runs).
