@@ -30,8 +30,9 @@ pub const SITE_ICONS: &str = "siteIcons";
 /// The seed's marker: `imports.settings` (the import's own is `imports.done`).
 pub const IMPORTS: &str = "imports";
 pub const SEEDED: &str = "settings";
-/// A site icon's image at most (its bytes, decoded): a real favicon is a few KB.
-pub const ICON_BYTES: usize = 16 * 1024;
+/// A site icon's image at most (its bytes, decoded): a real favicon is a few KB; 24 KB takes every icon the extension
+/// keeps (extension/shared/icons.ts `MAX_STORED`, 24 KB of data: URL).
+pub const ICON_BYTES: usize = 24 * 1024;
 /// Every site icon's `data` together at most (the tail goes out with each draw): the oldest (`at`) out first.
 pub const ICONS_BUDGET: usize = 4 * 1024 * 1024;
 /// An icon's `href` kept at most (characters; longer: kept empty).

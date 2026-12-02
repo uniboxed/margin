@@ -113,7 +113,7 @@ fn icons_are_sniffed_by_their_bytes_and_capped() {
         "https://a.test/path": icon(&png(10), 5.0),
         "file://x": icon(&png(10), 5.0),
     }));
-    assert_eq!(merge_icons(&lib, &icons, 100.0), 2, "only images by their bytes, within 16 KB, at a site's origin");
+    assert_eq!(merge_icons(&lib, &icons, 100.0), 2, "only images by their bytes, within 24 KB, at a site's origin");
     let kept = lib.live("siteIcons");
     assert_eq!(kept.keys().collect::<Vec<_>>(), ["https://a.test", "https://svg.test"]);
     assert_eq!(kept["https://a.test"], icon(&png(100), 5.0), "kept as {{ data, href, at }}");

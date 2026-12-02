@@ -15008,7 +15008,7 @@ icons the profile set's (none at all on Windows, where nothing writes those sets
   `seed_from_sets`.
 - **Site icons:** taken when newer (`at`) than the one kept, or than its deletion; `data:image/` only (base64 or
   percent-encoded), sniffed by their bytes as the extension's `sniffType` (png, ico, gif, jpeg, webp, svg), at most
-  16 KB each, at most 4 MB together, the oldest out first (MacPro: 64 KB × 2000 was up to 128 MB in every draw's tail).
+  24 KB each (every icon the extension keeps: its 24 KB data: URL), at most 4 MB together, the oldest out first (MacPro: 64 KB × 2000 was up to 128 MB in every draw's tail).
   The extension stores icons up to 24 KB: one between 16 and 24 KB isn't taken (its row shows its letter).
 - **The seed, once** (marker `imports.settings`, written with what it brought): the settings as a window drew them
   before (the picked profile's set with the kept changes over them, through `drawn_settings`, each kept by the clean
