@@ -163,6 +163,37 @@ fn the_mini_players_window_and_its_standing_push_taken_back() {
 }
 
 #[test]
+fn a_navigation_key_the_person_assigned_in_a_hosted_window_does_what_margins_own_key_does() {
+    let (s, world, _) = session();
+    set(
+        &s,
+        json!({ "safariWindows": { "put": [["s-default", "main", 90]] }, "open": { "put": [["e", "edge:p-e@e", "p-e"]] },
+                "hostingWindow": { "put": [[1]] } }),
+    );
+    s.core().edit(Field::SafariWindows, |st| {
+        st.web_browsers.insert("p-e".into(), "edge".into());
+        st.item_windows.insert("e".into(), ("p-e".into(), 95));
+    });
+    acts(&world);
+    let command = |browser: &str, profile: &str, window: i64, name: &str| {
+        let m = json!({ "type": "appCommand", "name": name });
+        s.copy_message(browser, profile, Some(window), m.to_string().as_bytes());
+        named(&acts(&world), "push")
+    };
+    // From Edge's item's own window, Safari's main: Margin's page told the key, as `runKey` tells it; a tab key's
+    // picks are a cycle's.
+    let pushed = command("edge", "p-e", 95, "next-tab");
+    assert_eq!(pushed, [json!(["push", 1, r#"{"type":"command","name":"next-tab","repeat":false}"#])]);
+    assert!(s.core().read(|st| st.cycled_at.contains_key(&1)));
+    assert_eq!(command("safari", "s-default", 90, "prev-space").len(), 1);
+    // The person's own window, another profile's, a name that isn't a key of Margin's, New Window: nothing.
+    assert!(command("edge", "p-e", 55, "next-tab").is_empty());
+    assert!(command("edge", "p-other", 95, "next-tab").is_empty());
+    assert!(command("edge", "p-e", 95, "reload-everything").is_empty());
+    assert!(command("edge", "p-e", 95, "new-window").is_empty());
+}
+
+#[test]
 fn a_copy_linked_its_set_asked_once_and_imported_none_asked_again_at_the_next_link() {
     let (s, _world, lib) = session();
     // (The link said, then the session's turn: what it asked in either.)

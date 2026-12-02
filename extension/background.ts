@@ -522,21 +522,24 @@ globalThis.margin = { archiveNow: archiveStale, sleepNow: (ms: number | undefine
 // ---- commands -------------------------------------------------------------
 
 // While Margin.app draws the UI (linked, or reconnecting), its keys are the
-// app's (Carbon hot keys following the Settings shortcuts: the `keys`
-// message): a UI command that reaches the extension anyway (⌘T, the
-// palette's, the sidebar's) does nothing visible here; the navigation
-// commands are the copy's (Windows' overlay shell, Chrome's ⌃⌘ arrows).
-// Anywhere else (a window the app draws nothing over, or not linked) a
-// command does nothing (DECISIONS.md "Nothing outside Margin's windows",
-// background/app-link.ts marginWindow): ⌘T there only tells Margin.app's
-// set-up window that it reached Margin (its ⌘T check).
+// app's (its hot keys following Margin's own settings): a UI command that
+// reaches the extension anyway (⌘T, the palette's, the sidebar's) does nothing
+// visible here. A navigation command (next/previous tab and space: keys the
+// person assigned at chrome://extensions/shortcuts; the manifest suggests none)
+// in a window the app hosts is told to it (`appCommand`, margin-core
+// session/route.rs): it does what Margin's own key does, over the library's
+// order; the copy's own tabs are never cycled (DECISIONS.md 2026-12-02, the TS
+// copy's retirement, step d). Anywhere else (a window the app draws nothing
+// over, or not linked) a command does nothing (DECISIONS.md "Nothing outside
+// Margin's windows", background/app-link.ts marginWindow): ⌘T there only tells
+// Margin.app's set-up window that it reached Margin (its ⌘T check).
 const APP_KEYS = new Set(['new-tab', 'open-palette', 'toggle-sidebar']);
 api.commands?.onCommand.addListener(owned(async (command, tabArg) => {
   const windowId = tabArg?.windowId ?? (await Promise.resolve(api.windows?.getLastFocused?.()).catch(() => null))?.id ?? null;
   if (command === 'new-tab') engine.onboarding?.reportEvent('cmdTKey');
   if (!marginWindow(windowId)) return void console.info(`[margin] ${command} in window ${windowId}: not a window Margin.app draws: nothing`);
   if (APP_KEYS.has(command)) return void console.info(`[margin] ${command} heard while Margin.app draws the UI: left to the app`);
-  if (!NAV_ACTIONS.has(command)) return;
-  await untilSynced();
-  return navigate(command, 'command', windowId);
+  if (!NAV_ACTIONS.has(command) || windowId == null) return;
+  if (!hostedTabs.isHosted(windowId)) return void console.info(`[margin] ${command} in window ${windowId}: not one Margin.app hosts: nothing`);
+  appLink.push(windowId, { type: 'appCommand', name: command });
 }));

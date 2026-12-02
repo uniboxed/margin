@@ -723,6 +723,16 @@ async function edge() {
     await post({ op: 'perform', name: 'peek.close', arg: {} });
     await waitLog(/the card closed/, 20);
   });
+  await check('Ctrl+Alt+Down with a hosted Edge item in front: Margin\'s key, the next row of its space shown (the library\'s order), never the copy\'s own cycling', async () => {
+    const page = (await items()).find((t) => String(t?.url ?? '').endsWith('/card'));
+    must(page, 'no item of the card\'s page');
+    await send('activateTab', { tabId: page.id });
+    const card = await until('the Edge item hosted', () => { const w = windows('--title', 'E2E Card')[0]; return w && w.z > margin().z ? w : undefined; }, 20);
+    markLog();
+    await keysInto(card.hwnd, 'ctrl+alt+down');
+    await waitLog(/the engine answered: \{"shown"|layout: \d item\(s\) shown/, 10);
+    await until('the item parked, another shown', () => (!windows('--title', 'E2E Card')[0] ? true : undefined), 10);
+  });
 }
 
 async function quitAndRecover() {
