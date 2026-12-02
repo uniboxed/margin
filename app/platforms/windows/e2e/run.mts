@@ -262,6 +262,8 @@ async function keysInto(hwnd: number, chord: string) {
   await until('it in front with the keys', () => probe('foreground').hwnd === hwnd, 5);
   probe('keys', chord);
 }
+// Waits for a test app's window hosted where it goes (its placing follows Margin's window a moment later).
+const placed = (k: string, cap = 10) => until(`${appName(k)} at its place`, () => { try { hostedUnder(testApp(k)); return true; } catch { return false; } }, cap);
 const appItem = async (k: string) => (await items()).find((t) => t?.title === appName(k));
 
 async function openApp(k: string) {
@@ -325,6 +327,21 @@ async function apps() {
     probe('restore', margin().hwnd);
     const w = await until('A back', () => testApp('a'), 10);
     must(JSON.stringify(w.frame) === JSON.stringify(before), `moved: ${w.frame} (was ${before})`);
+  });
+  await check('full screen: Margin\'s window over its monitor, the app at its page area; out again: its place back', async () => {
+    const before = margin().frame;
+    const monitor: number[] = probe('monitor', margin().hwnd).rect;
+    await send('toggleFullscreen');
+    await until(`over its monitor ${monitor}`, () => JSON.stringify(margin()?.frame) === JSON.stringify(monitor), 10);
+    await placed('a');
+    await send('toggleFullscreen');
+    await until(`its place back ${before}`, () => JSON.stringify(margin()?.frame) === JSON.stringify(before), 10);
+    await placed('a');
+  });
+  await check('Copy Link: the address on the clipboard', async () => {
+    const url = `https://e2e.example/${Date.now()}`;
+    await send('copyUrl', { url });
+    await until('on the clipboard', () => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Clipboard'], { encoding: 'utf8' }).trim() === url, 10);
   });
   await check('a split side by side: both apps at their panes', async () => {
     const [a, b] = [await appItem('a'), await appItem('b')];

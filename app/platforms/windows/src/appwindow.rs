@@ -119,6 +119,8 @@ struct State {
     watch_ticks: Cell<u32>,
     /// The resize border's width (pixels at its scale), none while full screen.
     full_screen: Cell<bool>,
+    /// Its place before full screen, put back as it leaves it.
+    placement: RefCell<Option<windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT>>,
     /// GDI's colour for a window without a web view (`--host-check`).
     paint: Cell<Option<COLORREF>>,
 }
@@ -360,6 +362,54 @@ impl AppWindow {
 
     pub fn set_full_screen(&self, on: bool) {
         self.state.full_screen.set(on);
+    }
+
+    /// Whether it's full screen (`toggle_full_screen`).
+    pub fn full_screen(&self) -> bool {
+        self.state.full_screen.get()
+    }
+
+    /// Full screen over its monitor, its taskbar too (its place before kept; its client is its whole window, so no
+    /// frame shows), or back to that place. Whether it's full screen now.
+    pub fn toggle_full_screen(&self) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetWindowPlacement, HWND_TOP, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+            SetWindowPlacement, SetWindowPos, WINDOWPLACEMENT,
+        };
+        // SAFETY: our window on its thread; out-parameters of their sizes.
+        unsafe {
+            if self.state.full_screen.get() {
+                self.state.full_screen.set(false);
+                if let Some(p) = self.state.placement.borrow_mut().take() {
+                    let _ = SetWindowPlacement(self.hwnd, &p);
+                }
+                let flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+                let _ = SetWindowPos(self.hwnd, None, 0, 0, 0, 0, flags);
+                return false;
+            }
+            let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+            let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+            let monitor = MonitorFromWindow(self.hwnd, MONITOR_DEFAULTTONEAREST);
+            if GetWindowPlacement(self.hwnd, &mut p).is_err() || !GetMonitorInfoW(monitor, &mut mi).as_bool() {
+                return false;
+            }
+            *self.state.placement.borrow_mut() = Some(p);
+            if IsZoomed(self.hwnd).as_bool() {
+                let _ = ShowWindow(self.hwnd, SW_RESTORE);
+            }
+            self.state.full_screen.set(true);
+            let r = mi.rcMonitor;
+            let _ = SetWindowPos(
+                self.hwnd,
+                Some(HWND_TOP),
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_FRAMECHANGED,
+            );
+            true
+        }
     }
 
     pub fn destroy(&self) {

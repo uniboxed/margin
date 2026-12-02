@@ -150,7 +150,7 @@ impl Surface for WinSurface {
         Rect { x: 0.0, y: 0.0, width: f64::from(w) / s, height: f64::from(h) / s }
     }
     fn full_screen(&self) -> bool {
-        false
+        self.app.full_screen()
     }
     fn focused(&self) -> bool {
         self.focused.get()
@@ -1215,9 +1215,14 @@ impl Runner {
     /// A request the UI makes (its `send`, or an ask of its source), routed by the core (session/ui.rs) and carried
     /// out as the Mac's LibraryWindowSource carries it out. The answer as the page reads it (JSON text, or null).
     fn ui(self: &Rc<Self>, kind: &str, payload: Map<String, Value>) -> Value {
+        // (Margin's own window in full screen over its monitor, or back: its page told (its windows' list), its hosted
+        // windows following its page area as it lays it out.)
         if kind == "toggleFullscreen" {
-            log::note("hosted: the window's own full screen: not on Windows yet");
-            return json!({ "ok": true, "result": true });
+            let Some(w) = self.desk.window(WINDOW) else { return json!({ "ok": false, "error": "no window" }) };
+            let on = w.surface.app.toggle_full_screen();
+            log::note(format!("hosted: Margin's window {}", if on { "in full screen" } else { "out of full screen" }));
+            self.draw();
+            return json!({ "ok": true, "result": on });
         }
         if kind == "backgroundChoose" || kind == "backgroundAdd" {
             return json!({ "ok": false, "error": "Pictures aren\u{2019}t available here." });
@@ -1227,8 +1232,11 @@ impl Runner {
         let field = |k: &str| reply.get(k).cloned();
         match reply.get("route").and_then(Value::as_str) {
             Some("answer") => {
-                if reply.get("pasteboard").is_some() {
-                    log::note("hosted: a text for the clipboard: not on Windows yet");
+                // (A text for the clipboard beside the answer: Copy Link and the like.)
+                if let Some(text) = reply.get("pasteboard").and_then(Value::as_str)
+                    && !crate::win::copy_text(text)
+                {
+                    log::warn("hosted: the clipboard couldn't be written");
                 }
                 field("value").unwrap_or(Value::Null)
             }
@@ -1761,7 +1769,10 @@ pub fn run() -> i32 {
     let Some(paths) = Paths::for_user() else { return 1 };
     let _ = paths.create_all();
     log::init(&paths.logs, "hosted");
-    log::note("hosted: Margin's window driven by the core's session (--hosted, step 6a)");
+    log::note(format!(
+        "hosted: Margin {} starting: its window driven by the core's session (--hosted)",
+        env!("CARGO_PKG_VERSION")
+    ));
     if let Some(port) =
         std::env::var(crate::bridge::DEVTOOLS_VAR).ok().filter(|p| crate::bridge::test_devtools(Some(p)).is_some())
     {
