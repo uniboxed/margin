@@ -14794,3 +14794,23 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
 - **The theme checks** (with `fix/mac-ci-waits`' own): the dial's save at rest and its sideways swipe, the sidebar's
   scroll come to rest (its position the same five frames running), and a drag's next press only once the last drop
   has landed (a press while one lands starts no drag) are waited for on evidence instead of a fixed time.
+- **Run 46766914654's failures, each to its cause:**
+  - e2e-hosted's "a bigger page area: the theme before held": the check slept 120 ms between the theme and the hosted
+    window's move and asked the page's wait to read 50-290 ms; a virtual Mac took the theme ~70 ms after it was sent
+    (48 ms read). The page now says while it holds a theme for the hosted window (`stats().themeHolding`), and the
+    check, in the page itself (no round trip between them), tells the window's move once it does: held (seen), then
+    covered before the 300 ms ran out, drawn in one go.
+  - behaviors' "peek ... hides it again after the delay": "not at once" was read from here after a four-step move,
+    which on a virtual Mac took longer than the 300 ms delay. One move now, and the page's own clock marks the move
+    and the moment it's hidden: at least 250 ms apart (a slow machine only makes that later).
+  - scroll's two-finger swipe (forward failed on 5 of the last 40 CI runs, always the forward one, never on a Mac
+    here): going back, the page is at its foot, and what's under the fixed point there depends on the Mac's fonts (a
+    code block or a table that scrolls sideways takes the swipe, as it should). The swipe now goes where nothing
+    scrolls sideways, once Margin acts in the page (its guard's no-bounce seen), and a failure says which swipe states
+    were told.
+  - site's "every page loads whole" (2 of the last 40): every picture waited for, each one not in yet scrolled to (a
+    lazy one starts only near the view; a slow machine's scroll-through can pass it first), the deadline scaled by
+    `MARGIN_E2E_SLOW`, and a failure names the pictures still out.
+  - "theme 1 of 2" cancelled: never acquired by a runner ("not acquired by Runner of type hosted even after multiple
+    attempts", GitHub's macOS arm64 capacity), not its 40-minute timeout; theme 2 of 2 ran in 9 minutes.
+  - the WebKit host's "update" ("A: not loaded again once selected"): main's `fix/cut-off-reload-active`, merged in.
