@@ -23,6 +23,8 @@ const THEMES = [
   ['liquid-glass', GLASS, { root: '.lg', docked: 281, def: 264, min: 200, max: 420, dragged: 314 }],
 ] as const;
 const SCROLL = /^(sidebarScroll|setSidebarScroll)$/;
+// How much longer the waits for what does come may run (CI's virtual Macs: MARGIN_E2E_SLOW=3).
+const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
 
 for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInScope(THEMES)) {
   const gap = th.docked - th.def; // the page's left inset less the sidebar's width
@@ -77,6 +79,36 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
       }), { s: selector, n: nth });
       return rect(selector, nth);
     };
+    // A drag's two ends at once: each into view in its list, then read in the same frame, once neither has moved over
+    // three frames running and each is what's under its middle (two settled one after the other could each be right
+    // and the list move between them: CI run 46843565005 pressed where the first had been, the rows 43-93 px lower by
+    // then). The list's scroll watched from here to the drop (`scrolls`, for a failure's message).
+    // (`false` third: read where it is, not scrolled into view.)
+    const ends = async (...items: ([string, number] | [string, number, false])[]) => {
+      for (const [s, n, into] of items) if (into !== false) await shown(s, n);
+      await still();
+      const r = await ev(({ list, ms }) => new Promise<{ ok: boolean, rects: ReturnType<Harness['rtRect']>[], waited: number }>((done) => {
+        const w = window as any;
+        const scroller = (w.__rt.target as Document | ShadowRoot).querySelector('.tabs');
+        w.__scrolls = [`0 ms: ${scroller?.scrollTop}`];
+        const t0 = performance.now();
+        scroller?.addEventListener('scroll', () => w.__scrolls.push(`${Math.round(performance.now() - t0)} ms: ${scroller.scrollTop}`), { passive: true });
+        let last = '', same = 0;
+        const tick = () => {
+          const rects = list.map(([s, n]) => T.rtRect(s, n));
+          const now = JSON.stringify(rects);
+          same = now === last ? same + 1 : 0;
+          last = now;
+          const waited = Math.round(performance.now() - t0);
+          if (same >= 2 && list.every(([s, n]) => T.rtHit(s, n))) return done({ ok: true, rects, waited });
+          if (waited > ms) return done({ ok: false, rects, waited });
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }), { list: items.map(([s, n]) => [s, n] as [string, number]), ms: 5000 * SLOW });
+      assert.ok(r.ok, `${JSON.stringify(items)} at rest, each under its middle (${JSON.stringify(r)}; the list's scroll ${await ev(() => JSON.stringify((window as any).__scrolls))})`);
+      return r.rects.map((b) => b!);
+    };
     // What a drag's check saw, for its message: the marks, what's under the points, the drag's notes.
     const dragState = async (points: Record<string, { x: number, y: number }>, more: Record<string, unknown> = {}) => JSON.stringify({
       ...more,
@@ -84,6 +116,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
       rows: await ev(() => [0, 1, 2].map((n) => T.rtRect('.today .tab:not(.m-drag-ghost)', n)?.top ?? null)),
       under: Object.fromEntries(await Promise.all(Object.entries(points).map(async ([k, p]) => [k, await ev(({ x, y }) => T.rtAt(x, y), p)]))),
       notes: (await ev(() => T.rtNotes())).filter((n) => /drag/i.test(n)).slice(-5),
+      scrolls: await ev(() => (window as any).__scrolls ?? null),
     });
     const wait = <A,>(fn: (arg: A) => unknown, arg?: A) => page.waitForFunction(fn as (arg: unknown) => unknown, arg, { timeout: 3000 });
     // An assertion tried again until it holds (or 3 s): what follows a pointer, a drop or a scroll is drawn and
@@ -393,8 +426,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await ev(() => T.rtSentClear());
         const ids = await today();
         await shown('.today .tab', 4); // the first rows in view, above the spaces bar
-        const from = await settled('.today .tab', 0);
-        const to = await settled('.today .tab', 2);
+        const [from, to] = await ends(['.today .tab', 0], ['.today .tab', 2]);
         const hitAtPress = await ev(() => T.rtHit('.today .tab', 0));
         await page.mouse.move(from.x, from.y);
         await page.mouse.down();
@@ -419,8 +451,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         // starts no drag (behaviors/drag.ts), and a slow machine lands it late.)
         await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the drop landed, its copy gone'), 5000);
         await shown('.today .tab', 4);
-        const row = await settled('.today .tab', 1);
-        const chip = await settled('.chip', 1);
+        const [row, chip] = await ends(['.today .tab', 1], ['.chip', 1]);
         await page.mouse.move(row.x, row.y);
         await page.mouse.down();
         await page.mouse.move(chip.x, chip.y, { steps: 8 });
@@ -433,8 +464,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         // Scroll to the top first so Lisbon stays clear of the 36 px auto-scroll edge even with the Mini Player shown.
         await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the chip\'s drop over, its copy gone'), 5000);
         await shown('.folder-head', 0);
-        const start = await settled('.today .tab', 2);
-        const folder = await rect('.folder-head', 1);
+        const [start, folder] = await ends(['.today .tab', 2], ['.folder-head', 1, false]);
         assert.ok(start.bottom < 830, 'the row in view');
         await page.mouse.move(start.x, start.y);
         await page.mouse.down();
