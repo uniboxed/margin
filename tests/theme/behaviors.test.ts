@@ -154,11 +154,21 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(120, 450, { steps: 4 });
         await page.waitForTimeout(450);
         assert.equal((await vm()).sidebar, 'peek', 'still out while the pointer is over it');
-        const left = Date.now();
-        await page.mouse.move(900, 450, { steps: 4 });
-        assert.equal((await vm()).sidebar, 'peek', 'not at once');
-        await wait(() => T.rtVmFull().sidebar === 'hidden');
-        assert.ok(Date.now() - left >= 250, `hidden after the delay (${Date.now() - left} ms)`);
+        // Out over the page in one move: the page's own clock marks the move and the moment it's hidden (a slow
+        // machine's round trips from here only make the reading later, never sooner).
+        await ev(() => {
+          const g = globalThis as any;
+          g.peekTimes = { movedAt: 0, hiddenAt: 0 };
+          addEventListener('pointermove', () => {
+            g.peekTimes.movedAt = performance.now();
+            const poll = () => { if (T.rtVmFull().sidebar === 'hidden') g.peekTimes.hiddenAt = performance.now(); else setTimeout(poll, 4); };
+            poll();
+          }, { capture: true, once: true });
+        });
+        await page.mouse.move(900, 450);
+        await wait(() => (globalThis as any).peekTimes.hiddenAt > 0);
+        const times = await ev(() => (globalThis as any).peekTimes as { movedAt: number, hiddenAt: number });
+        assert.ok(times.hiddenAt - times.movedAt >= 250, `hidden after the delay, not at once (${Math.round(times.hiddenAt - times.movedAt)} ms)`);
         // Back over it before the delay: it stays out.
         await page.mouse.move(3, 450, { steps: 2 });
         await wait(() => T.rtVmFull().sidebar === 'peek');
