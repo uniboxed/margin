@@ -15312,3 +15312,28 @@ the items' sound (the rows' playing and muted marks, the mini player's Unmute) n
 - Tests: routing_tests.rs (an item's sound as its copy says it, any browser, only on change; another profile's, an
   item not open, an app's: nothing), hosted-tabs.test.ts (said on change and at a show; never the person's own tab, a
   private window's, the card's).
+
+## A hosted page's site icon from its copy's own word (`feat/site-icons-from-copy`, 2026-12-02)
+
+Step b of the TS copy's retirement (on step a's branch: both touch route.rs's copy messages). Site icons reach the
+app's library from what its copies say of the pages Margin hosts, not from the copies' own kept sets.
+
+- **Until now:** the Mac merged each Safari profile set's `siteIcons` into the library as the set changed
+  (ShellHosted.swift, from model.ts's `rememberFavicon`, the copy's own state); Windows took none (it never reads the
+  copies' sets), and Chrome's and Edge's copies fetch no icons at all (the browser has `favIconUrl`).
+- **Now:** the copy says a hosted page's icon, `hostIcon { origin, data, href }` (background/site-icons.ts `sayIcon`),
+  only for a page in an item's tab in a window the app hosts (hosted.ts `hostedItemTab`; never the person's own tab, the
+  card's, a private window's): Safari's from the page's own link (`pageIcon`, fetched and kept as before, then said),
+  Chrome's and Edge's from the tab's `favIconUrl` (fetched, not kept), each once per site and link a week (memory only).
+  The core takes it from a window Margin hosts for that copy's profile (route.rs `site_icon`: a role's window or an
+  item's own) into the library's `siteIcons` by its rules (the library object's `siteIconSeen`: session/app_settings.rs
+  `merge_icons`, sniffed, newer than the one kept, within the 4 MB budget), its observers told `siteIcons` (the
+  windows draw it); a page's request of that name is refused, as `historyVisit`.
+- **The copy still keeps** Safari's fetched icons in its own state until step f removes its tracking; the Mac no longer
+  merges a set's icons as it changes (ShellHosted.swift: the seed's one-time merge stays; it hears the library's
+  `siteIcons` for its cached text instead); Library.swift's `mergeIcons` gone.
+- **Windows gains** site icons for Chrome's and Edge's items (unseen on a PC yet).
+- Tests: routing_tests.rs (taken from a hosted window, Safari's and Edge's item's; not from the person's own window,
+  another profile, a bad origin, bytes that aren't an image; a page can't say one), site-icons.test.ts (said once per
+  link, the kept one used when fresh, none when nothing's found), hosted-tabs.test.ts (`favIconUrl` handed on for a
+  hosted item only), margin-window-tests.swift (a set's new icon no longer taken; a copy's said one taken and drawn).
