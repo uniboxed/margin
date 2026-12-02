@@ -14969,3 +14969,24 @@ give it back. The safety net had a hole, so it's closed now (MacPro: before C).
   before leaves its entries at copies gone for a while).
 - **Tests:** engine_tests.rs `a_hosts_crash_marker_is_written_before_its_window_is_touched` (the journal sees the host
   listed, its window where it was found, its taskbar button there).
+
+## Windows' open: a slow launch never counts against its window's wait (`fix/windows-launch-clock`, 2026-12-02)
+
+`fix/windows-profiles`' first Windows e2e run on GitHub (run 46839854102) failed 4 of 24: "another app opened" (B in
+front of Margin's window), "back to the first", "SC_MINIMIZE" (A at another frame), "Ctrl+W" (A's process not ended).
+Its rerun passed, but it wasn't a flake. Margin's log from the run's artifact: starting test app A took 2.2 s on the cold
+runner (a fresh copy of the exe), then 0.54 s after it returned "running with no window → launched again", a second A.
+Every failed check was about which A it saw.
+
+- **The cause:** the engine reads the time once per pump (`Parts::now`). The launch and the first read of its process
+  ran in the same pump, so the window's wait started at the time from before the launch, and the core's reopen
+  (`reopen_after`, 1.5 s, "a Dock-icon click" on the Mac, a launch again on Windows) was already due.
+- **The fix (open.rs):** a launch that was taken ends the pump (read again at once), so the launch's cap and the
+  window's waits count from after it returns. Windows' own call order: the core's rules are unchanged.
+- **The e2e checks** now say how many processes of each opened test app run (one), and a check that finds a test app
+  in front of Margin's window lists every window of Margin's and the test apps' front to back.
+- **Open question (to MacPro, not changed here):** on the Mac a reopen asks the running app for a window; on Windows
+  it starts the exe again, which is a second instance for an app that allows several. An app Margin started that takes
+  more than 1.5 s to show its first window is still started twice. Options: Windows answers the first reopen as not
+  taken for an app Margin started itself, or the core's `reopen_after` is per OS.
+- **Tests:** open_tests.rs `a_slow_launch_ends_its_pump_so_its_window_wait_starts_after_it_never_launched_twice`.

@@ -88,7 +88,9 @@ const windows = (...a: (string | number)[]): Win[] => probe('windows', ...a);
 const margin = () => windows('--class', 'MarginAppWindow')[0];
 const testApp = (k: string) => windows('--class', 'MarginTestApp', '--title', `${appName(k)} [`)[0];
 // Whether a test app's process runs (a window hidden by Margin is still running; closed, it isn't).
-const running = (k: string) => execFileSync('tasklist', ['/FI', `IMAGENAME eq margin-test-app-${k}.exe`, '/NH'], { encoding: 'utf8' }).toLowerCase().includes(`margin-test-app-${k}.exe`);
+const running = (k: string) => instances(k) > 0;
+// How many of a test app's processes run (an open starts it once: a second is a launch again, its window not found).
+const instances = (k: string) => execFileSync('tasklist', ['/FI', `IMAGENAME eq margin-test-app-${k}.exe`, '/NH'], { encoding: 'utf8' }).toLowerCase().split(`margin-test-app-${k}.exe`).length - 1;
 
 // ---- Margin's log ----
 
@@ -304,10 +306,15 @@ const at = (path: string) => `http://127.0.0.1:${serverPort}${path}`;
 // ---- what a check reads ----
 
 // The hosted window's place: within Margin's window, under it in the z-order.
+// Margin's and the test apps' windows front to back, for a failure's message: which was where.
+function zOrder() {
+  const all = [...windows('--class', 'MarginAppWindow'), ...windows('--class', 'MarginTestApp')].sort((x, y) => x.z - y.z);
+  return all.map(w => `z ${w.z} ${w.class === 'MarginAppWindow' ? 'Margin' : w.title} (pid ${w.pid}) at ${w.frame}`).join('; ');
+}
 function hostedUnder(w: Win | undefined, m = margin()) {
   must(w, 'no window');
   must(!w.minimized && !w.cloaked, `not on screen: ${JSON.stringify(w)}`);
-  must(w.z > m.z, `in front of Margin's window (z ${w.z}, Margin's ${m.z})`);
+  must(w.z > m.z, `in front of Margin's window (z ${w.z}, Margin's ${m.z}): ${zOrder()}`);
   const [x, y, cw, ch] = w.frame, [mx, my, mw, mh] = m.frame;
   must(x >= mx - 2 && y >= my - 2 && x + cw <= mx + mw + 2 && y + ch <= my + mh + 2, `outside Margin's window: ${w.frame} in ${m.frame}`);
 }
@@ -348,6 +355,7 @@ async function apps() {
     await openApp('a');
     const w = await until('its window hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
     hostedUnder(w);
+    must(instances('a') === 1, `started ${instances('a')} times (Margin's log: launched again?)`);
     budget('open A', Date.now() - t0, 3000);
   });
   await check('another app opened: the first parked, the second hosted', async () => {
@@ -355,6 +363,7 @@ async function apps() {
     await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
     await until('A parked', () => !testApp('a'), 10);
     hostedUnder(testApp('b'));
+    must(instances('b') === 1, `started ${instances('b')} times (Margin's log: launched again?)`);
   });
   await check('back to the first: shown again, the second parked', async () => {
     const a = await appItem('a');
