@@ -61,6 +61,8 @@ pub struct WindowFacts {
     pub under_margin: bool,
     /// On the virtual desktop shown now (IsWindowOnCurrentVirtualDesktop; true when it can't be read).
     pub on_current_desktop: bool,
+    /// Its DPI (GetDpiForWindow: its monitor's for a per-monitor-aware window); 0 when it can't be read.
+    pub dpi: u32,
 }
 
 /// Windows' calls the adapter makes, one each; the real ones are `win32::Win32`.
@@ -149,6 +151,8 @@ pub struct WinHost {
     pub min: Option<Size>,
     /// No sizing border: its own size, read when it was first hosted (outside the framed route).
     pub fixed: Option<Size>,
+    /// The DPI `min` and `fixed` are at (0: not read yet).
+    sizes_dpi: u32,
     placed: bool,
     taskbar_removed: bool,
     off_screen_reads: u32,
@@ -185,6 +189,7 @@ impl WinHost {
             kept: None,
             min: None,
             fixed: None,
+            sizes_dpi: 0,
             placed: false,
             taskbar_removed: false,
             off_screen_reads: 0,
@@ -259,6 +264,11 @@ fn near(a: &Rect, b: &Rect) -> bool {
         && (a.y - b.y).abs() <= 1.0
         && (a.width - b.width).abs() <= 1.0
         && (a.height - b.height).abs() <= 1.0
+}
+
+/// Whether a window went to a monitor at another scale between two reads (both read).
+fn crossed(before: &WindowFacts, after: &WindowFacts) -> bool {
+    before.dpi != 0 && after.dpi != 0 && before.dpi != after.dpi
 }
 
 /// Its frame's invisible borders: the window rect past its visible frame, each side (never negative).
@@ -400,6 +410,7 @@ impl<O: WinOs> Hosting<O> {
         let f = self.os.facts(h.window, h.pid, self.margin);
         if h.fixed.is_none() && h.route != WinRoute::Framed && f.exists && !f.resizable && f.bounds.width > 0.0 {
             h.fixed = Some(Size::new(f.bounds.width, f.bounds.height));
+            h.sizes_dpi = f.dpi;
         }
         self.hosts.push(h);
         Ok(())
@@ -564,25 +575,37 @@ impl<O: WinOs> Hosting<O> {
         done
     }
 
-    /// At its rect, under Margin's window, its taskbar button removed the first time; what it holds learned.
+    /// At its rect, under Margin's window, its taskbar button removed the first time; what it holds learned. Taken
+    /// across to a monitor at another scale, Windows scales a per-monitor-aware window by the ratio as it crosses:
+    /// placed once more at the new scale, and nothing learned from the crossing's size.
     fn place(&mut self, id: &str) -> bool {
         let margin = self.margin;
         let area = self.area;
         let Some(h) = self.get(id).cloned() else { return false };
         let Some(rect) = h.rect else { return false };
-        let f = self.os.facts(h.window, h.pid, margin);
-        let visible = wanted(&h, &rect, &area);
-        let outer = borders(&f).outset(&visible);
-        let ok = self.os.place(h.window, outer, margin, f.maximized || f.minimized);
+        let mut f = self.os.facts(h.window, h.pid, margin);
+        let mut restore = f.maximized || f.minimized;
+        let mut tries = 0;
+        let (ok, visible, after) = loop {
+            self.at_dpi(id, f.dpi);
+            let Some(now) = self.get(id).cloned() else { return false };
+            let visible = wanted(&now, &rect, &area);
+            let ok = self.os.place(h.window, borders(&f).outset(&visible), margin, restore);
+            let after = self.os.facts(h.window, h.pid, margin);
+            tries += 1;
+            if !ok || !crossed(&f, &after) || tries == 2 {
+                break (ok, visible, after);
+            }
+            (f, restore) = (after, false);
+        };
         let removed = !h.taskbar_removed && ok && self.os.taskbar(h.window, false);
         // What it holds now: larger than asked is its minimum. (A window without a sizing border takes any size asked,
         // so its own is read before its first placement, in `host`.)
-        let after = self.os.facts(h.window, h.pid, margin);
         let larger = (after.bounds.width > visible.width + 1.0, after.bounds.height > visible.height + 1.0);
         let Some(h) = self.get_mut(id) else { return ok };
         h.placed = ok;
         h.taskbar_removed |= removed;
-        if ok && after.exists && h.route != WinRoute::Framed && (larger.0 || larger.1) {
+        if ok && after.exists && h.route != WinRoute::Framed && !crossed(&f, &after) && (larger.0 || larger.1) {
             let min = h.min.unwrap_or_default();
             h.min = Some(Size::new(
                 min.width.max(if larger.0 { after.bounds.width } else { 0.0 }),
@@ -590,6 +613,22 @@ impl<O: WinOs> Hosting<O> {
             ));
         }
         ok
+    }
+
+    /// What it holds (its minimum, its own size) at `dpi`: read at another, scaled by the ratio (an app's sizes are in
+    /// its own units, its pixels follow its monitor's scale). Nothing when the DPI can't be read.
+    fn at_dpi(&mut self, id: &str, dpi: u32) {
+        let Some(h) = self.get_mut(id) else { return };
+        if dpi == 0 {
+            return;
+        }
+        if h.sizes_dpi != 0 && h.sizes_dpi != dpi {
+            let k = f64::from(dpi) / f64::from(h.sizes_dpi);
+            let scaled = |s: Size| Size::new(s.width * k, s.height * k);
+            h.min = h.min.map(scaled);
+            h.fixed = h.fixed.map(scaled);
+        }
+        h.sizes_dpi = dpi;
     }
 
     /// Revealed where it is (a close's: its app asking something, or holding its window open after its press): no
