@@ -60,8 +60,9 @@ impl Core {
         }
     }
 
-    /// A web item's page as its Safari window shows it now (the copy's `hostPicture`), or None: not a web item, its
-    /// copy not linked, no picture, or none within `pictureWait` (the move isn't held longer: the card alone then).
+    /// A web item's page as its window shows it now (the copy's `hostPicture`: Safari's, Chrome's or Edge's profile's
+    /// main window, or the item's own window), or None: not a web item, its copy not linked, no picture (one it
+    /// couldn't take: a browser's own page), or none within `pictureWait` (the move isn't held longer: the card alone).
     pub(crate) async fn page_picture(&self, item: &str) -> Option<String> {
         let wait = self.options.borrow().picture_wait;
         if wait <= 0.0 {
@@ -69,10 +70,13 @@ impl Core {
         }
         let open = self.open_item(item)?;
         let p = open.profile?;
-        if open.host != HostTarget::Safari(p.clone(), Role::Main).id() {
+        let window_id = if open.host == self.web_target(&p, Role::Main).id() {
+            self.safari_window(&p, Role::Main)?
+        } else if open.host == HostTarget::BrowserItem(self.browser_of(&p), p.clone(), item.to_string()).id() {
+            self.read(|s| s.item_windows.get(item).map(|(_, w)| *w))?
+        } else {
             return None;
-        }
-        let window_id = self.safari_window(&p, Role::Main)?;
+        };
         let payload = object(json!({ "windowId": window_id, "itemId": item }));
         let command = Command::Ask { profile: p, kind: "hostPicture".into(), payload };
         match first_of(self.exec.command(command), self.sleep(wait)).await {

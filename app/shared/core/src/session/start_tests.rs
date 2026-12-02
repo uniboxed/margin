@@ -218,6 +218,46 @@ fn a_web_items_picture_raced_against_its_wait() {
 }
 
 #[test]
+fn a_chrome_or_edge_items_picture_asked_of_its_copy_as_safaris() {
+    // Edge's items each in a window of their own (Windows'), and Chrome's profile's main window: its copy asked for
+    // the page as that window shows it. A picture it couldn't take (a chrome:// page, the Web Store: no data, or its
+    // error) gives the card alone.
+    for (data, error, got) in [
+        (json!("data:image/jpeg;base64,QUJD"), Value::Null, json!("data:image/jpeg;base64,QUJD")),
+        (Value::Null, Value::Null, Value::Null),
+        (Value::Null, json!("Cannot access contents of url \"chrome://settings/\""), Value::Null),
+    ] {
+        let (s, _world, _) = session();
+        input(&s, json!({ "type": "options", "options": { "pictureWait": 0.4 } }));
+        set(
+            &s,
+            json!({ "open": { "put": [["e1", "edge:p-e1@e1", "p-e1"], ["c1", "chrome:p-c1", "p-c1"]] },
+                    "safariWindows": { "put": [["p-c1", "main", 80]] } }),
+        );
+        s.core().edit(Field::SafariWindows, |st| {
+            st.web_browsers.insert("p-e1".into(), "edge".into());
+            st.web_browsers.insert("p-c1".into(), "chrome".into());
+            st.item_windows.insert("e1".into(), ("p-e1".into(), 91));
+        });
+        for (item, profile, window) in [("e1", "p-e1", 91), ("c1", "p-c1", 80)] {
+            let c = s.core().clone();
+            let owned = item.to_string();
+            s.core().exec.spawn_now(async move {
+                let picture = c.page_picture(&owned).await.map_or(Value::Null, Value::String);
+                c.exec.command(Command::Reply { to: 7, value: picture }).await;
+            });
+            let out = s.tick(0.0);
+            let a = asks(&out);
+            assert_eq!((a[0].1.as_str(), a[0].2.as_str()), (profile, "hostPicture"), "{item}");
+            assert_eq!(a[0].3, json!({ "windowId": window, "itemId": item }));
+            s.tick(0.0);
+            let out = s.answer(a[0].0, json!({ "result": { "data": data }, "error": error }));
+            assert_eq!(reply(&out), Some(got.clone()), "{item} {data} {error}");
+        }
+    }
+}
+
+#[test]
 fn a_window_in_front_takes_its_item_back() {
     let (s, world, lib) = session();
     world.windows.borrow_mut().push(2);
