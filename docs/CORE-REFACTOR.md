@@ -32,8 +32,8 @@ WebAssembly).
   Swift tests that pin a behaviour move with it (as Rust tests) or stay as Swift integration tests against the core.
   Shared vectors (tests/fixtures/data-merge) keep running against every implementation still alive.
 - **No OS calls in the core.** The core never opens a socket, starts a timer or calls an OS API: the OS side passes in
-  bytes and `now`, schedules the core's next wake, and carries out what it answers (as the Windows shell does with
-  `margin_core::shell`). Portable file access (`std::fs`, the data store's atomic writes) is the core's on every OS.
+  bytes and `now`, schedules the core's next wake, and carries out what it answers (as Windows' hosted mode does with
+  `margin_core::session`). Portable file access (`std::fs`, the data store's atomic writes) is the core's on every OS.
   Swift keeps NWListener/NWConnection, the Unix socket and its code-signing check, SFSafariApplication, Carbon hot
   keys, timers.
 - **Cost.** The core is in-process (a static library). JSON over the FFI is fine for rare calls (a layout, a file

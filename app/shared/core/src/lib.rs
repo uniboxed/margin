@@ -21,19 +21,11 @@ pub mod websocket;
 // ThemeStore.swift are its wrappers).
 pub mod data;
 
-// Windows (WindowMap.swift, WindowMatcher.swift) and the overlays (PassThrough.swift, OverlayPlanner.swift).
-pub mod binder;
+// What a press over Margin's window passes through to (PassThrough.swift).
 pub mod passthrough;
-pub mod planner;
-pub mod window_map;
 
-// Keys (Shortcuts.swift), spaces across profiles (ShellProfiles.swift) and the switch (ProfileSwitch.swift).
-pub mod across;
+// Keys (Shortcuts.swift).
 pub mod shortcuts;
-pub mod switch;
-
-// The shell that joins them (Shell.swift), sans IO.
-pub mod shell;
 
 // The hosting core (HostEngine.swift's decisions: layout, window kinds, the reconciler, the loop guard, the causes,
 // the routes), sans IO: docs/ARCHITECTURE-PLAN.md.

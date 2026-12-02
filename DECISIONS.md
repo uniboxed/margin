@@ -15123,3 +15123,16 @@ Overlay retirement's H: after G made hosted mode Margin's only launch, the overl
 - **Docs:** the Windows README (Margin's only shell, its start, its folders), BRIEF, UNVERIFIED (the overlays' and the
   shell glue's sections gone, the keys' kept), and the modules' docs that named the overlay shell.
 - **Checks:** clippy (with e2e), the Windows unit tests (222: host.rs' own went with it), e2e on the PC.
+
+## The overlay's core code removed (`refactor/core-overlay-removed`, 2026-12-02)
+
+Plan I of overlay mode's retirement, after Windows' own overlay shell went (`chore/windows-overlay-removed`): nothing
+outside them used margin-core's `shell/` (the Windows overlay shell's sans-IO driver), `planner`, `binder`,
+`window_map`, `across` and `switch`, so they're gone (about 12,600 lines with their tests). The Mac never called them
+(its hosted mode goes through `session`, `host` and `page`).
+
+- **Kept by moving:** the one rule only `shell/` had that hosted mode wants: a Chrome or Edge hello naming a browser
+  process no connector has named is said in the log (trusted, never refused, decided 2026-11-09). It's
+  `link_hub::unheard_pid` now, with a test, beside the links it's about; Shell.swift's `unheardPid` is its Swift twin
+  until the Mac calls it, and Windows' hosted links can call it as they are.
+- **Docs:** link_hub's and mirror's module docs name both OSes' callers; CORE-REFACTOR.md's example names `session`.

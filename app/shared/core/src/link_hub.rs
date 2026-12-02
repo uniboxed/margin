@@ -1,5 +1,5 @@
-//! The app's end of every link, whole, for a shell that isn't margin-core's own (Margin.app's Swift, through
-//! margin-ffi's link object; the Windows shell joins the same parts itself in [`crate::shell`]): the copies'
+//! The app's end of every link, whole, for every shell (Margin.app's Swift through
+//! margin-ffi's link object, Windows' hosted mode in links.rs): the copies'
 //! WebSockets ([`SocketLink`]), Chrome's and Edge's relays ([`RelayHub`]) and Safari's way in, joined as
 //! ExtensionLink.swift and RelayLink.swift joined them, with each link's theme pieces put together
 //! ([`ChunkAssembler`]). Sans IO: the caller passes in bytes, connections opened and ended, its listener's port,
@@ -499,12 +499,49 @@ impl LinkHub {
     }
 }
 
+/// A Chrome or Edge copy's hello naming a browser process no connector has named since the app started: trusted
+/// (decided 2026-11-09: never refused), but worth a line in the log (a link kept from before, a connector that knew no
+/// process, or a hello not as its relay said). `heard`: whether a connector named that pid. Safari's copies find the
+/// app through its extension handler, never a connector: never said. Shell.swift's `unheardPid`, word for word.
+pub fn unheard_pid(key: &str, hello: &Hello, heard: impl Fn(u32) -> bool) -> Option<String> {
+    if hello.browser == "safari" {
+        return None;
+    }
+    let pid = hello.pid.and_then(|p| u32::try_from(p).ok()).filter(|p| *p > 0)?;
+    (!heard(pid)).then(|| {
+        format!("{key}: its hello says browser process {pid}, which no connector has named: trusted, as on the Mac")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::chunks;
     use crate::websocket::{client_frame, server_frames};
     use serde_json::{Value, json};
+
+    #[test]
+    fn a_hello_naming_a_process_no_connector_named_is_said_safari_never() {
+        let h = |browser: &str, pid: Option<i64>| Hello {
+            epoch: "e".into(),
+            profile: "p".into(),
+            browser: browser.into(),
+            ext: None,
+            owner: true,
+            instance_id: None,
+            origin: None,
+            since: None,
+            pid,
+            sockets_off: None,
+        };
+        let said = unheard_pid("edge:p", &h("edge", Some(42)), |_| false).expect("said");
+        assert!(said.contains("browser process 42") && said.starts_with("edge:p: "), "{said}");
+        assert_eq!(unheard_pid("edge:p", &h("edge", Some(42)), |p| p == 42), None, "a connector named it");
+        assert_eq!(unheard_pid("safari:p", &h("safari", Some(42)), |_| false), None, "Safari: no connector");
+        assert_eq!(unheard_pid("chrome:p", &h("chrome", None), |_| false), None, "no pid");
+        assert_eq!(unheard_pid("chrome:p", &h("chrome", Some(0)), |_| false), None, "pid 0");
+        assert_eq!(unheard_pid("chrome:p", &h("chrome", Some(-3)), |_| false), None, "negative");
+    }
 
     const TOKEN: &str = "t0k3n";
     const KEY: &str = "k3y";
