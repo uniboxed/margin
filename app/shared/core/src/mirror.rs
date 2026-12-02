@@ -1,5 +1,5 @@
-//! The app's copy of one extension copy's state, the one copy of its rules (the Mac's through
-//! [`crate::link_hub::LinkHub`], which keeps one per link; the Windows shell's in [`crate::shell`]): storage.local's
+//! The app's copy of one extension copy's state, the one copy of its rules (the Mac's and Windows', through
+//! [`crate::link_hub::LinkHub`], which keeps one per link): storage.local's
 //! keys, as the extension sends them (a snapshot, then deltas: docs/PROTOCOL.md), each kept as the JSON it came as.
 //! An overlay's page gets the whole state from here at once (no round trip, so nothing to wait for before it draws);
 //! the app itself reads only the little it needs ([`StateMirror::value`]).
