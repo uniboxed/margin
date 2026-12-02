@@ -195,6 +195,52 @@ test('template structure: one root, exactly one <m-page>, outside lists', () => 
   assert.match(sanitizeTemplate(wrap('<i></i>'.repeat(LIMITS.htmlNodes))).errors.join(), /nodes/);
 });
 
+// A text of lines (each `line` and its LF) just under `limit` (`over`: just over it), as written with LF, and the same
+// text with CRLF (Windows, or a checkout with core.autocrlf), CR alone and FF: the limits count each line ending as one LF.
+function sized(head: string, line: string, tail: string, limit: number, over = false) {
+  const room = limit - head.length - tail.length;
+  const n = Math.floor(room / (line.length + 1)) + (over ? 1 : 0);
+  const lf = head + `${line}\n`.repeat(n) + tail;
+  assert.ok(over ? lf.length > limit : lf.length <= limit && lf.length > limit - line.length - 1, 'sized as asked');
+  return { lf, crlf: lf.replace(/\n/g, '\r\n'), cr: lf.replace(/\n/g, '\r'), ff: lf.replace(/\n/g, '\f') };
+}
+
+test('size limits count a line ending as one LF: just under with LF is under with CRLF, CR or FF; over is refused either way', () => {
+  // The style sheet: what's kept is the same whichever line endings it was written with.
+  const css = sized('a{color:red}\n', `/*${'x'.repeat(60)}*/`, 'b{color:blue}\n', LIMITS.cssBytes);
+  assert.ok(css.crlf.length > LIMITS.cssBytes, 'with CRLF, longer than the limit as written');
+  const kept = sanitizeCss(css.lf);
+  assert.deepEqual(kept.errors, [], 'LF: accepted');
+  for (const [name, text] of [['CRLF', css.crlf], ['CR', css.cr], ['FF', css.ff]]) {
+    const got = sanitizeCss(text);
+    assert.deepEqual(got.errors, [], `${name}: accepted`);
+    assert.equal(got.css, kept.css, `${name}: the same style sheet kept`);
+  }
+  const cssOver = sized('a{color:red}\n', `/*${'x'.repeat(60)}*/`, '', LIMITS.cssBytes, true);
+  for (const text of [cssOver.lf, cssOver.crlf, cssOver.cr]) assert.match(sanitizeCss(text).errors.join(), /css: larger than/);
+  // Lines with nothing on them: CRLF doubles the text, and it's still the LF text's size.
+  const blank = sized('a{color:red}', '', '', LIMITS.cssBytes);
+  assert.deepEqual(sanitizeCss(blank.crlf).errors, [], 'blank lines with CRLF: accepted');
+  assert.match(sanitizeCss(sized('a{color:red}', '', '', LIMITS.cssBytes, true).crlf).errors.join(), /larger than/, 'one past: refused');
+
+  // The template.
+  const html = sized('<div class="r"><m-page></m-page><p>', 'x'.repeat(60), '</p></div>', LIMITS.htmlBytes);
+  assert.ok(html.crlf.length > LIMITS.htmlBytes);
+  assert.deepEqual(sanitizeTemplate(html.lf).errors, [], 'LF: accepted');
+  assert.deepEqual(sanitizeTemplate(html.crlf).errors, [], 'CRLF: accepted');
+  const htmlOver = sized('<div class="r"><m-page></m-page><p>', 'x'.repeat(60), '</p></div>', LIMITS.htmlBytes, true);
+  for (const text of [htmlOver.lf, htmlOver.crlf]) assert.match(sanitizeTemplate(text).errors.join(), /template: larger than/);
+
+  // theme.json.
+  const fields = '"format":2,"id":"mine","name":"Mine","version":"1.0.0"}';
+  const manifest = sized('{', ' '.repeat(60), fields, LIMITS.manifestBytes);
+  assert.ok(manifest.crlf.length > LIMITS.manifestBytes);
+  assert.ok(checkManifest(manifest.lf).manifest, 'LF: accepted');
+  assert.ok(checkManifest(manifest.crlf).manifest, `CRLF: accepted (${checkManifest(manifest.crlf).errors.join()})`);
+  const manifestOver = sized('{', ' '.repeat(60), fields, LIMITS.manifestBytes, true);
+  for (const text of [manifestOver.lf, manifestOver.crlf]) assert.match(checkManifest(text).errors.join(), /larger than/);
+});
+
 test('buttons are always type=button (never submit), inputs need m-input', () => {
   const r = sanitizeTemplate(wrap('<button>a</button><input placeholder="x"><input m-input="palette" type="password">'));
   const kept = JSON.stringify(r.tree);

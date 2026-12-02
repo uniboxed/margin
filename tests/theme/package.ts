@@ -1,10 +1,11 @@
 // Reads a theme package from disk (Node), for the unit tests and for handing
 // to a browser page as base64.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { builtinThemeCss } from '../../scripts/build.ts';
 
 export const NEO = fileURLToPath(new URL('../../app/shared/ui/themes/neubrutalism/', import.meta.url));
 export const ARCADIA = fileURLToPath(new URL('../../app/shared/ui/themes/arcadia/', import.meta.url));
@@ -51,10 +52,13 @@ export function readTheme(dir = NEO): { manifest: string, html: string, css: str
   return { manifest: text('theme.json'), html: text('theme.html'), css: text('theme.css'), files };
 }
 
-// The same, with the files as base64 strings (for page.evaluate).
+// The same, with the files as base64 strings (for page.evaluate), and a built-in theme's theme.css as Margin ships it
+// (minified: scripts/build.ts builtinThemeCss), so the browser tests draw what Margin's window draws.
+const BUILTIN_DIRS = new Map(PACKAGE_THEMES.map((id) => [resolve(fileURLToPath(new URL(`../../app/shared/ui/themes/${id}/`, import.meta.url))), id]));
 export function themeForPage(dir = NEO) {
   const t = readTheme(dir);
-  return { ...t, files: Object.fromEntries(Object.entries(t.files).map(([k, v]) => [k, v.toString('base64')])) };
+  const builtin = BUILTIN_DIRS.get(resolve(dir));
+  return { ...t, css: builtin ? builtinThemeCss(builtin) : t.css, files: Object.fromEntries(Object.entries(t.files).map(([k, v]) => [k, v.toString('base64')])) };
 }
 
 // The browser harness (tests/theme/harness.ts) as one plain script.

@@ -14808,6 +14808,59 @@ design, ASK 1 (a) and ASK 2 (a)).
   in front, a layout's focused host shown alone); hosting (the card kept in front of its item); window.rs (`peekRect`
   kept); hosted-tabs.test.ts (the card's popup closed and expanded in place, the retag fallback).
 
+## Theme size limits measured with LF line endings; built-in themes' CSS minified at build (`fix/theme-size-crlf`, 2026-12-01)
+
+Arcadia's theme.css was 261,433 characters against the sanitizer's 256 KB (`LIMITS.cssBytes`, 262,144): 0.3% to spare.
+On GitHub's Windows runner (core.autocrlf=true) each line got a CR, Arcadia went over, the sanitizer refused it and
+Margin's page never drew (PR #54's first run). A theme author on Windows would hit the same with a theme saved with CRLF.
+
+- **Limits count a line ending as one LF.** `ui/sanitize.ts longerThan(text, limit)`: the length with CRLF counted as
+  LF (CR and FF are one character already, as the CSS tokenizer normalizes them; a text over twice the limit is over it
+  without being read). Used for `htmlBytes` (sanitizeTemplate), `cssBytes` (sanitizeCss) and `manifestBytes`
+  (theme-schema.ts checkManifest and wantsSystemMaterials). What a template parses into is unchanged (only measured).
+- **The package's other limits, each checked:**
+  - `theme-loader.ts checkPackage` `totalBytes` (3 MB): the three texts now counted with CRLF as one byte (`textBytes`).
+  - `theme-import.ts capFor`: a zip's text entry could inflate to 256 KB *bytes*, CRs included, refusing a CRLF theme
+    before the sanitizer saw it. Now twice the sanitizer's limit, a bound on inflating only; the sanitizer's measure
+    is the real check.
+  - Left as they are: `storedBytes` (4.5 MB, the stored JSON) and margin-core's `MAX_BYTES` (the same cap): a CR adds
+    two bytes a line to the JSON (`\r`), a few tens of KB at most, inside the 1.5 MB above the 3 MB package cap.
+    margin-core's folder import (`MAX_FILE_BYTES` 512 KB a file, `MAX_FOLDER_BYTES` 4 MB) and the zip caps
+    (`MAX_ZIP_BYTES`, `IMPORT_LIMITS.zipBytes`, compressed) are twice the text limits or more. The themes server
+    (cloud/themes checkUpload) uses the app's own zip reader, so it gets the import's change.
+- **Built-in themes' CSS minified at build** (scripts/build.ts `minifyThemeCss`, `builtinThemeCss`): esbuild's CSS
+  printer (already a dependency; no lightningcss in the tree) with `minifyWhitespace` only: comments and needless
+  whitespace dropped, attribute selectors' quotes around plain names dropped, nothing else. Not `minifySyntax`: it
+  merges and drops rules (rule counts changed in four themes), more than this needs. Applied to each engine's
+  `themes/<id>/theme.css`, Margin.app's `theme.<id>.json` and `arcadia.js`. The sources stay as written.
+  - Sizes (bytes, source → shipped): Arcadia 261,485 → 210,270 (80% of the limit), Neubrutalism 69,625 → 50,184,
+    Pixel 69,383 → 50,211, Liquid Glass 78,201 → 54,091, Material 107,652 → 77,256. Templates (not minified): 37–80 KB.
+  - Safe: tests/theme-minify.test.ts checks every theme's shipped CSS against its source through the sanitizer: same
+    rules, declarations and removals, the same tokens one for one (whitespace only taken out beside `, : ; { }`,
+    combinators, `!important` and a media query's `)and`; `[a="b"]` as `[a=b]`). The theme browser tests now draw the
+    shipped CSS (tests/theme/package.ts themeForPage; background.test.ts, which takes lines out of Neubrutalism's CSS,
+    now edits the source and minifies it). A one-off A/B run drew each theme with source and with shipped
+    CSS (WebKit and Chromium, light and dark; sidebar, palette, library, space editor, launcher, Settings): 120 of 120
+    screenshots identical byte for byte (after one warm-up render: WebKit's first two renders of a fresh browser differ
+    even source against source).
+  - Found and fixed: Material's theme.css had a stray `}` after `@keyframes m3-morph` (line 1205), so browsers
+    dropped the next rule (`.m3[m-page-state="elsewhere"] .opening-mark::after { animation: none; }`). The brace is
+    gone and the rule applies again. No visible change: an earlier rule with the same selector (line 268,
+    `animation: none; opacity: 0`) already won over the mark's `m3-morph`/`m3-spin` (lower specificity), so the
+    restored rule sets what was already set. Checked before/after in WebKit and Chromium, light and dark (shown,
+    loading, elsewhere): computed `animation-name`/`opacity` of the mark's `::after` and the screenshots identical, and
+    Material's theme tests pass.
+- **.gitattributes**: the built-in themes' `*.css`, `*.html` and `*.json` checked out with LF everywhere (`text eol=lf`).
+  Not the whole folder (binary fonts; the OFL licence texts are committed with CRLF and stay so). Other candidates, not
+  done here: the files margin-core embeds with `include_str!` and reads as text (cloud/themes/vectors.json,
+  tests/fixtures/traces/*.jsonl, app/shared/ui/behaviors/split.ts), and shell scripts; a repo-wide `* text=auto eol=lf`
+  would cover all of them in one rule but renormalizes those four licence files.
+- **Tests (failing first):** theme-sanitize.test.ts (a CSS, template and theme.json just under each limit with LF
+  accepted with CRLF, CR and FF, the same style sheet kept; one over refused with either; blank CRLF lines);
+  theme-import.test.ts (a CRLF theme just under the limit read from a zip and checked; one line more refused);
+  build.test.ts (every built-in theme in dist/, each engine's and the app's, under each limit with at least 10% free,
+  and accepted); theme-minify.test.ts (above).
+
 ## Margin for Windows end to end on GitHub's Windows runners (`test/windows-e2e`, 2026-12-02)
 
 The Mac's `tools/app-tests` e2e has a Windows counterpart now: `margin.exe --hosted` driving real windows on a

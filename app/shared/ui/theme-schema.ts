@@ -12,7 +12,7 @@
 // name, version, format) refuses the theme; a bad entry in a list or map (one
 // font, one setting) and an unknown field are removed and reported, so a
 // theme from a newer Margin still loads. Pure: runs in Node.
-import { LIMITS, checkCssValue, isBundledPath } from './sanitize.ts';
+import { LIMITS, checkCssValue, isBundledPath, longerThan } from './sanitize.ts';
 
 export const MODES = Object.freeze(['fullscreen', 'windowed', 'inpage']);
 export const SETTING_TYPES = Object.freeze(['color', 'length', 'number', 'choice', 'toggle']);
@@ -127,7 +127,7 @@ export const THEME_SCHEMA = Object.freeze({
  * (app/shared/host/overlay.ts mount). Only ever a look: the answer changes no check.
  */
 export function wantsSystemMaterials(text: unknown): boolean {
-  if (typeof text !== 'string' || text.length > LIMITS.manifestBytes) return false;
+  if (typeof text !== 'string' || longerThan(text, LIMITS.manifestBytes)) return false;
   try {
     const raw = JSON.parse(text);
     return !!raw && typeof raw === 'object' && !Array.isArray(raw) && raw.systemMaterials === true;
@@ -283,7 +283,7 @@ export function checkManifest(text: string, { files = [] }: { files?: string[] |
   const errors: string[] = [];
   let raw;
   try {
-    if (typeof text !== 'string' || text.length > LIMITS.manifestBytes) throw new Error(`not text, or larger than ${LIMITS.manifestBytes} bytes`);
+    if (typeof text !== 'string' || longerThan(text, LIMITS.manifestBytes)) throw new Error(`not text, or larger than ${LIMITS.manifestBytes} bytes`);
     raw = JSON.parse(text);
   } catch (e) {
     return { manifest: null, removed, errors: [`theme.json: ${(e as Error).message}`] }; // (JSON.parse's, or the one above)

@@ -36,6 +36,16 @@ export const LIMITS = Object.freeze({
   manifestBytes: 32 * 1024,
 });
 
+// Is a theme's text longer than a limit? Measured with its line endings normalized, as the CSS tokenizer reads them (CR, CRLF
+// and FF are one LF each), so a line ending never counts: a theme saved with CRLF (on Windows, or checked out there with
+// core.autocrlf) measures as the same theme with LF. Only CRLF changes the length (CR and FF are one character, as LF
+// is), and it at most halves it: a text over twice the limit is over it without being read.
+export function longerThan(text: string, limit: number): boolean {
+  if (text.length <= limit) return false;
+  if (text.length > 2 * limit) return true;
+  return text.replace(/\r\n/g, '\n').length > limit;
+}
+
 // ---------------------------------------------------------------------------
 // Small helpers shared by both halves.
 
@@ -492,7 +502,7 @@ function staticValueOk(element: string, name: string, value: string, ctx: Ctx) {
  * */
 export function sanitizeTemplate(html: string, { files = [], assetUrl = (p) => p }: { files?: string[], assetUrl?: (path: string) => string } = {}): { tree: { type: 'root', children: CleanNode[] } | null, removed: Removed[], errors: string[], stats: { pages: number, nodes: number }, structure?: { parts: string[], slots: string[] } } {
   if (typeof html !== 'string') return { tree: null, removed: [], errors: ['template: not text'], stats: { pages: 0, nodes: 0 } };
-  if (html.length > LIMITS.htmlBytes) return { tree: null, removed: [], errors: [`template: larger than ${LIMITS.htmlBytes} bytes`], stats: { pages: 0, nodes: 0 } };
+  if (longerThan(html, LIMITS.htmlBytes)) return { tree: null, removed: [], errors: [`template: larger than ${LIMITS.htmlBytes} bytes`], stats: { pages: 0, nodes: 0 } };
   if (/[\u0000]/.test(html)) return { tree: null, removed: [], errors: ['template: NUL character'], stats: { pages: 0, nodes: 0 } };
   const parsed = parseHtml(html);
   const removed = parsed.removed;
@@ -1297,7 +1307,7 @@ const quote = (v: string) => `"${v.replace(/[\\"]/g, (c) => `\\${c}`).replace(/\
 export function sanitizeCss(css: string, options: { files?: string[], assetUrl?: (path: string) => string } = {}): { css: string, removed: Removed[], errors: string[], stats: { rules: number, declarations: number } } {
   const fail = (msg: string) => ({ css: '', removed: [] as Removed[], errors: [msg], stats: { rules: 0, declarations: 0 } });
   if (typeof css !== 'string') return fail('css: not text');
-  if (css.length > LIMITS.cssBytes) return fail(`css: larger than ${LIMITS.cssBytes} bytes`);
+  if (longerThan(css, LIMITS.cssBytes)) return fail(`css: larger than ${LIMITS.cssBytes} bytes`);
   if (css.includes('\u0000')) return fail('css: NUL character');
   const source = css.replace(/\r\n?|\f/g, '\n');
   const b = new CssBuilder(source, options);
