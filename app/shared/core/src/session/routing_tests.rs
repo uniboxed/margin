@@ -163,23 +163,84 @@ fn the_mini_players_window_and_its_standing_push_taken_back() {
 }
 
 #[test]
-fn the_copys_tabs_sound_drawn_again_only_on_change() {
+fn a_hosted_pages_icon_as_its_copy_says_it_into_the_librarys_site_icons() {
+    let (s, world, lib) = session();
+    set(
+        &s,
+        json!({ "safariWindows": { "put": [["s-default", "main", 90]] }, "open": { "put": [["e", "edge:p-e@e", "p-e"]] } }),
+    );
+    s.core().edit(Field::SafariWindows, |st| {
+        st.web_browsers.insert("p-e".into(), "edge".into());
+        st.item_windows.insert("e".into(), ("p-e".into(), 95));
+    });
+    let png = {
+        let mut bytes = vec![0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+        bytes.resize(40, 7);
+        format!("data:image/png;base64,{}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes))
+    };
+    let icon = |browser: &str, profile: &str, window: i64, origin: &str, data: &str| {
+        let m = json!({ "type": "hostIcon", "origin": origin, "data": data, "href": format!("{origin}/favicon.ico") });
+        s.copy_message(browser, profile, Some(window), m.to_string().as_bytes())
+    };
+    let icons = || lib.lib.live("siteIcons");
+    // Not taken: the person's own window (55), another profile's, an origin that isn't one, bytes that aren't an image.
+    icon("safari", "s-default", 55, "https://a.test", &png);
+    icon("safari", "s-work", 90, "https://a.test", &png);
+    icon("safari", "s-default", 90, "javascript:alert(1)", &png);
+    icon("safari", "s-default", 90, "https://a.test", "data:image/png;base64,PGh0bWw+");
+    assert!(icons().is_empty());
+    acts(&world);
+    // Taken: Safari's main window, Edge's item's own; the windows draw again.
+    icon("safari", "s-default", 90, "https://a.test", &png);
+    icon("edge", "p-e", 95, "https://e.test", &png);
+    let kept = icons();
+    assert_eq!(kept.keys().cloned().collect::<Vec<_>>(), ["https://a.test", "https://e.test"]);
+    assert_eq!(kept["https://a.test"]["data"], json!(png));
+    assert_eq!(kept["https://a.test"]["href"], json!("https://a.test/favicon.ico"));
+    let told = acts(&world).iter().filter(|a| *a == &json!(["libraryChanged", ["siteIcons"]])).count();
+    assert_eq!(told, 2, "its observers told each time: the windows draw it");
+    // A page can't say one.
+    assert_eq!(
+        ui(&s, "siteIconSeen", json!({ "origin": "https://evil.test", "data": png })),
+        json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } })
+    );
+}
+
+#[test]
+fn an_items_sound_as_its_copy_says_it_drawn_again_only_on_change() {
     let (s, world, _) = session();
     set(
         &s,
-        json!({ "open": { "put": [["a", "safari:s-default", "s-default"]] }, "safariTabs": { "put": [["a", 500]] } }),
+        json!({ "open": { "put": [["a", "safari:s-default", "s-default"], ["e", "edge:p-e@e", "p-e"], ["n", "app:com.n", null]] } }),
     );
-    let tabs = |v: Value| json!({ "tabs": v }).to_string();
-    s.copy_tabs("s-default", tabs(json!({ "500": { "audible": true, "muted": 1 } })).as_bytes());
+    // (The copy says each hosted item's sound itself: hosted.ts `hostSound`, any browser; not its own state's mirror.)
+    let sound = |browser: &str, profile: &str, v: Value| {
+        let mut m = json!({ "type": "hostSound" });
+        for (k, x) in v.as_object().cloned().unwrap_or_default() {
+            m[k] = x;
+        }
+        s.copy_message(browser, profile, Some(90), m.to_string().as_bytes())
+    };
+    let audio = |item: &str| s.core().read(|st| st.safari_audio.get(item).copied());
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": true, "muted": true }));
     assert_eq!(acts(&world), [json!(["changed"])]);
-    assert_eq!(s.core().read(|st| st.safari_audio.get("a").copied()), Some((true, true)));
-    s.copy_tabs("s-default", tabs(json!({ "500": { "audible": true, "muted": true } })).as_bytes());
-    s.copy_tabs("s-work", tabs(json!({ "500": {} })).as_bytes());
-    s.copy_tabs("s-default", b"{\"tabs\":5}");
+    assert_eq!(audio("a"), Some((true, true)));
+    // The same again; another profile's word for it; an item not open, an app's, none named, not an object's fields.
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": true, "muted": true }));
+    sound("safari", "s-work", json!({ "itemId": "a", "audible": false, "muted": false }));
+    sound("safari", "s-default", json!({ "itemId": "z", "audible": true }));
+    sound("safari", "s-default", json!({ "itemId": "n", "audible": true }));
+    sound("safari", "s-default", json!({ "audible": true }));
+    sound("safari", "s-default", json!({ "itemId": 5, "audible": true }));
     assert!(acts(&world).is_empty());
-    s.copy_tabs("s-default", tabs(json!({})).as_bytes());
+    assert_eq!((audio("z"), audio("n")), (None, None));
+    // Edge's item, from Edge's copy (Windows' items windows): the same.
+    sound("edge", "p-e", json!({ "itemId": "e", "audible": true, "muted": false }));
+    assert_eq!((acts(&world), audio("e")), (vec![json!(["changed"])], Some((true, false))));
+    // Quiet and not muted: nothing kept of it.
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": false, "muted": false }));
     assert_eq!(acts(&world), [json!(["changed"])]);
-    assert_eq!(s.core().read(|st| st.safari_audio.get("a").copied()), None);
+    assert_eq!(audio("a"), None);
     assert_eq!(s.drawn_windows("safari", "s-default"), Vec::<i64>::new());
     set(
         &s,

@@ -12,7 +12,7 @@ import { api, load, mutate, newId, now, thisCopy } from './store.ts';
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openBehind, openTab, openedByMargin, resolveTab } from './tabs.ts';
 import { mayLose, sleepIdle, wakeAll } from './sleep.ts';
 import { setWindowState, windowCall } from './handoff.ts';
-import { iconInflight, iconUrlAllowed, learnIcon } from './site-icons.ts';
+import { iconInflight, iconUrlAllowed, learnIcon, sayIcon } from './site-icons.ts';
 import { navigate, NAV_ACTIONS, showSpace } from './navigation.ts';
 import { THEMES } from '../../app/shared/ui/themes/index.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
@@ -154,7 +154,10 @@ const marginsFullscreen = async (windowId: number | null) => (windowId != null &
 // A window's mark (newWindow's `mark`): what Windows finds a window made for the app by, in its title.
 const WINDOW_MARK = /^[A-Za-z0-9]{8,40}$/;
 // Margin.app hosting this profile's window in its page area (background/hosted.ts): its items' tabs.
-export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTabsApi, shrinkPicture, (windowId, msg) => appLink.push(windowId, msg));
+// (A hosted item's page's icon as the browser has it, `favIconUrl`: Chrome's and Edge's; Safari's pages say theirs, `pageIcon`.)
+export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTabsApi, shrinkPicture, (windowId, msg) => appLink.push(windowId, msg), (origin, href, windowId) => {
+  if (!capabilities?.fetchFavicons && iconUrlAllowed(href, origin)) void sayIcon(origin, href, windowId, (w, m) => appLink.push(w, m));
+});
 // A page's preview clicks waiting for Margin.app's word (background/peek.ts).
 const peekAnswers = createPeekAnswers();
 // The background mini player's sources (background/media.ts): each tab's, told to Margin.app for its window.
@@ -767,6 +770,12 @@ export const handlers = {
       iconInflight.set(origin, learnIcon(origin, href).finally(() => iconInflight.delete(origin)));
     }
     await iconInflight.get(origin);
+    // (A page in a window Margin.app hosts: its icon said to the app, whose library keeps the site icons.)
+    const tab = sender.tab;
+    if (tab?.id != null && tab.windowId != null && hostedTabs.hostedItemTab(tab.id, tab.windowId)) {
+      const kept = (await load()).favicons?.[origin];
+      await sayIcon(origin, href, tab.windowId, (w, m) => appLink.push(w, m), kept);
+    }
   },
   // A fresh new-tab page (⌘T, ⌘N, or Safari opening one) asks what to do.
   // ⌘T in a window with a web page: go back to the tab the user was on,

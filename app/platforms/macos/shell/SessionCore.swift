@@ -201,9 +201,6 @@ final class SessionCore {
             }
         }
     }
-    func copyTabs(profile: String, _ state: UnsafeBufferPointer<UInt8>) -> JSONObject {
-        Self.with(profile) { p in call { margin_session_copy_tabs(core, p, state.baseAddress, state.count, $0, $1) } }
-    }
 
     // The UI's numbers: an item's (given now if it has none), an open item's row (nil: none), a number's item.
     func number(_ item: String) -> Int {

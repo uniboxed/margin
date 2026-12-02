@@ -268,11 +268,6 @@ final class Library {
         core.call(["type": "settings.perform", "kind": kind, "payload": payload, "at": now()])["changed"] as? Bool == true
     }
 
-    // Site icons (`{ origin: { data, href, at } }`, a profile set's) taken in when newer, within their budget: how many.
-    @discardableResult func mergeIcons(_ icons: JSONObject) -> Int {
-        core.call(["type": "icons.merge", "icons": icons, "at": now()])["taken"] as? Int ?? 0
-    }
-
     var settingsSeeded: Bool { core.call(["type": "settings.seeded"])["seeded"] as? Bool == true }
 
     // Once: the settings a window drew before the library's set had them (the picked profile's set, `ui` and

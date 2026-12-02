@@ -15378,3 +15378,52 @@ branch fixes the one place a linked copy still changed something.
 - Tests: outside-margin.test.ts (a linked, not-hosted copy with a stale kept tab: nothing archived, nothing asked,
   failing first; a window never said: nothing), kept-tabs, sleep and sleep-chrome now stand in with `drawn` true.
   `npm test` 1,283 pass.
+
+## A hosted item's sound from its copy's own word (`feat/item-sound-from-copy`, 2026-12-02)
+
+Step a of the TS copy's retirement (DECISIONS.md 2026-12-02, "the vectors as the spec"; the copy keeps nothing new):
+the items' sound (the rows' playing and muted marks, the mini player's Unmute) no longer comes from a copy's own state.
+
+- **Until now** (Mac only): Shell.swift read each Safari copy's mirrored `openTabs` (written by model.ts's `upsertTab`
+  and `seenTab`, the copy's own tracking) and handed it to the core's `copy_tabs`, matched to items by the copy's tab
+  numbers (`safariTabs`). Windows had no sound marks: it never reads the copies' states.
+- **Now:** the copy says each hosted item's sound itself, `hostSound { itemId, audible, muted }` (hosted.ts `sound`):
+  its tab's own `audible` and `mutedInfo`, from the tab changes it already hears (`tabUpdated`) and at a show (from the
+  tab the show has, no call of its own), only when it differs from what it last said (quiet and not muted at first:
+  nothing). The same windows as `visit`'s: never the person's own tab, a private window's, one outside the windows the
+  app hosts, the card's. The core takes it for any browser (route.rs `item_sound`): an item open in Margin in that
+  copy's profile; quiet and not muted, nothing kept; the windows drawn again only on a change.
+- **Gone:** the core's `Session::copy_tabs` and `route.rs` `copy_tabs`, margin-ffi's `margin_session_copy_tabs` and
+  its header line, SessionCore's and HostedSession's `copyTabs`, Shell.swift's `openTabs` read, StateMirror's `data`
+  (its only reader). Written on the PC: the Mac's build and its Swift test (hosted-tests.swift, now sending `hostSound`
+  through `copyMessage`) are MacPro's gate.
+- **Windows gains** Chrome's and Edge's items' sound marks (the same `copy_message` path as `visit`). Not seen on a PC
+  yet: an Edge item playing, its row marked.
+- Tests: routing_tests.rs (an item's sound as its copy says it, any browser, only on change; another profile's, an
+  item not open, an app's: nothing), hosted-tabs.test.ts (said on change and at a show; never the person's own tab, a
+  private window's, the card's).
+
+## A hosted page's site icon from its copy's own word (`feat/site-icons-from-copy`, 2026-12-02)
+
+Step b of the TS copy's retirement (on step a's branch: both touch route.rs's copy messages). Site icons reach the
+app's library from what its copies say of the pages Margin hosts, not from the copies' own kept sets.
+
+- **Until now:** the Mac merged each Safari profile set's `siteIcons` into the library as the set changed
+  (ShellHosted.swift, from model.ts's `rememberFavicon`, the copy's own state); Windows took none (it never reads the
+  copies' sets), and Chrome's and Edge's copies fetch no icons at all (the browser has `favIconUrl`).
+- **Now:** the copy says a hosted page's icon, `hostIcon { origin, data, href }` (background/site-icons.ts `sayIcon`),
+  only for a page in an item's tab in a window the app hosts (hosted.ts `hostedItemTab`; never the person's own tab, the
+  card's, a private window's): Safari's from the page's own link (`pageIcon`, fetched and kept as before, then said),
+  Chrome's and Edge's from the tab's `favIconUrl` (fetched, not kept), each once per site and link a week (memory only).
+  The core takes it from a window Margin hosts for that copy's profile (route.rs `site_icon`: a role's window or an
+  item's own) into the library's `siteIcons` by its rules (the library object's `siteIconSeen`: session/app_settings.rs
+  `merge_icons`, sniffed, newer than the one kept, within the 4 MB budget), its observers told `siteIcons` (the
+  windows draw it); a page's request of that name is refused, as `historyVisit`.
+- **The copy still keeps** Safari's fetched icons in its own state until step f removes its tracking; the Mac no longer
+  merges a set's icons as it changes (ShellHosted.swift: the seed's one-time merge stays; it hears the library's
+  `siteIcons` for its cached text instead); Library.swift's `mergeIcons` gone.
+- **Windows gains** site icons for Chrome's and Edge's items (unseen on a PC yet).
+- Tests: routing_tests.rs (taken from a hosted window, Safari's and Edge's item's; not from the person's own window,
+  another profile, a bad origin, bytes that aren't an image; a page can't say one), site-icons.test.ts (said once per
+  link, the kept one used when fresh, none when nothing's found), hosted-tabs.test.ts (`favIconUrl` handed on for a
+  hosted item only), margin-window-tests.swift (a set's new icon no longer taken; a copy's said one taken and drawn).

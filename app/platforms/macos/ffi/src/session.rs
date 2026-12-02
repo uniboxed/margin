@@ -1231,24 +1231,6 @@ pub unsafe extern "C" fn margin_session_copy_message(
     give(&s.copy_message(browser, profile, has_window.then_some(window), bytes(msg, len)), status, out_len)
 }
 
-/// A Safari copy's `openTabs` (its state's value, `len` bytes of JSON): its items' tabs' sound.
-///
-/// # Safety
-/// As [`margin_session_copy_message`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_session_copy_tabs(
-    s: *const MarginSession,
-    profile: MarginBytes,
-    state: *const u8,
-    len: usize,
-    status: *mut MarginSessionStatus,
-    out_len: *mut usize,
-) -> *mut u8 {
-    let Some(s) = session(s) else { return answer(&json!({ "error": "no session" }), out_len) };
-    let Some(profile) = profile.text() else { return give(&Out::default(), status, out_len) };
-    give(&s.copy_tabs(profile, bytes(state, len)), status, out_len)
-}
-
 /// The UI's number for an item (given now if it has none); 0 for a null session or an item that isn't text.
 ///
 /// # Safety

@@ -272,11 +272,14 @@ func marginWindowTests() {
     check("default browser: not said (a test's source): none drawn", source.drawnSettings["defaultBrowser"] == nil)
     source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true], "windowId": 3])
     check("hosted source: …a setting changed here: made again", source.drawnText().contains(#""sidebarPinnedOpen":true"#), source.drawnText())
-    // A profile set's site icons (the Safari copies fetch them) taken into the library's set as they change: drawn.
+    // Site icons: a profile set's new one no longer taken (a copy keeps nothing new); a hosted page's, said by its copy
+    // (`hostIcon`, the library object's `siteIconSeen`), taken into the library's set and drawn.
     let made = source.textsMade
     let png = "data:image/png;base64,iVBORw0KGgoAAAA="
     sync.seed(DataProfile(browser: "safari", profile: "P"), [change("siteIcons", "https://a.test", 5, ["data": png, "href": "", "at": 5])])
-    check("hosted source: …a profile set's new site icon taken and drawn",
+    check("hosted source: …a profile set's new site icon: not taken", !source.drawnText().contains("https://a.test") && source.textsMade == made, source.drawnText())
+    settingsLibrary.perform("siteIconSeen", ["origin": "https://a.test", "data": png, "href": ""])
+    check("hosted source: …a hosted page's icon its copy said: taken and drawn",
           source.drawnText().contains(#""favicons":{"https://a.test""#) && source.textsMade == made + 1, source.drawnText())
 
     // ---- a theme per space (2026-11-20): the theme of the space a window shows (the library's: the core's) ----
