@@ -402,6 +402,17 @@ async function apps() {
     await until(`its place back ${before}`, () => JSON.stringify(margin()?.frame) === JSON.stringify(before), 10);
     await placed('a');
   });
+  await check("a setting changed in Margin's Settings: kept in Margin's own store (seeded once at the first start)", async () => {
+    must(/settings seeded into Margin's own store from Margin's own changes alone/.test(logNow()), "the first start's seed not said");
+    await send('updateSettings', { patch: { archiveAfterHours: 7 } });
+    const file = join(dataRoot, 'Margin', 'data', 'app', 'items', 'settings.json');
+    await until('archiveAfterHours kept in settings.json', () => {
+      if (!existsSync(file)) return undefined;
+      const items = JSON.parse(readFileSync(file, 'utf8')).items ?? {};
+      return items.archiveAfterHours?.value === 7 ? true : undefined;
+    }, 10);
+    must(!existsSync(join(dataRoot, 'Margin', 'window-settings.json')) || !/archiveAfterHours/.test(readFileSync(join(dataRoot, 'Margin', 'window-settings.json'), 'utf8')), 'never in window-settings.json');
+  });
   await check('Copy Link: the address on the clipboard', async () => {
     const url = `https://e2e.example/${Date.now()}`;
     await send('copyUrl', { url });
@@ -569,6 +580,8 @@ async function quitAndRecover() {
     startMargin();
     await until('Margin\'s window', () => margin(), 30);
     await waitLog(/its page drawn/, 30);
+    const seeds = (logNow().match(/settings seeded into Margin's own store/g) ?? []).length;
+    must(seeds === 1, `the settings seeded ${seeds} times (once: at the first start)`);
     markLog();
     await quitMargin();
     await until('the test apps given back (closed: Margin started them)', () => !windows('--class', 'MarginTestApp').some((w) => w.cloaked), 20);

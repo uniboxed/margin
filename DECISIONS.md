@@ -15007,3 +15007,49 @@ MacPro: whether a reopen is safe to send is a rule (margin-core); what differs i
 - **Tests:** acquire.rs `an_app_margin_started_whose_reopen_starts_it_again_is_never_reopened_its_window_waited_for_to_the_end`
   (failed first: reopened at 1.5 s); open_tests.rs's no-event run now starts its app once (was 3); e2e: a test app
   that makes its window 3 s after it starts (`margin-test-app-slow.exe`) is hosted, one process (25/25 on the PC).
+
+## Margin's own settings, theme settings and site icons in the library's set (`feat/app-settings-store`, 2026-12-02)
+
+Overlay retirement's C (design agreed with MacPro, his changes in). Until now neither OS kept them in Margin's own
+store: a draw's settings were the picked browser profile's set with what was changed in Margin's window laid over it
+(Windows' `window-settings.json`, the Mac's defaults `MarginWindowSettings` / `MarginWindowThemeSettings`), and its site
+icons the profile set's (none at all on Windows, where nothing writes those sets).
+
+- **The store:** the library's set (`data/app/`), DATA.md's shapes: `settings` (one item per setting by its name, never
+  `themes`), `themeSettings` (one per theme), `siteIcons` (one per origin, `{ data, href, at }`). Written through the
+  library store's `apply`, not library actions: the library's rules never read them; the state gets them through the
+  tail, as before (`"settings":…,"favicons":…`, keys in their ids' order, `themes` last).
+- **The rules** (margin-core `session/app_settings.rs`): `drawn` (the store's alone; a deleted setting is drawn as the
+  UI's default), `perform` (`updateSettings`, `updateThemeSettings` by window_source.rs' rules; only what changed
+  written, a setting the rules drop deleted; `defaultBrowser` never kept), `tail`, `merge_icons`, `seed_once` /
+  `seed_from_sets`.
+- **Site icons:** taken when newer (`at`) than the one kept, or than its deletion; `data:image/` only (base64 or
+  percent-encoded), sniffed by their bytes as the extension's `sniffType` (png, ico, gif, jpeg, webp, svg), at most
+  24 KB each (every icon the extension keeps: its 24 KB data: URL), at most 4 MB together, the oldest out first (MacPro: 64 KB × 2000 was up to 128 MB in every draw's tail).
+  The extension stores icons up to 24 KB: one between 16 and 24 KB isn't taken (its row shows its letter).
+- **The seed, once** (marker `imports.settings`, written with what it brought): the settings as a window drew them
+  before (the picked profile's set with the kept changes over them, through `drawn_settings`, each kept by the clean
+  rules' limits) and every set's site icons. Only from a set that was really read: a picked set that can't be read now
+  seeds nothing and leaves no marker (MacPro: else a first start seeds defaults and the person's settings are lost); no
+  set at all (a fresh install, none with spaces): the kept changes alone, marked. Never over a setting the store
+  already had, live or deleted (a change made before the seed, a deletion: kept).
+- **Windows:** `Source` draws from the library; the seed runs at start (`hosted: settings seeded …` in the log);
+  `window-settings.json` keeps the theme's ground and asking before quit, its settings and themes left as they were
+  read (the seed's input), never written now. Edge's and Chrome's own profile names: their `Local State`
+  (`profile.info_cache[folder].name`, core `browser_start::local_state_names`, read only, again only when the file or
+  the folders learned changed) given to `BrowserProfiles::use_browser_names`, so a profile whose copy's folder Margin
+  learned is named as the browser names it.
+- **The Mac:** `DataSetWindowSource` is the core's calls (FFI `settings.drawn`, `settings.tail`, `settings.perform`,
+  `icons.merge`, `settings.seeded`, `margin_library_seed_settings`); the two keepers read once for the seed, never
+  written; DataSync's change of a profile set's `siteIcons` takes its icons into the library's set; `hidesFromDock`
+  reads the drawn settings. Local State isn't read on the Mac (MacPro: reading Chrome's or Edge's data folder can raise
+  macOS's App Data prompt, and Margin never asks for permissions unasked). The Swift was written on the PC: the Mac
+  gate is its first build.
+- **Not here:** site icons on Windows (nothing makes them yet; Chrome's and Edge's tabs carry `favIconUrl`: a
+  follow-up), the reopen rule (`reopen_starts_again`, its own core branch next). The Mac's `hostedTheme` still passes
+  the profile set's theme as its fallback (the store has the seeded theme first).
+- **Tests:** core `app_settings_tests.rs` (drawn, perform, tail and its order, the icons' sniffing and caps, the budget,
+  the seed's three cases, tombstones), `browser_start` (Local State names), ffi `margins_own_settings_through_the_ffi`,
+  Windows `source.rs` (the seed from a profile set and the kept file, the kept file left as it was), the Swift
+  margin-window tests rewritten for the store; e2e: a setting changed is in `data\app\items\settings.json`, never in
+  `window-settings.json`, and the seed is said once across restarts (25/25 on the PC).

@@ -68,6 +68,11 @@ impl Starter {
         Starter { folders: text.map(Folders::read).unwrap_or_default(), ..Starter::default() }
     }
 
+    /// The copies' folders learned (each browser's `Local State` names its profiles by folder).
+    pub fn folders(&self) -> &Folders {
+        &self.folders
+    }
+
     /// The session's ask for profile `profile`'s copy of `browser`.
     pub fn ensure(&mut self, command: u64, browser: &str, profile: &str, look: Look, now: f64) -> Vec<StartDo> {
         let mut out = Vec::new();

@@ -1097,7 +1097,7 @@ func hostedTests() {
     let front = tabs.first { $0["active"] as? Bool == true }
     check("hosted: the open items are the window's tabs, the one shown in front, the others kept",
           tabs.count == 3 && front?["mid"] as? String == aItem && int(front?["windowId"]) == 1 && kept[aItem] == nil && kept[editItem] == nil, "\(tabs) \(kept.keys)")
-    let source = LibraryWindowSource(library: library, session: session, profileSource: DataSetWindowSource(data: DataSync(root: tempFolder("hosted-profile")), pick: { nil }))
+    let source = LibraryWindowSource(library: library, session: session, profileSource: DataSetWindowSource(data: DataSync(root: tempFolder("hosted-profile")), library: library, pick: { nil }))
     source.profileSource.perform("updateSettings", ["patch": ["sidebarPinnedOpen": false], "windowId": 1])
     let drawnWhole = (try? JSONSerialization.jsonObject(with: Data(source.stateText().utf8))) as? JSONObject
     check("hosted: what Margin's window is pushed: the session's state, the profile's settings and site icons spliced in",
