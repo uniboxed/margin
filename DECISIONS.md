@@ -15649,3 +15649,22 @@ list).
 - Left for later: BrowserProfiles' `carry` (the browser.json side of a signing change's new id) and the store's
   `archive` (put away) have no caller now but their own tests.
 - Checks: cargo test (core, ffi), clippy; Swift unit 2427 (the sync's checks gone), app e2e 378; npm test 1049.
+
+## A hosted item's row follows its page's title (`fix/row-title-follows-page`, 2026-12-02)
+
+- **Checked on Windows first, as MacPro asked:** it didn't. A hosted Edge item's row kept the address it was opened
+  at. Two reasons. First, the core's `visit` returned before anything when "Keep history" was off, and it only fed
+  history, never the row. Second, on Edge the page's load can reach the core before the show's answer has recorded
+  the item as open (the trace had them in the same millisecond, the visit first), so the core dropped it as "not an
+  item open in Margin". The copy says a page once per load and once per new title, so the row never caught up.
+- **The rule (session/visits.rs):** every `visit` that passes the checks updates the item through the library's
+  `updateItem` (address, and title when the page has one), whether history is kept or not; the history record still
+  needs "Keep history". A renamed item keeps `customTitle` (the library already had the marker and the row prefers
+  it). The row's title underneath follows the page, so removing the name shows the page's title as it is now.
+- **Chrome's and Edge's visits:** the item the copy names counts as that copy's when its library target is that browser
+  and that profile, even if it isn't open yet. The tag only exists on tabs Margin itself showed, in windows the copy
+  knows are Margin's. Safari keeps the stricter rule (open for that profile, in a window Margin hosts), because its
+  tags are lost when the copy starts again.
+- **Tests:** a Rust routing test (the title as it loads and changes, a renamed item, history off, the person's own
+  window, and an Edge item not open yet from its own copy vs another profile's or browser's). The Windows e2e checks
+  that a hosted Edge item's row takes its page's title, then follows `document.title` as it changes and back.
