@@ -699,6 +699,11 @@ async function edge() {
     }, 30);
     await waitLog(/links: linked: edge:/, 30);
   });
+  await check('Edge\'s copy linked: its set asked for once for the import; a fresh profile\'s untouched defaults: nothing of the person\'s, no space added', async () => {
+    await waitLog(new RegExp(`library: edge:${profile}: nothing of the person's`), 20);
+    const spaces = ((await hello())?.state?.spaces ?? []) as { id?: string, name?: string }[];
+    must(!spaces.some((s) => String(s.id ?? '').startsWith(`edge:${profile}:`)), `a space of its: ${JSON.stringify(spaces.map((s) => s.id))}`);
+  });
   await check('Edge\'s profile named on Margin\'s page (New Space\'s profiles, a space\'s tooltip)', async () => {
     const names = await until('its name told', async () => {
       const n = await inPage('JSON.stringify(window.marginApp.stats().profileNames?.names?.edge ?? null)');
@@ -786,6 +791,16 @@ async function edge() {
     await until('one Margin window again', () => (windows('--class', 'MarginAppWindow').length === 1 ? true : undefined), 20);
     probe('front', margin().hwnd);
     await until('the Edge item back in the first', () => { const w = windows('--title', 'E2E Card')[0]; return w && w.z > margin().z ? w : undefined; }, 20);
+  });
+  await check('Ctrl+Alt+Down with a hosted Edge item in front: Margin\'s key, the next row of its space shown (the library\'s order), never the copy\'s own cycling', async () => {
+    const page = (await items()).find((t) => String(t?.url ?? '').endsWith('/card'));
+    must(page, 'no item of the card\'s page');
+    await send('activateTab', { tabId: page.id });
+    const card = await until('the Edge item hosted', () => { const w = windows('--title', 'E2E Card')[0]; return w && w.z > margin().z ? w : undefined; }, 20);
+    markLog();
+    await keysInto(card.hwnd, 'ctrl+alt+down');
+    await waitLog(/the engine answered: \{"shown"|layout: \d item\(s\) shown/, 10);
+    await until('the item parked, another shown', () => (!windows('--title', 'E2E Card')[0] ? true : undefined), 10);
   });
 }
 

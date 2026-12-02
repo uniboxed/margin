@@ -340,6 +340,48 @@ pub fn sources(data: &mut DataSync) -> (Vec<ImportSet>, Vec<(String, String, Str
     (sets, order)
 }
 
+/// The extension's own default space, as a fresh install makes it (extension/state/model.ts `DEFAULT_SPACE`; its set:
+/// tests/fixtures/extension-default-set.json): its id, name, emoji and colour.
+pub const DEFAULT_SPACE: (&str, &str, &str, &str) = ("personal", "Personal", "\u{1f3e0}", "#6c5ce7");
+
+/// A set's key in the import's markers (`imports.done.sets`, `imports.sets`): `<browser>:<profile>`.
+pub fn set_key(browser: &str, profile: &str) -> String {
+    format!("{browser}:{profile}")
+}
+
+/// Whether a profile's set was imported, by the import's markers: the first import's (`imports.done`, its `sets`) or
+/// its own since (`imports.sets`, keyed [`set_key`]).
+pub fn imported_in(done: Option<&Value>, sets: Option<&Value>, browser: &str, profile: &str) -> bool {
+    let key = set_key(browser, profile);
+    let first = done
+        .and_then(|d| d.get("sets"))
+        .and_then(Value::as_array)
+        .is_some_and(|l| l.iter().any(|s| s.as_str() == Some(key.as_str())));
+    first || sets.is_some_and(|s| s.get(&key).is_some())
+}
+
+/// Whether a browser is one a set can be of (LT:39 `BROWSERS`).
+pub fn known_browser(browser: &str) -> bool {
+    BROWSERS.contains(&browser)
+}
+
+/// Whether a copy's set is only the extension's untouched defaults (MacPro, 2026-12-02): its one space the extension's
+/// default as it made it (id, name, emoji, colour), and no pin or folder. The Margin tabs it tracked of the person's
+/// own windows and its archive don't count (the copy's own passes, nothing the person made in Margin). Such a set
+/// imports nothing: linking a fresh profile never adds an empty default space.
+pub fn untouched(values: &Map<String, Value>) -> bool {
+    let empty = |c: &str| values.get(c).and_then(Value::as_object).is_none_or(Map::is_empty);
+    let Some(spaces) = values.get("spaces").and_then(Value::as_object) else {
+        return empty("pins") && empty("folders");
+    };
+    let (id, name, emoji, color) = DEFAULT_SPACE;
+    let default = |v: &Value| {
+        let s = |k: &str| v.get(k).and_then(Value::as_str);
+        s("name") == Some(name) && s("emoji") == Some(emoji) && s("color") == Some(color)
+    };
+    spaces.len() <= 1 && spaces.iter().all(|(k, v)| k == id && default(v)) && empty("pins") && empty("folders")
+}
+
 fn insert(values: &mut Map<String, Value>, collection: &str, id: String, value: Value) {
     if let Some(Value::Object(c)) = values.get_mut(collection) {
         c.insert(id, value);

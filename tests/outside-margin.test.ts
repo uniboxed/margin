@@ -181,6 +181,16 @@ test('a copy Margin.app hosts (its hostShow heard): no archive or sleep pass at 
   assert.deepEqual(fake.asked, [21], 'its page asked (anyVisibility)');
 });
 
+test('Margin.app\'s import asks for this copy\'s set: its stored spaces, read only; never a page\'s request', async () => {
+  await setUp();
+  const before = JSON.stringify(await store.load());
+  const set = await handlers.importSet({}, { app: true } as unknown as BrowserMessageSender) as { values: Record<string, Record<string, unknown>> };
+  assert.deepEqual(Object.keys(set.values), ['spaces', 'pins', 'folders', 'tabs', 'archive']);
+  assert.ok(Object.keys(set.values.spaces).length >= 1);
+  assert.equal(JSON.stringify(await store.load()), before, 'nothing written');
+  await assert.rejects(handlers.importSet({}, { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender), /the app's request only/);
+});
+
 test('a hosted request says the app hosts this copy\'s windows (background/link.ts hosting)', async () => {
   linkSays({ drawn: { 2: true } });
   let said = 0;
@@ -210,10 +220,26 @@ test('in the person\'s own window, and with no app linked: the navigation comman
   }
 });
 
-test('in a window Margin.app draws (Windows\' overlay shell, its keys left to the pages): the next-tab command and a page\'s press switch tabs, as before', async () => {
-  linkSays({ drawn: {} });
+test('a navigation command the person assigned, in a window Margin.app hosts: told to the app (`appCommand`), as Margin\'s own key; the copy\'s own tabs never switched; elsewhere nothing', async () => {
+  linkSays({ drawn: { 1: true }, hosts: true });
   await setUp();
-  await fire('onCommand', 'next-tab', { id: 10, windowId: 1 });
-  for (let i = 0; i < 50 && !fake.updates.length; i++) await sleep(10);
-  assert.ok(fake.updates.some((u) => u.props.active === true), 'a tab switched');
+  const pushed: [number, Record<string, unknown>][] = [];
+  const push = appLink.push;
+  appLink.push = ((w: number, m: Record<string, unknown>) => { pushed.push([w, m]); return true; }) as typeof appLink.push;
+  try {
+    await handlers.hostShow({ windowId: 1, itemId: 't-item', url: 'https://t10.test/' }, { app: true, tab: { windowId: 1 } } as unknown as BrowserMessageSender);
+    Object.assign(fake, { updates: [], moves: [] });
+    for (const command of ['next-tab', 'prev-tab', 'next-space', 'prev-space']) await fire('onCommand', command, { id: 10, windowId: 1 });
+    await sleep(60);
+    assert.deepEqual(pushed.filter(([, m]) => m.type === 'appCommand'), ['next-tab', 'prev-tab', 'next-space', 'prev-space'].map((name) => [1, { type: 'appCommand', name }]));
+    assert.deepEqual([fake.updates, fake.moves], [[], []], 'nothing switched by the copy');
+    // A window the app said nothing of (the overlay shell's, gone), and one it doesn't host: nothing told, nothing switched.
+    pushed.length = 0;
+    linkSays({ drawn: {} });
+    await fire('onCommand', 'next-tab', { id: 20, windowId: 2 });
+    await sleep(60);
+    assert.deepEqual([pushed, fake.updates], [[], []]);
+  } finally {
+    appLink.push = push;
+  }
 });

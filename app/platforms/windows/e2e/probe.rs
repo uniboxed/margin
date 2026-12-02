@@ -41,7 +41,7 @@ mod win {
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         INPUT, INPUT_0, INPUT_KEYBOARD, IsWindowEnabled, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
-        VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_F4, VK_LWIN, VK_MENU, VK_RETURN, VK_SHIFT,
+        VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F4, VK_LWIN, VK_MENU, VK_RETURN, VK_SHIFT, VK_UP,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         BM_CLICK, EnumChildWindows, EnumWindows, GA_ROOT, GW_OWNER, GetAncestor, GetClassNameW, GetForegroundWindow,
@@ -175,6 +175,8 @@ mod win {
             "f4" => VK_F4,
             "escape" => VK_ESCAPE,
             "enter" => VK_RETURN,
+            "down" => VK_DOWN,
+            "up" => VK_UP,
             k if k.len() == 1 => VIRTUAL_KEY(k.to_ascii_uppercase().as_bytes()[0] as u16),
             _ => return None,
         })

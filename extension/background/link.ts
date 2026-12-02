@@ -167,6 +167,8 @@ export const APP_REQUESTS = new Set([
   'peekAnswer', 'hostCardClose',
   // The mini player's buttons for an item's page (M2.4, background/hosted.ts media).
   'hostMedia',
+  // Margin.app's import of this profile's stored set, asked once (shared/data-set.ts importSetFrom, read only).
+  'importSet',
 ]);
 // The requests that call windows.update or windows.remove for one window: each carries `notAfter`
 // from the app, and only one runs per window at a time (background/handoff.ts).

@@ -209,6 +209,19 @@ export function dataSetFromStorage(raw: Record<string, any>, { now = 0 }: { now?
   return dataSetFrom(state, { metas, now, userThemes: userThemesFrom(raw) });
 }
 
+/** The collections Margin.app's import reads of a copy's set (margin-core library/import.rs `import_values`). */
+export const IMPORT_COLLECTIONS = Object.freeze(['spaces', 'pins', 'folders', 'tabs', 'archive'] as const);
+
+/**
+ * A copy's set for Margin.app's import, read only (the app's `importSet`, asked once per profile: margin-core
+ * library/import.rs): the state's collections the import reads, as their live values. Nothing else (no icons, no
+ * settings: the app has its own), nothing written.
+ */
+export function importSetFrom(raw: Record<string, any>) {
+  const state = normalizeState(fromStorage(raw ?? {}));
+  return { values: Object.fromEntries(IMPORT_COLLECTIONS.map((c) => [c, collectionFrom(state, c)])) };
+}
+
 /**
  * The extension's state refilled from a data set (the app's, merged with the
  * queue: step 3), keeping what only the running browser has: its open tabs

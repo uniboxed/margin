@@ -89,7 +89,12 @@ pub fn answer_of(reply: Result<&Map<String, Value>, LinkError>) -> Value {
 impl Links {
     /// `version`: the app's; `wall`: the wall clock's seconds less the caller's clock's (the links' `at` stamps).
     pub fn new(version: &str, wall: f64) -> Self {
-        Self::with_hub(LinkHub::new(Timing::default(), version), wall)
+        let mut hub = LinkHub::new(Timing::default(), version);
+        // (Margin holds its own keys in the windows it draws, its hot keys from its own settings, as the Mac's: the
+        // copies' page listeners stand aside there, and their own cycling of their own tabs never runs: the welcome
+        // says so.)
+        hub.link_mut().set_own_keys(true);
+        Self::with_hub(hub, wall)
     }
 
     /// Over a hub made by the caller (the tests' secrets).
@@ -383,6 +388,12 @@ mod tests {
         l.relay_bytes(9, format!("{relay}\n").as_bytes(), 0.0);
         let out = linked_with_pid(&mut l, 1, 77);
         assert!(!unheard_said(&out), "{out:?}");
+    }
+
+    #[test]
+    fn margin_holds_its_own_keys_where_it_draws_the_welcome_says_so() {
+        // (As the Mac's: the copies' page listeners stand aside in the windows Margin draws; its hot keys run there.)
+        assert!(Links::new("1.2", 0.0).hub.link().link().owns_keys());
     }
 
     #[test]
