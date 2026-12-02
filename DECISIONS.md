@@ -15136,13 +15136,14 @@ called.
   space's front item to be shown, and a new window opens on its launcher, so the session lets that one ask go
   (`quiet_space`, checked first in `library_request`): nothing is shown in it, nothing taken from the window that hosts.
   The run's first window (no other open) keeps the space it showed last.
-- **Closed** (`windowClosed { window, quitting? }`): by the person, its space forgotten (`forgetWindow`); as Margin
-  quits (`quitting: true`), kept, so the next launch's first window shows it again. The Mac sends `quitting` from
-  `MarginWindows.closeAll` (its `closingAll`), Windows from its quit. (On the Mac, the last window closed by the person
-  with Margin left running is forgotten too: the next launch opens on the first space.)
+- **Closed** (`windowClosed { window, quitting? }`): by the person with another Margin window still open, its space
+  forgotten (`forgetWindow`); the last one closed by the person (the Mac: Margin left running) keeps it, and the run's
+  next window, opened with none other, shows it (MacPro: the next window opens where the person was); as Margin quits
+  (`quitting: true`), kept, so the next launch's first window shows it again. The Mac sends `quitting` from
+  `MarginWindows.closeAll` (its `closingAll`), Windows from its quit.
 - **Tests** (core `start_tests.rs`): new from a window (its space, nothing shown in it: the engine never asked to open
   in it, checked failing without the quiet ask), new with no window named (the front one's, never itself, a window
   that's gone ignored), the run's first window keeps its space, an id used again after a restart never inherits, closed
-  forgets, quitting keeps.
+  forgets, quitting keeps, the last one closed by the person keeps its space and the run's next window opens there.
 - **Swift** (small, written on the PC: the Mac gate is its first build): `HostedSession.windowClosed(_:quitting:)`,
   `MarginWindows.onClosed` with the quitting flag, the glue passing it.

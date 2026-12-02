@@ -6,8 +6,10 @@
 //!   never itself), set quietly (its launcher: nothing shown, nothing taken from the window that hosts); the run's first
 //!   window (no other open) keeps the space it showed last. So a window id used again after a restart never inherits
 //!   what an earlier run's window of that id showed.
-//! - closed by the person (`windowClosed { window }`): its space forgotten (the library's `forgetWindow`); closed as
-//!   Margin quits (`quitting: true`): kept, so the next launch's first window shows it again.
+//! - closed by the person (`windowClosed { window }`) with another Margin window still open: its space forgotten (the
+//!   library's `forgetWindow`); the last one closed by the person (the Mac: Margin left running) keeps it, and the next
+//!   window of the run, opened with none other, shows it (where the person was); closed as Margin quits
+//!   (`quitting: true`): kept, so the next launch's first window shows it again.
 
 use serde_json::json;
 
@@ -20,9 +22,12 @@ impl Core {
             .filter(others)
             .and_then(|f| self.ports.window(Some(f)))
             .or_else(|| self.ports.window(None).filter(others))
-            .or_else(|| self.ports.window_ids().into_iter().find(others));
+            .or_else(|| self.ports.window_ids().into_iter().find(others))
+            // (None other open: the last one the person closed this run, where they were.)
+            .or_else(|| self.last_closed.get().filter(others));
         let Some(source) = source else { return };
         let space = self.space_of_window(source).or_else(|| self.spaces().into_iter().next().map(|(id, _)| id));
+        self.last_closed.set(None);
         let Some(space) = space else { return };
         let payload = json!({ "windowId": window, "spaceId": space });
         // (Quietly: the library's `setSpace` asks for the space's front item to be shown; a new window opens on its
@@ -37,6 +42,11 @@ impl Core {
 
     pub(crate) fn window_space_at_close(&self, window: i64, quitting: bool) {
         if quitting {
+            return;
+        }
+        // (The last one: kept, the run's next window opens there.)
+        if !self.ports.window_ids().iter().any(|w| *w != window) {
+            self.last_closed.set(Some(window));
             return;
         }
         let payload = json!({ "windowId": window });

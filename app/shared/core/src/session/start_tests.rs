@@ -983,3 +983,19 @@ fn a_window_closed_by_the_person_forgets_its_space_one_closed_as_margin_quits_ke
     input(&s, json!({ "type": "windowClosed", "window": 1, "quitting": true }));
     assert_eq!(window_space(&lib, 1).as_deref(), Some("b"), "Margin quitting: kept for the next launch");
 }
+
+#[test]
+fn the_last_window_closed_by_the_person_keeps_its_space_and_the_next_window_opens_there() {
+    let (s, world, lib) = session();
+    two_spaces(&lib);
+    put(&lib, "windows", "1", json!({ "spaceId": "b" }));
+    // (The Mac: its last window closed, Margin left running.)
+    world.windows.borrow_mut().clear();
+    input(&s, json!({ "type": "windowClosed", "window": 1 }));
+    assert_eq!(window_space(&lib, 1).as_deref(), Some("b"), "the last one: kept");
+    // The next window of the run (a new id, none other open): where the person was.
+    put(&lib, "windows", "3", json!({ "spaceId": "a" }));
+    world.windows.borrow_mut().push(3);
+    input(&s, json!({ "type": "windowOpened", "window": 3 }));
+    assert_eq!(window_space(&lib, 3).as_deref(), Some("b"), "the last closed window's space, not the stale one");
+}

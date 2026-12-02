@@ -946,6 +946,8 @@ pub(crate) struct Core {
     link_routed: RefCell<Option<links::Routed>>,
     /// The window whose space is set quietly as it opens (window_space.rs): its `setSpace` ask let go.
     quiet_space: Cell<Option<i64>>,
+    /// The last Margin window the person closed this run, none other open then: the next window shows its space.
+    last_closed: Cell<Option<i64>>,
     /// Whether Margin asked this start to be the default browser (links.rs).
     browser_asked: Cell<bool>,
     /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
@@ -997,6 +999,7 @@ impl Session {
             suggest: RefCell::new(suggest::Suggest::default()),
             link_routed: RefCell::new(None),
             quiet_space: Cell::new(None),
+            last_closed: Cell::new(None),
             browser_asked: Cell::new(false),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
