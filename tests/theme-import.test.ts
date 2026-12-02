@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { packageFromFiles, packageFromZip, checkImport, missingWaysOut, readThemeFile, removedSummary, crc32, type ReadResult } from '../app/shared/ui/theme-import.ts';
 import type { ThemePackage } from '../app/shared/ui/theme-loader.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
+import { LIMITS } from '../app/shared/ui/sanitize.ts';
 import { packTheme, zipFiles, folderFiles } from '../scripts/pack-theme.ts';
 import { readTheme } from './theme/package.ts';
 
@@ -91,6 +92,28 @@ test('a zip: read back as the folder it came from', async () => {
   assert.equal(checkImport(r.pkg).ok, true);
   const nested = await packageFromZip(zipOf(Object.fromEntries(Object.entries(MINE).map(([k, v]) => [`my-theme/${k}`, v]))));
   assert.equal(nested.ok, true);
+});
+
+test('a theme saved with CRLF line endings (Windows) is read and checked as the same theme with LF; one over the limit is still refused', async () => {
+  // theme.css just under the sanitizer's limit with LF: with CRLF its file is a byte longer per line, past the limit.
+  const line = `/*${'x'.repeat(60)}*/\n`;
+  const lf = `.r{display:flex}\n${line.repeat(Math.floor((LIMITS.cssBytes - 17) / line.length))}`;
+  assert.ok(lf.length <= LIMITS.cssBytes && lf.length > LIMITS.cssBytes - line.length);
+  const crlf = lf.replace(/\n/g, '\r\n');
+  assert.ok(enc(crlf).length > LIMITS.cssBytes, 'its file longer than the limit');
+  const withCss = (css: string) => zipOf({ ...MINE, 'theme.css': enc(css), 'theme.html': enc(WAYS_OUT.replace(/></g, '>\r\n<')) });
+  for (const [name, css] of [['LF', lf], ['CRLF', crlf]]) {
+    const r = (await packageFromZip(withCss(css))) as Read;
+    assert.equal(r.ok, true, `${name}: read (${r.errors})`);
+    const checked = checkImport(r.pkg);
+    assert.equal(checked.ok, true, `${name}: checked (${checked.errors.join()})`);
+  }
+  // A line more: refused with LF and with CRLF, by the sanitizer's own limit.
+  for (const css of [lf + line, (lf + line).replace(/\n/g, '\r\n')]) {
+    const r = (await packageFromZip(withCss(css))) as Read;
+    assert.equal(r.ok, true, 'read');
+    assert.match(checkImport(r.pkg).errors.join(), /css: larger than/);
+  }
 });
 
 test('a zip made by macOS\'s own zip (Finder\'s Compress makes the same kind) is read', async (t) => {

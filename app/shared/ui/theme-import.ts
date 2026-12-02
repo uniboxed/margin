@@ -16,6 +16,7 @@
 // says it holds, nor past the caps), and its CRC-32 checked. Pure: runs in
 // Node, WebKit and Chromium.
 import { checkPackage, sanitizeTheme, BUILTIN_THEMES, PACKAGE_LIMITS } from './theme-loader.ts';
+import { LIMITS } from './sanitize.ts';
 
 export const IMPORT_LIMITS = Object.freeze({
   zipBytes: 4 * 1024 * 1024, // a .margintheme file
@@ -114,9 +115,13 @@ export function crc32(bytes: Uint8Array) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** The largest a file of this name may inflate to. */
+/**
+ * The largest a file of this name may inflate to. The three texts: twice the sanitizer's 256 KB, a bound on what's
+ * inflated only. The sanitizer measures each text itself, its line endings counted as one LF each (ui/sanitize.ts
+ * longerThan), so a theme saved with CRLF, its file a byte longer per line, isn't refused here first.
+ */
 function capFor(path: string) {
-  if (TEXTS.includes(path.split('/').pop() ?? '')) return 256 * 1024;
+  if (TEXTS.includes(path.split('/').pop() ?? '')) return 2 * Math.max(LIMITS.htmlBytes, LIMITS.cssBytes);
   if (/\.woff2$/i.test(path)) return PACKAGE_LIMITS.fontBytes;
   if (/\.(png|jpe?g|gif|webp|avif|svg)$/i.test(path)) return PACKAGE_LIMITS.imageBytes;
   if (/\.(txt|md)$/i.test(path)) return PACKAGE_LIMITS.noteBytes;
