@@ -200,6 +200,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
+      # (The files as the repository has them: a page's theme with CRLF line ends is refused by Margin's sanitizer.)
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:

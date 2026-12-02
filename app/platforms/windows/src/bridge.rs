@@ -20,6 +20,16 @@ pub fn browser_arguments(more: &str) -> String {
     }
 }
 
+/// The variable that opens the page's DevTools on a port of this machine: a test override (the end-to-end checks',
+/// app/platforms/windows/e2e/), never set for a person; Margin says it in its log once at start when it is.
+pub const DEVTOOLS_VAR: &str = "MARGIN_TEST_DEVTOOLS_PORT";
+
+/// The page's DevTools arguments for a port `MARGIN_TEST_DEVTOOLS_PORT` names (1024 and up), if any.
+pub fn test_devtools(port: Option<&str>) -> Option<String> {
+    let p = port?.trim().parse::<u16>().ok().filter(|p| *p >= 1024)?;
+    Some(format!("--remote-debugging-port={p} --remote-allow-origins=*"))
+}
+
 /// A message from the page.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PageMessage {
@@ -84,6 +94,17 @@ pub fn is_source_of(source: &str, page: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tests_devtools_port_only_when_named_and_never_below_1024() {
+        assert_eq!(test_devtools(None), None);
+        assert_eq!(test_devtools(Some("80")), None);
+        assert_eq!(test_devtools(Some("x")), None);
+        assert_eq!(
+            test_devtools(Some("9441")).as_deref(),
+            Some("--remote-debugging-port=9441 --remote-allow-origins=*")
+        );
+    }
 
     #[test]
     fn the_overlay_shells_browser_arguments_unchanged_and_hosteds_after_them() {

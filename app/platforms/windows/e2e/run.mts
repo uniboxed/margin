@@ -192,7 +192,7 @@ function startMargin() {
       ...process.env,
       MARGIN_DATA_ROOT: dataRoot,
       MARGIN_CONNECTOR_NO_LAUNCH: '1',
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PAGE_PORT} --remote-allow-origins=* --disable-features=CalculateNativeWinOcclusion --disable-background-networking`,
+      MARGIN_TEST_DEVTOOLS_PORT: String(PAGE_PORT),
     },
   });
 }
