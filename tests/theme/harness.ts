@@ -861,7 +861,8 @@ const withRuntime = Object.assign(T, {
   // and above `above` (px), and with `moving`, drawn elsewhere than at the frame before while settling then too (under
   // way, not at its first frame). Null when the settle ends first, or none has begun after `ms`: no frame landed there,
   // and the test makes its gesture again.
-  rtPhaseReadWhen(selector: string, phase: string, when: { below?: number, above?: number, moving?: boolean }, ms = 3000) {
+  // (`toward`: moving that way only, -1 toward the next space: a settle heading back where it set out from is another.)
+  rtPhaseReadWhen(selector: string, phase: string, when: { below?: number, above?: number, moving?: boolean, toward?: number }, ms = 3000) {
     const el = rt.target.querySelector(selector) as HTMLElement;
     const read = () => {
       const pane = el.querySelector('.space-pane:not(.m-swipe-ghost)');
@@ -876,7 +877,8 @@ const withRuntime = Object.assign(T, {
       const frame = () => requestAnimationFrame(() => {
         const before = read();
         const there = before.settling && (when.below === undefined || before.drawn < when.below) && (when.above === undefined || before.drawn > when.above)
-          && (!when.moving || (prev.settling && Math.abs(before.drawn - prev.drawn) > 0.5));
+          && (!when.moving || (prev.settling && Math.abs(before.drawn - prev.drawn) > 0.5))
+          && (when.toward === undefined || (prev.settling && Math.sign(before.drawn - prev.drawn) === when.toward));
         if (!there) {
           if ((seen && !before.settling) || before.at - t0 > ms) return done(null);
           seen ||= before.settling;

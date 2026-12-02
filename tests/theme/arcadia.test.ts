@@ -267,7 +267,7 @@ for (const [name, engine] of ENGINES) {
         // in real time, so a slow machine's frames can all miss where it's to be caught (the settle on past it, or over);
         // that gesture is made again, up to five times (times MARGIN_E2E_SLOW: a virtual Mac's frames came 100-450 ms apart,
         // the settle 220 ms), and the test fails only if none is caught there.
-        const catchWhere = async (steps: number[], when: { below?: number, above?: number, moving?: boolean }) => {
+        const catchWhere = async (steps: number[], when: { below?: number, above?: number, moving?: boolean, toward?: number }) => {
           const tries: string[] = [];
           for (let i = 0; i < 5 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1); i++) {
             await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
@@ -288,7 +288,7 @@ for (const [name, engine] of ENGINES) {
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
         const far = Math.ceil(width * 0.075); // (20 px a step, half of it drawn: three quarters of the width, a settle left to run)
         // (let go a frame after the lift; caught under way, past half the width: nearer the space it heads for)
-        const caught = await catchWhere(Array(far).fill(20), { below: -width / 2, moving: true });
+        const caught = await catchWhere(Array(far).fill(20), { below: -width / 2, moving: true, toward: -1 });
         const first = caught.start;
         const second = caught.after.space;
         assert.ok(caught.before.settling && !caught.after.settling && caught.after.swiping, `caught mid-settle: ${JSON.stringify(caught)}`);
@@ -305,7 +305,7 @@ for (const [name, engine] of ENGINES) {
         // (2) Back to where it set out from: caught early, swiped back, at rest there: that space asked back of the copy.
         // (Still moving as they lift: it heads for the next space; caught under way, short of half the width by more than
         // the settle moves while the phase is sent.)
-        const early = await catchWhere([20, 20, 20, 20, 20, 20], { above: -width / 2 + 12, moving: true });
+        const early = await catchWhere([20, 20, 20, 20, 20, 20], { above: -width / 2 + 12, moving: true, toward: -1 });
         const home = early.start;
         assert.ok(early.before.settling && !early.after.settling, `caught: ${JSON.stringify(early)}`);
         assert.equal(early.after.space, home, `nearer where it set out from: still that space (${JSON.stringify(early)})`);
@@ -321,7 +321,7 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
 
         // (3) A touch and no swipe: settled again, to the nearest space.
-        const touched = await catchWhere(Array(far).fill(20), { below: -width / 2, moving: true });
+        const touched = await catchWhere(Array(far).fill(20), { below: -width / 2, moving: true, toward: -1 });
         assert.ok(!touched.after.settling && touched.after.space !== touched.start, `caught nearer the next space: ${JSON.stringify(touched)}`);
         await page.evaluate(() => T.rtWheelPhase('ended'));
         await page.waitForFunction(() => T.rtCount('.m-swiping') === 0, null, { timeout: 3000 });
