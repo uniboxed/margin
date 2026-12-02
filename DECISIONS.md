@@ -15288,3 +15288,22 @@ UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no re
 - **Sign-in:** a real sign-out would end the session the checks run in; it stays for a person (the e2e's `--login`
   start covers the rest).
 - e2e: 31/31 on the PC.
+
+## A linked copy that Margin doesn't host keeps nothing (`fix/linked-copy-keeps-nothing`, 2026-12-02)
+
+The open item of 2026-12-01's "Nothing outside Margin's windows" (the copy's records, "left for a later branch"),
+decided with MacPro: **a copy keeps nothing new and tracks nothing; what it already stored is never deleted and is sent
+once, read-only, for the import, which is done per set (step 8), so a copy linked later is imported too.** That is what
+"linked but not hosted: nothing" meant. The tracking itself goes in the TS copy's retirement (its steps a to f); this
+branch fixes the one place a linked copy still changed something.
+
+- **The bug** (from the code, not seen on a Mac): `copyKeeps(null)` (a tab that isn't open) was `!hosts() &&
+  drawsWindow(null)`, true in any linked copy that isn't hosted: Mac Chrome's and Edge's, whose every window the Mac
+  says `drawn` false. Their archive pass then archived their kept tabs past `archiveAfterHours`.
+- **Now** (background/app-link.ts `copyKeeps`): the copy's own archive and sleep passes act only on a tab open in a
+  window the app said it draws (`drawn` true) in a copy it doesn't host: never a tab that isn't open, never a window the
+  app said nothing of (the overlay shell's rule, gone with it: every window Margin draws is hosted), never the person's
+  own. No shell says `drawn` true without hosting, so the passes act nowhere; they go with the copy's spaces.
+- Tests: outside-margin.test.ts (a linked, not-hosted copy with a stale kept tab: nothing archived, nothing asked,
+  failing first; a window never said: nothing), kept-tabs, sleep and sleep-chrome now stand in with `drawn` true.
+  `npm test` 1,283 pass.
