@@ -1047,7 +1047,7 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.navigate(message);
   },
-  async hostPromotePeek(message: { fromItemId?: string, toWindowId?: number, toItemId?: string }, sender: BrowserMessageSender) {
+  async hostPromotePeek(message: { fromItemId?: string, toWindowId?: number, toItemId?: string, inPlace?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.promotePeek(message);
   },
