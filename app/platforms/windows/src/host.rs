@@ -87,13 +87,11 @@ mod win {
     use margin_core::data::themes::{ThemeFile, read_chosen};
     use margin_core::shell::{Command, Input, Options, OverlayId, ReplyToken, Shell, WindowRead};
     use margin_core::time::{self, Secs};
-    use windows::Win32::Foundation::{GlobalFree, HANDLE, HWND};
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{
         CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
         CoTaskMemFree, CoUninitialize,
     };
-    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
-    use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use windows::Win32::UI::Shell::{
         FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
@@ -121,8 +119,6 @@ mod win {
     const TCP_WAKE: u32 = message_id(2);
     const SHELL_TIMER: usize = 0x5348; // "SH"
     const READ_TIMER: usize = 0x5244; // "RD"
-    /// CF_UNICODETEXT (winuser.h).
-    const CF_UNICODETEXT: u32 = 13;
 
     /// One overlay's window and, once made, its web view.
     struct Slot {
@@ -701,34 +697,9 @@ mod win {
         path
     }
 
-    /// Text on the clipboard as CF_UNICODETEXT. A failure is logged (never its text).
+    /// Text on the clipboard as CF_UNICODETEXT (win.rs `copy_text`). A failure is logged (never its text).
     fn copy_text(text: &str) {
-        let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-        // SAFETY (the block): the clipboard opened with no owner and closed on every path; the global block is sized
-        // for `wide`, written while locked, and either owned by the clipboard (SetClipboardData succeeded) or freed.
-        let ok = unsafe {
-            if OpenClipboard(None).is_err() {
-                false
-            } else {
-                let mut done = false;
-                if EmptyClipboard().is_ok()
-                    && let Ok(mem) = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2)
-                {
-                    let p = GlobalLock(mem) as *mut u16;
-                    if !p.is_null() {
-                        std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
-                        let _ = GlobalUnlock(mem);
-                        done = SetClipboardData(CF_UNICODETEXT, Some(HANDLE(mem.0))).is_ok();
-                    }
-                    if !done {
-                        let _ = GlobalFree(Some(mem));
-                    }
-                }
-                let _ = CloseClipboard();
-                done
-            }
-        };
-        if !ok {
+        if !crate::win::copy_text(text) {
             log::warn("copyText: the clipboard couldn't be written");
         }
     }

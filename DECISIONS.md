@@ -14896,3 +14896,20 @@ alone gates this one change (Tirth's direction to move the gate to CI), with thr
   (no test app, no Edge, no Start menu folder, no key held).
 - **Tests:** ci-plan.test.ts (the new key, and the Mac jobs planned as before); window.rs (a split's panes laid out anew
   are a move); engine_tests.rs (the panes moved by the page placed again).
+
+## Windows' small gaps before overlay mode retires: the clipboard, full screen, the version line (`fix/windows-small-gaps`, 2026-12-02)
+
+The first of the overlay retirement's branches (MacPro approved the audit and plan: hosted mode reaches parity, then it's
+the default launch and overlay mode goes).
+
+- **The clipboard**: hosted mode's `copyText` (Copy Link and the like: the core's `pasteboard` beside an answer) writes
+  CF_UNICODETEXT, the overlay shell's code moved to win.rs `copy_text` and shared by both.
+- **Full screen**: Margin's own window covers its monitor, taskbar too (its client is its whole window, so no frame shows),
+  its place kept and put back as it leaves (appwindow.rs `toggle_full_screen`); its page told (its windows' list says
+  `fullScreen`), its hosted windows following its page area as the page lays it out (Windows hosts windowed either way:
+  the core's `Page::full_screen` stays off).
+- **The version line**: hosted.log says `Margin <version> starting` first, as the overlay shell's log did.
+- **Pictures as space backgrounds** are their own branch (not small: decoding by WIC, the file picker, and serving them to
+  the page, which reads them at `margin-app://`).
+- **Seen on the PC:** the end-to-end checks' two new ones (full screen over the monitor and back, Copy Link on the
+  clipboard), 17 of 17 app checks.

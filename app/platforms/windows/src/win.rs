@@ -156,3 +156,37 @@ pub fn error_text(e: windows::core::Error) -> String {
 pub fn exe_path() -> Option<PathBuf> {
     std::env::current_exe().ok()
 }
+
+/// Text put on the clipboard as CF_UNICODETEXT (both modes' `copyText`, the page's Copy Link). Whether it was; a
+/// failure is the caller's to say (never its text).
+pub fn copy_text(text: &str) -> bool {
+    use windows::Win32::Foundation::GlobalFree;
+    use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+    use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+    /// CF_UNICODETEXT (winuser.h).
+    const CF_UNICODETEXT: u32 = 13;
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY (the block): the clipboard opened with no owner and closed on every path; the global block is sized for
+    // `wide`, written while locked, and either owned by the clipboard (SetClipboardData succeeded) or freed.
+    unsafe {
+        if OpenClipboard(None).is_err() {
+            return false;
+        }
+        let mut done = false;
+        if EmptyClipboard().is_ok()
+            && let Ok(mem) = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2)
+        {
+            let p = GlobalLock(mem) as *mut u16;
+            if !p.is_null() {
+                std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
+                let _ = GlobalUnlock(mem);
+                done = SetClipboardData(CF_UNICODETEXT, Some(HANDLE(mem.0))).is_ok();
+            }
+            if !done {
+                let _ = GlobalFree(Some(mem));
+            }
+        }
+        let _ = CloseClipboard();
+        done
+    }
+}
