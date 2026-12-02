@@ -806,6 +806,8 @@ const withRuntime = Object.assign(T, {
     const describe = (e: Element | null) => (e ? `${e.localName}${e.classList?.length ? `.${[...e.classList].join('.')}` : ''}` : null);
     return { at: describe(el), in: describe(el?.closest?.('.chip, .tab, .folder-head') ?? null), viewport: [innerWidth, innerHeight] };
   },
+  // The runtime's notes (host.note) since it was mounted, for a test's message.
+  rtNotes() { return [...rt.notes]; },
   rtClasses(selector: string, nth = 0) { const el = rt.target.querySelectorAll(selector)[nth]; return el ? [...el.classList] : null; },
   rtMarked() { return ['m-dragging', 'm-drop-before', 'm-drop-after', 'm-drop-into', 'm-drop-end', 'm-drag-ghost'].map((c) => [c, rt.target.querySelectorAll(`.${c}`).length]).filter(([, n]) => n); },
   rtScrollTop(selector: string) { return rt.target.querySelector(selector)?.scrollTop ?? null; },

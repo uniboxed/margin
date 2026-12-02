@@ -58,20 +58,31 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
     // 100-250 ms apart, so a box read twice 50 ms apart can match while the row is still on its way.
     const still = () => page.waitForFunction(() => document.getAnimations().every((a) =>
       (a.playState !== 'running' && !a.pending) || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime))), undefined, { timeout: 5000 });
-    // Its box once it has stopped moving (its animations over, then the same twice, 50 ms apart): after a drop the
-    // list is drawn again, a frame or more later on a slow machine, and a box read before that is where the row was.
+    // Its box once it has stopped moving: its animations over, then the same over three frames running, read in the
+    // page at each frame (after a drop the list is drawn again, and a scroll into view moves it, a frame or more
+    // later on a slow machine: a virtual Mac's frames come 100-250 ms apart, so two reads 50 ms apart from here
+    // could match mid-way).
     const settled = async (selector: string, nth = 0) => {
       await shown(selector, nth);
       await still();
-      let last = await rect(selector, nth);
-      for (let i = 0; i < 60; i++) {
-        await new Promise((r) => setTimeout(r, 50));
-        const now = await rect(selector, nth);
-        if (JSON.stringify(now) === JSON.stringify(last)) return now;
-        last = now;
-      }
-      return last;
+      await ev(({ s, n }) => new Promise<void>((done) => {
+        let last = '', same = 0, frames = 0;
+        const tick = () => {
+          const now = JSON.stringify(T.rtRect(s, n));
+          same = now === last ? same + 1 : 0;
+          last = now;
+          if (same >= 2 || ++frames > 120) done(); else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }), { s: selector, n: nth });
+      return rect(selector, nth);
     };
+    // What a drag's check saw, for its message: the marks, what's under the points, the drag's notes.
+    const dragState = async (points: Record<string, { x: number, y: number }>) => JSON.stringify({
+      marks: await ev(() => T.rtMarked()),
+      under: Object.fromEntries(await Promise.all(Object.entries(points).map(async ([k, p]) => [k, await ev(({ x, y }) => T.rtAt(x, y), p)]))),
+      notes: (await ev(() => T.rtNotes())).filter((n) => /drag/i.test(n)).slice(-5),
+    });
     const wait = <A,>(fn: (arg: A) => unknown, arg?: A) => page.waitForFunction(fn as (arg: unknown) => unknown, arg, { timeout: 3000 });
     // An assertion tried again until it holds (or 3 s): what follows a pointer, a drop or a scroll is drawn and
     // sent a frame or more later on a slow machine.
@@ -387,11 +398,13 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(from.x, from.y + 2);
         assert.deepEqual(await ev(() => T.rtMarked()), [], 'under the threshold: no drag');
         await page.mouse.move(to.x, to.top + to.height * 0.8, { steps: 6 });
+        const points = { press: from, over: { x: to.x, y: to.top + to.height * 0.8 } };
         await eventually(async () => {
           const marks = Object.fromEntries(await ev(() => T.rtMarked()));
-          assert.equal(marks['m-drag-ghost'], 1, 'a copy follows the pointer');
+          assert.equal(marks['m-drag-ghost'], 1, `a copy follows the pointer (${await dragState(points)})`);
           assert.equal(marks['m-dragging'], 2, 'the row and the theme\'s root');
-          assert.ok((await ev(() => T.rtClasses('.today .tab:not(.m-drag-ghost)', 2)))!.includes('m-drop-after'));
+          assert.ok((await ev(() => T.rtClasses('.today .tab:not(.m-drag-ghost)', 2)))!.includes('m-drop-after'),
+            `the third row marked to drop after (rows now ${JSON.stringify(await rect('.today .tab:not(.m-drag-ghost)', 2))}, read as ${JSON.stringify(to)}; ${await dragState(points)})`);
         });
         await page.mouse.up();
         const moved = await eventually(async () => { const m = (await sent()).find(([type]) => type === 'moveTab'); assert.ok(m, 'moveTab sent'); return m; });
