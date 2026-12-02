@@ -1385,7 +1385,12 @@ for (const [engineName, engine] of ENGINES) {
         const width = (await rect('.margin-sidebar'))!.width;
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.space-title .title', Array(8).fill(-20)));
-        const held = await ends();
+        // (Drawn on the frame after the last event, a virtual Mac's frames 100-450 ms apart: read once it's caught up.)
+        let held = await ends();
+        for (const end = Date.now() + 3000; Math.abs(parseFloat(held.progress) - 80 / width) >= 0.002 && Date.now() < end;) {
+          await new Promise((r) => setTimeout(r, 25));
+          held = await ends();
+        }
         assert.equal(held.swipe, true, 'the Library coming in');
         assert.ok(held.drawn, 'drawn while it can be seen');
         assert.ok(Math.abs(parseFloat(held.progress) - 80 / width) < 0.002, `as far as it's drawn: half the fingers' 160 px of ${width} (${held.progress})`);
@@ -1406,7 +1411,11 @@ for (const [engineName, engine] of ENGINES) {
         // Back: toward the next space, over the Library.
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.library .lib-main', Array(8).fill(20)));
-        const back = await ends();
+        let back = await ends();
+        for (const end = Date.now() + 3000; Math.abs(parseFloat(back.progress) - (1 - 80 / 417)) >= 0.003 && Date.now() < end;) {
+          await new Promise((r) => setTimeout(r, 25));
+          back = await ends();
+        }
         assert.ok(back.swipe && Math.abs(parseFloat(back.progress) - (1 - 80 / 417)) < 0.003, `going as far as it's drawn (${back.progress})`);
         await ev(() => T.rtTrackpadRun('.library .lib-main', Array(16).fill(20)));
         await ev(() => T.rtWheelPhase('ended'));
