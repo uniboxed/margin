@@ -17,6 +17,7 @@
 //!   input do it), every modifier let go after.
 //! - `keys release`: every modifier let go.
 //! - `scale`: the primary display's scale (1.0 at 96 dpi).
+//! - `monitor <hwnd>`: the monitor a window is on, its whole rect `[x, y, w, h]`.
 
 #[cfg(not(windows))]
 fn main() {}
@@ -312,6 +313,20 @@ mod win {
             },
             Some("front") => match n(1) {
                 Some(w) => front(h(w)),
+                None => json!({ "ok": false }),
+            },
+            Some("monitor") => match n(1) {
+                Some(w) => {
+                    use windows::Win32::Graphics::Gdi::{
+                        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+                    };
+                    let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+                    // SAFETY: plain reads into an out-parameter of its size.
+                    let ok = unsafe { GetMonitorInfoW(MonitorFromWindow(h(w), MONITOR_DEFAULTTONEAREST), &mut mi) }
+                        .as_bool();
+                    let r = mi.rcMonitor;
+                    json!({ "ok": ok, "rect": [r.left, r.top, r.right - r.left, r.bottom - r.top] })
+                }
                 None => json!({ "ok": false }),
             },
             // SAFETY: a plain read.
