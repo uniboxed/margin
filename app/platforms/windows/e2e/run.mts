@@ -443,7 +443,7 @@ async function apps() {
     await until('B parked', () => !testApp('b'), 10);
     hostedUnder(testApp('a'));
   });
-  await check("New Window: a second Margin window on the space it came from, nothing taken from the first; closed, Margin keeps running", async () => {
+  await check("New Window: a second Margin window on the space it came from (on another monitor where there is one), nothing taken from the first; the engine following the window that hosts; one closed while it hosts held while it parks, Margin running", async () => {
     const first = margin();
     markLog();
     const opened = await send('newWindow', { fromWindowId: 1 });
@@ -452,13 +452,23 @@ async function apps() {
     await waitLog(/Margin's window 2: the space of window 1/, 10);
     await waitLog(/Margin's window 2 opened \(New Window\)/, 10);
     must(testApp('a'), 'A taken from the first window');
+    // (On another monitor at another scale, where the PC has one: the engine's frame and placing follow the window.)
+    const secondNow = () => windows('--class', 'MarginAppWindow').find((w) => w.hwnd === second.hwnd);
+    const onFirst = (m: any) => first.frame[0] >= m.rect[0] && first.frame[0] < m.rect[0] + m.rect[2];
+    const other = (probe('monitors').monitors ?? []).find((m: any) => !onFirst(m));
+    if (other) {
+      const [x, y, w, h] = other.work;
+      probe('move', second.hwnd, x + Math.round(w / 8), y + Math.round(h / 8), Math.round((w * 3) / 4), Math.round((h * 3) / 4));
+      await until('the second window on the other monitor', () => { const s = secondNow(); return s && s.frame[0] >= x ? s : undefined; }, 10);
+    }
+    console.log(`# New Window: the second window on ${other ? `another monitor (scale ${other.scale})` : 'the same monitor (one here)'}`);
     // B shown in the second window: the engine follows it (one Margin window hosts at a time), A parked, the first
     // window's card for it.
     const b = ((await hello())?.apps ?? []).find((x: any) => x?.name === appName('b'));
     markLog();
     await send('app.open', { bundleId: b.bundleId, windowId: 2 });
     await waitLog(/the engine hosts in Margin's window 2 now/, 10);
-    await until('B hosted in the second', () => { const w = testApp('b'); return w && w.z > second.z ? w : undefined; }, 20);
+    await until('B hosted in the second, within it', () => { try { hostedUnder(testApp('b'), secondNow()); return true; } catch { return undefined; } }, 20);
     await until('A parked', () => !testApp('a'), 10);
     // The first window in front: A taken back there, B parked.
     markLog();
@@ -466,12 +476,23 @@ async function apps() {
     await waitLog(/the engine hosts in Margin's window 1 now/, 10);
     await until('A back in the first', () => testApp('a'), 20);
     await until('B parked', () => !testApp('b'), 10);
+    // The second in front again: B taken back there; closed while it hosts: held while B is parked, then gone.
+    markLog();
+    probe('front', second.hwnd);
+    await waitLog(/the engine hosts in Margin's window 2 now/, 10);
+    await until('B back in the second', () => testApp('b'), 20);
     markLog();
     probe('close', second.hwnd);
+    await waitLog(/Margin's window 2 closing while it hosts: the one shown parked first/, 10);
     await until('one Margin window again', () => (windows('--class', 'MarginAppWindow').length === 1 ? true : undefined), 20);
     await waitLog(/Margin's window 2 closed \(1 open, Margin keeps running\)/, 10);
+    must(!/its park took too long/.test(logNow()), 'held to its cap: the park never said done');
+    must(logNow().slice(mark).match(/Margin's window 2 closing while it hosts/g)?.length === 1, 'held more than once');
     must(marginProc?.exitCode == null, 'Margin quit');
-    await until('A still hosted in the first', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 10);
+    await until('B parked', () => !testApp('b'), 10);
+    // The first in front: A taken back.
+    probe('front', margin().hwnd);
+    await until('A hosted in the first again', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
   });
   await check('Margin minimized by its title bar\'s command (SC_MINIMIZE): the app hidden with it; restored: back', async () => {
     const before = testApp('a')!.frame;
