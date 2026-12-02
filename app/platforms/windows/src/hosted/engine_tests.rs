@@ -917,6 +917,25 @@ fn a_split_of_two_edge_items_each_window_at_its_pane_the_focused_one_shown() {
     assert!(e.visible_layout().is_empty(), "no layout any more");
 }
 
+// A split's panes laid out anew (the session's `pageRectChanged` with each host's rect): each window at its new pane.
+#[test]
+fn a_splits_panes_moved_by_the_page_each_window_placed_again() {
+    let mut e = engine();
+    edge_item_host(&mut e, "w1", 0x41);
+    edge_item_host(&mut e, "w2", 0x42);
+    let args = layout_args("w1", [280.0, 48.0, 396.0, 600.0], &[("w2", [684.0, 48.0, 396.0, 600.0])], "edge:p-e1@w2");
+    e.op(0.0, 7, "setLayout", &args);
+    e.pump(0.0, &always);
+    let moved = json!({
+        "placement": { "page": PAGE, "area": [0, 0, 1100, 680], "display": [0, 0, 0, 0] },
+        "rects": [["edge:p-e1@w1", 280.0, 48.0, 800.0, 296.0], ["edge:p-e1@w2", 280.0, 352.0, 800.0, 296.0]],
+    });
+    assert_eq!(e.op(1.0, 8, "pageRectChanged", moved.as_object().unwrap()), Some(json!({ "placed": true })));
+    let (w1, w2) = (e.parts.hosting.os.windows[&0x41].clone(), e.parts.hosting.os.windows[&0x42].clone());
+    assert_eq!((w1.bounds.width, w2.bounds.width), (800.0 * 1.5, 800.0 * 1.5), "each as wide as the page area");
+    assert!(w2.bounds.y > w1.bounds.y + 296.0 * 1.5 - 1.0, "stacked: {:?} {:?}", w1.bounds, w2.bounds);
+}
+
 // A layout with no rect for main (a card over one item, no split): main at the page area, the card in front of it.
 #[test]
 fn a_card_over_one_item_main_at_the_page_area_the_card_in_front() {

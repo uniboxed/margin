@@ -47,6 +47,7 @@ jobs:
       unit: ${{ steps.plan.outputs.unit }}
       rust: ${{ steps.plan.outputs.rust }}
       app: ${{ steps.plan.outputs.app }}
+      windows_e2e: ${{ steps.plan.outputs.windows_e2e }}
       browsers_any: ${{ steps.plan.outputs.browsers_any }}
       browsers: ${{ steps.plan.outputs.browsers }}
       macos: ${{ steps.plan.outputs.macos }}
@@ -191,6 +192,48 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests on Windows
         run: cargo test --workspace --locked
+
+  windows-e2e:
+    name: Margin for Windows end to end
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.windows_e2e == 'true') }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      # (The files as the repository has them: a page's theme with CRLF line ends is refused by Margin's sanitizer.)
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      # (The page beside margin.exe and Margin's extension for Edge: dist/app, dist/chromium.)
+      - name: The build
+        run: npm run build
+      - name: Rust (stable, by the runner's own rustup)
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # (The checks' own test app and probe only with the `e2e` feature: never in a release.)
+      - name: margin.exe, its connector and the checks' own programs
+        run: cargo build --release --locked -p margin-windows -p margin-connector --features margin-windows/e2e
+      - name: The checks (app/platforms/windows/e2e/run.mts)
+        env:
+          MARGIN_E2E_SLOW: "3"
+          MARGIN_E2E_OUT: ${{ runner.temp }}/margin-e2e
+        run: node app/platforms/windows/e2e/run.mts
+      - name: The Start menu's folder removed, whatever happened
+        if: always()
+        shell: pwsh
+        run: Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Margin E2E"
+      - name: The run's logs, when something failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-e2e
+          path: ${{ runner.temp }}/margin-e2e
+          if-no-files-found: ignore
+          retention-days: 7
 
   macos:
     name: Margin.app (macOS)
