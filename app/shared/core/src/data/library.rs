@@ -95,6 +95,11 @@ impl LibraryStore {
         self.store.load(&key())?.set.item(collection, id)?.value.clone()
     }
 
+    /// When this item was last changed (ms), live or deleted (its tombstone kept); None: the set never had it.
+    pub fn item_time(&mut self, collection: &str, id: &str) -> Option<f64> {
+        self.store.load(&key())?.set.item(collection, id).map(|i| i.updated_at)
+    }
+
     /// A collection's live values (`{ id: value }`; none for a library never stored).
     pub fn live(&mut self, collection: &str) -> Map<String, Value> {
         self.store.load(&key()).map(|s| s.set.live_values(collection)).unwrap_or_default()

@@ -15,6 +15,8 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use crate::data::profiles::ReadProfile;
+
 /// A link this long after Margin's launch of a browser still counts as that launch's evidence (the browser started, its
 /// profile loaded, its copy's service worker up and linked: seen within 1 s on the PC; a slow disk, a first run).
 pub const EVIDENCE_WITHIN: f64 = 30.0;
@@ -64,6 +66,12 @@ impl Folders {
         self.map.retain(|k, f| !(k.starts_with(&prefix) && f == folder));
         self.map.insert(key(browser, profile), folder.to_string());
         true
+    }
+
+    /// The copy learned to be that folder's (one folder, one copy: `learn`), if any.
+    pub fn profile_of(&self, browser: &str, folder: &str) -> Option<&str> {
+        let prefix = format!("{browser}:");
+        self.map.iter().find(|(k, f)| k.starts_with(&prefix) && *f == folder).map(|(k, _)| &k[prefix.len()..])
     }
 }
 
@@ -148,6 +156,34 @@ pub fn local_state(text: &str) -> (Vec<String>, Option<String>) {
     (folders, last.map(str::to_string))
 }
 
+/// A name the browser gave a profile, kept at most (characters).
+const NAME_MAX: usize = 100;
+
+/// A browser's own names for its profiles from its `Local State` (read only: `profile.info_cache[folder].name`), as
+/// margin-core's `BrowserProfiles::use_browser_names` takes a browser's read: each folder as the browser's id, its name
+/// (trimmed, up to 100 characters), and the copy learned to be that folder's (`Folders`), so its profile is named as
+/// the person named it in the browser. In folders' order; a folder with no name is left out.
+pub fn local_state_names(text: &str, browser: &str, folders: &Folders) -> Vec<ReadProfile> {
+    let Ok(v) = serde_json::from_str::<Value>(text) else { return Vec::new() };
+    let Some(cache) = v.get("profile").and_then(|p| p.get("info_cache")).and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    let mut out: Vec<ReadProfile> = cache
+        .iter()
+        .filter(|(folder, _)| valid_folder(folder))
+        .filter_map(|(folder, info)| {
+            let name: String = info.get("name")?.as_str()?.trim().chars().take(NAME_MAX).collect();
+            (!name.is_empty()).then(|| ReadProfile {
+                server_id: folder.clone(),
+                name,
+                margin: folders.profile_of(browser, folder).map(str::to_string),
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.server_id.cmp(&b.server_id));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -217,6 +253,25 @@ mod tests {
             let said = logged_folder(named);
             assert!(said.starts_with("folder#") && !said.contains(named.trim()), "{named} → {said}");
         }
+    }
+
+    #[test]
+    fn local_states_names_each_folders_with_the_copy_learned_to_be_it() {
+        let long = "n".repeat(150);
+        let text = format!(
+            r#"{{"profile":{{"info_cache":{{"Profile 1":{{"name":"  Work "}},"Default":{{"name":"Personal"}},"Profile 2":{{"name":""}},"Profile 3":{{}},"../x":{{"name":"bad"}},"Profile 4":{{"name":"{long}"}}}}}}}}"#
+        );
+        let mut folders = Folders::default();
+        folders.learn("edge", "p-work", "Profile 1");
+        folders.learn("chrome", "p-other", "Default");
+        let names = local_state_names(&text, "edge", &folders);
+        let seen: Vec<(&str, usize, Option<&str>)> =
+            names.iter().map(|p| (p.server_id.as_str(), p.name.chars().count(), p.margin.as_deref())).collect();
+        assert_eq!(seen, [("Default", 8, None), ("Profile 1", 4, Some("p-work")), ("Profile 4", 100, None)]);
+        assert_eq!(names[1].name, "Work", "trimmed");
+        assert_eq!(folders.profile_of("chrome", "Default"), Some("p-other"), "another browser's copy: not edge's");
+        assert!(local_state_names("x", "edge", &folders).is_empty());
+        assert!(local_state_names("{}", "edge", &folders).is_empty());
     }
 
     #[test]

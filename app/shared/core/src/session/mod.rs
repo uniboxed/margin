@@ -27,6 +27,7 @@
 #![deny(clippy::await_holding_refcell_ref)]
 
 pub mod app_keys;
+pub mod app_settings;
 pub mod card;
 pub mod choice;
 pub mod elsewhere;
