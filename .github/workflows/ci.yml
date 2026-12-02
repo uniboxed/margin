@@ -149,6 +149,8 @@ jobs:
           FILES: ${{ matrix.files }}
           SHARD: ${{ matrix.shard }}
           MARGIN_TEST_THEMES: ${{ matrix.themes }}
+          # Waits for what does come, three times as long on a virtual Mac (tests/e2e/site.test.ts, tests/theme's).
+          MARGIN_E2E_SLOW: "3"
         # ($FILES unquoted: a list of test files, or a glob in the fallback.)
         run: node --test --test-concurrency=1 --test-shard="$SHARD" $FILES
       - name: Test results, when something failed

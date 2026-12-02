@@ -15598,7 +15598,7 @@ ports came first, each green before anything was deleted.
   - tests/e2e/harness/ (shell.ts, relay.ts, native-host.mts, seed.ts, ui.ts, build.ts, shots.ts, margin.ts, README.md):
     chrome-build.test.ts's `ENGINES`, `SIZE` and its page picture moved to tests/e2e/build-helpers.ts. Kept:
     chrome-build, chromium-hosted, chromium-relay, site.test.ts and tests/e2e/site/. ci.yml's `MARGIN_E2E_SLOW` for the
-    macOS browser job went too (only the harness read it; Windows' e2e keeps its own).
+    macOS browser job stays (MacPro, at the gate: site.test.ts and the theme tests read it too).
   - tools/store-shots.mts (it drove the harness). **The Chrome Web Store screenshots need a rewrite against the
     app-window page before the next listing update** (docs/store-listing.md says so).
 - **Removed with them:** `toggleFullscreen` from `APP_REQUESTS` (only the harness asked it over the link: the Mac's
