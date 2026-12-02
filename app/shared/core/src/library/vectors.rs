@@ -561,8 +561,9 @@ pub fn run_entry(compare: &dyn crate::library::js::LocaleCompare) -> (BTreeMap<&
 /// `asciiOrder`, its recorded order of the 95 printable characters), three levels as ICU compares them: every
 /// character's primary weight first (a letter's two cases one weight; the controls but tab to return ignorable, as
 /// `"a\0"` equals `"a"`), then the cases (lower before upper). Past ASCII a character weighs its code point, after
-/// every ASCII one: not ICU's (an accent is ICU's second level), so a test whose answer depends on a tie between
-/// non-ASCII strings runs on the platform's comparator, not this.
+/// every ASCII one: not ICU's (an accent is ICU's second level), so a comparison a character past ASCII decides is
+/// refused (a panic, never a made-up answer): such a test runs on the platform's comparator (margin-ffi's libicucore,
+/// margin-windows' icu.dll), not this.
 pub struct AsciiCollation {
     primary: [u32; 128],
 }
@@ -615,6 +616,14 @@ impl crate::library::js::LocaleCompare for AsciiCollation {
         }
         let (pa, ta) = self.weights(a);
         let (pb, tb) = self.weights(b);
+        // (Decided by a character past ASCII: ICU's answer isn't known here (an accent is its second level, a letter
+        // its own place in the alphabet). Refused, never answered on a made-up order: such a test runs on the
+        // platform's comparator.)
+        if let Some((x, y)) = pa.iter().zip(&pb).find(|(x, y)| x != y)
+            && (*x >= 0x1_0000 || *y >= 0x1_0000)
+        {
+            panic!("AsciiCollation can't order {a:?} and {b:?} (past ASCII): run this on the platform's sorter");
+        }
         pa.cmp(&pb).then_with(|| ta.cmp(&tb))
     }
 }
