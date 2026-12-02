@@ -15374,3 +15374,28 @@ is sent once, read only, for the import, which is done per set (step 8), so a co
   once at a link with its browser, none without; an error: asked again; imported: never; a set the first import took:
   never), import-set.test.ts, outside-margin.test.ts (`importSet`: read only, the app's only); e2e: Edge's fresh
   throwaway profile linked: asked once, "nothing of the person's", no space added (32/32 on the PC).
+
+## Next and previous space and tab: Margin's, never a copy's own cycling (`feat/navigation-keys-margins`, 2026-12-02)
+
+Step d of the TS copy's retirement (on step c's branch), with MacPro. In hosted mode the keys were already Margin's on
+both OSes: its hot keys reach the core (`runKey`), whose answer tells Margin's page the command, and the page picks the
+next row over the core's snapshot by the one order rule (view.ts `cycleTab` and `cycleSpace`: the pins as the sidebar
+shows them, each split one stop, the space's items; kept in TS, MacPro: one copy, no port), then asks the library. The
+copy's own `navigate` (navigation.ts, over its own state) ran in two side cases only, both cycling tabs the library
+never heard of:
+
+- **Windows' hosted Chrome or Edge item in front:** the copy's page listener took its own shortcuts (Ctrl+Win+arrows by
+  default), because Windows' welcome never said `ownKeys`. Now it does (links.rs `Links::new`, as the Mac's FFI): the
+  copies' page listeners stand aside in the windows Margin draws; Margin's hot keys run there.
+- **`chrome.commands`** next/previous (keys the person assigned at chrome://extensions/shortcuts; the manifest
+  suggests none): in a window the app hosts, told to it (`appCommand { name }`, background.ts) instead of run; the
+  core (route.rs `app_command`: only from a window Margin hosts for that profile, a role's or an item's own) runs it as
+  Margin's own key (`run_key`: the page told, a tab key's picks a cycle's). Anywhere else, nothing (12-01).
+- **Visible:** Ctrl+Win+arrows in a hosted Edge item no longer cycle the copy's private tabs (which showed tabs the
+  sidebar didn't know). Margin's own keys: as before.
+- **Step f** deletes navigation.ts, content's `installNavigation` and the copy's `navigate` handler, which nothing then
+  calls.
+- Tests: links.rs (the welcome says `ownKeys`), routing_tests.rs (`appCommand` from a hosted window as Margin's key; the
+  person's own window, another profile, not a key, New Window: nothing), outside-margin.test.ts (a command in a hosted
+  window told to the app, the copy's tabs not switched; a window the app said nothing of: nothing); e2e: Ctrl+Alt+Down
+  with a hosted Edge item in front shows the next row of its space (33/33 on the PC; the probe now has the arrows).
