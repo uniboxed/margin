@@ -63,6 +63,7 @@ pub mod ui;
 pub(crate) mod unicode;
 mod visits;
 pub mod window_source;
+mod window_space;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, VecDeque};
@@ -709,9 +710,11 @@ pub enum Input {
         window: i64,
     },
     AppMinimumsChanged,
-    /// A Margin window made, before its page loads (the first of a run: the item it showed last, the start screen).
+    /// A Margin window made, before its page loads (the first of a run: the item it showed last, the start screen),
+    /// `from` the window it was made from (New Window's: window_space.rs).
     WindowOpened {
         window: i64,
+        from: Option<i64>,
     },
     /// A Margin window brought in front (its item from another window shown here again).
     WindowFocused {
@@ -723,9 +726,10 @@ pub enum Input {
         window: i64,
         then: u64,
     },
-    /// A Margin window closed.
+    /// A Margin window closed: by the person, or (`quitting`) as Margin quits (window_space.rs).
     WindowClosed {
         window: i64,
+        quitting: bool,
     },
     /// The start screen's Try again and Continue without Safari; the preparation over (ready, or not done).
     StartupRetry,
@@ -859,13 +863,19 @@ impl Input {
                 Ok(Input::RefreshPaneMinimums { window: swift_int(o.get("window")).ok_or("no window")? })
             }
             "appMinimumsChanged" => Ok(Input::AppMinimumsChanged),
-            "windowOpened" => Ok(Input::WindowOpened { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "windowOpened" => Ok(Input::WindowOpened {
+                window: swift_int(o.get("window")).ok_or("no window")?,
+                from: swift_int(o.get("from")),
+            }),
             "windowFocused" => Ok(Input::WindowFocused { window: swift_int(o.get("window")).ok_or("no window")? }),
             "windowClosing" => Ok(Input::WindowClosing {
                 window: swift_int(o.get("window")).ok_or("no window")?,
                 then: o.get("then").and_then(Value::as_u64).ok_or("no then")?,
             }),
-            "windowClosed" => Ok(Input::WindowClosed { window: swift_int(o.get("window")).ok_or("no window")? }),
+            "windowClosed" => Ok(Input::WindowClosed {
+                window: swift_int(o.get("window")).ok_or("no window")?,
+                quitting: o.get("quitting").and_then(Value::as_bool).unwrap_or(false),
+            }),
             "startupRetry" => Ok(Input::StartupRetry),
             "startupSkip" => Ok(Input::StartupSkip),
             "preparationOver" => Ok(Input::PreparationOver),
@@ -934,6 +944,8 @@ pub(crate) struct Core {
     suggest: RefCell<suggest::Suggest>,
     /// The link from another app a rule moved to another space, the `link-routed` notice is about (links.rs).
     link_routed: RefCell<Option<links::Routed>>,
+    /// The window whose space is set quietly as it opens (window_space.rs): its `setSpace` ask let go.
+    quiet_space: Cell<Option<i64>>,
     /// Whether Margin asked this start to be the default browser (links.rs).
     browser_asked: Cell<bool>,
     /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
@@ -984,6 +996,7 @@ impl Session {
             restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),
             link_routed: RefCell::new(None),
+            quiet_space: Cell::new(None),
             browser_asked: Cell::new(false),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
@@ -1348,11 +1361,15 @@ impl Core {
             }
             Input::RefreshPaneMinimums { window } => self.refresh_pane_minimums(window),
             Input::AppMinimumsChanged => self.app_minimums_changed(),
-            Input::WindowOpened { window } => self.resume_last(window),
+            Input::WindowOpened { window, from } => {
+                self.window_space_at_open(window, from);
+                self.resume_last(window);
+            }
             Input::WindowFocused { window } => self.focused(window),
             Input::WindowClosing { window, then } => return (Some(json!(self.window_closing(window, then))), None),
-            Input::WindowClosed { window } => {
+            Input::WindowClosed { window, quitting } => {
                 self.suggest.borrow_mut().forget(window);
+                self.window_space_at_close(window, quitting);
                 self.window_closed(window);
             }
             Input::StartupRetry => self.startup_retry(),

@@ -15123,3 +15123,26 @@ Overlay retirement's H: after G made hosted mode Margin's only launch, the overl
 - **Docs:** the Windows README (Margin's only shell, its start, its folders), BRIEF, UNVERIFIED (the overlays' and the
   shell glue's sections gone, the keys' kept), and the modules' docs that named the overlay shell.
 - **Checks:** clippy (with e2e), the Windows unit tests (222: host.rs' own went with it), e2e on the PC.
+
+## A new Margin window's space: the one it came from; forgotten only when the person closes a window (`feat/new-window-space`, 2026-12-02)
+
+Agreed with MacPro for New Window on Windows (step (ii)'s core part; the Mac follows the same rule). Until now a new
+window showed `windows[<its id>]` from the library, persisted from whatever window of that id an earlier run had (a
+stale space), else the first space; the page's `fromWindowId` was sent but read by nothing, and `forgetWindow` was never
+called.
+
+- **Opened** (`windowOpened { window, from? }`, margin-core `session/window_space.rs`): the space of the window it came
+  from (`from`, else the window in front, never itself), as Arc does. Set quietly: the library's `setSpace` asks for the
+  space's front item to be shown, and a new window opens on its launcher, so the session lets that one ask go
+  (`quiet_space`, checked first in `library_request`): nothing is shown in it, nothing taken from the window that hosts.
+  The run's first window (no other open) keeps the space it showed last.
+- **Closed** (`windowClosed { window, quitting? }`): by the person, its space forgotten (`forgetWindow`); as Margin
+  quits (`quitting: true`), kept, so the next launch's first window shows it again. The Mac sends `quitting` from
+  `MarginWindows.closeAll` (its `closingAll`), Windows from its quit. (On the Mac, the last window closed by the person
+  with Margin left running is forgotten too: the next launch opens on the first space.)
+- **Tests** (core `start_tests.rs`): new from a window (its space, nothing shown in it: the engine never asked to open
+  in it, checked failing without the quiet ask), new with no window named (the front one's, never itself, a window
+  that's gone ignored), the run's first window keeps its space, an id used again after a restart never inherits, closed
+  forgets, quitting keeps.
+- **Swift** (small, written on the PC: the Mac gate is its first build): `HostedSession.windowClosed(_:quitting:)`,
+  `MarginWindows.onClosed` with the quitting flag, the glue passing it.

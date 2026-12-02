@@ -1835,7 +1835,8 @@ impl Runner {
             return;
         }
         log::note(format!("hosted: Margin quits ({why})"));
-        let _ = self.input(json!({ "type": "windowClosed", "window": WINDOW }));
+        // (As Margin quits: its space kept for the next launch, margin-core's window_space.rs.)
+        let _ = self.input(json!({ "type": "windowClosed", "window": WINDOW, "quitting": true }));
         // (The core's quit of every host: each closed, the apps Margin started asked to quit; driven to its end at
         // its own pace, then Margin's window goes.)
         self.close_start_windows();
