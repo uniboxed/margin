@@ -41,8 +41,8 @@ fn rules(l: *const MarginLibrary, name: &str, args: &Value) -> Value {
 #[test]
 fn every_vector_through_the_entry_with_the_macs_sorter() {
     // (en-US: the locale JSC resolved when the vectors were recorded, js.json's `locale`.)
-    let (checked, gap) = vectors::run_entry(&SystemCollation::new("en-US"));
-    eprintln!("the vectors through libicucore's collation: checked {checked:?}, {gap} skipped (the gap)");
+    let checked = vectors::run_entry(&SystemCollation::new("en-US"));
+    eprintln!("the vectors through libicucore's collation: checked {checked:?}");
 }
 
 #[test]

@@ -273,3 +273,19 @@ fn js_json_collation_on_ascii() {
     }
     assert!(checked >= 19, "{checked}");
 }
+
+#[test]
+fn the_stand_in_answers_past_ascii_only_where_ascii_decides() {
+    let c = AsciiCollation::new();
+    // (The same character past ASCII on both sides, or decided before it, or a prefix: known.)
+    assert_eq!(c.compare("\u{e9}a", "\u{e9}b"), Ordering::Less);
+    assert_eq!(c.compare("a\u{e9}", "b\u{e9}"), Ordering::Less);
+    assert_eq!(c.compare("e", "e\u{301}"), Ordering::Less);
+}
+
+#[test]
+#[should_panic(expected = "AsciiCollation can't order")]
+fn the_stand_in_refuses_an_order_only_icu_knows() {
+    // (ICU: "\u{e9}" before "f", its accent a second-level weight; the stand-in would put it after.)
+    AsciiCollation::new().compare("\u{e9}", "f");
+}

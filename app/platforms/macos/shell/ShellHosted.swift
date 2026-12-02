@@ -119,16 +119,18 @@ final class DataSetWindowSource {
         self.keeper = keeper
         self.settingsKeeper = settingsKeeper
         seed()
-        // (After the shell's own: a set read now that couldn't be at the start seeds; a set's new site icons are taken.)
+        // (After the shell's own: a set read now that couldn't be at the start seeds. A set's site icons are no longer
+        // taken as they change: a copy keeps nothing new; a hosted page's icon comes as its copy's `hostIcon`, kept by
+        // the core in the library's set, heard below.)
         let before = data.onChange
         data.onChange = { [weak self] p, collections in
             before?(p, collections)
-            guard let self else { return }
-            self.seed()
-            if collections.contains("siteIcons"), self.library.mergeIcons(self.data.values("siteIcons", of: p)) > 0 {
-                self.edits += 1
-                self.onChange?()
-            }
+            self?.seed()
+        }
+        library.observe { [weak self] collections in
+            guard let self, collections.contains("siteIcons") else { return }
+            self.edits += 1
+            self.onChange?()
         }
     }
 

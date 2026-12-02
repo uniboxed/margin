@@ -1124,18 +1124,22 @@ func hostedTests() {
     let aRow = liveTab(aItem)
     check("hosted: an open item's tab carries its own name and the favorite it's the tab of", aRow?["customTitle"] as? String == "Renamed A" && aRow?["favoriteId"] as? String == favId
           && aRow?["audible"] == nil && aRow?["muted"] == nil, "\(String(describing: aRow))")
-    let aSafariTab = session.safariTabs[aItem] ?? -1
     var heardChange = 0
     let beforeChange = session.onChange
     session.onChange = { heardChange += 1; beforeChange?() }
-    session.copyTabs(profile: "s-default", tabs: [String(aSafariTab): ["id": aSafariTab, "audible": true, "muted": true]])
+    // (The copy says an item's sound itself: hosted.ts `hostSound`, core/session/route.rs `item_sound`.)
+    func sound(_ profile: String, _ audible: Bool, _ muted: Bool) {
+        let msg: JSONObject = ["type": "hostSound", "itemId": aItem, "audible": audible, "muted": muted]
+        session.copyMessage(browser: "safari", profile: profile, windowId: nil, text: jsonString(msg) ?? "{}")
+    }
+    sound("s-default", true, true)
     let playing = liveTab(aItem)
     check("hosted: its copy says its tab plays, muted: the row says so (the mini player, Unmute), the windows drawn again",
           playing?["audible"] as? Bool == true && playing?["muted"] as? Bool == true && heardChange == 1, "\(String(describing: playing)) \(heardChange)")
-    session.copyTabs(profile: "s-default", tabs: [String(aSafariTab): ["id": aSafariTab, "audible": true, "muted": true]])
-    session.copyTabs(profile: "s-work", tabs: [String(aSafariTab): ["id": aSafariTab]])
-    check("hosted: …the same again, or another profile's tab of that number: nothing drawn again", heardChange == 1 && liveTab(aItem)?["audible"] as? Bool == true)
-    session.copyTabs(profile: "s-default", tabs: [String(aSafariTab): ["id": aSafariTab]])
+    sound("s-default", true, true)
+    sound("s-work", false, false)
+    check("hosted: …the same again, or another profile's word for it: nothing drawn again", heardChange == 1 && liveTab(aItem)?["audible"] as? Bool == true)
+    sound("s-default", false, false)
     check("hosted: …stopped: no sound marks", liveTab(aItem)?["audible"] == nil && liveTab(aItem)?["muted"] == nil && heardChange == 2)
     session.onChange = beforeChange
     // (An open item's row with an empty binding: left out, the core's: library/snapshot_tests.rs.)

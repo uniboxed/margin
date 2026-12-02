@@ -15325,3 +15325,105 @@ UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no re
 - **Sign-in:** a real sign-out would end the session the checks run in; it stays for a person (the e2e's `--login`
   start covers the rest).
 - e2e: 31/31 on the PC.
+
+## The library's TS copy's retirement, step 0: the vectors as the spec (`refactor/library-vectors-spec`, 2026-12-02)
+
+The plan (agreed with MacPro): the extension's TypeScript library rules (extension/state/model.ts, M) retire in favour
+of margin-core's; first the shared vectors (tests/fixtures/library) become the rules' spec, both copies answering
+every step. Then M splits by who needs it (its space-owning half going with the copies' own spaces; what an unlinked
+copy still needs; the page's predictions, kept in TS with their vectors' subset: optimistic, the core's snapshot
+corrects them). No WebAssembly and no asking the app over the link (agreed).
+
+- **createSpace's emoji or colour given as something other than text:** stored as `""` in both copies (the core's rule,
+  spaces.rs `text_or`; model.ts `textOr`). Until now JS stored it as given (`emoji: 5`) and the core `""`: the next
+  reading of it is `""` either way, so the core's is the rule with no other effect; 20 steps were skipped for it.
+- **A name cut through an emoji** (a folder's name, a pin's or item's own title, a favorite's, library.ts's `str` and a
+  profile's name): the surrogate pair dropped whole in both copies (model.ts `cut16`, the core's js.rs `slice16`).
+  Until now JS kept the first half, which no stored value can hold (the vectors dropped it, `cut` steps), and renaming a
+  favorite through an emoji to the name it has rewrote it in JS and changed nothing in the core (edges.json case 16,
+  the one step answered otherwise, `vectors::KNOWN`, now empty). The core's `rename_favorite` lost its rewrite.
+- **The two breaks no test caught** (2026-11-23's 64 deliberate breaks: a bundle id's 255-unit check after its 255-unit
+  cut, Rust's `round` for JS's on ratios): no disagreement between the copies, code the answer doesn't depend on (the
+  cut already makes the check true; the ratios are positive, where the two `round`s agree). Nothing to settle.
+- **Collation** (MacPro asked whether the core's is the weaker rule): it isn't. `AsciiCollation` is only the core's
+  tests' stand-in; at runtime both apps hand the core the system's ICU set as JavaScriptCore sets `Intl.Collator`, in
+  the person's language (margin-ffi's libicucore, Windows' icu.dll), as the browsers' copies sort (V8's `localeCompare`
+  is ICU too). A collation of the core's own would ignore the person's language. Kept; and now checked on a PC:
+  margin-windows' tests run js.json's `localeCompare` cases (the 95 characters' order, all 9,025 ASCII signs, the 22
+  pairs) and every vector through icu.dll (en-US: 9,485 steps checked), as margin-ffi does for the Mac. The stand-in
+  refuses (panics on) a comparison a character past ASCII decides: none of the core's tests did.
+- **`npm run library:vectors:check`** (in `npm run gate`): a recording into a folder of its own, compared with the
+  files kept byte for byte. On a Mac only (the recording needs JavaScriptCore): not in `npm test`.
+- **Coverage** (tests/library-vectors/coverage.mjs, the fixtures' README): 75 of M's 111 exports run in the extension or
+  the page; the vectors reach 51 (the library's actions, its normalising); the 24 they don't are the copy's tracking of
+  the browser's real tabs, which only a copy that owns its spaces does: they go with that half, not into the core.
+- **Re-recorded on the Mac** (the PC has no JavaScriptCore): each of the two rule changes' commits with its own
+  recording, by `npm run library:vectors`.
+
+## A linked copy that Margin doesn't host keeps nothing (`fix/linked-copy-keeps-nothing`, 2026-12-02)
+
+The open item of 2026-12-01's "Nothing outside Margin's windows" (the copy's records, "left for a later branch"),
+decided with MacPro: **a copy keeps nothing new and tracks nothing; what it already stored is never deleted and is sent
+once, read-only, for the import, which is done per set (step 8), so a copy linked later is imported too.** That is what
+"linked but not hosted: nothing" meant. The tracking itself goes in the TS copy's retirement (its steps a to f); this
+branch fixes the one place a linked copy still changed something.
+
+- **The bug** (from the code, not seen on a Mac): `copyKeeps(null)` (a tab that isn't open) was `!hosts() &&
+  drawsWindow(null)`, true in any linked copy that isn't hosted: Mac Chrome's and Edge's, whose every window the Mac
+  says `drawn` false. Their archive pass then archived their kept tabs past `archiveAfterHours`.
+- **Now** (background/app-link.ts `copyKeeps`): the copy's own archive and sleep passes act only on a tab open in a
+  window the app said it draws (`drawn` true) in a copy it doesn't host: never a tab that isn't open, never a window the
+  app said nothing of (the overlay shell's rule, gone with it: every window Margin draws is hosted), never the person's
+  own. No shell says `drawn` true without hosting, so the passes act nowhere; they go with the copy's spaces.
+- Tests: outside-margin.test.ts (a linked, not-hosted copy with a stale kept tab: nothing archived, nothing asked,
+  failing first; a window never said: nothing), kept-tabs, sleep and sleep-chrome now stand in with `drawn` true.
+  `npm test` 1,283 pass.
+
+## A hosted item's sound from its copy's own word (`feat/item-sound-from-copy`, 2026-12-02)
+
+Step a of the TS copy's retirement (DECISIONS.md 2026-12-02, "the vectors as the spec"; the copy keeps nothing new):
+the items' sound (the rows' playing and muted marks, the mini player's Unmute) no longer comes from a copy's own state.
+
+- **Until now** (Mac only): Shell.swift read each Safari copy's mirrored `openTabs` (written by model.ts's `upsertTab`
+  and `seenTab`, the copy's own tracking) and handed it to the core's `copy_tabs`, matched to items by the copy's tab
+  numbers (`safariTabs`). Windows had no sound marks: it never reads the copies' states.
+- **Now:** the copy says each hosted item's sound itself, `hostSound { itemId, audible, muted }` (hosted.ts `sound`):
+  its tab's own `audible` and `mutedInfo`, from the tab changes it already hears (`tabUpdated`) and at a show (from the
+  tab the show has, no call of its own), only when it differs from what it last said (quiet and not muted at first:
+  nothing). The same windows as `visit`'s: never the person's own tab, a private window's, one outside the windows the
+  app hosts, the card's. The core takes it for any browser (route.rs `item_sound`): an item open in Margin in that
+  copy's profile; quiet and not muted, nothing kept; the windows drawn again only on a change.
+- **Gone:** the core's `Session::copy_tabs` and `route.rs` `copy_tabs`, margin-ffi's `margin_session_copy_tabs` and
+  its header line, SessionCore's and HostedSession's `copyTabs`, Shell.swift's `openTabs` read, StateMirror's `data`
+  (its only reader). Written on the PC: the Mac's build and its Swift test (hosted-tests.swift, now sending `hostSound`
+  through `copyMessage`) are MacPro's gate.
+- **Windows gains** Chrome's and Edge's items' sound marks (the same `copy_message` path as `visit`). Not seen on a PC
+  yet: an Edge item playing, its row marked.
+- Tests: routing_tests.rs (an item's sound as its copy says it, any browser, only on change; another profile's, an
+  item not open, an app's: nothing), hosted-tabs.test.ts (said on change and at a show; never the person's own tab, a
+  private window's, the card's).
+
+## A hosted page's site icon from its copy's own word (`feat/site-icons-from-copy`, 2026-12-02)
+
+Step b of the TS copy's retirement (on step a's branch: both touch route.rs's copy messages). Site icons reach the
+app's library from what its copies say of the pages Margin hosts, not from the copies' own kept sets.
+
+- **Until now:** the Mac merged each Safari profile set's `siteIcons` into the library as the set changed
+  (ShellHosted.swift, from model.ts's `rememberFavicon`, the copy's own state); Windows took none (it never reads the
+  copies' sets), and Chrome's and Edge's copies fetch no icons at all (the browser has `favIconUrl`).
+- **Now:** the copy says a hosted page's icon, `hostIcon { origin, data, href }` (background/site-icons.ts `sayIcon`),
+  only for a page in an item's tab in a window the app hosts (hosted.ts `hostedItemTab`; never the person's own tab, the
+  card's, a private window's): Safari's from the page's own link (`pageIcon`, fetched and kept as before, then said),
+  Chrome's and Edge's from the tab's `favIconUrl` (fetched, not kept), each once per site and link a week (memory only).
+  The core takes it from a window Margin hosts for that copy's profile (route.rs `site_icon`: a role's window or an
+  item's own) into the library's `siteIcons` by its rules (the library object's `siteIconSeen`: session/app_settings.rs
+  `merge_icons`, sniffed, newer than the one kept, within the 4 MB budget), its observers told `siteIcons` (the
+  windows draw it); a page's request of that name is refused, as `historyVisit`.
+- **The copy still keeps** Safari's fetched icons in its own state until step f removes its tracking; the Mac no longer
+  merges a set's icons as it changes (ShellHosted.swift: the seed's one-time merge stays; it hears the library's
+  `siteIcons` for its cached text instead); Library.swift's `mergeIcons` gone.
+- **Windows gains** site icons for Chrome's and Edge's items (unseen on a PC yet).
+- Tests: routing_tests.rs (taken from a hosted window, Safari's and Edge's item's; not from the person's own window,
+  another profile, a bad origin, bytes that aren't an image; a page can't say one), site-icons.test.ts (said once per
+  link, the kept one used when fresh, none when nothing's found), hosted-tabs.test.ts (`favIconUrl` handed on for a
+  hosted item only), margin-window-tests.swift (a set's new icon no longer taken; a copy's said one taken and drawn).

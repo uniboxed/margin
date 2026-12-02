@@ -2,14 +2,15 @@
 //! and `tellDrawn`, HostedSession.swift `copyPush`, `uiNumber`, `copyTabs`): a copy's push as it came (its JSON's
 //! bytes, never a Swift dictionary), by its type: the loading bar's, the preview card's (HostedPeek.swift, the Mac's
 //! until part 4 moves), the UI's (UIPush's table, push.rs) to the Margin window it belongs in; which of a copy's
-//! windows Margin draws; the copy's tabs' sound.
+//! windows Margin draws; a hosted item's sound (`hostSound`).
 
 use std::collections::BTreeMap;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::{Core, Field, push, swift_int};
+use super::{Core, Field, object, push, swift_int};
 use crate::json::{self, Object};
+use crate::library::object::SITE_ICON;
 
 /// Which of a copy's windows Margin draws (`drawn`, background/link.ts), as the copy is told on change: true only for
 /// the ones in `hosted` (the windows the session hosts for its profile, every role), false for every other (the
@@ -88,6 +89,14 @@ impl Core {
         // (Any browser's: a page loaded in a tab Margin hosts, for Margin's history: visits.rs.)
         if json::string(msg.get("type")) == Some("visit") {
             return self.visit(browser, profile, window, msg);
+        }
+        // (Any browser's: a hosted item's sound, as its tab plays or is muted: hosted.ts `hostSound`.)
+        if json::string(msg.get("type")) == Some("hostSound") {
+            return self.item_sound(profile, msg);
+        }
+        // (Any browser's: a page's site icon in a window Margin hosts, hosted.ts's `hostIcon`.)
+        if json::string(msg.get("type")) == Some("hostIcon") {
+            return self.site_icon(profile, window, msg);
         }
         if browser != "safari" {
             // (Chrome's and Edge's preview card, where Margin hosts that browser: a page's click in a window Margin
@@ -215,32 +224,45 @@ impl Core {
         Some((item, n))
     }
 
-    /// A Safari copy's tabs, as its state says them now (`openTabs.tabs`): for each item with a tab in that profile's
-    /// hosted window (`safariTabs`), whether it plays sound and is muted. The windows draw again when that changed.
-    pub(crate) fn copy_tabs(&self, profile: &str, tabs: &Object) {
-        let mine: Vec<(String, i64)> = self.read(|s| {
-            s.safari_tabs
-                .iter()
-                .filter(|(i, _)| s.open.get(*i).is_some_and(|o| o.profile.as_deref() == Some(profile)))
-                .map(|(i, t)| (i.clone(), *t))
-                .collect()
+    /// A page's site icon as its copy fetched it (`hostIcon { origin, data, href }`, background/site-icons.ts: a page in a
+    /// window Margin hosts; any browser): only from a window Margin hosts for that copy's profile (a role's, an item's
+    /// own), into the library's `siteIcons` by its rules (the library object's `siteIconSeen`). (Until 2026-12-02 the
+    /// copy kept it in its own state, `favicons`, which the Mac merged from its set; a copy no longer keeps any.)
+    pub(crate) fn site_icon(&self, profile: &str, window: Option<i64>, msg: &Object) {
+        let Some(window) = window else { return };
+        let hosted = self.read(|s| {
+            s.safari_windows.iter().any(|((p, _), id)| p == profile && *id == window)
+                || s.item_windows.values().any(|(p, id)| p == profile && *id == window)
         });
-        let mut changed = false;
-        for (item, tab) in mine {
-            let now = json::object(tabs.get(&tab.to_string()))
-                .map(|r| (json::flag(r.get("audible")) == Some(true), json::flag(r.get("muted")) == Some(true)));
-            let had = self.read(|s| s.safari_audio.get(&item).copied());
-            if now.map(|n| n.0) != had.map(|h| h.0) || now.map(|n| n.1) != had.map(|h| h.1) {
-                self.edit(Field::SafariAudio, |s| match now {
-                    Some(n) => s.safari_audio.insert(item.clone(), n),
-                    None => s.safari_audio.remove(&item),
-                });
-                changed = true;
-            }
+        let (Some(origin), Some(data)) = (json::string(msg.get("origin")), json::string(msg.get("data"))) else {
+            return;
+        };
+        if !hosted {
+            return;
         }
-        if changed {
-            self.ports.changed();
+        let href = json::string(msg.get("href")).unwrap_or("");
+        self.perform(SITE_ICON, object(json!({ "origin": origin, "data": data, "href": href })));
+    }
+
+    /// A hosted item's sound as its copy says it (`hostSound { itemId, audible, muted }`, hosted.ts: its tab's own, at a
+    /// show and on each change; any browser): whether it plays sound and is muted, for an item open in Margin in that
+    /// copy's profile; quiet and not muted, nothing kept of it. The windows draw again when that changed. (Until
+    /// 2026-12-02 read from a Safari copy's own state, its `openTabs`, which a copy no longer keeps.)
+    pub(crate) fn item_sound(&self, profile: &str, msg: &Object) {
+        let Some(item) = json::string(msg.get("itemId")) else { return };
+        if !self.read(|s| s.open.get(item).is_some_and(|o| o.profile.as_deref() == Some(profile))) {
+            return;
         }
+        let now = (json::flag(msg.get("audible")) == Some(true), json::flag(msg.get("muted")) == Some(true));
+        let now = (now.0 || now.1).then_some(now);
+        if self.read(|s| s.safari_audio.get(item).copied()) == now {
+            return;
+        }
+        self.edit(Field::SafariAudio, |s| match now {
+            Some(n) => s.safari_audio.insert(item.to_string(), n),
+            None => s.safari_audio.remove(item),
+        });
+        self.ports.changed();
     }
 
     /// The windows Margin draws of a copy's (`drawn`'s `hosted`): a Safari copy's every role's hosted window for its

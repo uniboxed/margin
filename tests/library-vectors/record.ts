@@ -33,6 +33,10 @@ import { edges } from './edges.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const OUT = join(ROOT, 'tests/fixtures/library');
+// `--check`: recorded into a folder of its own and compared with the files kept, byte for byte (nothing written there): a
+// change to the rules (library.ts, model.ts) that moves a vector fails until the files are re-recorded with it, in the
+// same commit, and margin-core follows. Needs what a recording needs (JavaScriptCore: a Mac), so `npm run gate` runs it.
+const CHECK = process.argv.includes('--check');
 const TEST_FILES = ['library', 'arc-data', 'arc-qol', 'favorites', 'sticky-pins', 'nested-folders', 'split-model', 'split-view', 'split-tree', 'media-player', 'air-traffic'];
 const SEQUENCES = 300;
 const STEPS = 30;
@@ -433,12 +437,13 @@ const answers = runJsc(bin, script, all);
 checkJsc(all, answers);
 const js = jsJson(bin);
 
-mkdirSync(join(OUT, 'cases'), { recursive: true });
-for (const f of readdirSync(join(OUT, 'cases'))) if (/^(recorded|generated)-.*\.json$|^(survey|edges)\.json$/.test(f)) rmSync(join(OUT, 'cases', f));
-for (const g of groups) writeFileSync(join(OUT, 'cases', g.file), caseFile(g.about, g.from, g.cases));
+const DEST = CHECK ? join(tmp, 'check') : OUT;
+mkdirSync(join(DEST, 'cases'), { recursive: true });
+for (const f of readdirSync(join(DEST, 'cases'))) if (/^(recorded|generated)-.*\.json$|^(survey|edges)\.json$/.test(f)) rmSync(join(DEST, 'cases', f));
+for (const g of groups) writeFileSync(join(DEST, 'cases', g.file), caseFile(g.about, g.from, g.cases));
 const siteList = Object.fromEntries([...sites.entries()].sort(([a], [b]) => byCodePoint(a, b)).map(([k, s]) => [k, { action: s.action, where: s.where, jsc: s.jsc, node: s.node, payload: s.payload }]));
-writeFileSync(join(OUT, 'throws.json'), `{\n  "about": "Every place an action of library.ts throws (a TypeError on a payload of the wrong type), caught by perform as \`failed: <the engine's words>\`: JavaScriptCore's words (Margin.app's, and the core's) and Node's. Vectors name a site (\`\\"error\\": { \\"failed\\": \\"<site>\\" }\`).",\n  "sites": {\n${Object.entries(siteList).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n  }\n}\n`);
-writeFileSync(join(OUT, 'js.json'), `${JSON.stringify(js, null, 1)}\n`);
+writeFileSync(join(DEST, 'throws.json'), `{\n  "about": "Every place an action of library.ts throws (a TypeError on a payload of the wrong type), caught by perform as \`failed: <the engine's words>\`: JavaScriptCore's words (Margin.app's, and the core's) and Node's. Vectors name a site (\`\\"error\\": { \\"failed\\": \\"<site>\\" }\`).",\n  "sites": {\n${Object.entries(siteList).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n  }\n}\n`);
+writeFileSync(join(DEST, 'js.json'), `${JSON.stringify(js, null, 1)}\n`);
 
 const steps = all.reduce((n, c) => n + c.steps.length, 0);
 const kinds: Record<string, number> = {};
@@ -447,5 +452,18 @@ const flags = { url: all.flatMap((c) => c.steps).filter((s) => s.url).length, cu
 log(`${groups.length} files, ${all.length} cases, ${steps} steps ${JSON.stringify(kinds)}; flags ${JSON.stringify(flags)}; ${sites.size} throw sites; js.json: ${Object.keys(js.cases).length} groups, Node differs on ${js.nodeDiffers.length}`);
 log(JSON.stringify(counts));
 log(`${((Date.now() - started) / 1000).toFixed(1)} s`);
-rmSync(tmp, { recursive: true, force: true });
+if (CHECK) {
+  // Every file the recording makes against the one kept, and none kept that it no longer makes.
+  const ours = (dir: string) => readdirSync(join(dir, 'cases')).filter((f) => /^(recorded|generated)-.*\.json$|^(survey|edges)\.json$/.test(f)).map((f) => `cases/${f}`).concat('throws.json', 'js.json').sort();
+  const made = ours(DEST), kept = ours(OUT);
+  const differ = [...new Set([...made, ...kept])].filter((f) => !existsSync(join(DEST, f)) || !existsSync(join(OUT, f)) || !readFileSync(join(DEST, f)).equals(readFileSync(join(OUT, f))));
+  rmSync(tmp, { recursive: true, force: true });
+  if (differ.length) {
+    log(`library vectors: ${differ.length} file(s) not as kept: ${differ.join(', ')} (a rule changed: re-record with npm run library:vectors in the same commit, and margin-core follows)`);
+    process.exit(1);
+  }
+  log(`library vectors: all ${made.length} files as kept`);
+} else {
+  rmSync(tmp, { recursive: true, force: true });
+}
 void cpus; void dirname;

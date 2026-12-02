@@ -135,6 +135,11 @@ pub const HISTORY_DELETE: &str = "historyDelete";
 /// Settings' "Clear History…" (`{ range: "hour" | "today" | "all", since? }`: "today" since the page's local midnight,
 /// `since`, within the last 25 hours): the visits since then removed. `{ removed }`.
 pub const HISTORY_CLEAR: &str = "historyClear";
+/// A hosted page's site icon as its copy fetched it (`{ origin, data, href }`), the session's only (route.rs
+/// `site_icon`: from a window Margin hosts; a page's request of this name is refused there): taken into `siteIcons` by
+/// session/app_settings.rs `merge_icons` (sniffed, newer than the one kept, within the budget), stamped now. The
+/// observers told `siteIcons` when it was taken (the windows draw it). `true`: taken.
+pub const SITE_ICON: &str = "siteIconSeen";
 
 impl Library {
     /// The library over its store (`LibraryStore` over a flat `DataStore`), the host's env and observers, and the
@@ -361,6 +366,9 @@ impl Library {
         if matches!(action, HISTORY_VISIT | HISTORY_SEARCH | HISTORY_DELETE | HISTORY_CLEAR) {
             return self.history(action, payload);
         }
+        if action == SITE_ICON {
+            return self.site_icon(payload);
+        }
         let state = self.state();
         let env = self.host.env();
         let outcome = actions::perform(&state, action, payload, env, &*self.compare);
@@ -421,6 +429,37 @@ impl Library {
                 },
                 changed: BTreeSet::new(),
             },
+        }
+    }
+
+    /// A hosted page's site icon ([`SITE_ICON`]): merged into `siteIcons` at now, its observers told when taken.
+    fn site_icon(&self, payload: &Value) -> Performed {
+        let now = self.host.now();
+        let origin = payload.get("origin").and_then(Value::as_str).unwrap_or("");
+        let mut one = serde_json::Map::new();
+        one.insert(
+            origin.to_string(),
+            serde_json::json!({
+                "data": payload.get("data").cloned().unwrap_or(Value::Null),
+                "href": payload.get("href").and_then(Value::as_str).unwrap_or(""),
+                "at": now,
+            }),
+        );
+        let taken = crate::session::app_settings::merge_icons(self, &one, now) > 0;
+        let mut changed = BTreeSet::new();
+        if taken {
+            changed.insert(crate::session::app_settings::SITE_ICONS.to_string());
+            self.host.changed(&changed);
+        }
+        Performed {
+            outcome: actions::Outcome {
+                ok: true,
+                result: Value::Bool(taken),
+                error: None,
+                changes: Vec::new(),
+                requests: Vec::new(),
+            },
+            changed,
         }
     }
 

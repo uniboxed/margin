@@ -217,12 +217,10 @@ fn naming_and_binding_a_favorite() {
         None,
         "not a string: its name removed"
     );
-    // A cut through an emoji: JS's name ends in half of it, which the stored name (`stateOf` never reads half a pair)
-    // never equals, so it renames (the same name, its half dropped): not the state itself.
+    // A cut through an emoji drops the pair whole (both copies since 2026-12-02): the name it has, so the state itself.
     let a39 = "a".repeat(39);
     let held = rename_favorite(&s, "fav-1", Arg::Str(&a39));
-    let cut = rename_favorite(&held, "fav-1", Arg::Str(&format!("{a39}😀tail")));
-    assert!(!cut.same(&held) && cut.favorites[0].custom_title.as_deref() == Some(&*a39));
+    assert!(rename_favorite(&held, "fav-1", Arg::Str(&format!("{a39}😀tail"))).same(&held), "a cut to the name it has");
     assert!(rename_favorite(&held, "fav-1", Arg::Str(&format!(" {a39} "))).same(&held), "a cut that breaks nothing");
     let long = rename_favorite(&s, "fav-1", Arg::Str(&"é".repeat(50)));
     assert_eq!(long.favorites[0].custom_title.as_deref(), Some(&*"é".repeat(40)));

@@ -178,11 +178,10 @@ pub fn rename_favorite(s: &LibState, favorite_id: &str, custom_title: Arg<'_>) -
     };
     let squashed = custom_title.as_str().map(js::squash_spaces);
     let trimmed = squashed.as_deref().map_or("", js::trim);
+    // (A cut through an emoji drops the pair whole, as model.ts's `cut16` since 2026-12-02: a cut to the name it has
+    // changes nothing.)
     let clean = js::slice16(trimmed, FOLDER_NAME_MAX);
-    // A cut through an emoji: JS's `clean` ends in half of it, which no name it has equals (none can hold half a
-    // pair), so the TS renames, its broken half dropped (Tirth's answer 3), even to the name it has.
-    let broke = js::len16(clean) < js::len16(trimmed).min(FOLDER_NAME_MAX);
-    if !broke && fav.custom_title.as_deref().unwrap_or("") == clean {
+    if fav.custom_title.as_deref().unwrap_or("") == clean {
         return s.clone();
     }
     let custom_title = if clean.is_empty() { None } else { Some(Str::from(clean)) };

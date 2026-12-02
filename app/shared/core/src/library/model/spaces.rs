@@ -32,9 +32,9 @@ pub fn set_active_space(s: &LibState, window_id: &str, space_id: &str) -> LibSta
     next
 }
 
-/// `v || fallback` for a space's emoji or colour. A truthy value that's no string is stored as given by JS (`emoji: 5`);
-/// the typed space holds text, so it's `""` here: what the next reading of it is (`str(5, 16)`), so the state after is
-/// the same, but the stored change differs from JS's for such a payload (reported with piece 1, not reproduced).
+/// `v || fallback` for a space's emoji or colour; a truthy value that's no string (`emoji: 5`) is `""`: what the next
+/// reading of it is (`str(5, 16)`). The rule of both copies since 2026-12-02 (model.ts `textOr`): until then JS stored
+/// it as given, the vectors' one gap.
 fn text_or<'a>(v: Arg<'a>, fallback: &'a str) -> &'a str {
     if !v.truthy() {
         return fallback;

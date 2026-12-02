@@ -91,10 +91,11 @@ const S = await import('../extension/shared/sleep.ts');
 const M = await import('../extension/state/model.ts');
 const { oldOwnPageAddress } = await import('../extension/background/cut-off.ts');
 const { sleepIdle, sleepInPage, setSleepTiming, wakeAll } = await import('../extension/background/sleep.ts');
-// Linked to an app that draws the windows and doesn't host them (Windows' overlay shell): the copy's own passes act
-// there (background/app-link.ts copyKeeps). Not linked, the person's own window, a hosted copy: outside-margin.test.ts.
+// Linked to an app that said it draws the windows (`drawn` true) and doesn't host them: the copy's own passes act there
+// (background/app-link.ts copyKeeps; no shell does since the overlay went: these rules go with the copy's own spaces). Not linked, the person's own window, a hosted copy: outside-margin.test.ts.
 const { appLink } = await import('../extension/background/app-link.ts');
 appLink.drawsWindow = () => true;
+appLink.drawn = () => true;
 const { takeClosing } = await import('../extension/background/closing.ts');
 const { decided, mutate, load } = await import('../extension/background/store.ts');
 const { switchLogTo } = await import('../extension/background/switch-log.ts');
