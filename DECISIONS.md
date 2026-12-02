@@ -14959,6 +14959,14 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
     `MARGIN_E2E_SLOW` and a failure says the Library's state.
   - Locally the arcadia file passed 3 runs in a row (116 of 116) at `nice -n 15` beside 8 busy cores, and the four
     checks above passed under the 10x throttle.
+- **Run 46843565005: behaviors' "drag and drop"** (WebKit's neubrutalism, pixel, liquid-glass, and Chromium's pixel;
+  its retry failed too): the press came where the first row had been read, the rows 43-93 px lower by then (in
+  Chromium the press and the drop point both on the dragged row: the list moved two rows between them). Each end was
+  settled on its own, one after the other, so each could be right and the list's scroll move between the two reads.
+  The drag's two ends are now read together, in the same frame, once neither has moved over three frames and each is
+  under its middle (5 s times `MARGIN_E2E_SLOW`, then a failure, not a silent go-ahead), and the list's scroll is
+  logged on the page from that read to the drop and printed with a failure. Not reproduced here (3 runs at `nice -n
+  15` beside 8 busy cores, and Chromium throttled 10x, all green); what moved the list is for that log to say.
 - **Times** (run 46810470771, all green, no flakes): 16.6 min in all, the longest "Margin.app and Rust (macOS)" at
   16.4; theme shards 7-8.3, browser e2e 4.6-5.3, the app's end to end 4.9, Windows end to end 4.4.
 
