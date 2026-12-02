@@ -15259,3 +15259,40 @@ New Window's step (ii) (agreed with MacPro; on step (i), `refactor/windows-margi
 - **e2e:** a second window opened from the first (on its space, nothing taken from the first), app B shown in it (the
   engine follows: "hosts in Margin's window 2", A parked, the first window's card), the first window in front (A taken
   back, the engine back in window 1, B parked), the second closed (Margin keeps running, A still hosted): 30/30 on the PC.
+
+## A card's picture: the window's own on Windows, the copy's on the Mac (`feat/chromium-card-picture`, 2026-12-02)
+
+An item shown in one Margin window while another hosts keeps a faded card with its picture (elsewhere.rs). Until now
+only a Safari item's had one: the core asked only Safari's copy (`hostPicture`), and Windows dropped the picture.
+Agreed with MacPro (the DWM-thumbnail plan dropped: a parked host is hidden, and a hidden window has no surface).
+
+- **The core** (`page_picture`): first `Ports::host_picture(host, wait)`, the OS's own picture of the host's window
+  within `pictureWait` (0.4 s), any item, an app's too; when it gives none (or not a JPEG or PNG data address), a web
+  item's copy is asked as before, now Chrome's and Edge's too (their profile's main window, `safari_windows`, or the
+  item's own window, `item_windows`), and a picture it can't take (a chrome:// page, the Web Store, a PDF) gives the
+  card alone. Tests: start_tests.rs (the OS's first, the copy never asked then; a GIF as none; Chrome's and Edge's
+  asks), hosted-tabs.test.ts (Chromium's refusals answer `{ data: null }`).
+- **The Mac:** `host_picture` is the trait's default, None: copy-only, as before, now with Chrome's and Edge's items.
+  An app's window would need Screen Recording there: the Mac pictures web items only, Windows every hosted window.
+- **Windows** (window_picture.rs): `PrintWindow` with `PW_RENDERFULLCONTENT` (DWM's composed content, a Chromium
+  window's too, covered or not), cut to the host's page (a browser's toolbar under Margin's window left out), at most
+  1600 px on its long side, JPEG at 0.6 through WIC (pictures.rs `jpeg_of`), as a data address. On a thread of its
+  own, waited for at most the wait; a window still being pictured isn't asked again until that's over; every pixel
+  alike (a window that drew nothing, or refuses capture: `SetWindowDisplayAffinity` shows black) gives none. Nothing
+  kept but the card's copy while it's shown; the log says only "taken" or "none" and the time. The page gets it as
+  the Mac's does: `pagePicture`, apart from `pageState`, and in a page's hello (window.rs). No permission asked.
+- **Why not Chromium's capture on Windows (measured on the PC, throwaway Edge profile, 2164 × 1284 at 200 %):**
+  `captureVisibleTab` took 31 to 71 ms with Edge's window seen, but 612 to 886 ms with the new Margin window over it
+  (New Window cascades over the first, so this is the usual case): Chromium counts a covered window as occluded and
+  makes a frame first. Through the copy that was 515 to 541 ms, past the 0.4 s wait: the card alone. Chromium also
+  allows 2 captures a second (`MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND`): a fast switch is refused, the card alone.
+  `PrintWindow` on the same window: 29 to 39 ms seen, 36 to 75 ms covered.
+- **Windows' times (e2e, the PC):** a test app's window pictured in 66 to 73 ms, Edge's covered in 85 to 109 ms, a
+  window that refuses capture given up in 43 to 45 ms (all within the 0.4 s wait; the copy not asked).
+- **Not seen:** a truly hung window (PrintWindow with full content reads DWM, never the window: a test app stuck on
+  `WM_PRINT` was pictured all the same; the cap is unit-tested); the Mac's Chrome under another Margin window (MacPro
+  times it in the gate).
+- **The e2e harness:** its page helper keeps to Margin's first window's page (with two windows the second's page could
+  be listed first, still loading: `hello` came back empty, New Window's check failed and the rest after it); a
+  `private` test app (refuses capture); checks: A's card in window 1 with its picture, the refusing window's card
+  alone, an Edge item's card with its picture while another Margin window covers it. 33/33 on the PC.
