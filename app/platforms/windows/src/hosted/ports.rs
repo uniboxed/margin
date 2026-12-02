@@ -208,9 +208,9 @@ impl<S: Surface> Ports for WinPorts<S> {
             (self.0.wake)();
         }
     }
-    fn set_elsewhere(&self, window: i64, label: Option<&str>, app: Option<&str>, _picture: Option<&str>) {
+    fn set_elsewhere(&self, window: i64, label: Option<&str>, app: Option<&str>, picture: Option<&str>) {
         let now = self.0.now();
-        self.0.with(window, |w| w.set_elsewhere(label, app, now));
+        self.0.with(window, |w| w.set_elsewhere(label, app, picture, now));
     }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         self.0.with(window, |w| w.set_stuck(why));
