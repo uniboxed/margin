@@ -111,6 +111,7 @@ for (const [name, engine] of ENGINES) {
             await ev((i) => T.rtRowBox(i), victim); // (scrolled to it first: the tops are where it's pressed)
             const tops = new Map(await ev(() => T.rtTodayTops()));
             await ev((i) => T.rtWatchHeld('click', i, 'gone'), victim);
+            await ev((i) => T.rtWatchSlide(i), ids[3]);
             await pressClose(page, victim);
             const sliding = await ev(() => T.rtTodayTransforms(2, 3));
             const lit = await ev(() => T.rtWatchedFirst());
@@ -125,6 +126,12 @@ for (const [name, engine] of ENGINES) {
             assert.deepEqual(await ev(() => T.rtTodayTransforms(2, 3)), ['none', 'none', 'none'], 'the slide is over');
             const after = new Map(await ev(() => T.rtTodayTops()));
             assert.ok(Math.abs(after.get(ids[3])! - tops.get(victim)!) < 1, 'the next row took its place');
+            // From where it was up to its place, never the other way (a lone keyframe is an animation's end: the rows
+            // once went to their places at once, slid back down and jumped again, 2026-12-02).
+            const slid = await ev(() => T.rtSlideTops());
+            const [was, now] = [tops.get(ids[3])!, after.get(ids[3])!];
+            assert.ok(slid.length >= 2 && slid.every((y, n) => y <= was + 0.5 && y >= now - 0.5 && (n === 0 || y <= slid[n - 1] + 0.5)),
+              `the next row slid up from ${was} to ${now}, each frame higher (${slid.join(', ')})`);
             assert.equal((await ev(() => T.rtSlowSent())).filter((s) => s.type === 'closeTab').length, 1);
           } finally {
             await letGo();

@@ -350,7 +350,7 @@ const T = {
 
 // `host`, `mock`, `target` and `warnings` are set by mountRuntime and `theme` by loadBuiltin or loadPackage,
 // before any step that reads them (null until then); `runtime` is null again once unmounted.
-const rt: { runtime: Runtime | null, host: MockHost, mock: MockState, el: HTMLElement | null, target: Target, theme: ThemeResult, warnings?: string[], resizing: [boolean, number | null][], notes: string[], paletteOpens: [string, boolean][], materials: boolean[] } = { runtime: null, host: null!, mock: null!, el: null, target: null!, theme: null!, resizing: [], notes: [], paletteOpens: [], materials: [] };
+const rt: { runtime: Runtime | null, host: MockHost, mock: MockState, el: HTMLElement | null, target: Target, theme: ThemeResult, warnings?: string[], resizing: [boolean, number | null][], notes: string[], paletteOpens: [string, boolean][], materials: boolean[], slideTops?: number[] } = { runtime: null, host: null!, mock: null!, el: null, target: null!, theme: null!, resizing: [], notes: [], paletteOpens: [], materials: [] };
 
 const starting = () => rt.runtime!.view.rootElement()?.hasAttribute('m-starting') ?? false;
 function startEmpty(pageState: 'empty' | 'loading' | 'shown', name: string | null) {
@@ -1340,6 +1340,22 @@ const withRuntime = Object.assign(T, {
   },
   // Each row's top, by id, in the order drawn (today's tabs).
   rtTodayTops() { return rt.runtime!.vm!.space.today.map((t) => [t.id, rowEl(t.id)?.getBoundingClientRect().top ?? null] as const); },
+  // A row's top as drawn (its slide's transform in it), every frame from now until a slide of it has come and gone (or
+  // 240 frames): `rtSlideTops` reads them, for which way it slid.
+  rtWatchSlide(id: number | string) {
+    const tops: number[] = [];
+    rt.slideTops = tops;
+    let frames = 0, slid = false;
+    const tick = () => {
+      const el = rowEl(id);
+      if (el) tops.push(Math.round(el.getBoundingClientRect().top * 10) / 10);
+      const sliding = (el?.getAnimations().length ?? 0) > 0;
+      slid ||= sliding;
+      if (++frames < 240 && (sliding || !slid)) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  },
+  rtSlideTops() { return [...(rt.slideTops ?? [])]; },
   // Today's rows' transform this instant (a slide under way: not 'none').
   rtTodayTransforms(from = 0, count = 10) { return rt.runtime!.vm!.space.today.slice(from, from + count).map((t) => { const el = rowEl(t.id); return el ? getComputedStyle(el).transform : null; }); },
   // The host answering the switch, open and close requests `ms` later, with the state of what they did (as
