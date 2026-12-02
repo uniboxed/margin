@@ -171,6 +171,9 @@ pub enum Told {
 }
 
 /// The engine's state the open's runs act on (apart from the open itself, so both can be borrowed).
+/// What writes the crash marker as a window is taken (`Parts::journal`).
+pub type Journal<O, A> = Box<dyn FnMut(&Parts<O, A>)>;
+
 pub struct Parts<O: WinOs, A: Apps> {
     pub hosting: Hosting<O>,
     pub driver: Driver,
@@ -206,7 +209,7 @@ pub struct Parts<O: WinOs, A: Apps> {
     pub live: Vec<i64>,
     /// The crash marker written before a window is changed (the runner's: hosted/win32.rs `marker_of`): called with
     /// every host and own window Margin holds now, each time one is taken (never after its window was touched).
-    pub journal: Option<Box<dyn FnMut(&Parts<O, A>)>>,
+    pub journal: Option<Journal<O, A>>,
     now: f64,
 }
 

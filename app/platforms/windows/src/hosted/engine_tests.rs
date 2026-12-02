@@ -128,7 +128,8 @@ fn a_hosts_crash_marker_is_written_before_its_window_is_touched() {
     let mut e = engine();
     use std::cell::RefCell;
     use std::rc::Rc;
-    let seen: Rc<RefCell<Vec<(Vec<String>, Rect, bool, bool)>>> = Rc::new(RefCell::new(Vec::new()));
+    type Seen = Vec<(Vec<String>, Rect, bool, bool)>;
+    let seen: Rc<RefCell<Seen>> = Rc::new(RefCell::new(Vec::new()));
     let kept = seen.clone();
     e.parts.journal = Some(Box::new(move |p| {
         let w = &p.hosting.os.windows[&0x10];
