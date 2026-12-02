@@ -9,7 +9,8 @@
 //!   let go after it, whatever happened.
 //! - `button <owner> <text>`: a dialog the window `owner` owns (a message box) answered by its button `text`.
 //! - `close <hwnd>`: WM_CLOSE posted to a window (Margin quits as its close does).
-//! - `minimize <hwnd>`, `restore <hwnd>`: as its title bar's buttons (WM_SYSCOMMAND).
+//! - `minimize <hwnd>`, `restore <hwnd>`: minimized and restored (ShowWindow: Margin follows its window's WM_SIZE either
+//!   way; a posted WM_SYSCOMMAND was left undone on GitHub's runners).
 //! - `front <hwnd>`: brought in front with the keyboard (an Alt press first, as Windows lets a program that just had
 //!   input do it), every modifier let go after.
 //! - `keys release`: every modifier let go.
@@ -40,7 +41,7 @@ mod win {
     use windows::Win32::UI::WindowsAndMessaging::{
         BM_CLICK, EnumChildWindows, EnumWindows, GA_ROOT, GW_OWNER, GetAncestor, GetClassNameW, GetForegroundWindow,
         GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-        PostMessageW, SC_MINIMIZE, SC_RESTORE, SendMessageW, SetForegroundWindow, WM_CLOSE, WM_SYSCOMMAND,
+        PostMessageW, SW_MINIMIZE, SW_RESTORE, SendMessageW, SetForegroundWindow, ShowWindow, WM_CLOSE,
         WindowFromPoint,
     };
     use windows::core::BOOL;
@@ -274,11 +275,10 @@ mod win {
             },
             Some("minimize") | Some("restore") => match n(1) {
                 Some(w) => {
-                    let what = if args[0] == "minimize" { SC_MINIMIZE } else { SC_RESTORE };
-                    // SAFETY: a message posted to a window that may be gone (refused then).
-                    let ok =
-                        unsafe { PostMessageW(Some(h(w)), WM_SYSCOMMAND, WPARAM(what as usize), LPARAM(0)) }.is_ok();
-                    json!({ "ok": ok })
+                    let how = if args[0] == "minimize" { SW_MINIMIZE } else { SW_RESTORE };
+                    // SAFETY: a window that may be gone (nothing done then).
+                    let _ = unsafe { ShowWindow(h(w), how) };
+                    json!({ "ok": true })
                 }
                 None => json!({ "ok": false }),
             },
