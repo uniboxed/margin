@@ -232,12 +232,22 @@ mod tests {
 
     /// A picture made by WIC itself: `w` × `h`, PNG with transparency or JPEG.
     fn picture(w: u32, h: u32, png: bool) -> Vec<u8> {
+        let container = if png { GUID_ContainerFormatPng } else { GUID_ContainerFormatJpeg };
+        encode(w, h, container, png, None).expect("an encoder")
+    }
+
+    /// A picture made by WIC's own encoder for `container` (None: Windows has none for it): `w` × `h`, with
+    /// transparency or not, its EXIF orientation written at `orientation`'s metadata name when given.
+    fn encode(w: u32, h: u32, container: GUID, alpha: bool, orientation: Option<(&str, u16)>) -> Option<Vec<u8>> {
+        use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0};
+        use windows::Win32::System::Variant::VT_UI2;
         // SAFETY (the block): as `make`'s, on the test's thread in its own apartment.
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             let wic: IWICImagingFactory =
                 CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).unwrap();
-            let (format, bpp) = if png { (GUID_WICPixelFormat32bppBGRA, 4) } else { (GUID_WICPixelFormat24bppBGR, 3) };
+            let (format, bpp) =
+                if alpha { (GUID_WICPixelFormat32bppBGRA, 4) } else { (GUID_WICPixelFormat24bppBGR, 3) };
             let stride = w * bpp;
             let mut pixels = vec![0u8; (stride * h) as usize];
             for (i, p) in pixels.iter_mut().enumerate() {
@@ -245,27 +255,81 @@ mod tests {
             }
             let bitmap = wic.CreateBitmapFromMemory(w, h, &format, stride, &pixels).unwrap();
             let out = CreateStreamOnHGlobal(Default::default(), true).unwrap();
-            let container = if png { GUID_ContainerFormatPng } else { GUID_ContainerFormatJpeg };
-            let encoder = wic.CreateEncoder(&container, std::ptr::null()).unwrap();
-            encoder.Initialize(&out, WICBitmapEncoderNoCache).unwrap();
+            let encoder = wic.CreateEncoder(&container, std::ptr::null()).ok()?;
+            encoder.Initialize(&out, WICBitmapEncoderNoCache).ok()?;
             let (mut target, mut props) = (None, None::<IPropertyBag2>);
-            encoder.CreateNewFrame(&mut target, &mut props).unwrap();
-            let target = target.unwrap();
-            target.Initialize(props.as_ref()).unwrap();
-            target.SetSize(w, h).unwrap();
+            encoder.CreateNewFrame(&mut target, &mut props).ok()?;
+            let target = target?;
+            target.Initialize(props.as_ref()).ok()?;
+            target.SetSize(w, h).ok()?;
             let mut f = format;
-            target.SetPixelFormat(&mut f).unwrap();
-            target.WriteSource(&bitmap, std::ptr::null()).unwrap();
-            target.Commit().unwrap();
-            encoder.Commit().unwrap();
+            target.SetPixelFormat(&mut f).ok()?;
+            if let Some((name, value)) = orientation {
+                let writer = target.GetMetadataQueryWriter().ok()?;
+                let v = PROPVARIANT {
+                    Anonymous: PROPVARIANT_0 {
+                        Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 {
+                            vt: VT_UI2,
+                            Anonymous: PROPVARIANT_0_0_0 { uiVal: value },
+                            ..Default::default()
+                        }),
+                    },
+                };
+                writer.SetMetadataByName(&HSTRING::from(name), &v).ok()?;
+            }
+            target.WriteSource(&bitmap, std::ptr::null()).ok()?;
+            target.Commit().ok()?;
+            encoder.Commit().ok()?;
             let mut stat = STATSTG::default();
             out.Stat(&mut stat, STATFLAG_NONAME).unwrap();
             out.Seek(0, STREAM_SEEK_SET, None).unwrap();
             let mut bytes = vec![0u8; stat.cbSize as usize];
             let mut read = 0u32;
             out.Read(bytes.as_mut_ptr().cast(), bytes.len() as u32, Some(&mut read)).ok().unwrap();
-            bytes
+            Some(bytes)
         }
+    }
+
+    #[test]
+    fn a_photo_taken_turned_is_kept_upright_by_its_exif_orientation() {
+        // (Orientation 6: the camera held turned, the pixels 120 × 80, the picture as it stands 80 × 120.)
+        let jpeg =
+            encode(120, 80, GUID_ContainerFormatJpeg, false, Some(("/app1/ifd/{ushort=274}", 6))).expect("WIC's JPEG");
+        let kept = made(&jpeg).expect("made");
+        assert_eq!(size_of(Kind::Jpeg, &kept), Some((80, 120)), "upright");
+        let plain = made(&encode(120, 80, GUID_ContainerFormatJpeg, false, None).expect("WIC's JPEG")).expect("made");
+        assert_eq!(size_of(Kind::Jpeg, &plain), Some((120, 80)), "none said: as it is");
+    }
+
+    #[test]
+    fn a_heic_read_where_windows_has_its_codec() {
+        // (Windows' HEIF extension, and HEVC's for its encoder: present on the PC, not on every runner.)
+        let Some(heic) = encode(96, 64, GUID_ContainerFormatHeif, false, None) else {
+            return eprintln!("no HEIF encoder here: not checked");
+        };
+        let kept = made(&heic).expect("made");
+        assert_eq!(
+            kind_of(&kept),
+            Some(Kind::Jpeg),
+            "an opaque HEIC: JPEG, as the Mac keeps one (its file's own word)"
+        );
+        assert_eq!(size_of(Kind::Jpeg, &kept), Some((96, 64)));
+    }
+
+    #[test]
+    #[ignore]
+    fn a_large_photos_time() {
+        // (48 megapixels, a phone's: `cargo test -p margin-windows large_photos_time -- --ignored --nocapture`.)
+        let jpeg = encode(8000, 6000, GUID_ContainerFormatJpeg, false, None).expect("WIC's JPEG");
+        let t = std::time::Instant::now();
+        let kept = made(&jpeg).expect("made");
+        eprintln!(
+            "a 8000 × 6000 JPEG ({} bytes) made in {:?}: {:?}, {} bytes",
+            jpeg.len(),
+            t.elapsed(),
+            size_of(Kind::Jpeg, &kept),
+            kept.len()
+        );
     }
 
     #[test]

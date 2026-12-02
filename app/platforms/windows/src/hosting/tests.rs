@@ -32,6 +32,9 @@ pub(crate) struct SimWin {
     pub(crate) between: bool,
     pub(crate) taskbar: bool,
     pub(crate) desktop: bool,
+    /// Its DPI (the monitor it's on): a per-monitor-aware window taken to another is scaled by the ratio as it crosses,
+    /// its minimum with it (an app's minimum is in its own units).
+    pub(crate) dpi: u32,
 }
 
 #[derive(Default)]
@@ -42,6 +45,8 @@ pub(crate) struct Sim {
     /// The z-order front to back, Margin's window (`MARGIN`) among them, where a test models it (empty: each window's
     /// own flags, `above_margin` and `between`).
     pub(crate) order: Vec<Hwnd>,
+    /// Two monitors at different DPIs where a test models them: the second's left edge, each one's DPI.
+    pub(crate) monitors: Option<(f64, u32, u32)>,
 }
 
 impl Sim {
@@ -65,6 +70,7 @@ impl Sim {
                 between: false,
                 taskbar: true,
                 desktop: true,
+                dpi: 96,
             },
         );
     }
@@ -112,11 +118,13 @@ impl WinOs for Sim {
                 _ => !w.above_margin && !w.between && w.visible,
             },
             on_current_desktop: w.desktop,
+            dpi: w.dpi,
         }
     }
     fn place(&mut self, window: Hwnd, outer: Rect, _margin: Hwnd, restore: bool) -> bool {
         self.count("place");
         let elevated = self.windows.get(&window).is_some_and(|w| self.elevated.contains(&w.pid));
+        let monitors = self.monitors;
         let Some(w) = self.windows.get_mut(&window) else { return false };
         if elevated {
             return false;
@@ -131,6 +139,16 @@ impl WinOs for Sim {
         // SetWindowPos sizes any window, a sizing border or not (seen on Windows 11: Character Map, no WS_THICKFRAME,
         // took the page area's size); only an app's own minimum holds it larger.
         let asked = BORDERS.inset(&outer);
+        let dpi = monitors.map_or(w.dpi, |(edge, first, second)| if asked.x >= edge { second } else { first });
+        if dpi != w.dpi {
+            // Taken across to a monitor at another scale: Windows scales it by the ratio, its minimum with it.
+            let k = f64::from(dpi) / f64::from(w.dpi);
+            w.dpi = dpi;
+            w.min = w.min.map(|m| Size::new(m.width * k, m.height * k));
+            w.bounds = Rect::new(asked.x, asked.y, asked.width * k, asked.height * k);
+            self.under_margin_now(window);
+            return true;
+        }
         let min = w.min.unwrap_or_default();
         w.bounds = Rect::new(asked.x, asked.y, asked.width.max(min.width), asked.height.max(min.height));
         self.under_margin_now(window);
@@ -502,6 +520,57 @@ fn a_window_that_cant_be_that_small_at_its_minimum_and_one_that_cant_be_resized_
     assert_eq!((calc.width, calc.height), (400.0, 300.0), "its own size");
     assert_eq!((calc.x, calc.y), (PAGE.x + 600.0, PAGE.y + 340.0), "centred in the page area");
     assert_eq!(settle(&mut d, &mut h, &mut t), vec![], "settled: no fight with what it holds");
+}
+
+/// Two monitors, the second (from x 1000) at 300%, the first at 200%.
+fn two_scales(bounds: Rect) -> Sim {
+    let mut sim = Sim::with(10, 42, bounds);
+    sim.monitors = Some((1000.0, 192, 288));
+    sim.win(10).dpi = 192;
+    sim
+}
+
+#[test]
+fn a_window_taken_to_a_monitor_at_another_scale_isnt_held_at_the_size_windows_scaled_it_to() {
+    let mut h = hosting(two_scales(Rect::new(100.0, 100.0, 400.0, 300.0)));
+    h.host(host("app:b", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    let there = Rect::new(1100.0, 100.0, 600.0, 400.0);
+    h.set_rect("app:b", Some(there));
+    d.shown("app:b");
+    settle(&mut d, &mut h, &mut t);
+    assert_eq!(h.os.windows[&10].bounds, there, "at its rect on the other monitor");
+    assert_eq!(h.get("app:b").and_then(|x| x.min), None, "the crossing's scaled size isn't its minimum");
+    let back = Rect::new(100.0, 100.0, 600.0, 200.0);
+    h.set_rect("app:b", Some(back));
+    d.shown("app:b");
+    settle(&mut d, &mut h, &mut t);
+    assert_eq!(h.os.windows[&10].bounds, back, "back on the first, at a rect smaller than the crossing's");
+}
+
+#[test]
+fn a_minimum_learned_at_one_scale_follows_the_window_to_another() {
+    let mut sim = two_scales(Rect::new(100.0, 100.0, 600.0, 500.0));
+    sim.win(10).min = Some(Size::new(500.0, 400.0));
+    let mut h = hosting(sim);
+    h.host(host("app:b", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    h.set_rect("app:b", Some(Rect::new(100.0, 100.0, 300.0, 200.0)));
+    d.shown("app:b");
+    settle(&mut d, &mut h, &mut t);
+    let b = h.os.windows[&10].bounds;
+    assert_eq!((b.width, b.height), (500.0, 400.0), "at its minimum on the first");
+    // (Wide enough that its minimum, kept to the pane's right edge, stays on the second monitor.)
+    h.set_rect("app:b", Some(Rect::new(1100.0, 100.0, 800.0, 200.0)));
+    d.shown("app:b");
+    settle(&mut d, &mut h, &mut t);
+    let b = h.os.windows[&10].bounds;
+    assert_eq!((b.x, b.width, b.height), (1100.0, 800.0, 600.0), "its minimum height at 300%");
+    h.set_rect("app:b", Some(Rect::new(100.0, 100.0, 300.0, 200.0)));
+    d.shown("app:b");
+    settle(&mut d, &mut h, &mut t);
+    let b = h.os.windows[&10].bounds;
+    assert_eq!((b.width, b.height), (500.0, 400.0), "its minimum at 200% again, not the one learned at 300%");
 }
 
 #[test]
