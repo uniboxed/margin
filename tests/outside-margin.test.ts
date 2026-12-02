@@ -136,8 +136,12 @@ test('not linked to Margin.app: no archive pass, no sleep pass; every tab stays 
   assert.deepEqual([fake.removed, fake.asked], [[], []], 'nothing closed, no page asked');
 });
 
-test('linked, in the person\'s own window (drawn false): its tabs are neither archived nor put to sleep; a window the app draws (Windows\' overlay shell: never said) is Margin\'s, as before', async () => {
-  linkSays({ drawn: { 1: false } });
+test('linked, in the person\'s own window (drawn false): its tabs are neither archived nor put to sleep; a window the app said it draws, not hosting, is Margin\'s; one it said nothing of (the overlay shell\'s, gone) isn\'t', async () => {
+  linkSays({ drawn: { 1: false, 3: true } });
+  await setUp();
+  assert.equal(await archiveNow(), 0, 'window 2 never said: not Margin\'s');
+  assert.deepEqual(await sleepIdle(), { due: 0, slept: 0, skipped: {}, stopped: null });
+  linkSays({ drawn: { 1: false, 2: true } });
   await setUp();
   assert.equal(await archiveNow(), 2);
   assert.deepEqual(await archived(), ['https://t21.test/', 'https://t22.test/'], 'window 2\'s only');
@@ -147,6 +151,19 @@ test('linked, in the person\'s own window (drawn false): its tabs are neither ar
   assert.deepEqual(pass, { due: 2, slept: 2, skipped: {}, stopped: null });
   assert.deepEqual(fake.asked.sort(), [21, 22], 'window 1\'s pages never asked');
   assert.deepEqual(fake.removed.sort(), [21, 22]);
+});
+
+test('linked, not hosted, every window the person\'s own (Mac Chrome\'s and Edge\'s copies): the archive pass touches nothing, a kept tab that isn\'t open neither', async () => {
+  linkSays({ drawn: { 1: false, 2: false } });
+  await setUp();
+  const old = Date.now() - 30 * HOUR;
+  await store.mutate((s) => ({ ...s, keptTabs: { ...s.keptTabs, 't-kept1': { id: 't-kept1', url: 'https://kept.test/', title: 'Kept', favIconUrl: '', spaceId: Object.keys(s.spaces ?? {})[0] ?? 'work', order: 0.1, lastActive: old, keptAt: old, why: 'window' } } } as typeof s));
+  assert.equal(await archiveNow(), 0);
+  assert.deepEqual(await archived(), []);
+  assert.ok((await store.load()).keptTabs['t-kept1'], 'still kept');
+  assert.deepEqual([fake.removed, fake.asked], [[], []]);
+  const pass = await sleepIdle();
+  assert.deepEqual(pass, { due: 0, slept: 0, skipped: {}, stopped: null });
 });
 
 test('a copy Margin.app hosts (its hostShow heard): no archive or sleep pass at all, its hosted window\'s tabs and the rest; the app\'s cap still asks whether an item\'s page may go (hostMayClose)', async () => {
