@@ -54,14 +54,14 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
     const shown = async (selector: string, nth = 0) => { await ev(({ s, n }) => T.rtBox(s, n), { s: selector, n: nth }); return rect(selector, nth); };
     const click = async (selector: string, nth = 0) => { const b = await shown(selector, nth); assert.ok(b, selector); await page.mouse.click(b.x, b.y); };
     const today = () => ev(() => T.rtTodayIds(8));
-    // Every animation that ends (rows sliding: ui/row-motion.ts; a drop's copy landing) over: a virtual Mac draws
-    // 100-250 ms apart, so a box read twice 50 ms apart can match while the row is still on its way.
-    const still = () => page.waitForFunction(() => document.getAnimations().every((a) =>
+    // The fonts in, and every animation that ends (rows sliding: ui/row-motion.ts; a drop's copy landing) over: a
+    // virtual Mac draws 100-250 ms apart, so a box read twice 50 ms apart can match while the row is on its way.
+    const still = () => page.waitForFunction(() => document.fonts.status === 'loaded' && document.getAnimations().every((a) =>
       (a.playState !== 'running' && !a.pending) || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime))), undefined, { timeout: 5000 });
     // Its box once it has stopped moving: its animations over, then the same over three frames running, read in the
-    // page at each frame (after a drop the list is drawn again, and a scroll into view moves it, a frame or more
-    // later on a slow machine: a virtual Mac's frames come 100-250 ms apart, so two reads 50 ms apart from here
-    // could match mid-way).
+    // page at each frame, and the element itself what's under its middle (after a drop the list is drawn again, and
+    // a scroll into view moves it, a frame or more later on a slow machine: a virtual Mac's frames come 100-250 ms
+    // apart, so two reads 50 ms apart from here could match mid-way, and a press there found no row: CI, 2026-12-02).
     const settled = async (selector: string, nth = 0) => {
       await shown(selector, nth);
       await still();
@@ -71,15 +71,17 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
           const now = JSON.stringify(T.rtRect(s, n));
           same = now === last ? same + 1 : 0;
           last = now;
-          if (same >= 2 || ++frames > 120) done(); else requestAnimationFrame(tick);
+          if ((same >= 2 && T.rtHit(s, n)) || ++frames > 240) done(); else requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       }), { s: selector, n: nth });
       return rect(selector, nth);
     };
     // What a drag's check saw, for its message: the marks, what's under the points, the drag's notes.
-    const dragState = async (points: Record<string, { x: number, y: number }>) => JSON.stringify({
+    const dragState = async (points: Record<string, { x: number, y: number }>, more: Record<string, unknown> = {}) => JSON.stringify({
+      ...more,
       marks: await ev(() => T.rtMarked()),
+      rows: await ev(() => [0, 1, 2].map((n) => T.rtRect('.today .tab:not(.m-drag-ghost)', n)?.top ?? null)),
       under: Object.fromEntries(await Promise.all(Object.entries(points).map(async ([k, p]) => [k, await ev(({ x, y }) => T.rtAt(x, y), p)]))),
       notes: (await ev(() => T.rtNotes())).filter((n) => /drag/i.test(n)).slice(-5),
     });
@@ -393,6 +395,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await shown('.today .tab', 4); // the first rows in view, above the spaces bar
         const from = await settled('.today .tab', 0);
         const to = await settled('.today .tab', 2);
+        const hitAtPress = await ev(() => T.rtHit('.today .tab', 0));
         await page.mouse.move(from.x, from.y);
         await page.mouse.down();
         await page.mouse.move(from.x, from.y + 2);
@@ -401,7 +404,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         const points = { press: from, over: { x: to.x, y: to.top + to.height * 0.8 } };
         await eventually(async () => {
           const marks = Object.fromEntries(await ev(() => T.rtMarked()));
-          assert.equal(marks['m-drag-ghost'], 1, `a copy follows the pointer (${await dragState(points)})`);
+          assert.equal(marks['m-drag-ghost'], 1, `a copy follows the pointer (${await dragState(points, { hitAtPress, from })})`);
           assert.equal(marks['m-dragging'], 2, 'the row and the theme\'s root');
           assert.ok((await ev(() => T.rtClasses('.today .tab:not(.m-drag-ghost)', 2)))!.includes('m-drop-after'),
             `the third row marked to drop after (rows now ${JSON.stringify(await rect('.today .tab:not(.m-drag-ghost)', 2))}, read as ${JSON.stringify(to)}; ${await dragState(points)})`);

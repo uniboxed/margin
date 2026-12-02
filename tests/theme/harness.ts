@@ -806,6 +806,15 @@ const withRuntime = Object.assign(T, {
     const describe = (e: Element | null) => (e ? `${e.localName}${e.classList?.length ? `.${[...e.classList].join('.')}` : ''}` : null);
     return { at: describe(el), in: describe(el?.closest?.('.chip, .tab, .folder-head') ?? null), viewport: [innerWidth, innerHeight] };
   },
+  // Whether what's under the middle of the element of `selector` is that element (or in it): not covered, not moved.
+  rtHit(selector: string, nth = 0) {
+    const el = rt.target.querySelectorAll(selector)[nth];
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const hit = rt.target.elementFromPoint ? rt.target.elementFromPoint(x, y) : document.elementFromPoint(x, y);
+    return !!hit && (hit === el || el.contains(hit));
+  },
   // The runtime's notes (host.note) since it was mounted, for a test's message.
   rtNotes() { return [...rt.notes]; },
   rtClasses(selector: string, nth = 0) { const el = rt.target.querySelectorAll(selector)[nth]; return el ? [...el.classList] : null; },
