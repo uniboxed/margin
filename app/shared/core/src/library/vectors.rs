@@ -479,11 +479,9 @@ pub fn baseline(n: usize) -> DataSet {
 
 /// library.js's entry ([`crate::library::object::call`], LT:939) as the vectors' engine with a sorter: perform,
 /// snapshot and import (the app's three calls), and the core's `valuesOf(stateOf(…))` and `targetOf` for the other two
-/// kinds. Skipped and counted: piece 1's known gap (a `createSpace` given an emoji or colour that's truthy and no
-/// string: JS stores it as given, the core `""`, actions_tests.rs).
+/// kinds.
 pub struct Entry<'a> {
     pub compare: &'a dyn crate::library::js::LocaleCompare,
-    pub gap: usize,
 }
 
 impl Entry<'_> {
@@ -496,13 +494,6 @@ impl Entry<'_> {
 
 impl Engine for Entry<'_> {
     fn perform(&mut self, values: &Map<String, Value>, action: &str, payload: &Value, env: &Env) -> Option<Value> {
-        if action == "createSpace" {
-            let odd = |k: &str| payload.get(k).is_some_and(|v| crate::library::js::truthy(Some(v)) && !v.is_string());
-            if odd("emoji") || odd("color") {
-                self.gap += 1;
-                return None;
-            }
-        }
         let args = serde_json::json!([values, action, payload, { "now": env.now, "ids": env.ids }]);
         let mut out = self.value("perform", args)?;
         // (The vectors' outcome always has `result`; LT's failure has none: null, as the vectors write it.)
@@ -527,33 +518,27 @@ impl Engine for Entry<'_> {
     }
 }
 
-/// The steps every engine of the core answers otherwise, for a reason decided: a `cut` step the typed diff answers
-/// without library.ts's no-op rewrite (a favorite renamed through an emoji to the name it has, the half dropped: the
-/// stored value; favorites.rs `rename_favorite`, DECISIONS.md 2026-11-23 piece 2).
-/// A hand-written edge since 2026-11-24 (edges.ts), where no re-recording moves it: it was a generated step
-/// (generated-11.json, sequence 299) until the backgrounds' re-recording drew other sequences.
-pub const KNOWN: [&str; 1] = [
-    "edges.json › case 16 (edges: cuts: a favorite renamed through an emoji to the name it has (library.ts rewrites it, the half dropped; the core sees no change)) › step 0 (perform): $.changes: 0 items where 1",
-];
+/// The steps every engine of the core answers otherwise, for a reason decided: none since 2026-12-02 (edges.json's
+/// case 16, a favorite renamed through an emoji to the name it has, was library.ts's no-op rewrite until both copies
+/// cut a surrogate pair whole: model.ts `cut16`, js.rs `slice16`).
+pub const KNOWN: [&str; 0] = [];
 
 /// Every vector of every kind through library.js's entry with `compare`: all answered as JSC answered them but the
-/// known step and the gap (20 steps since the split layouts' re-recording, 2026-11-28; 16 after the split tree's, 292 snapshot steps; 21 after the
-/// split drop's, which left 269 snapshot steps where there were about 290; 14 after the backgrounds', 2026-11-24; 19
-/// before). The steps checked by kind, and the gap's.
-pub fn run_entry(compare: &dyn crate::library::js::LocaleCompare) -> (BTreeMap<&'static str, usize>, usize) {
-    let mut engine = Entry { compare, gap: 0 };
+/// known step (none skipped: createSpace's gap closed, 2026-12-02, both copies storing a non-text emoji or colour as
+/// `""`). The steps checked by kind.
+pub fn run_entry(compare: &dyn crate::library::js::LocaleCompare) -> BTreeMap<&'static str, usize> {
+    let mut engine = Entry { compare };
     let mut report = run(&mut engine);
     let (expected, rest): (Vec<String>, Vec<String>) =
         report.failures.drain(..).partition(|f| KNOWN.iter().any(|k| f.starts_with(k)));
     report.failures = rest;
     report.assert_ok();
     assert_eq!(expected.len(), KNOWN.len(), "the known step: {expected:?}");
-    assert_eq!(engine.gap, 20, "the createSpace steps of the known gap");
     for (kind, at_least) in [("perform", 8700), ("snapshot", 260), ("import", 2), ("normal", 1), ("target", 1)] {
         assert!(report.checked.get(kind).copied().unwrap_or(0) >= at_least, "{kind}: {:?}", report.checked);
     }
-    assert_eq!(report.skipped.get("perform").copied().unwrap_or(0), engine.gap, "every other perform step checked");
-    (report.checked, engine.gap)
+    assert_eq!(report.skipped.get("perform").copied().unwrap_or(0), 0, "every perform step checked");
+    report.checked
 }
 
 /// The core's tests' stand-in for the system's sorter (Tirth, 2026-11-23: the platform hands the core its
@@ -561,8 +546,9 @@ pub fn run_entry(compare: &dyn crate::library::js::LocaleCompare) -> (BTreeMap<&
 /// `asciiOrder`, its recorded order of the 95 printable characters), three levels as ICU compares them: every
 /// character's primary weight first (a letter's two cases one weight; the controls but tab to return ignorable, as
 /// `"a\0"` equals `"a"`), then the cases (lower before upper). Past ASCII a character weighs its code point, after
-/// every ASCII one: not ICU's (an accent is ICU's second level), so a test whose answer depends on a tie between
-/// non-ASCII strings runs on the platform's comparator, not this.
+/// every ASCII one: not ICU's (an accent is ICU's second level), so a comparison a character past ASCII decides is
+/// refused (a panic, never a made-up answer): such a test runs on the platform's comparator (margin-ffi's libicucore,
+/// margin-windows' icu.dll), not this.
 pub struct AsciiCollation {
     primary: [u32; 128],
 }
@@ -615,6 +601,14 @@ impl crate::library::js::LocaleCompare for AsciiCollation {
         }
         let (pa, ta) = self.weights(a);
         let (pb, tb) = self.weights(b);
+        // (Decided by a character past ASCII: ICU's answer isn't known here (an accent is its second level, a letter
+        // its own place in the alphabet). Refused, never answered on a made-up order: such a test runs on the
+        // platform's comparator.)
+        if let Some((x, y)) = pa.iter().zip(&pb).find(|(x, y)| x != y)
+            && (*x >= 0x1_0000 || *y >= 0x1_0000)
+        {
+            panic!("AsciiCollation can't order {a:?} and {b:?} (past ASCII): run this on the platform's sorter");
+        }
         pa.cmp(&pb).then_with(|| ta.cmp(&tb))
     }
 }

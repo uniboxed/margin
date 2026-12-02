@@ -8,6 +8,12 @@ are the browsers' answers (library.ts in Node with its `URL`, as the browsers' c
 `npm run library:vectors` (tests/library-vectors/record.ts), re-recorded only with a rule changed on purpose, in the
 same commit as both copies' change.
 
+**These files are the library's rules' spec** (since 2026-12-02, the TS copy's retirement, step 0): both copies answer
+every step, none skipped and none known otherwise (createSpace's non-text emoji or colour and the cut through an emoji
+settled, each to margin-core's rule). `npm run library:vectors:check` (in `npm run gate`, on a Mac: a recording needs
+JavaScriptCore) records into a folder of its own and fails unless every file is as kept, byte for byte: a change to
+library.ts or model.ts that moves a vector fails there until it's re-recorded in the same commit and the core follows.
+
 ## Files
 
 - `cases/*.json`: the steps, one file per group.
@@ -93,9 +99,29 @@ step's `error` `{ "failed": site }` is `failed: ` and throws.json's `jsc` words 
   `report.assert_ok()`. `vectors::data_set(&values)` gives the values as a `DataSet`; `vectors::js()` is js.json.
   `vectors::run_entry(&sorter)` runs every kind through library.js's entry as the core answers it
   (`library::object::call`). The core's tests sort with `vectors::AsciiCollation` (ICU's root on ASCII, from js.json's
-  recorded order), a stand-in for the system's sorter.
+  recorded order), a stand-in for the system's sorter that refuses (panics on) any comparison a character past ASCII
+  decides.
 - app/platforms/macos/ffi (`cargo test -p margin-ffi`, the `vectors` feature): every kind through the same entry with the
   Mac's sorter (libicucore, collation.rs), and js.json's `localeCompare` cases: the Mac's vectors pin the system one.
+- app/platforms/windows (`cargo test -p margin-windows`, the same feature as a dev-dependency): the same with Windows'
+  sorter (icu.dll, collation.rs), on a PC.
+
+## What the vectors cover of model.ts
+
+`node tests/library-vectors/coverage.mjs` (a static reading by names): of model.ts's 111 exports, 75 are called at
+runtime by the extension or Margin's page. As of 2026-12-02:
+
+- **Reached by the vectors** (library.ts calls them, or what it calls does), 51: the spaces (createSpace, updateSpace,
+  deleteSpace, setActiveSpace), pins, folders, favorites, splits, air traffic, kept and archive actions, renames,
+  normalizeState and normalizeUrl. Their rules are the core's too: one rule, kept by these files.
+- **Not reached**, 24: the copy's own tracking of the browser's real tabs, which only the old design's copy that owns
+  its spaces does: `upsertTab`, `seenTab`, `syncTabs`, `tabIdsAdded`, `closedTab`, `activateTab`, `followTab`,
+  `movedTab`, `setAway`, `recentTabOfSpace`, `activeSpaceId`, `placeOpen`, `goingTo`, `linkKept`, `settleFavorite`,
+  `isRenumbered`, `archiveEntryForTab`, `staleKept`, `staleTabs`, `sleepyTabs`, `rememberFavicon`, `noteScroll`,
+  `takeScroll`, `LOST_MS`. No margin-core counterpart: they go with that half (the TS copy's retirement, step 1's (i)),
+  not into the core.
+- **Not called at runtime** (constants and helpers model.ts uses itself, or tests), 36: none to cover apart.
+
 - Until step 4's switch (commit 6), app/platforms/macos/shell/tests/library-vectors-tests.swift also ran the perform,
   snapshot and import steps through LibraryRules (JavaScriptCore), and its shadow gave every call the whole Swift
   suite made to the rules to margin-core as well. Both went with JavaScriptCore: the app runs the core, whose run with

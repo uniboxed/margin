@@ -2,8 +2,8 @@
 //! sorter, handed to margin-core as its `LocaleCompare`): JavaScript's `localeCompare` over Windows' own ICU, icu.dll
 //! (Windows 10 1903 and later: ICU's C API under its unversioned names, the SDK's icu.lib), set as JavaScriptCore sets
 //! its collator on the Mac (margin-ffi collation.rs: tertiary strength, no case level, case first off, no numeric
-//! ordering, punctuation not ignored, normalization on), for ICU's default locale (the user's). Compile-checked from the
-//! Mac only (`--target x86_64-pc-windows-msvc`); unverified on a PC until the Windows shell's library runs on it.
+//! ordering, punctuation not ignored, normalization on), for ICU's default locale (the user's). Checked on a PC
+//! (2026-12-02, the tests below): js.json's `localeCompare` cases, JavaScriptCore's, and every library vector.
 
 use std::cmp::Ordering;
 use std::ffi::{CString, c_char};
@@ -97,5 +97,70 @@ impl LocaleCompare for SystemCollation {
         // SAFETY: our collator; each vector's units and length.
         let r = unsafe { ucol_strcoll(self.collator, ua.as_ptr(), len(&ua), ub.as_ptr(), len(&ub)) };
         r.cmp(&0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use margin_core::library::js::locale_compare;
+    use margin_core::library::vectors::{self, js};
+
+    fn s(v: &serde_json::Value) -> &str {
+        v.as_str().unwrap_or("")
+    }
+
+    // js.json's localeCompare cases (JavaScriptCore's answers, en-US, as the vectors were recorded): the printable
+    // characters' order, every pair's sign, the ids' and the accents' pairs; margin-ffi's own check of libicucore, here
+    // of icu.dll.
+    #[test]
+    fn js_json_collation() {
+        let js = js();
+        assert_eq!(js["locale"], "en-US");
+        let c = SystemCollation::new("en-US");
+        let order: Vec<String> = s(&js["cases"]["asciiOrder"]).chars().map(String::from).collect();
+        assert_eq!(order.len(), 95);
+        for (i, a) in order.iter().enumerate() {
+            for (j, b) in order.iter().enumerate() {
+                assert_eq!(c.compare(a, b), i.cmp(&j), "{a:?} vs {b:?}");
+            }
+        }
+        let ascii: Vec<String> = (0x20u8..0x7f).map(|b| char::from(b).to_string()).collect();
+        let signs: Vec<char> = s(&js["cases"]["asciiSigns"]).chars().collect();
+        for (i, a) in ascii.iter().enumerate() {
+            for (j, b) in ascii.iter().enumerate() {
+                let want = match signs[i * ascii.len() + j] {
+                    '-' => Ordering::Less,
+                    '0' => Ordering::Equal,
+                    _ => Ordering::Greater,
+                };
+                assert_eq!(c.compare(a, b), want, "{a:?} vs {b:?}");
+            }
+        }
+        let pairs = js["cases"]["pairs"].as_array().expect("pairs");
+        for r in pairs {
+            assert_eq!(locale_compare(&c, s(&r[0]), s(&r[1])), r[2].as_i64().unwrap().cmp(&0), "{} vs {}", r[0], r[1]);
+        }
+        assert!(pairs.len() >= 22);
+    }
+
+    #[test]
+    fn the_locale_is_taken() {
+        // A tailored locale reorders ASCII: Danish puts "aa" (å) after "z". A tag ICU can't open is root's.
+        assert_eq!(SystemCollation::new("en-US").compare("aa", "z"), Ordering::Less);
+        assert_eq!(SystemCollation::new("da").compare("aa", "z"), Ordering::Greater);
+        assert_eq!(SystemCollation::new("not a tag!").compare("aa", "z"), Ordering::Less);
+        // Case first off, as JavaScriptCore sets it: lower before upper even where a locale's data says upper.
+        assert_eq!(SystemCollation::new("da").compare("a", "A"), Ordering::Less);
+        let long = "x".repeat(300);
+        assert_eq!(SystemCollation::new("en").compare(&long, &format!("{long}y")), Ordering::Less);
+        assert_eq!(SystemCollation::new("en").compare("a", "a\0"), Ordering::Equal, "what collation ignores");
+    }
+
+    #[test]
+    fn every_vector_through_the_entry_with_windows_sorter() {
+        // (en-US: the locale JavaScriptCore resolved when the vectors were recorded, js.json's `locale`.)
+        let checked = vectors::run_entry(&SystemCollation::new("en-US"));
+        eprintln!("the vectors through icu.dll's collation: checked {checked:?}");
     }
 }

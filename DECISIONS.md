@@ -15325,3 +15325,37 @@ UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no re
 - **Sign-in:** a real sign-out would end the session the checks run in; it stays for a person (the e2e's `--login`
   start covers the rest).
 - e2e: 31/31 on the PC.
+
+## The library's TS copy's retirement, step 0: the vectors as the spec (`refactor/library-vectors-spec`, 2026-12-02)
+
+The plan (agreed with MacPro): the extension's TypeScript library rules (extension/state/model.ts, M) retire in favour
+of margin-core's; first the shared vectors (tests/fixtures/library) become the rules' spec, both copies answering
+every step. Then M splits by who needs it (its space-owning half going with the copies' own spaces; what an unlinked
+copy still needs; the page's predictions, kept in TS with their vectors' subset: optimistic, the core's snapshot
+corrects them). No WebAssembly and no asking the app over the link (agreed).
+
+- **createSpace's emoji or colour given as something other than text:** stored as `""` in both copies (the core's rule,
+  spaces.rs `text_or`; model.ts `textOr`). Until now JS stored it as given (`emoji: 5`) and the core `""`: the next
+  reading of it is `""` either way, so the core's is the rule with no other effect; 20 steps were skipped for it.
+- **A name cut through an emoji** (a folder's name, a pin's or item's own title, a favorite's, library.ts's `str` and a
+  profile's name): the surrogate pair dropped whole in both copies (model.ts `cut16`, the core's js.rs `slice16`).
+  Until now JS kept the first half, which no stored value can hold (the vectors dropped it, `cut` steps), and renaming a
+  favorite through an emoji to the name it has rewrote it in JS and changed nothing in the core (edges.json case 16,
+  the one step answered otherwise, `vectors::KNOWN`, now empty). The core's `rename_favorite` lost its rewrite.
+- **The two breaks no test caught** (2026-11-23's 64 deliberate breaks: a bundle id's 255-unit check after its 255-unit
+  cut, Rust's `round` for JS's on ratios): no disagreement between the copies, code the answer doesn't depend on (the
+  cut already makes the check true; the ratios are positive, where the two `round`s agree). Nothing to settle.
+- **Collation** (MacPro asked whether the core's is the weaker rule): it isn't. `AsciiCollation` is only the core's
+  tests' stand-in; at runtime both apps hand the core the system's ICU set as JavaScriptCore sets `Intl.Collator`, in
+  the person's language (margin-ffi's libicucore, Windows' icu.dll), as the browsers' copies sort (V8's `localeCompare`
+  is ICU too). A collation of the core's own would ignore the person's language. Kept; and now checked on a PC:
+  margin-windows' tests run js.json's `localeCompare` cases (the 95 characters' order, all 9,025 ASCII signs, the 22
+  pairs) and every vector through icu.dll (en-US: 9,485 steps checked), as margin-ffi does for the Mac. The stand-in
+  refuses (panics on) a comparison a character past ASCII decides: none of the core's tests did.
+- **`npm run library:vectors:check`** (in `npm run gate`): a recording into a folder of its own, compared with the
+  files kept byte for byte. On a Mac only (the recording needs JavaScriptCore): not in `npm test`.
+- **Coverage** (tests/library-vectors/coverage.mjs, the fixtures' README): 75 of M's 111 exports run in the extension or
+  the page; the vectors reach 51 (the library's actions, its normalising); the 24 they don't are the copy's tracking of
+  the browser's real tabs, which only a copy that owns its spaces does: they go with that half, not into the core.
+- **Re-recorded on the Mac** (the PC has no JavaScriptCore): each of the two rule changes' commits with its own
+  recording, by `npm run library:vectors`.

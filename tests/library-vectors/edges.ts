@@ -140,7 +140,7 @@ export function edges(): Edge[] {
     {
       // The core's one decided difference (DECISIONS.md 2026-11-23 piece 2, vectors.rs KNOWN), here so it has an address
       // no re-recording moves: it was a generated step until the backgrounds' re-recording (2026-11-24) drew others.
-      about: 'cuts: a favorite renamed through an emoji to the name it has (library.ts rewrites it, the half dropped; the core sees no change)',
+      about: 'cuts: a favorite renamed through an emoji to the name it has (the pair dropped whole: no change, both copies)',
       values: { spaces: two, favorites: { 'fav-1': { scope: 'global', url: 'https://a.com/', title: 'A', customTitle: 'a'.repeat(39), pos: 0, target: web() } } },
       steps: [{ perform: 'renameFavorite', payload: { favoriteId: 'fav-1', title: `${'a'.repeat(39)}😀tail` } }],
     },
