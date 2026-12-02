@@ -14913,3 +14913,20 @@ the default launch and overlay mode goes).
   the page, which reads them at `margin-app://`).
 - **Seen on the PC:** the end-to-end checks' two new ones (full screen over the monitor and back, Copy Link on the
   clipboard), 17 of 17 app checks.
+
+## Windows' themes in hosted mode: import, use, remove (`feat/windows-themes`, 2026-12-02)
+
+Overlay retirement's B: hosted mode stored no theme ("themes aren't changed on Windows yet"); overlay mode imported and
+removed them. Now hosted mode does what overlay mode did (ShellThemes.swift's, as far as Windows goes).
+
+- **Import**: the file picker (picker.rs: the common item dialog, on a thread of its own, moved from the overlay shell
+  and shared) for a `.margintheme` file or a theme folder's `theme.json`; what was chosen read within the core's caps
+  (`read_chosen`) and handed to Margin's page (`themeFile`), which checks it and previews it as on the Mac.
+- **Use Theme** (`theme.save`): stored by the core's `ThemeStore`, the page told the list (`themes`), and chosen in
+  Margin's settings, so the window draws it. A refusal goes back to the page (`themeSaved`).
+- **Remove** (`theme.remove`): gone; Margin's settings back to Arcadia when it was the theme chosen.
+- **Not yet on Windows:** Load Unpacked (a linked folder followed as it's edited) and the theme store (its downloads and
+  uploads); both said in the log when asked.
+- **`MARGIN_TEST_PICK`** is a test override: every picker answered by that path, no dialog; Margin says it at start.
+- **The e2e check** imports a copy of a built-in theme under its own id, presses Use Theme (found through DevTools, in the
+  preview bar's closed shadow root, and pressed by a real input event), sees it listed, removes it.

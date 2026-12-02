@@ -49,6 +49,9 @@ pub mod hotkeys;
 pub mod msgwin;
 #[cfg(windows)]
 pub mod overlay;
+// The file picker (the common item dialog on a thread of its own).
+#[cfg(windows)]
+pub mod picker;
 #[cfg(windows)]
 pub mod pipe;
 #[cfg(windows)]
