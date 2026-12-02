@@ -518,14 +518,10 @@ impl Engine for Entry<'_> {
     }
 }
 
-/// The steps every engine of the core answers otherwise, for a reason decided: a `cut` step the typed diff answers
-/// without library.ts's no-op rewrite (a favorite renamed through an emoji to the name it has, the half dropped: the
-/// stored value; favorites.rs `rename_favorite`, DECISIONS.md 2026-11-23 piece 2).
-/// A hand-written edge since 2026-11-24 (edges.ts), where no re-recording moves it: it was a generated step
-/// (generated-11.json, sequence 299) until the backgrounds' re-recording drew other sequences.
-pub const KNOWN: [&str; 1] = [
-    "edges.json › case 16 (edges: cuts: a favorite renamed through an emoji to the name it has (library.ts rewrites it, the half dropped; the core sees no change)) › step 0 (perform): $.changes: 0 items where 1",
-];
+/// The steps every engine of the core answers otherwise, for a reason decided: none since 2026-12-02 (edges.json's
+/// case 16, a favorite renamed through an emoji to the name it has, was library.ts's no-op rewrite until both copies
+/// cut a surrogate pair whole: model.ts `cut16`, js.rs `slice16`).
+pub const KNOWN: [&str; 0] = [];
 
 /// Every vector of every kind through library.js's entry with `compare`: all answered as JSC answered them but the
 /// known step (none skipped: createSpace's gap closed, 2026-12-02, both copies storing a non-text emoji or colour as

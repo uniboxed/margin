@@ -46,7 +46,7 @@ const BROWSERS = new Set(['safari', 'chrome', 'edge']);
 /** Margin's own pages, and the title each item of one has. */
 export const MARGIN_PAGES: Readonly<Record<string, string>> = Object.freeze({ settings: 'Settings' });
 const BUNDLE_ID = /^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$/;
-const str = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
+const str = (v: unknown, max = 2000) => (typeof v === 'string' ? M.cut16(v, max) : '');
 const finite = (v: unknown, or = 0): number => (Number.isFinite(v) ? v as number : or);
 const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const own = (o: unknown, key: string) => isObject(o) && Object.hasOwn(o, key);
@@ -65,7 +65,7 @@ export function targetOf(raw: unknown): Target | null {
   if (raw.kind === 'margin') return typeof raw.page === 'string' && Object.hasOwn(MARGIN_PAGES, raw.page) ? { kind: 'margin', page: raw.page } : null;
   if (raw.kind === 'web') {
     const browser = BROWSERS.has(raw.browser) ? raw.browser : 'safari';
-    return { kind: 'web', browser, profile: typeof raw.profile === 'string' && raw.profile ? raw.profile.slice(0, 256) : null };
+    return { kind: 'web', browser, profile: typeof raw.profile === 'string' && raw.profile ? M.cut16(raw.profile, 256) : null };
   }
   return null;
 }
@@ -329,7 +329,7 @@ const ACTIONS: Record<string, Handler> = {
   // A space's browser profile (null: the browser's default), for its new web items.
   setSpaceProfile({ s, p }) {
     if (!hasSpace(s, p?.spaceId)) return fail(s, 'no such space');
-    const profile = typeof p.profile === 'string' && p.profile ? p.profile.slice(0, 256) : null;
+    const profile = typeof p.profile === 'string' && p.profile ? M.cut16(p.profile, 256) : null;
     return { s: { ...s, spaces: s.spaces.map((sp) => (sp.id === p.spaceId ? { ...sp, profile, ...(BROWSERS.has(p.browser) ? { browser: p.browser } : {}) } : sp)) } };
   },
   // Its items, pins, folders, archive entries and windows go to the first space left (the model's cascade).

@@ -1265,8 +1265,12 @@ function placed(list: { kind: "folder" | "pin"; id: string; }[], item: { kind: s
   return [...rest.slice(0, at), item, ...rest.slice(at)];
 }
 
+// `s.slice(0, max)` cut at a character: a surrogate pair the cut goes through is dropped whole, never half of an emoji
+// kept (margin-core's rule, js.rs `slice16`).
+const cut16 = (s: string, max: number) => { const c = s.slice(0, max); return /[\uD800-\uDBFF]$/.test(c) ? c.slice(0, -1) : c; };
+
 const FOLDER_NAME_MAX = 40;
-const folderName = (name: string) => String(name ?? '').trim().slice(0, FOLDER_NAME_MAX);
+const folderName = (name: string) => cut16(String(name ?? '').trim(), FOLDER_NAME_MAX);
 // "New Folder", "New Folder 2"…: menus name folders, so a space's are distinct.
 function uniqueName(state: State, spaceId: string, name: string) {
   const taken = new Set((state.folders ?? []).filter((f) => f.spaceId === spaceId).map((f) => f.name));
@@ -1330,7 +1334,7 @@ function unbindPinTab(state: State, pinId: string) {
 
 // Custom inline title on a pin or tab (blank clears customTitle back to live/saved title).
 const CUSTOM_TITLE_MAX = 80;
-const cleanCustomTitle = (name: unknown) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, CUSTOM_TITLE_MAX);
+const cleanCustomTitle = (name: unknown) => cut16(String(name ?? '').replace(/\s+/g, ' ').trim(), CUSTOM_TITLE_MAX);
 function renamePin(state: State, pinId: string, title: string) {
   const pin = state.pins.find((p) => p.id === pinId);
   if (!pin) return state;
@@ -1518,7 +1522,7 @@ function addFavorite(state: State, { id, scope = 'global', url, title, customTit
   if (inScope.some((f) => normalizeUrl(f.url) === normalizeUrl(url))) return state;
   const fav = {
     id, scope, url, title: title || url,
-    ...(typeof customTitle === 'string' && customTitle.trim() ? { customTitle: customTitle.trim().slice(0, FOLDER_NAME_MAX) } : {}),
+    ...(typeof customTitle === 'string' && customTitle.trim() ? { customTitle: cut16(customTitle.trim(), FOLDER_NAME_MAX) } : {}),
     ...(target ? { target } : {}),
     pos: inScope.length,
   };
@@ -1559,7 +1563,7 @@ function renameFavorite(state: State, favoriteId: string, customTitle: string | 
   const list = state.favorites ?? [];
   const fav = list.find((f) => f.id === favoriteId);
   if (!fav) return state;
-  const clean = typeof customTitle === 'string' ? customTitle.replace(/\s+/g, ' ').trim().slice(0, FOLDER_NAME_MAX) : '';
+  const clean = typeof customTitle === 'string' ? cut16(customTitle.replace(/\s+/g, ' ').trim(), FOLDER_NAME_MAX) : '';
   if ((fav.customTitle ?? '') === clean) return state;
   return {
     ...state,
@@ -2012,6 +2016,7 @@ export {
   moveFolder,
   deleteFolder,
   FOLDER_NAME_MAX,
+  cut16,
   deleteSpace,
   FAVORITES_CAP,
   favoriteScopeOf,

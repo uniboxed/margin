@@ -56,9 +56,8 @@ impl Engine for Core {
 fn every_perform_vector_answers_as_library_ts() {
     let mut engine = Core { compare: AsciiCollation::new(), by: BTreeMap::new() };
     let mut report = vectors::run(&mut engine);
-    // A `cut` step the typed diff answers without its no-op rewrite: library.ts renames a favorite to the name it has
-    // but half an emoji (its cut), whose value, the half dropped (Tirth's answer 3), is the stored one; the core's diff
-    // sees no change (favorites.rs `rename_favorite`, DECISIONS.md 2026-11-23 piece 2). (`vectors::KNOWN`: its edge.)
+    // (`vectors::KNOWN`: the steps answered otherwise for a reason decided; none since both copies cut a surrogate pair
+    // whole.)
     let known = vectors::KNOWN;
     let (expected, rest): (Vec<String>, Vec<String>) =
         report.failures.drain(..).partition(|f| known.iter().any(|k| f.starts_with(k)));
