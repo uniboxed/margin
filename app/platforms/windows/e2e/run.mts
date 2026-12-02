@@ -36,6 +36,8 @@ const run = process.env.MARGIN_E2E_OUT ? resolve(process.env.MARGIN_E2E_OUT) : m
 mkdirSync(run, { recursive: true });
 const dataRoot = join(run, 'data');
 const appsDir = join(run, 'apps');
+const themeDir = join(run, 'theme-e2e');
+const THEME_ID = 'e2e-test-theme';
 const edgeData = join(run, 'edge');
 const logFile = () => join(dataRoot, 'Margin', 'logs', 'hosted.log');
 
@@ -114,6 +116,42 @@ async function cdp(wsUrl: string, expression: string): Promise<any> {
     return msg.result?.result?.value;
   } finally { ws.close(); }
 }
+// A DevTools session of several calls (one socket), closed by `close`.
+async function session(wsUrl: string) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  let id = 0;
+  const waiting = new Map<number, (v: any) => void>();
+  ws.onmessage = (m) => { const v = JSON.parse(String(m.data)); waiting.get(v.id)?.(v); waiting.delete(v.id); };
+  const call = (method: string, params: Record<string, unknown> = {}): Promise<any> => new Promise((r, j) => {
+    const n = ++id;
+    waiting.set(n, (v) => (v.error ? j(new Error(`${method}: ${v.error.message}`)) : r(v.result)));
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
+  return { call, close: () => ws.close() };
+}
+// A button of Margin's page pressed by its words, wherever it is (a closed shadow root too: DevTools sees into those),
+// by a real press at its middle.
+async function pressButton(words: string) {
+  const s = await session(await page());
+  try {
+    const { root } = await s.call('DOM.getDocument', { depth: -1, pierce: true });
+    const find = (n: any): any => {
+      if (n.localName === 'button' && (n.children ?? []).some((c: any) => c.nodeType === 3 && String(c.nodeValue).trim() === words)) return n;
+      for (const k of [...(n.children ?? []), ...(n.shadowRoots ?? []), ...(n.contentDocument ? [n.contentDocument] : [])]) {
+        const f = find(k);
+        if (f) return f;
+      }
+      return null;
+    };
+    const button = find(root);
+    must(button, `no button "${words}"`);
+    const { model } = await s.call('DOM.getBoxModel', { backendNodeId: button.backendNodeId });
+    const q: number[] = model.content;
+    const x = (q[0] + q[2] + q[4] + q[6]) / 4, y = (q[1] + q[3] + q[5] + q[7]) / 4;
+    for (const type of ['mousePressed', 'mouseReleased']) await s.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  } finally { s.close(); }
+}
 async function page(): Promise<string> {
   const list = await targets(PAGE_PORT);
   const p = list.find((t) => t.type === 'page' && String(t.url).includes('overlay.html'));
@@ -168,6 +206,14 @@ async function menuListed() {
   }, 30);
 }
 // (The Start menu's folder removed whatever happened; Explorer may hold it a moment: tried again, then by PowerShell.)
+// A theme to import, the run's own: a built-in theme's folder copied under another id and name.
+function testTheme() {
+  cpSync(join(ROOT, 'app/shared/ui/themes/pixel'), themeDir, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8'));
+  manifest.id = THEME_ID;
+  manifest.name = 'E2E Theme';
+  writeFileSync(join(themeDir, 'theme.json'), JSON.stringify(manifest, null, 2));
+}
 function removeMenu() {
   try {
     rmSync(MENU, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
@@ -193,6 +239,7 @@ function startMargin() {
       MARGIN_DATA_ROOT: dataRoot,
       MARGIN_CONNECTOR_NO_LAUNCH: '1',
       MARGIN_TEST_DEVTOOLS_PORT: String(PAGE_PORT),
+      MARGIN_TEST_PICK: themeDir,
     },
   });
 }
@@ -342,6 +389,19 @@ async function apps() {
     const url = `https://e2e.example/${Date.now()}`;
     await send('copyUrl', { url });
     await until('on the clipboard', () => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Clipboard'], { encoding: 'utf8' }).trim() === url, 10);
+  });
+  await check('a theme imported (its picker answered by the run), previewed, used, then removed', async () => {
+    markLog();
+    await post({ op: 'perform', name: 'theme.import', arg: null });
+    await waitLog(/themes: a folder read/, 10);
+    await until('Use Theme pressed', async () => { try { await pressButton('Use Theme'); return true; } catch { return false; } }, 10);
+    await waitLog(/themes: one stored/, 10);
+    await until('in the themes listed', async () => ((await hello())?.themes ?? []).some((t: any) => t?.id === THEME_ID), 10);
+    markLog();
+    await post({ op: 'perform', name: 'theme.remove', arg: { id: THEME_ID } });
+    await waitLog(/themes: one removed/, 10);
+    await until('gone from the themes listed', async () => !((await hello())?.themes ?? []).some((t: any) => t?.id === THEME_ID), 10);
+
   });
   await check('a split side by side: both apps at their panes', async () => {
     const [a, b] = [await appItem('a'), await appItem('b')];
@@ -500,6 +560,7 @@ async function main() {
   if (CI) execFileSync(join(BIN, 'margin-connector.exe'), ['--install']);
   try {
     testApps();
+    testTheme();
     await menuListed();
     await serve();
     startMargin();

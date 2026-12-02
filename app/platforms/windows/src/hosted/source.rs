@@ -124,6 +124,28 @@ impl Source {
         serde_json::to_string(&self.themes.list()).unwrap_or_else(|_| "[]".into())
     }
 
+    /// A theme the page checked and the person chose to use (`theme.save`), stored (the core's `ThemeStore::save`): its
+    /// id and size; else why not, in words for the page.
+    pub fn save_theme(&mut self, value: &Object, now_ms: f64) -> Result<(String, i64), String> {
+        let entry = self.themes.save(value, now_ms).map_err(|e| e.to_string())?;
+        let id = entry.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
+        Ok((id, entry.get("bytes").and_then(Value::as_i64).unwrap_or(0)))
+    }
+
+    /// A theme removed (`theme.remove`): whether one was; Margin's settings set back to Arcadia when it was the theme
+    /// chosen (true then: what's drawn changed).
+    pub fn remove_theme(&mut self, id: &str, say: &dyn Fn(&str)) -> Result<(bool, bool), String> {
+        if !self.themes.remove(id).map_err(|e| e.to_string())? {
+            return Ok((false, false));
+        }
+        let chosen = self.ui.get("theme").and_then(Value::as_str) == Some(id);
+        if chosen {
+            let patch = serde_json::json!({ "patch": { "theme": "arcadia" } });
+            self.perform("updateSettings", patch.as_object().unwrap_or(&Object::new()), say);
+        }
+        Ok((true, chosen))
+    }
+
     /// A settings request of the UI's (the core's `settings` route): kept, and true when what's drawn changed. A key
     /// only the Mac has (`defaultBrowser`: macOS's own setting) is left out, said.
     pub fn perform(&mut self, kind: &str, payload: &Object, say: &dyn Fn(&str)) -> bool {

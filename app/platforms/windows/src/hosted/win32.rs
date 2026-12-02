@@ -86,6 +86,8 @@ const PIPE: u32 = message_id(52);
 const TCP: u32 = message_id(53);
 /// A browser Margin started with a window of its own: that window looked for (its window events).
 const START_LOOK: u32 = message_id(54);
+/// The theme picker's choice read (on its own thread): to the page that asked.
+const THEME_PICKED: u32 = message_id(55);
 /// A person's input this soon before a raise: theirs (a click in the hole), never a loop.
 const PERSON_MS: u32 = 500;
 /// The quit prompt's window (DIPs: the Mac's panel is 460 wide; tall enough for a three-line note).
@@ -311,6 +313,9 @@ struct Runner {
     caption: Cell<Option<Anchored>>,
     caption_of: Cell<Option<i64>>,
     caption_tx: OnceCell<crate::queue::UiSender<(i64, Option<Anchored>)>>,
+    /// The theme picker's choice, read on the picker's thread (None: nothing chosen); whether it's up.
+    theme_tx: OnceCell<crate::queue::UiSender<Option<margin_core::data::themes::ThemeFile>>>,
+    picking: Cell<bool>,
     /// Margin's folder (the crash marker's), the marker as last written, and the apps a recovery asked to quit, waited
     /// for together (margin-core recovery's `QuitRun`).
     root: std::path::PathBuf,
@@ -1199,6 +1204,98 @@ impl Runner {
         (s.tail(), s.theme(space.as_deref()))
     }
 
+    /// A theme asked for by Margin's page (the core's `theme` route; ShellThemes.swift's, as far as Windows goes):
+    /// `theme.import` the picker (on its own thread), what was chosen read within the core's caps and handed to the page
+    /// (`themeFile`); `theme.save` a theme the page checked stored and chosen in Margin's settings; `theme.remove` gone,
+    /// Margin's settings back to Arcadia when it was the one chosen. Load Unpacked and the theme store: not on Windows
+    /// yet. The log says what happened and sizes, never names, paths or content.
+    fn theme_asked(self: &Rc<Self>, name: &str, payload: &Map<String, Value>) {
+        let say = |t: &str| log::note(format!("hosted: {t}"));
+        match name {
+            "theme.import" => {
+                if self.picking.replace(true) {
+                    return;
+                }
+                let Some(tx) = self.theme_tx.get().cloned() else { return self.picking.set(false) };
+                let owner = self.desk.window(WINDOW).map_or(0, |w| w.surface.app.hwnd().0 as isize);
+                let spawned = std::thread::Builder::new().name("margin-theme-picker".into()).spawn(move || {
+                    let chosen = crate::picker::pick(owner, &crate::picker::THEME);
+                    tx.send(
+                        chosen.map(|p| margin_core::data::themes::read_chosen(&crate::host::chosen_theme_path(&p))),
+                    );
+                });
+                if let Err(e) = spawned {
+                    self.picking.set(false);
+                    log::warn(format!("hosted: the theme picker couldn't start: {e}"));
+                }
+            }
+            "theme.save" => {
+                let Some(value) = payload.get("value").and_then(Value::as_object) else { return };
+                if payload.get("link").is_some() || payload.get("linked").is_some() || payload.get("store").is_some() {
+                    return say("themes: Load Unpacked and the theme store aren't on Windows yet");
+                }
+                let saved = self.source.borrow_mut().save_theme(value, (self.desk.now() * 1000.0).round());
+                match saved {
+                    Ok((id, bytes)) => {
+                        say(&format!("themes: one stored ({bytes} bytes)"));
+                        self.themes_changed();
+                        let patch = json!({ "patch": { "theme": id } });
+                        let patch = patch.as_object().cloned().unwrap_or_default();
+                        if self.source.borrow_mut().perform("updateSettings", &patch, &say) {
+                            self.settings_changed();
+                            self.draw();
+                        }
+                    }
+                    Err(e) => {
+                        log::warn(format!("hosted: themes: one refused for storing: {e}"));
+                        let message = json!({ "type": "themeSaved", "ok": false, "error": format!("Margin couldn\u{2019}t keep that theme ({e}).") });
+                        if let Some(w) = self.desk.window(WINDOW) {
+                            w.tell(&message.to_string());
+                        }
+                    }
+                }
+            }
+            "theme.remove" => {
+                let Some(id) =
+                    payload.get("id").and_then(Value::as_str).filter(|id| margin_core::data::themes::id_ok(id))
+                else {
+                    return;
+                };
+                let removed = self.source.borrow_mut().remove_theme(id, &say);
+                match removed {
+                    Ok((false, _)) => {}
+                    Ok((true, chosen)) => {
+                        say("themes: one removed");
+                        self.themes_changed();
+                        if chosen {
+                            self.settings_changed();
+                            self.draw();
+                        }
+                    }
+                    Err(e) => log::warn(format!("hosted: themes: one couldn't be removed: {e}")),
+                }
+            }
+            _ => say(&format!("{name}: not on Windows yet")),
+        }
+    }
+
+    /// The theme picker's choice read: to Margin's page (its `themeFile`), or nothing chosen.
+    fn theme_picked(&self, file: Option<margin_core::data::themes::ThemeFile>) {
+        let Some(file) = file else { return log::note("hosted: themes: the picker closed with nothing chosen") };
+        log::note(format!("hosted: themes: a {} read ({} bytes)", file.kind, file.bytes));
+        if let Some(w) = self.desk.window(WINDOW) {
+            w.tell(&file.message.to_string());
+        }
+    }
+
+    /// The imported themes' list told to Margin's page again (Settings lists them).
+    fn themes_changed(&self) {
+        let list = self.source.borrow().themes_list();
+        if let Some(w) = self.desk.window(WINDOW) {
+            w.tell(&format!(r#"{{"type":"themes","list":{list}}}"#));
+        }
+    }
+
     /// The settings the session reads (its `settings` port), again.
     fn settings_changed(&self) {
         *self.desk.settings.borrow_mut() = Value::Object(self.source.borrow_mut().settings());
@@ -1266,7 +1363,9 @@ impl Runner {
                 Value::Null
             }
             Some("theme") => {
-                log::note(format!("hosted: {kind}: themes aren't changed on Windows yet"));
+                let name = reply.get("name").and_then(Value::as_str).unwrap_or(kind).to_owned();
+                let payload = reply.get("payload").and_then(Value::as_object).cloned().unwrap_or_default();
+                self.theme_asked(&name, &payload);
                 Value::Null
             }
             Some("suggest") => field("value").unwrap_or(Value::Null),
@@ -1781,6 +1880,12 @@ pub fn run() -> i32 {
             crate::bridge::DEVTOOLS_VAR
         ));
     }
+    if crate::picker::test_pick().is_some() {
+        log::warn(format!(
+            "hosted: {} is set: every picker answered by it, no dialog (a test's override)",
+            crate::picker::TEST_PICK_VAR
+        ));
+    }
     if let Some(root) = crate::paths::test_root() {
         log::warn(format!(
             "hosted: {} is set: everything kept under {} (a test's override)",
@@ -1890,6 +1995,8 @@ pub fn run() -> i32 {
         caption: Cell::new(None),
         caption_of: Cell::new(None),
         caption_tx: OnceCell::new(),
+        theme_tx: OnceCell::new(),
+        picking: Cell::new(false),
         root: paths.root.clone(),
         marker: RefCell::new(None),
         recovery_quit: RefCell::new(None),
@@ -1981,6 +2088,16 @@ pub fn run() -> i32 {
             *runner.recovery_quit.borrow_mut() =
                 Some(margin_core::host::recovery::QuitRun::new(recovered_quit.clone(), w.quit, w.every));
         }
+        let (theme_tx, theme_rx) = crate::queue::ui_channel(msg.waker(THEME_PICKED));
+        let _ = runner.theme_tx.set(theme_tx);
+        let weak = Rc::downgrade(&runner);
+        msg.on(THEME_PICKED, move |_, _| {
+            let Some(r) = weak.upgrade() else { return };
+            for file in theme_rx.drain() {
+                r.picking.set(false);
+                r.theme_picked(file);
+            }
+        });
         let (tx, rx) = crate::queue::ui_channel(msg.waker(CAPTION_READ));
         let _ = runner.caption_tx.set(tx);
         let weak = Rc::downgrade(&runner);
