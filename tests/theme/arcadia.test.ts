@@ -31,6 +31,8 @@ declare const __rt: HarnessRt;
 const COMMANDS = JSON.parse(readFileSync(new URL('../fixtures/commands.json', import.meta.url), 'utf8'));
 const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
 const script = harnessScript();
+// How much longer the waits for what does come may run (CI's virtual Macs: MARGIN_E2E_SLOW=3).
+const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
 const pkg = themeForPage(ARCADIA);
 
 for (const [name, engine] of ENGINES) {
@@ -571,6 +573,13 @@ for (const [engineName, engine] of ENGINES) {
       await page.waitForFunction(() => T.rtLayouts().length > 0);
       const rect = (s: string, n = 0) => ev(([sel, i]) => T.rtRect(sel, i), [s, n] as const);
       const away = async () => { await page.mouse.move(900, 400); await page.waitForTimeout(40); };
+      // The "+"'s popover in: there, not closing, and nothing of its way in (its grow, the "+" turning) still running,
+      // on the page's own clock (a virtual Mac's frames come 100-450 ms apart: a fixed wait read it mid-grow).
+      const settled = async () => {
+        const running = () => ev(() => [...(document.querySelector('m-menu')?.getAnimations({ subtree: true }) ?? []), ...(document.querySelector('.bar .add')?.getAnimations({ subtree: true }) ?? [])].filter((a) => a.playState === 'running').map((a) => (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty));
+        const ok = await page.waitForFunction(() => !!document.querySelector('m-menu .tab-menu') && !document.querySelector('m-menu')!.hasAttribute('m-closing') && ![...document.querySelector('m-menu')!.getAnimations({ subtree: true }), ...(document.querySelector('.bar .add')?.getAnimations({ subtree: true }) ?? [])].some((a) => a.playState === 'running'), null, { timeout: 2000 * SLOW }).then(() => true, () => false);
+        assert.ok(ok, `the "+"'s popover in and settled (there: ${await ev(() => !!document.querySelector('m-menu .tab-menu'))}, running: ${JSON.stringify(await running())})`);
+      };
 
       // (8 pt in and Arc's 6 pt corner, the sidebar out over the page's too: Tirth, 2026-11-25; Arc's inset is 10 pt.)
       await t.test('the page card: 8 pt in, Arc\'s 6 pt corner, one shadow and no hairline', async () => {
@@ -1110,7 +1119,12 @@ for (const [engineName, engine] of ENGINES) {
           frames = slid.frames;
           assert.ok(slid.ms >= 240, `slid for Arc's 251 ms (${slid.ms.toFixed(1)} ms, ${frames.length} frames)`);
           blends = frames.filter((f) => f.blend !== '').map((f) => parseFloat(f.blend));
-          assert.ok(blends.length >= frames.length - 2, `the blend given while it slides (${blends.length} of ${frames.length})`);
+          // Given on every frame the space is drawn moved: none where it hasn't moved yet (the colour is where it's drawn;
+          // under load Chromium's compositor can hold a transition's start for frames, at 0: a virtual Mac's run
+          // 46812522719, 3 of 8), and the first frame it's moved may read it a frame behind.
+          const moved = (f: (typeof frames)[number] | undefined) => !!f && Number.isFinite(f.x) && Math.abs(f.x) >= 0.5;
+          const unblended = frames.filter((f, i) => f.blend === '' && moved(f) && moved(frames[i - 1]));
+          assert.ok(unblended.length === 0, `the blend given while it slides, wherever it's drawn moved (${blends.length} of ${frames.length}; [x, blend] ${JSON.stringify(frames.map((f) => [Math.round(f.x * 10) / 10, f.blend]))})`);
           assert.ok(blends.every((b, i) => b >= 0 && b <= 1 && (i === 0 || b >= blends[i - 1] - 0.001)), `0 to 1, never back: ${blends.join(' ')}`);
           // As far as the space is drawn (the colour keeps to the slide's own curve, not one of its own): this frame's place
           // or the one before (a loaded machine can read the blend a frame behind the transform).
@@ -1257,7 +1271,9 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         const add = (await rect('.bar .add'))!;
         await page.mouse.click(add.x, add.y);
-        await page.waitForTimeout(220); // (the "+" turns in 150 ms)
+        // (Read once it's in: the popover grown from 0.95 (100 ms) and the "+" turned (150 ms), their animations over on the
+        // page's own clock. A fixed 220 ms read it mid-grow on a virtual Mac, 200 wide: run 46812522719.)
+        await settled();
         const menu = await ev(() => { const m = document.querySelector('.tab-menu')!; const b = m.getBoundingClientRect(); return { arc: m.classList.contains('arc'), labels: [...m.querySelectorAll('.menu-label')].map((l) => l.textContent), keys: [...m.querySelectorAll('.menu-item')].map((i) => i.querySelector('.menu-keys')?.textContent ?? ''), right: Math.round(b.right), bottom: Math.round(b.bottom), width: Math.round(b.width) }; });
         assert.equal(menu.arc, true);
         assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Boost', 'New Split', 'New Tab'], 'Arc\'s items, in its order, without New Easel (Margin won\'t have Easels)');
@@ -1270,11 +1286,11 @@ for (const [engineName, engine] of ENGINES) {
         const sent = (await ev(() => T.rtSent())).length;
         const boost = await ev(() => T.rtBoxText('.tab-menu .menu-label', 'New Boost'));
         await page.mouse.click(boost!.x, boost!.y);
-        await page.waitForTimeout(40);
+        await ev(() => T.rtFrames(2));
         assert.deepEqual([(await ev(() => T.rtSent())).length, (await ev(() => T.rtUi())).menu?.kind], [sent, 'add'], 'Boost: nothing, the menu stays');
         const tab = await ev(() => T.rtBoxText('.tab-menu .menu-label', 'New Tab'));
         await page.mouse.click(tab!.x, tab!.y);
-        await page.waitForTimeout(60);
+        await page.waitForFunction(() => T.rtUi().menu === null && T.rtUi().palette.open, null, { timeout: 2000 * SLOW }).catch(() => {});
         assert.equal((await ev(() => T.rtUi())).menu, null, 'New Tab: the menu goes');
         assert.equal((await ev(() => T.rtUi())).palette.open, true, 'and the new tab\'s palette opens');
         await page.keyboard.press('Escape');
@@ -1282,7 +1298,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         await page.mouse.click(add.x, add.y);
-        await page.waitForTimeout(80);
+        await page.waitForFunction(() => document.querySelectorAll('.tab-menu .menu-label').length > 0, null, { timeout: 2000 * SLOW }).catch(() => {});
         assert.deepEqual(await ev(() => [...document.querySelectorAll('.tab-menu .menu-label')].map((l) => l.textContent)), ['New Space', 'New Folder', 'New Boost', 'New Tab']);
         await page.keyboard.press('Escape');
       });
@@ -1293,31 +1309,88 @@ for (const [engineName, engine] of ENGINES) {
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
-        const anims = () => ev(() => { const m = document.querySelector('m-menu')!; return { closing: m.hasAttribute('m-closing'), inert: (m as HTMLElement).inert, there: !!m.querySelector('.tab-menu'), names: m.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => `${(a as CSSAnimation).animationName} ${a.effect!.getComputedTiming().duration}`).sort() }; });
+        // The menu's slot as it is: marked closing, inert, its part there, the animations running on it.
+        await ev(() => {
+          (window as any).__menuRead = () => { const m = document.querySelector('m-menu') as HTMLElement; return { closing: m.hasAttribute('m-closing'), inert: m.inert, there: !!m.querySelector('.tab-menu'), names: m.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => `${(a as CSSAnimation).animationName} ${a.effect!.getComputedTiming().duration}`).sort() }; };
+        });
+        type MenuState = { closing: boolean, inert: boolean, there: boolean, names: string[] };
+        const anims = () => ev(() => (window as any).__menuRead() as MenuState);
+        // Watched on the page from before what opens or closes it: the slot read the moment its part comes in and the
+        // moment it's marked closing (a way in of 100 ms or out of 70 ms can be over by the test's next read on a virtual
+        // Mac, its frames 100-450 ms apart: run 46812522719 read it already gone), with what happened when on the page's
+        // clock (ms from the watch), for a failure to show.
+        type Watched = { shown: MenuState | null, closing: (MenuState & { pointer: string }) | null, log: string[] };
+        const watch = () => ev(() => {
+          const w = window as any;
+          w.__menuWatch?.stop();
+          const m = document.querySelector('m-menu') as HTMLElement;
+          const t0 = performance.now();
+          const at = () => Math.round(performance.now() - t0);
+          const out: { shown: unknown, closing: unknown, log: string[] } = { shown: null, closing: null, log: [] };
+          let there = !!m.querySelector('.tab-menu'), closing = m.hasAttribute('m-closing');
+          const mo = new MutationObserver(() => {
+            const r = w.__menuRead();
+            if (r.there !== there) { there = r.there; out.log.push(`${at()} ${there ? 'in' : 'out'} [${r.names}]`); if (there && !out.shown) out.shown = r; }
+            if (r.closing !== closing) { closing = r.closing; out.log.push(`${at()} ${closing ? 'closing' : 'not closing'} [${r.names}]`); if (closing && !out.closing) out.closing = { ...r, pointer: getComputedStyle(m).pointerEvents }; }
+          });
+          mo.observe(m, { attributes: true, attributeFilter: ['m-closing'], childList: true, subtree: true });
+          const stop = new AbortController();
+          for (const type of ['animationstart', 'animationend', 'animationcancel']) m.addEventListener(type, (e) => out.log.push(`${at()} ${type} ${(e as AnimationEvent).animationName}`), { signal: stop.signal });
+          w.__menuWatch = { out, stop: () => { mo.disconnect(); stop.abort(); } };
+        });
+        const watched = async (what: 'shown' | 'closing') => {
+          await page.waitForFunction((k) => !!(window as any).__menuWatch.out[k], what, { timeout: 2000 * SLOW }).catch(() => {});
+          return ev(() => JSON.parse(JSON.stringify((window as any).__menuWatch.out)) as Watched);
+        };
+        const gone = async (log: string[]) => {
+          await page.waitForFunction(() => { const r = (window as any).__menuRead(); return !r.there && !r.closing; }, null, { timeout: 2000 * SLOW }).catch(() => {});
+          const now = await ev(() => JSON.parse(JSON.stringify((window as any).__menuWatch.out.log)) as string[]);
+          assert.deepEqual(await anims(), { closing: false, inert: false, there: false, names: [] }, `then gone (${now.join('; ') || log.join('; ')})`);
+        };
         const add = (await rect('.bar .add'))!;
+        await watch();
         await page.mouse.click(add.x, add.y);
-        assert.deepEqual((await anims()).names, ['arcadia-pop-grow 100', 'arcadia-pop-show 50'], '"+": grown and shown');
+        const opened = await watched('shown');
+        assert.deepEqual(opened.shown?.names, ['arcadia-pop-grow 100', 'arcadia-pop-show 50'], `"+": grown and shown (${opened.log.join('; ')})`);
         const origin = await ev(() => { const m = document.querySelector('.tab-menu') as HTMLElement; return [getComputedStyle(m).transformOrigin, `${m.offsetWidth - 16}px ${m.offsetHeight + 6}px`]; });
         assert.equal(origin[0], origin[1], 'about its arrow\'s tip (16 px in from its right, 6 px under it)');
-        await page.waitForTimeout(150);
+        await settled();
+        await watch();
         await page.keyboard.press('Escape');
-        assert.deepEqual(await anims(), { closing: true, inert: true, there: true, names: ['arcadia-pop-hide 50', 'arcadia-pop-shrink 70'] }, 'out: shrunk and hidden, inert meanwhile');
-        assert.equal(await ev(() => getComputedStyle(document.querySelector('m-menu')!).pointerEvents), 'none', 'taking no pointer');
-        await page.waitForTimeout(160);
-        assert.deepEqual(await anims(), { closing: false, inert: false, there: false, names: [] }, 'then gone');
-        // A tab's menu: in at once, faded out; shown again while it fades, it stays.
+        const closed = await watched('closing');
+        const { pointer, ...closing } = closed.closing ?? { pointer: null };
+        assert.deepEqual(closing, { closing: true, inert: true, there: true, names: ['arcadia-pop-hide 50', 'arcadia-pop-shrink 70'] }, `out: shrunk and hidden, inert meanwhile (${closed.log.join('; ')})`);
+        assert.equal(pointer, 'none', 'taking no pointer');
+        await gone(closed.log);
+        // A tab's menu: in at once (read in the task that shows it), faded out (read in the task that closes it); shown
+        // again while it fades (from its fade's start, on the page: a fade of 120 ms can be over between two of the
+        // test's steps), it stays: read once the page's clock is past the fade's end and the slot's own 400 ms cap on a
+        // way out (render.ts SLOT_EXIT_MS), the last the old way out could take it.
         const tab = (await ev(() => T.rtTodayIds(1)))[0];
-        await ev((id) => T.rtSetUi({ menu: { kind: 'tab', id, x: 40, y: 400 } }), tab);
-        assert.deepEqual((await anims()).names, [], 'a menu in at once');
-        await ev(() => T.rtSetUi({ menu: null }));
-        assert.deepEqual(await anims(), { closing: true, inert: true, there: true, names: ['arcadia-menu-out 120'] }, 'faded out');
-        await ev((id) => T.rtSetUi({ menu: { kind: 'tab', id, x: 40, y: 400 } }), tab);
-        await page.waitForTimeout(200);
-        assert.deepEqual(await anims(), { closing: false, inert: false, there: true, names: [] }, 'shown again while it faded: it stays');
+        assert.deepEqual(await ev((id) => { T.rtSetUi({ menu: { kind: 'tab', id, x: 40, y: 400 } }); return (window as any).__menuRead().names; }, tab), [], 'a menu in at once');
+        await watch();
+        const fade = await ev(([id, ms]) => new Promise<{ out: MenuState, again: MenuState | null, closingThen: boolean }>((done) => {
+          const m = document.querySelector('m-menu') as HTMLElement;
+          T.rtSetUi({ menu: null });
+          const out = (window as any).__menuRead();
+          const quit = setTimeout(() => done({ out, again: null, closingThen: false }), ms);
+          m.addEventListener('animationstart', () => {
+            clearTimeout(quit);
+            const closingThen = m.hasAttribute('m-closing') && !!m.querySelector('.tab-menu');
+            T.rtSetUi({ menu: { kind: 'tab', id, x: 40, y: 400 } });
+            const from = performance.now();
+            const past = () => (performance.now() - from > 400 ? requestAnimationFrame(() => done({ out, again: (window as any).__menuRead(), closingThen })) : requestAnimationFrame(past));
+            requestAnimationFrame(past);
+          }, { once: true });
+        }), [tab, 2000 * SLOW] as const);
+        const fadeLog = (await watched('closing')).log;
+        assert.deepEqual(fade.out, { closing: true, inert: true, there: true, names: ['arcadia-menu-out 120'] }, `faded out (${fadeLog.join('; ')})`);
+        assert.equal(fade.closingThen, true, `shown again while it fades: its fade began with it still there and closing (${fadeLog.join('; ')})`);
+        assert.deepEqual(fade.again, { closing: false, inert: false, there: true, names: [] }, `shown again while it faded: it stays (${fadeLog.join('; ')})`);
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.tab-menu')!).opacity), '1');
+        await watch();
         await ev(() => T.rtSetUi({ menu: null }));
-        await page.waitForTimeout(200);
-        assert.equal((await anims()).there, false);
+        await gone([]);
         // The peek: Arc's spring out and back in, one linear() easing (236 ms).
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false } }));
         const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], /^linear\(0[ ,%0-9.]*, 0\.049[ ,%0-9.]*, 0\.1627.*1\.0151/.test(s.transitionTimingFunction) || s.transitionTimingFunction]; });
@@ -1370,6 +1443,27 @@ for (const [engineName, engine] of ENGINES) {
           left: T.rtLayouts().at(-1)?.left as number,
         };
       });
+      // The fingers lifted from a pull past the last space, watched on the page from the lift: whether the "+" was marked
+      // going (m-pull-leaving, 160 ms of the page's timer, let go a frame after the lift: over by the test's next read on
+      // a virtual Mac, its frames 100-450 ms apart) and Create a Space open as it was, and the pull's marks as they
+      // changed (ms from the lift).
+      const lift = () => ev((ms) => new Promise<{ leaving: boolean, newSpaceThen: boolean, log: string[] }>((done) => {
+        const sb = document.querySelector('.margin-sidebar') as HTMLElement;
+        const t0 = performance.now();
+        const log: string[] = [];
+        const marks = () => ['m-pull', 'm-pull-armed', 'm-pull-leaving'].filter((a) => sb.hasAttribute(a)).join(' ') + (sb.classList.contains('m-swiping') ? ' swiping' : '');
+        let last = marks();
+        log.push(`0 ${last}`);
+        const finish = (leaving: boolean, newSpaceThen: boolean) => { mo.disconnect(); clearTimeout(quit); done({ leaving, newSpaceThen, log }); };
+        const mo = new MutationObserver(() => {
+          const now = marks();
+          if (now !== last) { last = now; log.push(`${Math.round(performance.now() - t0)} ${now}`); }
+          if (sb.hasAttribute('m-pull-leaving')) finish(true, !!(window as any).__rt.runtime.vm.newSpace);
+        });
+        mo.observe(sb, { attributes: true, attributeFilter: ['m-pull', 'm-pull-armed', 'm-pull-leaving', 'class'] });
+        const quit = setTimeout(() => finish(false, false), ms);
+        T.rtWheelPhase('ended');
+      }), 2000 * SLOW);
       const fresh = async (opts: Record<string, unknown> = {}) => {
         await ev((o) => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', replies: { setSpace: { shown: null }, createSpace: { spaceId: 'sp-made' } }, ...o }), opts);
         await page.waitForFunction(() => T.rtLayouts().length > 0);
@@ -1634,7 +1728,8 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtTrackpadRun('.library .lib-main', Array(24).fill(20)));
         const overlapped = await ev(() => document.querySelector('.arcadia')!.hasAttribute('m-library-swipe'));
         await ev(() => T.rtWheelPhase('ended'));
-        await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return !(window as any).__rt.runtime.vm.library.open && !r.hasAttribute('m-library-swipe') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: 3000 });
+        const shut = await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return !(window as any).__rt.runtime.vm.library.open && !r.hasAttribute('m-library-swipe') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: 3000 * SLOW }).then(() => true, () => false);
+        assert.ok(shut, `the swipe back out closed the Library, both slides over (${JSON.stringify(await ev(() => { const r = document.querySelector('.arcadia')!; return { open: (window as any).__rt.runtime.vm.library.open, section: (window as any).__rt.runtime.vm.library.section, swipe: r.hasAttribute('m-library-swipe'), wide: r.getAttribute('m-library-wide-slide'), told: T.rtResizing().slice((window as any).__told).map(([on]) => on) }; }))})`);
         assert.equal(overlapped, true, 'the swipe under way');
         const both = await ev(() => T.rtResizing().slice((window as any).__told).map(([on]) => on));
         assert.deepEqual(both, [true, false], `two slides at once: told once, over once as the last ends (${both.join(' ')})`);
@@ -1947,25 +2042,24 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual([short.pull, short.armed], [true, false], 'pulling, not armed');
         assert.ok(px > 0 && px < 24 && Math.abs(parseFloat(short.offset) + px) < 0.01, `the space drawn past its end (${px} px)`);
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.pull-button')!).display), 'block', 'its "+"');
-        await ev(() => T.rtWheelPhase('ended'));
-        await page.waitForTimeout(60);
-        assert.equal((await ends()).leaving, true, 'its "+" going');
-        await page.waitForTimeout(500);
+        const shortLift = await lift();
+        assert.ok(shortLift.leaving, `its "+" going (${shortLift.log.join('; ')})`);
+        await page.waitForFunction(() => { const sb = document.querySelector('.margin-sidebar')!; return !sb.hasAttribute('m-pull') && !sb.hasAttribute('m-pull-leaving') && !sb.classList.contains('m-swiping'); }, null, { timeout: 2000 * SLOW }).catch(() => {});
         const back = await ends();
-        assert.deepEqual([back.newSpace, back.pull, back.leaving], [false, false, false], 'back: nothing opened, nothing left');
+        assert.deepEqual([back.newSpace, back.pull, back.leaving], [false, false, false], `back: nothing opened, nothing left (${shortLift.log.join('; ')})`);
         // Past it.
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.space-title .title', Array(26).fill(20)));
         assert.equal((await ends()).armed, true, 'armed');
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.pull-dot')!).transform), 'matrix(0, 0, 0, 0, 0, 0)', 'white: the blue gone');
-        await ev(() => T.rtWheelPhase('ended'));
-        await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: 1000 });
+        const armedLift = await lift();
+        await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: 1000 * SLOW });
         const made = await ends();
-        assert.deepEqual([made.newSpace, made.space, made.leaving], [true, ids.at(-1), true], 'Create a Space, the space it was opened from still in front, the "+" going');
+        assert.deepEqual([made.newSpace, made.space, armedLift.leaving, armedLift.newSpaceThen], [true, ids.at(-1), true, true], `Create a Space, the space it was opened from still in front, the "+" going as it opens (${armedLift.log.join('; ')})`);
         assert.ok(!(await ev(() => T.rtSent())).some(([k]) => k === 'createSpace' || k === 'setSpace'), 'nothing made, nothing switched');
         assert.equal(await ev(() => document.querySelectorAll('.spaces .chip.making.active').length), 1, 'the space being made in front in the switcher');
         assert.equal(await ev(() => document.querySelectorAll('.spaces .chip.active:not(.making)').length), 0);
-        await page.waitForTimeout(250);
+        await page.waitForFunction(() => !document.querySelector('.margin-sidebar')!.hasAttribute('m-pull'), null, { timeout: 2000 * SLOW }).catch(() => {});
         assert.equal((await ends()).pull, false, 'the "+" gone');
       });
 
