@@ -43,8 +43,11 @@
 //   { op: 'appMark' }          what the app's end says from now on is what appHeard looks at
 //   { op: 'appHeard', label, has: [text], timeout?, none? }  a line the app's end said (link-server/:
 //                              its `ev` lines, a push with its msg) has every text; none: no such line
-//   { op: 'appReq', type, payload? | in, js }  a request from the app's UI for the copy's first window;
-//                              `js` (Margin's world of tab `in`) returns its payload as JSON text
+//   { op: 'appReq', type, payload? | in, js, fromHeard? }  a request from the app's UI for the copy's first
+//                              window; `js` (Margin's world of tab `in`) returns its payload as JSON text;
+//                              `fromHeard: { has, field }`: that field of the last line the app's end heard
+//                              with every text in `has`, added to the payload (a window or tab id)
+//   { op: 'noTab', name, label, ms? }  no tab named `name` (new1: the first the extension makes) within ms
 //   { op: 'deferLoads' }       from now on, a tab asleep loads only if it's still the one shown
 //                              once the run loop turn is over (Safari putting its load off); its
 //                              view is made as it's selected all the same (no page: a script there
@@ -53,12 +56,6 @@
 // A step (the list above); scenarios are lists of them, printed as JSON.
 type Step = { op: string, [field: string]: unknown };
 
-// Margin's state from storage, by state key (shared/stored.ts: the keys
-// holding tab ids have names of their own there): an expression for steps.
-const STATE = '(async (keys) => { const raw = await browser.storage.local.get(null); const open = raw.openTabs ?? {}; const of = (k) => (["tabs", "tabSpace", "activeSpaceByWindow", "keptTabs"].includes(k) ? open[k] ?? (k === "keptTabs" ? {} : undefined) : k === "lostTabs" ? raw.lostTabs2 : k === "openTabsBy" ? (raw.openTabs ? { origin: open.origin, synced: open.synced } : null) : raw[k]); return Object.fromEntries([].concat(keys).map((k) => [k, of(k)])); })';
-// The id of the tab showing /p/<name>, from Margin's own tab snapshot.
-const ID = 'const { tabs } = await ' + STATE + '("tabs"); const id = (n) => Object.values(tabs).find((t) => t.url.endsWith("/p/" + n))?.id;';
-const switchTo = (from: string, to: string, options: Record<string, unknown> = {}) => ({ op: 'eval', in: from, js: `${ID} return JSON.stringify(await Margin.content.send("activateTab", { tabId: id("${to}"), ...${JSON.stringify(options)} }) ?? null)` });
 // `js`: an expression, or statements ending in `return …`.
 const body = (js: string) => (/\breturn\b/.test(js) ? js : `return ${js}`);
 const check = (tab: string, label: string, js: string, timeout?: number) => ({ op: 'check', in: tab, label, js: body(js), ...(timeout ? { timeout } : {}) });
@@ -90,119 +87,19 @@ const bare = (tab: string) => checkPage(tab, `${tab}: the page as it is`, `getCo
 const key = (tab: string, keyCode: number, chars: number, mods: string[] = []) => ({ op: 'key', in: tab, keyCode, chars: String.fromCharCode(chars), mods });
 const ARROW_DOWN: [number, number] = [125, 0xF701];
 
-// Sleeping tabs (background/sleep.ts): a pass asked for now, for tabs unused
-// for a millisecond (the setting is hours), and what it did.
-const sleepNow = (tab: string, label = 'a pass of sleeping tabs') => ({ op: 'eval', in: tab, js: `return JSON.stringify(await Margin.content.send('sleepNow', { afterMs: 1 }))`, label });
-// A Margin tab opened again: its page, one history entry, its content there.
-const awakeAt = (tab: string, name: string, label: string) => checkPage(tab, `${tab}: ${label}`, `location.pathname === '/p/${name}' && history.length === 1 && document.title === '${name}' && !!document.body?.textContent.includes('${name}')`, 4000);
-
-// Margin's tabs (Margin 2: state/model.ts keptTabs). The kept (not open)
-// Margin tab at /p/<name>, as statements in a check (`k` then).
-const KEPT = (name: string) => `const k = Object.values((await ${STATE}('keptTabs')).keptTabs ?? {}).find((x) => x.url.endsWith('/p/${name}'));`;
-// It clicked in the app's sidebar: the request its row sends (activateTab with its id: ui/actions.ts).
-const openKept = (tab: string, name: string) => ({ op: 'eval', in: tab, js: `${KEPT(name)} return JSON.stringify(await Margin.content.send('activateTab', { tabId: k.id }) ?? null)` });
-// The open tab's Margin id at /p/<name>, kept in `tab`'s content world as __mid<name>.
-const keepMid = (tab: string, name: string) => ({ op: 'eval', in: tab, js: `const { tabs } = await ${STATE}('tabs'); globalThis.__mid${name} = Object.values(tabs).find((t) => t.url.endsWith('/p/${name}'))?.mid; return globalThis.__mid${name} ?? 'none'` });
-// The page server's address (run.sh's MARGIN_HOST_PORT), for addresses Margin's own pages carry.
 import { firstReadKeys } from '../../extension/shared/stored.ts';
-const SERVER = `http://127.0.0.1:${process.env.MARGIN_HOST_PORT ?? 47811}`;
-// Margin's sleep page as an earlier build left a tab on it (Safari closes sleeping tabs now, and
-// the page is gone since Phase 3: its address opens nothing).
 // AFTER_UPDATE: an update in these scenarios is `uninstall` with `keepWorld` and `install` with `sameId`. Safari keeps
 // Margin's content-script world in the pages open across it, bound to the copy that's gone (background/cut-off.ts), and
 // so does the WebKit of macOS 26 by itself (CI's Macs), while macOS 27's drops it: kept on every Mac here, the run is
-// the same everywhere. In that world `browser`'s calls neither arrive nor fail (a check or a switch from there waits
-// for ever) and the old copy's `Margin` is still there (`ready` passes at once). So after an update Margin is asked
-// from its own page (an extension page of the new copy), once the new copy owns the state and has matched the tabs.
-const ownPage = (name: string): Step[] => [
-  { op: 'open', name, url: 'ext:newtab/newtab.html#launcher', active: false }, // (#launcher: an extension page that stays; a fresh new tab is handed on)
-  checkPage(name, `${name}: the new copy owns the state and has matched the open tabs`, `const { openTabs } = await browser.storage.local.get('openTabs'); return openTabs?.origin === browser.runtime.getURL('') && openTabs.synced === true`, 8000),
-];
-// A switch to the tab at /p/<to> asked from Margin's own page `page` (switchTo's request).
-const switchFromOwn = (page: string, to: string) => ({ op: 'page', in: page, js: `${ID} return JSON.stringify(await browser.runtime.sendMessage({ type: "activateTab", tabId: id("${to}") }) ?? null)` });
-const OLD_SLEEP = (name: string) =>`ext:sleep/sleep.html?${new URLSearchParams({ u: `${SERVER}/p/${name}`, t: name, k: `old-${name}` })}`;
+// the same everywhere. In that world `browser`'s calls neither arrive nor fail and the old copy's `Margin` is still
+// there (`ready` passes at once), so what follows an update is read from pages loaded again since.
+// Margin.app hosting the copy's window (background/hosted.ts): `hostShow` for an item, in the window the copy's
+// snapshot names (its first: the host has one), payload from `extra`.
+const host = (type: string, extra: Record<string, unknown>) => ({ op: 'appReq', type, payload: extra, fromHeard: { has: ['"ev":"snapshot"'], field: 'windowId' } });
+const hostShow = (itemId: string, name: string) => host('hostShow', { itemId, url: `http://127.0.0.1:${process.env.MARGIN_HOST_PORT ?? 47811}/p/${name}` });
 
 
 export const SCENARIOS: Record<string, Step[]> = {
-  // Pages open at install get Margin (WebKit adds the core); switching
-  // through Margin, including to a tab Safari unloaded. Nothing is drawn in
-  // a page.
-  switching: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, { op: 'open', name: 'C', url: '/p/C' }, { op: 'open', name: 'D', url: '/p/D', asleep: true },
-    wait(1000), { op: 'install' },
-    ready('A'), ready('B'),
-    switchTo('A', 'B'), shown('B'),
-    switchTo('B', 'D'), shown('D'), ready('D'),
-    switchTo('D', 'C'), shown('C'), nothingDrawn('C'), { op: 'state' },
-  ],
-  // Safari's update of the tab asked for answers only 4 s later (its process
-  // hung, as in real Safari on 2026-11-03): the page that asked is
-  // answered before it stops waiting (3 s here: the host's background lives
-  // about 5 s), that the tab is shown (background/tabs.ts focusTab), and the
-  // tab comes up when Safari gets to it.
-  stalled: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' },
-    wait(800), { op: 'install' }, ready('A'), ready('B'),
-    { op: 'stall', name: 'B', ms: 4000 },
-    { op: 'eval', in: 'A', js: `${ID} const asked = Date.now(); globalThis.__answer = null; Margin.content.send('activateTab', { tabId: id('B'), deadline: asked + 3000 }).then((r) => { __answer = { r: r ?? null, ms: Date.now() - asked }; }); return 'asked'` },
-    check('A', 'A: answered before its 3 s deadline, that B is shown', `${ID} return !!__answer && __answer.ms < 3000 && __answer.r?.shown === id('B')`, 3500),
-    { op: 'eval', in: 'A', js: 'return JSON.stringify(__answer)' },
-    checkPage('B', 'B: shown once Safari got to it', '!document.hidden', 3000),
-  ],
-  // The plain switch (Margin 2 Phase 2 step 8), through Margin.app's real end
-  // of the link: a click in the app's sidebar (activateTab) and the app's key
-  // (navigate next-tab). The tab switched to comes into view once (no flip of
-  // it forward and back first), the page left goes hidden once; each switch
-  // is one line in Margin.app's log, its steps in order up to the delta out;
-  // a key's switch tells the overlay it's switching, then that it's done.
-  'plain-switch': [
-    appWith(), { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, { op: 'open', name: 'C', url: '/p/C' },
-    wait(800), { op: 'install' }, linked('A'), ready('B'), ready('C'),
-    { op: 'page', in: 'B', js: "window.__seen = []; document.addEventListener('visibilitychange', () => __seen.push(document.visibilityState)); return 'counting'" },
-    { op: 'page', in: 'A', js: "window.__seen = []; document.addEventListener('visibilitychange', () => __seen.push(document.visibilityState)); return 'counting'" },
-    { op: 'appMark' },
-    { op: 'appReq', type: 'activateTab', in: 'A', js: `${ID} return JSON.stringify({ tabId: id('B') })` },
-    shown('B'),
-    { op: 'appHeard', label: 'its answer: shown', has: ['"type":"activateTab"', '"ok":true'], timeout: 4000 },
-    { op: 'appHeard', label: 'one line in the log: asked, the update and its answer, Safari\'s onActivated, the state stored, the delta out', has: ['extension log', '(activateTab', 'asked +0', 'tabs.update +', 'onActivated +', 'stored +', 'delta out +'], timeout: 5000 },
-    { op: 'appHeard', label: 'one activation heard (no other tab brought forward and back)', has: ['activations heard'], none: true, timeout: 500 },
-    checkPage('B', 'B came into view once, nothing before (no flip of it forward and back)', `JSON.stringify(__seen) === '["visible"]'`),
-    checkPage('A', 'A went hidden once', `JSON.stringify(__seen) === '["hidden"]'`),
-    { op: 'appMark' },
-    { op: 'appReq', type: 'navigate', payload: { action: 'next-tab' } },
-    { op: 'appHeard', label: 'a key\'s switch: the overlay told it\'s switching', has: ['"ev":"push"', '"type":"switching"'], timeout: 4000 },
-    { op: 'appHeard', label: 'then that it\'s done', has: ['"ev":"push"', '"type":"switch-done"'], timeout: 4000 },
-    { op: 'appHeard', label: 'and its line in the log', has: ['extension log', '(next-tab', 'delta out +'], timeout: 5000 },
-    noPageErrors('B'),
-  ],
-  // Fast presses of the app's next-tab key (Margin 2: Safari reliability).
-  // The sidebar lists the newest tab first, so from A the key goes to E, D,
-  // C, B. The first press goes to Safari at once (E, whose update Safari is
-  // slow to carry out); the next three come while it's with Safari, and only
-  // the newest of them (B) is sent after it: D and C never come into view.
-  // The overlay hears each press's 'switching' at once and a word for each.
-  'fast-keys': [
-    appWith(), { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, { op: 'open', name: 'C', url: '/p/C' },
-    { op: 'open', name: 'D', url: '/p/D' }, { op: 'open', name: 'E', url: '/p/E' },
-    wait(800), { op: 'install' }, linked('A'), ready('B'), ready('C'), ready('D'), ready('E'),
-    ...['B', 'C', 'D', 'E'].map((tab) => ({ op: 'page', in: tab, js: "window.__seen = []; document.addEventListener('visibilitychange', () => __seen.push(document.visibilityState)); return 'counting'" })),
-    { op: 'stall', name: 'E', ms: 600 },
-    { op: 'appMark' },
-    { op: 'appReq', type: 'navigate', payload: { action: 'next-tab' } },
-    { op: 'appReq', type: 'navigate', payload: { action: 'next-tab' } },
-    { op: 'appReq', type: 'navigate', payload: { action: 'next-tab' } },
-    { op: 'appReq', type: 'navigate', payload: { action: 'next-tab' } },
-    { op: 'appHeard', label: 'the overlay told at the press, with the press\'s switch', has: ['"ev":"push"', '"type":"switching"', '"switchId":"nav-'], timeout: 400 },
-    checkPage('B', 'B, the last press\'s tab, is shown', '!document.hidden', 5000),
-    { op: 'appHeard', label: 'its word: done', has: ['"ev":"push"', '"type":"switch-done"', '"switchId":"nav-'], timeout: 4000 },
-    wait(500),
-    checkPage('E', 'E, the first press\'s, came into view once and went', `JSON.stringify(__seen) === '["visible","hidden"]'`),
-    checkPage('D', 'D, passed, never came into view', '__seen.length === 0 && document.hidden'),
-    checkPage('C', 'C, passed, never came into view', '__seen.length === 0 && document.hidden'),
-    checkPage('B', 'B came into view once', `JSON.stringify(__seen) === '["visible"]'`),
-    { op: 'appHeard', label: 'the run is one line in Margin.app\'s log: 4 presses, Safari asked twice, 2 taken over, landed, never told backwards', has: ['"ev":"extension log"', 'key run in window', ': 4 tab presses, Safari asked 2 times, 2 skipped (a newer press took their place), landed ', 'highlight told backwards 0 times'], timeout: 2000 },
-    noPageErrors('B'),
-  ],
   // Margin updated while a page with a typed draft is open: the new copy
   // takes over (the pages keep the old copy's world, as in Safari: AFTER_UPDATE),
   // the page behind with nothing typed is loaded again for it, the draft stays,
@@ -212,66 +109,15 @@ export const SCENARIOS: Record<string, Step[]> = {
     wait(800), { op: 'install', sameId: true }, ready('F1'),
     { op: 'page', in: 'F1', js: 'document.getElementById("t").value = "unsaved draft"; return "typed"' },
     { op: 'page', in: 'A', js: 'window.__beforeUpdate = true; return "marked"' },
-    { op: 'uninstall', keepWorld: true }, wait(800), { op: 'install', sameId: true }, ...ownPage('N'),
+    { op: 'uninstall', keepWorld: true }, wait(800), { op: 'install', sameId: true },
     checkPage('A', 'A (behind, nothing typed): loaded again for the new copy', `window.__beforeUpdate === undefined && document.readyState === 'complete'`, 6000),
     { op: 'page', in: 'A', js: 'window.__marginBeforeSwitchOrigin = performance.timeOrigin; return __marginBeforeSwitchOrigin' },
-    switchFromOwn('N', 'A'), shown('A'), wait(3200),
+    { op: 'show', name: 'A' }, shown('A'), wait(3200),
     checkPage('F1', 'F1: the draft is still there', `document.getElementById('t').value === 'unsaved draft'`),
     nothingDrawn('F1', 'F1: nothing of either copy\'s in the page'),
     shown('A'),
     checkPage('A', 'A: the selected tab stays selected beyond the stale copy timeout', `!document.hidden`),
     checkPage('A', 'A: not loaded again once selected', `window.__marginBeforeSwitchOrigin === performance.timeOrigin`),
-  ],
-  // Tab ids: the same while a tab sleeps and wakes or reloads; all new when
-  // Margin is updated (a new copy). Tabs keep their spaces either way
-  // (state/model.ts syncTabs matches them by address).
-  tabids: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, wait(800), { op: 'install', sameId: true }, ready('A'), wait(1500),
-    { op: 'eval', in: 'A', js: `${ID} const work = (await Margin.content.send('createSpace', { name: 'Work' })).spaceId; await Margin.content.send('moveTabToSpace', { tabId: id('B'), spaceId: work }); return 'B moved to Work'` }, wait(500),
-    { op: 'eval', in: 'A', js: `${ID} globalThis.__ids = [id('A'), id('B')]; return 'ids ' + __ids` },
-    { op: 'sleep', name: 'B' }, wait(500), switchTo('A', 'B'), wait(1500), reload('B'), wait(1500),
-    check('A', 'B: the same id after sleeping, waking and a reload (A too)', `${ID} return id('A') === __ids[0] && id('B') === __ids[1]`, 3000),
-    check('B', 'B: still in Work', `const s = await ${STATE}(['tabs', 'tabSpace', 'spaces']); const of = (n) => { const t = Object.values(s.tabs).find((x) => x.url.endsWith('/p/' + n)); return t && s.spaces.find((sp) => sp.id === s.tabSpace[t.id])?.name; }; return of('B') === 'Work' && of('A') === 'Personal'`),
-    { op: 'uninstall' }, wait(800), { op: 'install', sameId: true }, wait(3000),
-    // Read from Margin's own page (the pages' old content-script world belongs to the copy before).
-    { op: 'open', name: 'N', url: 'ext:newtab/newtab.html#launcher', active: false }, wait(1500), // (#launcher: an extension page to check from that stays; a fresh new tab is handed on)
-    checkPage('N', 'after the update: B still in Work, A in Personal', `const s = await ${STATE}(['tabs', 'tabSpace', 'spaces']); const of = (n) => { const t = Object.values(s.tabs).find((x) => x.url.endsWith('/p/' + n)); return t && s.spaces.find((sp) => sp.id === s.tabSpace[t.id])?.name; }; return of('B') === 'Work' && of('A') === 'Personal'`, 5000),
-    checkPage('N', 'and their ids are new', `const s = await ${STATE}('tabs'); return Object.values(s.tabs).filter((t) => /\\/p\\/[AB]$/.test(t.url)).every((t) => t.id > 50)`),
-  ],
-  // Which copy of Margin is in charge (shared/owner.ts). An older copy
-  // still running after an update writes its own tab ids under the old
-  // storage names: pages don't read those (shared/stored.ts). While this
-  // copy hasn't matched the tabs, a page shows it's getting ready; once a
-  // newer copy owns the state, this one stands back. (Two copies can't run
-  // side by side in this host: the installOld step's copy breaks the
-  // installed one's messaging here, so their writes are made by hand.)
-  owner: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, wait(800), { op: 'install', sameId: true }, ready('A'), wait(1500),
-    { op: 'open', name: 'N', url: 'ext:newtab/newtab.html#launcher', active: false }, wait(1000), // (#launcher: an extension page to check from that stays; a fresh new tab is handed on)
-    { op: 'page', in: 'N', js: 'await browser.storage.local.set({ tabs: { 999: { id: 999, windowId: 998, index: 0, url: "http://example.com/", title: "old copy", active: true } }, tabSpace: { 999: "personal" }, activeSpaceByWindow: { 998: "personal" } }); return "an old copy wrote its tabs"' }, wait(800),
-    check('A', 'A: its sidebar still lists the tabs by ids its copy has', `const { state } = Margin.content.getState(); const urls = Object.values(state.tabs).map((t) => t.url); return !state.tabs[999] && urls.some((u) => u.endsWith('/p/A')) && urls.some((u) => u.endsWith('/p/B'))`),
-    switchTo('A', 'B'), shown('B'),
-    { op: 'eval', in: 'B', js: `const log = globalThis.__marginLog ?? []; globalThis.__waits = log.filter((l) => l.includes('getting ready: waiting')).length; globalThis.__dones = log.filter((l) => l.includes('getting ready: done')).length; return 'counted'` },
-    { op: 'page', in: 'N', js: 'const { openTabs } = await browser.storage.local.get("openTabs"); await browser.storage.local.set({ openTabs: { ...openTabs, synced: false } }); return "not matched yet"' },
-    check('B', 'B: its copy waits to match the tabs', `(globalThis.__marginLog ?? []).filter((l) => l.includes('getting ready: waiting')).length > (globalThis.__waits ?? 0)`, 2000),
-    { op: 'page', in: 'N', js: 'const { openTabs } = await browser.storage.local.get("openTabs"); await browser.storage.local.set({ openTabs: { ...openTabs, synced: true } }); return "matched"' },
-    check('B', 'B: and is done once they are', `(globalThis.__marginLog ?? []).filter((l) => l.includes('getting ready: done')).length > (globalThis.__dones ?? 0)`, 2000),
-    { op: 'page', in: 'N', js: 'const { owner } = await browser.storage.local.get("owner"); await browser.storage.local.set({ owner: { origin: "webkit-extension://a-newer-copy/", since: owner.since + 1000 } }); return "a newer copy took over"' },
-    check('B', 'B: this copy stands back for the newer one, saying why', `(globalThis.__marginLog ?? []).some((l) => l.includes('stays out of the way'))`, 3000),
-    checkPage('N', 'its background says so', `(await browser.runtime.sendMessage({ type: 'owner' }))?.stale === true`),
-  ],
-  // A Safari relaunch: every tab comes back asleep with new ids, the one in
-  // front loads; tabs keep their spaces, the page in front shows Margin
-  // getting ready until its copy has matched the tabs (Margin allowed late,
-  // as an unsigned build is), and switching works after.
-  relaunch: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, { op: 'open', name: 'C', url: '/p/C' }, wait(800), { op: 'install', sameId: true }, ready('A'), wait(1500),
-    { op: 'eval', in: 'A', js: `${ID} const work = (await Margin.content.send('createSpace', { name: 'Work' })).spaceId; await Margin.content.send('moveTabToSpace', { tabId: id('B'), spaceId: work }); return 'B moved to Work'` }, wait(800),
-    { op: 'restart', late: true, lateMs: 800 }, ready('A'),
-    check('A', 'A: Margin waited for its copy to match the tabs, then was ready', `const log = globalThis.__marginLog ?? []; return log.some((l) => l.includes('getting ready: waiting')) && log.some((l) => l.includes('getting ready: done'))`, 6000),
-    check('A', 'A: B is still in Work, A in Personal, under their new ids', `const s = await ${STATE}(['tabs', 'tabSpace', 'spaces', 'openTabsBy']); const of = (n) => { const t = Object.values(s.tabs).find((x) => x.url.endsWith('/p/' + n)); return t && s.spaces.find((sp) => sp.id === s.tabSpace[t.id])?.name; }; return s.openTabsBy?.synced && of('B') === 'Work' && of('A') === 'Personal'`, 5000),
-    switchTo('A', 'C'), shown('C'), ready('C'),
-    switchTo('C', 'B'), shown('B'), ready('B'),
   ],
   // A page back from the back/forward cache has its listeners on browser.*
   // events again (they come off as a page is left): a change in storage (the
@@ -339,56 +185,12 @@ export const SCENARIOS: Record<string, Step[]> = {
   ],
   // Where Margin.app draws the window (linked to its real end of the link, which says it holds Margin's keys itself:
   // `ownKeys`): the page's listener stands aside there too (in Safari the app's hot key takes ⌥⌘↓ before any page), and
-  // the app's next-tab (its `navigate`) shows the next tab, a page that eats arrows or not. The listener taking the
-  // keys itself (an app that leaves them to the pages: Windows' overlay shell) is tests/e2e/navigation.test.ts's.
+  // the app's next-tab is the core's (hostShow: the 'host-show' scenario).
   'commandkeys-drawn': [
     appWith(), { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, linked('A'),
     { op: 'open', name: 'E', url: '/x/eats-arrows', active: true }, { op: 'open', name: 'B', url: '/p/B' }, ready('E'), ready('B'), linked('E'), wait(300),
     key('E', ...ARROW_DOWN, ['option', 'command']), wait(600),
     checkPage('E', 'linked, the app holding its keys: the page\'s listener leaves ⌥⌘↓ (E stays, saw it)', `!document.hidden && __eaten.window === 1`),
-    { op: 'appReq', type: 'navigate', payload: { action: 'next-tab' } },
-    checkPage('E', 'the app\'s next-tab: the next tab is shown (E left), whatever E does with arrows', `document.hidden`, 2500),
-  ],
-  behindleft: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, ready('A'), wait(600),
-    { op: 'eval', in: 'A', js: `void Margin.content.send('newTab', { url: location.origin + '/p/S3' }); return 'asked'` },
-    wait(400),
-    { op: 'eval', in: 'A', js: `${ID} return JSON.stringify(await Margin.content.send('activateTab', { tabId: id('A') }))` },
-    wait(1800),
-    checkPage('A', 'picking its own tab meanwhile: A stays', `!document.hidden`),
-    checkPage('new1', 'and the new tab stays behind, loaded', `document.hidden && document.readyState === 'complete'`),
-    check('A', 'in the state, not the tab in front', `const s = await ${STATE}(['tabs']); const t = Object.values(s.tabs).find((x) => x.url.includes('/p/S3')); return !!t && !t.active`),
-  ],
-  // A hidden tab's title ticking (a chat, a timer: background/tab-updates.ts):
-  // its changes are gathered into a write every 2 s at most, not one each,
-  // and the state ends on the last; the tab in front's own title is written
-  // at once. The writes of the open tabs counted in A's Margin world.
-  titles: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' },
-    wait(800), { op: 'install' }, ready('A'), ready('B'),
-    { op: 'eval', in: 'A', js: `globalThis.__writes = []; (globalThis.browser ?? chrome).storage.onChanged.addListener((changes) => { if (changes.openTabs) __writes.push(performance.now()); }); return 'counting writes'` },
-    { op: 'page', in: 'A', js: `document.title = 'A now'; return 'titled'` },
-    check('A', 'A: the tab in front\'s title is written at once (under 300 ms)', `${ID} const { tabs: now } = await ${STATE}('tabs'); return now[id('A')]?.title === 'A now' && __writes.length > 0`, 300),
-    { op: 'eval', in: 'A', js: `globalThis.__before = __writes.length; return 'next: B ticking'` },
-    // (A hidden page's timers are slowed: each tick waits in a busy loop, then yields through a message.)
-    { op: 'page', in: 'B', js: `const yieldNow = () => new Promise((resolve) => { const c = new MessageChannel(); c.port1.onmessage = resolve; c.port2.postMessage(0); }); for (let n = 1; n <= 8; n++) { document.title = 'B tick ' + n; const until = performance.now() + 60; while (performance.now() < until); await yieldNow(); } return 'ticked'` },
-    check('A', 'A: B\'s stored title is its last', `${ID} const { tabs: now } = await ${STATE}('tabs'); return now[id('B')]?.title === 'B tick 8'`, 3600),
-    { op: 'eval', in: 'A', js: `return 'writes while B ticked: ' + (__writes.length - __before)` },
-    check('A', 'A: eight title changes of a hidden tab, at most two writes', `const n = __writes.length - __before; return n >= 1 && n <= 2`),
-  ],
-  // A hidden tab's new address is written at once, not gathered (background/
-  // tab-updates.ts: after a restart tabs are matched to their records by it);
-  // a new fragment alone waits its 300 ms. Read from storage in A's Margin world.
-  addresses: [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' },
-    wait(800), { op: 'install' }, ready('A'), ready('B'),
-    { op: 'eval', in: 'A', js: `${ID} globalThis.__b = id('B'); return 'B is ' + __b` },
-    { op: 'page', in: 'B', js: `history.pushState(null, '', '/p/B/next'); return 'moved'` },
-    check('A', 'A: B\'s new address is stored at once (by about 200 ms: the host looks every 100 ms)', `const { tabs } = await ${STATE}('tabs'); return !!tabs[__b]?.url.endsWith('/p/B/next')`, 150),
-    { op: 'page', in: 'B', js: `location.hash = 'inbox'; return 'fragment'` },
-    wait(100),
-    check('A', 'A: B\'s new fragment alone waits', `const { tabs } = await ${STATE}('tabs'); return !tabs[__b]?.url.endsWith('#inbox')`),
-    check('A', 'A: then is stored', `const { tabs } = await ${STATE}('tabs'); return !!tabs[__b]?.url.endsWith('/p/B/next#inbox')`, 1500),
   ],
   // Safari's background is a page now (Margin 2: the link to Margin.app
   // needs one). As a service worker it stopped about 5 s after install here
@@ -418,7 +220,7 @@ export const SCENARIOS: Record<string, Step[]> = {
     // nothing visible, no tab made.
     { op: 'key', in: 'A', keyCode: 17, chars: 't', mods: ['command'] },
     wait(400),
-    check('A', 'A: ⌘T in the page while linked: no new tab', `const { openTabs } = await browser.storage.local.get('openTabs'); return Object.keys(openTabs?.tabs ?? {}).length === 1`, 2000),
+    { op: 'noTab', name: 'new1', label: 'A: ⌘T in the page while linked: no new tab' },
     { op: 'appQuit' },
     check('A', 'A: the app quit (bye): off at once', `Margin.content.appDraws() === false`, 3000),
     bare('A'),
@@ -448,8 +250,7 @@ export const SCENARIOS: Record<string, Step[]> = {
 // Safari reloading Margin while pages are open (an update, or Margin.app opened): it keeps
 // Margin's content-script world in those pages, still bound to the copy that's gone, where
 // nothing answers (background/cut-off.ts). The page in front and the ones behind are loaded
-// again; one with a draft typed keeps it; switches then work and every page answers, a new tab
-// loads and comes to the front.
+// again; one with a draft typed keeps it; each page Safari shows then answers.
 const answers = (tab: string) => check(tab, `${tab}: its Margin answers (storage and the background)`, "const later = (ms) => new Promise((r) => setTimeout(() => r(false), ms)); return (await Promise.race([browser.storage.local.get('owner').then(() => true), later(1000)])) && (await Promise.race([Margin.content.send('sidebarScroll').then(() => true), later(1500)]))", 3000);
 Object.assign(SCENARIOS, {
   reloaded: [
@@ -466,137 +267,10 @@ Object.assign(SCENARIOS, {
     checkPage('C', 'C (a draft typed): not loaded again, the draft kept', `window.__before === true && document.getElementById('t').value === 'draft'`, 3000),
     { op: 'show', name: 'B' }, shown('B'), answers('B'), linked('B'), bare('B'),
     checkPage('A', 'A, left: loaded again, behind', '!window.__before && document.hidden', 4000),
-    switchTo('B', 'D'), shown('D'), answers('D'), bare('D'),
-    switchTo('D', 'FC'), shown('C'),
+    { op: 'show', name: 'D' }, shown('D'), answers('D'), bare('D'),
+    { op: 'show', name: 'C' }, shown('C'),
     checkPage('C', 'C shown: still the draft, nothing of Margin\'s over it', `document.getElementById('t').value === 'draft' && document.body.style.opacity !== '0' && ${NOTHING_DRAWN}`, 2000),
-    switchTo('B', 'A'), shown('A'), answers('A'),
-    { op: 'eval', in: 'A', js: `return JSON.stringify(await Margin.content.send('newTab', { url: location.origin + '/p/S1' }) ?? null)` },
-    checkPage('new1', 'a new tab: made, loaded and in front', `!document.hidden && document.readyState === 'complete' && location.pathname === '/p/S1'`, 8000),
-    answers('new1'), bare('new1'),
-  ],
-  // A tab put to sleep (background/sleep.ts; Margin 2): Margin closes its
-  // browser tab and keeps the Margin tab, not open, in its space; clicked
-  // (the request its row in the app's sidebar sends), it opens again, in
-  // front, as the same Margin tab, its content there and one history entry.
-  // The tab in front isn't put to sleep.
-  'sleep-show': [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' },
-    wait(800), { op: 'install' }, ready('A'), ready('B'), wait(300),
-    keepMid('A', 'B'),
-    sleepNow('A'),
-    check('A', 'B: closed and kept, not open (put to sleep)', `${KEPT('B')} return k?.why === 'sleep' && k.id === __midB`, 3000),
-    checkPage('A', 'A (in front): not put to sleep', "location.pathname === '/p/A' && !document.hidden"),
-    openKept('A', 'B'),
-    awakeAt('new1', 'B', 'its row opened it again: its page, one history entry'),
-    checkPage('new1', 'new1: in front', '!document.hidden', 3000),
-    check('A', 'B open again as the same Margin tab, nothing kept', `const s = await ${STATE}(['tabs', 'keptTabs']); return Object.values(s.tabs).some((t) => t.url.endsWith('/p/B') && t.mid === __midB) && !Object.values(s.keptTabs).some((x) => x.url.endsWith('/p/B'))`, 3000),
-    { op: 'state' },
-  ],
-  // A tab with a draft typed into it (a real key press) isn't put to sleep;
-  // one on a site that never sleeps isn't either.
-  'sleep-kept': [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'F', url: '/p/F1' }, { op: 'open', name: 'N', url: '/p/N' },
-    wait(800), { op: 'install' }, ready('A'), ready('F'),
-    { op: 'show', name: 'F' }, wait(150),
-    { op: 'page', in: 'F', js: `document.querySelector('textarea').focus(); return 'focused'` },
-    key('F', 0, 0x61), key('F', 11, 0x62),
-    checkPage('F', 'F: the draft is typed', `document.querySelector('textarea').value === 'ab'`),
-    { op: 'show', name: 'A' }, wait(150),
-    { op: 'eval', in: 'A', js: `return JSON.stringify(await Margin.content.send('updateSettings', { patch: { neverSleepSites: ['127.0.0.1'] } }))` }, wait(100),
-    check('A', 'a pass: no tab due (the test pages\' site never sleeps)', `const r = await Margin.content.send('sleepNow', { afterMs: 1 }); return r?.due === 0 && r.slept === 0`, 3000),
-    checkPage('F', 'F: still its page, the draft there', `location.pathname === '/p/F1' && document.querySelector('textarea').value === 'ab'`),
-    checkPage('N', 'N: still its page', `location.pathname === '/p/N'`),
-    { op: 'eval', in: 'A', js: `return JSON.stringify(await Margin.content.send('updateSettings', { patch: { neverSleepSites: [] } }))` }, wait(100),
-    check('A', 'without the list: the tab with the draft kept (edited), the other put to sleep', `const r = await Margin.content.send('sleepNow', { afterMs: 1 }); return JSON.stringify(r) === JSON.stringify({ due: 2, slept: 1, skipped: { edited: 1 }, stopped: null })`, 3000),
-    checkPage('F', 'F: still its page, the draft there', `location.pathname === '/p/F1' && document.querySelector('textarea').value === 'ab'`),
-    check('A', 'N: closed and kept, not open (put to sleep)', `${KEPT('N')} return k?.why === 'sleep'`, 3000),
-  ],
-  // Text in another site's frame (a comment box, a form) keeps its tab awake:
-  // the page is asked in every frame (allFrames). One whose other site's frame
-  // has nothing typed sleeps, its empty and srcdoc frames (WebKit runs nothing
-  // there: the top frame looks into them) and a sandboxed one too. One with a
-  // data: frame (no site: nothing may look into it) stays awake. (Margin
-  // installed after the pages loaded: its watch there started late.)
-  'sleep-frames': [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'I', url: '/p/I1' }, { op: 'open', name: 'J', url: '/p/J1' }, { op: 'open', name: 'K', url: '/p/K1' },
-    wait(800), { op: 'install' }, ready('A'),
-    checkPage('I', 'I: its frame loaded', `!!document.querySelector('iframe') && document.readyState === 'complete'`, 3000),
-    check('A', 'a pass: the tab with text in its frame kept (edited), the one with a data: frame kept, the other put to sleep', `const r = await Margin.content.send('sleepNow', { afterMs: 1 }); console.log('[margin] sleep-frames pass ' + JSON.stringify(r)); return JSON.stringify(r) === JSON.stringify({ due: 3, slept: 1, skipped: { edited: 1, 'frame unknown': 1 }, stopped: null })`, 3000),
-    checkPage('I', 'I: still its page', `location.pathname === '/p/I1'`),
-    checkPage('K', 'K: still its page', `location.pathname === '/p/K1'`),
-    check('A', 'J: closed and kept, not open (put to sleep)', `${KEPT('J1')} return k?.why === 'sleep'`, 3000),
-  ],
-  // Margin updated while tabs are on Margin's sleep page, where an earlier
-  // build put sleeping tabs (gone since Phase 3: its address opens nothing).
-  // Until then Margin knows them by their pages. Found as the new copy
-  // starts, hidden: closed, kept as their Margin tabs (the same ones),
-  // asleep, not archived. One on it in front: loaded at its page's address.
-  'sleep-leftover': [
-    { op: 'open', name: 'A', url: '/p/A', active: true },
-    wait(800), { op: 'install', sameId: true }, ready('A'),
-    { op: 'open', name: 'B', url: OLD_SLEEP('B'), asleep: true }, { op: 'open', name: 'C', url: OLD_SLEEP('C'), asleep: true },
-    check('A', 'B and C: known by their pages, asleep', `const { tabs } = await ${STATE}('tabs'); return ['B', 'C'].every((n) => Object.values(tabs).some((t) => t.url.endsWith('/p/' + n) && t.title === n && t.sleeping?.how === 'page'))`, 3000),
-    // (B's Margin tab id kept in storage, which the update keeps (sameId): read after it from Margin's own page.)
-    { op: 'eval', in: 'A', js: `const { tabs } = await ${STATE}('tabs'); const m = Object.values(tabs).find((t) => t.url.endsWith('/p/B'))?.mid; await browser.storage.local.set({ __testMidB: m ?? null }); return m ?? 'none'` },
-    { op: 'uninstall', keepWorld: true }, wait(800), { op: 'install', sameId: true }, ...ownPage('N'),
-    checkPage('N', 'B and C (hidden): closed, kept as their Margin tabs (B the same one), asleep, not archived', `const s = await ${STATE}(['tabs', 'keptTabs', 'archive']); const { __testMidB } = await browser.storage.local.get('__testMidB'); const k = (n) => Object.values(s.keptTabs).find((x) => x.url.endsWith('/p/' + n)); return k('B')?.why === 'sleep' && k('B').id === __testMidB && k('C')?.why === 'sleep' && !Object.values(s.tabs).some((t) => /[/]p[/][BC]$/.test(t.url) || t.url.includes('sleep.html')) && !s.archive.some((a) => /[/]p[/][BC]$/.test(a.url))`, 8000),
-    { op: 'open', name: 'D', url: OLD_SLEEP('D'), active: true },
-    checkPage('D', "D (in front): loaded at its page's address", `location.pathname === '/p/D' && document.title === 'D'`, 6000),
-  ],
-  // Margin's tabs (Margin 2, PLAN.md §6). A tab lost with its window
-  // (tabs.onRemoved's isWindowClosing) stays in its space, not open, the same
-  // Margin tab; nothing is archived. (How the app's sidebar draws it: the
-  // view model's unit tests.)
-  'keep-window': [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, { op: 'open', name: 'C', url: '/p/C' },
-    wait(800), { op: 'install' }, ready('A'), wait(300),
-    keepMid('A', 'C'),
-    { op: 'close', name: 'C', windowClosing: true },
-    check('A', 'C: kept, not open, in its space, the same Margin tab', `${KEPT('C')} const { tabs } = await ${STATE}('tabs'); return k?.why === 'window' && k.id === __midC && !Object.values(tabs).some((t) => t.url.endsWith('/p/C'))`, 3000),
-    check('A', 'nothing archived', `return (await ${STATE}('archive')).archive.length === 0`),
-  ],
-  // A tab closed on its own (Safari's tab bar, ⌘W: not with its window, not
-  // Margin's doing) goes to the archive, and isn't kept.
-  'archive-own': [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' },
-    wait(800), { op: 'install' }, ready('A'), wait(300),
-    { op: 'close', name: 'B' },
-    check('A', 'B: archived, not kept', `${KEPT('B')} const { archive, tabs } = await ${STATE}(['archive', 'tabs']); return !k && archive.some((a) => a.url.endsWith('/p/B')) && !Object.values(tabs).some((t) => t.url.endsWith('/p/B'))`, 3000),
-  ],
-  // A tab that isn't open, clicked (the request its row in the app's sidebar
-  // sends): it opens in this window, in front, at its address, and that
-  // browser tab is the same Margin tab.
-  'reopen-kept': [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' },
-    wait(800), { op: 'install' }, ready('A'), wait(300),
-    keepMid('A', 'B'),
-    { op: 'close', name: 'B', windowClosing: true },
-    check('A', 'B: kept, not open', `${KEPT('B')} return k?.id === __midB`, 3000),
-    openKept('A', 'B'),
-    checkPage('new1', 'new1: B open again, in front, its content', `location.pathname === '/p/B' && !document.hidden && document.title === 'B'`, 4000),
-    check('A', 'the new tab is the same Margin tab, in its space; nothing kept', `const s = await ${STATE}(['tabs', 'keptTabs', 'tabSpace']); const t = Object.values(s.tabs).find((x) => x.url.endsWith('/p/B')); const a = Object.values(s.tabs).find((x) => x.url.endsWith('/p/A')); return !!t && t.mid === __midB && s.tabSpace[t.id] === s.tabSpace[a.id] && !Object.values(s.keptTabs).length`, 3000),
-  ],
-  // A Safari relaunch: the tabs it restores are matched to their Margin tabs
-  // by address and order (new ids, the same Margin tabs); one it didn't
-  // restore stays in its space, not open.
-  'relaunch-match': [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, { op: 'open', name: 'C', url: '/p/C' },
-    wait(800), { op: 'install', sameId: true }, ready('A'), wait(1200),
-    { op: 'eval', in: 'A', js: `const { tabs } = await ${STATE}('tabs'); const m = Object.fromEntries(Object.values(tabs).map((t) => [t.url.split('/p/')[1], { mid: t.mid, id: t.id }])); sessionStorage.setItem('__mids', JSON.stringify(m)); return JSON.stringify(m)` },
-    { op: 'restart', drop: ['C'] }, ready('A'),
-    check('A', 'A and B: the same Margin tabs, matched by address under new ids', `const m = JSON.parse(sessionStorage.getItem('__mids')); const s = await ${STATE}(['tabs', 'openTabsBy']); const of = (n) => Object.values(s.tabs).find((t) => t.url.endsWith('/p/' + n)); return s.openTabsBy?.synced === true && of('A')?.mid === m.A.mid && of('B')?.mid === m.B.mid`, 5000),
-    check('A', "C (Safari didn't restore it): kept, not open, in its space, the same Margin tab", `const m = JSON.parse(sessionStorage.getItem('__mids')); ${KEPT('C')} return k?.id === m.C.mid && k.why === 'not restored'`, 3000),
-  ],
-  // Put to sleep: closed by Margin, its page's process gone (all its memory
-  // given back), its Margin tab kept, not open.
-  'sleep-close': [
-    { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' },
-    wait(800), { op: 'install' }, ready('A'), ready('B'), wait(300),
-    keepMid('A', 'B'),
-    { op: 'pid', name: 'B' },
-    sleepNow('A'),
-    check('A', 'B: closed by Margin, kept as its Margin tab (put to sleep), not archived', `${KEPT('B')} const { tabs, archive } = await ${STATE}(['tabs', 'archive']); return k?.why === 'sleep' && k.id === __midB && !Object.values(tabs).some((t) => t.url.endsWith('/p/B')) && !archive.some((a) => a.url.endsWith('/p/B'))`, 3000),
-    { op: 'pidGone', name: 'B', label: "B: its page's process has exited", timeout: 4000 },
+    { op: 'show', name: 'A' }, shown('A'), answers('A'),
   ],
   // The same reload with Margin's start page open (#launcher: not a fresh new tab, so it stays): that page is the old
   // copy's, at its address, and nothing in it answers. It's loaded again at this copy's address (marked as not a new
@@ -616,7 +290,7 @@ Object.assign(SCENARIOS, {
     { op: 'show', name: 'N' },
     checkPage('N', 'N shown: still open, drawing nothing', "!document.hidden && document.body.innerText.trim() === ''", 4000),
     checkPage('A', 'A, left: loaded again, behind', '!window.__before && document.hidden', 4000),
-    check('A', 'no hand-off closed N', `const { tabs } = await ${STATE}('tabs'); return Object.values(tabs).some((t) => /newtab\\.html\\?again/.test(t.url))`, 3000),
+    checkPage('N', 'no hand-off closed N', `location.search === '?again'`, 3000),
   ],
   // What Margin adds to a page: nothing (Margin 2 Phase 2 step 5). Not
   // linked to Margin.app: no element of Margin's, no frame, none of
@@ -632,8 +306,7 @@ Object.assign(SCENARIOS, {
     // ⌘T in the page, not linked: left to Safari (its own New Tab; the host has no menu, so nothing), no tab of Margin's
     // (2026-12-01: nothing outside Margin's windows).
     { op: 'key', in: 'B', keyCode: 17, chars: 't', mods: ['command'] },
-    wait(600),
-    check('B', 'B: ⌘T in the page: no tab made by Margin', `const { tabs } = await ${STATE}('tabs'); return Object.keys(tabs).length === 2`, 2000),
+    { op: 'noTab', name: 'new1', label: 'B: ⌘T in the page: no tab made by Margin' },
   ],
   // Linked: still nothing of Margin's in a page, on one open and one loaded
   // since. The link dropping (the app killed): reconnecting; once the grace
@@ -721,7 +394,7 @@ Object.assign(SCENARIOS, {
     { op: 'appHeard', label: 'and no words on the link', has: ['"type":"notice"', 'isn’t responding'], none: true, timeout: 300 },
     checkPage('A', 'A: not loaded again by Margin (its draft)', `window.__before === true && document.getElementById('t').value === 'draft'`),
     { op: 'appMark' },
-    { op: 'appReq', type: 'noticeAction', in: 'B', js: `const { tabs } = await ${STATE}('tabs'); const a = Object.values(tabs).find((t) => t.url.endsWith('/p/FA')); return JSON.stringify({ notice: 'not-responding', action: 'reload', tabId: a?.id ?? null })` },
+    { op: 'appReq', type: 'noticeAction', payload: { notice: 'not-responding', action: 'reload' }, fromHeard: { has: ['"kind":"not-responding"'], field: 'tabId' } },
     { op: 'appHeard', label: 'its Reload, from the app\'s UI: answered', has: ['"ev":"reply"', '"type":"noticeAction"', '"ok":true', '"result":true'] },
     checkPage('A', 'A: loaded again, as the person chose', '!window.__before', 6000),
     linked('A'), bare('A'),
@@ -795,8 +468,60 @@ Object.assign(SCENARIOS, {
     bare('A'),
     { op: 'show', name: 'A' }, shown('A'),
     { op: 'key', in: 'A', keyCode: 17, chars: 't', mods: ['command'] },
-    wait(1000),
-    check('A', 'A: ⌘T there: no tab made by Margin', `const { tabs } = await ${STATE}('tabs'); return Object.values(tabs).length === 1`, 2000),
+    { op: 'noTab', name: 'new1', label: 'A: ⌘T there: no tab made by Margin', ms: 1000 },
+  ],
+  // Margin.app hosting the copy's window (background/hosted.ts, through its real end of the link): `hostShow` shows an
+  // item's page, the tab at its address used (and tagged), one Safari unloaded loaded and shown, drawing nothing; a new
+  // address gets a new tab, in front; the tagged tab is used again; `hostClose` closes the item's tab.
+  'host-show': [
+    appWith(), { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, { op: 'open', name: 'D', url: '/p/D', asleep: true },
+    wait(800), { op: 'install' }, linked('A'), wait(300),
+    { op: 'appMark' }, hostShow('i-b', 'B'),
+    { op: 'appHeard', label: 'hostShow B: answered, its open tab used', has: ['"type":"hostShow"', '"created":false'] },
+    shown('B'), checkPage('A', 'A: hidden', 'document.hidden'),
+    { op: 'appMark' }, hostShow('i-d', 'D'),
+    { op: 'appHeard', label: 'hostShow D (Safari unloaded it): answered', has: ['"type":"hostShow"', '"ok":true'] },
+    shown('D'), checkPage('D', 'D: loaded', `location.pathname === '/p/D' && document.readyState === 'complete'`, 4000), nothingDrawn('D'), bare('D'),
+    { op: 'appMark' }, hostShow('i-s', 'S1'),
+    { op: 'appHeard', label: 'hostShow at a new address: a tab made', has: ['"type":"hostShow"', '"created":true'] },
+    checkPage('new1', 'new1: loaded, in front', `!document.hidden && document.readyState === 'complete' && location.pathname === '/p/S1'`, 8000),
+    { op: 'appMark' }, hostShow('i-b', 'B'),
+    { op: 'appHeard', label: 'hostShow B again: its tagged tab', has: ['"type":"hostShow"', '"created":false'] },
+    shown('B'),
+    { op: 'appMark' }, host('hostClose', { itemId: 'i-s' }),
+    { op: 'appHeard', label: 'hostClose: closed', has: ['"type":"hostClose"', '"closed":true'] },
+    { op: 'noTab', name: 'new1', label: "the item's tab is gone" },
+    noPageErrors('B'),
+  ],
+  // `hostMayClose` (Margin.app closing an item's own window past its cap: background/sleep.ts `mayLose`, asked of the
+  // tab in every frame): a tab with a draft typed (a real key press) may not, nor one on a site that never sleeps, nor
+  // one with text in another site's frame, nor one with a data: frame (no site: nothing may look into it); one whose
+  // other site's frame has nothing typed may, its empty, srcdoc and sandboxed frames too.
+  'host-may-close': [
+    appWith(), { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'F', url: '/p/F1' }, { op: 'open', name: 'N', url: '/p/N' },
+    { op: 'open', name: 'I', url: '/p/I1' }, { op: 'open', name: 'J', url: '/p/J1' }, { op: 'open', name: 'K', url: '/p/K1' },
+    wait(800), { op: 'install' }, linked('A'), wait(300),
+    // (Each shown in turn, its answer waited for: a show asked while another runs overtakes it, answered 'overtaken'.)
+    ...['N', 'I1', 'J1', 'K1'].flatMap((n) => [{ op: 'appMark' }, hostShow(`i-${n}`, n), { op: 'appHeard', label: `${n}: shown, its tab tagged`, has: ['"type":"hostShow"', '"tabId":'] }]),
+    hostShow('i-f', 'F1'), shown('F'),
+    { op: 'page', in: 'F', js: `document.querySelector('textarea').focus(); return 'focused'` },
+    key('F', 0, 0x61), key('F', 11, 0x62),
+    checkPage('F', 'F: the draft is typed', `document.querySelector('textarea').value === 'ab'`),
+    hostShow('i-a', 'A'), shown('A'),
+    checkPage('I', 'I: its frame loaded', `!!document.querySelector('iframe') && document.readyState === 'complete'`, 3000),
+    { op: 'appMark' }, host('hostMayClose', { itemId: 'i-N', neverSleepSites: ['127.0.0.1'] }),
+    { op: 'appHeard', label: 'N, its site never sleeping: may not', has: ['"type":"hostMayClose"', '"why":"never sleeps"'] },
+    { op: 'appMark' }, host('hostMayClose', { itemId: 'i-N' }),
+    { op: 'appHeard', label: 'N: may', has: ['"type":"hostMayClose"', '"result":{"ok":true}'] },
+    { op: 'appMark' }, host('hostMayClose', { itemId: 'i-f' }),
+    { op: 'appHeard', label: 'F (a draft typed): may not, edited', has: ['"type":"hostMayClose"', '"why":"edited"'] },
+    { op: 'appMark' }, host('hostMayClose', { itemId: 'i-I1' }),
+    { op: 'appHeard', label: 'I (text in its frame): may not, edited', has: ['"type":"hostMayClose"', '"why":"edited"'] },
+    { op: 'appMark' }, host('hostMayClose', { itemId: 'i-K1' }),
+    { op: 'appHeard', label: 'K (a data: frame): may not, frame unknown', has: ['"type":"hostMayClose"', '"why":"frame unknown"'] },
+    { op: 'appMark' }, host('hostMayClose', { itemId: 'i-J1' }),
+    { op: 'appHeard', label: 'J (nothing typed in its frames): may', has: ['"type":"hostMayClose"', '"result":{"ok":true}'] },
+    checkPage('F', 'F: still its page, the draft there (nothing closed)', `location.pathname === '/p/F1' && document.querySelector('textarea').value === 'ab'`),
   ],
 });
 
