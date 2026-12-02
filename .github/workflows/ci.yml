@@ -117,11 +117,11 @@ jobs:
     strategy:
       fail-fast: false
       # The plan's jobs (scripts/ci-plan.mts): the theme tests it picked, in the themes it picked (MARGIN_TEST_THEMES;
-      # all of them on three Macs when everything runs), and the end-to-end tests in two halves (each shard's files by
+      # all of them on two Macs when everything runs), and the end-to-end tests on one (each shard's files by
       # their last CI times, tests/ci-times.json: scripts/ci-test-run.mts), one file at a time
       # (npm run test:e2e runs two at once: a few of them wait on timers that two Chromiums at once on a virtual Mac
       # push past). If `changes` failed, everything.
-      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme 1 of 3","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"1/3"},{"suite":"theme 2 of 3","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"2/3"},{"suite":"theme 3 of 3","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"3/3"},{"suite":"end to end 1 of 2","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"1/2"},{"suite":"end to end 2 of 2","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"2/2"}]}') }}
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme 1 of 2","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"1/2"},{"suite":"theme 2 of 2","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"2/2"},{"suite":"end to end","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"1/1"}]}') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

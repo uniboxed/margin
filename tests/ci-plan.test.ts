@@ -18,12 +18,12 @@ test('docs only: nothing heavy runs', () => {
   assert.deepEqual(p.browsers.include, []);
 });
 
-test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, on three Macs', () => {
+test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, on two Macs', () => {
   for (const p of [plan([], { everything: true }), plan(['.github/workflows/ci.yml']), plan(['package-lock.json'])]) {
     assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any], [true, true, true, true, true, true]);
     assert.deepEqual(p.themes.files, THEME_TESTS);
     assert.equal(p.themes.scope, '');
-    assert.deepEqual(kinds(p), ['theme 1/3', 'theme 2/3', 'theme 3/3', 'e2e 1/2', 'e2e 2/2']);
+    assert.deepEqual(kinds(p), ['theme 1/2', 'theme 2/2', 'e2e 1/1']);
   }
 });
 
@@ -32,7 +32,7 @@ test('the UI runtime, the host page or the harness: the theme-agnostic tests, ag
     const p = plan([f]);
     assert.deepEqual(p.themes.files, AGNOSTIC, f);
     assert.equal(p.themes.scope, 'reference', f);
-    assert.deepEqual(kinds(p), ['theme 1/1 reference', ...(f.startsWith('tests/') ? [] : ['e2e 1/2', 'e2e 2/2'])], f);
+    assert.deepEqual(kinds(p), ['theme 1/1 reference', ...(f.startsWith('tests/') ? [] : ['e2e 1/1'])], f);
   }
 });
 
@@ -58,7 +58,7 @@ test('what the theme suite never loads (the background, an e2e test, the connect
   for (const f of ['extension/background/store.ts', 'tests/e2e/scroll.test.ts', 'tests/e2e/harness/margin.ts', 'app/shared/connector/src/lib.rs']) {
     const p = plan([f]);
     assert.deepEqual(p.themes.files, [], f);
-    assert.deepEqual(kinds(p), ['e2e 1/2', 'e2e 2/2'], f);
+    assert.deepEqual(kinds(p), ['e2e 1/1'], f);
   }
 });
 

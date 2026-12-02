@@ -14989,6 +14989,10 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
   16.4; theme shards 7-8.3, browser e2e 4.6-5.3, the app's end to end 4.9, Windows end to end 4.4.
 - **behaviors' own `wait` and `eventually` scaled** by `MARGIN_E2E_SLOW` (3000 ms × it): run 46858323275's 7th attempt
   timed out a space swipe's `setSpace` and a peek at the unscaled 3 s, each a wait for something that does come.
+- **Five Mac jobs at most, not eight** (the theme tests on two Macs, the end-to-end tests on one): GitHub gives a public
+  repository few macOS runners, and a run asking for eight at once, beside other pull requests' runs, had jobs never
+  acquired and cancelled after 15 minutes (run 46901996656): the reds were the queue, not the tests. A run counts green
+  when every job has passed, with only jobs that never got a machine run again (`gh run rerun --failed`).
 
 ## Theme size limits measured with LF line endings; built-in themes' CSS minified at build (`fix/theme-size-crlf`, 2026-12-01)
 

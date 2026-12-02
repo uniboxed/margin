@@ -3,7 +3,7 @@
 // reach, and the browser jobs' matrix, with the theme tests scoped to what the change reaches:
 //
 // - the workflow, the lockfiles, the build script or this plan changed, a nightly run, by hand, or no base to compare
-//   with: everything, every theme, both engines (the theme tests on three Macs);
+//   with: everything, every theme, both engines (the theme tests on two Macs);
 // - a theme's folder changed (app/shared/ui/themes/<id>/): that theme's own browser tests (tests/theme/<id>.test.ts) and
 //   its entries in the tests that loop over the themes (those calling themesInScope), nobody else's;
 // - what the theme suite's code reaches changed (app/shared/ui/, app/shared/host/, the harness and helpers in
@@ -105,7 +105,9 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   const themeTests = listTests(root, 'tests/theme');
   // Every theme in both engines on three Macs: on two, one ran 12-14 min with a virtual Mac's load moving failures
   // around from run to run (DECISIONS.md, "The whole gate in CI").
-  const THEME_SHARDS = 3;
+  // (Two Macs, not three, and the end-to-end tests on one: GitHub's macOS runners are few for a public repository,
+  // and a run asking for 8 at once had jobs never acquired, cancelled after 15 minutes: run 46901996656, 2026-12-02.)
+  const THEME_SHARDS = 2;
   const own = new Map(PACKAGE_THEMES.map((id): [string, string] => [id, `tests/theme/${id}.test.ts`]).filter(([, f]) => themeTests.includes(f)));
   const owns = new Set(own.values());
   const looped = themeTests.filter((f) => readFileSync(join(root, f), 'utf8').includes('themesInScope('));
@@ -144,7 +146,7 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   }
   if (e2e) {
     const list = listTests(root, 'tests/e2e');
-    for (let k = 1; k <= 2; k++) include.push({ suite: `end to end ${k} of 2`, kind: 'e2e', files: list.join(' '), themes: '', shard: `${k}/2` });
+    include.push({ suite: 'end to end', kind: 'e2e', files: list.join(' '), themes: '', shard: '1/1' });
   }
   return { unit, e2e, rust, rust_mac, app, windows_e2e, browsers_any: include.length > 0, themes, browsers: { include } };
 }
