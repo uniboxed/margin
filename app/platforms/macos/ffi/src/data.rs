@@ -142,7 +142,6 @@ pub(crate) fn log_json(log: &[Note]) -> Value {
     Value::Array(log.iter().map(|n| json!({ "warn": n.warn, "text": n.text })).collect())
 }
 
-
 /// A name as the store writes it on disk (`DataStore::file_name`: a–z, 0–9, `_`, `-` as they are, the rest `%XX`).
 ///
 /// # Safety
@@ -552,7 +551,8 @@ mod tests {
         let d = unsafe { margin_data_new(root.as_ptr(), root.len()) };
         assert_eq!(call(d, json!({ "type": "configure", "now": 1000 })), json!({}));
         assert_eq!(call(d, json!({ "type": "profiles" }))["profiles"], json!([]), "nothing stored: no profiles");
-        let set = json!({ "format": 1, "items": { "spaces": { "s1": { "updatedAt": 5, "value": { "name": "Home" } } } } });
+        let set =
+            json!({ "format": 1, "items": { "spaces": { "s1": { "updatedAt": 5, "value": { "name": "Home" } } } } });
         let put = call(d, json!({ "type": "put", "browser": "safari", "profile": "P1", "set": set }));
         assert!(put["rev"].as_str().is_some(), "{put}");
         assert_eq!(
@@ -575,8 +575,8 @@ mod tests {
         // SAFETY: as above.
         let again = unsafe { margin_data_new(root.as_ptr(), root.len()) };
         assert_eq!(
-            call(again, json!({ "type": "values", "collection": "spaces", "browser": "safari", "profile": "P1" }))
-                ["values"]["s1"]["name"],
+            call(again, json!({ "type": "values", "collection": "spaces", "browser": "safari", "profile": "P1" }))["values"]
+                ["s1"]["name"],
             json!("Home")
         );
         // SAFETY: as above.
