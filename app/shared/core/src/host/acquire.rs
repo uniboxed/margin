@@ -66,6 +66,11 @@ pub struct AcquireFor {
     pub personal: bool,
     /// Given up when another item is picked (an app's own open).
     pub checks_wanted: bool,
+    /// The OS's fact: a reopen starts the app again (Windows: its exe launched again, a second instance of an app that
+    /// allows several), where the Mac's only asks the running app for a window. Then an app Margin started for this
+    /// open is never reopened: its window is waited for to the wait's end, then none. Absent: false (the Mac's).
+    #[serde(default)]
+    pub reopen_starts_again: bool,
 }
 
 /// One of the app's windows the window server lists (not hosted), with what the shell read of it.
@@ -261,6 +266,7 @@ impl AcquireRun {
         }
         if of.is_app
             && !of.personal
+            && !self.starts_again()
             && self.reopened == 0
             && f.now - self.looking >= w.reopen_after
             && f.candidates.is_empty()
@@ -282,7 +288,7 @@ impl AcquireRun {
             if !self.unhidden {
                 gates.push(self.looking + w.unhide);
             }
-            if self.reopened == 0 {
+            if self.reopened == 0 && !self.starts_again() {
                 gates.push(self.looking + w.reopen_after);
             }
         }
@@ -329,12 +335,18 @@ impl AcquireRun {
             ..Situation::default()
         };
         match step(&s, Desired::Shown).first() {
+            Some(Correction::Reopen) if self.starts_again() => self.no_window(f),
             Some(c @ (Correction::Reopen | Correction::Unhide)) => {
                 self.ladder = Some(c.clone());
                 if *c == Correction::Unhide { AcquireStep::LadderUnhide } else { AcquireStep::Reopen { ladder: true } }
             }
             _ => self.no_window(f),
         }
+    }
+
+    /// A reopen would start again an app this open started (`reopen_starts_again`: a second instance): never sent.
+    fn starts_again(&self) -> bool {
+        self.of.reopen_starts_again && !self.of.personal
     }
 
     fn no_window(&mut self, f: &AcquireFacts) -> AcquireStep {
@@ -416,7 +428,8 @@ mod tests {
     fn cand(number: i64, on_screen: bool, in_space: bool) -> Candidate {
         Candidate { window: win(number, on_screen), in_space, own_full_screen: false }
     }
-    const MARGINS: AcquireFor = AcquireFor { is_app: true, personal: false, checks_wanted: true };
+    const MARGINS: AcquireFor =
+        AcquireFor { is_app: true, personal: false, checks_wanted: true, reopen_starts_again: false };
     fn facts(now: f64) -> AcquireFacts {
         AcquireFacts { now, wanted: true, runs: true, ..AcquireFacts::default() }
     }
@@ -503,6 +516,46 @@ mod tests {
     }
 
     #[test]
+    fn an_app_margin_started_whose_reopen_starts_it_again_is_never_reopened_its_window_waited_for_to_the_end() {
+        // (Windows: a reopen launches the exe again, a second instance of an app that allows several: 2026-12-02, a
+        // test app slow to show its first window started twice.)
+        let windows = AcquireFor { reopen_starts_again: true, ..MARGINS };
+        let mut r = AcquireRun::new(windows, AcquireWaits::default(), 0.0);
+        let mut now = 0.1;
+        let mut wakes = 0;
+        let end = loop {
+            match r.next(&facts(now)) {
+                AcquireStep::Wait { until, .. } => now = until,
+                AcquireStep::Reopen { .. } => panic!("reopened at {now}"),
+                other => break other,
+            }
+            wakes += 1;
+            assert!(wakes < 20, "few wakes");
+        };
+        assert_eq!(end, AcquireStep::NoWindow { minimized_only: false });
+        assert!(now >= 12.0, "waited to the wait's end: {now}");
+        assert_eq!(r.reopened(), 0);
+        // (A window slow to come, within the wait: found.)
+        let mut r = AcquireRun::new(windows, AcquireWaits::default(), 0.0);
+        assert!(matches!(r.next(&facts(1.5)), AcquireStep::Wait { .. }), "no reopen at 1.5 s");
+        let f = AcquireFacts {
+            candidates: vec![cand(5, true, true)],
+            listed: Some(vec![(5, false)]),
+            main: Some(5),
+            ..facts(4.0)
+        };
+        assert!(matches!(r.next(&f), AcquireStep::Found { number: 5, .. }));
+        // (The person's own app running with no window: reopened as before, after its wait.)
+        let mut r = AcquireRun::new(AcquireFor { personal: true, ..windows }, AcquireWaits::default(), 0.0);
+        assert_eq!(r.next(&AcquireFacts { listed: Some(vec![]), ..facts(2.0) }), AcquireStep::Reopen { ladder: true });
+        // (The flag absent, as the Mac sends it: false.)
+        let of: AcquireFor =
+            serde_json::from_value(serde_json::json!({ "isApp": true, "personal": false, "checksWanted": true }))
+                .expect("read");
+        assert!(!of.reopen_starts_again);
+    }
+
+    #[test]
     fn after_the_wait_the_ladder_within_the_budget_then_no_window() {
         let w = AcquireWaits::default();
         let mut r = AcquireRun::new(MARGINS, w, 0.0);
@@ -566,7 +619,7 @@ mod tests {
 
     #[test]
     fn a_browsers_window_waits_only_for_the_choice() {
-        let of = AcquireFor { is_app: false, personal: false, checks_wanted: false };
+        let of = AcquireFor { is_app: false, personal: false, checks_wanted: false, reopen_starts_again: false };
         let mut r = AcquireRun::new(of, AcquireWaits::default(), 0.0);
         assert_eq!(r.next(&facts(0.1)), AcquireStep::ReadListed, "a browser's: accessibility at once");
         let f = AcquireFacts { listed: Some(vec![]), hidden: Some(true), ..facts(5.0) };

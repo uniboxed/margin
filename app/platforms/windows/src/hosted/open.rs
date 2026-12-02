@@ -255,7 +255,8 @@ impl OpenRun {
     fn app_ready(&mut self, pid: i64, started_now: bool, now: f64) -> Option<Pumped> {
         self.pid = Some(pid);
         self.launched_by_margin = started_now;
-        let of = AcquireFor { is_app: true, personal: !started_now, checks_wanted: true };
+        // (Windows' reopen launches the exe again: never for an app this open started, the core's rule.)
+        let of = AcquireFor { is_app: true, personal: !started_now, checks_wanted: true, reopen_starts_again: true };
         let w = &self.waits;
         let waits = AcquireWaits {
             window: w.window,

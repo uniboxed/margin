@@ -27,7 +27,7 @@ const PAGE_PORT = 9441;
 const EDGE_PORT = 9442;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
-const APPS = ['a', 'b', 'ask'] as const;
+const APPS = ['a', 'b', 'ask', 'slow'] as const;
 const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 
 // ---- the run's own folder ----
@@ -235,6 +235,16 @@ function testTheme() {
   manifest.name = 'E2E Theme';
   writeFileSync(join(themeDir, 'theme.json'), JSON.stringify(manifest, null, 2));
 }
+// A browser profile's lasting set as Margin keeps it (data\<browser>\<profile>\: set.json, items\spaces.json), written
+// before Margin's first start: imported into the library then, once (the run's own, a profile no browser has).
+function testProfileSet() {
+  const dir = join(dataRoot, 'Margin', 'data', 'edge', 'p-e2e-import');
+  mkdirSync(join(dir, 'items'), { recursive: true });
+  const at = Date.now();
+  const space = { name: 'E2E Imported', emoji: '', color: '#6c5ce7', order: 0 };
+  writeFileSync(join(dir, 'items', 'spaces.json'), JSON.stringify({ collection: 'spaces', format: 1, items: { 'sp-e2e': { updatedAt: at, value: space } } }));
+  writeFileSync(join(dir, 'set.json'), JSON.stringify({ acked: 0, browser: 'edge', format: 1, profile: 'p-e2e-import', rev: '1-e2e', savedAt: at }));
+}
 function removeMenu() {
   try {
     rmSync(MENU, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
@@ -364,6 +374,10 @@ async function apps() {
     }, 20);
     must(names.length > 0, 'none');
   });
+  await check("a browser profile's set imported into the library at the first start", async () => {
+    must(/library: imported 1 profile set\(s\): .*spaces 1/.test(logNow()), 'the import not said');
+    await until('its space on the page', async () => (JSON.stringify((await hello())?.state?.spaces ?? null).includes('E2E Imported') ? true : undefined), 10);
+  });
   await check('an app opened: hosted at the page area, under Margin\'s window', async () => {
     const t0 = Date.now();
     await openApp('a');
@@ -417,7 +431,8 @@ async function apps() {
     await placed('a');
   });
   await check("a setting changed in Margin's Settings: kept in Margin's own store (seeded once at the first start)", async () => {
-    must(/settings seeded into Margin's own store from Margin's own changes alone/.test(logNow()), "the first start's seed not said");
+    // (From the profile set the run wrote before the first start, the one a window drew from: testProfileSet's.)
+    must(/settings seeded into Margin's own store from edge's set/.test(logNow()), "the first start's seed not said");
     await send('updateSettings', { patch: { archiveAfterHours: 7 } });
     const file = join(dataRoot, 'Margin', 'data', 'app', 'items', 'settings.json');
     await until('archiveAfterHours kept in settings.json', () => {
@@ -509,6 +524,15 @@ async function apps() {
     const owner = asking.hwnd;
     probe('button', owner, 'No');
     await until('ASK gone (its process ended)', () => !running('ask'), 20);
+  });
+  await check('an app slow to show its window (3 s): started once, hosted when its window comes', async () => {
+    await openApp('slow');
+    await until('SLOW hosted', () => { const w = testApp('slow'); return w && w.z > margin().z ? w : undefined; }, 20);
+    must(instances('slow') === 1, `started ${instances('slow')} times (Windows' reopen launches it again)`);
+    const item = await appItem('slow');
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('SLOW gone (its process ended)', () => !running('slow'), 20);
   });
   await check('Ctrl+F4 in a hosted app: Margin\'s Close Tab', async () => {
     await openApp('b');
@@ -608,6 +632,8 @@ async function quitAndRecover() {
     startMargin();
     await until('Margin\'s window', () => margin(), 30);
     await waitLog(/its page drawn/, 30);
+    const imports = (logNow().match(/library: imported/g) ?? []).length;
+    must(imports === 1, `the import ran ${imports} times (once: at the first start)`);
     const seeds = (logNow().match(/settings seeded into Margin's own store/g) ?? []).length;
     must(seeds === 1, `the settings seeded ${seeds} times (once: at the first start)`);
     markLog();
@@ -650,6 +676,7 @@ async function main() {
   try {
     testApps();
     testTheme();
+    testProfileSet();
     await menuListed();
     await serve();
     startMargin();
