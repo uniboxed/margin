@@ -14902,3 +14902,9 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
     inside a 220 ms settle, and a virtual Mac's headless frames came 100-450 ms apart. Its tries (a fresh gesture each)
     are 5 times `MARGIN_E2E_SLOW`; the settle runs on its own timers, so it can't be slowed for the test. Still frame
     pacing at heart: if it keeps failing, logging it under `MARGIN_FRAME_BUDGET=off` is Tirth's call.
+  - arcadia's "past the first space, Arc's Library: drawn as far as the fingers take it" (Chromium, run 46785692179):
+    the Library's progress was read just after the last wheel event, but it's drawn on the next frame (0.192 read for
+    0.308: five of eight steps drawn). Read once it has caught up (3 s at most), going and coming back.
+  - the swipe's second form (run 46783009343): a hole the page's main thread saw without the gesture being cut (the
+    next event handled before the end's timer), and a trigger told while the check waited for two ends. Now over when
+    it went, or when its last state is idle with the end's wait past since the last event (the page's clock).
