@@ -15514,3 +15514,37 @@ tells them, as it tells the theme.
 - Tests: routing_tests.rs (told at a link; a change to another setting: nothing; to one of them: every copy linked),
   outside-margin.test.ts (kept where the pages read them, only those, the app's request only); e2e: a setting changed in
   Margin's Settings reaches Edge's copy's storage, and back (34/34 on the PC).
+
+## The copy's space-owning half removed (`refactor/copy-space-half-removed`, 2026-12-02)
+
+Step f1 of the TS copy's retirement (designed and approved with MacPro): the extension's own copy of the library rules
+goes, with its unit tests, keeping every behaviour people still have checked somewhere. f2 takes the `data.*` sync,
+`adopt`, the data queue and tests/e2e.
+
+- **Gone:** background/navigation.ts (the copy's next/previous; `NAV_ACTIONS` now background.ts's), archive.ts,
+  restore.ts, kept.ts, away.ts (with extension/away/ and shared/away.ts), tab-updates.ts, scroll-record.ts (background
+  and content), closing.ts, scroll.ts; sleep's passes and Wake all (sleep.ts keeps `sleepInPage`, `pageAnswer`,
+  `mayLose` for `hostMayClose`); the tab-tracking listeners, the start's sync, restore and away sweep, the archive alarm
+  (cleared once) and `globalThis.margin`; tabs.ts's `openTab`, `openBehind`, `resolveTab`; store.ts's `resync`;
+  shortcuts.ts `installNavigation` and its callers; app/shared/library/library.ts, tests/library-vectors/ (the
+  recorder) and tools/library-vectors/jsc.swift, `npm run library:vectors[:check]` (and from `gate`); model.ts down to
+  reading the stored state (defaults, `normalizeState`, its shortcuts and themes, `normalizeUrl`, theme ids,
+  `backgroundOf`).
+- **Handlers:** every one of the copy's own spaces, pins, folders, favorites, splits, link rules, tabs and archive, and
+  `navigate`, `setSpace`, `pageScroll`, `takeScroll`, `wakeSleeping`, `sleepNow`, `sidebarScroll`, `openLauncher`,
+  `openHere`, `cancelNewTab`, `mediaControl`, `awayShown`, `bringAway`. `APP_REQUESTS` is what Margin.app asks
+  (margin-core's `Command::Ask` kinds, the Mac shell's `userThemes` and `updateSettings`), plus `toggleFullscreen` and
+  `noticeAction` (handlers kept: the e2e harness sends the first; the second's notices still exist).
+- **Changed on the way:** a ⌘T hand-off finds the tab the person was on from the browser (no record of the copy's);
+  `newWindow` writes no space; a page's icon is fetched and said only for a page in a window Margin hosts, never kept
+  (`rememberFavicon` gone); a tab an earlier build left on its sleep page is loaded at its page's address in front or
+  hidden (closing a hidden one kept it as the copy's tab, which no longer exists); `newTabPage` stays.
+- **The vectors** (tests/fixtures/library) are Rust's only now, edited by hand with a rule changed on purpose.
+- **Checks kept** (each behaviour still there): the page check after switches settle, ported from quiet-switches to
+  startup.test.ts; `mayLose`'s every-frame checks, from sleep's pass tests to `mayLose` (sleep.test.ts); pinned-rules'
+  literal answers; split-model's menu and request checks in split-view.test.ts; page tests on plain states
+  (tests/ui/plain-state.ts). The library and model rules' own tests: the vectors' recorded-<test>.json and
+  margin-core's Rust tests.
+- **Not done here:** tools/webkit-host/scenarios.mts still drives the copy's own switches, spaces, kept tabs and sleep
+  (`activateTab`, `navigate`, `createSpace`, `sleepNow`): MacPro's to trim before the Mac gate. docs/PROTOCOL.md's
+  request lists not updated.
