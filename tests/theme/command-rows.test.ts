@@ -3,8 +3,8 @@
 // leaves it); each command row draws its icon in a box, its title's words and capsules (a space's with its icon, a
 // folder's), its key caps; a greyed one is drawn fainter and runs nothing (the bar stays open); Enter runs one through
 // the UI's actions (Toggle Sidebar: updateSettings; New Window: newWindow, the pick told to the host for the core to
-// learn). The rows are the core's (tests/fixtures/commands.json, margin-core
-// library/commands.rs's own text). Pictures of each theme's bar, light and dark, are written to MARGIN_SHOTS (a
+// learn). The rows are the core's (tests/fixtures/commands.json, margin-core library/commands.rs's own text). A long
+// item title is cut on one line in its row and in the palette, whole in its tooltip. Pictures of each theme's bar, light and dark, are written to MARGIN_SHOTS (a
 // folder) when it's set, to look at.
 // `npm run test:theme`.
 import { test } from 'node:test';
@@ -73,6 +73,46 @@ for (const [engineName, engine] of ENGINES) {
             await ev(() => T.rtDispatch('palette.open'));
             await page.waitForFunction(() => document.activeElement?.getAttribute('m-input') === 'palette', null, { timeout: 3000 });
           };
+
+          // (Ported from tests/e2e/icons-titles.test.ts, "a long title is cut in the row and in the palette, whole in
+          // its tooltip". Once per theme and engine: the light scheme's run.)
+          if (scheme === 'light') await t.test('a long title is cut on one line in its row and in the palette, whole in its tooltip', async () => {
+            const tabId = (await ev(() => T.rtTodayIds(1)))[0];
+            const title = `The river remembers: ${'a long read about the quiet city, its bridges and the people who cross them each morning, '.repeat(3)}`.slice(0, 200).trim();
+            assert.ok(title.length >= 190, `a long title (${title.length})`);
+            await ev(([i, s]) => T.rtChange('retitle', i, s), [tabId, title] as const);
+            // The drawn text whose words are exactly the title (its row's, then the palette result's), as its box,
+            // its row's and its tooltip read it.
+            const cut = (inPalette: boolean) => ev(([s, p]) => {
+              const leaf = [...document.querySelectorAll<HTMLElement>('body *')].find((el) => el.children.length === 0 && el.textContent!.trim() === s
+                && el.getBoundingClientRect().width > 0 && !!el.closest('.palette-row, .result') === p);
+              if (!leaf) return null;
+              const row = leaf.closest<HTMLElement>(p ? '.palette-row, .result' : 'a, button')!;
+              const style = getComputedStyle(leaf);
+              const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+              const box = leaf.getBoundingClientRect();
+              return { scroll: leaf.scrollWidth, client: leaf.clientWidth, overflow: style.textOverflow, lines: Math.round(box.height / line), right: box.right, rowRight: row.getBoundingClientRect().right, tooltip: row.getAttribute('title'), name: row.getAttribute('title') ?? row.getAttribute('aria-label') };
+            }, [title, inPalette] as const);
+            const inRow = await cut(false);
+            assert.ok(inRow, 'its row draws the whole title');
+            assert.ok(inRow.scroll > inRow.client, `wider than its row (${inRow.scroll} > ${inRow.client})`);
+            assert.equal(inRow.overflow, 'ellipsis');
+            assert.equal(inRow.lines, 1, 'on one line');
+            assert.ok(inRow.right <= inRow.rowRight + 0.5, 'kept inside the row');
+            assert.equal(inRow.name, title, 'the row says the whole title (its tooltip, or its accessible name)');
+            await open();
+            await page.keyboard.type('river remembers');
+            await page.waitForFunction((s) => [...document.querySelectorAll('.palette-row, .result')].some((r) => r.getAttribute('title') === s), title, { timeout: 3000 });
+            const inPalette = await cut(true);
+            assert.ok(inPalette, 'the palette\'s result draws the whole title');
+            assert.equal(inPalette.tooltip, title, 'the whole title as its tooltip');
+            assert.ok(inPalette.scroll > inPalette.client, `cut (${inPalette.scroll} > ${inPalette.client})`);
+            assert.equal(inPalette.overflow, 'ellipsis');
+            assert.equal(inPalette.lines, 1, 'on one line');
+            assert.ok(inPalette.right <= inPalette.rowRight + 0.5, 'kept inside its result');
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: 3000 });
+          });
 
           await t.test(`${scheme}: Tab with nothing typed: the Actions scope, its pill, commands only; Tab again leaves it`, async () => {
             await open();
