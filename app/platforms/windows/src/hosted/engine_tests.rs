@@ -609,6 +609,7 @@ fn an_edge_window_with_its_band_read_is_covered_its_band_under_margins_window() 
     let h = e.parts.hosting.hosts.iter().find(|h| h.id == "edge:p-e1").unwrap();
     assert_eq!((h.route, h.insets.top), (WinRoute::Covered, 120.0));
     assert_eq!(e.shown_band(), Some(80.0), "page points (the tests' scale 1.5)");
+    assert_eq!(e.pane_band(), Some(80.0), "the band above a stacked pane: the covered windows' tallest");
     // (PAGE's top 48 leaves 48 above it: a strip of 32, the window's page below it (80 points: 50 + 120 pixels), its
     // band from the content's top (50).)
     let b = e.parts.hosting.os.windows[&0x40].bounds;

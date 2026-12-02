@@ -689,6 +689,21 @@ fn a_covered_windows_band_past_the_page_areas_top_inset_is_a_strip_its_page_and_
     assert_eq!(p.strip(), 0.0, "not hosting: none");
 }
 
+// The band drawn above a stacked Chrome or Edge pane: their windows' band, at a whole point up; told once a change.
+#[test]
+fn a_stacked_panes_band_is_the_windows_band_at_a_whole_point() {
+    let mut p = Page::default();
+    assert_eq!(p.pane_band(), None);
+    assert!(p.set_pane_band(Some(69.6)));
+    assert_eq!(p.pane_band(), Some(70.0));
+    assert!(!p.set_pane_band(Some(69.9)), "the same whole point: no change");
+    assert!(!p.set_pane_band(Some(f64::NAN)) || p.pane_band().is_none());
+    assert!(p.set_pane_band(Some(87.0)));
+    assert!(p.set_pane_band(None));
+    assert_eq!(p.pane_band(), None);
+    assert_eq!(push::host_band(70.0), r#"{"type":"hostBand","height":70}"#);
+}
+
 // A split's panes along the page area's top, side by side, with a covered window's strip drawn (Windows' Chrome and
 // Edge): each pane below the strip as the page area itself is (its placement), so no pane reaches past it.
 #[test]

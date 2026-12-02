@@ -1064,6 +1064,8 @@ const withRuntime = Object.assign(T, {
   // Every app's windows' known minimum as Margin.app says them (`appMin`: `web` for the web pages Safari hosts), whether
   // a window of it is open or not.
   rtAppMin(apps: Record<string, readonly [number, number]>) { Object.assign(rt.host, { appMinimums: apps }); rt.host.setState(rt.mock.state); },
+  // The band above a stacked pane's window as Margin.app says it (`hostBand`: Windows' Chrome and Edge), 0: Safari's own.
+  rtPaneBand(band: number) { Object.assign(rt.host, { paneBand: band }); rt.host.setState(rt.mock.state); },
   // Stacked ⇄ side by side (the UI's `split.toggleAxis`) with the page area as Margin.app last measured it: what was sent,
   // and the toast shown.
   rtSplitAxis(splitId: string, width: number, height = 800) {

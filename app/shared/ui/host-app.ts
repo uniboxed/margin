@@ -420,7 +420,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneBand: number, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -505,6 +505,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // past the room above the page area, which lies under Margin's window; drawn as the page area's bar (the item shown
   // there's title and site, the theme's `<m-chrome-bar>`) while hosting, the window's page below it. 0: none.
   let hostStrip = 0;
+  // The band drawn above a stacked Chrome or Edge pane (margin-core page/mod.rs `set_pane_band`): their windows' top band,
+  // which lies in the gap above the pane under Margin's window (behaviors/split.ts). 0: none (Safari's toolbar band).
+  let hostBand = 0;
   const withStrip = () => {
     if (!(appWindow && pageHosted && hostStrip > 0)) return hostChrome;
     const bar = { bar: hostStrip, dialog: null, find: null };
@@ -714,6 +717,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     /** The hosted window's own minimum width (0: none): the page area is never dragged narrower (behaviors/resize.ts). */
     get pageMinWidth() { return pageMinWidth; },
     get paneMinimums() { return paneMinimums; },
+    /** The band above a stacked pane's window (Chrome's and Edge's, Windows), points; 0: Safari's own. */
+    get paneBand() { return hostBand; },
     get appMinimums() { return appMinimums; },
     /** A line in Margin.app's log. */
     note(text: string) { note(text); },
@@ -1097,6 +1102,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = keysHeldOf(msg.held);
           if (JSON.stringify(next) === JSON.stringify(keysHeld)) return;
           keysHeld = next;
+          return emit();
+        }
+        case 'hostBand': {
+          const next = appWindow ? (pt(msg.height, 200) ?? 0) : 0;
+          if (next === hostBand) return;
+          hostBand = next;
           return emit();
         }
         case 'hostStrip': {

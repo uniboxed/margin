@@ -539,3 +539,15 @@ at the next launch.
   page then says `hidden`, draws nothing new and no longer follows Margin's window's size (`SetBounds` still called);
   `ShowWindow(SW_SHOWNOACTIVATE)` on it brings it back. The checks above use Win32 reads, UI Automation and the page's
   debugging port instead. **Not yet:** whether anything a person does (Win+M, a "minimize all") minimizes it too.
+- **Chrome's and Edge's splits** (feat/windows-splits, feat/windows-stacked-splits): **seen (2026-12-01, throwaway
+  Edge, 200 %)** stacked: the Edge item popups' band read as 58 px (29 points), the page's band between the panes 29
+  points (`hostBand`), the lower popup's frame starting where the upper one ends (724 px), its band in the gap under
+  Margin's window; the upper pane's page below the covered strip with its bar; Margin's window above both, no restack
+  loop; the split's own drawing shown once both frames came (no 1.5 s fallback). **Not yet:** a real profile's popups
+  (another band height: a profile's own window with tabs is taller, kept as the tallest covered band); 100 % and 150 %
+  scales; a theme whose `--m-split-gap` is wider than the band; a divider dragged with stacked Edge panes (their
+  windows follow only at the drag's end on Windows: `follows_page` isn't Windows' yet); flipping a shown split between
+  side by side and stacked; three panes, a row inside a column. **For the check:** a run's own
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (the debugging port) replaces Margin's own `--disable-features=CalculateNativeWinOcclusion`:
+  add it to the variable (the page was seen `hidden` after a computer-use screenshot, above, so the two weren't told apart); and the page is read from
+  `target\release\app`, which `npm run build` doesn't refresh (copy `dist\app` there).

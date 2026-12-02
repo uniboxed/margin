@@ -427,6 +427,15 @@ for (const [name, engine] of ENGINES) {
           assert.ok(dv.labelColor && dv.labelColor !== dv.background, `its name readable: ${dv.labelColor} on ${dv.background}`);
         }
         assert.ok(p.panes[0].height > 0 && near(p.layout![1].rect[1] - (p.layout![0].rect[1] + p.layout![0].rect[3]), p.dividers[0].height, 1), `the panes sent with the band between them: ${JSON.stringify(p.layout)}`);
+        // Chrome's or Edge's windows (Windows): their own top band, as Margin.app says it (`hostBand`), lies in the gap
+        // under Margin's window: the band that tall; back to Safari's once it's not said.
+        await ev((b) => T.rtPaneBand(b), 70);
+        await frames();
+        p = await ev(() => T.rtPanes());
+        for (const [i, dv] of p.dividers.entries()) assert.ok(dv.band && dv.height >= 70 && dv.height <= 72, `the band above pane ${i + 1}, Chromium's: ${dv.height}`);
+        assert.ok(near(p.layout![1].rect[1] - (p.layout![0].rect[1] + p.layout![0].rect[3]), p.dividers[0].height, 1), `the panes sent with that band between them: ${JSON.stringify(p.layout)}`);
+        await ev((b) => T.rtPaneBand(b), 0);
+        await frames();
         // Room for another stacked pane counts the bands: three floors (Arc's 220) and two plain gaps would fit in 694,
         // not with two 52 pt bands.
         await ev((t) => T.rtSplit(t, { axis: 'vertical' }), tabs.slice(0, 2));

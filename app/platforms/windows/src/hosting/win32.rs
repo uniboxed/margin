@@ -224,6 +224,34 @@ impl WinOs for Win32 {
         }
     }
 
+    fn under_hosts(&self, window: Hwnd, margin: Hwnd, hosts: &[Hwnd]) -> bool {
+        let mut at = hwnd(window);
+        for _ in 0..ORDER_WALK {
+            // SAFETY: plain z-order and state reads; an end of the list answers an error.
+            unsafe {
+                match GetWindow(at, GW_HWNDPREV) {
+                    Ok(prev) if prev == hwnd(margin) => return true,
+                    Ok(prev) => {
+                        let mut cloaked = 0u32;
+                        let _ = DwmGetWindowAttribute(
+                            prev,
+                            DWMWA_CLOAKED,
+                            &mut cloaked as *mut u32 as *mut core::ffi::c_void,
+                            size_of::<u32>() as u32,
+                        );
+                        let host = hosts.iter().any(|h| hwnd(*h) == prev);
+                        if !host && IsWindowVisible(prev).as_bool() && cloaked == 0 {
+                            return false;
+                        }
+                        at = prev;
+                    }
+                    Err(_) => return false,
+                }
+            }
+        }
+        false
+    }
+
     fn restack(&mut self, window: Hwnd, margin: Hwnd) -> bool {
         // SAFETY: as above: only its place in the z-order, under Margin's window; it keeps the keyboard.
         unsafe {
