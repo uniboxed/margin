@@ -269,7 +269,7 @@ extension Shell {
             guard let session else { return done() }
             session.windowClosing(controller, then: done)
         }
-        windows.onClosed = { [weak session] id in session?.windowClosed(id) }
+        windows.onClosed = { [weak session] id, quitting in session?.windowClosed(id, quitting: quitting) }
         session.window = { [weak windows] id in
             guard let windows else { return nil }
             if let id { return windows.controllers.first { $0.id == id } }
