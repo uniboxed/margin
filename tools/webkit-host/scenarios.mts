@@ -268,7 +268,9 @@ export const SCENARIOS: Record<string, Step[]> = {
     { op: 'open', name: 'A', url: '/p/A', active: true }, { op: 'open', name: 'B', url: '/p/B' }, { op: 'open', name: 'C', url: '/p/C' }, wait(800), { op: 'install', sameId: true }, ready('A'), wait(1500),
     { op: 'eval', in: 'A', js: `${ID} const work = (await Margin.content.send('createSpace', { name: 'Work' })).spaceId; await Margin.content.send('moveTabToSpace', { tabId: id('B'), spaceId: work }); return 'B moved to Work'` }, wait(800),
     { op: 'restart', late: true, lateMs: 800 }, ready('A'),
-    check('A', 'A: Margin waited for its copy to match the tabs, then was ready', `const log = globalThis.__marginLog ?? []; return log.some((l) => l.includes('getting ready: waiting')) && log.some((l) => l.includes('getting ready: done'))`, 6000),
+    // (Waited, then done; or, the copy quicker than the page on a slow machine, matched before the page knew which copy
+    // it is: nothing to wait for. Never ready before its copy matched the tabs. Not yet: the page's lines so far.)
+    check('A', 'A: Margin waited for its copy to match the tabs, then was ready (or had matched them already)', `const log = (globalThis.__marginLog ?? []).filter((l) => l.includes('getting ready')); return (log.some((l) => l.includes('getting ready: waiting')) && log.some((l) => l.includes('getting ready: done'))) || (log.length === 1 && log[0].includes('matched the tabs already')) || JSON.stringify(log)`, 6000),
     check('A', 'A: B is still in Work, A in Personal, under their new ids', `const s = await ${STATE}(['tabs', 'tabSpace', 'spaces', 'openTabsBy']); const of = (n) => { const t = Object.values(s.tabs).find((x) => x.url.endsWith('/p/' + n)); return t && s.spaces.find((sp) => sp.id === s.tabSpace[t.id])?.name; }; return s.openTabsBy?.synced && of('B') === 'Work' && of('A') === 'Personal'`, 5000),
     switchTo('A', 'C'), shown('C'), ready('C'),
     switchTo('C', 'B'), shown('B'), ready('B'),

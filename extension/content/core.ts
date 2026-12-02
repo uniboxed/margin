@@ -231,6 +231,7 @@ export function startCore() {
   // another copy has claimed the state since): this one then stands back.
   let storedOwner: { origin: string, [more: string]: unknown } | null = null; // (storage's `owner`: shared/owner.ts)
   let waitedSince = 0;
+  let readySaid = false; // (whether the page has said this copy is ready: after a wait, or matched already)
   let mySince: number | null = null; // this copy's start, from hello
   let storedTabsBy: { origin?: string, since?: number, synced?: boolean } | null = null;
   let storageSeen = false;
@@ -246,6 +247,11 @@ export function startCore() {
     } else if (isCurrent && waitedSince) {
       console.debug(`[margin] getting ready: done after ${Date.now() - waitedSince}ms`);
       waitedSince = 0;
+      readySaid = true;
+    } else if (isCurrent && !readySaid && mySince != null) {
+      // (This copy had matched the tabs before the page first knew which copy it is: nothing to wait for.)
+      console.debug('[margin] getting ready: this copy had matched the tabs already');
+      readySaid = true;
     }
     // Another copy claimed the state since this page started: is this copy
     // the older one (then it stands back), or will it claim it again?
