@@ -11,6 +11,8 @@
 //! - `close <hwnd>`: WM_CLOSE posted to a window (Margin quits as its close does).
 //! - `minimize <hwnd>`, `restore <hwnd>`: minimized and restored (ShowWindow: Margin follows its window's WM_SIZE either
 //!   way; a posted WM_SYSCOMMAND was left undone on GitHub's runners).
+//! - `syscommand <hwnd> minimize|restore`: WM_SYSCOMMAND sent as the title bar's buttons send it (SC_MINIMIZE, SC_RESTORE),
+//!   waited for (5 s at most); its window's state before and after, whether it's enabled and the window in front.
 //! - `front <hwnd>`: brought in front with the keyboard (an Alt press first, as Windows lets a program that just had
 //!   input do it), every modifier let go after.
 //! - `keys release`: every modifier let go.
@@ -35,14 +37,14 @@ mod win {
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetProcessDpiAwarenessContext,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY,
-        VK_CONTROL, VK_ESCAPE, VK_F4, VK_LWIN, VK_MENU, VK_RETURN, VK_SHIFT,
+        INPUT, INPUT_0, INPUT_KEYBOARD, IsWindowEnabled, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
+        VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_F4, VK_LWIN, VK_MENU, VK_RETURN, VK_SHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         BM_CLICK, EnumChildWindows, EnumWindows, GA_ROOT, GW_OWNER, GetAncestor, GetClassNameW, GetForegroundWindow,
         GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
-        PostMessageW, SW_MINIMIZE, SW_RESTORE, SendMessageW, SetForegroundWindow, ShowWindow, WM_CLOSE,
-        WindowFromPoint,
+        PostMessageW, SC_MINIMIZE, SC_RESTORE, SMTO_ABORTIFHUNG, SW_MINIMIZE, SW_RESTORE, SendMessageTimeoutW,
+        SendMessageW, SetForegroundWindow, ShowWindow, WM_CLOSE, WM_SYSCOMMAND, WindowFromPoint,
     };
     use windows::core::BOOL;
 
@@ -279,6 +281,32 @@ mod win {
                     // SAFETY: a window that may be gone (nothing done then).
                     let _ = unsafe { ShowWindow(h(w), how) };
                     json!({ "ok": true })
+                }
+                None => json!({ "ok": false }),
+            },
+            Some("syscommand") => match n(1) {
+                Some(w) => {
+                    let sc = if args.get(2).map(String::as_str) == Some("restore") { SC_RESTORE } else { SC_MINIMIZE };
+                    // SAFETY: plain reads, and the window's own system command sent to it (its window procedure runs it,
+                    // as for its title bar's button), never waited for past 5 s.
+                    unsafe {
+                        let before = IsIconic(h(w)).as_bool();
+                        let enabled = IsWindowEnabled(h(w)).as_bool();
+                        let mut result = 0usize;
+                        let sent = SendMessageTimeoutW(
+                            h(w),
+                            WM_SYSCOMMAND,
+                            WPARAM(sc as usize),
+                            LPARAM(0),
+                            SMTO_ABORTIFHUNG,
+                            5000,
+                            Some(&mut result),
+                        );
+                        let after = IsIconic(h(w)).as_bool();
+                        let front = GetForegroundWindow();
+                        json!({ "sent": sent.0 != 0, "before": before, "after": after, "enabled": enabled,
+                                "foreground": front.0 as i64, "foreground_pid": pid(front) })
+                    }
                 }
                 None => json!({ "ok": false }),
             },

@@ -308,7 +308,16 @@ async function apps() {
     await until('B parked', () => !testApp('b'), 10);
     hostedUnder(testApp('a'));
   });
-  await check('Margin minimized: the app hidden with it; restored: back at its place', async () => {
+  await check('Margin minimized by its title bar\'s command (SC_MINIMIZE): the app hidden with it; restored: back', async () => {
+    const before = testApp('a')!.frame;
+    const sent = probe('syscommand', margin().hwnd, 'minimize');
+    await until(`Margin minimized (${JSON.stringify(sent)})`, () => margin()?.minimized, 10);
+    await until('A hidden', () => !testApp('a'), 10);
+    const back = probe('syscommand', margin().hwnd, 'restore');
+    const w = await until(`A back (${JSON.stringify(back)})`, () => testApp('a'), 10);
+    must(JSON.stringify(w.frame) === JSON.stringify(before), `moved: ${w.frame} (was ${before})`);
+  });
+  await check('Margin minimized by Windows (ShowWindow): the app hidden with it; restored: back at its place', async () => {
     const before = testApp('a')!.frame;
     probe('minimize', margin().hwnd);
     await until('Margin minimized', () => margin()?.minimized, 10);
