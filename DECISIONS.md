@@ -15628,3 +15628,24 @@ ports came first, each green before anything was deleted.
 - **Docs:** docs/PROTOCOL.md's message and request lists (no `data.*`, `APP_REQUESTS` as link.ts has it, no
   `switching` push), DATA.md's notes on what's history, CORE-REFACTOR.md (library.ts, its recorder and the TS tests are
   gone, the vectors Rust only), TESTING.md's e2e section, the data-merge fixtures' README.
+
+## The data sync's last parts removed (`refactor/data-sync-removed`, 2026-12-02)
+
+After f2 nothing sent `data.*`: the copy's side was gone, so Margin.app's side went too (MacPro; the Windows session's
+list).
+
+- margin-core: `data/sync.rs` (the sync, its hold and carry) deleted. The import reads the sets through `DataStore`
+  (`library::import::sources(&mut DataStore)`, a `values` read added to the store). `LinkMessage::Data` and
+  `AppMessage::Data` are gone from protocol.rs: an older copy's `data.*` is read as `Other` and left. Windows'
+  `import_once` reads through `DataStore` the same way.
+- margin-ffi: the data object is a read-only reader (`profiles`, `set`, `values`, `root`; `put` and `configure` for
+  tests); `margin_data_new(root, len)` only, `MarginDataNeed` gone; the link's `data.*` app messages refused.
+- Mac: `DataSync.swift` is `DataSets.swift` (read only: the import and the settings' seed); Shell's `.data` routing,
+  LinkMessage's data kinds, ShellProfiles' need/hold/carry wiring, and the data-change hooks that re-seeded settings
+  or refreshed profiles went. `data-tests.swift` now checks the reader (and keeps the helpers other checks write sets
+  with); `tools/app-tests/e2e-data.swift` and fake-extension.mts's data messages deleted.
+- Extension: `shared/data-merge.ts` deleted; `shared/data-set.ts` keeps only the import's read (`collectionFrom` for
+  the five collections, `importSetFrom`); its tests trimmed to match; tests/themes.test.ts's converter check dropped.
+- Left for later: BrowserProfiles' `carry` (the browser.json side of a signing change's new id) and the store's
+  `archive` (put away) have no caller now but their own tests.
+- Checks: cargo test (core, ffi), clippy; Swift unit 2427 (the sync's checks gone), app e2e 378; npm test 1049.

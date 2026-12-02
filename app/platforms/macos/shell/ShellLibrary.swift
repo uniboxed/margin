@@ -7,7 +7,7 @@
 import Foundation
 
 extension Shell {
-    static func openLibrary(dataRoot: URL, data: DataSync, harness: Bool) -> Library {
+    static func openLibrary(dataRoot: URL, data: DataSets, harness: Bool) -> Library {
         let library = Library.open(dataRoot: dataRoot, background: !harness)
         library.importOnce(from: data)
         Diagnostics.note("hosted: the library has \(library.spaces().count) space(s), \(library.items().count) item(s) (\(Library.folder(in: dataRoot).path))")

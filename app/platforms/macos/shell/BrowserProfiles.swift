@@ -59,7 +59,7 @@ final class BrowserProfiles {
 
     private var core: OpaquePointer?
 
-    // `root`: the data folder (DataSync.root); nil keeps it in memory (the unit tests).
+    // `root`: the data folder (DataSets.root); nil keeps it in memory (the unit tests).
     init(browser: String, root: URL?) {
         self.browser = browser
         core = KeysCore.bytes(browser) { b, bn in

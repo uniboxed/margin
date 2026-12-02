@@ -4,9 +4,8 @@
 // DataSetWindowSource gives the settings and site icons each draw of the library's takes (`drawnText`, their text kept
 // between their changes): Margin's own, kept in the library's set (the core's session/app_settings.rs; overlay
 // retirement's C, 2026-12-02). They were seeded there once from what a window drew before (one browser profile's
-// lasting data set, DataSync.swift, read only, with what was changed in Margin's window over it: the app's defaults,
-// `SettingsKeeper` and `ThemeSettingsKeeper`, read for the seed and no longer written). The profiles' sets' site icons
-// (the Safari copies fetch them) are taken into the library's set as they change.
+// lasting data set, DataSets.swift, read only, with what was changed in Margin's window over it: the app's defaults,
+// `SettingsKeeper` and `ThemeSettingsKeeper`, read for the seed and no longer written), every set's site icons with it.
 
 import AppKit
 
@@ -75,7 +74,7 @@ struct LinkBrowser {
 }
 
 final class DataSetWindowSource {
-    let data: DataSync
+    let data: DataSets
     // Where Margin's own settings and site icons are kept (its set: the core's session/app_settings.rs).
     let library: Library
     // The profile whose settings a window drew before the library's set had them (the seed's; asked when it runs).
@@ -115,21 +114,14 @@ final class DataSetWindowSource {
         onChange?()
     }
 
-    init(data: DataSync, library: Library, pick: @escaping () -> DataProfile?, keeper: ThemeSettingsKeeper? = nil, settingsKeeper: SettingsKeeper? = nil) {
+    init(data: DataSets, library: Library, pick: @escaping () -> DataProfile?, keeper: ThemeSettingsKeeper? = nil, settingsKeeper: SettingsKeeper? = nil) {
         self.data = data
         self.library = library
         self.pick = pick
         self.keeper = keeper
         self.settingsKeeper = settingsKeeper
         seed()
-        // (After the shell's own: a set read now that couldn't be at the start seeds. A set's site icons are no longer
-        // taken as they change: a copy keeps nothing new; a hosted page's icon comes as its copy's `hostIcon`, kept by
-        // the core in the library's set, heard below.)
-        let before = data.onChange
-        data.onChange = { [weak self] p, collections in
-            before?(p, collections)
-            self?.seed()
-        }
+        // (A hosted page's icon comes as its copy's `hostIcon`, kept by the core in the library's set, heard below.)
         library.observe { [weak self] collections in
             guard let self, collections.contains("siteIcons") else { return }
             self.edits += 1

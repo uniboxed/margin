@@ -99,7 +99,7 @@ against the core.
 - The shared vectors (tests/fixtures/data-merge) keep running against TS and Rust; the Swift vector run is replaced by
   the same vectors through the FFI.
 
-### 1.3 Sync (DataSync.swift → sync.rs)
+### 1.3 Sync (DataSets.swift → sync.rs)
 - Rust drops `margin_tabs` (gone from Swift on 11-17); its links are told up and down by the Mac's link events;
   the hold timer becomes the caller's wake at `next_hold_deadline`; sends come back as effects. Log lines take
   Swift's words ("no Safari profile maps it yet" stays for Safari).
@@ -115,7 +115,7 @@ against the core.
   the owner drains (`take_done`), told by a waker (the Mac: a C callback that hops to the main thread; Windows: a
   message to its window). A failed write forgets the profile's cached set (read again from disk next time), as
   Swift's did. `wait_for_writes` blocks for the writer before a load from disk or an archive.
-- **The sync acts on a save only once it's written** (as DataSync.swift's callbacks): each of its five saves keeps its
+- **The sync acts on a save only once it's written** (as DataSets.swift's callbacks): each of its five saves keeps its
   follow-up keyed by the ticket, with the link's epoch it was made for: an app-side change (send the changes if linked
   and not awaiting), a hello (answer the lost or send the set, then the ack), a snapshot (send the set back if the app
   had one, the ack, the first-set effect), the copy's changes (answer the lost, the ack), a carry (archive the old set,
@@ -143,7 +143,7 @@ against the core.
 - Done 2026-11-22: the Rust store's writer, flat mode and collections (7ce551f8); the sync's follow-ups once written
   (fd209ca8); every Rust data test unchanged and green, the background path tested.
 - **Order of commits:** the Rust store and sync changes with their tests (Mac untouched); the FFI and its tests; the
-  Mac switched (DataStore.swift, DataSync.swift, DataSet.swift deleted, the Swift data tests kept against the FFI);
+  Mac switched (DataStore.swift, DataSets.swift, DataSet.swift deleted, the Swift data tests kept against the FFI);
   measured (a 1,000-item set's save, the main thread never blocked on a write).
 - Before the first install with it, Margin's data folder is copied aside once (it holds the person's library).
 
@@ -201,7 +201,7 @@ against the core.
   window draws typed (its bytes as they are, never inside another JSON string: up to 4.5 MB), a built-ins object,
   and no-object calls (the id rule, the limits, what the picker chose read within caps, `chosen_ok` first).
   ThemeStore.swift keeps the folder's place and the API; ThemeFileReader and BuiltinThemes are thin wrappers;
-  AtomicFile (DataSync.swift) is gone: the store's `write_atomically` is the one copy.
+  AtomicFile (DataSets.swift) is gone: the store's `write_atomically` is the one copy.
 - Kept as Rust has it: a stored package's and the index's bytes as serde writes them (Swift's JSONSerialization
   escaped every `/`, so `bytes` in the index, and the 4.5 MB check, counted a little more; the extension's own
   limit counts as Rust does); a name, version or author cut to 60/16/80 Unicode scalars (Swift: grapheme clusters);
@@ -2019,9 +2019,9 @@ Imported { values, counts }`, LT:875-931 (the values with the import in them), w
 filter), `ns_id`, `ns_tab_id`; LT:933-934 (`valuesOf(stateOf(next))` and `diff`) join it with part 2's state.rs.
 
 **Core.** `core/library/import.rs`: `pub fn import_values(current: &DataSet, sets: &[ImportSet], order: &[(String,
-String, String)], now: f64) -> (Vec<Change>, Counts)` (LT:875), and `Library::import_once(&self, data: &DataSync) ->
+String, String)], now: f64) -> (Vec<Change>, Counts)` (LT:875), and `Library::import_once(&self, data: &DataSets) ->
 bool` (L:249-276 whole: the sets read from the core's data object, the order from `profiles.rs`, the log line in its
-words). Corrected (commit 5): two halves, `import::sources(&mut DataSync) -> (sets, order)` (L:251-267's reading) and
+words). Corrected (commit 5): two halves, `import::sources(&mut DataSets) -> (sets, order)` (L:251-267's reading) and
 `Library::import_once(&self, sets, order) -> Option<Counts>` (None: it had run), so the data object is let go before
 the import's observers run (they may call it); `margin_library_import(library, data)` calls both. The import reads the copies' sets by their fields (`spaces`, `pins`, `folders`, `tabs`, `archive`) as LT does
 and writes nothing in them (they're the copies' own files: data/<browser>/<profile>/). LT:934's `diff(current, normal)`
@@ -2101,7 +2101,7 @@ over 50, 500 and 2,000 items with 2 KB icons, and the `idle-cost` screen part wh
   theme, typed beside it (`margin_library_space_theme(library, window, buf, cap)`: its length, -1 none).
 - The profile's text goes into the call (`tail`, `"settings":…,"favicons":…`) and the core writes it before the last
   brace: one buffer, Swift doesn't copy the state's text to splice it. Swift keeps that text (DataSetWindowSource
-  `drawnText`), made again when the data object took any call but a read (`DataSync.changes`), a setting changed in
+  `drawnText`), made again when the data object took any call but a read (`DataSets.changes`), a setting changed in
   Margin's window, or another profile is picked.
 - `Library::snapshot()` keeps the text as `snapshot::Parts`: where `tabs`, `tabSpace` and each kept tab's entry are, so
   a draw copies the text around the open rows. `margin_library_call {"type":"snapshot"}` stays for the tests and the

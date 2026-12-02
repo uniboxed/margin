@@ -17,7 +17,7 @@ pub mod relay;
 pub mod socket;
 pub mod websocket;
 
-// The lasting data and the imported themes (the Mac's through margin-ffi: DataSync.swift, BrowserProfiles.swift,
+// The lasting data and the imported themes (the Mac's through margin-ffi: DataSets.swift, BrowserProfiles.swift,
 // ThemeStore.swift are its wrappers).
 pub mod data;
 

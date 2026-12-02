@@ -95,7 +95,7 @@ const PAGE_KEYS = Object.freeze([OPEN_TABS, 'spaces', 'pins', 'favorites', 'airT
 // step 7; before, its first read of everything took it, some 100 KB to 3 MB).
 const NOT_FOR_PAGES = new Set([FAVICONS, ...OPEN_TABS_KEYS, 'lostTabs', ...Object.values(RENAMED), 'workspace', 'workspaceBackup', 'uiTheme']);
 /** @param seen storage keys a page has seen */
-// Nor the lasting data set's queue (`dataMeta:<collection>`: shared/data-set.ts).
+// Nor the lasting data set's queue an older build left (`dataMeta:<collection>`; the sync went 2026-12-02).
 export const pageKeys = (seen: Iterable<string> = []): string[] => [...new Set([...PAGE_KEYS, ...seen])].filter((key) => !NOT_FOR_PAGES.has(key) && !key.startsWith('dataMeta:'));
 // A page's first read: what it reads every time, with the site icons and
 // Margin.app's link (`appLink`: shared/app-link.ts). Not all of storage

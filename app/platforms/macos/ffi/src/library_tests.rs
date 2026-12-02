@@ -285,9 +285,8 @@ fn the_library_object_through_the_ffi_called_back_into() {
 
     // The import once, over a data object with a profile's set: its line in the answer's log; never twice.
     let data_root = dir.path().to_string_lossy().to_string();
-    // SAFETY: the root's bytes; no callbacks.
-    let d =
-        unsafe { crate::margin_data_new(data_root.as_ptr(), data_root.len(), false, std::ptr::null_mut(), None, None) };
+    // SAFETY: the root's bytes.
+    let d = unsafe { crate::margin_data_new(data_root.as_ptr(), data_root.len()) };
     {
         let mut store = margin_core::data::store::DataStore::new(dir.path());
         let set =

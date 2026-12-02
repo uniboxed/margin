@@ -2,8 +2,7 @@
 # Margin.app's shell (app/platforms/macos/shell/), tested with no browser: npm run test:app.
 #   unit: each app folder's own tests/ (app/platforms/macos/shell/tests/, app/platforms/macos/private/tests/,
 #         app/engines/webkit/safari/tests/): tests.swift and data-tests.swift, the shell's logic on its own (no
-#         window, no link), the lasting data's merge (tests/fixtures/data-merge/), its files (in a temporary folder)
-#         and its messages; a browser's profiles (profiles-tests.swift: the order, the names' file); Safari's profile
+#         window, no link), the profiles' sets as read (the files themselves: margin-core's tests); a browser's profiles (profiles-tests.swift: the order, the names' file); Safari's profile
 #         names read from stand-ins for Safari's files (safari-profiles-tests.swift); macOS's private calls' launch
 #         check and wrappers against a fake resolver
 #         (private-calls-tests.swift); the dev-only test hook against a fake world (devhooks-tests.swift); the user
@@ -12,8 +11,7 @@
 #         engine and the Safari copies joined (hosted-tests.swift), Margin's own window (margin-window-tests.swift),
 #         installed apps (apps-tests.swift), Chrome's and Edge's relay (relay-tests.swift)
 #   e2e:  e2e.swift, the harness (a stand-in for the extension: fake-extension.mts, Node; scripted apps and keys);
-#         e2e-data.swift, the lasting data over the real link, in a temporary folder (never
-#         ~/Library/Application Support/Margin); e2e-link.swift, requests to a stalled copy (the fake's stall and lose
+#         e2e-link.swift, requests to a stalled copy (the fake's stall and lose
 #         modes) ending on evidence only; e2e-hosted.swift, Margin's own window off every display with the real
 #         page: its page area published, the pointer through it, the menu's New Tab opening the palette, its sidebar,
 #         full screen, resize; and e2e-glue.swift, the hosted parts joined: the library's first run, an app and a web
@@ -109,7 +107,7 @@ if [ "$WHAT" = unit ] || [ "$WHAT" = all ]; then
 fi
 if [ "$WHAT" = e2e ] || [ "$WHAT" = all ]; then
   app_page
-  build e2e e2e.swift e2e-data.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift "$FAKE_SAFARI" "${SHELL_SOURCES[@]}"
+  build e2e e2e.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift "$FAKE_SAFARI" "${SHELL_SOURCES[@]}"
   MARGIN_APP_ROOT="$PWD/../../dist/app" MARGIN_FAKE_EXTENSION="$PWD/fake-extension.mts" MARGIN_THEMES_DEV="$PWD/../../cloud/themes/scripts/dev.ts" MARGIN_NODE="$NODE" "$BUILD/e2e" || status=1
 fi
 exit $status

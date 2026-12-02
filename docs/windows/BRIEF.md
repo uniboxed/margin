@@ -140,7 +140,7 @@ Windows counterpart; (c) Safari-only; (d) private macOS APIs.
   Safari-only: `SafariDispatch`, the distributed notification, `appUp`.
 - **Data** (a): `DataSet.swift` (items, tombstones, last-writer-wins merge; the same JSON test vectors as
   `extension/shared/data-merge.ts`), `DataStore.swift` (per-profile files written atomically: tmp, fsync, `.bak` hard
-  link, rename), `DataSync.swift` (the `data.*` messages), `BrowserProfiles.swift` (`browser.json`: the space order
+  link, rename), `DataSets.swift` (the `data.*` messages), `BrowserProfiles.swift` (`browser.json`: the space order
   across profiles, profile names, emoji, colour, `switching.closeWindows`), `ThemeStore.swift` (imported themes),
   `ShellThemes.swift` (import/save/remove; its file picker is (b)).
 - **Overlay** (b): `Overlay.swift` (borderless transparent non-activating panels kept just above the browser window;

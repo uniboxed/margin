@@ -565,7 +565,7 @@ impl BrowserProfiles {
         })
     }
 
-    /// `old`'s place taken by `new` (its set was carried over: `DataSync::carry`): its name, when it was first seen
+    /// `old`'s place taken by `new` (its set was carried over, while the copies' sync ran: it went 2026-12-02): its name, when it was first seen
     /// and its places in the order (the overlay's: its emoji and the color it was shown with too); matched to the
     /// browser's profiles again; `old` forgotten (its data set was put away). Its copy linking again later (a switch
     /// back) brings it back, and the set is carried back the same way.

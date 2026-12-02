@@ -1,19 +1,16 @@
-//! The lasting data (margin-core's `data`: the profiles' sync over a store that writes in the background, and the app's
-//! library) for the Mac app's Swift (docs/CORE-REFACTOR.md step 1.2-1.3, step 4 part 7). Two objects, each with one
-//! JSON call: the data (`margin_data_*`) and the library (`margin_library_*`: margin-core's `library::Library`, its
-//! store and its rules, with the Mac's sorter, collation.rs). Their stores write on a thread of their own and wake the
-//! Swift side after each save (a C callback on that thread: it hops to the main thread and asks `written`). The
-//! choice for a profile with no set is the Swift side's (Safari's profile folders), asked by a C callback with
-//! everything it needs in the question; its answer is JSON it allocated with `malloc`, freed here with `free`.
-//! The library's other callbacks are called during a call, on its thread, and are free to call back in (every library
+//! The lasting data (margin-core's `data`: the profiles' sets the copies kept before, read only since their sync with
+//! Margin.app went (2026-12-02), and the app's library) for the Mac app's Swift (docs/CORE-REFACTOR.md step 1.2-1.3,
+//! step 4 part 7). Two objects, each with one JSON call: the sets (`margin_data_*`, DataSets.swift: read for the
+//! import and the settings' seed) and the library (`margin_library_*`: margin-core's `library::Library`, its store and
+//! its rules, with the Mac's sorter, collation.rs). The library's store writes on a thread of its own and wakes the
+//! Swift side after each save (a C callback on that thread: it hops to the main thread). The library's other callbacks are called during a call, on its thread, and are free to call back in (every library
 //! entry takes the object shared: `env`, an action's time and ids; `now`, its changes' time; `changed`, the
 //! collections an edit changed, as JSON). Nothing here panics on what it's given: a bad request is `{"error": …}`.
 
 use margin_core::data::Note;
 use margin_core::data::library::LibraryStore;
-use margin_core::data::set::DataChange;
-use margin_core::data::store::{DataProfile, DataStore};
-use margin_core::data::sync::{DataSync, Effects, Link, NeedChoice};
+use margin_core::data::set::DataSet;
+use margin_core::data::store::{DataProfile, DataStore, Stored};
 use margin_core::library::actions::Env;
 use margin_core::library::{self, Library, LibraryHost};
 use margin_core::session::app_settings;
@@ -23,16 +20,8 @@ use std::ffi::c_void;
 
 use crate::collation::SystemCollation;
 
-unsafe extern "C" {
-    fn free(ptr: *mut c_void);
-}
-
 /// The writer's wake (on its own thread).
 pub type MarginDataWake = extern "C" fn(ctx: *mut c_void);
-/// The choice for a profile with no set: the question as JSON (`{ browser, profile, withSets }`), the answer JSON
-/// (`{ choice: "ask" | "hold" | "carry", from?, why? }`) allocated with `malloc` (or null: ask).
-pub type MarginDataNeed =
-    extern "C" fn(ctx: *mut c_void, question: *const u8, len: usize, out_len: *mut usize) -> *mut u8;
 
 /// The Swift side's object, as the callbacks get it (it lives as long as the data object: the caller's contract).
 #[derive(Clone, Copy)]
@@ -49,7 +38,7 @@ impl Ctx {
 }
 
 pub struct MarginData {
-    sync: DataSync,
+    store: DataStore,
 }
 
 pub struct MarginLibrary {
@@ -153,15 +142,6 @@ pub(crate) fn log_json(log: &[Note]) -> Value {
     Value::Array(log.iter().map(|n| json!({ "warn": n.warn, "text": n.text })).collect())
 }
 
-fn effects_json(fx: &Effects) -> Value {
-    json!({
-        "send": fx.send.iter().map(|o| json!({ "browser": o.to.browser, "profile": o.to.profile, "epoch": o.epoch, "message": o.message })).collect::<Vec<_>>(),
-        "changed": fx.changed.iter().map(|(p, c)| json!({ "browser": p.browser, "profile": p.profile, "collections": c })).collect::<Vec<_>>(),
-        "firstSet": fx.first_set.iter().map(profile_json).collect::<Vec<_>>(),
-        "carried": fx.carried.iter().map(|(a, b, why)| json!({ "browser": b.browser, "old": a.profile, "new": b.profile, "why": why })).collect::<Vec<_>>(),
-        "log": log_json(&fx.log),
-    })
-}
 
 /// A name as the store writes it on disk (`DataStore::file_name`: a–z, 0–9, `_`, `-` as they are, the rest `%XX`).
 ///
@@ -172,57 +152,19 @@ pub unsafe extern "C" fn margin_data_file_name(name: *const u8, len: usize, out_
     answer(&Value::String(DataStore::file_name(text(name, len).unwrap_or(""))), out_len)
 }
 
-/// The data object over the store at `root` (UTF-8 path). `background`: its writer a thread of its own, which calls
-/// `wake` after each save (false: written at once, the tests). `need`: the choice for a profile with no set (null:
-/// always ask).
+/// The sets' reader over the store at `root` (UTF-8 path): read only (nothing writes them since the copies' sync
+/// went), but for a test's `put`.
 ///
 /// # Safety
-/// `root` points to `len` readable bytes; `ctx` lives as long as the object.
+/// `root` points to `len` readable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_data_new(
-    root: *const u8,
-    len: usize,
-    background: bool,
-    ctx: *mut c_void,
-    wake: Option<MarginDataWake>,
-    need: Option<MarginDataNeed>,
-) -> *mut MarginData {
+pub unsafe extern "C" fn margin_data_new(root: *const u8, len: usize) -> *mut MarginData {
     let Some(root) = text(root, len) else { return std::ptr::null_mut() };
-    let ctx = Ctx(ctx);
-    let store = match (background, wake) {
-        (true, Some(wake)) => DataStore::background(root, move || wake(ctx.ptr())),
-        _ => DataStore::new(root),
-    };
-    let mut sync = DataSync::new(store);
-    if let Some(need) = need {
-        sync.before_need = Some(Box::new(move |p, with_sets| {
-            let question = json!({ "browser": p.browser, "profile": p.profile, "withSets": with_sets }).to_string();
-            let mut out_len = 0usize;
-            let out = need(ctx.ptr(), question.as_ptr(), question.len(), &mut out_len);
-            if out.is_null() {
-                return NeedChoice::Ask;
-            }
-            // SAFETY: the callback's contract: `out_len` bytes it allocated with malloc.
-            let parsed: Option<Value> =
-                serde_json::from_slice(unsafe { std::slice::from_raw_parts(out, out_len) }).ok();
-            // SAFETY: allocated with malloc by the callback, freed once.
-            unsafe { free(out as *mut c_void) };
-            let Some(o) = parsed.as_ref().and_then(Value::as_object) else { return NeedChoice::Ask };
-            match s(o, "choice") {
-                "hold" => NeedChoice::Hold,
-                "carry" if !s(o, "from").is_empty() => NeedChoice::Carry {
-                    from: DataProfile::new(p.browser.as_str(), s(o, "from")),
-                    why: s(o, "why").to_string(),
-                },
-                _ => NeedChoice::Ask,
-            }
-        }));
-    }
-    Box::into_raw(Box::new(MarginData { sync }))
+    Box::into_raw(Box::new(MarginData { store: DataStore::new(root) }))
 }
 
 /// # Safety
-/// `data` from [`margin_data_new`], not freed yet (every save handed over is written first).
+/// `data` from [`margin_data_new`], not freed yet.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn margin_data_free(data: *mut MarginData) {
     if !data.is_null() {
@@ -231,12 +173,9 @@ pub unsafe extern "C" fn margin_data_free(data: *mut MarginData) {
     }
 }
 
-/// One request (`{ type, … }`) → its answer. Effects (`{ send, changed, firstSet, carried, log }`) for: `linkUp`,
-/// `linkDown`, `received` (browser, profile, epoch; `message` with its `k`), `change` (browser, profile, `changes`;
-/// `{ noSet: true }` without a set), `written`, `tick`, `release` (browser, profile, why), `carry` (browser, old,
-/// new, why; `{ refused: true }` when it can't). Reads: `profiles` (browser?), `set` (browser, profile: `{ set,
-/// acked, rev }` or `{ set: null }`), `values` (collection, browser, profile), `holding`, `nextHold`, `linked`,
-/// `unsent`, `root`. Tests: `configure` (`holdFor`, `partBytes`, `now`: a fixed ms clock).
+/// One request (`{ type, … }`) → its answer. Reads: `profiles` (browser?), `set` (browser, profile: `{ set, acked,
+/// rev }` or `{ set: null }`), `values` (collection, browser, profile), `root`. Tests: `put` (browser, profile, `set`:
+/// `{ format, items }`, written as a copy's first set was), `configure` (`now`: a fixed ms clock).
 ///
 /// # Safety
 /// `data` from [`margin_data_new`], not freed; `request` points to `len` readable bytes; one call at a time.
@@ -255,65 +194,34 @@ pub unsafe extern "C" fn margin_data_call(
         return answer(&json!({ "error": "bad request: not JSON" }), out_len);
     };
     let Some(o) = req.as_object() else { return answer(&json!({ "error": "bad request: not an object" }), out_len) };
-    let sync = &mut d.sync;
-    let link = || Link::new(s(o, "browser"), s(o, "profile"), s(o, "epoch"));
+    let store = &mut d.store;
     let out = match s(o, "type") {
-        "linkUp" => {
-            sync.link_up(&link());
-            effects_json(&Effects::default())
-        }
-        "linkDown" => {
-            sync.link_down(&link());
-            effects_json(&Effects::default())
-        }
-        "received" => effects_json(&sync.received(&link(), o.get("message").unwrap_or(&Value::Null))),
-        "change" => {
-            let p = profile_of(o, "browser", "profile");
-            match sync.change(&p, &DataChange::list(o.get("changes"))) {
-                Some(fx) => effects_json(&fx),
-                None => json!({ "noSet": true }),
-            }
-        }
-        "written" => effects_json(&sync.written()),
-        "tick" => effects_json(&sync.tick()),
-        "release" => effects_json(&sync.release(&profile_of(o, "browser", "profile"), s(o, "why"))),
-        "carry" => {
-            let (old, new) = (profile_of(o, "browser", "old"), profile_of(o, "browser", "new"));
-            match sync.carry(&old, &new, s(o, "why")) {
-                Some(fx) => effects_json(&fx),
-                None => json!({ "refused": true }),
-            }
-        }
         "profiles" => {
             let browser = o.get("browser").and_then(Value::as_str);
-            json!({ "profiles": sync.profiles(browser).iter().map(profile_json).collect::<Vec<_>>() })
+            json!({ "profiles": store.profiles(browser).iter().map(profile_json).collect::<Vec<_>>() })
         }
         "set" => {
             let p = profile_of(o, "browser", "profile");
-            match sync.store_mut().load(&p) {
+            match store.load(&p) {
                 Some(stored) => json!({ "set": stored.set.items_json(), "acked": stored.acked, "rev": stored.rev }),
                 None => json!({ "set": null }),
             }
         }
         "values" => {
             let p = profile_of(o, "browser", "profile");
-            json!({ "values": sync.values(s(o, "collection"), &p) })
+            json!({ "values": store.values(s(o, "collection"), &p) })
         }
-        "holding" => json!({ "holding": sync.holding().iter().map(profile_json).collect::<Vec<_>>() }),
-        "nextHold" => json!({ "at": sync.next_hold_deadline() }),
-        "linked" => json!({ "linked": sync.is_linked(&profile_of(o, "browser", "profile")) }),
-        "unsent" => json!({ "unsent": sync.unsent() }),
-        "root" => json!({ "root": sync.store().root().to_string_lossy() }),
+        "root" => json!({ "root": store.root().to_string_lossy() }),
+        "put" => {
+            let p = profile_of(o, "browser", "profile");
+            match store.save(&p, Stored::new(DataSet::from_json(o.get("set")), 0.0), None) {
+                Ok(rev) => json!({ "rev": rev }),
+                Err(e) => json!({ "error": format!("not saved: {e:?}") }),
+            }
+        }
         "configure" => {
-            if let Some(h) = o.get("holdFor").and_then(Value::as_f64) {
-                sync.hold_for = h;
-            }
-            if let Some(b) = o.get("partBytes").and_then(Value::as_u64) {
-                sync.part_bytes = usize::try_from(b).unwrap_or(sync.part_bytes);
-            }
             if let Some(now) = o.get("now").and_then(Value::as_f64) {
-                sync.now = Box::new(move || now);
-                sync.store_mut().now = Box::new(move || now);
+                store.now = Box::new(move || now);
             }
             json!({})
         }
@@ -480,8 +388,8 @@ pub unsafe extern "C" fn margin_library_import(
     } else {
         // SAFETY: from margin_data_new and not freed, not in a call of its own (the caller's contract); this borrow
         // ends before the library calls out.
-        let sync = unsafe { &mut (*data).sync };
-        library::import::sources(sync)
+        let store = unsafe { &mut (*data).store };
+        library::import::sources(store)
     };
     let counts = lib.import_once(&sets, &order);
     let log = log_json(&lib.take_log());
@@ -522,8 +430,8 @@ pub unsafe extern "C" fn margin_library_seed_settings(
     } else {
         // SAFETY: from margin_data_new and not freed, not in a call of its own (the caller's contract); this borrow
         // ends with the seed, which never calls out.
-        let sync = unsafe { &mut (*data).sync };
-        app_settings::seed_from_sets(lib, sync.store_mut(), picked.as_ref(), &ui, &ui_themes, at)
+        let store = unsafe { &mut (*data).store };
+        app_settings::seed_from_sets(lib, store, picked.as_ref(), &ui, &ui_themes, at)
     };
     let log = log_json(&lib.take_log());
     answer(
@@ -636,56 +544,17 @@ mod tests {
         v
     }
 
-    extern "C" fn carry_from_old(_: *mut c_void, q: *const u8, len: usize, out_len: *mut usize) -> *mut u8 {
-        // SAFETY: the question's bytes, as the data object passes them.
-        let question: Value =
-            serde_json::from_slice(unsafe { std::slice::from_raw_parts(q, len) }).unwrap_or(Value::Null);
-        let has_old = question["withSets"].as_array().is_some_and(|l| l.contains(&json!("OLD")));
-        let a = if has_old { r#"{"choice":"carry","from":"OLD","why":"a test"}"# } else { r#"{"choice":"ask"}"# };
-        // SAFETY: malloc'd here, freed by the data object with free.
-        unsafe {
-            let p = libc_malloc(a.len()) as *mut u8;
-            std::ptr::copy_nonoverlapping(a.as_ptr(), p, a.len());
-            *out_len = a.len();
-            p
-        }
-    }
-    unsafe extern "C" {
-        #[link_name = "malloc"]
-        fn libc_malloc(n: usize) -> *mut c_void;
-    }
-
     #[test]
     fn the_data_through_the_ffi() {
         let dir = tempfile::tempdir().expect("a folder");
         let root = dir.path().to_string_lossy().to_string();
-        // SAFETY: the root's bytes; no ctx needed by these callbacks.
-        let d = unsafe {
-            margin_data_new(root.as_ptr(), root.len(), false, std::ptr::null_mut(), None, Some(carry_from_old))
-        };
+        // SAFETY: the root's bytes.
+        let d = unsafe { margin_data_new(root.as_ptr(), root.len()) };
         assert_eq!(call(d, json!({ "type": "configure", "now": 1000 })), json!({}));
-        assert_eq!(
-            call(d, json!({ "type": "linkUp", "browser": "safari", "profile": "P1", "epoch": "e1" }))["send"],
-            json!([])
-        );
-        let need = call(
-            d,
-            json!({ "type": "received", "browser": "safari", "profile": "P1", "epoch": "e1",
-            "message": { "k": "data.hello", "format": 1, "acked": 0, "queue": [] } }),
-        );
-        assert_eq!(need["send"][0]["message"]["k"], json!("data.need"), "no set, no old one: asked");
-        let snap = call(
-            d,
-            json!({ "type": "received", "browser": "safari", "profile": "P1", "epoch": "e1",
-            "message": { "k": "data.snapshot", "format": 1, "set": { "format": 1, "items": { "spaces": {
-                "s1": { "updatedAt": 5, "value": { "name": "Home" } } } } }, "transfer": "t", "part": 0, "parts": 1 } }),
-        );
-        assert!(
-            snap["send"]
-                .as_array()
-                .is_some_and(|l| l.iter().any(|m| m["message"]["k"] == json!("data.ack") && m["epoch"] == json!("e1")))
-        );
-        assert_eq!(snap["firstSet"], json!([{ "browser": "safari", "profile": "P1" }]));
+        assert_eq!(call(d, json!({ "type": "profiles" }))["profiles"], json!([]), "nothing stored: no profiles");
+        let set = json!({ "format": 1, "items": { "spaces": { "s1": { "updatedAt": 5, "value": { "name": "Home" } } } } });
+        let put = call(d, json!({ "type": "put", "browser": "safari", "profile": "P1", "set": set }));
+        assert!(put["rev"].as_str().is_some(), "{put}");
         assert_eq!(
             call(d, json!({ "type": "values", "collection": "spaces", "browser": "safari", "profile": "P1" }))["values"]
                 ["s1"]["name"],
@@ -697,13 +566,21 @@ mod tests {
         );
         assert!(call(d, json!({ "type": "set", "browser": "safari", "profile": "P1" }))["rev"].as_str().is_some());
         assert_eq!(call(d, json!({ "type": "set", "browser": "safari", "profile": "NONE" }))["set"], Value::Null);
-        assert_eq!(
-            call(d, json!({ "type": "change", "browser": "safari", "profile": "NONE", "changes": [] })),
-            json!({ "noSet": true })
-        );
+        assert_eq!(call(d, json!({ "type": "root" }))["root"], json!(root));
+        assert!(call(d, json!({ "type": "received" }))["error"].is_string(), "the sync's requests are gone");
         assert!(call(d, json!({ "type": "nonsense" }))["error"].is_string());
         // SAFETY: from margin_data_new, freed once.
         unsafe { margin_data_free(d) };
+        // A reader made again reads what's on disk.
+        // SAFETY: as above.
+        let again = unsafe { margin_data_new(root.as_ptr(), root.len()) };
+        assert_eq!(
+            call(again, json!({ "type": "values", "collection": "spaces", "browser": "safari", "profile": "P1" }))
+                ["values"]["s1"]["name"],
+            json!("Home")
+        );
+        // SAFETY: as above.
+        unsafe { margin_data_free(again) };
 
         // The library: entries applied, values back, read again by a new object.
         let lroot = dir.path().join("app").to_string_lossy().to_string();
@@ -747,8 +624,7 @@ mod tests {
             margin_library_new(lib_root.as_ptr(), lib_root.len(), false, std::ptr::null_mut(), None, None, None, None)
         };
         // SAFETY: as above.
-        let d =
-            unsafe { margin_data_new(data_root.as_ptr(), data_root.len(), false, std::ptr::null_mut(), None, None) };
+        let d = unsafe { margin_data_new(data_root.as_ptr(), data_root.len()) };
         let p = DataProfile::new("safari", "s-default");
         {
             let mut store = DataStore::new(dir.path().join("data"));

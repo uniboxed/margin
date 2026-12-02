@@ -240,7 +240,7 @@ pub fn merge_icons(lib: &Library, icons: &Map<String, Value>, at: f64) -> usize 
 /// The browser profile whose set a window drew its settings from before this store (window_source.rs
 /// `hosted_profile`), as the platform has it at the seed.
 pub enum Picked<'a> {
-    /// A set exists but isn't read yet (the Mac's DataSync before its first load; a set that couldn't be read): no
+    /// A set exists but isn't read yet (the Mac's DataSets before its first read; a set that couldn't be read): no
     /// seed now, so a start that can't see the person's settings never stands in for them.
     Loading,
     /// No set to draw from (a fresh install, or none with spaces): what was changed in Margin's window alone.
@@ -310,7 +310,7 @@ pub fn seed_once(
     Some(seen)
 }
 
-/// [`seed_once`] over the profiles' sets as the platform keeps them (`sets`: Windows' data root, the Mac's DataSync
+/// [`seed_once`] over the profiles' sets as the platform keeps them (`sets`: Windows' data root, the Mac's DataSets
 /// store): the picked one (`picked`, `window_source::hosted_profile`'s; None: none) read for its settings, or
 /// [`Picked::Loading`] when it can't be read now; every set's site icons.
 pub fn seed_from_sets(

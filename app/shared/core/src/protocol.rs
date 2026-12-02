@@ -428,12 +428,8 @@ pub enum LinkMessage {
     Bye {
         why: String,
     },
-    /// The lasting data (docs/DATA.md "Messages": data.hello, data.snapshot, data.changes), as it came.
-    Data {
-        kind: String,
-        body: Object,
-    },
-    /// `other`: a kind this app doesn't know (a newer extension): left.
+    /// `other`: a kind this app doesn't know (a newer extension, an older one's `data.*`: the sync went 2026-12-02):
+    /// left.
     Other(String),
 }
 
@@ -450,9 +446,6 @@ impl LinkMessage {
         let k = json::string(m.get("k"))?;
         let epoch = json::string(m.get("epoch")).map(str::to_owned);
         let seq = json::int(m.get("seq"));
-        if k.starts_with("data.") {
-            return Some(Self::Data { kind: k.to_owned(), body: m.clone() });
-        }
         match k {
             "hello" => {
                 if json::int(m.get("v")) != Some(VERSION) {
@@ -545,7 +538,7 @@ impl LinkMessage {
 impl LinkMessage {
     /// The message as its wire form again, once read here (what margin-ffi hands the Mac's Swift, which then reads
     /// nothing twice): `k` and the fields its kind has, each as decoded (a delta's changes as `{ newValue }` or `{}`,
-    /// a reply's body beside its `id`, a data message's body as it came). A parked window's activity is the push it
+    /// a reply's body beside its `id`). A parked window's activity is the push it
     /// came as (the Mac reads it as one); a kind not known is `{ k }` alone.
     pub fn object(&self) -> Object {
         let mut o = Object::new();
@@ -636,10 +629,6 @@ impl LinkMessage {
                 kind(&mut o, "bye");
                 o.insert("why".into(), why.clone().into());
             }
-            Self::Data { kind: k, body } => {
-                o = body.clone();
-                kind(&mut o, k);
-            }
             Self::Other(k) => kind(&mut o, k),
         }
         o
@@ -711,11 +700,6 @@ pub enum AppMessage {
         epoch: String,
         chunk: Chunk,
     },
-    /// The lasting data (docs/DATA.md "Messages": data.need, data.snapshot, data.changes, data.ack).
-    Data {
-        kind: String,
-        body: Object,
-    },
     Bye {
         why: String,
     },
@@ -784,12 +768,6 @@ impl AppMessage {
                 }
                 put("k", "theme".into());
                 put("epoch", epoch.clone().into());
-            }
-            Self::Data { kind, body } => {
-                for (k, v) in body {
-                    put(k, v.clone());
-                }
-                put("k", kind.clone().into());
             }
             Self::Bye { why } => {
                 put("k", "bye".into());
@@ -1456,9 +1434,11 @@ mod tests {
             Some(LinkMessage::Keys { bindings, .. }) if bindings["a"].len() == 8 && bindings["b"].is_empty()
         ));
 
-        let Some(LinkMessage::Data { kind, body }) = decode(json!({"k":"data.hello","format":1})) else { panic!() };
-        assert_eq!(kind, "data.hello");
-        assert_eq!(body.get("format"), Some(&json!(1)));
+        assert_eq!(
+            decode(json!({"k":"data.hello","format":1})),
+            Some(LinkMessage::Other("data.hello".into())),
+            "an older copy's data sync: left"
+        );
     }
 
     /// The link's words shared with the copy's tests and the Mac's (tests/fixtures/link-protocol.json).
@@ -1566,9 +1546,6 @@ mod tests {
         assert_eq!(sent(&AppMessage::Resync { epoch: "e".into() }).get("epoch"), Some(&json!("e")));
         assert_eq!(sent(&AppMessage::Bye { why: "quit".into() }).get("why"), Some(&json!("quit")));
         assert_eq!(sent(&AppMessage::Tick { seq: 1 }).get("k"), Some(&json!("tick")));
-
-        let data = sent(&AppMessage::Data { kind: "data.ack".into(), body: obj(json!({"k":"x","upTo":4})) });
-        assert_eq!(Value::Object(data), json!({"k":"data.ack","upTo":4}), "the kind wins over the body's k");
 
         let chunk = Chunk { id: "t".into(), transfer: "0".repeat(64), part: 0, parts: 1, size: 3, data: "YWJj".into() };
         let t = sent(&AppMessage::Theme { epoch: "e".into(), chunk });

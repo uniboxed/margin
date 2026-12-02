@@ -45,23 +45,6 @@
 //     { ev: 'rawClosed', id };
 //   { do: 'rawClose', id, payload } → a close frame with that payload (an array of bytes, maybe
 //     empty); { do: 'rawEnd', id } → the TCP connection ended, no close frame.
-// The lasting data (docs/DATA.md "Messages"), with `data` on connect:
-//   data: { acked?, rev?, queue?, wiped?, icons?, parts?, now? } → after the
-//     state (and theme), data.hello with `acked` (default 0), `rev` (the set's
-//     revision the copy has, left out if none) and `queue` (default none). `wiped`: the copy's storage is empty (Safari wiped it: Margin's
-//     defaults). `icons`: that many 60 KB site icons added to its storage.
-//     The app's data.need → { ev: 'dataNeed' } and data.snapshot of the
-//     converter's set (shared/data-set.ts dataSetFromStorage, its times at
-//     `now`), in `parts` (default 1);
-//   the app's data.snapshot, all its parts → { ev: 'dataSnapshot', id, parts,
-//     bytes, counts (live items per collection), spaces (id → name),
-//     omitted, rev, refilled } and taken as the cache (its rev kept): `refilled` is what
-//     stateFromDataSet makes of it (spaces' names, pins, kept tabs' ids);
-//   data.ack → { ev: 'dataAck', id, upTo, rev } (kept as acked, and its rev
-//     if it has one); data.changes →
-//     { ev: 'dataChanges', id, changes };
-//   { do: 'dataChanges', id, changes } → data.changes from the copy;
-//   { do: 'dataHello', id, acked?, rev?, queue? } → data.hello again.
 // Connect's `spaces` replaces the fixture's spaces (and puts its tabs in the first), and `newWindow` (bounds)
 // makes it play its window requests as Safari would (ids from 90): closeWindow takes the window out, sends the list
 // and says { ev: 'closed', id, windowId }; setWindowState, with connect's `play` ({ enterMs, exitMs, listLagMs, normal }: how long Safari takes to
@@ -87,21 +70,15 @@ import { fileURLToPath } from 'node:url';
 import { smallState } from '../../tests/ui/fixtures.ts';
 import { toStorage } from '../../extension/shared/stored.ts';
 import { readThemePackage } from '../../extension/background/theme-package.ts';
-import { dataSetFromStorage, stateFromDataSet } from '../../extension/shared/data-set.ts';
-import { liveValues } from '../../extension/shared/data-merge.ts';
-import { normalizeState } from '../../extension/state/model.ts';
-import { fromStorage } from '../../extension/shared/stored.ts';
 
 // What the host and the app send, and a copy's storage: parsed JSON, read field by field where it's used.
 type Msg = Record<string, any>;
 type Bounds = { left: number, top: number, width: number, height: number };
 type Win = Bounds & { windowId: number, state: string, focused?: boolean, focusedAt?: number };
-type DataSet = { format: number, items: Record<string, Record<string, unknown>> };
 // A copy on the link (connect).
 type Sock = {
   id: string, ws: WebSocket, profile: string, epoch: string, seq: number, muted: boolean, welcomed: boolean, raw: Msg,
-  windows: Win[], data: Msg | null, acked: number, rev: string | null, cache: DataSet | null,
-  incoming: { transfer: string, parts: Map<number, Msg>, bytes: number } | null, newWindow: Bounds | null, nextWindow: number,
+  windows: Win[], newWindow: Bounds | null, nextWindow: number,
   play: { enterMs?: number, exitMs?: number, listLagMs?: number, normal?: Bounds },
   calling: Set<number>, send: (m: Msg) => void, snapshot: () => void, hosted?: Map<string, number>, nextTab?: number,
   // `stall`: each message read is held `stallMs` before it's handled (in order); `lose`: that many reqs read and left.
@@ -155,61 +132,6 @@ async function sendTheme(s: Sock, id: string, chunkBytes = 512 * 1024, corrupt =
 }
 
 // The converter's set in `parts`: every collection named in part 0, the items dealt out in turn.
-function snapshotParts(set: DataSet, parts: number) {
-  const out = Array.from({ length: parts }, (_, i): DataSet => ({ format: 1, items: i === 0 ? Object.fromEntries(Object.keys(set.items).map((c) => [c, {}])) : {} }));
-  let n = 0;
-  for (const [c, list] of Object.entries(set.items)) {
-    for (const [itemId, item] of Object.entries(list)) {
-      const part = out[n++ % parts].items;
-      (part[c] ??= {})[itemId] = item;
-    }
-  }
-  return out;
-}
-
-function takeData(s: Sock, m: Msg) {
-  switch (m.k) {
-    case 'data.need': {
-      say({ ev: 'dataNeed', id: s.id, all: m.all, profile: m.profile });
-      const set = dataSetFromStorage(s.raw, { now: s.data!.now ?? Date.now() }); // (data: on connect, as data.need comes)
-      const parts = snapshotParts(set, s.data!.parts ?? 1);
-      const transfer = randomUUID();
-      parts.forEach((part, i) => s.send({ k: 'data.snapshot', profile: s.profile, format: 1, set: part, transfer, part: i, parts: parts.length }));
-      return say({ ev: 'sent', id: s.id, what: 'data.snapshot', parts: parts.length });
-    }
-    case 'data.snapshot': {
-      if (s.incoming?.transfer !== m.transfer) s.incoming = { transfer: m.transfer, parts: new Map(), bytes: 0 };
-      // (`s.incoming!`: made just above if it wasn't there.)
-      s.incoming!.parts.set(m.part, m);
-      s.incoming!.bytes += Buffer.byteLength(JSON.stringify(m));
-      if (s.incoming!.parts.size < m.parts) return;
-      const items: DataSet['items'] = {};
-      for (const part of s.incoming!.parts.values()) for (const [c, list] of Object.entries(part.set.items)) Object.assign((items[c] ??= {}), list);
-      const set: DataSet = { format: 1, items };
-      const omitted = s.incoming!.parts.get(0)?.omitted ?? [];
-      const rev = s.incoming!.parts.get(0)?.rev ?? null;
-      if (rev) s.rev = rev;
-      const bytes = s.incoming!.bytes;
-      s.incoming = null;
-      s.cache = set;
-      const state = stateFromDataSet(normalizeState(fromStorage(s.raw)), set);
-      return say({
-        ev: 'dataSnapshot', id: s.id, parts: m.parts, bytes, omitted, rev,
-        counts: Object.fromEntries(Object.keys(items).map((c) => [c, Object.keys(liveValues(set, c)).length])),
-        spaces: Object.fromEntries(Object.entries(liveValues(set, 'spaces')).map(([sid, v]) => [sid, v.name])),
-        refilled: { spaces: state.spaces.map((x) => x.name), pins: state.pins.length, keptTabs: Object.keys(state.keptTabs ?? {}).sort() },
-      });
-    }
-    case 'data.ack':
-      s.acked = m.upTo;
-      if (m.rev) s.rev = m.rev;
-      return say({ ev: 'dataAck', id: s.id, upTo: m.upTo, rev: m.rev ?? null, profile: m.profile });
-    case 'data.changes':
-      return say({ ev: 'dataChanges', id: s.id, changes: m.changes, profile: m.profile });
-    default:
-      return say({ ev: 'message', id: s.id, msg: m });
-  }
-}
 
 // Margin.app hosting this copy's window (above): an item's tab shown or closed; null: not one of these.
 function playHosted(s: Sock, m: Msg) {
@@ -272,10 +194,10 @@ function playWindow(s: Sock, m: Msg) {
       return null;
   }
 }
-function connect({ id, profile = 'P1', token, origin = ORIGIN, owner = true, windows = [], theme = 'arcadia', chunkBytes, kept: old = false, data = null, spaces = null, newWindow = null, instanceId = null, play = {}, nextWindow = 90 }: Msg) {
+function connect({ id, profile = 'P1', token, origin = ORIGIN, owner = true, windows = [], theme = 'arcadia', chunkBytes, kept: old = false, spaces = null, newWindow = null, instanceId = null, play = {}, nextWindow = 90 }: Msg) {
   const to = (old ? kept : link)!; // (connect: once linked)
   const ws = new (WebSocket as unknown as NodeWebSocket)(`ws://127.0.0.1:${to.port}/?t=${encodeURIComponent(token ?? to.token)}`, { headers: { Origin: origin } });
-  const raw = data?.wiped ? {} : storedState();
+  const raw = storedState();
   if (spaces) {
     raw.spaces = spaces;
     const open = structuredClone(raw.openTabs);
@@ -283,9 +205,8 @@ function connect({ id, profile = 'P1', token, origin = ORIGIN, owner = true, win
     open.activeSpaceByWindow = Object.fromEntries(Object.keys(open.activeSpaceByWindow ?? {}).map((w) => [w, spaces[0].id]));
     raw.openTabs = open;
   }
-  for (let i = 0; i < (data?.icons ?? 0); i++) (raw.favicons ??= {})[`https://icon${i}.test`] = { data: 'data:image/png;base64,' + 'A'.repeat(60_000), href: `https://icon${i}.test/favicon.ico`, at: 1 };
   // (Its `send` and `snapshot`: just below.)
-  const s = ({ id, ws, profile, epoch: randomUUID(), seq: 0, muted: false, welcomed: false, raw, windows, data, acked: data?.acked ?? 0, rev: data?.rev ?? null, cache: null, incoming: null, newWindow, nextWindow, play, calling: new Set(), stallMs: 0, held: [], drainTimer: null, lose: 0, answered: new Map(), cancelled: new Set(), send: () => {}, snapshot: () => {} }) as Sock;
+  const s = ({ id, ws, profile, epoch: randomUUID(), seq: 0, muted: false, welcomed: false, raw, windows, newWindow, nextWindow, play, calling: new Set(), stallMs: 0, held: [], drainTimer: null, lose: 0, answered: new Map(), cancelled: new Set(), send: () => {}, snapshot: () => {} }) as Sock;
   sockets.set(id, s);
   s.send = (m: Msg) => ws.send(JSON.stringify({ epoch: s.epoch, ...m }));
   const snapshot = (s.snapshot = () => s.send({ k: 'snapshot', seq: ++s.seq, state: s.raw, windows: s.windows }));
@@ -306,10 +227,6 @@ function connect({ id, profile = 'P1', token, origin = ORIGIN, owner = true, win
       snapshot();
       say({ ev: 'sent', id, what: 'snapshot' });
       if (theme) void sendTheme(s, theme, chunkBytes);
-      if (data) {
-        s.send({ k: 'data.hello', profile, format: 1, acked: s.acked, ...(s.rev ? { rev: s.rev } : {}), queue: data.queue ?? [] });
-        say({ ev: 'sent', id, what: 'data.hello' });
-      }
       return;
     }
     // A cancel read while its req is still held (stalled): that req is dropped, never acked or answered (as the copy's
@@ -377,7 +294,6 @@ function handle(s: Sock, m: Msg) {
       case 'bye':
         return say({ ev: 'bye', id, why: m.why });
       default:
-        if (typeof m.k === 'string' && m.k.startsWith('data.')) return takeData(s, m);
         return say({ ev: 'message', id, msg: m });
     }
   }
@@ -456,13 +372,6 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     case 'send':
       s.send(c.msg);
       return say({ ev: 'sent', id: c.id, what: c.msg.k });
-    case 'dataChanges':
-      s.send({ k: 'data.changes', profile: c.profile ?? s.profile, changes: c.changes });
-      return say({ ev: 'sent', id: c.id, what: 'data.changes' });
-    case 'dataHello':
-      const rev = c.rev ?? s.rev;
-      s.send({ k: 'data.hello', profile: s.profile, format: 1, acked: c.acked ?? s.acked, ...(rev ? { rev } : {}), queue: c.queue ?? [] });
-      return say({ ev: 'sent', id: c.id, what: 'data.hello' });
     case 'mute':
       s.muted = c.on;
       return;
