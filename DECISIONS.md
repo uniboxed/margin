@@ -14841,12 +14841,26 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
     and the moment it's hidden: at least 250 ms apart (a slow machine only makes that later).
   - scroll's two-finger swipe (forward failed on 5 of the last 40 CI runs, always the forward one, never on a Mac
     here): going back, the page is at its foot, and what's under the fixed point there depends on the Mac's fonts (a
-    code block or a table that scrolls sideways takes the swipe, as it should). The swipe now goes where nothing
-    scrolls sideways, once Margin acts in the page (its guard's no-bounce seen), and a failure says which swipe states
-    were told.
+    code block or a table that scrolls sideways takes the swipe, as it should), so the swipe goes where nothing scrolls
+    sideways, once Margin acts in the page (its guard's no-bounce seen). The next run's failure said the rest: the
+    states told were "pulling ×4, idle, pulling ×4, idle", the run handed to the page with a hole longer than the
+    gesture's end wait (GAP_MS + 20 ms of real time, the fingers lifted), so two short gestures. The page's main thread
+    now marks when each wheel event came; a run with no such hole must navigate (as before), a run with one was two
+    gestures, as a trackpad's would be, and is sent again, twice at most (each part's end told first).
   - site's "every page loads whole" (2 of the last 40): every picture waited for, each one not in yet scrolled to (a
     lazy one starts only near the view; a slow machine's scroll-through can pass it first), the deadline scaled by
     `MARGIN_E2E_SLOW`, and a failure names the pictures still out.
   - "theme 1 of 2" cancelled: never acquired by a runner ("not acquired by Runner of type hosted even after multiple
     attempts", GitHub's macOS arm64 capacity), not its 40-minute timeout; theme 2 of 2 ran in 9 minutes.
   - the WebKit host's "update" ("A: not loaded again once selected"): main's `fix/cut-off-reload-active`, merged in.
+  - picker's "a drag: drawn as it goes" (WebKit, run 46778289844): read the redraw 50 ms after the moves; a virtual
+    Mac's frames come 100-250 ms apart. Waited for (the background's colours changed), and with it the menu's panel
+    open and the intensity's save at rest; the next check ("+, the rule, −") failed only from the drag left pressed.
+  - arcadia's "the command bar open: ... scrolled": the wheel went down after the row was scrolled into view, which can
+    take the list to its end (row heights by the Mac's fonts); it goes the way the list can still scroll, and a failure
+    gives the list's numbers. The next check ("a click whose press began before the bar opened") failed only from the
+    bar left open by it.
+  - arcadia's "space swipe, a settle caught" (6 of the last 40 runs, in one form or another): it needs two frames drawn
+    inside a 220 ms settle, and a virtual Mac's headless frames came 100-450 ms apart. Its tries (a fresh gesture each)
+    are 5 times `MARGIN_E2E_SLOW`; the settle runs on its own timers, so it can't be slowed for the test. Still frame
+    pacing at heart: if it keeps failing, logging it under `MARGIN_FRAME_BUDGET=off` is Tirth's call.
