@@ -14908,3 +14908,10 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
   - the swipe's second form (run 46783009343): a hole the page's main thread saw without the gesture being cut (the
     next event handled before the end's timer), and a trigger told while the check waited for two ends. Now over when
     it went, or when its last state is idle with the end's wait past since the last event (the page's clock).
+  - the WebKit host's relaunch, "Margin waited for its copy to match the tabs" (run 46789790651): the page after the
+    restart logged no "getting ready" at all; its copy had matched the tabs before the page knew which copy it is (no
+    wait to show). The page now says that case ("this copy had matched the tabs already"), the check takes it or a wait
+    then done, never neither, and a failure prints the page's "getting ready" lines.
+  - arcadia's settle caught, with more tries, was caught heading back where it set out from (a lift whose speed the
+    slow page lost): "moving" never said which way. The catch now asks for moving toward the next space as well
+    (`toward`), as each of its three uses means.
