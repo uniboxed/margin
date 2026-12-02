@@ -10,6 +10,7 @@ use margin_core::geometry::Rect;
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Shell::{ITaskbarList, IVirtualDesktopManager, TaskbarList, VirtualDesktopManager};
 use windows::Win32::UI::WindowsAndMessaging::{
     GA_ROOT, GW_HWNDPREV, GWL_STYLE, GetAncestor, GetLastActivePopup, GetWindow, GetWindowLongPtrW, GetWindowPlacement,
@@ -166,6 +167,7 @@ impl WinOs for Win32 {
                 above_margin: margin != 0 && Self::above(w, hwnd(margin)),
                 under_margin: margin != 0 && Self::under(w, hwnd(margin)),
                 on_current_desktop,
+                dpi: GetDpiForWindow(w),
             }
         }
     }

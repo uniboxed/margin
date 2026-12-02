@@ -15259,3 +15259,32 @@ New Window's step (ii) (agreed with MacPro; on step (i), `refactor/windows-margi
 - **e2e:** a second window opened from the first (on its space, nothing taken from the first), app B shown in it (the
   engine follows: "hosts in Margin's window 2", A parked, the first window's card), the first window in front (A taken
   back, the engine back in window 1, B parked), the second closed (Margin keeps running, A still hosted): 30/30 on the PC.
+
+## Windows: the PC's checks of pictures and windows (`test/windows-pictures-checked`, 2026-12-02)
+
+UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no real files, no other account.
+
+- **EXIF orientation:** a JPEG written through WIC with orientation 6 (`/app1/ifd/{ushort=274}`), 120 × 80 in pixels,
+  is kept 80 × 120: upright (pictures.rs `a_photo_taken_turned_is_kept_upright_by_its_exif_orientation`). A phone's own
+  photo and a HEIC's orientation stay unverified.
+- **HEIC where Windows has the HEIF extension:** an opaque HEIC made by the PC's own HEIF encoder is read and kept as
+  JPEG, 96 × 64 (`a_heic_read_where_windows_has_its_codec`; it says so and checks nothing on a PC without the encoder).
+  Without the extension stays unverified: taking it off the PC would change it for its person.
+- **A large photo's time:** 8000 × 6000 made in 0.44 s on the PC (release), kept 3840 × 2880 (`a_large_photos_time`,
+  ignored by default: run by hand).
+- **Another monitor at another scale** (the PC has a 300 % monitor beside its 200 % one; the probe's new `monitors` and
+  `move`): New Window's e2e moves window 2 there when a PC has a second monitor, shows B in it (inside window 2's frame
+  there), takes A back in window 1, brings window 2 in front again and closes it while it hosts.
+- **Found by it, fixed:** an app taken to a monitor at another scale is scaled by Windows by the ratio as it crosses
+  (a per-monitor-aware window), and hosting.rs read that size back as the app's minimum, never lowered: back on the
+  200 % monitor, B's stacked pane came out 744 px tall for 656 (744 = 496 × 1.5). Now each window's DPI is in its facts
+  (`GetDpiForWindow`); a placing that crosses to another DPI places it once more at the new one and learns nothing from
+  the crossing's size; a learned minimum (and a fixed window's own size) is kept with the DPI it was read at and
+  scaled by the ratio at another (an app's sizes are in its own units). Unit tests in hosting/tests.rs (a simulated
+  window Windows scales as it crosses; a minimum learned at 200 % taken to 300 % and back).
+- **The close hold:** window 2 closed while it hosts is held, its app parked, then gone, the hold answered by the core's
+  `Done` (never its 3 s cap; the cap itself stays unverified). A close asked again while one is held (a second click
+  on the close button) now waits on the one hold instead of registering another that nothing answers.
+- **Sign-in:** a real sign-out would end the session the checks run in; it stays for a person (the e2e's `--login`
+  start covers the rest).
+- e2e: 31/31 on the PC.

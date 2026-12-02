@@ -18,6 +18,8 @@
 //! - `keys release`: every modifier let go.
 //! - `scale`: the primary display's scale (1.0 at 96 dpi).
 //! - `monitor <hwnd>`: the monitor a window is on, its whole rect `[x, y, w, h]`.
+//! - `monitors`: every monitor, each its whole rect, its work area and its scale (1.0 at 96 dpi).
+//! - `move <hwnd> X Y W H`: a window moved and sized (its outer rect, physical pixels), never activated.
 
 #[cfg(not(windows))]
 fn main() {}
@@ -328,6 +330,52 @@ mod win {
                     json!({ "ok": ok, "rect": [r.left, r.top, r.right - r.left, r.bottom - r.top] })
                 }
                 None => json!({ "ok": false }),
+            },
+            Some("monitors") => {
+                use windows::Win32::Foundation::{LPARAM, RECT};
+                use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO};
+                use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+                unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, list: LPARAM) -> windows::core::BOOL {
+                    // SAFETY: `list` is the Vec below, alive for the enumeration; plain reads into out-parameters.
+                    unsafe {
+                        let list = &mut *(list.0 as *mut Vec<Value>);
+                        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+                        let _ = GetMonitorInfoW(m, &mut mi);
+                        let (mut x, mut y) = (0u32, 0u32);
+                        let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut x, &mut y);
+                        let (r, w) = (mi.rcMonitor, mi.rcWork);
+                        list.push(json!({
+                            "rect": [r.left, r.top, r.right - r.left, r.bottom - r.top],
+                            "work": [w.left, w.top, w.right - w.left, w.bottom - w.top],
+                            "scale": f64::from(x) / 96.0,
+                        }));
+                    }
+                    true.into()
+                }
+                let mut list: Vec<Value> = Vec::new();
+                // SAFETY: the callback above, its list alive for the call.
+                let _ = unsafe { EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut list as *mut _ as isize)) };
+                json!({ "monitors": list })
+            }
+            Some("move") => match (n(1), n(2), n(3), n(4), n(5)) {
+                (Some(w), Some(x), Some(y), Some(cw), Some(ch)) => {
+                    use windows::Win32::UI::WindowsAndMessaging::{SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
+                    // SAFETY: a window that may have gone (then the call fails and says so).
+                    let ok = unsafe {
+                        SetWindowPos(
+                            h(w),
+                            None,
+                            x as i32,
+                            y as i32,
+                            cw as i32,
+                            ch as i32,
+                            SWP_NOZORDER | SWP_NOACTIVATE,
+                        )
+                    }
+                    .is_ok();
+                    json!({ "ok": ok })
+                }
+                _ => json!({ "ok": false }),
             },
             // SAFETY: a plain read.
             Some("scale") => json!({ "scale": f64::from(unsafe { GetDpiForSystem() }) / 96.0 }),
