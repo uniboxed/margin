@@ -19,7 +19,6 @@ import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
 import { archiveStale, archiveStaleThrottled, ARCHIVE_ALARM } from './background/archive.ts';
 import { sleepIdle, sleepIdleThrottled } from './background/sleep.ts';
-import { navActivated, navigate, NAV_ACTIONS } from './background/navigation.ts';
 import { tabGone, tabUpdated } from './background/tab-updates.ts';
 import { appLink, marginWindow } from './background/app-link.ts';
 import * as handoff from './background/handoff.ts';
@@ -252,9 +251,6 @@ const activated = owned(async ({ tabId, windowId }: { tabId: number, windowId: n
   userSwitched(tabId, windowId);
   tabShown(tabId);
   shownAt.set(tabId, Date.now());
-  // The user switched tabs themselves: shortcut chaining restarts from here
-  // (not for the activations of a chain's own switches: navigation.ts).
-  navActivated(windowId, tabId);
   const closed = closedShown.get(windowId);
   closedShown.delete(windowId);
   const shown = hostedTabs.raisedByShow(tabId);
@@ -517,7 +513,7 @@ if (api.alarms) {
 // Debug hook for Web Inspector and tests: `margin.archiveNow()`;
 // `margin.sleepNow(ms)`: a pass of sleeping tabs now, for tabs unused for `ms`
 // (the setting's hours if left out).
-globalThis.margin = { archiveNow: archiveStale, sleepNow: (ms: number | undefined) => sleepIdle(Number.isFinite(ms) ? { afterMs: ms } : {}), navigate };
+globalThis.margin = { archiveNow: archiveStale, sleepNow: (ms: number | undefined) => sleepIdle(Number.isFinite(ms) ? { afterMs: ms } : {}) };
 
 // ---- commands -------------------------------------------------------------
 
@@ -534,6 +530,8 @@ globalThis.margin = { archiveNow: archiveStale, sleepNow: (ms: number | undefine
 // Margin's windows", background/app-link.ts marginWindow): ⌘T there only tells
 // Margin.app's set-up window that it reached Margin (its ⌘T check).
 const APP_KEYS = new Set(['new-tab', 'open-palette', 'toggle-sidebar']);
+// The manifest's navigation commands (shared/shortcuts.ts ACTIONS).
+const NAV_ACTIONS =new Set(['next-tab', 'prev-tab', 'next-space', 'prev-space']);
 api.commands?.onCommand.addListener(owned(async (command, tabArg) => {
   const windowId = tabArg?.windowId ?? (await Promise.resolve(api.windows?.getLastFocused?.()).catch(() => null))?.id ?? null;
   if (command === 'new-tab') engine.onboarding?.reportEvent('cmdTKey');

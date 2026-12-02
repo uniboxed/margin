@@ -148,9 +148,9 @@ export const APP_REQUESTS = new Set([
   'addAirTrafficRule', 'removeAirTrafficRule', 'toggleAirTrafficRule', 'routeUrl',
   'createSplit', 'addToSplit', 'openSplit', 'breakOutSplit', 'removeFromSplit', 'closeSplitPane', 'swapSplit', 'resizeSplit', 'toggleSplitAxis', 'arrangeSplit',
   'duplicateTab', 'muteTab', 'unloadTab', 'restoreLastArchive',
-  'setFolderOpen', 'createFolder', 'renameFolder', 'deleteFolder', 'moveFolder', 'setSpace', 'createSpace',
+  'setFolderOpen', 'createFolder', 'renameFolder', 'deleteFolder', 'moveFolder', 'createSpace',
   'renameSpace', 'setSpaceTheme', 'deleteSpace', 'clearToday', 'goBack', 'goForward', 'reload', 'restoreArchive', 'openLauncher',
-  'newWindow', 'search', 'toggleFullscreen', 'updateSettings', 'updateThemeSettings', 'navigate', 'sidebarScroll',
+  'newWindow', 'search', 'toggleFullscreen', 'updateSettings', 'updateThemeSettings', 'sidebarScroll',
   'setSidebarScroll', 'wakeSleeping', 'windowState', 'openHere', 'cancelNewTab',
   // A button of one of Margin's notices the overlay put up (background/notices.ts).
   'noticeAction',

@@ -43,15 +43,13 @@ export const undrawn = (link: any, windowId: number | null | undefined) => windo
 export const drawsWindow = (link: any, windowId: number | null | undefined) => appDraws(link) && !undrawn(link, windowId);
 
 /**
- * Whether the app holds Margin's keys itself in this window (it draws it, and its welcome said `ownKeys`): a page's
- * navigation listener stands aside there, so a key moved in Margin.app's own Settings never acts from the copy's
- * (shared/shortcuts.ts installNavigation `standAside`, through pageKeysAside).
+ * Whether the app holds Margin's keys itself in this window (it draws it, and its welcome said `ownKeys`). (The pages'
+ * navigation listener that stood aside by it went in the TS copy's retirement, step f: no page takes Margin's keys.)
  * */
 export const appHoldsKeys = (link: any, windowId: number | null | undefined) => link?.ownKeys === true && drawsWindow(link, windowId);
 
 /**
- * Whether a page's navigation listener stands aside in this window (shared/shortcuts.ts installNavigation
- * `standAside`): a window the app doesn't draw (the person's own, or no app linked, or the link not known yet: the
+ * Whether a page's navigation keys are aside in this window: a window the app doesn't draw (the person's own, or no app linked, or the link not known yet: the
  * browser as it is without Margin, Safari's ⌥⌘ arrows its own tab keys: DECISIONS.md "Nothing outside Margin's
  * windows"), or one where the app holds Margin's keys itself (appHoldsKeys). Only where the app draws and leaves the
  * keys to the pages (Windows' overlay shell, an older app) does the listener take them.

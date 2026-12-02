@@ -223,8 +223,8 @@ test('in the person\'s own window, and with no app linked: the navigation comman
     for (const command of ['next-tab', 'prev-tab', 'next-space', 'prev-space', 'new-tab', 'open-palette', 'toggle-sidebar']) {
       await fire('onCommand', command, { id: 10, windowId: 1 });
     }
-    const reply = await new Promise((resolve) => { listeners.onMessage[0]({ type: 'navigate', action: 'next-tab' }, { tab: { ...fake.tabs.get(10) }, url: 'https://t10.test/' }, resolve); });
-    assert.deepEqual(reply, { ok: true, result: false }, `${what}: the page's press not taken`);
+    const handled = listeners.onMessage[0]({ type: 'navigate', action: 'next-tab' }, { tab: { ...fake.tabs.get(10) }, url: 'https://t10.test/' }, () => {});
+    assert.equal(handled, false, `${what}: a page's press is no request of the copy's (its pages take no keys)`);
     await sleep(60);
     assert.deepEqual([fake.updates, fake.moves, fake.removed], [[], [], []], `${what}: nothing switched, moved or closed`);
     assert.equal(fake.tabs.get(10).active, true, `${what}: the tab in front stays`);

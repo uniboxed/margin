@@ -89,18 +89,13 @@ const gestures = createGestureFeedback({
 const copySwitches = backgroundSwitches();
 
 // ---- next/previous tab by the app's keys: highlighted here at once ---------------------------------------------
-// The app hands this page ⌘⌥↓/↑ (whatever Settings has) instead of the copy (app/platforms/macos/shell/ShellHostedGlue.swift runHosted): the target
-// is worked out here with the copy's rule (shared/view.ts cycleTab: the order the sidebar shows, wrapping), each
-// press going on from the one before for a moment (NAV_CHAIN_MS), else from the tab in front; highlighted now, then
-// asked of the copy with its switch id, which takes it as that press's (background/navigation.ts navigate `given`).
-// So the highlight never waits for the copy's background (busy saving the switch before, or waking: reported
-// 2026-11-07, "the tab switches are not instantaneous sometimes"), and the copy's `switching` for these presses
-// changes nothing here (it may come after a newer press's highlight).
+// The app hands this page ⌘⌥↓/↑ (whatever Settings has) (app/platforms/macos/shell/ShellHostedGlue.swift runHosted): the
+// target is worked out here by the order rule (shared/view.ts cycleTab: the order the sidebar shows, wrapping), each
+// press going on from the one before for a moment (NAV_CHAIN_MS), else from the tab in front, and picked at once.
 // A held key repeats faster than a highlight is drawn (reported 2026-11-08: "when i stop holding it, it still keeps
-// moving"): the presses that come are added up and taken once a frame, one highlight and one ask for where they end,
-// so none wait in line and it stops as the key is let go.
+// moving"): the presses that come are added up and taken once a frame, one pick for where they end, so none wait in
+// line and it stops as the key is let go.
 let localNav = (null as { tabId: number | string, at: number } | null);
-let localSeq = 0;
 let navSteps = 0;
 let navFrame = 0;
 let navTimer = (0 as any);
@@ -118,30 +113,18 @@ function flushNav() {
   navSteps = 0;
   if (!steps) return;
   const dir = steps > 0 ? 1 : -1;
-  const action = dir > 0 ? 'next-tab' : 'prev-tab';
   const state = (host?.getState() as any);
   const windowId = host?.windowId;
-  const ask = (extra: Record<string, any>) => { void Promise.resolve(host?.send('navigate', { action, ...extra })).catch(() => {}); };
-  if (!runtime || !Number.isInteger(windowId)) return host?.appWindow ? undefined : ask({});
+  // Margin's own window (it owns the items: margin-core's library): nothing in front yet, the first (or last) of the
+  // space's rows; the item picked shown as a sidebar pick is (`tab.activate`: an app or a web item). A page that isn't
+  // Margin's own window has no keys of Margin's (a copy's own next/previous went in the TS copy's retirement, step f).
+  if (!runtime || !Number.isInteger(windowId) || !host?.appWindow) return;
   let target = pickNavTab(state, (windowId as number), localNav, dir, cycleTab);
-  // Margin's own window (it owns the items: app/platforms/macos/shell/HostedSession.swift): nothing in front yet, the first
-  // (or last) of the space's rows; the item picked shown as a sidebar pick is (`tab.activate`: an app or a web item).
-  if (host?.appWindow) {
-    if (target === undefined && state) target = cycleTab(state, (windowId as number), null, dir);
-    for (let i = 1; i < Math.abs(steps) && target != null; i++) target = cycleTab(state, (windowId as number), target, dir);
-    if (target == null) return;
-    localNav = { tabId: target, at: Date.now() };
-    runtime.dispatch('tab.activate', target, 'behavior');
-    return;
-  }
-  // Nothing in front known yet: the copy works it out (and highlights it, as before).
-  if (target === undefined) return ask({});
+  if (target === undefined && state) target = cycleTab(state, (windowId as number), null, dir);
   for (let i = 1; i < Math.abs(steps) && target != null; i++) target = cycleTab(state, (windowId as number), target, dir);
   if (target == null) return;
-  const switchId = `${OVERLAY_SWITCH_PREFIX}${++localSeq}`;
   localNav = { tabId: target, at: Date.now() };
-  runtime.switchTo(target, copySwitches.begin(target, switchId));
-  ask({ target, switchId });
+  runtime.dispatch('tab.activate', target, 'behavior');
 }
 
 // ---- what took long here (Margin.app's log: npm run log:app) --------------------------

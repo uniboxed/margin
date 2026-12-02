@@ -17,7 +17,6 @@ import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarg
 import { mayLose, sleepIdle, wakeAll } from './sleep.ts';
 import { setWindowState, windowCall } from './handoff.ts';
 import { iconInflight, iconUrlAllowed, learnIcon, sayIcon } from './site-icons.ts';
-import { navigate, NAV_ACTIONS, showSpace } from './navigation.ts';
 import { THEMES } from '../../app/shared/ui/themes/index.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
@@ -728,14 +727,6 @@ export const handlers = {
   async arrangeSplit({ splitId, preset, main }: { splitId: string, preset: unknown, main?: unknown }) {
     await mutate((s) => M.arrangeSplit(s, splitId, preset, main));
   },
-  // A space shown in the window (its tab most used there to the front); `bringTab: false`: only
-  // the sidebar's space, the page in front stays. Answers which tab is in front now.
-  async setSpace({ windowId, spaceId, bringTab = true, sidebarTop, deadline }: { windowId?: number, spaceId: string, bringTab?: boolean, sidebarTop?: number, deadline?: number }, sender: BrowserMessageSender) {
-    const win = windowId ?? sender?.tab?.windowId;
-    if (Number.isFinite(sidebarTop) && win != null) void setScroll(win, sidebarTop as number); // (finite: checked)
-    const result = await showSpace(win, spaceId, { bringTab, deadline });
-    return { shown: result?.tab?.id ?? null };
-  },
   async createSpace({ windowId, name, emoji, color, theme }: { windowId?: number, name?: string, emoji?: string, color?: string, theme?: string | null }) {
     const id = newId();
     await mutate((s) => {
@@ -808,8 +799,8 @@ export const handlers = {
 
   // A real new window of this profile (âŒ˜N through Margin.app, the palette's "New window": docs/BROWSER-WINDOWS.md Â§5),
   // a Margin window of its own. With `fromWindowId`: in full screen if that window is (or as `fullscreen`
-  // says), on the space it shows, set, not guessed, with its first tab in it too. Without one, the window
-  // inherits the space (model.inheritSpace). Its new-tab page opens the palette. Answers its id, state and
+  // says). Its space is the library's (margin-core): nothing of the copy's own is written. Its new-tab page opens the
+  // palette. Answers its id, state and
   // bounds, which the app binds it by as Margin's. `url: 'about:blank'`: a window Margin.app makes ready out of sight
   // at its launch (HostedSession.prepareBrowser): nothing loaded in it. Always focused: a hidden Safari (one Margin.app
   // started) asked for an unfocused window answers its id but never orders it in (the real Mac, 2026-11-16), so the
@@ -822,7 +813,6 @@ export const handlers = {
   // bounds); the browser refusing: a window as below.
   async newWindow({ fromWindowId, fullscreen, url, itemId, hosted, mark, windowType, background }: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string, background?: boolean } = {}, sender?: BrowserMessageSender) {
     const from = Number.isInteger(fromWindowId) ? await api.windows.get(fromWindowId as number).catch(() => null) : null;
-    const spaceId = from ? M.activeSpaceId(await load(), from.id) : null;
     const full = fullscreen ?? from?.state === 'fullscreen';
     // (A web page's address only from Margin.app: its preview card window or a split's pane window, opened at its page
     // (docs/PEEK-SPLIT.md Â§2, Â§4), never Safari's empty new-tab page, whose address field keeps the toolbar down over
@@ -857,14 +847,6 @@ export const handlers = {
     if (forApp && win.id != null) {
       hostedTabs.madeForApp(win.id);
       appLink.hosting();
-    }
-    if (spaceId) {
-      const tabs = win.tabs ?? (await api.tabs.query({ windowId: win.id }).catch(() => []));
-      await mutate((st) => {
-        let next = M.setActiveSpace(st, win.id, spaceId);
-        for (const tab of tabs) next = M.moveTab(M.upsertTab(next, tab, now()), tab.id, spaceId);
-        return next;
-      });
     }
     void appLink.windowsNow?.();
     const bounds = [win.left, win.top, win.width, win.height].every(Number.isFinite) && win.width! > 0 && win.height! > 0 // (finite: there)
@@ -992,22 +974,6 @@ export const handlers = {
     await focusTab(prev.id, { source: 'cancelNewTab' });
     noteClosing([tab.id], 'done');
     await api.tabs.remove(tab.id).catch(() => {});
-  },
-  // Answered as soon as the press is queued, not once its switch is over: a
-  // page's listener that hears nothing back (a page cut off from Margin, its
-  // messages going nowhere) stands aside for the keys, and must not take a
-  // long switch for that (shared/shortcuts.ts). True: taken.
-  // `target`, `switchId`: Margin.app's overlay's own pick for a next/previous-tab key, highlighted as it was pressed
-  // (background/navigation.ts navigate `given`).
-  // A page's press in a window Margin.app doesn't draw (the person's own, or none linked) is never taken (its listener
-  // stands aside there: shared/shortcuts.ts); one heard anyway does nothing (app-link.ts marginWindow).
-  async navigate({ action, target, switchId }: { action: string, target?: number, switchId?: string }, sender: BrowserMessageSender) {
-    if (!NAV_ACTIONS.has(action)) return false;
-    const windowId = sender.tab?.windowId ?? (await api.windows?.getLastFocused())?.id;
-    if (!sender.app && !marginWindow(windowId)) return false;
-    // The app's key and a page's keydown are two sources (one press heard by both counts once).
-    void navigate(action, sender.app ? 'app' : 'page', windowId, { target, switchId });
-    return true;
   },
   async updateSettings({ patch }: { patch: Record<string, any> }) {
     // Not a theme Margin has: a built-in, or one in Margin.app's index of imported themes (userThemes).

@@ -3,13 +3,12 @@
 // or not: no UI runtime, no theme, no element of Margin's in the document,
 // and no box (the page box was removed 2026-11-16: DECISIONS.md "Hosted only").
 // What a page keeps is what only a page can do: the trackpad's gestures, the
-// draft check, the keys a page hears (navigation, ⌘T), its icon, and its part
-// in the background's switches.
+// draft check, ⌘T taken in a window Margin.app draws, its icon, its media and
+// its preview clicks.
 // It reads the state from storage.local, for its tab and window, its
 // settings and its copy of Margin.
 import * as V from '../shared/view.ts';
 import { mark } from '../shared/dom.ts';
-import * as shortcuts from '../shared/shortcuts.ts';
 import { capabilities } from '../shared/capabilities.ts';
 import { watchEdits } from './edits.ts';
 import { startTrackpad } from './trackpad.ts';
@@ -20,7 +19,7 @@ import { startMedia } from './media.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
 import { fromStorage, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
-import { APP_LINK_KEY, appDraws, drawsWindow, pageKeysAside } from '../shared/app-link.ts';
+import { APP_LINK_KEY, appDraws, drawsWindow } from '../shared/app-link.ts';
 import { startScrollRecord } from './scroll-record.ts';
 import type { MessageType, Request, Result } from '../../types/margin';
 
@@ -164,13 +163,7 @@ export function startCore() {
   };
 
   const trackpad = startTrackpad(page);
-  // ⌘⌥↓/↑ next/previous tab, ⌘⌥→/← next/previous space (none while Margin is
-  // out of the way, nor where Margin.app holds them itself: its own keys there,
-  // from Margin's Settings). The background does the work; nothing here draws.
-  const navSettings = () => (active() ? state?.settings : null);
-  // Only in a window Margin.app draws, and not where it holds the keys itself (shared/app-link.ts pageKeysAside):
-  // Safari's own ⌥⌘ arrows (its tab keys) stay Safari's in the person's own windows and with no app linked.
-  shortcuts.installNavigation({ send, getSettings: navSettings, standAside: () => dormant || pageKeysAside(appLink, windowId ?? helloWindowId) });
+  // (Next and previous tab and space are Margin.app's keys: a page takes none.)
   // Going in or out of full screen (Chrome): Margin's keys and gestures come, or go.
   // The background tells the window's pages; a resize, or coming back to a
   // tab (moved to another window meanwhile), asks again.

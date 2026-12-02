@@ -12,8 +12,7 @@
 // A window Margin.app asked for (`?mark=`, Windows): its title carries the mark until the app shows an item there.
 import { capabilities } from '../shared/capabilities.ts';
 import { ownNewTabUrl } from '../shared/own-new-tab.ts';
-import * as shortcuts from '../shared/shortcuts.ts';
-import { APP_LINK_KEY, drawsWindow, pageKeysAside } from '../shared/app-link.ts';
+import { APP_LINK_KEY, drawsWindow } from '../shared/app-link.ts';
 import type { MessageType, Request, Result } from '../../types/margin';
 
 const api = globalThis.browser ?? globalThis.chrome;
@@ -61,19 +60,3 @@ if (fresh && !taken && self?.id != null) {
   });
   console.info(`[margin] new tab ${self.id}: ${handed ? `handed to the browser's own (${ownNewTab})` : 'left blank'} (${appLink?.state === 'linked' || appLink?.state === 'reconnecting' ? 'not a window of Margin.app\'s' : 'Margin.app not linked'})`);
 }
-
-// Next/previous tab and space from Settings' shortcuts, as on web pages: only in a window Margin.app draws, and not
-// where it holds them itself (its own keys, from Margin's Settings, never this copy's): `standAside`, the link as it
-// is now (shared/shortcuts.ts installNavigation).
-let settingsNow = (await api.storage.local.get('settings')).settings ?? null;
-let linkNow = appLink;
-api.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local') return;
-  if (changes.settings) settingsNow = changes.settings.newValue ?? null;
-  if (changes[APP_LINK_KEY]) linkNow = changes[APP_LINK_KEY].newValue;
-});
-shortcuts.installNavigation({ send, getSettings: () => settingsNow, standAside: () => pageKeysAside(linkNow, self?.windowId ?? null) });
-// The background switching from this tab (next/previous tab): never covered here.
-api.runtime.onMessage.addListener((message, _, sendResponse) => {
-  if (message?.type === 'switching' && message.from === self?.id) sendResponse(false);
-});

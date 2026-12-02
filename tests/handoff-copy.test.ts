@@ -273,21 +273,17 @@ test('closeWindow: with no notAfter never late; past one, nothing called', async
 
 // ---- newWindow: ⌘N (docs/BROWSER-WINDOWS.md §5) -------------------------------------------------------------
 
-test('newWindow from a window: a Margin window of its own in full screen like it, on the space it shows, its tab in that space; bounds answered, the list sent at once', async () => {
+test('newWindow from a window: a window of its own in full screen like it; bounds answered, the list sent at once; nothing of the copy\'s own state written', async () => {
   fresh();
-  let s = await store.load();
-  const space = s.spaces[s.spaces.length - 1];
-  await (handlers as NoSender).setSpace({ windowId: 1, spaceId: space.id });
   fake.windows.get(1)!.state = 'fullscreen';
   const before = said.windowsNow;
+  const stored = JSON.stringify(await store.load());
   const answer = (await handlers.newWindow({ fromWindowId: 1 }))!;
-  s = await store.load();
   assert.equal(answer.state, 'fullscreen', 'full screen like the window it came from');
   assert.deepEqual(answer.bounds, { left: 10, top: 25, width: 1200, height: 800 });
-  assert.equal(s.activeSpaceByWindow[answer.windowId], space.id, 'on the space that window shows');
-  assert.equal(s.tabSpace[answer.windowId * 10], space.id, 'its tab in that space');
   assert.equal(said.windowsNow, before + 1);
-  // A normal window's: a normal window. With no window to start from, as before: the browser's choice of space.
+  assert.equal(JSON.stringify(await store.load()), stored, 'no space or tab of the copy\'s own: the library\'s (margin-core)');
+  // A normal window's: a normal window. With no window to start from, as before.
   fake.windows.get(1)!.state = 'normal';
   const normal = (await handlers.newWindow({ fromWindowId: 1 }))!;
   assert.equal(normal.state, 'normal');
