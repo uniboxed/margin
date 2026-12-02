@@ -1930,6 +1930,9 @@ impl Runner {
         if self.desk.windows.borrow().len() <= 1 {
             return self.quit("its window closed");
         }
+        if self.closing.borrow().values().any(|w| *w == window) {
+            return; // (asked again while it's held: the one hold answers both)
+        }
         let then = self.next_then.get();
         self.next_then.set(then + 1);
         self.closing.borrow_mut().insert(then, window);
