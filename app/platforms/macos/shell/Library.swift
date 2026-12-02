@@ -251,6 +251,39 @@ final class Library {
         core.importOnce(profiles.corePointer)
     }
 
+    // ---- Margin's own settings and site icons (the core's session/app_settings.rs: kept in the library's set) ----
+
+    // The settings a window draws: the set's, each theme's under `themes`, `extra` laid over them (never kept).
+    func settings(extra: JSONObject = [:]) -> JSONObject {
+        core.call(["type": "settings.drawn", "extra": extra])["settings"] as? JSONObject ?? [:]
+    }
+
+    // The same as each draw's text (`"settings":…,"favicons":…`, which the core splices into the library's state).
+    func settingsTail(extra: JSONObject = [:]) -> String {
+        core.call(["type": "settings.tail", "extra": extra])["tail"] as? String ?? #""settings":{},"favicons":{}"#
+    }
+
+    // A settings request of the UI's (`updateSettings`, `updateThemeSettings`), kept: true when something changed.
+    @discardableResult func performSetting(_ kind: String, _ payload: JSONObject) -> Bool {
+        core.call(["type": "settings.perform", "kind": kind, "payload": payload, "at": now()])["changed"] as? Bool == true
+    }
+
+    // Site icons (`{ origin: { data, href, at } }`, a profile set's) taken in when newer, within their budget: how many.
+    @discardableResult func mergeIcons(_ icons: JSONObject) -> Int {
+        core.call(["type": "icons.merge", "icons": icons, "at": now()])["taken"] as? Int ?? 0
+    }
+
+    var settingsSeeded: Bool { core.call(["type": "settings.seeded"])["seeded"] as? Bool == true }
+
+    // Once: the settings a window drew before the library's set had them (the picked profile's set, `ui` and
+    // `uiThemes` over them: what was changed in Margin's window, the app's defaults) and every set's site icons, into
+    // the set; never over a setting it already had. False: it ran already, or the picked set can't be read now.
+    @discardableResult func seedSettings(from profiles: DataSync, picked: DataProfile?, ui: JSONObject, uiThemes: JSONObject) -> Bool {
+        var request: JSONObject = ["ui": ui, "uiThemes": uiThemes, "at": now()]
+        if let picked { request["picked"] = ["browser": picked.browser, "profile": picked.profile] } else { request["picked"] = NSNull() }
+        return core.seedSettings(profiles.corePointer, request)
+    }
+
     // ---- ids ----
 
     static func randomLetters(_ count: Int = 10) -> String {
@@ -327,6 +360,13 @@ final class LibraryCore {
         if let error = answer["error"] as? String { Diagnostics.warn("library: \(error)") }
         say(answer["log"])
         return answer["imported"] as? Bool == true
+    }
+
+    func seedSettings(_ data: OpaquePointer?, _ request: JSONObject) -> Bool {
+        let answer = KeysCore.bytes(KeysCore.json(request)) { p, n in KeysCore.answer { margin_library_seed_settings(core, data, p, n, $0) } } as? JSONObject ?? [:]
+        if let error = answer["error"] as? String { Diagnostics.warn("library: \(error)") }
+        say(answer["log"])
+        return answer["seeded"] as? Bool == true
     }
 
     private func say(_ log: Any?) {

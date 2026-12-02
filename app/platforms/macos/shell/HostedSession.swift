@@ -1813,8 +1813,8 @@ final class HostedSession {
 }
 
 // What Margin's windows draw with the library on (ShellHostedGlue.swift): the library's spaces, pins, folders and
-// items, with what the session has open (the core's text, `stateText`); settings, theme settings and site icons still
-// a profile's (read only, changed in memory: DataSetWindowSource's `drawnText`, its text kept between its changes).
+// items, with what the session has open (the core's text, `stateText`); Margin's own settings, theme settings and site
+// icons, in the library's set too (DataSetWindowSource's `drawnText`, its text kept between its changes).
 final class LibraryWindowSource: MarginWindowSource {
     let library: Library
     let session: HostedSession
