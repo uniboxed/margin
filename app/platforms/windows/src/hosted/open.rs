@@ -229,7 +229,10 @@ impl OpenRun {
             LaunchStep::Launch => {
                 let took = os.launch();
                 keep(self, Some(took), keys);
-                None
+                // (A launch taken ends the pump: it may have taken seconds (a fresh copy of an exe scanned, a cold
+                // machine), and a pump reads the time once, so what follows is read at the next pump's own time: the
+                // launch's cap and the window's waits counted from after it, never a second launch for time it took.)
+                took.then(|| Pumped::Wait { until: os.now(), every: None })
             }
             LaunchStep::Reuse(pid) => self.app_ready(pid, false, f.now),
             LaunchStep::Launched(pid) => self.app_ready(pid, true, f.now),

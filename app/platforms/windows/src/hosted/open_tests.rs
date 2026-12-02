@@ -132,7 +132,9 @@ fn a_running_app_is_hosted_as_it_is_its_window_found_and_shown() {
 fn none_running_it_is_started_its_process_then_its_window_waited_for_at_their_gates() {
     let mut os = Sim { placed: (true, false), process: Some((77, 0.4)), ..Sim::default() };
     let mut r = open();
-    // Started; its process not listed yet: read again by the launch's cap at the latest.
+    // Started (the pump over: read again at once); its process not listed yet: read again by the launch's cap at the
+    // latest.
+    assert_eq!(r.pump(&mut os), Pumped::Wait { until: 0.0, every: None });
     assert_eq!(r.pump(&mut os), Pumped::Wait { until: 10.0, every: None });
     assert_eq!(os.calls, ["launch"]);
     // Its process listed (its event); no window yet: the acquire run's next gate (its window server's word, 3 s in).
@@ -144,6 +146,23 @@ fn none_running_it_is_started_its_process_then_its_window_waited_for_at_their_ga
     os.window(0x700, 77);
     assert_eq!(r.pump(&mut os), Pumped::Over(Outcome::Shown { window: 0x700, pid: 77, placed: true }));
     assert!(os.calls.contains(&"host 1792 77 true".to_string()), "{:?}", os.calls);
+}
+
+#[test]
+fn a_slow_launch_ends_its_pump_so_its_window_wait_starts_after_it_never_launched_twice() {
+    // (A pump reads the time once, as the engine's does: a launch that took 2.2 s (a fresh copy of an exe, a cold
+    // runner) is seen only by the next pump. Its process is listed at once.)
+    let mut os = Sim { process: Some((77, 0.0)), ..Sim::default() };
+    let mut r = open();
+    assert_eq!(r.pump(&mut os), Pumped::Wait { until: 0.0, every: None }, "read again at once, at its own time");
+    assert_eq!(os.calls, ["launch"]);
+    os.now = 2.2;
+    let Pumped::Wait { until, .. } = r.pump(&mut os) else { panic!("waits for its window") };
+    assert!(until > 2.2, "{until}");
+    // Half a second on: no window yet, but the reopen's 1.5 s count from after the launch.
+    os.now = 2.7;
+    r.pump(&mut os);
+    assert_eq!(os.calls.iter().filter(|c| *c == "launch").count(), 1, "started once: {:?}", os.calls);
 }
 
 #[test]
@@ -218,6 +237,7 @@ fn not_started_or_no_process_in_time_fails_its_launch() {
     );
     let mut os = Sim::default();
     let mut r = open();
+    r.pump(&mut os);
     r.pump(&mut os);
     os.now = 10.0;
     let p = r.pump(&mut os);
