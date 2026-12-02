@@ -169,6 +169,8 @@ export const APP_REQUESTS = new Set([
   'hostMedia',
   // Margin.app's import of this profile's stored set, asked once (shared/data-set.ts importSetFrom, read only).
   'importSet',
+  // Margin's own page-feature settings, kept where this copy's pages read them (margin-core session/page_settings.rs).
+  'pageSettings',
 ]);
 // The requests that call windows.update or windows.remove for one window: each carries `notAfter`
 // from the app, and only one runs per window at a time (background/handoff.ts).

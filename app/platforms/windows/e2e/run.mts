@@ -663,6 +663,16 @@ async function edge() {
     const spaces = ((await hello())?.state?.spaces ?? []) as { id?: string, name?: string }[];
     must(!spaces.some((s) => String(s.id ?? '').startsWith(`edge:${profile}:`)), `a space of its: ${JSON.stringify(spaces.map((s) => s.id))}`);
   });
+  await check('a page-feature setting changed in Margin\'s Settings: Edge\'s copy told, kept where its pages read it', async () => {
+    const sw = await copyWorker();
+    const read = async () => cdp(sw, 'chrome.storage.local.get("settings").then((o) => JSON.stringify(o.settings ?? {}))');
+    const before = JSON.parse(await read());
+    const on = before.blockGestures !== true;
+    await send('updateSettings', { patch: { blockGestures: on } });
+    await until('the copy\'s setting', async () => (JSON.parse(await read()).blockGestures === on ? true : undefined), 10);
+    await send('updateSettings', { patch: { blockGestures: !on } });
+    await until('the copy\'s setting back', async () => (JSON.parse(await read()).blockGestures === !on ? true : undefined), 10);
+  });
   await check('Edge\'s profile named on Margin\'s page (New Space\'s profiles, a space\'s tooltip)', async () => {
     const names = await until('its name told', async () => {
       const n = await inPage('JSON.stringify(window.marginApp.stats().profileNames?.names?.edge ?? null)');
