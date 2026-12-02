@@ -260,7 +260,9 @@ test('hostShow: a slow show says each Safari call\'s time in the app\'s log; a q
     f.api.update = async (id, props) => { await new Promise((r) => setTimeout(r, SLOW_SHOW_MS + 20)); return update(id, props); };
     await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
     assert.equal(lines.length, 1, `${lines}`);
-    assert.match(lines[0], /^hostShow took \d+ ms: .*update (1[2-9]\d|[2-9]\d\d)\b/, lines[0]);
+    // (The update's own time at least the slow mark: a timer can fire a millisecond early by Date.now.)
+    assert.match(lines[0], /^hostShow took \d+ ms: .*update (\d+)\b/, lines[0]);
+    assert.ok(Number(/update (\d+)\b/.exec(lines[0])![1]) >= SLOW_SHOW_MS, lines[0]);
     assert.ok(Number(/took (\d+)/.exec(lines[0])![1]) >= SLOW_SHOW_MS, lines[0]);
   } finally {
     switchLogTo(null);
