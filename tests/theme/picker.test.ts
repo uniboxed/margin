@@ -61,7 +61,7 @@ for (const [engineName, engine] of ENGINES) {
         const item = await ev(() => T.rtBoxText('.menu-item', 'Edit Theme Color…'));
         assert.ok(item, 'the space\'s menu has Edit Theme Color…');
         await page.mouse.click(item!.x, item!.y);
-        await page.waitForTimeout(50);
+        await page.waitForFunction(() => T.rtPanel().open, null, { timeout: 3000 });
         return chip;
       };
 
@@ -99,9 +99,10 @@ for (const [engineName, engine] of ENGINES) {
         await page.mouse.move(key.x, key.y);
         await page.mouse.down();
         for (let i = 1; i <= 4; i++) await page.mouse.move(key.x - i * 25, key.y - i * 15, { steps: 2 });
-        await page.waitForTimeout(50);
+        // Redrawn on the drag's next frame: frames come 100-250 ms apart on a virtual Mac, so waited for, not 50 ms.
+        const redrawn = await page.waitForFunction((b) => T.rtBackground().sets[0].colors !== b, before, { timeout: 3000 }).then(() => true, () => false);
         const during = (await ev(() => T.rtBackground())).sets[0].colors;
-        assert.notEqual(during, before, 'redrawn while dragging');
+        assert.ok(redrawn, `redrawn while dragging (${during}, before ${before})`);
         assert.equal((await saves()).length, 1, 'nothing sent while dragging');
         await page.mouse.up();
         assert.equal((await saves()).length, 2, 'one save at the end');
@@ -145,7 +146,8 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('ArrowLeft');
         await page.keyboard.press('ArrowLeft');
         assert.equal((await saves()).length, n, 'not yet: a burst');
-        await page.waitForTimeout(450);
+        // Saved once the keys rest: waited for (a slow machine's timer runs late), then counted.
+        await page.waitForFunction((k) => T.rtSent().filter(([type]) => type === 'renameSpace').length > (k as number), n, { timeout: 3000 }).catch(() => {});
         assert.equal((await saves()).length, n + 1, 'once at rest');
         assert.ok(Math.abs((await saves()).at(-1).background.intensity - 0.65) <= 0.02);
         await apply();
