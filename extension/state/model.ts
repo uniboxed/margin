@@ -1117,12 +1117,16 @@ export const themeIdOk = (v: unknown): v is string => typeof v === 'string' && T
 
 // A space's background: extension/shared/space-background.ts (the UI reads it too).
 
-function createSpace(state: State, { id, name, emoji, color, theme }: { id: string; name?: string; emoji?: string; color?: string; theme?: string | null; }) {
+// A space's emoji or colour as given (else its fallback); one given as something other than text is stored as ''
+// (margin-core's rule, spaces.rs `text_or`: what reading it gives anyway).
+const textOr = (v: unknown, fallback: string): string => (!v ? fallback : typeof v === 'string' ? v : '');
+
+function createSpace(state: State, { id, name, emoji, color, theme }: { id: string; name?: string; emoji?: unknown; color?: unknown; theme?: string | null; }) {
   const space: State['spaces'][number] = {
     id,
     name: name?.trim() || 'New space',
-    emoji: emoji || '✨',
-    color: color || '#00b894',
+    emoji: textOr(emoji, '✨'),
+    color: textOr(color, '#00b894'),
     ...(themeIdOk(theme) ? { theme } : {}),
   };
   return { ...state, spaces: [...state.spaces, space] };

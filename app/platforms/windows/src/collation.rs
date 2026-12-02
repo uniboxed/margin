@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn every_vector_through_the_entry_with_windows_sorter() {
         // (en-US: the locale JavaScriptCore resolved when the vectors were recorded, js.json's `locale`.)
-        let (checked, gap) = vectors::run_entry(&SystemCollation::new("en-US"));
-        eprintln!("the vectors through icu.dll's collation: checked {checked:?}, {gap} skipped (the gap)");
+        let checked = vectors::run_entry(&SystemCollation::new("en-US"));
+        eprintln!("the vectors through icu.dll's collation: checked {checked:?}");
     }
 }

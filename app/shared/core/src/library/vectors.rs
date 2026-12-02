@@ -479,11 +479,9 @@ pub fn baseline(n: usize) -> DataSet {
 
 /// library.js's entry ([`crate::library::object::call`], LT:939) as the vectors' engine with a sorter: perform,
 /// snapshot and import (the app's three calls), and the core's `valuesOf(stateOf(…))` and `targetOf` for the other two
-/// kinds. Skipped and counted: piece 1's known gap (a `createSpace` given an emoji or colour that's truthy and no
-/// string: JS stores it as given, the core `""`, actions_tests.rs).
+/// kinds.
 pub struct Entry<'a> {
     pub compare: &'a dyn crate::library::js::LocaleCompare,
-    pub gap: usize,
 }
 
 impl Entry<'_> {
@@ -496,13 +494,6 @@ impl Entry<'_> {
 
 impl Engine for Entry<'_> {
     fn perform(&mut self, values: &Map<String, Value>, action: &str, payload: &Value, env: &Env) -> Option<Value> {
-        if action == "createSpace" {
-            let odd = |k: &str| payload.get(k).is_some_and(|v| crate::library::js::truthy(Some(v)) && !v.is_string());
-            if odd("emoji") || odd("color") {
-                self.gap += 1;
-                return None;
-            }
-        }
         let args = serde_json::json!([values, action, payload, { "now": env.now, "ids": env.ids }]);
         let mut out = self.value("perform", args)?;
         // (The vectors' outcome always has `result`; LT's failure has none: null, as the vectors write it.)
@@ -537,23 +528,21 @@ pub const KNOWN: [&str; 1] = [
 ];
 
 /// Every vector of every kind through library.js's entry with `compare`: all answered as JSC answered them but the
-/// known step and the gap (20 steps since the split layouts' re-recording, 2026-11-28; 16 after the split tree's, 292 snapshot steps; 21 after the
-/// split drop's, which left 269 snapshot steps where there were about 290; 14 after the backgrounds', 2026-11-24; 19
-/// before). The steps checked by kind, and the gap's.
-pub fn run_entry(compare: &dyn crate::library::js::LocaleCompare) -> (BTreeMap<&'static str, usize>, usize) {
-    let mut engine = Entry { compare, gap: 0 };
+/// known step (none skipped: createSpace's gap closed, 2026-12-02, both copies storing a non-text emoji or colour as
+/// `""`). The steps checked by kind.
+pub fn run_entry(compare: &dyn crate::library::js::LocaleCompare) -> BTreeMap<&'static str, usize> {
+    let mut engine = Entry { compare };
     let mut report = run(&mut engine);
     let (expected, rest): (Vec<String>, Vec<String>) =
         report.failures.drain(..).partition(|f| KNOWN.iter().any(|k| f.starts_with(k)));
     report.failures = rest;
     report.assert_ok();
     assert_eq!(expected.len(), KNOWN.len(), "the known step: {expected:?}");
-    assert_eq!(engine.gap, 20, "the createSpace steps of the known gap");
     for (kind, at_least) in [("perform", 8700), ("snapshot", 260), ("import", 2), ("normal", 1), ("target", 1)] {
         assert!(report.checked.get(kind).copied().unwrap_or(0) >= at_least, "{kind}: {:?}", report.checked);
     }
-    assert_eq!(report.skipped.get("perform").copied().unwrap_or(0), engine.gap, "every other perform step checked");
-    (report.checked, engine.gap)
+    assert_eq!(report.skipped.get("perform").copied().unwrap_or(0), 0, "every perform step checked");
+    report.checked
 }
 
 /// The core's tests' stand-in for the system's sorter (Tirth, 2026-11-23: the platform hands the core its

@@ -31,11 +31,9 @@ fn run(s: &LibState, action: &str, payload: Value, ids: &[&str]) -> Outcome {
 
 /// The core's actions as the vectors' engine: the values read (`stateOf`, the system's sorter's stand-in: ICU's root
 /// on ASCII; margin-ffi's tests run the same steps through libicucore), the action
-/// performed. Skipped, and counted: a `createSpace` given an emoji or colour that's truthy and no string (the typed
-/// space's known gap: JS stores the value as given, the core `""`, what the next reading of it is; spaces.rs `text_or`).
+/// performed.
 struct Core {
     compare: AsciiCollation,
-    gap: usize,
     by: BTreeMap<String, usize>,
 }
 
@@ -47,13 +45,6 @@ impl Engine for Core {
         payload: &Value,
         env: &vectors::Env,
     ) -> Option<Value> {
-        if action == "createSpace" {
-            let odd = |k: &str| payload.get(k).is_some_and(|v| js::truthy(Some(v)) && !v.is_string());
-            if odd("emoji") || odd("color") {
-                self.gap += 1;
-                return None;
-            }
-        }
         let s = state_of(values, &self.compare);
         let out = perform(&s, action, payload, Env { now: env.now, ids: env.ids.clone() }, &self.compare);
         *self.by.entry(action.to_owned()).or_default() += 1;
@@ -63,7 +54,7 @@ impl Engine for Core {
 
 #[test]
 fn every_perform_vector_answers_as_library_ts() {
-    let mut engine = Core { compare: AsciiCollation::new(), gap: 0, by: BTreeMap::new() };
+    let mut engine = Core { compare: AsciiCollation::new(), by: BTreeMap::new() };
     let mut report = vectors::run(&mut engine);
     // A `cut` step the typed diff answers without its no-op rewrite: library.ts renames a favorite to the name it has
     // but half an emoji (its cut), whose value, the half dropped (Tirth's answer 3), is the stored one; the core's diff
@@ -76,12 +67,8 @@ fn every_perform_vector_answers_as_library_ts() {
     assert_eq!(expected.len(), known.len(), "the known cut step: {expected:?}");
     let checked = report.checked.get("perform").copied().unwrap_or(0);
     let skipped = report.skipped.get("perform").copied().unwrap_or(0);
-    eprintln!(
-        "the actions' vectors: {checked} perform steps checked, {skipped} skipped (the gap); by action {:?}",
-        engine.by
-    );
-    assert_eq!(engine.gap, 20, "the createSpace steps of the known gap");
-    assert_eq!(skipped, engine.gap, "every other perform step checked");
+    eprintln!("the actions' vectors: {checked} perform steps checked, {skipped} skipped; by action {:?}", engine.by);
+    assert_eq!(skipped, 0, "every perform step checked");
     assert!(checked > 8700, "{checked} perform steps");
     let names: Vec<&str> = engine.by.keys().map(String::as_str).filter(|n| ACTION_NAMES.contains(n)).collect();
     assert_eq!(names.len(), ACTION_NAMES.len(), "every action has vectors: {:?}", engine.by.keys());
@@ -96,7 +83,7 @@ fn every_perform_vector_answers_as_library_ts() {
 fn more_generated_sequences() {
     let Ok(dir) = std::env::var("MARGIN_LIBRARY_MORE_VECTORS") else { return };
     let groups = vectors::groups_in(std::path::Path::new(&dir));
-    let mut engine = Core { compare: AsciiCollation::new(), gap: 0, by: BTreeMap::new() };
+    let mut engine = Core { compare: AsciiCollation::new(), by: BTreeMap::new() };
     let (mut checked, mut urls, mut rewrites, mut failures) = (0, 0, 0, Vec::new());
     for g in &groups {
         for (ci, case) in g.cases.iter().enumerate() {
@@ -131,8 +118,7 @@ fn more_generated_sequences() {
         }
     }
     eprintln!(
-        "{checked} perform steps checked ({urls} of them url steps: the browsers' answers), {} of the gap, {rewrites} no-op rewrites of a cut, {} differ {:?}",
-        engine.gap,
+        "{checked} perform steps checked ({urls} of them url steps: the browsers' answers), {rewrites} no-op rewrites of a cut, {} differ {:?}",
         failures.len(),
         &failures[..failures.len().min(10)]
     );

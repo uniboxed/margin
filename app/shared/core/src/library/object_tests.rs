@@ -22,8 +22,8 @@ use crate::library::vectors::{self, AsciiCollation};
 
 #[test]
 fn every_vector_through_library_js_entry() {
-    let (checked, gap) = vectors::run_entry(&AsciiCollation::new());
-    eprintln!("library.js's entry: checked {checked:?}, {gap} skipped (the gap)");
+    let checked = vectors::run_entry(&AsciiCollation::new());
+    eprintln!("library.js's entry: checked {checked:?}");
 }
 
 #[test]
