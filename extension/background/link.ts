@@ -146,8 +146,9 @@ export const STATE_KEYS = ['openTabs', 'spaces', 'pins', 'favorites', 'airTraffi
 export const APP_REQUESTS = new Set([
   // A web item's history (margin-core session/navigate.rs; the card's Back and Forward, card.rs).
   'goBack', 'goForward', 'reload',
-  // A window of this profile Margin.app makes (session/hosting.rs); Chrome's Margin full screen for a window.
-  'newWindow', 'toggleFullscreen',
+  // A window of this profile Margin.app makes (session/hosting.rs). (Margin's own full screen is the app's: its
+  // window's `toggleFullscreen` is never asked of the copy; Chrome's Margin full screen is a page's request.)
+  'newWindow',
   // Margin's Settings the Mac shell sets on the copy (its theme: ShellThemes.swift), and a theme's own.
   'updateSettings', 'updateThemeSettings',
   // A button of one of Margin's notices the overlay put up (background/notices.ts).

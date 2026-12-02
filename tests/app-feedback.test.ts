@@ -336,9 +336,10 @@ test('the overlay\'s notices: one about a tab\'s page goes once another tab is i
   n.front(14);
   n.front(13);
   assert.equal<unknown>(n.current, null);
-  // A switch that didn't happen: the copy's, with why; this overlay's own request's.
-  assert.equal(n.push({ type: 'switch-failed', tabId: 5 }), false, 'no reason: no notice');
-  assert.equal(n.push({ type: 'switch-failed', tabId: 5, reason: 'That tab is no longer open' }), true);
+  // A switch this overlay asked for that didn't happen, with why (the copy's own `switch-failed` is gone: no notice).
+  assert.equal(n.push({ type: 'switch-failed', tabId: 5, reason: 'That tab is no longer open' }), false, 'the copy\'s: none now');
+  assert.equal(n.switchFailed(undefined), false, 'no reason: no notice');
+  assert.equal(n.switchFailed('That tab is no longer open'), true);
   assert.equal(shown.at(-1)!.text, 'That tab is no longer open.');
   assert.equal(timers.at(-1)!.ms, 4000);
   assert.equal(n.switchFailed('no answer from Margin: timedOut'), true);

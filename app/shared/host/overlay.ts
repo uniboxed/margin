@@ -32,7 +32,7 @@ import { createPreviewBar } from '../ui/theme-preview.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
-import { backgroundSwitches, describeSwitchRun, OVERLAY_SWITCH_PREFIX, pickNavTab } from '../../../extension/shared/switching.ts';
+import { describeSwitchRun, pickNavTab } from '../../../extension/shared/switching.ts';
 import { cycleSpace, cycleTab } from '../../../extension/shared/view.ts';
 import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
@@ -85,9 +85,6 @@ const gestures = createGestureFeedback({
   // A gesture just shown comes in from nothing (its badge out of sight), then follows the fingers.
   progress: (value, fresh) => { if (fresh) gestureMotion.to(0, true); gestureMotion.to(value); },
 });
-// The copy's own switches in this window ('switching', then 'switch-done' or 'switch-failed').
-const copySwitches = backgroundSwitches();
-
 // ---- next/previous tab by the app's keys: highlighted here at once ---------------------------------------------
 // The app hands this page ⌘⌥↓/↑ (whatever Settings has) (app/platforms/macos/shell/ShellHostedGlue.swift runHosted): the
 // target is worked out here by the order rule (shared/view.ts cycleTab: the order the sidebar shows, wrapping), each
@@ -1015,19 +1012,8 @@ function onMessage(msg: any) {
       return;
     case 'push':
       switch (msg.msg?.type) {
-        // A switch the copy makes in this window (a next/previous key), and its end: the
-        // highlight moves at once and stays until the state has that tab in front (ui/runtime.ts
-        // switchTo), so it never goes back to the tab left while the state catches up. A key's
-        // switch has its `switchId`: only that one's word settles it (a press it replaced, or
-        // one before it in the chain, says it's done too).
-        case 'switching':
-          // (Not one this page highlighted itself, navTab: it's on it, or on a newer one already.)
-          if (String(msg.msg.switchId ?? '').startsWith(OVERLAY_SWITCH_PREFIX)) return;
-          if (Number.isInteger(msg.msg.tabId) || typeof msg.msg.tabId === 'string') runtime?.switchTo(msg.msg.tabId, copySwitches.begin(msg.msg.tabId, msg.msg.switchId ?? null));
-          return;
-        case 'switch-done': copySwitches.settle(msg.msg); return;
-        // Didn't happen: the highlight goes, and why is said (when the copy says why).
-        case 'switch-failed': copySwitches.settle(msg.msg); notices.push(msg.msg); return;
+        // (The copy's own switches, 'switching' then 'switch-done' or 'switch-failed', went with its next/previous
+        // keys in the TS copy's retirement, step f: nothing says them now.)
         // Margin's notice about this window's page (background/notices.ts): its kind's words.
         case 'notice': notices.push(msg.msg); return;
         // A trackpad gesture in the page in front (content/trackpad.ts), as it goes.

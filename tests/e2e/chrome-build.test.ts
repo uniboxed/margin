@@ -11,8 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HOST_RULES, startSite, searchResults } from './site/server.ts';
-import { ENGINES, SIZE } from './harness/margin.ts';
-import { shoot } from './harness/shots.ts';
+import { ENGINES, SIZE, shoot } from './build-helpers.ts';
 import type { BrowserContext, Worker } from 'playwright';
 
 const require = createRequire(import.meta.url);
@@ -25,8 +24,6 @@ let worker: Worker;
 let site: Awaited<ReturnType<typeof startSite>>;
 let root: string;
 const leaks: string[] = [];
-// For the screenshots (harness/shots.ts: there's no overlay here, so only page.png).
-const world = { name: 'chrome-build', shell: { frontWindowId: () => null, overlays: new Map() }, front: async () => null, pageOf: async () => null };
 const bg = <R, A>(fn: (arg: A) => R | Promise<R>, arg?: A) => worker.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
 const until = async <T,>(check: () => T | Promise<T>, { timeout = 5000, what = 'a condition' } = {}) => {
   const end = Date.now() + timeout;
@@ -105,7 +102,7 @@ test('pages get nothing of Margin\'s: no gesture blocking, the bounce left alone
   await until(() => page.evaluate(() => (window as typeof window & { __wheel: boolean[] }).__wheel.length > 0), { what: 'the wheel seen' });
   assert.equal(await page.evaluate(() => (window as typeof window & { __wheel: boolean[] }).__wheel.some(Boolean)), false, 'a sideways swipe left to Chrome');
   assert.equal(await page.evaluate(() => document.querySelectorAll('[class*="margin"], margin-sidebar-host').length), 0, 'nothing added to the page');
-  await shoot(world, t, 'harbor', { page });
+  await shoot('chrome-build', t, 'harbor', page);
   await page.close();
 });
 

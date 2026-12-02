@@ -148,10 +148,6 @@ export function pageAnswer(rows: unknown) {
 }
 
 
-// A sleep pass's word, as the copy's own pass (gone) said it: tests/e2e/sleep.test.ts still names it (the e2e's
-// retirement of the copy's own spaces is step f2's).
-export type Pass = { due: number, slept: number, skipped: Record<string, number>, stopped: string | null };
-
 // For tests.
 export function setSleepTiming(given: Partial<typeof TIMING>) {
   Object.assign(TIMING, given);
