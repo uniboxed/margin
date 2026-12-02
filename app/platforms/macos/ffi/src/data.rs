@@ -16,6 +16,7 @@ use margin_core::data::store::{DataProfile, DataStore};
 use margin_core::data::sync::{DataSync, Effects, Link, NeedChoice};
 use margin_core::library::actions::Env;
 use margin_core::library::{self, Library, LibraryHost};
+use margin_core::session::app_settings;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::ffi::c_void;
@@ -371,7 +372,10 @@ pub(crate) fn library<'a>(library: *const MarginLibrary) -> Option<&'a Library> 
 /// `apply` (`entries`, `at` ms: `{ changed, values }`, stored as given, no rule run, no observer), `written`, `rev`
 /// (`{ rev }`, the set's, or null); the rules: `perform` (`action`, `payload`: `{ ok, result, error?, changed,
 /// requests }`, its observers and the sink inside the call), `snapshot` (`{ snapshot }`, what the UI draws), `actions`,
-/// `item` (`collection`, `id`: `{ value }`, null: none), `requests` (the last 100), `imported`.
+/// `item` (`collection`, `id`: `{ value }`, null: none), `requests` (the last 100), `imported`; Margin's own
+/// settings and site icons (session/app_settings.rs): `settings.drawn` (`extra`: laid over, never kept: `{ settings }`),
+/// `settings.tail` (`extra`: `{ tail }`, the state's tail text), `settings.perform` (`kind`, `payload`, `at`:
+/// `{ changed }`), `icons.merge` (`icons`, `at`: `{ taken }`), `settings.seeded` (`{ seeded }`).
 ///
 /// # Safety
 /// `library` from [`margin_library_new`], not freed; `request` points to `len` readable bytes; on its thread.
@@ -421,6 +425,30 @@ pub unsafe extern "C" fn margin_library_call(
         "item" => json!({ "value": lib.item(s(o, "collection"), s(o, "id")) }),
         "requests" => json!({ "requests": lib.requests() }),
         "imported" => json!({ "imported": lib.is_imported() }),
+        "settings.drawn" => {
+            let mut drawn = app_settings::drawn(lib);
+            for (k, v) in o.get("extra").and_then(Value::as_object).into_iter().flatten() {
+                if k != "themes" {
+                    drawn.insert(k.clone(), v.clone());
+                }
+            }
+            json!({ "settings": drawn })
+        }
+        "settings.tail" => {
+            let extra = o.get("extra").and_then(Value::as_object).cloned().unwrap_or_default();
+            json!({ "tail": app_settings::tail(lib, &extra) })
+        }
+        "settings.perform" => {
+            let payload = o.get("payload").cloned().unwrap_or_else(|| Value::Object(Map::new()));
+            let at = o.get("at").and_then(Value::as_f64).unwrap_or(0.0);
+            json!({ "changed": app_settings::perform(lib, s(o, "kind"), &payload, at) })
+        }
+        "icons.merge" => {
+            let icons = o.get("icons").and_then(Value::as_object).cloned().unwrap_or_default();
+            let at = o.get("at").and_then(Value::as_f64).unwrap_or(0.0);
+            json!({ "taken": app_settings::merge_icons(lib, &icons, at) })
+        }
+        "settings.seeded" => json!({ "seeded": app_settings::is_seeded(lib) }),
         other => json!({ "error": format!("bad request: {other:?} isn't one") }),
     };
     log.extend(lib.take_log());
@@ -461,6 +489,49 @@ pub unsafe extern "C" fn margin_library_import(
         &match counts {
             Some(c) => json!({ "imported": true, "counts": c.to_json(), "log": log }),
             None => json!({ "imported": false, "log": log }),
+        },
+        out_len,
+    )
+}
+
+/// Margin's own settings seeded once (ShellHosted.swift `DataSetWindowSource`; session/app_settings.rs
+/// `seed_from_sets`): `request` `{ picked: { browser, profile } | null, ui, uiThemes, at }`, the picked profile's set
+/// read from `data`'s store (not readable now: nothing, tried again later), every set's site icons. `{ seeded, counts?,
+/// log }`: false when it ran already or the set isn't read yet.
+///
+/// # Safety
+/// `library` from [`margin_library_new`] and `data` from [`margin_data_new`] (or null: no sets), neither freed,
+/// `data` not inside a call of its own; `request` points to `len` readable bytes; on their thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_library_seed_settings(
+    library: *const MarginLibrary,
+    data: *mut MarginData,
+    request: *const u8,
+    len: usize,
+    out_len: *mut usize,
+) -> *mut u8 {
+    let Some(lib) = self::library(library) else { return answer(&json!({ "error": "no library" }), out_len) };
+    let req = text(request, len).and_then(|t| serde_json::from_str::<Value>(t).ok()).unwrap_or(Value::Null);
+    let picked = req.get("picked").and_then(Value::as_object).map(|p| profile_of(p, "browser", "profile"));
+    let ui = req.get("ui").and_then(Value::as_object).cloned().unwrap_or_default();
+    let ui_themes = req.get("uiThemes").and_then(Value::as_object).cloned().unwrap_or_default();
+    let at = req.get("at").and_then(Value::as_f64).unwrap_or(0.0);
+    let seeded = if data.is_null() {
+        let chosen = if picked.is_some() { app_settings::Picked::Loading } else { app_settings::Picked::None };
+        app_settings::seed_once(lib, chosen, &ui, &ui_themes, &[], at)
+    } else {
+        // SAFETY: from margin_data_new and not freed, not in a call of its own (the caller's contract); this borrow
+        // ends with the seed, which never calls out.
+        let sync = unsafe { &mut (*data).sync };
+        app_settings::seed_from_sets(lib, sync.store_mut(), picked.as_ref(), &ui, &ui_themes, at)
+    };
+    let log = log_json(&lib.take_log());
+    answer(
+        &match seeded {
+            Some(c) => {
+                json!({ "seeded": true, "counts": { "settings": c.settings, "themes": c.themes, "icons": c.icons }, "log": log })
+            }
+            None => json!({ "seeded": false, "log": log }),
         },
         out_len,
     )
@@ -655,6 +726,73 @@ mod tests {
         assert_eq!(lib_call(l2, json!({ "type": "values" }))["values"]["tabs"]["t1"]["url"], json!("https://a"));
         // SAFETY: as above.
         unsafe { margin_library_free(l2) };
+    }
+
+    // Margin's own settings and site icons (session/app_settings.rs) as Swift calls them: the seed over a data
+    // object's sets (not read yet: nothing), a change, the drawn settings and the tail, an icon taken.
+    #[test]
+    fn margins_own_settings_through_the_ffi() {
+        let read = |out: *mut u8, len: usize| -> Value {
+            // SAFETY: a buffer a library call made, `len` bytes.
+            let v = serde_json::from_slice(unsafe { std::slice::from_raw_parts(out, len) }).unwrap_or(Value::Null);
+            // SAFETY: margin_buffer_free's contract.
+            unsafe { crate::margin_buffer_free(out, len) };
+            v
+        };
+        let dir = tempfile::tempdir().expect("a folder");
+        let lib_root = dir.path().join("app").to_string_lossy().to_string();
+        let data_root = dir.path().join("data").to_string_lossy().to_string();
+        // SAFETY: the roots' bytes; no callbacks.
+        let l = unsafe {
+            margin_library_new(lib_root.as_ptr(), lib_root.len(), false, std::ptr::null_mut(), None, None, None, None)
+        };
+        // SAFETY: as above.
+        let d =
+            unsafe { margin_data_new(data_root.as_ptr(), data_root.len(), false, std::ptr::null_mut(), None, None) };
+        let p = DataProfile::new("safari", "s-default");
+        {
+            let mut store = DataStore::new(dir.path().join("data"));
+            let items = json!({ "settings": { "theme": "pixel", "archiveAfterHours": 6 } });
+            let set = margin_core::library::vectors::data_set(items.as_object().expect("an object"));
+            store.save(&p, margin_core::data::store::Stored::new(set, 0.0), None).expect("saved");
+        }
+        let seed = |picked: Value| {
+            let ui = json!({ "archiveAfterHours": 24 });
+            let themes = json!({ "arcadia": { "sidebarWidth": 280 } });
+            let req = json!({ "picked": picked, "ui": ui, "uiThemes": themes, "at": 1.8e12 }).to_string();
+            let mut n = 0;
+            // SAFETY: the live library and data objects, the request's bytes.
+            read(unsafe { margin_library_seed_settings(l, d, req.as_ptr(), req.len(), &mut n) }, n)
+        };
+        let gone = seed(json!({ "browser": "safari", "profile": "s-gone" }));
+        assert_eq!(gone["seeded"], json!(false), "not read: not yet");
+        assert_eq!(lib_call(l, json!({ "type": "settings.seeded" }))["seeded"], json!(false));
+        let seeded = seed(json!({ "browser": "safari", "profile": "s-default" }));
+        assert_eq!(seeded["counts"], json!({ "settings": 2, "themes": 1, "icons": 0 }), "{seeded}");
+        assert_eq!(lib_call(l, json!({ "type": "settings.seeded" }))["seeded"], json!(true));
+        assert_eq!(seed(Value::Null)["seeded"], json!(false), "once");
+        let patch = json!({ "patch": { "theme": "material" } });
+        let changed = lib_call(
+            l,
+            json!({ "type": "settings.perform", "kind": "updateSettings", "payload": patch, "at": 1.8e12 + 1.0 }),
+        );
+        assert_eq!(changed["changed"], json!(true));
+        let drawn = lib_call(l, json!({ "type": "settings.drawn", "extra": { "defaultBrowser": false } }));
+        let want = json!({ "archiveAfterHours": 24, "theme": "material", "themes": { "arcadia": { "sidebarWidth": 280 } }, "defaultBrowser": false });
+        assert_eq!(drawn["settings"], want);
+        let icons =
+            json!({ "https://a.test": { "data": "data:image/png;base64,iVBORw0KGgoAAAA=", "href": "", "at": 5 } });
+        assert_eq!(
+            lib_call(l, json!({ "type": "icons.merge", "icons": icons, "at": 1.8e12 + 2.0 }))["taken"],
+            json!(1)
+        );
+        let tail = lib_call(l, json!({ "type": "settings.tail" }));
+        assert!(tail["tail"].as_str().is_some_and(|t| t.contains(r#""favicons":{"https://a.test""#)), "{tail}");
+        // SAFETY: from their news, freed once.
+        unsafe {
+            margin_data_free(d);
+            margin_library_free(l);
+        }
     }
 }
 

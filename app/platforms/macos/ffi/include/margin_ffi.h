@@ -398,8 +398,10 @@ uint8_t *margin_data_call(MarginData *data, const uint8_t *request, size_t len, 
 // time in ms, answered, and its ids, each given through margin_library_env_id), `now` (its changes' time), `changed`
 // (the collections an edit changed, a JSON array); each NULL: the wall clock, 4 random ids, no observer. `call`:
 // values (a `collection`'s, or all), apply, written, rev; perform (its requests to the session made over it, its sink,
-// inside the call), snapshot, actions, item, requests, imported (each with `log`). `import`: the import once over the
-// data object's sets (read first). `rules`: library.js's `marginLibrary.call(name, argsJSON)` answered by the core (the
+// inside the call), snapshot, actions, item, requests, imported (each with `log`); Margin's own settings and site
+// icons (core session/app_settings.rs): settings.drawn, settings.tail, settings.perform, icons.merge, settings.seeded.
+// `import`: the import once over the data object's sets (read first). `seed_settings`: Margin's own settings seeded
+// once (`{ picked, ui, uiThemes, at }`: the picked profile's set read from the data object; not read: tried later). `rules`: library.js's `marginLibrary.call(name, argsJSON)` answered by the core (the
 // library's sorter; NULL: the person's), for the tests: the shared vectors with the Mac's sorter.
 typedef struct MarginLibraryEnvOut MarginLibraryEnvOut;
 typedef double (*MarginLibraryEnv)(void *ctx, MarginLibraryEnvOut *out);
@@ -410,6 +412,7 @@ void margin_library_free(MarginLibrary *library);
 void margin_library_env_id(MarginLibraryEnvOut *out, const uint8_t *id, size_t len);
 uint8_t *margin_library_call(MarginLibrary *library, const uint8_t *request, size_t len, size_t *out_len);
 uint8_t *margin_library_import(MarginLibrary *library, MarginData *data, size_t *out_len);
+uint8_t *margin_library_seed_settings(MarginLibrary *library, MarginData *data, const uint8_t *request, size_t len, size_t *out_len);
 uint8_t *margin_library_rules(MarginLibrary *library, const uint8_t *name, size_t name_len, const uint8_t *args, size_t args_len, size_t *out_len);
 // The theme of the space a Margin window shows (its own space's, else the first's), typed (a draw's): its length (over
 // `cap`: ask again), -1: none (the profile's).
