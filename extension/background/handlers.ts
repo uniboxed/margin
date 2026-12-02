@@ -8,7 +8,8 @@ import { capabilities } from '../shared/capabilities.ts';
 import * as M from '../state/model.ts';
 import * as V from '../shared/view.ts';
 import * as S from '../shared/search.ts';
-import { api, load, mutate, newId, now, thisCopy } from './store.ts';
+import { api, isOwner, load, mutate, newId, now, thisCopy } from './store.ts';
+import { importSetFrom } from '../shared/data-set.ts';
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openBehind, openTab, openedByMargin, resolveTab } from './tabs.ts';
 import { mayLose, sleepIdle, wakeAll } from './sleep.ts';
 import { setWindowState, windowCall } from './handoff.ts';
@@ -67,7 +68,7 @@ async function updatePackageThemeSettings(themeId: string, patch: object) {
   });
 }
 
-// ⌘T: the browser opened a new tab (extensions can't stop it) with Margin's
+// âŒ˜T: the browser opened a new tab (extensions can't stop it) with Margin's
 // new-tab page. Arc keeps the page and opens its palette over it: so, while
 // Margin.app is linked, the app's palette opens over the tab the user was
 // on, that tab is shown again, and the new one closes. Started as soon as the tab is created when the browser
@@ -78,7 +79,7 @@ async function updatePackageThemeSettings(themeId: string, patch: object) {
 // it can't (a new window, a previous tab that isn't a web page, Margin.app
 // not linked): the new-tab page stays (linked, the app's palette opens over
 // it; not linked, it says the app isn't running: newtab/newtab.ts).
-const handOffs = new Map(); // tab id → Promise<boolean>, once per tab
+const handOffs = new Map(); // tab id â†’ Promise<boolean>, once per tab
 // The tab the user was on: the window's active one (Chrome reports the new
 // tab before activating it), else the one most recently left. Not by
 // lastActive alone: a switch gives both its tabs the same one.
@@ -92,12 +93,12 @@ export function newTabHandOff(tab: BrowserTab) {
   return handOffs.get(tab.id);
 }
 async function handOff(tab: BrowserTab) {
-  // One line per new tab, so what Safari did (⌘T vs ⌘N, a new window or a
-  // tab — macOS can turn ⌘N into a tab) is visible in the background console.
+  // One line per new tab, so what Safari did (âŒ˜T vs âŒ˜N, a new window or a
+  // tab â€” macOS can turn âŒ˜N into a tab) is visible in the background console.
   const log = (decision: string, why: string) => console.info(`[margin] new tab ${tab.id} in window ${tab.windowId}: ${decision} (${why})`);
   const prev = previousTab(await load(), tab);
   if (!prev) return log('palette on the new-tab page', 'no other tab in this window: a new window'), false;
-  // The Mac app's set-up window: Safari's own New Tab made a tab (its ⌘T, its
+  // The Mac app's set-up window: Safari's own New Tab made a tab (its âŒ˜T, its
   // + button, its File menu). Not a tab Margin opened itself.
   if (!openedByMargin()) engine.onboarding?.reportEvent('safariNewTab');
   if (!/^https?:/.test(prev.url)) return log('palette on the new-tab page', `tab ${prev.id} isn't a web page`), false;
@@ -122,7 +123,7 @@ async function handOff(tab: BrowserTab) {
     keepHandedOff(tab.id);
     return log('kept', 'the new tab was used or left meanwhile'), false;
   }
-  log(`palette over tab ${prev.id}, new tab closed`, 'web page in this window: ⌘T (or ⌘N made into a tab by macOS)');
+  log(`palette over tab ${prev.id}, new tab closed`, 'web page in this window: âŒ˜T (or âŒ˜N made into a tab by macOS)');
   try {
     await focusTab(prev.id, { source: 'new tab hand-off' });
   } catch (err) {
@@ -184,7 +185,7 @@ export const handlers = {
     const windowId = sender.tab?.windowId ?? null;
     const fullscreen = await marginsFullscreen(windowId);
     // `since`: with the page's own address, which copy's tab ids it may trust (shared/stored.ts).
-    // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and ⌘↩ are the card's.
+    // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and âŒ˜â†© are the card's.
     // `pinned`: Margin.app shows a pin's or favorite's item in it (auto-preview).
     const tabId = sender.tab?.id;
     return { tabId: tabId ?? null, windowId, instanceId, fullscreen, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}) };
@@ -204,7 +205,7 @@ export const handlers = {
     const target = resolved ?? (await resolveTab(tabId, hint, sender.tab?.windowId, { deadline }));
     if (!target) throw new Error('That tab is no longer open');
     if (Number.isFinite(sidebarTop) && sender.tab?.windowId != null) void setScroll(sender.tab.windowId, sidebarTop as number); // (finite: checked)
-    // In another window of the profile: it comes to this one, the other keeps it chosen, away (docs/BROWSER-WINDOWS.md §9).
+    // In another window of the profile: it comes to this one, the other keeps it chosen, away (docs/BROWSER-WINDOWS.md Â§9).
     const here = windowId ?? sender?.tab?.windowId;
     if (here != null && target.windowId != null && target.windowId !== here && away.follows(here)) {
       await away.bringTab(target, here, { source: 'activateTab', deadline });
@@ -435,7 +436,7 @@ export const handlers = {
     const [tab, other] = await Promise.all([resolveTab(tabId, hint, sender?.tab?.windowId), resolveTab(nextTo, nextToHint, sender?.tab?.windowId)]);
     if (!tab || !other || tab.id === other.id || !!tab.pinned !== !!other.pinned) return false;
     if (tab.windowId !== other.windowId) {
-      // Next to one in another window (the list is the space's: docs/BROWSER-WINDOWS.md §9): a place in the list beside it,
+      // Next to one in another window (the list is the space's: docs/BROWSER-WINDOWS.md Â§9): a place in the list beside it,
       // and the tab where that place falls in its own window's strip.
       const before = await load();
       const spaceId = before.tabSpace[tab.id];
@@ -483,7 +484,7 @@ export const handlers = {
     });
     if (!ids.length) return keptIds;
     // Each window whose tab in front is closing (this one, and any other of the profile showing the space: its
-    // list is the space's, docs/BROWSER-WINDOWS.md §9) stays in the space and isn't left empty (Safari closes a window
+    // list is the space's, docs/BROWSER-WINDOWS.md Â§9) stays in the space and isn't left empty (Safari closes a window
     // whose last tab closes): its most recent tab of the space it shows comes to the front, else its start page opens.
     const windows = new Set([win, ...ids.map((id) => s.tabs[id]?.windowId).filter((w) => w != null)]);
     for (const w of windows) {
@@ -533,7 +534,7 @@ export const handlers = {
     const existing = matches.find((t) => t.windowId === windowId) ?? matches[0];
     if (existing) {
       if (existing.pinnedBy !== pin.id) await mutate((st) => M.bindTabToPin(st, existing.id, pin.id));
-      // In another window of the profile: it comes here (docs/BROWSER-WINDOWS.md §9).
+      // In another window of the profile: it comes here (docs/BROWSER-WINDOWS.md Â§9).
       await away.showTab(existing.id, windowId ?? sender?.tab?.windowId, { source: 'openPin', deadline });
       return { shown: existing.id };
     }
@@ -777,10 +778,10 @@ export const handlers = {
       await sayIcon(origin, href, tab.windowId, (w, m) => appLink.push(w, m), kept);
     }
   },
-  // A fresh new-tab page (⌘T, ⌘N, or Safari opening one) asks what to do.
-  // ⌘T in a window with a web page: go back to the tab the user was on,
+  // A fresh new-tab page (âŒ˜T, âŒ˜N, or Safari opening one) asks what to do.
+  // âŒ˜T in a window with a web page: go back to the tab the user was on,
   // close the new tab and open the command palette there (Arc-style, no
-  // empty page). Otherwise (⌘N's first tab, or a previous tab without
+  // empty page). Otherwise (âŒ˜N's first tab, or a previous tab without
   // Margin's content script) the new-tab page opens its own palette.
   // The launcher on purpose (#launcher: it doesn't hand off to the palette).
   /** @param message `settings`: its Settings open */
@@ -802,7 +803,7 @@ export const handlers = {
     try { return await opening; } finally { if (launcherOpening.get(key) === opening) launcherOpening.delete(key); }
   },
 
-  // A real new window of this profile (⌘N through Margin.app, the palette's "New window": docs/BROWSER-WINDOWS.md §5),
+  // A real new window of this profile (âŒ˜N through Margin.app, the palette's "New window": docs/BROWSER-WINDOWS.md Â§5),
   // a Margin window of its own. With `fromWindowId`: in full screen if that window is (or as `fullscreen`
   // says), on the space it shows, set, not guessed, with its first tab in it too. Without one, the window
   // inherits the space (model.inheritSpace). Its new-tab page opens the palette. Answers its id, state and
@@ -810,7 +811,7 @@ export const handlers = {
   // at its launch (HostedSession.prepareBrowser): nothing loaded in it. Always focused: a hidden Safari (one Margin.app
   // started) asked for an unfocused window answers its id but never orders it in (the real Mac, 2026-11-16), so the
   // app couldn't find it; the app keeps its own Space current while it's made.
-  // `hosted: true` (the app's only): a window the app will host (docs/HOSTED-WINDOWS-CHROMIUM.md §3.2), its state the
+  // `hosted: true` (the app's only): a window the app will host (docs/HOSTED-WINDOWS-CHROMIUM.md Â§3.2), its state the
   // app's from now on. `mark` (the app's only, 8 to 40 letters and digits): the window opened at Margin's new-tab page
   // with `?mark=`, so its title carries the mark until its first item is shown there (Windows finds the window by it).
   // `windowType: 'popup'` with `itemId` (the app's only: Windows' item windows, feat/item-popups): the item's own popup, made
@@ -821,7 +822,7 @@ export const handlers = {
     const spaceId = from ? M.activeSpaceId(await load(), from.id) : null;
     const full = fullscreen ?? from?.state === 'fullscreen';
     // (A web page's address only from Margin.app: its preview card window or a split's pane window, opened at its page
-    // (docs/PEEK-SPLIT.md §2, §4), never Safari's empty new-tab page, whose address field keeps the toolbar down over
+    // (docs/PEEK-SPLIT.md Â§2, Â§4), never Safari's empty new-tab page, whose address field keeps the toolbar down over
     // the page. Any other address, or one asked by anything else, is ignored, as before.)
     const page = !!sender?.app && typeof url === 'string' && /^https?:\/\//i.test(url) && url.length <= 8192;
     const marked = !!sender?.app && !page && url !== 'about:blank' && typeof mark === 'string' && WINDOW_MARK.test(mark);
@@ -908,7 +909,7 @@ export const handlers = {
   async takeScroll({ url }: { url: string }, sender: BrowserMessageSender) {
     return takeScroll(sender?.tab?.id, url);
   },
-  // ⌘T: Margin's new-tab page asks (newTabHandOff below), unless the
+  // âŒ˜T: Margin's new-tab page asks (newTabHandOff below), unless the
   // background already handed the tab off as it was created.
   // An address chosen on Margin's new-tab page, drawn by Margin.app's
   // overlay (its launcher): opened in that tab, as the page's own does.
@@ -977,9 +978,9 @@ export const handlers = {
     if (appLink.linked() && appLink.drawsWindow(sender.tab.windowId)) return { app: true, openPalette: appLink.push(sender.tab.windowId, { type: 'palette', newTab: false }) };
     return { app: false };
   },
-  // Escape in the palette of a fresh new tab (⌘T; newtab/newtab.ts):
+  // Escape in the palette of a fresh new tab (âŒ˜T; newtab/newtab.ts):
   // back to the tab the user was on, and this one closes, as if no tab had
-  // been opened. The window's only tab (⌘N) stays, with the start page.
+  // been opened. The window's only tab (âŒ˜N) stays, with the start page.
   async cancelNewTab(_: object, sender: BrowserMessageSender) {
     const tab = sender.tab;
     if (!tab) return;
@@ -1024,11 +1025,19 @@ export const handlers = {
   // Margin.app hosting Safari in its page area (docs/MARGIN-APP.md, background/hosted.ts): an item of its library
   // shown as a tab of the window it hosts for this profile, and closed. The app's word only.
   // (`stopped`, the link's: the app cancelled this show; it then makes no more Safari calls. A newer show for its window
-  // waits for it: background/link.ts, docs/LINK-RESILIENCE.md §1 rules 12–13.)
+  // waits for it: background/link.ts, docs/LINK-RESILIENCE.md Â§1 rules 12â€“13.)
   async hostShow(message: { windowId?: number, itemId?: string, url?: string }, sender: BrowserMessageSender & { stopped?: () => boolean }) {
     if (!sender?.app) throw new Error('the app\'s request only');
     appLink.hosting(); // (the app hosts this copy's windows: background/link.ts `hosts`)
     return hostedTabs.show(message, sender.stopped);
+  },
+  // Margin.app's import of this profile's stored set (margin-core session/copy_set.rs, asked once per profile): what
+  // storage holds now, the five collections the import reads, read only (nothing written, nothing adopted). The copy
+  // that owns the state only: another copy of the same profile has none of its own.
+  async importSet(_message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    if (!isOwner()) throw new Error('not the owner');
+    return importSetFrom(await api.storage.local.get(null));
   },
   async hostPicture(message: { windowId?: number, itemId?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
@@ -1091,7 +1100,7 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return peekAnswers.answer(id, ok);
   },
-  // Esc or ⌘↩ in a page of the preview card window (content/peek.ts startCardKeys): told to Margin.app as
+  // Esc or âŒ˜â†© in a page of the preview card window (content/peek.ts startCardKeys): told to Margin.app as
   // `cardKey { key }`, only from a tab of a window the app made the card's (background/hosted.ts).
   async cardKey({ key }: { key?: string }, sender: BrowserMessageSender) {
     const win = sender?.tab?.windowId;

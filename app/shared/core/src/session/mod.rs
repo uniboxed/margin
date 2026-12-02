@@ -30,6 +30,7 @@ pub mod app_keys;
 pub mod app_settings;
 pub mod card;
 pub mod choice;
+mod copy_set;
 pub mod elsewhere;
 pub mod events;
 mod exec;
@@ -750,6 +751,9 @@ pub enum Input {
     /// look again (a show waiting for its copy to come back: evidence, never a look on a timer).
     Linked {
         profile: String,
+        /// Its browser, when the shell says it at a link that came up: the copy's set asked for once for the import
+        /// (copy_set.rs). None: a link gone, or a shell that doesn't say it.
+        browser: Option<String>,
     },
     /// Margin quits (the engine's `quitAll` began): a copy's request made for it isn't waited for once its copy isn't
     /// reading it (`ask_held`).
@@ -887,7 +891,10 @@ impl Input {
             "startupSkip" => Ok(Input::StartupSkip),
             "preparationOver" => Ok(Input::PreparationOver),
             "lastItem" => Ok(Input::LastItem { window: swift_int(o.get("window")).ok_or("no window")? }),
-            "linked" => Ok(Input::Linked { profile: s("profile").ok_or("no profile")?.to_string() }),
+            "linked" => Ok(Input::Linked {
+                profile: s("profile").ok_or("no profile")?.to_string(),
+                browser: s("browser").map(str::to_string),
+            }),
             "quitting" => Ok(Input::Quitting),
             other => Err(format!("{other:?} isn't an input")),
         }
@@ -1379,7 +1386,12 @@ impl Core {
                     .map(|(item, target, name)| json!({ "item": item, "name": name, "target": target.json() }));
                 return (Some(last.unwrap_or(Value::Null)), None);
             }
-            Input::Linked { profile: _ } => self.exec.notify(),
+            Input::Linked { profile, browser } => {
+                self.exec.notify();
+                if let Some(browser) = browser {
+                    self.copy_linked(&browser, &profile);
+                }
+            }
             Input::Quitting => {
                 // (Every wait's bound read again at once: `ask_held`'s `quitWait` from now.)
                 if self.quit_at.get().is_none() {

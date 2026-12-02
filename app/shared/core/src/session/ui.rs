@@ -228,7 +228,7 @@ impl Core {
             }
             "history.search" | "historyDelete" | "historyClear" => {}
             // (A site icon, as a visit, is the session's only: from a copy's push, route.rs `site_icon`.)
-            "historyVisit" | "siteIconSeen" => {
+            "historyVisit" | "siteIconSeen" | "copySetImport" => {
                 return json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } });
             }
             "goBack" | "goForward" | "reload" => {

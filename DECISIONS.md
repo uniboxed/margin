@@ -15427,3 +15427,65 @@ app's library from what its copies say of the pages Margin hosts, not from the c
   another profile, a bad origin, bytes that aren't an image; a page can't say one), site-icons.test.ts (said once per
   link, the kept one used when fresh, none when nothing's found), hosted-tabs.test.ts (`favIconUrl` handed on for a
   hosted item only), margin-window-tests.swift (a set's new icon no longer taken; a copy's said one taken and drawn).
+
+## A copy's set imported on its own, once, at its link (`feat/copy-set-import`, 2026-12-02)
+
+Step c of the TS copy's retirement (on step b's branch), with MacPro: a copy keeps nothing new; what it already stored
+is sent once, read only, for the import, which is done per set (step 8), so a copy linked later is imported too.
+
+- **Until now:** one import for the whole library at the first hosted start (`import_once` over the sets on disk,
+  marker `imports.done`). A profile linked after it was never imported; on Windows (which never takes the copies'
+  `data.*`) no copy linked in hosted mode ever was.
+- **Asked once, at its link:** a shell says a link that came up with its browser (`linked { profile, browser }`:
+  Windows now; the Mac's hello path is MacPro's). The core (session/copy_set.rs) asks that copy `importSet` unless the
+  import took its set already, within 10 s; no answer, an error or no set: nothing imported, no marker, said in the log,
+  asked again at its next link.
+- **The copy's answer** (shared/data-set.ts `importSetFrom`, handlers.ts `importSet`): its storage as it is, the five
+  collections the import reads (spaces, pins, folders, Margin tabs, archive), nothing written or adopted, no icons or
+  settings; the app's request only, the owning copy only.
+- **Imported on its own** (library/object.rs `import_set`, the session-only action `copySetImport`, refused from a page):
+  the first import's own steps (`import_changes`, its spaces after the library's), its marker `imports.sets["<browser>:
+  <profile>"]` (counts, `at`) in the same save, `imports.done` as it was. A set is imported when the first import took
+  it (`imports.done.sets`, which it always recorded) or its own marker says so (`import::imported_in`): no migration
+  needed. MacPro's rule was "every set on disk is imported"; the first import's own list is the same intent, more
+  exact: a set that reached the disk after the first import (a copy linked since, synced) is the person's spaces in a
+  profile Margin hadn't taken yet, so it's imported when its copy is asked.
+- **The extension's untouched defaults** (MacPro): a set that's only what a fresh install makes (its default space,
+  `personal` "Personal" 🏠 `#6c5ce7`, unchanged, and no pin or folder; the tabs it tracked of the person's own
+  windows and its archive don't count: nothing the person made in Margin) imports nothing, marked all the same, said
+  "library: <browser>:<profile>: nothing of the person's". One rule (import.rs `untouched`), its test reading the
+  extension's real default set (tests/fixtures/extension-default-set.json, written and kept equal by
+  tests/import-set.test.ts from data-set.ts over empty storage).
+- **Windows' library lines:** said in Margin's log after each of the session's library calls (ports.rs `LibRef`), as the
+  Mac's FFI does; until now only the start's import's line was (a set's import, the command bar's learning lost).
+- **Still the copy's** until step f: its `data.*` sync and `adopt` (MacPro: f takes them).
+- Tests: object_tests.rs (one set per its marker, never twice, the first import's sets counted, the untouched defaults
+  marked with nothing imported, touched when renamed or with a pin, a folder or another space), routing_tests.rs (asked
+  once at a link with its browser, none without; an error: asked again; imported: never; a set the first import took:
+  never), import-set.test.ts, outside-margin.test.ts (`importSet`: read only, the app's only); e2e: Edge's fresh
+  throwaway profile linked: asked once, "nothing of the person's", no space added (32/32 on the PC).
+
+## Next and previous space and tab: Margin's, never a copy's own cycling (`feat/navigation-keys-margins`, 2026-12-02)
+
+Step d of the TS copy's retirement (on step c's branch), with MacPro. In hosted mode the keys were already Margin's on
+both OSes: its hot keys reach the core (`runKey`), whose answer tells Margin's page the command, and the page picks the
+next row over the core's snapshot by the one order rule (view.ts `cycleTab` and `cycleSpace`: the pins as the sidebar
+shows them, each split one stop, the space's items; kept in TS, MacPro: one copy, no port), then asks the library. The
+copy's own `navigate` (navigation.ts, over its own state) ran in two side cases only, both cycling tabs the library
+never heard of:
+
+- **Windows' hosted Chrome or Edge item in front:** the copy's page listener took its own shortcuts (Ctrl+Win+arrows by
+  default), because Windows' welcome never said `ownKeys`. Now it does (links.rs `Links::new`, as the Mac's FFI): the
+  copies' page listeners stand aside in the windows Margin draws; Margin's hot keys run there.
+- **`chrome.commands`** next/previous (keys the person assigned at chrome://extensions/shortcuts; the manifest
+  suggests none): in a window the app hosts, told to it (`appCommand { name }`, background.ts) instead of run; the
+  core (route.rs `app_command`: only from a window Margin hosts for that profile, a role's or an item's own) runs it as
+  Margin's own key (`run_key`: the page told, a tab key's picks a cycle's). Anywhere else, nothing (12-01).
+- **Visible:** Ctrl+Win+arrows in a hosted Edge item no longer cycle the copy's private tabs (which showed tabs the
+  sidebar didn't know). Margin's own keys: as before.
+- **Step f** deletes navigation.ts, content's `installNavigation` and the copy's `navigate` handler, which nothing then
+  calls.
+- Tests: links.rs (the welcome says `ownKeys`), routing_tests.rs (`appCommand` from a hosted window as Margin's key; the
+  person's own window, another profile, not a key, New Window: nothing), outside-margin.test.ts (a command in a hosted
+  window told to the app, the copy's tabs not switched; a window the app said nothing of: nothing); e2e: Ctrl+Alt+Down
+  with a hosted Edge item in front shows the next row of its space (33/33 on the PC; the probe now has the arrows).

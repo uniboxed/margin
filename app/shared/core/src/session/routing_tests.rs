@@ -163,6 +163,72 @@ fn the_mini_players_window_and_its_standing_push_taken_back() {
 }
 
 #[test]
+fn a_navigation_key_the_person_assigned_in_a_hosted_window_does_what_margins_own_key_does() {
+    let (s, world, _) = session();
+    set(
+        &s,
+        json!({ "safariWindows": { "put": [["s-default", "main", 90]] }, "open": { "put": [["e", "edge:p-e@e", "p-e"]] },
+                "hostingWindow": { "put": [[1]] } }),
+    );
+    s.core().edit(Field::SafariWindows, |st| {
+        st.web_browsers.insert("p-e".into(), "edge".into());
+        st.item_windows.insert("e".into(), ("p-e".into(), 95));
+    });
+    acts(&world);
+    let command = |browser: &str, profile: &str, window: i64, name: &str| {
+        let m = json!({ "type": "appCommand", "name": name });
+        s.copy_message(browser, profile, Some(window), m.to_string().as_bytes());
+        named(&acts(&world), "push")
+    };
+    // From Edge's item's own window, Safari's main: Margin's page told the key, as `runKey` tells it; a tab key's
+    // picks are a cycle's.
+    let pushed = command("edge", "p-e", 95, "next-tab");
+    assert_eq!(pushed, [json!(["push", 1, r#"{"type":"command","name":"next-tab","repeat":false}"#])]);
+    assert!(s.core().read(|st| st.cycled_at.contains_key(&1)));
+    assert_eq!(command("safari", "s-default", 90, "prev-space").len(), 1);
+    // The person's own window, another profile's, a name that isn't a key of Margin's, New Window: nothing.
+    assert!(command("edge", "p-e", 55, "next-tab").is_empty());
+    assert!(command("edge", "p-other", 95, "next-tab").is_empty());
+    assert!(command("edge", "p-e", 95, "reload-everything").is_empty());
+    assert!(command("edge", "p-e", 95, "new-window").is_empty());
+}
+
+#[test]
+fn a_copy_linked_its_set_asked_once_and_imported_none_asked_again_at_the_next_link() {
+    let (s, _world, lib) = session();
+    // (The link said, then the session's turn: what it asked in either.)
+    let linked = |browser: Option<&str>, profile: &str| {
+        let mut m = json!({ "type": "linked", "profile": profile });
+        if let Some(b) = browser {
+            m["browser"] = json!(b);
+        }
+        let mut a = asks(&s.input(&m));
+        a.extend(asks(&s.tick(0.0)));
+        a
+    };
+    let work = json!({ "values": { "spaces": { "w": { "name": "Work", "emoji": "", "color": "", "order": 0 } } } });
+    // No browser said (the Mac's link until its hello says one): nothing asked.
+    assert!(linked(None, "p-e").is_empty());
+    // Asked once; no answer (an error): nothing imported, no marker; asked again at the next link.
+    let a = linked(Some("edge"), "p-e");
+    assert_eq!((a.len(), a[0].1.as_str(), a[0].2.as_str()), (1, "p-e", "importSet"));
+    s.answer(a[0].0, json!({ "result": null, "error": "not linked" }));
+    assert!(!lib.lib.set_imported("edge", "p-e"));
+    let a = linked(Some("edge"), "p-e");
+    assert_eq!(a.len(), 1, "asked again");
+    s.answer(a[0].0, json!({ "result": work, "error": null }));
+    s.tick(0.0);
+    assert!(lib.lib.set_imported("edge", "p-e"));
+    assert!(lib.lib.state().spaces.iter().any(|sp| &*sp.id == "edge:p-e:w"), "its space in the library");
+    // Imported: never asked again; a set the first import took: never asked.
+    assert!(linked(Some("edge"), "p-e").is_empty());
+    lib.put("imports", "done", json!({ "at": 1, "sets": ["chrome:p-c"] }));
+    assert!(linked(Some("chrome"), "p-c").is_empty());
+    // A browser that isn't one: nothing asked.
+    assert!(linked(Some("firefox"), "p-f").is_empty());
+}
+
+#[test]
 fn a_hosted_pages_icon_as_its_copy_says_it_into_the_librarys_site_icons() {
     let (s, world, lib) = session();
     set(

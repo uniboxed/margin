@@ -98,6 +98,10 @@ impl Core {
         if json::string(msg.get("type")) == Some("hostIcon") {
             return self.site_icon(profile, window, msg);
         }
+        // (Any browser's: a key the person assigned to the copy's navigation command, in a window Margin hosts.)
+        if json::string(msg.get("type")) == Some("appCommand") {
+            return self.app_command(profile, window, msg);
+        }
         if browser != "safari" {
             // (Chrome's and Edge's preview card, where Margin hosts that browser: a page's click in a window Margin
             // draws, the copy giving up on one, the card's page, Esc and ⌘↩ in it (card.rs checks each window).)
@@ -229,19 +233,39 @@ impl Core {
     /// own), into the library's `siteIcons` by its rules (the library object's `siteIconSeen`). (Until 2026-12-02 the
     /// copy kept it in its own state, `favicons`, which the Mac merged from its set; a copy no longer keeps any.)
     pub(crate) fn site_icon(&self, profile: &str, window: Option<i64>, msg: &Object) {
-        let Some(window) = window else { return };
-        let hosted = self.read(|s| {
-            s.safari_windows.iter().any(|((p, _), id)| p == profile && *id == window)
-                || s.item_windows.values().any(|(p, id)| p == profile && *id == window)
-        });
         let (Some(origin), Some(data)) = (json::string(msg.get("origin")), json::string(msg.get("data"))) else {
             return;
         };
-        if !hosted {
+        if !window.is_some_and(|w| self.hosts_copy_window(profile, w)) {
             return;
         }
         let href = json::string(msg.get("href")).unwrap_or("");
         self.perform(SITE_ICON, object(json!({ "origin": origin, "data": data, "href": href })));
+    }
+
+    /// Whether a copy's window is one Margin hosts for its profile: a role's (`safari_windows`, any browser's profile
+    /// window) or an item's own (`item_windows`).
+    fn hosts_copy_window(&self, profile: &str, window: i64) -> bool {
+        self.read(|s| {
+            s.safari_windows.iter().any(|((p, _), id)| p == profile && *id == window)
+                || s.item_windows.values().any(|(p, id)| p == profile && *id == window)
+        })
+    }
+
+    /// A navigation command of the copy's (`appCommand { name }`, background.ts: a key the person assigned at
+    /// chrome://extensions/shortcuts, next/previous tab or space) in a window Margin hosts for its profile: what Margin's
+    /// own key does ([`Self::run_key`]: its page told, a tab key's picks a cycle's), so the library's order rules, never the
+    /// copy's own tabs (the TS copy's retirement, step d). Anything else (the person's own window, a name that isn't a
+    /// key of Margin's, one the shell runs itself as New Window, the start screen up): nothing.
+    pub(crate) fn app_command(&self, profile: &str, window: Option<i64>, msg: &Object) {
+        let Some(name) = json::string(msg.get("name")) else { return };
+        if !window.is_some_and(|w| self.hosts_copy_window(profile, w)) {
+            return;
+        }
+        let ran = self.run_key(name, false);
+        if let (Some(w), Some(push)) = (swift_int(ran.get("window")), json::string(ran.get("push"))) {
+            self.ports.push(w, push);
+        }
     }
 
     /// A hosted item's sound as its copy says it (`hostSound { itemId, audible, muted }`, hosted.ts: its tab's own, at a

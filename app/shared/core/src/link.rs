@@ -239,6 +239,11 @@ impl Link {
         self.own_keys = on;
     }
 
+    /// Whether the welcome says `ownKeys` ([`Self::set_own_keys`]).
+    pub fn owns_keys(&self) -> bool {
+        self.own_keys
+    }
+
     /// `connections`: every link up, by key.
     pub fn connections(&self) -> impl Iterator<Item = &Connection> {
         self.links.values()
