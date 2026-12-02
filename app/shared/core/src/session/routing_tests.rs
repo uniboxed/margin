@@ -163,6 +163,41 @@ fn the_mini_players_window_and_its_standing_push_taken_back() {
 }
 
 #[test]
+fn a_copy_linked_its_set_asked_once_and_imported_none_asked_again_at_the_next_link() {
+    let (s, _world, lib) = session();
+    // (The link said, then the session's turn: what it asked in either.)
+    let linked = |browser: Option<&str>, profile: &str| {
+        let mut m = json!({ "type": "linked", "profile": profile });
+        if let Some(b) = browser {
+            m["browser"] = json!(b);
+        }
+        let mut a = asks(&s.input(&m));
+        a.extend(asks(&s.tick(0.0)));
+        a
+    };
+    let work = json!({ "values": { "spaces": { "w": { "name": "Work", "emoji": "", "color": "", "order": 0 } } } });
+    // No browser said (the Mac's link until its hello says one): nothing asked.
+    assert!(linked(None, "p-e").is_empty());
+    // Asked once; no answer (an error): nothing imported, no marker; asked again at the next link.
+    let a = linked(Some("edge"), "p-e");
+    assert_eq!((a.len(), a[0].1.as_str(), a[0].2.as_str()), (1, "p-e", "importSet"));
+    s.answer(a[0].0, json!({ "result": null, "error": "not linked" }));
+    assert!(!lib.lib.set_imported("edge", "p-e"));
+    let a = linked(Some("edge"), "p-e");
+    assert_eq!(a.len(), 1, "asked again");
+    s.answer(a[0].0, json!({ "result": work, "error": null }));
+    s.tick(0.0);
+    assert!(lib.lib.set_imported("edge", "p-e"));
+    assert!(lib.lib.state().spaces.iter().any(|sp| &*sp.id == "edge:p-e:w"), "its space in the library");
+    // Imported: never asked again; a set the first import took: never asked.
+    assert!(linked(Some("edge"), "p-e").is_empty());
+    lib.put("imports", "done", json!({ "at": 1, "sets": ["chrome:p-c"] }));
+    assert!(linked(Some("chrome"), "p-c").is_empty());
+    // A browser that isn't one: nothing asked.
+    assert!(linked(Some("firefox"), "p-f").is_empty());
+}
+
+#[test]
 fn a_hosted_pages_icon_as_its_copy_says_it_into_the_librarys_site_icons() {
     let (s, world, lib) = session();
     set(

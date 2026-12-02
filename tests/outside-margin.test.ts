@@ -164,6 +164,16 @@ test('a copy Margin.app hosts (its hostShow heard): no archive or sleep pass at 
   assert.deepEqual(fake.asked, [21], 'its page asked (anyVisibility)');
 });
 
+test('Margin.app\'s import asks for this copy\'s set: its stored spaces, read only; never a page\'s request', async () => {
+  await setUp();
+  const before = JSON.stringify(await store.load());
+  const set = await handlers.importSet({}, { app: true } as unknown as BrowserMessageSender) as { values: Record<string, Record<string, unknown>> };
+  assert.deepEqual(Object.keys(set.values), ['spaces', 'pins', 'folders', 'tabs', 'archive']);
+  assert.ok(Object.keys(set.values.spaces).length >= 1);
+  assert.equal(JSON.stringify(await store.load()), before, 'nothing written');
+  await assert.rejects(handlers.importSet({}, { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender), /the app's request only/);
+});
+
 test('a hosted request says the app hosts this copy\'s windows (background/link.ts hosting)', async () => {
   linkSays({ drawn: { 2: true } });
   let said = 0;

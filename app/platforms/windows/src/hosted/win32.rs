@@ -939,7 +939,8 @@ impl Runner {
                     }
                 }
                 LinkDo::Linked { browser, profile } => {
-                    let _ = self.input(json!({ "type": "linked", "profile": profile }));
+                    // (Its browser said: the copy's set asked for once for the library's import, core copy_set.rs.)
+                    let _ = self.input(json!({ "type": "linked", "profile": profile, "browser": browser }));
                     let done = self.starter.borrow_mut().linked(&browser, &profile, self.desk.now());
                     self.start_do(done);
                     if self.start_looking() {

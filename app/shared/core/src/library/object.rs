@@ -140,6 +140,10 @@ pub const HISTORY_CLEAR: &str = "historyClear";
 /// session/app_settings.rs `merge_icons` (sniffed, newer than the one kept, within the budget), stamped now. The
 /// observers told `siteIcons` when it was taken (the windows draw it). `true`: taken.
 pub const SITE_ICON: &str = "siteIconSeen";
+/// A copy's set as it answered the session's `importSet` (`{ browser, profile, values }`), the session's only
+/// (session/copy_set.rs; a page's request of this name is refused): imported on its own ([`Library::import_set`]).
+/// Its counts, or null: imported already, or not a set.
+pub const COPY_SET: &str = "copySetImport";
 
 impl Library {
     /// The library over its store (`LibraryStore` over a flat `DataStore`), the host's env and observers, and the
@@ -368,6 +372,19 @@ impl Library {
         }
         if action == SITE_ICON {
             return self.site_icon(payload);
+        }
+        if action == COPY_SET {
+            let counts = ImportSet::from_json(payload).and_then(|set| self.import_set(&set));
+            return Performed {
+                outcome: actions::Outcome {
+                    ok: true,
+                    result: counts.map_or(Value::Null, |c| c.to_json()),
+                    error: None,
+                    changes: Vec::new(),
+                    requests: Vec::new(),
+                },
+                changed: BTreeSet::new(),
+            };
         }
         let state = self.state();
         let env = self.host.env();
@@ -599,6 +616,64 @@ impl Library {
             sets.len(),
             said.join(", ")
         )));
+        Some(counts)
+    }
+
+    /// Whether a profile's set was imported: by the first import (`imports.done.sets`) or on its own since
+    /// (`imports.sets`, [`Self::import_set`]).
+    pub fn set_imported(&self, browser: &str, profile: &str) -> bool {
+        import::imported_in(
+            self.item("imports", "done").as_ref(),
+            self.item("imports", "sets").as_ref(),
+            browser,
+            profile,
+        )
+    }
+
+    /// One copy's set (asked of it once, read only: session/import_set.rs), imported on its own (docs: the TS copy's
+    /// retirement, step c): the same import as the first's ([`import::import_changes`], its spaces after the library's
+    /// own), its own marker (`imports.sets[<browser>:<profile>]`: its counts, `at`) in the same save, `imports.done` as it
+    /// was. A set that's only the extension's untouched defaults ([`import::untouched`]) imports nothing, marked all the
+    /// same. The line said: the counts, or "nothing of the person's". None: imported already.
+    pub fn import_set(&self, set: &ImportSet) -> Option<Counts> {
+        if self.set_imported(&set.browser, &set.profile) {
+            return None;
+        }
+        let key = import::set_key(&set.browser, &set.profile);
+        let now = self.host.now();
+        let fresh = import::untouched(&set.values);
+        let (mut changes, counts) = if fresh {
+            (Vec::new(), Counts::default())
+        } else {
+            let current = self.values();
+            let (changes, counts) =
+                import::import_changes(&current, std::slice::from_ref(set), &[], now, &*self.compare);
+            (changes.into_iter().filter(|c| !(c.collection() == "imports" && c.id() == "done")).collect(), counts)
+        };
+        let mut marks = self.item("imports", "sets").and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        let mut mark = counts.to_json();
+        if let Value::Object(m) = &mut mark {
+            m.insert("at".into(), crate::protocol::number(now).unwrap_or(Value::Null));
+            if fresh {
+                m.insert("nothing".into(), Value::Bool(true));
+            }
+        }
+        marks.insert(key.clone(), mark);
+        changes.push(super::values::Change::Set {
+            collection: "imports",
+            id: "sets".into(),
+            value: Value::Object(marks),
+        });
+        self.commit(&changes);
+        let line = if fresh {
+            format!("library: {key}: nothing of the person's")
+        } else {
+            let mut said: Vec<(&str, u32)> = counts.entries().to_vec();
+            said.sort_by_key(|(k, _)| *k);
+            let said: Vec<String> = said.iter().map(|(k, n)| format!("{k} {n}")).collect();
+            format!("library: imported {key}: {}", said.join(", "))
+        };
+        self.log.borrow_mut().push(Note::note(line));
         Some(counts)
     }
 }

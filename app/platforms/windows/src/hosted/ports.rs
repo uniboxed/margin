@@ -119,7 +119,17 @@ impl LibraryView for LibRef {
 
 impl LibraryEdit for LibRef {
     fn perform(&self, action: &str, payload: &Map<String, Value>) -> margin_core::session::Performed {
-        LibraryEdit::perform(&*self.0, action, payload)
+        let out = LibraryEdit::perform(&*self.0, action, payload);
+        // (The library's own lines, said in Margin's log as the Mac's FFI says them after each call: an import's
+        // counts, a set that's nothing of the person's, the command bar's learning.)
+        for n in self.0.take_log() {
+            if n.warn {
+                crate::log::warn(format!("hosted: {}", n.text));
+            } else {
+                crate::log::note(format!("hosted: {}", n.text));
+            }
+        }
+        out
     }
 }
 
