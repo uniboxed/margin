@@ -14987,6 +14987,8 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
     test's close checks the next row only ever moves up, from where it was to its place (it fails without the fix).
 - **Times** (run 46810470771, all green, no flakes): 16.6 min in all, the longest "Margin.app and Rust (macOS)" at
   16.4; theme shards 7-8.3, browser e2e 4.6-5.3, the app's end to end 4.9, Windows end to end 4.4.
+- **behaviors' own `wait` and `eventually` scaled** by `MARGIN_E2E_SLOW` (3000 ms × it): run 46858323275's 7th attempt
+  timed out a space swipe's `setSpace` and a peek at the unscaled 3 s, each a wait for something that does come.
 
 ## Theme size limits measured with LF line endings; built-in themes' CSS minified at build (`fix/theme-size-crlf`, 2026-12-01)
 

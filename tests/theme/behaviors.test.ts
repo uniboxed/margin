@@ -131,10 +131,12 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
       notes: (await ev(() => T.rtNotes())).filter((n) => /drag/i.test(n)).slice(-5),
       scrolls: await ev(() => (window as any).__scrolls ?? null),
     });
-    const wait = <A,>(fn: (arg: A) => unknown, arg?: A) => page.waitForFunction(fn as (arg: unknown) => unknown, arg, { timeout: 3000 });
-    // An assertion tried again until it holds (or 3 s): what follows a pointer, a drop or a scroll is drawn and
+    // (Both for what does come: scaled by MARGIN_E2E_SLOW, as every such wait here; run 46858323275's 7th attempt timed out
+    // a swipe's setSpace and a peek at the unscaled 3 s on a virtual Mac.)
+    const wait = <A,>(fn: (arg: A) => unknown, arg?: A) => page.waitForFunction(fn as (arg: unknown) => unknown, arg, { timeout: 3000 * SLOW });
+    // An assertion tried again until it holds (or 3 s, scaled): what follows a pointer, a drop or a scroll is drawn and
     // sent a frame or more later on a slow machine.
-    const eventually = async <T,>(check: () => T | Promise<T>, ms = 3000) => {
+    const eventually = async <T,>(check: () => T | Promise<T>, ms = 3000 * SLOW) => {
       const end = Date.now() + ms;
       for (;;) {
         try { return await check(); } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 25)); }
