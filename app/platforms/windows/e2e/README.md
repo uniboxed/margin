@@ -1,0 +1,50 @@
+# Margin for Windows, end to end
+
+`margin.exe --hosted` driving real windows, checked from outside: the Windows counterpart of the Mac's
+`tools/app-tests` e2e. CI runs it on GitHub's Windows runners ("Margin for Windows end to end" in
+`.github/workflows/ci.yml`, planned by `scripts/ci-plan.mts`'s `windows_e2e`).
+
+## What's here
+
+- `test_app.rs`: Margin's own test app (the Mac's Chameleon), a plain Win32 window; never a person's app. Its title
+  says who it is and its state (`Margin Test App B [open]`, `[asking]` while its close asks to save). Its name and
+  mode come from its file's name, so renamed copies are other apps to the Start menu: `margin-test-app-a.exe`,
+  `-b.exe`, and `-ask.exe` (its close asks "Save changes?").
+- `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
+  back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore).
+  Every key chord lets go of every modifier after it.
+- `run.mts`: the harness (Node, no packages). It drives Margin's page over WebView2's DevTools port and Edge's copy
+  over Edge's, reads windows through the probe and Margin's log, and prints `ok N - …` / `not ok N - …`.
+
+The test app and the probe are built only with `--features e2e` (`required-features`): a release never has them.
+
+## Run it
+
+```powershell
+npm run build
+cargo build --release -p margin-windows -p margin-connector --features margin-windows/e2e
+node app/platforms/windows/e2e/run.mts
+```
+
+`--only apps` or `--only edge` runs a part; `--keep` leaves the run's folder (its logs). `MARGIN_E2E_SLOW` multiplies
+every wait's cap (1 here, 3 on CI); a wait is for evidence (a log line, a window, the page's state), never a fixed
+sleep. Timings are said in the output, never failed on.
+
+## What it never touches
+
+- Margin's own data: everything goes under the run's folder (`MARGIN_DATA_ROOT`, a test override Margin says in its
+  log at start).
+- Edge: a throwaway `--user-data-dir` in the run's folder, with `dist/chromium` loaded; its processes ended after.
+- The Start menu: a `Margin E2E` folder of shortcuts to the test apps, removed after the run whatever happened (CI
+  removes it again in a step that always runs).
+- Keys go only into a window of the run's own once it has the keyboard (the probe reads the foreground first).
+- The connector's registration is written only on CI (`margin-connector.exe --install`).
+
+## The checks
+
+Margin's window and page; the test apps among its apps; an app hosted at the page area under Margin's window;
+another, the first parked; back to the first; Margin minimized and restored; a split side by side, then stacked;
+Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); Ctrl+F4 in a
+hosted app; Edge's copy linked; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
+own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
+Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a crash and the next start's recovery.

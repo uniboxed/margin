@@ -1762,6 +1762,13 @@ pub fn run() -> i32 {
     let _ = paths.create_all();
     log::init(&paths.logs, "hosted");
     log::note("hosted: Margin's window driven by the core's session (--hosted, step 6a)");
+    if let Some(root) = crate::paths::test_root() {
+        log::warn(format!(
+            "hosted: {} is set: everything kept under {} (a test's override)",
+            crate::paths::DATA_ROOT_VAR,
+            root.display()
+        ));
+    }
     // (One Margin a user: before a crash's leftovers are given back, never another Margin's hosts. The overlay shell's
     // claim, so the two never run together: both serve the browsers' relays.)
     let sid = match crate::security::current_user_sid() {

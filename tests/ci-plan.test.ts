@@ -106,3 +106,18 @@ test('windows\' own shell: rust and unit, never the mac app job; anything else i
   assert.equal(plan(['app/platforms/macos/shell/HostEngine.swift']).app, true);
   assert.equal(plan(['app/platforms/windows-old/x.rs']).app, true, 'a look-alike folder: reached');
 });
+test('margin for windows end to end: the windows shell, the shared core, the page, the extension, the build; never docs or the mac app alone', () => {
+  for (const f of ['app/platforms/windows/src/hosted/engine.rs', 'app/platforms/windows/e2e/run.mts', 'app/shared/core/src/session/card.rs',
+    'app/shared/ui/behaviors/split.ts', 'app/shared/host/overlay.ts', 'app/shared/connector/src/windows.rs', 'app/engines/chromium/src/lib.rs',
+    'extension/background/hosted.ts', 'types/browser.d.ts', 'Cargo.lock', 'app/platforms/windows/Cargo.toml']) {
+    assert.equal(plan([f]).windows_e2e, true, f);
+  }
+  for (const f of ['README.md', 'docs/windows/UNVERIFIED.md', 'app/platforms/macos/shell/HostEngine.swift', 'tests/theme/harness.ts', 'tools/app-tests/e2e.swift']) {
+    assert.equal(plan([f]).windows_e2e, false, f);
+  }
+  assert.equal(plan([], { everything: true }).windows_e2e, true, 'nightly, by hand: it too');
+  assert.equal(plan(['.github/workflows/ci.yml']).windows_e2e, true, 'the workflow itself');
+  // (A Mac-reaching change plans the Mac jobs as before: the new key changes nothing else.)
+  const mac = plan(['app/shared/core/src/session/card.rs']);
+  assert.deepEqual([mac.app, mac.rust, mac.unit, mac.windows_e2e], [true, true, true, true]);
+});

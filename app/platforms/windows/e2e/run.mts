@@ -1,0 +1,499 @@
+// Margin for Windows, end to end (e2e/README.md): `margin.exe --hosted` driving real windows, checked from outside —
+// its own window and its WebView2 page (the page's DevTools port), the windows it hosts (the probe's Win32 reads), what
+// it says in its log. Its own test app (e2e/test_app.rs, renamed copies: other apps to the Start menu), never a
+// person's; Edge with a throwaway profile and Margin's extension. Everything Margin keeps goes under a folder of the
+// run's own (`MARGIN_DATA_ROOT`). Each wait is for evidence, capped, the caps times `MARGIN_E2E_SLOW` (1; CI: 3);
+// timing budgets only said in the log. Prints `ok N - …` / `not ok N - …`; exits 1 when any failed.
+//
+// node app/platforms/windows/e2e/run.mts [--bin target/release] [--only edge|apps] [--keep]
+//   --keep: the run's folder left for reading (its logs); CI uploads it when a check failed (MARGIN_E2E_OUT).
+
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const args = process.argv.slice(2);
+const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const BIN = resolve(ROOT, opt('--bin') ?? 'target/release');
+const ONLY = opt('--only');
+const KEEP = args.includes('--keep');
+const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW ?? (process.env.CI ? 3 : 1)) || 1);
+const CI = !!process.env.CI;
+const PAGE_PORT = 9441;
+const EDGE_PORT = 9442;
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
+const APPS = ['a', 'b', 'ask'] as const;
+const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
+
+// ---- the run's own folder ----
+
+const run = process.env.MARGIN_E2E_OUT ? resolve(process.env.MARGIN_E2E_OUT) : mkdtempSync(join(tmpdir(), 'margin-e2e-'));
+mkdirSync(run, { recursive: true });
+const dataRoot = join(run, 'data');
+const appsDir = join(run, 'apps');
+const edgeData = join(run, 'edge');
+const logFile = () => join(dataRoot, 'Margin', 'logs', 'hosted.log');
+
+// ---- checks ----
+
+let n = 0;
+let failed = 0;
+const timings: string[] = [];
+async function check(name: string, fn: () => Promise<void> | void) {
+  n++;
+  const t0 = Date.now();
+  try {
+    await fn();
+    console.log(`ok ${n} - ${name} (${Date.now() - t0} ms)`);
+  } catch (e) {
+    failed++;
+    console.log(`not ok ${n} - ${name}`);
+    console.log(`  # ${String((e as Error)?.message ?? e).split('\n').join('\n  # ')}`);
+  }
+}
+function must(cond: unknown, why: string): asserts cond {
+  if (!cond) throw new Error(why);
+}
+// A budget said, never failed on: the log's (CI's machines are slow and shared).
+function budget(what: string, ms: number, within: number) {
+  timings.push(`${what}: ${ms} ms${ms > within ? ` (over its ${within} ms budget)` : ''}`);
+}
+
+// Waits for `fn` to give a value (not undefined, null or false), every 100 ms, at most `cap` seconds times SLOW.
+async function until<T>(what: string, fn: () => T | Promise<T>, cap = 10): Promise<NonNullable<T>> {
+  const end = Date.now() + cap * 1000 * SLOW;
+  let last: unknown;
+  for (;;) {
+    try {
+      const v = await fn();
+      if (v !== undefined && v !== null && v !== false) return v as NonNullable<T>;
+    } catch (e) { last = e; }
+    if (Date.now() > end) throw new Error(`${what}: not within ${cap * SLOW} s${last ? ` (${String((last as Error).message ?? last)})` : ''}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+// ---- the probe (Win32 reads, keys) ----
+
+type Win = { hwnd: number, pid: number, class: string, title: string, minimized: boolean, cloaked: boolean, owner: number, frame: [number, number, number, number], z: number };
+const probe = (...a: (string | number)[]): any => JSON.parse(execFileSync(join(BIN, 'margin-e2e-probe.exe'), a.map(String), { encoding: 'utf8' }));
+const windows = (...a: (string | number)[]): Win[] => probe('windows', ...a);
+const margin = () => windows('--class', 'MarginAppWindow')[0];
+const testApp = (k: string) => windows('--class', 'MarginTestApp', '--title', `${appName(k)} [`)[0];
+// Whether a test app's process runs (a window hidden by Margin is still running; closed, it isn't).
+const running = (k: string) => execFileSync('tasklist', ['/FI', `IMAGENAME eq margin-test-app-${k}.exe`, '/NH'], { encoding: 'utf8' }).toLowerCase().includes(`margin-test-app-${k}.exe`);
+
+// ---- Margin's log ----
+
+let mark = 0;
+const logNow = () => (existsSync(logFile()) ? readFileSync(logFile(), 'utf8') : '');
+const markLog = () => { mark = logNow().length; };
+const since = () => logNow().slice(mark);
+const saidSince = (re: RegExp) => re.test(since());
+const waitLog = (re: RegExp, cap = 10) => until(`the log saying ${re}`, () => saidSince(re), cap);
+
+// ---- DevTools (Margin's page, Edge's copy) ----
+
+async function targets(port: number): Promise<any[]> {
+  return (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+}
+async function cdp(wsUrl: string, expression: string): Promise<any> {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  try {
+    const msg: any = await new Promise((r) => {
+      ws.onmessage = (m) => { const v = JSON.parse(String(m.data)); if (v.id === 1) r(v); };
+      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true, userGesture: true } }));
+    });
+    if (msg.result?.exceptionDetails) throw new Error(msg.result.exceptionDetails.exception?.description ?? 'an exception');
+    return msg.result?.result?.value;
+  } finally { ws.close(); }
+}
+async function page(): Promise<string> {
+  const list = await targets(PAGE_PORT);
+  const p = list.find((t) => t.type === 'page' && String(t.url).includes('overlay.html'));
+  must(p, 'no page of Margin\'s');
+  return p.webSocketDebuggerUrl;
+}
+const inPage = async (expression: string) => cdp(await page(), expression);
+// A message to Margin from its page (`chrome.webview`), its reply's value.
+async function post(m: Record<string, unknown>): Promise<any> {
+  const v = await inPage(`(() => new Promise((resolve) => { const wv = window.chrome.webview; const id = Math.floor(Math.random() * 1e9);
+    const on = (e) => { if (e.data && e.data.reply === id) { wv.removeEventListener('message', on); resolve(e.data.value ?? null); } };
+    wv.addEventListener('message', on); wv.postMessage({ ...${JSON.stringify(m)}, rid: id }); }))()`);
+  return typeof v === 'string' ? JSON.parse(v) : v;
+}
+const send = async (type: string, payload: Record<string, unknown> = {}) => post({ op: 'send', type, payload: { windowId: 1, ...payload } });
+const hello = async () => post({ op: 'hello' });
+// The library's items as the page has them (its open tabs and those kept: margin-core's state, `openTabs`).
+// Each one's `id` the page's own (an open tab's number, as its row activates or closes it), `mid` the library's (`t-…`,
+// as a split names its panes).
+const items = async (): Promise<any[]> => {
+  const o = (await hello())?.state?.openTabs ?? {};
+  const open = Object.values(o.tabs ?? {}).map((t: any) => ({ ...t, mid: t?.mid ?? t?.id }));
+  const kept = Object.values(o.keptTabs ?? {}).map((t: any) => ({ ...t, mid: t?.id }));
+  return [...open, ...kept.filter((k: any) => !open.some((t: any) => t.mid === k.mid))];
+};
+
+// ---- setup ----
+
+let marginProc: ChildProcess | null = null;
+let edgeProc: ChildProcess | null = null;
+let server: Server | null = null;
+let serverPort = 0;
+
+function testApps() {
+  mkdirSync(appsDir, { recursive: true });
+  mkdirSync(MENU, { recursive: true });
+  for (const k of APPS) {
+    const exe = join(appsDir, `margin-test-app-${k}.exe`);
+    copyFileSync(join(BIN, 'margin-test-app.exe'), exe);
+    const lnk = join(MENU, `${appName(k)}.lnk`);
+    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      `$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${lnk}'); $s.TargetPath = '${exe}'; $s.Save()`]);
+  }
+}
+// The Start menu's apps (the AppsFolder Margin reads at its start) listing every test app: a new shortcut takes a few
+// seconds to reach it.
+async function menuListed() {
+  await until('the test apps in the Start menu', () => {
+    const names = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      "(New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items() | Where-Object { $_.Name -like 'Margin Test App *' } | ForEach-Object { $_.Name }"], { encoding: 'utf8' });
+    return APPS.every((k) => names.includes(appName(k)));
+  }, 30);
+}
+// (The Start menu's folder removed whatever happened; Explorer may hold it a moment: tried again, then by PowerShell.)
+function removeMenu() {
+  try {
+    rmSync(MENU, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch {
+    try {
+      execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `Remove-Item -Recurse -Force -LiteralPath '${MENU}'`]);
+    } catch { console.log(`# the Start menu's folder not removed: ${MENU}`); }
+  }
+}
+
+function startMargin() {
+  const exe = join(BIN, 'margin.exe');
+  const app = join(BIN, 'app');
+  if (!existsSync(join(app, 'overlay.html')) || readFileSync(join(app, 'overlay.js'), 'utf8') !== readFileSync(join(ROOT, 'dist/app/overlay.js'), 'utf8')) {
+    cpSync(join(ROOT, 'dist/app'), app, { recursive: true });
+  }
+  markLog();
+  marginProc = spawn(exe, ['--hosted'], {
+    detached: false,
+    stdio: 'ignore',
+    env: {
+      ...process.env,
+      MARGIN_DATA_ROOT: dataRoot,
+      MARGIN_CONNECTOR_NO_LAUNCH: '1',
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PAGE_PORT} --remote-allow-origins=* --disable-features=CalculateNativeWinOcclusion --disable-background-networking`,
+    },
+  });
+}
+
+async function quitMargin() {
+  const m = margin();
+  if (m) probe('close', m.hwnd);
+  // (Its process ended too: a Margin started before the last one has let go of its single instance would exit.)
+  await until('Margin gone', () => !windows('--class', 'MarginAppWindow').length && (!marginProc || marginProc.exitCode != null || marginProc.signalCode != null), 30);
+}
+
+function startEdge() {
+  mkdirSync(edgeData, { recursive: true });
+  edgeProc = spawn(EDGE, [`--user-data-dir=${edgeData}`, `--load-extension=${join(ROOT, 'dist', 'chromium')}`, '--no-first-run',
+    '--no-default-browser-check', `--remote-debugging-port=${EDGE_PORT}`, 'about:blank'], {
+    stdio: 'ignore',
+    env: { ...process.env, MARGIN_CONNECTOR_NO_LAUNCH: '1' },
+  });
+}
+// The throwaway Edge's processes ended (every one of its user data folder's).
+function stopEdge() {
+  try {
+    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      `Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*${edgeData}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`]);
+  } catch { /* none */ }
+}
+async function copyWorker(): Promise<string> {
+  return until('Margin\'s copy in Edge', async () => {
+    for (const t of await targets(EDGE_PORT)) {
+      if (t.type !== 'service_worker') continue;
+      const name = await cdp(t.webSocketDebuggerUrl, 'chrome.runtime.getManifest().name').catch(() => '');
+      if (/Margin/.test(String(name))) return t.webSocketDebuggerUrl as string;
+    }
+    return undefined;
+  }, 30);
+}
+
+// Test pages on this machine (never the network): one with a link opening a new tab, one a card's page.
+function serve(): Promise<void> {
+  server = createServer((req, res) => {
+    const pages: Record<string, string> = {
+      '/one': `<title>E2E One</title><h1>One</h1><a id="new" href="/two" target="_blank">two</a>`,
+      '/two': `<title>E2E Two</title><h1>Two</h1>`,
+      '/card': `<title>E2E Card</title><h1>Card</h1>`,
+    };
+    const body = pages[req.url ?? ''] ?? '<title>E2E</title>';
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><meta charset="utf-8">${body}`);
+  });
+  return new Promise((r) => server!.listen(0, '127.0.0.1', () => { serverPort = (server!.address() as any).port; r(); }));
+}
+const at = (path: string) => `http://127.0.0.1:${serverPort}${path}`;
+
+// ---- what a check reads ----
+
+// The hosted window's place: within Margin's window, under it in the z-order.
+function hostedUnder(w: Win | undefined, m = margin()) {
+  must(w, 'no window');
+  must(!w.minimized && !w.cloaked, `not on screen: ${JSON.stringify(w)}`);
+  must(w.z > m.z, `in front of Margin's window (z ${w.z}, Margin's ${m.z})`);
+  const [x, y, cw, ch] = w.frame, [mx, my, mw, mh] = m.frame;
+  must(x >= mx - 2 && y >= my - 2 && x + cw <= mx + mw + 2 && y + ch <= my + mh + 2, `outside Margin's window: ${w.frame} in ${m.frame}`);
+}
+// A key chord pressed only into `hwnd`, once it has the keyboard (never into a window that isn't the run's own).
+async function keysInto(hwnd: number, chord: string) {
+  probe('front', hwnd);
+  await until('it in front with the keys', () => probe('foreground').hwnd === hwnd, 5);
+  probe('keys', chord);
+}
+const appItem = async (k: string) => (await items()).find((t) => t?.title === appName(k));
+
+async function openApp(k: string) {
+  const a = await until(`${appName(k)} among Margin's apps`, async () => ((await hello())?.apps ?? []).find((x: any) => x?.name === appName(k)), 20);
+  markLog();
+  await send('app.open', { bundleId: a.bundleId });
+}
+
+// ---- the run ----
+
+async function apps() {
+  await check('Margin\'s window is up, its page drawn', async () => {
+    await until('Margin\'s window', () => margin(), 30);
+    await waitLog(/its page drawn/, 30);
+    must(await inPage('!!document.querySelector("*")'), 'no page');
+  });
+  await check('the test apps are among Margin\'s apps', async () => {
+    const names = await until('the apps listed', async () => {
+      const list: any[] = (await hello())?.apps ?? [];
+      const have = list.map((x) => x?.name);
+      return APPS.every((k) => have.includes(appName(k))) ? have : undefined;
+    }, 20);
+    must(names.length > 0, 'none');
+  });
+  await check('an app opened: hosted at the page area, under Margin\'s window', async () => {
+    const t0 = Date.now();
+    await openApp('a');
+    const w = await until('its window hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+    hostedUnder(w);
+    budget('open A', Date.now() - t0, 3000);
+  });
+  await check('another app opened: the first parked, the second hosted', async () => {
+    await openApp('b');
+    await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
+    await until('A parked', () => !testApp('a'), 10);
+    hostedUnder(testApp('b'));
+  });
+  await check('back to the first: shown again, the second parked', async () => {
+    const a = await appItem('a');
+    must(a, 'no item of A');
+    markLog();
+    await send('activateTab', { tabId: a.id });
+    await until('A back', () => testApp('a'), 10);
+    await until('B parked', () => !testApp('b'), 10);
+    hostedUnder(testApp('a'));
+  });
+  await check('Margin minimized: the app hidden with it; restored: back at its place', async () => {
+    const before = testApp('a')!.frame;
+    probe('minimize', margin().hwnd);
+    await until('Margin minimized', () => margin()?.minimized, 10);
+    await until(`A hidden (`+JSON.stringify(testApp('a'))+`)`, () => !testApp('a'), 10);
+    probe('restore', margin().hwnd);
+    const w = await until('A back', () => testApp('a'), 10);
+    must(JSON.stringify(w.frame) === JSON.stringify(before), `moved: ${w.frame} (was ${before})`);
+  });
+  await check('a split side by side: both apps at their panes', async () => {
+    const [a, b] = [await appItem('a'), await appItem('b')];
+    must(a && b, 'items');
+    const made = await send('createSplit', { panes: [a.mid, b.mid], focus: b.mid });
+    must(made?.ok !== false, `refused: ${JSON.stringify(made)}`);
+    const [wa, wb] = await until('both hosted', () => { const x = testApp('a'), y = testApp('b'); return x && y ? [x, y] as const : undefined; }, 20);
+    hostedUnder(wa); hostedUnder(wb);
+    must(wa.frame[0] + wa.frame[2] <= wb.frame[0] + 2, `not side by side: ${wa.frame} ${wb.frame}`);
+  });
+  await check('the split stacked: one above the other', async () => {
+    const split = ((await hello())?.state?.splits ?? [])[0];
+    must(split?.id, 'no split');
+    const turned = await send('toggleSplitAxis', { splitId: split.id });
+    must(turned?.ok !== false, `refused: ${JSON.stringify(turned)}`);
+    const [wa, wb] = await until('stacked', () => {
+      const x = testApp('a'), y = testApp('b');
+      return x && y && (x.frame[1] + x.frame[3] <= y.frame[1] + 2 || y.frame[1] + y.frame[3] <= x.frame[1] + 2) ? [x, y] as const : undefined;
+    }, 20);
+    hostedUnder(wa); hostedUnder(wb);
+  });
+  await check('Ctrl+W in Margin\'s page: its Close Tab closes the pane it has in front, its app gone, the other left', async () => {
+    const a = await appItem('a');
+    must(a, 'no item of A');
+    await send('activateTab', { tabId: a.id });
+    markLog();
+    await keysInto(margin().hwnd, 'ctrl+w');
+    await waitLog(/Close Tab/, 10);
+    await until('A closed (its process ended)', () => !running('a'), 20);
+    must(running('b'), 'B closed too');
+  });
+  await check('a close that asks: the app shown to the person with its question, closed once answered', async () => {
+    await openApp('ask');
+    await until('ASK hosted', () => { const w = testApp('ask'); return w && w.z > margin().z ? w : undefined; }, 20);
+    const item = await appItem('ask');
+    must(item, 'no item');
+    markLog();
+    await send('closeTab', { tabId: item.id });
+    const asking = await until('its question up', () => windows('--class', 'MarginTestApp', '--title', '[asking]')[0], 20);
+    const owner = asking.hwnd;
+    probe('button', owner, 'No');
+    await until('ASK gone (its process ended)', () => !running('ask'), 20);
+  });
+  await check('Ctrl+F4 in a hosted app: Margin\'s Close Tab', async () => {
+    await openApp('b');
+    const w = await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
+    markLog();
+    await keysInto(w.hwnd, 'ctrl+f4');
+    await waitLog(/Ctrl\+F4 in the hosted app/, 10);
+    await until('B closed (its process ended)', () => !running('b'), 20);
+  });
+}
+
+async function edge() {
+  let profile = '';
+  await check('Edge\'s copy links to Margin', async () => {
+    startEdge();
+    const sw = await copyWorker();
+    profile = await until('its profile', async () => {
+      const p = await cdp(sw, 'chrome.storage.local.get(null).then((o) => Object.values(o).find((v) => v && typeof v.profile === "string")?.profile ?? "")');
+      return p || undefined;
+    }, 30);
+    await waitLog(/links: linked: edge:/, 30);
+  });
+  await check('an Edge item: its own popup, hosted at the page area', async () => {
+    must(profile, 'no profile');
+    await send('createSpace', { name: 'E2E Edge', emoji: '', color: '', browser: 'edge', profile });
+    markLog();
+    await send('newTab', { url: at('/one') });
+    await waitLog(/host: edge:\S+@t-\S+ opened/, 30);
+    const w = await until('its popup', () => windows('--title', 'E2E One')[0], 20);
+    hostedUnder(w);
+  });
+  await check('a link opening a new tab in it: a new item, shown in a popup of its own', async () => {
+    const one = (await targets(EDGE_PORT)).find((t) => t.type === 'page' && String(t.url).endsWith('/one'));
+    must(one, 'no page of the item');
+    markLog();
+    await cdp(one.webSocketDebuggerUrl, 'document.getElementById("new").click()');
+    await until('the new item', async () => (await items()).find((t) => String(t?.url ?? '').endsWith('/two')), 20);
+    const w = await until('its popup under Margin\'s window', () => { const w = windows('--title', 'E2E Two')[0]; return w && w.z > margin().z ? w : undefined; }, 20);
+    hostedUnder(w);
+  });
+  await check('the two Edge items stacked: the band between them, both hosted', async () => {
+    const list = await items();
+    const one = list.find((t) => String(t?.url ?? '').endsWith('/one'));
+    const two = list.find((t) => String(t?.url ?? '').endsWith('/two'));
+    must(one && two, 'items');
+    markLog();
+    await send('createSplit', { panes: [one.mid, two.mid], focus: two.mid, axis: 'vertical' });
+    await waitLog(/layout: 2 item\(s\) shown/, 30);
+    const [a, b] = [windows('--title', 'E2E One')[0], windows('--title', 'E2E Two')[0]];
+    hostedUnder(a); hostedUnder(b);
+    must(a.frame[1] + a.frame[3] <= b.frame[1] + 2, `the lower pane's band over the upper: ${a.frame} ${b.frame}`);
+  });
+  await check('the card: from Quick Tab, in front of the split\'s panes; expanded in place; another closed', async () => {
+    markLog();
+    await post({ op: 'perform', name: 'peek.littleArc', arg: { spaceId: null } });
+    await post({ op: 'perform', name: 'peek.go', arg: { url: at('/card'), spaceId: null } });
+    await waitLog(/layout: \d item\(s\) shown in Margin's window 1, card:/, 30);
+    const card = await until('the card\'s popup', () => windows('--title', 'E2E Card')[0], 20);
+    hostedUnder(card);
+    for (const t of ['E2E One', 'E2E Two']) {
+      const pane = windows('--title', t)[0];
+      must(!pane || card.z < pane.z, `the card behind ${t} (z ${card.z}, ${pane?.z})`);
+    }
+    markLog();
+    await post({ op: 'perform', name: 'peek.expand', arg: { spaceId: null } });
+    await waitLog(/the card's window is item \S+'s own now/, 20);
+    await until('the card\'s page at the page area', () => { const w = windows('--title', 'E2E Card')[0]; return w && w.frame[2] > card.frame[2] ? w : undefined; }, 20);
+    markLog();
+    await post({ op: 'perform', name: 'peek.littleArc', arg: { spaceId: null } });
+    await post({ op: 'perform', name: 'peek.go', arg: { url: at('/two'), spaceId: null } });
+    await waitLog(/card:/, 30);
+    await post({ op: 'perform', name: 'peek.close', arg: {} });
+    await waitLog(/the card closed/, 20);
+  });
+}
+
+async function quitAndRecover() {
+  await check('Alt+F4 in Margin\'s window: its quit prompt; Alt+F4 again quits, every window given back', async () => {
+    markLog();
+    await keysInto(margin().hwnd, 'alt+f4');
+    await waitLog(/Margin's quit prompt/, 10);
+    const prompt = await until('the prompt in front', () => { const f = probe('foreground'); return f.pid === margin()?.pid && f.hwnd !== margin()?.hwnd ? f : undefined; }, 10);
+    probe('keys', 'alt+f4');
+    await until('Margin gone', () => !windows('--class', 'MarginAppWindow').length && (marginProc?.exitCode != null || marginProc?.signalCode != null), 30);
+    must(prompt.hwnd, 'no prompt');
+    await until('the test apps given back (closed: Margin started them)', () => !windows('--class', 'MarginTestApp').some((w) => w.cloaked), 20);
+  });
+  await check('Margin quits by its window\'s close: Margin gone', async () => {
+    startMargin();
+    await until('Margin\'s window', () => margin(), 30);
+    await waitLog(/its page drawn/, 30);
+    markLog();
+    await quitMargin();
+    await until('the test apps given back (closed: Margin started them)', () => !windows('--class', 'MarginTestApp').some((w) => w.cloaked), 20);
+  });
+  await check('a crash: the next start gives its windows back', async () => {
+    startMargin();
+    await until('Margin\'s window', () => margin(), 30);
+    await waitLog(/its page drawn/, 30);
+    await openApp('a');
+    await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+    const crashed = marginProc;
+    crashed?.kill('SIGKILL');
+    await until('Margin ended', () => !windows('--class', 'MarginAppWindow').length && (crashed?.exitCode != null || crashed?.signalCode != null), 20);
+    startMargin();
+    await waitLog(/recovery/, 30);
+    await until('Margin\'s window again', () => margin(), 30);
+  });
+}
+
+async function main() {
+  console.log(`# Margin for Windows end to end: ${BIN}, slow x${SLOW}, the run's folder ${run}`);
+  must(existsSync(join(BIN, 'margin.exe')) && existsSync(join(BIN, 'margin-test-app.exe')) && existsSync(join(BIN, 'margin-e2e-probe.exe')), `no build in ${BIN} (cargo build --release -p margin-windows --features e2e)`);
+  if (CI) execFileSync(join(BIN, 'margin-connector.exe'), ['--install']);
+  try {
+    testApps();
+    await menuListed();
+    await serve();
+    startMargin();
+    if (ONLY !== 'edge') await apps();
+    else await check('Margin\'s window is up, its page drawn', async () => { await until('Margin\'s window', () => margin(), 30); await waitLog(/its page drawn/, 30); });
+    if (ONLY !== 'apps') await edge();
+    await quitAndRecover();
+  } finally {
+    probe('keys', 'release');
+    if (windows('--class', 'MarginAppWindow').length) await quitMargin().catch(() => marginProc?.kill('SIGKILL'));
+    stopEdge();
+    for (const k of APPS) { try { execFileSync('taskkill', ['/F', '/IM', `margin-test-app-${k}.exe`], { stdio: 'ignore' }); } catch { /* none */ } }
+    removeMenu();
+    server?.close();
+    if (timings.length) console.log(`# timings (said, never failed on): ${timings.join('; ')}`);
+    writeFileSync(join(run, 'summary.txt'), `${n - failed}/${n} ok\n`);
+    if (!KEEP && !failed && !process.env.MARGIN_E2E_OUT) rmSync(run, { recursive: true, force: true });
+  }
+  console.log(`# ${n - failed}/${n} ok${failed ? `, ${failed} failed (the run's folder: ${run})` : ''}`);
+  process.exit(failed ? 1 : 0);
+}
+
+await main();
