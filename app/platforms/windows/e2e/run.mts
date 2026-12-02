@@ -417,7 +417,8 @@ async function apps() {
     await placed('a');
   });
   await check("a setting changed in Margin's Settings: kept in Margin's own store (seeded once at the first start)", async () => {
-    must(/settings seeded into Margin's own store from Margin's own changes alone/.test(logNow()), "the first start's seed not said");
+    // (From the profile set the run wrote before the first start, the one a window drew from: testProfileSet's.)
+    must(/settings seeded into Margin's own store from edge's set/.test(logNow()), "the first start's seed not said");
     await send('updateSettings', { patch: { archiveAfterHours: 7 } });
     const file = join(dataRoot, 'Margin', 'data', 'app', 'items', 'settings.json');
     await until('archiveAfterHours kept in settings.json', () => {
