@@ -1476,7 +1476,13 @@ final class HostedSession {
     // The start screen's Try again and Continue without Safari; the preparation over (ready, or not done).
     func startupRetry() { drive(core.input(["type": "startupRetry"])) }
     // A browser copy's link came up or went down (the shell's linkUp/linkDown): the core's waits for a link look again.
-    func linkChanged(profile: String) { drive(core.input(["type": "linked", "profile": profile])) }
+    /// A copy's link up or down (Safari's: the session's waits read again). `browser` at a link-up only: the core asks
+    /// that copy once for its stored set to import, when it's never been imported (margin-core session/copy_set.rs).
+    func linkChanged(profile: String, browser: String? = nil) {
+        var input: JSONObject = ["type": "linked", "profile": profile]
+        if let browser { input["browser"] = browser }
+        drive(core.input(input))
+    }
     // Margin quits (before the engine's quitAll): the core's copy requests made for it aren't waited for once unread.
     func marginQuits() { drive(core.input(["type": "quitting"])) }
     func startupSkip() { drive(core.input(["type": "startupSkip"])) }
