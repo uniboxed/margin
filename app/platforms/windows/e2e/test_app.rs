@@ -4,8 +4,10 @@
 //!
 //! `--label <text>`: its name in the title and painted big in it; `--min <w>x<h>`: its minimum size (pixels);
 //! `--fixed`: no sizing border; `--ask-close`: its close asks "Save changes?" (Yes and No close it, Cancel keeps it).
-//! Without `--label`, its name from its file's (`margin-test-app-b.exe`: `B`; one with `ask` in it asks at its close):
-//! copies of it under other names are other apps to Windows' Start menu (each its own AppsFolder id).
+//! Without `--label`, its name from its file's (`margin-test-app-b.exe`: `B`; one with `ask` in it asks at its close;
+//! one with `slow` in it, or `--slow`, makes its window only 3 s after it starts, an app slow to show its first window,
+//! longer than Margin's reopen once waited): copies of it under other names are other apps to Windows' Start menu (each
+//! its own AppsFolder id).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -42,6 +44,7 @@ mod win {
         min: Option<(i32, i32)>,
         fixed: bool,
         ask_close: bool,
+        slow: bool,
     }
 
     static OPTS: OnceLock<Opts> = OnceLock::new();
@@ -53,7 +56,13 @@ mod win {
                 .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_lowercase()))
                 .unwrap_or_default();
             let named = stem.strip_prefix("margin-test-app-").filter(|s| !s.is_empty()).unwrap_or("a");
-            let mut o = Opts { label: named.to_uppercase(), min: None, fixed: false, ask_close: named.contains("ask") };
+            let mut o = Opts {
+                label: named.to_uppercase(),
+                min: None,
+                fixed: false,
+                ask_close: named.contains("ask"),
+                slow: named.contains("slow"),
+            };
             let mut args = std::env::args().skip(1);
             while let Some(a) = args.next() {
                 match a.as_str() {
@@ -66,6 +75,7 @@ mod win {
                     }
                     "--fixed" => o.fixed = true,
                     "--ask-close" => o.ask_close = true,
+                    "--slow" => o.slow = true,
                     _ => {}
                 }
             }
@@ -79,6 +89,10 @@ mod win {
 
     pub fn run() {
         let o = opts();
+        // (A slow app: its process up at once, its window 3 s later. The fixture's own delay, what it stands for.)
+        if o.slow {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+        }
         // SAFETY: plain Win32 calls on this thread, the window class and window it makes living until the loop ends.
         unsafe {
             let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

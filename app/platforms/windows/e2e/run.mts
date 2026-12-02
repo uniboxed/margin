@@ -27,7 +27,7 @@ const PAGE_PORT = 9441;
 const EDGE_PORT = 9442;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
-const APPS = ['a', 'b', 'ask'] as const;
+const APPS = ['a', 'b', 'ask', 'slow'] as const;
 const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 
 // ---- the run's own folder ----
@@ -487,6 +487,15 @@ async function apps() {
     const owner = asking.hwnd;
     probe('button', owner, 'No');
     await until('ASK gone (its process ended)', () => !running('ask'), 20);
+  });
+  await check('an app slow to show its window (3 s): started once, hosted when its window comes', async () => {
+    await openApp('slow');
+    await until('SLOW hosted', () => { const w = testApp('slow'); return w && w.z > margin().z ? w : undefined; }, 20);
+    must(instances('slow') === 1, `started ${instances('slow')} times (Windows' reopen launches it again)`);
+    const item = await appItem('slow');
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('SLOW gone (its process ended)', () => !running('slow'), 20);
   });
   await check('Ctrl+F4 in a hosted app: Margin\'s Close Tab', async () => {
     await openApp('b');

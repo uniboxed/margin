@@ -15005,6 +15005,23 @@ an overlay-mode Margin kept in its profiles' sets (`data\<browser>\<profile>\`) 
 - **e2e:** a profile set the run writes before Margin's first start (`data\edge\p-e2e-import\`, one space) is
   imported: said, its space on the page; after Margin's restart the import isn't said again (25/25 on the PC).
 
+## A reopen that starts an app again is never sent for an app Margin just started (`feat/reopen-starts-again`, 2026-12-02)
+
+`fix/windows-launch-clock` left this open: on the Mac a reopen asks the running app for a window (a Dock-icon click);
+on Windows it launches the exe again, a second instance of an app that allows several. So an app Margin started that
+takes longer than `reopen_after` (1.5 s) to show its first window was started twice, even with the clock right.
+MacPro: whether a reopen is safe to send is a rule (margin-core); what differs is the OS's fact.
+
+- **The fact** (core acquire.rs `AcquireFor::reopen_starts_again`, `#[serde(default)]`): Windows' open says true; the
+  Mac sends nothing (false), its behaviour unchanged, no Swift touched.
+- **The rule:** with it, an app this open started (not the person's) is never reopened, neither once at
+  `reopen_after` in the wait nor as the ladder's correction after it: its window is waited for to the wait's end
+  (`window`, 12 s), then no window (the open fails as one that never showed, its app quit as before). The person's own
+  app running with no window is still reopened after its wait.
+- **Tests:** acquire.rs `an_app_margin_started_whose_reopen_starts_it_again_is_never_reopened_its_window_waited_for_to_the_end`
+  (failed first: reopened at 1.5 s); open_tests.rs's no-event run now starts its app once (was 3); e2e: a test app
+  that makes its window 3 s after it starts (`margin-test-app-slow.exe`) is hosted, one process (25/25 on the PC).
+
 ## Margin's own settings, theme settings and site icons in the library's set (`feat/app-settings-store`, 2026-12-02)
 
 Overlay retirement's C (design agreed with MacPro, his changes in). Until now neither OS kept them in Margin's own

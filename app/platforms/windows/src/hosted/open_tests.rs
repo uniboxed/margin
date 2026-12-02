@@ -187,8 +187,9 @@ fn a_wait_with_no_event_at_all_still_moves_on_to_the_end() {
         "{end:?}"
     );
     assert!(os.calls.contains(&"quit 77".to_string()), "started for this open: quit: {:?}", os.calls);
-    // (Its id launched again: once at the reopen's gate, once as the ladder's correction after the wait.)
-    assert_eq!(os.calls.iter().filter(|c| *c == "launch").count(), 3, "{:?}", os.calls);
+    // (Started once: Windows' reopen launches the exe again, so an app this open started is never reopened, neither at
+    // the reopen's gate nor as the ladder's correction: core acquire.rs `reopen_starts_again`.)
+    assert_eq!(os.calls.iter().filter(|c| *c == "launch").count(), 1, "{:?}", os.calls);
 }
 
 #[test]
