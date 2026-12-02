@@ -265,10 +265,11 @@ for (const [name, engine] of ENGINES) {
         };
         // The settle caught where it's drawn (`when`, rtPhaseReadWhen), from a fresh start and a swipe of `steps`: it runs
         // in real time, so a slow machine's frames can all miss where it's to be caught (the settle on past it, or over);
-        // that gesture is made again, up to five times, and the test fails only if none is caught there.
+        // that gesture is made again, up to five times (times MARGIN_E2E_SLOW: a virtual Mac's frames came 100-450 ms apart,
+        // the settle 220 ms), and the test fails only if none is caught there.
         const catchWhere = async (steps: number[], when: { below?: number, above?: number, moving?: boolean }) => {
           const tries: string[] = [];
-          for (let i = 0; i < 5; i++) {
+          for (let i = 0; i < 5 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1); i++) {
             await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
             const start = await spaceOf();
             await page.evaluate(() => T.rtWheelPhase('began'));
@@ -710,8 +711,14 @@ for (const [engineName, engine] of ENGINES) {
         const under = await ev(([x, y]) => { const el = document.elementFromPoint(x, y)!; const row = el.closest('.tab'); return { sidebar: !!el.closest('.margin-sidebar'), hovered: !!row && row.matches(':hover') }; }, [box.x, box.y] as const);
         assert.deepEqual(under, { sidebar: true, hovered: true }, 'a row under the pointer, hovered');
         const top = await ev(() => document.querySelector('.tabs-section')!.scrollTop);
-        await page.mouse.wheel(0, 120);
-        await page.waitForFunction((t) => document.querySelector('.tabs-section')!.scrollTop !== t, top, { timeout: 2000 });
+        // (The row scrolled into view may have taken the list to its end, by how the Mac's fonts lay it out: the wheel
+        // goes the way it can still scroll.)
+        const down = await ev(() => { const l = document.querySelector('.tabs-section')!; return l.scrollHeight - l.clientHeight - l.scrollTop > 1; });
+        await page.mouse.wheel(0, down ? 120 : -120);
+        await page.waitForFunction((t) => document.querySelector('.tabs-section')!.scrollTop !== t, top, { timeout: 2000 }).catch(async (e: Error) => {
+          const l = await ev(() => { const el = document.querySelector('.tabs-section')!; return [el.scrollTop, el.scrollHeight, el.clientHeight]; });
+          throw new Error(`${e.message}: the list not scrolled (from ${top}, ${down ? 'down' : 'up'}; scrollTop, scrollHeight, clientHeight ${l})`);
+        });
         assert.equal((await ev(() => T.rtUi())).palette.open, true, 'scrolling leaves the bar open');
         // A press on a tab: the bar closes, the tab is shown.
         const tab = await ev(() => { const el = document.querySelector<HTMLElement>('.margin-sidebar .tab:not(.active)')!; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: (window as any).__rt.runtime.view.subjectOf(el)?.id as string }; });
