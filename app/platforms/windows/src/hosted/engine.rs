@@ -171,6 +171,9 @@ pub enum Told {
 }
 
 /// The engine's state the open's runs act on (apart from the open itself, so both can be borrowed).
+/// What writes the crash marker as a window is taken (`Parts::journal`).
+pub type Journal<O, A> = Box<dyn FnMut(&Parts<O, A>)>;
+
 pub struct Parts<O: WinOs, A: Apps> {
     pub hosting: Hosting<O>,
     pub driver: Driver,
@@ -204,6 +207,9 @@ pub struct Parts<O: WinOs, A: Apps> {
     /// process, whether Margin started its app and that launch's start; finished when it closes (`look_left`).
     pub left: Vec<(String, i64, i64, bool, Option<f64>)>,
     pub live: Vec<i64>,
+    /// The crash marker written before a window is changed (the runner's: hosted/win32.rs `marker_of`): called with
+    /// every host and own window Margin holds now, each time one is taken (never after its window was touched).
+    pub journal: Option<Journal<O, A>>,
     now: f64,
 }
 
@@ -357,6 +363,14 @@ pub struct After {
 }
 
 impl<O: WinOs, A: Apps> Parts<O, A> {
+    /// The crash marker written now, before anything's done to the window just taken (`journal`).
+    fn journal(&mut self) {
+        if let Some(mut f) = self.journal.take() {
+            f(self);
+            self.journal = Some(f);
+        }
+    }
+
     fn line(&mut self, text: impl Into<String>) {
         self.told.push(Told::Line { warn: false, text: text.into() });
     }
@@ -724,6 +738,8 @@ impl<O: WinOs, A: Apps> OpenOs for Ctx<'_, O, A> {
             .host(h)
             .map(|()| {
                 self.p.app_pids.insert(self.host.to_string(), pid);
+                // (In the marker before its window is placed, parked or its taskbar button taken.)
+                self.p.journal();
             })
             .map_err(|r| match r {
                 crate::hosting::Refusal::Elevated => {
@@ -769,6 +785,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 told: Vec::new(),
                 own: Vec::new(),
                 own_asks: Vec::new(),
+                journal: None,
                 layout: None,
                 app_pids: Default::default(),
                 live: Vec::new(),
@@ -1285,6 +1302,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         if let Err(r) = self.parts.hosting.host(h) {
             return json!({ "failed": "window", "why": format!("{logged}: not hosted ({r:?})") });
         }
+        // (In the marker before its window is hidden, placed or its taskbar button taken.)
+        self.parts.journal();
         // (Opened parked: hidden at once, never shown, the host shown before left as it is.)
         if b.parked {
             self.parts.hosting.os.hide(hwnd);
@@ -1651,6 +1670,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         taken.insert(w);
                         self.parts.line(format!("host: {}: its page's own window {w:#x} kept with it", ask.host));
                         self.parts.own.push((ask.host, w));
+                        // (In the marker before it's lifted or hidden with its item.)
+                        self.parts.journal();
                     }
                     found if now >= ask.until => {
                         let n = if let crate::chromium::Binding::Ambiguous(l) = found { l.len() } else { 0 };
