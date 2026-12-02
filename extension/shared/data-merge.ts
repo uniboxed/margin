@@ -1,24 +1,10 @@
-// The merge of Margin's lasting data set (docs/DATA.md), the reference the app's
-// Swift store follows (step 3 runs the same JSON vectors:
-// tests/fixtures/data-merge/*.json). Pure: no browser APIs, no clock.
+// A data set's shape (docs/DATA.md): { format: 1, items: { [collection]: { [id]: Item } } }, where an Item is
+// { updatedAt, value } (a live item: `value` is any JSON) or { updatedAt, deleted: true } (a tombstone). Pure.
 //
-// A data set: { format: 1, items: { [collection]: { [id]: Item } } }, where an
-// Item is { updatedAt, value } (a live item: `value` is any JSON) or
-// { updatedAt, deleted: true } (a tombstone: the item was deleted then, and
-// stays deleted against anything older). `updatedAt`: milliseconds since
-// 1970, the time of the change that made the item what it is.
-//
-// A change: { collection, id, updatedAt, value } or { collection, id,
-// updatedAt, deleted: true }, as queued by the extension while it isn't linked
-// to the app (shared/data-set.ts pendingChanges) and as either side sends one
-// on the link (docs/DATA.md "Messages").
-//
-// The rule, per item: the later `updatedAt` wins (last write wins). On the
-// same `updatedAt`, a deletion wins over a live item; between two live items
-// (or two deletions), the change wins over what was there. Changes apply in
-// the order given. Collections and items the merge doesn't know are kept as
-// they are; a malformed change (no collection or id, a time that isn't a
-// finite number, neither a value nor `deleted: true`) is skipped.
+// The merge (mergeData, last write wins per item) was the reference here until the link's data sync went, step f2
+// of the TS copy's retirement: margin-core's data/set.rs is the merge now, and runs its vectors
+// (tests/fixtures/data-merge/*.json). What's left is what shared/data-set.ts reads a set with, and the Mac app's
+// tests' stand-in copy (tools/app-tests/fake-extension.mts `liveValues`).
 
 export const DATA_FORMAT = 1;
 
@@ -31,47 +17,6 @@ export const isName = (v: unknown): v is string => typeof v === 'string' && v.le
 
 export function isItem(item: any): boolean {
   return isObject(item) && Number.isFinite(item.updatedAt) && (item.deleted === true ? !('value' in item) : 'value' in item && item.deleted === undefined);
-}
-
-export function isChange(change: any): boolean {
-  if (!isObject(change) || !isName(change.collection) || !isName(change.id) || !Number.isFinite(change.updatedAt)) return false;
-  return change.deleted === true ? !('value' in change) : 'value' in change && change.deleted === undefined;
-}
-
-/** Whether `incoming` replaces `current` (both items, current may be missing). */
-function wins(incoming: { updatedAt: any; deleted: boolean; value?: undefined; } | { deleted?: undefined; updatedAt: any; value: any; }, current: { updatedAt: number, deleted?: boolean } | null | undefined) {
-  if (!current) return true;
-  if (incoming.updatedAt !== current.updatedAt) return incoming.updatedAt > current.updatedAt;
-  if (current.deleted === true && incoming.deleted !== true) return false; // a deletion holds its ground
-  return true; // the same time: the change wins (a deletion over a live item, or the newer word)
-}
-
-const itemOf = (change: { deleted?: boolean, updatedAt: number, value?: unknown }) => (change.deleted === true ? { updatedAt: change.updatedAt, deleted: true } : { updatedAt: change.updatedAt, value: change.value });
-
-/**
- * `base` with `changes` applied, item by item. Neither input is changed; the
- * result shares the items that didn't change.
- * */
-export function mergeData(base: { format?: number, items?: Record<string, Record<string, any>> } | null | undefined, changes: any[] = []): { format: number, items: Record<string, Record<string, any>> } {
-  const items: Record<string, Record<string, any>> = {};
-  for (const [collection, list] of Object.entries(isObject(base?.items) ? base.items : {})) {
-    if (!usableKey(collection) || !isObject(list)) continue;
-    items[collection] = {};
-    for (const [id, item] of Object.entries(list)) if (usableKey(id) && isItem(item)) items[collection][id] = item;
-  }
-  const copied = new Set<any>();
-  for (const change of Array.isArray(changes) ? changes : []) {
-    if (!isChange(change)) continue;
-    const { collection, id } = change;
-    const incoming = itemOf(change);
-    if (!wins(incoming, items[collection]?.[id])) continue;
-    if (!copied.has(collection)) {
-      items[collection] = { ...items[collection] };
-      copied.add(collection);
-    }
-    items[collection][id] = incoming;
-  }
-  return { format: DATA_FORMAT, items };
 }
 
 /** The live items' values of one collection: { id: value }. */

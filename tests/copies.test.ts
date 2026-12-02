@@ -164,14 +164,11 @@ test('store: a change with nothing new isn\'t written; a real one is, with the t
   await copy.mutate((s) => ({ ...s, settings: { ...s.settings } })); // nothing new: the failed write still goes
   assert.deepEqual(written, [['settings']]);
   assert.equal(local.get('settings').sidebarWidth, 301);
-  // The change's time for Margin.app's queue (shared/data-set.ts): in a set()
-  // of its own a moment later, off the state's (and a switch's) way.
+  // No times for Margin.app's queue written after it (the data set's sync went, step f2).
   written.length = 0;
   await sleep(1700);
-  assert.equal(written.length, 1);
-  // `as`: narrowed as above.
-  assert.ok((written as string[][])[0].includes('dataMeta:settings') && (written as string[][])[0].every((key) => key.startsWith('dataMeta:')), 'only the times');
-  assert.ok(local.get('dataMeta:settings').items.sidebarWidth[0] > 0);
+  assert.deepEqual(written, [], 'nothing more');
+  assert.equal(local.get('dataMeta:settings'), undefined);
   chrome.storage.local.set = set;
 });
 

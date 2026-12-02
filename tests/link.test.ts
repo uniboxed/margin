@@ -2,9 +2,9 @@
 // a fake app speaking docs/PROTOCOL.md over a real WebSocket on 127.0.0.1
 // (tests/fake-app.ts), with a fake browser API: getting linked (the native
 // port, wantLink and its nonce, the token, the app's key), hello, the
-// snapshot, the theme in pieces, the keys, data.hello and the queue, ticks,
-// requests run as the window's, deltas, windows, a resync, a drop and its reconnect, the app gone, a goodbye,
-// and the data messages both ways.
+// snapshot, the theme in pieces, the keys, ticks, requests run as the window's,
+// deltas, windows, a resync, a drop and its reconnect, the app gone, a goodbye. (The data set's messages went with
+// the link's data sync, step f2: an older app's data.* are left unanswered.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -90,29 +90,15 @@ const FAST = { ping: 50, dead: 400, check: 50, linkWait: 500, openWait: 500, kep
 
 type FakeApi = ReturnType<typeof browser>;
 type Link = ReturnType<typeof createLink>;
-// The data set's side as the link uses it, with what the test keeps of it.
-type DataSide = NonNullable<Parameters<typeof createLink>[0]['data']>;
-// (`emit`: the link's listener, set by its onChanges.)
-type FakeData = DataSide & { queue: Said[], adopted: Parameters<DataSide['adopt']>[], taken: unknown[], emit?: (changes: any[]) => void };
-function makeLink(api: FakeApi, { route = async (m: Said, sender: unknown) => ({ ok: true, result: { type: m.type, sender } }), data = null, owner = () => true, timing = FAST, now = undefined, Socket = globalThis.WebSocket }: { route?: Parameters<Link['start']>[0]['route'], data?: FakeData | null, owner?: () => boolean, timing?: Parameters<typeof createLink>[0]['timing'], now?: () => number, Socket?: unknown } = {}) {
+function makeLink(api: FakeApi, { route = async (m: Said, sender: unknown) => ({ ok: true, result: { type: m.type, sender } }), owner = () => true, timing = FAST, now = undefined, Socket = globalThis.WebSocket }: { route?: Parameters<Link['start']>[0]['route'], owner?: () => boolean, timing?: Parameters<typeof createLink>[0]['timing'], now?: () => number, Socket?: unknown } = {}) {
   const changed: string[] = [];
-  const fakeData: FakeData = data ?? {
-    queue: [{ collection: 'pins', id: 'p1', updatedAt: 5, value: { url: 'https://x.example' } }],
-    adopted: [],
-    taken: [],
-    pendingQueue: async (since) => fakeData.queue.filter((c) => c.updatedAt > since),
-    snapshot: async () => ({ format: 1, items: { spaces: { s1: { updatedAt: 1, value: { name: 'One' } } } } }),
-    adopt: async (set, options) => { fakeData.adopted.push([set, options]); },
-    take: async (changes) => { fakeData.taken.push(changes); },
-    onChanges: (cb) => { fakeData.emit = cb; },
-  };
   const link = createLink({
     api: fakeBrowser(api), isOwner: owner, copy: () => ({ origin: 'safari-web-extension://test/', since: 1 }), instanceId: 'i1',
-    WebSocket: Socket, ...(now ? { now } : {}), enabled: () => true, canSocket: () => true, data: fakeData,
+    WebSocket: Socket, ...(now ? { now } : {}), enabled: () => true, canSocket: () => true,
     theme: async () => THEME, commandKeys: () => ({ nextTab: 'Ctrl+Meta+ArrowDown' }), log: () => {}, timing,
   });
   link.onPageState((s) => changed.push(s));
-  return { link, data: fakeData, changed, route };
+  return { link, changed, route };
 }
 
 test('link: helpers — the keys from Settings, the theme in checked pieces, what pages read', async () => {
@@ -187,7 +173,7 @@ test('link: the link in the extension handler\'s answer (the app\'s note): linke
   }
 });
 
-test('link: linked — the port kept used, wantLink, the key checked, hello, snapshot, theme, keys, data.hello', async () => {
+test('link: linked — the port kept used, wantLink, the key checked, hello, snapshot, theme, keys; no data.hello', async () => {
   const app = await startFakeApp();
   const api = browser({ app, local: STATE });
   const { link, changed } = makeLink(api);
@@ -216,10 +202,8 @@ test('link: linked — the port kept used, wantLink, the key checked, hello, sna
     const keys = (await app.next('keys'))!;
     assert.deepEqual(keys.bindings['toggle-sidebar'], ['Alt+KeyK']);
     assert.deepEqual(keys.bindings['next-tab'], ['Alt+Meta+ArrowDown', 'Ctrl+Meta+ArrowDown'], 'Safari\'s Settings default and its command key');
-    const dh = (await app.next('data.hello'))!;
-    assert.equal(dh.profile, hello.profile);
-    assert.equal(dh.acked, 0);
-    assert.equal(dh.queue.length, 1, 'the queue since nothing was acked');
+    await wait(60);
+    assert.equal(app.received.some((m) => String(m.k).startsWith('data.')), false, 'nothing of the data set\'s sync (step f2)');
     assert.deepEqual(api.storage.session.data[SESSION_KEY], { port: app.port, token: app.token, key: app.key }, 'the link kept for a background starting again');
     assert.equal(api.storage.local.data[LINK_META].profile, hello.profile, 'the profile id kept');
     assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked'), 'pages told');
@@ -233,29 +217,26 @@ test('link: linked — the port kept used, wantLink, the key checked, hello, sna
   }
 });
 
-test('link: the profile id is made once and kept', async () => {
+test('link: the profile id is made once and kept (an older build\'s acked and rev in its record are left unread)', async () => {
   const app = await startFakeApp();
   const api = browser({ app, local: { ...STATE, [LINK_META]: { profile: 'p-kept', acked: 42, rev: '9-x' } } });
   const { link } = makeLink(api);
   try {
     await link.start({ route: async () => ({ ok: true }) });
     assert.equal((await app.next('hello'))!.profile, 'p-kept');
-    const dh = (await app.next('data.hello'))!;
-    assert.equal(dh.acked, 42, 'and how far the app had stored');
-    assert.equal(dh.rev, '9-x', 'and the set\'s rev it has');
   } finally {
     link.stop();
     await app.close();
   }
-  // Storage started from defaults since (no spaces stored): the rev goes, so the app sends its set.
+  // None kept: one made, and kept.
   const app2 = await startFakeApp();
-  const api2 = browser({ app: app2, local: { [LINK_META]: { profile: 'p-kept', acked: 42, rev: '9-x' } } });
+  const api2 = browser({ app: app2 });
   const { link: l2 } = makeLink(api2);
   try {
     await l2.start({ route: async () => ({ ok: true }) });
-    const dh = (await app2.next('data.hello'))!;
-    assert.ok(dh && !('rev' in dh), 'no rev');
-    assert.equal(api2.storage.local.data[LINK_META].rev, undefined);
+    const made = (await app2.next('hello'))!.profile;
+    assert.match(made, /^p-[A-Za-z0-9]{1,20}$/);
+    assert.deepEqual(api2.storage.local.data[LINK_META], { profile: made }, 'its profile alone');
   } finally {
     l2.stop();
     await app2.close();
@@ -270,11 +251,7 @@ test('link: Safari\'s own profile id (the handler\'s reply) is kept over the cop
     await link.start({ route: async () => ({ ok: true }) });
     const hello = (await app.next('hello'))!;
     assert.equal(hello.profile, 's-3f2a', 'Safari\'s id');
-    const dh = (await app.next('data.hello'))!;
-    assert.equal(dh.profile, 's-3f2a');
-    assert.equal(dh.acked, 0, 'another profile for the app: nothing acked');
-    assert.ok(!('rev' in dh), 'and no rev');
-    assert.equal(api.storage.local.data[LINK_META].profile, 's-3f2a', 'kept');
+    assert.ok(await until(() => api.storage.local.data[LINK_META]?.profile === 's-3f2a'), 'kept');
   } finally {
     link.stop();
     await app.close();
@@ -543,7 +520,7 @@ test('link: ticks, requests as the window\'s, deltas, windows, resync', async ()
   try {
     await link.start({ route: async (m, sender) => { routed.push({ m, sender }); return m.type === 'hostClose' ? { ok: false, error: 'That tab is no longer open' } : { ok: true, result: { shown: 5 } }; } });
     const hello = (await app.next('hello'))!;
-    await app.next('data.hello');
+    await app.next('keys');
     const from = app.received.length;
     app.send({ k: 'tick', at: 1 });
     assert.ok(await app.next('tock', { from }));
@@ -695,7 +672,7 @@ test('link: the copy\'s blur on each window\'s entry; focus and flags in Margin.
   try {
     await link.start({ route: async () => ({ ok: true, result: null }) });
     await app.next('hello');
-    await app.next('data.hello');
+    await app.next('keys');
     const logged = () => api.ports.flatMap((p) => p.posted).filter((m) => m.type === 'log').map((m) => m.line);
     // WINDOW_ID_NONE: the copy's blur, on each of its windows; both focus events in the log.
     const from = app.received.length;
@@ -757,56 +734,6 @@ test('link: the app says goodbye (it quit) — off for pages at once', async () 
     assert.ok(await until(() => link.pageState() === 'off', 300));
     assert.ok(!changed.includes('reconnecting'), 'no reconnecting');
     assert.equal(api.storage.session.data[SESSION_KEY], undefined, 'the kept link forgotten');
-  } finally {
-    link.stop();
-    await app.close();
-  }
-});
-
-test('link: data — data.need gets the converter\'s snapshot, the app\'s snapshot (in parts) and changes are taken, acks kept, this copy\'s changes sent', async () => {
-  const app = await startFakeApp();
-  const api = browser({ app, local: STATE });
-  const { link, data } = makeLink(api, { timing: { ...FAST, dead: 10_000 } });
-  try {
-    await link.start({ route: async () => ({ ok: true }) });
-    const hello = (await app.next('hello'))!;
-    await app.next('data.hello');
-    const from = app.received.length;
-    app.send({ k: 'data.need', epoch: hello.epoch, all: true });
-    const snap = (await app.next('data.snapshot', { from }))!;
-    assert.equal(snap.profile, hello.profile);
-    assert.equal(snap.format, 1);
-    assert.ok(snap.set.items.spaces.s1);
-    assert.deepEqual([snap.part, snap.parts, typeof snap.transfer], [0, 1, 'string'], 'whole, as one part');
-    // A change of this copy's after its data.hello: merged on top of the app's set when it comes.
-    data.emit!([{ collection: 'spaces', id: 's1', updatedAt: 99, value: { name: 'Mine' } }]);
-    app.send({ k: 'data.snapshot', epoch: hello.epoch, profile: hello.profile, format: 1, transfer: 't1', part: 1, parts: 2, set: { format: 1, items: { pins: { p: { updatedAt: 2, value: {} } } } } });
-    app.send({ k: 'data.snapshot', epoch: 'another', format: 1, transfer: 't1', part: 0, parts: 2, set: { format: 1, items: {} } });
-    app.send({ k: 'data.snapshot', epoch: hello.epoch, profile: 'p-another', format: 1, transfer: 't1', part: 0, parts: 2, set: { format: 1, items: {} } });
-    await wait(40);
-    assert.equal(data.adopted.length, 0, 'not before every part is here (another epoch\'s or profile\'s don\'t count)');
-    app.send({ k: 'data.snapshot', epoch: hello.epoch, profile: hello.profile, format: 1, transfer: 't1', part: 0, parts: 2, rev: '3-abc', omitted: [['userThemes', 'big']], set: { format: 1, items: { spaces: { a: { updatedAt: 1, value: {} } }, folders: {}, userThemes: {} } } });
-    assert.ok(await until(() => data.adopted.length === 1));
-    const [set, options] = data.adopted[0];
-    assert.deepEqual(Object.keys(set.items).sort(), ['folders', 'pins', 'spaces', 'userThemes'], 'the parts put together, an empty collection too');
-    assert.deepEqual(options!.omitted, [['userThemes', 'big']], 'what the app left out, kept as this copy has it');
-    assert.deepEqual(options!.changes!.map((c) => c.id), ['s1'], 'this copy\'s change since its hello, merged on top');
-    assert.ok(await until(() => link.rev() === '3-abc' && api.storage.local.data[LINK_META]?.rev === '3-abc'), 'the set\'s rev kept once it\'s applied');
-    app.send({ k: 'data.changes', epoch: hello.epoch, profile: hello.profile, changes: [{ collection: 'pins', id: 'q', updatedAt: 9, value: {} }] });
-    app.send({ k: 'data.changes', epoch: 'another', changes: [{ collection: 'pins', id: 'r', updatedAt: 9, value: {} }] });
-    assert.ok(await until(() => data.taken.length === 1));
-    await wait(30);
-    assert.equal(data.taken.length, 1, 'another epoch\'s changes left');
-    app.send({ k: 'data.ack', upTo: 77, rev: '4-def' });
-    assert.ok(await until(() => api.storage.local.data[LINK_META]?.acked === 77 && api.storage.local.data[LINK_META]?.rev === '4-def'), 'kept as acked, with its rev');
-    app.send({ k: 'data.ack', upTo: 50 });
-    await wait(40);
-    assert.equal(link.acked(), 77, 'never back');
-    assert.equal(link.rev(), '4-def', 'an ack without a rev leaves it');
-    data.emit!([{ collection: 'spaces', id: 's1', updatedAt: 100, value: { name: 'Two' } }]);
-    const ch = (await app.next('data.changes', { from, test: (m) => m.changes[0]?.updatedAt === 100 }))!;
-    assert.deepEqual(ch.changes, [{ collection: 'spaces', id: 's1', updatedAt: 100, value: { name: 'Two' } }]);
-    assert.equal(ch.profile, hello.profile);
   } finally {
     link.stop();
     await app.close();
@@ -1137,7 +1064,7 @@ test('link: the app\'s windows calls — its requests taken, the removed ones re
   try {
     await link.start({ route: async (m) => { routed.push(m); return { ok: true, result: m.type === 'setWindowState' ? { windowId: m.windowId, state: m.state, landedAt: 5 } : null }; } });
     const hello = (await app.next('hello'))!;
-    await app.next('data.hello');
+    await app.next('keys');
     const from = app.received.length;
     app.send({ k: 'req', id: 1, epoch: hello.epoch, windowId: 7, type: 'setWindowState', payload: { windowId: 7, state: 'normal', notAfter: 99 } });
     assert.deepEqual((await app.next('reply', { from, test: (m) => m.id === 1 }))!.result, { windowId: 7, state: 'normal', landedAt: 5 });
@@ -1173,7 +1100,7 @@ test('link: a req is acked before its handler resolves; a repeated id runs once,
   try {
     await link.start({ route: async (m) => { routed.push(m); await gate; return { ok: true, result: { shown: m.itemId } }; } });
     const hello = (await app.next('hello'))!;
-    await app.next('data.hello');
+    await app.next('keys');
     const from = app.received.length;
     const show = req(hello.epoch, 1, 'hostShow', { windowId: 7, itemId: 'a', url: 'https://a.example/' });
     app.send(show);
@@ -1216,7 +1143,7 @@ test('link: cancel — a req not started yet (held after a pause) is dropped; on
   try {
     await link.start({ route: async (m, sender) => { routed.push(m.n); if (m.n === 1) { await gate; checks.push(sender.stopped()); } return { ok: true }; } });
     const hello = (await app.next('hello'))!;
-    await app.next('data.hello');
+    await app.next('keys');
     const from = app.received.length;
     app.send(req(hello.epoch, 1, 'hostShow', { n: 1, windowId: 7, itemId: 'a', url: 'https://a.example/' }));
     await app.next('ack', { from });
@@ -1264,7 +1191,7 @@ test('link: hostShows for one window run one at a time — the running one finis
   try {
     await link.start({ route: async (m, sender) => hosted.show(m, sender.stopped).then((result) => ({ ok: true, result }), (err) => ({ ok: false, error: String(err?.message ?? err) })) });
     const hello = (await app.next('hello'))!;
-    await app.next('data.hello');
+    await app.next('keys');
     const from = app.received.length;
     app.send(req(hello.epoch, 1, 'hostShow', { windowId: 9, itemId: 'a', url: 'https://a.example/' }, null));
     await app.next('ack', { from, test: (m) => m.id === 1 });
@@ -1297,7 +1224,7 @@ test('link: after a detected pause, a show and a newer show for that window queu
   try {
     await link.start({ route: async (m) => { routed.push(m); return { ok: true, result: { tabId: 5 } }; } });
     const hello = (await app.next('hello'))!;
-    await app.next('data.hello');
+    await app.next('keys');
     const from = app.received.length;
     app.send(req(hello.epoch, 1, 'hostShow', { windowId: 7, itemId: 'a', url: 'https://a.example/' }));
     app.send(req(hello.epoch, 2, 'hostShow', { windowId: 8, itemId: 'c', url: 'https://c.example/' }));
@@ -1397,7 +1324,7 @@ test('link: the copy\'s answers to the shared link vectors (tests/fixtures/link-
   try {
     await link.start({ route: async () => ({ ok: true }) });
     const hello = (await app.next('hello'))!;
-    await app.next('data.hello');
+    await app.next('keys');
     for (const c of v.answers) {
       const from = app.received.length;
       app.send({ ...c.app, ...(c.app.k === 'req' ? { epoch: hello.epoch } : {}) });
