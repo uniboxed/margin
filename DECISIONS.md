@@ -15136,3 +15136,26 @@ outside them used margin-core's `shell/` (the Windows overlay shell's sans-IO dr
   `link_hub::unheard_pid` now, with a test, beside the links it's about; Shell.swift's `unheardPid` is its Swift twin
   until the Mac calls it, and Windows' hosted links can call it as they are.
 - **Docs:** link_hub's and mirror's module docs name both OSes' callers; CORE-REFACTOR.md's example names `session`.
+
+## Windows: Margin's windows by id, still one (`refactor/windows-margin-windows`, 2026-12-02)
+
+New Window's step (i) (agreed with MacPro): hosted mode named its one Margin window by a constant (`WINDOW`) in some
+twenty places. Each now finds the window it means, with one window still open, nothing changed for the person:
+
+- **The window that hosts, else the one in front** (`Desk::hosting_window`; the core's `hosting_window`, as
+  `window_set_hosting` tells each window): the engine's frame and work area (`keep_frame`), the hole, the hosted
+  window's band and caption buttons, Margin minimized or maximized at a host's asking, the quit prompt (centred over it:
+  the Mac's ShellQuit.swift), and minimize following (only that window's own minimize parks the hosts).
+- **The window that asked** (its page's `windowId`, else the one in front: `window_or_front`): full screen, the theme
+  picker's owner (its choice told to that window), a theme refused for storing; Ctrl+W's Close Tab is its own
+  window's.
+- **Every window:** each draws its own space's theme (`theme_of`), the settings' tail made once; the profiles' names and
+  the themes' list told to each.
+- **The one in front** (`front_window`): the virtual-desktop check, a second launch's show.
+- **Per window:** its loader grace timer (`grace_timer(id)`), activation (front set and cleared by its id,
+  `windowFocused` with its id), its events and its page: `add_window` and `page_for` make a window and its web view
+  by id (step (ii)'s New Window calls them); quitting says `windowClosed` for each window (`quitting: true`) and
+  destroys them all.
+- **Still one engine anchored at the first window's hwnd** (`Hosting::new`): its re-targeting to the hosting window is
+  step (ii).
+- **Checks:** clippy (with e2e), the Windows unit tests (222), e2e unchanged (29/29 on the PC).

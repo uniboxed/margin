@@ -76,6 +76,23 @@ impl<S: Surface> Desk<S> {
         self.windows.borrow().iter().find(|w| w.id == id).cloned()
     }
 
+    /// The Margin window in front, else the first (None: none open).
+    pub fn front_window(&self) -> Option<Rc<MarginWindow<S>>> {
+        self.front.get().and_then(|id| self.window(id)).or_else(|| self.windows.borrow().first().cloned())
+    }
+
+    /// The Margin window that hosts (one at a time: the core's `hosting_window`, told by `window_set_hosting`), else
+    /// the one in front, else the first: where the engine's frame, holes and the quit prompt go.
+    pub fn hosting_window(&self) -> Option<Rc<MarginWindow<S>>> {
+        let hosting = self.windows.borrow().iter().find(|w| w.hosting()).cloned();
+        hosting.or_else(|| self.front_window())
+    }
+
+    /// A window by the id a page's request names, else the one in front.
+    pub fn window_or_front(&self, id: Option<i64>) -> Option<Rc<MarginWindow<S>>> {
+        id.and_then(|id| self.window(id)).or_else(|| self.front_window())
+    }
+
     pub fn say(&self, warn: bool, text: &str) {
         (self.log)(warn, text);
     }
