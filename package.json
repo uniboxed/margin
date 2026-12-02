@@ -26,7 +26,7 @@
     "test:security": "node --test tests/theme-sanitize.test.ts tests/theme-guard.test.ts tests/security/*.test.ts && node --test --test-concurrency=1 tests/theme/browser.test.ts tests/theme/security.test.ts",
     "test:e2e": "node scripts/build.ts && node --test --test-concurrency=2 tests/e2e/*.test.ts",
     "test:quick": "node scripts/quick-test.mts",
-    "gate": "npm test && npm run test:rust && npm run test:theme && npm run test:security && npm run test:app && npm run test:e2e && npm run test:webkit && npm run library:vectors:check",
+    "gate": "npm test && npm run test:rust && npm run test:theme && npm run test:security && npm run test:app && npm run test:e2e && npm run test:webkit",
     "test:rust": "scripts/rust-test.sh",
     "test:theme": "node --test --test-concurrency=1 tests/theme/*.test.ts",
     "test:app": "node scripts/build.ts && tools/app-tests/run.sh",
@@ -43,9 +43,7 @@
     "test:webkit": "node scripts/build.ts && tools/webkit-host/run.sh all",
     "test:screen": "tools/screen-tests/run.sh",
     "safari": "sh scripts/safari.sh",
-    "log:app": "scripts/margin-log.sh",
-    "library:vectors": "node tests/library-vectors/record.ts",
-    "library:vectors:check": "node tests/library-vectors/record.ts --check"
+    "log:app": "scripts/margin-log.sh"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

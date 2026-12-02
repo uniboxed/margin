@@ -1,21 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../extension/state/model.ts';
 import { matchAirTrafficRule, normalizePattern, patternMatchesUrl } from '../extension/shared/air-traffic.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
-import * as L from '../app/shared/library/library.ts';
-
-function applyChanges(values: L.Values, changes: L.Change[]): L.Values {
-  const next: L.Values = structuredClone(values);
-  for (const c of changes) {
-    next[c.collection] ??= {};
-    if ('deleted' in c && c.deleted) delete next[c.collection][c.id];
-    else next[c.collection][c.id] = (c as { value: any }).value;
-  }
-  return next;
-}
+import { plainState } from './ui/plain-state.ts';
 
 test('M2.6 Link Rules: exact host, wildcard subdomain, and path-prefix matching with ordering', () => {
   assert.equal(normalizePattern('https://Linear.App/'), 'linear.app');
@@ -43,43 +32,10 @@ test('M2.6 Link Rules: exact host, wildcard subdomain, and path-prefix matching 
   assert.equal(matchAirTrafficRule('https://github.com/my-org/app', rules, new Set(['personal']))?.spaceId, 'personal', 'deleted target space skipped');
 });
 
-test('M2.6 Link Rules: 1-click context menu, library persistence, newTab auto-routing, and space deletion cascade', () => {
-  let values: L.Values = {
-    spaces: {
-      personal: { name: 'Personal', order: 0, profile: null },
-      work: { name: 'Work', order: 1, profile: 's-work' },
-    },
-    pins: {}, favorites: {}, airTraffic: {}, folders: {}, tabs: {}, archive: {}, windows: { '1': { spaceId: 'personal' } }, imports: {},
-  };
-  const act = (action: string, payload: any, ids: string[] = ['1111', '2222']) => {
-    const out = L.perform(values, action, payload, { now: 1000, ids });
-    assert.equal(out.ok, true, `${action}: ${out.error}`);
-    values = applyChanges(values, out.changes);
-    return out;
-  };
-
-  const r1 = act('addAirTrafficRule', { pattern: '*.linear.app', spaceId: 'work' }, ['r001']).result;
-  assert.equal(values.airTraffic[r1].pattern, '*.linear.app');
-
-  // routeUrl returns matched space + its profile target.
-  const routed = act('routeUrl', { url: 'https://app.linear.app/issue/1' }).result;
-  assert.equal(routed.spaceId, 'work');
-  assert.equal(routed.target.profile, 's-work');
-
-  // newTab without explicit spaceId automatically routes into Work space & profile!
-  const opened = act('newTab', { windowId: 1, url: 'https://app.linear.app/issue/1' }, ['t001']);
-  assert.equal(opened.requests[0].spaceId, 'work');
-  assert.equal((opened.requests[0].target as L.WebTarget | null)?.profile, 's-work');
-
-  // Deleting Work space removes rules targeting Work.
-  act('deleteSpace', { spaceId: 'work' });
-  assert.equal(values.airTraffic[r1], undefined);
-
-  // Context menu action builds addAirTrafficRule request.
-  let s = M.defaultState();
-  s = M.setActiveSpace(s, 1, 'personal');
-  s = M.upsertTab(s, { id: 9, windowId: 1, index: 0, active: true, url: 'https://stripe.com/docs', title: 'Stripe' } as BrowserTab, 100);
-  s = M.moveTab(s, 9, 'personal');
+// What the library does with a rule (kept, routing newTab, dropped with its space) is margin-core's, spec'd by
+// tests/fixtures/library/cases/recorded-air-traffic.json.
+test('M2.6 Link Rules: the 1-click context menu entry builds the addAirTrafficRule request', () => {
+  const s = plainState({ windows: { 1: 'personal' }, tabs: [{ id: 9, url: 'https://stripe.com/docs', title: 'Stripe', active: true }] });
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 9 } });
   const menu = menuItems({ kind: 'tab', id: 9 }, { state: s, space: vm.space });
   const entry = menu.find((i) => i.action === 'linkRules.addHost');

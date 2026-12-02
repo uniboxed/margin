@@ -1,65 +1,55 @@
+// Favorites as the page draws them: global ones in every space, a profile's own, the column layout, a favorite's
+// drifted tab never in Today, its menu, the favoritesScope setting and the drag rules. What adding, moving, renaming
+// and closing a favorite does to the state (the cap of 12 per scope, a favorite's tab closed without archiving) is
+// margin-core's library's, spec'd by tests/fixtures/library/cases/recorded-favorites.json and the core's own tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../extension/state/model.ts';
 import * as V from '../extension/shared/view.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { dropAction, dropTarget } from '../app/shared/ui/behaviors/drop-rules.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { settingsFields, saveField } from '../app/shared/ui/settings-form.ts';
-import * as L from '../app/shared/library/library.ts';
+import { favoriteScopeOf } from '../extension/shared/pinned-rules.ts';
+import { PERSONAL, plainState } from './ui/plain-state.ts';
 
-function applyChanges(values: L.Values, changes: L.Change[]): L.Values {
-  const next: L.Values = structuredClone(values);
-  for (const c of changes) {
-    next[c.collection] ??= {};
-    if ('deleted' in c && c.deleted) delete next[c.collection][c.id];
-    else next[c.collection][c.id] = (c as { value: any }).value;
-  }
-  return next;
-}
+const WORK = { id: 'work', name: 'Work', emoji: '💼', color: '#0984e3' };
+const MAIL = { id: 'fav-1', scope: 'global', url: 'https://mail.example/', title: 'Mail', pos: 0 };
+const NOTES = { id: 'fav-2', scope: 'global', url: 'app://com.apple.Notes', title: 'Notes', target: { kind: 'app', bundleId: 'com.apple.Notes', name: 'Notes' }, pos: 1 };
+const sites = Array.from({ length: 10 }, (_, i) => ({ id: `fav-${i + 3}`, scope: 'global', url: `https://site${i + 3}.example/`, title: `Site ${i + 3}`, pos: i + 2 }));
 
-test('M2.3 favorites: global by default across spaces, optional per-profile scope, cap 12, column layout', () => {
-  let s = M.defaultState();
-  s = M.createSpace(s, { id: 'work', name: 'Work', emoji: '💼', color: '#0984e3' });
-  s = M.setActiveSpace(s, 1, 'personal');
-
-  s = M.addFavorite(s, { id: 'fav-1', scope: 'global', url: 'https://mail.example/', title: 'Mail' });
-  s = M.addFavorite(s, { id: 'fav-2', scope: 'global', url: 'app://com.apple.Notes', title: 'Notes', target: { kind: 'app', bundleId: 'com.apple.Notes', name: 'Notes' } });
-
+test('M2.3 favorites: global by default across spaces, optional per-profile scope, column layout', () => {
+  const spaces = [PERSONAL, WORK];
   // Visible in Personal AND Work when favoritesScope === 'global'.
+  let s = plainState({ spaces, windows: { 1: 'personal' }, favorites: [MAIL, NOTES] });
   const vmPersonal = buildViewModel({ state: s, ui: { windowId: 1 } });
   assert.equal(vmPersonal.favorites.hasItems, true);
   assert.equal(vmPersonal.favorites.columns, 2);
   assert.deepEqual(vmPersonal.favorites.items.map((f) => f.id), ['fav-1', 'fav-2']);
 
-  s = M.setActiveSpace(s, 1, 'work');
+  s = plainState({ spaces, windows: { 1: 'work' }, favorites: [MAIL, NOTES] });
   const vmWork = buildViewModel({ state: s, ui: { windowId: 1 } });
   assert.deepEqual(vmWork.favorites.items.map((f) => f.id), ['fav-1', 'fav-2'], 'global favorites persist across Space switches');
 
-  // Cap at 12 per scope.
-  for (let i = 3; i <= 15; i++) {
-    s = M.addFavorite(s, { id: `fav-${i}`, scope: 'global', url: `https://site${i}.example/`, title: `Site ${i}` });
-  }
-  assert.equal((s.favorites ?? []).length, 12, 'capped at FAVORITES_CAP = 12');
+  // Twelve (the cap): four columns.
+  s = plainState({ spaces, windows: { 1: 'work' }, favorites: [MAIL, NOTES, ...sites] });
   const vm12 = buildViewModel({ state: s, ui: { windowId: 1 } });
   assert.equal(vm12.favorites.columns, 4);
 
   // Per-profile scope isolates favorites from global.
-  s = { ...s, settings: { ...s.settings, favoritesScope: 'profile' } };
-  const profileScope = M.favoriteScopeOf(s, 'work');
-  s = M.addFavorite(s, { id: 'fav-p1', scope: profileScope, url: 'https://work.example/', title: 'Work' });
+  const settings = { favoritesScope: 'profile' };
+  const profileScope = favoriteScopeOf(plainState({ spaces, settings }), 'work');
+  s = plainState({ spaces, windows: { 1: 'work' }, settings, favorites: [MAIL, NOTES, ...sites, { id: 'fav-p1', scope: profileScope, url: 'https://work.example/', title: 'Work', pos: 0 }] });
   const vmProfile = buildViewModel({ state: s, ui: { windowId: 1 } });
   assert.deepEqual(vmProfile.favorites.items.map((f) => f.id), ['fav-p1']);
 });
 
 test('M2.3 favorites: sticky binding survives sub-navigation, marks drifted, excludes from Today, and resets cleanly', () => {
-  let s = M.defaultState();
-  s = M.setActiveSpace(s, 1, 'personal');
-  s = M.addFavorite(s, { id: 'fav-gh', scope: 'global', url: 'https://github.com/', title: 'GitHub' });
-  s = M.upsertTab(s, { id: 20, windowId: 1, index: 0, active: true, url: 'https://github.com/pulls', title: 'Pull Requests' } as BrowserTab, 100);
-  s = M.moveTab(s, 20, 'personal');
-  s = M.bindTabToFavorite(s, 20, 'fav-gh');
+  const s = plainState({
+    windows: { 1: 'personal' },
+    favorites: [{ id: 'fav-gh', scope: 'global', url: 'https://github.com/', title: 'GitHub', pos: 0 }],
+    tabs: [{ id: 20, url: 'https://github.com/pulls', title: 'Pull Requests', active: true, favoriteId: 'fav-gh' }],
+  });
 
   const sb = V.sidebar(s, 1);
   assert.equal(sb.tabs.length, 0, 'favorite-bound tab never leaks into Today');
@@ -75,35 +65,8 @@ test('M2.3 favorites: sticky binding survives sub-navigation, marks drifted, exc
   assert.deepEqual(requestFor('favorite.reset', 'fav-gh', { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'resetFavorite', payload: { favoriteId: 'fav-gh', windowId: 1 } });
 });
 
-test('M2.3 favorites: library supports web + app favorites, sticky close without archiving, reorder and rename', () => {
-  let values: L.Values = { spaces: { a: { name: 'A', order: 0 } }, pins: {}, favorites: {}, folders: {}, tabs: {}, archive: {}, windows: { '1': { spaceId: 'a' } }, imports: {} };
-  const act = (action: string, payload: any, ids: string[] = ['1111', '2222']) => {
-    const out = L.perform(values, action, payload, { now: 1000, ids });
-    assert.equal(out.ok, true, `${action}: ${out.error}`);
-    values = applyChanges(values, out.changes);
-    return out;
-  };
-
-  const t1 = act('newTab', { windowId: 1, url: 'https://calendar.example/', title: 'Calendar' }, ['t001']).result.tabId;
-  const f1 = act('addFavorite', { tabId: t1 }, ['f001']).result;
-  assert.equal(values.tabs[t1].favoriteId, f1);
-
-  const appItem = act('addItem', { spaceId: 'a', target: { kind: 'app', bundleId: 'com.apple.Music', name: 'Music' } }, ['t002']).result.tabId;
-  const f2 = act('addFavorite', { tabId: appItem }, ['f002']).result;
-  assert.equal(values.favorites[f2].target.kind, 'app');
-
-  act('moveFavorite', { favoriteId: f2, beforeId: f1 });
-  assert.ok(values.favorites[f2].pos < values.favorites[f1].pos);
-
-  act('renameFavorite', { favoriteId: f1, title: 'Cal' });
-  assert.equal(values.favorites[f1].customTitle, 'Cal');
-
-  // Closing a favorite's live tab unloads without archiving.
-  act('closeTab', { tabId: t1 });
-  assert.equal(values.tabs[t1], undefined);
-  assert.equal(Object.keys(values.archive).length, 0);
-  assert.ok(values.favorites[f1]);
-
+test('M2.3 favorites: the favoritesScope setting and the favorites\' drag rules', () => {
+  const f1 = 'fav-f001', f2 = 'fav-f002';
   // Settings form exposes favoritesScope toggle.
   const fields = settingsFields({ favoritesScope: 'global' }, {});
   const scopeField = fields.find((f) => f.id === 'favoritesScope');

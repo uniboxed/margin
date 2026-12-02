@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { DATA_FORMAT, isChange, mergeData } from '../extension/shared/data-merge.ts';
 import { COLLECTIONS, SOURCES, TOMBSTONE_CAP, TOMBSTONE_MS, collectionFrom, dataSetFrom, dataSetFromStorage, fingerprint, itemsFrom, metaKey, pendingChanges, stateFromDataSet, track } from '../extension/shared/data-set.ts';
 import * as M from '../extension/state/model.ts';
-import type { TabRecord } from '../types/margin.d.ts';
+import type { Pin, Space, State, TabRecord } from '../types/margin.d.ts';
+import { keptTab, PERSONAL, plainState } from './ui/plain-state.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VECTORS = path.join(here, 'fixtures', 'data-merge');
@@ -57,21 +58,29 @@ test('merge: the set it makes is this format; a null value is a value', () => {
 
 // ---- the data set from the state ------------------------------------------------------
 
-function sampleState() {
-  let s = M.defaultState();
-  s = M.createSpace(s, { id: 'work', name: 'Work', emoji: '💼', color: '#0984e3' });
-  s = M.upsertTab(M.setActiveSpace(s, 1, 'work'), { id: 1, windowId: 1, index: 0, url: 'https://a.test/', title: 'A', active: true }, 100);
-  // Tabs as the test gives them: without `active` (a tab not in front).
-  s = M.upsertTab(s, { id: 2, windowId: 1, index: 1, url: 'https://b.test/', title: 'B' } as BrowserTab, 100);
-  s = M.upsertTab(s, { id: 3, windowId: 1, index: 2, url: 'safari-web-extension://x/newtab/newtab.html', title: 'New Tab' } as BrowserTab, 100);
-  s = M.closedTab(s, 2, { windowClosing: true, now: 200, archiveId: 'x' });
-  s = M.addPin(s, { id: 'p1', spaceId: 'work', url: 'https://pin.test/', title: 'Pin' });
-  s = M.createFolder(s, { id: 'f1', spaceId: 'work', name: 'Read', pinIds: ['p1'] });
-  s = M.archiveTab(s, { id: 'a1', url: 'https://old.test/', title: 'Old', spaceId: 'work', favIconUrl: '', closedAt: 50 });
-  s = M.rememberFavicon(s, 'https://a.test', { data: 'data:image/png;base64,AAAA', href: 'https://a.test/favicon.ico', at: 60 });
-  s = { ...s, settings: { ...s.settings, archiveAfterHours: 24, themes: { ...s.settings.themes, arcadia: { sidebarWidth: 300 } } } };
-  return s;
+// Personal and Work (window 1's): in Work, tab 1 (in front) and Margin's new-tab page open, b kept (its window
+// closed), the pin p1 in the folder f1; an archived tab, a site icon, two settings changed.
+const WORK: Space = { id: 'work', name: 'Work', emoji: '💼', color: '#0984e3' };
+function sampleState(): State {
+  return plainState({
+    spaces: [PERSONAL, WORK],
+    windows: { 1: 'work' },
+    tabs: [
+      { id: 1, index: 0, url: 'https://a.test/', title: 'A', active: true, lastActive: 100, space: 'work' },
+      { id: 3, index: 2, url: 'safari-web-extension://x/newtab/newtab.html', title: 'New Tab', lastActive: 100, space: 'work' },
+    ],
+    kept: [keptTab({ id: 't-b', url: 'https://b.test/', title: 'B', spaceId: 'work', order: 1, lastActive: 100, wasActive: false, keptAt: 200, from: { key: '200:1', at: 200, size: 2, windowId: 1, index: 1 } })],
+    pins: [{ id: 'p1', spaceId: 'work', url: 'https://pin.test/', title: 'Pin', pos: 0, folderId: 'f1' }],
+    folders: [{ id: 'f1', spaceId: 'work', name: 'Read', open: true, pos: 0 }],
+    archive: [{ id: 'a1', url: 'https://old.test/', title: 'Old', spaceId: 'work', favIconUrl: '', closedAt: 50 }],
+    favicons: { 'https://a.test': { data: 'data:image/png;base64,AAAA', href: 'https://a.test/favicon.ico', at: 60 } },
+    settings: { archiveAfterHours: 24, themes: { arcadia: { sidebarWidth: 300 } } },
+  });
 }
+// A state's pins with p2 (Personal's) added, or with one taken out.
+const withPin = (s: State, pin: Pin): State => ({ ...s, pins: [...s.pins, pin] });
+const withoutPin = (s: State, id: string): State => ({ ...s, pins: s.pins.filter((p) => p.id !== id) });
+const P2: Pin = { id: 'p2', spaceId: 'personal', url: 'https://two.test/', title: 'Two', pos: 0 };
 
 test('the data set\'s items: spaces in order, pins by address, folders, Margin\'s tabs open or not (web pages only, by their own ids), the archive, settings, theme settings, site icons; nothing of the browser\'s ids', () => {
   const s = sampleState();
@@ -98,7 +107,7 @@ test('the data set\'s items: spaces in order, pins by address, folders, Margin\'
 });
 
 test('the data set: a space\'s theme goes with it and comes back; none written for a space with none', () => {
-  const state = M.updateSpace(M.createSpace(M.defaultState(), { id: 'work', name: 'Work' }), 'work', { theme: 'pixel' });
+  const state = plainState({ spaces: [PERSONAL, { id: 'work', name: 'Work', emoji: '✨', color: '#00b894', theme: 'pixel' }] });
   const spaces = collectionFrom(state, 'spaces');
   assert.equal(spaces.work.theme, 'pixel');
   assert.equal('theme' in spaces[state.spaces[0].id], false, 'a space with none: no field (its value as before)');
@@ -174,19 +183,19 @@ test('the queue: the first look starts every item at 0 (not queued); changes, ne
   assert.deepEqual(base.items.p1, [0, fingerprint(collectionFrom(s, 'pins').p1)]);
   assert.deepEqual(base.gone, {});
   assert.equal(track(base, collectionFrom(s, 'pins'), 2000), base, 'nothing changed: the same object (nothing written)');
-  let next = M.addPin(s, { id: 'p2', spaceId: 'personal', url: 'https://two.test/', title: 'Two' });
+  let next = withPin(s, P2);
   next = { ...next, pins: next.pins.map((p) => (p.id === 'p1' ? { ...p, title: 'Pin!' } : p)) };
   const changed = track(base, collectionFrom(next, 'pins'), 3000);
   assert.equal(changed.items.p1[0], 3000);
   assert.equal(changed.items.p2[0], 3000);
-  const deleted = track(changed, collectionFrom(M.removePin(next, 'p1'), 'pins'), 4000);
+  const deleted = track(changed, collectionFrom(withoutPin(next, 'p1'), 'pins'), 4000);
   assert.deepEqual(deleted.gone, { p1: 4000 });
   assert.equal(deleted.items.p1, undefined);
   const back = track(deleted, collectionFrom(next, 'pins'), 5000);
   assert.deepEqual(back.gone, {}, 'made again: no longer a tombstone');
   assert.equal(back.items.p1[0], 5000);
   const metas = { pins: deleted };
-  const items = { pins: collectionFrom(M.removePin(next, 'p1'), 'pins') };
+  const items = { pins: collectionFrom(withoutPin(next, 'p1'), 'pins') };
   assert.deepEqual(pendingChanges(metas, items, 0), [
     { collection: 'pins', id: 'p2', updatedAt: 3000, value: items.pins.p2 },
     { collection: 'pins', id: 'p1', updatedAt: 4000, deleted: true },
@@ -203,7 +212,7 @@ test('the queue: a change in the same millisecond as the item\'s last time (or a
   assert.equal(track(first, renamed('Two'), 3000).items.p1[0], 3001, 'the same millisecond: just after');
   const ahead = { items: { ...first.items, p1: [9000, first.items.p1[1]] }, gone: {} };
   assert.equal(track(ahead, renamed('Three'), 3000).items.p1[0], 9001, 'after a time ahead of now');
-  assert.equal(track(ahead, collectionFrom(M.removePin(s, 'p1'), 'pins'), 3000).gone.p1, 9001, 'a deletion too');
+  assert.equal(track(ahead, collectionFrom(withoutPin(s, 'p1'), 'pins'), 3000).gone.p1, 9001, 'a deletion too');
 });
 
 test('the queue\'s tombstones are kept TOMBSTONE_MS, at most TOMBSTONE_CAP per collection', () => {
@@ -227,11 +236,13 @@ test('a wiped cache merged with the app\'s data: the app\'s data stays, the chan
 });
 
 test('a wiped extension cache recovers the highlighted saved tab from app data, even with tied recency', () => {
-  let s = sampleState();
-  const tabs = Object.values(s.tabs).filter((t) => /^https?:/.test(t.url));
-  const chosen = tabs[0];
-  s = M.activateTab(s, chosen.id, chosen.windowId, 500);
-  s = M.keepTab(s, chosen.id, { why: 'window', now: 501 });
+  // Tab 1, in front (used at 500), kept as its window closed (at 501): b's order before it, and used before it.
+  const sample = sampleState();
+  const chosen = sample.tabs[1];
+  const s: State = {
+    ...sample, tabs: { 3: sample.tabs[3] }, tabSpace: { 3: 'work' },
+    keptTabs: { ...sample.keptTabs, [chosen.mid!]: keptTab({ id: chosen.mid!, url: 'https://a.test/', title: 'A', spaceId: 'work', order: 0, lastActive: 500, wasActive: true, keptAt: 501, why: 'window' }) },
+  };
   const set = dataSetFrom(s, { now: 502 });
   const refilled = stateFromDataSet(M.defaultState(), set);
   assert.equal(refilled.keptTabs[chosen.mid!].wasActive, true);
