@@ -56,12 +56,6 @@ pub struct WebViewEnv {
 }
 
 impl WebViewEnv {
-    /// Starts the environment; `done` runs on the UI thread once it's there (or failed: no WebView2
-    /// Runtime, a user data folder that can't be used).
-    pub fn create(user_data: &Path, files: OverlayFiles, done: impl FnOnce(Result<Rc<WebViewEnv>, String>) + 'static) {
-        Self::create_with(user_data, files, "", done);
-    }
-
     /// As `create`, with more of the browser's arguments after its own (`--hosted`'s: see hosted/win32.rs).
     pub fn create_with(
         user_data: &Path,
@@ -156,11 +150,6 @@ impl Reply {
 
     pub fn err(mut self, error: impl Into<String>) {
         self.send(Err(error.into()));
-    }
-
-    /// Whether the page waits for an answer.
-    pub fn wanted(&self) -> bool {
-        self.id.is_some()
     }
 
     fn send(&mut self, result: Result<Value, String>) {
@@ -276,7 +265,7 @@ impl WebView {
     }
 
     /// Alt+F4 taken from the page while it has the keyboard, said as `WebViewEvent::AltF4` (on), or left to close its
-    /// window (off, the default: the overlay shell's).
+    /// window (off, the default).
     /// Ctrl+W taken from the page while it has the keyboard, said as `WebViewEvent::CloseKey` (on), or left to it.
     pub fn catch_close_key(&self, on: bool) {
         self.0.catch_close_key.set(on);
@@ -338,32 +327,15 @@ impl WebView {
         }
     }
 
-    /// Hidden web views stop drawing and slow their timers (the Mac keeps the page drawn while put away: the
-    /// shell keeps it visible and hides the overlay's window instead, unless memory matters more).
-    pub fn set_visible(&self, on: bool) {
-        // SAFETY: an open controller on this thread.
-        let _ = unsafe { self.0.controller.SetIsVisible(on) };
-    }
-
     /// The keyboard to the page (after overlay.rs `take_keyboard`).
     pub fn focus(&self) {
         // SAFETY: an open controller on this thread.
         let _ = unsafe { self.0.controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC) };
     }
 
-    /// One mouse event, in the web view's pixels.
-    pub fn mouse(&self, input: &MouseInput) {
-        send_mouse(&self.0, input);
-    }
-
     /// Where the overlay's mouse input goes (overlay.rs `set_mouse_sink`).
     pub fn mouse_sink(&self) -> Box<dyn MouseSink> {
         Box::new(Sink(Rc::downgrade(&self.0)))
-    }
-
-    /// Requests the app has refused so far (for the log: never their addresses).
-    pub fn refused(&self) -> u64 {
-        self.0.refused.get()
     }
 
     pub fn close(&self) {

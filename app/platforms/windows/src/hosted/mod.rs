@@ -1,6 +1,6 @@
-//! `margin.exe --hosted` (docs/HOSTED-WINDOWS-CHROMIUM.md §11 step 6): Margin's window hosting the library's items,
-//! driven by margin-core's session, the page's own state margin-core's `Page`. Behind `--hosted` until a real-PC run
-//! passes docs/windows/UNVERIFIED.md's hosting list; the default launch (the overlay shell) is untouched.
+//! Margin on Windows (docs/HOSTED-WINDOWS-CHROMIUM.md §11 step 6): Margin's window hosting the library's items, driven
+//! by margin-core's session, the page's own state margin-core's `Page`. `margin.exe`'s default launch since
+//! 2026-12-02 (`--hosted`, its earlier flag, the same; the overlay shell removed: overlay retirement's G and H).
 //!
 //! 6a-1 (this): Margin's window and its page, the library over margin-core's data store, the session with the ports
 //! Windows has, the settings and theme by margin-core's window source (`source`); what isn't here yet (the engine, the

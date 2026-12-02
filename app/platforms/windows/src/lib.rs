@@ -1,5 +1,5 @@
-//! Margin for Windows' OS layer (docs/windows/BRIEF.md, "The plan" step 1): each module a small API the shell
-//! drives; the shell itself is margin-core's (`margin_core::shell`), driven by host.rs. `main.rs` is the executable.
+//! Margin for Windows' OS layer (docs/windows/BRIEF.md): each module a small API hosted mode (hosted/, its rules
+//! margin-core's session) drives. `main.rs` is the executable.
 //!
 //! The modules without `cfg(windows)` are OS-neutral and tested on the Mac (`cargo test -p margin-windows`);
 //! the rest is Win32 and only compile-checked there (`--target x86_64-pc-windows-msvc`). Rules for the Win32
@@ -14,7 +14,6 @@ pub mod bridge;
 pub mod chromium;
 // Margin's own window: the holes cut from it for the windows it hosts, and its frame's hit test.
 pub mod hole;
-pub mod host;
 // `--hosted`: Margin's window driven by margin-core's session (step 6).
 pub mod hosted;
 // Hosting on Windows: margin-core's reconcile driver with Windows's own calls (compile- and unit-checked only).
@@ -27,7 +26,6 @@ pub mod log;
 // What Margin did to other apps' windows, on disk, given back after a crash.
 pub mod marker;
 pub mod paths;
-pub mod pointer;
 pub mod queue;
 pub mod screens;
 pub mod serve;

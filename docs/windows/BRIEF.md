@@ -16,7 +16,7 @@ build and run it in `app/platforms/windows/README.md`.
   margin.exe supplies Windows' reads and calls (docs/CORE-REFACTOR.md, docs/HOST-ENGINE-CORE.md).
 - **Run on a real Windows 11 PC since 2026-11-30**; Margin's default launch since 2026-12-02 (`margin.exe` with no
   arguments, `--hosted` the same; `--login` from the Run key at sign-in, its window shown once Margin is opened; the
-  overlay shell no longer started, its code removed at step 9). Seen there, each with its DECISIONS.md entry and its line in
+  overlay shell removed, 2026-12-02: overlay retirement's G and H). Seen there, each with its DECISIONS.md entry and its line in
   `docs/windows/UNVERIFIED.md`: Margin's window driven by the core's session, its ground before the page draws, the
   first launch making "Personal"; the installed apps listed and started by their AppsFolder ids; the hosting engine
   (Character Map, Calculator, Paint hosted at the page area, the one before parked, followed when Margin's window

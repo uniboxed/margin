@@ -2,7 +2,7 @@
 //! waits on it: what the person chose to import (a theme), in both modes. Never a path from a page: only what the
 //! person picked here.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{
@@ -23,7 +23,7 @@ pub struct Pick<'a> {
 }
 
 /// The theme importer's picker: a `.margintheme` file, or a theme folder's `theme.json` (Windows' dialog picks files
-/// or folders, not both: host.rs `chosen_theme_path` turns the manifest into its folder).
+/// or folders, not both: `chosen_theme_path` turns the manifest into its folder).
 pub const THEME: Pick<'static> = Pick {
     title: "Import Theme",
     ok: "Import",
@@ -72,6 +72,16 @@ pub fn pick(owner: isize, what: &Pick) -> Option<PathBuf> {
     path
 }
 
+/// What the person chose in the picker, as the theme reader takes it: a theme folder's `theme.json` stands for its
+/// folder (Windows' dialog picks files or folders, not both).
+pub fn chosen_theme_path(path: &Path) -> PathBuf {
+    let is_manifest = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case("theme.json"));
+    match path.parent() {
+        Some(parent) if is_manifest => parent.to_path_buf(),
+        _ => path.to_path_buf(),
+    }
+}
+
 /// The variable that answers every picker with its path, no dialog shown: a test override (the end-to-end checks',
 /// app/platforms/windows/e2e/), never set for a person; Margin says it in its log once at start when it is.
 pub const TEST_PICK_VAR: &str = "MARGIN_TEST_PICK";
@@ -79,4 +89,16 @@ pub const TEST_PICK_VAR: &str = "MARGIN_TEST_PICK";
 /// The path `MARGIN_TEST_PICK` names (absolute), if set.
 pub fn test_pick() -> Option<PathBuf> {
     std::env::var_os(TEST_PICK_VAR).map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_theme_json_stands_for_its_folder() {
+        assert_eq!(chosen_theme_path(Path::new("/t/mine/theme.json")), PathBuf::from("/t/mine"));
+        assert_eq!(chosen_theme_path(Path::new("/t/mine/Theme.JSON")), PathBuf::from("/t/mine"));
+        assert_eq!(chosen_theme_path(Path::new("/t/a.margintheme")), PathBuf::from("/t/a.margintheme"));
+    }
 }
