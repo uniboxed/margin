@@ -229,7 +229,10 @@ impl OpenRun {
             LaunchStep::Launch => {
                 let took = os.launch();
                 keep(self, Some(took), keys);
-                None
+                // (A launch taken ends the pump: it may have taken seconds (a fresh copy of an exe scanned, a cold
+                // machine), and a pump reads the time once, so what follows is read at the next pump's own time: the
+                // launch's cap and the window's waits counted from after it, never a second launch for time it took.)
+                took.then(|| Pumped::Wait { until: os.now(), every: None })
             }
             LaunchStep::Reuse(pid) => self.app_ready(pid, false, f.now),
             LaunchStep::Launched(pid) => self.app_ready(pid, true, f.now),
@@ -252,7 +255,8 @@ impl OpenRun {
     fn app_ready(&mut self, pid: i64, started_now: bool, now: f64) -> Option<Pumped> {
         self.pid = Some(pid);
         self.launched_by_margin = started_now;
-        let of = AcquireFor { is_app: true, personal: !started_now, checks_wanted: true };
+        // (Windows' reopen launches the exe again: never for an app this open started, the core's rule.)
+        let of = AcquireFor { is_app: true, personal: !started_now, checks_wanted: true, reopen_starts_again: true };
         let w = &self.waits;
         let waits = AcquireWaits {
             window: w.window,

@@ -307,6 +307,11 @@ impl Library {
         self.store.borrow_mut().item(collection, id)
     }
 
+    /// When this item was last changed (ms), live or deleted (its tombstone kept); None: the set never had it.
+    pub fn item_time(&self, collection: &str, id: &str) -> Option<f64> {
+        self.store.borrow_mut().item_time(collection, id)
+    }
+
     /// A collection's live values (`{ id: value }`).
     pub fn live(&self, collection: &str) -> Map<String, Value> {
         self.store.borrow_mut().live(collection)

@@ -9,9 +9,10 @@
 //   --keep: the run's folder left for reading (its logs); CI uploads it when a check failed (MARGIN_E2E_OUT).
 
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
+import { crc32, deflateSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,7 +28,7 @@ const PAGE_PORT = 9441;
 const EDGE_PORT = 9442;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
-const APPS = ['a', 'b', 'ask'] as const;
+const APPS = ['a', 'b', 'ask', 'slow'] as const;
 const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 
 // ---- the run's own folder ----
@@ -35,7 +36,45 @@ const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 const run = process.env.MARGIN_E2E_OUT ? resolve(process.env.MARGIN_E2E_OUT) : mkdtempSync(join(tmpdir(), 'margin-e2e-'));
 mkdirSync(run, { recursive: true });
 const dataRoot = join(run, 'data');
+// Opening at sign-in, registered under the run's own key (MARGIN_TEST_RUN_KEY), never the person's Run key.
+const SIGN_IN_KEY = `Software\\Margin E2E\\${run.split(/[\\/]/).pop()}`;
+const reg = (...a: string[]) => { try { return execFileSync('reg', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+// The Run value Margin wrote there (its command), or null.
+const runValue = () => (reg('query', `HKCU\\${SIGN_IN_KEY}\\Run`, '/v', 'Margin') ?? '').match(/Margin\s+REG_SZ\s+(.+)/)?.[1]?.trim() ?? null;
+const drawnSettings = async () => (await hello())?.state?.settings ?? {};
+function removeSignInKey() {
+  reg('delete', `HKCU\\${SIGN_IN_KEY}`, '/f');
+  // (The parent too, once no run's key is left under it.)
+  if (!(reg('query', 'HKCU\\Software\\Margin E2E') ?? '').includes('HKEY_CURRENT_USER\\Software\\Margin E2E\\')) reg('delete', 'HKCU\\Software\\Margin E2E', '/f');
+}
+// A picture of the run's own for a space's background (MARGIN_TEST_PICK_PICTURE answers the picture picker with it):
+// a 40 × 30 PNG, built here.
+const picturePath = join(run, 'picture-e2e.png');
+function testPicture() {
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, 'ascii');
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, 'ascii'), data])) >>> 0, 0);
+    return Buffer.concat([head, data, crc]);
+  };
+  const [w, h] = [40, 30];
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  const rows = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rows.set([x * 6, y * 8, 120, 200], y * (w * 4 + 1) + 1 + x * 4);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  writeFileSync(picturePath, png);
+}
+const picturesDir = () => join(dataRoot, 'Margin', 'data', 'app', 'backgrounds');
+// Whether Margin's page loads a picture at that address (its size, or 'error').
+const pictureLoads = (url: string) => inPage(`new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth + 'x' + i.naturalHeight); i.onerror = () => r('error'); i.src = ${JSON.stringify(url)}; })`);
 const appsDir = join(run, 'apps');
+const themeDir = join(run, 'theme-e2e');
+const THEME_ID = 'e2e-test-theme';
 const edgeData = join(run, 'edge');
 const logFile = () => join(dataRoot, 'Margin', 'logs', 'hosted.log');
 
@@ -86,7 +125,9 @@ const windows = (...a: (string | number)[]): Win[] => probe('windows', ...a);
 const margin = () => windows('--class', 'MarginAppWindow')[0];
 const testApp = (k: string) => windows('--class', 'MarginTestApp', '--title', `${appName(k)} [`)[0];
 // Whether a test app's process runs (a window hidden by Margin is still running; closed, it isn't).
-const running = (k: string) => execFileSync('tasklist', ['/FI', `IMAGENAME eq margin-test-app-${k}.exe`, '/NH'], { encoding: 'utf8' }).toLowerCase().includes(`margin-test-app-${k}.exe`);
+const running = (k: string) => instances(k) > 0;
+// How many of a test app's processes run (an open starts it once: a second is a launch again, its window not found).
+const instances = (k: string) => execFileSync('tasklist', ['/FI', `IMAGENAME eq margin-test-app-${k}.exe`, '/NH'], { encoding: 'utf8' }).toLowerCase().split(`margin-test-app-${k}.exe`).length - 1;
 
 // ---- Margin's log ----
 
@@ -113,6 +154,47 @@ async function cdp(wsUrl: string, expression: string): Promise<any> {
     if (msg.result?.exceptionDetails) throw new Error(msg.result.exceptionDetails.exception?.description ?? 'an exception');
     return msg.result?.result?.value;
   } finally { ws.close(); }
+}
+// A DevTools session of several calls (one socket), closed by `close`.
+async function session(wsUrl: string) {
+  const ws = new WebSocket(wsUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  let id = 0;
+  const waiting = new Map<number, (v: any) => void>();
+  ws.onmessage = (m) => {
+    const v = JSON.parse(String(m.data));
+    if (typeof v.id !== 'number') return;
+    const done = waiting.get(v.id);
+    if (typeof done === 'function') { waiting.delete(v.id); done(v); }
+  };
+  const call = (method: string, params: Record<string, unknown> = {}): Promise<any> => new Promise((r, j) => {
+    const n = ++id;
+    waiting.set(n, (v) => (v.error ? j(new Error(`${method}: ${v.error.message}`)) : r(v.result)));
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
+  return { call, close: () => ws.close() };
+}
+// A button of Margin's page pressed by its words, wherever it is (a closed shadow root too: DevTools sees into those),
+// by a real press at its middle.
+async function pressButton(words: string) {
+  const s = await session(await page());
+  try {
+    const { root } = await s.call('DOM.getDocument', { depth: -1, pierce: true });
+    const find = (n: any): any => {
+      if (n.localName === 'button' && (n.children ?? []).some((c: any) => c.nodeType === 3 && String(c.nodeValue).trim() === words)) return n;
+      for (const k of [...(n.children ?? []), ...(n.shadowRoots ?? []), ...(n.contentDocument ? [n.contentDocument] : [])]) {
+        const f = find(k);
+        if (f) return f;
+      }
+      return null;
+    };
+    const button = find(root);
+    must(button, `no button "${words}"`);
+    const { model } = await s.call('DOM.getBoxModel', { backendNodeId: button.backendNodeId });
+    const q: number[] = model.content;
+    const x = (q[0] + q[2] + q[4] + q[6]) / 4, y = (q[1] + q[3] + q[5] + q[7]) / 4;
+    for (const type of ['mousePressed', 'mouseReleased']) await s.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  } finally { s.close(); }
 }
 async function page(): Promise<string> {
   const list = await targets(PAGE_PORT);
@@ -161,13 +243,34 @@ function testApps() {
 // The Start menu's apps (the AppsFolder Margin reads at its start) listing every test app: a new shortcut takes a few
 // seconds to reach it.
 async function menuListed() {
-  await until('the test apps in the Start menu', () => {
-    const names = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
-      "(New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items() | Where-Object { $_.Name -like 'Margin Test App *' } | ForEach-Object { $_.Name }"], { encoding: 'utf8' });
-    return APPS.every((k) => names.includes(appName(k)));
-  }, 30);
+  // (Each name at this run's own copy: a run just before leaves its entries, at copies gone, until Windows reads the
+  // folder again.)
+  await until('the test apps in the Start menu, at this run\'s copies', () => {
+    const listed = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      "(New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items() | Where-Object { $_.Name -like 'Margin Test App *' } | ForEach-Object { $_.Name + '|' + $_.Path }"], { encoding: 'utf8' })
+      .split(/\r?\n/).map((l) => l.trim().toLowerCase());
+    return APPS.every((k) => listed.includes(`${appName(k)}|${join(appsDir, `margin-test-app-${k}.exe`)}`.toLowerCase()));
+  }, 60);
 }
 // (The Start menu's folder removed whatever happened; Explorer may hold it a moment: tried again, then by PowerShell.)
+// A theme to import, the run's own: a built-in theme's folder copied under another id and name.
+function testTheme() {
+  cpSync(join(ROOT, 'app/shared/ui/themes/pixel'), themeDir, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8'));
+  manifest.id = THEME_ID;
+  manifest.name = 'E2E Theme';
+  writeFileSync(join(themeDir, 'theme.json'), JSON.stringify(manifest, null, 2));
+}
+// A browser profile's lasting set as Margin keeps it (data\<browser>\<profile>\: set.json, items\spaces.json), written
+// before Margin's first start: imported into the library then, once (the run's own, a profile no browser has).
+function testProfileSet() {
+  const dir = join(dataRoot, 'Margin', 'data', 'edge', 'p-e2e-import');
+  mkdirSync(join(dir, 'items'), { recursive: true });
+  const at = Date.now();
+  const space = { name: 'E2E Imported', emoji: '', color: '#6c5ce7', order: 0 };
+  writeFileSync(join(dir, 'items', 'spaces.json'), JSON.stringify({ collection: 'spaces', format: 1, items: { 'sp-e2e': { updatedAt: at, value: space } } }));
+  writeFileSync(join(dir, 'set.json'), JSON.stringify({ acked: 0, browser: 'edge', format: 1, profile: 'p-e2e-import', rev: '1-e2e', savedAt: at }));
+}
 function removeMenu() {
   try {
     rmSync(MENU, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
@@ -178,23 +281,28 @@ function removeMenu() {
   }
 }
 
-function startMargin() {
+// Margin's environment in a run: its own data, no connector launch, the page's DevTools port, the picker's answer, and
+// its sign-in registration under the run's own key.
+function marginEnv() {
+  return {
+    ...process.env,
+    MARGIN_DATA_ROOT: dataRoot,
+    MARGIN_CONNECTOR_NO_LAUNCH: '1',
+    MARGIN_TEST_DEVTOOLS_PORT: String(PAGE_PORT),
+    MARGIN_TEST_PICK: themeDir,
+    MARGIN_TEST_RUN_KEY: SIGN_IN_KEY,
+    MARGIN_TEST_PICK_PICTURE: picturePath,
+  };
+}
+function startMargin(args: string[] = []) {
   const exe = join(BIN, 'margin.exe');
   const app = join(BIN, 'app');
   if (!existsSync(join(app, 'overlay.html')) || readFileSync(join(app, 'overlay.js'), 'utf8') !== readFileSync(join(ROOT, 'dist/app/overlay.js'), 'utf8')) {
     cpSync(join(ROOT, 'dist/app'), app, { recursive: true });
   }
   markLog();
-  marginProc = spawn(exe, ['--hosted'], {
-    detached: false,
-    stdio: 'ignore',
-    env: {
-      ...process.env,
-      MARGIN_DATA_ROOT: dataRoot,
-      MARGIN_CONNECTOR_NO_LAUNCH: '1',
-      MARGIN_TEST_DEVTOOLS_PORT: String(PAGE_PORT),
-    },
-  });
+  // (No arguments: Margin's default launch, hosted.)
+  marginProc = spawn(exe, args, { detached: false, stdio: 'ignore', env: marginEnv() });
 }
 
 async function quitMargin() {
@@ -249,10 +357,15 @@ const at = (path: string) => `http://127.0.0.1:${serverPort}${path}`;
 // ---- what a check reads ----
 
 // The hosted window's place: within Margin's window, under it in the z-order.
+// Margin's and the test apps' windows front to back, for a failure's message: which was where.
+function zOrder() {
+  const all = [...windows('--class', 'MarginAppWindow'), ...windows('--class', 'MarginTestApp')].sort((x, y) => x.z - y.z);
+  return all.map(w => `z ${w.z} ${w.class === 'MarginAppWindow' ? 'Margin' : w.title} (pid ${w.pid}) at ${w.frame}`).join('; ');
+}
 function hostedUnder(w: Win | undefined, m = margin()) {
   must(w, 'no window');
   must(!w.minimized && !w.cloaked, `not on screen: ${JSON.stringify(w)}`);
-  must(w.z > m.z, `in front of Margin's window (z ${w.z}, Margin's ${m.z})`);
+  must(w.z > m.z, `in front of Margin's window (z ${w.z}, Margin's ${m.z}): ${zOrder()}`);
   const [x, y, cw, ch] = w.frame, [mx, my, mw, mh] = m.frame;
   must(x >= mx - 2 && y >= my - 2 && x + cw <= mx + mw + 2 && y + ch <= my + mh + 2, `outside Margin's window: ${w.frame} in ${m.frame}`);
 }
@@ -264,6 +377,20 @@ async function keysInto(hwnd: number, chord: string) {
 }
 // Waits for a test app's window hosted where it goes (its placing follows Margin's window a moment later).
 const placed = (k: string, cap = 10) => until(`${appName(k)} at its place`, () => { try { hostedUnder(testApp(k)); return true; } catch { return false; } }, cap);
+// A test app back at `frame`, shown and not minimized, waited for (it's shown before it's placed: a read between the two
+// sees where it was); what it was last seen as said when it never is.
+async function backAt(k: string, frame: number[], cap = 10) {
+  let seen: Win | undefined;
+  try {
+    return await until(`${appName(k)} back at ${frame}`, () => {
+      seen = testApp(k);
+      return seen && !seen.minimized && JSON.stringify(seen.frame) === JSON.stringify(frame) ? seen : undefined;
+    }, cap);
+  } catch (e) {
+    const last = seen ? JSON.stringify({ frame: seen.frame, minimized: seen.minimized, z: seen.z }) : 'not listed';
+    throw new Error(`${(e as Error).message}; last seen: ${last}`);
+  }
+}
 const appItem = async (k: string) => (await items()).find((t) => t?.title === appName(k));
 
 async function openApp(k: string) {
@@ -288,11 +415,16 @@ async function apps() {
     }, 20);
     must(names.length > 0, 'none');
   });
+  await check("a browser profile's set imported into the library at the first start", async () => {
+    must(/library: imported 1 profile set\(s\): .*spaces 1/.test(logNow()), 'the import not said');
+    await until('its space on the page', async () => (JSON.stringify((await hello())?.state?.spaces ?? null).includes('E2E Imported') ? true : undefined), 10);
+  });
   await check('an app opened: hosted at the page area, under Margin\'s window', async () => {
     const t0 = Date.now();
     await openApp('a');
     const w = await until('its window hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
     hostedUnder(w);
+    must(instances('a') === 1, `started ${instances('a')} times (Margin's log: launched again?)`);
     budget('open A', Date.now() - t0, 3000);
   });
   await check('another app opened: the first parked, the second hosted', async () => {
@@ -300,6 +432,7 @@ async function apps() {
     await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
     await until('A parked', () => !testApp('a'), 10);
     hostedUnder(testApp('b'));
+    must(instances('b') === 1, `started ${instances('b')} times (Margin's log: launched again?)`);
   });
   await check('back to the first: shown again, the second parked', async () => {
     const a = await appItem('a');
@@ -310,14 +443,64 @@ async function apps() {
     await until('B parked', () => !testApp('b'), 10);
     hostedUnder(testApp('a'));
   });
+  await check("New Window: a second Margin window on the space it came from (on another monitor where there is one), nothing taken from the first; the engine following the window that hosts; one closed while it hosts held while it parks, Margin running", async () => {
+    const first = margin();
+    markLog();
+    const opened = await send('newWindow', { fromWindowId: 1 });
+    must(opened?.ok === true, `refused: ${JSON.stringify(opened)}`);
+    const second = await until('a second Margin window', () => windows('--class', 'MarginAppWindow').find((w) => w.hwnd !== first.hwnd), 20);
+    await waitLog(/Margin's window 2: the space of window 1/, 10);
+    await waitLog(/Margin's window 2 opened \(New Window\)/, 10);
+    must(testApp('a'), 'A taken from the first window');
+    // (On another monitor at another scale, where the PC has one: the engine's frame and placing follow the window.)
+    const secondNow = () => windows('--class', 'MarginAppWindow').find((w) => w.hwnd === second.hwnd);
+    const onFirst = (m: any) => first.frame[0] >= m.rect[0] && first.frame[0] < m.rect[0] + m.rect[2];
+    const other = (probe('monitors').monitors ?? []).find((m: any) => !onFirst(m));
+    if (other) {
+      const [x, y, w, h] = other.work;
+      probe('move', second.hwnd, x + Math.round(w / 8), y + Math.round(h / 8), Math.round((w * 3) / 4), Math.round((h * 3) / 4));
+      await until('the second window on the other monitor', () => { const s = secondNow(); return s && s.frame[0] >= x ? s : undefined; }, 10);
+    }
+    console.log(`# New Window: the second window on ${other ? `another monitor (scale ${other.scale})` : 'the same monitor (one here)'}`);
+    // B shown in the second window: the engine follows it (one Margin window hosts at a time), A parked, the first
+    // window's card for it.
+    const b = ((await hello())?.apps ?? []).find((x: any) => x?.name === appName('b'));
+    markLog();
+    await send('app.open', { bundleId: b.bundleId, windowId: 2 });
+    await waitLog(/the engine hosts in Margin's window 2 now/, 10);
+    await until('B hosted in the second, within it', () => { try { hostedUnder(testApp('b'), secondNow()); return true; } catch { return undefined; } }, 20);
+    await until('A parked', () => !testApp('a'), 10);
+    // The first window in front: A taken back there, B parked.
+    markLog();
+    probe('front', first.hwnd);
+    await waitLog(/the engine hosts in Margin's window 1 now/, 10);
+    await until('A back in the first', () => testApp('a'), 20);
+    await until('B parked', () => !testApp('b'), 10);
+    // The second in front again: B taken back there; closed while it hosts: held while B is parked, then gone.
+    markLog();
+    probe('front', second.hwnd);
+    await waitLog(/the engine hosts in Margin's window 2 now/, 10);
+    await until('B back in the second', () => testApp('b'), 20);
+    markLog();
+    probe('close', second.hwnd);
+    await waitLog(/Margin's window 2 closing while it hosts: the one shown parked first/, 10);
+    await until('one Margin window again', () => (windows('--class', 'MarginAppWindow').length === 1 ? true : undefined), 20);
+    await waitLog(/Margin's window 2 closed \(1 open, Margin keeps running\)/, 10);
+    must(!/its park took too long/.test(logNow()), 'held to its cap: the park never said done');
+    must(logNow().slice(mark).match(/Margin's window 2 closing while it hosts/g)?.length === 1, 'held more than once');
+    must(marginProc?.exitCode == null, 'Margin quit');
+    await until('B parked', () => !testApp('b'), 10);
+    // The first in front: A taken back.
+    probe('front', margin().hwnd);
+    await until('A hosted in the first again', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+  });
   await check('Margin minimized by its title bar\'s command (SC_MINIMIZE): the app hidden with it; restored: back', async () => {
     const before = testApp('a')!.frame;
     const sent = probe('syscommand', margin().hwnd, 'minimize');
     await until(`Margin minimized (${JSON.stringify(sent)})`, () => margin()?.minimized, 10);
     await until('A hidden', () => !testApp('a'), 10);
     const back = probe('syscommand', margin().hwnd, 'restore');
-    const w = await until(`A back (${JSON.stringify(back)})`, () => testApp('a'), 10);
-    must(JSON.stringify(w.frame) === JSON.stringify(before), `moved: ${w.frame} (was ${before})`);
+    await backAt('a', before).catch((e) => { throw new Error(`${e.message} (restore: ${JSON.stringify(back)})`); });
   });
   await check('Margin minimized by Windows (ShowWindow): the app hidden with it; restored: back at its place', async () => {
     const before = testApp('a')!.frame;
@@ -325,8 +508,7 @@ async function apps() {
     await until('Margin minimized', () => margin()?.minimized, 10);
     await until(`A hidden (`+JSON.stringify(testApp('a'))+`)`, () => !testApp('a'), 10);
     probe('restore', margin().hwnd);
-    const w = await until('A back', () => testApp('a'), 10);
-    must(JSON.stringify(w.frame) === JSON.stringify(before), `moved: ${w.frame} (was ${before})`);
+    await backAt('a', before);
   });
   await check('full screen: Margin\'s window over its monitor, the app at its page area; out again: its place back', async () => {
     const before = margin().frame;
@@ -338,10 +520,71 @@ async function apps() {
     await until(`its place back ${before}`, () => JSON.stringify(margin()?.frame) === JSON.stringify(before), 10);
     await placed('a');
   });
+  await check("a setting changed in Margin's Settings: kept in Margin's own store (seeded once at the first start)", async () => {
+    // (From the profile set the run wrote before the first start, the one a window drew from: testProfileSet's.)
+    must(/settings seeded into Margin's own store from edge's set/.test(logNow()), "the first start's seed not said");
+    await send('updateSettings', { patch: { archiveAfterHours: 7 } });
+    const file = join(dataRoot, 'Margin', 'data', 'app', 'items', 'settings.json');
+    await until('archiveAfterHours kept in settings.json', () => {
+      if (!existsSync(file)) return undefined;
+      const items = JSON.parse(readFileSync(file, 'utf8')).items ?? {};
+      return items.archiveAfterHours?.value === 7 ? true : undefined;
+    }, 10);
+    must(!existsSync(join(dataRoot, 'Margin', 'window-settings.json')) || !/archiveAfterHours/.test(readFileSync(join(dataRoot, 'Margin', 'window-settings.json'), 'utf8')), 'never in window-settings.json');
+  });
+  await check('opening at sign-in: registered at the first start; Settings\' switch turns it off and on; turned off in Windows\' Startup settings: said, never overridden', async () => {
+    const here = `"${join(BIN, 'margin.exe')}" --login`;
+    must(runValue() === here, `registered: ${runValue()}`);
+    must(/Margin opens at sign-in now/.test(logNow()), 'not said');
+    must((await drawnSettings()).openAtSignIn === true, 'the switch not on');
+    await send('updateSettings', { patch: { openAtSignIn: false } });
+    await until('the registration removed', () => (runValue() === null ? true : undefined), 10);
+    must((await drawnSettings()).openAtSignIn === false, 'the switch not off');
+    await send('updateSettings', { patch: { openAtSignIn: true } });
+    await until('registered again', () => (runValue() === here ? true : undefined), 10);
+    // Windows' own Startup switch turned off: the page says so; on asked again: left to Windows.
+    reg('add', `HKCU\\${SIGN_IN_KEY}\\StartupApproved\\Run`, '/v', 'Margin', '/t', 'REG_BINARY', '/d', '030000000000000000000000', '/f');
+    const off = await drawnSettings();
+    must(off.openAtSignIn === false && off.openAtSignInTurnedOff === true, `drawn: ${JSON.stringify(off)}`);
+    await send('updateSettings', { patch: { openAtSignIn: true } });
+    await waitLog(/opening at sign-in left to Windows' Startup settings/, 10);
+    must(runValue() === here, 'changed');
+    reg('delete', `HKCU\\${SIGN_IN_KEY}\\StartupApproved\\Run`, '/v', 'Margin', '/f');
+    must((await drawnSettings()).openAtSignIn === true, 'not on again once Windows\' switch is');
+    // (Turned off for the sign-in check: a removed registration is never made again by itself.)
+    await send('updateSettings', { patch: { openAtSignIn: false } });
+    await until('the registration removed', () => (runValue() === null ? true : undefined), 10);
+  });
+  await check("a space's picture: chosen in its picker, made and kept by its bytes, served to the page by its id alone; one dropped the same", async () => {
+    const chosen = await send('backgroundChoose');
+    must(chosen?.ok === true && /^[0-9a-f]{64}$/.test(chosen?.result?.id ?? ''), `chosen: ${JSON.stringify(chosen)}`);
+    const id: string = chosen.result.id;
+    must(existsSync(join(picturesDir(), `${id}.png`)), 'not kept as a PNG (it has transparency)');
+    must(await pictureLoads(`margin-app://app/background/${id}`) === '40x30', 'not served to the page');
+    must(await pictureLoads(`margin-app://app/background/${'0'.repeat(64)}`) === 'error', 'a picture that isn\'t kept served');
+    must(await pictureLoads('margin-app://app/overlay.html') === 'error', 'something else of the scheme served');
+    const dropped = await send('backgroundAdd', { bytes: readFileSync(picturePath).toString('base64') });
+    must(dropped?.ok === true && dropped?.result?.id === id, `dropped: ${JSON.stringify(dropped)} (the same picture: the same id)`);
+    const junk = await send('backgroundAdd', { bytes: Buffer.from('<html>not a picture</html>').toString('base64') });
+    must(junk?.ok === false && typeof junk?.error === 'string', `junk: ${JSON.stringify(junk)}`);
+  });
   await check('Copy Link: the address on the clipboard', async () => {
     const url = `https://e2e.example/${Date.now()}`;
     await send('copyUrl', { url });
     await until('on the clipboard', () => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Clipboard'], { encoding: 'utf8' }).trim() === url, 10);
+  });
+  await check('a theme imported (its picker answered by the run), previewed, used, then removed', async () => {
+    markLog();
+    await post({ op: 'perform', name: 'theme.import', arg: null });
+    await waitLog(/themes: a folder read/, 10);
+    await until('Use Theme pressed', async () => { try { await pressButton('Use Theme'); return true; } catch { return false; } }, 10);
+    await waitLog(/themes: one stored/, 10);
+    await until('in the themes listed', async () => ((await hello())?.themes ?? []).some((t: any) => t?.id === THEME_ID), 10);
+    markLog();
+    await post({ op: 'perform', name: 'theme.remove', arg: { id: THEME_ID } });
+    await waitLog(/themes: one removed/, 10);
+    await until('gone from the themes listed', async () => !((await hello())?.themes ?? []).some((t: any) => t?.id === THEME_ID), 10);
+
   });
   await check('a split side by side: both apps at their panes', async () => {
     const [a, b] = [await appItem('a'), await appItem('b')];
@@ -385,6 +628,15 @@ async function apps() {
     probe('button', owner, 'No');
     await until('ASK gone (its process ended)', () => !running('ask'), 20);
   });
+  await check('an app slow to show its window (3 s): started once, hosted when its window comes', async () => {
+    await openApp('slow');
+    await until('SLOW hosted', () => { const w = testApp('slow'); return w && w.z > margin().z ? w : undefined; }, 20);
+    must(instances('slow') === 1, `started ${instances('slow')} times (Windows' reopen launches it again)`);
+    const item = await appItem('slow');
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('SLOW gone (its process ended)', () => !running('slow'), 20);
+  });
   await check('Ctrl+F4 in a hosted app: Margin\'s Close Tab', async () => {
     await openApp('b');
     const w = await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
@@ -405,6 +657,14 @@ async function edge() {
       return p || undefined;
     }, 30);
     await waitLog(/links: linked: edge:/, 30);
+  });
+  await check('Edge\'s profile named on Margin\'s page (New Space\'s profiles, a space\'s tooltip)', async () => {
+    const names = await until('its name told', async () => {
+      const n = await inPage('JSON.stringify(window.marginApp.stats().profileNames?.names?.edge ?? null)');
+      const o = typeof n === 'string' ? JSON.parse(n) : null;
+      return o && typeof o[profile] === 'string' && o[profile] ? o : undefined;
+    }, 20);
+    must(/^Profile \d+$/.test(names[profile]), `named ${names[profile]}`);
   });
   await check('an Edge item: its own popup, hosted at the page area', async () => {
     must(profile, 'no profile');
@@ -475,9 +735,30 @@ async function quitAndRecover() {
     startMargin();
     await until('Margin\'s window', () => margin(), 30);
     await waitLog(/its page drawn/, 30);
+    const imports = (logNow().match(/library: imported/g) ?? []).length;
+    must(imports === 1, `the import ran ${imports} times (once: at the first start)`);
+    // (The picture no space names: removed as Margin started again.)
+    must(/backgrounds: 1 picture file\(s\) no space names removed/.test(logNow()), 'the unnamed picture not removed at the start');
+    must(!existsSync(picturesDir()) || !readdirSync(picturesDir()).some((f) => /^[0-9a-f]{64}\.png$/.test(f)), 'the unnamed picture still there');
+    const seeds = (logNow().match(/settings seeded into Margin's own store/g) ?? []).length;
+    must(seeds === 1, `the settings seeded ${seeds} times (once: at the first start)`);
     markLog();
     await quitMargin();
     await until('the test apps given back (closed: Margin started them)', () => !windows('--class', 'MarginTestApp').some((w) => w.cloaked), 20);
+  });
+  await check('at sign-in: Margin\'s window kept out of sight; opened again: shown; a registration removed not made again', async () => {
+    startMargin(['--login']);
+    await waitLog(/started at sign-in: Margin's window not shown/, 30);
+    must(!margin(), 'its window shown at sign-in');
+    must(runValue() === null, 'the registration made again');
+    // The person opens Margin: a second launch asks the running one to show its window, then exits.
+    const second = spawn(join(BIN, 'margin.exe'), [], { stdio: 'ignore', env: marginEnv() });
+    await until('the second launch ended', () => (second.exitCode != null ? true : undefined), 20);
+    await waitLog(/Margin opened again: its window shown/, 10);
+    await until('Margin\'s window shown', () => margin(), 20);
+    await waitLog(/its page drawn/, 30);
+    markLog();
+    await quitMargin();
   });
   await check('a crash: the next start gives its windows back', async () => {
     startMargin();
@@ -500,6 +781,9 @@ async function main() {
   if (CI) execFileSync(join(BIN, 'margin-connector.exe'), ['--install']);
   try {
     testApps();
+    testTheme();
+    testPicture();
+    testProfileSet();
     await menuListed();
     await serve();
     startMargin();
@@ -513,6 +797,7 @@ async function main() {
     stopEdge();
     for (const k of APPS) { try { execFileSync('taskkill', ['/F', '/IM', `margin-test-app-${k}.exe`], { stdio: 'ignore' }); } catch { /* none */ } }
     removeMenu();
+    removeSignInKey();
     server?.close();
     if (timings.length) console.log(`# timings (said, never failed on): ${timings.join('; ')}`);
     writeFileSync(join(run, 'summary.txt'), `${n - failed}/${n} ok\n`);

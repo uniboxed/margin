@@ -1455,9 +1455,10 @@ final class HostedSession {
     }
     private var thens: [UInt64: () -> Void] = [:]
     private var nextThen: UInt64 = 0
-    // A Margin window closed: what the session kept for it goes (the core's, its loading bar's too).
-    func windowClosed(_ id: Int) {
-        drive(core.input(["type": "windowClosed", "window": id]))
+    // A Margin window closed: what the session kept for it goes (the core's, its loading bar's too). `quitting`: closed as
+    // Margin quits, its space kept for the next launch (closed by the person: forgotten; the core's window_space.rs).
+    func windowClosed(_ id: Int, quitting: Bool = false) {
+        drive(core.input(["type": "windowClosed", "window": id, "quitting": quitting]))
     }
 
     // ---- the start (Tirth, 2026-11-18): the default browser first, behind "Getting you started" ----
@@ -1813,8 +1814,8 @@ final class HostedSession {
 }
 
 // What Margin's windows draw with the library on (ShellHostedGlue.swift): the library's spaces, pins, folders and
-// items, with what the session has open (the core's text, `stateText`); settings, theme settings and site icons still
-// a profile's (read only, changed in memory: DataSetWindowSource's `drawnText`, its text kept between its changes).
+// items, with what the session has open (the core's text, `stateText`); Margin's own settings, theme settings and site
+// icons, in the library's set too (DataSetWindowSource's `drawnText`, its text kept between its changes).
 final class LibraryWindowSource: MarginWindowSource {
     let library: Library
     let session: HostedSession

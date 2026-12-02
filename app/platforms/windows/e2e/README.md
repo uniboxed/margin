@@ -1,6 +1,6 @@
 # Margin for Windows, end to end
 
-`margin.exe --hosted` driving real windows, checked from outside: the Windows counterpart of the Mac's
+`margin.exe` (hosted, its default launch) driving real windows, checked from outside: the Windows counterpart of the Mac's
 `tools/app-tests` e2e. CI runs it on GitHub's Windows runners ("Margin for Windows end to end" in
 `.github/workflows/ci.yml`, planned by `scripts/ci-plan.mts`'s `windows_e2e`).
 
@@ -9,9 +9,10 @@
 - `test_app.rs`: Margin's own test app (the Mac's Chameleon), a plain Win32 window; never a person's app. Its title
   says who it is and its state (`Margin Test App B [open]`, `[asking]` while its close asks to save). Its name and
   mode come from its file's name, so renamed copies are other apps to the Start menu: `margin-test-app-a.exe`,
-  `-b.exe`, and `-ask.exe` (its close asks "Save changes?").
+  `-b.exe`, `-ask.exe` (its close asks "Save changes?") and `-slow.exe` (its window made 3 s after it starts).
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
-  back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore).
+  back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore,
+  the monitors with their work areas and scales, a window moved).
   Every key chord lets go of every modifier after it.
 - `run.mts`: the harness (Node, no packages). It drives Margin's page over WebView2's DevTools port and Edge's copy
   over Edge's, reads windows through the probe and Margin's log, and prints `ok N - …` / `not ok N - …`.
@@ -42,10 +43,19 @@ sleep. Timings are said in the output, never failed on.
 
 ## The checks
 
-Margin's window and page; the test apps among its apps; an app hosted at the page area under Margin's window;
-another, the first parked; back to the first; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; Copy Link on the clipboard;
+Margin's window and page; the test apps among its apps; a browser profile's set (written before the first start)
+imported into the library once; an app hosted at the page area under Margin's window;
+another, the first parked; back to the first; New Window (a second Margin window on the first's space, moved onto
+another monitor where the PC has one, an app shown there inside it moving the engine with it and the first window's
+card, the first in front taking its app back, the second in front again and closed while it hosts: held while its app
+parks, then gone with Margin running); Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
+by its id alone, junk refused, removed at the next start when no space names it); opening at sign-in
+the run's own key, never the person's Run key; Settings' switch off and on; Windows' Startup switch said); Copy Link
+on the clipboard;
 a split side by side, then stacked;
-Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); Ctrl+F4 in a
-hosted app; Edge's copy linked; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
+Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
+to show its window started once; Ctrl+F4 in a
+hosted app; Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
-Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a crash and the next start's recovery.
+Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a start at sign-in (its window out of
+sight until a second launch shows it); a crash and the next start's recovery.

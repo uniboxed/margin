@@ -240,6 +240,11 @@ impl Links {
         done
     }
 
+    /// Every copy linked now: its browser and profile.
+    pub fn linked(&self) -> Vec<(String, String)> {
+        self.up.values().map(|h| (h.browser.clone(), h.profile.clone())).collect()
+    }
+
     fn carry(&mut self, out: Vec<HubOut>) -> Vec<LinkDo> {
         let mut done = Vec::with_capacity(out.len());
         for o in out {
@@ -251,6 +256,13 @@ impl Links {
                         warn: false,
                         text: format!("linked: {}:{}", hello.browser, hello.profile),
                     });
+                    // (A browser process no connector named: trusted, said: margin-core's `unheard_pid`.)
+                    let key = format!("{}:{}", hello.browser, hello.profile);
+                    if let Some(text) =
+                        margin_core::link_hub::unheard_pid(&key, &hello, |pid| self.hub.relays().heard_pid(pid))
+                    {
+                        done.push(LinkDo::Log { warn: true, text });
+                    }
                     done.push(LinkDo::Linked { browser: hello.browser.clone(), profile: hello.profile.clone() });
                     self.up.insert(conn, hello);
                 }
@@ -325,13 +337,17 @@ mod tests {
 
     /// A Chromium copy's link opened on `conn` and its hello said.
     fn linked(l: &mut Links, conn: ConnId, profile: &str) -> Vec<LinkDo> {
+        linked_saying(l, conn, json!({"k":"hello","v":2,"epoch":"e1","profile":profile,"browser":"edge","owner":true}))
+    }
+
+    /// A Chromium copy's link opened on `conn`, `hello` its hello.
+    fn linked_saying(l: &mut Links, conn: ConnId, hello: Value) -> Vec<LinkDo> {
         l.listening(Some(5555), 0.0);
         l.tcp_accept(conn, 0.0);
         let upgrade = format!(
             "GET /?t={TOKEN} HTTP/1.1\r\nHost: 127.0.0.1:5555\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nOrigin: chrome-extension://njeebbcmlenfopaecfbphgcfihbdmkec\r\n\r\n"
         );
         l.tcp_bytes(conn, upgrade.as_bytes(), 0.0);
-        let hello = json!({"k":"hello","v":2,"epoch":"e1","profile":profile,"browser":"edge","owner":true});
         l.tcp_bytes(conn, &frame(hello), 0.1)
     }
 
@@ -342,6 +358,31 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// A copy's hello naming browser process `pid`.
+    fn linked_with_pid(l: &mut Links, conn: ConnId, pid: i64) -> Vec<LinkDo> {
+        let hello = json!({"k":"hello","v":2,"epoch":"e1","profile":"p-abc","browser":"edge","owner":true,"pid":pid});
+        linked_saying(l, conn, hello)
+    }
+
+    fn unheard_said(out: &[LinkDo]) -> bool {
+        out.iter().any(|d| matches!(d, LinkDo::Log { warn: true, text } if text.contains("no connector has named")))
+    }
+
+    #[test]
+    fn a_hello_naming_a_browser_process_no_connector_named_is_trusted_and_said() {
+        let mut l = links();
+        let out = linked_with_pid(&mut l, 1, 77);
+        assert!(unheard_said(&out), "said: {out:?}");
+        assert!(out.contains(&LinkDo::Linked { browser: "edge".into(), profile: "p-abc".into() }), "trusted");
+        // (Named by a connector's relay first: nothing said.)
+        let mut l = links();
+        l.relay_open(9);
+        let relay = json!({"k":"relay","v":1,"version":"7","pid":77,"browser":"edge","waited":1});
+        l.relay_bytes(9, format!("{relay}\n").as_bytes(), 0.0);
+        let out = linked_with_pid(&mut l, 1, 77);
+        assert!(!unheard_said(&out), "{out:?}");
     }
 
     #[test]

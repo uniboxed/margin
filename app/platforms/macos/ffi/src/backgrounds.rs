@@ -33,6 +33,7 @@ impl MarginBackgrounds {
         match json::string(o.get("type")).unwrap_or("") {
             "constants" => json!({
                 "maxBytes": backgrounds::MAX_BYTES, "maxSide": backgrounds::MAX_SIDE, "maxInputBytes": backgrounds::MAX_INPUT_BYTES,
+                "attempts": backgrounds::ATTEMPTS.iter().map(|(side, quality)| json!([side, quality])).collect::<Vec<_>>(),
             }),
             "path" => match self.store.path(json::string(o.get("id")).unwrap_or("")) {
                 Some((path, kind)) => json!({ "path": path.to_string_lossy(), "mime": kind.mime() }),
@@ -141,6 +142,30 @@ pub unsafe extern "C" fn margin_backgrounds_prune_unused(
     answer(&out, out_len)
 }
 
+/// A long side brought within `max`, never larger (margin-core's `backgrounds::fitted`): its two sides in `out_width`
+/// and `out_height`. Pure: any thread (BackgroundStore.swift `prepare`, off the main thread).
+///
+/// # Safety
+/// `out_width` and `out_height` writable (either null: not written).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_backgrounds_fitted(
+    width: u32,
+    height: u32,
+    max: u32,
+    out_width: *mut u32,
+    out_height: *mut u32,
+) {
+    let (w, h) = backgrounds::fitted(width, height, max);
+    if !out_width.is_null() {
+        // SAFETY: writable (the caller's contract).
+        unsafe { *out_width = w };
+    }
+    if !out_height.is_null() {
+        // SAFETY: as above.
+        unsafe { *out_height = h };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +214,11 @@ mod tests {
         assert!(add(store, &[])["refused"].is_string());
         assert_eq!(call(store, r#"{"type":"ids"}"#)["ids"], json!([id]));
         assert_eq!(call(store, r#"{"type":"constants"}"#)["maxSide"], 3840);
+        assert_eq!(call(store, r#"{"type":"constants"}"#)["attempts"][0], json!([3840, 0.9]), "the core's tries");
+        let (mut w, mut h) = (0u32, 0u32);
+        // SAFETY: two writable u32s.
+        unsafe { margin_backgrounds_fitted(8000, 6000, 3840, &mut w, &mut h) };
+        assert_eq!((w, h), (3840, 2880));
         assert!(
             call(store, r#"{"type":"prune","keep":[]}"#)["error"].is_string(),
             "no prune by a list the caller made"

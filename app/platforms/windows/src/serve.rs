@@ -2,7 +2,9 @@
 //! `https://margin.invalid/<file>`, answered by the app itself (webview.rs `WebResourceRequested`), with the
 //! Mac's Content-Security-Policy (app/platforms/macos/shell/OverlayWebView.swift `OverlaySchemeHandler.policy`). Every other
 //! request, of any host and any scheme the web view lets the app see, is answered 403: the network is blocked,
-//! as on the Mac.
+//! as on the Mac. One more: the pictures spaces' backgrounds name, at `margin-app://app/background/<id>` (Margin's own
+//! scheme, the Mac's address for them, registered for the web view: webview.rs), served by id alone from margin-core's
+//! `BackgroundStore`.
 //!
 //! The files are read once, when the app starts (`OverlayFiles::load`), so nothing is read from disk on the UI
 //! thread later: a rebuilt `dist/app` is picked up at the next launch.
@@ -17,8 +19,24 @@ pub const HOST: &str = "margin.invalid";
 pub const PAGE: &str = "https://margin.invalid/overlay.html";
 
 /// Copied from OverlayWebView.swift (PLAN.md §4): scripts only Margin's own, styles adopted or inline, images
-/// and fonts from data and blobs (a theme's bundled files), no connections, no frames, nothing posted.
-pub const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+/// and fonts from data and blobs (a theme's bundled files), no connections, no frames, nothing posted. Images from
+/// Margin's own scheme too (the spaces' pictures): on the Mac it's the page's own (`'self'`), here another origin's.
+pub const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: margin-app:; font-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+
+/// Margin's own scheme, as the Mac's page has it (OverlayWebView.swift `OverlaySchemeHandler.scheme`): here only the
+/// spaces' pictures, `margin-app://app/background/<id>`.
+pub const APP_SCHEME: &str = "margin-app";
+
+/// The picture a request asks for: a GET of `margin-app://app/background/<id>`, `<id>` 64 lowercase hex digits (its
+/// bytes' SHA-256: margin-core's `BackgroundStore` looks it up by that alone); a query or fragment is ignored.
+pub fn requested_picture(uri: &str, method: &str) -> Option<String> {
+    if !method.eq_ignore_ascii_case("GET") {
+        return None;
+    }
+    let rest = uri.strip_prefix("margin-app://app/background/")?;
+    let id = rest.split(['#', '?']).next().unwrap_or("");
+    (id.len() == 64 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))).then(|| id.to_string())
+}
 
 /// The content type for a file of the overlay's folder, by extension; `None`: not served.
 pub fn content_type(name: &str) -> Option<&'static str> {
@@ -105,11 +123,19 @@ impl OverlayFiles {
 /// How one request is answered.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Answer<'a> {
-    File { body: &'a [u8], content_type: &'static str },
+    File {
+        body: &'a [u8],
+        content_type: &'static str,
+    },
+    /// A space's picture, by its id: the store's file, streamed (webview.rs).
+    Picture(String),
     Refused,
 }
 
 pub fn answer<'a>(files: &'a OverlayFiles, uri: &str, method: &str) -> Answer<'a> {
+    if let Some(id) = requested_picture(uri, method) {
+        return Answer::Picture(id);
+    }
     match requested_file(uri, method) {
         Some(name) => match (files.get(&name), content_type(&name)) {
             (Some(body), Some(content_type)) => Answer::File { body, content_type },
@@ -122,6 +148,33 @@ pub fn answer<'a>(files: &'a OverlayFiles, uri: &str, method: &str) -> Answer<'a
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_spaces_picture_by_its_id_alone() {
+        let id = "a".repeat(64);
+        assert_eq!(requested_picture(&format!("margin-app://app/background/{id}"), "GET"), Some(id.clone()));
+        assert_eq!(requested_picture(&format!("margin-app://app/background/{id}?x#y"), "get"), Some(id.clone()));
+        for uri in [
+            format!("margin-app://app/background/{}", "A".repeat(64)),
+            format!("margin-app://app/background/{}", "a".repeat(63)),
+            format!("margin-app://app/background/{id}/x"),
+            format!("margin-app://app/background/../{id}"),
+            format!("margin-app://evil/background/{id}"),
+            "margin-app://app/overlay.html".to_string(),
+            format!("https://margin.invalid/background/{id}"),
+        ] {
+            assert_eq!(requested_picture(&uri, "GET"), None, "{uri}");
+        }
+        assert_eq!(requested_picture(&format!("margin-app://app/background/{id}"), "POST"), None);
+        let files = OverlayFiles::default();
+        assert_eq!(answer(&files, &format!("margin-app://app/background/{id}"), "GET"), Answer::Picture(id));
+        assert_eq!(
+            answer(&files, "margin-app://app/overlay.html", "GET"),
+            Answer::Refused,
+            "nothing else of the scheme"
+        );
+        assert!(POLICY.contains("img-src 'self' data: blob: margin-app:;"));
+    }
 
     #[test]
     fn only_margins_files() {

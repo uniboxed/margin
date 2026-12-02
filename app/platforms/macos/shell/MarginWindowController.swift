@@ -2194,7 +2194,7 @@ final class MarginWindows {
     var onPanes: ((MarginWindowController) -> Void)? // a split's panes laid out again by its page (docs/PEEK-SPLIT.md §4)
     // A window closing while it hosts: what it shows parked, then the closure called (it closes then).
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
-    var onClosed: ((Int) -> Void)? // a window closed (its id): gone from `controllers`
+    var onClosed: ((Int, Bool) -> Void)? // a window closed (its id; true: as Margin quits, closeAll): gone from `controllers`
     // The keys back to the hosted app shown (a field of Margin's let go of them, a press in Margin's UI ended, a menu
     // item of Margin's ran): that app activated again, which it already is (it never stopped being the active app).
     var onFieldClosed: ((MarginWindowController) -> Void)?
@@ -2423,7 +2423,7 @@ final class MarginWindows {
         controller.teardown() // (closing already)
         if controllers.isEmpty { pointer.stop() }
         Diagnostics.note("Margin's window \(controller.id) closed (\(controllers.count) open; Margin keeps running)")
-        onClosed?(controller.id)
+        onClosed?(controller.id, closingAll)
         paneSceneChanged()
     }
 

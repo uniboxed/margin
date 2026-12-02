@@ -15095,3 +15095,378 @@ the default launch and overlay mode goes).
   the page, which reads them at `margin-app://`).
 - **Seen on the PC:** the end-to-end checks' two new ones (full screen over the monitor and back, Copy Link on the
   clipboard), 17 of 17 app checks.
+
+## Windows' themes in hosted mode: import, use, remove (`feat/windows-themes`, 2026-12-02)
+
+Overlay retirement's B: hosted mode stored no theme ("themes aren't changed on Windows yet"); overlay mode imported and
+removed them. Now hosted mode does what overlay mode did (ShellThemes.swift's, as far as Windows goes).
+
+- **Import**: the file picker (picker.rs: the common item dialog, on a thread of its own, moved from the overlay shell
+  and shared) for a `.margintheme` file or a theme folder's `theme.json`; what was chosen read within the core's caps
+  (`read_chosen`) and handed to Margin's page (`themeFile`), which checks it and previews it as on the Mac.
+- **Use Theme** (`theme.save`): stored by the core's `ThemeStore`, the page told the list (`themes`), and chosen in
+  Margin's settings, so the window draws it. A refusal goes back to the page (`themeSaved`).
+- **Remove** (`theme.remove`): gone; Margin's settings back to Arcadia when it was the theme chosen.
+- **Not yet on Windows:** Load Unpacked (a linked folder followed as it's edited) and the theme store (its downloads and
+  uploads); both said in the log when asked.
+- **`MARGIN_TEST_PICK`** is a test override: every picker answered by that path, no dialog; Margin says it at start.
+- **The e2e check** imports a copy of a built-in theme under its own id, presses Use Theme (found through DevTools, in the
+  preview bar's closed shadow root, and pressed by a real input event), sees it listed, removes it.
+
+## Chrome's and Edge's profiles named on Windows' page (`fix/windows-profiles`, 2026-12-02)
+
+Overlay retirement's E: hosted mode never told Margin's page the browsers' profiles, so New Space's profile menu had none
+and a space's tooltip no profile name (the overlay shell kept them with the core's `BrowserProfiles`, overlay shape).
+
+- **Hosted mode keeps them** as the Mac does (ShellProfiles.swift `profilesJSON`): for each of Chrome and Edge, the core's
+  `BrowserProfiles` (hosted shape, its file `data\<browser>\browser.json`), refreshed with the copies linked now and the
+  library's spaces in that browser (each profile's in their order), named as the core names them ("Profile N", or a name
+  typed in an earlier version), told to the page as `profiles { names, fallback }` when it changed, again after the page
+  loads again, and after a copy links or goes.
+- **The overlay shell's file** of the same name is read by the hosted shape too (its emoji, colours and switching left out,
+  and no longer written once hosted mode saves it): the names typed then are kept.
+- **Not yet:** the browsers' own names for their profiles (Edge's and Chrome's `Local State`, `profile.info_cache`): a core
+  reader, in C's core branch.
+- **The e2e check**: once Edge's copy links, the page names its profile ("Profile N").
+- **Found by the crash check:** after the last host goes, the crash marker is removed; when a new host comes, its first
+  write follows the hosting, so a crash in those few milliseconds leaves its window changed with nothing to give it back
+  (seen: the kill landed mid-write, an empty temporary file and no `hosted.json`). The check now crashes Margin only
+  once the marker names its app. Writing the marker before a window is changed would close it: noted for later.
+
+## Windows' crash marker written before a window is changed (`fix/windows-marker-first`, 2026-12-02)
+
+The crash check found it (`fix/windows-profiles`): the marker was written after the engine's turn, so the window it
+named had been placed, parked or its taskbar button taken a few milliseconds before (and removed once nothing was
+hosted, a new host's first write came after its window changed). A crash then left the window changed with nothing to
+give it back. The safety net had a hole, so it's closed now (MacPro: before C).
+
+- **Written ahead** (engine.rs `Parts::journal`, the runner's `marker_of` and `write_marker`): the marker written at once
+  as a window is taken, before anything's done to it: an app's window hosted (the open run), a browser's window hosted,
+  a hosted item's own window bound (before it's lifted or hidden). The write after each engine turn stays (a host's
+  state then: parked, shown). Removed only when it holds nothing: after the last host was given back.
+- **Not a core rule:** margin-core's `host::recovery` plans what a start does with a marker; when it's written is Windows'
+  call order (the Mac's own engine writes its own).
+- **The e2e check** kills Margin the moment the app's window is hosted, no wait for anything else, and still gets the
+  window back. The harness also waits until the Start menu lists each test app at this run's own copy (a run just
+  before leaves its entries at copies gone for a while).
+- **Tests:** engine_tests.rs `a_hosts_crash_marker_is_written_before_its_window_is_touched` (the journal sees the host
+  listed, its window where it was found, its taskbar button there).
+
+## Windows' open: a slow launch never counts against its window's wait (`fix/windows-launch-clock`, 2026-12-02)
+
+`fix/windows-profiles`' first Windows e2e run on GitHub (run 46839854102) failed 4 of 24: "another app opened" (B in
+front of Margin's window), "back to the first", "SC_MINIMIZE" (A at another frame), "Ctrl+W" (A's process not ended).
+Its rerun passed, but it wasn't a flake. Margin's log from the run's artifact: starting test app A took 2.2 s on the cold
+runner (a fresh copy of the exe), then 0.54 s after it returned "running with no window → launched again", a second A.
+Every failed check was about which A it saw.
+
+- **The cause:** the engine reads the time once per pump (`Parts::now`). The launch and the first read of its process
+  ran in the same pump, so the window's wait started at the time from before the launch, and the core's reopen
+  (`reopen_after`, 1.5 s, "a Dock-icon click" on the Mac, a launch again on Windows) was already due.
+- **The fix (open.rs):** a launch that was taken ends the pump (read again at once), so the launch's cap and the
+  window's waits count from after it returns. Windows' own call order: the core's rules are unchanged.
+- **The e2e checks** now say how many processes of each opened test app run (one), and a check that finds a test app
+  in front of Margin's window lists every window of Margin's and the test apps' front to back.
+- **Open question (to MacPro, not changed here):** on the Mac a reopen asks the running app for a window; on Windows
+  it starts the exe again, which is a second instance for an app that allows several. An app Margin started that takes
+  more than 1.5 s to show its first window is still started twice. Options: Windows answers the first reopen as not
+  taken for an app Margin started itself, or the core's `reopen_after` is per OS.
+- **Tests:** open_tests.rs `a_slow_launch_ends_its_pump_so_its_window_wait_starts_after_it_never_launched_twice`.
+
+## Windows imports every profile's set into the library once, at hosted start (`feat/windows-import-once`, 2026-12-02)
+
+Overlay retirement's D: hosted mode on Windows never ran the library's import, so the spaces, pins, folders and tabs
+an overlay-mode Margin kept in its profiles' sets (`data\<browser>\<profile>\`) didn't reach the library.
+
+- **As the Mac does** (ShellLibrary.swift `openLibrary`, Library.importOnce): at hosted start, right after the library
+  opens and before the session's first run looks for spaces, margin-core's `Library::import_once` over
+  `library::import::sources` (a `DataSync` over the data root, read only): every profile's set, each browser's spaces
+  in the person's order, ids namespaced, its marker `imports.done` in the same save; the profiles' files never
+  written. Said in the log (`hosted: library: imported N profile set(s): …`). Once: nothing when the marker is there.
+- **Windows-only:** the rules are the core's already (no core change).
+- **e2e:** a profile set the run writes before Margin's first start (`data\edge\p-e2e-import\`, one space) is
+  imported: said, its space on the page; after Margin's restart the import isn't said again (25/25 on the PC).
+
+## A reopen that starts an app again is never sent for an app Margin just started (`feat/reopen-starts-again`, 2026-12-02)
+
+`fix/windows-launch-clock` left this open: on the Mac a reopen asks the running app for a window (a Dock-icon click);
+on Windows it launches the exe again, a second instance of an app that allows several. So an app Margin started that
+takes longer than `reopen_after` (1.5 s) to show its first window was started twice, even with the clock right.
+MacPro: whether a reopen is safe to send is a rule (margin-core); what differs is the OS's fact.
+
+- **The fact** (core acquire.rs `AcquireFor::reopen_starts_again`, `#[serde(default)]`): Windows' open says true; the
+  Mac sends nothing (false), its behaviour unchanged, no Swift touched.
+- **The rule:** with it, an app this open started (not the person's) is never reopened, neither once at
+  `reopen_after` in the wait nor as the ladder's correction after it: its window is waited for to the wait's end
+  (`window`, 12 s), then no window (the open fails as one that never showed, its app quit as before). The person's own
+  app running with no window is still reopened after its wait.
+- **Tests:** acquire.rs `an_app_margin_started_whose_reopen_starts_it_again_is_never_reopened_its_window_waited_for_to_the_end`
+  (failed first: reopened at 1.5 s); open_tests.rs's no-event run now starts its app once (was 3); e2e: a test app
+  that makes its window 3 s after it starts (`margin-test-app-slow.exe`) is hosted, one process (25/25 on the PC).
+
+## Margin's own settings, theme settings and site icons in the library's set (`feat/app-settings-store`, 2026-12-02)
+
+Overlay retirement's C (design agreed with MacPro, his changes in). Until now neither OS kept them in Margin's own
+store: a draw's settings were the picked browser profile's set with what was changed in Margin's window laid over it
+(Windows' `window-settings.json`, the Mac's defaults `MarginWindowSettings` / `MarginWindowThemeSettings`), and its site
+icons the profile set's (none at all on Windows, where nothing writes those sets).
+
+- **The store:** the library's set (`data/app/`), DATA.md's shapes: `settings` (one item per setting by its name, never
+  `themes`), `themeSettings` (one per theme), `siteIcons` (one per origin, `{ data, href, at }`). Written through the
+  library store's `apply`, not library actions: the library's rules never read them; the state gets them through the
+  tail, as before (`"settings":…,"favicons":…`, keys in their ids' order, `themes` last).
+- **The rules** (margin-core `session/app_settings.rs`): `drawn` (the store's alone; a deleted setting is drawn as the
+  UI's default), `perform` (`updateSettings`, `updateThemeSettings` by window_source.rs' rules; only what changed
+  written, a setting the rules drop deleted; `defaultBrowser` never kept), `tail`, `merge_icons`, `seed_once` /
+  `seed_from_sets`.
+- **Site icons:** taken when newer (`at`) than the one kept, or than its deletion; `data:image/` only (base64 or
+  percent-encoded), sniffed by their bytes as the extension's `sniffType` (png, ico, gif, jpeg, webp, svg), at most
+  24 KB each (every icon the extension keeps: its 24 KB data: URL), at most 4 MB together, the oldest out first (MacPro: 64 KB × 2000 was up to 128 MB in every draw's tail).
+  The extension stores icons up to 24 KB: one between 16 and 24 KB isn't taken (its row shows its letter).
+- **The seed, once** (marker `imports.settings`, written with what it brought): the settings as a window drew them
+  before (the picked profile's set with the kept changes over them, through `drawn_settings`, each kept by the clean
+  rules' limits) and every set's site icons. Only from a set that was really read: a picked set that can't be read now
+  seeds nothing and leaves no marker (MacPro: else a first start seeds defaults and the person's settings are lost); no
+  set at all (a fresh install, none with spaces): the kept changes alone, marked. Never over a setting the store
+  already had, live or deleted (a change made before the seed, a deletion: kept).
+- **Windows:** `Source` draws from the library; the seed runs at start (`hosted: settings seeded …` in the log);
+  `window-settings.json` keeps the theme's ground and asking before quit, its settings and themes left as they were
+  read (the seed's input), never written now. Edge's and Chrome's own profile names: their `Local State`
+  (`profile.info_cache[folder].name`, core `browser_start::local_state_names`, read only, again only when the file or
+  the folders learned changed) given to `BrowserProfiles::use_browser_names`, so a profile whose copy's folder Margin
+  learned is named as the browser names it.
+- **The Mac:** `DataSetWindowSource` is the core's calls (FFI `settings.drawn`, `settings.tail`, `settings.perform`,
+  `icons.merge`, `settings.seeded`, `margin_library_seed_settings`); the two keepers read once for the seed, never
+  written; DataSync's change of a profile set's `siteIcons` takes its icons into the library's set; `hidesFromDock`
+  reads the drawn settings. Local State isn't read on the Mac (MacPro: reading Chrome's or Edge's data folder can raise
+  macOS's App Data prompt, and Margin never asks for permissions unasked). The Swift was written on the PC: the Mac
+  gate is its first build.
+- **Not here:** site icons on Windows (nothing makes them yet; Chrome's and Edge's tabs carry `favIconUrl`: a
+  follow-up), the reopen rule (`reopen_starts_again`, its own core branch next). The Mac's `hostedTheme` still passes
+  the profile set's theme as its fallback (the store has the seeded theme first).
+- **Tests:** core `app_settings_tests.rs` (drawn, perform, tail and its order, the icons' sniffing and caps, the budget,
+  the seed's three cases, tombstones), `browser_start` (Local State names), ffi `margins_own_settings_through_the_ffi`,
+  Windows `source.rs` (the seed from a profile set and the kept file, the kept file left as it was), the Swift
+  margin-window tests rewritten for the store; e2e: a setting changed is in `data\app\items\settings.json`, never in
+  `window-settings.json`, and the seed is said once across restarts (25/25 on the PC).
+
+## Windows: Margin hosted by default, opening at sign-in, and its switch (`feat/windows-sign-in`, 2026-12-02)
+
+Overlay retirement's G (design agreed with MacPro; Tirth chose an "Open Margin at sign-in" setting when the retirement
+was planned).
+
+- **The launch** (args.rs): no arguments (by hand, or the connector) is hosted, `--hosted` the same; `--login` (the
+  Run key's) is hosted at sign-in. The overlay shell's mode is no longer started (its code goes in H).
+- **At sign-in** (margin-core `session/sign_in.rs` `shows_window`): Margin's window isn't shown (it's up to serve the
+  copies' links, so a browser opened later links at once; its page draws once it's shown). A later launch (the person
+  opening Margin) finds the single instance taken, posts `Margin.ShowWindow` (a registered message) to the running
+  Margin's message window, allows that process alone the foreground (its pid, read from the window: MacPro,
+  never `ASFW_ANY`), and exits; the running one shows its window (restored, in front).
+  Only this user's session's desktop reaches the message window, and the message carries nothing else.
+- **Opening at sign-in, on by default as the Mac's login item is, added once** (`sign_in::at_start`): the first start
+  writes `HKCU\…\Run\Margin = "<margin.exe>" --login` and marks `imports.signInAdded` in the library's set; a
+  registration the person removed is never made again by itself. Margin's own, for another copy of it (moved or
+  installed elsewhere: its command ends with `--login` and names a `margin.exe`), is pointed at this one; anything
+  else under that name is never touched.
+- **The switch** (Settings › Browsing, beside "Open links from other apps in Margin"; MacPro: one switch doesn't earn a
+  General category; `features.openAtSignIn`, Margin's own window on Windows, so the Mac shows nothing until its
+  `SMAppService` side): Windows' reading at each draw (`sign_in::drawn`: on when this copy is registered and Windows'
+  Startup settings haven't turned it off), never kept in the store (`app_settings` never keeps `openAtSignIn` or
+  `openAtSignInTurnedOff`); on writes the Run value, off removes it (`sign_in::asked`). Turned off in Windows Settings ›
+  Apps › Startup (`Explorer\StartupApproved\Run`, its first byte odd): the switch is off and disabled, its help points
+  there; Margin never changes that switch.
+- **Tests never touch the person's Run key:** `MARGIN_TEST_RUN_KEY` names a key under HKCU used instead (said at
+  start as a test override), and a run with `MARGIN_DATA_ROOT` set and no such key registers nothing at all. The e2e
+  uses `HKCU\Software\Margin E2E\<run>`, removed at the end whatever happened.
+- **Tests:** core `sign_in.rs` (the registration read, at the start, drawn, asked, the window at sign-in),
+  `app_settings` (never kept), `tests/settings-form.test.ts` (the switch, its turned-off state, Browsing), Windows
+  `args.rs`, `instance.rs` (the test's keys, Windows' Startup bytes); e2e: registered at the first start, the switch
+  off and on, Windows' Startup switch said and never overridden, a start at sign-in with no window shown, a second
+  launch showing it, a removed registration not made again (27/27 on the PC).
+
+## Windows' overlay shell removed (`chore/windows-overlay-removed`, 2026-12-02)
+
+Overlay retirement's H: after G made hosted mode Margin's only launch, the overlay shell's Windows code goes.
+
+- **Removed:** `host.rs` (the overlay shell's driver: margin-core's `shell` over the browsers' windows, the overlays,
+  the pointer poll, the keys), `pointer.rs`, and app.rs's boot and run. What only they used: `browsers.rs`'
+  `WinWindowSource` (core's `WindowSource` for the shell) and `BrowserWindow`; the overlay window's following of a
+  browser window (`restack`, `hide`, pass-through, alpha, `hand_back`…); hotkeys.rs' register-all-while-active model
+  (`set`, `set_active`, `Failure`); the web view's overlay-only calls; appwindow's `restore`, `set_holes` and
+  `set_full_screen`, unused since.
+- **Kept, now hosted mode's:** `overlay.rs` (the window type, Margin's quit prompt over its window: its doc says so
+  now), app.rs's message loop and the connector's install, hotkeys.rs' `register_one` / `unregister_one`, browsers.rs'
+  `server_window` (a free function now, for hosting/apps.rs), `picker::chosen_theme_path` (moved from host.rs, its test
+  with it).
+- **Left as they were:** code that's dead but isn't the overlay shell's (hole.rs' region and page layout from an
+  earlier hosted design, screens.rs' DIP-to-pixel conversions), and what the connector uses (pipe.rs' client half,
+  process.rs' `ancestor_not_named`): not this branch's.
+- **margin-core's `shell` and `planner`:** no longer used by Windows; MacPro removes them (plan I).
+- **Docs:** the Windows README (Margin's only shell, its start, its folders), BRIEF, UNVERIFIED (the overlays' and the
+  shell glue's sections gone, the keys' kept), and the modules' docs that named the overlay shell.
+- **Checks:** clippy (with e2e), the Windows unit tests (222: host.rs' own went with it), e2e on the PC.
+
+## The overlay's core code removed (`refactor/core-overlay-removed`, 2026-12-02)
+
+Plan I of overlay mode's retirement, after Windows' own overlay shell went (`chore/windows-overlay-removed`): nothing
+outside them used margin-core's `shell/` (the Windows overlay shell's sans-IO driver), `planner`, `binder`,
+`window_map`, `across` and `switch`, so they're gone (about 12,600 lines with their tests). The Mac never called them
+(its hosted mode goes through `session`, `host` and `page`).
+
+- **Kept by moving:** the one rule only `shell/` had that hosted mode wants: a Chrome or Edge hello naming a browser
+  process no connector has named is said in the log (trusted, never refused, decided 2026-11-09). It's
+  `link_hub::unheard_pid` now, with a test, beside the links it's about; Shell.swift's `unheardPid` is its Swift twin
+  until the Mac calls it, and Windows' hosted links can call it as they are.
+- **Docs:** link_hub's and mirror's module docs name both OSes' callers; CORE-REFACTOR.md's example names `session`.
+
+## Windows says a copy's hello that names a browser process no connector named (`fix/windows-unheard-pid`, 2026-12-02)
+
+Plan I moved the overlay shell's one rule hosted mode lacked into margin-core (`link_hub::unheard_pid`, Shell.swift's
+`unheardPid`). Windows' hosted links now say it at a copy's link-up (links.rs): a Chrome or Edge hello whose browser
+process no connector's relay has named since Margin started is trusted (never refused, decided 2026-11-09) and said in
+the log as a warning. The relays' heard pids are the hub's own (`relays().heard_pid`). Tests: links.rs, a hello naming
+an unheard process said, the same one after a relay named it not.
+
+## Windows: Margin's windows by id, still one (`refactor/windows-margin-windows`, 2026-12-02)
+
+New Window's step (i) (agreed with MacPro): hosted mode named its one Margin window by a constant (`WINDOW`) in some
+twenty places. Each now finds the window it means, with one window still open, nothing changed for the person:
+
+- **The window that hosts, else the one in front** (`Desk::hosting_window`; the core's `hosting_window`, as
+  `window_set_hosting` tells each window): the engine's frame and work area (`keep_frame`), the hole, the hosted
+  window's band and caption buttons, Margin minimized or maximized at a host's asking, the quit prompt (centred over it:
+  the Mac's ShellQuit.swift), and minimize following (only that window's own minimize parks the hosts).
+- **The window that asked** (its page's `windowId`, else the one in front: `window_or_front`): full screen, the theme
+  picker's owner (its choice told to that window), a theme refused for storing; Ctrl+W's Close Tab is its own
+  window's.
+- **Every window:** each draws its own space's theme (`theme_of`), the settings' tail made once; the profiles' names and
+  the themes' list told to each.
+- **The one in front** (`front_window`): the virtual-desktop check, a second launch's show.
+- **Per window:** its loader grace timer (`grace_timer(id)`), activation (front set and cleared by its id,
+  `windowFocused` with its id), its events and its page: `add_window` and `page_for` make a window and its web view
+  by id (step (ii)'s New Window calls them); quitting says `windowClosed` for each window (`quitting: true`) and
+  destroys them all.
+- **Still one engine anchored at the first window's hwnd** (`Hosting::new`): its re-targeting to the hosting window is
+  step (ii).
+- **Checks:** clippy (with e2e), the Windows unit tests (222), e2e unchanged (29/29 on the PC).
+
+## Windows end to end: the minimize checks wait for the app back at its place (`test/windows-minimize-wait`, 2026-12-02)
+
+- **Found on #66's GitHub run** ("not ok 8 … moved:
+  -31992,-31992": read too early). Two minimize and restore checks within a second meet the engine's reaction budget
+  ("window mode → held: too many reactions this second" in that run's log), so the app's placing after the restore is
+  held a moment, and the check read it in between. Both checks now wait (`backAt`) for the app shown, not minimized, at
+  its frame before, and say what it was last seen as when it never is. Not a product race: the app is placed once the
+  hold is over (the next check found it there).
+
+## Windows: spaces' pictures; the Mac's tries the core's (`feat/windows-background-pictures`, 2026-12-02)
+
+Overlay retirement's A2 (agreed with MacPro: Margin's own scheme on WebView2, the app's own resources only). Windows'
+page offered pictures (it has `pictureUrl`) but refused `backgroundChoose` and `backgroundAdd`, and nothing served them.
+
+- **Served** at the Mac's address, `margin-app://app/background/<id>`: `margin-app` registered with the WebView2
+  environment (secure, its allowed origin the page's `https://margin.invalid`, an authority), the page's policy's
+  `img-src` naming it (on the Mac it's the page's own scheme, `'self'`). Only `background/<64 hex>` (serve.rs
+  `requested_picture`); the file looked up by id alone in margin-core's `BackgroundStore` (`data\app\backgrounds`) and
+  streamed from it (`SHCreateStreamOnFileEx`: never read on the UI thread); no such picture 404, anything else 403.
+- **Chosen or dropped** (the Mac's ShellBackgrounds.swift): `backgroundChoose` opens the picture picker (picker.rs
+  `PICTURE`: JPEG, PNG, HEIC, WebP, TIFF), `backgroundAdd { bytes }` takes a file dropped on the page's picker (base64,
+  its length checked before it's decoded). On a thread of their own, answered when done: `{ ok, result: { id } }`,
+  `{ ok, result: null }` for a picker closed with nothing, `{ ok: false, error }` with the Mac's words. The log says what
+  happened, never a name or a path.
+- **Made by WIC** (pictures.rs; the Mac's ImageIO `prepare`): decoded (JPEG, PNG, HEIC, WebP, TIFF only), turned
+  upright by its EXIF orientation, at most the try's long side (never larger), encoded again (JPEG; PNG when its pixel
+  format can be transparent) with none of its metadata, each of the core's tries in turn until it fits. The store
+  checks the result again by its bytes.
+- **The rules in margin-core** (`data::backgrounds`): `ATTEMPTS` (the four tries: long side and JPEG quality),
+  `fitted` (a long side brought within a cap, never larger), `upright` (EXIF orientation to quarter turns and a flip).
+  The Mac reads them too (MacPro: the same rule twice otherwise): the FFI's `constants` carry `attempts`, a pure
+  `margin_backgrounds_fitted` gives the thumbnail's size, and BackgroundStore.swift's `prepare` takes the tries as a
+  parameter (its decode and encode stay ImageIO's; ImageIO turns a picture upright itself).
+- **Removed at the start** when no space names them (`Library::prune_pictures`), as on the Mac.
+- **Test override:** `MARGIN_TEST_PICK_PICTURE` answers the picture picker (said at start), beside `MARGIN_TEST_PICK`.
+- **Tests:** core `backgrounds` (the tries, `fitted`, `upright`), ffi (the tries in `constants`, `fitted`), Windows
+  `pictures.rs` (WIC's own PNG and JPEG made and read back as PNG and JPEG, a long side past the cap brought to it,
+  junk and an input past the cap refused in the Mac's words), `serve.rs` (the picture's address, nothing else of the
+  scheme, the policy), the Swift background-store tests passing the core's tries; e2e: chosen, kept as PNG, loaded by
+  the page at its address, an unknown id and another of the scheme's addresses not loaded, the same picture dropped
+  giving the same id, junk refused, the unnamed picture removed at the next start.
+- **Not verified on the PC** (UNVERIFIED.md): orientation on a real photo, HEIC without the HEIF extension, a large
+  photo's time. The Swift was written on the PC: the Mac gate is its first build.
+
+## A new Margin window's space: the one it came from; forgotten only when the person closes a window (`feat/new-window-space`, 2026-12-02)
+
+Agreed with MacPro for New Window on Windows (step (ii)'s core part; the Mac follows the same rule). Until now a new
+window showed `windows[<its id>]` from the library, persisted from whatever window of that id an earlier run had (a
+stale space), else the first space; the page's `fromWindowId` was sent but read by nothing, and `forgetWindow` was never
+called.
+
+- **Opened** (`windowOpened { window, from? }`, margin-core `session/window_space.rs`): the space of the window it came
+  from (`from`, else the window in front, never itself), as Arc does. Set quietly: the library's `setSpace` asks for the
+  space's front item to be shown, and a new window opens on its launcher, so the session lets that one ask go
+  (`quiet_space`, checked first in `library_request`): nothing is shown in it, nothing taken from the window that hosts.
+  The run's first window (no other open) keeps the space it showed last.
+- **Closed** (`windowClosed { window, quitting? }`): by the person with another Margin window still open, its space
+  forgotten (`forgetWindow`); the last one closed by the person (the Mac: Margin left running) keeps it, and the run's
+  next window, opened with none other, shows it (MacPro: the next window opens where the person was); as Margin quits
+  (`quitting: true`), kept, so the next launch's first window shows it again. The Mac sends `quitting` from
+  `MarginWindows.closeAll` (its `closingAll`), Windows from its quit.
+- **Tests** (core `start_tests.rs`): new from a window (its space, nothing shown in it: the engine never asked to open
+  in it, checked failing without the quiet ask), new with no window named (the front one's, never itself, a window
+  that's gone ignored), the run's first window keeps its space, an id used again after a restart never inherits, closed
+  forgets, quitting keeps, the last one closed by the person keeps its space and the run's next window opens there.
+- **Swift** (small, written on the PC: the Mac gate is its first build): `HostedSession.windowClosed(_:quitting:)`,
+  `MarginWindows.onClosed` with the quitting flag, the glue passing it.
+
+## Windows: New Window (`feat/windows-new-window`, 2026-12-02)
+
+New Window's step (ii) (agreed with MacPro; on step (i), `refactor/windows-margin-windows`, and the core rule,
+`feat/new-window-space`). The Mac's model, nothing new in the core: one engine, one Margin window hosts at a time
+(`hosting_window`), the others show the elsewhere card, the window brought in front takes its item back.
+
+- **Opened** by Ctrl+N (`AppCommand::NewWindow`), the command bar's New Window (`newWindows: true` now) or the page's
+  `newWindow`: the next id (2, 3, … per run, as on the Mac), cascaded 32 px right and down of the window it came from
+  (else the one in front) at its size, no frame kept; `add_window` and `page_for` (step (i)); `windowOpened { window,
+  from }`, so the core gives it the space of the window it came from, set quietly (its launcher). Launch still opens one
+  window.
+- **The engine follows the window an operation names** (`retarget`: the Mac's `marginWindow` set at each open, layout
+  and prepare): an engine operation carrying a Margin window points `Hosting.margin` (the z-order anchor) at its hwnd,
+  and its frame, work area, holes, band and minimize-following follow it (`anchor`); the window it hosted in before is
+  left with no hole and nothing hosted. The core parks what the other window showed and puts its card there.
+- **Closed:** the last window quits Margin, as before (MacPro's Q1: a Margin nobody can see or quit is worse); another
+  is held while what it shows is parked (`windowClosing { then }`, its `then` answered by the core's `Done`, at most 3 s),
+  then gone: out of the desk, its timers stopped, its web view and window destroyed, `windowClosed` (by the person: its
+  space forgotten while another is open), the engine's anchor moved to the window in front. Margin keeps running.
+- **Known gap** (UNVERIFIED.md, MacPro: fine for now): a Chrome or Edge item's elsewhere card has no picture on Windows.
+- **e2e:** a second window opened from the first (on its space, nothing taken from the first), app B shown in it (the
+  engine follows: "hosts in Margin's window 2", A parked, the first window's card), the first window in front (A taken
+  back, the engine back in window 1, B parked), the second closed (Margin keeps running, A still hosted): 30/30 on the PC.
+
+## Windows: the PC's checks of pictures and windows (`test/windows-pictures-checked`, 2026-12-02)
+
+UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no real files, no other account.
+
+- **EXIF orientation:** a JPEG written through WIC with orientation 6 (`/app1/ifd/{ushort=274}`), 120 × 80 in pixels,
+  is kept 80 × 120: upright (pictures.rs `a_photo_taken_turned_is_kept_upright_by_its_exif_orientation`). A phone's own
+  photo and a HEIC's orientation stay unverified.
+- **HEIC where Windows has the HEIF extension:** an opaque HEIC made by the PC's own HEIF encoder is read and kept as
+  JPEG, 96 × 64 (`a_heic_read_where_windows_has_its_codec`; it says so and checks nothing on a PC without the encoder).
+  Without the extension stays unverified: taking it off the PC would change it for its person.
+- **A large photo's time:** 8000 × 6000 made in 0.44 s on the PC (release), kept 3840 × 2880 (`a_large_photos_time`,
+  ignored by default: run by hand).
+- **Another monitor at another scale** (the PC has a 300 % monitor beside its 200 % one; the probe's new `monitors` and
+  `move`): New Window's e2e moves window 2 there when a PC has a second monitor, shows B in it (inside window 2's frame
+  there), takes A back in window 1, brings window 2 in front again and closes it while it hosts.
+- **Found by it, fixed:** an app taken to a monitor at another scale is scaled by Windows by the ratio as it crosses
+  (a per-monitor-aware window), and hosting.rs read that size back as the app's minimum, never lowered: back on the
+  200 % monitor, B's stacked pane came out 744 px tall for 656 (744 = 496 × 1.5). Now each window's DPI is in its facts
+  (`GetDpiForWindow`); a placing that crosses to another DPI places it once more at the new one and learns nothing from
+  the crossing's size; a learned minimum (and a fixed window's own size) is kept with the DPI it was read at and
+  scaled by the ratio at another (an app's sizes are in its own units). Unit tests in hosting/tests.rs (a simulated
+  window Windows scales as it crosses; a minimum learned at 200 % taken to 300 % and back).
+- **The close hold:** window 2 closed while it hosts is held, its app parked, then gone, the hold answered by the core's
+  `Done` (never its 3 s cap; the cap itself stays unverified). A close asked again while one is held (a second click
+  on the close button) now waits on the one hold instead of registering another that nothing answers.
+- **Sign-in:** a real sign-out would end the session the checks run in; it stays for a person (the e2e's `--login`
+  start covers the rest).
+- e2e: 31/31 on the PC.

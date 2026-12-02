@@ -1,46 +1,40 @@
-//! One overlay window over one browser window (app/platforms/macos/shell/Overlay.swift's counterpart). Windows only.
+//! A window of Margin's own placed just above another window, its content a web view: Margin's quit prompt over
+//! Margin's window (hosted/win32.rs `show_quit_prompt`). Born as the overlay shell's window over a browser window
+//! (removed with that shell: overlay retirement's H, 2026-12-02). Windows only.
 //!
 //! A top-level `WS_POPUP` with `WS_EX_TOOLWINDOW` (not in Alt+Tab or the taskbar), `WS_EX_NOACTIVATE` (a click
-//! doesn't take the keyboard from the browser), `WS_EX_NOREDIRECTIONBITMAP` (its content is the web view's
-//! DirectComposition visual: webview.rs) and `WS_EX_LAYERED` (with alpha 255: so `WS_EX_TRANSPARENT`, turned
-//! on and off by the shell from the pointer's place, really lets clicks through to the window below).
+//! doesn't take the keyboard), `WS_EX_NOREDIRECTIONBITMAP` (its content is the web view's DirectComposition visual:
+//! webview.rs) and `WS_EX_LAYERED` (with alpha 255).
 //!
-//! Not owned by the browser window, though ownership would keep it above that window for free: an owner in
-//! another process attaches the two threads' input queues (as AttachThreadInput does), so a browser that
-//! hangs could hang Margin's UI thread, and the other way round. Instead it's placed just above its browser
-//! window (`SetWindowPos` after the window directly above the browser's, never activating), and the shell
-//! places it again whenever the browser's window moves in the z-order (the foreground events, browsers.rs).
+//! Not owned by the window under it, though ownership would keep it above that window for free: an owner in another
+//! process attaches the two threads' input queues (as AttachThreadInput does). Instead it's placed just above that
+//! window (`SetWindowPos` after the window directly above it, never activating: `show`, `place`).
 //!
-//! The keyboard: a click never takes it. Only while Margin's UI needs typing (a field of the page has the
-//! focus: the palette, an input) does the overlay become the foreground window (`take_keyboard`), and it
-//! gives it back to its browser window as soon as that's over (`hand_back`). Unlike the Mac's key panel
-//! (whose app never becomes active), the browser's window shows as inactive meanwhile: Windows has no
-//! non-activating key window.
+//! The keyboard: a click never takes it; `take_keyboard` makes it the foreground window (the quit prompt's keys).
 //!
-//! Mouse input arrives here (the web view under visual hosting has no window of its own) and is handed,
-//! in client pixels, to a `MouseSink` (the web view: webview.rs `connect`), with the capture held while a
-//! button is down; the cursor shown is the one the sink last asked for.
+//! Mouse input arrives here (the web view under visual hosting has no window of its own) and is handed, in client
+//! pixels, to a `MouseSink` (the web view: webview.rs `connect`), with the capture held while a button is down; the
+//! cursor shown is the one the sink last asked for.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{ScreenToClient, ValidateRect};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, GW_HWNDPREV, GWL_EXSTYLE, GWLP_USERDATA, GetClientRect,
-    GetForegroundWindow, GetWindow, GetWindowLongPtrW, HCURSOR, HTCLIENT, HWND_TOP, IDC_ARROW, IsWindowVisible,
-    LWA_ALPHA, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SET_WINDOW_POS_FLAGS, SWP_FRAMECHANGED, SWP_HIDEWINDOW,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetCursor,
-    SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, WM_ACTIVATE, WM_CAPTURECHANGED,
-    WM_CLOSE, WM_DPICHANGED, WM_ERASEBKGND, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDBLCLK,
-    WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
-    WM_PAINT, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR, WM_XBUTTONDBLCLK, WM_XBUTTONDOWN,
-    WM_XBUTTONUP, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
+    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, GW_HWNDPREV, GWL_EXSTYLE, GWLP_USERDATA,
+    GetForegroundWindow, GetWindow, GetWindowLongPtrW, HCURSOR, HTCLIENT, HWND_TOP, IDC_ARROW, LWA_ALPHA, LoadCursorW,
+    MA_NOACTIVATE, RegisterClassExW, SET_WINDOW_POS_FLAGS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SetCursor, SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW,
+    SetWindowPos, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CLOSE, WM_DPICHANGED, WM_ERASEBKGND, WM_LBUTTONDBLCLK,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEHWHEEL,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_PAINT, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SETCURSOR,
+    WM_XBUTTONDBLCLK, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::w;
 
@@ -213,53 +207,6 @@ impl Overlay {
         self.set_pos(after, Some(frame), SET_WINDOW_POS_FLAGS(0))
     }
 
-    /// Back just above `browser` in the z-order (after the browser's window was brought forward).
-    pub fn restack(&self, browser: isize) -> bool {
-        match self.slot_above(HWND(browser as *mut _)) {
-            None => true,
-            after => self.set_pos(after, None, SET_WINDOW_POS_FLAGS(0)),
-        }
-    }
-
-    /// Hidden. Hand the keyboard back first if it has it (`hand_back`): hiding the foreground window lets
-    /// Windows pick the next one, which may not be the browser's.
-    pub fn hide(&self) -> bool {
-        self.set_pos(None, None, SWP_HIDEWINDOW)
-    }
-
-    pub fn is_shown(&self) -> bool {
-        // SAFETY: a plain read of our window.
-        unsafe { IsWindowVisible(self.hwnd) }.as_bool()
-    }
-
-    /// Clicks and the wheel go through it to the window below (true), or to it (false).
-    pub fn set_pass_through(&self, on: bool) {
-        // SAFETY: our window's extended style, read and written on its own thread.
-        unsafe {
-            let ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE) as u32;
-            let want = if on { ex | WS_EX_TRANSPARENT.0 } else { ex & !WS_EX_TRANSPARENT.0 };
-            if want != ex {
-                SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, want as isize);
-                self.set_pos(None, None, SWP_FRAMECHANGED);
-            }
-        }
-    }
-
-    /// Seen (255) or unseen where it is (0): the shell's `conceal` (its window missing from one read, its page in
-    /// full screen). The pointer passes through it meanwhile (`set_pass_through`, the shell's).
-    pub fn set_alpha(&self, alpha: u8) {
-        // SAFETY: our layered window, on its own thread.
-        if let Err(e) = unsafe { SetLayeredWindowAttributes(self.hwnd, COLORREF(0), alpha, LWA_ALPHA) } {
-            crate::log::warn(format!("overlay: SetLayeredWindowAttributes failed: {}", error_text(e)));
-        }
-    }
-
-    pub fn pass_through(&self) -> bool {
-        // SAFETY: a plain read of our window.
-        let ex = unsafe { GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE) } as u32;
-        ex & WS_EX_TRANSPARENT.0 != 0
-    }
-
     /// The overlay becomes the foreground window, so the page's field gets the keys (then focus the web view:
     /// webview.rs `focus`). Windows allows it while Margin received the last input (a hot key, a click in the
     /// overlay); otherwise it refuses, and this says false.
@@ -269,28 +216,6 @@ impl Overlay {
             let _ = SetForegroundWindow(self.hwnd);
             GetForegroundWindow() == self.hwnd
         }
-    }
-
-    /// The keyboard back to `browser`'s window, if the overlay has it (being in front, Margin may move it).
-    pub fn hand_back(&self, browser: isize) -> bool {
-        if !self.has_keyboard() {
-            return false;
-        }
-        // SAFETY: a window handle that may have gone (then the call fails and says so).
-        unsafe { SetForegroundWindow(HWND(browser as *mut _)) }.as_bool()
-    }
-
-    pub fn has_keyboard(&self) -> bool {
-        // SAFETY: no arguments.
-        unsafe { GetForegroundWindow() == self.hwnd }
-    }
-
-    /// Its client area's size, in physical pixels.
-    pub fn client_size(&self) -> (i32, i32) {
-        let mut r = RECT::default();
-        // SAFETY: our window; an out-parameter.
-        let _ = unsafe { GetClientRect(self.hwnd, &mut r) };
-        (r.right - r.left, r.bottom - r.top)
     }
 }
 

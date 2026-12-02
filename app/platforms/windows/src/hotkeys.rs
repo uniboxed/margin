@@ -1,23 +1,19 @@
 //! Margin's hot keys (app/platforms/macos/shell/Shortcuts.swift's Carbon part): `RegisterHotKey` for each combination
-//! (keys.rs), on Margin's message window, registered all together while the shell's "active" rule holds (a
-//! linked browser in front with its overlay shown) and unregistered all together otherwise, so the keys are
-//! the browser's the rest of the time. WM_HOTKEY becomes a `HotKeyHit` for the shell. Windows only.
+//! (keys.rs) on Margin's message window, one by one (`register_one`, `unregister_one`: margin-core's `AppShortcuts`
+//! holds and lets go each key itself, hosted/keys.rs). WM_HOTKEY becomes a `HotKeyHit`. Windows only.
 //!
-//! Repeats: a key that repeats (next/previous tab and space) is registered without `MOD_NOREPEAT`, so Windows
-//! sends WM_HOTKEY again at the keyboard's own repeat delay and rate while it's held; the others with it.
-//! WM_HOTKEY doesn't say which is a repeat, so while a hit's key stays down (polled every 30 ms) the next
-//! hits of the same combination are marked `repeat` (the copy takes repeats like presses, but a repeat never
-//! starts a switch to another profile's space).
-//!
-//! A combination another app holds fails to register: it's reported (`Failure`) and the rest still work.
+//! Repeats: every combination is registered without `MOD_NOREPEAT`, so Windows sends WM_HOTKEY again at the
+//! keyboard's own repeat delay and rate while it's held (the core drops the repeats of a command that doesn't repeat).
+//! WM_HOTKEY doesn't say which is a repeat, so while a hit's key stays down (polled every 30 ms) the next hits of the
+//! same combination are marked `repeat`. A combination another app holds fails to register, said by `register_one`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetKeyboardLayout, HOT_KEY_MODIFIERS, MAPVK_VSC_TO_VK_EX, MOD_NOREPEAT, MapVirtualKeyExW,
-    RegisterHotKey, UnregisterHotKey,
+    GetAsyncKeyState, GetKeyboardLayout, HOT_KEY_MODIFIERS, MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW, RegisterHotKey,
+    UnregisterHotKey,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, WM_HOTKEY};
 
@@ -25,27 +21,10 @@ use crate::keys::{Combo, Key, describe};
 use crate::msgwin::MessageWindow;
 use crate::win::error_text;
 
-/// One combination for one command. `id`: the shell's own number for it (below 0xBFFF, RegisterHotKey's
-/// range for applications).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HotKeySpec {
-    pub id: u32,
-    pub combo: Combo,
-    pub repeats: bool,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HotKeyHit {
     pub id: u32,
     pub repeat: bool,
-}
-
-/// A combination that didn't register, and Windows' reason (usually: another app holds it).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Failure {
-    pub id: u32,
-    pub combo: Combo,
-    pub why: String,
 }
 
 type OnHit = Rc<RefCell<Box<dyn FnMut(HotKeyHit)>>>;
@@ -56,10 +35,8 @@ const MAX_ID: u32 = 0xBFFF;
 
 #[derive(Default)]
 struct Inner {
-    specs: Vec<HotKeySpec>,
     /// Registered now: id → the virtual key it was registered with.
     registered: HashMap<u32, u32>,
-    active: bool,
     /// The hit whose key is still down: its id and virtual key.
     held: Option<(u32, u32)>,
 }
@@ -91,7 +68,7 @@ fn key_down(vk: u32) -> bool {
 }
 
 impl HotKeys {
-    /// Hot keys on `window` (none registered until `set` and `set_active`). `on_hit` runs on the UI thread.
+    /// Hot keys on `window` (none registered until `register_one`). `on_hit` runs on the UI thread.
     pub fn new(window: &Rc<MessageWindow>, on_hit: impl FnMut(HotKeyHit) + 'static) -> Self {
         let inner = Rc::new(RefCell::new(Inner::default()));
         let on_hit: OnHit = Rc::new(RefCell::new(Box::new(on_hit)));
@@ -134,37 +111,8 @@ impl HotKeys {
         Self { window: Rc::downgrade(window), inner }
     }
 
-    /// The combinations from now on. If active, the old ones are let go and these registered.
-    pub fn set(&self, specs: Vec<HotKeySpec>) -> Vec<Failure> {
-        let active = self.inner.borrow().active;
-        self.unregister_all();
-        self.inner.borrow_mut().specs = specs;
-        if active { self.register_all() } else { Vec::new() }
-    }
-
-    /// Registers every combination (on) or lets every one go (off). What failed to register is returned
-    /// (only when turned on, and each time it's turned on: another app may have let a key go meanwhile).
-    pub fn set_active(&self, on: bool) -> Vec<Failure> {
-        if self.inner.borrow().active == on {
-            return Vec::new();
-        }
-        if on {
-            self.inner.borrow_mut().active = true;
-            self.register_all()
-        } else {
-            self.unregister_all();
-            self.inner.borrow_mut().active = false;
-            Vec::new()
-        }
-    }
-
-    pub fn is_active(&self) -> bool {
-        self.inner.borrow().active
-    }
-
-    /// One combination registered by its id, repeatable at the keyboard's rate (`--hosted`'s: margin-core's
-    /// `AppShortcuts` holds and lets go each key itself, and drops the repeats of a command that doesn't repeat). Not
-    /// used with `set`/`set_active`, the overlay shell's.
+    /// One combination registered by its id, repeatable at the keyboard's rate (margin-core's `AppShortcuts` holds and
+    /// lets go each key itself, and drops the repeats of a command that doesn't repeat).
     pub fn register_one(&self, id: u32, combo: Combo) -> Result<(), String> {
         let Some(window) = self.window.upgrade() else { return Err("no message window".into()) };
         if id >= MAX_ID {
@@ -192,34 +140,6 @@ impl HotKeys {
         if s.held.is_some_and(|(held, _)| held == id) {
             s.held = None;
         }
-    }
-    fn register_all(&self) -> Vec<Failure> {
-        let Some(window) = self.window.upgrade() else { return Vec::new() };
-        let specs = self.inner.borrow().specs.clone();
-        let mut failures = Vec::new();
-        for spec in specs {
-            if spec.id >= MAX_ID {
-                failures.push(Failure { id: spec.id, combo: spec.combo, why: "an id out of range".into() });
-                continue;
-            }
-            let vk = virtual_key(spec.combo.key);
-            let mut mods = HOT_KEY_MODIFIERS(spec.combo.modifiers);
-            if !spec.repeats {
-                mods |= MOD_NOREPEAT;
-            }
-            // SAFETY: our message window, on this thread; the id is in the application range.
-            match unsafe { RegisterHotKey(Some(window.hwnd()), spec.id as i32, mods, vk) } {
-                Ok(()) => {
-                    self.inner.borrow_mut().registered.insert(spec.id, vk);
-                }
-                Err(e) => failures.push(Failure {
-                    id: spec.id,
-                    combo: spec.combo,
-                    why: format!("{} didn't register: {}", describe(&spec.combo), error_text(e)),
-                }),
-            }
-        }
-        failures
     }
 
     fn unregister_all(&self) {

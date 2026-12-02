@@ -40,6 +40,14 @@ final class BackgroundStore {
     var maxBytes: Int { int(constants["maxBytes"]) ?? 10 * 1024 * 1024 }
     var maxSide: Int { int(constants["maxSide"]) ?? 3840 }
     var maxInputBytes: Int { int(constants["maxInputBytes"]) ?? 40 * 1024 * 1024 }
+    // The tries, in turn until a picture fits maxBytes: its long side and the JPEG quality (the core's
+    // `backgrounds::ATTEMPTS`, Windows' WIC the same). None read: nothing made.
+    var attempts: [(side: Int, quality: Double)] {
+        (constants["attempts"] as? [[Any]] ?? []).compactMap { a in
+            guard a.count == 2, let side = int(a[0]), let quality = (a[1] as? NSNumber)?.doubleValue else { return nil }
+            return (side, quality)
+        }
+    }
 
     /// Where a picture is and its type, for an id that's one and a file that's there.
     func file(id: String) -> (url: URL, mime: String)? {
@@ -63,18 +71,19 @@ final class BackgroundStore {
     /// What the person chose, made a picture and kept: `{ id }`, or `{ refused }` with the words for the page. Decoded
     /// and encoded again here, on the caller's thread (the tests'); Margin's requests take `kept`, which does that off
     /// the main thread.
-    func keep(_ data: Data) -> JSONObject { add(Self.made(data, maxSide: maxSide, maxBytes: maxBytes, maxInputBytes: maxInputBytes)) }
+    func keep(_ data: Data) -> JSONObject { add(Self.made(data, attempts: attempts, maxBytes: maxBytes, maxInputBytes: maxInputBytes)) }
 
     /// A file the person chose, read within its cap and kept (on the caller's thread, as `keep(_:)`).
-    func keep(file url: URL) -> JSONObject { add(Self.made(file: url, maxSide: maxSide, maxBytes: maxBytes, maxInputBytes: maxInputBytes)) }
+    func keep(file url: URL) -> JSONObject { add(Self.made(file: url, attempts: attempts, maxBytes: maxBytes, maxInputBytes: maxInputBytes)) }
 
     /// A picture dropped (`data`) or chosen (`file`), read, decoded and encoded again off the main thread (a large photo
     /// takes ImageIO a while: Margin's window keeps drawing), then kept by the core here: `{ id }` or `{ refused }`.
     func kept(_ data: Data? = nil, file url: URL? = nil) async -> JSONObject {
-        let (side, bytes, input) = (maxSide, maxBytes, maxInputBytes)
+        let (tries, bytes, input) = (attempts.map { [Double($0.side), $0.quality] }, maxBytes, maxInputBytes)
         let made = await Task.detached(priority: .userInitiated) { () -> Made in
-            if let url { return Self.made(file: url, maxSide: side, maxBytes: bytes, maxInputBytes: input) }
-            return Self.made(data ?? Data(), maxSide: side, maxBytes: bytes, maxInputBytes: input)
+            let attempts = tries.map { (side: Int($0[0]), quality: $0[1]) }
+            if let url { return Self.made(file: url, attempts: attempts, maxBytes: bytes, maxInputBytes: input) }
+            return Self.made(data ?? Data(), attempts: attempts, maxBytes: bytes, maxInputBytes: input)
         }.value
         return add(made)
     }
@@ -95,39 +104,39 @@ final class BackgroundStore {
         return ["refused": "Margin couldn’t keep that picture."]
     }
 
-    nonisolated static func made(_ data: Data, maxSide: Int, maxBytes: Int, maxInputBytes: Int) -> Made {
+    nonisolated static func made(_ data: Data, attempts: [(side: Int, quality: Double)], maxBytes: Int, maxInputBytes: Int) -> Made {
         guard data.count <= maxInputBytes else { return .refused("That picture is too large (over \(maxInputBytes / 1_048_576) MB).") }
-        guard let made = prepare(data, maxSide: maxSide, maxBytes: maxBytes) else { return .refused("Margin couldn’t read that picture.") }
+        guard let made = prepare(data, attempts: attempts, maxBytes: maxBytes) else { return .refused("Margin couldn’t read that picture.") }
         return .picture(made)
     }
 
-    nonisolated static func made(file url: URL, maxSide: Int, maxBytes: Int, maxInputBytes: Int) -> Made {
+    nonisolated static func made(file url: URL, attempts: [(side: Int, quality: Double)], maxBytes: Int, maxInputBytes: Int) -> Made {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
         guard size > 0 else { return .refused("Margin couldn’t read that picture.") }
         guard size <= maxInputBytes else { return .refused("That picture is too large (over \(maxInputBytes / 1_048_576) MB).") }
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return .refused("Margin couldn’t read that picture.") }
-        return made(data, maxSide: maxSide, maxBytes: maxBytes, maxInputBytes: maxInputBytes)
+        return made(data, attempts: attempts, maxBytes: maxBytes, maxInputBytes: maxInputBytes)
     }
 
     // ImageIO's kinds read (what a camera, a phone or the web gives); anything else refused before it's decoded.
     nonisolated static let readable: Set<String> = [UTType.jpeg, .png, .heic, .heif, .webP, .tiff].map(\.identifier).reduce(into: []) { $0.insert($1) }
 
     /// A picture Margin keeps from what the person chose (nil: not one ImageIO reads, or nothing made of it): upright,
-    /// at most `maxSide` on its long side (smaller ones as they are), encoded again with nothing of the original's
-    /// metadata; smaller sides, or a lower quality, until it fits `maxBytes`.
-    nonisolated static func prepare(_ data: Data, maxSide: Int, maxBytes: Int) -> Data? {
+    /// at most each try's long side (smaller ones as they are: the core's `fitted`), encoded again with nothing of the
+    /// original's metadata; the core's tries (`attempts`) in turn, until it fits `maxBytes`.
+    nonisolated static func prepare(_ data: Data, attempts: [(side: Int, quality: Double)], maxBytes: Int) -> Data? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options), CGImageSourceGetCount(source) > 0,
               let type = CGImageSourceGetType(source) as String?, readable.contains(type),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
               let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue, let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
               w > 0, h > 0, w <= 65_535, h <= 65_535, w * h <= 200_000_000 else { return nil }
-        let long = max(w, h)
-        for (side, quality) in [(maxSide, 0.9), (maxSide, 0.8), (2560, 0.85), (1920, 0.85)] {
+        for (side, quality) in attempts {
+            let fitted = Self.fitted(w, h, side)
             let thumb: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: min(side, long),
+                kCGImageSourceThumbnailMaxPixelSize: max(fitted.width, fitted.height),
                 kCGImageSourceShouldCacheImmediately: true,
             ]
             guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumb as CFDictionary) else { return nil }
@@ -140,6 +149,13 @@ final class BackgroundStore {
             if out.length <= maxBytes { return out as Data }
         }
         return nil
+    }
+
+    /// A long side brought within `max`, never larger: the core's (`backgrounds::fitted`), pure, any thread.
+    nonisolated static func fitted(_ width: Int, _ height: Int, _ max: Int) -> (width: Int, height: Int) {
+        var (w, h): (UInt32, UInt32) = (0, 0)
+        margin_backgrounds_fitted(UInt32(clamping: width), UInt32(clamping: height), UInt32(clamping: max), &w, &h)
+        return (Int(w), Int(h))
     }
 
     /// The file picker: a picture (`then` nil: cancelled). Margin is made active for it (its caller gives the keys back).

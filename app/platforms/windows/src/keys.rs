@@ -13,7 +13,6 @@ pub const MOD_ALT: u32 = 0x0001;
 pub const MOD_CONTROL: u32 = 0x0002;
 pub const MOD_SHIFT: u32 = 0x0004;
 pub const MOD_WIN: u32 = 0x0008;
-pub const MOD_NOREPEAT: u32 = 0x4000;
 
 /// Where a key is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
