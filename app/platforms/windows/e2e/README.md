@@ -42,7 +42,8 @@ sleep. Timings are said in the output, never failed on.
 
 ## The checks
 
-Margin's window and page; the test apps among its apps; an app hosted at the page area under Margin's window;
+Margin's window and page; the test apps among its apps; a browser profile's set (written before the first start)
+imported into the library once; an app hosted at the page area under Margin's window;
 another, the first parked; back to the first; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; Copy Link on the clipboard;
 a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); Ctrl+F4 in a

@@ -224,6 +224,16 @@ function testTheme() {
   manifest.name = 'E2E Theme';
   writeFileSync(join(themeDir, 'theme.json'), JSON.stringify(manifest, null, 2));
 }
+// A browser profile's lasting set as Margin keeps it (data\<browser>\<profile>\: set.json, items\spaces.json), written
+// before Margin's first start: imported into the library then, once (the run's own, a profile no browser has).
+function testProfileSet() {
+  const dir = join(dataRoot, 'Margin', 'data', 'edge', 'p-e2e-import');
+  mkdirSync(join(dir, 'items'), { recursive: true });
+  const at = Date.now();
+  const space = { name: 'E2E Imported', emoji: '', color: '#6c5ce7', order: 0 };
+  writeFileSync(join(dir, 'items', 'spaces.json'), JSON.stringify({ collection: 'spaces', format: 1, items: { 'sp-e2e': { updatedAt: at, value: space } } }));
+  writeFileSync(join(dir, 'set.json'), JSON.stringify({ acked: 0, browser: 'edge', format: 1, profile: 'p-e2e-import', rev: '1-e2e', savedAt: at }));
+}
 function removeMenu() {
   try {
     rmSync(MENU, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
@@ -349,6 +359,10 @@ async function apps() {
       return APPS.every((k) => have.includes(appName(k))) ? have : undefined;
     }, 20);
     must(names.length > 0, 'none');
+  });
+  await check("a browser profile's set imported into the library at the first start", async () => {
+    must(/library: imported 1 profile set\(s\): .*spaces 1/.test(logNow()), 'the import not said');
+    await until('its space on the page', async () => (JSON.stringify((await hello())?.state?.spaces ?? null).includes('E2E Imported') ? true : undefined), 10);
   });
   await check('an app opened: hosted at the page area, under Margin\'s window', async () => {
     const t0 = Date.now();
@@ -560,6 +574,8 @@ async function quitAndRecover() {
     startMargin();
     await until('Margin\'s window', () => margin(), 30);
     await waitLog(/its page drawn/, 30);
+    const imports = (logNow().match(/library: imported/g) ?? []).length;
+    must(imports === 1, `the import ran ${imports} times (once: at the first start)`);
     markLog();
     await quitMargin();
     await until('the test apps given back (closed: Margin started them)', () => !windows('--class', 'MarginTestApp').some((w) => w.cloaked), 20);
@@ -586,6 +602,7 @@ async function main() {
   try {
     testApps();
     testTheme();
+    testProfileSet();
     await menuListed();
     await serve();
     startMargin();
