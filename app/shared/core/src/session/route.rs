@@ -6,10 +6,11 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::{Core, Field, push, swift_int};
+use super::{Core, Field, object, push, swift_int};
 use crate::json::{self, Object};
+use crate::library::object::SITE_ICON;
 
 /// Which of a copy's windows Margin draws (`drawn`, background/link.ts), as the copy is told on change: true only for
 /// the ones in `hosted` (the windows the session hosts for its profile, every role), false for every other (the
@@ -92,6 +93,10 @@ impl Core {
         // (Any browser's: a hosted item's sound, as its tab plays or is muted: hosted.ts `hostSound`.)
         if json::string(msg.get("type")) == Some("hostSound") {
             return self.item_sound(profile, msg);
+        }
+        // (Any browser's: a page's site icon in a window Margin hosts, hosted.ts's `hostIcon`.)
+        if json::string(msg.get("type")) == Some("hostIcon") {
+            return self.site_icon(profile, window, msg);
         }
         if browser != "safari" {
             // (Chrome's and Edge's preview card, where Margin hosts that browser: a page's click in a window Margin
@@ -217,6 +222,26 @@ impl Core {
         }
         let n = self.number(&item);
         Some((item, n))
+    }
+
+    /// A page's site icon as its copy fetched it (`hostIcon { origin, data, href }`, background/site-icons.ts: a page in a
+    /// window Margin hosts; any browser): only from a window Margin hosts for that copy's profile (a role's, an item's
+    /// own), into the library's `siteIcons` by its rules (the library object's `siteIconSeen`). (Until 2026-12-02 the
+    /// copy kept it in its own state, `favicons`, which the Mac merged from its set; a copy no longer keeps any.)
+    pub(crate) fn site_icon(&self, profile: &str, window: Option<i64>, msg: &Object) {
+        let Some(window) = window else { return };
+        let hosted = self.read(|s| {
+            s.safari_windows.iter().any(|((p, _), id)| p == profile && *id == window)
+                || s.item_windows.values().any(|(p, id)| p == profile && *id == window)
+        });
+        let (Some(origin), Some(data)) = (json::string(msg.get("origin")), json::string(msg.get("data"))) else {
+            return;
+        };
+        if !hosted {
+            return;
+        }
+        let href = json::string(msg.get("href")).unwrap_or("");
+        self.perform(SITE_ICON, object(json!({ "origin": origin, "data": data, "href": href })));
     }
 
     /// A hosted item's sound as its copy says it (`hostSound { itemId, audible, muted }`, hosted.ts: its tab's own, at a

@@ -84,7 +84,7 @@ const plain = (url: unknown) => String(url ?? '').replace(/#.*$/, '').replace(/\
 // window (`cardWindow`: its Esc and ⌘↩ are the card's, content/peek.ts).
 export const CARD_ITEM = 'peek-card';
 
-export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false) {
+export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false) {
   const byItem = new Map<string, number>();
   const cards = new Set<number>(); // the card windows (one per copy: its profile's)
   // The popups made for the app (Windows' item windows and the card's): Chromium puts a tab made in a popup into a normal
@@ -125,6 +125,10 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // or the preview card's. Only web pages: the app takes no other, so none is sent.
   const visits = new Map<number, string>(); // tab → the address and title last said ("url\ntitle")
   const hostedWindow = (id: number) => made.has(id) || shownIn.has(id) || cards.has(id);
+  const hostedItemTab = (tabId: number, windowId: number) => {
+    const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
+    return !!item && item !== CARD_ITEM && hostedWindow(windowId);
+  };
   function visit(tabId: number, change: { url?: string, title?: string, status?: string }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
     const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
     if (!item || item === CARD_ITEM || tab?.incognito === true || tab?.windowId == null || !hostedWindow(tab.windowId)) return;
@@ -552,8 +556,17 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       visit(tabId, change ?? {}, tab);
       if (change && ('audible' in change || 'mutedInfo' in change)) sound(tabId, tab);
+      // (Its page's icon as the browser has it, Chrome's and Edge's: for the app's site icons, background/site-icons.ts.)
+      const favIconUrl = (change as { favIconUrl?: unknown } | undefined)?.favIconUrl;
+      if (typeof favIconUrl === 'string' && favIconUrl && tab?.windowId != null && hostedItemTab(tabId, tab.windowId) && tab.incognito !== true) {
+        let origin = '';
+        try { origin = new URL(tab.url ?? '').origin; } catch { /* no page */ }
+        if (/^https?:/.test(origin)) icon(origin, favIconUrl, tab.windowId);
+      }
       return false;
     },
+    /** Whether a tab is an item's (not the card's) in a window the app hosts: what Margin draws, never the person's own. */
+    hostedItemTab,
     /** A window closed: not the card's any more. */
     windowRemoved(windowId: number) { cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId); },
   };

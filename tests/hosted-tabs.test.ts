@@ -471,6 +471,23 @@ test('sound: a hosted item\'s tab playing or muted is said (`hostSound`) as it c
   assert.equal((said as [number, Record<string, unknown>][]).filter(([, m]) => m.type === 'hostSound').length, n);
 });
 
+test('icons: a hosted item\'s page\'s icon as the browser has it (`favIconUrl`) handed on, with its site; never the person\'s own tab\'s, the card\'s, a private window\'s', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 7, windowId: 3, url: 'https://own.example/', active: true }]);
+  const icons: [string, string, number][] = [];
+  const h = createHostedTabs(() => f.api, async (d) => d, () => true, (o, href, w) => { icons.push([o, href, w]); });
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  assert.ok(h.hostedItemTab(100, 9) && !h.hostedItemTab(7, 3) && !h.hostedItemTab(100, 3));
+  h.tabUpdated(100, { favIconUrl: 'https://a.example/i.png' } as object, { id: 100, windowId: 9, url: 'https://a.example/page' } as never);
+  assert.deepEqual(icons, [['https://a.example', 'https://a.example/i.png', 9]]);
+  h.tabUpdated(100, { title: 'A' } as object, { id: 100, windowId: 9, url: 'https://a.example/page' } as never);
+  h.tabUpdated(7, { favIconUrl: 'https://own.example/i.png' } as object, { id: 7, windowId: 3, url: 'https://own.example/' } as never);
+  h.tabUpdated(100, { favIconUrl: 'https://a.example/i.png' } as object, { id: 100, windowId: 9, url: 'https://a.example/', incognito: true } as never);
+  await h.show({ windowId: 11, itemId: CARD_ITEM, url: 'https://c.example/', role: 'card' });
+  const card = h.tags().get(CARD_ITEM)!;
+  h.tabUpdated(card, { favIconUrl: 'https://c.example/i.png' } as object, { id: card, windowId: 11, url: 'https://c.example/' } as never);
+  assert.equal(icons.length, 1);
+});
+
 test('sound: an item shown while its tab plays (moved from another window, or its own again): said at the show', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const said: Record<string, unknown>[] = [];
