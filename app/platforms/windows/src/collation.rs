@@ -2,8 +2,8 @@
 //! sorter, handed to margin-core as its `LocaleCompare`): JavaScript's `localeCompare` over Windows' own ICU, icu.dll
 //! (Windows 10 1903 and later: ICU's C API under its unversioned names, the SDK's icu.lib), set as JavaScriptCore sets
 //! its collator on the Mac (margin-ffi collation.rs: tertiary strength, no case level, case first off, no numeric
-//! ordering, punctuation not ignored, normalization on), for ICU's default locale (the user's). Compile-checked from the
-//! Mac only (`--target x86_64-pc-windows-msvc`); unverified on a PC until the Windows shell's library runs on it.
+//! ordering, punctuation not ignored, normalization on), for ICU's default locale (the user's). Checked on a PC
+//! (2026-12-02, the tests below): js.json's `localeCompare` cases, JavaScriptCore's, and every library vector.
 
 use std::cmp::Ordering;
 use std::ffi::{CString, c_char};
