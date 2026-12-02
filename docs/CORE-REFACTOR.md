@@ -23,6 +23,13 @@ TypeScript, run by the extension and by the Mac app (JavaScriptCore). They stay 
 are hosted and the extension no longer owns spaces; then they move into margin-core (Tirth, 2026-11-22: no
 WebAssembly).
 
+**Since 2026-12-02** (the TS copy's retirement, steps f1 and f2: DECISIONS.md): library.ts (LT below), the vectors'
+recorder (tests/library-vectors/, tools/library-vectors/jsc.swift, `npm run library:vectors`), tests/library.test.ts,
+tests/library-vectors.test.ts and split-model.test.ts are gone, and the copy's data set sync (`data.*`) with them. The
+vectors (tests/fixtures/library) and the data merge's (tests/fixtures/data-merge) are Rust's only (core/library/vectors.rs,
+core/data/set.rs), edited by hand when a rule changes on purpose. Where the text below names LT, the recorder, those TS
+tests or "both copies", it's history.
+
 ## Rules for every step
 
 - **One copy of every rule.** A rule moves into margin-core and the Swift copy is deleted in the same step; never two
@@ -2221,7 +2228,7 @@ answer, library.ts in Node with `URL`; JSC, with none, answers as Node without i
 differs: JSC's kept; none today). Comparison: JSON values, object key order ignored, numbers as doubles, arrays in
 order.
 
-**Where from** (`npm run library:vectors`, tests/library-vectors/record.ts, ~8 s). (1) **Recorded**: hooks.ts sends
+**Where from** (gone 2026-12-02 with LT: the files stay as recorded, and are edited by hand since) (`npm run library:vectors`, tests/library-vectors/record.ts, ~8 s). (1) **Recorded**: hooks.ts sends
 the ten TS files' imports of LT to wrap.ts (the same module, its `perform`, `snapshot`, `importValues`, `stateOf`,
 `targetOf` and `call` recorded with their inputs made the vectors' first: plain JSON, ids sorted, ids padded) and of
 node:test to node-test.ts (the test's name kept); each file runs and must pass. The TS tests stay as they are.
@@ -2235,16 +2242,16 @@ app's library.js is). Every answer is LT's in Node with `URL` taken away (a bare
 runs again in **JavaScriptCore** (tools/library-vectors/jsc.swift: dist/app/library.js as the app builds it) and JSC's
 answer is the one kept; a throw's site is named from the stack of an instrumented copy of LT made at run time.
 
-**Run by.** `tests/library-vectors.test.ts` (Node, LT without `URL`: part of `npm test`), `core/library/vectors.rs`
+**Run by.** `core/library/vectors.rs` alone since 2026-12-02 (before: also `tests/library-vectors.test.ts`, Node, LT without `URL`, part of `npm test`), `core/library/vectors.rs`
 (`cargo test`: a part's test implements `vectors::Engine` for the kinds it has, the rest answer `None` and are
 skipped and counted, and `vectors::run(&mut engine).assert_ok()`; `vectors::groups()`, `groups_named(prefix)`,
 `data_set(&values)`, `js()`, `throw_words()`; vectors_tests.rs checks js.json against js.rs), and until the switch
 (commit 6) T/library-vectors-tests.swift (`npm run test:app`): the same files through LR, since JSC is what the Mac
-runs. After LT is deleted (when M's space-owning half goes, feat/hosted-windows-chromium step 9), the vectors stay,
-Rust only, as data-merge's outlived DataSet.swift.
+runs. LT was deleted with M's space-owning half (2026-12-02, step f1): the vectors stay, Rust only, as data-merge's
+did (its TS merge and tests/data-set.test.ts's run of its vectors went in step f2).
 
 **Must not change:** a vector re-recorded only with a rule changed on purpose, in the same commit as both copies'
-change.
+change. (Since 2026-12-02: a vector edited by hand, in the same commit as the Rust rule's change.)
 
 #### Part 9: the switch-over on the Mac, and data compatibility
 

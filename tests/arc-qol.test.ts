@@ -1,3 +1,6 @@
+// The quality-of-life features as the page draws them: a muted tab, the toast, the QoL actions and their menus, the
+// hosting muting a tab. What the library does for duplicateTab, unloadTab, muteTab and restoreLastArchive is
+// margin-core's, spec'd by tests/fixtures/library/cases/recorded-arc-qol.json.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../extension/state/model.ts';
@@ -5,14 +8,11 @@ import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
-import * as L from '../app/shared/library/library.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
+import { plainState } from './ui/plain-state.ts';
 
-test('M2.1: muted state propagates from browser tab through model into view model', () => {
-  let s = M.defaultState();
-  s = M.upsertTab(s, { id: 1, windowId: 10, index: 0, active: true, url: 'https://youtube.com/watch?v=1', title: 'Music', audible: true, mutedInfo: { muted: true } }, 1000);
-  assert.equal(s.tabs[1].audible, true);
-  assert.equal(s.tabs[1].muted, true);
+test('M2.1: a muted, playing tab is drawn muted in the view model', () => {
+  const s = plainState({ tabs: [{ id: 1, windowId: 10, url: 'https://youtube.com/watch?v=1', title: 'Music', active: true, audible: true, muted: true }] });
   const vm = buildViewModel({ state: s, ui: { windowId: 10, tabId: 1 } });
   assert.equal(vm.tab?.muted, true);
   assert.equal(vm.space.today[0]?.muted, true);
@@ -35,9 +35,10 @@ test('M2.1: toast view model renders text and caps length', () => {
 });
 
 test('M2.1: QoL actions validate and map to requests', () => {
-  let s = M.defaultState();
-  s = M.upsertTab(s, { id: 5, windowId: 1, index: 0, active: true, url: 'https://example.com', title: 'Example' }, 1000);
-  s = M.addPin(s, { id: 'p1', spaceId: 'personal', url: 'https://docs.example.com', title: 'Docs' });
+  const s = plainState({
+    tabs: [{ id: 5, url: 'https://example.com', title: 'Example', active: true }],
+    pins: [{ id: 'p1', spaceId: 'personal', url: 'https://docs.example.com', title: 'Docs', pos: 0 }],
+  });
   const ctx = contextFromState(s);
 
   assert.equal(checkAction('tab.copyUrl', undefined, ctx).ok, true);
@@ -58,9 +59,12 @@ test('M2.1: QoL actions validate and map to requests', () => {
 });
 
 test('M2.1: context menus expose Copy URL, Duplicate, Mute/Unmute, and Sleep/Unload', () => {
-  let s = M.defaultState();
-  s = M.upsertTab(s, { id: 2, windowId: 1, index: 0, active: true, url: 'https://example.com', title: 'Example', mutedInfo: { muted: false } }, 1000);
-  s = M.upsertTab(s, { id: 3, windowId: 1, index: 1, active: false, url: 'app://com.apple.Notes', title: 'Notes' }, 1000);
+  const s = plainState({
+    tabs: [
+      { id: 2, index: 0, url: 'https://example.com', title: 'Example', active: true },
+      { id: 3, index: 1, url: 'app://com.apple.Notes', title: 'Notes' },
+    ],
+  });
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 2 } });
 
   const webMenu = menuItems({ kind: 'tab', id: 2 }, { state: s, space: vm.space });
@@ -75,47 +79,6 @@ test('M2.1: context menus expose Copy URL, Duplicate, Mute/Unmute, and Sleep/Unl
   assert.ok(!appLabels.includes('Copy URL'));
   assert.ok(!appLabels.includes('Duplicate Tab'));
   assert.ok(appLabels.includes('Unload App'));
-});
-
-test('M2.1: library duplicateTab, unloadTab, muteTab, and restoreLastArchive', () => {
-  const vals: L.Values = {
-    spaces: { personal: { name: 'Personal', emoji: '🏠', color: '#6c5ce7', order: 0, browser: 'safari', profile: null } },
-    pins: {},
-    folders: {},
-    tabs: {
-      't-1111111111': { url: 'https://example.com', title: 'Example', icon: '', spaceId: 'personal', order: 1, lastUsed: 1000, selected: true, target: { kind: 'web', browser: 'safari', profile: null } },
-    },
-    archive: {
-      'a-1': { url: 'https://old.example.com', title: 'Old', spaceId: 'personal', icon: '', closedAt: 900, target: { kind: 'web', browser: 'safari', profile: null } },
-    },
-    windows: { '1': { spaceId: 'personal' } },
-    imports: {},
-  };
-
-  // unloadTab keeps item in library (not archived) and emits unloadTab request
-  const unloaded = L.perform(vals, 'unloadTab', { tabId: 't-1111111111', windowId: 1 }, { now: 2000, ids: ['aaaa'] });
-  assert.equal(unloaded.ok, true);
-  assert.equal(unloaded.changes.length, 0);
-  assert.equal(unloaded.requests[0]?.type, 'unloadTab');
-  assert.equal(unloaded.requests[0]?.item, 't-1111111111');
-
-  // duplicateTab creates a new item and emits newTab
-  const duped = L.perform(vals, 'duplicateTab', { tabId: 't-1111111111', windowId: 1 }, { now: 2001, ids: ['dup1234567'] });
-  assert.equal(duped.ok, true);
-  assert.equal(duped.result?.tabId, 't-dup1234567');
-  assert.equal(duped.requests[0]?.type, 'newTab');
-  assert.equal(duped.requests[0]?.url, 'https://example.com');
-
-  // muteTab emits muteTab request
-  const muted = L.perform(vals, 'muteTab', { tabId: 't-1111111111', windowId: 1 }, { now: 2002, ids: ['bbbb'] });
-  assert.equal(muted.ok, true);
-  assert.equal(muted.requests[0]?.type, 'muteTab');
-
-  // restoreLastArchive restores newest archived entry in active space
-  const restored = L.perform(vals, 'restoreLastArchive', { windowId: 1 }, { now: 2003, ids: ['res1234567'] });
-  assert.equal(restored.ok, true);
-  assert.equal(restored.requests[0]?.type, 'restoreArchive');
-  assert.equal(restored.requests[0]?.url, 'https://old.example.com');
 });
 
 test('M2.1: hostedTabs.mute toggles muted state on hosted Safari tab', async () => {

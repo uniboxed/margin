@@ -784,6 +784,11 @@ Task { @MainActor in
         if Date() > deadline { fail(label, last); break }
         try? await Task.sleep(nanoseconds: 100_000_000)
       }
+    case "noTab": // { op: 'noTab', name, label, ms? }: no tab named `name` (new1: the first the extension makes) within ms (600)
+      let name = step["name"] as! String
+      let label = step["label"] as? String ?? "no tab \(name)"
+      try? await Task.sleep(nanoseconds: UInt64(Double(step["ms"] as? Int ?? 600) * SLOW * 1_000_000))
+      if host.tab(name) == nil { log("PASS \(label)") } else { fail(label, "tab \(name) made") }
     case "noCrash": // { op: 'noCrash', label }: no web content process ended so far
       if Tab.crashes == 0 { log("PASS \(step["label"] as? String ?? "no web content process ended")") } else { fail(step["label"] as? String ?? "no web content process ended", "\(Tab.crashes)") }
     case "safariAgent": // { op: 'safariAgent', on }: tabs made from now on say they're Safari (Tab.safariAgent)
@@ -815,6 +820,19 @@ Task { @MainActor in
       if let js = step["js"] as? String, let name = step["in"] as? String, let wv = host.tab(name)?.webView, let world = host.world(),
          let text = try? await wv.callAsyncJavaScript(js, arguments: [:], in: nil, contentWorld: world) as? String,
          let made = try? JSONSerialization.jsonObject(with: Data(text.utf8)) { payload = made }
+      // `fromHeard: { has, field }`: that field of the last line the app's end heard with every text in `has` (a tab id
+      // in a push, say), put in the payload under the same name.
+      if let from = step["fromHeard"] as? [String: Any], let field = from["field"] as? String, var p = payload as? [String: Any] {
+        let has = from["has"] as? [String] ?? []
+        func find(_ v: Any?) -> Any? {
+          if let d = v as? [String: Any] { return d[field] ?? d.values.lazy.compactMap(find).first }
+          if let a = v as? [Any] { return a.lazy.compactMap(find).first }
+          return nil
+        }
+        let line = appLink.heard.last { line in has.allSatisfy { line.contains($0) } }
+        p[field] = line.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }.flatMap(find) ?? NSNull()
+        payload = p
+      }
       appLink.tell(["req": ["type": step["type"] as? String ?? "", "payload": payload]]); log("appReq \(step["type"] ?? "") \(payload)")
     case "appHeard": // { op: 'appHeard', label, has: [text], re?, timeout?, none? }: a line the app's end said since the last appMark has every text (and matches re; none: no such line within the timeout)
       let has = step["has"] as? [String] ?? []

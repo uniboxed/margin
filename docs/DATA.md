@@ -58,6 +58,8 @@ A page closed by Margin opens again where it was scrolled, once. That covers a w
 
 ## The merge
 
+**Gone from the extension (2026-12-02, the TS copy's retirement, step f2: DECISIONS.md).** The TypeScript reference (`extension/shared/data-merge.ts` `mergeData`) and its run of the vectors went with the copy's sync: margin-core's `data/set.rs` is the merge, and runs the vectors. What follows is history where it names the TS side.
+
 `extension/shared/data-merge.ts` `mergeData(base, changes)` is the reference; the app's Swift store runs the same test vectors (`tests/fixtures/data-merge/*.json`). Per item:
 
 - The later `updatedAt` wins (last write wins).
@@ -68,6 +70,8 @@ A page closed by Margin opens again where it was scrolled, once. That covers a w
 A change is `{ collection, id, updatedAt, value }` or `{ collection, id, updatedAt, deleted: true }`.
 
 ## The extension's cache and its queue
+
+**Gone from the extension (2026-12-02, the TS copy's retirement, step f2: DECISIONS.md).** The copy keeps no queue and no times (`dataMeta:<collection>` is no longer written; an older build's is left unread), and takes no set or changes from the app. The library is margin-core's; the app reads a copy's stored state once, read only (`importSet`: `shared/data-set.ts importSetFrom`). This section and the next two are history.
 
 - The extension's storage keeps working as before (`spaces`, `pins`, `folders`, `archive`, `settings`, `favicons`, the open tabs and `keptTabs` in `openTabs`): that is its cache of the data set.
 - For each collection it also keeps `dataMeta:<collection>` in `storage.local`: each item's time and a short fingerprint of its value, and the tombstones (`{ items: { id: [updatedAt, fingerprint] }, gone: { id: deletedAt } }`). A change's time is taken as the state keys the collection is made from are written (`background/store.ts` flush), and the meta is written in a `set()` of its own 1.5 s later, off a switch's way (in the same `set()`, its larger writes and change events made a carried sidebar miss a page's first frame in the WebKit host). If the background stops before that write, the collection's next write finds the change again, against the stored meta, with that later time. Pages ignore these keys.
@@ -106,6 +110,8 @@ data/<browser>/<profile>/items/<collection>.json   { format, collection, items: 
 The rest of the app reads the data through `Shell.data` (`DataSync`): `profiles(browser:)`, `set(of:)`, `values(_:of:)` (a collection's live values), `marginTabs(of:space:)`, `onChange`, and `change(_:_:)` for the app's own changes; `Shell.notOpenTabs(_:space:)` gives a profile's Margin tabs that aren't open (all of them for a profile that isn't linked).
 
 ## Messages
+
+**Gone from the extension (2026-12-02, the TS copy's retirement, step f2: DECISIONS.md).** Neither `data.hello`, `data.snapshot`, `data.changes` from the copy, nor `data.need`, `data.snapshot`, `data.changes`, `data.ack` from the app are sent or read by the copy now (an older app's are left as an unknown kind). margin-core's `data/sync.rs` and the Mac app's `DataSync.swift` still speak them (the Mac maintainer's to retire). History below.
 
 On the link (`docs/PROTOCOL.md`), next to the state messages, any time after `hello`. Each names the `profile`; the app's also carry the link's `epoch`. A message only ever touches the data set of the link it came on (its browser and profile): one naming another profile, or another epoch, is ignored.
 

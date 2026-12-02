@@ -1,217 +1,42 @@
-// Split View (docs/PEEK-SPLIT.md §4), the parts with no window: Margin.app's library (app/shared/library) asking the
-// hosting to show a split (`showSplit`, the pane focused), refusing what can't be a pane, closing a pane into its
-// split's next one; the UI's actions (split.resize, split.addPane, split.remove) and a pane's menu; the panes' sizes
-// as a divider moves (ui/behaviors/split.ts: each pane's floor, its minimum); ⌃⇧='s pick; the copy's side
-// (background/hosted.ts): a pane window keeps a tab, a tab moved in replaces its blank first page.
+// Split View (docs/PEEK-SPLIT.md §4), the parts with no window: the UI's actions (split.resize, split.addPane,
+// split.remove, the layouts and moves) and a pane's menu; the view model's split; the panes' sizes as a divider moves
+// (ui/behaviors/split.ts: each pane's floor, its minimum); ⌃⇧='s pick; the copy's side (background/hosted.ts): a pane
+// window keeps a tab, a tab moved in replaces its blank first page. Splits made, shown, changed and closed are
+// margin-core's library's (tests/fixtures/library, its Rust tests): the states here are plain data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as L from '../app/shared/library/library.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
-import * as M from '../extension/state/model.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
+import type { SplitGroup, State } from '../types/margin';
+import { plainState, type PlainTab } from './ui/plain-state.ts';
 
 const NOW = 1_000_000;
-function applyChanges(values: L.Values, changes: L.Change[]): L.Values {
-  const next: L.Values = structuredClone(values);
-  for (const c of changes) {
-    next[c.collection] ??= {};
-    if ('deleted' in c && c.deleted) delete next[c.collection][c.id];
-    else next[c.collection][c.id] = (c as { value: any }).value;
-  }
-  return next;
-}
-// A library with spaces `a` and `b`, window 1 showing `a`.
-function library() {
-  let values: L.Values = {
-    spaces: { a: { name: 'A', order: 0, browser: 'safari', profile: null }, b: { name: 'B', order: 1, browser: 'safari', profile: 'work' } },
-    pins: {}, favorites: {}, airTraffic: {}, splits: {}, folders: {}, tabs: {}, archive: {}, windows: { 1: { spaceId: 'a' } }, imports: {},
-  };
-  let n = 0;
-  const act = (action: string, payload: any = {}) => {
-    const out = L.perform(values, action, payload, { now: NOW + n, ids: [`id${String(++n).padStart(4, '0')}`] });
-    if (out.ok) values = applyChanges(values, out.changes);
-    return out;
-  };
-  const web = (url: string) => act('newTab', { windowId: 1, url, title: url }).result.tabId as string;
-  const app = (bundleId: string, name = bundleId) => act('addItem', { windowId: 1, spaceId: 'a', url: `app://${bundleId}`, title: name, target: { kind: 'app', bundleId, name }, front: true }).result.tabId as string;
-  return { act, web, app, get values() { return values; } };
-}
-const shows = (out: L.Outcome) => out.requests.filter((r) => r.type === 'showSplit').map((r) => ({ split: r.splitId, item: r.item, panes: r.panes.map((p: any) => p.item) }));
-
-test('split view, library: a split made or added to asks the hosting to show it, the pane added focused', () => {
-  const lib = library();
-  const [a, b, c] = ['https://a.example/', 'https://b.example/', 'https://c.example/'].map(lib.web);
-  const made = lib.act('createSplit', { panes: [a, b], windowId: 1 });
-  assert.equal(made.ok, true);
-  const sp = made.result.splitId;
-  assert.deepEqual(shows(made), [{ split: sp, item: b, panes: [a, b] }], 'shown, the last pane focused');
-  assert.equal(made.requests[0].windowId, 1);
-  // Arc's Add to Split View on another row: into the split of the item in front.
-  const added = lib.act('addToSplit', { tabId: c, windowId: 1 });
-  assert.equal(added.ok, true);
-  assert.deepEqual(shows(added), [{ split: sp, item: c, panes: [a, b, c] }]);
-  // A pane already: the split shown with it focused, nothing changed.
-  const again = lib.act('addToSplit', { tabId: a, windowId: 1, splitId: sp });
-  assert.deepEqual(shows(again), [{ split: sp, item: a, panes: [a, b, c] }]);
-  assert.deepEqual(again.changes.filter((ch) => ch.collection === 'splits'), []);
-  // Opened (the capsule's row): its first pane, else the one asked.
-  assert.deepEqual(shows(lib.act('openSplit', { splitId: sp, windowId: 1 })), [{ split: sp, item: a, panes: [a, b, c] }]);
-  assert.deepEqual(shows(lib.act('openSplit', { splitId: sp, windowId: 1, focus: c })), [{ split: sp, item: c, panes: [a, b, c] }]);
-  // A resize asks nothing (the page placed the panes as it was dragged); a swap and the axis show it again.
-  assert.deepEqual(lib.act('resizeSplit', { splitId: sp, ratios: [0.5, 0.3, 0.2] }).requests, []);
-  assert.deepEqual(lib.values.splits[sp].ratios, [0.5, 0.3, 0.2]);
-  assert.deepEqual(shows(lib.act('swapSplit', { splitId: sp, windowId: 1 })), [{ split: sp, item: null, panes: [b, a, c] }]);
-  const turned = lib.act('toggleSplitAxis', { splitId: sp, windowId: 1 });
-  assert.deepEqual(shows(turned), [{ split: sp, item: null, panes: [b, a, c] }]);
-  assert.equal(lib.values.splits[sp].axis, 'vertical');
-});
-
-test('split view, library: a row dropped on the page (docs/FLEX-SPLIT.md step 2): at a place, in a pane\'s place, a new split\'s axis and order', () => {
-  const lib = library();
-  const [a, b, c, d, e] = ['https://a.example/', 'https://b.example/', 'https://c.example/', 'https://d.example/', 'https://e.example/'].map(lib.web);
-  // A new split from the item shown: `at` 0 puts the dropped one first, the axis as asked.
-  const made = lib.act('addToSplit', { tabId: b, nextTo: a, at: 0, axis: 'vertical', windowId: 1 });
-  assert.equal(made.ok, true);
-  const sp = made.result.splitId;
-  assert.deepEqual(shows(made), [{ split: sp, item: b, panes: [b, a] }]);
-  assert.equal(lib.values.splits[sp].axis, 'vertical');
-  // Between two panes: in that place, the ratios equal (as any add).
-  const between = lib.act('addToSplit', { tabId: c, splitId: sp, at: 1, windowId: 1 });
-  assert.deepEqual(shows(between), [{ split: sp, item: c, panes: [b, c, a] }]);
-  assert.deepEqual(lib.values.splits[sp].ratios, [0.3333, 0.3333, 0.3333]);
-  // Not a place in it (out of range, not a whole number, not a number): the end, as before.
-  for (const at of [9, -1, 1.5, '0', null]) {
-    const values = structuredClone(lib.values);
-    const out = L.perform(values, 'addToSplit', { tabId: d, splitId: sp, at, windowId: 1 }, { now: NOW, ids: ['x'] });
-    assert.deepEqual(shows(out), [{ split: sp, item: d, panes: [b, c, a, d] }], `at ${JSON.stringify(at)}`);
-  }
-  // In a pane's place: its ratio kept, the pane it replaces out of the split (still an item).
-  lib.act('resizeSplit', { splitId: sp, ratios: [0.5, 0.3, 0.2] });
-  const replaced = lib.act('addToSplit', { tabId: d, splitId: sp, replace: c, windowId: 1 });
-  assert.equal(replaced.ok, true);
-  assert.deepEqual(shows(replaced), [{ split: sp, item: d, panes: [b, d, a] }]);
-  assert.deepEqual(lib.values.splits[sp].ratios, [0.5, 0.3, 0.2]);
-  assert.ok(lib.values.tabs[c], 'the replaced item is kept');
-  // A replace of a pane not in it, or of the dropped one itself: an add at the end.
-  const values = structuredClone(lib.values);
-  const stray = L.perform(values, 'addToSplit', { tabId: e, splitId: sp, replace: 'nope', windowId: 1 }, { now: NOW, ids: ['x'] });
-  assert.deepEqual(shows(stray), [{ split: sp, item: e, panes: [b, d, a, e] }]);
-  // A replace keeps the count (so a full split takes it: tests/split-tree.test.ts has the limit).
-  lib.act('addToSplit', { tabId: e, splitId: sp, windowId: 1 });
-  const four = lib.act('addToSplit', { tabId: c, splitId: sp, replace: e, windowId: 1 });
-  assert.deepEqual(shows(four), [{ split: sp, item: c, panes: [b, d, a, c] }]);
-  // An item of another split, dropped in: out of that one first (it dissolves with one left).
-  const [f, g] = ['https://f.example/', 'https://g.example/'].map(lib.web);
-  const other = lib.act('createSplit', { panes: [f, g], windowId: 1 }).result.splitId;
-  const moved = lib.act('addToSplit', { tabId: f, splitId: sp, replace: a, windowId: 1 });
-  assert.deepEqual(shows(moved), [{ split: sp, item: f, panes: [b, d, f, c] }]);
-  assert.equal(lib.values.splits[other], undefined);
-});
-
-test('split view, model: addToSplit at a place, replaceInSplit keeps the ratio', () => {
-  let s = M.defaultState();
-  s = { ...s, keptTabs: { x: { id: 'x' }, y: { id: 'y' }, z: { id: 'z' }, w: { id: 'w' } } as any };
-  s = M.createSplit(s, { id: 'sp', spaceId: s.spaces[0].id, panes: ['x', 'y'], ratios: [0.7, 0.3] });
-  assert.equal(s.splits!.length, 1);
-  assert.deepEqual(M.addToSplit(s, 'sp', 'z', 0).splits![0].panes, ['z', 'x', 'y']);
-  assert.deepEqual(M.addToSplit(s, 'sp', 'z', 2).splits![0].panes, ['x', 'y', 'z']);
-  assert.deepEqual(M.addToSplit(s, 'sp', 'z', 3).splits![0].panes, ['x', 'y', 'z'], 'past the end: the end');
-  const r = M.replaceInSplit(s, 'sp', 'x', 'z');
-  assert.deepEqual(r.splits![0].panes, ['z', 'y']);
-  assert.deepEqual(r.splits![0].ratios, [0.7, 0.3]);
-  assert.equal(M.replaceInSplit(s, 'sp', 'w', 'z'), s, 'not a pane: the state itself');
-  assert.equal(M.replaceInSplit(s, 'sp', 'x', 'y'), s, 'a pane already: the state itself');
-  assert.equal(M.replaceInSplit(s, 'nope', 'x', 'z'), s, 'no such split');
-});
-
-test('split view, library: what can\'t be a pane is refused: an app twice, another space\'s item, Margin\'s own page (the limit: split-tree.test.ts)', () => {
-  const lib = library();
-  const ids = ['https://a.example/', 'https://b.example/', 'https://c.example/', 'https://d.example/', 'https://e.example/'].map(lib.web);
-  const sp = lib.act('createSplit', { panes: ids.slice(0, 4), windowId: 1 }).result.splitId;
-  assert.equal(lib.values.splits[sp].panes.length, 4);
-  const edit1 = lib.app('com.apple.TextEdit', 'TextEdit');
-  const two = lib.act('createSplit', { panes: [ids[4], edit1], windowId: 1 });
-  assert.equal(two.ok, true);
-  // (The library keeps one item per app in a space; a second item of the same app, as an older build may have left.)
-  const values = structuredClone(lib.values);
-  values.tabs['t-edit2'] = { ...values.tabs[edit1] };
-  const twice = L.perform(values, 'addToSplit', { tabId: 't-edit2', splitId: two.result.splitId, windowId: 1 }, { now: NOW, ids: ['x'] });
-  assert.equal(twice.ok, false);
-  assert.match(twice.error!, /TextEdit is in this split already/);
-  const settings = lib.act('openMarginPage', { page: 'settings', windowId: 1 }).result.tabId;
-  const page = lib.act('addToSplit', { tabId: settings, nextTo: ids[4], windowId: 1 });
-  assert.equal(page.ok, false);
-  assert.match(page.error!, /own pages/);
-  const other = lib.act('newTab', { windowId: 1, url: 'https://other.example/', spaceId: 'b' }).result.tabId;
-  const cross = lib.act('createSplit', { panes: [ids[4], other], windowId: 1, spaceId: 'a' });
-  assert.equal(cross.ok, false);
-  assert.match(cross.error!, /of one space/);
-});
-
-test('split view, library: a pane closed (⌘W) shows the split\'s next pane, the split going on; the last two: the one left, alone', () => {
-  const lib = library();
-  const [a, b, c] = ['https://a.example/', 'https://b.example/', 'https://c.example/'].map(lib.web);
-  const x = lib.web('https://x.example/'); // (used last: the space's front item otherwise)
-  const sp = lib.act('createSplit', { panes: [a, b, c], windowId: 1 }).result.splitId;
-  lib.act('activateTab', { tabId: x, windowId: 1 });
-  const closed = lib.act('closeTab', { tabId: b, windowId: 1 });
-  const req = closed.requests.find((r) => r.type === 'closeTab')!;
-  assert.equal(req.next, c, 'the pane after it, not the space\'s front item');
-  assert.deepEqual(lib.values.splits[sp].panes, [a, c]);
-  const last = lib.act('closeTab', { tabId: c, windowId: 1 });
-  assert.equal(last.requests.find((r) => r.type === 'closeTab')!.next, a, 'the one before it when it was the last');
-  assert.equal(lib.values.splits[sp], undefined, 'one left: no split');
-});
-
-test('split view, library: Remove from Split View shows the rest; Break Out shows the pane alone', () => {
-  const lib = library();
-  const [a, b, c] = ['https://a.example/', 'https://b.example/', 'https://c.example/'].map(lib.web);
-  const sp = lib.act('createSplit', { panes: [a, b, c], windowId: 1 }).result.splitId;
-  const removed = lib.act('removeFromSplit', { tabId: a, windowId: 1 });
-  assert.deepEqual(shows(removed), [{ split: sp, item: b, panes: [b, c] }]);
-  assert.equal(lib.values.tabs[a] != null, true, 'the item stays (out of the split)');
-  const out = lib.act('breakOutSplit', { tabId: c, windowId: 1 });
-  assert.deepEqual(out.requests.map((r) => [r.type, r.item]), [['activateTab', c]]);
-  assert.equal(lib.values.splits[sp], undefined, 'one left: no split');
-  // Removing from a split of two: the one left, shown alone.
-  const sp2 = lib.act('createSplit', { panes: [a, b], windowId: 1 }).result.splitId;
-  const left = lib.act('removeFromSplit', { tabId: b, windowId: 1 });
-  assert.deepEqual(left.requests.map((r) => [r.type, r.item]), [['activateTab', a]]);
-  assert.equal(lib.values.splits[sp2], undefined);
-});
-
-test('split view, library: a pane Margin.app takes out (it couldn\'t open) keeps the keys where they were (`focus`)', () => {
-  const lib = library();
-  const [a, b, c] = ['https://a.example/', 'https://b.example/', 'https://c.example/'].map(lib.web);
-  const sp = lib.act('createSplit', { panes: [a, b, c], windowId: 1 }).result.splitId;
-  // (c, the one added, failed: a had the keys before it; never c's neighbour b by the next-pane rule.)
-  const removed = lib.act('removeFromSplit', { tabId: c, windowId: 1, focus: a });
-  assert.deepEqual(shows(removed), [{ split: sp, item: a, panes: [a, b] }]);
-  // A focus that isn't one of the rest (the removed one itself, another item): the next-pane rule, as before.
-  const sp2 = lib.act('createSplit', { panes: [a, b, c], windowId: 1 }).result.splitId;
-  assert.deepEqual(shows(lib.act('removeFromSplit', { tabId: b, windowId: 1, focus: b })), [{ split: sp2, item: c, panes: [a, c] }]);
-});
-
 // ---- the UI ----
 
-function splitState() {
-  let s = M.defaultState();
-  s = M.createSpace(s, { id: 'personal', name: 'P' });
-  for (const [id, url] of [[1, 'https://a.example/'], [2, 'https://b.example/'], [3, 'https://c.example/']] as const) {
-    s = M.upsertTab(s, { id, windowId: 1, url, title: `t${id}`, index: id, active: id === 1 } as BrowserTab, NOW + id);
-    s = M.moveTab(s, id, 'personal');
-  }
-  s = M.setActiveSpace(s, 1, 'personal');
-  return M.createSplit(s, { id: 'sp', spaceId: 'personal', panes: [1, 2] });
+// Tab `id` of window 1 in Personal (its Margin id `t-<id>`), at `https://<a…>.example/`, used at NOW + id; 1 in front.
+const row = (id: number, extra: Partial<PlainTab> = {}): PlainTab => ({
+  id, index: id, order: id - 1, url: `https://${'abcdefgh'[id - 1]}.example/`, title: `t${id}`, active: id === 1, lastActive: NOW + id, ...extra,
+});
+// Tabs 1, 2, 3 in Personal (window 1's space), the split `sp` of 1 and 2 side by side.
+function splitState(split: Partial<SplitGroup> = {}, extra: PlainTab[] = []): State {
+  return plainState({
+    windows: { 1: 'personal' },
+    tabs: [row(1), row(2), row(3), ...extra],
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-1', 't-2'], ratios: [0.5, 0.5], ...split }],
+  });
 }
 
 test('split view, UI: split.resize, split.addPane, split.remove are checked and sent', () => {
   const s = splitState();
   const ctx = contextFromState(s);
+  // The split's own actions and a pane's Break Out.
+  for (const name of ['split.open', 'split.swap', 'split.toggleAxis']) assert.equal(checkAction(name, 'sp', ctx).ok, true, name);
+  assert.equal(checkAction('split.breakOut', 1, ctx).ok, true);
+  assert.deepEqual(requestFor('split.swap', 'sp', { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'swapSplit', payload: { splitId: 'sp', windowId: 1 } });
   // (A node's ratios by its path from the root, docs/FLEX-SPLIT.md step 3: [] the root.)
   assert.equal(checkAction('split.resize', { split: 'sp', ratios: [0.3, 0.7], path: [] }, ctx).ok, true);
   assert.equal(checkAction('split.resize', { split: 'sp', ratios: [0.3, 0.7], path: [1, 0] }, ctx).ok, true);
@@ -236,7 +61,7 @@ test('split view, UI: a pane\'s menu has Remove, Break Out, Swap, Stacked; anoth
   assert.equal(pane.some(([, a]) => a === 'split.add'), false);
   const other = menuItems({ kind: 'tab', id: 3 }, { state: s, space: vm.space }).map((i) => [i.label, i.action]);
   assert.ok(other.some(([l, a]) => l === 'Add to Split View' && a === 'split.add'));
-  const stacked = M.toggleSplitAxis(s, 'sp');
+  const stacked = splitState({ axis: 'vertical' });
   assert.ok(menuItems({ kind: 'tab', id: 2 }, { state: stacked, space: vm.space }).some((i) => i.label === 'Side by Side'));
 });
 
@@ -244,8 +69,8 @@ test('split view, UI: layouts and moves (docs/FLEX-SPLIT.md step 4): a split of 
   const two = splitState();
   const vm2 = buildViewModel({ state: two, ui: { windowId: 1, tabId: 1 } });
   assert.equal(menuItems({ kind: 'tab', id: 2 }, { state: two, space: vm2.space }).some((i) => i.action === 'split.arrange'), false, 'two panes: no layouts');
-  const s = M.addToSplit(two, 'sp', 3);
-  const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 } });
+  const s = splitState({ panes: ['t-1', 't-2', 't-3'], ratios: [0.3333, 0.3333, 0.3333] });
+  const vm =buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 } });
   const items = menuItems({ kind: 'tab', id: 2 }, { state: s, space: vm.space }).filter((i) => i.action === 'split.arrange').map((i) => [i.label, i.arg]);
   assert.deepEqual(items, [
     ['Arrange in Columns', { split: 'sp', preset: 'columns', main: null }],
@@ -262,6 +87,27 @@ test('split view, UI: layouts and moves (docs/FLEX-SPLIT.md step 4): a split of 
   assert.equal(checkAction('split.swapPanes', { split: 'sp', a: 0, b: 2 }, ctx).ok, true);
   for (const bad of [{ split: 'sp', a: -1, b: 0 }, { split: 'sp', a: 0, b: 16 }, { split: 'sp', a: 0.5, b: 1 }, { split: 'nope', a: 0, b: 1 }]) assert.equal(checkAction('split.swapPanes', bad, ctx).ok, false, JSON.stringify(bad));
   assert.deepEqual(requestFor('split.swapPanes', { split: 'sp', a: 0, b: 2 }, { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'swapSplit', payload: { splitId: 'sp', a: 0, b: 2, windowId: 1 } });
+});
+
+test('split view, UI: the view model\'s split: its tabs one capsule row, out of Today; stacked, its dividers; room for more', () => {
+  // Four of five tabs in a split, stacked, 2 over 1 over 3 over 4 (as Margin's tab ids); tab 1 in front.
+  const s = plainState({
+    windows: { 1: 'personal' },
+    tabs: [[1, 'https://docs.example/', 'Docs'], [2, 'https://github.com/', 'GitHub'], [3, 'https://linear.app/', 'Linear'], [4, 'https://figma.com/', 'Figma'], [5, 'https://extra.example/', 'Extra']]
+      .map(([id, url, title]) => ({ id: id as number, index: (id as number) - 1, url: url as string, title: title as string, active: id === 1, lastActive: 100 + (id as number) })),
+    splits: [{ id: 'sp-1', spaceId: 'personal', axis: 'vertical', panes: ['t-2', 't-1', 't-3', 't-4'], ratios: [0.4, 0.2, 0.2, 0.2] }],
+  });
+  const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 } });
+  assert.equal(vm.space.hasSplits, true);
+  assert.equal(vm.space.splits.length, 1);
+  assert.equal(vm.space.splits[0].panes.length, 4);
+  assert.equal(vm.space.splits[0].active, true);
+  assert.deepEqual(vm.space.today.map((t) => t.id), [5], 'its tabs out of Today\'s list');
+  assert.ok(vm.split, 'the split in front');
+  assert.equal(vm.split.isVertical, true);
+  assert.equal(vm.split.dividers.length, 3);
+  assert.equal(vm.split.canAddPane, true, 'four of MAX_SPLIT_PANES (16): room for more');
+  assert.equal(menuItems({ kind: 'tab', id: 1 }, { state: s, space: vm.space }).some((i) => i.action === 'split.breakOut'), true);
 });
 
 test('split view, UI: the pane beside a pane toward a side, by their boxes (a key\'s, docs/FLEX-SPLIT.md step 4)', () => {
@@ -407,19 +253,13 @@ test('split view, UI: stacked, the gap above a Safari pane is a band its full-sc
 });
 
 test('split view, UI: ⌃⇧= adds the item used last that isn\'t in front or a pane; none: null (the palette then)', () => {
-  let s = splitState();
-  s = M.upsertTab(s, { id: 4, windowId: 1, url: 'https://d.example/', title: 't4', index: 4, active: false, lastActive: NOW + 50 } as BrowserTab, NOW + 50);
-  s = M.moveTab(s, 4, 'personal');
+  const s = splitState({}, [row(4, { lastActive: NOW + 50 })]);
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 } });
   const pick = nextSplitPane(s, vm);
   assert.ok(pick === 4 || pick === 3, `a row not in front, not a pane: ${pick}`);
   assert.notEqual(pick, 1);
   assert.notEqual(pick, 2);
-  let alone = M.defaultState();
-  alone = M.createSpace(alone, { id: 'personal', name: 'P' });
-  alone = M.upsertTab(alone, { id: 1, windowId: 1, url: 'https://a.example/', title: 't1', index: 1, active: true } as BrowserTab, NOW);
-  alone = M.moveTab(alone, 1, 'personal');
-  alone = M.setActiveSpace(alone, 1, 'personal');
+  const alone = plainState({ windows: { 1: 'personal' }, tabs: [row(1, { lastActive: NOW })] });
   assert.equal(nextSplitPane(alone, buildViewModel({ state: alone, ui: { windowId: 1, tabId: 1 } })), null);
 });
 

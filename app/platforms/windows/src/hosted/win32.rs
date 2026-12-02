@@ -1848,6 +1848,8 @@ impl Runner {
                 }
                 if changed {
                     self.settings_changed();
+                    // (The copies' page features follow Margin's own settings: core page_settings.rs.)
+                    let _ = self.input(json!({ "type": "settingsChanged" }));
                     self.keys_from_settings();
                     self.draw();
                 }
@@ -2035,11 +2037,18 @@ impl Runner {
             self.front_hwnd.set(fg);
             self.front_pid.set(Some(fg_pid));
         }
-        // (A hosted window in front: the one the engine shows, by its window: a packaged app's frame isn't its process'.)
-        let hosted = self
-            .engine()
-            .and_then(|e| e.try_borrow().ok().and_then(|e| e.shown_window()))
-            .is_some_and(|(hwnd, _)| hwnd as isize == self.front_hwnd.get());
+        // (A hosted window in front: the one the engine shows, by its window: a packaged app's frame isn't its process'.
+        // The engine busy in a call of its own (it reacts to the same change in front: seen on the PC, a hosted Edge item
+        // brought to the front let Margin's keys go and nothing took them back): nothing decided now, looked at again
+        // once that call is over.)
+        let shown = match self.engine() {
+            Some(e) => match e.try_borrow() {
+                Ok(e) => e.shown_window(),
+                Err(_) => return (self.msg.waker(KEYS))(),
+            },
+            None => None,
+        };
+        let hosted = shown.is_some_and(|(hwnd, _)| hwnd as isize == self.front_hwnd.get());
         let front = super::keys::front(self.front_pid.get(), std::process::id(), hosted, open, self.on_desktop());
         let active = hosted_active(front);
         let os = WinKeys(hotkeys.clone());

@@ -43,7 +43,7 @@ const UNASKED_MAX_MS = 2500;
 export const SETTLE_MS = 2000;
 // A chain of switches (keys pressed fast, a click during them): one switch
 // starts while the state still has an earlier one's tab in front, or hasn't
-// even had it yet (the copy's 'switching' goes out at the press, the state's
+// even had it yet (the highlight moves at the press, the state's
 // change only after Safari's storage event, 100 ms and more later). The chain
 // keeps the tab in front as it started (`from`) and the tabs it went past
 // (`passed`); the state with one of those in front is the chain's own echo,
@@ -222,43 +222,9 @@ export function createSwitching({ onChange, onSlow, failed = () => false, onFail
   return { start, toFront, end: () => end(), settle, target: () => target };
 }
 
-// A switch the background makes from this page (next/previous key): it says
-// when it's done or failed (background/navigation.ts 'switch-done',
-// 'switch-failed'), which stands in for the request of a switch this page
-// makes itself: failed ends it at once, done shortly after if this page is
-// still showing (Chrome's split view keeps it on screen). `switchId`, when the
-// background gives one (background/tabs.ts coverFront): only that switch's
-// word settles it (an older switch to the same tab, called off, says it's done).
-export function backgroundSwitches() {
-  let pending: { tabId: TabKey, switchId: string | null, resolve: () => void, reject: () => void } | null = null;
-  return {
-    /** the request to pass to start() */
-    begin(tabId: TabKey, switchId: string | null = null): Promise<any> {
-      pending?.resolve(); // a newer one takes over (start() ignores the old)
-       let resolve: (value?: any) => void = () => {};
-       let reject: (reason: Error) => void = () => {};
-      const request: Promise<any> = new Promise((res, rej) => { resolve = res; reject = rej; });
-      request.catch(() => {}); // a switch that never started
-      // Done resolves as a page's own switch request does ({ shown }), so it isn't taken for a failure.
-      pending = { tabId, switchId: switchId ?? null, resolve: () => resolve(({ shown: pending?.tabId ?? tabId } as any)), reject: () => reject(new Error('switch failed')) };
-      return request;
-    },
-    /** @param message 'switch-done' or 'switch-failed' */
-    settle({ type, tabId, switchId = null, shown }: { type: string, tabId?: TabKey, switchId?: string | null, shown?: number }) {
-      if (!pending || pending.tabId !== tabId || pending.switchId !== (switchId ?? null)) return;
-      if (typeof shown === 'number') pending.tabId = shown;
-      (type === 'switch-done' ? pending.resolve : pending.reject)();
-      pending = null;
-    },
-  };
-}
-
-// A chain of next/previous-tab presses: each goes on from the one before for this long, else from the tab in front.
-// The copy's (background/navigation.ts) and Margin.app's overlay's own (app/shared/host/overlay.ts navTab), the same.
+// A chain of next/previous-tab presses: each goes on from the one before for this long, else from the tab in front
+// (Margin.app's overlay: app/shared/host/overlay.ts navTab).
 export const NAV_CHAIN_MS = 1500;
-// The switch ids Margin.app's overlay gives the presses it highlights itself (overlay.ts navTab): the copy's
-// `switching` for them changes nothing there (the overlay is already on them, maybe on a newer one).
-export const OVERLAY_SWITCH_PREFIX = 'ov-';
 
 /**
  * The tab a next/previous-tab press goes to, picked where it's pressed (Margin.app's overlay: overlay.ts navTab), by the

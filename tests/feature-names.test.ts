@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as M from '../extension/state/model.ts';
+import { plainState } from './ui/plain-state.ts';
 import { settingsFields, APP_SHORTCUT_FIELDS, SHORTCUT_FIELDS, SHORTCUT_HELP } from '../app/shared/ui/settings-form.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
@@ -112,11 +112,11 @@ test('feature names: the built-in themes\' templates, styles and descriptions us
 });
 
 test('feature names: what Settings, a tab\'s menu and the preview card show, drawn', () => {
-  let s = M.defaultState();
-  s = M.setActiveSpace(s, 1, 'personal');
-  s = M.upsertTab(s, { id: 9, windowId: 1, index: 0, active: true, url: 'https://stripe.com/docs', title: 'Stripe' } as BrowserTab, 100);
-  s = M.moveTab(s, 9, 'personal');
-  s = M.addAirTrafficRule(s, { id: 'r1', pattern: 'linear.app', spaceId: 'personal' });
+  const s = plainState({
+    windows: { 1: 'personal' },
+    tabs: [{ id: 9, index: 0, active: true, url: 'https://stripe.com/docs', title: 'Stripe', lastActive: 100 }],
+    airTraffic: [{ id: 'r1', pattern: 'linear.app', spaceId: 'personal', enabled: true, order: 0 }],
+  });
   const all = { marginFullscreen: true, newTabHint: true, blockGestures: true, sleepTabs: true, userThemes: true, importThemes: true };
   const fields = settingsFields(s.settings, all, { airTraffic: { rules: s.airTraffic, spaces: s.spaces } });
   const words: string[] = fields.flatMap((f) => [f.label, f.help, f.placeholder, f.status, ...f.options.map((o) => o.label)]).filter((w) => typeof w === 'string' && w !== '');

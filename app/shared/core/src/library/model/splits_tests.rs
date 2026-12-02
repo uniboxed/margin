@@ -1,5 +1,7 @@
-// splits.rs against model.ts M:1628-1775: tests/split-model.test.ts and arc-data.test.ts's split cases on items (the
-// library's kept half), the numbers from model.ts in Node, and "unchanged is the same state". The generated states and
+// splits.rs against model.ts M:1628-1775 (that half of model.ts went 2026-12-02, step f1): the cases of
+// tests/split-model.test.ts (gone with it, 2026-12-02) and arc-data.test.ts's split cases on items (the library's kept
+// half), the numbers from model.ts in Node, and "unchanged is the same state". These Rust tests are split-model's
+// cases' only check now. The generated states and
 // sequences against model.ts (Node and JavaScriptCore) are the scratch harness's, counted in DECISIONS.md; the shared
 // vectors' split actions that need only these rules run in links_tests.rs's engine.
 

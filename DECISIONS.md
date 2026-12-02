@@ -15489,3 +15489,142 @@ never heard of:
   person's own window, another profile, not a key, New Window: nothing), outside-margin.test.ts (a command in a hosted
   window told to the app, the copy's tabs not switched; a window the app said nothing of: nothing); e2e: Ctrl+Alt+Down
   with a hosted Edge item in front shows the next row of its space (33/33 on the PC; the probe now has the arrows).
+
+## Margin's page-feature settings told to the copies (`feat/page-settings-push`, 2026-12-02)
+
+Step e of the TS copy's retirement (on step d's branch), with MacPro: what a copy's own pages read came from its
+own data set (Margin's settings reached it only through `adopt` and `data.changes`, which step f2 removes). Now Margin
+tells them, as it tells the theme.
+
+- **What:** the settings a copy's pages read (session/page_settings.rs `PAGE_SETTINGS`): blockGestures, pullToRefresh,
+  swipeNavigation (the trackpad), fullscreenOnly, autoPeekPins (auto-preview from pins), neverSleepSites (the sleep
+  page), from Margin's own (`Ports::settings`), only those it has.
+- **When:** to a copy at its link (`linked` with its browser), and to every copy linked when they change (a new input,
+  `settingsChanged`, that a shell gives after a Settings change it kept: Windows now; the Mac's is MacPro's): only when
+  the page-feature ones changed. Not waited for: a copy that missed it is told again at its next link.
+- **The copy** (handlers.ts `pageSettings`, the app's request only, the owning copy only): those keys kept in its own
+  settings, where its pages already read them; anything else in the payload left out.
+- **`drawn` unchanged** (MacPro's step e had it waiting on the link instead of the copy's state): the state mirror (the
+  link's `snapshot`/`delta` of the copy's state and its window list) is not the data set's `data.*` sync that f2
+  removes; f keeps sending it, its state keys fewer, so both shells' `has_state` and the window list stay as they are.
+- **Found on the way** (step d's e2e on the PC, once in three runs): Margin's keys let go while a hosted Edge item was
+  brought to the front, never taken back. `keys_front` read the engine's shown window with `try_borrow`; the engine busy
+  in a call of its own (reacting to the same change in front) read as "not hosted". Now nothing is decided then: a look
+  is queued for once that call is over (win32.rs). Four full runs since: 34/34.
+- Tests: routing_tests.rs (told at a link; a change to another setting: nothing; to one of them: every copy linked),
+  outside-margin.test.ts (kept where the pages read them, only those, the app's request only); e2e: a setting changed in
+  Margin's Settings reaches Edge's copy's storage, and back (34/34 on the PC).
+
+## The copy's space-owning half removed (`refactor/copy-space-half-removed`, 2026-12-02)
+
+Step f1 of the TS copy's retirement (designed and approved with MacPro): the extension's own copy of the library rules
+goes, with its unit tests, keeping every behaviour people still have checked somewhere. f2 takes the `data.*` sync,
+`adopt`, the data queue and tests/e2e.
+
+- **Gone:** background/navigation.ts (the copy's next/previous; `NAV_ACTIONS` now background.ts's), archive.ts,
+  restore.ts, kept.ts, away.ts (with extension/away/ and shared/away.ts), tab-updates.ts, scroll-record.ts (background
+  and content), closing.ts, scroll.ts; sleep's passes and Wake all (sleep.ts keeps `sleepInPage`, `pageAnswer`,
+  `mayLose` for `hostMayClose`); the tab-tracking listeners, the start's sync, restore and away sweep, the archive alarm
+  (cleared once) and `globalThis.margin`; tabs.ts's `openTab`, `openBehind`, `resolveTab`; store.ts's `resync`;
+  shortcuts.ts `installNavigation` and its callers; app/shared/library/library.ts, tests/library-vectors/ (the
+  recorder) and tools/library-vectors/jsc.swift, `npm run library:vectors[:check]` (and from `gate`); model.ts down to
+  reading the stored state (defaults, `normalizeState`, its shortcuts and themes, `normalizeUrl`, theme ids,
+  `backgroundOf`).
+- **Handlers:** every one of the copy's own spaces, pins, folders, favorites, splits, link rules, tabs and archive, and
+  `navigate`, `setSpace`, `pageScroll`, `takeScroll`, `wakeSleeping`, `sleepNow`, `sidebarScroll`, `openLauncher`,
+  `openHere`, `cancelNewTab`, `mediaControl`, `awayShown`, `bringAway`. `APP_REQUESTS` is what Margin.app asks
+  (margin-core's `Command::Ask` kinds, the Mac shell's `userThemes` and `updateSettings`), plus `toggleFullscreen` and
+  `noticeAction` (handlers kept: the e2e harness sends the first; the second's notices still exist).
+- **Changed on the way:** a ⌘T hand-off finds the tab the person was on from the browser (no record of the copy's);
+  `newWindow` writes no space; a page's icon is fetched and said only for a page in a window Margin hosts, never kept
+  (`rememberFavicon` gone); a tab an earlier build left on its sleep page is loaded at its page's address in front or
+  hidden (closing a hidden one kept it as the copy's tab, which no longer exists); `newTabPage` stays.
+- **The vectors** (tests/fixtures/library) are Rust's only now, edited by hand with a rule changed on purpose.
+- **Checks kept** (each behaviour still there): the page check after switches settle, ported from quiet-switches to
+  startup.test.ts; `mayLose`'s every-frame checks, from sleep's pass tests to `mayLose` (sleep.test.ts); pinned-rules'
+  literal answers; split-model's menu and request checks in split-view.test.ts; page tests on plain states
+  (tests/ui/plain-state.ts). The library and model rules' own tests: the vectors' recorded-<test>.json and
+  margin-core's Rust tests.
+- **Not done here:** tools/webkit-host/scenarios.mts still drives the copy's own switches, spaces, kept tabs and sleep
+  (`activateTab`, `navigate`, `createSpace`, `sleepNow`): MacPro's to trim before the Mac gate. docs/PROTOCOL.md's
+  request lists not updated.
+
+## The copy's data sync and the overlay e2e removed (`refactor/copy-data-sync-removed`, 2026-12-02)
+
+Step f2 of the TS copy's retirement (designed and approved with MacPro): the overlay e2e suite and its harness go, the
+copy's `data.*` sync with Margin.app goes, each behaviour people still have keeping a check in CI or the Mac gate. The
+ports came first, each green before anything was deleted.
+
+- **Ported** (the e2e check, where it runs now):
+  - Site icons (icons-titles.test.ts): `iconUrlAllowed` (the page's own host over http or https; another host https only
+    and never a local network's: localhost, `*.local`, 127/8, 10/8, 192.168/16, 172.16–31, 169.254/16, 0/8, a
+    single-label name, a bracketed address; a `data:image` always; no other scheme) and `iconData` (a `data:` image kept
+    within its cap, a bigger one refused and never fetched; an SVG kept byte for byte, typed from its bytes; a download
+    over the cap refused by its header or its bytes, and over the stored cap with no canvas to shrink it):
+    tests/site-icons.test.ts (`npm test`). The shrink to 32 × 32 itself needs OffscreenCanvas: not in Node, so not
+    checked any more (Node falls back to the original's size check).
+  - No bounce while blocking is on (scroll.test.ts): the overscroll rule added and removed with `blockGestures`, as an
+    adopted sheet or a `<style>` of its own, the page's own sheets untouched: tests/gestures.test.ts (`npm test`).
+  - A long title cut on one line in its row and in the palette, whole in its tooltip (icons-titles.test.ts): every
+    built-in theme, light scheme, tests/theme/command-rows.test.ts (`npm run test:theme`; WebKit and Chromium). The row's
+    whole title is its `title`, or its accessible name where the theme gives the row none (Arcadia, Material:
+    `aria-label`).
+  - A short notice at least 160 px wide and on one or two lines (themes.test.ts): every built-in theme,
+    tests/theme/feedback.test.ts (`npm run test:theme`).
+  - On this PC (no Playwright browsers) the two theme ports ran on the installed Chrome through a local preload that
+    points Playwright's Chromium at it (not committed); WebKit's run is the Mac gate's and CI's. The e2e files aren't
+    run here: chrome-build.test.ts (touched: its helpers' import) needs Playwright's Chromium (a branded Chrome won't
+    load the unpacked build), so it's CI's macOS browser job and the Mac gate's.
+- **Deleted, and where each behaviour is checked now:**
+  - tests/e2e/archive, pins-folders, spaces, tabs: the copy's own archive, pins, folders, spaces and tabs (gone in
+    f1). The library's rules: margin-core's Rust tests and the vectors (tests/fixtures/library); the sidebar drawn and
+    driven: the theme suite (behaviors, intents, nested-indent, favorites-drop, split-*); a tab gone meanwhile's notice:
+    tests/app-feedback.test.ts.
+  - data: the `data.*` sync (gone here). The app's own store and merge: margin-core data/store.rs, data/set.rs (the
+    data-merge vectors); the import of a copy's set: tests/import-set.test.ts and core library/import.rs.
+  - icons-titles: site icons (above); a title changing reaching its row: tests/theme/browser.test.ts (`retitle`) and the
+    state mirror's deltas (tests/link.test.ts, tests/e2e/chromium-relay.test.ts); the closed pin's icon: the library's.
+  - link, link-drops: linking, a drop mended, the app gone, a goodbye, a wrong key: tests/link.test.ts and
+    link-relink.test.ts (a real WebSocket against tests/fake-app.ts), tests/e2e/chromium-relay.test.ts.
+  - loading: the loading marks and indicator, per theme: tests/theme/feedback.test.ts, page-state.test.ts.
+  - navigation: the copy's next/previous (gone in f1); the overlay's own chain of presses: tests/switching.test.ts;
+    Back and Forward: margin-core session/navigate.rs.
+  - newtab, palette: tests/newtab-page.test.ts, own-new-tab.test.ts, no-new-tab-page.test.ts, the command-bar and
+    palette unit tests (ranking, suggestions, search), the theme suite's palette (behaviors, command-rows).
+  - scroll: no bounce (above), the wheel and pull rules (tests/gestures.test.ts); the scroll record went in f1.
+  - sleep: the copy's sleep passes (gone in f1); `mayLose`: tests/sleep.test.ts.
+  - themes: each theme drawn: tests/theme/*'s own files; the short notice (above); no extension id for Margin's own
+    pages: tests/ui-view-model.test.ts.
+  - tests/e2e/harness/ (shell.ts, relay.ts, native-host.mts, seed.ts, ui.ts, build.ts, shots.ts, margin.ts, README.md):
+    chrome-build.test.ts's `ENGINES`, `SIZE` and its page picture moved to tests/e2e/build-helpers.ts. Kept:
+    chrome-build, chromium-hosted, chromium-relay, site.test.ts and tests/e2e/site/. ci.yml's `MARGIN_E2E_SLOW` for the
+    macOS browser job stays (MacPro, at the gate: site.test.ts and the theme tests read it too).
+  - tools/store-shots.mts (it drove the harness). **The Chrome Web Store screenshots need a rewrite against the
+    app-window page before the next listing update** (docs/store-listing.md says so).
+- **Removed with them:** `toggleFullscreen` from `APP_REQUESTS` (only the harness asked it over the link: the Mac's
+  and Windows' own full screen are the apps', MarginWindowController.swift `pageSend`, win32.rs `ui`; the handler stays
+  for Chrome's Margin full screen, a page's request). The overlay's incoming `switching`, `switch-done` and
+  `switch-failed` pushes, `backgroundSwitches` and `OVERLAY_SWITCH_PREFIX` (shared/switching.ts), and app-feedback's
+  `switch-failed` push (nothing sends any of them since f1); switching.test.ts's chain tests keep their cases with a
+  plain request per press. sleep.ts's `Pass` type (only the e2e named it).
+- **The sync removed:** link.ts's `data.hello`, `data.need`, `data.snapshot`, `data.changes`, `data.ack`, the
+  `adopt` path, the `data` option and `acked`/`rev` (an older app's `data.*` are now an unknown kind, left). `dataMeta:link`
+  keeps the profile id alone (an older build's `acked` and `rev` there are left unread). store.ts's data queue
+  (`dataMeta:<collection>` times, `pendingQueue`, `adoptAppSet`, `adoptDataSet`, `takeDataChanges`, `onDataChanges`,
+  `metaFromSet`): an older build's times stay in storage, unread. Kept: the state mirror (`snapshot`, `delta`, the
+  windows), theme, keys, requests, owner, load, mutate, `normalizeState` on load.
+- **data-set.ts and data-merge.ts:** data-set.ts keeps `IMPORT_COLLECTIONS`, `collectionFrom` and `importSetFrom`, and,
+  against the plan, `dataSetFromStorage` and `stateFromDataSet` (with `dataSetFrom`, `SOURCES`, `metaKey`): the Mac
+  app's tests' stand-in copy imports them (tools/app-tests/fake-extension.mts, MacPro's). data-merge.ts stays for the
+  same reason, down to `DATA_FORMAT`, `isName`, `usableKey`, `isItem` and `liveValues` (fake-extension.mts imports
+  `liveValues`); `mergeData` and `isChange` went, and with them tests/data-set.test.ts's run of the merge vectors (the
+  folder stays: margin-core runs it). tests/data-set.test.ts keeps the collections' tests and the converter and refill
+  the stand-in uses (the `__proto__` check among them).
+- **Left for MacPro (no sender from a copy any more):** DataSync.swift, Shell.swift's `.data` case, LinkMessage.swift's
+  data kinds, ShellProfiles.swift's `data.need`, data-tests.swift, tools/app-tests/e2e-data.swift and
+  fake-extension.mts's data messages; margin-core data/sync.rs and its routing in link.rs and link_hub.rs (Windows'
+  win32.rs also wires `DataSync`); tools/webkit-host/scenarios.mts still waits for the copy's `switching` push and
+  names tests/e2e/navigation.test.ts.
+- **Docs:** docs/PROTOCOL.md's message and request lists (no `data.*`, `APP_REQUESTS` as link.ts has it, no
+  `switching` push), DATA.md's notes on what's history, CORE-REFACTOR.md (library.ts, its recorder and the TS tests are
+  gone, the vectors Rust only), TESTING.md's e2e section, the data-merge fixtures' README.

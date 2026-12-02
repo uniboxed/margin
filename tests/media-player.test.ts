@@ -1,12 +1,12 @@
 // The background mini player (M2.4): the rule for what it shows (shared/media.ts), the copy's sources and their
 // pushes (background/media.ts: a tab closed goes, the 30 s pause grace on a fake clock and timer, the artwork read in
 // the background and never waited for), a page's report and buttons (content/media.ts, on a stand-in document),
-// Margin.app's `hostMedia` (background/hosted.ts) and the library's `mediaControl` (app/shared/library/library.ts).
+// Margin.app's `hostMedia` (background/hosted.ts). The library's `mediaControl` is margin-core's (tests/fixtures/library,
+// its Rust tests).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../extension/state/model.ts';
-import * as L from '../app/shared/library/library.ts';
-import { mergeData, liveValues } from '../extension/shared/data-merge.ts';
+import { plainState } from './ui/plain-state.ts';
 import { PAUSE_GRACE_MS, selectBackgroundMedia, type MediaSource } from '../extension/shared/media.ts';
 import { ARTWORK, createArtworkCache, createMediaHub, createMediaRegistry, loadArtwork, type MediaPushSource } from '../extension/background/media.ts';
 import { applyMediaCommand, snapshotMedia, startMedia } from '../extension/content/media.ts';
@@ -37,15 +37,17 @@ function fakeTime(start = 10_000) {
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 test('mini player: the tab in front never shows; a background one does (the state\'s audible tabs, the extension\'s own UI)', () => {
-  let s = M.defaultState();
-  s = M.setActiveSpace(s, 1, 'personal');
-  s = M.upsertTab(s, { id: 1, windowId: 1, index: 0, active: true, audible: true, url: 'https://youtube.com/watch?v=1', title: 'Lo-fi Beats' } as BrowserTab, 1000);
-  s = M.upsertTab(s, { id: 2, windowId: 1, index: 1, active: false, audible: false, url: 'https://docs.example/', title: 'Docs' } as BrowserTab, 1000);
-  s = M.moveTab(s, 1, 'personal');
-  s = M.moveTab(s, 2, 'personal');
+  // Tab 1 plays, tab 2 doesn't; `front` the one in front of window 1.
+  const state = (front: number) => plainState({
+    windows: { 1: 'personal' },
+    tabs: [
+      { id: 1, index: 0, active: front === 1, audible: true, url: 'https://youtube.com/watch?v=1', title: 'Lo-fi Beats', lastActive: 1000 },
+      { id: 2, index: 1, active: front === 2, audible: false, url: 'https://docs.example/', title: 'Docs', lastActive: 1000 },
+    ],
+  });
+  let s = state(1);
   assert.equal(buildViewModel({ state: s, ui: { windowId: 1, tabId: 1 }, now: 2000 }).media, null, 'the playing tab in front: no mini player');
-  s = M.upsertTab(s, { id: 1, windowId: 1, index: 0, active: false, audible: true, url: 'https://youtube.com/watch?v=1', title: 'Lo-fi Beats' } as BrowserTab, 1500);
-  s = M.upsertTab(s, { id: 2, windowId: 1, index: 1, active: true, audible: false, url: 'https://docs.example/', title: 'Docs' } as BrowserTab, 1500);
+  s = state(2);
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 2 }, now: 2000 });
   assert.equal(vm.media?.tabId, 1);
   assert.equal(vm.media?.title, 'Lo-fi Beats');
@@ -53,10 +55,7 @@ test('mini player: the tab in front never shows; a background one does (the stat
 });
 
 test('mini player: Margin.app\'s sources (a list, by the UI\'s numbers): the one in front skipped, playing before paused, artwork only as a data URL', () => {
-  let s = M.defaultState();
-  s = M.setActiveSpace(s, 1, 'personal');
-  s = M.upsertTab(s, { id: 3, windowId: 1, index: 0, active: true, url: 'https://music.example/', title: 'Music' } as BrowserTab, 1000);
-  s = M.moveTab(s, 3, 'personal');
+  const s = plainState({ windows: { 1: 'personal' }, tabs: [{ id: 3, index: 0, active: true, url: 'https://music.example/', title: 'Music', lastActive: 1000 }] });
   const src = (tabId: number, extra: Partial<MediaSource> = {}): MediaSource => ({ id: `tab:${tabId}`, source: 'tab', tabId, title: `T${tabId}`, subtitle: '', playing: true, muted: false, updatedAt: 1000, pausedAt: null, ...extra });
   const media = [src(3, { updatedAt: 3000 }), src(4, { playing: false, pausedAt: 1500, updatedAt: 2500 }), src(5, { updatedAt: 1200, artwork: PNG }), src(6, { artwork: 'https://x.example/a.jpg' })];
   const vm = buildViewModel({ state: s, ui: { windowId: 1, tabId: 3, media }, now: 2000 });
@@ -258,7 +257,7 @@ test('mini player: a page\'s reports: on media events only (one capturing listen
   assert.equal(sent2[0]?.playing, true);
 });
 
-// ---- Margin.app's side: the copy's hostMedia, the library's mediaControl ----
+// ---- Margin.app's side: the copy's hostMedia ----
 
 test('mini player: hostMedia: the item\'s tab\'s page told the button; mute by the tab; its tab from the push when the copy lost the tag', async () => {
   const tabs = new Map<number, any>([[700, { id: 700, windowId: 90, url: 'https://music.example/', active: false, mutedInfo: { muted: false } }]]);
@@ -281,35 +280,6 @@ test('mini player: hostMedia: the item\'s tab\'s page told the button; mute by t
   await assert.rejects(h.media({ itemId: 't-music', command: 'eval' }), /not a media command/);
   await assert.rejects(h.media({ itemId: '../x y', command: 'toggle' }), /no item/);
   assert.deepEqual(await h.media({ itemId: 't-other', command: 'toggle', tabId: 700 }), { ok: false }, 'another item\'s tab: never');
-});
-
-function library(values: L.Values = {}) {
-  let set: any = { format: 1, items: {} };
-  let clock = 1000;
-  const merge = (changes: L.Change[]) => { clock += 1; set = mergeData(set, changes.map((c) => ({ ...c, updatedAt: clock }))); };
-  merge(Object.entries(values).flatMap(([collection, list]) => Object.entries(list).map(([id, value]) => ({ collection, id, value }))));
-  const live = () => Object.fromEntries(L.COLLECTIONS.map((c) => [c, liveValues(set, c)]));
-  return { act(action: string, payload: any = {}) { const out = L.perform(live(), action, payload, { now: clock + 1, ids: ['x1', 'x2', 'x3'] }); merge(out.changes); return out; } };
-}
-
-test('mini player: the library\'s mediaControl: a request for the hosting, nothing changed; focus and mute as activateTab and muteTab', () => {
-  const lib = library({
-    spaces: { a: { name: 'A', order: 0, browser: 'safari', profile: null } },
-    tabs: {
-      't-web1': { url: 'https://music.example/', title: 'Music', spaceId: 'a', order: 0, target: { kind: 'web', browser: 'safari', profile: null } },
-      't-app1': { url: 'app://com.apple.Notes', title: 'Notes', spaceId: 'a', order: 1, target: { kind: 'app', bundleId: 'com.apple.Notes', name: 'Notes' } },
-    },
-  });
-  assert.ok(L.ACTION_NAMES.includes('mediaControl'));
-  const out = lib.act('mediaControl', { tabId: 't-web1', command: 'toggle', windowId: 3 });
-  assert.equal(out.ok, true);
-  assert.deepEqual(out.changes, []);
-  assert.deepEqual(out.requests, [{ type: 'mediaControl', windowId: 3, item: 't-web1', url: 'https://music.example/', target: { kind: 'web', browser: 'safari', profile: null }, spaceId: 'a', command: 'toggle' }]);
-  for (const command of ['prev', 'next']) assert.equal(lib.act('mediaControl', { tabId: 't-web1', command }).requests[0].command, command);
-  assert.equal(lib.act('mediaControl', { tabId: 't-web1', command: 'mute' }).requests[0].type, 'muteTab');
-  assert.equal(lib.act('mediaControl', { tabId: 't-web1', command: 'focus', windowId: 3 }).requests[0].type, 'activateTab');
-  assert.deepEqual([lib.act('mediaControl', { tabId: 't-web1', command: 'rm' }).error, lib.act('mediaControl', { tabId: 't-app1', command: 'toggle' }).error, lib.act('mediaControl', { tabId: 't-none', command: 'toggle' }).error],
-    ['not a media command', 'only a web item plays in the mini player', 'no such item']);
 });
 
 test('mini player: the UI\'s buttons: each a valid action the runtime sends', () => {

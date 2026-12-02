@@ -19,7 +19,7 @@
 //     ones Safari replays, are left). Every copy hears every dispatch;
 //  4. ws://127.0.0.1:<port>/?t=<token>; the app's first message is
 //     welcome { key }: anything else closes the socket. Then hello, the
-//     snapshot, the theme in pieces, the keys and data.hello.
+//     snapshot, the theme in pieces and the keys.
 // The link (port, token, key) is kept in storage.session: a background
 // starting again tries it first. `appUp` (the app started) asks again at once.
 //
@@ -67,16 +67,14 @@
 // made while the native port is down are kept (HELD_NOTES) and sent once
 // it's back, each with the time it was made.
 //
-// Data (docs/DATA.md "Messages"): data.hello with the queue of changes made while
-// unlinked; data.need → data.snapshot from the converter; the app's
-// data.snapshot becomes the cache; data.changes both ways; data.ack keeps
-// how far the app has stored (`acked`, with the copy's profile id, in
-// storage.local `dataMeta:link`, which pages ignore).
+// The copy's profile id (its own, or Safari's from the handler's answer) is kept in storage.local `dataMeta:link`,
+// which pages ignore. (The data set's sync, data.hello, data.need, data.snapshot, data.changes and data.ack, went in
+// the TS copy's retirement, step f2: the library is margin-core's; the app reads this copy's stored set once, with
+// `importSet`.)
 import { browserName, linksApp, capabilities } from '../shared/capabilities.ts';
 import { APP_LINK_KEY } from '../shared/app-link.ts';
 import { navigationFor } from '../shared/shortcuts.ts';
 import { appKeyBindings } from '../shared/app-keys.ts';
-import { DATA_FORMAT, isName } from '../shared/data-merge.ts';
 import { switchLog } from './switch-log.ts';
 
 const APP = 'com.unibox.margin';
@@ -119,7 +117,7 @@ export const WINDOWS_MS = 1000;
 const LAYOUT_WRITE_MS = 120;
 export const CHUNK_BYTES = 512 * 1024;
 export const SESSION_KEY = 'appLinkKept';
-export const LINK_META = 'dataMeta:link'; // { profile, acked, rev? }
+export const LINK_META = 'dataMeta:link'; // { profile } (an older copy's `acked` and `rev` are left unread)
 const OPENING_KEY = 'appLinkOpening';
 // A lasting off: { at, until, count, why }, only until `until` (an old { v } is removed).
 const OFF_KEY = 'appLinkOff';
@@ -139,19 +137,18 @@ const FAST_CLOSE_MS = 100; // a kept link closed this soon: refused (nothing lis
 // shared/stored.ts fromStorage). Not the theme package (sent as `theme`), the
 // data set's times, this link's own key, page zoom or user themes.
 export const STATE_KEYS = ['openTabs', 'spaces', 'pins', 'favorites', 'airTraffic', 'splits', 'folders', 'archive', 'settings', 'favicons', 'owner'];
-// What the app's UI may ask (ui/actions.ts, shared/search.ts rows,
-// app/platforms/macos/shell/Shell.swift's keys), and nothing else.
+// What Margin.app may ask (margin-core's `Command::Ask` kinds: session/hosting.rs, navigate.rs, card.rs, requests.rs,
+// copy_set.rs, page_settings.rs, hosted_browser.rs; the Mac shell's ShellThemes.swift), and nothing else. The copy's
+// own spaces, pins, folders, favorites, splits, tabs and archive are the library's (the TS copy's retirement, step f):
+// none of their requests is the copy's now.
 export const APP_REQUESTS = new Set([
-  'activateTab', 'closeTab', 'newTab', 'pinTab', 'unpin', 'moveTabToSpace', 'moveTab', 'openPin', 'movePin',
-  'resetPin', 'renamePin', 'renameTab', 'nestFolder',
-  'addFavorite', 'removeFavorite', 'openFavorite', 'resetFavorite', 'renameFavorite', 'moveFavorite',
-  'addAirTrafficRule', 'removeAirTrafficRule', 'toggleAirTrafficRule', 'routeUrl',
-  'createSplit', 'addToSplit', 'openSplit', 'breakOutSplit', 'removeFromSplit', 'closeSplitPane', 'swapSplit', 'resizeSplit', 'toggleSplitAxis', 'arrangeSplit',
-  'duplicateTab', 'muteTab', 'unloadTab', 'restoreLastArchive',
-  'setFolderOpen', 'createFolder', 'renameFolder', 'deleteFolder', 'moveFolder', 'setSpace', 'createSpace',
-  'renameSpace', 'setSpaceTheme', 'deleteSpace', 'clearToday', 'goBack', 'goForward', 'reload', 'restoreArchive', 'openLauncher',
-  'newWindow', 'search', 'toggleFullscreen', 'updateSettings', 'updateThemeSettings', 'navigate', 'sidebarScroll',
-  'setSidebarScroll', 'wakeSleeping', 'windowState', 'openHere', 'cancelNewTab',
+  // A web item's history (margin-core session/navigate.rs; the card's Back and Forward, card.rs).
+  'goBack', 'goForward', 'reload',
+  // A window of this profile Margin.app makes (session/hosting.rs). (Margin's own full screen is the app's: its
+  // window's `toggleFullscreen` is never asked of the copy; Chrome's Margin full screen is a page's request.)
+  'newWindow',
+  // Margin's Settings the Mac shell sets on the copy (its theme: ShellThemes.swift), and a theme's own.
+  'updateSettings', 'updateThemeSettings',
   // A button of one of Margin's notices the overlay put up (background/notices.ts).
   'noticeAction',
   // Margin.app's host (app/platforms/macos/shell/HostedSession.swift): a window it made closed, a window's state
@@ -169,6 +166,8 @@ export const APP_REQUESTS = new Set([
   'hostMedia',
   // Margin.app's import of this profile's stored set, asked once (shared/data-set.ts importSetFrom, read only).
   'importSet',
+  // Margin's own page-feature settings, kept where this copy's pages read them (margin-core session/page_settings.rs).
+  'pageSettings',
 ]);
 // The requests that call windows.update or windows.remove for one window: each carries `notAfter`
 // from the app, and only one runs per window at a time (background/handoff.ts).
@@ -258,7 +257,6 @@ export function createLink({
   canSocket = () => !!capabilities?.socketInWorker || (typeof globalThis.document === 'object' && typeof ((globalThis as any)).WorkerGlobalScope === 'undefined'),
   // The socket guard (Transport step 9): WebKit's alone.
   socketGuard = !!capabilities?.socketGuard,
-  data = null,
   theme = async () => null,
   commandKeys = () => ({}),
   log = (...args) => console.info('[margin] link:', ...args),
@@ -275,7 +273,6 @@ export function createLink({
   enabled?: () => boolean,
   canSocket?: () => boolean,
   socketGuard?: boolean,
-  data?: { pendingQueue: (since: number) => Promise<any[]>, snapshot: () => Promise<any>, adopt: (set: any, options?: { changes?: any[], omitted?: any[] }) => Promise<unknown>, take: (changes: any[]) => Promise<unknown>, onChanges: (cb: (changes: any[]) => void) => unknown } | null,
   theme?: () => Promise<any>,
   commandKeys?: () => Record<string, string>,
   log?: (...args: any[]) => void,
@@ -392,12 +389,6 @@ export function createLink({
   let profileSure = false;
   // The browser's process, as Chrome's and Edge's relay says (none from Safari's handler).
   let browserPid: number | null = null;
-  let acked = 0;
-  // The app's set's revision this copy's cache matches (docs/DATA.md "Revisions"): a
-  // string, compared only for being the same; null when it has none.
-  let rev: string | null = null;
-  let dataQueue: Promise<unknown> = Promise.resolve();
-  const inOrder = (fn: () => Promise<unknown> | undefined) => { dataQueue = dataQueue.then(fn).catch((err) => note('the app\'s data not taken:', err?.message ?? err)); };
   const local = () => api.storage.local;
   const session = () => api.storage?.session;
   const listeners = new Set<any>();
@@ -958,7 +949,6 @@ export function createLink({
       if (epoch !== at0) return;
       await sendTheme();
       sendKeys();
-      await dataHello();
     })();
     seen = new Map();
     heldReqs = [];
@@ -1098,21 +1088,8 @@ export function createLink({
         closeSocket(socket, 'the app said goodbye');
         return;
       }
-      case 'data.need':
-        if (ours(message) && message.all === true) void dataSnapshot();
-        return;
-      // In the order they came: an ack's `rev` holds only once what came before it is applied.
-      case 'data.snapshot':
-        if (ours(message)) inOrder(() => takeSnapshot(message));
-        return;
-      case 'data.changes':
-        if (ours(message) && Array.isArray(message.changes) && message.changes.length) inOrder(() => data?.take(message.changes));
-        return;
-      case 'data.ack':
-        if (ours(message)) inOrder(() => takeAck(message));
-        return;
       default:
-        return; // unknown kinds are left (docs/PROTOCOL.md)
+        return; // unknown kinds are left (docs/PROTOCOL.md): an older app's data.* among them
     }
   }
   // ---- the app's requests (docs/LINK-RESILIENCE.md §1 rules 11–14) ----
@@ -1382,41 +1359,27 @@ export function createLink({
     send({ k: 'keys', epoch, bindings });
   }
 
-  // ---- the data ------------------------------------------------------------------------
+  // ---- the profile's id -------------------------------------------------------------------
   async function readMeta() {
     const got = await Promise.resolve(local().get(LINK_META)).catch(() => null);
-    const meta: { profile?: unknown, acked?: unknown, rev?: unknown } | undefined = got?.[LINK_META];
+    const meta: { profile?: unknown } | undefined = got?.[LINK_META];
     if (meta && typeof meta.profile === 'string' && PROFILE.test(meta.profile)) {
       profile = meta.profile;
       profileSure = profile.startsWith('s-');
-      acked = Number.isFinite(meta.acked) ? (meta.acked as number) : 0; // (finite: a number)
-      rev = typeof meta.rev === 'string' && meta.rev ? meta.rev : null;
-      // The cache started from defaults since (Safari wiped the rest, or it was
-      // never written): no longer the app's set, so the next hello gets it.
-      if (rev && !('spaces' in ((await Promise.resolve(local().get('spaces')).catch(() => null)) ?? {}))) {
-        rev = null;
-        await writeMeta();
-      }
       return;
     }
     // Made once per profile's storage, and kept (a profile Safari wiped gets a new one).
     profile = `p-${random().replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`;
-    acked = 0;
-    rev = null;
     await writeMeta();
   }
   // Safari's own id for this copy's profile (the handler's reply), when it
   // gives one: kept over the copy's own, so a profile whose storage Safari
-  // wiped finds its data in the app again. A different id than before is a
-  // profile the app knows apart: no acked, no rev (the app's data.need or
-  // snapshot follows).
+  // wiped is the same profile to the app again.
   async function takeProfile(id: string) {
     if (typeof id !== 'string' || !PROFILE.test(id)) return;
     profileSure = true;
     if (id === profile) return;
     profile = id;
-    acked = 0;
-    rev = null;
     await writeMeta();
   }
   // The handler's answer: Safari's id for the profile kept; an answer with none (a handler that
@@ -1427,71 +1390,7 @@ export function createLink({
     if (reply && typeof reply === 'object' && !('profile' in reply)) profileSure = true;
     await takeProfile(reply?.profile);
   }
-  const writeMeta = () => Promise.resolve(isOwner() ? local().set({ [LINK_META]: { profile, acked, ...(rev ? { rev } : {}) } }) : null).catch(() => {});
-  // `upTo` kept as acked (never lower); a `rev`, when the ack has one.
-  async function takeAck(m: Said) {
-    let changed = false;
-    if (Number.isFinite(m.upTo) && m.upTo > acked) [acked, changed] = [m.upTo, true];
-    if (typeof m.rev === 'string' && m.rev && m.rev !== rev) [rev, changed] = [m.rev, true];
-    if (changed) await writeMeta();
-  }
-  // This copy's changes since its last data.hello: merged on top of a
-  // snapshot from the app that crosses them (docs/DATA.md "For the extension's end").
-  let sinceHello: any[] = []; // (data changes: shared/data-merge.ts)
-  async function dataHello() {
-    if (!ws || !data) return;
-    const at = epoch;
-    const queue = await data.pendingQueue(acked).catch(() => []);
-    if (!ws || epoch !== at) return;
-    sinceHello = [];
-    parts = null;
-    send({ k: 'data.hello', epoch, profile, format: DATA_FORMAT, acked, ...(rev ? { rev } : {}), queue });
-  }
-  // The converter's set (data.need: the app has none, or one older than this
-  // copy's `acked`), whole: the app takes up to 64 MB.
-  async function dataSnapshot() {
-    if (!ws || !data) return;
-    const at = epoch;
-    const set = await data.snapshot().catch(() => null);
-    if (!set || !ws || epoch !== at) return;
-    send({ k: 'data.snapshot', epoch, profile, format: DATA_FORMAT, transfer: random(), part: 0, parts: 1, set });
-  }
-  // The app's data set, in parts (each a data set of its own, sharing a
-  // `transfer`; part 0 names every collection and lists the items left out),
-  // taken once every part is here.
-  let parts: { transfer: string, count: number, got: Map<number, any>, omitted: [string, string][], rev: string | null } | null = null;
-  async function takeSnapshot(m: Said) {
-    if (!data || m.format !== DATA_FORMAT || !m.set || typeof m.set !== 'object') return;
-    const count = Number.isInteger(m.parts) && m.parts >= 1 ? m.parts : 1;
-    const part = Number.isInteger(m.part) ? m.part : 0;
-    if (part < 0 || part >= count) return;
-    const transfer = String(m.transfer ?? '');
-    if (!parts || parts.transfer !== transfer || parts.count !== count) parts = { transfer, count, got: new Map(), omitted: [], rev: null };
-    parts.got.set(part, m.set);
-    if (part === 0 && Array.isArray(m.omitted)) parts.omitted = m.omitted.filter((o) => Array.isArray(o) && o.length === 2);
-    if (part === 0 && typeof m.rev === 'string' && m.rev) parts.rev = m.rev;
-    if (parts.got.size < parts.count) return;
-    const items = {};
-    for (const piece of parts.got.values()) for (const [c, list] of Object.entries(piece?.items ?? {})) if (isName(c)) (items as Record<string, any>)[c] = { ...((items as Record<string, any>)[c] ?? {}), ...(list && typeof list === 'object' ? list : {}) };
-    const { omitted, rev: setRev } = parts;
-    parts = null;
-    // A set not taken leaves no `rev`: the next hello gets it again.
-    const took = await Promise.resolve(data.adopt({ format: DATA_FORMAT, items }, { changes: sinceHello, omitted })).then(() => true, (err) => (note('the app\'s data set not taken:', err?.message ?? err), false));
-    const next = took ? setRev : null;
-    if (next !== rev) {
-      rev = next;
-      await writeMeta();
-    }
-  }
-  // This copy's changes as they're written, while linked (unlinked, they're queued).
-  function dataChanged(changes: any[]) {
-    if (!ws || !changes.length) return;
-    sinceHello.push(...changes);
-    if (sinceHello.length > 5000) sinceHello = sinceHello.slice(-5000);
-    send({ k: 'data.changes', epoch, profile, changes });
-  }
-  // The app's data messages carry this link's epoch and profile (another's are left).
-  const ours = (m: Said) => (m.epoch == null || m.epoch === epoch) && (m.profile == null || m.profile === profile);
+  const writeMeta = () => Promise.resolve(isOwner() ? local().set({ [LINK_META]: { profile } }) : null).catch(() => {});
 
   // ---- starting and stopping --------------------------------------------------------------
   // The page state left by the background before this one: kept while this
@@ -1526,7 +1425,6 @@ export function createLink({
     on = true;
     await readMeta();
     const before = await readPageState();
-    data?.onChanges(dataChanged);
     ensurePort();
     const [kept, last] = await Promise.all([keptLink(), Promise.resolve(session()?.get(LAST_KEY)).then((g) => g?.[LAST_KEY], () => null)]);
     note(`background started (kept link: ${kept ? 'yes' : 'no'}, page state before: ${before}, last stop: ${lastStop(last)})`);
@@ -1671,7 +1569,5 @@ export function createLink({
     onPageState(cb: (state: string) => void) { listeners.add(cb); return () => listeners.delete(cb); },
     onDrawn(cb: (windowId: number, on: boolean) => void) { drawnListeners.add(cb); return () => drawnListeners.delete(cb); },
     profile: () => profile,
-    acked: () => acked,
-    rev: () => rev,
   };
 }

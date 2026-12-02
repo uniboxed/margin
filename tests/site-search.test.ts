@@ -2,7 +2,7 @@
 // "Search <site>" (Tab); with a site chosen, the bar has one row, what's typed searched on that site.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../extension/state/model.ts';
+import { plainState } from './ui/plain-state.ts';
 import { SITES, siteById, siteFor, siteInk, siteUrl, siteVerb } from '../extension/shared/site-search.ts';
 import { rankPalette } from '../extension/shared/search.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
@@ -51,9 +51,7 @@ test('siteUrl: the query encoded into the site\'s address; nothing for an empty 
 });
 
 function state() {
-  let s = M.defaultState();
-  s = M.upsertTab(s, { id: 1, windowId: 1, index: 0, url: 'https://www.youtube.com/', title: 'YouTube', active: true } as BrowserTab, 1);
-  return s;
+  return plainState({ tabs: [{ id: 1, index: 0, url: 'https://www.youtube.com/', title: 'YouTube', active: true, lastActive: 1 }] });
 }
 const ctx = { windowId: 1, tabId: 1, inNewTab: false, canToggleSidebar: true, canFullscreen: false };
 

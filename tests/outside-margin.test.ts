@@ -1,10 +1,9 @@
 // Nothing outside Margin's windows (DECISIONS.md, 2026-12-01): in a window Margin.app draws nothing over (the person's
 // own: the Mac's Margin.app says `drawn` false of every window it doesn't host), and in a copy not linked to the app,
-// the extension does nothing: no archive or sleep pass closes a tab there, no command or page press navigates (Safari's
-// ⌥⌘ arrows are its own tab keys), no tab moves. A copy whose windows the app hosts (`hosts`: its hostShow) runs
-// neither pass at all: Margin.app and margin-core own its items. Where the app draws and doesn't host (Windows'
-// overlay shell, which says nothing of `drawn`), both passes act as before. The background's side, against a fake of
-// Safari's API, with the link's word played on the background's own link object.
+// the extension does nothing: no command or page press navigates (Safari's ⌥⌘ arrows are its own tab keys), no tab
+// moves. The copy's own archive and sleep passes went with its own spaces (the TS copy's retirement, step f): Margin.app
+// and margin-core own a hosted copy's items (the item windows' cap still asks the copy, `hostMayClose`). The
+// background's side, against a fake of Safari's API, with the link's word played on the background's own link object.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
@@ -15,7 +14,6 @@ const listeners: Record<string, Listener[]> = {};
 const event = (name: string) => ({ addListener: (fn: Listener) => (listeners[name] ??= []).push(fn), removeListener() {}, hasListener: () => false });
 const fire = (name: string, ...args: unknown[]) => Promise.all((listeners[name] ?? []).map((fn) => fn(...args)));
 
-const HOUR = 3600_000;
 // local, session: stored JSON. updates: tabs.update calls (a switch, a navigation). removed: tabs closed.
 const fake = { tabs: new Map(), local: {} as Record<string, any>, session: {} as Record<string, any>, removed: [] as number[], updates: [] as { id: number, props: Record<string, unknown> }[], moves: [] as number[], asked: [] as number[] };
 const pick = (store: Record<string, any>, keys?: string | string[] | Record<string, unknown> | null) => {
@@ -83,15 +81,14 @@ globalThis.chrome = fakeBrowser({
 
 fake.session.alive = true;
 fake.session.since = 1;
-fake.session.startWorkAt = Date.now(); // (the start's archive pass done already)
+fake.session.startWorkAt = Date.now(); // (the start's work done already)
 
 await import('../extension/background.ts');
 const store = await import('../extension/background/store.ts');
-const M = await import('../extension/state/model.ts');
 const { appLink } = await import('../extension/background/app-link.ts');
-const { sleepIdle, setSleepTiming } = await import('../extension/background/sleep.ts');
+const { setSleepTiming } = await import('../extension/background/sleep.ts');
 const { handlers } = await import('../extension/background/handlers.ts');
-setSleepTiming({ gapMs: 1, askMs: 150 });
+setSleepTiming({ askMs: 150 });
 for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
 assert.ok(store.isSynced(), 'synced');
 
@@ -106,79 +103,25 @@ function linkSays({ linked = true, drawn = {}, hosts = false }: { linked?: boole
   appLink.push = () => linked;
 }
 
-// Window 1: tab 10 in front, 11 and 12 behind; window 2: tab 20 in front, 21 and 22 behind. Every tab behind unused
-// for 30 hours (past the archive's 12 and sleep's 4).
+// Window 1: tab 10 in front, 11 and 12 behind; window 2: tab 20 in front, 21 and 22 behind.
 async function setUp() {
   fake.tabs.clear();
   for (const [id, windowId, active] of [[10, 1, true], [11, 1, false], [12, 1, false], [20, 2, true], [21, 2, false], [22, 2, false]] as const) {
     fake.tabs.set(id, { id, windowId, url: `https://t${id}.test/`, title: `T${id}`, index: id % 10, active, status: 'complete' });
   }
-  await store.mutate((s) => {
-    let next = { ...s, tabs: {}, tabSpace: {}, keptTabs: {}, archive: [], settings: { ...s.settings, archiveAfterHours: 12, sleepAfterHours: 4, neverSleepSites: [] } } as typeof s;
-    for (const t of fake.tabs.values()) {
-      next = M.upsertTab(next, t, Date.now());
-      next = { ...next, tabs: { ...next.tabs, [t.id]: { ...next.tabs[t.id], active: t.active, lastActive: Date.now() - (t.active ? 0 : 30 * HOUR) } } };
-    }
-    return next;
-  });
+  await store.mutate((s) => ({ ...s, settings: { ...s.settings, neverSleepSites: [] } }));
   Object.assign(fake, { removed: [], updates: [], moves: [], asked: [] });
 }
-const archived = async () => (await store.load()).archive.map((a) => a.url).sort();
-const archiveNow = () => (globalThis.margin.archiveNow as () => Promise<number>)();
 
-test('not linked to Margin.app: no archive pass, no sleep pass; every tab stays open', async () => {
-  linkSays({ linked: false });
-  await setUp();
-  assert.equal(await archiveNow(), 0);
-  assert.deepEqual(await archived(), []);
-  const pass = await sleepIdle();
-  assert.deepEqual(pass, { due: 0, slept: 0, skipped: {}, stopped: null });
-  assert.deepEqual([fake.removed, fake.asked], [[], []], 'nothing closed, no page asked');
-});
-
-test('linked, in the person\'s own window (drawn false): its tabs are neither archived nor put to sleep; a window the app said it draws, not hosting, is Margin\'s; one it said nothing of (the overlay shell\'s, gone) isn\'t', async () => {
-  linkSays({ drawn: { 1: false, 3: true } });
-  await setUp();
-  assert.equal(await archiveNow(), 0, 'window 2 never said: not Margin\'s');
-  assert.deepEqual(await sleepIdle(), { due: 0, slept: 0, skipped: {}, stopped: null });
-  linkSays({ drawn: { 1: false, 2: true } });
-  await setUp();
-  assert.equal(await archiveNow(), 2);
-  assert.deepEqual(await archived(), ['https://t21.test/', 'https://t22.test/'], 'window 2\'s only');
-  assert.deepEqual(fake.removed.sort(), [21, 22]);
-  await setUp();
-  const pass = await sleepIdle();
-  assert.deepEqual(pass, { due: 2, slept: 2, skipped: {}, stopped: null });
-  assert.deepEqual(fake.asked.sort(), [21, 22], 'window 1\'s pages never asked');
-  assert.deepEqual(fake.removed.sort(), [21, 22]);
-});
-
-test('linked, not hosted, every window the person\'s own (Mac Chrome\'s and Edge\'s copies): the archive pass touches nothing, a kept tab that isn\'t open neither', async () => {
-  linkSays({ drawn: { 1: false, 2: false } });
-  await setUp();
-  const old = Date.now() - 30 * HOUR;
-  await store.mutate((s) => ({ ...s, keptTabs: { ...s.keptTabs, 't-kept1': { id: 't-kept1', url: 'https://kept.test/', title: 'Kept', favIconUrl: '', spaceId: Object.keys(s.spaces ?? {})[0] ?? 'work', order: 0.1, lastActive: old, keptAt: old, why: 'window' } } } as typeof s));
-  assert.equal(await archiveNow(), 0);
-  assert.deepEqual(await archived(), []);
-  assert.ok((await store.load()).keptTabs['t-kept1'], 'still kept');
-  assert.deepEqual([fake.removed, fake.asked], [[], []]);
-  const pass = await sleepIdle();
-  assert.deepEqual(pass, { due: 0, slept: 0, skipped: {}, stopped: null });
-});
-
-test('a copy Margin.app hosts (its hostShow heard): no archive or sleep pass at all, its hosted window\'s tabs and the rest; the app\'s cap still asks whether an item\'s page may go (hostMayClose)', async () => {
+test('a copy Margin.app hosts (its hostShow heard): the app\'s cap asks whether an item\'s page may go (hostMayClose), sleep\'s own checks; nothing closed by the copy', async () => {
   linkSays({ drawn: { 1: false, 2: true }, hosts: true });
   await setUp();
-  assert.equal(await archiveNow(), 0);
-  assert.deepEqual(await archived(), []);
-  const pass = await sleepIdle();
-  assert.deepEqual(pass, { due: 0, slept: 0, skipped: {}, stopped: null });
-  assert.deepEqual([fake.removed, fake.asked], [[], []]);
   // The app's item window cap (margin-core): sleep's own checks, asked of the item's tab, as before.
   await handlers.hostShow({ windowId: 2, itemId: 't-item', url: 'https://t21.test/' }, { app: true, tab: { windowId: 2 } } as unknown as BrowserMessageSender);
   const may = await handlers.hostMayClose({ itemId: 't-item' }, { app: true, tab: { windowId: 2 } } as unknown as BrowserMessageSender);
   assert.deepEqual(may, { ok: true });
   assert.deepEqual(fake.asked, [21], 'its page asked (anyVisibility)');
+  assert.deepEqual(fake.removed, [], 'nothing closed by the copy');
 });
 
 test('Margin.app\'s import asks for this copy\'s set: its stored spaces, read only; never a page\'s request', async () => {
@@ -189,6 +132,17 @@ test('Margin.app\'s import asks for this copy\'s set: its stored spaces, read on
   assert.ok(Object.keys(set.values.spaces).length >= 1);
   assert.equal(JSON.stringify(await store.load()), before, 'nothing written');
   await assert.rejects(handlers.importSet({}, { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender), /the app's request only/);
+});
+
+test('Margin\'s page-feature settings told by the app: kept where the pages read them, only those; never a page\'s request', async () => {
+  await setUp();
+  await handlers.pageSettings({ blockGestures: true, swipeNavigation: false, neverSleepSites: ['a.example'], theme: 'noir' }, { app: true } as unknown as BrowserMessageSender);
+  const settings = (await store.load()).settings as unknown as Record<string, unknown>;
+  assert.equal(settings.blockGestures, true);
+  assert.equal(settings.swipeNavigation, false);
+  assert.deepEqual(settings.neverSleepSites, ['a.example']);
+  assert.notEqual(settings.theme, 'noir', 'anything else left out');
+  await assert.rejects(handlers.pageSettings({ blockGestures: false }, { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender), /the app's request only/);
 });
 
 test('a hosted request says the app hosts this copy\'s windows (background/link.ts hosting)', async () => {
@@ -212,8 +166,8 @@ test('in the person\'s own window, and with no app linked: the navigation comman
     for (const command of ['next-tab', 'prev-tab', 'next-space', 'prev-space', 'new-tab', 'open-palette', 'toggle-sidebar']) {
       await fire('onCommand', command, { id: 10, windowId: 1 });
     }
-    const reply = await new Promise((resolve) => { listeners.onMessage[0]({ type: 'navigate', action: 'next-tab' }, { tab: { ...fake.tabs.get(10) }, url: 'https://t10.test/' }, resolve); });
-    assert.deepEqual(reply, { ok: true, result: false }, `${what}: the page's press not taken`);
+    const handled = listeners.onMessage[0]({ type: 'navigate', action: 'next-tab' }, { tab: { ...fake.tabs.get(10) }, url: 'https://t10.test/' }, () => {});
+    assert.equal(handled, false, `${what}: a page's press is no request of the copy's (its pages take no keys)`);
     await sleep(60);
     assert.deepEqual([fake.updates, fake.moves, fake.removed], [[], [], []], `${what}: nothing switched, moved or closed`);
     assert.equal(fake.tabs.get(10).active, true, `${what}: the tab in front stays`);

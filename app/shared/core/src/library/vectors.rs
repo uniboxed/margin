@@ -1,5 +1,7 @@
-//! The library's shared vectors (docs/CORE-REFACTOR.md step 4, part 8; tests/fixtures/library/README.md): the cases
-//! library.ts answered, as JavaScriptCore answers them on the Mac, read here for the Rust's tests. Tests only.
+//! The library's vectors (docs/CORE-REFACTOR.md step 4, part 8; tests/fixtures/library/README.md): the library's
+//! rules' spec, read here for the Rust's tests. Tests only. Recorded once from library.ts (the rules' TS copy, gone in
+//! its retirement's step f, with its recorder): the files are kept by hand now, edited only with a rule changed on
+//! purpose, in the same commit as the core's change.
 //!
 //! A test of a part implements [`Engine`] for what it has (the others answer `None`: skipped) and calls [`run`]:
 //!
@@ -34,7 +36,8 @@ pub struct Group {
     /// Its name in cases/ (`recorded-library.json`).
     pub file: String,
     pub about: String,
-    /// "recorded" (the TS tests' calls), "generated" (seeded sequences), "survey" (the throw survey) or "edges".
+    /// "recorded" (the TS tests' calls, as they were recorded), "generated" (seeded sequences), "survey" (the throw
+    /// survey) or "edges".
     pub from: String,
     pub cases: Vec<Case>,
 }

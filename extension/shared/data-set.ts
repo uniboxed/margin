@@ -1,11 +1,10 @@
-// Margin's lasting data set (docs/DATA.md; PLAN.md §6 "Where data lives"): what
-// Margin.app keeps in its files on the Mac, and the extension keeps a cache of.
-// Here: the data set's items from the extension's state (and the state from
-// them, to refill the cache), the converter from today's extension storage
-// (used the first time the app links), and the queue of changes made while
-// the app isn't linked, with their times. The merge itself is
-// shared/data-merge.ts. Pure: no browser APIs (the background calls it:
-// background/store.ts).
+// A copy's stored state as the collections Margin.app's import reads (importSetFrom: the app's `importSet`, asked
+// once per profile, read only; margin-core library/import.rs). Pure: no browser APIs (the background calls it:
+// background/handlers.ts importSet).
+//
+// The data set's sync with the app (its queue of changes, the app's set and changes taken in) went in the TS copy's
+// retirement, step f2: the library is margin-core's. dataSetFromStorage and stateFromDataSet stay for the Mac app's
+// tests' stand-in copy (tools/app-tests/fake-extension.mts), which still speaks the old data messages.
 //
 // What isn't in the data set: what only the running browser has (tab and
 // window ids, which tab is open in which window, each window's space, the
@@ -19,10 +18,8 @@ import type { State } from '../../types/margin';
 // A space's background to spread into its value: `{ background }` when it reads as one, else nothing (as its theme).
 const backgroundKey = (v: unknown) => { const background = backgroundOf(v); return background ? { background } : {}; };
 
-// The collections, and for each the state keys it's made from (a change to
-// one of those keys is looked at again: background/store.ts flush). User
-// themes are kept in storage under keys of their own (ui/theme-loader.ts) and
-// only the converter reads them for now.
+// The collections, and for each the state keys it's made from. User themes are kept in storage under keys of their own
+// (ui/theme-loader.ts) and only the converter reads them.
 export const SOURCES = Object.freeze({
   spaces: ['spaces'],
   pins: ['pins'],
@@ -33,11 +30,8 @@ export const SOURCES = Object.freeze({
   themeSettings: ['settings'],
   siteIcons: ['favicons'],
 });
-export const COLLECTIONS = Object.freeze([...Object.keys(SOURCES), 'userThemes']);
-// Each tracked collection's times in storage.local, a key each (written with
-// the state's keys: background/store.ts).
+// Each collection's times in storage.local, a key each, as an older build wrote them (none writes them now).
 export const metaKey = (collection: string) => `dataMeta:${collection}`;
-export const DATA_META_KEYS = Object.freeze(Object.keys(SOURCES).map(metaKey));
 
 const isWeb = (url: string) => /^(https?|file):/i.test(url ?? '');
 const finite = (v: unknown, or = 0): number => (Number.isFinite(v) ? v as number : or);
@@ -81,107 +75,15 @@ export function collectionFrom(state: State, collection: string): Record<string,
 }
 const tabValue = (t: { url: string, title?: string, favIconUrl?: string, order?: number, index?: number, lastActive?: number, active?: boolean, wasActive?: boolean }, spaceId: string) => ({ url: t.url, title: t.title ?? '', icon: /^(https?|data):/.test(t.favIconUrl ?? '') ? t.favIconUrl : '', spaceId, order: finite(t.order, finite(t.index)), lastUsed: finite(t.lastActive), selected: !!(t.active ?? t.wasActive) });
 
-/** Every collection the state has. */
-export function itemsFrom(state: State) {
-  return Object.fromEntries(Object.keys(SOURCES).map((c) => [c, collectionFrom(state, c)]));
-}
-
 /** The user themes in storage.local (`userTheme:<id>`): { id: stored package }. */
 function userThemesFrom(raw: Record<string, any>) {
   return Object.fromEntries(Object.entries(raw ?? {}).filter(([key, v]) => key.startsWith('userTheme:') && v && typeof v === 'object').map(([key, v]) => [key.slice('userTheme:'.length), v]));
 }
 
-// ---- the queue of changes (the extension's side, while not linked) ---------------
-// For each tracked collection, what each item was when last looked at (a
-// short fingerprint) and since when (its `at`), and the items deleted since
-// (tombstones, `gone`): { items: { id: [at, fingerprint] }, gone: { id: at } }.
-// Made the first time with every item at 0: what the cache had then isn't a
-// change of this copy's (the app's data wins over it), so a cache Safari
-// wiped and Margin started afresh in never overwrites the app's data with its
-// defaults. A change from then on has its time; the queue is every item and
-// tombstone with a time after the last one the app took (`since`).
-// Tombstones are kept TOMBSTONE_MS, at most TOMBSTONE_CAP per collection.
-export const TOMBSTONE_MS = 60 * 24 * 3600_000;
-export const TOMBSTONE_CAP = 2000;
-
-// FNV-1a over the value's JSON (its keys in the order the state has them).
-export function fingerprint(value: any) {
-  const text = JSON.stringify(value) ?? 'undefined';
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
-}
-
-// A change's time: now, or just after the item's last time if that isn't
-// before now (a change in the same millisecond as the last, or a time from
-// Margin.app's clock ahead of this one), so a change always has a newer time
-// than what it changed: Margin.app merges by time, and the change is told
-// (background/store.ts changedItems).
-const later = (now: number, ...times: (number | undefined)[]) => Math.max(now, ...times.filter(Number.isFinite).map((t) => (t as number) + 1)); // (finite: numbers)
-/**
- * A collection's meta after looking at its items now: unchanged (the same
- * object) if nothing changed, else new times for the items that changed or
- * appeared and tombstones for the ones gone. `meta` null: made at 0.
- * */
-export function track(meta: any, items: Record<string, any>, now: number): { items: Record<string, [number, string]>, gone: Record<string, number> } {
-  const fresh = !meta || typeof meta !== 'object' || typeof meta.items !== 'object';
-  const before = fresh ? {} : meta.items;
-  const gone: Record<string, number> = fresh ? {} : { ...meta.gone };
-  const next: Record<string, [number, string]> = {};
-  let changed = fresh;
-  for (const [id, value] of Object.entries(items)) {
-    const fp = fingerprint(value);
-    const had = before[id];
-    if (had && had[1] === fp) next[id] = had;
-    else {
-      next[id] = [fresh ? 0 : later(now, had?.[0], gone[id]), fp];
-      changed = true;
-    }
-    if (id in gone) {
-      delete gone[id];
-      changed = true;
-    }
-  }
-  for (const id of Object.keys(before)) {
-    if (id in items) continue;
-    gone[id] = later(now, before[id]?.[0]);
-    changed = true;
-  }
-  // Old tombstones go, and the oldest beyond the cap.
-  const dated = Object.entries(gone).sort((a, b) => b[1] - a[1]);
-  const keep = dated.filter(([, at], i) => now - at <= TOMBSTONE_MS && i < TOMBSTONE_CAP);
-  if (keep.length !== dated.length) changed = true;
-  if (!changed) return meta;
-  return { items: next, gone: Object.fromEntries(keep) };
-}
-
-/**
- * The queue: every change after `since` (the last change the app took; 0:
- * every change ever queued), oldest first, with the values the state has now
- * (a later change to an item replaces an earlier one: one entry per item).
- * @param metas collection → meta (track's)
- * @param items collection → items (collectionFrom's)
- */
-export function pendingChanges(metas: Record<string, ReturnType<typeof track> | null | undefined>, items: Record<string, Record<string, any>>, since: number = 0) {
-  const out: ({ collection: string, id: string, updatedAt: number, value: any } | { collection: string, id: string, updatedAt: number, deleted: true })[] = [];
-  for (const collection of Object.keys(SOURCES)) {
-    const meta = metas?.[collection];
-    if (!meta) continue;
-    for (const [id, [at]] of Object.entries(meta.items ?? {})) {
-      if (at > since && id in (items[collection] ?? {})) out.push({ collection, id, updatedAt: at, value: items[collection][id] });
-    }
-    for (const [id, at] of Object.entries(meta.gone ?? {})) if (at > since) out.push({ collection, id, updatedAt: at, deleted: true });
-  }
-  return out.sort((a, b) => a.updatedAt - b.updatedAt || a.collection.localeCompare(b.collection) || a.id.localeCompare(b.id));
-}
-
 // ---- the whole data set ------------------------------------------------------------
 
 /**
- * The data set from the state: every item with its time (the meta's; `now`
+ * The data set from the state: every item with its time (an older build's meta's; `now`
  * for one the meta doesn't have), and the meta's tombstones. User themes from
  * storage (`userThemes`: userThemesFrom), at `now`.
  */
@@ -199,9 +101,8 @@ export function dataSetFrom(state: State, { metas = {}, now = 0, userThemes = {}
 }
 
 /**
- * The converter, for the first time the app links: today's extension storage
- * (all of storage.local, as `get(null)` returns it) as a data set. Times from
- * the queue's meta where storage has it, else `now`.
+ * The converter (tools/app-tests/fake-extension.mts's): extension storage (all of storage.local, as `get(null)`
+ * returns it) as a data set. Times from an older build's meta where storage has it, else `now`.
  */
 export function dataSetFromStorage(raw: Record<string, any>, { now = 0 }: { now?: number } = {}) {
   const state = normalizeState(fromStorage(raw ?? {}));
@@ -223,8 +124,7 @@ export function importSetFrom(raw: Record<string, any>) {
 }
 
 /**
- * The extension's state refilled from a data set (the app's, merged with the
- * queue: step 3), keeping what only the running browser has: its open tabs
+ * The extension's state refilled from a data set (tools/app-tests/fake-extension.mts's), keeping what only the running browser has: its open tabs
  * (each keeps its browser tab; its space and place come from its Margin tab,
  * if the set has it), each window's space, the owner. Margin tabs the set has
  * that aren't open are kept tabs. A collection the set doesn't have at all

@@ -64,9 +64,6 @@ function timedTabs(api: HostedTabsApi, steps: string[]): HostedTabsApi {
   };
 }
 
-/** How long after a show asked Safari to bring a tab to the front its activation is taken for the show's. */
-const RAISED_MS = 1500;
-
 export const PICTURE = { width: 1600, quality: 60 } as const;
 const PICTURE_URL = /^data:image\/(jpeg|png);base64,/;
 
@@ -165,8 +162,6 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     if (sounds.size > 500) sounds.delete(sounds.keys().next().value!);
     push(tab.windowId, { type: 'hostSound', itemId: item, audible, muted });
   }
-  // The tabs a show brought to the front, and when it asked Safari to (`raisedByShow`).
-  const raising = new Map<number, number>();
   // The windows the app has shown items in (its hosted windows of this profile: main, a card, a split's panes; docs/
   // PEEK-SPLIT.md §1): a tab of an item in one of them, asked for in another, is moved there, never made again.
   const shownIn = new Set<number>();
@@ -290,14 +285,6 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       shownIn.delete(windowId);
       return out;
     },
-    /** Whether a show brought this tab to the front within RAISED_MS (its activation is the app's own: background.ts). */
-    raisedByShow(tabId: number) {
-      const at = raising.get(tabId);
-      if (at == null) return false;
-      if (Date.now() - at < RAISED_MS) return true;
-      raising.delete(tabId);
-      return false;
-    },
     /** For the tests: the item each tab is tagged with. */
     tags: () => new Map(byItem),
     /** The item a tab is tagged with (the mini player's sources name it: background/media.ts), null: none. */
@@ -395,10 +382,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (tab?.id == null) throw new Error('no tab');
       byItem.set(itemId, tab.id);
       sound(tab.id, { ...tab, windowId: tab.windowId ?? win });
-      if (!created) {
-        raising.set(tab.id, Date.now()); // (before the call: Safari's activation can come before its answer)
-        await tabsNow().update(tab.id, { active: true }); // (one made or sent there is in front already)
-      }
+      if (!created) await tabsNow().update(tab.id, { active: true }); // (one made or sent there is in front already)
       return moved ? { tabId: tab.id, created, moved } : { tabId: tab.id, created };
     },
     async picture({ windowId, itemId }: { windowId?: unknown, itemId?: unknown }) {

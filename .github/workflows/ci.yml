@@ -149,7 +149,7 @@ jobs:
           FILES: ${{ matrix.files }}
           SHARD: ${{ matrix.shard }}
           MARGIN_TEST_THEMES: ${{ matrix.themes }}
-          # The e2e harness's waits for what does come, three times as long on a virtual Mac (tests/e2e/harness/margin.ts).
+          # Waits for what does come, three times as long on a virtual Mac (tests/e2e/site.test.ts, tests/theme's).
           MARGIN_E2E_SLOW: "3"
         # ($FILES unquoted: a list of test files, or a glob in the fallback.)
         run: node --test --test-concurrency=1 --test-shard="$SHARD" $FILES

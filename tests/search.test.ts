@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as model from '../extension/state/model.ts';
+import { DEFAULT_SETTINGS, defaultState, normalizeState } from '../extension/state/model.ts';
 import * as search from '../extension/shared/search.ts';
 import { readFileSync } from 'node:fs';
-
-const { DEFAULT_SETTINGS, normalizeState } = model;
+import { PERSONAL, plainState, type PlainTab } from './ui/plain-state.ts';
+import type { ArchiveEntry } from '../types/margin';
 
 const { resolveInput, searchUrl, engineLabel } = search;
 
@@ -51,7 +51,6 @@ test('a search the extension makes itself in Safari: Safari\'s default (Google);
 
 
 const { fuzzyScore, rankPalette } = search;
-const M = model;
 
 test('fuzzyScore: substring > word-start subsequence > scattered; misses are -Infinity', () => {
   const sub = fuzzyScore('hub', 'GitHub');
@@ -64,20 +63,26 @@ test('fuzzyScore: substring > word-start subsequence > scattered; misses are -In
   assert.equal(fuzzyScore('', 'anything'), 0);
 });
 
-function paletteState() {
-  let s = M.defaultState();
-  s = M.createSpace(s, { id: 'work', name: 'Work', emoji: '💼' });
-  const add = (id: number, title: string, url: string, spaceId: string, extra: Partial<BrowserTab> & { lastActive?: number } = {}) => {
-    // `active` only when the test says (a tab not in front otherwise).
-    s = M.upsertTab(s, { id, windowId: 1, index: id, url, title, ...extra } as BrowserTab, extra.lastActive ?? id);
-    s = M.moveTab(s, id, spaceId);
-  };
-  add(1, 'GitHub Pull Requests', 'https://github.com/pulls', 'work');
-  add(2, 'Gmail Inbox', 'https://mail.google.com', 'personal');
-  add(3, 'Current page', 'https://current.example', 'personal', { active: true });
-  s = M.addPin(s, { id: 'p1', spaceId: 'personal', url: 'https://calendar.example', title: 'Calendar' });
-  s = M.archiveTab(s, { id: 'a1', url: 'https://old.example', title: 'Old GitHub issue', spaceId: 'personal', closedAt: 5 });
-  return s;
+// An open tab of window 1 at `index` (its id), the `order`th in the list; `active` only when the test says.
+const tab = (id: number, order: number, title: string, url: string, space = 'personal', extra: Partial<PlainTab> = {}): PlainTab =>
+  ({ id, index: id, order, url, title, lastActive: id, space, ...extra });
+// A page of Personal's archive (the newest first in it).
+const archived = (id: string, url: string, title: string, closedAt: number): ArchiveEntry =>
+  ({ id, url, title, spaceId: 'personal', favIconUrl: '', closedAt });
+// Personal and Work; Gmail and the tab in front in Personal, GitHub in Work; a pin; an archived page. `tabs` after
+// them, `archive` before (newer).
+function paletteState({ tabs = [], archive = [] }: { tabs?: PlainTab[], archive?: ArchiveEntry[] } = {}) {
+  return plainState({
+    spaces: [PERSONAL, { id: 'work', name: 'Work', emoji: '💼', color: '#00b894' }],
+    tabs: [
+      tab(1, 0, 'GitHub Pull Requests', 'https://github.com/pulls', 'work'),
+      tab(2, 1, 'Gmail Inbox', 'https://mail.google.com'),
+      tab(3, 2, 'Current page', 'https://current.example', 'personal', { active: true }),
+      ...tabs,
+    ],
+    pins: [{ id: 'p1', spaceId: 'personal', url: 'https://calendar.example', title: 'Calendar', pos: 0 }],
+    archive: [...archive, archived('a1', 'https://old.example', 'Old GitHub issue', 5)],
+  });
 }
 // The palette's context: what a test leaves out is off (the view model gives every field).
 type Ctx = Parameters<typeof rankPalette>[2];
@@ -130,7 +135,7 @@ test('palette: Settings and View Archive are the core\'s commands, their steps t
 });
 
 test('Settings: the core\'s command, first for its name and for its internal address', () => {
-  const s = withCommands(model.defaultState());
+  const s = withCommands(defaultState());
   const context = { windowId: 1, tabId: null, inNewTab: false };
   for (const query of ['settings', 'margin://settings', 'MARGIN://SETTINGS/']) {
     const first = search.rankPalette(s, query, context)[0];
@@ -141,11 +146,10 @@ test('Settings: the core\'s command, first for its name and for its internal add
 
 // The palette's search (DECISIONS.md "The palette's search: the engine from macOS, its suggestions").
 test('palette: past searches never crowd the top; "Search for" first, then the engine\'s suggestions', () => {
-  let s = paletteState();
-  for (const [i, q] of ['hello', 'hello world', 'hello kitty'].entries()) {
-    s = M.archiveTab(s, { id: `g${i}`, url: `https://www.google.com/search?client=safari&rls=en&q=${encodeURIComponent(q)}&ie=UTF-8&oe=UTF-8`, title: `${q} - Google Search`, spaceId: 'personal', closedAt: 10 + i });
-  }
-  s = M.upsertTab(s, { id: 9, windowId: 1, index: 9, url: 'https://www.google.com/search?q=hello+there', title: 'hello there - Google Search' } as BrowserTab, 9);
+  const s = paletteState({
+    tabs: [tab(9, 3, 'hello there - Google Search', 'https://www.google.com/search?q=hello+there')],
+    archive: ['hello', 'hello world', 'hello kitty'].map((q, i) => archived(`g${i}`, `https://www.google.com/search?client=safari&rls=en&q=${encodeURIComponent(q)}&ie=UTF-8&oe=UTF-8`, `${q} - Google Search`, 10 + i)).reverse(),
+  });
   const withSearch = { ...s, search: { query: 'hello', items: ['hello neighbor', 'Hello', 'hello song'], engine: { id: 'duckduckgo', name: 'DuckDuckGo' } } };
   const rows = rankPalette(withSearch as typeof s, 'hello', ctx);
   assert.deepEqual(rows.map((r) => r.id), ['go', 'suggest:0', 'suggest:1', 'tab:9'], 'the old search pages archived aren\'t offered; an open one comes after');
@@ -176,12 +180,13 @@ test('palette: a top hit: a title or site typed from its start, an app, a comman
   assert.equal(rankPalette(s, 'pull', ctx)[0].id, 'go', 'one word, inside a title: "Search for" first');
   assert.equal(rankPalette(s, 'pull inbox', ctx)[0].id, 'go', 'words of two titles: no top hit');
   assert.equal(rankPalette(s, 'gmail inb', ctx)[0].id, 'tab:2', 'each word a word\'s start of its title');
-  const searched = M.upsertTab(s, { id: 8, windowId: 1, index: 8, url: 'https://duckduckgo.com/?q=docs&t=osx', title: 'docs at DuckDuckGo' } as BrowserTab, 8);
+  const searched = paletteState({ tabs: [tab(8, 3, 'docs at DuckDuckGo', 'https://duckduckgo.com/?q=docs&t=osx')] });
   assert.equal(rankPalette(searched, 'docs', ctx)[0].id, 'go');
   // At most six of the person's own rows, three archived.
-  let full = s;
-  for (let i = 0; i < 12; i++) full = M.upsertTab(full, { id: 100 + i, windowId: 1, index: 100 + i, url: `https://n${i}.example`, title: `Note ${i}` } as BrowserTab, 100 + i);
-  for (let i = 0; i < 6; i++) full = M.archiveTab(full, { id: `n${i}`, url: `https://old${i}.example`, title: `Note old ${i}`, spaceId: 'personal', closedAt: i });
+  const full = paletteState({
+    tabs: Array.from({ length: 12 }, (_, i) => tab(100 + i, 3 + i, `Note ${i}`, `https://n${i}.example`)),
+    archive: Array.from({ length: 6 }, (_, i) => archived(`n${i}`, `https://old${i}.example`, `Note old ${i}`, i)).reverse(),
+  });
   const rows = rankPalette(full, 'note', ctx);
   assert.equal(rows.filter((r) => r.kind === 'tab').length, 6);
   assert.equal(rows.filter((r) => r.kind === 'archive').length, 3);

@@ -15,7 +15,6 @@
 // Bookmarks opened twice in new tabs look the same, hence "twice" and the
 // way to turn it off.
 import { capabilities } from '../../../shared/capabilities.ts';
-import * as M from '../../../state/model.ts';
 import * as V from '../../../shared/view.ts';
 import { api, load } from '../../../background/store.ts';
 import { openedByMargin } from '../../../background/tabs.ts';
@@ -53,7 +52,7 @@ export async function tabAddress(tabId: number, url: string) {
   reportEvent('otherNewTabPage'); // the Mac app's set-up window: a new tab from nothing opened a web page, not Margin's
   const hint = await read();
   if (hint.shown) return;
-  const key = M.normalizeUrl(url);
+  const key = V.normalizeUrl(url);
   const count = (hint.seen[key] ?? 0) + 1;
   // Only the addresses that came this way: a handful at most.
   const seen = Object.fromEntries([...Object.entries(hint.seen).slice(-9), [key, count]]);

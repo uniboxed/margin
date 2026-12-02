@@ -1,7 +1,7 @@
 // shared/switching.ts: the tab being switched to, from a page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSwitching, backgroundSwitches, describeSwitchRun, type SwitchRun } from '../extension/shared/switching.ts';
+import { createSwitching, describeSwitchRun, type SwitchRun } from '../extension/shared/switching.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -128,67 +128,6 @@ test('switching: a newer switch takes over (held keys), and a hidden page starts
   assert.equal(switching.target(), null);
 });
 
-test('switching from the background: failed ends it at once; done ends it shortly after if this page still shows; others\' answers are ignored', async () => {
-  const { switching } = setup();
-  const background = backgroundSwitches();
-  switching.start(7, background.begin(7));
-  background.settle({ type: 'switch-failed', tabId: 8 });
-  await sleep(5);
-  assert.equal(switching.target(), 7, 'not its tab');
-  background.settle({ type: 'switch-failed', tabId: 7 });
-  await sleep(5);
-  assert.equal(switching.target(), null);
-  switching.start(9, background.begin(9));
-  background.settle({ type: 'switch-done', tabId: 9 });
-  await sleep(100);
-  assert.equal(switching.target(), 9, 'a moment for the page to be hidden');
-  await sleep(300);
-  assert.equal(switching.target(), null, 'still showing (split view): over');
-});
-
-test('switching from the background: an older switch to the same tab, called off, doesn\'t settle a newer one (each says which it is); one with no id still settles by its tab', async () => {
-  const { switching } = setup();
-  const background = backgroundSwitches();
-  switching.start(7, background.begin(7, 'a'));
-  switching.start(7, background.begin(7, 'b'));
-  background.settle({ type: 'switch-done', tabId: 7, switchId: 'a' });
-  await sleep(400);
-  assert.equal(switching.target(), 7, 'the older switch\'s word: still covered');
-  background.settle({ type: 'switch-done', tabId: 7 });
-  await sleep(400);
-  assert.equal(switching.target(), 7, 'nor a word with no id');
-  background.settle({ type: 'switch-failed', tabId: 7, switchId: 'b' });
-  await sleep(5);
-  assert.equal(switching.target(), null, 'its own');
-  switching.start(9, background.begin(9));
-  background.settle({ type: 'switch-failed', tabId: 9, switchId: 'c' });
-  await sleep(5);
-  assert.equal(switching.target(), 9, 'one with an id doesn\'t settle one without');
-  background.settle({ type: 'switch-failed', tabId: 9 });
-  await sleep(5);
-  assert.equal(switching.target(), null);
-});
-
-test('switching from the background: done before the pill\'s delay: no pill (it landed)', async () => {
-  const { events, switching } = setup();
-  const background = backgroundSwitches();
-  switching.start(7, background.begin(7));
-  background.settle({ type: 'switch-done', tabId: 7 });
-  await sleep(200);
-  assert.deepEqual(events, [['change', 7]]);
-});
-
-test('switching from the background: done isn\'t taken for a failure (it resolves as a switch request does)', async () => {
-  const { events, switching } = setup();
-  const background = backgroundSwitches();
-  const request = background.begin(7);
-  switching.start(7, request);
-  background.settle({ type: 'switch-done', tabId: 7 });
-  await sleep(10);
-  assert.equal(events.some(([kind]) => kind === 'failed'), false);
-  assert.deepEqual(await request, { shown: 7 });
-});
-
 // Margin.app's overlay stays on screen through a switch (Phase 2 step 8): the
 // highlight is the switch's until the state has its tab in front, so the row
 // it moved to never goes back to the tab left while the state catches up.
@@ -212,15 +151,20 @@ function onScreen() {
     onRun: (run) => runs.push(run),
   });
   const state = (id: number) => { front = id; switching.settle(); draw(); };
-  // The copy's key switches as the overlay takes them (app/shared/host/overlay.ts 'switching',
-  // ui/runtime.ts switchTo): each with its switchId, settled only by its own word.
-  const copy = backgroundSwitches();
-  const key = (id: number, switchId: string) => {
-    const request = copy.begin(id, switchId);
+  // A chain's presses (a next/previous key's, app/shared/host/overlay.ts navTab): each one's request answered later by
+  // its own word (`done`), as a switch request is ({ shown }); a newer press answers the one before (called off).
+  let pending: { id: number, press: string, answer: () => void } | null = null;
+  const key = (id: number, press: string) => {
+    pending?.answer();
+    const request = new Promise((resolve) => { pending = { id, press, answer: () => resolve({ shown: id }) }; });
     if (id === front) switching.toFront(id, request);
     else switching.start(id, request);
   };
-  const done = (id: number, switchId: string) => copy.settle({ type: 'switch-done', tabId: id, switchId });
+  const done = (id: number, press: string) => {
+    if (pending?.id !== id || pending.press !== press) return;
+    pending.answer();
+    pending = null;
+  };
   // A click on a row (ui/runtime.ts send): the tab in front goes on with the chain.
   const click = (id: number, request: Promise<unknown>) => {
     if (id === front) switching.toFront(id, request);
@@ -269,17 +213,6 @@ test('switching, on screen: answered before the state has the tab, the highlight
   state(2); // the state's delta, late
   assert.deepEqual(drawn, [1, 2], 'one change, to the new tab');
   assert.equal(switching.target(), null, 'the switch is over');
-});
-
-test('switching, on screen: the copy\'s own switch (a key) and its word that it\'s done before the state: no flicker either', async () => {
-  const { switching, state, drawn } = onScreen();
-  const copy = backgroundSwitches();
-  switching.start(3, copy.begin(3));
-  copy.settle({ type: 'switch-done', tabId: 3 }); // before 2026-11-05 the overlay dropped the highlight here, at once
-  await sleep(20);
-  assert.deepEqual(drawn, [1, 3]);
-  state(3);
-  assert.deepEqual(drawn, [1, 3]);
 });
 
 test('switching, on screen: the state with the tab in front before the answer ends it then; another tab coming to the front ends it too; a failure goes back', async () => {

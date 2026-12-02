@@ -1,41 +1,23 @@
+// Nested folders as the page draws them: pre-order rows with their depth, the menu at the depth cap, a closed
+// folder's descendants hidden but the active pin's, and the drop rules for nesting. What creating, nesting, moving and
+// deleting a folder does to the state (the depth cap, cycles refused, children promoted) is margin-core's library's,
+// spec'd by tests/fixtures/library/cases/recorded-nested-folders.json and the core's own tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../extension/state/model.ts';
 import * as V from '../extension/shared/view.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { dropAction, dropTarget } from '../app/shared/ui/behaviors/drop-rules.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
-import * as L from '../app/shared/library/library.ts';
+import { plainState } from './ui/plain-state.ts';
 
-function applyChanges(values: L.Values, changes: L.Change[]): L.Values {
-  const next: L.Values = structuredClone(values);
-  for (const c of changes) {
-    next[c.collection] ??= {};
-    if ('deleted' in c && c.deleted) delete next[c.collection][c.id];
-    else next[c.collection][c.id] = (c as { value: any }).value;
-  }
-  return next;
-}
+const folder = (id: string, name: string, parentId?: string, open = true) => ({ id, spaceId: 'personal', name, open, pos: 0, ...(parentId ? { parentId } : {}) });
 
-test('M2.2 nested folders: create up to depth 4, reject depth 5 and cycles, flatten pre-order with depth', () => {
-  let s = M.defaultState();
-  s = M.setActiveSpace(s, 1, 'personal');
-  s = M.createFolder(s, { id: 'f0', spaceId: 'personal', name: 'Depth 0' });
-  s = M.createFolder(s, { id: 'f1', spaceId: 'personal', name: 'Depth 1', parentId: 'f0' });
-  s = M.createFolder(s, { id: 'f2', spaceId: 'personal', name: 'Depth 2', parentId: 'f1' });
-  s = M.createFolder(s, { id: 'f3', spaceId: 'personal', name: 'Depth 3', parentId: 'f2' });
-  assert.equal(s.folders.length, 4);
-
-  // Depth 4 (5th level) is refused.
-  const tooDeep = M.createFolder(s, { id: 'f4', spaceId: 'personal', name: 'Too Deep', parentId: 'f3' });
-  assert.equal(tooDeep.folders.length, 4, 'MAX_FOLDER_DEPTH = 4 enforced');
-
-  // Cycle refused: cannot move f0 into its descendant f2.
-  const cycle = M.moveFolder(s, 'f0', { parentId: 'f2' });
-  assert.equal(cycle.folders.find((f) => f.id === 'f0')?.parentId, undefined, 'cycle prevented');
-
-  // Add a pin inside f3 and verify pinnedFlat pre-order & depths.
-  s = M.addPin(s, { id: 'p-deep', spaceId: 'personal', url: 'https://deep.example/', title: 'Deep Pin', folderId: 'f3' });
+test('M2.2 nested folders: four levels flatten pre-order with their depth; no subfolder at the depth cap', () => {
+  const s = plainState({
+    windows: { 1: 'personal' },
+    folders: [folder('f0', 'Depth 0'), folder('f1', 'Depth 1', 'f0'), folder('f2', 'Depth 2', 'f1'), folder('f3', 'Depth 3', 'f2')],
+    pins: [{ id: 'p-deep', spaceId: 'personal', url: 'https://deep.example/', title: 'Deep Pin', folderId: 'f3', pos: 0 }],
+  });
   const vm = buildViewModel({ state: s, ui: { windowId: 1 } });
   assert.deepEqual(
     vm.space.pinnedFlat.map((row) => [row.id, row.isFolder ? 'F' : 'P', row.depth]),
@@ -48,48 +30,33 @@ test('M2.2 nested folders: create up to depth 4, reject depth 5 and cycles, flat
   assert.equal(deepMenu.some((i) => i.label === 'Move Out of Folder'), true);
 });
 
-test('M2.2 nested folders: collapsing ancestor hides descendants except active peek; deleting promotes children', () => {
-  let s = M.defaultState();
-  s = M.setActiveSpace(s, 1, 'personal');
-  s = M.createFolder(s, { id: 'f0', spaceId: 'personal', name: 'Root' });
-  s = M.createFolder(s, { id: 'f1', spaceId: 'personal', name: 'Child', parentId: 'f0' });
-  s = M.addPin(s, { id: 'p1', spaceId: 'personal', url: 'https://one.example/', title: 'One', folderId: 'f1' });
-  s = M.addPin(s, { id: 'p2', spaceId: 'personal', url: 'https://two.example/', title: 'Two', folderId: 'f1' });
-  s = M.upsertTab(s, { id: 10, windowId: 1, index: 0, active: true, url: 'https://one.example/', title: 'One' } as BrowserTab, 100);
-  s = M.moveTab(s, 10, 'personal');
-  s = M.bindTabToPin(s, 10, 'p1');
-
-  // Collapse Root: Child and p2 hide, but active p1 peeks directly under Root.
-  s = M.setFolderOpen(s, 'f0', false);
+test('M2.2 nested folders: collapsing an ancestor hides its descendants except the active pin, peeking under it', () => {
+  const s = plainState({
+    windows: { 1: 'personal' },
+    folders: [folder('f0', 'Root', undefined, false), folder('f1', 'Child', 'f0')],
+    pins: [
+      { id: 'p1', spaceId: 'personal', url: 'https://one.example/', title: 'One', folderId: 'f1', pos: 0 },
+      { id: 'p2', spaceId: 'personal', url: 'https://two.example/', title: 'Two', folderId: 'f1', pos: 1 },
+    ],
+    tabs: [{ id: 10, url: 'https://one.example/', title: 'One', active: true, pinnedBy: 'p1' }],
+  });
+  // Root closed: Child and p2 hide, but active p1 peeks directly under Root.
   const flat = V.sidebar(s, 1).pinnedFlat;
   assert.deepEqual(flat.map((x) => x.id), ['f0', 'p1']);
-
-  // Deleting Child promotes p1 and p2 into Root.
-  s = M.setFolderOpen(s, 'f0', true);
-  const deleted = M.deleteFolder(s, 'f1');
-  assert.equal(deleted.folders.length, 1);
-  assert.deepEqual(deleted.pins.map((p) => p.folderId), ['f0', 'f0']);
 });
 
-test('M2.2 nested folders: drag-and-drop nesting respects cycles and depth cap and persists in library', () => {
-  let values: L.Values = { spaces: { a: { name: 'A', order: 0 } }, pins: {}, folders: {}, tabs: {}, archive: {}, windows: { '1': { spaceId: 'a' } }, imports: {} };
-  const act = (action: string, payload: any, ids: string[] = ['aaaa']) => {
-    const out = L.perform(values, action, payload, { now: 1000, ids });
-    assert.equal(out.ok, true, `${action}: ${out.error}`);
-    values = applyChanges(values, out.changes);
-    return out;
-  };
-
-  const fA = act('createFolder', { windowId: 1, name: 'A' }, ['fa00']).result;
-  const fB = act('createFolder', { windowId: 1, name: 'B' }, ['fb00']).result;
-  act('nestFolder', { folderId: fB, parentId: fA });
-  assert.equal(values.folders[fB].parentId, fA);
-
-  // Build view model from library snapshot and check drop rules.
-  const state = L.stateOf(values);
-  const vm = buildViewModel({ state, ui: { windowId: 1 } });
-  // Cannot nest fA into its own child fB.
-  assert.equal(dropTarget({ kind: 'folder', id: fA }, { zone: 'folder', folder: fB }, vm.space), null);
+test('M2.2 nested folders: drag-and-drop nesting respects cycles', () => {
+  const s = plainState({
+    spaces: [{ id: 'a', name: 'A', emoji: '', color: '' }],
+    windows: { 1: 'a' },
+    folders: [
+      { id: 'f-a', spaceId: 'a', name: 'A', open: true, pos: 0 },
+      { id: 'f-b', spaceId: 'a', name: 'B', open: true, pos: 0, parentId: 'f-a' },
+    ],
+  });
+  const vm = buildViewModel({ state: s, ui: { windowId: 1 } });
+  // Cannot nest f-a into its own child f-b.
+  assert.equal(dropTarget({ kind: 'folder', id: 'f-a' }, { zone: 'folder', folder: 'f-b' }, vm.space), null);
   // Nesting action shape.
-  assert.deepEqual(dropAction({ kind: 'folder', id: fB }, { into: fA }), { name: 'folder.nest', arg: { folder: fB, parent: fA, before: null } });
+  assert.deepEqual(dropAction({ kind: 'folder', id: 'f-b' }, { into: 'f-a' }), { name: 'folder.nest', arg: { folder: 'f-b', parent: 'f-a', before: null } });
 });
