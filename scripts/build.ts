@@ -220,7 +220,7 @@ export function builtinThemeCss(id: string) {
 // syntax minifying: it merges and rewrites rules, more change than the room needs), and
 // non-ASCII characters kept as they are (the sanitizer refuses escapes outside strings). Its tokens are the source's
 // (tests/theme-minify.test.ts checks every built-in theme's, the sanitizer's output token for token), and it keeps what
-// the browser would drop as it is (Material's stray `}`, which takes the next rule with it).
+// the browser would drop as it is (a stray `}`, which takes the next rule with it, stays in).
 export function minifyThemeCss(css: string) {
   return transformSync(css, { loader: 'css', minifyWhitespace: true, legalComments: 'none', charset: 'utf8', target: 'esnext', logLevel: 'silent' }).code;
 }

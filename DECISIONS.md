@@ -14843,9 +14843,13 @@ Margin's page never drew (PR #54's first run). A theme author on Windows would h
     CSS (WebKit and Chromium, light and dark; sidebar, palette, library, space editor, launcher, Settings): 120 of 120
     screenshots identical byte for byte (after one warm-up render: WebKit's first two renders of a fresh browser differ
     even source against source).
-  - Found: Material's theme.css has a stray `}` after `@keyframes m3-morph` (line 1205), so the browser drops the next
-    rule (`.m3[m-page-state="elsewhere"] .opening-mark::after { animation: none; }`). The minifier keeps the brace, so
-    nothing changes; fixing it would change Material's look in that state, so it's left for a theme change of its own.
+  - Found and fixed: Material's theme.css had a stray `}` after `@keyframes m3-morph` (line 1205), so browsers
+    dropped the next rule (`.m3[m-page-state="elsewhere"] .opening-mark::after { animation: none; }`). The brace is
+    gone and the rule applies again. No visible change: an earlier rule with the same selector (line 268,
+    `animation: none; opacity: 0`) already won over the mark's `m3-morph`/`m3-spin` (lower specificity), so the
+    restored rule sets what was already set. Checked before/after in WebKit and Chromium, light and dark (shown,
+    loading, elsewhere): computed `animation-name`/`opacity` of the mark's `::after` and the screenshots identical, and
+    Material's theme tests pass.
 - **.gitattributes**: the built-in themes' `*.css`, `*.html` and `*.json` checked out with LF everywhere (`text eol=lf`).
   Not the whole folder (binary fonts; the OFL licence texts are committed with CRLF and stay so). Other candidates, not
   done here: the files margin-core embeds with `include_str!` and reads as text (cloud/themes/vectors.json,
