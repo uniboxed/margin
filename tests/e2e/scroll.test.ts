@@ -48,6 +48,25 @@ async function wheelRun(page: Page, { dx = 0, dy = 0, n = 18, x = 800, y = 450 }
     type: 'mouseWheel', x, y, deltaX: dx ? dx + (i % 3) - 1 : 0, deltaY: dy ? dy + (i % 3) - 1 : 0, timestamp: (t0 + i * 16) / 1000,
   }))));
 }
+// Once Margin acts in the page (its window one the app draws, known to the page: the content script's link state
+// arrives after the load on a slow machine), seen from outside by its guard: the page's bounce taken away. Until then
+// the page's gestures are its own, so a swipe sent before it would go nowhere.
+const acting = (page: Page) => m.until(() => page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY === 'none'), { what: 'Margin acting in the page (no bounce)' });
+// A point over the page where nothing scrolls sideways, so a sideways swipe there is the page's. Going back, the page
+// is where it was left (its foot, where its pager is), and what is under a fixed point there depends on how the Mac's
+// fonts lay it out: a code block or a table that scrolls sideways takes the swipe instead, as it should.
+const swipeSpot = async (page: Page) => {
+  const spot = await page.evaluate(() => {
+    const scrollsX = (el: Element | null) => {
+      for (let e = el; e; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
+      return false;
+    };
+    for (const y of [450, 300, 600, 200, 750]) for (const x of [800, 650, 950, 500]) if (!scrollsX(document.elementFromPoint(x, y))) return { x, y };
+    return null;
+  });
+  assert.ok(spot, 'a point over the page where nothing scrolls sideways');
+  return spot;
+};
 // Whether the page's own listener saw the last wheel events stopped (after Margin's capture listener).
 async function watchWheels(page: Page) {
   await page.evaluate(() => { (window as PageWindow).__wheel = []; document.addEventListener('wheel', (e) => (window as PageWindow).__wheel.push(e.defaultPrevented)); });
@@ -203,15 +222,20 @@ test('a two-finger swipe: the overlay draws the edge badge, then back and forwar
       await pause(10);
     }
   })();
+  await acting(page);
   // Fingers moving right: back.
-  await wheelRun(page, { dx: -12, n: 14 });
+  await wheelRun(page, { dx: -12, n: 14, ...await swipeSpot(page) });
   await page.waitForURL(/getting-started/);
   await watch;
   assert.ok((drawn as { back: boolean } | null)?.back, `the overlay drew the badge at the back edge: ${JSON.stringify(drawn)}`);
   assert.ok(gestures(from).some((g) => g.kind === 'swipe' && g.state === 'trigger' && g.direction < 0), 'a swipe back told');
   await m.until(async () => (await m.tabs()).find((x) => x.id === tab)?.status === 'complete', { what: 'loaded' });
-  await wheelRun(page, { dx: 12, n: 14 });
-  await page.waitForURL(/installation/);
+  await acting(page);
+  const forward = m.shell.received.length;
+  await wheelRun(page, { dx: 12, n: 14, ...await swipeSpot(page) });
+  await page.waitForURL(/installation/).catch((e: Error) => {
+    throw new Error(`${e.message}\n  the swipe's states told: ${gestures(forward).filter((g) => g.kind === 'swipe').map((g) => g.state).join(' ') || 'none'}`);
+  });
   await page.close();
 });
 
