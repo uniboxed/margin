@@ -15167,3 +15167,12 @@ twenty places. Each now finds the window it means, with one window still open, n
 - **Still one engine anchored at the first window's hwnd** (`Hosting::new`): its re-targeting to the hosting window is
   step (ii).
 - **Checks:** clippy (with e2e), the Windows unit tests (222), e2e unchanged (29/29 on the PC).
+
+## Windows end to end: the minimize checks wait for the app back at its place (`test/windows-minimize-wait`, 2026-12-02)
+
+- **Found on #66's GitHub run** ("not ok 8 … moved:
+  -31992,-31992": read too early). Two minimize and restore checks within a second meet the engine's reaction budget
+  ("window mode → held: too many reactions this second" in that run's log), so the app's placing after the restore is
+  held a moment, and the check read it in between. Both checks now wait (`backAt`) for the app shown, not minimized, at
+  its frame before, and say what it was last seen as when it never is. Not a product race: the app is placed once the
+  hold is over (the next check found it there).

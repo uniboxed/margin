@@ -350,6 +350,20 @@ async function keysInto(hwnd: number, chord: string) {
 }
 // Waits for a test app's window hosted where it goes (its placing follows Margin's window a moment later).
 const placed = (k: string, cap = 10) => until(`${appName(k)} at its place`, () => { try { hostedUnder(testApp(k)); return true; } catch { return false; } }, cap);
+// A test app back at `frame`, shown and not minimized, waited for (it's shown before it's placed: a read between the two
+// sees where it was); what it was last seen as said when it never is.
+async function backAt(k: string, frame: number[], cap = 10) {
+  let seen: Win | undefined;
+  try {
+    return await until(`${appName(k)} back at ${frame}`, () => {
+      seen = testApp(k);
+      return seen && !seen.minimized && JSON.stringify(seen.frame) === JSON.stringify(frame) ? seen : undefined;
+    }, cap);
+  } catch (e) {
+    const last = seen ? JSON.stringify({ frame: seen.frame, minimized: seen.minimized, z: seen.z }) : 'not listed';
+    throw new Error(`${(e as Error).message}; last seen: ${last}`);
+  }
+}
 const appItem = async (k: string) => (await items()).find((t) => t?.title === appName(k));
 
 async function openApp(k: string) {
@@ -408,8 +422,7 @@ async function apps() {
     await until(`Margin minimized (${JSON.stringify(sent)})`, () => margin()?.minimized, 10);
     await until('A hidden', () => !testApp('a'), 10);
     const back = probe('syscommand', margin().hwnd, 'restore');
-    const w = await until(`A back (${JSON.stringify(back)})`, () => testApp('a'), 10);
-    must(JSON.stringify(w.frame) === JSON.stringify(before), `moved: ${w.frame} (was ${before})`);
+    await backAt('a', before).catch((e) => { throw new Error(`${e.message} (restore: ${JSON.stringify(back)})`); });
   });
   await check('Margin minimized by Windows (ShowWindow): the app hidden with it; restored: back at its place', async () => {
     const before = testApp('a')!.frame;
@@ -417,8 +430,7 @@ async function apps() {
     await until('Margin minimized', () => margin()?.minimized, 10);
     await until(`A hidden (`+JSON.stringify(testApp('a'))+`)`, () => !testApp('a'), 10);
     probe('restore', margin().hwnd);
-    const w = await until('A back', () => testApp('a'), 10);
-    must(JSON.stringify(w.frame) === JSON.stringify(before), `moved: ${w.frame} (was ${before})`);
+    await backAt('a', before);
   });
   await check('full screen: Margin\'s window over its monitor, the app at its page area; out again: its place back', async () => {
     const before = margin().frame;
