@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "file": "tests/theme/arcadia.test.ts",
+    "test": "the space's colour in a slide: the one coming in mixed in as far as it's drawn, frame by frame; its own as it lands; its copy in its own; its background too",
+    "firstSeen": "2026-12-02",
+    "lastSeen": "2026-12-02",
+    "runIds": [
+      "46803132784"
+    ]
+  },
+  {
+    "file": "tests/theme/liquid-glass.test.ts",
+    "test": "the page's box: docked, hidden with the frame, and edge to edge with \"keep the frame\" off; the loading light",
+    "firstSeen": "2026-12-02",
+    "lastSeen": "2026-12-02",
+    "runIds": [
+      "46797756657"
+    ]
+  },
+  {
+    "file": "tools/webkit-host commandkeys-drawn",
+    "test": "",
+    "firstSeen": "2026-12-02",
+    "lastSeen": "2026-12-02",
+    "runIds": [
+      "46803132784"
+    ]
+  }
+]
