@@ -230,6 +230,10 @@ impl Core {
         self.ports.changed();
         // (Its start over: the one question about links from other apps, if it's due: links.rs.)
         self.ask_default_browser(None);
+        // (And auto-archive's passes begun, never before: archive.rs.)
+        if self.archive_run.get() == 0 {
+            self.start_auto_archive();
+        }
     }
 
     /// Until the browser is ready, Continue without Safari is picked, or another item is asked for: `startupWait`,

@@ -15628,3 +15628,32 @@ ports came first, each green before anything was deleted.
 - **Docs:** docs/PROTOCOL.md's message and request lists (no `data.*`, `APP_REQUESTS` as link.ts has it, no
   `switching` push), DATA.md's notes on what's history, CORE-REFACTOR.md (library.ts, its recorder and the TS tests are
   gone, the vectors Rust only), TESTING.md's e2e section, the data-merge fixtures' README.
+
+## Auto-archive, restored in the core (`feat/core-auto-archive`, 2026-12-02)
+
+- **The rule (MacPro, 2026-12-02), session/archive.rs:** a web item that isn't pinned, isn't a favorite and isn't in
+  view (shown in a Margin window, a pane of a window's layout, or asked for in one), unused for more than
+  `archiveAfterHours`, goes to the archive the same way a close does: the library's `closeTab`, whose request closes
+  its live page if it has one. The setting stays as it was (Settings › Tabs). Unset or not a number of hours: 12, the
+  extension's default. 0: never.
+- **Unused since:** the later of `lastUsed` (set when it's picked) and when it last left view. Without the second, an
+  item shown all day would be archived right after the person moved to another. When it left is kept in memory, on
+  the session's clock (`now`). That's the one port that never calls back into the session, which matters because it's
+  read inside a state change (the test ports call back on every other port, and a `wall` read there ran the queue
+  early). A computer asleep may stop that clock, which only makes an item count as used later, never sooner. After a
+  restart only `lastUsed` is known, so an item left the day before counts from when it was picked.
+- **When:** on the session's own deadlines (`sleep`), no platform timer. The first pass once the start is over
+  (`preparation_over`, so never before the start shows its last item again). Where nothing is prepared and no last
+  item is shown again (`preparesBrowser` and `resumesLast` false, Windows'), it begins with the session: Windows never
+  ends a start, and sending it `preparationOver` would also ask the default-browser question. After a pass: at the
+  earliest due time, but never more than an hour away. The hour catches up on what the session isn't told about (a
+  pin removed, an item added elsewhere) and on a monotonic clock stopped by sleep. A settings change runs a pass at
+  once with the new hours (the pass before stops at its next deadline). Off: no pass and no deadline. Nothing while
+  Margin quits.
+- **Not in the rule:** a page playing sound in the background is archived like any other (the old extension kept
+  playing tabs). The library doesn't record sound, so it would need the session's `safari_audio`. Left for MacPro to
+  decide.
+- **Tests:** Rust (session/archive_tests.rs): what's archived and what isn't, the deadline at the next due time, the
+  time an item left view, 0 and a settings change, a value that isn't a number, the start's wait and Windows' options,
+  nothing at quit. The Windows e2e: a web item that's never shown is archived on the session's own deadline with a
+  2-second setting, and the apps' items stay.

@@ -28,6 +28,7 @@
 
 pub mod app_keys;
 pub mod app_settings;
+mod archive;
 pub mod card;
 pub mod choice;
 mod copy_set;
@@ -982,6 +983,11 @@ pub(crate) struct Core {
     first_space: RefCell<Option<String>>,
     /// The pick holds of the screen held, and the windows a pick covered (screen.rs).
     holds: RefCell<screen::Holds>,
+    /// Auto-archive's (archive.rs): the items in view at the last change of what's in view; when each item left it
+    /// (wall seconds); its passes' run (0: not begun).
+    in_view: RefCell<std::collections::BTreeSet<String>>,
+    seen: RefCell<std::collections::BTreeMap<String, f64>>,
+    archive_run: Cell<u64>,
 }
 
 /// The session: one per app. Every entry takes `&self` (re-entrant).
@@ -997,7 +1003,7 @@ impl Drop for Session {
 impl Session {
     pub fn new(ports: Box<dyn Ports>, library: Box<dyn LibraryEdit>, options: &Value) -> Session {
         let options = Options::read(options, &Options::default());
-        Session(Rc::new_cyclic(|me| Core {
+        let s = Session(Rc::new_cyclic(|me| Core {
             me: me.clone(),
             ports,
             library,
@@ -1028,7 +1034,12 @@ impl Session {
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
             first_space: RefCell::new(None),
             holds: RefCell::default(),
-        }))
+            in_view: RefCell::default(),
+            seen: RefCell::default(),
+            archive_run: Cell::new(0),
+        }));
+        s.0.archive_with_nothing_to_prepare();
+        s
     }
 
     /// An input (`{ type, … }`); a bad one is an `error`, logged once a kind. What it makes ready doesn't run in
@@ -1278,6 +1289,7 @@ impl Core {
             Input::Options(v) => {
                 let next = Options::read(&v, &self.options.borrow());
                 *self.options.borrow_mut() = next;
+                self.archive_with_nothing_to_prepare();
             }
             Input::State { get, set } => {
                 let mut bad = 0;
@@ -1401,7 +1413,10 @@ impl Core {
                     self.copy_linked(&browser, &profile);
                 }
             }
-            Input::SettingsChanged => self.page_settings_changed(),
+            Input::SettingsChanged => {
+                self.page_settings_changed();
+                self.archive_settings_changed();
+            }
             Input::Quitting => {
                 // (Every wait's bound read again at once: `ask_held`'s `quitWait` from now.)
                 if self.quit_at.get().is_none() {
@@ -1436,6 +1451,10 @@ impl Core {
         // made here, in an input, an answer, a tick or the facade's edit: it re-checks then, never on a look.)
         if matches!(f, Field::Start | Field::Requested) {
             self.exec.notify();
+        }
+        // (What's in view: when each item left it, auto-archive's: archive.rs.)
+        if matches!(f, Field::Shown | Field::Layouts | Field::Requested) {
+            self.view_changed();
         }
     }
 
