@@ -89,7 +89,6 @@ mod win {
     use margin_core::time::{self, Secs};
     use windows::Win32::Foundation::HWND;
 
-
     use super::{READ_GAP, chosen_theme_path, displays, hot_key_combos, placeable, wait_ms};
     use crate::app::App;
     use crate::browsers::{WinWindowSource, WindowEvents};

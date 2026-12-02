@@ -122,7 +122,12 @@ async function session(wsUrl: string) {
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0;
   const waiting = new Map<number, (v: any) => void>();
-  ws.onmessage = (m) => { const v = JSON.parse(String(m.data)); waiting.get(v.id)?.(v); waiting.delete(v.id); };
+  ws.onmessage = (m) => {
+    const v = JSON.parse(String(m.data));
+    if (typeof v.id !== 'number') return;
+    const done = waiting.get(v.id);
+    if (typeof done === 'function') { waiting.delete(v.id); done(v); }
+  };
   const call = (method: string, params: Record<string, unknown> = {}): Promise<any> => new Promise((r, j) => {
     const n = ++id;
     waiting.set(n, (v) => (v.error ? j(new Error(`${method}: ${v.error.message}`)) : r(v.result)));
