@@ -145,8 +145,8 @@ inside a slot is used when it has no part for it.
 
 A slot's way out: when its "While" stops holding, Margin marks the slot `m-closing` (inert, taking no pointer). A
 theme that gives it a way out says so on the slot, `--m-exit: 1` while it's closing, and starts CSS animations
-(keyframes) with the mark; Margin takes the part away once those have ended (at most 400 ms; none started by the
-second frame, as with Reduce Motion: at once). Without `--m-exit`, it goes at once, as before. Arcadia's menus fade out
+(keyframes) with the mark; Margin takes the part away once those have ended (at most 400 ms; no animation named on
+the slot or in its part once it's marked, as with Reduce Motion's `animation: none`: at once). Without `--m-exit`, it goes at once, as before. Arcadia's menus fade out
 so: `m-menu[m-closing] { --m-exit: 1 }` and `m-menu[m-closing] .tab-menu { animation: … }`. Shown again before then,
 the slot drops the mark and keeps the part.
 
