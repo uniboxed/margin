@@ -28,7 +28,7 @@ const PAGE_PORT = 9441;
 const EDGE_PORT = 9442;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
-const APPS = ['a', 'b', 'ask', 'slow'] as const;
+const APPS = ['a', 'b', 'ask', 'slow', 'private'] as const;
 const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 
 // ---- the run's own folder ----
@@ -196,10 +196,14 @@ async function pressButton(words: string) {
     for (const type of ['mousePressed', 'mouseReleased']) await s.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   } finally { s.close(); }
 }
+// Margin's first window's page: the one found first, kept while it's there (a second Margin window's page is another
+// target on the same port, maybe listed first, maybe still loading); after a restart, the new first one.
+let firstPage = '';
 async function page(): Promise<string> {
-  const list = await targets(PAGE_PORT);
-  const p = list.find((t) => t.type === 'page' && String(t.url).includes('overlay.html'));
+  const list = (await targets(PAGE_PORT)).filter((t) => t.type === 'page' && String(t.url).includes('overlay.html'));
+  const p = list.find((t) => t.id === firstPage) ?? list[0];
   must(p, 'no page of Margin\'s');
+  firstPage = p.id;
   return p.webSocketDebuggerUrl;
 }
 const inPage = async (expression: string) => cdp(await page(), expression);
@@ -470,6 +474,11 @@ async function apps() {
     await waitLog(/the engine hosts in Margin's window 2 now/, 10);
     await until('B hosted in the second, within it', () => { try { hostedUnder(testApp('b'), secondNow()); return true; } catch { return undefined; } }, 20);
     await until('A parked', () => !testApp('a'), 10);
+    // (The first window's card for A with A's window's picture, taken by Windows from its surface before it parked.)
+    await waitLog(/Margin's window 1: its item \S+ shown in another window now: its card with its page's picture/, 10);
+    const took = /pictured from its own surface: taken in (\d+) ms/.exec(logNow().slice(mark));
+    must(took, 'no picture taken of A\'s window');
+    timings.push(`A's window pictured: ${took![1]} ms`);
     // The first window in front: A taken back there, B parked.
     markLog();
     probe('front', first.hwnd);
@@ -493,6 +502,38 @@ async function apps() {
     // The first in front: A taken back.
     probe('front', margin().hwnd);
     await until('A hosted in the first again', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+  });
+  await check('a window that refuses to be captured (SetWindowDisplayAffinity): its card alone, the move not held for it', async () => {
+    await openApp('private');
+    await until('PRIVATE hosted', () => { const w = testApp('private'); return w && w.z > margin().z ? w : undefined; }, 20);
+    const first = margin();
+    // (Its window parked, pictured first, as soon as the new window hosts: one showing its space's item, or B.)
+    markLog();
+    must((await send('newWindow', { fromWindowId: 1 }))?.ok === true, 'no new window');
+    const second = await until('a second Margin window', () => windows('--class', 'MarginAppWindow').find((w) => w.hwnd !== first.hwnd), 20);
+    await waitLog(/Margin's window \d+ opened \(New Window\)/, 10);
+    const id = Number(/Margin's window (\d+) opened \(New Window\)/.exec(logNow().slice(mark))![1]);
+    const b = ((await hello())?.apps ?? []).find((x: any) => x?.name === appName('b'));
+    await send('app.open', { bundleId: b.bundleId, windowId: id });
+    await waitLog(/Margin's window 1: its item \S+ shown in another window now: its card, until/, 10);
+    const none = /pictured from its own surface: none in (\d+) ms/.exec(logNow().slice(mark));
+    must(none, 'no picture asked of its window');
+    must(Number(none![1]) < 600, `held ${none![1]} ms (its wait 400)`);
+    timings.push(`a refusing window's picture given up: ${none![1]} ms`);
+    await until('B hosted in the second', () => testApp('b'), 20);
+    markLog();
+    probe('close', second.hwnd);
+    await until('one Margin window again', () => (windows('--class', 'MarginAppWindow').length === 1 ? true : undefined), 20);
+    probe('front', first.hwnd);
+    const item = await appItem('private');
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('PRIVATE gone (its process ended)', () => !running('private'), 20);
+    // (A in front again, as the checks after it have it.)
+    const a = await appItem('a');
+    must(a, 'no item of A');
+    await send('activateTab', { tabId: a.id });
+    await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
   });
   await check('Margin minimized by its title bar\'s command (SC_MINIMIZE): the app hidden with it; restored: back', async () => {
     const before = testApp('a')!.frame;
@@ -717,6 +758,34 @@ async function edge() {
     await waitLog(/card:/, 30);
     await post({ op: 'perform', name: 'peek.close', arg: {} });
     await waitLog(/the card closed/, 20);
+  });
+  await check('an Edge item shown in Margin\'s window 1 while window 2 hosts: its card there with its page\'s picture', async () => {
+    const cardPage = (await items()).find((t) => String(t?.url ?? '').endsWith('/card'));
+    must(cardPage, 'no item of the card\'s page');
+    await send('activateTab', { tabId: cardPage.id });
+    await until('its popup hosted', () => { const w = windows('--title', 'E2E Card')[0]; return w && w.z > margin().z ? w : undefined; }, 20);
+    const first = margin();
+    markLog();
+    must((await send('newWindow', { fromWindowId: 1 }))?.ok === true, 'no new window');
+    const second = await until('a second Margin window', () => windows('--class', 'MarginAppWindow').find((w) => w.hwnd !== first.hwnd), 20);
+    await waitLog(/Margin's window \d+ opened \(New Window\)/, 10);
+    // (Its id the run's next: New Window's checks had theirs. The new window over the first covers Edge's: Chromium's
+    // own capture waits for a frame then, Windows' from its surface doesn't.)
+    const id = Number(/Margin's window (\d+) opened \(New Window\)/.exec(logNow().slice(mark))![1]);
+    const b = ((await hello())?.apps ?? []).find((x: any) => x?.name === appName('b'));
+    markLog();
+    await send('app.open', { bundleId: b.bundleId, windowId: id });
+    await waitLog(/Margin's window 1: its item \S+ shown in another window now: its card with its page's picture/, 10);
+    const took = /pictured from its own surface: taken in (\d+) ms/.exec(logNow().slice(mark));
+    must(took, 'not pictured by Windows');
+    must(!/request \d+ \(hostPicture\)/.test(logNow().slice(mark)), 'the copy asked too');
+    timings.push(`Edge's window pictured, covered: ${took![1]} ms`);
+    await until('B hosted in the second', () => testApp('b'), 20);
+    markLog();
+    probe('close', second.hwnd);
+    await until('one Margin window again', () => (windows('--class', 'MarginAppWindow').length === 1 ? true : undefined), 20);
+    probe('front', margin().hwnd);
+    await until('the Edge item back in the first', () => { const w = windows('--title', 'E2E Card')[0]; return w && w.z > margin().z ? w : undefined; }, 20);
   });
 }
 

@@ -193,6 +193,17 @@ test('hostPicture: the item\'s page while its tab is in front, made smaller; not
   const refusing = createHostedTabs(() => ({ ...f.api, async captureVisibleTab() { throw new Error('no permission'); } }));
   await refusing.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
   assert.deepEqual(await refusing.picture({ windowId: 9, itemId: 't-bbbb' }), { data: null });
+  // Chrome's and Edge's own refusals (their pages no extension may capture, reached in the item's tab after it was
+  // shown at its address): none, said by nothing (the card alone).
+  for (const [page, why] of [
+    ['chrome://settings/', 'Cannot access contents of url "chrome://settings/". Extension manifest must request permission to access this host.'],
+    ['https://chromewebstore.google.com/', 'The extensions gallery cannot be scripted.'],
+    ['https://b.example/doc.pdf', 'Cannot access contents of the page. Extension manifest must request permission to access the respective host.'],
+  ]) {
+    const refused = createHostedTabs(() => ({ ...f.api, async captureVisibleTab() { throw new Error(why); } }));
+    await refused.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
+    assert.deepEqual(await refused.picture({ windowId: 9, itemId: 't-bbbb' }), { data: null }, page);
+  }
   const odd = createHostedTabs(() => ({ ...f.api, async captureVisibleTab() { return 'javascript:alert(1)'; } }));
   await odd.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
   assert.deepEqual(await odd.picture({ windowId: 9, itemId: 't-bbbb' }), { data: null });

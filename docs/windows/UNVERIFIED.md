@@ -492,9 +492,13 @@ at the next launch.
 
 ### Several Margin windows (New Window: hosted/win32.rs)
 
-- **A Chrome or Edge item's elsewhere card has no picture.** The core asks the page for a picture only of Safari's main
-  window (`page_picture`), and Windows' `set_elsewhere` drops the argument: the card shows its words alone. DWM
-  thumbnails are planned (docs/HOSTED-WINDOWS-CHROMIUM.md §9). Check: an Edge item shown in window 2, window 1's card.
+- **A card's picture from the window's own surface** (window_picture.rs; DECISIONS.md, "A card's picture: the
+  window's own on Windows, the copy's on the Mac"): **seen (2026-12-02, e2e)** for a test app's window, an Edge
+  item's covered by another Margin window, and a window that refuses capture (its card alone). **Not yet:** a window
+  that's truly hung (PrintWindow with `PW_RENDERFULLCONTENT` reads DWM's surface, never asking the window: a test app
+  stuck on `WM_PRINT` was pictured all the same; the 400 ms cap is unit-tested); an elevated app's window (never
+  hosted); HDR or 10-bit surfaces (the picture is GDI's 8-bit read); the picture as the page draws it, faded (only its
+  arrival is checked: `pagePicture` sent, the log's "with its page's picture").
 - **An item moving to a window on another monitor or scale:** **checked (2026-12-02, e2e)**, window 2 on the PC's
   300 % monitor beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Not yet:**
   100 % and 150 %.

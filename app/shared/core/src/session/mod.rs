@@ -196,6 +196,13 @@ pub trait Ports {
     fn hold_screen(&self, _window: i64) -> Option<i64> {
         None
     }
+    /// A picture of a host's window as it shows now, taken by the OS itself (a JPEG or PNG data address), within
+    /// `wait` seconds: asked first for an item's card in another Margin window (elsewhere.rs `page_picture`), the
+    /// copy's `hostPicture` asked when it gives none. Windows takes one of any hosted window from its own surface; the
+    /// Mac none (an app's window would need Screen Recording): None.
+    fn host_picture(&self, _host: &str, _wait: f64) -> Option<String> {
+        None
+    }
 
     // ---- commit 6's (layouts and splits, the page area moving) ----
 

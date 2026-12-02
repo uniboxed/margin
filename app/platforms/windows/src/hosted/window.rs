@@ -13,7 +13,7 @@ use margin_core::page::fill::{self, Rgba};
 use margin_core::page::hello::HelloFacts;
 use margin_core::page::said::Said;
 use margin_core::page::{Pace, Page, Settled, push};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// What the OS's window does for it.
 pub trait Surface {
@@ -95,6 +95,10 @@ pub struct MarginWindow<S: Surface> {
     frames_sent: RefCell<Option<String>>,
     /// The preview card's page box as its page last said it (`peekRect`, page coordinates; None: no card drawn).
     card_rect: Cell<Option<Rect>>,
+    /// A web item's page as its window showed it before it left for another Margin window (a data URL): its page
+    /// draws it faded under the card's words (`pagePicture`, apart from `pageState`: it's large; the Mac's
+    /// `elsewherePicture`). In memory only, never logged.
+    elsewhere_picture: RefCell<Option<String>>,
 }
 
 impl<S: Surface> MarginWindow<S> {
@@ -118,6 +122,7 @@ impl<S: Surface> MarginWindow<S> {
             page_moved: Cell::new(false),
             frames_sent: RefCell::new(None),
             card_rect: Cell::new(None),
+            elsewhere_picture: RefCell::new(None),
         }
     }
 
@@ -146,6 +151,7 @@ impl<S: Surface> MarginWindow<S> {
         *self.theme_sent.borrow_mut() = f.theme.map(str::to_owned);
         let windows = self.windows_json();
         let margin_page = self.margin_page.borrow();
+        let picture = self.elsewhere_picture.borrow();
         let facts = HelloFacts {
             window_id: self.id,
             browser: f.browser,
@@ -160,7 +166,7 @@ impl<S: Surface> MarginWindow<S> {
             pane_min: "{}",
             app_min: "{}",
             pane_loading: "null",
-            picture: None,
+            picture: picture.as_deref(),
             hosted_frame: "null",
             hosted_frames: "[]",
             theme: f.theme,
@@ -470,7 +476,15 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
-    pub fn set_elsewhere(&self, label: Option<&str>, app: Option<&str>, now: f64) {
+    /// Its card (another Margin window's item, or none), and that item's page's picture: told its page first, apart.
+    pub fn set_elsewhere(&self, label: Option<&str>, app: Option<&str>, picture: Option<&str>, now: f64) {
+        let picture = label.and(picture);
+        if picture != self.elsewhere_picture.borrow().as_deref() {
+            *self.elsewhere_picture.borrow_mut() = picture.map(str::to_owned);
+            if self.asked.get() {
+                self.surface.push(&json!({ "type": "pagePicture", "data": picture }).to_string());
+            }
+        }
         let new = self.page.borrow_mut().set_elsewhere(label, app);
         if new {
             self.settle(now);
@@ -822,14 +836,39 @@ mod tests {
         let w = window();
         w.hello(&FACTS);
         // (Not hosting: its item in another window, its card at once.)
-        w.set_elsewhere(Some("Notes"), Some("notes"), 1.0);
+        w.set_elsewhere(Some("Notes"), Some("notes"), None, 1.0);
         assert_eq!(
             w.surface.pushed.borrow().last().unwrap(),
             r#"{"type":"pageState","state":"elsewhere","label":"Notes","bundleId":"notes"}"#
         );
-        w.set_elsewhere(None, None, 2.0);
+        w.set_elsewhere(None, None, None, 2.0);
         assert_eq!(w.surface.pushed.borrow().last().unwrap(), r#"{"type":"pageState","state":"empty","label":null}"#);
         assert_eq!(w.surface.grace.get(), None);
+    }
+
+    #[test]
+    fn a_web_items_card_takes_its_pages_picture_apart_from_its_state() {
+        let w = window();
+        w.hello(&FACTS);
+        let pic = "data:image/jpeg;base64,QUJD";
+        w.set_elsewhere(Some("A page"), Some("edge"), Some(pic), 1.0);
+        let pushed = w.surface.pushed.borrow().clone();
+        assert_eq!(
+            pushed[pushed.len() - 2],
+            format!(r#"{{"type":"pagePicture","data":"{pic}"}}"#),
+            "its picture first"
+        );
+        assert!(pushed[pushed.len() - 1].starts_with(r#"{"type":"pageState","state":"elsewhere""#));
+        let hello: Value = serde_json::from_str(&w.hello(&FACTS)).unwrap();
+        assert_eq!(hello["pagePicture"], json!(pic), "a page loaded again has it");
+        // The same again: nothing new; the card gone: its picture with it.
+        let n = w.surface.pushed.borrow().len();
+        w.set_elsewhere(Some("A page"), Some("edge"), Some(pic), 2.0);
+        assert_eq!(w.surface.pushed.borrow().len(), n);
+        w.set_elsewhere(None, None, Some(pic), 3.0);
+        let pushed = w.surface.pushed.borrow().clone();
+        assert!(pushed.contains(&r#"{"type":"pagePicture","data":null}"#.to_string()));
+        assert!(!w.hello(&FACTS).contains("pagePicture"));
     }
 
     // A split's panes (several hosts visible): each one's hole within its own pane, the gap between them Margin's.

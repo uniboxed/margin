@@ -6,7 +6,9 @@
 //! `--fixed`: no sizing border; `--ask-close`: its close asks "Save changes?" (Yes and No close it, Cancel keeps it).
 //! Without `--label`, its name from its file's (`margin-test-app-b.exe`: `B`; one with `ask` in it asks at its close;
 //! one with `slow` in it, or `--slow`, makes its window only 3 s after it starts, an app slow to show its first window,
-//! longer than Margin's reopen once waited): copies of it under other names are other apps to Windows' Start menu (each
+//! longer than Margin's reopen once waited); one with `private` in it, or `--private`, refuses
+//! to be captured (`SetWindowDisplayAffinity`, as a bank's or a password manager's app does: a window Margin can't
+//! picture): copies of it under other names are other apps to Windows' Start menu (each
 //! its own AppsFolder id).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -33,9 +35,9 @@ mod win {
     use windows::Win32::UI::WindowsAndMessaging::{
         CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
         IDC_ARROW, IDCANCEL, LoadCursorW, MB_ICONQUESTION, MB_YESNOCANCEL, MINMAXINFO, MSG, MessageBoxW,
-        PostQuitMessage, RegisterClassW, SW_SHOW, SetWindowTextW, ShowWindow, TranslateMessage, WINDOW_EX_STYLE,
-        WM_CLOSE, WM_DESTROY, WM_GETMINMAXINFO, WM_PAINT, WNDCLASSW, WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED,
-        WS_OVERLAPPEDWINDOW, WS_SYSMENU,
+        PostQuitMessage, RegisterClassW, SW_SHOW, SetWindowDisplayAffinity, SetWindowTextW, ShowWindow,
+        TranslateMessage, WDA_MONITOR, WINDOW_EX_STYLE, WM_CLOSE, WM_DESTROY, WM_GETMINMAXINFO, WM_PAINT, WNDCLASSW,
+        WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_OVERLAPPEDWINDOW, WS_SYSMENU,
     };
     use windows::core::{HSTRING, w};
 
@@ -45,6 +47,7 @@ mod win {
         fixed: bool,
         ask_close: bool,
         slow: bool,
+        private: bool,
     }
 
     static OPTS: OnceLock<Opts> = OnceLock::new();
@@ -62,6 +65,7 @@ mod win {
                 fixed: false,
                 ask_close: named.contains("ask"),
                 slow: named.contains("slow"),
+                private: named.contains("private"),
             };
             let mut args = std::env::args().skip(1);
             while let Some(a) = args.next() {
@@ -76,6 +80,7 @@ mod win {
                     "--fixed" => o.fixed = true,
                     "--ask-close" => o.ask_close = true,
                     "--slow" => o.slow = true,
+                    "--private" => o.private = true,
                     _ => {}
                 }
             }
@@ -124,6 +129,10 @@ mod win {
             ) else {
                 return;
             };
+            if o.private {
+                // (Black in any capture, as Windows shows such a window to every capture: screenshots, PrintWindow.)
+                let _ = SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
+            }
             let _ = ShowWindow(hwnd, SW_SHOW);
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
