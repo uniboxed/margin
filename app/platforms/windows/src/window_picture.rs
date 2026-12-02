@@ -157,11 +157,6 @@ fn capture(window: i64) -> Option<(Rect, Vec<u32>)> {
     }
 }
 
-#[cfg(not(windows))]
-fn capture(_window: i64) -> Option<(Rect, Vec<u32>)> {
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
