@@ -15489,3 +15489,28 @@ never heard of:
   person's own window, another profile, not a key, New Window: nothing), outside-margin.test.ts (a command in a hosted
   window told to the app, the copy's tabs not switched; a window the app said nothing of: nothing); e2e: Ctrl+Alt+Down
   with a hosted Edge item in front shows the next row of its space (33/33 on the PC; the probe now has the arrows).
+
+## Margin's page-feature settings told to the copies (`feat/page-settings-push`, 2026-12-02)
+
+Step e of the TS copy's retirement (on step d's branch), with MacPro: what a copy's own pages read came from its
+own data set (Margin's settings reached it only through `adopt` and `data.changes`, which step f2 removes). Now Margin
+tells them, as it tells the theme.
+
+- **What:** the settings a copy's pages read (session/page_settings.rs `PAGE_SETTINGS`): blockGestures, pullToRefresh,
+  swipeNavigation (the trackpad), fullscreenOnly, autoPeekPins (auto-preview from pins), neverSleepSites (the sleep
+  page), from Margin's own (`Ports::settings`), only those it has.
+- **When:** to a copy at its link (`linked` with its browser), and to every copy linked when they change (a new input,
+  `settingsChanged`, that a shell gives after a Settings change it kept: Windows now; the Mac's is MacPro's): only when
+  the page-feature ones changed. Not waited for: a copy that missed it is told again at its next link.
+- **The copy** (handlers.ts `pageSettings`, the app's request only, the owning copy only): those keys kept in its own
+  settings, where its pages already read them; anything else in the payload left out.
+- **`drawn` unchanged** (MacPro's step e had it waiting on the link instead of the copy's state): the state mirror (the
+  link's `snapshot`/`delta` of the copy's state and its window list) is not the data set's `data.*` sync that f2
+  removes; f keeps sending it, its state keys fewer, so both shells' `has_state` and the window list stay as they are.
+- **Found on the way** (step d's e2e on the PC, once in three runs): Margin's keys let go while a hosted Edge item was
+  brought to the front, never taken back. `keys_front` read the engine's shown window with `try_borrow`; the engine busy
+  in a call of its own (reacting to the same change in front) read as "not hosted". Now nothing is decided then: a look
+  is queued for once that call is over (win32.rs). Four full runs since: 34/34.
+- Tests: routing_tests.rs (told at a link; a change to another setting: nothing; to one of them: every copy linked),
+  outside-margin.test.ts (kept where the pages read them, only those, the app's request only); e2e: a setting changed in
+  Margin's Settings reaches Edge's copy's storage, and back (34/34 on the PC).
