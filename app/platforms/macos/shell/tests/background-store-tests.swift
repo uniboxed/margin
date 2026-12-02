@@ -48,34 +48,34 @@ private func read(_ data: Data) -> (type: String, w: Int, h: Int, props: [CFStri
     ]
     let photo = picture(1200, 800, type: .jpeg, props: exif)
     check("pictures: the test's photo has a place in it", (read(photo)?.props[kCGImagePropertyGPSDictionary] as? [CFString: Any])?.isEmpty == false)
-    let made = BackgroundStore.prepare(photo, maxSide: 3840, maxBytes: store.maxBytes)
+    let made = BackgroundStore.prepare(photo, attempts: store.attempts, maxBytes: store.maxBytes)
     let m = made.flatMap(read)
     check("pictures: a photo made a JPEG, its size kept", m?.type == UTType.jpeg.identifier && m?.w == 1200 && m?.h == 800, "\(String(describing: m.map { ($0.type, $0.w, $0.h) }))")
     check("pictures: none of its metadata (no place, no camera, no note)", m.map { $0.props[kCGImagePropertyGPSDictionary] == nil && ($0.props[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[kCGImagePropertyTIFFMake] == nil && ($0.props[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifUserComment] == nil } == true)
 
     // Large: at most 3840 on its long side; small: as it is (never made larger).
-    let large = BackgroundStore.prepare(picture(5000, 2500, type: .png), maxSide: 3840, maxBytes: store.maxBytes).flatMap(read)
+    let large = BackgroundStore.prepare(picture(5000, 2500, type: .png), attempts: store.attempts, maxBytes: store.maxBytes).flatMap(read)
     check("pictures: a large one at most 3840 on its long side, its shape kept", large?.w == 3840 && large?.h == 1920, "\(String(describing: large.map { ($0.w, $0.h) }))")
-    let small = BackgroundStore.prepare(picture(40, 30, type: .png), maxSide: 3840, maxBytes: store.maxBytes).flatMap(read)
+    let small = BackgroundStore.prepare(picture(40, 30, type: .png), attempts: store.attempts, maxBytes: store.maxBytes).flatMap(read)
     check("pictures: a small one as it is", small?.w == 40 && small?.h == 30)
     // Turned upright: a picture stored sideways (orientation 6: turned a quarter clockwise to show it) comes out as shown.
-    let sideways = BackgroundStore.prepare(picture(600, 400, type: .jpeg, props: [kCGImagePropertyOrientation: 6]), maxSide: 3840, maxBytes: store.maxBytes).flatMap(read)
+    let sideways = BackgroundStore.prepare(picture(600, 400, type: .jpeg, props: [kCGImagePropertyOrientation: 6]), attempts: store.attempts, maxBytes: store.maxBytes).flatMap(read)
     check("pictures: turned upright by its orientation", sideways?.w == 400 && sideways?.h == 600 && (sideways?.props[kCGImagePropertyOrientation] as? Int ?? 1) == 1,
           "\(String(describing: sideways.map { ($0.w, $0.h, $0.props[kCGImagePropertyOrientation] ?? "none") }))")
     // Transparency kept: a PNG; HEIC read (an iPhone's photos).
-    let clear = BackgroundStore.prepare(picture(300, 200, type: .png, alpha: true), maxSide: 3840, maxBytes: store.maxBytes).flatMap(read)
+    let clear = BackgroundStore.prepare(picture(300, 200, type: .png, alpha: true), attempts: store.attempts, maxBytes: store.maxBytes).flatMap(read)
     check("pictures: one with transparency made a PNG", clear?.type == UTType.png.identifier)
     let heic = picture(320, 240, type: .heic)
     if !heic.isEmpty {
-        let h = BackgroundStore.prepare(heic, maxSide: 3840, maxBytes: store.maxBytes).flatMap(read)
+        let h = BackgroundStore.prepare(heic, attempts: store.attempts, maxBytes: store.maxBytes).flatMap(read)
         check("pictures: HEIC read, made a JPEG", h?.type == UTType.jpeg.identifier && h?.w == 320)
     }
     // Refused before it's decoded: no picture, a kind Margin doesn't read (GIF, a PDF), nothing.
-    check("pictures: not a picture: refused", BackgroundStore.prepare(Data("hello".utf8), maxSide: 3840, maxBytes: store.maxBytes) == nil)
-    check("pictures: a GIF: refused", BackgroundStore.prepare(picture(20, 20, type: .gif), maxSide: 3840, maxBytes: store.maxBytes) == nil)
-    check("pictures: nothing: refused", BackgroundStore.prepare(Data(), maxSide: 3840, maxBytes: store.maxBytes) == nil)
+    check("pictures: not a picture: refused", BackgroundStore.prepare(Data("hello".utf8), attempts: store.attempts, maxBytes: store.maxBytes) == nil)
+    check("pictures: a GIF: refused", BackgroundStore.prepare(picture(20, 20, type: .gif), attempts: store.attempts, maxBytes: store.maxBytes) == nil)
+    check("pictures: nothing: refused", BackgroundStore.prepare(Data(), attempts: store.attempts, maxBytes: store.maxBytes) == nil)
     // Too large to fit at any of its sizes: refused, not kept larger.
-    check("pictures: one that can't fit the store: refused", BackgroundStore.prepare(picture(1200, 800, type: .png), maxSide: 3840, maxBytes: 100) == nil)
+    check("pictures: one that can't fit the store: refused", BackgroundStore.prepare(picture(1200, 800, type: .png), attempts: store.attempts, maxBytes: 100) == nil)
 
     // Kept by the core, found by its id alone, refused as the page hears it.
     let kept = store.keep(photo)

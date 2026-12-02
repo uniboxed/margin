@@ -15136,3 +15136,38 @@ outside them used margin-core's `shell/` (the Windows overlay shell's sans-IO dr
   `link_hub::unheard_pid` now, with a test, beside the links it's about; Shell.swift's `unheardPid` is its Swift twin
   until the Mac calls it, and Windows' hosted links can call it as they are.
 - **Docs:** link_hub's and mirror's module docs name both OSes' callers; CORE-REFACTOR.md's example names `session`.
+
+## Windows: spaces' pictures; the Mac's tries the core's (`feat/windows-background-pictures`, 2026-12-02)
+
+Overlay retirement's A2 (agreed with MacPro: Margin's own scheme on WebView2, the app's own resources only). Windows'
+page offered pictures (it has `pictureUrl`) but refused `backgroundChoose` and `backgroundAdd`, and nothing served them.
+
+- **Served** at the Mac's address, `margin-app://app/background/<id>`: `margin-app` registered with the WebView2
+  environment (secure, its allowed origin the page's `https://margin.invalid`, an authority), the page's policy's
+  `img-src` naming it (on the Mac it's the page's own scheme, `'self'`). Only `background/<64 hex>` (serve.rs
+  `requested_picture`); the file looked up by id alone in margin-core's `BackgroundStore` (`data\app\backgrounds`) and
+  streamed from it (`SHCreateStreamOnFileEx`: never read on the UI thread); no such picture 404, anything else 403.
+- **Chosen or dropped** (the Mac's ShellBackgrounds.swift): `backgroundChoose` opens the picture picker (picker.rs
+  `PICTURE`: JPEG, PNG, HEIC, WebP, TIFF), `backgroundAdd { bytes }` takes a file dropped on the page's picker (base64,
+  its length checked before it's decoded). On a thread of their own, answered when done: `{ ok, result: { id } }`,
+  `{ ok, result: null }` for a picker closed with nothing, `{ ok: false, error }` with the Mac's words. The log says what
+  happened, never a name or a path.
+- **Made by WIC** (pictures.rs; the Mac's ImageIO `prepare`): decoded (JPEG, PNG, HEIC, WebP, TIFF only), turned
+  upright by its EXIF orientation, at most the try's long side (never larger), encoded again (JPEG; PNG when its pixel
+  format can be transparent) with none of its metadata, each of the core's tries in turn until it fits. The store
+  checks the result again by its bytes.
+- **The rules in margin-core** (`data::backgrounds`): `ATTEMPTS` (the four tries: long side and JPEG quality),
+  `fitted` (a long side brought within a cap, never larger), `upright` (EXIF orientation to quarter turns and a flip).
+  The Mac reads them too (MacPro: the same rule twice otherwise): the FFI's `constants` carry `attempts`, a pure
+  `margin_backgrounds_fitted` gives the thumbnail's size, and BackgroundStore.swift's `prepare` takes the tries as a
+  parameter (its decode and encode stay ImageIO's; ImageIO turns a picture upright itself).
+- **Removed at the start** when no space names them (`Library::prune_pictures`), as on the Mac.
+- **Test override:** `MARGIN_TEST_PICK_PICTURE` answers the picture picker (said at start), beside `MARGIN_TEST_PICK`.
+- **Tests:** core `backgrounds` (the tries, `fitted`, `upright`), ffi (the tries in `constants`, `fitted`), Windows
+  `pictures.rs` (WIC's own PNG and JPEG made and read back as PNG and JPEG, a long side past the cap brought to it,
+  junk and an input past the cap refused in the Mac's words), `serve.rs` (the picture's address, nothing else of the
+  scheme, the policy), the Swift background-store tests passing the core's tries; e2e: chosen, kept as PNG, loaded by
+  the page at its address, an unknown id and another of the scheme's addresses not loaded, the same picture dropped
+  giving the same id, junk refused, the unnamed picture removed at the next start.
+- **Not verified on the PC** (UNVERIFIED.md): orientation on a real photo, HEIC without the HEIF extension, a large
+  photo's time. The Swift was written on the PC: the Mac gate is its first build.

@@ -7,7 +7,9 @@
 //!   and shows the cursor the web view asks for; the keyboard reaches it by focus (`focus`).
 //! - Margin's files from `https://margin.invalid/…`, answered by the app from memory (serve.rs) with the Mac's
 //!   Content-Security-Policy, through `WebResourceRequested` for every URL and every kind of request; every
-//!   other request is answered 403, so nothing reaches the network, as on the Mac. Navigations anywhere but
+//!   other request is answered 403, so nothing reaches the network, as on the Mac. The spaces' pictures at
+//!   `margin-app://app/background/<id>` (Margin's own scheme, registered with the environment, allowed for the page's
+//!   origin only), streamed from margin-core's `BackgroundStore` by id alone (`serve_pictures`). Navigations anywhere but
 //!   the page, new windows, frames, downloads, external schemes and permissions are refused.
 //! - No dev tools, no context menu, no zoom or pinch, no status bar, no default script dialogs, no autofill,
 //!   no swipe navigation, no SmartScreen lookups (network), and the browser's accelerator keys off (F5, Ctrl+F,
@@ -24,7 +26,7 @@ use std::rc::{Rc, Weak};
 use serde_json::{Map, Value};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
-    AcceleratorKeyPressedEventHandler, CoreWebView2EnvironmentOptions,
+    AcceleratorKeyPressedEventHandler, CoreWebView2CustomSchemeRegistration, CoreWebView2EnvironmentOptions,
     CreateCoreWebView2CompositionControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler,
     CursorChangedEventHandler, DownloadStartingEventHandler, ExecuteScriptCompletedHandler,
     LaunchingExternalUriSchemeEventHandler, NavigationCompletedEventHandler, NavigationStartingEventHandler,
@@ -35,8 +37,9 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::DirectComposition::{
     DCompositionCreateDevice2, IDCompositionDevice, IDCompositionTarget, IDCompositionVisual,
 };
+use windows::Win32::System::Com::{IStream, STGM_READ, STGM_SHARE_DENY_WRITE};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
-use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::Win32::UI::Shell::{SHCreateMemStream, SHCreateStreamOnFileEx};
 use windows::Win32::UI::WindowsAndMessaging::HCURSOR;
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, PWSTR};
 
@@ -53,6 +56,8 @@ pub struct WebViewEnv {
     env: ICoreWebView2Environment,
     dcomp: IDCompositionDevice,
     files: OverlayFiles,
+    /// The spaces' pictures served at `margin-app://app/background/<id>` (none: refused).
+    pictures: RefCell<Option<margin_core::data::backgrounds::BackgroundStore>>,
 }
 
 impl WebViewEnv {
@@ -89,13 +94,22 @@ impl WebViewEnv {
             options.set_additional_browser_arguments(crate::bridge::browser_arguments(&more));
 
             options.set_enable_tracking_prevention(true);
+            // Margin's own scheme, for the spaces' pictures (the Mac's address for them): requests from the page's
+            // origin only, a secure context's, `margin-app://app/…` (an authority).
+            let scheme = CoreWebView2CustomSchemeRegistration::new(serve::APP_SCHEME.to_string());
+            scheme.set_treat_as_secure(true);
+            scheme.set_allowed_origins(vec![serve::ORIGIN.to_string()]);
+            scheme.set_has_authority_component(true);
+            options.set_scheme_registrations(vec![Some(scheme.into())]);
         }
         let options: ICoreWebView2EnvironmentOptions = options.into();
         let mut done = Some(done);
         let handler = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |hr, env| {
             let Some(done) = done.take() else { return Ok(()) };
             match (hr, env) {
-                (Ok(()), Some(env)) => done(Ok(Rc::new(WebViewEnv { env, dcomp, files }))),
+                (Ok(()), Some(env)) => {
+                    done(Ok(Rc::new(WebViewEnv { env, dcomp, files, pictures: RefCell::new(None) })))
+                }
                 (Err(e), _) => done(Err(format!("no WebView2 environment: {}", error_text(e)))),
                 (Ok(()), None) => done(Err("no WebView2 environment".into())),
             }
@@ -111,6 +125,32 @@ impl WebViewEnv {
                 error_text(e)
             ));
         }
+    }
+}
+
+impl WebViewEnv {
+    /// The spaces' pictures from now on served from `store` (margin-core's: by id alone).
+    pub fn serve_pictures(&self, store: margin_core::data::backgrounds::BackgroundStore) {
+        *self.pictures.borrow_mut() = Some(store);
+    }
+
+    /// A picture's file as a stream WebView2 reads (on its own: never read here), and its headers; None: no such
+    /// picture, or none served.
+    fn picture(&self, id: &str) -> Option<(IStream, String)> {
+        let (path, kind) = self.pictures.borrow().as_ref()?.path(id)?;
+        let length = usize::try_from(std::fs::metadata(&path).ok()?.len()).ok()?;
+        // SAFETY: a path alive for the call; a stream that reads the file, shared for reading only.
+        let stream = unsafe {
+            SHCreateStreamOnFileEx(
+                &HSTRING::from(path.as_os_str()),
+                (STGM_READ | STGM_SHARE_DENY_WRITE).0,
+                0,
+                false,
+                None,
+            )
+        }
+        .ok()?;
+        Some((stream, serve::headers_ok(kind.mime(), length)))
     }
 }
 
@@ -490,11 +530,15 @@ fn setup(
                 let request = args.Request()?;
                 let uri = pwstr(|p| request.Uri(p))?;
                 let method = pwstr(|p| request.Method(p))?;
-                let (status, reason, headers, body): (i32, &str, String, &[u8]) =
+                let (status, reason, headers, body): (i32, &str, String, Option<IStream>) =
                     match serve::answer(&env_c.files, &uri, &method) {
                         Answer::File { body, content_type } => {
-                            (200, "OK", serve::headers_ok(content_type, body.len()), body)
+                            (200, "OK", serve::headers_ok(content_type, body.len()), SHCreateMemStream(Some(body)))
                         }
+                        Answer::Picture(id) => match env_c.picture(&id) {
+                            Some((stream, headers)) => (200, "OK", headers, Some(stream)),
+                            None => (404, "Not Found", serve::headers_refused(), SHCreateMemStream(Some(b""))),
+                        },
                         Answer::Refused => {
                             if let Some(inner) = weak.upgrade() {
                                 let n = inner.refused.get() + 1;
@@ -505,12 +549,11 @@ fn setup(
                                     ));
                                 }
                             }
-                            (403, "Forbidden", serve::headers_refused(), b"")
+                            (403, "Forbidden", serve::headers_refused(), SHCreateMemStream(Some(b"")))
                         }
                     };
-                let stream = SHCreateMemStream(Some(body));
                 let response = env_c.env.CreateWebResourceResponse(
-                    stream.as_ref(),
+                    body.as_ref(),
                     status,
                     &HSTRING::from(reason),
                     &HSTRING::from(headers),

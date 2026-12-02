@@ -44,7 +44,8 @@ sleep. Timings are said in the output, never failed on.
 
 Margin's window and page; the test apps among its apps; a browser profile's set (written before the first start)
 imported into the library once; an app hosted at the page area under Margin's window;
-another, the first parked; back to the first; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; opening at sign-in
+another, the first parked; back to the first; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
+by its id alone, junk refused, removed at the next start when no space names it); opening at sign-in
 the run's own key, never the person's Run key; Settings' switch off and on; Windows' Startup switch said); Copy Link
 on the clipboard;
 a split side by side, then stacked;
