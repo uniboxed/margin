@@ -240,6 +240,11 @@ impl Links {
         done
     }
 
+    /// Every copy linked now: its browser and profile.
+    pub fn linked(&self) -> Vec<(String, String)> {
+        self.up.values().map(|h| (h.browser.clone(), h.profile.clone())).collect()
+    }
+
     fn carry(&mut self, out: Vec<HubOut>) -> Vec<LinkDo> {
         let mut done = Vec::with_capacity(out.len());
         for o in out {

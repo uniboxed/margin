@@ -6,7 +6,8 @@
 //! `super::answers`.
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 
 use margin_core::data::library::LibraryStore;
@@ -275,6 +276,11 @@ struct Runner {
     session: OnceCell<Session>,
     /// What it draws from: the profiles' sets, the settings changed in Margin, the themes Margin has.
     source: RefCell<Source>,
+    /// Chrome's and Edge's profiles as Margin knows them (margin-core's `BrowserProfiles`, its file in each browser's
+    /// data folder), and what Margin's page was last told of their names (None: tell it again).
+    browser_profiles: RefCell<BTreeMap<String, margin_core::data::profiles::BrowserProfiles>>,
+    profiles_said: RefCell<Option<String>>,
+    data_root: PathBuf,
     msg: Rc<MessageWindow>,
     tick_queued: Cell<bool>,
     /// The palette's apps as the page reads them (margin-core's `apps::catalog`), `[]` until read.
@@ -667,6 +673,8 @@ impl Runner {
         if !done.is_empty() {
             self.links_do(done);
         }
+        // (A copy linked or gone: the profiles' names too.)
+        self.tell_profiles();
     }
 
     /// The links' one timer, at their next deadline (none: none).
@@ -1193,6 +1201,64 @@ impl Runner {
         let state = self.session().state_text(&self.library, &tail);
         for w in self.desk.windows.borrow().clone() {
             w.draw(&state, theme.as_deref());
+        }
+        self.tell_profiles();
+    }
+
+    /// Chrome's and Edge's profiles' names told to Margin's page when they changed (`profiles`: New Space's profile
+    /// menu, a space's tooltip; the Mac's ShellProfiles.swift `profilesJSON`): each browser's profiles Margin knows,
+    /// refreshed with the copies linked now and the library's spaces in it (margin-core's `BrowserProfiles`, named as
+    /// it names them: "Profile N", a name typed in an earlier version), saved in that browser's data folder.
+    fn tell_profiles(&self) {
+        let linked = self.desk.links.borrow().as_ref().map(|l| l.linked()).unwrap_or_default();
+        let spaces = self.library.live("spaces");
+        let mut browsers: BTreeSet<String> = linked.iter().map(|(b, _)| b.clone()).collect();
+        let mut by_space: BTreeMap<String, HashMap<String, Vec<(f64, String)>>> = BTreeMap::new();
+        for (id, s) in &spaces {
+            let browser = s.get("browser").and_then(Value::as_str).unwrap_or("");
+            let Some(profile) = s.get("profile").and_then(Value::as_str).filter(|p| !p.is_empty()) else { continue };
+            if browser.is_empty() || browser == "safari" {
+                continue;
+            }
+            browsers.insert(browser.to_owned());
+            let order = s.get("order").and_then(Value::as_f64).unwrap_or(0.0);
+            by_space
+                .entry(browser.to_owned())
+                .or_default()
+                .entry(profile.to_owned())
+                .or_default()
+                .push((order, id.clone()));
+        }
+        browsers.retain(|b| b != "safari");
+        let mut names = Map::new();
+        {
+            let mut all = self.browser_profiles.borrow_mut();
+            for b in &browsers {
+                let bp = all.entry(b.clone()).or_insert_with(|| {
+                    margin_core::data::profiles::BrowserProfiles::new(b.clone(), Some(&self.data_root))
+                });
+                let mut spaces: HashMap<String, Vec<String>> = HashMap::new();
+                for (profile, mut list) in by_space.remove(b).unwrap_or_default() {
+                    list.sort_by(|x, y| x.0.total_cmp(&y.0));
+                    spaces.insert(profile, list.into_iter().map(|(_, id)| id).collect());
+                }
+                let up: HashSet<String> = linked.iter().filter(|(lb, _)| lb == b).map(|(_, p)| p.clone()).collect();
+                bp.refresh(&spaces, &up);
+                for n in bp.take_log() {
+                    log::note(format!("hosted: {b}'s profiles: {}", n.text));
+                }
+                let list: Map<String, Value> =
+                    bp.profiles().into_iter().map(|p| (p.clone(), Value::String(bp.name(&p)))).collect();
+                names.insert(b.clone(), Value::Object(list));
+            }
+        }
+        let message = json!({ "type": "profiles", "profiles": { "names": names, "fallback": {} } }).to_string();
+        if self.profiles_said.borrow().as_deref() == Some(message.as_str()) {
+            return;
+        }
+        if let Some(w) = self.desk.window(WINDOW).filter(|w| w.ready()) {
+            w.tell(&message);
+            *self.profiles_said.borrow_mut() = Some(message);
         }
     }
 
@@ -1734,6 +1800,8 @@ impl Runner {
         match op.as_str() {
             "hello" => {
                 log::note(format!("hosted: Margin's window {}: its page asked for its state", w.id));
+                // (A page loaded, or loaded again: the profiles' names told it again at its next draw.)
+                *self.profiles_said.borrow_mut() = None;
                 reply.ok(Value::String(self.hello(w)));
             }
             "send" => {
@@ -1965,6 +2033,9 @@ pub fn run() -> i32 {
         library: library.clone(),
         session: OnceCell::new(),
         source: RefCell::new(source),
+        browser_profiles: RefCell::new(BTreeMap::new()),
+        profiles_said: RefCell::new(None),
+        data_root: paths.data.clone(),
         msg: msg.clone(),
         tick_queued: Cell::new(false),
         apps: RefCell::new("[]".into()),

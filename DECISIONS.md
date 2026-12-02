@@ -14930,3 +14930,23 @@ removed them. Now hosted mode does what overlay mode did (ShellThemes.swift's, a
 - **`MARGIN_TEST_PICK`** is a test override: every picker answered by that path, no dialog; Margin says it at start.
 - **The e2e check** imports a copy of a built-in theme under its own id, presses Use Theme (found through DevTools, in the
   preview bar's closed shadow root, and pressed by a real input event), sees it listed, removes it.
+
+## Chrome's and Edge's profiles named on Windows' page (`fix/windows-profiles`, 2026-12-02)
+
+Overlay retirement's E: hosted mode never told Margin's page the browsers' profiles, so New Space's profile menu had none
+and a space's tooltip no profile name (the overlay shell kept them with the core's `BrowserProfiles`, overlay shape).
+
+- **Hosted mode keeps them** as the Mac does (ShellProfiles.swift `profilesJSON`): for each of Chrome and Edge, the core's
+  `BrowserProfiles` (hosted shape, its file `data\<browser>\browser.json`), refreshed with the copies linked now and the
+  library's spaces in that browser (each profile's in their order), named as the core names them ("Profile N", or a name
+  typed in an earlier version), told to the page as `profiles { names, fallback }` when it changed, again after the page
+  loads again, and after a copy links or goes.
+- **The overlay shell's file** of the same name is read by the hosted shape too (its emoji, colours and switching left out,
+  and no longer written once hosted mode saves it): the names typed then are kept.
+- **Not yet:** the browsers' own names for their profiles (Edge's and Chrome's `Local State`, `profile.info_cache`): a core
+  reader, in C's core branch.
+- **The e2e check**: once Edge's copy links, the page names its profile ("Profile N").
+- **Found by the crash check:** after the last host goes, the crash marker is removed; when a new host comes, its first
+  write follows the hosting, so a crash in those few milliseconds leaves its window changed with nothing to give it back
+  (seen: the kill landed mid-write, an empty temporary file and no `hosted.json`). The check now crashes Margin only
+  once the marker names its app. Writing the marker before a window is changed would close it: noted for later.

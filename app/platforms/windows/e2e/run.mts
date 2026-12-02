@@ -471,6 +471,14 @@ async function edge() {
     }, 30);
     await waitLog(/links: linked: edge:/, 30);
   });
+  await check('Edge\'s profile named on Margin\'s page (New Space\'s profiles, a space\'s tooltip)', async () => {
+    const names = await until('its name told', async () => {
+      const n = await inPage('JSON.stringify(window.marginApp.stats().profileNames?.names?.edge ?? null)');
+      const o = typeof n === 'string' ? JSON.parse(n) : null;
+      return o && typeof o[profile] === 'string' && o[profile] ? o : undefined;
+    }, 20);
+    must(/^Profile \d+$/.test(names[profile]), `named ${names[profile]}`);
+  });
   await check('an Edge item: its own popup, hosted at the page area', async () => {
     must(profile, 'no profile');
     await send('createSpace', { name: 'E2E Edge', emoji: '', color: '', browser: 'edge', profile });
@@ -550,6 +558,11 @@ async function quitAndRecover() {
     await waitLog(/its page drawn/, 30);
     await openApp('a');
     await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+    // (The crash only once Margin's marker names A: before its first write lands there's nothing to give back.)
+    await until('the crash marker naming A', () => {
+      const marker = join(dataRoot, 'Margin', 'hosted.json');
+      return existsSync(marker) && readFileSync(marker, 'utf8').toLowerCase().includes('margin-test-app-a');
+    }, 10);
     const crashed = marginProc;
     crashed?.kill('SIGKILL');
     await until('Margin ended', () => !windows('--class', 'MarginAppWindow').length && (crashed?.exitCode != null || crashed?.signalCode != null), 20);
