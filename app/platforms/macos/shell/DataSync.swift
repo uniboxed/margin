@@ -135,8 +135,7 @@ final class DataSync {
     }
 
     // The calls since this object was made that may have changed a set (every one but the reads): what a copy of what
-    // it reads (DataSetWindowSource's drawn text) is checked against, so it's made again after any change, written yet
-    // or not.
+    // it reads is checked against, so it's made again after any change, written yet or not.
     private(set) var changes = 0
     private static let reads: Set<String> = ["profiles", "set", "values", "linked", "unsent", "holding", "nextHold", "root"]
 

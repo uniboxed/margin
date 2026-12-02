@@ -31,9 +31,9 @@ extension Shell {
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
         engine.options.safariScalingOffSince = SafariScaling.offSince
         // Settings › Apps, "Hide apps from the Dock when Margin opens them" (on unless turned off in Margin's window:
-        // its settings, kept in the app's defaults), asked at each start of an app.
+        // its settings, kept in the library's set), asked at each start of an app.
         engine.hidesFromDock = { [weak self] in
-            let own = self?.hostedSettings?.settings ?? SettingsKeeper.appDefaults.read()
+            let own = self?.hostedSettings?.drawnSettings ?? SettingsKeeper.appDefaults.read()
             return own[HostEngine.hideFromDockKey] as? Bool != false
         }
         // (`defaults write com.unibox.margin MarginTiles -bool NO`: no tiles, every hosted window a plain member of Margin's

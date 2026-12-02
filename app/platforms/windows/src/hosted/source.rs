@@ -1,25 +1,31 @@
 //! What Margin's window draws from on Windows (the Mac's DataSetWindowSource and ShellHosted's `hostedProfile` and
-//! `hostedTheme`, whose rules are margin-core's `session::window_source`): the browser profiles' lasting sets under the
-//! data root (read), the settings changed in Margin's own Settings (kept in one file, written by the core's
-//! `write_atomically`, read back within the core's limits), and the themes Margin has (imported: the core's
-//! `ThemeStore`; built in: the packages beside the page, `BuiltinThemes`). Every choice is the core's. OS-neutral.
+//! `hostedTheme`, whose rules are margin-core's `session::window_source` and `session::app_settings`): Margin's own
+//! settings, theme settings and site icons in the library's set (`app_settings`), seeded once from what a window drew
+//! before (the browser profiles' lasting sets under the data root, read, with what was changed in Margin's Settings
+//! over them: the kept file's, read once, left as it was), and the themes Margin has (imported: the core's
+//! `ThemeStore`; built in: the packages beside the page, `BuiltinThemes`). The kept file still keeps the theme's
+//! ground and asking before quit. Every choice is the core's. OS-neutral.
 
 use std::path::{Path, PathBuf};
 
 use margin_core::data::store::{DataProfile, DataStore, write_atomically};
 use margin_core::data::themes::{BuiltinThemes, ThemeStore};
 use margin_core::json::Object;
+use margin_core::library::Library;
 use margin_core::page::fill::{self, Rgba};
+use margin_core::session::app_settings;
 use margin_core::session::window_source::{self as ws, SetProfile, ThemePick};
 use margin_core::shortcuts::{self, Bindings, Os};
 use serde_json::{Map, Value, json};
 
-/// The file the changed settings are kept in, under Margin's folder.
+/// The file the theme's ground and asking before quit are kept in, under Margin's folder (and, until the library's set
+/// had them, the settings changed in Margin's Settings: read once for the seed, written back as they were read).
 pub const KEPT: &str = "window-settings.json";
 
 pub struct Source {
     sets: DataStore,
     kept: PathBuf,
+    /// The settings changed in Margin's Settings before the library's set had them (the seed's), as read.
     ui: Object,
     ui_themes: Map<String, Value>,
     /// The theme's ground last known (kept beside the settings, as CSS the core's `fill::color` reads back exactly).
@@ -51,8 +57,8 @@ impl Source {
         }
     }
 
-    /// The profile whose set the window's settings come from (`window_source::hosted_profile`): no copy is linked on
-    /// Windows yet, nor a browser last linked with.
+    /// The profile whose set a window drew its settings from before the library's set had them
+    /// (`window_source::hosted_profile`): the seed's.
     pub fn profile(&mut self) -> Option<DataProfile> {
         let list = self.sets.profiles(None);
         let sets: Vec<SetProfile> = list
@@ -70,48 +76,55 @@ impl Source {
         self.sets.load(p).map(|s| s.set.live_values(collection)).unwrap_or_default()
     }
 
-    /// The settings the window draws (`window_source::drawn_settings`).
-    pub fn settings(&mut self) -> Object {
-        let p = self.profile();
-        let (set, set_themes) = match &p {
-            Some(p) => (self.values("settings", p), self.values("themeSettings", p)),
-            None => (Map::new(), Map::new()),
-        };
-        ws::drawn_settings(&set, &set_themes, &self.ui, &self.ui_themes)
+    /// The settings seeded into the library's set once (`app_settings::seed_from_sets`): the picked profile's with the
+    /// kept file's changes over them, every set's site icons. Said in the log; a set that can't be read now waits for a
+    /// later start.
+    pub fn seed(&mut self, lib: &Library, at: f64, say: &dyn Fn(&str)) {
+        if app_settings::is_seeded(lib) {
+            return;
+        }
+        let picked = self.profile();
+        match app_settings::seed_from_sets(lib, &mut self.sets, picked.as_ref(), &self.ui, &self.ui_themes, at) {
+            Some(n) => say(&format!(
+                "settings seeded into Margin's own store from {}: {} setting(s), {} theme(s), {} site icon(s)",
+                picked.map_or("Margin's own changes alone".to_owned(), |p| format!("{}'s set", p.browser)),
+                n.settings,
+                n.themes,
+                n.icons
+            )),
+            None => say("settings not seeded yet: the profile's set couldn't be read"),
+        }
+    }
+
+    /// The settings the window draws (`app_settings::drawn`: the library's set alone).
+    pub fn settings(&self, lib: &Library) -> Object {
+        app_settings::drawn(lib)
     }
 
     /// The keys Margin holds, from these settings (the ones its Settings page shows and edits): margin-core's
     /// `settings_bindings` for Windows, every rule there. Read at start and again at each change of them.
-    pub fn key_bindings(&mut self) -> Bindings {
-        shortcuts::settings_bindings(&self.settings(), Os::Windows)
+    pub fn key_bindings(&self, lib: &Library) -> Bindings {
+        shortcuts::settings_bindings(&self.settings(lib), Os::Windows)
     }
 
-    /// What each draw splices into the library's state: the settings and the profile's site icons.
-    pub fn tail(&mut self) -> String {
-        let icons = match self.profile() {
-            Some(p) => self.values("siteIcons", &p),
-            None => Map::new(),
-        };
-        format!("\"settings\":{},\"favicons\":{}", Value::Object(self.settings()), Value::Object(icons))
+    /// What each draw splices into the library's state: the settings and the site icons (`app_settings::tail`).
+    pub fn tail(&self, lib: &Library) -> String {
+        app_settings::tail(lib, &Object::new())
     }
 
     /// The theme's package the window draws (`window_source::hosted_theme`), for the space it shows (`space`: that
-    /// space's own theme). No copy is linked on Windows yet: never a linked copy's.
-    pub fn theme(&mut self, space: Option<&str>) -> Option<String> {
-        let chosen = self.ui.get("theme").and_then(Value::as_str).map(str::to_owned);
-        let profile = match self.profile() {
-            Some(p) => self.values("settings", &p).get("theme").and_then(Value::as_str).map(str::to_owned),
-            None => None,
-        };
+    /// space's own theme). No copy's package on Windows: never a linked copy's.
+    pub fn theme(&mut self, lib: &Library, space: Option<&str>) -> Option<String> {
+        let chosen = self.settings(lib).get("theme").and_then(Value::as_str).map(str::to_owned);
         // (Which of the candidates Margin has, asked first: a built-in's package is read to know.)
-        let candidates = [space, chosen.as_deref(), profile.as_deref()];
+        let candidates = [space, chosen.as_deref()];
         let had: Vec<&str> = candidates
             .into_iter()
             .flatten()
             .filter(|id| self.themes.has(id) || self.builtin.message(id).is_some())
             .collect();
         let has = |id: &str| had.contains(&id);
-        let pick = ws::hosted_theme(space, chosen.as_deref(), profile.as_deref(), &has, &[]);
+        let pick = ws::hosted_theme(space, chosen.as_deref(), None, &has, &[]);
         match pick {
             ThemePick::Has(id) => self.themes.message(&id).or_else(|| self.builtin.message(&id)),
             ThemePick::Linked(_) => None,
@@ -134,46 +147,34 @@ impl Source {
 
     /// A theme removed (`theme.remove`): whether one was; Margin's settings set back to Arcadia when it was the theme
     /// chosen (true then: what's drawn changed).
-    pub fn remove_theme(&mut self, id: &str, say: &dyn Fn(&str)) -> Result<(bool, bool), String> {
+    pub fn remove_theme(
+        &mut self,
+        lib: &Library,
+        id: &str,
+        at: f64,
+        say: &dyn Fn(&str),
+    ) -> Result<(bool, bool), String> {
         if !self.themes.remove(id).map_err(|e| e.to_string())? {
             return Ok((false, false));
         }
-        let chosen = self.ui.get("theme").and_then(Value::as_str) == Some(id);
+        let chosen = self.settings(lib).get("theme").and_then(Value::as_str) == Some(id);
         if chosen {
             let patch = serde_json::json!({ "patch": { "theme": "arcadia" } });
-            self.perform("updateSettings", patch.as_object().unwrap_or(&Object::new()), say);
+            self.perform(lib, "updateSettings", patch.as_object().unwrap_or(&Object::new()), at, say);
         }
         Ok((true, chosen))
     }
 
-    /// A settings request of the UI's (the core's `settings` route): kept, and true when what's drawn changed. A key
-    /// only the Mac has (`defaultBrowser`: macOS's own setting) is left out, said.
-    pub fn perform(&mut self, kind: &str, payload: &Object, say: &dyn Fn(&str)) -> bool {
-        let patch = |k: &str| payload.get(k).and_then(Value::as_object).filter(|p| !p.is_empty());
-        match kind {
-            "updateSettings" => {
-                let Some(patch) = patch("patch") else { return false };
-                let mut patch = patch.clone();
-                if patch.remove("defaultBrowser").is_some() {
-                    say("Margin as the default browser: not on Windows yet");
-                }
-                if patch.is_empty() {
-                    return false;
-                }
-                self.ui = ws::clean_settings(&ws::update_settings(&self.ui, &patch));
-            }
-            "updateThemeSettings" => {
-                let (Some(theme), Some(patch)) = (payload.get("themeId").and_then(Value::as_str), patch("patch"))
-                else {
-                    return false;
-                };
-                let next = ws::update_theme_settings(&self.ui_themes, theme, patch);
-                self.ui_themes = ws::clean_theme_settings(&Value::Object(next));
-            }
-            _ => return false,
+    /// A settings request of the UI's (the core's `settings` route), kept in the library's set at `at` (ms)
+    /// (`app_settings::perform`): true when what's drawn changed. A key only the Mac has (`defaultBrowser`: macOS's
+    /// own setting) is never kept, said.
+    pub fn perform(&mut self, lib: &Library, kind: &str, payload: &Object, at: f64, say: &dyn Fn(&str)) -> bool {
+        if kind == "updateSettings"
+            && payload.get("patch").and_then(Value::as_object).is_some_and(|p| p.contains_key("defaultBrowser"))
+        {
+            say("Margin as the default browser: not on Windows yet");
         }
-        self.keep(say);
-        true
+        app_settings::perform(lib, kind, &Value::Object(payload.clone()), at)
     }
 
     /// The theme's ground last known, from the last run (None: none known yet, a first launch).
@@ -197,7 +198,8 @@ impl Source {
         self.keep(say);
     }
 
-    /// The file written whole: the changed settings, the ground, and asking before quit.
+    /// The file written whole: the ground and asking before quit (and the settings changed before the library's set
+    /// had them, as they were read: never changed here).
     fn keep(&self, say: &dyn Fn(&str)) {
         let mut o = json!({ "settings": self.ui, "themes": self.ui_themes, "askBeforeQuit": self.ask_before_quit });
         // (As `color(srgb r g b / a)`, each component as Rust writes an f64: read back by `fill::color` exactly.)
@@ -212,7 +214,30 @@ impl Source {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
+    use margin_core::data::library::LibraryStore;
+    use margin_core::data::set::{DataChange, DataItem, DataSet};
+    use margin_core::data::store::Stored;
+    use margin_core::library::LibraryHost;
+    use margin_core::library::actions::Env;
+    use margin_core::library::js::CodePointOrder;
+
     use super::*;
+
+    const AT: f64 = 1_800_000_000_000.0;
+
+    struct Host;
+
+    impl LibraryHost for Host {
+        fn env(&self) -> Env {
+            Env { now: AT, ids: Vec::new() }
+        }
+        fn now(&self) -> f64 {
+            AT
+        }
+        fn changed(&self, _collections: &BTreeSet<String>) {}
+    }
 
     fn package(id: &str) -> String {
         json!({ "id": id, "manifest": "{}", "html": "<p>", "css": "", "files": {} }).to_string()
@@ -230,40 +255,44 @@ mod tests {
         Source::open(&dir.join("data"), dir.join(KEPT), &dir.join("themes"), Some(builtin))
     }
 
+    /// The library's set as the runner opens it (`data\app`), written at once.
+    fn library(dir: &Path) -> Library {
+        let mut store = DataStore::new(dir.join("data").join("app")).flat();
+        store.now = Box::new(|| AT);
+        Library::new(LibraryStore::new(store), Box::new(Host), Box::new(CodePointOrder))
+    }
+
     #[test]
     fn with_nothing_chosen_arcadia_and_no_settings() {
         let dir = tempfile::tempdir().unwrap();
-        let mut s = source(dir.path());
+        let (mut s, lib) = (source(dir.path()), library(dir.path()));
         assert_eq!(s.profile(), None);
-        assert_eq!(s.settings(), obj(json!({ "themes": {} })));
-        assert_eq!(s.tail(), r#""settings":{"themes":{}},"favicons":{}"#);
-        assert_eq!(s.theme(None), Some(package("arcadia")));
+        assert_eq!(s.settings(&lib), obj(json!({ "themes": {} })));
+        assert_eq!(s.tail(&lib), r#""settings":{"themes":{}},"favicons":{}"#);
+        assert_eq!(s.theme(&lib, None), Some(package("arcadia")));
         assert_eq!(s.themes_list(), "[]");
     }
 
     #[test]
-    fn a_change_of_settings_is_drawn_kept_and_read_back_within_the_limits() {
+    fn a_change_of_settings_is_drawn_and_kept_in_the_librarys_set() {
         let dir = tempfile::tempdir().unwrap();
         let said = std::cell::RefCell::new(Vec::new());
         let say = |t: &str| said.borrow_mut().push(t.to_owned());
-        let mut s = source(dir.path());
-        assert!(s.perform(
-            "updateSettings",
-            &obj(json!({ "patch": { "theme": "pixel", "defaultBrowser": true } })),
-            &say
-        ));
-        assert!(s.perform("updateThemeSettings", &obj(json!({ "themeId": "pixel", "patch": { "scale": 2 } })), &say));
-        assert!(!s.perform("updateSettings", &obj(json!({ "patch": { "defaultBrowser": false } })), &say));
+        let (mut s, lib) = (source(dir.path()), library(dir.path()));
+        let patch = obj(json!({ "patch": { "theme": "pixel", "defaultBrowser": true } }));
+        assert!(s.perform(&lib, "updateSettings", &patch, AT, &say));
+        let theme = obj(json!({ "themeId": "pixel", "patch": { "scale": 2 } }));
+        assert!(s.perform(&lib, "updateThemeSettings", &theme, AT, &say));
+        assert!(!s.perform(&lib, "updateSettings", &obj(json!({ "patch": { "defaultBrowser": false } })), AT, &say));
         assert_eq!(said.borrow().len(), 2, "the Mac's own key said each time, never kept");
-        assert_eq!(s.settings(), obj(json!({ "theme": "pixel", "themes": { "pixel": { "scale": 2 } } })));
+        assert_eq!(s.settings(&lib), obj(json!({ "theme": "pixel", "themes": { "pixel": { "scale": 2 } } })));
         // (The one chosen in Margin's Settings, a built-in Margin has.)
-        assert_eq!(s.theme(None), Some(package("pixel")));
+        assert_eq!(s.theme(&lib, None), Some(package("pixel")));
         // (A space's own theme first, when Margin has it; one it doesn't have: the chosen one.)
-        assert_eq!(s.theme(Some("arcadia")), Some(package("arcadia")));
-        assert_eq!(s.theme(Some("gone")), Some(package("pixel")));
-        let again = source(dir.path());
-        assert_eq!(again.ui, s.ui, "kept across launches");
-        assert_eq!(again.ui_themes, s.ui_themes);
+        assert_eq!(s.theme(&lib, Some("arcadia")), Some(package("arcadia")));
+        assert_eq!(s.theme(&lib, Some("gone")), Some(package("pixel")));
+        assert_eq!(source(dir.path()).settings(&library(dir.path())), s.settings(&lib), "kept across launches");
+        assert!(!dir.path().join(KEPT).exists(), "never in the kept file");
     }
 
     // The keys Margin holds come from its own settings, the ones Settings edits (2026-12-01: Windows held the
@@ -273,23 +302,75 @@ mod tests {
     fn the_keys_held_follow_margins_own_settings() {
         use margin_core::shortcuts::{AppCommand, Combo, default_bindings};
         let dir = tempfile::tempdir().unwrap();
-        let mut s = source(dir.path());
+        let (mut s, lib) = (source(dir.path()), library(dir.path()));
         let command = |b: &Bindings, t: &str| Combo::parse(t).and_then(|c| b.get(&c).copied());
-        assert_eq!(s.key_bindings(), default_bindings(Os::Windows), "nothing changed: Windows' defaults");
+        assert_eq!(s.key_bindings(&lib), default_bindings(Os::Windows), "nothing changed: Windows' defaults");
         let nav = json!({ "nextTab": "Ctrl+Shift+KeyJ", "prevTab": "Ctrl+Alt+ArrowUp", "nextSpace": "Ctrl+Alt+ArrowRight", "prevSpace": "Ctrl+Alt+ArrowLeft" });
-        assert!(s.perform("updateSettings", &obj(json!({ "patch": { "shortcuts": nav } })), &|_| {}));
-        assert!(s.perform("updateSettings", &obj(json!({ "patch": { "sidebarShortcut": "Alt+KeyK" } })), &|_| {}));
-        let b = s.key_bindings();
+        assert!(s.perform(&lib, "updateSettings", &obj(json!({ "patch": { "shortcuts": nav } })), AT, &|_| {}));
+        assert!(s.perform(
+            &lib,
+            "updateSettings",
+            &obj(json!({ "patch": { "sidebarShortcut": "Alt+KeyK" } })),
+            AT,
+            &|_| {}
+        ));
+        let b = s.key_bindings(&lib);
         assert_eq!(command(&b, "Ctrl+Shift+KeyJ"), Some(AppCommand::NextTab), "the one changed: held");
         assert_eq!(command(&b, "Ctrl+Alt+ArrowDown"), None, "its default let go");
         assert_eq!(command(&b, "Alt+KeyK"), Some(AppCommand::ToggleSidebar));
         assert_eq!(command(&b, "Alt+KeyS"), None);
         assert_eq!(command(&b, "Ctrl+KeyT"), Some(AppCommand::Palette), "the palette's own");
-        assert_eq!(source(dir.path()).key_bindings(), b, "kept across launches");
+        assert_eq!(source(dir.path()).key_bindings(&library(dir.path())), b, "kept across launches");
         let win = json!({ "nextTab": "Ctrl+Alt+ArrowDown", "prevTab": "Ctrl+Alt+ArrowUp", "nextSpace": "Ctrl+Alt+ArrowRight", "prevSpace": "Ctrl+Alt+ArrowLeft" });
         let reset = obj(json!({ "patch": { "sidebarShortcut": "Alt+KeyS", "shortcuts": win, "appKeys": {} } }));
-        assert!(s.perform("updateSettings", &reset, &|_| {}));
-        assert_eq!(s.key_bindings(), default_bindings(Os::Windows), "Reset: the defaults again");
+        assert!(s.perform(&lib, "updateSettings", &reset, AT, &|_| {}));
+        assert_eq!(s.key_bindings(&lib), default_bindings(Os::Windows), "Reset: the defaults again");
+    }
+
+    // Overlay retirement's C: the settings a window drew before (the picked profile's set with the kept file's changes
+    // over them) seeded into the library's set once; the kept file left as it was.
+    #[test]
+    fn the_settings_drawn_before_are_seeded_once_and_the_kept_file_left_as_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = json!({ "settings": { "archiveAfterHours": 24 }, "themes": { "arcadia": { "sidebarWidth": 280 } }, "askBeforeQuit": true });
+        std::fs::write(dir.path().join(KEPT), kept.to_string()).unwrap();
+        {
+            let mut sets = DataStore::new(dir.path().join("data"));
+            let mut set = DataSet::new();
+            let items = [
+                ("spaces", "home", json!({ "name": "Home" })),
+                ("settings", "theme", json!("pixel")),
+                ("settings", "archiveAfterHours", json!(6)),
+                (
+                    "siteIcons",
+                    "https://a.test",
+                    json!({ "data": "data:image/png;base64,iVBORw0KGgoAAAA=", "href": "", "at": 5 }),
+                ),
+            ];
+            let changes: Vec<DataChange> =
+                items.iter().map(|(c, id, v)| DataChange::new(*c, *id, DataItem::live(5.0, v.clone()))).collect();
+            set.merge(&changes);
+            sets.save(&DataProfile::new("edge", "p-home"), Stored::new(set, 0.0), None).unwrap();
+        }
+        let said = std::cell::RefCell::new(Vec::new());
+        let say = |t: &str| said.borrow_mut().push(t.to_owned());
+        let (mut s, lib) = (source(dir.path()), library(dir.path()));
+        s.seed(&lib, AT, &say);
+        assert_eq!(
+            s.settings(&lib),
+            obj(json!({ "archiveAfterHours": 24, "theme": "pixel", "themes": { "arcadia": { "sidebarWidth": 280 } } }))
+        );
+        assert!(s.tail(&lib).contains(r#""favicons":{"https://a.test""#), "every set's icons");
+        assert_eq!(s.theme(&lib, None), Some(package("pixel")), "the set's theme, drawn as before");
+        assert!(said.borrow()[0].contains("1 site icon(s)"), "{:?}", said.borrow());
+        s.seed(&lib, AT, &say);
+        assert_eq!(said.borrow().len(), 1, "once");
+        // A change after: the library's; the kept file's settings as they were read.
+        s.perform(&lib, "updateSettings", &obj(json!({ "patch": { "archiveAfterHours": 2 } })), AT + 1.0, &say);
+        s.stop_asking(&say);
+        let read: Value = serde_json::from_slice(&std::fs::read(dir.path().join(KEPT)).unwrap()).unwrap();
+        assert_eq!(read["settings"], json!({ "archiveAfterHours": 24 }));
+        assert_eq!(read["askBeforeQuit"], json!(false));
     }
 
     #[test]
@@ -300,10 +381,8 @@ mod tests {
         // (Not whole bytes: read back exactly, so the next launch's first layout isn't taken for a change.)
         let c = margin_core::page::fill::Rgba { r: 0.788_235_294_117_647_1, g: 0.123_456_789, b: 0.937_254_9, a: 1.0 };
         s.keep_ground(c, &|_| {});
-        s.perform("updateSettings", &obj(json!({ "patch": { "theme": "pixel" } })), &|_| {});
         let again = source(dir.path());
         assert_eq!(again.kept_ground(), Some(c), "read back by the core's own colour reader");
-        assert_eq!(again.ui, obj(json!({ "theme": "pixel" })), "the settings kept beside it");
     }
 
     #[test]

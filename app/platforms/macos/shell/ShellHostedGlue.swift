@@ -1,7 +1,7 @@
 // The hosted parts joined in the shell (HostedSession.swift; docs/MARGIN-APP.md).
 //
 // - Margin's windows draw the library (LibraryWindowSource), with a profile's settings and site icons
-//   (DataSetWindowSource).
+//   (DataSetWindowSource: Margin's own, in the library's set).
 // - The library's requests go to the session (its sink, in the core), which drives the host engine and the Safari copies' tabs; the engine's
 //   Safari window requests are the copies' (`newWindow`, `setWindowState`, `closeWindow`, after their link); its events tell the session
 //   what went outside Margin; a palette pick (`openApp`) is the session's.
@@ -203,8 +203,8 @@ extension Shell {
 
     // The source Margin's windows draw, and the session that hosts what they show: the library's, made once.
     func makeHostedSource() -> MarginWindowSource {
-        // (A theme's settings changed in Margin's window, its sidebar's width, last across launches: the app's defaults.)
-        let profiles = DataSetWindowSource(data: data, pick: { [weak self] in self?.hostedProfile() }, keeper: options.harness ? nil : .appDefaults,
+        // (Margin's own settings in the library's set, seeded once from what a window drew before: the app's defaults read.)
+        let profiles = DataSetWindowSource(data: data, library: library, pick: { [weak self] in self?.hostedProfile() }, keeper: options.harness ? nil : .appDefaults,
                                            settingsKeeper: options.harness ? nil : .appDefaults)
         hostedSettings = profiles
         // (A key changed in Margin's Settings held at once: the keys come from these settings.)

@@ -213,14 +213,16 @@ func marginWindowTests() {
           && MarginBackdrop.frame(window: NSRect(x: -20000, y: -20000, width: 1200, height: 800), screen: nil) == NSRect(x: -20000, y: -20000, width: 1200, height: 800))
     check("hosted: New Window makes a window", MarginMenuAction.newWindow.effect == .newWindow)
 
-    // The profile's settings source (the no-rules fallback's spaces gone at step 4's switch): a setting changed in the
-    // UI kept and drawn again; nothing else asked of it does anything.
+    // Margin's own settings source (the core's session/app_settings.rs: kept in the library's set): a setting changed
+    // in the UI kept and drawn again; nothing else asked of it does anything.
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("margin-hosted-tests-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: folder) }
     let sync = DataSync(root: folder, background: false)
+    let settingsLibrary = Library.open(dataRoot: folder, background: false)
     var shellHeard = 0
     sync.onChange = { _, _ in shellHeard += 1 }
-    let source = DataSetWindowSource(data: sync, pick: { nil })
+    let source = DataSetWindowSource(data: sync, library: settingsLibrary, pick: { nil })
+    check("hosted source: no profile's set: seeded from Margin's own changes alone, once", settingsLibrary.settingsSeeded)
     var changed = 0
     source.onChange = { changed += 1 }
     let echo = Diagnostics.echo
@@ -232,8 +234,9 @@ func marginWindowTests() {
     source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": false], "windowId": 3])
     source.perform("updateThemeSettings", ["themeId": "arcadia", "patch": ["sidebarWidth": 300], "windowId": 3])
     let settings = source.drawnSettings
-    check("hosted source: the sidebar kept open or not, and its width, kept in memory and drawn",
-          changed == 2 && settings["sidebarPinnedOpen"] as? Bool == false && ((settings["themes"] as? JSONObject)?["arcadia"] as? JSONObject)?["sidebarWidth"] as? Int == 300)
+    check("hosted source: the sidebar kept open or not, and its width, kept in the library's set and drawn",
+          changed == 2 && settings["sidebarPinnedOpen"] as? Bool == false && ((settings["themes"] as? JSONObject)?["arcadia"] as? JSONObject)?["sidebarWidth"] as? Int == 300
+          && settingsLibrary.liveValues("settings")["sidebarPinnedOpen"] as? Bool == false)
     let drawn = source.settingsAndIcons()
     check("hosted source: what the library's draw takes (settingsAndIcons): the same settings, the site icons (none here)",
           NSDictionary(dictionary: drawn.settings).isEqual(to: settings) && drawn.icons.isEmpty)
@@ -245,10 +248,9 @@ func marginWindowTests() {
     let read = (try? JSONSerialization.jsonObject(with: Data(("{" + text + "}").utf8))) as? JSONObject
     check("hosted source: each draw's text: the settings and site icons drawn",
           (read?["settings"] as? NSDictionary)?.isEqual(to: settings) == true && (read?["favicons"] as? JSONObject)?.isEmpty == true, text)
-    let changesBefore = sync.changes
-    _ = sync.profiles()
-    _ = sync.values("settings", of: DataProfile(browser: "safari", profile: "P"))
-    check("hosted source: …kept while nothing changed (a read of the data's isn't a change)", sync.changes == changesBefore && source.drawnText() == text)
+    let madeBefore = source.textsMade
+    sync.change(DataProfile(browser: "safari", profile: "P"), [])
+    check("hosted source: …kept while nothing it reads changed (a data set's change that isn't an icon)", source.drawnText() == text && source.textsMade == madeBefore)
     // Margin as macOS's default browser (docs/LINK-ROUTING.md): as macOS says it, in every draw; the switch asks macOS
     // and is never kept; the question's answer is (`defaultBrowserAsked`).
     var macDefault: Bool? = false
@@ -259,7 +261,7 @@ func marginWindowTests() {
     let drawnBefore = changed
     source.perform("updateSettings", ["patch": ["defaultBrowser": true, "defaultBrowserAsked": true], "windowId": 3])
     check("default browser: the switch asks macOS, the answer kept, the switch's value never kept",
-          asked == [true] && source.drawnSettings["defaultBrowserAsked"] as? Bool == true && source.settings["defaultBrowser"] == nil, "\(asked) \(source.settings)")
+          asked == [true] && source.drawnSettings["defaultBrowserAsked"] as? Bool == true && settingsLibrary.liveValues("settings")["defaultBrowser"] == nil, "\(asked) \(settingsLibrary.liveValues("settings"))")
     macDefault = true
     finish?()
     check("default browser: macOS's change done: read again and drawn", source.drawnSettings["defaultBrowser"] as? Bool == true && changed > drawnBefore + 1)
@@ -270,11 +272,12 @@ func marginWindowTests() {
     check("default browser: not said (a test's source): none drawn", source.drawnSettings["defaultBrowser"] == nil)
     source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true], "windowId": 3])
     check("hosted source: …a setting changed here: made again", source.drawnText().contains(#""sidebarPinnedOpen":true"#), source.drawnText())
+    // A profile set's site icons (the Safari copies fetch them) taken into the library's set as they change: drawn.
     let made = source.textsMade
-    _ = source.drawnText()
-    sync.change(DataProfile(browser: "safari", profile: "P"), [])
-    _ = source.drawnText()
-    check("hosted source: …any change of the data's (a call that isn't a read): made again at the next draw", sync.changes == changesBefore + 1 && source.textsMade == made + 1, "\(source.textsMade - made)")
+    let png = "data:image/png;base64,iVBORw0KGgoAAAA="
+    sync.seed(DataProfile(browser: "safari", profile: "P"), [change("siteIcons", "https://a.test", 5, ["data": png, "href": "", "at": 5])])
+    check("hosted source: …a profile set's new site icon taken and drawn",
+          source.drawnText().contains(#""favicons":{"https://a.test""#) && source.textsMade == made + 1, source.drawnText())
 
     // ---- a theme per space (2026-11-20): the theme of the space a window shows (the library's: the core's) ----
     do {
@@ -299,42 +302,36 @@ func marginWindowTests() {
         check("space theme: an odd value: none", long == nil && lib.spaceTheme(window: 9) == nil)
     }
 
-    // ---- a theme's settings changed in Margin's window (the sidebar's width, dragged) last across launches ----
+    // ---- Margin's settings and a theme's (the sidebar's width, dragged) last across launches in the library's set;
+    // what the app's defaults kept before seeded once, and never written now (overlay retirement's C, 2026-12-02) ----
     do {
-        var stored: [String: JSONObject] = ["arcadia": ["sidebarWidth": 300]]
+        var storedThemes: [String: JSONObject] = ["arcadia": ["sidebarWidth": 300]]
+        var stored: JSONObject = ["archiveAfterHours": 24]
         var writes = 0
-        let keeper = ThemeSettingsKeeper(read: { stored }, write: { stored = $0; writes += 1 })
-        func source() -> DataSetWindowSource { DataSetWindowSource(data: DataSync(root: tempFolder("window-theme-settings")), pick: { nil }, keeper: keeper) }
+        let themeKeeper = ThemeSettingsKeeper(read: { storedThemes }, write: { storedThemes = $0; writes += 1 })
+        let keeper = SettingsKeeper(read: { stored }, write: { stored = $0; writes += 1 })
+        let root = tempFolder("window-settings")
+        defer { try? FileManager.default.removeItem(at: root) }
+        func source() -> DataSetWindowSource {
+            DataSetWindowSource(data: DataSync(root: root, background: false), library: Library.open(dataRoot: root, background: false), pick: { nil }, keeper: themeKeeper, settingsKeeper: keeper)
+        }
         func width(_ s: DataSetWindowSource, _ theme: String) -> Any? { ((s.drawnSettings["themes"] as? JSONObject)?[theme] as? JSONObject)?["sidebarWidth"] }
         let first = source()
-        check("theme settings: what was kept is the theme's setting from the start", int(width(first, "arcadia")) == 300 && writes == 0)
+        check("settings: what the app's defaults kept is seeded, drawn from the start", int(width(first, "arcadia")) == 300 && int(first.drawnSettings["archiveAfterHours"]) == 24)
+        check("settings: none chosen in Margin's Settings yet: no theme of its own", first.chosenTheme == nil)
         first.perform("updateThemeSettings", ["themeId": "arcadia", "patch": ["sidebarWidth": 342], "windowId": 1])
         first.perform("updateThemeSettings", ["themeId": "pixel", "patch": ["sidebarWidth": "280px"], "windowId": 1])
-        check("theme settings: a width dragged is written as it's saved, each theme its own", writes == 2 && int(stored["arcadia"]?["sidebarWidth"]) == 342 && stored["pixel"]?["sidebarWidth"] as? String == "280px", "\(stored)")
+        first.perform("updateSettings", ["patch": ["theme": "pixel", "archiveAfterHours": 6, "themes": ["x": 1]], "windowId": 1])
+        check("settings: the theme chosen there is the window's theme", first.chosenTheme == "pixel" && first.drawnSettings["theme"] as? String == "pixel")
+        check("settings: the app's defaults never written now", writes == 0 && int(stored["archiveAfterHours"]) == 24, "\(stored)")
+        storedThemes = ["arcadia": ["sidebarWidth": 999]]
         let next = source()
-        check("theme settings: the next launch draws the width that was dragged", int(width(next, "arcadia")) == 342 && width(next, "pixel") as? String == "280px")
-        let plain = DataSetWindowSource(data: DataSync(root: tempFolder("window-theme-settings-none")), pick: { nil })
-        plain.perform("updateThemeSettings", ["themeId": "arcadia", "patch": ["sidebarWidth": 500], "windowId": 1])
-        check("theme settings: no keeper (a test's, the harness's): in memory only, nothing written", writes == 2 && int(width(plain, "arcadia")) == 500)
+        check("settings: the next launch draws what was changed (the defaults not seeded again)",
+              int(width(next, "arcadia")) == 342 && width(next, "pixel") as? String == "280px" && next.chosenTheme == "pixel" && int(next.drawnSettings["archiveAfterHours"]) == 6)
         let cleaned = ThemeSettingsKeeper.clean(["arcadia": ["sidebarWidth": 300, "name": "x", "on": true, "list": [1, 2], "nested": ["a": 1], "long": String(repeating: "x", count: 201)], "bad": "not settings", "empty": [String: Any]()])
         check("theme settings: only numbers, short strings and switches are kept, per theme", Set(cleaned.keys) == ["arcadia"] && Set(cleaned["arcadia"]?.keys.map { $0 } ?? []) == ["sidebarWidth", "name", "on"], "\(cleaned)")
-    }
-
-    // ---- Margin's settings kept across launches, and the theme chosen in its own Settings drawn (2026-11-20) ----
-    do {
-        var stored: JSONObject = [:]
-        var writes = 0
-        let keeper = SettingsKeeper(read: { stored }, write: { stored = $0; writes += 1 })
-        func source() -> DataSetWindowSource { DataSetWindowSource(data: DataSync(root: tempFolder("window-settings")), pick: { nil }, settingsKeeper: keeper) }
-        let first = source()
-        check("settings: none chosen in Margin's Settings yet: no theme of its own (the profile's set says)", first.chosenTheme == nil && writes == 0)
-        first.perform("updateSettings", ["patch": ["theme": "pixel", "archiveAfterHours": 6, "themes": ["x": 1]], "windowId": 1])
-        check("settings: a change is written as it's made (never a theme's own settings with it)", writes == 1 && stored["theme"] as? String == "pixel" && int(stored["archiveAfterHours"]) == 6 && stored["themes"] == nil, "\(stored)")
-        check("settings: the theme chosen there is the window's theme", first.chosenTheme == "pixel" && first.drawnSettings["theme"] as? String == "pixel")
-        let next = source()
-        check("settings: the next launch has what was chosen", next.chosenTheme == "pixel" && int(next.drawnSettings["archiveAfterHours"]) == 6)
-        let cleaned = SettingsKeeper.clean(["theme": "arcadia", "on": true, "n": 3, "sites": ["a.com", "b.com"], "mixed": ["a", 1], "nested": ["a": 1], "themes": ["x": 1], "long": String(repeating: "x", count: 501)])
-        check("settings: only numbers, switches, short strings and lists of strings are kept, never `themes`", Set(cleaned.keys) == ["theme", "on", "n", "sites"], "\(cleaned)")
+        let cleanedSettings = SettingsKeeper.clean(["theme": "arcadia", "on": true, "n": 3, "sites": ["a.com", "b.com"], "mixed": ["a", 1], "nested": ["a": 1], "themes": ["x": 1], "long": String(repeating: "x", count: 501)])
+        check("settings: only numbers, switches, short strings and lists of strings are kept, never `themes`", Set(cleanedSettings.keys) == ["theme", "on", "n", "sites"], "\(cleanedSettings)")
 
         // The built-in packages Margin carries (dist/app, as the app's Resources/app has them).
         let builtins = BuiltinThemes(root: URL(fileURLWithPath: "../../dist/app"))

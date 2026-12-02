@@ -242,6 +242,13 @@ fn system_ground() -> Option<(u8, u8, u8)> {
 }
 
 /// What the library asks around an edit: the time, fresh ids, and its observers (the windows draw again).
+/// A browser's profiles' names from its `Local State` as last read (win32.rs `Runner::local_names`).
+struct LocalNames {
+    written: std::time::SystemTime,
+    folders: String,
+    names: Vec<margin_core::data::profiles::ReadProfile>,
+}
+
 struct WinLibraryHost {
     draw: crate::queue::Wake,
 }
@@ -294,6 +301,9 @@ struct Runner {
     /// data folder), and what Margin's page was last told of their names (None: tell it again).
     browser_profiles: RefCell<BTreeMap<String, margin_core::data::profiles::BrowserProfiles>>,
     profiles_said: RefCell<Option<String>>,
+    /// Each browser's profiles' own names from its `Local State` as last read (the file's time written and the folders
+    /// learned then): read again only when either changed.
+    local_states: RefCell<HashMap<String, LocalNames>>,
     data_root: PathBuf,
     msg: Rc<MessageWindow>,
     tick_queued: Cell<bool>,
@@ -1177,7 +1187,8 @@ impl Runner {
     /// Chrome's and Edge's profiles' names told to Margin's page when they changed (`profiles`: New Space's profile
     /// menu, a space's tooltip; the Mac's ShellProfiles.swift `profilesJSON`): each browser's profiles Margin knows,
     /// refreshed with the copies linked now and the library's spaces in it (margin-core's `BrowserProfiles`, named as
-    /// it names them: "Profile N", a name typed in an earlier version), saved in that browser's data folder.
+    /// it names them: the browser's own name for the profile from its `Local State` when Margin knows the copy's
+    /// folder, else a name typed in an earlier version, else "Profile N"), saved in that browser's data folder.
     fn tell_profiles(&self) {
         let linked = self.desk.links.borrow().as_ref().map(|l| l.linked()).unwrap_or_default();
         let spaces = self.library.live("spaces");
@@ -1213,6 +1224,9 @@ impl Runner {
                 }
                 let up: HashSet<String> = linked.iter().filter(|(lb, _)| lb == b).map(|(_, p)| p.clone()).collect();
                 bp.refresh(&spaces, &up);
+                if let Some(names) = self.local_names(b) {
+                    bp.use_browser_names(names);
+                }
                 for n in bp.take_log() {
                     log::note(format!("hosted: {b}'s profiles: {}", n.text));
                 }
@@ -1231,12 +1245,31 @@ impl Runner {
         }
     }
 
+    /// A browser's own names for its profiles (its `Local State`, read only: margin-core's `local_state_names`), each
+    /// with the copy learned to be that folder's; read again only when the file or the folders learned changed. None:
+    /// none read (no such browser here).
+    fn local_names(&self, browser: &str) -> Option<Vec<margin_core::data::profiles::ReadProfile>> {
+        let (dir, _) = crate::chromium::user_data(browser)?;
+        let path = dir.join("Local State");
+        let written = std::fs::metadata(&path).and_then(|m| m.modified()).ok()?;
+        let starter = self.starter.borrow();
+        let folders = starter.folders().text();
+        let mut kept = self.local_states.borrow_mut();
+        if let Some(k) = kept.get(browser).filter(|k| k.written == written && k.folders == folders) {
+            return Some(k.names.clone());
+        }
+        let text = std::fs::read_to_string(&path).ok()?;
+        let names = margin_core::host::browser_start::local_state_names(&text, browser, starter.folders());
+        kept.insert(browser.to_owned(), LocalNames { written, folders, names: names.clone() });
+        Some(names)
+    }
+
     /// What a window's draw takes from the source: the settings and icons spliced into the state, and the theme's
     /// package for the space it shows (the source let go before the session is read).
     fn drawn(&self, window: i64) -> (String, Option<String>) {
         let space = self.library.space_theme(window);
         let mut s = self.source.borrow_mut();
-        (s.tail(), s.theme(space.as_deref()))
+        (s.tail(&self.library), s.theme(&self.library, space.as_deref()))
     }
 
     /// A theme asked for by Margin's page (the core's `theme` route; ShellThemes.swift's, as far as Windows goes):
@@ -1276,7 +1309,7 @@ impl Runner {
                         self.themes_changed();
                         let patch = json!({ "patch": { "theme": id } });
                         let patch = patch.as_object().cloned().unwrap_or_default();
-                        if self.source.borrow_mut().perform("updateSettings", &patch, &say) {
+                        if self.source.borrow_mut().perform(&self.library, "updateSettings", &patch, wall_ms(), &say) {
                             self.settings_changed();
                             self.draw();
                         }
@@ -1296,7 +1329,7 @@ impl Runner {
                 else {
                     return;
                 };
-                let removed = self.source.borrow_mut().remove_theme(id, &say);
+                let removed = self.source.borrow_mut().remove_theme(&self.library, id, wall_ms(), &say);
                 match removed {
                     Ok((false, _)) => {}
                     Ok((true, chosen)) => {
@@ -1333,7 +1366,7 @@ impl Runner {
 
     /// The settings the session reads (its `settings` port), again.
     fn settings_changed(&self) {
-        *self.desk.settings.borrow_mut() = Value::Object(self.source.borrow_mut().settings());
+        *self.desk.settings.borrow_mut() = Value::Object(self.source.borrow().settings(&self.library));
     }
 
     fn hello(&self, w: &MarginWindow<WinSurface>) -> String {
@@ -1389,7 +1422,8 @@ impl Runner {
             Some("settings") => {
                 let kind = reply.get("kind").and_then(Value::as_str).unwrap_or(kind).to_owned();
                 let payload = reply.get("payload").and_then(Value::as_object).cloned().unwrap_or_default();
-                let changed = self.source.borrow_mut().perform(&kind, &payload, &|t| log::note(format!("hosted: {t}")));
+                let say = |t: &str| log::note(format!("hosted: {t}"));
+                let changed = self.source.borrow_mut().perform(&self.library, &kind, &payload, wall_ms(), &say);
                 if changed {
                     self.settings_changed();
                     self.keys_from_settings();
@@ -1430,7 +1464,7 @@ impl Runner {
     /// Margin's keys from its settings again (a key changed in its Settings, or Reset): held at once while they're
     /// held, the old combinations let go (keys.rs `rebind`); let go now, kept for the next hold.
     fn keys_from_settings(&self) {
-        let next = self.source.borrow_mut().key_bindings();
+        let next = self.source.borrow().key_bindings(&self.library);
         let os = self.hotkeys.get().map(|h| WinKeys(h.clone()));
         let failed = super::keys::rebind(&mut self.keys.borrow_mut(), os.as_ref(), next);
         log::note(format!(
@@ -2056,7 +2090,9 @@ pub fn run() -> i32 {
         &paths.themes,
         Some(crate::paths::overlay_dir(&std::env::current_exe().unwrap_or_default())),
     );
-    let key_bindings = source.key_bindings();
+    // (Margin's own settings in the library's set: seeded once from what a window drew before, said in the log.)
+    source.seed(&library, wall_ms(), &|t| log::note(format!("hosted: {t}")));
+    let key_bindings = source.key_bindings(&library);
     let runner = Rc::new(Runner {
         desk: desk.clone(),
         library: library.clone(),
@@ -2064,6 +2100,7 @@ pub fn run() -> i32 {
         source: RefCell::new(source),
         browser_profiles: RefCell::new(BTreeMap::new()),
         profiles_said: RefCell::new(None),
+        local_states: RefCell::new(HashMap::new()),
         data_root: paths.data.clone(),
         msg: msg.clone(),
         tick_queued: Cell::new(false),

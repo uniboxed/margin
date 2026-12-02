@@ -2,15 +2,16 @@
 //
 // The windows draw the library (LibraryWindowSource, HostedSession.swift, made in ShellHostedGlue.swift).
 // DataSetWindowSource gives the settings and site icons each draw of the library's takes (`drawnText`, their text kept
-// between their changes): one browser profile's lasting data set (DataSync.swift, read only), with the settings changed
-// in Margin's window over it. A setting changed (the sidebar kept open) is kept here, and across launches in the app's defaults
-// (`SettingsKeeper`), as a theme's setting changed (the sidebar's width, dragged: `ThemeSettingsKeeper`), until the
-// app's own store has settings; nothing else is written anywhere.
+// between their changes): Margin's own, kept in the library's set (the core's session/app_settings.rs; overlay
+// retirement's C, 2026-12-02). They were seeded there once from what a window drew before (one browser profile's
+// lasting data set, DataSync.swift, read only, with what was changed in Margin's window over it: the app's defaults,
+// `SettingsKeeper` and `ThemeSettingsKeeper`, read for the seed and no longer written). The profiles' sets' site icons
+// (the Safari copies fetch them) are taken into the library's set as they change.
 
 import AppKit
 
-// Where the theme settings changed in Margin's window last: read once as the source is made, written at each change.
-// The app's: its defaults (`MarginWindowThemeSettings`: { theme id: { setting: a number, a string or a switch } }); a
+// Where the theme settings changed in Margin's window were kept before the library's set had them: read once, for the
+// seed (never written now). The app's: its defaults (`MarginWindowThemeSettings`: { theme id: { setting: a number, a string or a switch } }); a
 // test's or the harness's: none (in memory only).
 struct ThemeSettingsKeeper {
     var read: () -> [String: JSONObject]
@@ -27,9 +28,9 @@ struct ThemeSettingsKeeper {
     }
 }
 
-// Margin's settings changed in Margin's window (updateSettings), kept across launches: the app's defaults
+// Margin's settings changed in Margin's window (updateSettings) before the library's set had them: the app's defaults
 // (`MarginWindowSettings`: { setting: a number, a string, a switch or a list of strings }); a test's or the harness's: none.
-// Until the app's own store has settings. Only Margin's own keys (no `themes`: each theme's are ThemeSettingsKeeper's).
+// Read once, for the seed (never written now). Only Margin's own keys (no `themes`: each theme's are ThemeSettingsKeeper's).
 struct SettingsKeeper {
     var read: () -> JSONObject
     var write: (JSONObject) -> Void
@@ -75,20 +76,20 @@ struct LinkBrowser {
 
 final class DataSetWindowSource {
     let data: DataSync
-    // The profile whose settings are drawn (asked again at every draw: a copy linking can change it).
+    // Where Margin's own settings and site icons are kept (its set: the core's session/app_settings.rs).
+    let library: Library
+    // The profile whose settings a window drew before the library's set had them (the seed's; asked when it runs).
     let pick: () -> DataProfile?
     var onChange: (() -> Void)?
-    // The keys Margin holds may have changed (a setting changed here, or the picked set's settings): the shell's
+    // The keys Margin holds may have changed (a setting changed here, or the seed): the shell's
     // (ShellHostedGlue.swift `hostedKeysChanged`), which holds `keyBindings` again at once.
     var onKeys: (() -> Void)?
-    // Settings changed in the UI (updateSettings), and each theme's (updateThemeSettings), over the set's.
-    private(set) var settings: JSONObject = [:]
-    private(set) var themeSettings: [String: JSONObject] = [:]
-    // The theme chosen in Margin's own Settings (nil: none chosen there: the profile's set says).
-    var chosenTheme: String? { settings["theme"] as? String }
+    // The theme chosen in Margin's own Settings (nil: none chosen).
+    var chosenTheme: String? { drawnSettings["theme"] as? String }
 
     private let keeper: ThemeSettingsKeeper?
     private let settingsKeeper: SettingsKeeper?
+    private var seeded = false
     // Margin as macOS's default browser (nil: not said, a test's): read again when Margin comes in front (it may have
     // been changed in System Settings) and once a change asked here is over.
     var defaultBrowser: LinkBrowser? {
@@ -111,100 +112,93 @@ final class DataSetWindowSource {
         onChange?()
     }
 
-    init(data: DataSync, pick: @escaping () -> DataProfile?, keeper: ThemeSettingsKeeper? = nil, settingsKeeper: SettingsKeeper? = nil) {
+    init(data: DataSync, library: Library, pick: @escaping () -> DataProfile?, keeper: ThemeSettingsKeeper? = nil, settingsKeeper: SettingsKeeper? = nil) {
         self.data = data
+        self.library = library
         self.pick = pick
         self.keeper = keeper
         self.settingsKeeper = settingsKeeper
-        themeSettings = keeper?.read() ?? [:]
-        settings = settingsKeeper?.read() ?? [:]
-        // (After the shell's own: a set changed on disk is drawn again.)
+        seed()
+        // (After the shell's own: a set read now that couldn't be at the start seeds; a set's new site icons are taken.)
         let before = data.onChange
         data.onChange = { [weak self] p, collections in
             before?(p, collections)
-            guard let self, p == self.pick() else { return }
-            self.onChange?()
-            if collections.contains("settings") { self.onKeys?() }
+            guard let self else { return }
+            self.seed()
+            if collections.contains("siteIcons"), self.library.mergeIcons(self.data.values("siteIcons", of: p)) > 0 {
+                self.edits += 1
+                self.onChange?()
+            }
         }
     }
 
-    // What each draw of the library's takes of the profile: its settings with each theme's own under `themes` and what
-    // was changed in the UI over them, and its site icons.
-    func settingsAndIcons() -> (settings: JSONObject, icons: JSONObject) { settingsAndIcons(pick()) }
-    private func settingsAndIcons(_ p: DataProfile?) -> (settings: JSONObject, icons: JSONObject) {
-        (drawnSettings(p), p.map { data.values("siteIcons", of: $0) } ?? [:])
+    // Once (the core's `seed_from_sets`): the settings a window drew before, into the library's set; a picked set that
+    // can't be read yet is tried again at the data's next change.
+    private func seed() {
+        guard !seeded else { return }
+        seeded = library.settingsSeeded
+        guard !seeded else { return }
+        let ui: JSONObject = settingsKeeper?.read() ?? [:]
+        let uiThemes = (keeper?.read() ?? [:]) as JSONObject
+        guard library.seedSettings(from: data, picked: pick(), ui: ui, uiThemes: uiThemes) else { return }
+        seeded = true
+        edits += 1
+        onChange?()
+        onKeys?()
     }
 
+    // What each draw of the library's takes: the settings, with each theme's own under `themes`, and the site icons.
+    func settingsAndIcons() -> (settings: JSONObject, icons: JSONObject) { (drawnSettings, library.liveValues("siteIcons")) }
+
     // The same as each draw's text (`"settings":…,"favicons":…`, which the core splices into the library's state:
-    // LibraryWindowSource), made again only when what it reads may have changed: the data set (any call of the data's
-    // but a read, `DataSync.changes`, written yet or not), a setting changed here, or another profile picked.
+    // LibraryWindowSource), made again only when what it reads may have changed: a setting changed here, the seed, an
+    // icon taken, macOS's default browser.
     func drawnText() -> String {
-        let p = pick()
-        if let kept = drawn, kept.profile == p, kept.changes == data.changes, kept.edits == edits { return kept.text }
-        let s = settingsAndIcons(p)
-        let text = #""settings":"# + (jsonString(s.settings) ?? "{}") + #","favicons":"# + (jsonString(s.icons) ?? "{}")
-        drawn = (p, data.changes, edits, text)
+        if let kept = drawn, kept.edits == edits { return kept.text }
+        let text = library.settingsTail(extra: extra)
+        drawn = (edits, text)
         textsMade += 1
         return text
     }
-    private var drawn: (profile: DataProfile?, changes: Int, edits: Int, text: String)?
-    private var edits = 0 // the settings changed here (`perform`)
+    private var drawn: (edits: Int, text: String)?
+    private var edits = 0 // what the text reads changed (`perform`, the seed, an icon, the default browser)
     private(set) var textsMade = 0 // (the tests')
     // (The settings alone: a UI request's, a search's engine and the favorites' scope.)
-    var drawnSettings: JSONObject { drawnSettings(pick()) }
+    var drawnSettings: JSONObject { library.settings(extra: extra) }
+    // (As macOS says it now, never kept.)
+    private var extra: JSONObject {
+        guard let on = isDefaultBrowser else { return [:] }
+        return ["defaultBrowser": on]
+    }
 
     // The keys Margin holds, from these settings (the ones Settings shows and edits; the core's `settings_bindings`:
     // a key changed in Margin's Settings, an app key turned off, the defaults under them), made again only when what
     // they're read from may have changed, as `drawnText`.
     var keyBindings: [Combo: AppCommand] {
-        let p = pick()
-        if let kept = keys, kept.profile == p, kept.changes == data.changes, kept.edits == edits { return kept.bindings }
-        let bindings = ShortcutSet.bindings(settings: drawnSettings(p))
-        keys = (p, data.changes, edits, bindings)
+        if let kept = keys, kept.edits == edits { return kept.bindings }
+        let bindings = ShortcutSet.bindings(settings: drawnSettings)
+        keys = (edits, bindings)
         return bindings
     }
-    private var keys: (profile: DataProfile?, changes: Int, edits: Int, bindings: [Combo: AppCommand])?
-    private func drawnSettings(_ p: DataProfile?) -> JSONObject {
-        let set: JSONObject = p.map { data.values("settings", of: $0) } ?? [:]
-        let themes: JSONObject = p.map { data.values("themeSettings", of: $0) } ?? [:]
-        var out = overlaid(set: set, themes: themes)
-        // (As macOS says it now, whatever a set says.)
-        out["defaultBrowser"] = isDefaultBrowser
-        return out
-    }
-    // The settings changed in the UI over the set's (each theme's over its own).
-    // (The core's: session/window_source.rs `drawn_settings`.)
-    private func overlaid(set: JSONObject, themes: JSONObject) -> JSONObject {
-        let r = SessionRules.call(["rule": "drawnSettings", "set": set, "setThemes": themes, "ui": settings, "uiThemes": themeSettings])
-        return r["settings"] as? JSONObject ?? set
-    }
+    private var keys: (edits: Int, bindings: [Combo: AppCommand])?
 
-    // A settings request of the UI's (the core's `settings` route: core/session/ui.rs), kept and drawn again.
+    // A settings request of the UI's (the core's `settings` route: core/session/ui.rs), kept in the library's set (the
+    // core's `app_settings::perform`) and drawn again.
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
-        if type == "updateSettings", var patch = payload["patch"] as? JSONObject, !patch.isEmpty {
-            // (Margin as the default browser: macOS's own setting, changed through macOS, never kept here.)
+        guard type == "updateSettings" || type == "updateThemeSettings" else { return nil }
+        var payload = payload
+        if type == "updateSettings", var patch = payload["patch"] as? JSONObject {
+            // (Margin as the default browser: macOS's own setting, changed through macOS, never kept.)
             if let on = patch.removeValue(forKey: "defaultBrowser") as? Bool, let defaultBrowser {
                 Diagnostics.note("default browser: \(on ? "Margin" : "Safari") asked to be macOS's default browser")
                 defaultBrowser.set(on) { [weak self] in self?.readDefaultBrowser() }
             }
-            guard !patch.isEmpty else { return nil }
-            // (Over what was changed before, within the limits: the core's `update_settings`.)
-            settings = SessionRules.call(["rule": "updateSettings", "ui": settings, "patch": patch])["ui"] as? JSONObject ?? settings
-            edits += 1
-            settingsKeeper?.write(settings)
-            onChange?()
-            onKeys?()
-            return nil
+            payload["patch"] = patch
         }
-        if type == "updateThemeSettings", let theme = payload["themeId"] as? String, let patch = payload["patch"] as? JSONObject, !patch.isEmpty {
-            // (The core's `update_theme_settings`.)
-            let next = SessionRules.call(["rule": "updateThemeSettings", "uiThemes": themeSettings, "theme": theme, "patch": patch])["uiThemes"]
-            themeSettings = next as? [String: JSONObject] ?? themeSettings
-            edits += 1
-            keeper?.write(themeSettings)
-            onChange?()
-            return nil
-        }
+        guard library.performSetting(type, payload) else { return nil }
+        edits += 1
+        onChange?()
+        if type == "updateSettings" { onKeys?() }
         return nil
     }
 }
