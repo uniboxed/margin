@@ -163,6 +163,34 @@ fn the_mini_players_window_and_its_standing_push_taken_back() {
 }
 
 #[test]
+fn margins_page_feature_settings_told_to_a_copy_at_its_link_and_to_every_copy_linked_when_they_change() {
+    let (s, world, _) = session();
+    *world.profiles.borrow_mut() = vec!["s-default".into(), "s-work".into()];
+    *world.settings.borrow_mut() =
+        json!({ "blockGestures": true, "theme": "arcadia", "neverSleepSites": ["a.example"] });
+    let said = |out: Out| {
+        // (One command handed out a turn: the session's next turns until none is left.)
+        let mut a = asks(&out);
+        for _ in 0..5 {
+            a.extend(asks(&s.tick(0.0)));
+        }
+        a.into_iter().filter(|a| a.2 == "pageSettings").map(|a| (a.1, a.3)).collect::<Vec<_>>()
+    };
+    // At a copy's link: Margin's own, only the ones its pages read.
+    let page = json!({ "blockGestures": true, "neverSleepSites": ["a.example"] });
+    let out = s.input(&json!({ "type": "linked", "profile": "s-default", "browser": "safari" }));
+    assert_eq!(said(out), [("s-default".to_string(), page.clone())]);
+    // A change to another setting: nothing; to one of them: every copy linked told.
+    *world.settings.borrow_mut() = json!({ "blockGestures": true, "theme": "noir", "neverSleepSites": ["a.example"] });
+    assert!(said(s.input(&json!({ "type": "settingsChanged" }))).is_empty());
+    *world.settings.borrow_mut() = json!({ "blockGestures": false, "swipeNavigation": true });
+    let mut told = said(s.input(&json!({ "type": "settingsChanged" })));
+    told.sort_by(|a, b| a.0.cmp(&b.0));
+    let want = json!({ "blockGestures": false, "swipeNavigation": true });
+    assert_eq!(told, [("s-default".to_string(), want.clone()), ("s-work".to_string(), want)]);
+}
+
+#[test]
 fn a_navigation_key_the_person_assigned_in_a_hosted_window_does_what_margins_own_key_does() {
     let (s, world, _) = session();
     set(
@@ -196,14 +224,17 @@ fn a_navigation_key_the_person_assigned_in_a_hosted_window_does_what_margins_own
 #[test]
 fn a_copy_linked_its_set_asked_once_and_imported_none_asked_again_at_the_next_link() {
     let (s, _world, lib) = session();
-    // (The link said, then the session's turn: what it asked in either.)
+    // (The link said, then the session's next turns (one command handed out a turn): the sets it asked for.)
     let linked = |browser: Option<&str>, profile: &str| {
         let mut m = json!({ "type": "linked", "profile": profile });
         if let Some(b) = browser {
             m["browser"] = json!(b);
         }
         let mut a = asks(&s.input(&m));
-        a.extend(asks(&s.tick(0.0)));
+        for _ in 0..5 {
+            a.extend(asks(&s.tick(0.0)));
+        }
+        a.retain(|a| a.2 == "importSet");
         a
     };
     let work = json!({ "values": { "spaces": { "w": { "name": "Work", "emoji": "", "color": "", "order": 0 } } } });

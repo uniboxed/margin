@@ -44,6 +44,7 @@ pub mod links;
 mod loading;
 mod navigate;
 mod page_area;
+mod page_settings;
 mod presses;
 pub mod push;
 pub mod quit;
@@ -758,6 +759,9 @@ pub enum Input {
     /// Margin quits (the engine's `quitAll` began): a copy's request made for it isn't waited for once its copy isn't
     /// reading it (`ask_held`).
     Quitting,
+    /// Margin's own settings changed (a Settings change kept): its page-feature ones told to the copies linked when
+    /// they changed (page_settings.rs).
+    SettingsChanged,
 }
 
 impl Input {
@@ -896,6 +900,7 @@ impl Input {
                 browser: s("browser").map(str::to_string),
             }),
             "quitting" => Ok(Input::Quitting),
+            "settingsChanged" => Ok(Input::SettingsChanged),
             other => Err(format!("{other:?} isn't an input")),
         }
     }
@@ -956,6 +961,8 @@ pub(crate) struct Core {
     restart_ask: Cell<Option<(i64, restart::Asked)>>,
     /// The palette's search: the engine macOS names, the suggestions asked and kept (suggest.rs).
     suggest: RefCell<suggest::Suggest>,
+    /// Margin's page-feature settings as the linked copies were last told them (page_settings.rs).
+    page_settings: RefCell<Option<Value>>,
     /// The link from another app a rule moved to another space, the `link-routed` notice is about (links.rs).
     link_routed: RefCell<Option<links::Routed>>,
     /// The window whose space is set quietly as it opens (window_space.rs): its `setSpace` ask let go.
@@ -1011,6 +1018,7 @@ impl Session {
             quit_at: Cell::new(None),
             restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),
+            page_settings: RefCell::new(None),
             link_routed: RefCell::new(None),
             quiet_space: Cell::new(None),
             last_closed: Cell::new(None),
@@ -1389,9 +1397,11 @@ impl Core {
             Input::Linked { profile, browser } => {
                 self.exec.notify();
                 if let Some(browser) = browser {
+                    self.page_settings_to(&profile);
                     self.copy_linked(&browser, &profile);
                 }
             }
+            Input::SettingsChanged => self.page_settings_changed(),
             Input::Quitting => {
                 // (Every wait's bound read again at once: `ask_held`'s `quitWait` from now.)
                 if self.quit_at.get().is_none() {

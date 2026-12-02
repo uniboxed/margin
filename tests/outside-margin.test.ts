@@ -191,6 +191,17 @@ test('Margin.app\'s import asks for this copy\'s set: its stored spaces, read on
   await assert.rejects(handlers.importSet({}, { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender), /the app's request only/);
 });
 
+test('Margin\'s page-feature settings told by the app: kept where the pages read them, only those; never a page\'s request', async () => {
+  await setUp();
+  await handlers.pageSettings({ blockGestures: true, swipeNavigation: false, neverSleepSites: ['a.example'], theme: 'noir' }, { app: true } as unknown as BrowserMessageSender);
+  const settings = (await store.load()).settings as unknown as Record<string, unknown>;
+  assert.equal(settings.blockGestures, true);
+  assert.equal(settings.swipeNavigation, false);
+  assert.deepEqual(settings.neverSleepSites, ['a.example']);
+  assert.notEqual(settings.theme, 'noir', 'anything else left out');
+  await assert.rejects(handlers.pageSettings({ blockGestures: false }, { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender), /the app's request only/);
+});
+
 test('a hosted request says the app hosts this copy\'s windows (background/link.ts hosting)', async () => {
   linkSays({ drawn: { 2: true } });
   let said = 0;

@@ -10,6 +10,9 @@ import * as V from '../shared/view.ts';
 import * as S from '../shared/search.ts';
 import { api, isOwner, load, mutate, newId, now, thisCopy } from './store.ts';
 import { importSetFrom } from '../shared/data-set.ts';
+
+// The settings a copy's pages read, which Margin.app tells it (margin-core session/page_settings.rs `PAGE_SETTINGS`).
+const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'fullscreenOnly', 'autoPeekPins', 'neverSleepSites'] as const;
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openBehind, openTab, openedByMargin, resolveTab } from './tabs.ts';
 import { mayLose, sleepIdle, wakeAll } from './sleep.ts';
 import { setWindowState, windowCall } from './handoff.ts';
@@ -1030,6 +1033,17 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     appLink.hosting(); // (the app hosts this copy's windows: background/link.ts `hosts`)
     return hostedTabs.show(message, sender.stopped);
+  },
+  // Margin's own page-feature settings (margin-core session/page_settings.rs: told at the link and when they change),
+  // kept in this copy's settings, where its pages read them (the trackpad's gestures, full-screen-only, auto-preview,
+  // the never-sleep list). Only those; anything else in the payload is left out. The copy that owns the state only.
+  async pageSettings(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    if (!isOwner()) throw new Error('not the owner');
+    const picked = Object.fromEntries(PAGE_SETTINGS.filter((k) => k in (message ?? {})).map((k) => [k, message[k]]));
+    if (!Object.keys(picked).length) return { ok: true };
+    await mutate((s) => ({ ...s, settings: { ...s.settings, ...picked } } as typeof s));
+    return { ok: true };
   },
   // Margin.app's import of this profile's stored set (margin-core session/copy_set.rs, asked once per profile): what
   // storage holds now, the five collections the import reads, read only (nothing written, nothing adopted). The copy
