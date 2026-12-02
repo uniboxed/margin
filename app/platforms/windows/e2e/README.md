@@ -11,7 +11,8 @@
   mode come from its file's name, so renamed copies are other apps to the Start menu: `margin-test-app-a.exe`,
   `-b.exe`, `-ask.exe` (its close asks "Save changes?") and `-slow.exe` (its window made 3 s after it starts).
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
-  back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore).
+  back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore,
+  the monitors with their work areas and scales, a window moved).
   Every key chord lets go of every modifier after it.
 - `run.mts`: the harness (Node, no packages). It drives Margin's page over WebView2's DevTools port and Edge's copy
   over Edge's, reads windows through the probe and Margin's log, and prints `ok N - …` / `not ok N - …`.
@@ -44,9 +45,10 @@ sleep. Timings are said in the output, never failed on.
 
 Margin's window and page; the test apps among its apps; a browser profile's set (written before the first start)
 imported into the library once; an app hosted at the page area under Margin's window;
-another, the first parked; back to the first; New Window (a second Margin window on the first's space, an app
-shown there moving the engine with it and the first window's card, the first in front taking its app back, the second
-closed with Margin running); Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
+another, the first parked; back to the first; New Window (a second Margin window on the first's space, moved onto
+another monitor where the PC has one, an app shown there inside it moving the engine with it and the first window's
+card, the first in front taking its app back, the second in front again and closed while it hosts: held while its app
+parks, then gone with Margin running); Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
 by its id alone, junk refused, removed at the next start when no space names it); opening at sign-in
 the run's own key, never the person's Run key; Settings' switch off and on; Windows' Startup switch said); Copy Link
 on the clipboard;

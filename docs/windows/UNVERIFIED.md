@@ -90,6 +90,8 @@ items below not named here.
   Check: double-click `margin.exe` twice; margin.log says "another Margin is running" once.
 - **Opening at sign-in through the Run key.** Settings › Apps › Startup can turn it off apart (`StartupApproved`),
   which `opens_at_login` doesn't read. Check: turn it on, sign out and in; margin.log says "starting at sign-in".
+  (The e2e starts Margin with `--login` and checks it kept out of sight; a real sign-out would end the PC's session the
+  checks run in, so it's left to a person: 2026-12-02.)
 
 ### Windows (browsers.rs, screens.rs)
 
@@ -377,7 +379,9 @@ at the next launch.
 - **A resize, a maximize, a move to a monitor at another scale:** the web view follows the window's size; the page lays
   out again. **Seen (2026-12-01):** eight resizes in a row, each followed (the page's size and the page area); a
   maximize (the page 1280 × 752, the hosted window at the new page area to the pixel) and a restore. A monitor at
-  another scale: **not yet**.
+  another scale: **seen (2026-12-02, e2e)** for a second Margin window moved by `SetWindowPos` onto a 300 % monitor
+  beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Not yet:** a person's drag
+  across the monitors' edge (Windows' suggested size mid-drag).
 - **A field of Margin's taking the keys** (the palette, a rename): the window takes the keyboard (`take_keyboard`).
   **Not yet** checked.
 - **Chromium's occlusion check off** (`--disable-features=CalculateNativeWinOcclusion`, `--hosted`'s environment only, in
@@ -440,7 +444,8 @@ at the next launch.
   depends on its layout and is large at 200 % (a window of it 1404 wide held 2189 tall): hosted, it's at the minimum
   it was learned at (4 px wider and 15 px taller than the page area, right edge and top at the page area's), and with
   Margin's window made small it stays that size, its left part past Margin's window on the desktop (`layout::fit`'s
-  rule). A learned minimum is never lowered (an app whose minimum shrinks stays larger than it needs).
+  rule). A learned minimum is never lowered at one scale (an app whose minimum shrinks stays larger than it needs); at
+  another it's scaled by the ratio (DECISIONS.md, "Windows: the PC's checks of pictures and windows").
 - **Crash recovery** (feat/hosted-recovery): **seen again (2026-12-01)** with a packaged app: Calculator hosted, Margin
   ended by force, at the next start its frame given back (maximized, as found), the app asked to quit and gone 100 ms
   later, the marker gone.
@@ -471,24 +476,29 @@ at the next launch.
 ### A space's picture (pictures.rs, WIC; webview.rs's `margin-app` scheme)
 
 - **Turned upright by its EXIF orientation.** WIC's metadata names tried: `/app1/ifd/{ushort=274}` (JPEG),
-  `/ifd/{ushort=274}` (TIFF), `/heifProps/{ushort=274}` (HEIF); the turn and flip are margin-core's `upright`. Only
-  pictures without one are checked (the e2e's, made by WIC or by hand). Check: a phone's portrait JPEG (orientation 6)
-  and a HEIC, chosen as a background, stand upright.
+  `/ifd/{ushort=274}` (TIFF), `/heifProps/{ushort=274}` (HEIF); the turn and flip are margin-core's `upright`. A JPEG's
+  orientation 6 is **checked (2026-12-02)**: pictures.rs's test writes one through WIC's own metadata writer
+  (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Not yet:** a phone's own photo (its maker's
+  EXIF layout), and a HEIC's orientation (`/heifProps`).
 - **HEIC needs Windows' HEIF extension, WebP its codec.** Without them WIC can't decode it: refused ("Margin couldn't
-  read that picture."). Check: a HEIC on a PC without the HEIF Image Extensions: refused, said; with them: kept.
+  read that picture."). **With them, checked (2026-12-02):** an opaque HEIC made by the PC's HEIF encoder is kept, as
+  JPEG. **Not yet:** a PC without the HEIF Image Extensions (taking them off the PC would change it for its person):
+  refused, said.
 - **The scheme from the page's https origin.** `margin-app` registered as secure, its allowed origin the page's, the
   policy's `img-src` naming it. Check (the e2e does): the picture loads in an `<img>`; nothing else of the scheme.
 - **A large picture's time.** Decoding and encoding a 48-megapixel photo on its own thread; the page waits for the
-  answer. Check: a large phone photo kept within a few seconds, the page's picker waiting meanwhile.
+  answer. **Checked (2026-12-02):** an 8000 × 6000 JPEG made in 0.44 s (release; pictures.rs's ignored
+  `a_large_photos_time`). **Not yet:** the page's picker seen waiting meanwhile.
 
 ### Several Margin windows (New Window: hosted/win32.rs)
 
 - **A Chrome or Edge item's elsewhere card has no picture.** The core asks the page for a picture only of Safari's main
   window (`page_picture`), and Windows' `set_elsewhere` drops the argument: the card shows its words alone. DWM
   thumbnails are planned (docs/HOSTED-WINDOWS-CHROMIUM.md §9). Check: an Edge item shown in window 2, window 1's card.
-- **An item moving to a window on another monitor or scale.** The engine's anchor and frame follow the window an
-  operation names; checked with two windows on one monitor only. Check: window 2 on a 150% monitor beside a 100% one, an
-  app shown there, then taken back in window 1.
-- **A close held while what it shows is parked.** Capped at 3 s (the Mac's `closeWait` shape). Check: close window 2
-  while a slow app is shown there: parked, then the window gone.
+- **An item moving to a window on another monitor or scale:** **checked (2026-12-02, e2e)**, window 2 on the PC's
+  300 % monitor beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Not yet:**
+  100 % and 150 %.
+- **A close held while what it shows is parked:** **checked (2026-12-02, e2e)**, window 2 closed while it hosts: held,
+  its app parked, then gone, the hold answered by the core's `Done` (never its cap). **Not yet:** the 3 s cap itself
+  (an app that never parks).
 
