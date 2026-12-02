@@ -54,10 +54,16 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
     const shown = async (selector: string, nth = 0) => { await ev(({ s, n }) => T.rtBox(s, n), { s: selector, n: nth }); return rect(selector, nth); };
     const click = async (selector: string, nth = 0) => { const b = await shown(selector, nth); assert.ok(b, selector); await page.mouse.click(b.x, b.y); };
     const today = () => ev(() => T.rtTodayIds(8));
-    // Its box once it has stopped moving (the same twice, 50 ms apart): after a drop the list is drawn again, a
-    // frame or more later on a slow machine, and a box read before that is where the row was.
+    // Every animation that ends (rows sliding: ui/row-motion.ts; a drop's copy landing) over: a virtual Mac draws
+    // 100-250 ms apart, so a box read twice 50 ms apart can match while the row is still on its way.
+    const still = () => page.waitForFunction(() => document.getAnimations().every((a) =>
+      (a.playState !== 'running' && !a.pending) || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime))), undefined, { timeout: 5000 });
+    // Its box once it has stopped moving (its animations over, then the same twice, 50 ms apart): after a drop the
+    // list is drawn again, a frame or more later on a slow machine, and a box read before that is where the row was.
     const settled = async (selector: string, nth = 0) => {
-      let last = await shown(selector, nth);
+      await shown(selector, nth);
+      await still();
+      let last = await rect(selector, nth);
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 50));
         const now = await rect(selector, nth);
@@ -370,7 +376,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
       await t.test('drag and drop: a tab to another place, onto a space\'s chip, into a folder', async () => {
         await mount({ replies: { moveTab: true } });
         await ev(() => T.rtApply('toggleFolder', 'personal-f0')); // Reading closed: fewer rows
-        await page.waitForTimeout(300); // (the rows below it slide up first: ui/row-motion.ts)
+        await still(); // (the rows below it slide up first: ui/row-motion.ts)
         await ev(() => T.rtSentClear());
         const ids = await today();
         await shown('.today .tab', 4); // the first rows in view, above the spaces bar
