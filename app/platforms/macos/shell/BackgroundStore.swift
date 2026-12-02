@@ -79,7 +79,7 @@ final class BackgroundStore {
     /// A picture dropped (`data`) or chosen (`file`), read, decoded and encoded again off the main thread (a large photo
     /// takes ImageIO a while: Margin's window keeps drawing), then kept by the core here: `{ id }` or `{ refused }`.
     func kept(_ data: Data? = nil, file url: URL? = nil) async -> JSONObject {
-        let (tries, bytes, input) = (attempts.map { [$0.side, $0.quality] as [Double] }, maxBytes, maxInputBytes)
+        let (tries, bytes, input) = (attempts.map { [Double($0.side), $0.quality] }, maxBytes, maxInputBytes)
         let made = await Task.detached(priority: .userInitiated) { () -> Made in
             let attempts = tries.map { (side: Int($0[0]), quality: $0[1]) }
             if let url { return Self.made(file: url, attempts: attempts, maxBytes: bytes, maxInputBytes: input) }
