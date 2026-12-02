@@ -15136,3 +15136,11 @@ outside them used margin-core's `shell/` (the Windows overlay shell's sans-IO dr
   `link_hub::unheard_pid` now, with a test, beside the links it's about; Shell.swift's `unheardPid` is its Swift twin
   until the Mac calls it, and Windows' hosted links can call it as they are.
 - **Docs:** link_hub's and mirror's module docs name both OSes' callers; CORE-REFACTOR.md's example names `session`.
+
+## Windows says a copy's hello that names a browser process no connector named (`fix/windows-unheard-pid`, 2026-12-02)
+
+Plan I moved the overlay shell's one rule hosted mode lacked into margin-core (`link_hub::unheard_pid`, Shell.swift's
+`unheardPid`). Windows' hosted links now say it at a copy's link-up (links.rs): a Chrome or Edge hello whose browser
+process no connector's relay has named since Margin started is trusted (never refused, decided 2026-11-09) and said in
+the log as a warning. The relays' heard pids are the hub's own (`relays().heard_pid`). Tests: links.rs, a hello naming
+an unheard process said, the same one after a relay named it not.
