@@ -73,7 +73,7 @@ const swipeSpot = async (page: Page) => {
 // in the page (GAP_MS + 20 with no wheel event, content/trackpad.ts: fingers lifted), and a virtual Mac can hand the
 // page a run with a longer hole in it (seen: four events, the end, then the rest as a gesture of its own, too short).
 // The page's main thread marks when each event came; a run with such a hole was two gestures, as two of a trackpad's
-// would be, and is sent again (twice at most). A run without one must go there.
+// would be (when the page's end timer ran in it), and is sent again (twice at most). A run without one must go there.
 const GESTURE_END_MS = PULL_DEFAULTS.GAP_MS + 20;
 async function swipe(page: Page, dx: number, to: RegExp) {
   await acting(page);
@@ -96,9 +96,16 @@ async function swipe(page: Page, dx: number, to: RegExp) {
       await page.waitForURL(to).catch((e: Error) => { throw new Error(`${e.message}\n  one gesture (${arrivals.length} events, no hole over ${GESTURE_END_MS} ms); the swipe's states told: ${states().join(' ') || 'none'}`); });
       return;
     }
-    // Each part ended (idle, or trigger if it went far enough): one end told per part.
-    await m.until(() => states().filter((st) => st === 'idle' || st === 'trigger').length >= holes + 1, { what: `the ends of the swipe's ${holes + 1} parts` });
-    if (states().includes('trigger')) return void await page.waitForURL(to);
+    // A hole: the gesture may have been cut there (the end's timer ran first) or not (the page's main thread held up,
+    // the next event handled before the timer). Over either way: gone where it was swiped to, or its last state told
+    // idle with the end's wait past since the last event, by the page's clock. (A trigger told: it goes there.)
+    const over = await m.until(async () => {
+      if (to.test(page.url()) || states().includes('trigger')) return 'went';
+      if (states().at(-1) !== 'idle') return null;
+      const since = await page.evaluate(() => performance.now() - (window as PageWindow).__arrivals!.at(-1)!).catch(() => Infinity);
+      return since > GESTURE_END_MS + 100 ? 'idle' : null;
+    }, { what: `the swipe over (${holes} hole(s) over ${GESTURE_END_MS} ms between its events)` });
+    if (over === 'went') return void await page.waitForURL(to);
     assert.ok(attempt < 3, `a swipe in parts every time (${holes} hole(s) over ${GESTURE_END_MS} ms between its events): ${states().join(' ')}`);
   }
 }
