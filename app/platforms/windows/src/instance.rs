@@ -104,24 +104,30 @@ mod win {
     }
 
     /// The running Margin asked to show its window (a second launch's): true when its message window was found.
-    /// This launch was the person's, so the running one may come to the front (`AllowSetForegroundWindow`).
+    /// This launch was the person's, so the running Margin's process (only it) may come to the front
+    /// (`AllowSetForegroundWindow` with its pid).
     pub fn show_running() -> bool {
         use windows::Win32::Foundation::{LPARAM, WPARAM};
         use windows::Win32::UI::WindowsAndMessaging::{
-            ASFW_ANY, AllowSetForegroundWindow, FindWindowExW, HWND_MESSAGE, PostMessageW, RegisterWindowMessageW,
+            AllowSetForegroundWindow, FindWindowExW, GetWindowThreadProcessId, HWND_MESSAGE, PostMessageW,
+            RegisterWindowMessageW,
         };
         use windows::core::w;
         // SAFETY: plain calls: a registered message's number, Margin's message-only window found by its class and
-        // title in this desktop, a message posted to it with nothing in it.
+        // title in this desktop, its process read, a message posted to it with nothing in it.
         unsafe {
             let msg = RegisterWindowMessageW(&HSTRING::from(super::SHOW_MESSAGE));
             if msg == 0 {
                 return false;
             }
-            let _ = AllowSetForegroundWindow(ASFW_ANY);
             let Ok(hwnd) = FindWindowExW(Some(HWND_MESSAGE), None, w!("MarginMessages"), w!("Margin")) else {
                 return false;
             };
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid != 0 {
+                let _ = AllowSetForegroundWindow(pid);
+            }
             PostMessageW(Some(hwnd), msg, WPARAM(0), LPARAM(0)).is_ok()
         }
     }

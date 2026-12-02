@@ -15047,7 +15047,8 @@ was planned).
 - **At sign-in** (margin-core `session/sign_in.rs` `shows_window`): Margin's window isn't shown (it's up to serve the
   copies' links, so a browser opened later links at once; its page draws once it's shown). A later launch (the person
   opening Margin) finds the single instance taken, posts `Margin.ShowWindow` (a registered message) to the running
-  Margin's message window, allows it the foreground, and exits; the running one shows its window (restored, in front).
+  Margin's message window, allows that process alone the foreground (its pid, read from the window: MacPro,
+  never `ASFW_ANY`), and exits; the running one shows its window (restored, in front).
   Only this user's session's desktop reaches the message window, and the message carries nothing else.
 - **Opening at sign-in, on by default as the Mac's login item is, added once** (`sign_in::at_start`): the first start
   writes `HKCU\…\Run\Margin = "<margin.exe>" --login` and marks `imports.signInAdded` in the library's set; a
