@@ -14915,6 +14915,21 @@ SPEC.md and scripts/merge-gate.mts unchanged here).
   - arcadia's settle caught, with more tries, was caught heading back where it set out from (a lift whose speed the
     slow page lost): "moving" never said which way. The catch now asks for moving toward the next space as well
     (`toward`), as each of its three uses means.
+- **A flake is retried once, on CI only, and recorded:** `scripts/ci-test-run.mts` runs the browser shards; a test
+  file that fails runs once more on its own. A pass then is a flake: the job stays green, the flake goes in the step
+  summary and `test-results/flaky.json`; a second failure fails the job. The WebKit host retries a failed scenario
+  the same way (`MARGIN_TEST_RETRY=1`, CI only). The app's end-to-end checks have none (one Swift binary, not
+  separate scenarios). Locally nothing is retried. `node scripts/flaky.mts record --run <id>` adds a run's flakes to
+  `tests/flaky.json`; a test there twice is fixed or taken out, never left retrying.
+- **Theme checks in 3 shards,** each shard's files split by their last CI times (`tests/ci-times.json`): about 470 s
+  each (303-621 s with 2).
+- **Two real races found by the runs:** the WebKit host's "update" compared `performance.timeOrigin`, which WebKit
+  works out from the wall clock, so it moved when a freshly booted CI Mac set its clock (the page was never reloaded):
+  it now reads a mark in the page. behaviors' drag-and-drop read rows while they still moved: now once the fonts are
+  in, the animations over, the box held for 3 frames and the row the one under its middle; a failure says what was
+  under the press. hostShow's slow-show test read a timer firing 1 ms early as too quick: it reads at least the mark.
+- **Times** (run 46810470771, all green, no flakes): 16.6 min in all, the longest "Margin.app and Rust (macOS)" at
+  16.4; theme shards 7-8.3, browser e2e 4.6-5.3, the app's end to end 4.9, Windows end to end 4.4.
 
 ## Theme size limits measured with LF line endings; built-in themes' CSS minified at build (`fix/theme-size-crlf`, 2026-12-01)
 
