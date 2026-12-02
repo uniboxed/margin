@@ -37,8 +37,9 @@ pub const ICON_BYTES: usize = 24 * 1024;
 pub const ICONS_BUDGET: usize = 4 * 1024 * 1024;
 /// An icon's `href` kept at most (characters; longer: kept empty).
 const HREF_MAX: usize = 2048;
-/// Settings never kept: the Mac reports the default browser as macOS has it, at each draw.
-const NEVER_KEPT: [&str; 1] = ["defaultBrowser"];
+/// Settings never kept: the OS's own, read at each draw (the default browser as macOS has it; opening at sign-in as the
+/// OS has it registered: sign_in.rs).
+const NEVER_KEPT: [&str; 3] = ["defaultBrowser", super::sign_in::SETTING, super::sign_in::TURNED_OFF];
 
 /// The settings a window draws: the store's, each theme's under `themes` (keys in their ids' order, `themes` last).
 pub fn drawn(lib: &Library) -> Object {

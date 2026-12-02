@@ -15067,3 +15067,37 @@ icons the profile set's (none at all on Windows, where nothing writes those sets
   Windows `source.rs` (the seed from a profile set and the kept file, the kept file left as it was), the Swift
   margin-window tests rewritten for the store; e2e: a setting changed is in `data\app\items\settings.json`, never in
   `window-settings.json`, and the seed is said once across restarts (25/25 on the PC).
+
+## Windows: Margin hosted by default, opening at sign-in, and its switch (`feat/windows-sign-in`, 2026-12-02)
+
+Overlay retirement's G (design agreed with MacPro; Tirth chose an "Open Margin at sign-in" setting when the retirement
+was planned).
+
+- **The launch** (args.rs): no arguments (by hand, or the connector) is hosted, `--hosted` the same; `--login` (the
+  Run key's) is hosted at sign-in. The overlay shell's mode is no longer started (its code goes in H).
+- **At sign-in** (margin-core `session/sign_in.rs` `shows_window`): Margin's window isn't shown (it's up to serve the
+  copies' links, so a browser opened later links at once; its page draws once it's shown). A later launch (the person
+  opening Margin) finds the single instance taken, posts `Margin.ShowWindow` (a registered message) to the running
+  Margin's message window, allows that process alone the foreground (its pid, read from the window: MacPro,
+  never `ASFW_ANY`), and exits; the running one shows its window (restored, in front).
+  Only this user's session's desktop reaches the message window, and the message carries nothing else.
+- **Opening at sign-in, on by default as the Mac's login item is, added once** (`sign_in::at_start`): the first start
+  writes `HKCU\…\Run\Margin = "<margin.exe>" --login` and marks `imports.signInAdded` in the library's set; a
+  registration the person removed is never made again by itself. Margin's own, for another copy of it (moved or
+  installed elsewhere: its command ends with `--login` and names a `margin.exe`), is pointed at this one; anything
+  else under that name is never touched.
+- **The switch** (Settings › Browsing, beside "Open links from other apps in Margin"; MacPro: one switch doesn't earn a
+  General category; `features.openAtSignIn`, Margin's own window on Windows, so the Mac shows nothing until its
+  `SMAppService` side): Windows' reading at each draw (`sign_in::drawn`: on when this copy is registered and Windows'
+  Startup settings haven't turned it off), never kept in the store (`app_settings` never keeps `openAtSignIn` or
+  `openAtSignInTurnedOff`); on writes the Run value, off removes it (`sign_in::asked`). Turned off in Windows Settings ›
+  Apps › Startup (`Explorer\StartupApproved\Run`, its first byte odd): the switch is off and disabled, its help points
+  there; Margin never changes that switch.
+- **Tests never touch the person's Run key:** `MARGIN_TEST_RUN_KEY` names a key under HKCU used instead (said at
+  start as a test override), and a run with `MARGIN_DATA_ROOT` set and no such key registers nothing at all. The e2e
+  uses `HKCU\Software\Margin E2E\<run>`, removed at the end whatever happened.
+- **Tests:** core `sign_in.rs` (the registration read, at the start, drawn, asked, the window at sign-in),
+  `app_settings` (never kept), `tests/settings-form.test.ts` (the switch, its turned-off state, Browsing), Windows
+  `args.rs`, `instance.rs` (the test's keys, Windows' Startup bytes); e2e: registered at the first start, the switch
+  off and on, Windows' Startup switch said and never overridden, a start at sign-in with no window shown, a second
+  launch showing it, a removed registration not made again (27/27 on the PC).

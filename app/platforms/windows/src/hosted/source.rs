@@ -107,9 +107,10 @@ impl Source {
         shortcuts::settings_bindings(&self.settings(lib), Os::Windows)
     }
 
-    /// What each draw splices into the library's state: the settings and the site icons (`app_settings::tail`).
-    pub fn tail(&self, lib: &Library) -> String {
-        app_settings::tail(lib, &Object::new())
+    /// What each draw splices into the library's state: the settings and the site icons (`app_settings::tail`), with
+    /// what Windows says now laid over the settings, never kept (`extra`: opening at sign-in).
+    pub fn tail(&self, lib: &Library, extra: &Object) -> String {
+        app_settings::tail(lib, extra)
     }
 
     /// The theme's package the window draws (`window_source::hosted_theme`), for the space it shows (`space`: that
@@ -268,7 +269,7 @@ mod tests {
         let (mut s, lib) = (source(dir.path()), library(dir.path()));
         assert_eq!(s.profile(), None);
         assert_eq!(s.settings(&lib), obj(json!({ "themes": {} })));
-        assert_eq!(s.tail(&lib), r#""settings":{"themes":{}},"favicons":{}"#);
+        assert_eq!(s.tail(&lib, &Object::new()), r#""settings":{"themes":{}},"favicons":{}"#);
         assert_eq!(s.theme(&lib, None), Some(package("arcadia")));
         assert_eq!(s.themes_list(), "[]");
     }
@@ -360,7 +361,7 @@ mod tests {
             s.settings(&lib),
             obj(json!({ "archiveAfterHours": 24, "theme": "pixel", "themes": { "arcadia": { "sidebarWidth": 280 } } }))
         );
-        assert!(s.tail(&lib).contains(r#""favicons":{"https://a.test""#), "every set's icons");
+        assert!(s.tail(&lib, &Object::new()).contains(r#""favicons":{"https://a.test""#), "every set's icons");
         assert_eq!(s.theme(&lib, None), Some(package("pixel")), "the set's theme, drawn as before");
         assert!(said.borrow()[0].contains("1 site icon(s)"), "{:?}", said.borrow());
         s.seed(&lib, AT, &say);

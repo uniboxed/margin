@@ -17,6 +17,7 @@ use margin_core::library::actions::Env;
 use margin_core::library::{Library, LibraryHost};
 use margin_core::page::fill::Rgba;
 use margin_core::session::quit::{QuitChoice, QuitSummary, after};
+use margin_core::session::sign_in;
 use margin_core::session::{Out, STARTUP_LABEL, Session};
 use margin_core::shortcuts::{AppShortcuts, Hit, KeyRepeat, Os, guards_app_keys, guards_quit, hosted_active};
 use serde_json::{Map, Value, json};
@@ -144,7 +145,10 @@ impl Surface for WinSurface {
         }
     }
     fn show(&self) {
-        // (Shown already, when its web view was made: see there.)
+        // (Shown already, when its web view was made: see there. Never while it's kept out of sight at sign-in.)
+        if self.runner.upgrade().is_some_and(|r| r.hidden.get()) {
+            return;
+        }
         self.app.show();
     }
     fn content(&self) -> Rect {
@@ -265,6 +269,36 @@ impl LibraryHost for WinLibraryHost {
     }
 }
 
+/// A start's registration to open at sign-in (margin-core `sign_in::at_start`): made the first time, Margin's for
+/// another copy pointed here, the marker kept once it's there; said in the log. None: a test run that named no key.
+fn sign_in_at_start(library: &Library, keys: Option<&crate::instance::SignInKeys>, exe: &str) {
+    let Some(keys) = keys else { return };
+    if exe.is_empty() {
+        return;
+    }
+    let (value, _) = crate::instance::read_sign_in(keys);
+    let now = sign_in::registered(value.as_deref(), &crate::instance::run_command(exe), crate::args::LOGIN_FLAG);
+    let added = sign_in::is_added(library);
+    let did = sign_in::at_start(added, now);
+    if did != sign_in::AtStart::Nothing {
+        match crate::instance::set_sign_in(keys, true, exe) {
+            Ok(()) => log::note(match did {
+                sign_in::AtStart::Register => {
+                    "hosted: Margin opens at sign-in now (Settings › Browsing, or Windows' Settings › Apps › Startup, turns it off)"
+                }
+                _ => "hosted: Margin's sign-in registration pointed at this copy of Margin",
+            }),
+            Err(e) => {
+                log::warn(format!("hosted: opening at sign-in not registered: {e}"));
+                return;
+            }
+        }
+    }
+    if sign_in::marks(added, now, did) {
+        sign_in::mark_added(library, wall_ms());
+    }
+}
+
 /// The import, once (margin-core `Library::import_once` over `library::import::sources`): every profile's set under
 /// the data root, each browser's spaces in the person's order; said in the log. Nothing when it ran already.
 fn import_once(library: &Library, data: &std::path::Path) {
@@ -304,6 +338,12 @@ struct Runner {
     /// Each browser's profiles' own names from its `Local State` as last read (the file's time written and the folders
     /// learned then): read again only when either changed.
     local_states: RefCell<HashMap<String, LocalNames>>,
+    /// Where Margin's registration to open at sign-in is (instance.rs: the person's Run key; a test's own; none for a
+    /// test run that named none), and this executable's path.
+    sign_in: Option<crate::instance::SignInKeys>,
+    exe: String,
+    /// Margin's window kept out of sight: a start at sign-in, until Margin is opened (a later launch's message).
+    hidden: Cell<bool>,
     data_root: PathBuf,
     msg: Rc<MessageWindow>,
     tick_queued: Cell<bool>,
@@ -1245,6 +1285,46 @@ impl Runner {
         }
     }
 
+    /// Opening at sign-in as the page draws it (margin-core `sign_in::drawn`): Windows' registration read now, never
+    /// kept. Nothing for a test run that named no key.
+    fn sign_in_drawn(&self) -> margin_core::json::Object {
+        let Some(keys) = &self.sign_in else { return margin_core::json::Object::new() };
+        let (value, off) = crate::instance::read_sign_in(keys);
+        let here = crate::instance::run_command(&self.exe);
+        sign_in::drawn(sign_in::registered(value.as_deref(), &here, crate::args::LOGIN_FLAG), off)
+    }
+
+    /// Settings' switch turned on or off: what the core asks of Windows, done and said (turned off in Windows' Startup
+    /// settings: left there).
+    fn sign_in_asked(&self, on: bool) {
+        let Some(keys) = &self.sign_in else { return };
+        let (value, off) = crate::instance::read_sign_in(keys);
+        let here = crate::instance::run_command(&self.exe);
+        let now = sign_in::registered(value.as_deref(), &here, crate::args::LOGIN_FLAG);
+        let done = match sign_in::asked(on, now, off) {
+            sign_in::Ask::Write => crate::instance::set_sign_in(keys, true, &self.exe).map(|()| "on"),
+            sign_in::Ask::Remove => crate::instance::set_sign_in(keys, false, &self.exe).map(|()| "off"),
+            sign_in::Ask::Nothing => Ok(if off { "left to Windows' Startup settings" } else { "as it was" }),
+        };
+        match done {
+            Ok(said) => log::note(format!("hosted: opening at sign-in {said}")),
+            Err(e) => log::warn(format!("hosted: opening at sign-in not changed: {e}")),
+        }
+    }
+
+    /// A later launch's (the person opened Margin while it ran): Margin's window shown (kept out of sight at sign-in),
+    /// restored and brought to the front.
+    fn show_asked(&self) {
+        let was_hidden = self.hidden.replace(false);
+        log::note(format!(
+            "hosted: Margin opened again: its window {}",
+            if was_hidden { "shown" } else { "brought to the front" }
+        ));
+        if let Some(w) = self.desk.window(WINDOW) {
+            w.surface.app.bring_forward();
+        }
+    }
+
     /// A browser's own names for its profiles (its `Local State`, read only: margin-core's `local_state_names`), each
     /// with the copy learned to be that folder's; read again only when the file or the folders learned changed. None:
     /// none read (no such browser here).
@@ -1268,8 +1348,9 @@ impl Runner {
     /// package for the space it shows (the source let go before the session is read).
     fn drawn(&self, window: i64) -> (String, Option<String>) {
         let space = self.library.space_theme(window);
+        let extra = self.sign_in_drawn();
         let mut s = self.source.borrow_mut();
-        (s.tail(&self.library), s.theme(&self.library, space.as_deref()))
+        (s.tail(&self.library, &extra), s.theme(&self.library, space.as_deref()))
     }
 
     /// A theme asked for by Margin's page (the core's `theme` route; ShellThemes.swift's, as far as Windows goes):
@@ -1423,7 +1504,17 @@ impl Runner {
                 let kind = reply.get("kind").and_then(Value::as_str).unwrap_or(kind).to_owned();
                 let payload = reply.get("payload").and_then(Value::as_object).cloned().unwrap_or_default();
                 let say = |t: &str| log::note(format!("hosted: {t}"));
+                // (Opening at sign-in: Windows' own registration, asked of it, never kept: sign_in.rs.)
+                let asked = (kind == "updateSettings")
+                    .then(|| payload.get("patch").and_then(|p| p.get(sign_in::SETTING)).and_then(Value::as_bool))
+                    .flatten();
+                if let Some(on) = asked {
+                    self.sign_in_asked(on);
+                }
                 let changed = self.source.borrow_mut().perform(&self.library, &kind, &payload, wall_ms(), &say);
+                if asked.is_some() && !changed {
+                    self.draw();
+                }
                 if changed {
                     self.settings_changed();
                     self.keys_from_settings();
@@ -1989,7 +2080,7 @@ fn person_just_acted() -> bool {
 }
 
 /// `--hosted`, until Margin's window closes. Its exit code.
-pub fn run() -> i32 {
+pub fn run(login: bool) -> i32 {
     // SAFETY: process-wide, before any window (as app.rs).
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let Some(paths) = Paths::for_user() else { return 1 };
@@ -2032,7 +2123,11 @@ pub fn run() -> i32 {
     let _instance = match crate::instance::claim(&sid) {
         Ok(crate::instance::Claim::First(i)) => Some(i),
         Ok(crate::instance::Claim::Running) => {
-            log::note("hosted: another Margin is running: this one exits");
+            let shown = crate::instance::show_running();
+            log::note(format!(
+                "hosted: another Margin is running: {}, this one exits",
+                if shown { "asked to show its window" } else { "its window not found" }
+            ));
             return 0;
         }
         Err(e) => {
@@ -2090,6 +2185,18 @@ pub fn run() -> i32 {
         &paths.themes,
         Some(crate::paths::overlay_dir(&std::env::current_exe().unwrap_or_default())),
     );
+    // Opening at sign-in (margin-core sign_in.rs): registered once at the first start, Margin's for another copy of it
+    // pointed here; the registration (the Run key, Windows' Startup switch read) is Windows'.
+    let exe = crate::win::exe_path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let test_run_key = std::env::var(crate::instance::TEST_RUN_KEY_VAR).ok();
+    if let Some(k) = &test_run_key {
+        log::warn(format!(
+            "hosted: {} is set: opening at sign-in registered under HKCU\\{k} (a test's override)",
+            crate::instance::TEST_RUN_KEY_VAR
+        ));
+    }
+    let sign_in_keys = crate::instance::sign_in_keys(test_run_key.as_deref(), crate::paths::test_root().is_some());
+    sign_in_at_start(&library, sign_in_keys.as_ref(), &exe);
     // (Margin's own settings in the library's set: seeded once from what a window drew before, said in the log.)
     source.seed(&library, wall_ms(), &|t| log::note(format!("hosted: {t}")));
     let key_bindings = source.key_bindings(&library);
@@ -2101,6 +2208,9 @@ pub fn run() -> i32 {
         browser_profiles: RefCell::new(BTreeMap::new()),
         profiles_said: RefCell::new(None),
         local_states: RefCell::new(HashMap::new()),
+        sign_in: sign_in_keys.clone(),
+        exe: exe.clone(),
+        hidden: Cell::new(!sign_in::shows_window(login)),
         data_root: paths.data.clone(),
         msg: msg.clone(),
         tick_queued: Cell::new(false),
@@ -2374,6 +2484,22 @@ pub fn run() -> i32 {
             r.keys_front();
         }
     });
+    // (A later launch's, the person opening Margin while it runs: its window shown, instance.rs `show_running`. Only
+    // this user's session's desktop reaches the message window; the message carries nothing else.)
+    // SAFETY: a registered message's number, by its name (the same in every process of the session).
+    let show = unsafe {
+        windows::Win32::UI::WindowsAndMessaging::RegisterWindowMessageW(&windows::core::HSTRING::from(
+            crate::instance::SHOW_MESSAGE,
+        ))
+    };
+    if show != 0 {
+        let weak = Rc::downgrade(&runner);
+        msg.on(show, move |_, _| {
+            if let Some(r) = weak.upgrade() {
+                r.show_asked();
+            }
+        });
+    }
     let weak = Rc::downgrade(&runner);
     msg.on(QUIT_CHOSEN, move |_, _| {
         if let Some(r) = weak.upgrade() {
@@ -2535,7 +2661,12 @@ pub fn run() -> i32 {
                 system
             });
             web.set_background(ground);
-            w.surface.app.show();
+            // (At sign-in: kept out of sight, its page drawn once it's shown, as Margin is opened.)
+            if r.hidden.get() {
+                log::note("hosted: started at sign-in: Margin's window not shown until Margin is opened");
+            } else {
+                w.surface.app.show();
+            }
             web.navigate();
             *w.surface.web.borrow_mut() = Some(web);
         });

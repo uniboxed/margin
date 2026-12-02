@@ -80,6 +80,8 @@ fn a_change_writes_only_what_changed_and_a_dropped_setting_is_deleted_so_its_dra
     assert_eq!(drawn(&lib).get("archiveAfterHours"), None, "drawn as the default");
     // Never kept: the default browser (the Mac reports it), `themes` (each theme's are their own).
     assert!(!perform(&lib, "updateSettings", &json!({ "patch": { "defaultBrowser": "chrome", "themes": {} } }), 13.0));
+    let os = json!({ "patch": { "openAtSignIn": true, "openAtSignInTurnedOff": false } });
+    assert!(!perform(&lib, "updateSettings", &os, 13.0), "opening at sign-in: the OS's, never kept");
     assert_eq!(lib.live("settings"), obj(json!({ "theme": "pixel" })));
     // A theme's own.
     let theme = |p: Value| json!({ "themeId": "arcadia", "patch": p });
