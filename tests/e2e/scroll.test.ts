@@ -15,9 +15,10 @@ import { SPACES } from './harness/seed.ts';
 import { tabRow } from './harness/ui.ts';
 import type { CDPSession, Page } from 'playwright';
 import type { Settings } from '../../types/margin.d.ts';
+import { DEFAULTS as PULL_DEFAULTS } from '../../extension/shared/pull.ts';
 
 // What the tests leave on a page's window.
-type PageWindow = typeof window & { __wheel: boolean[], __before?: boolean };
+type PageWindow = typeof window & { __wheel: boolean[], __before?: boolean, __arrivals?: number[] };
 
 let m: Margin;
 let ui: Page;
@@ -67,6 +68,40 @@ const swipeSpot = async (page: Page) => {
   assert.ok(spot, 'a point over the page where nothing scrolls sideways');
   return spot;
 };
+// A swipe of the trackpad's: its wheel events at a point where nothing scrolls sideways, once Margin acts in the page,
+// until the page goes back or forward. The events' stamps are 16 ms apart, but the gesture's end is a real-time wait
+// in the page (GAP_MS + 20 with no wheel event, content/trackpad.ts: fingers lifted), and a virtual Mac can hand the
+// page a run with a longer hole in it (seen: four events, the end, then the rest as a gesture of its own, too short).
+// The page's main thread marks when each event came; a run with such a hole was two gestures, as two of a trackpad's
+// would be, and is sent again (twice at most). A run without one must go there.
+const GESTURE_END_MS = PULL_DEFAULTS.GAP_MS + 20;
+async function swipe(page: Page, dx: number, to: RegExp) {
+  await acting(page);
+  await page.evaluate(() => {
+    const w = window as PageWindow;
+    if (w.__arrivals) return; // (a page back from the back/forward cache keeps its listener)
+    w.__arrivals = [];
+    addEventListener('wheel', () => w.__arrivals!.push(performance.now()), { capture: true, passive: true });
+  });
+  for (let attempt = 1; ; attempt++) {
+    const from = m.shell.received.length;
+    await page.evaluate(() => { (window as PageWindow).__arrivals!.length = 0; });
+    await wheelRun(page, { dx, n: 14, ...await swipeSpot(page) });
+    // (Gone already, the page navigating: it went.)
+    const arrivals = await page.evaluate(() => (window as PageWindow).__arrivals!.slice()).catch(() => null);
+    if (!arrivals) return void await page.waitForURL(to);
+    const holes = arrivals.slice(1).filter((t, i) => t - arrivals[i] > GESTURE_END_MS).length;
+    const states = () => gestures(from).filter((g) => g.kind === 'swipe').map((g) => g.state as string);
+    if (!holes) {
+      await page.waitForURL(to).catch((e: Error) => { throw new Error(`${e.message}\n  one gesture (${arrivals.length} events, no hole over ${GESTURE_END_MS} ms); the swipe's states told: ${states().join(' ') || 'none'}`); });
+      return;
+    }
+    // Each part ended (idle, or trigger if it went far enough): one end told per part.
+    await m.until(() => states().filter((st) => st === 'idle' || st === 'trigger').length >= holes + 1, { what: `the ends of the swipe's ${holes + 1} parts` });
+    if (states().includes('trigger')) return void await page.waitForURL(to);
+    assert.ok(attempt < 3, `a swipe in parts every time (${holes} hole(s) over ${GESTURE_END_MS} ms between its events): ${states().join(' ')}`);
+  }
+}
 // Whether the page's own listener saw the last wheel events stopped (after Margin's capture listener).
 async function watchWheels(page: Page) {
   await page.evaluate(() => { (window as PageWindow).__wheel = []; document.addEventListener('wheel', (e) => (window as PageWindow).__wheel.push(e.defaultPrevented)); });
@@ -222,20 +257,13 @@ test('a two-finger swipe: the overlay draws the edge badge, then back and forwar
       await pause(10);
     }
   })();
-  await acting(page);
   // Fingers moving right: back.
-  await wheelRun(page, { dx: -12, n: 14, ...await swipeSpot(page) });
-  await page.waitForURL(/getting-started/);
+  await swipe(page, -12, /getting-started/);
   await watch;
   assert.ok((drawn as { back: boolean } | null)?.back, `the overlay drew the badge at the back edge: ${JSON.stringify(drawn)}`);
   assert.ok(gestures(from).some((g) => g.kind === 'swipe' && g.state === 'trigger' && g.direction < 0), 'a swipe back told');
   await m.until(async () => (await m.tabs()).find((x) => x.id === tab)?.status === 'complete', { what: 'loaded' });
-  await acting(page);
-  const forward = m.shell.received.length;
-  await wheelRun(page, { dx: 12, n: 14, ...await swipeSpot(page) });
-  await page.waitForURL(/installation/).catch((e: Error) => {
-    throw new Error(`${e.message}\n  the swipe's states told: ${gestures(forward).filter((g) => g.kind === 'swipe').map((g) => g.state).join(' ') || 'none'}`);
-  });
+  await swipe(page, 12, /installation/);
   await page.close();
 });
 
