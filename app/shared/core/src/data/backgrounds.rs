@@ -31,6 +31,38 @@ pub const MAX_SIDE: u32 = 3840;
 /// What the person may choose, at most, before the platform decodes it.
 pub const MAX_INPUT_BYTES: usize = 40 * 1024 * 1024;
 
+/// How a platform makes what it keeps of a picture the person chose, each try in turn until the result fits MAX_BYTES:
+/// its long side at most (never made larger) and the JPEG quality (0 to 1; a PNG, a picture with transparency, ignores
+/// it). BackgroundStore.swift `prepare`'s steps, Windows' WIC the same.
+pub const ATTEMPTS: [(u32, f32); 4] = [(MAX_SIDE, 0.9), (MAX_SIDE, 0.8), (2560, 0.85), (1920, 0.85)];
+
+/// A long side `long` brought within `max` (never larger): the scale's two sides for `width` × `height`, each at
+/// least 1.
+pub fn fitted(width: u32, height: u32, max: u32) -> (u32, u32) {
+    let long = width.max(height);
+    if long <= max || long == 0 {
+        return (width.max(1), height.max(1));
+    }
+    let k = f64::from(max) / f64::from(long);
+    let side = |v: u32| ((f64::from(v) * k).round() as u32).max(1);
+    (side(width), side(height))
+}
+
+/// A picture turned upright by its EXIF orientation (1 to 8; anything else: as it is): the quarter turns clockwise,
+/// then whether it's flipped left to right after them.
+pub fn upright(orientation: u16) -> (u8, bool) {
+    match orientation {
+        2 => (0, true),
+        3 => (2, false),
+        4 => (2, true),
+        5 => (1, true),
+        6 => (1, false),
+        7 => (3, true),
+        8 => (3, false),
+        _ => (0, false),
+    }
+}
+
 /// A picture's kind, by its bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -238,6 +270,32 @@ impl BackgroundStore {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn each_try_smaller_or_lower_and_a_long_side_never_made_larger() {
+        assert_eq!(super::ATTEMPTS[0], (super::MAX_SIDE, 0.9));
+        assert!(super::ATTEMPTS.windows(2).all(|w| w[1].0 < w[0].0 || w[1].1 < w[0].1), "each try smaller or lower");
+        assert_eq!(super::fitted(8000, 6000, 3840), (3840, 2880));
+        assert_eq!(super::fitted(6000, 8000, 3840), (2880, 3840));
+        assert_eq!(super::fitted(1200, 800, 3840), (1200, 800), "smaller: as it is");
+        assert_eq!(super::fitted(10000, 1, 3840), (3840, 1), "never a side of 0");
+        assert_eq!(super::fitted(0, 0, 3840), (1, 1));
+    }
+
+    #[test]
+    fn upright_by_its_orientation() {
+        use super::upright;
+        assert_eq!(upright(1), (0, false));
+        assert_eq!(upright(6), (1, false), "taken turned left: a quarter turn clockwise");
+        assert_eq!(upright(8), (3, false));
+        assert_eq!(upright(3), (2, false));
+        assert_eq!(upright(2), (0, true));
+        assert_eq!(upright(4), (2, true));
+        assert_eq!(upright(5), (1, true));
+        assert_eq!(upright(7), (3, true));
+        assert_eq!(upright(0), (0, false));
+        assert_eq!(upright(9), (0, false));
+    }
+
     use super::*;
 
     // A PNG of w × h (its signature and IHDR; the rest isn't read here).

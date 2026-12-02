@@ -1,6 +1,6 @@
 //! Windows' file picker (the common item dialog, `IFileOpenDialog`), run on a thread of its own so the UI thread never
 //! waits on it: what the person chose to import (a theme), in both modes. Never a path from a page: only what the
-//! person picked here.
+//! person picked here. A space's picture too (`PICTURE`).
 
 use std::path::PathBuf;
 
@@ -15,11 +15,13 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
-/// What a picker shows: its title, its button, its filters (a name and its patterns, `;`-separated).
+/// What a picker shows: its title, its button, its filters (a name and its patterns, `;`-separated); and the
+/// variable that answers it in a test, no dialog shown.
 pub struct Pick<'a> {
     pub title: &'a str,
     pub ok: &'a str,
     pub filters: &'a [(&'a str, &'a str)],
+    pub test_var: &'a str,
 }
 
 /// The theme importer's picker: a `.margintheme` file, or a theme folder's `theme.json` (Windows' dialog picks files
@@ -28,13 +30,22 @@ pub const THEME: Pick<'static> = Pick {
     title: "Import Theme",
     ok: "Import",
     filters: &[("Margin themes", "*.margintheme;theme.json"), ("All files", "*.*")],
+    test_var: TEST_PICK_VAR,
+};
+
+/// A space's background picture: what WIC reads of the kinds Margin keeps (pictures.rs: JPEG, PNG, HEIC, WebP, TIFF).
+pub const PICTURE: Pick<'static> = Pick {
+    title: "Choose a Picture",
+    ok: "Choose",
+    filters: &[("Pictures", "*.jpg;*.jpeg;*.png;*.heic;*.heif;*.webp;*.tif;*.tiff"), ("All files", "*.*")],
+    test_var: TEST_PICK_PICTURE_VAR,
 };
 
 /// The dialog, on the calling thread (its own apartment, undone after): the file chosen, owned by `owner` (one of
 /// Margin's windows, or none). `None`: cancelled, or no dialog.
 pub fn pick(owner: isize, what: &Pick) -> Option<PathBuf> {
     // (The end-to-end checks' answer for the dialog, a test override Margin says in its log at start: no dialog shown.)
-    if let Some(p) = test_pick() {
+    if let Some(p) = test_pick_of(what.test_var) {
         return Some(p);
     }
     // SAFETY: this thread's own apartment, for the dialog's COM objects; undone below.
@@ -75,8 +86,15 @@ pub fn pick(owner: isize, what: &Pick) -> Option<PathBuf> {
 /// The variable that answers every picker with its path, no dialog shown: a test override (the end-to-end checks',
 /// app/platforms/windows/e2e/), never set for a person; Margin says it in its log once at start when it is.
 pub const TEST_PICK_VAR: &str = "MARGIN_TEST_PICK";
+/// The same for the picture picker (`PICTURE`).
+pub const TEST_PICK_PICTURE_VAR: &str = "MARGIN_TEST_PICK_PICTURE";
 
 /// The path `MARGIN_TEST_PICK` names (absolute), if set.
 pub fn test_pick() -> Option<PathBuf> {
-    std::env::var_os(TEST_PICK_VAR).map(PathBuf::from).filter(|p| p.is_absolute())
+    test_pick_of(TEST_PICK_VAR)
+}
+
+/// The path a picker's test variable names (absolute), if set.
+pub fn test_pick_of(var: &str) -> Option<PathBuf> {
+    std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute())
 }

@@ -9,9 +9,10 @@
 //   --keep: the run's folder left for reading (its logs); CI uploads it when a check failed (MARGIN_E2E_OUT).
 
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
+import { crc32, deflateSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,6 +47,31 @@ function removeSignInKey() {
   // (The parent too, once no run's key is left under it.)
   if (!(reg('query', 'HKCU\\Software\\Margin E2E') ?? '').includes('HKEY_CURRENT_USER\\Software\\Margin E2E\\')) reg('delete', 'HKCU\\Software\\Margin E2E', '/f');
 }
+// A picture of the run's own for a space's background (MARGIN_TEST_PICK_PICTURE answers the picture picker with it):
+// a 40 × 30 PNG, built here.
+const picturePath = join(run, 'picture-e2e.png');
+function testPicture() {
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, 'ascii');
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, 'ascii'), data])) >>> 0, 0);
+    return Buffer.concat([head, data, crc]);
+  };
+  const [w, h] = [40, 30];
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  const rows = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rows.set([x * 6, y * 8, 120, 200], y * (w * 4 + 1) + 1 + x * 4);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  writeFileSync(picturePath, png);
+}
+const picturesDir = () => join(dataRoot, 'Margin', 'data', 'app', 'backgrounds');
+// Whether Margin's page loads a picture at that address (its size, or 'error').
+const pictureLoads = (url: string) => inPage(`new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth + 'x' + i.naturalHeight); i.onerror = () => r('error'); i.src = ${JSON.stringify(url)}; })`);
 const appsDir = join(run, 'apps');
 const themeDir = join(run, 'theme-e2e');
 const THEME_ID = 'e2e-test-theme';
@@ -265,6 +291,7 @@ function marginEnv() {
     MARGIN_TEST_DEVTOOLS_PORT: String(PAGE_PORT),
     MARGIN_TEST_PICK: themeDir,
     MARGIN_TEST_RUN_KEY: SIGN_IN_KEY,
+    MARGIN_TEST_PICK_PICTURE: picturePath,
   };
 }
 function startMargin(args: string[] = []) {
@@ -465,6 +492,19 @@ async function apps() {
     await send('updateSettings', { patch: { openAtSignIn: false } });
     await until('the registration removed', () => (runValue() === null ? true : undefined), 10);
   });
+  await check("a space's picture: chosen in its picker, made and kept by its bytes, served to the page by its id alone; one dropped the same", async () => {
+    const chosen = await send('backgroundChoose');
+    must(chosen?.ok === true && /^[0-9a-f]{64}$/.test(chosen?.result?.id ?? ''), `chosen: ${JSON.stringify(chosen)}`);
+    const id: string = chosen.result.id;
+    must(existsSync(join(picturesDir(), `${id}.png`)), 'not kept as a PNG (it has transparency)');
+    must(await pictureLoads(`margin-app://app/background/${id}`) === '40x30', 'not served to the page');
+    must(await pictureLoads(`margin-app://app/background/${'0'.repeat(64)}`) === 'error', 'a picture that isn\'t kept served');
+    must(await pictureLoads('margin-app://app/overlay.html') === 'error', 'something else of the scheme served');
+    const dropped = await send('backgroundAdd', { bytes: readFileSync(picturePath).toString('base64') });
+    must(dropped?.ok === true && dropped?.result?.id === id, `dropped: ${JSON.stringify(dropped)} (the same picture: the same id)`);
+    const junk = await send('backgroundAdd', { bytes: Buffer.from('<html>not a picture</html>').toString('base64') });
+    must(junk?.ok === false && typeof junk?.error === 'string', `junk: ${JSON.stringify(junk)}`);
+  });
   await check('Copy Link: the address on the clipboard', async () => {
     const url = `https://e2e.example/${Date.now()}`;
     await send('copyUrl', { url });
@@ -634,6 +674,9 @@ async function quitAndRecover() {
     await waitLog(/its page drawn/, 30);
     const imports = (logNow().match(/library: imported/g) ?? []).length;
     must(imports === 1, `the import ran ${imports} times (once: at the first start)`);
+    // (The picture no space names: removed as Margin started again.)
+    must(/backgrounds: 1 picture file\(s\) no space names removed/.test(logNow()), 'the unnamed picture not removed at the start');
+    must(!existsSync(picturesDir()) || !readdirSync(picturesDir()).some((f) => /^[0-9a-f]{64}\.png$/.test(f)), 'the unnamed picture still there');
     const seeds = (logNow().match(/settings seeded into Margin's own store/g) ?? []).length;
     must(seeds === 1, `the settings seeded ${seeds} times (once: at the first start)`);
     markLog();
@@ -676,6 +719,7 @@ async function main() {
   try {
     testApps();
     testTheme();
+    testPicture();
     testProfileSet();
     await menuListed();
     await serve();
