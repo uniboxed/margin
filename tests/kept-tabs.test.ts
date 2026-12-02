@@ -259,24 +259,22 @@ test('a pin whose tab isn\'t open opens as that Margin tab (one kept from before
   assert.equal(s.keptTabs['t-pinned1'], undefined);
 });
 
-test('auto-archive: a tab unused for archiveAfterHours goes to the archive whether it\'s open or not', async () => {
+test('auto-archive: a tab unused for archiveAfterHours, open in a window the app said it draws, goes to the archive; one that isn\'t open stays kept (in no window of Margin\'s)', async () => {
   const old = Date.now() - 13 * 3600_000;
   await store.mutate((s) => ({ ...s, keptTabs: { ...s.keptTabs, 't-old1': { id: 't-old1', url: 'https://old.test/', title: 'Old', favIconUrl: '', spaceId: 'work', order: 0.1, lastActive: old, keptAt: old, why: 'window' } } }));
-  // (Linked to an app that draws the window and doesn't host it, Windows' overlay shell: the copy keeps its own tabs
-  // there. Not linked, or in the person's own window: nothing archived, tests/outside-margin.test.ts.)
+  // (Linked to an app that said it draws the windows (`drawn` true) and doesn't host them: the copy keeps its own tabs
+  // there. Not linked, in the person's own window, a hosted copy: nothing archived, tests/outside-margin.test.ts.)
   const { appLink } = await import('../extension/background/app-link.ts');
-  const drawsWindow = appLink.drawsWindow;
-  appLink.drawsWindow = () => true;
-  let count = 0;
+  const drawn = appLink.drawn;
+  appLink.drawn = () => true;
   try {
-    count = await (globalThis.margin.archiveNow as () => Promise<number>)(); // (background.ts's console helper)
+    await (globalThis.margin.archiveNow as () => Promise<number>)(); // (background.ts's console helper)
   } finally {
-    appLink.drawsWindow = drawsWindow;
+    appLink.drawn = drawn;
   }
-  assert.ok(count >= 1);
   const s = await state();
-  assert.equal(s.keptTabs['t-old1'], undefined);
-  assert.ok(s.archive.some((a) => a.url === 'https://old.test/'));
+  assert.ok(s.keptTabs['t-old1'], 'not open: kept');
+  assert.ok(!s.archive.some((a) => a.url === 'https://old.test/'));
 });
 
 test('sleep (Safari): a tab unused for sleepAfterHours is closed by Margin and kept, not open, in its space; the tab in front, one with a draft, one playing and the never-sleep list stay open', async () => {

@@ -25,9 +25,9 @@
 // with the auto-archive's (every 15
 // minutes: background.ts). A pass that found tabs due is a line in Margin.app's
 // log (switch-log.ts appLog): how many, which slept, why the others didn't.
-// Only where the copy keeps its own tabs (background/app-link.ts copyKeeps): linked to an app that draws its windows
-// and doesn't host them (Windows' overlay shell), tabs in the windows it draws. Not linked, in the person's own windows,
-// or in a copy the app hosts (Margin.app and margin-core own its items: their windows' cap asks `mayLose` below):
+// Only where the copy keeps its own tabs (background/app-link.ts copyKeeps): tabs in a window the app said it draws, in
+// a copy it doesn't host (no shell does since the overlay shell went). Not linked, in the person's own windows, or in a
+// copy the app hosts (Margin.app and margin-core own its items: their windows' cap asks `mayLose` below):
 // nothing. A pass asked for by hand (`afterMs`: the console, the WebKit host) is a development check and runs as asked.
 import * as M from '../state/model.ts';
 import { api, cached, isOwner, load, now } from './store.ts';
