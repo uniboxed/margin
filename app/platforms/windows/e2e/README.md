@@ -1,6 +1,6 @@
 # Margin for Windows, end to end
 
-`margin.exe --hosted` driving real windows, checked from outside: the Windows counterpart of the Mac's
+`margin.exe` (hosted, its default launch) driving real windows, checked from outside: the Windows counterpart of the Mac's
 `tools/app-tests` e2e. CI runs it on GitHub's Windows runners ("Margin for Windows end to end" in
 `.github/workflows/ci.yml`, planned by `scripts/ci-plan.mts`'s `windows_e2e`).
 
@@ -43,9 +43,12 @@ sleep. Timings are said in the output, never failed on.
 ## The checks
 
 Margin's window and page; the test apps among its apps; an app hosted at the page area under Margin's window;
-another, the first parked; back to the first; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; Copy Link on the clipboard;
+another, the first parked; back to the first; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; opening at sign-in (registered at the first start under
+the run's own key, never the person's Run key; Settings' switch off and on; Windows' Startup switch said); Copy Link
+on the clipboard;
 a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); Ctrl+F4 in a
 hosted app; Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
-Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a crash and the next start's recovery.
+Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a start at sign-in (its window out of
+sight until a second launch shows it); a crash and the next start's recovery.

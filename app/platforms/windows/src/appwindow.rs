@@ -241,6 +241,16 @@ impl AppWindow {
         // SAFETY: our window.
         let _ = unsafe { ShowWindow(self.hwnd, SW_RESTORE) };
     }
+    /// Shown (or restored, when minimized) and brought to the front: Margin opened again by the person.
+    pub fn bring_forward(&self) {
+        // SAFETY: our window; IsIconic only reads it; the foreground asked for (allowed: the launch that asked for this
+        // called AllowSetForegroundWindow).
+        unsafe {
+            let minimized = windows::Win32::UI::WindowsAndMessaging::IsIconic(self.hwnd).as_bool();
+            let _ = ShowWindow(self.hwnd, if minimized { SW_RESTORE } else { SW_SHOW });
+            let _ = SetForegroundWindow(self.hwnd);
+        }
+    }
 
     pub fn set_listener(&self, f: impl FnMut(AppEvent) + 'static) {
         *self.state.listener.borrow_mut() = Some(Box::new(f));

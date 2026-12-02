@@ -246,6 +246,19 @@ export function settingsFields(settings: any, features: any = {}, ui: { recordin
       checked: s.defaultBrowser === true,
     }));
   }
+  // Margin opening at sign-in (`features.openAtSignIn`; margin-core session/sign_in.rs): the OS's own registration, as
+  // Margin reads it at each draw; one turned off in Windows' own Startup settings is said there, never overridden.
+  if (f.openAtSignIn) {
+    const turnedOff = s.openAtSignInTurnedOff === true;
+    list.push(field({
+      id: 'openAtSignIn', kind: 'toggle', label: 'Open Margin at sign-in',
+      help: turnedOff
+        ? 'Turned off in Windows Settings › Apps › Startup. Turn Margin on there to open it at sign-in again.'
+        : 'Margin starts when you sign in to Windows, out of sight, so your browsers link to it at once. Open Margin to see its window.',
+      checked: s.openAtSignIn === true && !turnedOff,
+      disabled: turnedOff,
+    }));
+  }
   list.push(field({ id: 'autoPeekPins', kind: 'toggle', label: 'Open external links from Pinned tabs and Favorites in a preview', checked: s.autoPeekPins !== false }));
   if (f.newTabHint) list.push(field({ id: 'newTabHint', kind: 'toggle', label: 'Tell me when a new tab seems to open Safari’s homepage instead of Margin (Safari Settings › General › “New tabs open with” should be Margin)', checked: s.newTabHint !== false }));
   list.push(...airTrafficFields(ui.airTraffic ?? null));
@@ -302,7 +315,7 @@ export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
 const TABS_FIELDS = new Set(['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
-const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'autoPeekPins', 'newTabHint']);
+const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'openAtSignIn', 'autoPeekPins', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);
 

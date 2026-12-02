@@ -266,6 +266,21 @@ test('Settings › Browsing (Margin.app on the Mac): open links from other apps 
   assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'defaultBrowser'), 'a browser\'s Settings: never');
 });
 
+test('Settings › Browsing (Margin on Windows): open Margin at sign-in, as Windows has it; turned off in Windows\' Startup settings: said, never overridden', () => {
+  const f = (settings: Record<string, unknown>) => settingsFields(settings, { ...SAFARI, openAtSignIn: true }).find((x) => x.id === 'openAtSignIn');
+  assert.equal(f({})!.kind, 'toggle');
+  assert.equal(f({})!.checked, false, 'not said: off');
+  assert.equal(f({ openAtSignIn: true })!.checked, true, 'registered: on');
+  assert.match(f({})!.label, /Open Margin at sign-in/);
+  assert.equal(f({})!.disabled, false);
+  assert.deepEqual((saveField(f({})!, true, {}) as { payload: { patch: unknown } }).payload.patch, { openAtSignIn: true });
+  const off = f({ openAtSignIn: false, openAtSignInTurnedOff: true })!;
+  assert.ok(off.disabled && !off.checked, 'turned off in Windows: the switch can\'t override it');
+  assert.match(off.help, /Settings › Apps › Startup/, 'pointed there');
+  assert.equal(categoryOf('openAtSignIn'), 'browsing');
+  assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'openAtSignIn'), 'elsewhere: never');
+});
+
 test('Settings › Apps (Margin.app\'s window on the Mac): hide apps from the Dock, on unless turned off; nowhere else', () => {
   const state = { ...smallState(), settings: { ...smallState().settings, theme: 'arcadia' } };
   const vm = (settings: Record<string, unknown>, features: Record<string, unknown>) => buildViewModel({ state: { ...state, settings: { ...state.settings, ...settings } }, ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'apps' }, platform: { browser: 'safari', os: 'mac', features } });

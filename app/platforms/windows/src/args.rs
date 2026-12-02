@@ -1,23 +1,24 @@
 //! Which mode `margin.exe` starts in, from its command line (OS-neutral, tested on the Mac).
 //!
-//! `margin.exe` is the app only: started by hand, by Margin's connector (no arguments) or at sign-in (`--login`).
+//! `margin.exe` is Margin: started by hand, by Margin's connector (no arguments; `--hosted`, its earlier flag, the same)
+//! or at sign-in (`--login`, the Run key's: no window shown until Margin is opened). The overlay shell's mode is no
+//! longer started (overlay retirement's G, 2026-12-02; its code goes in H).
+//!
 //! The browsers' native-messaging host is Margin's connector (`margin-connector.exe`, app/shared/connector/); an
 //! older registration may still name `margin.exe`, which Chrome and Edge start with the caller's origin first
 //! (`chrome-extension://<id>/`): that start exits at once (it must not become the app with the browser's pipes as
-//! its standard handles). The app's next launch runs `margin-connector.exe --install`, which points the browsers
-//! at the connector.
+//! its standard handles). Margin's next launch runs `margin-connector.exe --install`, which points the browsers at
+//! the connector.
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// The app. `login`: started from the Run key at sign-in (instance.rs `run_command`).
-    App { login: bool },
     /// Started by a browser as its native-messaging host (an older registration): exits.
     NotTheHost,
     /// `--host-check <program | window>`: the hosted design's Windows mechanism checked on a real PC (hostcheck.rs).
     HostCheck { target: String },
-    /// `--hosted`: Margin's window hosting the library's items, driven by margin-core's session (hosted.rs;
-    /// docs/HOSTED-WINDOWS-CHROMIUM.md §11 step 6), until a real-PC run makes it the default.
-    Hosted,
+    /// Margin's window hosting the library's items, driven by margin-core's session (hosted/). `login`: started from
+    /// the Run key at sign-in (instance.rs `run_command`).
+    Hosted { login: bool },
 }
 
 pub const HOSTED_FLAG: &str = "--hosted";
@@ -33,8 +34,7 @@ pub fn mode<I: IntoIterator<Item = String>>(args: I) -> Mode {
         Some(first) if first == crate::hostcheck::FLAG => {
             Mode::HostCheck { target: args.get(1).cloned().unwrap_or_default() }
         }
-        Some(first) if first == HOSTED_FLAG => Mode::Hosted,
-        _ => Mode::App { login: args.iter().any(|a| a == LOGIN_FLAG) },
+        _ => Mode::Hosted { login: args.iter().any(|a| a == LOGIN_FLAG) },
     }
 }
 
@@ -49,37 +49,35 @@ mod tests {
     const ORIGIN: &str = "chrome-extension://abcdefghijklmnopabcdefghijklmnop/";
 
     #[test]
-    fn no_arguments_is_the_app() {
-        assert_eq!(mode(strings(&[])), Mode::App { login: false });
-        assert_eq!(mode(strings(&["--login"])), Mode::App { login: true });
-        assert_eq!(mode(strings(&["--something", "--login"])), Mode::App { login: true });
+    fn no_arguments_is_margin_hosted_and_hosted_its_alias() {
+        assert_eq!(mode(strings(&[])), Mode::Hosted { login: false });
+        assert_eq!(mode(strings(&["--hosted"])), Mode::Hosted { login: false }, "the earlier flag: the same");
+        assert_eq!(mode(strings(&["--something"])), Mode::Hosted { login: false });
     }
 
     #[test]
-    fn a_browser_starting_it_as_its_host_isnt_the_app() {
+    fn at_sign_in_hosted_too() {
+        assert_eq!(mode(strings(&["--login"])), Mode::Hosted { login: true });
+        assert_eq!(mode(strings(&["--hosted", "--login"])), Mode::Hosted { login: true });
+        assert_eq!(mode(strings(&["--something", "--login"])), Mode::Hosted { login: true });
+    }
+
+    #[test]
+    fn a_browser_starting_it_as_its_host_isnt_margin() {
         assert_eq!(mode(strings(&[ORIGIN, "--parent-window=132456"])), Mode::NotTheHost);
         assert_eq!(mode(strings(&[ORIGIN])), Mode::NotTheHost);
+        assert_eq!(mode(strings(&[ORIGIN, "--hosted"])), Mode::NotTheHost);
     }
 
     #[test]
     fn the_host_check_and_its_target() {
         assert_eq!(mode(strings(&["--host-check", "charmap.exe"])), Mode::HostCheck { target: "charmap.exe".into() });
         assert_eq!(mode(strings(&["--host-check"])), Mode::HostCheck { target: String::new() });
-        assert_eq!(mode(strings(&["--login", "--host-check", "x"])), Mode::App { login: true }, "only first");
-    }
-
-    #[test]
-    fn hosted_only_when_asked_first_the_default_launch_untouched() {
-        assert_eq!(mode(strings(&["--hosted"])), Mode::Hosted);
-        // (The default launch, the overlay shell's, whatever follows; `--hosted` counts only first.)
-        assert_eq!(mode(strings(&[])), Mode::App { login: false });
-        assert_eq!(mode(strings(&["--login"])), Mode::App { login: true });
-        assert_eq!(mode(strings(&["--login", "--hosted"])), Mode::App { login: true });
-        assert_eq!(mode(strings(&[ORIGIN, "--hosted"])), Mode::NotTheHost);
+        assert_eq!(mode(strings(&["--login", "--host-check", "x"])), Mode::Hosted { login: true }, "only first");
     }
 
     #[test]
     fn the_origin_only_counts_first() {
-        assert_eq!(mode(strings(&["--login", ORIGIN])), Mode::App { login: true });
+        assert_eq!(mode(strings(&["--login", ORIGIN])), Mode::Hosted { login: true });
     }
 }

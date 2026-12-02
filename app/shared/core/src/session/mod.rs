@@ -51,6 +51,7 @@ pub mod restart;
 pub mod restored;
 pub mod route;
 pub mod screen;
+pub mod sign_in;
 pub mod start;
 pub mod state;
 pub mod suggest;

@@ -133,6 +133,28 @@ impl RegKey {
         Some(from_wide(&buf))
     }
 
+    /// A REG_BINARY value's bytes (at most 64 KB), `None` if it isn't there or isn't binary.
+    pub fn get_binary(&self, name: &str) -> Option<Vec<u8>> {
+        let name = HSTRING::from(name);
+        let mut kind = REG_VALUE_TYPE::default();
+        let mut size = 0u32;
+        // SAFETY: a size query: no data pointer, out-parameters only.
+        let e = unsafe { RegQueryValueExW(self.0, &name, None, Some(&mut kind), None, Some(&mut size)) };
+        if e.is_err() || kind != windows::Win32::System::Registry::REG_BINARY || size > 64 * 1024 {
+            return None;
+        }
+        let mut buf = vec![0u8; size as usize];
+        let mut bytes = size;
+        // SAFETY: `buf` holds `bytes` bytes, as the call is told.
+        let e =
+            unsafe { RegQueryValueExW(self.0, &name, None, Some(&mut kind), Some(buf.as_mut_ptr()), Some(&mut bytes)) };
+        if e.is_err() {
+            return None;
+        }
+        buf.truncate(bytes as usize);
+        Some(buf)
+    }
+
     /// Removes a value; one that isn't there is fine.
     pub fn delete_value(&self, name: &str) -> Result<(), String> {
         // SAFETY: the key is open for KEY_SET_VALUE; the name is a live null-terminated HSTRING.

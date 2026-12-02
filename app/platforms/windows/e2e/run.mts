@@ -35,6 +35,17 @@ const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 const run = process.env.MARGIN_E2E_OUT ? resolve(process.env.MARGIN_E2E_OUT) : mkdtempSync(join(tmpdir(), 'margin-e2e-'));
 mkdirSync(run, { recursive: true });
 const dataRoot = join(run, 'data');
+// Opening at sign-in, registered under the run's own key (MARGIN_TEST_RUN_KEY), never the person's Run key.
+const SIGN_IN_KEY = `Software\\Margin E2E\\${run.split(/[\\/]/).pop()}`;
+const reg = (...a: string[]) => { try { return execFileSync('reg', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+// The Run value Margin wrote there (its command), or null.
+const runValue = () => (reg('query', `HKCU\\${SIGN_IN_KEY}\\Run`, '/v', 'Margin') ?? '').match(/Margin\s+REG_SZ\s+(.+)/)?.[1]?.trim() ?? null;
+const drawnSettings = async () => (await hello())?.state?.settings ?? {};
+function removeSignInKey() {
+  reg('delete', `HKCU\\${SIGN_IN_KEY}`, '/f');
+  // (The parent too, once no run's key is left under it.)
+  if (!(reg('query', 'HKCU\\Software\\Margin E2E') ?? '').includes('HKEY_CURRENT_USER\\Software\\Margin E2E\\')) reg('delete', 'HKCU\\Software\\Margin E2E', '/f');
+}
 const appsDir = join(run, 'apps');
 const themeDir = join(run, 'theme-e2e');
 const THEME_ID = 'e2e-test-theme';
@@ -234,24 +245,27 @@ function removeMenu() {
   }
 }
 
-function startMargin() {
+// Margin's environment in a run: its own data, no connector launch, the page's DevTools port, the picker's answer, and
+// its sign-in registration under the run's own key.
+function marginEnv() {
+  return {
+    ...process.env,
+    MARGIN_DATA_ROOT: dataRoot,
+    MARGIN_CONNECTOR_NO_LAUNCH: '1',
+    MARGIN_TEST_DEVTOOLS_PORT: String(PAGE_PORT),
+    MARGIN_TEST_PICK: themeDir,
+    MARGIN_TEST_RUN_KEY: SIGN_IN_KEY,
+  };
+}
+function startMargin(args: string[] = []) {
   const exe = join(BIN, 'margin.exe');
   const app = join(BIN, 'app');
   if (!existsSync(join(app, 'overlay.html')) || readFileSync(join(app, 'overlay.js'), 'utf8') !== readFileSync(join(ROOT, 'dist/app/overlay.js'), 'utf8')) {
     cpSync(join(ROOT, 'dist/app'), app, { recursive: true });
   }
   markLog();
-  marginProc = spawn(exe, ['--hosted'], {
-    detached: false,
-    stdio: 'ignore',
-    env: {
-      ...process.env,
-      MARGIN_DATA_ROOT: dataRoot,
-      MARGIN_CONNECTOR_NO_LAUNCH: '1',
-      MARGIN_TEST_DEVTOOLS_PORT: String(PAGE_PORT),
-      MARGIN_TEST_PICK: themeDir,
-    },
-  });
+  // (No arguments: Margin's default launch, hosted.)
+  marginProc = spawn(exe, args, { detached: false, stdio: 'ignore', env: marginEnv() });
 }
 
 async function quitMargin() {
@@ -412,6 +426,29 @@ async function apps() {
       return items.archiveAfterHours?.value === 7 ? true : undefined;
     }, 10);
     must(!existsSync(join(dataRoot, 'Margin', 'window-settings.json')) || !/archiveAfterHours/.test(readFileSync(join(dataRoot, 'Margin', 'window-settings.json'), 'utf8')), 'never in window-settings.json');
+  });
+  await check('opening at sign-in: registered at the first start; Settings\' switch turns it off and on; turned off in Windows\' Startup settings: said, never overridden', async () => {
+    const here = `"${join(BIN, 'margin.exe')}" --login`;
+    must(runValue() === here, `registered: ${runValue()}`);
+    must(/Margin opens at sign-in now/.test(logNow()), 'not said');
+    must((await drawnSettings()).openAtSignIn === true, 'the switch not on');
+    await send('updateSettings', { patch: { openAtSignIn: false } });
+    await until('the registration removed', () => (runValue() === null ? true : undefined), 10);
+    must((await drawnSettings()).openAtSignIn === false, 'the switch not off');
+    await send('updateSettings', { patch: { openAtSignIn: true } });
+    await until('registered again', () => (runValue() === here ? true : undefined), 10);
+    // Windows' own Startup switch turned off: the page says so; on asked again: left to Windows.
+    reg('add', `HKCU\\${SIGN_IN_KEY}\\StartupApproved\\Run`, '/v', 'Margin', '/t', 'REG_BINARY', '/d', '030000000000000000000000', '/f');
+    const off = await drawnSettings();
+    must(off.openAtSignIn === false && off.openAtSignInTurnedOff === true, `drawn: ${JSON.stringify(off)}`);
+    await send('updateSettings', { patch: { openAtSignIn: true } });
+    await waitLog(/opening at sign-in left to Windows' Startup settings/, 10);
+    must(runValue() === here, 'changed');
+    reg('delete', `HKCU\\${SIGN_IN_KEY}\\StartupApproved\\Run`, '/v', 'Margin', '/f');
+    must((await drawnSettings()).openAtSignIn === true, 'not on again once Windows\' switch is');
+    // (Turned off for the sign-in check: a removed registration is never made again by itself.)
+    await send('updateSettings', { patch: { openAtSignIn: false } });
+    await until('the registration removed', () => (runValue() === null ? true : undefined), 10);
   });
   await check('Copy Link: the address on the clipboard', async () => {
     const url = `https://e2e.example/${Date.now()}`;
@@ -577,6 +614,20 @@ async function quitAndRecover() {
     await quitMargin();
     await until('the test apps given back (closed: Margin started them)', () => !windows('--class', 'MarginTestApp').some((w) => w.cloaked), 20);
   });
+  await check('at sign-in: Margin\'s window kept out of sight; opened again: shown; a registration removed not made again', async () => {
+    startMargin(['--login']);
+    await waitLog(/started at sign-in: Margin's window not shown/, 30);
+    must(!margin(), 'its window shown at sign-in');
+    must(runValue() === null, 'the registration made again');
+    // The person opens Margin: a second launch asks the running one to show its window, then exits.
+    const second = spawn(join(BIN, 'margin.exe'), [], { stdio: 'ignore', env: marginEnv() });
+    await until('the second launch ended', () => (second.exitCode != null ? true : undefined), 20);
+    await waitLog(/Margin opened again: its window shown/, 10);
+    await until('Margin\'s window shown', () => margin(), 20);
+    await waitLog(/its page drawn/, 30);
+    markLog();
+    await quitMargin();
+  });
   await check('a crash: the next start gives its windows back', async () => {
     startMargin();
     await until('Margin\'s window', () => margin(), 30);
@@ -612,6 +663,7 @@ async function main() {
     stopEdge();
     for (const k of APPS) { try { execFileSync('taskkill', ['/F', '/IM', `margin-test-app-${k}.exe`], { stdio: 'ignore' }); } catch { /* none */ } }
     removeMenu();
+    removeSignInKey();
     server?.close();
     if (timings.length) console.log(`# timings (said, never failed on): ${timings.join('; ')}`);
     writeFileSync(join(run, 'summary.txt'), `${n - failed}/${n} ok\n`);
