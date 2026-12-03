@@ -15,7 +15,13 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
   same PC (fast user switching, Remote Desktop) can connect to the port; only the token (32 random bytes, in the
   `link`, which only this user's connector gets) lets a socket in. Check: from another user's PowerShell,
   `(New-Object Net.Sockets.TcpClient).Connect('127.0.0.1', <port>)` connects, and a WebSocket request without the token
-  gets `403` (margin.log: `socket refused: wrong token`); never a `welcome`.
+  gets `403` (margin.log: `socket refused: wrong token`); never a `welcome`. **Checked for this user (2026-12-03, e2e
+  "the link's socket turns away…"):** on the real listener, with Edge's copy linked, raw upgrades to its port:
+  - no token, and a wrong one of the same length: `403`, `socket refused: wrong token`;
+  - the copy's own token with a web page's Origin, and with none: `403`, `socket refused: not from Margin's extension`;
+  - never a welcome, and the copy stays linked.
+
+  **Not yet:** from another user's session (never run here: another account).
 - **Antivirus, proxies or "web protection" on loopback.** Some security products inspect or block local HTTP and
   WebSocket traffic, or slow it. Check: with Windows Security (and any other antivirus) on, the link comes up within a
   second of Chrome starting; margin.log has no `socket ended before its hello` lines in normal use; `tick`/`tock` keep
@@ -56,15 +62,31 @@ items below not named here.
   (`GetNamedPipeClientProcessId` → `QueryFullProcessImageNameW`); the connector links only to the `margin.exe` beside it
   (`GetNamedPipeServerProcessId`). Paths compare case-insensitively without `\\?\`, but 8.3 short names, a `subst`
   drive or a symbolic link may make them differ. Check: margin.log never says `relay: refused pid N: not Margin's
-  connector` for your own; try from a folder with a space and an accent in its path.
+  connector` for your own; try from a folder with a space and an accent in its path. **Checked (2026-12-03):** the
+  whole Windows e2e (41/41, Edge's copy linking through the connector included) from a copy of the build in
+  `%TEMP%\margin-path-…\Margin Tést Ünï`, deleted after. The run registered the browsers' host file to that folder's
+  connector, and the next start of the usual build put it back. **Not yet:** 8.3 short names, a `subst` drive, a
+  symbolic link.
 - **The pipe's DACL (`D:P(A;;GA;;;<SID>)`) lets this user's connector in and nobody else.** Check: linking works at
   all; another user's `margin-connector.exe` can't open the pipe.
 - **`FILE_FLAG_FIRST_PIPE_INSTANCE` refuses a pipe someone else made first.** Check: in PowerShell
   `$s = New-Object IO.Pipes.NamedPipeServerStream('Margin-<your SID>')`, then start Margin: margin.log says
-  `relay: Chrome and Edge can't find the app: the pipe couldn't be made` (`whoami /user` shows the SID).
+  `relay: Chrome and Edge can't find the app: the pipe couldn't be made` (`whoami /user` shows the SID). **Checked
+  (2026-12-03, one-off, no other Margin running, a throwaway data folder):**
+  - with the name held first by PowerShell, Margin's log says `links: Chrome and Edge can't find Margin: the pipe
+    couldn't be made: 0x800700e7 All pipe instances are busy` (the words are hosted mode's now);
+  - with the pipe let go, the next start makes its own (the name listed under `\\.\pipe\`, no warning);
+  - no Margin left running.
 - **Overlapped I/O with cancellation (CancelIoEx, then waiting for the result) never hangs or crashes.** Check:
   restart the app 20 times (`taskkill /im margin.exe`, start it) while Chrome is open; each time the copies link again
-  (the connector waits for the app and says `waited`; the app answers `appUp`).
+  (the connector waits for the app and says `waited`; the app answers `appUp`). **Checked with quits (2026-12-03,
+  e2e "Margin quit and started again…"):** Margin quit by its window and started again 20 times with the throwaway
+  Edge open (`MARGIN_E2E_RESTARTS=20`; CI does 3):
+  - each start: Edge's copy linked again, its page drawn, no `the pipe couldn't be made`;
+  - a quit at most 550 ms;
+  - 21 s in all.
+
+  **Not yet:** the same with `taskkill` (a quit runs the pipe's cancellation, a kill doesn't); Chrome.
 - **The connector starting the app outlives the connector.** Chrome may run hosts in a job that kills its processes
   when the host exits and refuses `CREATE_BREAKAWAY_FROM_JOB`. Check: quit Margin, open a new tab in Chrome (the copy
   asks; the connector starts the app); close the tab: `margin.exe` must still be running in Task Manager.
