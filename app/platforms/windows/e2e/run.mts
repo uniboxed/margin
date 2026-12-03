@@ -353,6 +353,22 @@ function stopEdge() {
       `Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*${edgeData}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`]);
   } catch { /* none */ }
 }
+// How soon a connector ends once its browser's port closes (UNVERIFIED.md: "within a second").
+const CONNECTOR_GONE_MS = 1000;
+type Proc4 = { pid: number, ppid: number, name: string, cmd: string, path: string };
+// The run's Edge's connectors, each with its parents (the connector first), up to Edge: never another Edge's.
+function edgeConnectors(): Proc4[][] {
+  const json = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+    `@(Get-CimInstance Win32_Process -Filter "Name='margin-connector.exe' OR Name='cmd.exe' OR Name='msedge.exe'" | ForEach-Object { @{ pid = $_.ProcessId; ppid = $_.ParentProcessId; name = $_.Name; cmd = [string]$_.CommandLine; path = [string]$_.ExecutablePath } }) | ConvertTo-Json -Compress`], { encoding: 'utf8' }).trim();
+  const all: Proc4[] = json ? [].concat(JSON.parse(json)) : [];
+  const chain = (p: Proc4) => {
+    const out = [p];
+    for (let c = all.find((x) => x.pid === p.ppid); c && out.length < 6; c = all.find((x) => x.pid === c!.ppid)) out.push(c);
+    return out;
+  };
+  return all.filter((p) => p.name.toLowerCase() === 'margin-connector.exe').map(chain)
+    .filter((ch) => ch.some((x) => x.name.toLowerCase() === 'msedge.exe' && x.cmd.includes(edgeData)));
+}
 async function copyWorker(): Promise<string> {
   return until('Margin\'s copy in Edge', async () => {
     for (const t of await targets(EDGE_PORT)) {
@@ -923,6 +939,52 @@ async function edge() {
     const keys = () => [...logNow().matchAll(/Margin's keys (held|let go)/g)].pop()?.[1];
     await until('Margin in front, its keys held', () => { probe('front', margin().hwnd); return keys() === 'held' ? true : undefined; }, 10);
   });
+  await check("Edge's copy's connector: this build's, started by Edge's main process through cmd.exe /d … /c", async () => {
+    const chains = await until('a connector of the run\'s Edge', () => { const c = edgeConnectors(); return c.length ? c : undefined; }, 10);
+    for (const ch of chains) {
+      const said = ch.map((p) => `${p.name} ${p.pid}`).join(' < ');
+      must(ch[0].path.toLowerCase() === join(BIN, 'margin-connector.exe').toLowerCase(), `another connector: ${ch[0].path}`);
+      must(ch[1]?.name === 'cmd.exe' && /\/d\b.*\/c\b/i.test(ch[1].cmd), `not started through cmd.exe /d … /c: ${said} (${ch[1]?.cmd})`);
+      must(ch[2]?.name === 'msedge.exe' && !/--type=/.test(ch[2].cmd), `cmd.exe not started by Edge's main process: ${said}`);
+    }
+  });
+  await check(`Edge's copy reloaded: its native port's connector gone within ${CONNECTOR_GONE_MS} ms of the port's close (Chrome's port holds no handle of Margin's); the copy links again`, async () => {
+    const before = edgeConnectors().map((ch) => ch[0].pid);
+    must(before.length, 'no connector to watch');
+    // (Each connector's exit time read from its own process, opened before the port closes: never when it was looked at.)
+    const waiter = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      `$ps = @(${before.join(',')} | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue }); $ps | ForEach-Object { $null = $_.Handle }; 'ready';`
+      + ` $ps | ForEach-Object { $null = $_.WaitForExit(${10000 * SLOW}) }; ($ps | ForEach-Object { if ($_.HasExited) { ([DateTimeOffset]$_.ExitTime).ToUnixTimeMilliseconds() } else { -1 } }) -join ','`], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    waiter.stdout.on('data', (d) => { out += d; });
+    await until('the connectors watched', () => out.includes('ready'), 10);
+    markLog();
+    // (The copy's worker reloads 200 ms after it answers: the port closes then, by the worker's clock, this PC's.)
+    const closedAt = Number(await cdp(await copyWorker(), 'setTimeout(() => chrome.runtime.reload(), 200), Date.now() + 200'));
+    await until('the watch ended', () => (waiter.exitCode != null ? true : undefined), 15);
+    const exits = out.replace('ready', '').trim().split(',').map(Number);
+    must(exits.length === before.length && exits.every((t) => t > 0), `a connector still running: ${out.trim()}`);
+    const late = Math.max(...exits) - closedAt;
+    budget('a connector gone after its port closed', late, CONNECTOR_GONE_MS);
+    must(late <= CONNECTOR_GONE_MS * SLOW, `the last gone ${late} ms after the port closed`);
+    await waitLog(/links: linked: edge:/, 30);
+  });
+  await check(`Margin ended by force and started again ${restarts} times with Edge open: its copy links again each time`, async () => {
+    for (let i = 0; i < restarts; i++) {
+      const pid = marginProc?.pid;
+      must(pid, 'no Margin of the run\'s');
+      killPid(pid);
+      await until('Margin ended', () => !windows('--class', 'MarginAppWindow').length && !pidRuns(pid), 20);
+      markLog();
+      startMargin();
+      await until('Margin\'s window', () => margin(), 30);
+      await waitLog(/links: linked: edge:/, 30);
+      await waitLog(/its page drawn/, 30);
+      must(!saidSince(/the pipe couldn't be made|PIPE_BUSY/), `the pipe: ${since().slice(-300)}`);
+    }
+    const keys = () => [...logNow().matchAll(/Margin's keys (held|let go)/g)].pop()?.[1];
+    await until('Margin in front, its keys held', () => { probe('front', margin().hwnd); return keys() === 'held' ? true : undefined; }, 10);
+  });
   await check('every link the run made had Nagle turned off (never "a connection\'s Nagle couldn\'t be turned off")', () => {
     must(/links: linked: edge:/.test(logNow()), 'no link made');
     must(!/Nagle couldn't be turned off/.test(logNow()), 'said');
@@ -977,9 +1039,11 @@ async function quitAndRecover() {
     must(!margin(), 'its window shown at sign-in');
     must(runValue() === null, 'the registration made again');
     // The person opens Margin: a second launch asks the running one to show its window, then exits.
+    markLog();
     const second = spawn(join(BIN, 'margin.exe'), [], { stdio: 'ignore', env: marginEnv() });
     await until('the second launch ended', () => (second.exitCode != null ? true : undefined), 20);
     await waitLog(/Margin opened again: its window shown/, 10);
+    must((since().match(/another Margin is running/g) ?? []).length === 1, `the second launch's exit not said once: ${since().slice(-300)}`);
     await until('Margin\'s window shown', () => margin(), 20);
     await waitLog(/its page drawn/, 30);
     markLog();

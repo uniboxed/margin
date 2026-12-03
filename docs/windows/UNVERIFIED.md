@@ -58,7 +58,9 @@ items below not named here.
 - **Chrome starts the host through `cmd.exe /d /c`, so the browser is the connector's grandparent.** If Chrome starts
   it directly or through something else, `browser` or `pid` is wrong. Check: the copy's hello in margin.log
   (`hello: chrome:p-…`) and its windows getting overlays; the connector's pid's parent chain in Process Explorer ends
-  at chrome.exe's main process (the one with no `--type=`); same for Edge.
+  at chrome.exe's main process (the one with no `--type=`); same for Edge. **Checked for Edge (2026-12-03, e2e
+  "Edge's copy's connector…", `test/windows-connector-checks`):** every connector of the run's Edge is this build's,
+  its parent `cmd.exe /d /s /c …`, whose parent is Edge's main process. **Not yet:** Chrome.
 - **The connector, a console program, flashes no console window** when Chrome starts it (Chrome hides its hosts'
   consoles), nor when the app runs its `--install` (`CREATE_NO_WINDOW`). Check: nothing flashes at Margin's start or
   when a page opens.
@@ -90,12 +92,17 @@ items below not named here.
   - a quit at most 550 ms;
   - 21 s in all.
 
-  **Not yet:** the same with `taskkill` (a quit runs the pipe's cancellation, a kill doesn't); Chrome.
+  **Checked with kills (2026-12-03, e2e "Margin ended by force and started again…", `test/windows-connector-checks`):**
+  Margin ended by `TerminateProcess` (its watchdog left to recover) and started again 3 times with the throwaway Edge
+  open: each start, Edge's copy linked again, its page drawn, no `the pipe couldn't be made`. **Not yet:** Chrome.
 - **The connector starting the app outlives the connector.** Chrome may run hosts in a job that kills its processes
   when the host exits and refuses `CREATE_BREAKAWAY_FROM_JOB`. Check: quit Margin, open a new tab in Chrome (the copy
   asks; the connector starts the app); close the tab: `margin.exe` must still be running in Task Manager.
 - **The connector inherits none of Chrome's handles to the app.** Otherwise Chrome's port wouldn't close when the
-  connector exits. Check: after `port.disconnect()`, the connector process is gone within a second.
+  connector exits. Check: after `port.disconnect()`, the connector process is gone within a second. **Checked for Edge
+  (2026-12-03, e2e "Edge's copy reloaded…", `test/windows-connector-checks`):** the copy's worker reloaded (its port
+  closed), each of its connectors' exit time read from its own process: gone 6 to 8 ms after the port's close; the
+  copy linked again. **Not yet:** Chrome.
 - **The version check.** Built with the same `MARGIN_APP_VERSION`, both link; another version's connector exits on
   the app's welcome (the browser starts the new one next time). Built without it, the connector isn't checked.
 
@@ -117,7 +124,9 @@ items below not named here.
   the app's next launch points the browsers at the connector. The old `NativeMessagingHosts\com.unibox.margin.json`
   under `%LOCALAPPDATA%\Margin` is left behind, unused.
 - **`Local\Margin-<SID>` is one per sign-in session.** Fast user switching gives each session its own app (wanted).
-  Check: double-click `margin.exe` twice; margin.log says "another Margin is running" once.
+  Check: double-click `margin.exe` twice; margin.log says "another Margin is running" once. **Checked (2026-12-03, e2e
+  "at sign-in…", `test/windows-connector-checks`):** a second launch while Margin runs says it once, shows the first's
+  window and exits. **Not yet:** fast user switching (another account).
 - **Opening at sign-in through the Run key.** Settings › Apps › Startup can turn it off apart (`StartupApproved`),
   which `opens_at_login` doesn't read. Check: turn it on, sign out and in; margin.log says "starting at sign-in".
   (The e2e starts Margin with `--login` and checks it kept out of sight; a real sign-out would end the PC's session the

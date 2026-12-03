@@ -66,8 +66,11 @@ hosted app; Edge's copy linked and its profile named on the page; an Edge item i
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 an Edge item's card in window 1 with its picture while another Margin window covers it;
 Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a start at sign-in (its window out of
-sight until a second launch shows it); a crash with its watchdog (`margin.exe --watch`: the hidden window given back at
+sight until a second launch shows it, the second saying once that another Margin is running); a crash with its watchdog (`margin.exe --watch`: the hidden window given back at
 once, Margin not started again; every quit leaves no watchdog running); a crash that takes the watchdog too and the
 next start's recovery. With Edge's copy linked: the link's socket turning away an upgrade without the token, or with it
 from no extension (403, said, no welcome); Margin quit and started again with Edge open, its copy linking again each
-time (3 times; `MARGIN_E2E_RESTARTS` for more); every link the run made with Nagle turned off (never said otherwise).
+time (3 times; `MARGIN_E2E_RESTARTS` for more); its connector this build's, started by Edge's main process through
+`cmd.exe /d … /c`; the copy reloaded: its native port's connector gone within a second of the port's close (its exit
+time read from its own process, opened before), the copy linking again; Margin ended by force and started again as
+many times, the copy linking again each time; every link the run made with Nagle turned off (never said otherwise).
