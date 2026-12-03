@@ -15752,3 +15752,41 @@ start. Now `margin.exe --watch <pid> <start>` (watch.rs) gives them back the mom
       the marker cleared, the watchdog ended;
     - Margin and its watchdog both killed: the next start gives the windows back and quits the apps;
     - every quit in the run leaves no watchdog running.
+
+## Windows' budgets at rest, measured (step 6f, `test/windows-budgets`, 2026-12-03)
+
+docs/HOSTED-WINDOWS-CHROMIUM.md §5 set the budgets before anything ran on a PC: idle under 0.5 % CPU with no timers
+firing, under 150 MB, a switch under 16 ms of Margin's own work. They're now measured on the real PC (Windows 11,
+3840 × 2160 at 300 %, release build, the watchdog included). The Windows e2e's `--budgets` mode measures them again:
+three test apps hosted, then 10 s to settle, CPU over 60 s, 20 timed switches, and private bytes. It says what it reads
+and never fails on it.
+
+- **CPU at rest:** 1.2 to 1.6 % of one core over three runs, over the budget. **margin.exe itself uses 0 to 16 ms a
+  minute** (one clock tick at most). The rest is WebView2:
+  - its browser process: about 450 to 640 ms a minute;
+  - its renderer: 60 to 270 ms;
+  - its utility and crashpad processes: a few ticks each;
+  - its GPU process: idle.
+
+  Nothing on Margin's page runs then: no animation, focus on `BODY` (no caret blinking), page visible. Margin alone in
+  a throwaway folder, with no app hosted and no DevTools port (the e2e's own), reads the same, about 1 % (the browser
+  process about 440 ms a minute). So it's WebView2's own baseline, not Margin's code, the apps it hosts, or the test's
+  DevTools.
+- **Memory:** 243 to 246 MB private bytes after 20 switches, over the budget:
+  - margin.exe: 10 MB;
+  - WebView2: about 236 MB (the GPU process 128 MB, its renderer, one only, 47 to 50 MB, its browser process 35 MB,
+    two utility processes 20 MB, crashpad 3 MB).
+
+  §5 named the WebView2 baseline as the risk to 150 MB, and it's the GPU process's share.
+- **The watchdog:** 1.6 MB private bytes and no CPU (the 2 MB expected).
+- **A switch, seen from outside:** 160 to 180 ms (median about 168 ms) from the request to the shown window found at
+  its place with the other parked. That includes the probe's 100 ms polling and its own start per read, so it bounds
+  Margin's work from above, not at 16 ms. Margin's log has no switch timing yet (§5's `switch: N ms` line was never
+  built).
+- **Open, for MacPro and Tirth:** whether the CPU and memory budgets take WebView2's baseline as it is (Margin's own
+  share is about 10 MB and no CPU), or whether WebView2 is tuned. Candidates, none tried yet:
+  - `MemoryUsageTargetLevel` low while Margin's window isn't in front;
+  - fewer of Edge's features in Margin's web view (the browser process's work at rest is unexplained);
+  - the GPU process's share.
+
+  And whether to build §5's in-process switch timing.

@@ -28,7 +28,9 @@ cargo build --release -p margin-windows -p margin-connector --features margin-wi
 node app/platforms/windows/e2e/run.mts
 ```
 
-`--only apps` or `--only edge` runs a part; `--keep` leaves the run's folder (its logs). `MARGIN_E2E_SLOW` multiplies
+`--only apps` or `--only edge` runs a part; `--keep` leaves the run's folder (its logs); `--budgets` runs none of the
+checks and measures the budgets at rest instead (three test apps hosted: Margin's process tree's CPU over 60 s by
+process, 20 switches timed from outside, private bytes after them; said, never failed on). `MARGIN_E2E_SLOW` multiplies
 every wait's cap (1 here, 3 on CI); a wait is for evidence (a log line, a window, the page's state), never a fixed
 sleep. Timings are said in the output, never failed on.
 
