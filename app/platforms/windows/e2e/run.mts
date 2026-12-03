@@ -98,6 +98,11 @@ async function check(name: string, fn: () => Promise<void> | void) {
     console.log(`  # ${String((e as Error)?.message ?? e).split('\n').join('\n  # ')}`);
   }
 }
+// A check not run here, said with its reason (TAP's `# SKIP`).
+function skip(name: string, why: string) {
+  n++;
+  console.log(`ok ${n} - ${name} # SKIP ${why}`);
+}
 function must(cond: unknown, why: string): asserts cond {
   if (!cond) throw new Error(why);
 }
@@ -906,6 +911,67 @@ async function apps() {
     await keysInto(w.hwnd, 'ctrl+f4');
     await waitLog(/Ctrl\+F4 in the hosted app/, 10);
     await until('B closed (its process ended)', () => !running('b'), 20);
+  });
+  await frameHostRestart();
+}
+
+// ApplicationFrameHost's processes (it draws packaged apps' frames: Settings', Windows Security's).
+const frameHosts = (): number[] => execFileSync('tasklist', ['/FI', 'IMAGENAME eq ApplicationFrameHost.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8' })
+  .split('\n').map((l) => l.split('","')[1]).filter(Boolean).map(Number);
+// A packaged app among Margin's apps, by its package family's name (its id's part before `_`).
+const packagedApp = (family: string) => until(`${family} among Margin's apps`, async () =>
+  ((await hello())?.apps ?? []).find((x: any) => String(x?.bundleId ?? '').toLowerCase().startsWith(`${family}_`)), 20);
+// A packaged app's frame (ApplicationFrameHost's ApplicationFrameWindow) hosted under Margin's window, waited for.
+const hostedFrame = (what: string) => until(`${what}'s frame hosted`, () => windows('--class', 'ApplicationFrameWindow')
+  .find((w) => { try { hostedUnder(w); return true; } catch { return false; } }), 30)
+  .catch((e) => { throw new Error(`${e.message}: ${since().slice(-600)}`); });
+const itemNamed = (name: string) => until(`${name}'s item`, async () => (await items()).find((t) => String(t?.title ?? '').includes(name)), 10);
+
+// An open right after ApplicationFrameHost restarted: Margin keeps its pids between opens (hosted/frame_host.rs), read
+// again at an open's start. GitHub's runner only: on the PC ApplicationFrameHost frames the person's own apps.
+async function frameHostRestart() {
+  const name = "an open right after ApplicationFrameHost restarted (Settings opened and closed, ApplicationFrameHost stopped, Windows Security opened): the new process's frame hosted, never the old one's pid";
+  if (!CI) return skip(name, "on the PC ApplicationFrameHost frames the person's own apps: never stopped here (GitHub's runner only)");
+  await check(name, async () => {
+    const shown: string[] = [];
+    try {
+      const settings = await packagedApp('windows.immersivecontrolpanel');
+      markLog();
+      await send('app.open', { bundleId: settings.bundleId });
+      shown.push(settings.name);
+      const first = await hostedFrame('Settings');
+      must(!saidSince(/"placed":false/), `Settings answered shown without its frame: ${since().slice(-600)}`);
+      const old = first.pid;
+      must(frameHosts().includes(old), `Settings' frame isn't ApplicationFrameHost's (pid ${old}; ApplicationFrameHost: ${frameHosts()})`);
+      await send('closeTab', { tabId: (await itemNamed(settings.name)).id });
+      // (Margin's own close ends the frame first: the restart is then the only thing tested.)
+      await until("Settings' frame ended by Margin's close", () => !probe('exists', first.hwnd).exists, 20);
+      shown.pop();
+      execFileSync('taskkill', ['/F', '/PID', String(old)], { stdio: 'ignore' });
+      await until(`ApplicationFrameHost (pid ${old}) gone`, () => !frameHosts().includes(old), 10);
+      const security = await packagedApp('microsoft.sechealthui');
+      markLog();
+      await send('app.open', { bundleId: security.bundleId });
+      shown.push(security.name);
+      const second = await hostedFrame('Windows Security');
+      must(!saidSince(/"placed":false/), `Windows Security answered shown without its frame: ${since().slice(-600)}`);
+      const now = frameHosts();
+      must(second.pid !== old, `Windows Security's frame has the stopped ApplicationFrameHost's pid ${old}`);
+      must(now.includes(second.pid), `Windows Security's frame (pid ${second.pid}) isn't the new ApplicationFrameHost's (${now})`);
+      console.log(`# ApplicationFrameHost: pid ${old} stopped; Windows Security's frame the new one's, pid ${second.pid}`);
+      await send('closeTab', { tabId: (await itemNamed(security.name)).id });
+      await until("Windows Security's frame ended by Margin's close", () => !probe('exists', second.hwnd).exists, 20);
+      shown.pop();
+    } finally {
+      // (What the check opened closed, whatever happened: its items, then the apps themselves, on the runner only.)
+      for (const s of shown) {
+        const t = (await items()).find((x) => String(x?.title ?? '').includes(s));
+        if (t) await send('closeTab', { tabId: t.id });
+      }
+      for (const exe of ['SystemSettings.exe', 'SecHealthUI.exe']) {
+        try { execFileSync('taskkill', ['/F', '/IM', exe], { stdio: 'ignore' }); } catch { /* not running */ }
+      }
+    }
   });
 }
 
