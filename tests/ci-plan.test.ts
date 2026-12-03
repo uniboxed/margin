@@ -1,30 +1,50 @@
-// CI's plan (scripts/ci-plan.mts): what a change reaches, and the theme browser tests scoped to it; and how a theme
-// test file picks its themes from MARGIN_TEST_THEMES (tests/theme/package.ts themesInScope).
+// CI's plan (scripts/ci-plan.mts): what a change reaches, and the theme browser tests scoped to it, Chromium's on Linux
+// and WebKit's on one Mac; and how a theme test file picks its themes from MARGIN_TEST_THEMES (tests/theme/package.ts
+// themesInScope) and its engines from MARGIN_TEST_ENGINES (tests/theme/engines.ts enginesInScope).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { plan, type Plan } from '../scripts/ci-plan.mts';
 import { themesInScope } from './theme/package.ts';
+import { enginesInScope } from './theme/engines.ts';
 
 const THEME_TESTS = readdirSync(new URL('./theme/', import.meta.url)).filter((n) => n.endsWith('.test.ts')).sort().map((n) => `tests/theme/${n}`);
 const OWN = ['tests/theme/arcadia.test.ts', 'tests/theme/liquid-glass.test.ts', 'tests/theme/material.test.ts', 'tests/theme/neubrutalism.test.ts', 'tests/theme/pixel.test.ts'];
 const AGNOSTIC = THEME_TESTS.filter((f) => !OWN.includes(f));
 const LOOPED = ['tests/theme/background.test.ts', 'tests/theme/behaviors.test.ts', 'tests/theme/picker.test.ts', 'tests/theme/page-state.test.ts', 'tests/theme/feedback.test.ts', 'tests/theme/security.test.ts', 'tests/theme/space-settle.test.ts', 'tests/theme/intents.test.ts', 'tests/theme/row-icons.test.ts', 'tests/theme/space-themes.test.ts', 'tests/theme/nested-indent.test.ts', 'tests/theme/favorites-drop.test.ts', 'tests/theme/mini-player.test.ts', 'tests/theme/peek-card.test.ts', 'tests/theme/split-view.test.ts', 'tests/theme/card-over-split.test.ts', 'tests/theme/pane-ring.test.ts', 'tests/theme/empty-dblclick.test.ts', 'tests/theme/split-drop.test.ts', 'tests/theme/split-tree.test.ts', 'tests/theme/split-moves.test.ts', 'tests/theme/chrome.test.ts', 'tests/theme/pane-cover.test.ts', 'tests/theme/command-rows.test.ts', 'tests/theme/history-rows.test.ts'];
-const kinds = (p: Plan) => p.browsers.include.map((j) => `${j.kind} ${j.shard}${j.themes ? ` ${j.themes}` : ''}`);
+const MAC_E2E = ['tests/e2e/chromium-hosted.test.ts', 'tests/e2e/chromium-relay.test.ts'];
+// Linux's jobs by kind and shard, then the Mac's one: WebKit's theme tests, Chrome linking to the app, or both.
+const kinds = (p: Plan) => [
+  ...p.browsers_linux.include.map((j) => `${j.kind} ${j.shard}${j.themes ? ` ${j.themes}` : ''}`),
+  ...p.browsers.include.map((j) => `mac: ${[j.engines === 'webkit' && j.files.includes('tests/theme/') ? 'webkit' : null, j.rust ? 'chrome' : null].filter(Boolean).join('+')}${j.themes ? ` ${j.themes}` : ''}`),
+];
 
 test('docs only: nothing heavy runs', () => {
   const p = plan(['README.md', 'docs/HANDOFF.md']);
-  assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any], [false, false, false, false, false, false]);
-  assert.deepEqual(p.browsers.include, []);
+  assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any, p.browsers_linux_any], [false, false, false, false, false, false, false]);
+  assert.deepEqual(kinds(p), []);
 });
 
-test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, on two Macs', () => {
+test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, Chromium on two Linux runners, WebKit on one Mac', () => {
   for (const p of [plan([], { everything: true }), plan(['.github/workflows/ci.yml']), plan(['package-lock.json'])]) {
-    assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any], [true, true, true, true, true, true]);
+    assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any, p.browsers_linux_any], [true, true, true, true, true, true, true]);
     assert.deepEqual(p.themes.files, THEME_TESTS);
     assert.equal(p.themes.scope, '');
-    assert.deepEqual(kinds(p), ['theme 1/2', 'theme 2/2', 'e2e 1/1']);
+    assert.deepEqual(kinds(p), ['theme 1/2', 'theme 2/2', 'e2e 1/1', 'mac: webkit+chrome']);
   }
+});
+
+test('where each browser test runs: Chromium\'s theme tests and the end-to-end tests on Linux, WebKit\'s and Chrome linking to the app on one Mac', () => {
+  const p = plan([], { everything: true });
+  assert.deepEqual(p.browsers_linux.include.filter((j) => j.kind === 'theme').map((j) => [j.engines, j.files.split(' ')]), [['chromium', THEME_TESTS], ['chromium', THEME_TESTS]]);
+  const e2e = p.browsers_linux.include.find((j) => j.kind === 'e2e')!;
+  assert.equal(e2e.rust, false, 'no connector to build on Linux');
+  assert.ok(!MAC_E2E.some((f) => e2e.files.includes(f)), 'the tests that link Chrome to the app are the Mac\'s');
+  assert.ok(e2e.files.includes('tests/e2e/chrome-build.test.ts') && e2e.files.includes('tests/e2e/site.test.ts'));
+  assert.equal(p.browsers.include.length, 1, 'one Mac');
+  const [mac] = p.browsers.include;
+  assert.deepEqual([mac.engines, mac.shard, mac.rust], ['webkit', '1/1', true]);
+  assert.deepEqual(mac.files.split(' '), [...THEME_TESTS, ...MAC_E2E]);
 });
 
 test('the UI runtime, the host page or the harness: the theme-agnostic tests, against the reference theme', () => {
@@ -32,7 +52,7 @@ test('the UI runtime, the host page or the harness: the theme-agnostic tests, ag
     const p = plan([f]);
     assert.deepEqual(p.themes.files, AGNOSTIC, f);
     assert.equal(p.themes.scope, 'reference', f);
-    assert.deepEqual(kinds(p), ['theme 1/1 reference', ...(f.startsWith('tests/') ? [] : ['e2e 1/1'])], f);
+    assert.deepEqual(kinds(p), f.startsWith('tests/') ? ['theme 1/1 reference', 'mac: webkit reference'] : ['theme 1/1 reference', 'e2e 1/1', 'mac: webkit+chrome reference'], f);
   }
 });
 
@@ -48,7 +68,7 @@ test('a theme\'s folder: its own tests, and its entries in the tests that loop o
 test('a theme test file itself: that file, in every theme it has (and no end-to-end tests)', () => {
   const own = plan(['tests/theme/neubrutalism.test.ts']);
   assert.deepEqual(own.themes.files, ['tests/theme/neubrutalism.test.ts']);
-  assert.deepEqual(kinds(own), ['theme 1/1']);
+  assert.deepEqual(kinds(own), ['theme 1/1', 'mac: webkit']);
   const p = plan(['tests/theme/behaviors.test.ts']);
   assert.deepEqual(p.themes.files, ['tests/theme/behaviors.test.ts']);
   assert.equal(p.themes.scope, '');
@@ -58,21 +78,21 @@ test('what the theme suite never loads (the background, an e2e test, the connect
   for (const f of ['extension/background/store.ts', 'tests/e2e/chromium-relay.test.ts', 'tests/e2e/build-helpers.ts', 'app/shared/connector/src/lib.rs']) {
     const p = plan([f]);
     assert.deepEqual(p.themes.files, [], f);
-    assert.deepEqual(kinds(p), ['e2e 1/1'], f);
+    assert.deepEqual(kinds(p), ['e2e 1/1', 'mac: chrome'], f);
   }
 });
 
 test('a unit test alone: the unit tests, no browser', () => {
   const p = plan(['tests/switch-plain.test.ts']);
   assert.equal(p.unit, true);
-  assert.deepEqual(p.browsers.include, []);
+  assert.deepEqual(kinds(p), []);
 });
 
 test('a tool alone: the unit tests (npm test type-checks tools/), no browser', () => {
   for (const f of ['tools/glass-shots/pages.mts', 'tools/webkit-host/scenarios.mts']) {
     const p = plan([f]);
     assert.equal(p.unit, true, f);
-    assert.deepEqual(p.browsers.include, [], f);
+    assert.deepEqual(kinds(p), [], f);
   }
 });
 
@@ -80,8 +100,8 @@ test('Rust and the app only: no browser tests', () => {
   const p = plan(['app/platforms/windows/src/main.rs']);
   assert.equal(p.rust, true);
   assert.equal(p.e2e, false);
-  assert.deepEqual(p.browsers.include, []);
-  assert.equal(p.browsers_any, false);
+  assert.deepEqual(kinds(p), []);
+  assert.deepEqual([p.browsers_any, p.browsers_linux_any], [false, false]);
 });
 
 test('MARGIN_TEST_THEMES: every theme by default; ids; the reference theme, or a file\'s first where it has no Arcadia', () => {
@@ -97,6 +117,18 @@ test('MARGIN_TEST_THEMES: every theme by default; ids; the reference theme, or a
   const pkgs = [{ id: 'arcadia' }, { id: null }];
   assert.deepEqual(themesInScope(pkgs, (p) => p.id, 'pixel'), [{ id: null }], 'a package with no id (MARGIN_THEMES) is always kept');
   assert.throws(() => themesInScope(three, undefined, 'arcadai'), /isn't a built-in theme/);
+});
+
+test('MARGIN_TEST_ENGINES: every engine by default or with all; one by name; a name the file hasn\'t, an error', () => {
+  const engine = (name: string) => ({ name: () => name }) as unknown as import('playwright').BrowserType;
+  const both = [['webkit', engine('webkit')], ['chromium', engine('chromium')]] as const;
+  const names = (l: readonly (readonly [string, unknown])[]) => l.map(([n]) => n);
+  assert.deepEqual(names(enginesInScope(both, '')), ['webkit', 'chromium']);
+  assert.deepEqual(names(enginesInScope(both, 'all')), ['webkit', 'chromium']);
+  assert.deepEqual(names(enginesInScope(both, 'chromium')), ['chromium']);
+  assert.deepEqual(names(enginesInScope(both, ' WebKit ')), ['webkit']);
+  assert.deepEqual(names(enginesInScope([['WebKit', engine('webkit')]] as const, 'webkit')), ['WebKit'], 'by the engine, not the label');
+  assert.throws(() => enginesInScope(both, 'firefox'), /isn't one of this file's engines/);
 });
 
 test('windows\' own shell: rust and unit, never the mac app job; anything else in app/ still reaches it', () => {

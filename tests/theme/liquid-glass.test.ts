@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, GLASS } from './package.ts';
 import { pageLoaderChecks } from './page-card.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -20,7 +20,7 @@ import { settingsPageChecks } from './settings-page.ts';
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
 const pkg = themeForPage(GLASS);
 const PAGE = [255, 0, 255];

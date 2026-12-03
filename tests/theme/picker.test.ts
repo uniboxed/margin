@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
 import { SPACE_COLORS } from '../../app/shared/ui/behaviors/menu-items.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -19,7 +19,7 @@ import type { Harness, HarnessRt } from './harness.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const W = 1280, H = 800;
 const script = harnessScript();
 // The themes the last check opens it in (MARGIN_TEST_THEMES narrows them: scripts/ci-plan.mts).

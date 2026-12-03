@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import type { Browser } from 'playwright';
 import { harnessScript, themeForPage } from './package.ts';
 import type { Harness } from './harness.ts';
@@ -19,7 +19,7 @@ import type { Harness } from './harness.ts';
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const MANIFEST = JSON.stringify({ format: 2, id: 'payload', name: 'Payload', version: '1.0.0' });
 const script = harnessScript();
 const pkg = themeForPage();

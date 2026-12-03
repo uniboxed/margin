@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const bundle = buildSync({
   stdin: { contents: `import { startKeepFullscreen } from './keep-fullscreen.ts'; globalThis.startKeepFullscreen = startKeepFullscreen;`, resolveDir: fileURLToPath(new URL('../../extension/content/', import.meta.url)), sourcefile: 'entry.ts', loader: 'ts' },
   bundle: true, format: 'iife', write: false, target: 'es2022',

@@ -57,6 +57,8 @@ jobs:
       windows_e2e: ${{ steps.plan.outputs.windows_e2e }}
       browsers_any: ${{ steps.plan.outputs.browsers_any }}
       browsers: ${{ steps.plan.outputs.browsers }}
+      browsers_linux_any: ${{ steps.plan.outputs.browsers_linux_any }}
+      browsers_linux: ${{ steps.plan.outputs.browsers_linux }}
       macos: ${{ steps.plan.outputs.macos }}
     steps:
       - uses: actions/checkout@v7
@@ -116,12 +118,11 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      # The plan's jobs (scripts/ci-plan.mts): the theme tests it picked, in the themes it picked (MARGIN_TEST_THEMES;
-      # all of them on two Macs when everything runs), and the end-to-end tests on one (each shard's files by
-      # their last CI times, tests/ci-times.json: scripts/ci-test-run.mts), one file at a time
-      # (npm run test:e2e runs two at once: a few of them wait on timers that two Chromiums at once on a virtual Mac
-      # push past). If `changes` failed, everything.
-      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme 1 of 2","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"1/2"},{"suite":"theme 2 of 2","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"2/2"},{"suite":"end to end","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"1/1"}]}') }}
+      # The plan's Mac job (scripts/ci-plan.mts): the theme tests it picked, in WebKit only (MARGIN_TEST_ENGINES; Chromium's
+      # half runs on Linux, below), in the themes it picked (MARGIN_TEST_THEMES), and the end-to-end tests that link Chrome
+      # to Margin.app, one file at a time (scripts/ci-test-run.mts). One Mac: GitHub's are few for a public repository.
+      # If `changes` failed, everything.
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme in WebKit, Chrome linking to Margin.app","kind":"mac","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts tests/e2e/chromium-hosted.test.ts tests/e2e/chromium-relay.test.ts","themes":"","engines":"webkit","shard":"1/1","rust":true}]}') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -135,13 +136,13 @@ jobs:
         with:
           path: ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - name: Chromium and WebKit (the theme tests run in both)
+      - name: WebKit (the theme tests) and Chromium (Chrome linking to Margin.app)
         if: steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install chromium webkit
       - name: Rust (stable, by the runner's own rustup), for the connector's end-to-end test
-        if: matrix.kind == 'e2e'
+        if: matrix.rust
         run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
-      - if: matrix.kind == 'e2e'
+      - if: matrix.rust
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
@@ -157,6 +158,7 @@ jobs:
           FILES: ${{ matrix.files }}
           SHARD: ${{ matrix.shard }}
           MARGIN_TEST_THEMES: ${{ matrix.themes }}
+          MARGIN_TEST_ENGINES: ${{ matrix.engines }}
           # Waits for what does come, three times as long on a virtual Mac (tests/e2e/site.test.ts, tests/theme's).
           MARGIN_E2E_SLOW: "3"
           # Frame-pacing budgets are a real Mac's to judge (npm run gate); here their numbers are only logged.
@@ -171,6 +173,60 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-results-macos-${{ strategy.job-index }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  browsers-linux:
+    name: Browser tests (Linux, ${{ matrix.suite }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.browsers_linux_any == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # The plan's Linux jobs (scripts/ci-plan.mts): the theme tests it picked, in Chromium only (MARGIN_TEST_ENGINES;
+      # WebKit's half is the Mac's, above), on two runners when they all run, and the end-to-end tests but those that
+      # link Chrome to Margin.app (they skip anywhere but a Mac). If `changes` failed, everything.
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers_linux || '{"include":[{"suite":"theme in Chromium 1 of 2","kind":"theme","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts","themes":"","engines":"chromium","shard":"1/2","rust":false},{"suite":"theme in Chromium 2 of 2","kind":"theme","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts","themes":"","engines":"chromium","shard":"2/2","rust":false},{"suite":"end to end","kind":"e2e","files":"tests/e2e/chrome-build.test.ts tests/e2e/site.test.ts","themes":"","engines":"","shard":"1/1","rust":false}]}') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Playwright's Chromium, cached by its version
+        id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
+      - name: Chromium and the libraries it needs
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: The libraries Chromium needs (the browser itself from the cache)
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: The build (the tests load it)
+        run: node scripts/build.ts
+      - name: ${{ matrix.suite }}
+        env:
+          FILES: ${{ matrix.files }}
+          SHARD: ${{ matrix.shard }}
+          MARGIN_TEST_THEMES: ${{ matrix.themes }}
+          MARGIN_TEST_ENGINES: ${{ matrix.engines }}
+          # (As on the Mac: waits for what does come three times as long on a shared runner, frame-pacing budgets only
+          # logged: a real Mac's to judge, npm run gate.)
+          MARGIN_E2E_SLOW: "3"
+          MARGIN_FRAME_BUDGET: "off"
+          SUITE: ${{ matrix.suite }}
+        run: node scripts/ci-test-run.mts --retry --shard "$SHARD" $FILES
+      - name: Test results (and test-results/flaky.json, a flake's record), when there are any
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-linux-${{ strategy.job-index }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

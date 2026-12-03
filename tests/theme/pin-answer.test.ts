@@ -3,14 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 const script = harnessScript();
 
-for (const [name, engine] of [['webkit', webkit], ['chromium', chromium]] as const) {
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   test(`tab.pin and tab.unpin answer with the host's reply, in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

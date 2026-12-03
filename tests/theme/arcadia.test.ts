@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
 import { pageLoaderChecks, rgba, near, decodePng } from './page-card.ts';
 import { lookOf, appearanceOf } from '../../app/shared/ui/background-look.ts';
@@ -29,7 +29,7 @@ declare const __rt: HarnessRt;
 
 // The core's commands for its test library (margin-core library/commands.rs's own text).
 const COMMANDS = JSON.parse(readFileSync(new URL('../fixtures/commands.json', import.meta.url), 'utf8'));
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
 // How much longer the waits for what does come may run (CI's virtual Macs: MARGIN_E2E_SLOW=3).
 const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);

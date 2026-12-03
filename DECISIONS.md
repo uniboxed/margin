@@ -15868,3 +15868,20 @@ Parked (Tirth unsure, MacPro's call: one frame, only where frames are that slow)
 is skipped only on a virtual Mac (`MARGIN_E2E_SLOW` > 1) and kept everywhere else, the local gate among them. To pick it
 up: trace `before`/`after`'s boxes and the row elements' identity frame by frame with Chromium's CPU throttling or
 WebKit on a loaded machine, until the 410.7 shows.
+
+## Browser tests where their engine is the real one: Chromium's on Linux, WebKit's on one Mac (`ci/full-gate`, 2026-12-03)
+
+GitHub's macOS runners are few for a public repository. Over 25 runs, 36 of 77 Mac jobs never got a machine and were
+cancelled after 15 minutes, while every Linux and Windows job got one. Each Mac job asked for is another chance to lose
+the run. But half of what the Macs ran had nothing to do with a Mac: the theme tests in Chromium, and the end-to-end
+tests in headless Chrome.
+
+- **The split (scripts/ci-plan.mts):** the theme tests in Chromium run on Linux (two runners when they all run). The
+  end-to-end tests run on Linux too, all but those that link Chrome to Margin.app. Those already skip anywhere but a Mac
+  (`process.platform !== 'darwin'`), and the plan finds them by that, so there's no list to keep. The Mac keeps WebKit's
+  theme tests (Safari's engine: Linux's WebKit is another port, with other fonts, scroll bars and glass) and those Chrome
+  tests, in **one** job (WebKit's half of the suite is about 12 of its 23 minutes). A full run asks for 3 Macs instead
+  of 5: this one, `macos` and `app-e2e`.
+- **MARGIN_TEST_ENGINES (tests/theme/engines.ts `enginesInScope`):** `chromium` or `webkit` picks a theme test file's
+  engines, by the engine's own name. Unset, empty or `all` keeps every engine, so `npm run gate` and every local run are
+  unchanged. A name the file doesn't have is an error, as with MARGIN_TEST_THEMES.
