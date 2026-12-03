@@ -724,8 +724,7 @@ class SlotBinding {
     // (The animations the mark starts, followed by their events, never by getAnimations: WebKit's matchingAnimations
     // crashed its web process from it, Element's too goes through it: DECISIONS.md "A slot's way out followed by events".)
     const running = new Map<EventTarget, number>();
-    let started = false;
-    const onStart = (e: Event) => { started = true; running.set(e.target!, (running.get(e.target!) ?? 0) + 1); };
+    const onStart = (e: Event) => { running.set(e.target!, (running.get(e.target!) ?? 0) + 1); };
     const onEnd = (e: Event) => {
       const n = running.get(e.target!) ?? 0;
       if (!n) return; // (one running before the mark)
@@ -743,12 +742,16 @@ class SlotBinding {
     };
     // (A theme's way out says itself on the closing slot, `--m-exit` (themes README); none: at once, as before.)
     if (!win.getComputedStyle(el).getPropertyValue('--m-exit').trim()) { done(); return; }
+    // (None named on the slot or in its part with the mark, Reduce Motion's say (`animation: none`): at once. Read from
+    // the style the mark gave, never by counting frames: on a loaded machine an animation's first event can come frames
+    // late (Chromium's compositor holding its start), and "none started by the second frame" took the part away before
+    // its way out began, 2026-12-02: DECISIONS.md, "The whole gate in CI".)
+    const named = (n: Element) => win.getComputedStyle(n).animationName.split(',').some((a) => a.trim() !== '' && a.trim() !== 'none');
+    if (!named(el) && ![...el.querySelectorAll('*')].some(named)) { done(); return; }
     el.addEventListener('animationstart', onStart);
     el.addEventListener('animationend', onEnd);
     el.addEventListener('animationcancel', onEnd);
-    // (None started by the second frame, Reduce Motion's say: at once. Never past SLOT_EXIT_MS, a hidden window's
-    // frames paused or an endless one among them.)
-    win.requestAnimationFrame(() => win.requestAnimationFrame(() => { if (!started) done(); }));
+    // (Never past SLOT_EXIT_MS, a hidden window's frames paused or an endless one among them.)
     win.setTimeout(done, SLOT_EXIT_MS);
   }
   stay() {

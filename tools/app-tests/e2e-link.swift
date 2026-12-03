@@ -78,6 +78,7 @@ func linkScenario() async {
   // ---- read past without being taken: sent again with its id, answered; twice: lost ----
   mark = fake.events.count
   fake.tell(["do": "lose", "id": "A", "n": 1])
+  _ = await until(2, { fake.first("losing", since: mark) != nil }) // (in force before the request: two channels)
   let once = ask(a, "hostShow", ["windowId": 90, "itemId": "w2", "url": "https://two.example/"])
   _ = await until(5, { once.done })
   let lostId = fake.first("lost", since: mark).flatMap { int($0["reqId"]) }
@@ -86,6 +87,7 @@ func linkScenario() async {
         once.reply?["ok"] as? Bool == true && lostId != nil && lostId == ranId, "lost \(String(describing: lostId)) ran \(String(describing: ranId)) \(String(describing: once.error))")
   mark = fake.events.count
   fake.tell(["do": "lose", "id": "A", "n": 2])
+  _ = await until(2, { fake.first("losing", since: mark) != nil }) // (in force before the request: two channels)
   let twice = ask(a, "hostShow", ["windowId": 90, "itemId": "w3", "url": "https://three.example/"])
   _ = await until(5, { twice.done })
   check("read past twice: the request ends `lost`, never run", twice.error.map { "\($0)" } == "lost" && fake.all("lost", since: mark).count == 2 && fake.first("req", since: mark) == nil,

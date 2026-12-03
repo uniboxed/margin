@@ -7,13 +7,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const script = harnessScript();

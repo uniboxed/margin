@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA } from './package.ts';
 import { pageLoaderChecks, rgba, near, decodePng } from './page-card.ts';
 import { lookOf, appearanceOf } from '../../app/shared/ui/background-look.ts';
@@ -21,6 +21,7 @@ import type { SpaceBackground } from '../../types/margin';
 import { MAC_KEYS, settingsPageChecks } from './settings-page.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { hitRects } from '../../app/shared/ui/host-app.ts';
+import { switchEasing } from '../../extension/shared/space-swipe.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
@@ -28,8 +29,10 @@ declare const __rt: HarnessRt;
 
 // The core's commands for its test library (margin-core library/commands.rs's own text).
 const COMMANDS = JSON.parse(readFileSync(new URL('../fixtures/commands.json', import.meta.url), 'utf8'));
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
+// How much longer the waits for what does come may run (CI's virtual Macs: MARGIN_E2E_SLOW=3).
+const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
 const pkg = themeForPage(ARCADIA);
 
 for (const [name, engine] of ENGINES) {
@@ -218,13 +221,23 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), Math.ceil(width / 20) + 4);
         assert.equal(await page.evaluate(() => T.rtPerformed().filter((n) => n === 'haptic.alignment').length), 3, 'and forward again: one more');
         await page.evaluate(() => T.rtWheelPhase('ended'));
-        const settle = await page.evaluate(() => T.rtSwipeTrace('.margin-sidebar', 700));
+        const settle = await page.evaluate(() => T.rtSwipeTraceTimed('.margin-sidebar', 700));
+        // (Every frame of it for a failure's message: its time (ms from the lift), where it's drawn, settling or not, the
+        // moving part's and its transition's ids, that transition's own time and the document's: a frame drawn back
+        // says whether the transition was restarted, replaced or read at an earlier time.)
+        const shown = settle.slice(0, settle.length - [...settle].reverse().findIndex((f) => f.settling) + 2); // (to two frames after it)
+        const trace = JSON.stringify(shown.map((f) => [f.t.toFixed(1), f.drawn, f.settling ? 'settling' : '', f.pane, f.anim, f.animTime === null ? null : +f.animTime.toFixed(1), f.timeline === null ? null : +f.timeline.toFixed(1)]));
         const during = settle.filter((f) => f.settling);
-        assert.ok(during.length > 3 && during.every((f) => f.offset === -width), `the offset at its end at once: the browser moves it (${JSON.stringify(during.slice(0, 2))})`);
+        // (How many frames are drawn in its 250 ms is frame pacing, a real Mac's to judge: MARGIN_FRAME_BUDGET=off, CI's
+        // virtual Macs, logs the count and keeps the rest: DECISIONS.md, "Frame pacing judged on a real Mac only".)
+        const budgets = process.env.MARGIN_FRAME_BUDGET !== 'off';
+        if (!budgets) console.log(`  (the swipe's settle: ${during.length} frames drawn while settling; more than 3 judged on a real Mac only)`);
+        assert.ok((during.length > 3 || (!budgets && during.length > 0)) && during.every((f) => f.offset === -width), `the offset at its end at once: the browser moves it (${JSON.stringify(during.slice(0, 2))}; [t, drawn, settling, pane, transition, its time, timeline] ${trace})`);
         assert.match(during[0].transition, /^transform \d+ms linear\(0, [\d., ]+, 1\)$/, 'its spring as one transition (a linear() easing)');
         const drawn = during.map((f) => f.drawn).filter((x): x is number => x != null);
-        assert.ok(drawn.length > 3 && drawn.some((x) => x > -width + 1 && x < -61), `drawn on its way between frames (${drawn.slice(0, 6)})`);
-        assert.ok(drawn.every((x, i) => i === 0 || x <= drawn[i - 1] + 0.05) && drawn.every((x) => x >= -width - 0.5), `toward the next space, never past it: ${drawn.slice(0, 4)} … ${drawn.slice(-2)}`);
+        assert.ok((drawn.length > 3 || (!budgets && drawn.length > 0)) && drawn.some((x) => x > -width + 1 && x < -61), `drawn on its way between frames (${drawn.slice(0, 6)}; ${trace})`);
+        const off = drawn.findIndex((x, i) => (i > 0 && x > drawn[i - 1] + 0.05) || x < -width - 0.5);
+        assert.ok(off < 0, `toward the next space, never past it: settling frame ${off} drawn ${drawn[off]} after ${drawn[off - 1]}; [t, drawn, settling, pane, transition, its time, timeline] ${trace}`);
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'setSpace').at(-1)?.[1].spaceId), 'work', 'the next space asked for at the lift');
         await page.waitForFunction(() => T.rtVmFull().spaceName === 'Work', null, { timeout: 2000 });
         // (Asked once: its switch as it lands takes the lift's request; each ask has Margin.app show the space's item
@@ -252,19 +265,44 @@ for (const [name, engine] of ENGINES) {
           const allowed = Math.abs(speed) * (r.after.at - r.before.at);
           return Math.abs(moved) <= 1.5 || (Math.sign(moved) === Math.sign(speed) && Math.abs(moved) <= allowed + 1.5);
         };
+        // The settle caught where it's drawn (`when`, rtPhaseReadWhen), from a fresh start and a swipe of `steps`: it runs
+        // in real time, so a slow machine's frames can all miss where it's to be caught (the settle on past it, or over);
+        // that gesture is made again, up to five times (times MARGIN_E2E_SLOW: a virtual Mac's frames came 100-450 ms apart,
+        // the settle 220 ms), and the test fails only if none is caught there.
+        // (tryCatchWhere: none caught is null, with what each try saw; catchWhere: none caught fails.)
+        type When = { below?: number, above?: number, moving?: boolean, toward?: number };
+        const tryCatchWhere = async (steps: number[], when: When, tries: string[]) => {
+          for (let i = 0; i < 5 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1); i++) {
+            await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
+            const start = await spaceOf();
+            await page.evaluate(() => T.rtWheelPhase('began'));
+            // (Lifted with the last move, in the page: still moving at the lift on any machine. A round trip to the test,
+            // or a slow machine's wait after the last move, is a pause of the fingers past the 100 ms the lift's speed is
+            // taken over, and the settle would head back.)
+            await page.evaluate(async (d) => { await T.rtTrackpadRun('.space-title .title', d.slice(0, -1)); T.rtTrackpadNow('.space-title .title', d.slice(-1)); T.rtWheelPhase('ended'); }, steps);
+            const r = await page.evaluate(([sel, w]) => T.rtPhaseReadWhen(sel, 'mayBegin', w), [sidebar, when] as const);
+            if (r) return { ...r, start };
+            tries.push(`try ${i + 1}: no frame drawn there before it ended`);
+          }
+          return null;
+        };
+        const catchWhere = async (steps: number[], when: When) => {
+          const tries: string[] = [];
+          return (await tryCatchWhere(steps, when, tries)) ?? assert.fail(`never caught where ${JSON.stringify(when)}: ${tries.join('; ')}`);
+        };
+        // Frame pacing is a real Mac's to judge (MARGIN_FRAME_BUDGET=off on CI's virtual Macs: DECISIONS.md, "Frame pacing
+        // judged on a real Mac only").
+        const budgets = process.env.MARGIN_FRAME_BUDGET !== 'off';
         // (1) On past the next space: two quick swipes, a third space.
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
-        const first = await spaceOf();
         const far = Math.ceil(width * 0.075); // (20 px a step, half of it drawn: three quarters of the width, a settle left to run)
-        await page.evaluate(() => T.rtWheelPhase('began'));
-        await page.evaluate((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), far);
-        await page.evaluate(() => T.rtWheelPhase('ended'));
-        // (let go a frame after the lift; a few frames into the settle: caught in the fourth)
-        const caught = await page.evaluate((sel) => T.rtPhaseRead(sel, 'mayBegin', 4), sidebar);
+        // (let go a frame after the lift; caught under way, past half the width: nearer the space it heads for)
+        const caught = await catchWhere(Array(far).fill(20), { below: -width / 2, moving: true, toward: -1 });
+        const first = caught.start;
         const second = caught.after.space;
         assert.ok(caught.before.settling && !caught.after.settling && caught.after.swiping, `caught mid-settle: ${JSON.stringify(caught)}`);
-        assert.ok(second !== first, 'nearer the space it headed for: that one shown at once');
+        assert.ok(second !== first, `nearer the space it headed for: that one shown at once (${JSON.stringify(caught)})`);
         assert.ok(heldAt(caught, width), `held where it's drawn, no jump (${JSON.stringify([caught.prev, caught.before])} + ${width} → ${JSON.stringify(caught.after)})`);
         await page.evaluate((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), far);
         await page.evaluate(() => T.rtWheelPhase('ended'));
@@ -275,14 +313,18 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
 
         // (2) Back to where it set out from: caught early, swiped back, at rest there: that space asked back of the copy.
-        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
-        const home = await spaceOf();
-        await page.evaluate(() => T.rtWheelPhase('began'));
-        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20, 20, 20, 20]));
-        await page.evaluate(() => T.rtWheelPhase('ended')); // (still moving: it heads for the next space)
-        const early = await page.evaluate((sel) => T.rtPhaseRead(sel, 'mayBegin', 2), sidebar);
+        // (Still moving as they lift: it heads for the next space; caught under way, short of half the width by more than
+        // the settle moves while the phase is sent.)
+        // (Short of half the width is the settle's first 25-40 ms after the lift; a virtual Mac's first frame of it comes
+        // ~50 ms after (CI, 2026-12-03: 15 tries, none drawn there), so there it may have no frame to be caught at: logged,
+        // not judged. A real Mac's frames reach it: judged there, `npm run gate`.)
+        const early = budgets ? await catchWhere([20, 20, 20, 20, 20, 20], { above: -width / 2 + 12, moving: true, toward: -1 })
+          : await tryCatchWhere([20, 20, 20, 20, 20, 20], { above: -width / 2 + 12, moving: true, toward: -1 }, []);
+        if (!early) console.log('  (a settle caught early: no frame drawn in its first stretch on this machine; judged on a real Mac only)');
+        if (early) {
+        const home = early.start;
         assert.ok(early.before.settling && !early.after.settling, `caught: ${JSON.stringify(early)}`);
-        assert.equal(early.after.space, home, 'nearer where it set out from: still that space');
+        assert.equal(early.after.space, home, `nearer where it set out from: still that space (${JSON.stringify(early)})`);
         assert.ok(heldAt(early), `held where it's drawn (${JSON.stringify([early.prev, early.before])} → ${JSON.stringify(early.after)})`);
         const headedFor = (await asked()).at(-1);
         assert.ok(headedFor && headedFor !== home, 'the next space had been asked for at the lift');
@@ -292,16 +334,12 @@ for (const [name, engine] of ENGINES) {
         await page.waitForFunction(() => T.rtCount('.m-swiping') === 0, null, { timeout: 3000 });
         assert.equal(await spaceOf(), home, 'back where it set out from');
         assert.deepEqual((await asked()).slice(-1), [home], 'that space asked back of the copy');
+        }
         await page.evaluate(() => T.unmountRuntime());
 
         // (3) A touch and no swipe: settled again, to the nearest space.
-        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
-        const start = await spaceOf();
-        await page.evaluate(() => T.rtWheelPhase('began'));
-        await page.evaluate((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), far);
-        await page.evaluate(() => T.rtWheelPhase('ended'));
-        const touched = await page.evaluate((sel) => T.rtPhaseRead(sel, 'mayBegin', 4), sidebar);
-        assert.ok(!touched.after.settling && touched.after.space !== start);
+        const touched = await catchWhere(Array(far).fill(20), { below: -width / 2, moving: true, toward: -1 });
+        assert.ok(!touched.after.settling && touched.after.space !== touched.start, `caught nearer the next space: ${JSON.stringify(touched)}`);
         await page.evaluate(() => T.rtWheelPhase('ended'));
         await page.waitForFunction(() => T.rtCount('.m-swiping') === 0, null, { timeout: 3000 });
         assert.equal(await spaceOf(), touched.after.space, 'settled again at the space it was nearest');
@@ -550,6 +588,13 @@ for (const [engineName, engine] of ENGINES) {
       await page.waitForFunction(() => T.rtLayouts().length > 0);
       const rect = (s: string, n = 0) => ev(([sel, i]) => T.rtRect(sel, i), [s, n] as const);
       const away = async () => { await page.mouse.move(900, 400); await page.waitForTimeout(40); };
+      // The "+"'s popover in: there, not closing, and nothing of its way in (its grow, the "+" turning) still running,
+      // on the page's own clock (a virtual Mac's frames come 100-450 ms apart: a fixed wait read it mid-grow).
+      const settled = async () => {
+        const running = () => ev(() => [...(document.querySelector('m-menu')?.getAnimations({ subtree: true }) ?? []), ...(document.querySelector('.bar .add')?.getAnimations({ subtree: true }) ?? [])].filter((a) => a.playState === 'running').map((a) => (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty));
+        const ok = await page.waitForFunction(() => !!document.querySelector('m-menu .tab-menu') && !document.querySelector('m-menu')!.hasAttribute('m-closing') && ![...document.querySelector('m-menu')!.getAnimations({ subtree: true }), ...(document.querySelector('.bar .add')?.getAnimations({ subtree: true }) ?? [])].some((a) => a.playState === 'running'), null, { timeout: 2000 * SLOW }).then(() => true, () => false);
+        assert.ok(ok, `the "+"'s popover in and settled (there: ${await ev(() => !!document.querySelector('m-menu .tab-menu'))}, running: ${JSON.stringify(await running())})`);
+      };
 
       // (8 pt in and Arc's 6 pt corner, the sidebar out over the page's too: Tirth, 2026-11-25; Arc's inset is 10 pt.)
       await t.test('the page card: 8 pt in, Arc\'s 6 pt corner, one shadow and no hairline', async () => {
@@ -690,8 +735,14 @@ for (const [engineName, engine] of ENGINES) {
         const under = await ev(([x, y]) => { const el = document.elementFromPoint(x, y)!; const row = el.closest('.tab'); return { sidebar: !!el.closest('.margin-sidebar'), hovered: !!row && row.matches(':hover') }; }, [box.x, box.y] as const);
         assert.deepEqual(under, { sidebar: true, hovered: true }, 'a row under the pointer, hovered');
         const top = await ev(() => document.querySelector('.tabs-section')!.scrollTop);
-        await page.mouse.wheel(0, 120);
-        await page.waitForFunction((t) => document.querySelector('.tabs-section')!.scrollTop !== t, top, { timeout: 2000 });
+        // (The row scrolled into view may have taken the list to its end, by how the Mac's fonts lay it out: the wheel
+        // goes the way it can still scroll.)
+        const down = await ev(() => { const l = document.querySelector('.tabs-section')!; return l.scrollHeight - l.clientHeight - l.scrollTop > 1; });
+        await page.mouse.wheel(0, down ? 120 : -120);
+        await page.waitForFunction((t) => document.querySelector('.tabs-section')!.scrollTop !== t, top, { timeout: 2000 }).catch(async (e: Error) => {
+          const l = await ev(() => { const el = document.querySelector('.tabs-section')!; return [el.scrollTop, el.scrollHeight, el.clientHeight]; });
+          throw new Error(`${e.message}: the list not scrolled (from ${top}, ${down ? 'down' : 'up'}; scrollTop, scrollHeight, clientHeight ${l})`);
+        });
         assert.equal((await ev(() => T.rtUi())).palette.open, true, 'scrolling leaves the bar open');
         // A press on a tab: the bar closes, the tab is shown.
         const tab = await ev(() => { const el = document.querySelector<HTMLElement>('.margin-sidebar .tab:not(.active)')!; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: (window as any).__rt.runtime.view.subjectOf(el)?.id as string }; });
@@ -1048,17 +1099,18 @@ for (const [engineName, engine] of ENGINES) {
           const g = c.getContext('2d')!; g.fillStyle = /(rgba?|color|oklab|oklch|lab|lch)\([^)]*\)/.exec(shadow)?.[0] ?? ''; g.fillRect(0, 0, 1, 1);
           return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
         });
-        const before = await ground();
-        // Each frame of the slide: the blend on the root, where the space is drawn, the ground, the copy's colour.
-        const frames = await ev((id) => new Promise<{ blend: string, color: string, x: number, width: number, ground: number[], copy: string }[]>((done) => {
+        // Each frame of the slide: the blend on the root, where the space is drawn, the ground, the copy's colour; and how
+        // long it slid (ms, from the switch to the first frame it's over).
+        const slide = (to: string) => ev((id) => new Promise<{ ms: number, frames: { blend: string, color: string, x: number, width: number, ground: number[], copy: string }[] }>((done) => {
           const out: any[] = [];
           const el = document.querySelector('.margin-sidebar') as HTMLElement;
           const root = (window as any).__rt.runtime.view.rootElement() as HTMLElement;
           const c = document.createElement('canvas'); c.width = c.height = 1;
           const g = c.getContext('2d', { willReadFrequently: true })!;
+          const t0 = performance.now();
           T.rtDispatch('space.switch', id);
           const tick = () => {
-            if (!el.classList.contains('m-swiping')) return done(out);
+            if (!el.classList.contains('m-swiping')) return done({ ms: performance.now() - t0, frames: out });
             const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(el.querySelector('.space-pane:not(.m-swipe-ghost)') ?? el).transform);
             const shadow = getComputedStyle(document.querySelector('.page')!).boxShadow;
             g.fillStyle = /(rgba?|color|oklab|oklch|lab|lch)\([^)]*\)/.exec(shadow)?.[0] ?? ''; g.fillRect(0, 0, 1, 1);
@@ -1066,29 +1118,54 @@ for (const [engineName, engine] of ENGINES) {
             requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
-        }), next);
-        assert.ok(frames.length >= 8, `drawn over the slide's frames (${frames.length})`);
-        const blends = frames.filter((f) => f.blend !== '').map((f) => parseFloat(f.blend));
-        assert.ok(blends.length >= frames.length - 2, `the blend given while it slides (${blends.length} of ${frames.length})`);
-        assert.ok(blends.every((b, i) => b >= 0 && b <= 1 && (i === 0 || b >= blends[i - 1] - 0.001)), `0 to 1, never back: ${blends.join(' ')}`);
-        assert.ok(blends.some((b) => b > 0.15 && b < 0.85), `part of the way, some frames (${blends.join(' ')})`);
-        // As far as the space is drawn (the colour keeps to the slide's own curve, not one of its own): this frame's place
-        // or the one before (a loaded machine can read the blend a frame behind the transform).
-        const drawnAt = frames.map((f) => (Number.isFinite(f.x) ? Math.min(1, Math.abs(f.x) / f.width) : NaN));
-        frames.forEach((f, i) => {
-          if (f.blend === '' || !Number.isFinite(drawnAt[i])) return;
-          const lo = Math.min(drawnAt[i], drawnAt[i - 1] ?? 0) - 0.03, hi = Math.max(drawnAt[i], drawnAt[i - 1] ?? 0) + 0.03;
-          assert.ok(parseFloat(f.blend) >= lo && parseFloat(f.blend) <= hi, `the blend where it's drawn: ${f.blend} at ${f.x} of ${f.width} (a frame before ${drawnAt[i - 1]})`);
-        });
-        assert.ok(frames.every((f) => f.blend === '' || f.color === toColor), 'the colour of the space coming in');
-        assert.ok(frames.some((f) => f.copy === toColor), 'its copy drawn in its own colour');
-        await page.waitForFunction((id) => (window as any).__rt.runtime.vm.space.id === id, next, { timeout: 2000 });
-        const after = await ground();
-        // The ground between the two along the way: neither the first's nor the last's.
-        const between = frames.find((f) => parseFloat(f.blend) > 0.3 && parseFloat(f.blend) < 0.7) ?? frames[Math.floor(frames.length / 3)];
+        }), to);
+        const landed = (id: string) => page.waitForFunction((s) => (window as any).__rt.runtime.vm.space.id === s && !document.querySelector('.margin-sidebar')!.classList.contains('m-swiping'), id, { timeout: 2000 });
+        // (A slide back between tries, the whole slide still to run: a longer bound, never used for a landing checked.)
+        const slidBack = (id: string) => page.waitForFunction((s) => (window as any).__rt.runtime.vm.space.id === s && !document.querySelector('.margin-sidebar')!.classList.contains('m-swiping'), id, { timeout: 3000 });
         const off = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+        // The slide is Arc's switch spring in real time (251 ms), most of the way in its first 50 ms: a frame part of the
+        // way needs one drawn then, which a slow machine can miss. Each slide is checked frame by frame; one without a
+        // frame part of the way is slid back and made again, up to five times, and the test fails only if none has one.
+        let before: number[] = [], after: number[] = [], frames: Awaited<ReturnType<typeof slide>>['frames'] = [], blends: number[] = [];
+        let between: (typeof frames)[number] | undefined;
+        for (let attempt = 1; ; attempt++) {
+          before = await ground();
+          const slid = await slide(next);
+          frames = slid.frames;
+          assert.ok(slid.ms >= 240, `slid for Arc's 251 ms (${slid.ms.toFixed(1)} ms, ${frames.length} frames)`);
+          blends = frames.filter((f) => f.blend !== '').map((f) => parseFloat(f.blend));
+          // Given on every frame the space is drawn moved: none where it hasn't moved yet (the colour is where it's drawn;
+          // under load Chromium's compositor can hold a transition's start for frames, at 0: a virtual Mac's run
+          // 46812522719, 3 of 8), and the first frame it's moved may read it a frame behind.
+          const moved = (f: (typeof frames)[number] | undefined) => !!f && Number.isFinite(f.x) && Math.abs(f.x) >= 0.5;
+          const unblended = frames.filter((f, i) => f.blend === '' && moved(f) && moved(frames[i - 1]));
+          assert.ok(unblended.length === 0, `the blend given while it slides, wherever it's drawn moved (${blends.length} of ${frames.length}; [x, blend] ${JSON.stringify(frames.map((f) => [Math.round(f.x * 10) / 10, f.blend]))})`);
+          assert.ok(blends.every((b, i) => b >= 0 && b <= 1 && (i === 0 || b >= blends[i - 1] - 0.001)), `0 to 1, never back: ${blends.join(' ')}`);
+          // As far as the space is drawn (the colour keeps to the slide's own curve, not one of its own): this frame's place
+          // or the one before (a loaded machine can read the blend a frame behind the transform).
+          const drawnAt = frames.map((f) => (Number.isFinite(f.x) ? Math.min(1, Math.abs(f.x) / f.width) : NaN));
+          frames.forEach((f, i) => {
+            if (f.blend === '' || !Number.isFinite(drawnAt[i])) return;
+            const lo = Math.min(drawnAt[i], drawnAt[i - 1] ?? 0) - 0.03, hi = Math.max(drawnAt[i], drawnAt[i - 1] ?? 0) + 0.03;
+            assert.ok(parseFloat(f.blend) >= lo && parseFloat(f.blend) <= hi, `the blend where it's drawn: ${f.blend} at ${f.x} of ${f.width} (a frame before ${drawnAt[i - 1]})`);
+          });
+          assert.ok(frames.every((f) => f.blend === '' || f.color === toColor), 'the colour of the space coming in');
+          assert.ok(frames.some((f) => f.copy === toColor), 'its copy drawn in its own colour');
+          await landed(next);
+          after = await ground();
+          // The ground between the two along the way: the frame nearest halfway.
+          between = frames.find((f) => parseFloat(f.blend) > 0.3 && parseFloat(f.blend) < 0.7)
+            ?? frames.filter((f) => f.blend !== '').sort((a, b) => Math.abs(parseFloat(a.blend) - 0.5) - Math.abs(parseFloat(b.blend) - 0.5))[0];
+          const partway = blends.length >= 3 && blends.some((b) => b > 0.15 && b < 0.85) && !!between && off(between.ground, before) > 2 && off(between.ground, after) > 2;
+          if (partway || attempt === 5) break;
+          await ev((id) => T.rtDispatch('space.switch', id), front);
+          await slidBack(front);
+        }
+        assert.ok(blends.length >= 3, `the blend given over the slide's frames (${blends.length})`);
+        assert.ok(blends.some((b) => b > 0.15 && b < 0.85), `part of the way, some frames (${blends.join(' ')})`);
+        // The ground between the two along the way: neither the first's nor the last's.
         assert.ok(off(before, after) > 6, `two grounds (${before} → ${after})`);
-        assert.ok(off(between.ground, before) > 2 && off(between.ground, after) > 2, `between them mid-slide (${before} · ${between.ground} · ${after})`);
+        assert.ok(between && off(between.ground, before) > 2 && off(between.ground, after) > 2, `between them mid-slide (${before} · ${between?.ground} · ${after})`);
         // Landed: the space's own colour, nothing of the blend left.
         assert.deepEqual(await ev(() => { const r = (window as any).__rt.runtime.view.rootElement() as HTMLElement; return [r.style.getPropertyValue('--m-space-blend'), r.style.getPropertyValue('--m-space-blend-color')]; }), ['', ''], 'gone as it lands');
         assert.ok(off(frames.at(-1)!.ground, after) <= 3, `its last frame the landed ground (${frames.at(-1)!.ground} → ${after})`);
@@ -1096,9 +1173,10 @@ for (const [engineName, engine] of ENGINES) {
         // Both spaces with a background: the next one's drawn over this one's as far as it's come, and it's the one
         // shown as it lands (no cross-fade after the slide).
         await ev(([a, b]) => { T.rtChange('setBackground', a, { colors: ['#f7c7d3'], intensity: 0.6, appearance: 'light' }); T.rtChange('setBackground', b, { colors: ['#6c5ce7'], intensity: 0.6, appearance: 'light' }); }, [front, next] as const);
-        await page.waitForTimeout(450);
+        await page.waitForFunction(() => T.rtBackground().sets.length === 1, null, { timeout: 3000 });
         assert.equal((await ev(() => T.rtBackground())).sets.length, 1);
-        const sets = await ev((id) => new Promise<{ n: number, sliding: string | null }[]>((done) => {
+        // (As above: slid again, up to five times, till a frame is drawn part of the way.)
+        const slideSets = (to: string) => ev((id) => new Promise<{ n: number, sliding: string | null }[]>((done) => {
           const out: any[] = [];
           const el = document.querySelector('.margin-sidebar') as HTMLElement;
           T.rtDispatch('space.switch', id);
@@ -1109,11 +1187,19 @@ for (const [engineName, engine] of ENGINES) {
             requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
-        }), front);
-        const opacities = sets.map((s) => s.sliding).filter((o): o is string => o !== null).map(Number);
+        }), to);
+        let opacities: number[] = [];
+        for (let attempt = 1; ; attempt++) {
+          const sets = await slideSets(front);
+          opacities = sets.map((s) => s.sliding).filter((o): o is string => o !== null).map(Number);
+          assert.ok(opacities.every((o, i) => i === 0 || o >= opacities[i - 1] - 0.001), `never back (${opacities.join(' ')})`);
+          assert.deepEqual(sets.at(-1), { n: 1, sliding: null }, 'landed: its set the one shown, at once');
+          if (opacities.some((o) => o > 0.15 && o < 0.85) || attempt === 5) break;
+          await landed(front);
+          await ev((id) => T.rtDispatch('space.switch', id), next);
+          await slidBack(next);
+        }
         assert.ok(opacities.some((o) => o > 0.15 && o < 0.85), `its background part of the way (${opacities.join(' ')})`);
-        assert.ok(opacities.every((o, i) => i === 0 || o >= opacities[i - 1] - 0.001), `never back (${opacities.join(' ')})`);
-        assert.deepEqual(sets.at(-1), { n: 1, sliding: null }, 'landed: its set the one shown, at once');
         await ev(() => T.rtFrames(2));
         assert.equal((await ev(() => T.rtBackground())).sets.length, 1, 'no cross-fade after it');
       });
@@ -1200,7 +1286,9 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         const add = (await rect('.bar .add'))!;
         await page.mouse.click(add.x, add.y);
-        await page.waitForTimeout(220); // (the "+" turns in 150 ms)
+        // (Read once it's in: the popover grown from 0.95 (100 ms) and the "+" turned (150 ms), their animations over on the
+        // page's own clock. A fixed 220 ms read it mid-grow on a virtual Mac, 200 wide: run 46812522719.)
+        await settled();
         const menu = await ev(() => { const m = document.querySelector('.tab-menu')!; const b = m.getBoundingClientRect(); return { arc: m.classList.contains('arc'), labels: [...m.querySelectorAll('.menu-label')].map((l) => l.textContent), keys: [...m.querySelectorAll('.menu-item')].map((i) => i.querySelector('.menu-keys')?.textContent ?? ''), right: Math.round(b.right), bottom: Math.round(b.bottom), width: Math.round(b.width) }; });
         assert.equal(menu.arc, true);
         assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Boost', 'New Split', 'New Tab'], 'Arc\'s items, in its order, without New Easel (Margin won\'t have Easels)');
@@ -1213,11 +1301,11 @@ for (const [engineName, engine] of ENGINES) {
         const sent = (await ev(() => T.rtSent())).length;
         const boost = await ev(() => T.rtBoxText('.tab-menu .menu-label', 'New Boost'));
         await page.mouse.click(boost!.x, boost!.y);
-        await page.waitForTimeout(40);
+        await ev(() => T.rtFrames(2));
         assert.deepEqual([(await ev(() => T.rtSent())).length, (await ev(() => T.rtUi())).menu?.kind], [sent, 'add'], 'Boost: nothing, the menu stays');
         const tab = await ev(() => T.rtBoxText('.tab-menu .menu-label', 'New Tab'));
         await page.mouse.click(tab!.x, tab!.y);
-        await page.waitForTimeout(60);
+        await page.waitForFunction(() => T.rtUi().menu === null && T.rtUi().palette.open, null, { timeout: 2000 * SLOW }).catch(() => {});
         assert.equal((await ev(() => T.rtUi())).menu, null, 'New Tab: the menu goes');
         assert.equal((await ev(() => T.rtUi())).palette.open, true, 'and the new tab\'s palette opens');
         await page.keyboard.press('Escape');
@@ -1225,7 +1313,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         await page.mouse.click(add.x, add.y);
-        await page.waitForTimeout(80);
+        await page.waitForFunction(() => document.querySelectorAll('.tab-menu .menu-label').length > 0, null, { timeout: 2000 * SLOW }).catch(() => {});
         assert.deepEqual(await ev(() => [...document.querySelectorAll('.tab-menu .menu-label')].map((l) => l.textContent)), ['New Space', 'New Folder', 'New Boost', 'New Tab']);
         await page.keyboard.press('Escape');
       });
@@ -1236,31 +1324,88 @@ for (const [engineName, engine] of ENGINES) {
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
-        const anims = () => ev(() => { const m = document.querySelector('m-menu')!; return { closing: m.hasAttribute('m-closing'), inert: (m as HTMLElement).inert, there: !!m.querySelector('.tab-menu'), names: m.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => `${(a as CSSAnimation).animationName} ${a.effect!.getComputedTiming().duration}`).sort() }; });
+        // The menu's slot as it is: marked closing, inert, its part there, the animations running on it.
+        await ev(() => {
+          (window as any).__menuRead = () => { const m = document.querySelector('m-menu') as HTMLElement; return { closing: m.hasAttribute('m-closing'), inert: m.inert, there: !!m.querySelector('.tab-menu'), names: m.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').map((a) => `${(a as CSSAnimation).animationName} ${a.effect!.getComputedTiming().duration}`).sort() }; };
+        });
+        type MenuState = { closing: boolean, inert: boolean, there: boolean, names: string[] };
+        const anims = () => ev(() => (window as any).__menuRead() as MenuState);
+        // Watched on the page from before what opens or closes it: the slot read the moment its part comes in and the
+        // moment it's marked closing (a way in of 100 ms or out of 70 ms can be over by the test's next read on a virtual
+        // Mac, its frames 100-450 ms apart: run 46812522719 read it already gone), with what happened when on the page's
+        // clock (ms from the watch), for a failure to show.
+        type Watched = { shown: MenuState | null, closing: (MenuState & { pointer: string }) | null, log: string[] };
+        const watch = () => ev(() => {
+          const w = window as any;
+          w.__menuWatch?.stop();
+          const m = document.querySelector('m-menu') as HTMLElement;
+          const t0 = performance.now();
+          const at = () => Math.round(performance.now() - t0);
+          const out: { shown: unknown, closing: unknown, log: string[] } = { shown: null, closing: null, log: [] };
+          let there = !!m.querySelector('.tab-menu'), closing = m.hasAttribute('m-closing');
+          const mo = new MutationObserver(() => {
+            const r = w.__menuRead();
+            if (r.there !== there) { there = r.there; out.log.push(`${at()} ${there ? 'in' : 'out'} [${r.names}]`); if (there && !out.shown) out.shown = r; }
+            if (r.closing !== closing) { closing = r.closing; out.log.push(`${at()} ${closing ? 'closing' : 'not closing'} [${r.names}]`); if (closing && !out.closing) out.closing = { ...r, pointer: getComputedStyle(m).pointerEvents }; }
+          });
+          mo.observe(m, { attributes: true, attributeFilter: ['m-closing'], childList: true, subtree: true });
+          const stop = new AbortController();
+          for (const type of ['animationstart', 'animationend', 'animationcancel']) m.addEventListener(type, (e) => out.log.push(`${at()} ${type} ${(e as AnimationEvent).animationName}`), { signal: stop.signal });
+          w.__menuWatch = { out, stop: () => { mo.disconnect(); stop.abort(); } };
+        });
+        const watched = async (what: 'shown' | 'closing') => {
+          await page.waitForFunction((k) => !!(window as any).__menuWatch.out[k], what, { timeout: 2000 * SLOW }).catch(() => {});
+          return ev(() => JSON.parse(JSON.stringify((window as any).__menuWatch.out)) as Watched);
+        };
+        const gone = async (log: string[]) => {
+          await page.waitForFunction(() => { const r = (window as any).__menuRead(); return !r.there && !r.closing; }, null, { timeout: 2000 * SLOW }).catch(() => {});
+          const now = await ev(() => JSON.parse(JSON.stringify((window as any).__menuWatch.out.log)) as string[]);
+          assert.deepEqual(await anims(), { closing: false, inert: false, there: false, names: [] }, `then gone (${now.join('; ') || log.join('; ')})`);
+        };
         const add = (await rect('.bar .add'))!;
+        await watch();
         await page.mouse.click(add.x, add.y);
-        assert.deepEqual((await anims()).names, ['arcadia-pop-grow 100', 'arcadia-pop-show 50'], '"+": grown and shown');
+        const opened = await watched('shown');
+        assert.deepEqual(opened.shown?.names, ['arcadia-pop-grow 100', 'arcadia-pop-show 50'], `"+": grown and shown (${opened.log.join('; ')})`);
         const origin = await ev(() => { const m = document.querySelector('.tab-menu') as HTMLElement; return [getComputedStyle(m).transformOrigin, `${m.offsetWidth - 16}px ${m.offsetHeight + 6}px`]; });
         assert.equal(origin[0], origin[1], 'about its arrow\'s tip (16 px in from its right, 6 px under it)');
-        await page.waitForTimeout(150);
+        await settled();
+        await watch();
         await page.keyboard.press('Escape');
-        assert.deepEqual(await anims(), { closing: true, inert: true, there: true, names: ['arcadia-pop-hide 50', 'arcadia-pop-shrink 70'] }, 'out: shrunk and hidden, inert meanwhile');
-        assert.equal(await ev(() => getComputedStyle(document.querySelector('m-menu')!).pointerEvents), 'none', 'taking no pointer');
-        await page.waitForTimeout(160);
-        assert.deepEqual(await anims(), { closing: false, inert: false, there: false, names: [] }, 'then gone');
-        // A tab's menu: in at once, faded out; shown again while it fades, it stays.
+        const closed = await watched('closing');
+        const { pointer, ...closing } = closed.closing ?? { pointer: null };
+        assert.deepEqual(closing, { closing: true, inert: true, there: true, names: ['arcadia-pop-hide 50', 'arcadia-pop-shrink 70'] }, `out: shrunk and hidden, inert meanwhile (${closed.log.join('; ')})`);
+        assert.equal(pointer, 'none', 'taking no pointer');
+        await gone(closed.log);
+        // A tab's menu: in at once (read in the task that shows it), faded out (read in the task that closes it); shown
+        // again while it fades (from its fade's start, on the page: a fade of 120 ms can be over between two of the
+        // test's steps), it stays: read once the page's clock is past the fade's end and the slot's own 400 ms cap on a
+        // way out (render.ts SLOT_EXIT_MS), the last the old way out could take it.
         const tab = (await ev(() => T.rtTodayIds(1)))[0];
-        await ev((id) => T.rtSetUi({ menu: { kind: 'tab', id, x: 40, y: 400 } }), tab);
-        assert.deepEqual((await anims()).names, [], 'a menu in at once');
-        await ev(() => T.rtSetUi({ menu: null }));
-        assert.deepEqual(await anims(), { closing: true, inert: true, there: true, names: ['arcadia-menu-out 120'] }, 'faded out');
-        await ev((id) => T.rtSetUi({ menu: { kind: 'tab', id, x: 40, y: 400 } }), tab);
-        await page.waitForTimeout(200);
-        assert.deepEqual(await anims(), { closing: false, inert: false, there: true, names: [] }, 'shown again while it faded: it stays');
+        assert.deepEqual(await ev((id) => { T.rtSetUi({ menu: { kind: 'tab', id, x: 40, y: 400 } }); return (window as any).__menuRead().names; }, tab), [], 'a menu in at once');
+        await watch();
+        const fade = await ev(([id, ms]) => new Promise<{ out: MenuState, again: MenuState | null, closingThen: boolean }>((done) => {
+          const m = document.querySelector('m-menu') as HTMLElement;
+          T.rtSetUi({ menu: null });
+          const out = (window as any).__menuRead();
+          const quit = setTimeout(() => done({ out, again: null, closingThen: false }), ms);
+          m.addEventListener('animationstart', () => {
+            clearTimeout(quit);
+            const closingThen = m.hasAttribute('m-closing') && !!m.querySelector('.tab-menu');
+            T.rtSetUi({ menu: { kind: 'tab', id, x: 40, y: 400 } });
+            const from = performance.now();
+            const past = () => (performance.now() - from > 400 ? requestAnimationFrame(() => done({ out, again: (window as any).__menuRead(), closingThen })) : requestAnimationFrame(past));
+            requestAnimationFrame(past);
+          }, { once: true });
+        }), [tab, 2000 * SLOW] as const);
+        const fadeLog = (await watched('closing')).log;
+        assert.deepEqual(fade.out, { closing: true, inert: true, there: true, names: ['arcadia-menu-out 120'] }, `faded out (${fadeLog.join('; ')})`);
+        assert.equal(fade.closingThen, true, `shown again while it fades: its fade began with it still there and closing (${fadeLog.join('; ')})`);
+        assert.deepEqual(fade.again, { closing: false, inert: false, there: true, names: [] }, `shown again while it faded: it stays (${fadeLog.join('; ')})`);
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.tab-menu')!).opacity), '1');
+        await watch();
         await ev(() => T.rtSetUi({ menu: null }));
-        await page.waitForTimeout(200);
-        assert.equal((await anims()).there, false);
+        await gone([]);
         // The peek: Arc's spring out and back in, one linear() easing (236 ms).
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', settings: { sidebarPinnedOpen: false } }));
         const feel = () => ev(() => { const s = getComputedStyle(document.querySelector('.margin-sidebar')!); return [s.transitionDuration.split(', ')[0], /^linear\(0[ ,%0-9.]*, 0\.049[ ,%0-9.]*, 0\.1627.*1\.0151/.test(s.transitionTimingFunction) || s.transitionTimingFunction]; });
@@ -1313,6 +1458,27 @@ for (const [engineName, engine] of ENGINES) {
           left: T.rtLayouts().at(-1)?.left as number,
         };
       });
+      // The fingers lifted from a pull past the last space, watched on the page from the lift: whether the "+" was marked
+      // going (m-pull-leaving, 160 ms of the page's timer, let go a frame after the lift: over by the test's next read on
+      // a virtual Mac, its frames 100-450 ms apart) and Create a Space open as it was, and the pull's marks as they
+      // changed (ms from the lift).
+      const lift = () => ev((ms) => new Promise<{ leaving: boolean, newSpaceThen: boolean, log: string[] }>((done) => {
+        const sb = document.querySelector('.margin-sidebar') as HTMLElement;
+        const t0 = performance.now();
+        const log: string[] = [];
+        const marks = () => ['m-pull', 'm-pull-armed', 'm-pull-leaving'].filter((a) => sb.hasAttribute(a)).join(' ') + (sb.classList.contains('m-swiping') ? ' swiping' : '');
+        let last = marks();
+        log.push(`0 ${last}`);
+        const finish = (leaving: boolean, newSpaceThen: boolean) => { mo.disconnect(); clearTimeout(quit); done({ leaving, newSpaceThen, log }); };
+        const mo = new MutationObserver(() => {
+          const now = marks();
+          if (now !== last) { last = now; log.push(`${Math.round(performance.now() - t0)} ${now}`); }
+          if (sb.hasAttribute('m-pull-leaving')) finish(true, !!(window as any).__rt.runtime.vm.newSpace);
+        });
+        mo.observe(sb, { attributes: true, attributeFilter: ['m-pull', 'm-pull-armed', 'm-pull-leaving', 'class'] });
+        const quit = setTimeout(() => finish(false, false), ms);
+        T.rtWheelPhase('ended');
+      }), 2000 * SLOW);
       const fresh = async (opts: Record<string, unknown> = {}) => {
         await ev((o) => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', replies: { setSpace: { shown: null }, createSpace: { spaceId: 'sp-made' } }, ...o }), opts);
         await page.waitForFunction(() => T.rtLayouts().length > 0);
@@ -1328,7 +1494,12 @@ for (const [engineName, engine] of ENGINES) {
         const width = (await rect('.margin-sidebar'))!.width;
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.space-title .title', Array(8).fill(-20)));
-        const held = await ends();
+        // (Drawn on the frame after the last event, a virtual Mac's frames 100-450 ms apart: read once it's caught up.)
+        let held = await ends();
+        for (const end = Date.now() + 3000; Math.abs(parseFloat(held.progress) - 80 / width) >= 0.002 && Date.now() < end;) {
+          await new Promise((r) => setTimeout(r, 25));
+          held = await ends();
+        }
         assert.equal(held.swipe, true, 'the Library coming in');
         assert.ok(held.drawn, 'drawn while it can be seen');
         assert.ok(Math.abs(parseFloat(held.progress) - 80 / width) < 0.002, `as far as it's drawn: half the fingers' 160 px of ${width} (${held.progress})`);
@@ -1349,7 +1520,11 @@ for (const [engineName, engine] of ENGINES) {
         // Back: toward the next space, over the Library.
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.library .lib-main', Array(8).fill(20)));
-        const back = await ends();
+        let back = await ends();
+        for (const end = Date.now() + 3000; Math.abs(parseFloat(back.progress) - (1 - 80 / 417)) >= 0.003 && Date.now() < end;) {
+          await new Promise((r) => setTimeout(r, 25));
+          back = await ends();
+        }
         assert.ok(back.swipe && Math.abs(parseFloat(back.progress) - (1 - 80 / 417)) < 0.003, `going as far as it's drawn (${back.progress})`);
         await ev(() => T.rtTrackpadRun('.library .lib-main', Array(16).fill(20)));
         await ev(() => T.rtWheelPhase('ended'));
@@ -1568,7 +1743,8 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtTrackpadRun('.library .lib-main', Array(24).fill(20)));
         const overlapped = await ev(() => document.querySelector('.arcadia')!.hasAttribute('m-library-swipe'));
         await ev(() => T.rtWheelPhase('ended'));
-        await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return !(window as any).__rt.runtime.vm.library.open && !r.hasAttribute('m-library-swipe') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: 3000 });
+        const shut = await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return !(window as any).__rt.runtime.vm.library.open && !r.hasAttribute('m-library-swipe') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: 3000 * SLOW }).then(() => true, () => false);
+        assert.ok(shut, `the swipe back out closed the Library, both slides over (${JSON.stringify(await ev(() => { const r = document.querySelector('.arcadia')!; return { open: (window as any).__rt.runtime.vm.library.open, section: (window as any).__rt.runtime.vm.library.section, swipe: r.hasAttribute('m-library-swipe'), wide: r.getAttribute('m-library-wide-slide'), told: T.rtResizing().slice((window as any).__told).map(([on]) => on) }; }))})`);
         assert.equal(overlapped, true, 'the swipe under way');
         const both = await ev(() => T.rtResizing().slice((window as any).__told).map(([on]) => on));
         assert.deepEqual(both, [true, false], `two slides at once: told once, over once as the last ends (${both.join(' ')})`);
@@ -1663,18 +1839,65 @@ for (const [engineName, engine] of ENGINES) {
       await t.test('the box button slides the Library in (Arc\'s switch spring), its back arrow out; while an app is hosted it\'s the sidebar\'s width and the page stays', async () => {
         await fresh();
         const box = (await rect('.bar .archive'))!;
-        const tracing = ev(() => new Promise<string[]>((done) => {
-          const out: string[] = [];
-          const tick = () => { const r = document.querySelector('.arcadia') as HTMLElement; out.push(r.style.getPropertyValue('--m-library-progress')); if (!(window as any).__rt.runtime.vm.library.open && out.length < 120) requestAnimationFrame(tick); else done(out); };
-          requestAnimationFrame(tick);
-        }));
-        await page.mouse.click(box.x, box.y);
-        const ps = (await tracing).filter(Boolean).map(Number);
-        assert.ok(ps.length >= 4 && ps.some((p) => p > 0.2 && p < 0.9) && ps.every((p, i) => i === 0 || p >= ps[i - 1] - 0.01), `slid in (${ps.join(' ')})`);
+        // The slide runs on its own clock (from the click, swipe.ts settleLibrary), so each frame's progress is checked
+        // against Arc's switch curve at that frame's own time: a slow machine changes only which times get a frame. Each
+        // frame is read with its time from before the click till the Library is open, and the press's time is kept.
+        const curve = switchEasing();
+        const ease = (ms: number) => { // (swipe.ts easeAt: the linear() points evenly spaced in time)
+          const at = Math.max(0, Math.min(1, ms / curve.duration)) * (curve.points.length - 1);
+          const i = Math.floor(at), f = at - i;
+          return i >= curve.points.length - 1 ? curve.points.at(-1)! : curve.points[i] + (curve.points[i + 1] - curve.points[i]) * f;
+        };
+        const slideIn = async () => {
+          await ev(() => { const w = window as any; w.__pressAt = NaN; addEventListener('pointerdown', () => { w.__pressAt = performance.now(); }, { capture: true, once: true }); });
+          const tracing = ev(() => new Promise<{ press: number, open: number, frames: [number, string][] }>((done) => {
+            const frames: [number, string][] = [];
+            const t0 = performance.now();
+            const tick = () => {
+              const now = performance.now();
+              frames.push([now, (document.querySelector('.arcadia') as HTMLElement).style.getPropertyValue('--m-library-progress')]);
+              if ((window as any).__rt.runtime.vm.library.open || now - t0 > 5000) done({ press: (window as any).__pressAt, open: now, frames }); else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          }));
+          await page.mouse.click(box.x, box.y);
+          return tracing;
+        };
+        // Each frame's progress was worked out by the slide's step after the frame before was read and by the time this one
+        // was (both are callbacks of the same frames), so the slide's start lies within [before − b, now − a], where a to b
+        // ms into the slide is when the curve is at that progress (to its rounding, 0.001); one start, after the press,
+        // must fit every frame.
+        const fit = (tr: Awaited<ReturnType<typeof slideIn>>) => {
+          let lo = tr.press, hi = Infinity;
+          const drawn: [number, number][] = [];
+          tr.frames.forEach(([now, v], i) => {
+            if (v === '' || i === 0) return;
+            const p = Number(v);
+            let a = Infinity, b = -Infinity;
+            for (let ms = 0; ms <= curve.duration; ms += 0.05) if (Math.abs(ease(ms) - p) <= 0.002) { a = Math.min(a, ms); b = Math.max(b, ms); }
+            lo = Math.max(lo, tr.frames[i - 1][0] - b);
+            hi = Math.min(hi, now - a);
+            drawn.push([+(now - tr.press).toFixed(1), p]);
+          });
+          return { lo, hi, drawn, ps: drawn.map(([, p]) => p) };
+        };
+        // (A slide with no frame drawn part of the way, all of it between two of a slow machine's frames: the Library
+        // closed and opened again, up to five times.)
+        let slid = await slideIn(), got = fit(slid);
+        for (let attempt = 1; attempt < 5 && !got.ps.some((p) => p > 0 && p < 1); attempt++) {
+          await page.locator('.lib-back').first().click();
+          await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open && !document.querySelector('.m-swiping'), null, { timeout: 3000 });
+          slid = await slideIn();
+          got = fit(slid);
+        }
+        assert.ok(got.ps.some((p) => p > 0 && p < 1) && got.ps.every((p, i) => i === 0 || p >= got.ps[i - 1] - 0.01), `slid in (${got.ps.join(' ')})`);
+        assert.ok(got.lo <= got.hi + 2, `each frame on Arc's switch curve at its own time, from one start after the press (between ${(got.lo - slid.press).toFixed(1)} and ${(got.hi - slid.press).toFixed(1)} ms; [ms from the press, progress] ${JSON.stringify(got.drawn)})`);
+        assert.ok(slid.open - slid.press >= 240, `over Arc's 251 ms (open ${(slid.open - slid.press).toFixed(1)} ms after the press)`);
         assert.equal((await ends()).left, 417);
         await page.locator('.lib-back').first().click();
         await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open, null, { timeout: 2000 });
-        await page.waitForTimeout(50);
+        // (The Library's panel goes as the slide ends, and the page's place is reported then.)
+        await page.waitForFunction(() => !document.querySelector('.library') && T.rtLayouts().at(-1)?.left === 260, null, { timeout: 2000 }).catch(() => {});
         assert.deepEqual([(await ends()).drawn, (await ends()).left], [false, 260], 'the back arrow: gone, the page back');
         // Hosted (the host marks the root m-sidebar-fixed): the Library the sidebar's width, the page where it is; the
         // rail's icons only.
@@ -1682,7 +1905,10 @@ for (const [engineName, engine] of ENGINES) {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.locator('.bar .archive').first().click();
         assert.equal((await ends()).library, true, 'at once with reduced motion');
-        await page.waitForTimeout(50);
+        // (The page was already at 260 before the click, so a wait on that alone could pass before the host's layout
+        // report, which is sent from a frame: two frames after the Library's drawn, so a wrong place would have landed.)
+        await page.waitForFunction(() => T.rtRect('.library')?.width === 260, null, { timeout: 2000 }).catch(() => {});
+        await ev(() => T.rtFrames(2));
         assert.deepEqual([(await rect('.library'))!.width, (await ends()).left], [260, 260], 'the sidebar\'s width, the page where it was');
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.lib-label')!).display), 'none', 'icons only');
         await page.locator('.lib-back').first().click();
@@ -1831,25 +2057,24 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual([short.pull, short.armed], [true, false], 'pulling, not armed');
         assert.ok(px > 0 && px < 24 && Math.abs(parseFloat(short.offset) + px) < 0.01, `the space drawn past its end (${px} px)`);
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.pull-button')!).display), 'block', 'its "+"');
-        await ev(() => T.rtWheelPhase('ended'));
-        await page.waitForTimeout(60);
-        assert.equal((await ends()).leaving, true, 'its "+" going');
-        await page.waitForTimeout(500);
+        const shortLift = await lift();
+        assert.ok(shortLift.leaving, `its "+" going (${shortLift.log.join('; ')})`);
+        await page.waitForFunction(() => { const sb = document.querySelector('.margin-sidebar')!; return !sb.hasAttribute('m-pull') && !sb.hasAttribute('m-pull-leaving') && !sb.classList.contains('m-swiping'); }, null, { timeout: 2000 * SLOW }).catch(() => {});
         const back = await ends();
-        assert.deepEqual([back.newSpace, back.pull, back.leaving], [false, false, false], 'back: nothing opened, nothing left');
+        assert.deepEqual([back.newSpace, back.pull, back.leaving], [false, false, false], `back: nothing opened, nothing left (${shortLift.log.join('; ')})`);
         // Past it.
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.space-title .title', Array(26).fill(20)));
         assert.equal((await ends()).armed, true, 'armed');
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.pull-dot')!).transform), 'matrix(0, 0, 0, 0, 0, 0)', 'white: the blue gone');
-        await ev(() => T.rtWheelPhase('ended'));
-        await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: 1000 });
+        const armedLift = await lift();
+        await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: 1000 * SLOW });
         const made = await ends();
-        assert.deepEqual([made.newSpace, made.space, made.leaving], [true, ids.at(-1), true], 'Create a Space, the space it was opened from still in front, the "+" going');
+        assert.deepEqual([made.newSpace, made.space, armedLift.leaving, armedLift.newSpaceThen], [true, ids.at(-1), true, true], `Create a Space, the space it was opened from still in front, the "+" going as it opens (${armedLift.log.join('; ')})`);
         assert.ok(!(await ev(() => T.rtSent())).some(([k]) => k === 'createSpace' || k === 'setSpace'), 'nothing made, nothing switched');
         assert.equal(await ev(() => document.querySelectorAll('.spaces .chip.making.active').length), 1, 'the space being made in front in the switcher');
         assert.equal(await ev(() => document.querySelectorAll('.spaces .chip.active:not(.making)').length), 0);
-        await page.waitForTimeout(250);
+        await page.waitForFunction(() => !document.querySelector('.margin-sidebar')!.hasAttribute('m-pull'), null, { timeout: 2000 * SLOW }).catch(() => {});
         assert.equal((await ends()).pull, false, 'the "+" gone');
       });
 

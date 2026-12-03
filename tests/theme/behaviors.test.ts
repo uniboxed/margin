@@ -6,14 +6,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, NEO, PIXEL, GLASS } from './package.ts';
 import type { Harness } from './harness.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
 // Each theme's sidebar: its root, the page's left inset docked, and its
 // width setting's default, bounds and a 50 px drag (snapped to its step).
@@ -23,6 +23,8 @@ const THEMES = [
   ['liquid-glass', GLASS, { root: '.lg', docked: 281, def: 264, min: 200, max: 420, dragged: 314 }],
 ] as const;
 const SCROLL = /^(sidebarScroll|setSidebarScroll)$/;
+// How much longer the waits for what does come may run (CI's virtual Macs: MARGIN_E2E_SLOW=3).
+const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
 
 for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInScope(THEMES)) {
   const gap = th.docked - th.def; // the page's left inset less the sidebar's width
@@ -54,22 +56,87 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
     const shown = async (selector: string, nth = 0) => { await ev(({ s, n }) => T.rtBox(s, n), { s: selector, n: nth }); return rect(selector, nth); };
     const click = async (selector: string, nth = 0) => { const b = await shown(selector, nth); assert.ok(b, selector); await page.mouse.click(b.x, b.y); };
     const today = () => ev(() => T.rtTodayIds(8));
-    // Its box once it has stopped moving (the same twice, 50 ms apart): after a drop the list is drawn again, a
-    // frame or more later on a slow machine, and a box read before that is where the row was.
+    // The fonts in, and every animation that ends (rows sliding: ui/row-motion.ts; a drop's copy landing) over: a
+    // virtual Mac draws 100-250 ms apart, so a box read twice 50 ms apart can match while the row is on its way. The
+    // runtime's own root's too: the document's list leaves out a shadow root's (the sidebar's, here), so this once
+    // passed while the rows were still sliding, and a press or a scroll into view went by where they were drawn on
+    // their way (CI, 2026-12-02).
+    const still = () => page.waitForFunction(() => {
+      const root = (window as any).__rt?.target as Document | ShadowRoot | undefined;
+      const all = [...document.getAnimations(), ...(root && root !== document ? root.getAnimations() : [])];
+      return document.fonts.status === 'loaded' && all.every((a) =>
+        (a.playState !== 'running' && !a.pending) || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+    }, undefined, { timeout: 5000 * SLOW });
+    // Its box once it has stopped moving: its animations over, then the same over three frames running, read in the
+    // page at each frame, and the element itself what's under its middle (after a drop the list is drawn again, and
+    // a scroll into view moves it, a frame or more later on a slow machine: a virtual Mac's frames come 100-250 ms
+    // apart, so two reads 50 ms apart from here could match mid-way, and a press there found no row: CI, 2026-12-02).
     const settled = async (selector: string, nth = 0) => {
-      let last = await shown(selector, nth);
-      for (let i = 0; i < 60; i++) {
-        await new Promise((r) => setTimeout(r, 50));
-        const now = await rect(selector, nth);
-        if (JSON.stringify(now) === JSON.stringify(last)) return now;
-        last = now;
-      }
-      return last;
+      await shown(selector, nth);
+      await still();
+      await ev(({ s, n }) => new Promise<void>((done) => {
+        let last = '', same = 0, frames = 0;
+        const tick = () => {
+          const now = JSON.stringify(T.rtRect(s, n));
+          same = now === last ? same + 1 : 0;
+          last = now;
+          if ((same >= 2 && T.rtRowsStill() && T.rtHit(s, n)) || ++frames > 240) done(); else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }), { s: selector, n: nth });
+      return rect(selector, nth);
     };
-    const wait = <A,>(fn: (arg: A) => unknown, arg?: A) => page.waitForFunction(fn as (arg: unknown) => unknown, arg, { timeout: 3000 });
-    // An assertion tried again until it holds (or 3 s): what follows a pointer, a drop or a scroll is drawn and
+    // A drag's two ends at once: each into view in its list, then read in the same frame, once neither has moved over
+    // three frames running, no row is sliding (a slide not started yet holds a row still where it's going from) and
+    // each is what's under its middle (two settled one after the other could each be right and the list move between
+    // them: CI run 46843565005 pressed where the first had been, the rows 43-93 px lower by then). Scrolled into view
+    // once the rows are still: a row's box mid-slide is where it's drawn on its way, and a scroll to it then left it
+    // above the list once it had landed (CI run 46849592038). The list's scroll watched from here to the drop
+    // (`scrolls`, for a failure's message). (`false` third: read where it is, not scrolled into view.)
+    const ends = async (...items: ([string, number] | [string, number, false])[]) => {
+      await still();
+      for (const [s, n, into] of items) if (into !== false) await shown(s, n);
+      await still();
+      const r = await ev(({ list, ms }) => new Promise<{ ok: boolean, rects: ReturnType<Harness['rtRect']>[], waited: number, rowsStill: boolean, hits: boolean[], under: (ReturnType<Harness['rtAt']> | null)[] }>((done) => {
+        const w = window as any;
+        const scroller = (w.__rt.target as Document | ShadowRoot).querySelector('.tabs');
+        w.__scrolls = [`0 ms: ${scroller?.scrollTop}`];
+        const t0 = performance.now();
+        scroller?.addEventListener('scroll', () => w.__scrolls.push(`${Math.round(performance.now() - t0)} ms: ${scroller.scrollTop}`), { passive: true });
+        let last = '', same = 0;
+        const tick = () => {
+          const rects = list.map(([s, n]) => T.rtRect(s, n));
+          const now = JSON.stringify(rects);
+          same = now === last ? same + 1 : 0;
+          last = now;
+          const waited = Math.round(performance.now() - t0);
+          const rowsStill = T.rtRowsStill();
+          const hits = list.map(([s, n]) => T.rtHit(s, n));
+          const at = () => rects.map((b) => (b ? T.rtAt(b.x, b.y) : null));
+          if (same >= 2 && rowsStill && hits.every(Boolean)) return done({ ok: true, rects, waited, rowsStill, hits, under: [] });
+          if (waited > ms) return done({ ok: false, rects, waited, rowsStill, hits, under: at() });
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }), { list: items.map(([s, n]) => [s, n] as [string, number]), ms: 5000 * SLOW });
+      assert.ok(r.ok, `${JSON.stringify(items)} at rest, each under its middle (${JSON.stringify(r)}; the list's scroll ${await ev(() => JSON.stringify((window as any).__scrolls))})`);
+      return r.rects.map((b) => b!);
+    };
+    // What a drag's check saw, for its message: the marks, what's under the points, the drag's notes.
+    const dragState = async (points: Record<string, { x: number, y: number }>, more: Record<string, unknown> = {}) => JSON.stringify({
+      ...more,
+      marks: await ev(() => T.rtMarked()),
+      rows: await ev(() => [0, 1, 2].map((n) => T.rtRect('.today .tab:not(.m-drag-ghost)', n)?.top ?? null)),
+      under: Object.fromEntries(await Promise.all(Object.entries(points).map(async ([k, p]) => [k, await ev(({ x, y }) => T.rtAt(x, y), p)]))),
+      notes: (await ev(() => T.rtNotes())).filter((n) => /drag/i.test(n)).slice(-5),
+      scrolls: await ev(() => (window as any).__scrolls ?? null),
+    });
+    // (Both for what does come: scaled by MARGIN_E2E_SLOW, as every such wait here; run 46858323275's 7th attempt timed out
+    // a swipe's setSpace and a peek at the unscaled 3 s on a virtual Mac.)
+    const wait = <A,>(fn: (arg: A) => unknown, arg?: A) => page.waitForFunction(fn as (arg: unknown) => unknown, arg, { timeout: 3000 * SLOW });
+    // An assertion tried again until it holds (or 3 s, scaled): what follows a pointer, a drop or a scroll is drawn and
     // sent a frame or more later on a slow machine.
-    const eventually = async <T,>(check: () => T | Promise<T>, ms = 3000) => {
+    const eventually = async <T,>(check: () => T | Promise<T>, ms = 3000 * SLOW) => {
       const end = Date.now() + ms;
       for (;;) {
         try { return await check(); } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 25)); }
@@ -154,11 +221,21 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(120, 450, { steps: 4 });
         await page.waitForTimeout(450);
         assert.equal((await vm()).sidebar, 'peek', 'still out while the pointer is over it');
-        const left = Date.now();
-        await page.mouse.move(900, 450, { steps: 4 });
-        assert.equal((await vm()).sidebar, 'peek', 'not at once');
-        await wait(() => T.rtVmFull().sidebar === 'hidden');
-        assert.ok(Date.now() - left >= 250, `hidden after the delay (${Date.now() - left} ms)`);
+        // Out over the page in one move: the page's own clock marks the move and the moment it's hidden (a slow
+        // machine's round trips from here only make the reading later, never sooner).
+        await ev(() => {
+          const g = globalThis as any;
+          g.peekTimes = { movedAt: 0, hiddenAt: 0 };
+          addEventListener('pointermove', () => {
+            g.peekTimes.movedAt = performance.now();
+            const poll = () => { if (T.rtVmFull().sidebar === 'hidden') g.peekTimes.hiddenAt = performance.now(); else setTimeout(poll, 4); };
+            poll();
+          }, { capture: true, once: true });
+        });
+        await page.mouse.move(900, 450);
+        await wait(() => (globalThis as any).peekTimes.hiddenAt > 0);
+        const times = await ev(() => (globalThis as any).peekTimes as { movedAt: number, hiddenAt: number });
+        assert.ok(times.hiddenAt - times.movedAt >= 250, `hidden after the delay, not at once (${Math.round(times.hiddenAt - times.movedAt)} ms)`);
         // Back over it before the delay: it stays out.
         await page.mouse.move(3, 450, { steps: 2 });
         await wait(() => T.rtVmFull().sidebar === 'peek');
@@ -360,22 +437,24 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
       await t.test('drag and drop: a tab to another place, onto a space\'s chip, into a folder', async () => {
         await mount({ replies: { moveTab: true } });
         await ev(() => T.rtApply('toggleFolder', 'personal-f0')); // Reading closed: fewer rows
-        await page.waitForTimeout(300); // (the rows below it slide up first: ui/row-motion.ts)
+        await still(); // (the rows below it slide up first: ui/row-motion.ts)
         await ev(() => T.rtSentClear());
         const ids = await today();
         await shown('.today .tab', 4); // the first rows in view, above the spaces bar
-        const from = await settled('.today .tab', 0);
-        const to = await settled('.today .tab', 2);
+        const [from, to] = await ends(['.today .tab', 0], ['.today .tab', 2]);
+        const hitAtPress = await ev(() => T.rtHit('.today .tab', 0));
         await page.mouse.move(from.x, from.y);
         await page.mouse.down();
         await page.mouse.move(from.x, from.y + 2);
         assert.deepEqual(await ev(() => T.rtMarked()), [], 'under the threshold: no drag');
         await page.mouse.move(to.x, to.top + to.height * 0.8, { steps: 6 });
+        const points = { press: from, over: { x: to.x, y: to.top + to.height * 0.8 } };
         await eventually(async () => {
           const marks = Object.fromEntries(await ev(() => T.rtMarked()));
-          assert.equal(marks['m-drag-ghost'], 1, 'a copy follows the pointer');
+          assert.equal(marks['m-drag-ghost'], 1, `a copy follows the pointer (${await dragState(points, { hitAtPress, from })})`);
           assert.equal(marks['m-dragging'], 2, 'the row and the theme\'s root');
-          assert.ok((await ev(() => T.rtClasses('.today .tab:not(.m-drag-ghost)', 2)))!.includes('m-drop-after'));
+          assert.ok((await ev(() => T.rtClasses('.today .tab:not(.m-drag-ghost)', 2)))!.includes('m-drop-after'),
+            `the third row marked to drop after (rows now ${JSON.stringify(await rect('.today .tab:not(.m-drag-ghost)', 2))}, read as ${JSON.stringify(to)}; ${await dragState(points)})`);
         });
         await page.mouse.up();
         const moved = await eventually(async () => { const m = (await sent()).find(([type]) => type === 'moveTab'); assert.ok(m, 'moveTab sent'); return m; });
@@ -383,13 +462,17 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         assert.equal(typeof moved[1].nextToHint.url, 'string');
         assert.deepEqual(await ev(() => T.rtMarked()).then((m) => m.filter(([c]) => c !== 'm-drag-ghost')), [], 'marks cleared');
 
-        // Onto another space's chip.
+        // Onto another space's chip. (The drop above landed first: its copy gone. A press while it's still landing
+        // starts no drag (behaviors/drag.ts), and a slow machine lands it late.)
+        await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the drop landed, its copy gone'), 5000);
         await shown('.today .tab', 4);
-        const row = await settled('.today .tab', 1);
-        const chip = await settled('.chip', 1);
+        const [row, chip] = await ends(['.today .tab', 1], ['.chip', 1]);
         await page.mouse.move(row.x, row.y);
         await page.mouse.down();
         await page.mouse.move(chip.x, chip.y, { steps: 8 });
+        // A drag selects no text, whatever the theme lets be selected (Neubrutalism's and Pixel's rows can be: Chromium on
+        // Linux let a selection take the gesture over, its copy left where it began, CI 2026-12-03).
+        assert.equal(await ev(() => document.getSelection()?.toString() ?? ''), '', 'no text selected by the drag');
         await eventually(async () => assert.ok((await ev(() => T.rtClasses('.chip', 1)))!.includes('m-drop-into'),
           `the chip's drop mark (chip ${JSON.stringify(chip)}, under the pointer ${JSON.stringify(await ev(({ x, y }) => T.rtAt(x, y), chip))})`));
         await page.mouse.up();
@@ -397,9 +480,9 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
 
         // Into a folder (its row, below its top quarter): pinned there.
         // Scroll to the top first so Lisbon stays clear of the 36 px auto-scroll edge even with the Mini Player shown.
+        await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the chip\'s drop over, its copy gone'), 5000);
         await shown('.folder-head', 0);
-        const start = await settled('.today .tab', 2);
-        const folder = await rect('.folder-head', 1);
+        const [start, folder] = await ends(['.today .tab', 2], ['.folder-head', 1, false]);
         assert.ok(start.bottom < 830, 'the row in view');
         await page.mouse.move(start.x, start.y);
         await page.mouse.down();
@@ -428,7 +511,14 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(list.x, list.y);
         await page.mouse.wheel(0, 240);
         await wait(() => T.rtSent().some(([type, p]) => type === 'setSidebarScroll' && p.top > 300));
-        // (Once the scroll has come to rest: a smooth scroll is still moving when its first position is saved.)
+        // (Once the scroll has come to rest: a smooth scroll is still moving when its first position is saved. At rest:
+        // the list's position the same five frames running, so a slow machine's late frames never read a pause in the
+        // middle of it as its end, and its last position saved after the space switch below.)
+        await page.waitForFunction(() => new Promise<boolean>((done) => {
+          let last = T.rtScrollTop('.tabs'), still = 0;
+          const frame = () => { const now = T.rtScrollTop('.tabs'); still = now === last ? still + 1 : 0; last = now; if (still >= 5) done(true); else requestAnimationFrame(frame); };
+          requestAnimationFrame(frame);
+        }), null, { timeout: 5000 });
         await eventually(async () => {
           const saved = (await lastSent('setSidebarScroll'))!;
           assert.equal(saved[1].windowId, 1);

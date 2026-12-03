@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
 declare const T: Harness;
@@ -13,7 +13,7 @@ const script = harnessScript();
 const themes = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const;
 const NAMES = ['Arcadia', 'Neubrutalism', 'Pixel', 'Liquid Glass', 'Material'];
 
-for (const [engineName, engine] of [['webkit', webkit], ['chromium', chromium]] as const) {
+for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   for (const [id, dir] of themesInScope(themes)) {
     test(`a theme per space: ${id}'s editor and a space's menu offer the themes, ${engineName}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });

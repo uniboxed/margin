@@ -8,13 +8,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const W = 1280, H = 800;
 const script = harnessScript();
 const ID = 'c'.repeat(64), ID2 = 'd'.repeat(64);

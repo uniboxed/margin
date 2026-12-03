@@ -97,7 +97,11 @@ func hostedScenario() async {
           && c.panel.frame == c.window.frame && !c.panel.canBecomeKey && !c.panel.canBecomeMain && !c.panel.hidesOnDeactivate && c.webView.window === c.panel
           && c.window.contentView?.subviews.isEmpty == true && c.window.backgroundColor == .clear,
         "style \(c.panel.styleMask.rawValue) child \(c.panel.parent === c.window) level \(c.panel.level.rawValue)/\(c.window.level.rawValue) frame \(c.panel.frame) \(c.window.frame)")
-  guard await until(15, { c.isReady }) else { return check("its page drawn", false) }
+  // (Said when it fails: how far the page got, read from the web view alone, nothing asked of a page that may not
+  // answer. Once on GitHub's virtual Mac, 2026-12-03: not drawn in 45 s, no warning, the windows after it drawn.)
+  guard await until(15, { c.isReady }) else {
+    return check("its page drawn", false, "loading \(c.webView.isLoading), progress \(c.webView.estimatedProgress), at \(c.webView.url?.absoluteString ?? "nothing"), titled '\(c.webView.title ?? "")', warnings \(warned)")
+  }
   let hello = await js(c.webView, "return marginApp.appWindow()") as? JSONObject ?? [:]
   check("the page knows it's in Margin's window, windowed", hello["appWindow"] as? Bool == true && hello["mode"] as? String == "windowed", "\(hello)")
   let rows = await js(c.webView, "return document.body.innerText") as? String ?? ""
@@ -211,7 +215,7 @@ func hostedScenario() async {
     check("the Space changes and its window is on the current one: asked at once, in full screen", spaceIn && w.fullScreenAsks == 1, "\(w.fullScreenAsks)")
     NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
     w.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: w.window))
-    _ = await until(0.8, { false })
+    await watch(0.8)
     check("in full screen: no event and no look asks again", w.fullScreenAsks == 1 && w.isFullScreen)
 
     // No event at all tells it: its own look finds out.
@@ -226,7 +230,7 @@ func hostedScenario() async {
     // macOS refuses it though everything looks right: asked again with the back-off, not in a loop, until it's in.
     macOSEnters = false
     let stubborn = always.open(o)
-    _ = await until(1.6, { false })
+    await watch(1.6)
     let refused = stubborn.fullScreenAsks
     check("macOS refuses the toggle: asked again and again with a back-off (after 1.6 s: the first ask and the looks at 0.3 and 0.9 s, not a loop), still not in", !stubborn.isFullScreen && (2...4).contains(refused), "\(refused)")
     macOSEnters = true
@@ -262,7 +266,7 @@ func hostedScenario() async {
   do {
     c.visible = { false }
     c.visibilityChanged("a test: hidden")
-    _ = await until(0.5, { false })
+    await watch(0.5)
     check("a test's window that didn't ask: never out", !c.pageOut && c.webView.superview === c.panel.contentView)
     var o = MarginWindowController.Options()
     o.pageOutAfter = 0.2
@@ -279,7 +283,7 @@ func hostedScenario() async {
     check("hidden: still in until its time is up", !w.pageOut && w.webView.superview === content)
     shown = true
     w.visibilityChanged("a test: shown again")
-    _ = await until(0.4, { false })
+    await watch(0.4)
     check("shown again before its time: never taken out", !w.pageOut && w.pageOuts == 0)
     shown = false
     w.visibilityChanged("a test: hidden")
@@ -310,7 +314,7 @@ func hostedScenario() async {
     let asked = await until(3, { w.keyAsks > asks })
     check("out, a field of Margin's wants the keys (the palette): its page back first", paletteOpen && asked && !w.pageOut && w.webView.superview === w.panel.contentView,
           "palette \(paletteOpen) asks \(w.keyAsks) out \(w.pageOut)")
-    _ = await until(0.5, { false })
+    await watch(0.5)
     check("… and never out while the field has the keys", !w.pageOut && w.pageOuts == 2)
     w.run(.newTab)
     _ = await waitJS(w.webView, "return marginApp.appWindow().palette === false")
@@ -393,18 +397,27 @@ func hostedScenario() async {
       // The window at Neubrutalism's page area; Arcadia's is bigger: held until the window says it's there.
       await send(["type": "hostedFrame", "rect": small])
       let n = (await swaps()).count
-      await send(["type": "theme", "theme": arcadia])
-      // (The page's own clock starts as it takes the message, a few ms to tens after it's sent: its wait reads under 120
-      // ms, never 0 (drawn at once) nor 300 (the window never coming).)
-      try? await Task.sleep(nanoseconds: 120_000_000)
-      await send(["type": "hostedFrame", "rect": big])
+      // The window's move told once the page holds the theme (its stats say so), in the page itself: no round trip to
+      // here between them, so the 300 ms the page gives the window is the page's alone, however slow the Mac.
+      let holding = (try? await c.webView.callAsyncJavaScript("""
+        marginApp.receive(theme);
+        const from = performance.now();
+        while (marginApp.stats().themeHolding !== 'arcadia') {
+          if (performance.now() - from > deadline) return false;
+          await new Promise((r) => setTimeout(r, 2));
+        }
+        marginApp.receive(frame);
+        return true;
+        """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "frame": jsonString(["type": "hostedFrame", "rect": big]) ?? "", "deadline": 3000 * slow],
+        in: nil, contentWorld: .page)) as? Bool == true
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n)")
       let held = (await swaps()).last
       let heldDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia') && !document.querySelector('.nb')")
       let waited = (held?["waitedMs"] as? NSNumber)?.intValue ?? -1
-      check("a bigger page area: the theme before held until the hosted window took it (~120 ms here), then drawn in one go", held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 50 && waited < 290
-            && heldDrawn, "\(String(describing: held))")
-      // The window never coming: drawn anyway after 300 ms, never stuck.
+      check("a bigger page area: the theme before held until the hosted window took it, then drawn in one go", holding && held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 0 && waited < 290
+            && heldDrawn, "holding \(holding) \(String(describing: held))")
+      // The window never coming: drawn anyway after 300 ms, never stuck. (By 600 ms: a real-time budget, a real Mac's to
+      // judge; MARGIN_FRAME_BUDGET=off logs the figure. A virtual Mac ran the page's 300 ms timer after 1.1 s, 2026-12-01.)
       await send(["type": "theme", "theme": neo])
       _ = await waitJS(c.webView, "return !!document.querySelector('.nb')")
       await send(["type": "hostedFrame", "rect": small])
@@ -414,7 +427,8 @@ func hostedScenario() async {
       let late = (await swaps()).last
       let lateDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
       let lateMs = (late?["waitedMs"] as? NSNumber)?.intValue ?? -1
-      check("the hosted window not at the bigger page area in 300 ms: the new theme drawn anyway, never stuck", late?["covered"] as? Bool == false && lateMs >= 290 && lateMs < 600
+      if !realTimeBudgets { print("  (the theme drawn anyway after \(lateMs) ms; its 600 ms budget judged on a real Mac only)") }
+      check("the hosted window not at the bigger page area in 300 ms: the new theme drawn anyway, never stuck", late?["covered"] as? Bool == false && lateMs >= 290 && (lateMs < 600 || !realTimeBudgets)
             && lateDrawn, "\(String(describing: late))")
       await send(["type": "hostedFrame", "rect": NSNull()])
     } else {

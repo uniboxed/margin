@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, readTheme, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
 import { minifyThemeCss } from '../../scripts/build.ts';
 import { decodePng } from './page-card.ts';
@@ -25,7 +25,7 @@ import type { SpaceBackground } from '../../types/margin';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const W = 1280, H = 800;
 const PAGE = [255, 0, 255, 255];
 const script = harnessScript();
@@ -136,11 +136,19 @@ for (const [engineName, engine] of ENGINES) {
             assert.deepEqual(await ev(() => T.rtVars(['--m-fg'])), { '--m-fg': lookOf(read({ ...LIGHT, appearance: 'dark' }), 'dark', { size: { width: W, height: H } }).vars['--m-fg'] });
             await set({ ...LIGHT, appearance: 'auto' });
             assert.deepEqual(await attrs(), ['', 'light']);
-            await page.emulateMedia({ colorScheme: 'dark' });
-            await page.waitForTimeout(50);
-            assert.deepEqual(await attrs(), ['', 'dark'], 'the system turned dark: followed');
-            await page.emulateMedia({ colorScheme: 'light' });
-            await page.waitForTimeout(50);
+            // (The engine tells the page of a change of scheme as it next draws a frame, which a slow machine draws late:
+            // waited for, as long as it takes. Put back to light whatever happens, so the checks after it see light.)
+            const appearance = (want: string) => page.waitForFunction((w) => __rt.runtime!.view.rootElement()!.getAttribute('m-appearance') === w, want, { timeout: 2000 }).then(() => {}, () => {});
+            try {
+              await page.emulateMedia({ colorScheme: 'dark' });
+              await appearance('dark');
+              assert.deepEqual(await attrs(), ['', 'dark'], 'the system turned dark: followed');
+              await page.emulateMedia({ colorScheme: 'light' });
+              await appearance('light');
+              assert.deepEqual(await attrs(), ['', 'light'], 'and light again: followed');
+            } finally {
+              await page.emulateMedia({ colorScheme: 'light' });
+            }
           });
 
           await tt.test('each texture drawn: the tiles as images, dots and grid as lines, none at amount 0', async () => {
@@ -156,19 +164,30 @@ for (const [engineName, engine] of ENGINES) {
 
           await tt.test('another space with one: cross-faded; at once with less motion', async () => {
             await ev(() => T.rtChange('setBackground', 'work', { colors: ['#6c5ce7'], appearance: 'light' }));
-            await ev(() => T.rtChange('switchSpace', 'work'));
-            await ev(() => T.rtFrames(2));
-            assert.equal((await ev(() => T.rtBackground())).sets.length, 2, 'both while it fades');
-            await page.waitForTimeout(450);
-            assert.equal((await ev(() => T.rtBackground())).sets.length, 1, 'the new one alone after');
-            await page.emulateMedia({ reducedMotion: 'reduce' });
-            await ev(() => T.rtChange('switchSpace', 'personal'));
-            await ev(() => T.rtFrames(2));
-            assert.equal((await ev(() => T.rtBackground())).sets.length, 1, 'at once');
-            await page.emulateMedia({ reducedMotion: null });
+            try {
+              // (Its sets counted from the switch on, each frame, until one is left: the fade's 0.3 s by the page's clock.)
+              const seen = await ev(() => T.rtSwitchSampled('work'));
+              assert.equal(seen[0].sets, 2, 'both while it fades');
+              assert.deepEqual(seen.filter((s) => s.at < 300 && s.sets !== 2), [], 'both for the whole fade');
+              assert.equal(seen.at(-1)!.sets, 1, `the new one alone after (${JSON.stringify(seen.slice(-3))})`);
+              await page.emulateMedia({ reducedMotion: 'reduce' });
+              await ev(() => T.rtChange('switchSpace', 'personal'));
+              await ev(() => T.rtFrames(2));
+              assert.equal((await ev(() => T.rtBackground())).sets.length, 1, 'at once');
+            } finally {
+              // (As it was whatever happens: this space (the one the picture the check after compares with was taken
+              // on), switched back to at once, and more motion.)
+              if (await ev(() => __rt.runtime!.vm.space.id) !== 'personal') {
+                await page.emulateMedia({ reducedMotion: 'reduce' });
+                await ev(() => T.rtChange('switchSpace', 'personal'));
+              }
+              await page.emulateMedia({ reducedMotion: null });
+            }
           });
 
           await tt.test('gone again: the theme\'s own look, to the pixel', async () => {
+            // (In the media the picture before was taken in, whatever a check before this one left.)
+            await page.emulateMedia({ colorScheme: 'light', reducedMotion: null });
             await set(null);
             await set(null, 'work');
             assert.deepEqual(await attrs(), [null, null]);

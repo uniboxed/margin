@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // CI's plan (.github/workflows/ci.yml, the `changes` job): from the files a change touches, which checks it can
-// reach, and the browser jobs' matrix, with the theme tests scoped to what the change reaches:
+// reach, and the browser jobs' matrices, with the theme tests scoped to what the change reaches. Each browser test runs
+// where its engine is the real one, and no further: the theme tests in Chromium and the end-to-end tests on Linux
+// runners (plenty of them); on a Mac (few for a public repository: a job asked for may never get one) only the theme
+// tests in WebKit, Safari's engine, and the end-to-end tests that link Chrome to Margin.app (those that skip anywhere
+// but a Mac), in one job. (`npm run gate` still runs every engine on the Mac.)
 //
 // - the workflow, the lockfiles, the build script or this plan changed, a nightly run, by hand, or no base to compare
-//   with: everything, every theme, both engines (the theme tests on two Macs);
+//   with: everything, every theme, both engines;
 // - a theme's folder changed (app/shared/ui/themes/<id>/): that theme's own browser tests (tests/theme/<id>.test.ts) and
 //   its entries in the tests that loop over the themes (those calling themesInScope), nobody else's;
 // - what the theme suite's code reaches changed (app/shared/ui/, app/shared/host/, the harness and helpers in
@@ -83,10 +87,17 @@ export function themeSuiteReach(root = ROOT) {
   return new Set([...seen].map((f) => relative(root, f).split('\\').join('/')));
 }
 
+/** One browser job: its files (run by scripts/ci-test-run.mts), MARGIN_TEST_THEMES, MARGIN_TEST_ENGINES, its shard, and
+ * whether it builds the connector (Rust) for the end-to-end tests that link Chrome to the app. */
+export type BrowserJob = { suite: string, kind: 'theme' | 'e2e' | 'mac', files: string, themes: string, engines: string, shard: string, rust: boolean };
 export type Plan = {
-  unit: boolean, e2e: boolean, rust: boolean, app: boolean, windows_e2e: boolean, browsers_any: boolean,
+  unit: boolean, e2e: boolean, rust: boolean, rust_mac: boolean, app: boolean, windows_e2e: boolean,
+  browsers_any: boolean, browsers_linux_any: boolean,
   themes: { files: string[], scope: string, shards: number, why: string },
-  browsers: { include: { suite: string, kind: 'theme' | 'e2e', files: string, themes: string, shard: string }[] },
+  /** The Mac's browser job: the theme tests in WebKit, and the Mac's own end-to-end tests. */
+  browsers: { include: BrowserJob[] },
+  /** Linux's: the theme tests in Chromium, and every other end-to-end test. */
+  browsers_linux: { include: BrowserJob[] },
 };
 
 export function plan(files: string[], { everything = false, root = ROOT } = {}): Plan {
@@ -95,18 +106,25 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
   const unit = reaches(REACH.unit);
   const e2e = reaches(REACH.e2e);
   const rust = reaches(REACH.rust);
+  // Rust on a Mac (scripts/rust-test.sh there: margin-ffi's macOS parts, the system's sorter, the connector's socket):
+  // any Rust change but Windows' own shell's, which the Linux and Windows jobs build and test.
+  const rust_mac = all || files.some((f) => REACH.rust.test(f) && !WINDOWS_SHELL.test(f));
   // (Windows' own shell can't reach the Mac app: its Rust is built and tested by the Rust jobs, on Linux and Windows.)
   const app = all || files.some((f) => REACH.app.test(f) && !WINDOWS_SHELL.test(f));
   const windows_e2e = reaches(WINDOWS_E2E);
 
   const themeTests = listTests(root, 'tests/theme');
+  // The theme tests in Chromium on two Linux runners when they all run (about 11 min of the suite's 23 on a Mac). In
+  // WebKit they're on one Mac: GitHub's macOS runners are few for a public repository, and a run asking for 8 at once
+  // had jobs never acquired, cancelled after 15 minutes (run 46901996656, 2026-12-02).
+  const THEME_SHARDS = 2;
   const own = new Map(PACKAGE_THEMES.map((id): [string, string] => [id, `tests/theme/${id}.test.ts`]).filter(([, f]) => themeTests.includes(f)));
   const owns = new Set(own.values());
   const looped = themeTests.filter((f) => readFileSync(join(root, f), 'utf8').includes('themesInScope('));
   const agnostic = themeTests.filter((f) => !owns.has(f));
 
   let themes: Plan['themes'];
-  if (all) themes = { files: themeTests, scope: '', shards: 2, why: everything ? 'everything runs' : 'the workflow, a lockfile, the build or the plan changed' };
+  if (all) themes = { files: themeTests, scope: '', shards: THEME_SHARDS, why: everything ? 'everything runs' : 'the workflow, a lockfile, the build or the plan changed' };
   else {
     const inTheme = (f: string) => PACKAGE_THEMES.some((id) => f.startsWith(`app/shared/ui/themes/${id}/`));
     const changedThemes = PACKAGE_THEMES.filter((id) => files.some((f) => f.startsWith(`app/shared/ui/themes/${id}/`)));
@@ -128,27 +146,36 @@ export function plan(files: string[], { everything = false, root = ROOT } = {}):
       changedTests.length ? `theme tests changed (${changedTests.join(', ')})` : null,
     ].filter(Boolean).join('; ') || 'nothing the theme tests load changed';
     const list = themeTests.filter((f) => picked.has(f));
-    themes = { files: list, scope, shards: list.length ? (scope === '' && list.length > 4 ? 2 : 1) : 0, why };
+    themes = { files: list, scope, shards: list.length ? (scope === '' && list.length > 4 ? THEME_SHARDS : 1) : 0, why };
   }
 
-  const include: Plan['browsers']['include'] = [];
+  const linux: BrowserJob[] = [];
+  const mac: BrowserJob[] = [];
+  const scoped = (label: string) => (themes.scope ? `${label}, ${themes.scope}` : label);
   for (let k = 1; k <= themes.shards; k++) {
-    const label = themes.shards > 1 ? `theme ${k} of ${themes.shards}` : 'theme';
-    include.push({ suite: themes.scope ? `${label}, ${themes.scope}` : label, kind: 'theme', files: themes.files.join(' '), themes: themes.scope, shard: `${k}/${themes.shards}` });
+    const label = themes.shards > 1 ? `theme in Chromium ${k} of ${themes.shards}` : 'theme in Chromium';
+    linux.push({ suite: scoped(label), kind: 'theme', files: themes.files.join(' '), themes: themes.scope, engines: 'chromium', shard: `${k}/${themes.shards}`, rust: false });
   }
-  if (e2e) {
-    const list = listTests(root, 'tests/e2e');
-    for (let k = 1; k <= 2; k++) include.push({ suite: `end to end ${k} of 2`, kind: 'e2e', files: list.join(' '), themes: '', shard: `${k}/2` });
+  // The end-to-end tests that need a Mac say so themselves (skipped where process.platform isn't darwin): on the Mac.
+  const e2eTests = e2e ? listTests(root, 'tests/e2e') : [];
+  const macOnly = e2eTests.filter((f) => /process\.platform !== 'darwin'/.test(readFileSync(join(root, f), 'utf8')));
+  const elsewhere = e2eTests.filter((f) => !macOnly.includes(f));
+  if (elsewhere.length) linux.push({ suite: 'end to end', kind: 'e2e', files: elsewhere.join(' '), themes: '', engines: '', shard: '1/1', rust: false });
+  if (themes.files.length || macOnly.length) {
+    const suite = [themes.files.length ? scoped('theme in WebKit') : null, macOnly.length ? 'Chrome linking to Margin.app' : null].filter(Boolean).join(', ');
+    mac.push({ suite, kind: 'mac', files: [...themes.files, ...macOnly].join(' '), themes: themes.scope, engines: 'webkit', shard: '1/1', rust: macOnly.length > 0 });
   }
-  return { unit, e2e, rust, app, windows_e2e, browsers_any: include.length > 0, themes, browsers: { include } };
+  return { unit, e2e, rust, rust_mac, app, windows_e2e, browsers_any: mac.length > 0, browsers_linux_any: linux.length > 0, themes, browsers: { include: mac }, browsers_linux: { include: linux } };
 }
 
 function summary(p: Plan, files: string[], macos: string, everything: boolean) {
   const out = ['| Checks | Run |', '|---|---|',
     `| unit tests (with every theme package's checks) | ${p.unit} |`,
-    `| theme browser tests (macOS: ${macos}) | ${p.themes.files.length ? `${p.themes.files.length} files, ${p.themes.scope ? `MARGIN_TEST_THEMES=${p.themes.scope}` : 'every theme'}, ${p.themes.shards} Mac${p.themes.shards > 1 ? 's' : ''}` : 'false'} |`,
-    `| end-to-end tests (macOS: ${macos}) | ${p.e2e} |`,
-    `| Rust | ${p.rust} |`, `| Margin.app (macOS: ${macos}) | ${p.app} |`, `| Margin for Windows end to end | ${p.windows_e2e} |`,
+    `| theme browser tests | ${p.themes.files.length ? `${p.themes.files.length} files, ${p.themes.scope ? `MARGIN_TEST_THEMES=${p.themes.scope}` : 'every theme'}: Chromium on ${p.themes.shards} Linux runner${p.themes.shards > 1 ? 's' : ''}, WebKit on a Mac (macOS: ${macos})` : 'false'} |`,
+    `| end-to-end tests | ${p.e2e ? `Linux; those linking Chrome to Margin.app on a Mac (macOS: ${macos})` : 'false'} |`,
+    `| Rust | ${p.rust} |`, `| Rust on macOS (macOS: ${macos}) | ${p.rust_mac} |`,
+    `| Margin.app, its Swift checks, WebKit host and end-to-end checks (macOS: ${macos}) | ${p.app} |`,
+    `| Margin for Windows end to end | ${p.windows_e2e} |`,
     '', `Theme tests: ${p.themes.why}.`, ''];
   if (p.themes.files.length) out.push(`<details><summary>theme test files</summary>`, '', '```', ...p.themes.files, '```', '</details>', '');
   if (everything) out.push('Everything runs (a nightly run, by hand, or no base to compare with).');
@@ -161,7 +188,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = everything ? [] : readFileSync(0, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
   const p = plan(files, { everything });
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, (['unit', 'rust', 'app', 'windows_e2e', 'browsers_any'] as const).map((k) => `${k}=${p[k]}\n`).join('') + `browsers=${JSON.stringify(p.browsers)}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, (['unit', 'rust', 'rust_mac', 'app', 'windows_e2e', 'browsers_any', 'browsers_linux_any'] as const).map((k) => `${k}=${p[k]}\n`).join('') + `browsers=${JSON.stringify(p.browsers)}\nbrowsers_linux=${JSON.stringify(p.browsers_linux)}\n`);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(p, files, process.env.MACOS ?? '', everything));
   } else console.log(JSON.stringify(p, null, 2));
 }

@@ -1622,12 +1622,15 @@ final class HostFakeResolver: PrivateResolver, @unchecked Sendable {
 
 final class HostBox<T> { var value: T?; var done = false }
 
-// An async call run to its end on the main run loop (the stand-in's clock makes its waits instant).
+// An async call run to its end on the main run loop (the stand-in's clock makes its waits instant). The real-time cap
+// is only a safety net for a call that never ends: 60 s, since a slow machine (CI's virtual Macs, a Mac under load)
+// can take over 10 s of real time for a call that does end, and a check then read the world mid-way. Said when hit.
 @discardableResult func hostRun<T>(_ body: @escaping () async -> T) -> T? {
     let box = HostBox<T>()
     Task { box.value = await body(); box.done = true }
-    let until = Date().addingTimeInterval(10)
+    let until = Date().addingTimeInterval(60)
     while !box.done, Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.001)) }
+    if !box.done { print("  (hostRun: a call not done after 60 s of real time; what follows reads the world mid-way)") }
     return box.value
 }
 
@@ -2636,7 +2639,10 @@ func hostTests() {
         let kept = e.hosts[notes.id] != nil && !events.contains(.windowClosed(notes.id))
         w.clock += HostReconciler.goneGrace + 0.1
         e.poll()
-        _ = hostRun { await e.activateShown(at: nil); return true } // (what the poll queued, run to its end)
+        // (What the poll queued, run to its end: the engine turned until its item is closed, 5 s of real time at most. The
+        // poll's Task may reach the engine's serial queue after one turn's own work, as on GitHub's virtual Mac, 2026-12-03.)
+        let until = Date().addingTimeInterval(5)
+        repeat { _ = hostRun { await e.activateShown(at: nil); return true } } while !events.contains(.windowClosed(notes.id)) && Date() < until
         check("host: its window closed: kept for the grace (another main window of its app's would be adopted), then its item closed: said, forgotten; nothing reopened",
               kept && events.contains(.windowClosed(notes.id)) && e.hosts.isEmpty && !w.calls.contains { $0.hasPrefix("reopen") }, "\(kept) \(events)")
     }

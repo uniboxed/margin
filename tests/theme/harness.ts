@@ -350,7 +350,7 @@ const T = {
 
 // `host`, `mock`, `target` and `warnings` are set by mountRuntime and `theme` by loadBuiltin or loadPackage,
 // before any step that reads them (null until then); `runtime` is null again once unmounted.
-const rt: { runtime: Runtime | null, host: MockHost, mock: MockState, el: HTMLElement | null, target: Target, theme: ThemeResult, warnings?: string[], resizing: [boolean, number | null][], notes: string[], paletteOpens: [string, boolean][], materials: boolean[] } = { runtime: null, host: null!, mock: null!, el: null, target: null!, theme: null!, resizing: [], notes: [], paletteOpens: [], materials: [] };
+const rt: { runtime: Runtime | null, host: MockHost, mock: MockState, el: HTMLElement | null, target: Target, theme: ThemeResult, warnings?: string[], resizing: [boolean, number | null][], notes: string[], paletteOpens: [string, boolean][], materials: boolean[], slideTops?: number[] } = { runtime: null, host: null!, mock: null!, el: null, target: null!, theme: null!, resizing: [], notes: [], paletteOpens: [], materials: [] };
 
 const starting = () => rt.runtime!.view.rootElement()?.hasAttribute('m-starting') ?? false;
 function startEmpty(pageState: 'empty' | 'loading' | 'shown', name: string | null) {
@@ -807,6 +807,17 @@ const withRuntime = Object.assign(T, {
     const describe = (e: Element | null) => (e ? `${e.localName}${e.classList?.length ? `.${[...e.classList].join('.')}` : ''}` : null);
     return { at: describe(el), in: describe(el?.closest?.('.chip, .tab, .folder-head') ?? null), viewport: [innerWidth, innerHeight] };
   },
+  // Whether what's under the middle of the element of `selector` is that element (or in it): not covered, not moved.
+  rtHit(selector: string, nth = 0) {
+    const el = rt.target.querySelectorAll(selector)[nth];
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const hit = rt.target.elementFromPoint ? rt.target.elementFromPoint(x, y) : document.elementFromPoint(x, y);
+    return !!hit && (hit === el || el.contains(hit));
+  },
+  // The runtime's notes (host.note) since it was mounted, for a test's message.
+  rtNotes() { return [...rt.notes]; },
   rtClasses(selector: string, nth = 0) { const el = rt.target.querySelectorAll(selector)[nth]; return el ? [...el.classList] : null; },
   rtMarked() { return ['m-dragging', 'm-drop-before', 'm-drop-after', 'm-drop-into', 'm-drop-end', 'm-drag-ghost'].map((c) => [c, rt.target.querySelectorAll(`.${c}`).length]).filter(([, n]) => n); },
   rtScrollTop(selector: string) { return rt.target.querySelector(selector)?.scrollTop ?? null; },
@@ -856,6 +867,69 @@ const withRuntime = Object.assign(T, {
       await new Promise((r) => setTimeout(r, 16));
     }
   },
+  // --- The space swipe's settle read where it's drawn, not at a fixed frame (arcadia.test.ts; a slow machine's frames
+  // land anywhere in a settle that runs in real time) ---
+  // As rtPhaseRead, the phase sent in the first frame whose read meets `when`: the settle running, drawn below `below`
+  // and above `above` (px), and with `moving`, drawn elsewhere than at the frame before while settling then too (under
+  // way, not at its first frame). Null when the settle ends first, or none has begun after `ms`: no frame landed there,
+  // and the test makes its gesture again.
+  // (`toward`: moving that way only, -1 toward the next space: a settle heading back where it set out from is another.)
+  rtPhaseReadWhen(selector: string, phase: string, when: { below?: number, above?: number, moving?: boolean, toward?: number }, ms = 3000) {
+    const el = rt.target.querySelector(selector) as HTMLElement;
+    const read = () => {
+      const pane = el.querySelector('.space-pane:not(.m-swipe-ghost)');
+      const m = pane ? /matrix\(([^)]+)\)/.exec(getComputedStyle(pane).transform) : null;
+      return { drawn: m ? parseFloat(m[1].split(',')[4]) : 0, at: performance.now(), settling: el.classList.contains('m-settling'), swiping: el.classList.contains('m-swiping'), space: (rt.runtime!.vm as any)?.space?.id as string };
+    };
+    type Read = ReturnType<typeof read>;
+    return new Promise<{ prev: Read, before: Read, after: Read } | null>((done) => {
+      let prev = read();
+      let seen = prev.settling;
+      const t0 = prev.at;
+      const frame = () => requestAnimationFrame(() => {
+        const before = read();
+        const there = before.settling && (when.below === undefined || before.drawn < when.below) && (when.above === undefined || before.drawn > when.above)
+          && (!when.moving || (prev.settling && Math.abs(before.drawn - prev.drawn) > 0.5))
+          && (when.toward === undefined || (prev.settling && Math.sign(before.drawn - prev.drawn) === when.toward));
+        if (!there) {
+          if ((seen && !before.settling) || before.at - t0 > ms) return done(null);
+          seen ||= before.settling;
+          prev = before;
+          return frame();
+        }
+        document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase } }));
+        done({ prev, before, after: read() });
+      });
+      frame();
+    });
+  },
+  // As rtSwipeTrace, each frame also with what the browser is running: the moving part (`pane`) and its transform
+  // transition (`anim`) as ids that stay the same while they do, that transition's own time and progress, and the
+  // document's timeline: a settle drawn out of order says whether it was restarted, replaced or read at an earlier time.
+  async rtSwipeTraceTimed(selector: string, ms: number) {
+    const el = rt.target.querySelector(selector) as HTMLElement;
+    const ids = new WeakMap<object, number>();
+    let count = 0;
+    const idOf = (o: object | null | undefined) => { if (!o) return null; if (!ids.has(o)) ids.set(o, ++count); return ids.get(o)!; };
+    const out: { t: number, offset: number | null, drawn: number | null, transition: string, settling: boolean, swiping: boolean, pane: number | null, anim: number | null, animTime: number | null, progress: number | null, timeline: number | null }[] = [];
+    const t0 = performance.now();
+    await new Promise<void>((done) => {
+      const frame = () => {
+        const v = el.style.getPropertyValue('--m-swipe-offset');
+        const pane = el.querySelector('.space-pane:not(.m-swipe-ghost)');
+        const m = pane ? /matrix\(([^)]+)\)/.exec(getComputedStyle(pane).transform) : null;
+        const anim = pane?.getAnimations().find((a) => (a as CSSTransition).transitionProperty === 'transform') ?? null;
+        out.push({
+          t: performance.now() - t0, offset: v ? parseFloat(v) : null, drawn: m ? parseFloat(m[1].split(',')[4]) : null, transition: el.style.getPropertyValue('--m-swipe-transition'), settling: el.classList.contains('m-settling'), swiping: el.classList.contains('m-swiping'),
+          pane: idOf(pane), anim: idOf(anim), animTime: anim ? Number(anim.currentTime) : null, progress: anim?.effect?.getComputedTiming().progress ?? null, timeline: document.timeline.currentTime === null ? null : Number(document.timeline.currentTime),
+        });
+        if (performance.now() - t0 < ms) requestAnimationFrame(frame); else done();
+      };
+      requestAnimationFrame(frame);
+    });
+    return out;
+  },
+  // --- (end of the space swipe's settle reads) ---
   // The background's answer to a request, as storage brings it back.
   rtApply(op: MockOp, ...args: unknown[]) { (rt.mock[op] as (...a: unknown[]) => unknown)(...args); rt.host.setState(rt.mock.state); },
   // Every tab of the window loading, or none (Margin.app's host marks them from the copy's `loading` push).
@@ -1267,6 +1341,22 @@ const withRuntime = Object.assign(T, {
   },
   // Each row's top, by id, in the order drawn (today's tabs).
   rtTodayTops() { return rt.runtime!.vm!.space.today.map((t) => [t.id, rowEl(t.id)?.getBoundingClientRect().top ?? null] as const); },
+  // A row's top as drawn (its slide's transform in it), every frame from now until a slide of it has come and gone (or
+  // 240 frames): `rtSlideTops` reads them, for which way it slid.
+  rtWatchSlide(id: number | string) {
+    const tops: number[] = [];
+    rt.slideTops = tops;
+    let frames = 0, slid = false;
+    const tick = () => {
+      const el = rowEl(id);
+      if (el) tops.push(Math.round(el.getBoundingClientRect().top * 10) / 10);
+      const sliding = (el?.getAnimations().length ?? 0) > 0;
+      slid ||= sliding;
+      if (++frames < 240 && (sliding || !slid)) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  },
+  rtSlideTops() { return [...(rt.slideTops ?? [])]; },
   // Today's rows' transform this instant (a slide under way: not 'none').
   rtTodayTransforms(from = 0, count = 10) { return rt.runtime!.vm!.space.today.slice(from, from + count).map((t) => { const el = rowEl(t.id); return el ? getComputedStyle(el).transform : null; }); },
   // The host answering the switch, open and close requests `ms` later, with the state of what they did (as
@@ -1338,6 +1428,77 @@ const withRuntime = Object.assign(T, {
     });
   },
   rtSlowSent() { return ((T as any).__slowSent as [string, any, number][]).map(([type, payload, at]) => ({ type, payload, at })); },
+  // (Group "intents": a click's drawing ordered against the host's answer instead of raced with a timer. On a slow
+  // machine one late frame can outlast any fixed answer time, and then the frame count can't tell whether the click
+  // or the answer drew the row.)
+  // rtSlowHost's answers (the state, then the answer), but every request waits until `rtRelease()`; each request's
+  // type is kept when it's sent, and each answer's time once its state is set. Requests after the release are
+  // answered at once.
+  rtHeldHost({ fail = [] as string[] } = {}) {
+    (T as any).rtSlowHost(0, { fail });
+    const host = rt.host;
+    const answer = host.send;
+    const held = { asked: [] as string[], waiting: [] as (() => void)[], answered: [] as [string, number][], released: false, t0: 0 };
+    (T as any).__held = held;
+    host.send = (type: string, payload: any = {}) => new Promise((resolve) => {
+      held.asked.push(type);
+      // (Kept in the same task as the state set: no frame runs between the two.)
+      const go = () => { answer(type, payload).then((v: unknown) => { held.answered.push([type, performance.now()]); resolve(v); }); };
+      if (held.released) go(); else held.waiting.push(go);
+    });
+    return true;
+  },
+  // The held requests answered (and every later one at once), no sooner than `after` ms from the watched event
+  // (rtWatchHeld's), so the wait before the answer is still as long as a slow host's: how many were waiting.
+  rtRelease(after = 0) {
+    const held = (T as any).__held as { waiting: (() => void)[], released: boolean, t0: number };
+    return new Promise<number>((done) => setTimeout(() => {
+      held.released = true;
+      const waiting = held.waiting.splice(0);
+      for (const go of waiting) go();
+      done(waiting.length);
+    }, Math.max(0, held.t0 + after - performance.now())));
+  },
+  // rtWatch against rtHeldHost: from the next `event` on the theme, every frame's answer (row `id` drawn `want`) and
+  // how many answers were in by then. `rtWatchedFirst` resolves at the first frame drawn `want`, or after frame 3
+  // without it, with the requests sent by then; `rtWatchedHeld` once every request is answered and `settle` frames
+  // and `after` ms have followed the last answer (`capped`: `cap` ms went by first).
+  rtWatchHeld(event: string, id: number | string, want: 'active' | 'gone', { after = 500, settle = 10, cap = 10000 } = {}) {
+    const test = () => { const el = rowEl(id); return want === 'gone' ? el == null : !!el && (el.classList.contains('active') || el.classList.contains('on')); };
+    const held = (T as any).__held as { asked: string[], answered: [string, number][], released: boolean, t0: number };
+    const start = performance.now();
+    let t0 = 0;
+    const seen: boolean[] = [];
+    const answers: number[] = [];
+    let first!: (lit: { frames: number, ms: number, answered: number, asked: string[] }) => void;
+    (T as any).__heldFirst = new Promise((r) => { first = r; });
+    (T as any).__heldWatched = new Promise((done) => {
+      let frames = 0;
+      let lit: { frames: number, ms: number, answered: number, asked: string[] } | null = null;
+      const tick = () => {
+        const now = performance.now();
+        if (t0) {
+          frames++;
+          const ok = test();
+          seen.push(ok);
+          answers.push(held.answered.length);
+          if (ok && !lit) { lit = { frames, ms: now - t0, answered: held.answered.length, asked: [...held.asked] }; first(lit); }
+          if (!lit && frames > 2) first({ frames: -1, ms: now - t0, answered: held.answered.length, asked: [...held.asked] });
+          const all = held.released && held.asked.length > 0 && held.answered.length === held.asked.length;
+          const following = all ? answers.filter((n) => n === held.answered.length).length : 0;
+          if (all && following >= settle && now - held.answered.at(-1)![1] >= after) return done({ seen, following, capped: false });
+        }
+        if (now - start > cap) { first({ frames: -1, ms: -1, answered: held.answered.length, asked: [...held.asked] }); return done({ seen, following: 0, capped: true }); }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    rt.target.addEventListener(event, () => { t0 = held.t0 = performance.now(); }, { capture: true, once: true });
+    return true;
+  },
+  rtWatchedFirst() { return (T as any).__heldFirst as Promise<{ frames: number, ms: number, answered: number, asked: string[] }>; },
+  rtWatchedHeld() { return (T as any).__heldWatched as Promise<{ seen: boolean[], following: number, capped: boolean }>; },
+  // (End of group "intents".)
   // A pin's tab closed (the pin stays, not open), in the stored state: the pin's id.
   rtUnopenPin(nth = 1) {
     const m = rt.mock;
@@ -1401,6 +1562,34 @@ const withRuntime = Object.assign(T, {
     el.scrollIntoView({ block: 'nearest' });
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  },
+  // --- Waits on the thing itself, not on a fixed time (background, picker, split drop, command bar: a slow machine's
+  // frames come late, so a short animation or a frame's redraw may not be done after a fixed sleep) ---
+  // No sidebar row sliding (ui/row-motion.ts plays its slides on the rows themselves): each row at its own place.
+  rtRowsStill() { return rt.runtime!.view.rowElements().every((el) => el.getAnimations().length === 0); },
+  // The element of `selector` there, none of its own animations or transitions still to run (one not started yet
+  // counts as still to run; a finished one without a fill is no longer listed).
+  rtStill(selector: string, nth = 0) {
+    const el = rt.target.querySelectorAll(selector)[nth];
+    return !!el && el.getAnimations().every((a) => a.playState === 'finished');
+  },
+  // Space `id` switched to, and the background's sets counted at once and then every frame until one is left (or `ms`
+  // passed): each count with how long after the switch it was read, by the page's clock. A cross-fade's length is
+  // read from that clock, never from how many frames a slow machine draws in it.
+  rtSwitchSampled(id: string, ms = 3000) {
+    const t0 = performance.now();
+    rt.mock.switchSpace(id);
+    rt.host.setState(rt.mock.state);
+    const seen: { at: number, sets: number }[] = [];
+    return new Promise<typeof seen>((done) => {
+      const look = () => {
+        const sets = rt.runtime!.backgroundDrawn().sets.length;
+        seen.push({ at: performance.now() - t0, sets });
+        if (sets === 1 || performance.now() - t0 > ms) done(seen);
+        else requestAnimationFrame(look);
+      };
+      look();
+    });
   },
 });
 

@@ -133,7 +133,7 @@ function flushNav() {
 // drawing took. `marginApp.stats()` has the counts (the app's tests read it).
 const SLOW_MS = 50;
 const SAY_EVERY_MS = 10_000;
-const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]) };
+const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]), themeHolding: '' };
 const saidAt = new Map();
 const unsaid = new Map();
 function slow(what: string, ms: number, cause: string) {
@@ -653,7 +653,10 @@ async function swapTheme(pkg: any) {
     const slot = slotBox();
     if (!slot || !hostedBox || covers(hostedBox, slot)) return;
     const t = performance.now();
+    // (The theme held for the hosted window: its id while it waits, '' again after. The app's tests wait for it.)
+    stats.themeHolding = String(pkg?.id ?? '');
     covered = await hostedCovering(slot, HOSTED_WAIT_MS);
+    stats.themeHolding = '';
     waitMs = Math.round(performance.now() - t);
     waited = covered ? `the hosted window took its page area in ${waitMs} ms first` : `the hosted window not at its page area within ${HOSTED_WAIT_MS} ms: shown anyway`;
   });

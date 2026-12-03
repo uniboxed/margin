@@ -80,7 +80,14 @@ run_one() {
 if [ "${1:-}" = all ]; then
   failed=0
   for name in $("$NODE" -e "import('./scenarios.mts').then((m) => console.log(Object.keys(m.SCENARIOS).join(' ')))"); do
-    run_one "$name" || failed=1
+    run_one "$name" && continue
+    # On CI (MARGIN_TEST_RETRY=1; never locally) a scenario that failed runs once more on its own: a pass then is a
+    # flake, told and written to test-results/flaky.json (scripts/flaky.mts), a second failure fails the run.
+    if [ "${MARGIN_TEST_RETRY:-}" = 1 ]; then
+      echo "=== $name failed: run once more on its own"
+      if run_one "$name"; then (cd ../.. && "$NODE" scripts/flaky.mts note "tools/webkit-host $name"); continue; fi
+    fi
+    failed=1
   done
   exit $failed
 fi

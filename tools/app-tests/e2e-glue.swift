@@ -50,7 +50,9 @@ final class GlueHostWorld: HostSystem {
   var current = GlueHostWorld.marginSpace
   var privates: Set<UInt64> = []
   var reservation: [UInt64: SlotEdges] = [:]
-  var nextId: UInt64 = 1000, nextPid: pid_t = 600, nextWindow = 50
+  // (The stand-in apps' window numbers far past any the window server gives: Margin's own window is a real one, and on
+  // a freshly booted Mac (CI's virtual Macs) its number is small: 52 once, Calculator's here, read as Margin's.)
+  var nextId: UInt64 = 1000, nextPid: pid_t = 600, nextWindow = 1_500_000_050
   var onAppQuit: ((pid_t) -> Void)?
   var onLaunch: ((String) -> Void)? // (the test's: what Margin's window shows as an app is launched)
   var listsMarginOnly: Bool { fullScreenSpaces == [Self.marginSpace] }
@@ -648,10 +650,11 @@ func glueScenario() async {
   await session.idle()
   let switchMs = Int((Date().timeIntervalSince(backAt) * 1000).rounded())
   engine.hostedWindow = hostedBefore
+  if !realTimeBudgets { print("  (the switch back to the app: \(switchMs) ms on the stand-in; its 120 ms budget judged on a real Mac only)") }
   check("back to the app: no full-screen exit or entry, Safari's window parked as it is", world.inMargin == [editWindow]
         && !world.calls.suffix(4).contains { $0.hasPrefix("fullScreen") } && c.loadingLabel == nil && c.loadingTabs.isEmpty && world.wins[safariWin]?.fullScreen == true, "\(world.calls.suffix(6))")
   check("back to the app (a prepared, parked window): shown → shown with no loader (nothing said to the page, the hole never closed), in \(switchMs) ms on the stand-in (under the loader's 120 ms grace)",
-        switchMs < 120 && c.pageStates.count == statesBefore && !holeClosed && c.pageState == .shown && c.hosted == editWindow && c.hole == page,
+        (switchMs < 120 || !realTimeBudgets) && c.pageStates.count == statesBefore && !holeClosed && c.pageState == .shown && c.hosted == editWindow && c.hole == page,
         "\(switchMs) ms, states \(c.pageStates.dropFirst(statesBefore)) closed \(holeClosed)")
   // (A show that isn't in place within the grace: the loader, with the item's name, then shown again.)
   c.setShowing("Slow one")

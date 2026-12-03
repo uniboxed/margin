@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 declare const T: Harness;
@@ -11,7 +11,7 @@ declare const spaceAnswers: { resolve: (value?: unknown) => void, reject: (error
 const script = harnessScript();
 const themes = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
 
-for (const [engineName, engine] of [['webkit', webkit], ['chromium', chromium]] as const) {
+for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   for (const [id, dir] of themesInScope(themes)) {
     test(`space selection survives a tab echo before the space commit: ${id}, ${engineName}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });

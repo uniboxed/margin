@@ -111,13 +111,15 @@ export const SCENARIOS: Record<string, Step[]> = {
     { op: 'page', in: 'A', js: 'window.__beforeUpdate = true; return "marked"' },
     { op: 'uninstall', keepWorld: true }, wait(800), { op: 'install', sameId: true },
     checkPage('A', 'A (behind, nothing typed): loaded again for the new copy', `window.__beforeUpdate === undefined && document.readyState === 'complete'`, 6000),
-    { op: 'page', in: 'A', js: 'window.__marginBeforeSwitchOrigin = performance.timeOrigin; return __marginBeforeSwitchOrigin' },
+    // (A mark in the page's world, gone if it's loaded again. Not performance.timeOrigin: WebKit gives it as the wall
+    // clock's time now minus the time since, so it moves when the clock is set, as a freshly booted CI Mac's is.)
+    { op: 'page', in: 'A', js: 'window.__marginBeforeSwitch = true; return "marked"' },
     { op: 'show', name: 'A' }, shown('A'), wait(3200),
     checkPage('F1', 'F1: the draft is still there', `document.getElementById('t').value === 'unsaved draft'`),
     nothingDrawn('F1', 'F1: nothing of either copy\'s in the page'),
     shown('A'),
     checkPage('A', 'A: the selected tab stays selected beyond the stale copy timeout', `!document.hidden`),
-    checkPage('A', 'A: not loaded again once selected', `window.__marginBeforeSwitchOrigin === performance.timeOrigin`),
+    checkPage('A', 'A: not loaded again once selected', `window.__marginBeforeSwitch === true`),
   ],
   // A page back from the back/forward cache has its listeners on browser.*
   // events again (they come off as a page is left): a change in storage (the

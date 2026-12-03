@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const bundle = buildSync({
   stdin: { contents: `import { startKeepFullscreen } from './keep-fullscreen.ts'; globalThis.startKeepFullscreen = startKeepFullscreen;`, resolveDir: fileURLToPath(new URL('../../extension/content/', import.meta.url)), sourcefile: 'entry.ts', loader: 'ts' },
   bundle: true, format: 'iife', write: false, target: 'es2022',
@@ -49,7 +49,13 @@ for (const [name, engine] of ENGINES) {
         addEventListener('keydown', (e) => setTimeout(() => w.outcome.push(`${e.key} ${e.defaultPrevented}`)));
         document.getElementById('menu')!.addEventListener('keydown', (e) => { if (e.key === 'Escape' && w.menuHandles) e.preventDefault(); });
       });
-      const outcome = async () => { await page.waitForTimeout(30); return page.evaluate(() => { const w = window as any; const o = w.outcome.splice(0); return o; }); };
+      // (Read once the page is done with the keys, however slow the machine: every key pressed gives an outcome, the
+      // first waited for, and a timer set then runs after each key's outcome timer, set as the key was dispatched,
+      // since timers of the same delay run in the order they were set.)
+      const outcome = async () => {
+        await page.waitForFunction(() => (window as any).outcome.length > 0, null, { timeout: 2000 }).catch(() => {});
+        return page.evaluate(() => new Promise<string[]>((done) => setTimeout(() => done((window as any).outcome.splice(0)))));
+      };
       const heard = () => page.evaluate(() => (window as any).heard.splice(0));
 
       await page.focus('#menu');

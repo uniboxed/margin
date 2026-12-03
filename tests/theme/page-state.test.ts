@@ -16,14 +16,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, NEO, PIXEL, GLASS, MATERIAL, themesInScope } from './package.ts';
-import { decodePng, cardPoints, px, W, H, APPS, ICONS } from './page-card.ts';
+import { decodePng, cardPoints, px, W, H, APPS, ICONS, loaderFaded } from './page-card.ts';
 import type { Harness } from './harness.ts';
 
 declare const T: Harness;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = themesInScope([['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const);
 const script = harnessScript();
 
@@ -118,7 +118,7 @@ for (const [engineName, engine] of ENGINES) {
           await ev(() => T.rtPageState('shown'));
           const fading = (await ev(() => T.rtLoader()))!;
           assert.ok(fading.pointer === 'none' && parseFloat(fading.transition) <= 0.15 && parseFloat(fading.transition) > 0, `${id}: shown again: the card lets the pointer through at once and fades in at most 150 ms (${fading.transition})`);
-          await page.waitForTimeout(260);
+          await loaderFaded(page, `${id}: shown again`);
           const gone = (await ev(() => T.rtLoader()))!;
           assert.deepEqual([gone.opacity, gone.visibility], [0, 'hidden'], `${id}: … and it's gone`);
           at = await shot();
@@ -132,7 +132,7 @@ for (const [engineName, engine] of ENGINES) {
           at = await shot();
           assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], `${id}: loading again: the page card opaque again`);
           await ev(() => T.rtPageState('shown'));
-          await page.waitForTimeout(260);
+          await loaderFaded(page, `${id}: shown once more`);
 
           // ---- empty: the launcher, opaque ----
           const empty = await ev(() => T.rtPageState('empty'));

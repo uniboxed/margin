@@ -14658,6 +14658,30 @@ and favorites are Margin's bookmarks. A one-time "Import from Safari" isn't part
   told (it would need webNavigation); whether the preview card's pages should be history (they aren't: only items'
   tabs; a card expanded becomes an item and its next loads are); 10 minutes as "the same visit".
 
+## Frame pacing judged on a real Mac only (`fix/mac-ci-waits`, 2026-12-01)
+
+Decided by Tirth (2026-12-01), as the gate moves into CI: a check whose claim is real-time frame pacing runs strictly
+on a real Mac (`npm run gate`) and is only logged on CI's virtual Macs, where `MARGIN_FRAME_BUDGET=off`
+(`.github/workflows/ci.yml`). A virtual Mac can't show whether frames are drawn on time: its idle headless Chromium
+already has 50-133 ms between frames (measured on `ci/mac-vm-diagnostics`), so a pass there would mean nothing and a
+budget loose enough to pass would let a slide drop 7 or 8 frames.
+
+- **Now:** "a close over 50 rows stays within a frame" (tests/theme/intents.test.ts): its longest frame gap while the
+  rows slide. Its other half, the close's own work under 16 ms, stays enforced everywhere.
+- **Next, with the app's end-to-end checks in CI:** e2e-glue.swift's "switch under 120 ms" figure, the same way.
+- Everything else that failed on the virtual Macs waits on its condition instead of a fixed time; nothing else is
+  skipped there.
+- **The rest, waiting on their condition** (same branch): every other theme check that failed on the virtual Macs
+  slept a fixed 30-450 ms or counted a fixed number of frames next to a short animation. Each now waits, bounded, on
+  what it checks: the slow host's answers held until released, so "lit before the answer" is an order of events, not a
+  race with a 400 ms timer (intents); the loader's transitions read from their own timing, then waited out (page card,
+  page state); the slide's and spring's progress checked against the time each frame was drawn (arcadia); the preview
+  card, the command bar, the dial and the drop zones waited until settled; media and pointer state restored in
+  `finally`, so one failure no longer turns later checks red (background, picker). Each was shown to still fail with
+  the behaviour broken, and to pass with Chromium's CPU slowed 6x. The e2e stand-in's palette hold (1.5 s, the core's)
+  is scaled by MARGIN_E2E_SLOW: unscaled, it dropped a new window's palette before the stand-in's overlay was ready
+  ("each window has its own space", 15 of 57 runs).
+
 ## Windows tells each copy which windows Margin draws (`fix/windows-drawn`, 2026-12-01)
 
 MacPro's extension guard (fix/extension-hosted-guards: the copy acts only in windows Margin.app draws) needs the app to
@@ -14807,6 +14831,168 @@ design, ASK 1 (a) and ASK 2 (a)).
   fallbacks, the card's popup); engine_tests.rs (the card popup hosted and renamed, main at the page area with the card
   in front, a layout's focused host shown alone); hosting (the card kept in front of its item); window.rs (`peekRect`
   kept); hosted-tabs.test.ts (the card's popup closed and expanded in place, the retag fallback).
+
+## The whole gate in CI (`ci/full-gate`, 2026-12-01)
+
+Asked by Tirth (2026-12-01): the local 30-minute gate blocks work, so the pull request's CI should run everything
+`npm run gate` runs, reliably, before the merge rule moves to "the pull request's CI" (a separate step; CLAUDE.md,
+SPEC.md and scripts/merge-gate.mts unchanged here).
+
+- **Added to CI** (`.github/workflows/ci.yml`): the app's end-to-end checks (`tools/app-tests/run.sh e2e`), a job of
+  their own, "Margin.app end to end (macOS)", beside the others; and `scripts/rust-test.sh` on a Mac (margin-ffi's
+  macOS parts and the system's sorter are only built there), in the "Margin.app and Rust (macOS)" job, which already
+  has the toolchain and its cache: CI's Macs are few (about three at once), and a job of its own waited for a Mac
+  longer than its 4-minute run. The plan (`scripts/ci-plan.mts`) has `rust_mac`: any Rust change but Windows' own
+  shell's. The app's end-to-end job runs when `app` does.
+- **Timing budgets are logged on CI, never failed on** (Tirth, 2026-12-01): with `MARGIN_FRAME_BUDGET=off` (every
+  macOS job that has such a check) each figure is printed and the rest of its check enforced; a real Mac (`npm run
+  gate`, and a nightly run on his Mac, idle and at low priority, reporting slowdowns, to come with the rule switch)
+  enforces them. Besides the theme slide's longest frame gap (above): e2e-glue's "switch back to a parked app under 120
+  ms"; e2e-hosted's "the theme drawn anyway by 600 ms" when the hosted window never comes (a virtual Mac ran the
+  page's 300 ms timer after 1.1 s); arcadia's space swipe "more than 3 frames drawn in its 250 ms spring" (a virtual
+  Mac drew 2: frames 100-250 ms apart).
+- **The app's end-to-end checks on a virtual Mac:**
+  - their waits for what does come scaled by `MARGIN_E2E_SLOW` (3 on CI): `until`, `waitJS` and the run's overall
+    timeout; the windows watched as they are (`watch`, never scaled), where what happens in them is the check (a
+    back-off's asks counted against the app's own clock: scaled, it counted 5 for 2-4).
+  - the glue stand-in's window numbers started at 50; on a freshly booted Mac Margin's own window (a real one) was 52,
+    Calculator's there, so the stand-in read Calculator as Margin's window: 15 checks failed after it. They start
+    past any number the window server gives now.
+  - the job turns Reduce motion and Reduce transparency off as the browser jobs do: the image has both on, and the
+    page card's loader then had no fade, which a check reads.
+- **The app's unit checks:** the loop guard's check (failed on 3 of 9 CI runs before this) counted every tile's rect
+  sent; on a virtual Mac the parked app's tile (Notes') is sometimes sized once for the new page area inside its 6 s,
+  the reconciler's live resize after a drag, never part of the loop. It counts Weather's own tile (at most 2) and any
+  other tile at most once; with the guard off it still fails. `hostRun`'s real-time cap (a safety net for a call
+  that never ends) is 60 s instead of 10 s and says when it's hit: under load a call that does end took longer.
+- **The theme checks** (with `fix/mac-ci-waits`' own): the dial's save at rest and its sideways swipe, the sidebar's
+  scroll come to rest (its position the same five frames running), and a drag's next press only once the last drop
+  has landed (a press while one lands starts no drag) are waited for on evidence instead of a fixed time.
+- **Run 46766914654's failures, each to its cause:**
+  - e2e-hosted's "a bigger page area: the theme before held": the check slept 120 ms between the theme and the hosted
+    window's move and asked the page's wait to read 50-290 ms; a virtual Mac took the theme ~70 ms after it was sent
+    (48 ms read). The page now says while it holds a theme for the hosted window (`stats().themeHolding`), and the
+    check, in the page itself (no round trip between them), tells the window's move once it does: held (seen), then
+    covered before the 300 ms ran out, drawn in one go.
+  - behaviors' "peek ... hides it again after the delay": "not at once" was read from here after a four-step move,
+    which on a virtual Mac took longer than the 300 ms delay. One move now, and the page's own clock marks the move
+    and the moment it's hidden: at least 250 ms apart (a slow machine only makes that later).
+  - scroll's two-finger swipe (forward failed on 5 of the last 40 CI runs, always the forward one, never on a Mac
+    here): going back, the page is at its foot, and what's under the fixed point there depends on the Mac's fonts (a
+    code block or a table that scrolls sideways takes the swipe, as it should), so the swipe goes where nothing scrolls
+    sideways, once Margin acts in the page (its guard's no-bounce seen). The next run's failure said the rest: the
+    states told were "pulling ×4, idle, pulling ×4, idle", the run handed to the page with a hole longer than the
+    gesture's end wait (GAP_MS + 20 ms of real time, the fingers lifted), so two short gestures. The page's main thread
+    now marks when each wheel event came; a run with no such hole must navigate (as before), a run with one was two
+    gestures, as a trackpad's would be, and is sent again, twice at most (each part's end told first).
+  - site's "every page loads whole" (2 of the last 40): every picture waited for, each one not in yet scrolled to (a
+    lazy one starts only near the view; a slow machine's scroll-through can pass it first), the deadline scaled by
+    `MARGIN_E2E_SLOW`, and a failure names the pictures still out.
+  - "theme 1 of 2" cancelled: never acquired by a runner ("not acquired by Runner of type hosted even after multiple
+    attempts", GitHub's macOS arm64 capacity), not its 40-minute timeout; theme 2 of 2 ran in 9 minutes.
+  - the WebKit host's "update" ("A: not loaded again once selected"): main's `fix/cut-off-reload-active`, merged in.
+  - picker's "a drag: drawn as it goes" (WebKit, run 46778289844): read the redraw 50 ms after the moves; a virtual
+    Mac's frames come 100-250 ms apart. Waited for (the background's colours changed), and with it the menu's panel
+    open and the intensity's save at rest; the next check ("+, the rule, −") failed only from the drag left pressed.
+  - arcadia's "the command bar open: ... scrolled": the wheel went down after the row was scrolled into view, which can
+    take the list to its end (row heights by the Mac's fonts); it goes the way the list can still scroll, and a failure
+    gives the list's numbers. The next check ("a click whose press began before the bar opened") failed only from the
+    bar left open by it.
+  - arcadia's "space swipe, a settle caught" (6 of the last 40 runs, in one form or another): it needs two frames drawn
+    inside a 220 ms settle, and a virtual Mac's headless frames came 100-450 ms apart. Its tries (a fresh gesture each)
+    are 5 times `MARGIN_E2E_SLOW`; the settle runs on its own timers, so it can't be slowed for the test. Still frame
+    pacing at heart: if it keeps failing, logging it under `MARGIN_FRAME_BUDGET=off` is Tirth's call.
+  - arcadia's "past the first space, Arc's Library: drawn as far as the fingers take it" (Chromium, run 46785692179):
+    the Library's progress was read just after the last wheel event, but it's drawn on the next frame (0.192 read for
+    0.308: five of eight steps drawn). Read once it has caught up (3 s at most), going and coming back.
+  - the swipe's second form (run 46783009343): a hole the page's main thread saw without the gesture being cut (the
+    next event handled before the end's timer), and a trigger told while the check waited for two ends. Now over when
+    it went, or when its last state is idle with the end's wait past since the last event (the page's clock).
+  - the WebKit host's relaunch, "Margin waited for its copy to match the tabs" (run 46789790651): the page after the
+    restart logged no "getting ready" at all; its copy had matched the tabs before the page knew which copy it is (no
+    wait to show). The page now says that case ("this copy had matched the tabs already"), the check takes it or a wait
+    then done, never neither, and a failure prints the page's "getting ready" lines.
+  - arcadia's settle caught, with more tries, was caught heading back where it set out from (a lift whose speed the
+    slow page lost): "moving" never said which way. The catch now asks for moving toward the next space as well
+    (`toward`), as each of its three uses means.
+- **A flake is retried once, on CI only, and recorded:** `scripts/ci-test-run.mts` runs the browser shards; a test
+  file that fails runs once more on its own. A pass then is a flake: the job stays green, the flake goes in the step
+  summary and `test-results/flaky.json`; a second failure fails the job. The WebKit host retries a failed scenario
+  the same way (`MARGIN_TEST_RETRY=1`, CI only). The app's end-to-end checks have none (one Swift binary, not
+  separate scenarios). Locally nothing is retried. `node scripts/flaky.mts record --run <id>` adds a run's flakes to
+  `tests/flaky.json`; a test there twice is fixed or taken out, never left retrying.
+- **Theme checks in 3 shards,** each shard's files split by their last CI times (`tests/ci-times.json`): about 470 s
+  each (303-621 s with 2).
+- **Two real races found by the runs:** the WebKit host's "update" compared `performance.timeOrigin`, which WebKit
+  works out from the wall clock, so it moved when a freshly booted CI Mac set its clock (the page was never reloaded):
+  it now reads a mark in the page. behaviors' drag-and-drop read rows while they still moved: now once the fonts are
+  in, the animations over, the box held for 3 frames and the row the one under its middle; a failure says what was
+  under the press. hostShow's slow-show test read a timer firing 1 ms early as too quick: it reads at least the mark.
+- **Run 46812522719's arcadia failures (Chromium, theme 1 of 3), each to its cause** (reproduced here with Chromium's
+  CPU throttled 10x over CDP, `Emulation.setCPUThrottlingRate`, a local-only hook not committed):
+  - "motion as Arc's" ("out: shrunk and hidden" read with the menu already gone): **a product bug.** A closing slot
+    with a way out (`--m-exit`) was taken away at once when no `animationstart` had come by the second frame (meant
+    for Reduce Motion). Under load Chromium's compositor holds a CSS animation's start for frames, so the popover and
+    the right-click menus went at once, their way out never drawn (the page's log: closing at 33 ms, gone at 65, no
+    animation event). render.ts `SlotBinding.leave` now reads the style the mark gave instead: no animation named on
+    the slot or in its part (Reduce Motion's `animation: none`) goes at once, otherwise it waits for their events (at
+    most 400 ms, as before). The themes README says so. The check itself also raced (a 70 ms way out over before the
+    test's next read): the slot is watched on the page from before the click or Escape, read the moment its part comes
+    in and the moment it's marked closing; the menu shown again from its fade's `animationstart` (truly mid-fade), and
+    "it stays" read once the page's clock is past the slot's 400 ms cap; a failure prints the slot's marks and
+    animation events with their times.
+  - "the space's colour in a slide" ("the blend given while it slides (5 of 8)"; already in tests/flaky.json once):
+    the product is right. The colour is given where the space is drawn, and under load the slide's transition sat at
+    0 for 3 frames before its start (the same compositor hold), so no blend there. The check asked for a blend on
+    all but 2 frames; it now asks for one on every frame the space is drawn moved (a frame's lag after the first move
+    allowed, as before), and a failure prints every frame's place and blend.
+  - `"+" as Arc's` ("its right edge on the button's", 200 wide for 210): not fallout from the earlier failure (the
+    test mounts afresh); read 220 ms after the click by a fixed wait, mid-grow (0.95 of 210). Read now once the
+    popover is there and nothing of its grow or the "+" turning runs; Boost's "nothing happens" read after two of the
+    page's frames, New Tab's and the second menu's waited for, times `MARGIN_E2E_SLOW`.
+  - "past the last space, Arc's pull" ("its '+' going" false): `m-pull-leaving` lasts 160 ms of the page's timer from
+    the release, a frame after the lift; read 60 ms after the lift from here, it was over. The lift is now watched on
+    the page from the event (the mark seen, and Create a Space open as it's marked when armed), the rest waited for;
+    a failure prints the pull's marks with their times.
+  - Under the throttle "into Spaces and out" also timed out: the swipe back out of the Library (24 wheel events) then
+    settles back instead of closing (a lift's speed lost to a 10x slower page). Not seen on CI; its wait is now times
+    `MARGIN_E2E_SLOW` and a failure says the Library's state.
+  - Locally the arcadia file passed 3 runs in a row (116 of 116) at `nice -n 15` beside 8 busy cores, and the four
+    checks above passed under the 10x throttle.
+- **Run 46843565005: behaviors' "drag and drop"** (WebKit's neubrutalism, pixel, liquid-glass, and Chromium's pixel;
+  its retry failed too): the press came where the first row had been read, the rows 43-93 px lower by then (in
+  Chromium the press and the drop point both on the dragged row: the list moved two rows between them). Each end was
+  settled on its own, one after the other, so each could be right and the list's scroll move between the two reads.
+  The drag's two ends are now read together, in the same frame, once neither has moved over three frames and each is
+  under its middle (5 s times `MARGIN_E2E_SLOW`, then a failure, not a silent go-ahead), and the list's scroll is
+  logged on the page from that read to the drop and printed with a failure. Not reproduced here (3 runs at `nice -n
+  15` beside 8 busy cores, and Chromium throttled 10x, all green); what moved the list is for that log to say.
+- **Run 46849592038: behaviors' "drag and drop" again** (WebKit's neubrutalism and liquid-glass: the two ends never
+  under their middles for 15 s, the rows still, the list scrolled to 679 and 594 where a local run has 148 and 98;
+  Chromium's pixel: no drop mark, the drag a folder's, by Margin's own note, though the press was read on a tab's row).
+  Two causes, traced frame by frame on the page:
+  - The test's `still()` read `document.getAnimations()`, which leaves out a shadow root's: the sidebar's rows (in a
+    closed shadow root here) were sliding after Reading was folded while `still()` said all was over. The scroll into
+    view then went by a row's box mid-slide, hundreds of pixels from where it lands, and left the rows above the list
+    once they had landed (WebKit); or the two ends read still while their slide hadn't started yet (a pending slide
+    holds a row where it goes from), and the press came as Lisbon's row slid by under it (Chromium's pixel: its
+    folder's drag). `still()` now reads the runtime's root's animations too, `ends()` waits for them before scrolling
+    into view and reads the ends only with no row sliding (`rtRowsStill`), as `settled()` does, and a failure prints
+    each end's hit and what's under its middle. (Not the auto-scroll edge or the spaces bar: the drop point was 74 px
+    above the list's bottom.)
+  - A product bug under it: `row-motion.ts` gave a slide one keyframe with no offset, which Web Animations takes as
+    the animation's end, so the rows went to their places at once, slid back to where they'd been and jumped again
+    (a folded folder's rows 646 px down and back), and a new row faded out and popped in, in both engines. The lone
+    keyframe now has `offset: 0` (from there to the row's own value, as its comment always said), and the intents
+    test's close checks the next row only ever moves up, from where it was to its place (it fails without the fix).
+- **Times** (run 46810470771, all green, no flakes): 16.6 min in all, the longest "Margin.app and Rust (macOS)" at
+  16.4; theme shards 7-8.3, browser e2e 4.6-5.3, the app's end to end 4.9, Windows end to end 4.4.
+- **behaviors' own `wait` and `eventually` scaled** by `MARGIN_E2E_SLOW` (3000 ms × it): run 46858323275's 7th attempt
+  timed out a space swipe's `setSpace` and a peek at the unscaled 3 s, each a wait for something that does come.
+- **Five Mac jobs at most, not eight** (the theme tests on two Macs, the end-to-end tests on one): GitHub gives a public
+  repository few macOS runners, and a run asking for eight at once, beside other pull requests' runs, had jobs never
+  acquired and cancelled after 15 minutes (run 46901996656): the reds were the queue, not the tests. A run counts green
+  when every job has passed, with only jobs that never got a machine run again (`gh run rerun --failed`).
 
 ## Theme size limits measured with LF line endings; built-in themes' CSS minified at build (`fix/theme-size-crlf`, 2026-12-01)
 
@@ -15669,6 +15855,48 @@ list).
   window, and an Edge item not open yet from its own copy vs another profile's or browser's). The Windows e2e checks
   that a hosted Edge item's row takes its page's title, then follows `document.title` as it changes and back.
 
+## Parked: a row's one-frame jump at a slide's end on a virtual Mac (2026-12-03)
+
+CI run 47009441956 (#53, GitHub's virtual Mac, its frames 100-450 ms apart), Arcadia in WebKit, tests/theme/intents.test.ts
+"a close: the row gone on the next frame…": the row after the closed one slid up 437 → 396 and, at the end, went back
+down to 410.7 for one frame before landing (…396.5, 396.1, 410.7, 396): a second slide started from a box ~15 px below
+where the row was drawn, and ended within one slow frame. Not reproduced on this Mac, four runs under ten busy cores.
+row-motion.ts reads and plays in one task (runtime.ts render: before, update, after), so the stale box's source isn't
+known yet; candidates: `unpainted` (a change before the last one's first frame) and a re-drawn row element.
+
+Parked (Tirth unsure, MacPro's call: one frame, only where frames are that slow): the strict "each frame higher" check
+is skipped only on a virtual Mac (`MARGIN_E2E_SLOW` > 1) and kept everywhere else, the local gate among them. To pick it
+up: trace `before`/`after`'s boxes and the row elements' identity frame by frame with Chromium's CPU throttling or
+WebKit on a loaded machine, until the 410.7 shows.
+
+Seen on this Mac too, 2026-12-03: `npm run test:theme` alone, Arcadia in WebKit, the same jump (…396.5, 396.1, 410.2,
+396). So it isn't a virtual Mac's alone, and the local gate's strict check can fail on it: worth picking up.
+
+A second test, the same signature (CI run 47073295983, WebKit, arcadia.test.ts "space swipe, Dia's feel"): the swipe's
+settle, one CSS transition (`linear()` spring) toward −260, drawn …−259.04, −259.52, then **−259.17** for one frame, then
+−260. The transition's own time had moved on (232 → 262 ms) while the frame showed a place from about 200 ms. So near a
+transition's end WebKit drew an earlier value for one frame. This isn't the spring's overshoot (it was still short of
+the target), and it's the same as the row's 396.1 → 410.2 → 396. It also failed once in a local gate (2026-12-02). Not
+reproduced on demand here: 6 runs alone and 8 with every core busy all passed. The checks stay strict (they catch what
+a person would see as a twitch). Picking it up is the parked item above, now with two tests to reproduce it with.
+
+## Browser tests where their engine is the real one: Chromium's on Linux, WebKit's on one Mac (`ci/full-gate`, 2026-12-03)
+
+GitHub's macOS runners are few for a public repository. Over 25 runs, 36 of 77 Mac jobs never got a machine and were
+cancelled after 15 minutes, while every Linux and Windows job got one. Each Mac job asked for is another chance to lose
+the run. But half of what the Macs ran had nothing to do with a Mac: the theme tests in Chromium, and the end-to-end
+tests in headless Chrome.
+
+- **The split (scripts/ci-plan.mts):** the theme tests in Chromium run on Linux (two runners when they all run). The
+  end-to-end tests run on Linux too, all but those that link Chrome to Margin.app. Those already skip anywhere but a Mac
+  (`process.platform !== 'darwin'`), and the plan finds them by that, so there's no list to keep. The Mac keeps WebKit's
+  theme tests (Safari's engine: Linux's WebKit is another port, with other fonts, scroll bars and glass) and those Chrome
+  tests, in **one** job (WebKit's half of the suite is about 12 of its 23 minutes). A full run asks for 3 Macs instead
+  of 5: this one, `macos` and `app-e2e`.
+- **MARGIN_TEST_ENGINES (tests/theme/engines.ts `enginesInScope`):** `chromium` or `webkit` picks a theme test file's
+  engines, by the engine's own name. Unset, empty or `all` keeps every engine, so `npm run gate` and every local run are
+  unchanged. A name the file doesn't have is an error, as with MARGIN_TEST_THEMES.
+
 ## Auto-archive, restored in the core (`feat/core-auto-archive`, 2026-12-02)
 
 - **The rule (MacPro, 2026-12-02), session/archive.rs:** a web item that isn't pinned, isn't a favorite and isn't in
@@ -15869,6 +16097,23 @@ the core, where the switch is decided, so both platforms get it from one copy.
 - **Tests:** session/requests_tests.rs `a_switch_said_in_the_log_with_its_time_from_the_request_to_its_window_shown`
   (123 ms on the session's clock said as 123; a failed show says none; never in the notes).
 
+## A drag selects no text; a window-mode drag's checks let its frames land (`ci/full-gate`, 2026-12-03)
+
+Found by the first CI run that put the theme tests' Chromium half on Linux:
+
+- **A tab drag selected text in WebKit (Safari's engine) in Neubrutalism and Pixel.** Both let their rows' text be
+  selected (Arcadia and Liquid Glass don't). In WebKit, a drag selected every title the pointer went over. In Chromium on
+  Linux the selection took the gesture over: the drag's copy stayed where the drag began and nothing was dropped. A
+  probe on a Linux runner showed the layout, fonts and boxes identical to the Mac's; a screenshot showed the selection.
+  The fix is in the shared drag behavior (behaviors/drag.ts), not in each theme, so a theme from the store is covered
+  too: a press on a row that can move, and the drag after it, prevent `selectstart`, and the drag's start clears any
+  selection. tests/theme/behaviors.test.ts checks that a drag leaves nothing selected (it failed in WebKit before the
+  fix, on this Mac). The scroll-memory failure on Linux was fallout: the failed drag left the mouse button down.
+- **hosted-tests' window-mode resize: each drag step lets a display frame of the stand-in clock pass**
+  (`w.sleep(0.009)`), as live-resize-tests' drags already did. The live pump is a Task beside the session, and `run()`
+  waits only for the session to be idle, so on GitHub's virtual Macs the pump had sent only the first frame (330) by the
+  time of the check (two runs). Margin's behavior was right; the check read it too early.
+
 ## Windows: the link's socket and pipe checked on the PC (`test/windows-link-checks`, 2026-12-03)
 
 Four items of docs/windows/UNVERIFIED.md, checked on the PC with throwaway apps and profiles only (MacPro approved the
@@ -15895,6 +16140,16 @@ runs, recorded in UNVERIFIED.md.
     look slow (2979 ms). It now asks only about those not yet seen ended.
   - With `--only edge`, its Ctrl+Alt+Down check failed once in four runs (passed in the other three and in every full
     run). Not chased here.
+
+## A settle caught early: judged on a real Mac only (`ci/full-gate`, 2026-12-03)
+
+arcadia.test.ts "space swipe, a settle caught", part 2, catches the settle short of half the sidebar's width: the
+spring's first 25-40 ms after the lift. A virtual Mac's first frame of it comes about 50 ms after the lift (CI run
+47073295983: 15 tries, no frame drawn there; its trace's first settle frame at 50 ms was already at −232 of −260). So
+there may be nothing there to catch, and that is frame pacing, which is a real Mac's to judge ("Frame pacing judged on a
+real Mac only"). With `MARGIN_FRAME_BUDGET=off` (CI), none caught there is logged and part 2 skipped; anywhere else
+(the local gate) it fails as before. Parts 1 and 3 catch the settle's later half, which slow frames reach, and stay
+judged everywhere.
 
 ## Windows: the runs' reads checked (`test/windows-runs-reads`, 2026-12-03)
 
@@ -15949,6 +16204,7 @@ them showed two bugs, both in Windows' own mechanism (no core change), both fixe
 
 Alt+Tab to the hosted app's own entry isn't checked: one Alt+Tab from Margin goes to another app's window, since the
 hosted app isn't next in Windows' order (its taskbar button is removed).
+
 ## Windows: ApplicationFrameHost's pids kept, not read at every look (`perf/windows-frame-host-pids`, 2026-12-03)
 
 Item 6's timing (MacPro's queue). Timed on the PC with temporary instrumentation (not committed), in the e2e's apps
@@ -16013,6 +16269,19 @@ copying the rule into Windows):
   closed), and the e2e: SINGLE's window closed, picked again at once: reopened through the hand-over, the same pid,
   never `"placed":false`. On CI's slower runner a pick that misses the 1 s grace is a fresh open, said in the output.
 
+## The Swift checks' real-time costs judged on a real Mac only; a closed window's grace read once it's over (`ci/full-gate`, 2026-12-03)
+
+- **Costs:** three Swift checks time a loop on the stand-in and set a limit: a panes-active keeper step at rest
+  (< 50 µs), the engine's step at rest (< 100 µs), a pane click's decision (< 20 µs). On GitHub's virtual Macs the
+  keeper measured 35 µs usually and 79 µs once (run 47088673564). They follow the browser checks' rule ("Frame pacing
+  judged on a real Mac only"): with `MARGIN_FRAME_BUDGET=off`, which CI's Swift step now sets, the cost is logged and
+  not judged; what each step sends is checked everywhere. `npm run gate` judges the limits as before (tests.swift
+  `costBudgets`).
+- **host-tests' closed window:** after the grace, the poll queues the reconcile as a Task. The check turned the engine
+  once (`activateShown`) as "what the poll queued, run to its end", but on a slow machine the Task reached the engine's
+  serial queue after that turn, so `windowClosed` wasn't heard yet. The check now turns the engine until its item is
+  closed (5 s of real time at most), as hosted-tests' `spin` does.
+
 ## Windows: a switch under its 16 ms budget: a parked host shown again isn't taken for a lost one (`perf/windows-switch-replacements`, 2026-12-03)
 
 The second timing pass on a switch (MacPro's ask after `perf/windows-frame-host-pids` brought it to 30 ms), timed on
@@ -16030,6 +16299,41 @@ the PC with temporary instrumentation (not committed):
   30 to 31 ms. A switch's time is now about a third each: the pump's Win32 calls (a park 1.1 ms, a placement 3 ms,
   synchronous across processes), the crash marker's write in the runner's `after_engine` (about 4 ms), and the rest
   of the core's and the page's work. The marker's write is the next candidate if the budget needs room.
+
+## The Mac jobs on our own Mac: a self-hosted runner in its own user (`ci/full-gate`, 2026-12-03)
+
+GitHub's free Macs (3 virtual M1 cores, 7 GB, virtual graphics) failed a different Mac check on most full runs: 6 of
+14 fully green overnight, the last 5 sampled 2 green. The rest were frame timing and task timing on a slow virtual
+machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on his Mac, safely.
+
+- **The runner:** GitHub's actions runner v2.338.2 (checksum checked) as `margin-macpro`, labels
+  `self-hosted, macOS, ARM64, margin-mac`. It runs in a standard user, `margin-ci` (no admin), whose home holds the
+  runner, its rustup and its caches; set up by /Users/Shared/margin-ci/setup.sh (Tirth ran it with a one-time token). It
+  runs while margin-ci is logged in (fast user switching; once after each restart). Tirth's home was made private
+  (`chmod 700`), so margin-ci reads none of his files; his keys (~/.margin, ~/.ssh) were private already.
+- **Who reaches it:** this repository's own pull requests, pushes and nightly runs. A fork's pull request's Mac jobs
+  run on GitHub's Macs (the jobs' `runs-on` checks `head.repo.full_name`), never ours. And every outside contributor's
+  workflows wait for approval (the repository's fork policy, `all_external_contributors`, was first-time contributors).
+  Releases still sign and notarize on GitHub's Macs: no secrets on ours.
+- **What it changes in the jobs:** the Xcode selection (`sudo xcode-select`) and the accessibility defaults step run on
+  GitHub's Macs only (ours has one Xcode, its user isn't an admin, and a new user has both settings off). The slow
+  machine's settings (`MARGIN_E2E_SLOW`, `MARGIN_HOST_SLOW` 3, `MARGIN_FRAME_BUDGET=off`) follow the runner: on ours,
+  waits at 1 and frame pacing and costs judged, as `npm run gate` does.
+- **The runner's session (first runs, 47115016842 and 47117907180):** WebKit never launched (Playwright's launch timed
+  out at 180 s), Margin.app's end to end printed nothing until its own 180 s limit, and the 2 Carbon checks failed. The
+  cause: GitHub's runner template starts the runner with `SessionCreate`, a security session of its own with no window
+  server. Its LaunchAgent now has no `SessionCreate` and `LimitLoadToSessionType: Aqua` (margin-ci's logged-in session;
+  setup.sh does it). Then the app's end to end passed whole there (378 checks, a probe run 47125713747), in a session
+  that's not the one on the screen (`kCGSessionOnConsoleKey` false: Tirth's is). (A first reading blamed Margin's
+  screen-away rule for a session off the screen, and moved the app's end to end back to GitHub's Macs and skipped the
+  Carbon checks there; both undone.) Its own program took ~100 s there; 90 s more compiling it.
+- **Caches:** GitHub's cache action keeps paths relative to the job's folder, which is a level deeper on our runner, so
+  Playwright's browsers were restored beside its home, not in it. On ours, the browsers are installed in place (kept in
+  its ~/Library/Caches between runs) and the Rust cache action is skipped in every Mac job: in the app's end to end it
+  wasn't (run 47134888314), and its clean-up deleted margin-ci's `~/.cargo/bin/rustup`, so the next job's `rustup`
+  wasn't found. Each Mac job's Rust step now installs rustup first when it's missing (the runner mends itself, no
+  password; a no-op on GitHub's Macs).
+- **Not yet:** the jobs run one at a time on one runner; the two-job layout and parallel lanes come next.
 
 ## Windows: an open right after ApplicationFrameHost restarted, checked on GitHub's runner (`test/windows-frame-host-restart`, 2026-12-03)
 

@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
-import { absent } from './engines.ts';
+import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
 import { SPACE_COLORS } from '../../app/shared/ui/behaviors/menu-items.ts';
 import type { Harness, HarnessRt } from './harness.ts';
@@ -19,7 +19,7 @@ import type { Harness, HarnessRt } from './harness.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 
-const ENGINES = [['webkit', webkit], ['chromium', chromium]] as const;
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const W = 1280, H = 800;
 const script = harnessScript();
 // The themes the last check opens it in (MARGIN_TEST_THEMES narrows them: scripts/ci-plan.mts).
@@ -61,7 +61,7 @@ for (const [engineName, engine] of ENGINES) {
         const item = await ev(() => T.rtBoxText('.menu-item', 'Edit Theme Color…'));
         assert.ok(item, 'the space\'s menu has Edit Theme Color…');
         await page.mouse.click(item!.x, item!.y);
-        await page.waitForTimeout(50);
+        await page.waitForFunction(() => T.rtPanel().open, null, { timeout: 3000 });
         return chip;
       };
 
@@ -99,9 +99,10 @@ for (const [engineName, engine] of ENGINES) {
         await page.mouse.move(key.x, key.y);
         await page.mouse.down();
         for (let i = 1; i <= 4; i++) await page.mouse.move(key.x - i * 25, key.y - i * 15, { steps: 2 });
-        await page.waitForTimeout(50);
+        // Redrawn on the drag's next frame: frames come 100-250 ms apart on a virtual Mac, so waited for, not 50 ms.
+        const redrawn = await page.waitForFunction((b) => T.rtBackground().sets[0].colors !== b, before, { timeout: 3000 }).then(() => true, () => false);
         const during = (await ev(() => T.rtBackground())).sets[0].colors;
-        assert.notEqual(during, before, 'redrawn while dragging');
+        assert.ok(redrawn, `redrawn while dragging (${during}, before ${before})`);
         assert.equal((await saves()).length, 1, 'nothing sent while dragging');
         await page.mouse.up();
         assert.equal((await saves()).length, 2, 'one save at the end');
@@ -145,7 +146,8 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('ArrowLeft');
         await page.keyboard.press('ArrowLeft');
         assert.equal((await saves()).length, n, 'not yet: a burst');
-        await page.waitForTimeout(450);
+        // Saved once the keys rest: waited for (a slow machine's timer runs late), then counted.
+        await page.waitForFunction((k) => T.rtSent().filter(([type]) => type === 'renameSpace').length > (k as number), n, { timeout: 3000 }).catch(() => {});
         assert.equal((await saves()).length, n + 1, 'once at rest');
         assert.ok(Math.abs((await saves()).at(-1).background.intensity - 0.65) <= 0.02);
         await apply();
@@ -160,11 +162,14 @@ for (const [engineName, engine] of ENGINES) {
         const n = (await saves()).length;
         await page.mouse.move(dial.x, dial.y);
         await page.mouse.wheel(0, 44);
-        await page.waitForTimeout(450);
+        // (Saved once the wheel is at rest: waited for, not a fixed time, since a slow machine runs the rest's timer
+        // late; then nothing more comes. The swipe's texture the same way.)
+        const saved = (count: number) => page.waitForFunction((c) => T.rtSent().filter(([type]) => type === 'renameSpace').length >= c, count, { timeout: 3000 }).then(() => {}, () => {});
+        await saved(n + 1);
         assert.equal((await saves()).length, n + 1);
         assert.equal((await saves()).at(-1).background.amount, 0.35, 'two steps');
         await page.mouse.wheel(80, 0);
-        await page.waitForTimeout(50);
+        await page.waitForFunction(() => T.rtSent().filter(([type]) => type === 'renameSpace').at(-1)?.[1].background?.texture === 'denim', null, { timeout: 3000 }).catch(() => {});
         assert.equal((await saves()).at(-1).background.texture, 'denim');
         p = (await parts())!;
         assert.equal(p.dialValue, 'Denim, 35%');
@@ -174,25 +179,36 @@ for (const [engineName, engine] of ENGINES) {
       await t.test('the dial turned by its ring, and its centre dragged: drawn as it goes, saved once at the end, the texture kept', async () => {
         const dial = centre((await parts())!.dial);
         const n = (await saves()).length;
+        // (A turn is drawn on the next frame (ui/picker/controls.ts live), which a slow machine draws late: what it shows
+        // waited for while the button is still down. The button let go whatever happens: the dial holds the pointer, and
+        // a press left down would be ended by the next check's click.)
+        const drawn = (value: string) => page.waitForFunction((v) => T.rtPicker()?.dialValue === v, value, { timeout: 2000 }).then(() => {}, () => {});
         // The ring (radius 40, from bottom left round to bottom right): its top is half, its right 225/270 of it.
         await page.mouse.move(dial.x, dial.y - 40);
         await page.mouse.down();
-        await page.waitForTimeout(50);
-        assert.equal((await parts())!.dialValue, 'Denim, 50%', 'turned to where it was pressed');
-        await page.mouse.move(dial.x + 40, dial.y, { steps: 4 });
-        await page.waitForTimeout(50);
-        assert.equal((await parts())!.dialValue, 'Denim, 85%');
-        assert.equal((await saves()).length, n, 'nothing sent while turning');
-        await page.mouse.up();
+        try {
+          await drawn('Denim, 50%');
+          assert.equal((await parts())!.dialValue, 'Denim, 50%', 'turned to where it was pressed');
+          await page.mouse.move(dial.x + 40, dial.y, { steps: 4 });
+          await drawn('Denim, 85%');
+          assert.equal((await parts())!.dialValue, 'Denim, 85%');
+          assert.equal((await saves()).length, n, 'nothing sent while turning');
+        } finally {
+          await page.mouse.up();
+        }
         assert.equal((await saves()).length, n + 1);
         assert.deepEqual([(await saves()).at(-1).background.texture, (await saves()).at(-1).background.amount], ['denim', 0.85]);
         // The centre: dragged down 75 px, 150 px a full turn.
         await page.mouse.move(dial.x, dial.y);
         await page.mouse.down();
-        await page.mouse.move(dial.x, dial.y + 75, { steps: 6 });
-        await page.waitForTimeout(50);
-        assert.equal((await saves()).length, n + 1, 'nothing sent while dragging');
-        await page.mouse.up();
+        try {
+          await page.mouse.move(dial.x, dial.y + 75, { steps: 6 });
+          await drawn('Denim, 35%');
+          assert.equal((await parts())!.dialValue, 'Denim, 35%', 'dragged half a turn back');
+          assert.equal((await saves()).length, n + 1, 'nothing sent while dragging');
+        } finally {
+          await page.mouse.up();
+        }
         assert.equal((await saves()).length, n + 2);
         assert.deepEqual([(await saves()).at(-1).background.texture, (await saves()).at(-1).background.amount], ['denim', 0.35], 'a drag, not a click: the texture kept');
         await apply();

@@ -1,10 +1,16 @@
-# Margin's checks on every pull request and every push to main: npm run gate's parts, each where it's meaningful.
-# Linux: the type check and the unit tests (the security suite's unit half among them, with every theme package's
-# checks: no browser). macOS: the browser tests (theme, with the security suite's browser half, and end to end) in
-# Chromium and WebKit, the browsers Margin runs on, and the app's Swift checks and the WebKit host. Rust: on Linux with
-# both Windows targets checked, and tested on Windows itself. The app's own end-to-end checks drive real windows and
-# wait on macOS's window server, which a CI virtual machine is too slow for: they run in npm run gate, on a Mac, before
-# main.
+# Margin's checks on every pull request and every push to main: every part of npm run gate, each where it's meaningful.
+# Linux: the type check and the unit tests (npm test: the security suite's unit half among them, with every theme
+# package's checks: no browser). macOS: the browser tests (npm run test:theme, with the security suite's browser half,
+# and npm run test:e2e) in Chromium and WebKit, the browsers Margin runs on; npm run test:rust as a Mac runs it
+# (margin-ffi's macOS parts), Margin.app's Swift checks (run.sh unit) and the WebKit host (npm run test:webkit) in one
+# job, the app's end-to-end checks (run.sh e2e: real windows, off screen, against the window server) in another, side
+# by side. Rust: also on Linux with both Windows targets checked, and tested on Windows itself. On the virtual Macs the
+# waits that end on evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3), and timing budgets (frame pacing, how
+# fast a switch or a fallback is in place) are only logged, never failed on (MARGIN_FRAME_BUDGET=off): a real Mac judges
+# them (DECISIONS.md, "The whole gate in CI"). A browser test file or WebKit host scenario that fails runs once more on
+# its own (scripts/ci-test-run.mts, tools/webkit-host/run.sh): a pass then is a flake, a warning and in the job's
+# summary, the job green (record it in tests/flaky.json: node scripts/flaky.mts record --run <id>); a second failure
+# fails the job. Locally (npm run gate) nothing is run again.
 #
 # Each job runs only when the change can reach it (the `changes` job, scripts/ci-plan.mts: a docs-only change runs
 # nothing heavy), and the theme browser tests only for what it reaches: a theme's folder, that theme's tests; the UI
@@ -46,10 +52,13 @@ jobs:
     outputs:
       unit: ${{ steps.plan.outputs.unit }}
       rust: ${{ steps.plan.outputs.rust }}
+      rust_mac: ${{ steps.plan.outputs.rust_mac }}
       app: ${{ steps.plan.outputs.app }}
       windows_e2e: ${{ steps.plan.outputs.windows_e2e }}
       browsers_any: ${{ steps.plan.outputs.browsers_any }}
       browsers: ${{ steps.plan.outputs.browsers }}
+      browsers_linux_any: ${{ steps.plan.outputs.browsers_linux_any }}
+      browsers_linux: ${{ steps.plan.outputs.browsers_linux }}
       macos: ${{ steps.plan.outputs.macos }}
     steps:
       - uses: actions/checkout@v7
@@ -105,15 +114,17 @@ jobs:
     name: Browser tests (macOS, ${{ matrix.suite }})
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.browsers_any == 'true' && needs.changes.outputs.macos == 'true')) }}
-    runs-on: macos-latest
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
+    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      # The plan's jobs (scripts/ci-plan.mts): the theme tests it picked, in the themes it picked (MARGIN_TEST_THEMES;
-      # all of them on two Macs when everything runs), and the end-to-end tests in two halves, one file at a time
-      # (npm run test:e2e runs two at once: a few of them wait on timers that two Chromiums at once on a virtual Mac
-      # push past). If `changes` failed, everything.
-      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme 1 of 2","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"1/2"},{"suite":"theme 2 of 2","kind":"theme","files":"tests/theme/*.test.ts","themes":"","shard":"2/2"},{"suite":"end to end 1 of 2","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"1/2"},{"suite":"end to end 2 of 2","kind":"e2e","files":"tests/e2e/*.test.ts","themes":"","shard":"2/2"}]}') }}
+      # The plan's Mac job (scripts/ci-plan.mts): the theme tests it picked, in WebKit only (MARGIN_TEST_ENGINES; Chromium's
+      # half runs on Linux, below), in the themes it picked (MARGIN_TEST_THEMES), and the end-to-end tests that link Chrome
+      # to Margin.app, one file at a time (scripts/ci-test-run.mts). One Mac: GitHub's are few for a public repository.
+      # If `changes` failed, everything.
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers || '{"include":[{"suite":"theme in WebKit, Chrome linking to Margin.app","kind":"mac","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts tests/e2e/chromium-hosted.test.ts tests/e2e/chromium-relay.test.ts","themes":"","engines":"webkit","shard":"1/1","rust":true}]}') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -121,19 +132,22 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      # (GitHub's Macs: from the cache. Ours keeps them in its own ~/Library/Caches between runs, and the cache's paths,
+      # kept relative to the job's folder, land one level off there: installed in place, nothing done once they're in.)
       - name: Playwright's browsers, cached by its version
         id: browsers
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v6
         with:
           path: ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - name: Chromium and WebKit (the theme tests run in both)
-        if: steps.browsers.outputs.cache-hit != 'true'
+      - name: WebKit (the theme tests) and Chromium (Chrome linking to Margin.app)
+        if: runner.environment != 'github-hosted' || steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install chromium webkit
       - name: Rust (stable, by the runner's own rustup), for the connector's end-to-end test
-        if: matrix.kind == 'e2e'
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
-      - if: matrix.kind == 'e2e'
+        if: matrix.rust
+        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - if: matrix.rust && runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
@@ -141,6 +155,8 @@ jobs:
       # prefers-reduced-transparency, and prefers-reduced-motion once a test hands motion back to the system
       # (emulateMedia({ reducedMotion: null })), so the checks of motion and translucent fills fail on every run.
       - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        # (GitHub's image only: a new user on our Mac has both off already, and the domain is protected from its writes.)
+        if: runner.environment == 'github-hosted'
         run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The build (the tests load it)
         run: node scripts/build.ts
@@ -149,15 +165,86 @@ jobs:
           FILES: ${{ matrix.files }}
           SHARD: ${{ matrix.shard }}
           MARGIN_TEST_THEMES: ${{ matrix.themes }}
+          MARGIN_TEST_ENGINES: ${{ matrix.engines }}
           # Waits for what does come, three times as long on a virtual Mac (tests/e2e/site.test.ts, tests/theme's).
-          MARGIN_E2E_SLOW: "3"
+          MARGIN_E2E_SLOW: ${{ runner.environment == 'github-hosted' && '3' || '1' }}
+          # Frame-pacing budgets are a real Mac's to judge (npm run gate); here their numbers are only logged.
+          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
+          SUITE: ${{ matrix.suite }}
+        # One file at a time, this shard's (scripts/ci-test-run.mts); a file that fails is run once more on its own: a
+        # pass then is a flake, a warning and in the job's summary, the job green; a second failure fails it.
         # ($FILES unquoted: a list of test files, or a glob in the fallback.)
-        run: node --test --test-concurrency=1 --test-shard="$SHARD" $FILES
-      - name: Test results, when something failed
-        if: failure()
+        run: node scripts/ci-test-run.mts --retry --shard "$SHARD" $FILES
+      - name: Test results (and test-results/flaky.json, a flake's record), when there are any
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: test-results-macos-${{ strategy.job-index }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  browsers-linux:
+    name: Browser tests (Linux, ${{ matrix.suite }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.browsers_linux_any == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # The plan's Linux jobs (scripts/ci-plan.mts): the theme tests it picked, in Chromium only (MARGIN_TEST_ENGINES;
+      # WebKit's half is the Mac's, above), on two runners when they all run, and the end-to-end tests but those that
+      # link Chrome to Margin.app (they skip anywhere but a Mac). If `changes` failed, everything.
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers_linux || '{"include":[{"suite":"theme in Chromium 1 of 2","kind":"theme","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts","themes":"","engines":"chromium","shard":"1/2","rust":false},{"suite":"theme in Chromium 2 of 2","kind":"theme","files":"tests/theme/arcadia.test.ts tests/theme/background-picture.test.ts tests/theme/background.test.ts tests/theme/behaviors.test.ts tests/theme/browser.test.ts tests/theme/card-over-split.test.ts tests/theme/chrome.test.ts tests/theme/command-rows.test.ts tests/theme/empty-dblclick.test.ts tests/theme/favorites-drop.test.ts tests/theme/feedback.test.ts tests/theme/history-rows.test.ts tests/theme/intents.test.ts tests/theme/keep-fullscreen.test.ts tests/theme/liquid-glass.test.ts tests/theme/material.test.ts tests/theme/mini-player.test.ts tests/theme/nested-indent.test.ts tests/theme/neubrutalism.test.ts tests/theme/page-state.test.ts tests/theme/pane-cover.test.ts tests/theme/pane-mask-seam.test.ts tests/theme/pane-ring.test.ts tests/theme/peek-card.test.ts tests/theme/picker-feedback.test.ts tests/theme/picker-part.test.ts tests/theme/picker-picture.test.ts tests/theme/picker.test.ts tests/theme/pin-answer.test.ts tests/theme/pixel.test.ts tests/theme/preview.test.ts tests/theme/row-icons.test.ts tests/theme/security.test.ts tests/theme/space-settle.test.ts tests/theme/space-themes.test.ts tests/theme/split-drop.test.ts tests/theme/split-moves.test.ts tests/theme/split-tree.test.ts tests/theme/split-view.test.ts","themes":"","engines":"chromium","shard":"2/2","rust":false},{"suite":"end to end","kind":"e2e","files":"tests/e2e/chrome-build.test.ts tests/e2e/site.test.ts","themes":"","engines":"","shard":"1/1","rust":false}]}') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Playwright's Chromium, cached by its version
+        id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
+      - name: Chromium and the libraries it needs
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: The libraries Chromium needs (the browser itself from the cache)
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      # Chromium on Linux draws text with subpixel (coloured) antialiasing where its layer is opaque and grey where it
+      # isn't, so a layer coming and going changed a title's pixels (background.test.ts's "to the pixel", Pixel's
+      # sidebar, 2026-12-03). macOS draws it grey everywhere (no subpixel text since 10.14): fontconfig told the same.
+      - name: Text antialiased in grey, as on a Mac
+        run: |
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig><match target="font"><edit name="rgba" mode="assign"><const>none</const></edit><edit name="antialias" mode="assign"><bool>true</bool></edit></match></fontconfig>
+          XML
+      - name: The build (the tests load it)
+        run: node scripts/build.ts
+      - name: ${{ matrix.suite }}
+        env:
+          FILES: ${{ matrix.files }}
+          SHARD: ${{ matrix.shard }}
+          MARGIN_TEST_THEMES: ${{ matrix.themes }}
+          MARGIN_TEST_ENGINES: ${{ matrix.engines }}
+          # (As on the Mac: waits for what does come three times as long on a shared runner, frame-pacing budgets only
+          # logged: a real Mac's to judge, npm run gate.)
+          MARGIN_E2E_SLOW: "3"
+          MARGIN_FRAME_BUDGET: "off"
+          SUITE: ${{ matrix.suite }}
+        run: node scripts/ci-test-run.mts --retry --shard "$SHARD" $FILES
+      - name: Test results (and test-results/flaky.json, a flake's record), when there are any
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-linux-${{ strategy.job-index }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
@@ -235,15 +322,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Margin.app's Swift checks and the WebKit host, with Rust on a Mac (npm run test:rust as a Mac runs it: margin-ffi's
+  # macOS parts and the system's sorter are only built here; the Windows targets are the Linux job's) in the same job:
+  # it has the toolchain and its cache already, and CI's Macs are few (about three at once), so a job of its own waited
+  # for a Mac longer than its run.
   macos:
-    name: Margin.app (macOS)
+    name: Margin.app and Rust (macOS)
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
-    runs-on: macos-latest
-    timeout-minutes: 45
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || ((needs.changes.outputs.app == 'true' || needs.changes.outputs.rust_mac == 'true') && needs.changes.outputs.macos == 'true')) }}
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
+    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
+    timeout-minutes: 50
+    env:
+      APP: ${{ needs.changes.result != 'success' || needs.changes.outputs.app == 'true' }}
+      RUST: ${{ needs.changes.result != 'success' || needs.changes.outputs.rust_mac == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - name: The newest Xcode on the runner (not a beta)
+        # (GitHub's Macs only: ours has one Xcode, already selected, and its user is no admin.)
+        if: runner.environment == 'github-hosted'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
       - uses: actions/setup-node@v7
         with:
@@ -251,9 +349,17 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Rust (stable, by the runner's own rustup)
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy && rustup default stable
+      - if: runner.environment == 'github-hosted'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Rust on a Mac (scripts/rust-test.sh)
+        if: env.RUST == 'true'
+        run: scripts/rust-test.sh
       - name: The app's Swift checks
+        if: env.APP == 'true'
+        env:
+          # Real-time costs (µs a step on the stand-in) are a real Mac's to judge (npm run gate): here only logged.
+          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
         run: node scripts/build.ts && tools/app-tests/run.sh unit
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
@@ -261,8 +367,63 @@ jobs:
       # prefers-reduced-transparency, and prefers-reduced-motion once a test hands motion back to the system
       # (emulateMedia({ reducedMotion: null })), so the checks of motion and translucent fills fail on every run.
       - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        # (GitHub's image only: a new user on our Mac has both off already, and the domain is protected from its writes.)
+        if: runner.environment == 'github-hosted'
         run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The WebKit host (Safari's extension engine), its waits three times as long on a virtual Mac
+        if: env.APP == 'true'
         env:
-          MARGIN_HOST_SLOW: "3"
+          MARGIN_HOST_SLOW: ${{ runner.environment == 'github-hosted' && '3' || '1' }}
+          # A scenario that fails runs once more on its own (tools/webkit-host/run.sh): a pass then is a flake.
+          MARGIN_TEST_RETRY: "1"
         run: npm run test:webkit
+      - name: A flake's record (test-results/flaky.json), when there is one
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-macos-app
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  app-e2e:
+    name: Margin.app end to end (macOS)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
+    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: The newest Xcode on the runner (not a beta)
+        # (GitHub's Macs only: ours has one Xcode, already selected, and its user is no admin.)
+        if: runner.environment == 'github-hosted'
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Rust (stable, by the runner's own rustup), for the hosting core the shell links
+        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - if: runner.environment == 'github-hosted'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The build (the checks load its page)
+        run: node scripts/build.ts
+      - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
+        run: defaults write -g AppleShowScrollBars -string WhenScrolling
+      # (As in the jobs above: the image ships with both on, and the app's page reads them through WebKit: the page
+      # card's loader then has no fade, which a check reads.)
+      - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        # (GitHub's image only: a new user on our Mac has both off already, and the domain is protected from its writes.)
+        if: runner.environment == 'github-hosted'
+        run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
+      - name: The app's end-to-end checks (tools/app-tests/run.sh e2e), their waits three times as long on a virtual Mac
+        env:
+          MARGIN_E2E_SLOW: ${{ runner.environment == 'github-hosted' && '3' || '1' }}
+          # Real-time budgets (a switch in place within 120 ms) are a real Mac's to judge (npm run gate); here their
+          # figures are only logged.
+          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
+        run: tools/app-tests/run.sh e2e
+

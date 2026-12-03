@@ -118,8 +118,10 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
   const play = (el: Element, frames: Keyframe | Keyframe[], timing: { duration: number, easing: string } = { duration, easing: MOTION_EASING }) => {
     let a: Animation;
     // One keyframe: from there to the row's own value (a theme's transform or opacity), whatever it is; or a row's own
-    // keyframes (Arc's new rows).
-    try { a = el.animate(Array.isArray(frames) ? frames : [frames], timing); } catch { return; }
+    // keyframes (Arc's new rows). (`offset: 0`: a lone keyframe without one is the animation's end (Web Animations), so
+    // the rows went to their places at once, slid back to where they'd been and jumped again, and a new row faded out:
+    // traced frame by frame in both engines, 2026-12-02.)
+    try { a = el.animate(Array.isArray(frames) ? frames : [{ ...frames, offset: 0 }], timing); } catch { return; }
     running.add(a);
     a.onfinish = a.oncancel = () => running.delete(a);
   };

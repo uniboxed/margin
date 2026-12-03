@@ -88,6 +88,10 @@ export function installDrag(rt: Rt) {
     if (dragging && e.pointerId === dragging.pointerId) drop(e.clientX, e.clientY);
     pending = null;
   });
+  // A press on a row that can move, and the drag after it: no text selected, whatever the theme lets be selected
+  // (Neubrutalism's and Pixel's rows can be). WebKit selected the titles the pointer went over, Chromium on Linux let the
+  // selection take the gesture over (the copy left where the drag began, no drop: CI, 2026-12-03).
+  rt.listen(container, 'selectstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });
   rt.listen(container, 'pointercancel', () => { pending = null; if (dragging) cancel(); });
   rt.listen(container, 'lostpointercapture', () => { if (dragging) cancel(); });
   // The page hidden or left mid-drag (a key switching tabs, ⌘Tab): over.
@@ -106,6 +110,8 @@ export function installDrag(rt: Rt) {
     note(`sidebar drag: a ${from.kind}'s row`);
     const el = from.el.isConnected ? from.el : rowEl(from.kind, from.id); // drawn again meanwhile
     if (!el?.parentNode) return;
+    // (A selection made before the press, or one an engine began anyway: gone, as the copy takes over.)
+    try { doc.getSelection?.()?.removeAllRanges(); } catch {}
     // Boxes and the pointer are in the page's pixels, the copy's place in
     // Margin's (the page's zoom: rt.scale).
     const k = rt.scale?.() || 1;

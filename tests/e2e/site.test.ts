@@ -16,6 +16,8 @@ let site: Awaited<ReturnType<typeof startSite>>;
 let browser: Browser;
 let context: BrowserContext;
 const leaks: string[] = [];
+// How much longer the waits for what does come may run (CI's virtual Macs: MARGIN_E2E_SLOW=3).
+const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
 
 before(async () => {
   site = await startSite();
@@ -73,7 +75,20 @@ test('every page loads whole: its title, its pictures, no errors, nothing outsid
       }
       scrollTo(0, 0);
     });
-    await page.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 8000 });
+    // Every picture in, each one not in yet scrolled to (a lazy one starts only near the view, and a slow machine may
+    // have scrolled past before it was seen there); the wait for what comes, longer on a virtual Mac.
+    const end = Date.now() + 8000 * SLOW;
+    for (;;) {
+      const waiting = await page.evaluate(() => {
+        const left = [...document.images].filter((i) => !i.complete);
+        left[0]?.scrollIntoView({ block: 'center' });
+        return left.map((i) => i.src);
+      });
+      if (!waiting.length) break;
+      assert.ok(Date.now() < end, `${s.host}${path}: pictures not in after ${8000 * SLOW} ms: ${waiting.slice(0, 5).join(' ')}`);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    await page.evaluate(() => scrollTo(0, 0));
     const broken = await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src));
     assert.deepEqual(broken, [], `${s.host}${path} pictures`);
     assert.deepEqual(errors, [], `${s.host}${path} errors`);

@@ -73,13 +73,20 @@ func loopGuardTests() {
         _ = hostRun { await e.show(weather.id) }
         _ = hostRun { await e.pageRectChanged(placed(340)) }
         let before = w.helpersMade, relaid = w.relaid, callsBefore = w.calls.count, linesBefore = lines.all.count
+        let weatherTile = e.hosts[weather.id]?.tile ?? 0
         run(w, e, 6)
         let host = e.hosts[weather.id], n = window(w, "com.apple.TextEdit")
         // (Its tile's rect sent in answer to a re-layout: two let through, the third stopped. The helpers counted include
         // the answers to the person's own show and drag, which come as the world's clock runs.)
-        let tile = w.calls.dropFirst(callsBefore).filter { $0.hasPrefix("tileRect ") && !$0.hasPrefix("tileRect \(FakeHostWorld.marginTile) ") }
-        check("loop guard: Weather's loop stopped at its third re-layout: two of its tile's rects sent in answer, none after, its answers to the person's show and drag the only others",
-              tile.count <= 2 && w.helpersMade - before <= 4 && w.relaid - relaid <= 5, "\(tile) \(w.helpersMade - before) rounds, \(w.relaid - relaid) re-layouts")
+        let sent = w.calls.dropFirst(callsBefore).filter { $0.hasPrefix("tileRect ") && !$0.hasPrefix("tileRect \(FakeHostWorld.marginTile) ") }
+        let tile = sent.filter { $0.hasPrefix("tileRect \(weatherTile) ") }
+        // (The parked app's tile (Notes') sized to the new page area once, the reconciler's live resize after the drag:
+        // never part of the loop. When it comes, before the loop is stopped or after, is the engine's queue's order, and
+        // on CI's virtual Macs it sometimes comes inside these 6 s; it's never sent more than that once.)
+        let others = Dictionary(grouping: sent.filter { !$0.hasPrefix("tileRect \(weatherTile) ") }) { $0.split(separator: " ")[1] }
+        check("loop guard: Weather's loop stopped at its third re-layout: two of its tile's rects sent in answer, none after, its answers to the person's show and drag the only others (another tile's sized once at most)",
+              weatherTile != 0 && tile.count <= 2 && others.values.allSatisfy { $0.count <= 1 } && w.helpersMade - before <= 4 && w.relaid - relaid <= 5,
+              "\(sent) (Weather's tile \(weatherTile)) \(w.helpersMade - before) rounds, \(w.relaid - relaid) re-layouts")
         check("loop guard: …Weather moved to a plain member (out of its tile, held there), still shown at the page area, Margin's window whole",
               host?.tile == nil && host?.noTiles == true && host?.phase == .shown && e.shown == weather.id && w.bounds(window: n) == page(340) && marginWhole(w),
               "tile \(String(describing: host?.tile)) noTiles \(String(describing: host?.noTiles)) phase \(String(describing: host?.phase)) at \(String(describing: w.bounds(window: n)))")
