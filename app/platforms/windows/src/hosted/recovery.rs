@@ -68,6 +68,14 @@ pub fn facts(m: &Marker, own: (u32, &str), now: Now) -> Facts {
     }
 }
 
+/// What a recovery does with what's on disk: the start's (before anything else) and the crash watchdog's (watch.rs, the
+/// moment the Margin it watched ended) alike, one function so the two never disagree. None: nothing to do (no marker:
+/// the last Margin quit with every window given back). Else the core's plan, `another_margins` among it (a marker of a
+/// Margin that runs: nothing touched). `own`: the recovering process and its executable.
+pub fn decide(m: Option<&Marker>, own: (u32, &str), now: Now) -> Option<Plan> {
+    m.map(|m| margin_core::host::recovery::plan(&facts(m, own, now)))
+}
+
 /// What's done with one window record.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
@@ -201,6 +209,20 @@ mod tests {
         assert!(p.another_margins);
         let (acts, quit) = acts(&m, &p, &|_| Some((40, 1_000_000_000)));
         assert!(acts.iter().all(|a| matches!(a, Act::Drop(_))) && quit.is_empty());
+    }
+
+    #[test]
+    fn the_watchdog_and_the_start_decide_alike() {
+        // (The watchdog, pid 9, the same executable: the Margin it watched, pid 7, wrote the marker.)
+        assert_eq!(decide(None, (9, OWN), &now), None, "no marker: a quit that gave everything back, nothing to do");
+        let m = marker();
+        let running = |pid: u32| if pid == 7 { Some((OWN.to_string(), 5)) } else { now(pid) };
+        let p = decide(Some(&m), (9, OWN), &running).expect("a plan");
+        assert!(p.another_margins, "while the Margin it watches runs: nothing touched");
+        let p = decide(Some(&m), (9, OWN), &now).expect("a plan");
+        assert!(!p.another_margins, "that Margin ended: its marker is the watchdog's to recover");
+        assert_eq!(p, plan(&facts(&m, (9, OWN), &now)));
+        assert_eq!(Some(p), decide(Some(&m), (8, OWN), &now), "the next start's plan the same");
     }
 
     #[test]

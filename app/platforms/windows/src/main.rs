@@ -15,6 +15,9 @@ fn main() {
     use margin_windows::{args, log};
     let code = match args::mode(std::env::args().skip(1)) {
         args::Mode::NotTheHost => 0,
+        // (The crash watchdog: straight into its wait. No window, web view, session or library is made in this
+        // process: those are `hosted::win32::run`'s alone.)
+        args::Mode::Watch { watched } => margin_windows::watch::run(watched),
         args::Mode::Hosted { login } => margin_windows::hosted::win32::run(login),
         args::Mode::HostCheck { target } => match margin_windows::hostcheck::target(&target) {
             Some(t) => margin_windows::hostcheck::run(t),

@@ -15710,3 +15710,45 @@ list).
   close. The Windows e2e: a
   web item that's never shown is archived on the session's own deadline with a 2-second setting, and the apps' items
   stay.
+
+## Windows' crash watchdog (`fix/windows-crash-watchdog`, 2026-12-03)
+
+Tirth chose it on 2026-11-22 (docs/HOSTED-WINDOWS-CHROMIUM.md §9 answer 3); MacPro approved the design on 2026-12-03.
+Until now a crash left the person's hosted apps hidden (parked, their taskbar buttons removed) until Margin's next
+start. Now `margin.exe --watch <pid> <start>` (watch.rs) gives them back the moment Margin ends.
+
+- **What it is:** the same executable in a mode that makes no window, web view, session or library. main.rs goes
+  straight from args.rs's `Watch` into `watch::run`. Margin starts it once at launch, after its own recovery:
+  - with no window, and nothing inherited (`bInheritHandles` false, so it holds none of Margin's pipes or sockets);
+  - out of Margin's job where that's allowed;
+  - in the executable's folder, so it never holds the person's current folder.
+
+  It checks the watched pid's start time (a reused pid is never watched), then waits on that process's handle
+  (`WaitForSingleObject`, no timer, no polling).
+- **When Margin ends:** it runs the start's own recovery (hosted/win32.rs `recover`). Its decision is one function
+  for both, hosted/recovery.rs `decide` (the core's plan), so the two can never disagree:
+  - no marker (a quit that gave everything back): nothing;
+  - a marker of a Margin that runs: nothing touched;
+  - otherwise: each window still its process's given back as found, its taskbar button back, the marker cleared.
+
+  Then it ends, so it never outlives the Margin it watches (an update replaces margin.exe once Margin quits).
+- **The apps Margin started are left running** after a crash the watchdog saw. The next start's recovery quits them,
+  but those windows were hidden until then. These are on screen at once and may be in use, so they're the person's to
+  close.
+- **Never two recoveries at once:** both hold `Local\Margin-recovery-<SID>` while they recover. A relaunch right after a
+  crash waits up to 2 s for the watchdog, then finds the marker cleared. A watchdog waits up to 10 s for a start under
+  way, whose marker is then its own and left alone.
+- **COM before recovery:** the start's recovery ran before `CoInitializeEx`, so the taskbar's list couldn't be made and
+  a removed taskbar button wasn't given back at the next start. COM is now initialized first, in both.
+- **Limits, by decision:**
+  - a hang without an exit never wakes it (no heartbeat);
+  - `taskkill /f /im margin.exe` ends it too (the same image name), and the next start recovers as before.
+- **Tests:**
+  - Rust: args.rs (the mode, its bad forms), watch.rs (the command line read back, the lock's name),
+    hosted/recovery.rs `the_watchdog_and_the_start_decide_alike` (no marker: nothing; its Margin running: nothing
+    touched; ended: the plan, the same as the next start's).
+  - The Windows e2e (39/39):
+    - a crash with a test app parked: given back in about 160 ms, Margin not started again, the apps left running,
+      the marker cleared, the watchdog ended;
+    - Margin and its watchdog both killed: the next start gives the windows back and quits the apps;
+    - every quit in the run leaves no watchdog running.

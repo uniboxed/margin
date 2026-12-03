@@ -19,6 +19,9 @@ pub enum Mode {
     /// Margin's window hosting the library's items, driven by margin-core's session (hosted/). `login`: started from
     /// the Run key at sign-in (instance.rs `run_command`).
     Hosted { login: bool },
+    /// `--watch <pid> <start>`: the crash watchdog (watch.rs), started by Margin for itself: waits for that Margin to end
+    /// and gives a crash's windows back at once. None: not a Margin to watch (exits).
+    Watch { watched: Option<(u32, u64)> },
 }
 
 pub const HOSTED_FLAG: &str = "--hosted";
@@ -34,6 +37,7 @@ pub fn mode<I: IntoIterator<Item = String>>(args: I) -> Mode {
         Some(first) if first == crate::hostcheck::FLAG => {
             Mode::HostCheck { target: args.get(1).cloned().unwrap_or_default() }
         }
+        Some(first) if first == crate::watch::FLAG => Mode::Watch { watched: crate::watch::watched(&args[1..]) },
         _ => Mode::Hosted { login: args.iter().any(|a| a == LOGIN_FLAG) },
     }
 }
@@ -74,6 +78,25 @@ mod tests {
         assert_eq!(mode(strings(&["--host-check", "charmap.exe"])), Mode::HostCheck { target: "charmap.exe".into() });
         assert_eq!(mode(strings(&["--host-check"])), Mode::HostCheck { target: String::new() });
         assert_eq!(mode(strings(&["--login", "--host-check", "x"])), Mode::Hosted { login: true }, "only first");
+    }
+
+    #[test]
+    fn the_watchdog_and_the_margin_it_watches() {
+        assert_eq!(
+            mode(strings(&["--watch", "4242", "133000000000000000"])),
+            Mode::Watch { watched: Some((4242, 133_000_000_000_000_000)) }
+        );
+        for bad in [
+            &["--watch"][..],
+            &["--watch", "4242"],
+            &["--watch", "x", "1"],
+            &["--watch", "0", "1"],
+            &["--watch", "1", "-5"],
+            &["--watch", "1", "2", "3"],
+        ] {
+            assert_eq!(mode(strings(bad)), Mode::Watch { watched: None }, "{bad:?}");
+        }
+        assert_eq!(mode(strings(&["--login", "--watch", "1", "2"])), Mode::Hosted { login: true }, "only first");
     }
 
     #[test]

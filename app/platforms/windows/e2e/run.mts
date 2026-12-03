@@ -137,6 +137,17 @@ const markLog = () => { mark = logNow().length; };
 const since = () => logNow().slice(mark);
 const saidSince = (re: RegExp) => re.test(since());
 const waitLog = (re: RegExp, cap = 10) => until(`the log saying ${re}`, () => saidSince(re), cap);
+// The crash watchdog's own log (`margin.exe --watch`), and the crash marker it clears.
+const watchLog = () => { const f = join(dataRoot, 'Margin', 'logs', 'watch.log'); return existsSync(f) ? readFileSync(f, 'utf8') : ''; };
+const markerFile = () => join(dataRoot, 'Margin', 'hosted.json');
+// The watchdogs this run's Margins started (each launch's line in Margin's log), and whether a pid is still one of
+// them (a margin.exe: a pid used again by anything else isn't).
+const watchdogs = new Set<number>();
+const startedWatchdogs = () => [...logNow().matchAll(/the watchdog started: pid (\d+)/g)].map((m) => Number(m[1]));
+const pidRuns = (pid: number) => execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FI', 'IMAGENAME eq margin.exe', '/NH'], { encoding: 'utf8' }).toLowerCase().includes('margin.exe');
+// (Ended only while it's this build's margin.exe: never a person's Margin that got the same pid.)
+const pathOf = (pid: number) => { try { return execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid}).Path`], { encoding: 'utf8' }).trim().toLowerCase(); } catch { return ''; } };
+const killPid = (pid: number) => { if (pidRuns(pid) && pathOf(pid) === join(BIN, 'margin.exe').toLowerCase()) { try { execFileSync('taskkill', ['/F', '/PID', String(pid)], { stdio: 'ignore' }); } catch { /* gone */ } } };
 
 // ---- DevTools (Margin's page, Edge's copy) ----
 
@@ -314,6 +325,8 @@ async function quitMargin() {
   if (m) probe('close', m.hwnd);
   // (Its process ended too: a Margin started before the last one has let go of its single instance would exit.)
   await until('Margin gone', () => !windows('--class', 'MarginAppWindow').length && (!marginProc || marginProc.exitCode != null || marginProc.signalCode != null), 30);
+  // (Its watchdog with it: a quit leaves none running, an update could replace margin.exe at once.)
+  await until('its watchdog ended with it', () => startedWatchdogs().every((p) => !pidRuns(p)), 5);
 }
 
 function startEdge() {
@@ -881,19 +894,61 @@ async function quitAndRecover() {
     markLog();
     await quitMargin();
   });
-  await check('a crash: the next start gives its windows back', async () => {
-    startMargin();
-    await until('Margin\'s window', () => margin(), 30);
-    await waitLog(/its page drawn/, 30);
+  await check('a crash: its watchdog gives the hidden windows back at once, Margin not started again; it ends with them', async () => {
+    const watchdog = await startWatched();
     await openApp('a');
     await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+    await openApp('b');
+    await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
+    await until('A parked (hidden)', () => !testApp('a'), 10);
+    const crashed = marginProc;
+    const before = watchLog().length;
+    const at = Date.now();
+    crashed?.kill('SIGKILL');
+    await until('Margin ended', () => !windows('--class', 'MarginAppWindow').length && (crashed?.exitCode != null || crashed?.signalCode != null), 20);
+    await until('A shown again by the watchdog', () => { const a = testApp('a'); return a && !a.cloaked ? true : undefined; }, 5);
+    budget('a crash\'s hidden window given back by the watchdog', Date.now() - at, 1000);
+    await until('the watchdog ended', () => !pidRuns(watchdog), 10);
+    const said = watchLog().slice(before);
+    must(/watch: Margin \d+ ended/.test(said) && /hosted: recovery: app:.*given back: true/.test(said), `the watchdog's recovery not said: ${said.slice(-400)}`);
+    must(/left running/.test(said) && running('a') && running('b'), 'the apps Margin started not left running (on screen: the person\'s now)');
+    must(!existsSync(markerFile()), 'the marker not cleared');
+    for (const k of ['a', 'b']) { try { execFileSync('taskkill', ['/F', '/IM', `margin-test-app-${k}.exe`], { stdio: 'ignore' }); } catch { /* gone */ } }
+    await until('the test apps closed', () => !running('a') && !running('b'), 10);
+  });
+  await check('a crash that takes its watchdog too: the next start gives its windows back', async () => {
+    const watchdog = await startWatched();
+    await openApp('a');
+    await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+    await openApp('b');
+    await until('A parked (hidden)', () => !testApp('a'), 20);
+    killPid(watchdog);
+    await until('the watchdog ended', () => !pidRuns(watchdog), 10);
     const crashed = marginProc;
     crashed?.kill('SIGKILL');
     await until('Margin ended', () => !windows('--class', 'MarginAppWindow').length && (crashed?.exitCode != null || crashed?.signalCode != null), 20);
+    must(!testApp('a'), 'A shown with no watchdog to give it back');
     startMargin();
-    await waitLog(/recovery/, 30);
+    await waitLog(/hosted: recovery: app:.*given back: true/, 30);
+    // (Then quit: the start's recovery quits the apps Margin started, hidden until then.)
+    await waitLog(/hosted: recovery: the apps Margin started asked to quit/, 10);
+    await until('A and B quit by the next start', () => !running('a') && !running('b'), 20);
     await until('Margin\'s window again', () => margin(), 30);
+    await waitLog(/its page drawn/, 30);
+    await quitMargin();
   });
+}
+
+// The crash checks' Margin, started with its watchdog: the watchdog's pid (its line in Margin's log).
+async function startWatched(): Promise<number> {
+  startMargin();
+  await until('Margin\'s window', () => margin(), 30);
+  await waitLog(/its page drawn/, 30);
+  await waitLog(/the watchdog started: pid \d+/, 10);
+  const pid = Number(since().match(/the watchdog started: pid (\d+)/)?.[1]);
+  watchdogs.add(pid);
+  must(pidRuns(pid), `the watchdog ${pid} not running`);
+  return pid;
 }
 
 async function main() {
@@ -915,6 +970,8 @@ async function main() {
   } finally {
     probe('keys', 'release');
     if (windows('--class', 'MarginAppWindow').length) await quitMargin().catch(() => marginProc?.kill('SIGKILL'));
+    // (No watchdog of the run's left: each ends with its Margin; a failed check's, ended here, never another's.)
+    for (const p of new Set([...watchdogs, ...startedWatchdogs()])) killPid(p);
     stopEdge();
     for (const k of APPS) { try { execFileSync('taskkill', ['/F', '/IM', `margin-test-app-${k}.exe`], { stdio: 'ignore' }); } catch { /* none */ } }
     removeMenu();

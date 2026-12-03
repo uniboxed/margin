@@ -30,6 +30,8 @@ pub mod queue;
 pub mod screens;
 pub mod serve;
 pub mod tcp;
+// The crash watchdog (`--watch`): a crash's windows given back the moment Margin ends.
+pub mod watch;
 pub mod window_picture;
 
 // Windows.
