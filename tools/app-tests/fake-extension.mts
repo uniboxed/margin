@@ -31,8 +31,8 @@
 //     (`windows`, `send`) still goes at once; its acks and tocks come late with the rest. `ms: 0` ends it once what's
 //     held has run ({ ev: 'drained', id } then: caught up). A `cancel` read while its req is held drops it (never acked or answered) → { ev: 'cancel', id,
 //     reqId, started: false }; one already handled → started: true (its reply, if it comes, isn't sent);
-//   { do: 'lose', id, n } → the next `n` reqs handled are left, as a copy that read past them: no ack, no reply →
-//     { ev: 'lost', id, reqId, type }.
+//   { do: 'lose', id, n } → { ev: 'losing', id, n } at once; the next `n` reqs handled are left, as a copy that read
+//     past them: no ack, no reply → { ev: 'lost', id, reqId, type }.
 // As a copy of today's extension: each req is acked before it runs (`ack { id }`), an id seen this epoch runs once
 // (running: left, { ev: 'again', answered: false }; answered: its reply again, answered: true), and a tick's `seq` is
 // echoed in its tock.
@@ -382,7 +382,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       return;
     case 'lose':
       s.lose = Math.max(0, Number(c.n) || 0);
-      return;
+      // (Said, so a test asks only once it's in force: the command and the request come on two channels, and a slow
+      // Mac's request came first, 2026-12-03 CI.)
+      return say({ ev: 'losing', id: c.id, n: s.lose });
     case 'play':
       s.play = { ...s.play, ...c.play };
       return;
