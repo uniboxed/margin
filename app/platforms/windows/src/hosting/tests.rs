@@ -533,6 +533,24 @@ fn a_maximized_window_restored_and_placed_learns_no_minimum_from_its_restore() {
     assert_eq!(h.os.windows[&10].bounds, pane, "a smaller place takes");
 }
 
+// A minimum learned on the try after a restore says the restore came first (the first try's, not the loop's last).
+#[test]
+fn a_minimum_learned_after_a_restore_says_so() {
+    let mut sim = Sim::with(10, 42, PAGE);
+    sim.win(10).min = Some(Size::new(1700.0, 500.0));
+    let mut h = hosting(sim);
+    let mut d = Driver::new();
+    let mut t = 0.0;
+    h.host(host("app:wide", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.os.win(10).maximized = true;
+    h.os.win(10).bounds = AREA;
+    h.set_rect("app:wide", Some(PAGE));
+    d.shown("app:wide");
+    settle(&mut d, &mut h, &mut t);
+    let said: Vec<&String> = h.said.iter().filter(|l| l.contains("its minimum learned")).collect();
+    assert!(said.len() == 1 && said[0].contains("restored first: true"), "{:?}", h.said);
+}
+
 #[test]
 fn a_window_that_cant_be_that_small_at_its_minimum_and_one_that_cant_be_resized_centred() {
     let mut sim = Sim::with(10, 42, PAGE);

@@ -585,6 +585,7 @@ impl<O: WinOs> Hosting<O> {
         let Some(rect) = h.rect else { return false };
         let mut f = self.os.facts(h.window, h.pid, margin);
         let mut restore = f.maximized || f.minimized;
+        let restored_first = restore;
         let mut tries = 0;
         let (ok, visible, after) = loop {
             self.at_dpi(id, f.dpi);
@@ -615,7 +616,7 @@ impl<O: WinOs> Hosting<O> {
             );
             h.min = Some(learned);
             let line = format!(
-                "{id}: its minimum learned {}x{} (asked {}x{}, restored first: {restore})",
+                "{id}: its minimum learned {}x{} (asked {}x{}, restored first: {restored_first})",
                 learned.width, learned.height, visible.width, visible.height
             );
             self.said.push(line);
