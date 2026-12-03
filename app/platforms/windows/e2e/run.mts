@@ -1345,6 +1345,16 @@ async function main() {
   console.log(`# Margin for Windows end to end: ${BIN}, slow x${SLOW}, the run's folder ${run}`);
   must(existsSync(join(BIN, 'margin.exe')) && existsSync(join(BIN, 'margin-test-app.exe')) && existsSync(join(BIN, 'margin-e2e-probe.exe')), `no build in ${BIN} (cargo build --release -p margin-windows --features e2e)`);
   if (CI) execFileSync(join(BIN, 'margin-connector.exe'), ['--install']);
+  // (One-off, CI only: the runner's packaged apps with an app entry, for an ApplicationFrameHost check. Said, never a check.)
+  if (CI) {
+    try {
+      const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+        "Get-AppxPackage -PackageTypeFilter Main | Where-Object { -not $_.IsFramework } | ForEach-Object { $m = Get-AppxPackageManifest $_; $apps = @($m.Package.Applications.Application).Count; '{0} ({1} app entries)' -f $_.Name, $apps }"], { encoding: 'utf8' });
+      console.log(`# the runner's packaged apps: ${out.trim().split(/\r?\n/).join('; ') || 'none'}`);
+      const frames = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', "@(Get-Process ApplicationFrameHost -ErrorAction SilentlyContinue).Count"], { encoding: 'utf8' }).trim();
+      console.log(`# ApplicationFrameHost processes on the runner: ${frames}`);
+    } catch (e) { console.log(`# the runner's packaged apps: not read (${String((e as Error).message).slice(0, 200)})`); }
+  }
   try {
     testApps();
     testTheme();
