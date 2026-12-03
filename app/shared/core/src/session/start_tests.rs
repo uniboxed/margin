@@ -1180,3 +1180,36 @@ fn a_minimized_app_picked_over_another_shown_leaves_that_one_parked_and_draws_it
     assert_eq!(s.core().hosting(), None, "nothing shown now: the window no longer hosts, so its page draws the card");
     assert_eq!(s.core().shown_in(1), None, "Notes isn't the one shown there any more");
 }
+
+#[test]
+fn a_minimized_app_opened_from_the_palette_over_another_shown_draws_its_card_too() {
+    // (The Windows session, 2026-12-03: picked from the palette (`app.open`), not its row: the show's failure settled
+    // the window while the item was still the one asked for, so it kept hosting and the card was never drawn.)
+    let (s, world, lib) = session();
+    world.names.borrow_mut().insert("com.apple.TextEdit".into(), "TextEdit".into());
+    put(&lib, "spaces", "s1", json!({ "name": "One" }));
+    put(
+        &lib,
+        "tabs",
+        "n",
+        json!({ "spaceId": "s1", "target": { "kind": "app", "bundleId": "com.apple.Notes", "name": "Notes" } }),
+    );
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "n", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut shows(&world));
+    assert_eq!(s.core().hosting(), Some(1), "Notes shown");
+    acts(&world);
+    let mut answers = |c: &Command| match c {
+        Command::Engine { op, args } if op == "open" && args["target"]["bundle"] == json!("com.apple.TextEdit") => {
+            *world.shown.borrow_mut() = None;
+            json!({ "failed": "minimized", "why": "only minimized windows", "restorable": true })
+        }
+        c => shows(&world)(c),
+    };
+    let out = input(
+        &s,
+        json!({ "type": "ui", "kind": "app.open", "payload": { "bundleId": "com.apple.TextEdit", "windowId": 1 } }),
+    );
+    pump(&s, &world, out, 4, &mut answers);
+    assert!(s.done().iter().any(|l| l.contains("its card (a click brings it back)")), "{:?}", s.done());
+    assert_eq!(s.core().hosting(), None, "nothing shown: the window off hosting, its page drawing the card");
+}
