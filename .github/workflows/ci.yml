@@ -114,7 +114,9 @@ jobs:
     name: Browser tests (macOS, ${{ matrix.suite }})
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.browsers_any == 'true' && needs.changes.outputs.macos == 'true')) }}
-    runs-on: macos-latest
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
+    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -150,6 +152,8 @@ jobs:
       # prefers-reduced-transparency, and prefers-reduced-motion once a test hands motion back to the system
       # (emulateMedia({ reducedMotion: null })), so the checks of motion and translucent fills fail on every run.
       - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        # (GitHub's image only: a new user on our Mac has both off already, and the domain is protected from its writes.)
+        if: runner.environment == 'github-hosted'
         run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The build (the tests load it)
         run: node scripts/build.ts
@@ -160,9 +164,9 @@ jobs:
           MARGIN_TEST_THEMES: ${{ matrix.themes }}
           MARGIN_TEST_ENGINES: ${{ matrix.engines }}
           # Waits for what does come, three times as long on a virtual Mac (tests/e2e/site.test.ts, tests/theme's).
-          MARGIN_E2E_SLOW: "3"
+          MARGIN_E2E_SLOW: ${{ runner.environment == 'github-hosted' && '3' || '1' }}
           # Frame-pacing budgets are a real Mac's to judge (npm run gate); here their numbers are only logged.
-          MARGIN_FRAME_BUDGET: "off"
+          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
           SUITE: ${{ matrix.suite }}
         # One file at a time, this shard's (scripts/ci-test-run.mts); a file that fails is run once more on its own: a
         # pass then is a flake, a warning and in the job's summary, the job green; a second failure fails it.
@@ -323,7 +327,9 @@ jobs:
     name: Margin.app and Rust (macOS)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || ((needs.changes.outputs.app == 'true' || needs.changes.outputs.rust_mac == 'true') && needs.changes.outputs.macos == 'true')) }}
-    runs-on: macos-latest
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
+    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
     timeout-minutes: 50
     env:
       APP: ${{ needs.changes.result != 'success' || needs.changes.outputs.app == 'true' }}
@@ -331,6 +337,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: The newest Xcode on the runner (not a beta)
+        # (GitHub's Macs only: ours has one Xcode, already selected, and its user is no admin.)
+        if: runner.environment == 'github-hosted'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
       - uses: actions/setup-node@v7
         with:
@@ -347,7 +355,7 @@ jobs:
         if: env.APP == 'true'
         env:
           # Real-time costs (µs a step on the stand-in) are a real Mac's to judge (npm run gate): here only logged.
-          MARGIN_FRAME_BUDGET: "off"
+          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
         run: node scripts/build.ts && tools/app-tests/run.sh unit
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
@@ -355,11 +363,13 @@ jobs:
       # prefers-reduced-transparency, and prefers-reduced-motion once a test hands motion back to the system
       # (emulateMedia({ reducedMotion: null })), so the checks of motion and translucent fills fail on every run.
       - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        # (GitHub's image only: a new user on our Mac has both off already, and the domain is protected from its writes.)
+        if: runner.environment == 'github-hosted'
         run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The WebKit host (Safari's extension engine), its waits three times as long on a virtual Mac
         if: env.APP == 'true'
         env:
-          MARGIN_HOST_SLOW: "3"
+          MARGIN_HOST_SLOW: ${{ runner.environment == 'github-hosted' && '3' || '1' }}
           # A scenario that fails runs once more on its own (tools/webkit-host/run.sh): a pass then is a flake.
           MARGIN_TEST_RETRY: "1"
         run: npm run test:webkit
@@ -376,11 +386,15 @@ jobs:
     name: Margin.app end to end (macOS)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
-    runs-on: macos-latest
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
+    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: The newest Xcode on the runner (not a beta)
+        # (GitHub's Macs only: ours has one Xcode, already selected, and its user is no admin.)
+        if: runner.environment == 'github-hosted'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)" && xcodebuild -version
       - uses: actions/setup-node@v7
         with:
@@ -397,12 +411,14 @@ jobs:
       # (As in the jobs above: the image ships with both on, and the app's page reads them through WebKit: the page
       # card's loader then has no fade, which a check reads.)
       - name: Reduce motion and reduce transparency off, as on a Mac left at its defaults
+        # (GitHub's image only: a new user on our Mac has both off already, and the domain is protected from its writes.)
+        if: runner.environment == 'github-hosted'
         run: defaults write com.apple.universalaccess reduceMotion -bool false && defaults write com.apple.universalaccess reduceTransparency -bool false
       - name: The app's end-to-end checks (tools/app-tests/run.sh e2e), their waits three times as long on a virtual Mac
         env:
-          MARGIN_E2E_SLOW: "3"
+          MARGIN_E2E_SLOW: ${{ runner.environment == 'github-hosted' && '3' || '1' }}
           # Real-time budgets (a switch in place within 120 ms) are a real Mac's to judge (npm run gate); here their
           # figures are only logged.
-          MARGIN_FRAME_BUDGET: "off"
+          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
         run: tools/app-tests/run.sh e2e
 

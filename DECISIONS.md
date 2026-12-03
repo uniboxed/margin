@@ -16299,3 +16299,24 @@ the PC with temporary instrumentation (not committed):
   30 to 31 ms. A switch's time is now about a third each: the pump's Win32 calls (a park 1.1 ms, a placement 3 ms,
   synchronous across processes), the crash marker's write in the runner's `after_engine` (about 4 ms), and the rest
   of the core's and the page's work. The marker's write is the next candidate if the budget needs room.
+
+## The Mac jobs on our own Mac: a self-hosted runner in its own user (`ci/full-gate`, 2026-12-03)
+
+GitHub's free Macs (3 virtual M1 cores, 7 GB, virtual graphics) failed a different Mac check on most full runs: 6 of
+14 fully green overnight, the last 5 sampled 2 green. The rest were frame timing and task timing on a slow virtual
+machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on his Mac, safely.
+
+- **The runner:** GitHub's actions runner v2.338.2 (checksum checked) as `margin-macpro`, labels
+  `self-hosted, macOS, ARM64, margin-mac`. It runs in a standard user, `margin-ci` (no admin), whose home holds the
+  runner, its rustup and its caches; set up by /Users/Shared/margin-ci/setup.sh (Tirth ran it with a one-time token). It
+  runs while margin-ci is logged in (fast user switching; once after each restart). Tirth's home was made private
+  (`chmod 700`), so margin-ci reads none of his files; his keys (~/.margin, ~/.ssh) were private already.
+- **Who reaches it:** this repository's own pull requests, pushes and nightly runs. A fork's pull request's Mac jobs
+  run on GitHub's Macs (the jobs' `runs-on` checks `head.repo.full_name`), never ours. And every outside contributor's
+  workflows wait for approval (the repository's fork policy, `all_external_contributors`, was first-time contributors).
+  Releases still sign and notarize on GitHub's Macs: no secrets on ours.
+- **What it changes in the jobs:** the Xcode selection (`sudo xcode-select`) and the accessibility defaults step run on
+  GitHub's Macs only (ours has one Xcode, its user isn't an admin, and a new user has both settings off). The slow
+  machine's settings (`MARGIN_E2E_SLOW`, `MARGIN_HOST_SLOW` 3, `MARGIN_FRAME_BUDGET=off`) follow the runner: on ours,
+  waits at 1 and frame pacing and costs judged, as `npm run gate` does.
+- **Not yet:** the jobs run one at a time on one runner; the two-job layout and parallel lanes come next.
