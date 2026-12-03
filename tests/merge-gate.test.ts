@@ -1,20 +1,24 @@
-// Which check a branch needs before main (scripts/merge-gate.mts): GitHub's CI on its pull request for a change that
-// can't reach the Mac (Windows-only, documentation), the Mac's own gate for everything else.
+// How a branch gets into main (scripts/merge-gate.mts): always its pull request and main's merge queue, `CI result`
+// green; whether the change reaches the Mac (its jobs run) or not (Windows-only, documentation).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeGate } from '../scripts/merge-gate.mts';
 
-test('windows-only and its docs: the pull request\'s CI', () => {
-  assert.equal(mergeGate(['app/platforms/windows/src/hosted/win32.rs', 'app/platforms/windows/Cargo.toml']).gate, 'ci');
-  assert.equal(mergeGate(['app/platforms/windows/src/hosting/apps.rs', 'docs/windows/UNVERIFIED.md', 'DECISIONS.md']).gate, 'ci');
-  assert.equal(mergeGate(['docs/HOSTED-WINDOWS-CHROMIUM.md']).gate, 'ci');
-  assert.equal(mergeGate(['README.md', 'docs/HOST-ENGINE-CORE.md']).gate, 'ci', 'documentation only');
+test('every branch: its pull request and the merge queue', () => {
+  for (const files of [['README.md'], ['app/shared/core/src/session/quit.rs'], []]) assert.equal(mergeGate(files).gate, 'queue', String(files));
+});
+
+test('windows-only and its docs: no mac job', () => {
+  assert.equal(mergeGate(['app/platforms/windows/src/hosted/win32.rs', 'app/platforms/windows/Cargo.toml']).mac, false);
+  assert.equal(mergeGate(['app/platforms/windows/src/hosting/apps.rs', 'docs/windows/UNVERIFIED.md', 'DECISIONS.md']).mac, false);
+  assert.equal(mergeGate(['docs/HOSTED-WINDOWS-CHROMIUM.md']).mac, false);
+  assert.equal(mergeGate(['README.md', 'docs/HOST-ENGINE-CORE.md']).mac, false, 'documentation only');
 });
 
 test('the lock file with a windows-only change: CI; with the workspace changed or no windows code: the gate', () => {
-  assert.equal(mergeGate(['app/platforms/windows/Cargo.toml', 'Cargo.lock']).gate, 'ci');
-  assert.equal(mergeGate(['app/platforms/windows/Cargo.toml', 'Cargo.lock', 'Cargo.toml']).gate, 'local');
-  assert.equal(mergeGate(['Cargo.lock']).gate, 'local');
+  assert.equal(mergeGate(['app/platforms/windows/Cargo.toml', 'Cargo.lock']).mac, false);
+  assert.equal(mergeGate(['app/platforms/windows/Cargo.toml', 'Cargo.lock', 'Cargo.toml']).mac, true);
+  assert.equal(mergeGate(['Cargo.lock']).mac, true);
 });
 
 test('anything that can reach the mac: the gate, each such file said', () => {
@@ -33,18 +37,18 @@ test('anything that can reach the mac: the gate, each such file said', () => {
     'tools/app-tests/run.sh',
   ]) {
     const g = mergeGate(['app/platforms/windows/src/main.rs', f]);
-    assert.equal(g.gate, 'local', f);
+    assert.equal(g.mac, true, f);
     assert.deepEqual(g.reasons, [`${f}: can reach the Mac`], f);
   }
 });
 
 test('nothing changed: the gate, to be safe', () => {
-  assert.equal(mergeGate([]).gate, 'local');
-  assert.equal(mergeGate(['', '  ']).gate, 'local');
+  assert.equal(mergeGate([]).mac, true);
+  assert.equal(mergeGate(['', '  ']).mac, true);
 });
 
 test('a look-alike path outside the windows folder: the gate', () => {
-  assert.equal(mergeGate(['app/platforms/windows-old/x.rs']).gate, 'local');
-  assert.equal(mergeGate(['docs/windows.png']).gate, 'local', 'not markdown, not under docs/windows/');
-  assert.equal(mergeGate(['app/shared/core/README.md']).gate, 'local', 'a README inside the code folders: not root documentation');
+  assert.equal(mergeGate(['app/platforms/windows-old/x.rs']).mac, true);
+  assert.equal(mergeGate(['docs/windows.png']).mac, true, 'not markdown, not under docs/windows/');
+  assert.equal(mergeGate(['app/shared/core/README.md']).mac, true, 'a README inside the code folders: not root documentation');
 });

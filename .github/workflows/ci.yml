@@ -24,6 +24,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Main's merge queue (the ruleset's: every change goes through a pull request, `CI result` the one required check):
+  # the queued change on main as it will be, checked once more before it lands.
+  merge_group:
+    types: [checks_requested]
   # Nightly: everything, every theme, both engines, whatever changed (a pull request runs only what it reaches).
   schedule:
     - cron: "17 4 * * *"
@@ -73,12 +77,14 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
           BEFORE: ${{ github.event.before }}
           MACOS_INPUT: ${{ inputs.macos }}
           MACOS_VAR: ${{ vars.MACOS_CI }}
         run: |
           case "$EVENT" in
             pull_request) base="$PR_BASE" ;;
+            merge_group) base="$QUEUE_BASE" ;;
             push) base="$BEFORE" ;;
             *) base="" ;;
           esac
@@ -427,3 +433,23 @@ jobs:
           MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
         run: tools/app-tests/run.sh e2e
 
+  # The one check main's ruleset requires (GitHub can't require a matrix's or a plan's jobs by name: they change with
+  # what a change reaches): every job above passed, or wasn't needed (skipped). A failure or a cancellation anywhere,
+  # and it fails. DECISIONS.md "Every change through a pull request, CI the gate".
+  result:
+    name: CI result
+    needs: [changes, unit, browsers, browsers-linux, rust, windows, windows-e2e, macos, app-e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or wasn't needed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | node -e '
+            const needs = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const bad = Object.entries(needs).filter(([, j]) => j.result !== "success" && j.result !== "skipped");
+            for (const [name, j] of Object.entries(needs)) console.log(`${name}: ${j.result}`);
+            if (bad.length) { console.log(`not passed: ${bad.map(([n, j]) => `${n} (${j.result})`).join(", ")}`); process.exit(1); }
+          '
