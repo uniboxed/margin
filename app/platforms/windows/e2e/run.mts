@@ -1027,31 +1027,44 @@ async function budgets() {
     console.log(`# motion (the page's size moved and faded for 2 s): ${motion}`);
     const a = await appItem('a'), b = await appItem('b');
     must(a && b, 'no items of A and B');
+    // Each switch's time as the core says it (`switch: N ms`: the request's arrival to its item shown in its window), and
+    // the window seen shown and the other parked from outside before the next.
     const times: number[] = [];
     for (let i = 0; i < 20; i++) {
       const [to, from, item] = i % 2 === 0 ? ['a', 'b', a] : ['b', 'a', b];
-      const s = Date.now();
+      markLog();
       await send('activateTab', { tabId: item.id });
+      // (The page names the item by the UI's number, the log by its library id: one switch since the mark.)
+      const said = /switch: (\d+) ms \(\S+ in Margin's window 1\)/;
+      await waitLog(said, 10);
+      times.push(Number(since().match(said)?.[1]));
       await until(`${appName(to)} shown, ${appName(from)} parked`, () => { const w = testApp(to); return w && w.z > margin().z && !testApp(from) ? true : undefined; }, 10);
-      times.push(Date.now() - s);
     }
     const sorted = [...times].sort((x, y) => x - y);
-    console.log(`# 20 switches, seen from outside (the request to the window shown and the other parked, the probe's 100 ms polling included): median ${sorted[10]} ms, fastest ${sorted[0]} ms, slowest ${sorted[19]} ms`);
+    console.log(`# 20 switches, as the core says them (the request to its item shown): median ${sorted[10]} ms, fastest ${sorted[0]} ms, slowest ${sorted[19]} ms (budget < 16 ms of Margin's own work)`);
+    // (Margin in front for the reading: the run's own window, a terminal, may have the front, and the memory target
+    // follows it. Said by Margin's log's last word on its keys.)
+    const keys = () => [...logNow().matchAll(/Margin's keys (held|let go)/g)].pop()?.[1];
+    await until('Margin in front, its keys held', () => { probe('front', margin().hwnd); return keys() === 'held' ? true : undefined; }, 10);
     await new Promise((r) => setTimeout(r, 5_000));
     const mem = marginTree();
     const own = mem.filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
     const total = own.reduce((s, p) => s + p.priv, 0);
     const watchdog = mem.filter((p) => /^margin$/i.test(p.name) && p.pid !== marginProc?.pid);
     console.log(`# private bytes after 20 switches: Margin and its WebView2 ${mb(total)} (budget < 150 MB): ${byName(own)}; its watchdog ${watchdog.map((p) => mb(p.priv)).join(', ') || 'not found'}`);
-    // Another app in front (Margin minimized): its web views' memory target low; read again once WebView2 has trimmed.
-    const m = margin();
-    probe('syscommand', m.hwnd, 'minimize');
-    await waitLog(/Margin's keys let go: another app in front/, 10);
-    await new Promise((r) => setTimeout(r, 30_000));
-    const away = marginTree().filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
-    console.log(`# private bytes with another app in front (Margin minimized, 30 s on): ${mb(away.reduce((s, p) => s + p.priv, 0))}: ${byName(away)}; working set ${mb(away.reduce((s, p) => s + p.ws, 0))} (in front: ${mb(own.reduce((s, p) => s + p.ws, 0))})`);
-    probe('syscommand', m.hwnd, 'restore');
-    await until('Margin restored', () => (margin()?.minimized === false ? true : undefined), 10);
+    // Another app in front (the build's own test app, started by the run, never Margin's): its web views' memory target
+    // low; read again once WebView2 has trimmed. (Margin minimized instead left nothing else in front at times.)
+    markLog();
+    const other = spawn(join(BIN, 'margin-test-app.exe'), [], { stdio: 'ignore' });
+    try {
+      const w = await until('the other app\'s window', () => windows('--pid', other.pid ?? 0)[0], 10);
+      await until('the other app in front, Margin\'s keys let go', () => { probe('front', w.hwnd); return keys() === 'let go' ? true : undefined; }, 10);
+      await new Promise((r) => setTimeout(r, 30_000));
+      const away = marginTree().filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
+      console.log(`# private bytes with another app in front (30 s on): ${mb(away.reduce((s, p) => s + p.priv, 0))}: ${byName(away)}; working set ${mb(away.reduce((s, p) => s + p.ws, 0))} (in front: ${mb(own.reduce((s, p) => s + p.ws, 0))})`);
+    } finally {
+      other.kill();
+    }
     await quitMargin();
   });
 }

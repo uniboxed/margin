@@ -220,9 +220,19 @@ impl Core {
             self.set_requested(w, Some(item));
             self.ports.changed();
         }
+        // (A switch's time: this request's arrival to its item shown in its window, on the session's clock, said in the
+        // log as `switch: N ms` (docs/HOSTED-WINDOWS-CHROMIUM.md §5), both platforms'. A show that failed or was
+        // overtaken says none.)
+        let switch = r.shows().then(|| (self.ports.window(r.window()), r.item().map(str::to_string), self.ports.now()));
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
             c.handle(r).await;
+            if let Some((Some(w), Some(item), asked)) = switch
+                && c.shown_in(w).as_deref() == Some(item.as_str())
+            {
+                let ms = ((c.ports.now() - asked) * 1000.0).max(0.0).round();
+                c.ports.log(false, &format!("hosted: switch: {ms} ms ({item} in Margin's window {w})"));
+            }
             for (w, item) in picked {
                 c.after_pick(w, &item).await;
             }
