@@ -15868,3 +15868,30 @@ the core, where the switch is decided, so both platforms get it from one copy.
   outside (it read 160 to 180 ms, its own polling included).
 - **Tests:** session/requests_tests.rs `a_switch_said_in_the_log_with_its_time_from_the_request_to_its_window_shown`
   (123 ms on the session's clock said as 123; a failed show says none; never in the notes).
+
+## Windows: the link's socket and pipe checked on the PC (`test/windows-link-checks`, 2026-12-03)
+
+Four items of docs/windows/UNVERIFIED.md, checked on the PC with throwaway apps and profiles only (MacPro approved the
+list; another user's session, firewall settings and network changes stay out). Two are now e2e checks, two were one-off
+runs, recorded in UNVERIFIED.md.
+
+- **The socket's refusals on the real listener** (e2e, the Edge part, after its other checks). The copy's port and
+  token come from its own `storage.session` (`appLinkKept`). Raw HTTP upgrades:
+  - no token, and a wrong one of the same length: 403, `socket refused: wrong token`;
+  - the right token with a web page's Origin, and with none: 403, `socket refused: not from Margin's extension`;
+  - no welcome, and the copy stays linked.
+- **Margin quit and started again with Edge open** (e2e: 3 times, `MARGIN_E2E_RESTARTS` for more; 20 on the PC): its
+  copy links again each start, the pipe made each time, a quit at most 550 ms. It leaves Margin in front with its keys
+  held, as the checks before it did: the Alt+F4 check after it needs the guard, which a fresh start in front of the
+  run's terminal doesn't have.
+- **A path with a space and an accent:** the whole e2e (41/41) from a copy of the build in a temporary
+  `Margin Tést Ünï` folder, deleted after. The host file was put back on the usual build by its next start.
+- **A pipe of this user's name made first:** Margin logs `links: Chrome and Edge can't find Margin: the pipe couldn't be
+  made: 0x800700e7 All pipe instances are busy`; once it's let go, the next start makes its own.
+- **Found on the way:**
+  - `--only edge` failed its last four checks on main: the quit, sign-in and crash checks build on the apps part's test
+    apps, picture and registration. `--only edge` now ends with the Edge part.
+  - Each quit's "no watchdog left" asked about every watchdog the run had started, so 20 restarts made the last quits
+    look slow (2979 ms). It now asks only about those not yet seen ended.
+  - With `--only edge`, its Ctrl+Alt+Down check failed once in four runs (passed in the other three and in every full
+    run). Not chased here.

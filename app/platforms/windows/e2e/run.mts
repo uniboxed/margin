@@ -11,6 +11,7 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { crc32, deflateSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
@@ -145,6 +146,7 @@ const markerFile = () => join(dataRoot, 'Margin', 'hosted.json');
 // The watchdogs this run's Margins started (each launch's line in Margin's log), and whether a pid is still one of
 // them (a margin.exe: a pid used again by anything else isn't).
 const watchdogs = new Set<number>();
+const endedWatchdogs = new Set<number>();
 const startedWatchdogs = () => [...logNow().matchAll(/the watchdog started: pid (\d+)/g)].map((m) => Number(m[1]));
 const pidRuns = (pid: number) => execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FI', 'IMAGENAME eq margin.exe', '/NH'], { encoding: 'utf8' }).toLowerCase().includes('margin.exe');
 // (Ended only while it's this build's margin.exe: never a person's Margin that got the same pid.)
@@ -327,8 +329,13 @@ async function quitMargin() {
   if (m) probe('close', m.hwnd);
   // (Its process ended too: a Margin started before the last one has let go of its single instance would exit.)
   await until('Margin gone', () => !windows('--class', 'MarginAppWindow').length && (!marginProc || marginProc.exitCode != null || marginProc.signalCode != null), 30);
-  // (Its watchdog with it: a quit leaves none running, an update could replace margin.exe at once.)
-  await until('its watchdog ended with it', () => startedWatchdogs().every((p) => !pidRuns(p)), 5);
+  // (Its watchdog with it: a quit leaves none running, an update could replace margin.exe at once. One seen ended
+  // isn't asked about again: a run of many starts would otherwise ask about every one at each quit.)
+  await until('its watchdog ended with it', () => startedWatchdogs().filter((p) => !endedWatchdogs.has(p)).every((p) => {
+    const ended = !pidRuns(p);
+    if (ended) endedWatchdogs.add(p);
+    return ended;
+  }), 5);
 }
 
 function startEdge() {
@@ -854,6 +861,58 @@ async function edge() {
     await waitLog(/the engine answered: \{"shown"|layout: \d item\(s\) shown/, 10);
     await until('the item parked, another shown', () => (!windows('--title', 'E2E Card')[0] ? true : undefined), 10);
   });
+  await check('the link\'s socket turns away a request without the token, or with it from no extension: 403, said, no welcome; the copy still linked', async () => {
+    const sw = await copyWorker();
+    const kept = JSON.parse(await cdp(sw, 'chrome.storage.session.get("appLinkKept").then((o) => JSON.stringify(o.appLinkKept ?? null))'));
+    must(kept?.port && kept?.token, `the copy's link not kept: ${JSON.stringify(kept)}`);
+    markLog();
+    const asks = [
+      { token: '', origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/', why: 'wrong token' },
+      { token: 'f'.repeat(String(kept.token).length), origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/', why: 'wrong token' },
+      { token: String(kept.token), origin: 'https://example.test', why: 'not from Margin\'s extension' },
+      { token: String(kept.token), origin: '', why: 'not from Margin\'s extension' },
+    ];
+    for (const a of asks) {
+      const answer = await upgrade(Number(kept.port), a.token, a.origin);
+      must(/^HTTP\/1\.1 403/.test(answer), `${a.why}: answered ${JSON.stringify(answer.slice(0, 60))}`);
+      await waitLog(new RegExp(`socket refused: ${a.why}`), 5);
+    }
+    must(!saidSince(/welcome|link down/), `a refused socket welcomed, or the copy's link went: ${since().slice(0, 400)}`);
+  });
+  const restarts = Math.max(1, Number(process.env.MARGIN_E2E_RESTARTS ?? 3) || 3);
+  await check(`Margin quit and started again ${restarts} times with Edge open: its copy links again each time, the pipe made each time`, async () => {
+    const quits: number[] = [];
+    for (let i = 0; i < restarts; i++) {
+      const t0 = Date.now();
+      await quitMargin();
+      quits.push(Date.now() - t0);
+      startMargin();
+      await until('Margin\'s window', () => margin(), 30);
+      await waitLog(/links: linked: edge:/, 30);
+      await waitLog(/its page drawn/, 30);
+      must(!saidSince(/the pipe couldn't be made|PIPE_BUSY/), `the pipe: ${since().slice(-300)}`);
+    }
+    budget(`a quit with Edge's copy linked (${restarts} of them, slowest)`, Math.max(...quits), 2000);
+    // (Left in front with its keys held, as the checks before left it: a fresh start isn't, the run's window is.)
+    const keys = () => [...logNow().matchAll(/Margin's keys (held|let go)/g)].pop()?.[1];
+    await until('Margin in front, its keys held', () => { probe('front', margin().hwnd); return keys() === 'held' ? true : undefined; }, 10);
+  });
+}
+
+// An HTTP upgrade to the link's socket as a copy would send it (`/?t=<token>`, an `Origin` when one is given), its
+// answer as it came (the status line first), the connection's end awaited (a refusal closes it), at most 5 s.
+function upgrade(port: number, token: string, origin: string): Promise<string> {
+  return new Promise((done, fail) => {
+    let got = '';
+    const s = connect(port, '127.0.0.1', () => {
+      s.write(`GET /${token ? `?t=${token}` : ''} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
+        + `Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n${origin ? `Origin: ${origin}\r\n` : ''}\r\n`);
+    });
+    s.on('data', (d) => { got += d.toString('latin1'); });
+    s.on('close', () => done(got));
+    s.on('error', (e) => (got ? done(got) : fail(e)));
+    s.setTimeout(5000, () => { s.destroy(); done(got); });
+  });
 }
 
 async function quitAndRecover() {
@@ -1088,7 +1147,9 @@ async function main() {
     if (ONLY !== 'edge') await apps();
     else await check('Margin\'s window is up, its page drawn', async () => { await until('Margin\'s window', () => margin(), 30); await waitLog(/its page drawn/, 30); });
     if (ONLY !== 'apps') await edge();
-    await quitAndRecover();
+    // (The quit, sign-in and crash checks build on the apps part: its test apps, its picture, its sign-in registration.
+    // `--only edge` ends with the Edge part.)
+    if (ONLY !== 'edge') await quitAndRecover();
   } finally {
     probe('keys', 'release');
     if (windows('--class', 'MarginAppWindow').length) await quitMargin().catch(() => marginProc?.kill('SIGKILL'));
