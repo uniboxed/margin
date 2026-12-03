@@ -11,9 +11,8 @@
   mode come from its file's name, so renamed copies are other apps to the Start menu: `margin-test-app-a.exe`,
   `-b.exe`, `-ask.exe` (its close asks "Save changes?"), `-slow.exe` (its window made 3 s after it starts) and
   `-private.exe` (it refuses to be captured, `SetWindowDisplayAffinity`), `-two.exe` (a second window beside its
-  first), `-minimized.exe` (its window made minimized) and `-stays.exe` (its window refuses to be hidden). Its
-  `--single` mode (one instance; its window's close leaves its process running) isn't one of the run's apps yet: it
-  shows a hosted window closed by the person going unnoticed (DECISIONS.md, "Windows: the runs' reads checked").
+  first), `-minimized.exe` (its window made minimized), `-single.exe` (one instance: a second start hands over to the
+  first, and its window's close leaves its process running) and `-stays.exe` (its window refuses to be hidden).
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
   back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore,
   the monitors with their work areas and scales, a window moved).
@@ -68,7 +67,9 @@ on the clipboard;
 a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
 to show its window started once; an app with two windows (its frontmost hosted, the other left on screen); an app
-whose only window opens minimized (never hosted, the core's rule; its failure said, the app asked to quit); Ctrl+F4 in a
+whose only window opens minimized (never hosted, the core's rule; its failure said, the app asked to quit); a
+single-instance app's window closed by the person (its item closed; opened again, a second process hands over and the
+first's new window is hosted); Ctrl+F4 in a
 hosted app; Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 an Edge item's card in window 1 with its picture while another Margin window covers it;

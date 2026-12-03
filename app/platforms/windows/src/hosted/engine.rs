@@ -1386,6 +1386,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 Event::MinimizeMargin { .. } => self.parts.told.push(Told::MinimizeMargin),
                 Event::MaximizeMargin { .. } => self.parts.told.push(Told::MaximizeMargin),
                 Event::Closed { host } => {
+                    self.parts.line(format!("host: {host}: its window closed, its app running: told (windowClosed)"));
                     self.parts.forget(&host);
                     let event = json!({ "type": "hostEvent", "kind": "windowClosed", "host": host });
                     self.parts.told.push(Told::Input(event));

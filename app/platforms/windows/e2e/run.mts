@@ -31,7 +31,7 @@ const PAGE_PORT = 9441;
 const EDGE_PORT = 9442;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
-const APPS = ['a', 'b', 'ask', 'slow', 'private', 'two', 'minimized', 'stays'] as const;
+const APPS = ['a', 'b', 'ask', 'slow', 'private', 'two', 'minimized', 'single', 'stays'] as const;
 const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 
 // ---- the run's own folder ----
@@ -852,6 +852,28 @@ async function apps() {
     await until('MINIMIZED gone (its process ended)', () => !running('minimized'), 10);
     const item = await appItem('minimized');
     if (item) await send('closeTab', { tabId: item.id });
+  });
+  await check("a single-instance app's shown window closed by the person (its process left running): heard, its item closed (the core's: no other window of its app's to adopt); opened again, Windows' reopen starts a second process that hands over and exits, the first's new window hosted", async () => {
+    await openApp('single');
+    const w = await until('SINGLE hosted', () => { const w = testApp('single'); return w && w.z > margin().z ? w : undefined; }, 20);
+    const item = await appItem('single');
+    must(item, 'no item');
+    markLog();
+    probe('close', w.hwnd);
+    await until('its window gone, its process running', () => (!testApp('single') && running('single') ? true : undefined), 10);
+    await until('its item closed', async () => ((await items()).some((t) => t?.id === item.id) ? undefined : true), 10)
+      .catch((e) => { throw new Error(`${e.message}: ${since().slice(-800)}`); });
+    must(saidSince(/single\.exe: its window closed, its app running: told \(windowClosed\)/), `the close not said: ${since().slice(-500)}`);
+    await openApp('single');
+    const again = await until('its new window hosted', () => { const x = testApp('single'); return x && x.hwnd !== w.hwnd && x.z > margin().z ? x : undefined; }, 30);
+    hostedUnder(again);
+    must(again.pid === w.pid, `hosted another process's window (${again.pid}, the first ${w.pid})`);
+    must(saidSince(/single\.exe: no window it can host → launched again/), 'not reopened by a launch');
+    await until('the second process gone', () => (instances('single') === 1 ? true : undefined), 10);
+    const now = await appItem('single');
+    if (now) await send('closeTab', { tabId: now.id });
+    try { execFileSync('taskkill', ['/F', '/IM', 'margin-test-app-single.exe'], { stdio: 'ignore' }); } catch { /* gone */ }
+    await until('SINGLE gone', () => !running('single'), 10);
   });
   await check('Ctrl+F4 in a hosted app: Margin\'s Close Tab', async () => {
     await openApp('b');
