@@ -897,6 +897,8 @@ final class HostedSession {
 
     // The one timer, at the core's earliest deadline: slept with `sleep` (a test's own), then that deadline ticked.
     private var timerAt: Double?
+    /// The deadline the one timer is armed for, nil: none (read by the checks: nothing under way, nothing wakes).
+    var armedAt: Double? { timerAt }
     private var timerGen = 0
     private var timer: Task<Void, Never>?
     private func arm(_ at: Double?) {

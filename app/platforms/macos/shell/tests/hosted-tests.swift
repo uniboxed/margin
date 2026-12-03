@@ -629,10 +629,16 @@ func preparedBrowserTests(_ library: Library) {
         check("start screen: the browser's extension never links: said at once (not after the limit), what to check, Try again and Continue without Safari; nothing shown",
               screen && said && r.window.stuck == HostedSession.startupNoLink && r.engine.shown == nil && r.session.startupShown, "\(String(describing: r.window.stuck))")
         // (Tirth, 2026-11-23: held up, it re-checks only on events: the preparation given up, nothing wakes.)
+        // (Twice: a timer armed before this, its Task not begun yet (a slow machine's: GitHub's virtual Mac, 2026-12-03),
+        // reads `sleep` as it begins, so the first round may count its one look; the second round counts what wakes now.)
         var looks = 0
         r.session.sleep = { _ in looks += 1; await Task.yield() }
         for _ in 0..<10 { hostRun { await r.session.idle() }; RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
-        check("start screen: held up with nothing under way: nothing wakes (no look, no timer)", looks == 0 && r.session.startupShown, "\(looks) looks")
+        let early = looks
+        looks = 0
+        for _ in 0..<10 { hostRun { await r.session.idle() }; RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        check("start screen: held up with nothing under way: nothing wakes (no look, no timer)", looks == 0 && early <= 1 && r.session.armedAt == nil && r.session.startupShown,
+              "\(early) looks then \(looks), armed \(String(describing: r.session.armedAt))")
         r.session.sleep = { _ in await Task.yield() }
         r.links.notInMenu = []
         r.links.profiles = ["s-default"] // (the person turned the extension on)
