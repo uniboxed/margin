@@ -468,9 +468,16 @@ at the next launch.
   `FnHotkeyCapsLKNumLK`, `sw2_tray`, `SmartSenseController`, `AutoModeDetect`, and the Claude desktop app. **The check
   (Tirth's, one at a time):** quit one, start `margin.exe --hosted`, and look in hosted.log: when "Alt+vk0x73 didn't
   register … already registered" is gone, that one held it.
-- **The runs' reads** (feat/hosted-engine-ports): **seen** Calculator (packaged, UWP) and Character Map. **Not yet:** an
-  app with several windows (`main`, `focused`), a minimized one, a desktop app whose shortcut names its executable
-  (Chrome's), a second process started by a reopen.
+- **The runs' reads** (feat/hosted-engine-ports): **seen** Calculator (packaged, UWP) and Character Map. **Checked
+  (2026-12-03, e2e, `test/windows-runs-reads`; DECISIONS.md "Windows: the runs' reads checked"):**
+  - an app with two windows: its frontmost hosted (`main`, Windows' reading), the other left on screen as it was;
+  - an app whose only window opens minimized: never hosted (the core's acquire: only minimized windows, never), the
+    open's failure said at 12 s and the app Margin started asked to quit.
+
+  **Found, open:** a hosted window closed by the person while its process keeps running (the test app's `--single`)
+  isn't noticed: nothing logged, the item still shown with its window gone; opened again, the engine answers it
+  `shown` (not fitted). **Not yet:** a desktop app whose shortcut names its executable (Chrome's); a second process
+  started by a reopen (waits on the finding).
 - **A host's close and Margin's quit** (feat/hosted-close): **seen** an app Margin started closed by its item (given
   back, `WM_CLOSE`, gone) and Margin's quit closing Paint before the window went. **Not yet:** an app asking something
   as it's closed. The core's `asking` (a Mac app's sheet or alert) has a Windows equivalent: a modal dialog the app's
@@ -578,6 +585,9 @@ at the next launch.
   300 % monitor beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Not yet:**
   100 % and 150 %.
 - **A close held while what it shows is parked:** **checked (2026-12-02, e2e)**, window 2 closed while it hosts: held,
-  its app parked, then gone, the hold answered by the core's `Done` (never its cap). **Not yet:** the 3 s cap itself
-  (an app that never parks).
+  its app parked, then gone, the hold answered by the core's `Done` (never its cap). **Checked (2026-12-03, e2e,
+  `test/windows-runs-reads`):** with a window that refuses to hide (the test app's `stays`), the hold is answered as
+  the park is asked (about 160 ms, its cap said: `CLOSE_HOLD_MS`, 3000), the refusal found after by the reconciler and
+  the window left on screen. So the cap is for a park never answered at all. **Not yet:** the cap itself (no test
+  stands for an engine that never answers).
 

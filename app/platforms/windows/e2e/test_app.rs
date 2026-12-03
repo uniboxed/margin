@@ -10,6 +10,15 @@
 //! to be captured (`SetWindowDisplayAffinity`, as a bank's or a password manager's app does: a window Margin can't
 //! picture): copies of it under other names are other apps to Windows' Start menu (each
 //! its own AppsFolder id).
+//!
+//! The runs' reads (`--two`, `--minimized`, `--single`, `--stays`, or the word in its file's name):
+//! - `two`: a second window of its own beside its first (`[second]` in its title, shown without the keys): an app with
+//!   several windows, its first the one it opened first;
+//! - `minimized`: its window made minimized (`SW_SHOWMINNOACTIVE`);
+//! - `single`: one instance, as many apps are: a second start hands over to the first (which makes its window again if
+//!   it has none) and exits; its window's close leaves its process running, windowless (Windows' reopen starts it
+//!   again: the second process the core's reopen makes);
+//! - `stays`: its window refuses to be hidden (`SWP_HIDEWINDOW` taken out as it's asked): an app Margin can't park.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -24,20 +33,26 @@ fn main() {
 #[cfg(windows)]
 mod win {
     use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+    use windows::Win32::Foundation::{
+        COLORREF, ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+    };
     use windows::Win32::Graphics::Gdi::{
         BeginPaint, CreateSolidBrush, DT_CENTER, DT_SINGLELINE, DT_VCENTER, DeleteObject, DrawTextW, EndPaint,
         FillRect, PAINTSTRUCT, SetBkMode, TRANSPARENT,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
-        IDC_ARROW, IDCANCEL, LoadCursorW, MB_ICONQUESTION, MB_YESNOCANCEL, MINMAXINFO, MSG, MessageBoxW,
-        PostQuitMessage, RegisterClassW, SW_SHOW, SetWindowDisplayAffinity, SetWindowTextW, ShowWindow,
-        TranslateMessage, WDA_MONITOR, WINDOW_EX_STYLE, WM_CLOSE, WM_DESTROY, WM_GETMINMAXINFO, WM_PAINT, WNDCLASSW,
-        WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_OVERLAPPEDWINDOW, WS_SYSMENU,
+        CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetClientRect,
+        GetMessageW, HWND_MESSAGE, IDC_ARROW, IDCANCEL, LoadCursorW, MB_ICONQUESTION, MB_YESNOCANCEL, MINMAXINFO, MSG,
+        MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassW, SHOW_WINDOW_CMD, SW_SHOW, SW_SHOWMINNOACTIVE,
+        SW_SHOWNOACTIVATE, SWP_HIDEWINDOW, SetWindowDisplayAffinity, SetWindowTextW, ShowWindow, TranslateMessage,
+        WDA_MONITOR, WINDOW_EX_STYLE, WINDOW_STYLE, WINDOWPOS, WM_APP, WM_CLOSE, WM_DESTROY, WM_GETMINMAXINFO,
+        WM_PAINT, WM_WINDOWPOSCHANGING, WNDCLASSW, WS_CAPTION, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_OVERLAPPEDWINDOW,
+        WS_SYSMENU,
     };
     use windows::core::{HSTRING, w};
 
@@ -48,7 +63,16 @@ mod win {
         ask_close: bool,
         slow: bool,
         private: bool,
+        two: bool,
+        minimized: bool,
+        single: bool,
+        stays: bool,
     }
+
+    /// The single instance's hand-over: the first's message-only window (its class, titled by its label), told to make
+    /// its window again.
+    const SIGNAL_CLASS: windows::core::PCWSTR = w!("MarginTestAppSignal");
+    const WM_AGAIN: u32 = WM_APP + 1;
 
     static OPTS: OnceLock<Opts> = OnceLock::new();
 
@@ -66,6 +90,10 @@ mod win {
                 ask_close: named.contains("ask"),
                 slow: named.contains("slow"),
                 private: named.contains("private"),
+                two: named.contains("two"),
+                minimized: named.contains("minimized"),
+                single: named.contains("single"),
+                stays: named.contains("stays"),
             };
             let mut args = std::env::args().skip(1);
             while let Some(a) = args.next() {
@@ -81,6 +109,10 @@ mod win {
                     "--ask-close" => o.ask_close = true,
                     "--slow" => o.slow = true,
                     "--private" => o.private = true,
+                    "--two" => o.two = true,
+                    "--minimized" => o.minimized = true,
+                    "--single" => o.single = true,
+                    "--stays" => o.stays = true,
                     _ => {}
                 }
             }
@@ -102,21 +134,77 @@ mod win {
         unsafe {
             let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             let Ok(instance) = GetModuleHandleW(None) else { return };
-            let class = w!("MarginTestApp");
+            let label = HSTRING::from(o.label.as_str());
+            if o.single {
+                // (The mutex lives as long as the process: a second start sees it, hands over and exits.)
+                let mutex =
+                    CreateMutexW(None, false, &HSTRING::from(format!("Local\\MarginTestApp-single-{}", o.label)));
+                if GetLastError() == ERROR_ALREADY_EXISTS {
+                    if let Ok(first) = FindWindowExW(Some(HWND_MESSAGE), None, SIGNAL_CLASS, &label) {
+                        let _ = PostMessageW(Some(first), WM_AGAIN, WPARAM(0), LPARAM(0));
+                    }
+                    return;
+                }
+                std::mem::forget(mutex);
+                let sc = WNDCLASSW {
+                    lpfnWndProc: Some(signal_proc),
+                    hInstance: instance.into(),
+                    lpszClassName: SIGNAL_CLASS,
+                    ..Default::default()
+                };
+                RegisterClassW(&sc);
+                let _ = CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    SIGNAL_CLASS,
+                    &label,
+                    WINDOW_STYLE(0),
+                    0,
+                    0,
+                    0,
+                    0,
+                    Some(HWND_MESSAGE),
+                    None,
+                    Some(instance.into()),
+                    None,
+                );
+            }
             let wc = WNDCLASSW {
                 lpfnWndProc: Some(window_proc),
                 hInstance: instance.into(),
-                lpszClassName: class,
+                lpszClassName: w!("MarginTestApp"),
                 hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
                 ..Default::default()
             };
             RegisterClassW(&wc);
+            if make_window("open", if o.minimized { SW_SHOWMINNOACTIVE } else { SW_SHOW }).is_none() {
+                return;
+            }
+            if o.two {
+                let _ = make_window("second", SW_SHOWNOACTIVATE);
+            }
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+    }
+
+    /// Its windows open now (the process ends with its last, unless it's a single instance).
+    static OPEN: AtomicUsize = AtomicUsize::new(0);
+
+    /// One of its windows made and shown (`state` in its title: `open` for its first, `second` for a second).
+    unsafe fn make_window(state: &str, show: SHOW_WINDOW_CMD) -> Option<HWND> {
+        let o = opts();
+        // SAFETY: as in `run`: this thread's window class, registered before.
+        unsafe {
+            let instance = GetModuleHandleW(None).ok()?;
             let style =
                 if o.fixed { WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX } else { WS_OVERLAPPEDWINDOW };
-            let Ok(hwnd) = CreateWindowExW(
+            let hwnd = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
-                class,
-                &title("open"),
+                w!("MarginTestApp"),
+                &title(state),
                 style,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
@@ -126,19 +214,29 @@ mod win {
                 None,
                 Some(instance.into()),
                 None,
-            ) else {
-                return;
-            };
+            )
+            .ok()?;
+            OPEN.fetch_add(1, Ordering::SeqCst);
             if o.private {
                 // (Black in any capture, as Windows shows such a window to every capture: screenshots, PrintWindow.)
                 let _ = SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
             }
-            let _ = ShowWindow(hwnd, SW_SHOW);
-            let mut msg = MSG::default();
-            while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-                let _ = TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+            let _ = ShowWindow(hwnd, show);
+            Some(hwnd)
+        }
+    }
+
+    /// The single instance's hand-over: a second start told it to make its window again (when it has none).
+    extern "system" fn signal_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        // SAFETY: the message-only window's own messages.
+        unsafe {
+            if msg == WM_AGAIN {
+                if OPEN.load(Ordering::SeqCst) == 0 {
+                    let _ = make_window("open", SW_SHOW);
+                }
+                return LRESULT(0);
             }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
         }
     }
 
@@ -193,8 +291,16 @@ mod win {
                     let _ = DestroyWindow(hwnd);
                     return LRESULT(0);
                 }
+                WM_WINDOWPOSCHANGING if opts().stays => {
+                    // (Asked to hide: shown still. Moves and sizes go through.)
+                    if let Some(pos) = (lparam.0 as *mut WINDOWPOS).as_mut() {
+                        pos.flags &= !SWP_HIDEWINDOW;
+                    }
+                }
                 WM_DESTROY => {
-                    PostQuitMessage(0);
+                    if OPEN.fetch_sub(1, Ordering::SeqCst) <= 1 && !opts().single {
+                        PostQuitMessage(0);
+                    }
                     return LRESULT(0);
                 }
                 _ => {}
