@@ -239,6 +239,13 @@ impl Core {
                 self.startup_retry();
                 return none();
             }
+            // (The minimized card's click: its app's window brought back, its item shown again: minimized.rs.)
+            "minimized.restore" => {
+                if let Some(w) = self.ports.window(window) {
+                    self.restore_minimized(w);
+                }
+                return none();
+            }
             // (The link-routed notice's Open Here Instead: links.rs.)
             "linkHere" => {
                 self.link_here();

@@ -1084,3 +1084,59 @@ fn the_last_window_closed_by_the_person_keeps_its_space_and_the_next_window_open
     input(&s, json!({ "type": "windowOpened", "window": 3 }));
     assert_eq!(window_space(&lib, 3).as_deref(), Some("b"), "the last closed window's space, not the stale one");
 }
+
+// ---- an app with only minimized windows (minimized.rs; Tirth, 2026-12-03) ----
+
+#[test]
+fn an_app_with_only_minimized_windows_gets_its_card_and_its_click_brings_it_back() {
+    let (s, world, lib) = session();
+    world.names.borrow_mut().insert("com.apple.TextEdit".into(), "TextEdit".into());
+    put(
+        &lib,
+        "tabs",
+        "te",
+        json!({ "target": { "kind": "app", "bundleId": "com.apple.TextEdit", "name": "TextEdit" } }),
+    );
+    let restorable = Cell::new(true);
+    let minimized = Cell::new(true);
+    let mut answers = |c: &Command| match c {
+        Command::Engine { op, .. } if op == "open" && minimized.get() => {
+            json!({ "failed": "minimized", "why": "com.apple.TextEdit has only minimized windows", "restorable": restorable.get() })
+        }
+        Command::Engine { op, .. } if op == "restore" => {
+            minimized.set(false);
+            json!({ "restored": true })
+        }
+        c => shows(&world)(c),
+    };
+    // Picked: its app has only minimized windows: the card, with its click.
+    let out =
+        input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "te", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    let acted = acts(&world);
+    assert_eq!(named(&acted, "setMinimized"), [json!(["setMinimized", 1, "TextEdit", "com.apple.TextEdit", true])]);
+    assert!(
+        s.done()
+            .iter()
+            .any(|l| l == "Margin's window 1: te's app has only minimized windows: its card (a click brings it back)")
+    );
+    // Its click: the engine asked to bring the window back, then the item shown again (the card gone as that begins).
+    let out = input(&s, json!({ "type": "ui", "kind": "minimized.restore", "payload": { "windowId": 1 } }));
+    let seen = pump(&s, &world, out, 4, &mut answers);
+    let ops = kinds(&seen);
+    let restore = ops.iter().position(|k| k == "engine restore").expect("the engine asked to restore it");
+    let open = ops.iter().rposition(|k| k == "engine open").expect("then shown again");
+    assert!(restore < open, "{ops:?}");
+    assert_eq!(named(&acts(&world), "setMinimized"), [json!(["setMinimized", 1, null, null, false])]);
+    assert_eq!(world.shown.borrow().as_deref(), Some("app:com.apple.TextEdit"));
+    // A window that can't be brought back: the card alone, no click; and the window closed: its card forgotten.
+    minimized.set(true);
+    restorable.set(false);
+    let out =
+        input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "te", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    let cards = named(&acts(&world), "setMinimized");
+    assert_eq!(cards.last(), Some(&json!(["setMinimized", 1, "TextEdit", "com.apple.TextEdit", false])));
+    input(&s, json!({ "type": "windowClosed", "window": 1 }));
+    assert!(s.core().minimized.borrow().is_empty(), "a closed window's card forgotten");
+}

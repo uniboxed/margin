@@ -43,6 +43,7 @@ pub mod layout;
 mod layouts;
 pub mod links;
 mod loading;
+mod minimized;
 mod navigate;
 mod page_area;
 mod page_settings;
@@ -959,6 +960,9 @@ pub(crate) struct Core {
     /// Hosts asked for (`host`, any window's), counted: a show that waited for its copy outside the queue reads
     /// whether another window's show took the engine meanwhile.
     hosts_asked: Cell<u64>,
+    /// By Margin window: its card's item whose app has only minimized windows, and the host target its click restores
+    /// (minimized.rs).
+    minimized: RefCell<std::collections::BTreeMap<i64, (String, Value)>>,
     /// When Margin began to quit (`Input::Quitting`), on the caller's clock.
     quit_at: Cell<Option<f64>>,
     /// The question about a Safari the person opened (restart.rs): the process it was asked for, how far it went.
@@ -1029,6 +1033,7 @@ impl Session {
             following: Cell::new(false),
             placing: Cell::new(false),
             hosts_asked: Cell::new(0),
+            minimized: RefCell::new(std::collections::BTreeMap::new()),
             quit_at: Cell::new(None),
             restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),
