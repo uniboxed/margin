@@ -132,19 +132,22 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      # (GitHub's Macs: from the cache. Ours keeps them in its own ~/Library/Caches between runs, and the cache's paths,
+      # kept relative to the job's folder, land one level off there: installed in place, nothing done once they're in.)
       - name: Playwright's browsers, cached by its version
         id: browsers
+        if: runner.environment == 'github-hosted'
         uses: actions/cache@v6
         with:
           path: ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: WebKit (the theme tests) and Chromium (Chrome linking to Margin.app)
-        if: steps.browsers.outputs.cache-hit != 'true'
+        if: runner.environment != 'github-hosted' || steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install chromium webkit
       - name: Rust (stable, by the runner's own rustup), for the connector's end-to-end test
         if: matrix.rust
         run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
-      - if: matrix.rust
+      - if: matrix.rust && runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
@@ -347,7 +350,8 @@ jobs:
       - run: npm ci
       - name: Rust (stable, by the runner's own rustup)
         run: rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: runner.environment == 'github-hosted'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Rust on a Mac (scripts/rust-test.sh)
         if: env.RUST == 'true'
         run: scripts/rust-test.sh
@@ -386,9 +390,10 @@ jobs:
     name: Margin.app end to end (macOS)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
-    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
-    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
+    # GitHub's Macs, always: Margin.app reads a session that isn't the one on the screen as the screen away (HostSystem
+    # readScreenAway) and shows nothing, so on our runner (a background user, DECISIONS.md "The Mac jobs on our own Mac")
+    # every check waited. A Mac whose runner user is the one on its screen could take it.
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

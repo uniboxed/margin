@@ -16319,4 +16319,15 @@ machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on 
   GitHub's Macs only (ours has one Xcode, its user isn't an admin, and a new user has both settings off). The slow
   machine's settings (`MARGIN_E2E_SLOW`, `MARGIN_HOST_SLOW` 3, `MARGIN_FRAME_BUDGET=off`) follow the runner: on ours,
   waits at 1 and frame pacing and costs judged, as `npm run gate` does.
+- **A background session's limits (the first run, 47115016842):** the runner's user is a session switched to the
+  background (Tirth works in his). There, Margin.app reads the screen as away (HostSystem `readScreenAway`: a session not
+  on the console, like a locked or sleeping screen) and shows nothing, so **Margin.app end to end** waited until it timed
+  out; and a global hot key registers only in the session on the screen, so the 2 Carbon checks failed. So the app's end
+  to end stays on GitHub's Macs (their runner's session is the one on the screen), and the Carbon checks say they're
+  skipped outside that session (tests.swift; the local gate and GitHub's Macs still check them). Everything else runs
+  here: the WebKit theme tests and Chrome's Mac tests (headless browsers), the Swift checks, Rust, the WebKit host. A Mac
+  whose runner user is the one on its screen (a dedicated Mac mini, logged in automatically) could take the rest.
+- **Caches:** GitHub's cache action keeps paths relative to the job's folder, which is a level deeper on our runner, so
+  Playwright's browsers were restored beside its home, not in it. On ours, the browsers are installed in place (kept in
+  its ~/Library/Caches between runs) and the Rust cache action is skipped (its own ~/.cargo stays).
 - **Not yet:** the jobs run one at a time on one runner; the two-job layout and parallel lanes come next.
