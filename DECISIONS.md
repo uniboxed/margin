@@ -15895,3 +15895,29 @@ runs, recorded in UNVERIFIED.md.
     look slow (2979 ms). It now asks only about those not yet seen ended.
   - With `--only edge`, its Ctrl+Alt+Down check failed once in four runs (passed in the other three and in every full
     run). Not chased here.
+
+## Windows: the runs' reads checked (`test/windows-runs-reads`, 2026-12-03)
+
+The test app has four new modes for UNVERIFIED.md's runs' reads and New Window's hold: `two`, `minimized`, `single`,
+`stays` (e2e/test_app.rs). Three are run by the Windows e2e. What they showed:
+
+- **Two windows:** Margin hosts the app's frontmost window. That's Windows' reading of the main window
+  (hosting/apps.rs): the test app's second window, shown last without the keys, is the frontmost. The other is left on
+  screen as it was.
+- **Only a minimized window:** never hosted, by the core's acquire rule ("only minimized windows: never", the Mac's
+  too). The open fails at 12 s ("no window"), and the app Margin started is asked to quit. Whether a person expects a
+  minimized app's window to be restored and hosted instead is a product question, left as it is.
+- **A window that refuses to hide** (`SWP_HIDEWINDOW` taken out as it's asked): a Margin window closed while it
+  hosts one is held, and the hold is answered as soon as the engine has asked for the park (about 160 ms). The
+  reconciler finds Windows' refusal after, steps down to window mode, and leaves the window on screen. So the hold's
+  cap (now `CLOSE_HOLD_MS` in hosted/win32.rs, said in the log as each hold starts) is reached only by a park never
+  answered, which no test stands for yet.
+- **Found, held for MacPro and Tirth:** a hosted window closed by the person while its process keeps running (the
+  test app's `single`, as many single-instance apps behave) isn't noticed at all: nothing is logged, and the item
+  stays shown with its window gone. Picked again at once, the engine answers it `shown` (not fitted) and nothing is
+  found again. In one run, a reopen came about 12 s later; in another, none within 20 s. The window events don't
+  report a hosted window destroyed in a process that lives on. What Margin should do then (the core's replacement or
+  reopen) is the core's, so it's not changed here. The `single` check is left out of the e2e until it is.
+- **The harness:** `tasklist`'s table cuts image names at 25 characters, so "is it running" was always false for
+  `margin-test-app-private.exe` (that check's "gone" passed whatever happened) and for the longer new names. It reads
+  tasklist's CSV now.

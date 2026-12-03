@@ -107,6 +107,8 @@ const fn grace_timer(window: i64) -> usize {
 const fn close_timer(window: i64) -> usize {
     0x434c_0000 + window as usize
 }
+/// Its cap: an app that never parks (a window that refuses to hide) never holds a Margin window's close longer.
+const CLOSE_HOLD_MS: u32 = 3000;
 /// The engine's open's next time gate (or its keys' pace), and a look again while a hosted window is gone (its grace).
 const ENGINE_TIMER: usize = 3;
 const LOOK_TIMER: usize = 4;
@@ -1935,7 +1937,7 @@ impl Runner {
 
     /// A Margin window's close asked (its close button, Alt+F4 on its frame): the last one quits Margin, as before;
     /// another is held while what it shows is parked (`windowClosing`, its `then` answered by a `Done`), then closed;
-    /// at most 3 s.
+    /// at most `CLOSE_HOLD_MS` (said in the log as it's held).
     fn close_asked(self: &Rc<Self>, window: i64) {
         if self.desk.windows.borrow().len() <= 1 {
             return self.quit("its window closed");
@@ -1951,8 +1953,9 @@ impl Runner {
             self.closing.borrow_mut().remove(&then);
             return self.close_window(window);
         }
+        log::note(format!("hosted: Margin's window {window}: its close held at most {CLOSE_HOLD_MS} ms"));
         let weak = Rc::downgrade(self);
-        self.msg.set_timer(close_timer(window), 3000, move || {
+        self.msg.set_timer(close_timer(window), CLOSE_HOLD_MS, move || {
             let Some(r) = weak.upgrade() else { return };
             r.msg.kill_timer(close_timer(window));
             let held = r.closing.borrow().iter().find(|(_, w)| **w == window).map(|(t, _)| *t);

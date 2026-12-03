@@ -31,7 +31,7 @@ const PAGE_PORT = 9441;
 const EDGE_PORT = 9442;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
-const APPS = ['a', 'b', 'ask', 'slow', 'private'] as const;
+const APPS = ['a', 'b', 'ask', 'slow', 'private', 'two', 'minimized', 'stays'] as const;
 const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 
 // ---- the run's own folder ----
@@ -130,7 +130,8 @@ const testApp = (k: string) => windows('--class', 'MarginTestApp', '--title', `$
 // Whether a test app's process runs (a window hidden by Margin is still running; closed, it isn't).
 const running = (k: string) => instances(k) > 0;
 // How many of a test app's processes run (an open starts it once: a second is a launch again, its window not found).
-const instances = (k: string) => execFileSync('tasklist', ['/FI', `IMAGENAME eq margin-test-app-${k}.exe`, '/NH'], { encoding: 'utf8' }).toLowerCase().split(`margin-test-app-${k}.exe`).length - 1;
+// (CSV: tasklist's table cuts an image name at 25 characters, `margin-test-app-private.exe` among them.)
+const instances = (k: string) => execFileSync('tasklist', ['/FI', `IMAGENAME eq margin-test-app-${k}.exe`, '/FO', 'CSV', '/NH'], { encoding: 'utf8' }).toLowerCase().split(`"margin-test-app-${k}.exe"`).length - 1;
 
 // ---- Margin's log ----
 
@@ -599,6 +600,41 @@ async function apps() {
     await send('activateTab', { tabId: a.id });
     await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
   });
+  await check("a Margin window closed while it hosts an app whose window refuses to hide: its close held (its cap said), answered once the park is asked, not held to the cap; the refused park said, the app's window left on screen; Margin running", async () => {
+    const first = margin();
+    markLog();
+    must((await send('newWindow', { fromWindowId: 1 }))?.ok === true, 'no new window');
+    const second = await until('a second Margin window', () => windows('--class', 'MarginAppWindow').find((w) => w.hwnd !== first.hwnd), 20);
+    await waitLog(/Margin's window \d+ opened \(New Window\)/, 10);
+    const id = Number(/Margin's window (\d+) opened \(New Window\)/.exec(since())![1]);
+    const stays = ((await hello())?.apps ?? []).find((x: any) => x?.name === appName('stays'));
+    await send('app.open', { bundleId: stays.bundleId, windowId: id });
+    const secondNow = () => windows('--class', 'MarginAppWindow').find((w) => w.hwnd === second.hwnd);
+    await until('STAYS hosted in the second', () => { try { hostedUnder(testApp('stays'), secondNow()); return true; } catch { return undefined; } }, 20);
+    markLog();
+    const t0 = Date.now();
+    probe('close', second.hwnd);
+    const cap = Number((await until('the hold said with its cap', () => /Margin's window \d+: its close held at most (\d+) ms/.exec(since())?.[1], 10)));
+    await until('one Margin window again', () => (windows('--class', 'MarginAppWindow').length === 1 ? true : undefined), (cap / 1000) + 10);
+    const held = Date.now() - t0;
+    // (The engine's park is answered as asked; Windows' refusal is the reconciler's to find after: the hold's cap is
+    // for a park never answered, not reached here. DECISIONS.md, "Windows: the runs' reads checked".)
+    must(!saidSince(/its park took too long/), `held to its cap: ${since().slice(-300)}`);
+    must(held < cap, `closed ${held} ms after its close, its cap ${cap} ms`);
+    timings.push(`a close held while a refusing window's park is asked: ${held} ms (cap ${cap})`);
+    await waitLog(/stays\.exe: park again → Windows refused park again/, 10);
+    must(testApp('stays') && !testApp('stays')!.minimized, 'its window not left on screen');
+    must(marginProc?.exitCode == null, 'Margin quit');
+    probe('front', first.hwnd);
+    const item = await appItem('stays');
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('STAYS gone (its process ended)', () => !running('stays'), 20);
+    const a = await appItem('a');
+    must(a, 'no item of A');
+    await send('activateTab', { tabId: a.id });
+    await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+  });
   await check('Margin minimized by its title bar\'s command (SC_MINIMIZE): the app hidden with it; restored: back', async () => {
     const before = testApp('a')!.frame;
     const sent = probe('syscommand', margin().hwnd, 'minimize');
@@ -755,6 +791,36 @@ async function apps() {
     must(item, 'no item');
     await send('closeTab', { tabId: item.id });
     await until('SLOW gone (its process ended)', () => !running('slow'), 20);
+  });
+  await check("an app with two windows: one hosted (its frontmost, Windows' reading of the main window), the other left on screen as it was; closed: both gone", async () => {
+    const both = () => windows('--class', 'MarginTestApp', '--title', `${appName('two')} [`);
+    await openApp('two');
+    const hosted = await until('one of its windows hosted', () => both().find((w) => { try { hostedUnder(w); return true; } catch { return false; } }), 20);
+    const other = both().find((w) => w.hwnd !== hosted.hwnd);
+    must(other && !other.minimized, `its other window hidden or minimized by Margin (${JSON.stringify(both())})`);
+    console.log(`# two windows: hosted its ${/\[second\]/.test(hosted.title) ? 'second' : 'first'} (the frontmost as it opened)`);
+    must(instances('two') === 1, `started ${instances('two')} times`);
+    const item = await appItem('two');
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('TWO gone (its process ended)', () => !running('two'), 20);
+  });
+  await check("an app whose only window opens minimized: never hosted (the core's acquire: only minimized windows, never), the open's failure said, the app Margin started asked to quit", async () => {
+    await openApp('minimized');
+    await until('its minimized window', () => testApp('minimized')?.minimized, 10);
+    // (Watched until the open ends: never hosted or restored meanwhile.)
+    let seen: Win | undefined;
+    await until('the open\'s failure said', () => {
+      const w = testApp('minimized');
+      if (w && !w.minimized) seen = w;
+      return saidSince(/minimized\.exe: window failed: no window/);
+    }, 20);
+    must(!seen, `its window restored or hosted: ${JSON.stringify(seen)}`);
+    must(!saidSince(/minimized\.exe opened \(pid/), 'hosted');
+    await waitLog(/minimized\.exe: pid \d+ asked to quit/, 5);
+    await until('MINIMIZED gone (its process ended)', () => !running('minimized'), 10);
+    const item = await appItem('minimized');
+    if (item) await send('closeTab', { tabId: item.id });
   });
   await check('Ctrl+F4 in a hosted app: Margin\'s Close Tab', async () => {
     await openApp('b');

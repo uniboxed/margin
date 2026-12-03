@@ -10,7 +10,10 @@
   says who it is and its state (`Margin Test App B [open]`, `[asking]` while its close asks to save). Its name and
   mode come from its file's name, so renamed copies are other apps to the Start menu: `margin-test-app-a.exe`,
   `-b.exe`, `-ask.exe` (its close asks "Save changes?"), `-slow.exe` (its window made 3 s after it starts) and
-  `-private.exe` (it refuses to be captured, `SetWindowDisplayAffinity`).
+  `-private.exe` (it refuses to be captured, `SetWindowDisplayAffinity`), `-two.exe` (a second window beside its
+  first), `-minimized.exe` (its window made minimized) and `-stays.exe` (its window refuses to be hidden). Its
+  `--single` mode (one instance; its window's close leaves its process running) isn't one of the run's apps yet: it
+  shows a hosted window closed by the person going unnoticed (DECISIONS.md, "Windows: the runs' reads checked").
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
   back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore,
   the monitors with their work areas and scales, a window moved).
@@ -55,13 +58,15 @@ imported into the library once; an app hosted at the page area under Margin's wi
 another, the first parked; back to the first; New Window (a second Margin window on the first's space, moved onto
 another monitor where the PC has one, an app shown there inside it moving the engine with it and the first window's
 card with its app's picture, the first in front taking its app back, the second in front again and closed while it hosts: held while its app
-parks, then gone with Margin running); a window that refuses capture: its card alone; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
+parks, then gone with Margin running); a window that refuses capture: its card alone; a Margin window closed while it hosts a window that refuses to hide
+(its close held with its cap said, answered as the park is asked, the refusal said after, the window left on screen); Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
 by its id alone, junk refused, removed at the next start when no space names it); opening at sign-in
 the run's own key, never the person's Run key; Settings' switch off and on; Windows' Startup switch said); Copy Link
 on the clipboard;
 a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
-to show its window started once; Ctrl+F4 in a
+to show its window started once; an app with two windows (its frontmost hosted, the other left on screen); an app
+whose only window opens minimized (never hosted, the core's rule; its failure said, the app asked to quit); Ctrl+F4 in a
 hosted app; Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 an Edge item's card in window 1 with its picture while another Margin window covers it;
