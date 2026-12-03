@@ -6,22 +6,20 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
 
 ## Open questions for Tirth (the morning list)
 
-- **An app whose only window opens minimized** is never hosted: the open fails at 12 s ("no window"), and the app
-  Margin started is asked to quit. That's margin-core's acquire rule ("only minimized windows: never"), so the Mac does
-  the same today. Should Margin restore such a window and host it instead? (Checked by the e2e, below: "The runs'
-  reads".)
+- **An app whose only window opens minimized: answered (2026-12-03), in progress.** Host it, with a card on Margin's
+  page: if its window can be brought back, the card says it's minimized with a click to bring it back; if it can't, it
+  says it's minimized and can't be shown here. MacPro changes the core's acquire rule ("only minimized windows: never")
+  and adds the card and the Mac's side; Windows' mechanism (restorable or not, restored on the click, adopted) follows
+  on MacPro's branch. Until then the open fails at 12 s as before (the e2e, below: "The runs' reads").
 - **The budgets' restatement: answered (2026-12-03), done.** §5 now budgets Margin's own share (margin.exe and its
   watchdog: < 150 MB, idle < 0.5 % CPU) and holds WebView2 at its measured baseline as a regression line (< 240 MB
   private in front, < 30 MB working set behind another app, < 1 % CPU at rest); the e2e's `--budgets` fails over either.
   (Below: "The budgets at rest".)
-- **Alt+Tab to a hosted app isn't checked.** The hosted app has no taskbar button, so Alt+Tab on the PC went to
-  another app's window, and the check was dropped. Is a hosted app meant to be reachable by Alt+Tab, or is Margin's
-  own window the one Alt+Tab should bring?
-- **ApplicationFrameHost restarted (Settings, Calculator and other packaged apps' frames):** an open right after that
-  restart is now a CI-only check (#93, reviewed by MacPro). GitHub's Windows runner has such apps
-  (Settings, Windows Security, Feedback Hub; found by a one-off listing, #92, closed), so nothing is installed. On the
-  PC it's skipped, since ApplicationFrameHost frames your own apps there. Is CI-only enough, or should it also run on
-  the PC at a moment you choose?
+- **Alt+Tab to a hosted app: answered (2026-12-03), keep both entries (decision 1); checked by hand, and it doesn't
+  hold today.** Alt held through Tabs never reaches the hosted app: removing its taskbar button also takes it out of
+  Alt+Tab on this Windows 11. With MacPro. (Below: "Alt+Tab".)
+- **ApplicationFrameHost restarted: answered (2026-12-03), closed.** The check stays CI-only (#93, merged; it passed on
+  GitHub's runner), skipped on the PC since ApplicationFrameHost frames your own apps there.
 
 ### Tonight's Windows work (2026-12-02 to 12-03), for the morning
 
@@ -325,6 +323,14 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   own entry: **not yet** (it needs Alt held through several Tabs). **Tried (2026-12-03, `--hosted`):** one Alt+Tab
   from Margin, with the app the last window used before it, went to another app's window: the hosted app isn't next
   in Windows' order (its taskbar button removed). Picking its entry needs the switcher read, so it's left to a person.
+  **Checked by hand (2026-12-03, Tirth's ask: keep both entries):** a throwaway Margin with test app A hosted, an
+  unhosted test window, A activated and then Margin. Alt held through 1, 2 and 3 Tabs from Margin (SendInput, every
+  modifier let go after; computer use couldn't send them: it minimizes windows of apps not granted to it, the test
+  app's and WebView2's among them, and their grant was refused) went to the unhosted test window (1 and 2) and then
+  to the person's next window (3), **never to A**. A is an ordinary top-level window (no owner, no `WS_EX_TOOLWINDOW`);
+  the only thing Margin does to it there is `ITaskbarList::DeleteTab`, which on this Windows 11 also takes it out of
+  Alt+Tab. So decision 1's "both listed" doesn't hold today: **a finding, with MacPro** (keeping the hosted app's
+  entry would mean keeping its taskbar button, or another way to list it).
 - **Minimize, restore, maximize.** Minimize Margin's window (its button, Win+↓, the taskbar): the hosted window is
   hidden with it; restore: both back, the app at the page area. Win+↓ while the app has the keyboard: Margin's window
   minimizes too (`MinimizeMargin`). Win+↑ while the app has it: Margin's window maximizes (`MaximizeMargin`) and the
