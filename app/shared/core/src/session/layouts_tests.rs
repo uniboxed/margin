@@ -117,8 +117,10 @@ fn a_split_shown_at_its_pages_rects_an_app_once_room_checked_first() {
     let seen = pump(&s, &world, out, &mut laid_out(&[]));
     assert!(!kinds(&seen).contains(&"engine setLayout".to_string()), "{:?}", kinds(&seen));
     let a = acts(&world);
-    assert_eq!(named(&a, "perform").len(), 1, "removeFromSplit: {:?}", named(&a, "perform"));
-    assert_eq!(named(&a, "perform")[0][1], json!("removeFromSplit"));
+    // (Not auto-archive's writes of an item out of use: archive_tests.)
+    let edits: Vec<Value> = named(&a, "perform").into_iter().filter(|e| e[2].get("usedAt").is_none()).collect();
+    assert_eq!(edits.len(), 1, "removeFromSplit: {edits:?}");
+    assert_eq!(edits[0][1], json!("removeFromSplit"));
     world.acts.borrow_mut().extend(a.into_iter().filter(|v| v[0] != json!("perform")));
     let line = "layout: split sp: no room in the page area 1244×933 (w1 949…1523×933 , a2 260…941×933 , each pane 220 at least): nothing moved";
     assert!(s.done().iter().any(|l| l == line), "{:?}", s.done());

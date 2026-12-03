@@ -573,6 +573,20 @@ async function apps() {
     }, 10);
     must(!existsSync(join(dataRoot, 'Margin', 'window-settings.json')) || !/archiveAfterHours/.test(readFileSync(join(dataRoot, 'Margin', 'window-settings.json'), 'utf8')), 'never in window-settings.json');
   });
+  await check('auto-archive: a web item never shown, unused past archiveAfterHours, goes to the archive on the session\'s own deadline; the apps\' items stay', async () => {
+    // (Here, before the Edge checks: the library has only the test apps' items, which are never archived.)
+    const url = 'https://archive.e2e.test/';
+    const made = await send('addItem', { url, title: 'E2E Archive', target: { kind: 'web', browser: 'edge', profile: null } });
+    must(made?.ok !== false, `refused: ${JSON.stringify(made)}`);
+    await until('the item in the library', async () => ((await items()).some((t) => t?.url === url) ? true : undefined), 10);
+    // (2 s: the pass that the settings change runs finds it not due yet; the next, at its due time, archives it.)
+    markLog();
+    await send('updateSettings', { patch: { archiveAfterHours: 2 / 3600 } });
+    await waitLog(/auto-archive: t-\S+ unused for more than/, 15);
+    await until('gone from the library', async () => ((await items()).some((t) => t?.url === url) ? undefined : true), 10);
+    must(!!(await appItem('a')) && !!(await appItem('b')), 'an app\'s item archived');
+    await send('updateSettings', { patch: { archiveAfterHours: 7 } });
+  });
   await check('opening at sign-in: registered at the first start; Settings\' switch turns it off and on; turned off in Windows\' Startup settings: said, never overridden', async () => {
     const here = `"${join(BIN, 'margin.exe')}" --login`;
     must(runValue() === here, `registered: ${runValue()}`);
