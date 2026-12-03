@@ -33,6 +33,7 @@ fn item(id: &str, space: &str) -> Item {
         favorite_id: None,
         custom_title: None,
         imported: None,
+        used_until: None,
     }
 }
 

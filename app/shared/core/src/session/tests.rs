@@ -181,6 +181,8 @@ fn first_of_the_one_that_came_first_even_when_both_came_before_the_poll() {
 #[derive(Default)]
 struct World {
     now: Cell<f64>,
+    // (The wall clock past its start, 1_800_000_000 s: auto-archive's tests move it with `now`.)
+    wall_after: Cell<f64>,
     windows: RefCell<Vec<i64>>, // (the front one first)
     core: RefCell<Weak<Core>>,
     reentries: Cell<u32>,
@@ -327,7 +329,7 @@ impl Ports for Reentrant {
     }
     fn wall(&self) -> f64 {
         self.reenter("wall");
-        1_800_000_000.0
+        1_800_000_000.0 + self.0.wall_after.get()
     }
     fn set_showing(&self, window: i64, label: Option<&str>, app: Option<&str>, pace: Pace) {
         self.reenter("setShowing");
@@ -919,6 +921,8 @@ fn a_library_edit_made_now_its_requests_handled_in_the_queue_after_the_flow() {
 #[path = "requests_tests.rs"]
 mod requests_tests;
 
+#[path = "archive_tests.rs"]
+mod archive_tests;
 #[path = "card_tests.rs"]
 mod card_tests;
 #[path = "routing_tests.rs"]

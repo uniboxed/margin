@@ -21,6 +21,8 @@ const args = process.argv.slice(2);
 const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const BIN = resolve(ROOT, opt('--bin') ?? 'target/release');
 const ONLY = opt('--only');
+// `--budgets`: only the budgets at rest, measured and said (`budgets()`), none of the checks.
+const BUDGETS = args.includes('--budgets');
 const KEEP = args.includes('--keep');
 const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW ?? (process.env.CI ? 3 : 1)) || 1);
 const CI = !!process.env.CI;
@@ -137,6 +139,17 @@ const markLog = () => { mark = logNow().length; };
 const since = () => logNow().slice(mark);
 const saidSince = (re: RegExp) => re.test(since());
 const waitLog = (re: RegExp, cap = 10) => until(`the log saying ${re}`, () => saidSince(re), cap);
+// The crash watchdog's own log (`margin.exe --watch`), and the crash marker it clears.
+const watchLog = () => { const f = join(dataRoot, 'Margin', 'logs', 'watch.log'); return existsSync(f) ? readFileSync(f, 'utf8') : ''; };
+const markerFile = () => join(dataRoot, 'Margin', 'hosted.json');
+// The watchdogs this run's Margins started (each launch's line in Margin's log), and whether a pid is still one of
+// them (a margin.exe: a pid used again by anything else isn't).
+const watchdogs = new Set<number>();
+const startedWatchdogs = () => [...logNow().matchAll(/the watchdog started: pid (\d+)/g)].map((m) => Number(m[1]));
+const pidRuns = (pid: number) => execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FI', 'IMAGENAME eq margin.exe', '/NH'], { encoding: 'utf8' }).toLowerCase().includes('margin.exe');
+// (Ended only while it's this build's margin.exe: never a person's Margin that got the same pid.)
+const pathOf = (pid: number) => { try { return execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid}).Path`], { encoding: 'utf8' }).trim().toLowerCase(); } catch { return ''; } };
+const killPid = (pid: number) => { if (pidRuns(pid) && pathOf(pid) === join(BIN, 'margin.exe').toLowerCase()) { try { execFileSync('taskkill', ['/F', '/PID', String(pid)], { stdio: 'ignore' }); } catch { /* gone */ } } };
 
 // ---- DevTools (Margin's page, Edge's copy) ----
 
@@ -314,6 +327,8 @@ async function quitMargin() {
   if (m) probe('close', m.hwnd);
   // (Its process ended too: a Margin started before the last one has let go of its single instance would exit.)
   await until('Margin gone', () => !windows('--class', 'MarginAppWindow').length && (!marginProc || marginProc.exitCode != null || marginProc.signalCode != null), 30);
+  // (Its watchdog with it: a quit leaves none running, an update could replace margin.exe at once.)
+  await until('its watchdog ended with it', () => startedWatchdogs().every((p) => !pidRuns(p)), 5);
 }
 
 function startEdge() {
@@ -572,6 +587,20 @@ async function apps() {
       return items.archiveAfterHours?.value === 7 ? true : undefined;
     }, 10);
     must(!existsSync(join(dataRoot, 'Margin', 'window-settings.json')) || !/archiveAfterHours/.test(readFileSync(join(dataRoot, 'Margin', 'window-settings.json'), 'utf8')), 'never in window-settings.json');
+  });
+  await check('auto-archive: a web item never shown, unused past archiveAfterHours, goes to the archive on the session\'s own deadline; the apps\' items stay', async () => {
+    // (Here, before the Edge checks: the library has only the test apps' items, which are never archived.)
+    const url = 'https://archive.e2e.test/';
+    const made = await send('addItem', { url, title: 'E2E Archive', target: { kind: 'web', browser: 'edge', profile: null } });
+    must(made?.ok !== false, `refused: ${JSON.stringify(made)}`);
+    await until('the item in the library', async () => ((await items()).some((t) => t?.url === url) ? true : undefined), 10);
+    // (2 s: the pass that the settings change runs finds it not due yet; the next, at its due time, archives it.)
+    markLog();
+    await send('updateSettings', { patch: { archiveAfterHours: 2 / 3600 } });
+    await waitLog(/auto-archive: t-\S+ unused for more than/, 15);
+    await until('gone from the library', async () => ((await items()).some((t) => t?.url === url) ? undefined : true), 10);
+    must(!!(await appItem('a')) && !!(await appItem('b')), 'an app\'s item archived');
+    await send('updateSettings', { patch: { archiveAfterHours: 7 } });
   });
   await check('opening at sign-in: registered at the first start; Settings\' switch turns it off and on; turned off in Windows\' Startup settings: said, never overridden', async () => {
     const here = `"${join(BIN, 'margin.exe')}" --login`;
@@ -867,18 +896,176 @@ async function quitAndRecover() {
     markLog();
     await quitMargin();
   });
-  await check('a crash: the next start gives its windows back', async () => {
-    startMargin();
-    await until('Margin\'s window', () => margin(), 30);
-    await waitLog(/its page drawn/, 30);
+  await check('a crash: its watchdog gives the hidden windows back at once, Margin not started again; it ends with them', async () => {
+    const watchdog = await startWatched();
     await openApp('a');
     await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+    await openApp('b');
+    await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
+    await until('A parked (hidden)', () => !testApp('a'), 10);
+    const crashed = marginProc;
+    const before = watchLog().length;
+    const at = Date.now();
+    crashed?.kill('SIGKILL');
+    await until('Margin ended', () => !windows('--class', 'MarginAppWindow').length && (crashed?.exitCode != null || crashed?.signalCode != null), 20);
+    await until('A shown again by the watchdog', () => { const a = testApp('a'); return a && !a.cloaked ? true : undefined; }, 5);
+    budget('a crash\'s hidden window given back by the watchdog', Date.now() - at, 1000);
+    await until('the watchdog ended', () => !pidRuns(watchdog), 10);
+    const said = watchLog().slice(before);
+    must(/watch: Margin \d+ ended/.test(said) && /hosted: recovery: app:.*given back: true/.test(said), `the watchdog's recovery not said: ${said.slice(-400)}`);
+    must(/left running/.test(said) && running('a') && running('b'), 'the apps Margin started not left running (on screen: the person\'s now)');
+    must(!existsSync(markerFile()), 'the marker not cleared');
+    for (const k of ['a', 'b']) { try { execFileSync('taskkill', ['/F', '/IM', `margin-test-app-${k}.exe`], { stdio: 'ignore' }); } catch { /* gone */ } }
+    await until('the test apps closed', () => !running('a') && !running('b'), 10);
+  });
+  await check('a crash that takes its watchdog too: the next start gives its windows back', async () => {
+    const watchdog = await startWatched();
+    await openApp('a');
+    await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
+    await openApp('b');
+    await until('A parked (hidden)', () => !testApp('a'), 20);
+    killPid(watchdog);
+    await until('the watchdog ended', () => !pidRuns(watchdog), 10);
     const crashed = marginProc;
     crashed?.kill('SIGKILL');
     await until('Margin ended', () => !windows('--class', 'MarginAppWindow').length && (crashed?.exitCode != null || crashed?.signalCode != null), 20);
+    must(!testApp('a'), 'A shown with no watchdog to give it back');
     startMargin();
-    await waitLog(/recovery/, 30);
+    await waitLog(/hosted: recovery: app:.*given back: true/, 30);
+    // (Then quit: the start's recovery quits the apps Margin started, hidden until then.)
+    await waitLog(/hosted: recovery: the apps Margin started asked to quit/, 10);
+    await until('A and B quit by the next start', () => !running('a') && !running('b'), 20);
     await until('Margin\'s window again', () => margin(), 30);
+    await waitLog(/its page drawn/, 30);
+    await quitMargin();
+  });
+}
+
+// The crash checks' Margin, started with its watchdog: the watchdog's pid (its line in Margin's log).
+async function startWatched(): Promise<number> {
+  startMargin();
+  await until('Margin\'s window', () => margin(), 30);
+  await waitLog(/its page drawn/, 30);
+  await waitLog(/the watchdog started: pid \d+/, 10);
+  const pid = Number(since().match(/the watchdog started: pid (\d+)/)?.[1]);
+  watchdogs.add(pid);
+  must(pidRuns(pid), `the watchdog ${pid} not running`);
+  return pid;
+}
+
+// ---- the budgets at rest (`--budgets`: docs/HOSTED-WINDOWS-CHROMIUM.md §5, step 6f) ----
+
+// Margin's processes: margin.exe, every process under it (its WebView2's, its watchdog), each one's CPU time so far
+// (ms) and private bytes, read by one PowerShell call.
+type Proc = { pid: number, name: string, cpu: number, priv: number, ws: number };
+function marginTree(): Proc[] {
+  const root = marginProc?.pid;
+  if (!root) return [];
+  // (A WebView2 process named by its kind, from its command line's `--type=`: the browser process has none.)
+  const script = `$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine;
+$ids = @(${root}); do { $n = $ids.Count; $ids = @($ids + @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId })) | Select-Object -Unique } while ($ids.Count -gt $n);
+@($ids | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } | ForEach-Object { $id = $_.Id; $line = ($all | Where-Object { $_.ProcessId -eq $id }).CommandLine; $kind = if ($line -match '--type=([a-z-]+)') { $matches[1] } elseif ($_.ProcessName -match 'webview') { 'browser' } else { '' }; [pscustomobject]@{ pid = $id; name = if ($kind) { "$($_.ProcessName) ($kind)" } else { $_.ProcessName }; cpu = $_.TotalProcessorTime.TotalMilliseconds; priv = $_.PrivateMemorySize64; ws = $_.WorkingSet64 } }) | ConvertTo-Json -Compress`;
+  const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' }).trim();
+  const list = out ? JSON.parse(out) : [];
+  return Array.isArray(list) ? list : [list];
+}
+const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
+const byName = (ps: Proc[]) => {
+  const groups = new Map<string, { n: number, priv: number }>();
+  for (const p of ps) { const g = groups.get(p.name) ?? { n: 0, priv: 0 }; g.n++; g.priv += p.priv; groups.set(p.name, g); }
+  return [...groups].map(([name, g]) => `${name} ×${g.n} ${mb(g.priv)}`).join(', ');
+};
+
+// Three test apps hosted, then: CPU over 60 s at rest, 20 switches timed (the request sent to the window shown at its
+// place, the other parked), private bytes after them. Said, never failed on (budgets: docs/HOSTED-WINDOWS-CHROMIUM.md
+// §5; the run's own PC, its other load as it is).
+async function budgets() {
+  const REST_S = 60;
+  await check('the budgets at rest: three apps hosted, CPU over a minute, 20 switches, the memory after', async () => {
+    await until('Margin\'s window', () => margin(), 30);
+    await waitLog(/its page drawn/, 30);
+    for (const k of ['a', 'b', 'private']) {
+      await openApp(k);
+      await until(`${appName(k)} hosted`, () => { const w = testApp(k); return w && w.z > margin().z ? w : undefined; }, 20);
+    }
+    // (Settled: what a start and three opens do is over.)
+    await new Promise((r) => setTimeout(r, 10_000));
+    // (Margin's own processes: margin.exe, its watchdog, its WebView2's; never the apps it started and hosts.)
+    const ours = (ps: Proc[]) => ps.filter((p) => /^(margin|msedgewebview2)( |$)/i.test(p.name));
+    const before = ours(marginTree());
+    const t0 = Date.now();
+    await new Promise((r) => setTimeout(r, REST_S * 1000));
+    const after = ours(marginTree());
+    const wall = Date.now() - t0;
+    const cpu = (ps: Proc[]) => ps.reduce((s, p) => s + p.cpu, 0);
+    const kept = new Set(after.map((p) => p.pid));
+    const used = cpu(after) - cpu(before.filter((p) => kept.has(p.pid)));
+    const each = after.map((p) => ({ ...p, used: p.cpu - (before.find((q) => q.pid === p.pid)?.cpu ?? 0) })).filter((p) => p.used > 0);
+    console.log(`# at rest (${(wall / 1000).toFixed(0)} s, 3 apps hosted): ${used.toFixed(0)} ms CPU = ${(used / wall * 100).toFixed(2)} % of one core (budget < 0.5 %); by process: ${each.map((p) => `${p.name} ${p.pid} ${p.used.toFixed(0)} ms`).join(', ') || 'none'}`);
+    // (What may keep Margin's page drawing at rest: its running animations, the element in focus (a caret blinks).)
+    const awake = await inPage(`(() => {
+      const running = document.getAnimations().filter((a) => a.playState === 'running').map((a) => {
+        const t = a.effect && a.effect.target; return (a.animationName || a.transitionProperty || 'animation') + ' on ' + (t ? (t.tagName + (t.id ? '#' + t.id : '') + (t.className && typeof t.className === 'string' ? '.' + t.className.trim().split(/\\s+/).join('.') : '')) : '?');
+      });
+      const f = document.activeElement;
+      return JSON.stringify({ running, focus: f ? f.tagName + (f.id ? '#' + f.id : '') : null, visibility: document.visibilityState });
+    })()`);
+    console.log(`# Margin's page at rest: ${awake}`);
+    // Motion: an element the size of the page moved and faded for 2 s (what the compositor carries, as the page's own
+    // motion does), its frames counted and the slow ones (over 20 ms) among them; then removed.
+    const motion = await inPage(`(async () => {
+      const el = document.createElement('div');
+      el.style.cssText = 'position:fixed;inset:0;background:linear-gradient(45deg,#345,#a63);z-index:2147483647;pointer-events:none;will-change:transform,opacity';
+      document.body.appendChild(el);
+      const anim = el.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(30%)', opacity: 0.4 }], { duration: 2000, iterations: 1 });
+      const gaps = []; let last = performance.now();
+      await new Promise((done) => { const f = (t) => { gaps.push(t - last); last = t; if (anim.playState === 'running') requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+      el.remove();
+      const slow = gaps.filter((g) => g > 20).length;
+      return JSON.stringify({ frames: gaps.length, fps: Math.round(gaps.length / 2), slow, worst: Math.round(Math.max(...gaps)) });
+    })()`);
+    console.log(`# motion (the page's size moved and faded for 2 s): ${motion}`);
+    const a = await appItem('a'), b = await appItem('b');
+    must(a && b, 'no items of A and B');
+    // Each switch's time as the core says it (`switch: N ms`: the request's arrival to its item shown in its window), and
+    // the window seen shown and the other parked from outside before the next.
+    const times: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const [to, from, item] = i % 2 === 0 ? ['a', 'b', a] : ['b', 'a', b];
+      markLog();
+      await send('activateTab', { tabId: item.id });
+      // (The page names the item by the UI's number, the log by its library id: one switch since the mark.)
+      const said = /switch: (\d+) ms \(\S+ in Margin's window 1\)/;
+      await waitLog(said, 10);
+      times.push(Number(since().match(said)?.[1]));
+      await until(`${appName(to)} shown, ${appName(from)} parked`, () => { const w = testApp(to); return w && w.z > margin().z && !testApp(from) ? true : undefined; }, 10);
+    }
+    const sorted = [...times].sort((x, y) => x - y);
+    console.log(`# 20 switches, as the core says them (the request to its item shown): median ${sorted[10]} ms, fastest ${sorted[0]} ms, slowest ${sorted[19]} ms (budget < 16 ms of Margin's own work)`);
+    // (Margin in front for the reading: the run's own window, a terminal, may have the front, and the memory target
+    // follows it. Said by Margin's log's last word on its keys.)
+    const keys = () => [...logNow().matchAll(/Margin's keys (held|let go)/g)].pop()?.[1];
+    await until('Margin in front, its keys held', () => { probe('front', margin().hwnd); return keys() === 'held' ? true : undefined; }, 10);
+    await new Promise((r) => setTimeout(r, 5_000));
+    const mem = marginTree();
+    const own = mem.filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
+    const total = own.reduce((s, p) => s + p.priv, 0);
+    const watchdog = mem.filter((p) => /^margin$/i.test(p.name) && p.pid !== marginProc?.pid);
+    console.log(`# private bytes after 20 switches: Margin and its WebView2 ${mb(total)} (budget < 150 MB): ${byName(own)}; its watchdog ${watchdog.map((p) => mb(p.priv)).join(', ') || 'not found'}`);
+    // Another app in front (the build's own test app, started by the run, never Margin's): its web views' memory target
+    // low; read again once WebView2 has trimmed. (Margin minimized instead left nothing else in front at times.)
+    markLog();
+    const other = spawn(join(BIN, 'margin-test-app.exe'), [], { stdio: 'ignore' });
+    try {
+      const w = await until('the other app\'s window', () => windows('--pid', other.pid ?? 0)[0], 10);
+      await until('the other app in front, Margin\'s keys let go', () => { probe('front', w.hwnd); return keys() === 'let go' ? true : undefined; }, 10);
+      await new Promise((r) => setTimeout(r, 30_000));
+      const away = marginTree().filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
+      console.log(`# private bytes with another app in front (30 s on): ${mb(away.reduce((s, p) => s + p.priv, 0))}: ${byName(away)}; working set ${mb(away.reduce((s, p) => s + p.ws, 0))} (in front: ${mb(own.reduce((s, p) => s + p.ws, 0))})`);
+    } finally {
+      other.kill();
+    }
+    await quitMargin();
   });
 }
 
@@ -894,6 +1081,10 @@ async function main() {
     await menuListed();
     await serve();
     startMargin();
+    if (BUDGETS) {
+      await budgets();
+      return;
+    }
     if (ONLY !== 'edge') await apps();
     else await check('Margin\'s window is up, its page drawn', async () => { await until('Margin\'s window', () => margin(), 30); await waitLog(/its page drawn/, 30); });
     if (ONLY !== 'apps') await edge();
@@ -901,6 +1092,8 @@ async function main() {
   } finally {
     probe('keys', 'release');
     if (windows('--class', 'MarginAppWindow').length) await quitMargin().catch(() => marginProc?.kill('SIGKILL'));
+    // (No watchdog of the run's left: each ends with its Margin; a failed check's, ended here, never another's.)
+    for (const p of new Set([...watchdogs, ...startedWatchdogs()])) killPid(p);
     stopEdge();
     for (const k of APPS) { try { execFileSync('taskkill', ['/F', '/IM', `margin-test-app-${k}.exe`], { stdio: 'ignore' }); } catch { /* none */ } }
     removeMenu();

@@ -28,7 +28,10 @@ cargo build --release -p margin-windows -p margin-connector --features margin-wi
 node app/platforms/windows/e2e/run.mts
 ```
 
-`--only apps` or `--only edge` runs a part; `--keep` leaves the run's folder (its logs). `MARGIN_E2E_SLOW` multiplies
+`--only apps` or `--only edge` runs a part; `--keep` leaves the run's folder (its logs); `--budgets` runs none of the
+checks and measures the budgets at rest instead (three test apps hosted: Margin's own processes' CPU over 60 s by
+process, a page-sized motion's frames, 20 switches timed by the core's `switch: N ms` lines, private bytes after them,
+and again with another app in front for 30 s; said, never failed on). `MARGIN_E2E_SLOW` multiplies
 every wait's cap (1 here, 3 on CI); a wait is for evidence (a log line, a window, the page's state), never a fixed
 sleep. Timings are said in the output, never failed on.
 
@@ -60,4 +63,6 @@ hosted app; Edge's copy linked and its profile named on the page; an Edge item i
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 an Edge item's card in window 1 with its picture while another Margin window covers it;
 Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a start at sign-in (its window out of
-sight until a second launch shows it); a crash and the next start's recovery.
+sight until a second launch shows it); a crash with its watchdog (`margin.exe --watch`: the hidden window given back at
+once, Margin not started again; every quit leaves no watchdog running); a crash that takes the watchdog too and the
+next start's recovery.

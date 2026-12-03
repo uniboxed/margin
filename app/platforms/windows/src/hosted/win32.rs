@@ -2060,6 +2060,12 @@ impl Runner {
                 "hosted: Margin's keys {}",
                 if active { "held: Margin in front" } else { "let go: another app in front" }
             ));
+            // (Its web views' memory follows the same change: low while another app is in front, 2026-12-03's 6f.)
+            for w in self.desk.windows.borrow().clone() {
+                if let Some(web) = w.surface.web.borrow().as_ref() {
+                    web.set_memory_low(!active);
+                }
+            }
         }
         // The quit guard (Alt+F4: Margin's quit prompt first), by the core's gate and the kept setting.
         let asks = self.source.borrow().asks_before_quit();
@@ -2487,13 +2493,18 @@ fn write_marker(root: &std::path::Path, kept: &RefCell<Option<crate::marker::Mar
     *kept.borrow_mut() = Some(next);
 }
 
-fn recover(root: &std::path::Path) -> Vec<i64> {
+/// A crash's leftovers given back: the start's, before anything else, and the crash watchdog's (watch.rs) the moment
+/// the Margin it watched ended; one decision for both (recovery.rs `decide`). COM must be ready on this thread (the
+/// taskbar's list gives the buttons back). The apps Margin started still that launch: the caller's to quit or leave.
+pub fn recover(root: &std::path::Path) -> Vec<i64> {
     use crate::hosting::WinOs;
-    let Some(marker) = crate::marker::Marker::read(root) else { return Vec::new() };
+    let marker = crate::marker::Marker::read(root);
     let own_exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let now = |pid: u32| crate::process::image_path(pid).zip(crate::process::started_at(pid));
-    let facts = super::recovery::facts(&marker, (std::process::id(), &own_exe), &now);
-    let plan = margin_core::host::recovery::plan(&facts);
+    let Some(plan) = super::recovery::decide(marker.as_ref(), (std::process::id(), &own_exe), &now) else {
+        return Vec::new();
+    };
+    let Some(marker) = marker else { return Vec::new() };
     if plan.another_margins {
         log::note("hosted: recovery: another Margin's marker, and it runs: nothing touched");
         return Vec::new();
@@ -2614,10 +2625,16 @@ pub fn run(login: bool) -> i32 {
         }
     };
     super::apps_win32::own_process();
-    // (A crash's leftovers given back before anything else; the apps it started quit once the engine runs.)
-    let recovered_quit = recover(&paths.root);
-    // SAFETY: once, on this (the UI) thread, before any COM object.
+    // SAFETY: once, on this (the UI) thread, before any COM object: the recovery's first (the taskbar's list gives a
+    // hidden window's button back; before 2026-12-03 it ran before this, and the list couldn't be made).
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    // (A crash's leftovers given back before anything else, never while a watchdog gives them back; the apps it started
+    // quit once the engine runs. Then this Margin's own watchdog: watch.rs.)
+    let recovered_quit = {
+        let _lock = crate::watch::start_lock(&sid);
+        recover(&paths.root)
+    };
+    crate::watch::start();
     // (Chrome's and Edge's host files, so their copies find Margin's connector.)
     crate::app::install_host_files(&std::env::current_exe().unwrap_or_default());
     let msg = match MessageWindow::new() {

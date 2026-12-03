@@ -15885,3 +15885,203 @@ tests in headless Chrome.
 - **MARGIN_TEST_ENGINES (tests/theme/engines.ts `enginesInScope`):** `chromium` or `webkit` picks a theme test file's
   engines, by the engine's own name. Unset, empty or `all` keeps every engine, so `npm run gate` and every local run are
   unchanged. A name the file doesn't have is an error, as with MARGIN_TEST_THEMES.
+
+## Auto-archive, restored in the core (`feat/core-auto-archive`, 2026-12-02)
+
+- **The rule (MacPro, 2026-12-02), session/archive.rs:** a web item that isn't pinned, isn't a favorite and isn't in
+  use, unused for more than `archiveAfterHours`, goes to the archive the same way a close does: the library's
+  `closeTab`, whose request closes its live page if it has one. The setting stays as it was (Settings › Tabs). Unset or
+  not a number of hours: 12, the extension's default. 0: never.
+- **In use:** shown in a Margin window, a pane of a window's layout, asked for in one, or playing (MacPro's review:
+  the old extension kept playing tabs, and archiving one closes its page and stops its sound). Playing is what the
+  session already knows: a page's sound as its copy says it (`hostSound`, any browser, kept in `safari_audio`
+  despite the name), and a Safari copy's mini player sources marked `playing` (its `media` push, recorded per window
+  in route.rs `copy_push`). Chrome's and Edge's `media` push doesn't reach the core, so for them `hostSound` is the
+  signal.
+- **Unused since:** the later of the item's `lastUsed` (set when it's picked) and its `usedUntil` (set when it stops
+  being in use). `updateItem` now takes `usedAt` (wall ms) and writes it to `usedUntil`, only ever later and only for
+  a web item. It's written after the state change that took the item out of use (a task queued from `bump`, since no
+  port may be read inside a state change: the test ports call back into the session, and a `wall` read there
+  overflowed the stack). Items in use when Margin quits are written too. The first version kept the leave time in
+  memory; MacPro's example showed a restart then archives an item read until an hour before, so it's in the library
+  now. That's a second write per switch, after the pick's own.
+- **Why its own field:** the first library version moved `lastUsed` itself, and the Mac gate's split-real-use 7 caught
+  it. `lastUsed` means "picked last" to the library's own picks (a split's partner, the item after a close, a space's
+  front: 13 readers of `last_active`). Item d leaving view after a was picked made d newer than a, so `addToSplit`
+  paired c with d instead of the shown a. `usedUntil` is read only by auto-archive, written in a row only when set (the
+  vectors' rows unchanged), and never by the snapshot the page reads.
+- **Never used:** an item with neither (0 or missing) counts as used when this run first saw it, not in 1970.
+- **When:** on the session's own deadlines (`sleep`), no platform timer. The first pass once the start is over
+  (`preparation_over`, so never before the start shows its last item again). Where nothing is prepared and no last
+  item is shown again (`preparesBrowser` and `resumesLast` false, Windows'), it begins with the session: Windows never
+  ends a start, and sending it `preparationOver` would also ask the default-browser question. After a pass: at the
+  earliest due time, but never more than an hour away. The hour catches up on what the session isn't told about (a
+  pin removed, an item added elsewhere) and on a monotonic clock stopped by sleep. A settings change runs a pass at
+  once with the new hours (the pass before stops at its next deadline). Off: no pass and no deadline. Nothing while
+  Margin quits.
+- **Tests:** Rust (session/archive_tests.rs): what's archived and what isn't, the deadline at the next due time, the
+  use written when an item leaves and at quit, an item never used, a playing item kept until it stops (Safari's mini
+  player, Edge's sound), 0 and a settings change, a value that isn't a number, the start's wait and Windows' options,
+  nothing at quit; library/actions_tests.rs: `usedAt` only moves a web item's `usedUntil` later and leaves `lastUsed`;
+  library/picks_tests.rs: a `usedUntil` written never changes a space's front, a split's partner or the item after a
+  close. The Windows e2e: a
+  web item that's never shown is archived on the session's own deadline with a 2-second setting, and the apps' items
+  stay.
+
+## Windows' crash watchdog (`fix/windows-crash-watchdog`, 2026-12-03)
+
+Tirth chose it on 2026-11-22 (docs/HOSTED-WINDOWS-CHROMIUM.md §9 answer 3); MacPro approved the design on 2026-12-03.
+Until now a crash left the person's hosted apps hidden (parked, their taskbar buttons removed) until Margin's next
+start. Now `margin.exe --watch <pid> <start>` (watch.rs) gives them back the moment Margin ends.
+
+- **What it is:** the same executable in a mode that makes no window, web view, session or library. main.rs goes
+  straight from args.rs's `Watch` into `watch::run`. Margin starts it once at launch, after its own recovery:
+  - with no window, and nothing inherited (`bInheritHandles` false, so it holds none of Margin's pipes or sockets);
+  - out of Margin's job where that's allowed;
+  - in the executable's folder, so it never holds the person's current folder.
+
+  It checks the watched pid's start time (a reused pid is never watched), then waits on that process's handle
+  (`WaitForSingleObject`, no timer, no polling).
+- **When Margin ends:** it runs the start's own recovery (hosted/win32.rs `recover`). Its decision is one function
+  for both, hosted/recovery.rs `decide` (the core's plan), so the two can never disagree:
+  - no marker (a quit that gave everything back): nothing;
+  - a marker of a Margin that runs: nothing touched;
+  - otherwise: each window still its process's given back as found, its taskbar button back, the marker cleared.
+
+  Then it ends, so it never outlives the Margin it watches (an update replaces margin.exe once Margin quits).
+- **The apps Margin started are left running** after a crash the watchdog saw. The next start's recovery quits them,
+  but those windows were hidden until then. These are on screen at once and may be in use, so they're the person's to
+  close.
+- **Never two recoveries at once:** both hold `Local\Margin-recovery-<SID>` while they recover. A relaunch right after a
+  crash waits up to 2 s for the watchdog, then finds the marker cleared. A watchdog waits up to 10 s for a start under
+  way, whose marker is then its own and left alone.
+- **COM before recovery:** the start's recovery ran before `CoInitializeEx`, so the taskbar's list couldn't be made and
+  a removed taskbar button wasn't given back at the next start. COM is now initialized first, in both.
+- **Limits, by decision:**
+  - a hang without an exit never wakes it (no heartbeat);
+  - `taskkill /f /im margin.exe` ends it too (the same image name), and the next start recovers as before.
+- **Tests:**
+  - Rust: args.rs (the mode, its bad forms), watch.rs (the command line read back, the lock's name),
+    hosted/recovery.rs `the_watchdog_and_the_start_decide_alike` (no marker: nothing; its Margin running: nothing
+    touched; ended: the plan, the same as the next start's).
+  - The Windows e2e (39/39):
+    - a crash with a test app parked: given back in about 160 ms, Margin not started again, the apps left running,
+      the marker cleared, the watchdog ended;
+    - Margin and its watchdog both killed: the next start gives the windows back and quits the apps;
+    - every quit in the run leaves no watchdog running.
+
+## Windows' budgets at rest, measured (step 6f, `test/windows-budgets`, 2026-12-03)
+
+docs/HOSTED-WINDOWS-CHROMIUM.md §5 set the budgets before anything ran on a PC: idle under 0.5 % CPU with no timers
+firing, under 150 MB, a switch under 16 ms of Margin's own work. They're now measured on the real PC (Windows 11,
+3840 × 2160 at 300 %, release build, the watchdog included). The Windows e2e's `--budgets` mode measures them again:
+three test apps hosted, then 10 s to settle, CPU over 60 s, 20 timed switches, and private bytes. It says what it reads
+and never fails on it.
+
+- **CPU at rest:** 1.2 to 1.6 % of one core over three runs, over the budget. **margin.exe itself uses 0 to 16 ms a
+  minute** (one clock tick at most). The rest is WebView2:
+  - its browser process: about 450 to 640 ms a minute;
+  - its renderer: 60 to 270 ms;
+  - its utility and crashpad processes: a few ticks each;
+  - its GPU process: idle.
+
+  Nothing on Margin's page runs then: no animation, focus on `BODY` (no caret blinking), page visible. Margin alone in
+  a throwaway folder, with no app hosted and no DevTools port (the e2e's own), reads the same, about 1 % (the browser
+  process about 440 ms a minute). So it's WebView2's own baseline, not Margin's code, the apps it hosts, or the test's
+  DevTools.
+- **Memory:** 243 to 246 MB private bytes after 20 switches, over the budget:
+  - margin.exe: 10 MB;
+  - WebView2: about 236 MB (the GPU process 128 MB, its renderer, one only, 47 to 50 MB, its browser process 35 MB,
+    two utility processes 20 MB, crashpad 3 MB).
+
+  §5 named the WebView2 baseline as the risk to 150 MB, and it's the GPU process's share.
+- **The watchdog:** 1.6 MB private bytes and no CPU (the 2 MB expected).
+- **A switch, seen from outside:** 160 to 180 ms (median about 168 ms) from the request to the shown window found at
+  its place with the other parked. That includes the probe's 100 ms polling and its own start per read, so it bounds
+  Margin's work from above, not at 16 ms. Margin's log has no switch timing yet (§5's `switch: N ms` line was never
+  built).
+- **Open, for MacPro and Tirth:** whether the CPU and memory budgets take WebView2's baseline as it is (Margin's own
+  share is about 10 MB and no CPU), or whether WebView2 is tuned. Candidates, none tried yet:
+  - `MemoryUsageTargetLevel` low while Margin's window isn't in front;
+  - fewer of Edge's features in Margin's web view (the browser process's work at rest is unexplained);
+  - the GPU process's share.
+
+  And whether to build §5's in-process switch timing.
+
+## WebView2 at rest on Windows: one tuning pass (`perf/windows-webview-at-rest`, 2026-12-03)
+
+The pass MacPro asked for after 6f's measures ("Windows' budgets at rest, measured"), bounded to one round: name the
+browser process's idle work, try what Margin never uses, try one thing for the GPU process, keep only what measurably
+helps and breaks no e2e check. Measured on the same PC with the e2e's `--budgets` (three apps hosted) and Margin alone
+in a throwaway folder (no app, no DevTools port), CPU per thread by Chromium's thread names (`GetThreadDescription`).
+Each read is one run: the CPU clock's tick is 15.6 ms, so a minute's reading varies by about 100 ms from run to run.
+
+- **The idle work, named:** the WebView2 browser process's thread pool:
+  - background workers: 230 to 280 ms a minute;
+  - foreground workers: about 160 ms;
+  - its main thread: 30 to 140 ms.
+
+  Not Margin's page (its renderer's main thread: 15 to 30 ms).
+- **What stops it: `--disable-component-update` alone.** Edge's component updater runs in every WebView2 browser
+  process, and Margin's page is its own (local files, no network), so it needs none of Edge's components.
+
+  | Margin alone, a minute at rest | Browser process | All of WebView2 |
+  |---|---|---|
+  | Before | 440 to 640 ms | 500 to 770 ms (about 1 % of one core) |
+  | With `--disable-component-update` | 30 to 60 ms | 63 to 94 ms (about 0.15 %) |
+  | The other switches tried, alone (domain reliability, client-side phishing detection, default apps, sync, pings) | | no change |
+  | Every Edge feature tried, off (Translate, SmartScreen, shopping assistant, web assist, autofill's server, optimization hints, media router, implicit sign-in, collections, spellcheck) | | no change |
+
+  It's now in `bridge::browser_arguments`; the others aren't. With three apps hosted and the e2e's DevTools port open:
+  0.41 to 0.79 % of one core, against 1.2 to 1.6 % before. The rest is mostly the e2e's own DevTools connection's
+  browser and renderer work.
+- **The memory target:** each Margin web view's `MemoryUsageTargetLevel` is set low while no Margin window is in front
+  (the core's `hosted_active`, the same change that lets Margin's keys go), and normal when one is. After 30 s:
+
+  | | Private bytes | Working set |
+  |---|---|---|
+  | With the target, another app in front, Margin visible behind it | 210 → 205 MB | 349 → 75 MB |
+  | Without it (a control build), the same | 208 → 205 MB | 412 → 409 MB |
+  | With the target, Margin minimized | 241 → 186 MB (GPU process 128 → 75 MB) | 345 → 76 MB |
+  | Without it, Margin minimized | 239 MB | 409 MB |
+
+  So the low target gives back about 275 MB of physical memory while another app is in front. Margin's committed
+  bytes only fall when it's minimized too (the GPU process frees its share then). After 10 s nothing had moved yet. In
+  front nothing changes: the e2e is 39/39 with the target following every change.
+
+  *Corrected 2026-12-03 (`feat/core-switch-timing`):* this entry first gave only the minimized rows, as if they were
+  "another app in front". The first readings also didn't put Margin in front before measuring "in front", so they
+  depended on which window the run started behind. `--budgets` now brings Margin forward first and waits for its keys
+  held, then brings another window forward (the build's own test app) and waits for them let go.
+- **The GPU process, one try:** `--disable-gpu-compositing` took it from 128 to 60 MB (174 MB in all, in front), but
+  motion suffered. A page-sized element moved and faded for 2 s ran at 40 fps with 42 of 79 frames over 20 ms, against
+  57 fps and 2 slow frames (the first) with the GPU's compositing. **Not kept.**
+- **Where it stands against §5's budgets:**
+  - CPU at rest: in budget for Margin alone (about 0.15 %); 0.4 to 0.8 % in the e2e's measure, its DevTools included.
+  - Memory in front: still about 214 to 241 MB (margin.exe 10 to 11 MB, WebView2's GPU process 96 to 128 MB, its
+    renderer 47 to 52 MB, its browser process 32 to 35 MB, utility processes 18 MB, crashpad 3 MB).
+  - Memory with another app in front: about 205 MB committed, and a working set of 75 MB (186 MB committed when
+    Margin is minimized too).
+- The budgets' restatement (Margin's own share as the budget, WebView2's measured baseline as a ceiling a regression
+  check guards) is MacPro's to take to Tirth.
+
+## A switch's time, said by the core (`feat/core-switch-timing`, 2026-12-03)
+
+docs/HOSTED-WINDOWS-CHROMIUM.md §5 asked for a `switch: N ms` log line, never built. MacPro (2026-12-03): build it in
+the core, where the switch is decided, so both platforms get it from one copy.
+
+- **What's timed:** a show request (the library's `activateTab`, `newTab`, `restoreArchive`, `setSpace` with an item,
+  pins' and favorites' opens, `showSplit`), from its arrival (`library_request`, inside the library's perform: the
+  input) to its item shown in its Margin window (`shown_in(w)` once the request's `handle` is over). It's measured on
+  the session's clock (`ports.now()`, the one port that never calls back), and a request's wait in the queue behind
+  another counts.
+- **What's said:** one log line, `hosted: switch: N ms (<item> in Margin's window <w>)`, rounded to the millisecond.
+  Only the log's: not a note (`done`, which the page reads), so no other test's notes change. A show that failed or
+  was overtaken by another pick says nothing.
+- **On Windows** (`--budgets`, three test apps, 20 switches between two of them, the PC as in 6f): 52 to 60 ms, median
+  56 ms. That's the whole switch as the core sees it: the engine's calls, Windows placing and showing the hosted window
+  and parking the other, and the engine's answer. It isn't Margin's CPU alone (§5's 16 ms was for that), and how much
+  of it is waiting on Windows isn't measured yet. The e2e's `--budgets` now reads these lines instead of polling from
+  outside (it read 160 to 180 ms, its own polling included).
+- **Tests:** session/requests_tests.rs `a_switch_said_in_the_log_with_its_time_from_the_request_to_its_window_shown`
+  (123 ms on the session's clock said as 123; a failed show says none; never in the notes).

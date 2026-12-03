@@ -51,6 +51,31 @@ fn the_items_picked() {
 }
 
 #[test]
+fn a_use_until_written_never_changes_what_the_picks_choose() {
+    // (Auto-archive's `usedAt`, session/archive.rs: `t-c`, `t-d` and `t-x` out of use after `t-b` was picked; the
+    // picks read the last pick, `lastUsed`, never `usedUntil`.)
+    let mut s = tied();
+    for id in ["t-c", "t-d", "t-x"] {
+        let out = perform(&s, "updateItem", &json!({ "tabId": id, "usedAt": 900 }), Env::default(), &CodePointOrder);
+        assert!(out.ok);
+        let mut all = crate::library::values::values_of(&s, &serde_json::Map::new());
+        for c in &out.changes {
+            let j = c.to_json();
+            all.entry(c.collection()).or_insert_with(|| json!({}))[c.id()] = j["value"].clone();
+        }
+        s = state_of(&all, &CodePointOrder);
+    }
+    assert_eq!(s.kept.get("t-c").unwrap().used_until, Some(900.0));
+    let c = &CodePointOrder;
+    let k = |x: &str| s.kept.get(x).unwrap().clone();
+    assert_eq!(id(space_front(&s, "a", c)), Some("t-b"));
+    assert_eq!(id(split_partner(&s, &k("t-b"), c)), Some("t-a"), "the next picked, not the last out of use");
+    assert_eq!(id(split_partner(&s, &k("t-c"), c)), Some("t-b"));
+    assert_eq!(id(after_close(&s, &k("t-b"), c)), Some("t-a"));
+    assert_eq!(id(after_close(&s, &k("t-a"), c)), Some("t-b"));
+}
+
+#[test]
 fn the_actions_pick_the_same() {
     let s = tied();
     let env = || Env { now: 5000.0, ids: vec!["q".into()] };
