@@ -27,7 +27,7 @@ pub use live::{LIVE_ROOM, LiveEvent, LiveSend, LiveTick, LiveTiming};
 pub use order::{Confirm, FrontPlan, server_order, top_behind};
 pub use visible::{
     BringIn, BringInFacts, BringInPoint, Hold, HoldKind, LayoutBegun, LayoutExtra, ModelOptions, Refusal, ShownSet,
-    Visible,
+    Visible, bring_in_start,
 };
 pub use watch::{Counted, Gone, OffFacts, OffScreen, Place, Read, Stray, still_off};
 
