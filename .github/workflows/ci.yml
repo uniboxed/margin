@@ -208,6 +208,17 @@ jobs:
       - name: The libraries Chromium needs (the browser itself from the cache)
         if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
+      # Chromium on Linux draws text with subpixel (coloured) antialiasing where its layer is opaque and grey where it
+      # isn't, so a layer coming and going changed a title's pixels (background.test.ts's "to the pixel", Pixel's
+      # sidebar, 2026-12-03). macOS draws it grey everywhere (no subpixel text since 10.14): fontconfig told the same.
+      - name: Text antialiased in grey, as on a Mac
+        run: |
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig><match target="font"><edit name="rgba" mode="assign"><const>none</const></edit><edit name="antialias" mode="assign"><bool>true</bool></edit></match></fontconfig>
+          XML
       - name: The build (the tests load it)
         run: node scripts/build.ts
       - name: ${{ matrix.suite }}

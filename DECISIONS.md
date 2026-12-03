@@ -15869,6 +15869,9 @@ is skipped only on a virtual Mac (`MARGIN_E2E_SLOW` > 1) and kept everywhere els
 up: trace `before`/`after`'s boxes and the row elements' identity frame by frame with Chromium's CPU throttling or
 WebKit on a loaded machine, until the 410.7 shows.
 
+Seen on this Mac too, 2026-12-03: `npm run test:theme` alone, Arcadia in WebKit, the same jump (…396.5, 396.1, 410.2,
+396). So it isn't a virtual Mac's alone, and the local gate's strict check can fail on it: worth picking up.
+
 ## Browser tests where their engine is the real one: Chromium's on Linux, WebKit's on one Mac (`ci/full-gate`, 2026-12-03)
 
 GitHub's macOS runners are few for a public repository. Over 25 runs, 36 of 77 Mac jobs never got a machine and were
@@ -16085,3 +16088,20 @@ the core, where the switch is decided, so both platforms get it from one copy.
   outside (it read 160 to 180 ms, its own polling included).
 - **Tests:** session/requests_tests.rs `a_switch_said_in_the_log_with_its_time_from_the_request_to_its_window_shown`
   (123 ms on the session's clock said as 123; a failed show says none; never in the notes).
+
+## A drag selects no text; a window-mode drag's checks let its frames land (`ci/full-gate`, 2026-12-03)
+
+Found by the first CI run that put the theme tests' Chromium half on Linux:
+
+- **A tab drag selected text in WebKit (Safari's engine) in Neubrutalism and Pixel.** Both let their rows' text be
+  selected (Arcadia and Liquid Glass don't). In WebKit, a drag selected every title the pointer went over. In Chromium on
+  Linux the selection took the gesture over: the drag's copy stayed where the drag began and nothing was dropped. A
+  probe on a Linux runner showed the layout, fonts and boxes identical to the Mac's; a screenshot showed the selection.
+  The fix is in the shared drag behavior (behaviors/drag.ts), not in each theme, so a theme from the store is covered
+  too: a press on a row that can move, and the drag after it, prevent `selectstart`, and the drag's start clears any
+  selection. tests/theme/behaviors.test.ts checks that a drag leaves nothing selected (it failed in WebKit before the
+  fix, on this Mac). The scroll-memory failure on Linux was fallout: the failed drag left the mouse button down.
+- **hosted-tests' window-mode resize: each drag step lets a display frame of the stand-in clock pass**
+  (`w.sleep(0.009)`), as live-resize-tests' drags already did. The live pump is a Task beside the session, and `run()`
+  waits only for the session to be idle, so on GitHub's virtual Macs the pump had sent only the first frame (330) by the
+  time of the check (two runs). Margin's behavior was right; the check read it too early.

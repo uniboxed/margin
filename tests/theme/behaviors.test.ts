@@ -470,6 +470,9 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.move(row.x, row.y);
         await page.mouse.down();
         await page.mouse.move(chip.x, chip.y, { steps: 8 });
+        // A drag selects no text, whatever the theme lets be selected (Neubrutalism's and Pixel's rows can be: Chromium on
+        // Linux let a selection take the gesture over, its copy left where it began, CI 2026-12-03).
+        assert.equal(await ev(() => document.getSelection()?.toString() ?? ''), '', 'no text selected by the drag');
         await eventually(async () => assert.ok((await ev(() => T.rtClasses('.chip', 1)))!.includes('m-drop-into'),
           `the chip's drop mark (chip ${JSON.stringify(chip)}, under the pointer ${JSON.stringify(await ev(({ x, y }) => T.rtAt(x, y), chip))})`));
         await page.mouse.up();

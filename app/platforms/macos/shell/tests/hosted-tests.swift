@@ -2150,7 +2150,11 @@ func sidebarResizeTests() {
     check("resize: FaceTime in window mode at the page area", engine.shown == ftId && engine.mode(of: ftId) == .window && w.bounds(window: ft) == page(340), "\(session.done.suffix(4))")
     mark = w.calls.count
     session.sidebarResizing(window, true)
-    drag(to: [330, 300, 280, 250])
+    // (Each step a display frame of the stand-in clock, as live-resize-tests' drags: the live pump is a Task of its own
+    // beside the session, sending a frame and reading it land on its own sleeps, which `run()` (the session idle) never
+    // waits for, so how far it had got by then was the machine's: on GitHub's virtual Macs the frame at 330 alone, both
+    // runs, 2026-12-03.)
+    for left in [330.0, 300, 280, 250] { window.layout.left = left; session.pageRectChanged(window); run(); run { await w.sleep(0.009) } }
     let liveFrames = count("frame \(ft)", since: mark)
     check("resize (window mode): it follows the drag live by Accessibility: its frame set as the page area moves (at most once a change), at the drag's last page area, the hole its bounds (read again as it moves), never the page area around it",
           liveFrames >= 1 && liveFrames <= 4 && w.bounds(window: ft) == page(250) && session.following && !window.followingPage, "\(w.calls.dropFirst(mark))")
