@@ -16333,7 +16333,14 @@ machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on 
   wasn't (run 47134888314), and its clean-up deleted margin-ci's `~/.cargo/bin/rustup`, so the next job's `rustup`
   wasn't found. Each Mac job's Rust step now installs rustup first when it's missing (the runner mends itself, no
   password; a no-op on GitHub's Macs).
-- **Not yet:** the jobs run one at a time on one runner; the two-job layout and parallel lanes come next.
+- **Three copies, the Mac jobs at once:** two more copies of the runner, `margin-macpro-2` and `-3`, each in its own
+  folder in margin-ci's home (`~/actions-runner-<n>`, its own `_work`), the same version, labels and session fix
+  (/Users/Shared/margin-ci/add-runner.sh). The three Mac jobs each take one and run side by side. The probe, a full run
+  on main (47225069327): every job green, no test retried, the run 8 min 42 s against ~19 min one after another (WebKit
+  theme 8 min 18 s, Margin.app and Rust 8 min 3 s, Margin.app end to end 3 min 30 s, all starting together). Nothing
+  outside a job's folder clashed. One green run isn't proof: the next runs are watched for flakes that only come
+  with the jobs side by side (sharing the Mac's cores, the window server, Margin's ports); a copy comes out with
+  `config.sh remove`, as easily as it went in.
 
 ## Windows: an open right after ApplicationFrameHost restarted, checked on GitHub's runner (`test/windows-frame-host-restart`, 2026-12-03)
 
