@@ -448,6 +448,13 @@ impl Core {
         self.show_in(w, item, url, target, &drawn).await;
         if self.requested_in(w).as_deref() == Some(item) {
             self.set_requested(w, None);
+            // (Not shown: the window settled now it's no longer asked for (`settle_hosting` waits while an item asked
+            // for isn't shown yet): the one before shown again keeps it hosting; nothing shown (its app with only
+            // minimized windows: minimized.rs) takes it off hosting, its page drawing the card. The Windows session,
+            // 2026-12-03: picked from the palette, it kept hosting and the card was never drawn.)
+            if self.shown_in(w).as_deref() != Some(item) {
+                self.settle_hosting();
+            }
             if !drawn.get() {
                 self.ports.changed();
             }
