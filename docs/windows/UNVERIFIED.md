@@ -16,7 +16,7 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
   another app's window, and the check was dropped. Is a hosted app meant to be reachable by Alt+Tab, or is Margin's
   own window the one Alt+Tab should bring?
 - **ApplicationFrameHost restarted (Settings, Calculator and other packaged apps' frames):** an open right after that
-  restart is now a CI-only check (#93, reviewed by MacPro, not merged yet). GitHub's Windows runner has such apps
+  restart is now a CI-only check (#93, reviewed by MacPro). GitHub's Windows runner has such apps
   (Settings, Windows Security, Feedback Hub; found by a one-off listing, #92, closed), so nothing is installed. On the
   PC it's skipped, since ApplicationFrameHost frames your own apps there. Is CI-only enough, or should it also run on
   the PC at a moment you choose?
@@ -39,9 +39,11 @@ Each item merged to main through its pull request's CI or MacPro's Mac gate; DEC
 - **A switch between hosted apps: 53 ms → 30 ms → 15 ms** (median of 20, the budget is 16 ms). ApplicationFrameHost's
   pids are kept instead of listing every process each switch, and a host Margin itself parked is no longer taken for a
   lost window. The crash marker's write (about 4 ms) stays: each switch really changes it.
-- **Not done tonight:** the ApplicationFrameHost restart check is built but not merged (above; main is held while
-  MacPro samples #53's CI runs); Chrome (only Edge was used, on throwaway profiles); and anything needing another
-  account on the PC.
+- **CI's Mac jobs now run on your Mac** for this repository's own pull requests: a self-hosted runner in its own macOS
+  user, `margin-ci` (MacPro's #53; DECISIONS.md, "The Mac jobs on our own Mac"). Pull requests from forks still go to
+  GitHub's Macs.
+- **Not done tonight:** Chrome (only Edge was used, on throwaway profiles), and anything needing another account on
+  the PC. The ApplicationFrameHost restart check (above) merges once its first run on the runner passes.
 
 ## margin-windows (the Windows layer)
 
