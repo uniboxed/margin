@@ -345,6 +345,9 @@ jobs:
         run: scripts/rust-test.sh
       - name: The app's Swift checks
         if: env.APP == 'true'
+        env:
+          # Real-time costs (µs a step on the stand-in) are a real Mac's to judge (npm run gate): here only logged.
+          MARGIN_FRAME_BUDGET: "off"
         run: node scripts/build.ts && tools/app-tests/run.sh unit
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling

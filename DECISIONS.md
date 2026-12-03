@@ -16268,3 +16268,16 @@ copying the rule into Windows):
 - **Checked:** engine tests (the reopen adopted onto the same host, never answered before; no window: the item
   closed), and the e2e: SINGLE's window closed, picked again at once: reopened through the hand-over, the same pid,
   never `"placed":false`. On CI's slower runner a pick that misses the 1 s grace is a fresh open, said in the output.
+
+## The Swift checks' real-time costs judged on a real Mac only; a closed window's grace read once it's over (`ci/full-gate`, 2026-12-03)
+
+- **Costs:** three Swift checks time a loop on the stand-in and set a limit: a panes-active keeper step at rest
+  (< 50 µs), the engine's step at rest (< 100 µs), a pane click's decision (< 20 µs). On GitHub's virtual Macs the
+  keeper measured 35 µs usually and 79 µs once (run 47088673564). They follow the browser checks' rule ("Frame pacing
+  judged on a real Mac only"): with `MARGIN_FRAME_BUDGET=off`, which CI's Swift step now sets, the cost is logged and
+  not judged; what each step sends is checked everywhere. `npm run gate` judges the limits as before (tests.swift
+  `costBudgets`).
+- **host-tests' closed window:** after the grace, the poll queues the reconcile as a Task. The check turned the engine
+  once (`activateShown`) as "what the poll queued, run to its end", but on a slow machine the Task reached the engine's
+  serial queue after that turn, so `windowClosed` wasn't heard yet. The check now turns the engine until its item is
+  closed (5 s of real time at most), as hosted-tests' `spin` does.

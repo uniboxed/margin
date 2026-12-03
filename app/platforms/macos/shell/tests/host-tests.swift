@@ -2625,7 +2625,10 @@ func hostTests() {
         let kept = e.hosts[notes.id] != nil && !events.contains(.windowClosed(notes.id))
         w.clock += HostReconciler.goneGrace + 0.1
         e.poll()
-        _ = hostRun { await e.activateShown(at: nil); return true } // (what the poll queued, run to its end)
+        // (What the poll queued, run to its end: the engine turned until its item is closed, 5 s of real time at most. The
+        // poll's Task may reach the engine's serial queue after one turn's own work, as on GitHub's virtual Mac, 2026-12-03.)
+        let until = Date().addingTimeInterval(5)
+        repeat { _ = hostRun { await e.activateShown(at: nil); return true } } while !events.contains(.windowClosed(notes.id)) && Date() < until
         check("host: its window closed: kept for the grace (another main window of its app's would be adopted), then its item closed: said, forgotten; nothing reopened",
               kept && events.contains(.windowClosed(notes.id)) && e.hosts.isEmpty && !w.calls.contains { $0.hasPrefix("reopen") }, "\(kept) \(events)")
     }

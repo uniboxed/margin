@@ -14,6 +14,10 @@ import Foundation
 import WebKit
 
 var failures = 0
+// Real-time costs (µs a step on the stand-in) are a real Mac's to judge: MARGIN_FRAME_BUDGET=off (CI's virtual Macs) logs
+// them and checks the rest (DECISIONS.md, "Frame pacing judged on a real Mac only"; a keeper step measured 35 µs there
+// usually, 79 µs once, against a 50 µs limit: 2026-12-03).
+let costBudgets = ProcessInfo.processInfo.environment["MARGIN_FRAME_BUDGET"] != "off"
 var passed = 0
 func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
   if ok { passed += 1 } else { failures += 1; print("FAIL \(label)" + (detail().isEmpty ? "" : ": \(detail())")) }
