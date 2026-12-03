@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL } from './package.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
@@ -103,4 +103,54 @@ for (const [name, engine] of ENGINES) {
       }
     });
   }
+}
+
+// A short notice reads as a sentence, not a word per line: at least 160 px wide and on one or two lines, in every
+// built-in theme (ported from tests/e2e/themes.test.ts, "a short notice is drawn on a line or two, not a word per
+// line", with the words that test's notice had).
+const ALL_THEMES = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const;
+for (const [name, engine] of ENGINES) {
+  test(`a short notice is drawn on a line or two, at least 160 px wide, in every theme, in ${name}`, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [id, dir] of themesInScope(ALL_THEMES)) {
+        await t.test(id, async () => {
+          const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+          try {
+            const page = await context.newPage();
+            const errors: string[] = [];
+            page.on('pageerror', (e) => errors.push(e.message));
+            await context.route('**/*', (route) => route.abort());
+            await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+            await page.addScriptTag({ content: script });
+            const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
+            assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
+            await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false }));
+            await page.waitForFunction(() => T.rtLayouts().length > 0);
+            await ev(() => T.rtSetUi({ notice: { id: 'tab-gone#1', text: 'That tab is no longer open.', actions: [] } }));
+            await page.waitForFunction(() => T.rtVisible('.notice .text'), undefined, { timeout: 3000 });
+            // Measured once it's still (past the theme's way in).
+            let box = await ev(() => T.rtRect('.notice'));
+            for (let i = 0; i < 30; i++) {
+              await page.waitForTimeout(100);
+              const next = await ev(() => T.rtRect('.notice'));
+              if (JSON.stringify(next) === JSON.stringify(box)) break;
+              box = next;
+            }
+            const text = (await ev(() => T.rtRect('.notice .text')))!;
+            const lineHeight = parseFloat((await ev(() => T.rtComputed('.notice .text', 'line-height')))!);
+            const line = lineHeight || parseFloat((await ev(() => T.rtComputed('.notice .text', 'font-size')))!) * 1.2;
+            const lines = Math.round(text.height / line);
+            assert.ok(box!.width >= 160, `${id}: ${Math.round(box!.width)} px wide`);
+            assert.ok(lines >= 1 && lines <= 2, `${id}: ${lines} lines (${text.height} px of ${line} px lines)`);
+            assert.deepEqual(errors, []);
+          } finally {
+            await context.close();
+          }
+        });
+      }
+    } finally {
+      await browser.close();
+    }
+  });
 }

@@ -1,0 +1,17 @@
+{
+ "about": "The extension's own set as a fresh install makes it (tests/import-set.test.ts, shared/data-set.ts importSetFrom of empty storage): margin-core's untouched defaults (library/import.rs `untouched`).",
+ "values": {
+  "spaces": {
+   "personal": {
+    "name": "Personal",
+    "emoji": "🏠",
+    "color": "#6c5ce7",
+    "order": 0
+   }
+  },
+  "pins": {},
+  "folders": {},
+  "tabs": {},
+  "archive": {}
+ }
+}

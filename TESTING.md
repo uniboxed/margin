@@ -30,38 +30,31 @@ Everything below "The e2e suite" is **manual, in Safari on macOS**. The automate
 
 ## The e2e suite
 
-`tests/e2e/`. What runs:
+`tests/e2e/`. Since 2026-12-02 (the TS copy's retirement, step f2: DECISIONS.md) the old overlay suite is gone: its
+stand-in Margin.app (`tests/e2e/harness/`: the shell, the native messaging relay, the seeding) and the files that drove
+the copy's own spaces, tabs, palette, sleep, data sync and the overlay in each theme. What those checked that people
+still have is checked elsewhere: margin-core's Rust tests (the library's rules, the data merge's vectors), the theme
+suite (`npm run test:theme`: each theme's rows, palette, notices), the unit tests (site icons, gestures, the link), and
+the Mac app's own (`npm run test:app`, `npm run test:webkit`). What runs:
 
-- **Margin:** the Safari build's profile with Chrome's manifest, in headless Chromium (`--headless=new`). Its real link client, page scripts and background.
-- **Margin.app:** a stand-in in Node (`tests/e2e/harness/shell.ts`). The real overlay page (`dist/app/overlay.html`) runs in headless WebKit, one per full-screen window, served with the app's content policy.
-- **Safari's extension handler:** a native messaging relay (`harness/native-host.mjs`, `relay.ts`). Its manifest sits in the test's own temporary profile.
-- **The pages:** a local site of 20 realistic pages on 17 made-up `.test` sites (`tests/e2e/site/`). Nothing leaves the Mac: other hosts don't resolve, search engines are answered locally, and a file fails on any request outside the site, anything the overlay loads from the web, or any error in the overlay (`m.close()`).
+- **The pages:** a local site of 20 realistic pages on 17 made-up `.test` sites (`tests/e2e/site/`). Nothing leaves the machine: other hosts don't resolve, and search engines are answered locally.
 
 How to run it:
 
-- `npm run test:e2e`: the build, then every file, two at a time. About 2 minutes on the development Mac (132 s in three runs in a row on 2026-11-06, the build included).
-- One file: `node scripts/build.ts && node --test tests/e2e/sleep.test.ts`.
-- One test: add `--test-name-pattern="pulling down"`.
-- Headless only. Nothing shows on screen. Never run `playwright install`: Chromium and WebKit are installed.
-- Screenshots go to `$MARGIN_E2E_SHOTS/<file>-<test>/` (default `$TMPDIR/margin-e2e-shots`), never the repo. Each point has `page.png`, `overlay.png` and `window.png` (the two put together).
-- `MARGIN_E2E_VERBOSE=1` prints what the shell, the relay and the site do.
+- `npm run test:e2e`: the build, then every file, two at a time.
+- One file: `node scripts/build.ts && node --test tests/e2e/chrome-build.test.ts`.
+- One test: add `--test-name-pattern="..."`.
+- Headless only. Nothing shows on screen. Never run `playwright install`.
+- Screenshots go to `$MARGIN_E2E_SHOTS/<file>-<test>/` (default `$TMPDIR/margin-e2e-shots`), never the repo (`tests/e2e/build-helpers.ts`).
 - `node tests/e2e/site/shoot.mts [dir]` photographs every page of the test site.
 
 What each file covers:
 
 | File | What |
 |---|---|
-| `link` | linking, the overlay following the state, the app starting late |
-| `link-drops` | a drop mended, the app gone a moment and past 6 s, a goodbye, a wrong welcome key |
-| `data` | the app's set as the cache, changes sent, changes queued while unlinked, a wiped profile refilled |
-| `tabs`, `spaces`, `pins-folders` | the sidebar in the overlay |
-| `palette`, `newtab`, `archive` | the palette, the launcher, searches, the archive |
-| `icons-titles`, `navigation` | site icons and titles, next and previous, history |
-| `sleep` | sleeping tabs: idle pages closed and kept, busy ones awake |
-| `scroll` | scrolling, sticky parts, gestures |
-| `loading` | a streamed page, leaving, a reload, a page that stays |
-| `themes` | each built-in theme chosen in Settings and drawn with real content |
 | `chrome-build` | the Chrome build on its own |
+| `chromium-relay` | Chrome's and Edge's copy linked through the real connector to a stand-in app: the link, the state mirror (`snapshot`, `delta`, the windows) |
+| `chromium-hosted` | Chrome and Edge hosted like Safari: a window made for an item, the item shown, its picture, full screen, closed |
 | `site` | the test site itself |
 
 Tests marked `todo` found a product bug: they stay in, failing, until it's fixed. `DECISIONS.md` lists them.

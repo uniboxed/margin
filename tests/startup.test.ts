@@ -1,9 +1,9 @@
 // A background starting after a Safari relaunch: every tab but the one in
 // front unloaded, and Safari's extension calls answered one after another
 // (its main thread). The open-tab repair (background/tabs.ts
-// injectIntoOpenTabs) asks each unloaded tab once, and gives way to a switch
-// asked meanwhile; a switch starts without asking Safari for what Margin
-// knows. Through background.ts's own listeners, as answer-in-time.test.js.
+// injectIntoOpenTabs) asks each unloaded tab once; a tab's own check of its copy
+// of Margin (tabs.ts ensureCurrent) runs once its window's switches have
+// settled, for the tab in front only. Through background.ts's own listeners.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
@@ -108,44 +108,14 @@ globalThis.chrome = fakeBrowser({
 const UNLOADED = Array.from({ length: 40 }, (_, i) => i + 3);
 for (let id = 1; id <= 42; id++) fake.tabs.set(id, { id, windowId: 1, url: `https://t${id}.test/`, title: `T${id}`, index: id - 1, status: 'complete', active: id === 1 });
 for (const id of UNLOADED) fake.noPage.add(id);
-// Busy from the start: the background starts, its first sync matches the
-// tabs and starts the repair, and a click on tab 2's row comes at once.
+// Busy from the start: the background starts and starts the repair (a fresh session).
 fake.callMs = 15;
 
-const sender = (id: number) => ({ tab: { ...fake.tabs.get(id) }, url: fake.tabs.get(id).url });
-const WAIT_MS = 3000;
-// The background's answer (Margin's own protocol: any, as types/browser.d.ts has it).
-type Reply = { ok: boolean, result?: any, error?: string };
-function ask(type: string, payload: Record<string, unknown> = {}, from = 1) {
-  const asked = Date.now();
-  const deadline = asked + WAIT_MS;
-  return new Promise<{ reply: Reply, ms: number }>((resolve) => {
-    listeners.onMessage[0]({ type, ...payload, deadline }, sender(from), (reply: Reply) => resolve({ reply, ms: Date.now() - asked }));
-  });
-}
-
 await import('../extension/background.ts');
-const firstSwitch = ask('activateTab', { tabId: 2 });
 const store = await import('../extension/background/store.ts');
 const { injectIntoOpenTabs, tabShown } = await import('../extension/background/tabs.ts');
 
 const scripts = (id: number, name: string | null = null) => fake.calls.filter((c) => c.what === 'script' && c.tabId === id && (name == null || c.name === name));
-async function settledOn(id: number) {
-  for (let i = 0; i < 200; i++) {
-    if ((await store.load()).tabs[id]?.active) return;
-    await sleep(10);
-  }
-  assert.fail(`tab ${id} never known in front`);
-}
-
-test('a click just after the background starts, while the repair of the open tabs runs, is shown at once: the repair gives way (its scripts aren\'t queued ahead of the switch\'s own calls in Safari)', async () => {
-  const { reply, ms } = await firstSwitch;
-  assert.deepEqual(reply, { ok: true, result: { shown: 2 } });
-  assert.ok(ms < 1200, `shown ${ms} ms after the click (the page waits ${WAIT_MS})`);
-  const shownAt = fake.updates.find((u) => u.id === 2)?.at ?? Infinity;
-  const before = fake.calls.filter((c) => c.at <= shownAt && c.what === 'script' && fake.noPage.has(c.tabId));
-  assert.ok(before.length <= 4, `${before.length} of the repair's scripts went to Safari before the show`);
-});
 
 test('the repair asks each unloaded tab once (not twice per pass, over four passes), and no pass after the first asks them again', async () => {
   await injectIntoOpenTabs(); // the one under way since the start
@@ -160,7 +130,6 @@ test('the repair asks each unloaded tab once (not twice per pass, over four pass
 });
 
 test('a tab found with no page is asked again once a tab event says its page changed, or once it\'s shown', async () => {
-  await settledOn(2);
   const tab = { ...fake.tabs.get(3), status: 'loading' };
   await Promise.all(fire('onUpdated', 3, { status: 'loading' }, tab));
   tabShown(4); // its activation (background.ts)
@@ -170,67 +139,19 @@ test('a tab found with no page is asked again once a tab event says its page cha
   assert.deepEqual([...asked].sort((a, b) => a - b), [3, 4]);
 });
 
-test('a switch to a tab found with no page doesn\'t ask it whether it\'s cut off from Margin first (it loads with this copy)', async () => {
-  bringToFront(1);
-  await settledOn(1);
-  const before = fake.calls.length;
-  const { reply } = await ask('activateTab', { tabId: 9 });
-  assert.equal(reply.ok, true);
-  assert.deepEqual(fake.calls.slice(before).filter((c) => c.tabId === 9 && c.name === 'cutOffInPage'), []);
-  fake.noPage.delete(9);
-});
-
-test('a row drawn from ids that aren\'t this copy\'s is found in Margin\'s own tabs once they\'re matched: Safari isn\'t asked for every tab first', async () => {
-  bringToFront(1);
-  await settledOn(1);
-  assert.ok(store.isSynced());
-  const before = fake.calls.length;
-  const hint = { url: 'https://t2.test/', index: 1, title: 'T2', from: { origin: 'safari-web-extension://other/', since: 1, synced: true } };
-  const { reply } = await ask('activateTab', { tabId: 777, hint });
-  assert.deepEqual(reply, { ok: true, result: { shown: 2 } });
-  assert.deepEqual(fake.calls.slice(before).filter((c) => c.what === 'query all'), [], 'no tabs.query({})');
-  const gets = fake.calls.slice(before).filter((c) => c.what === 'get' && c.tabId === 2 && c.at <= (fake.updates.at(-1)?.at ?? Infinity));
-  assert.ok(gets.length <= 1, 'the tab not looked up again by the switch (the plain switch only updates it)');
-});
-
-test('a switch whose steps are still waiting on Safari once its page was answered doesn\'t hold the repair up before every tab', async () => {
-  bringToFront(1);
-  await settledOn(1);
-  // Safari never answers where tab 2 is (its process hung): the switch is
-  // shown as it is at its deadline, its steps still waiting.
-  const get = chrome.tabs.get;
-  let release = () => {};
-  const hung = new Promise<void>((resolve) => { release = resolve; });
-  chrome.tabs.get = (id) => (id === 2 ? hung.then(() => get(id)) : get(id));
-  try {
-    const { reply } = await ask('activateTab', { tabId: 2 });
-    assert.equal(reply.ok, true, JSON.stringify(reply));
-    // Three tabs with no page have one now (their status changed).
-    for (const id of [5, 6, 7]) await Promise.all(fire('onUpdated', id, { status: 'loading' }, { ...fake.tabs.get(id), status: 'loading' }));
-    const started = Date.now();
-    const repaired = injectIntoOpenTabs({ retry: false }).then(() => Date.now() - started);
-    const ms = await Promise.race([repaired, sleep(3000).then(() => Infinity)]);
-    assert.ok(ms < 1500, `the repair done ${ms} ms after it started (it waits up to 8 s before each tab while a switch is under way)`);
-  } finally {
-    chrome.tabs.get = get;
-    release();
+// (From quiet-switches.test.ts, gone with the copy's own tracking of its tabs.)
+test('a run of quick switches: the page check (its copy of Margin, tabs.ts ensureCurrent) is the last tab\'s only, once the window has settled', async () => {
+  for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+  const from = Date.now();
+  // Eight activations 40 ms apart (a held key's shows), each a tab never checked yet.
+  for (let id = 10; id <= 17; id++) {
+    bringToFront(id);
+    await sleep(40);
   }
-});
-
-test('a row naming a tab just closed (Safari says it\'s gone, Margin\'s state doesn\'t yet) isn\'t found by its address among Margin\'s own tabs: the page is told it\'s gone, no switch is tried', async () => {
-  bringToFront(1);
-  await settledOn(1);
-  const closed = fake.tabs.get(42);
-  fake.tabs.delete(42); // onRemoved not handled yet
-  const updates = fake.updates.length;
-  try {
-    const { reply } = await ask('activateTab', { tabId: 42, hint: { url: closed.url, index: closed.index, title: closed.title } });
-    assert.equal(reply.ok, false);
-    assert.match(reply.error!, /no longer open/);
-    assert.deepEqual(fake.updates.slice(updates).filter((u) => u.id === 42), [], 'no switch to it');
-  } finally {
-    fake.tabs.set(42, closed);
-  }
+  await sleep(500);
+  // (Of the eight: the repair's own later passes may ask others meanwhile.)
+  const checked = new Set(fake.calls.filter((c) => c.at >= from && c.what === 'script' && c.tabId! >= 10 && c.tabId! <= 17).map((c) => c.tabId));
+  assert.deepEqual([...checked], [17], 'the tab in front once the window settled, none of those passed');
 });
 
 test.after(() => setTimeout(() => process.exit(0), 50));

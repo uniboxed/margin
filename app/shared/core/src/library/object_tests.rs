@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 use super::*;
 use crate::data::library::LibraryStore;
 use crate::data::store::{DataProfile, DataStore, Stored};
-use crate::data::sync::DataSync;
 use crate::data::testing::temp;
 use crate::library::vectors::{self, AsciiCollation};
 
@@ -22,8 +21,8 @@ use crate::library::vectors::{self, AsciiCollation};
 
 #[test]
 fn every_vector_through_library_js_entry() {
-    let (checked, gap) = vectors::run_entry(&AsciiCollation::new());
-    eprintln!("library.js's entry: checked {checked:?}, {gap} skipped (the gap)");
+    let checked = vectors::run_entry(&AsciiCollation::new());
+    eprintln!("library.js's entry: checked {checked:?}");
 }
 
 #[test]
@@ -419,7 +418,7 @@ fn the_import_once_over_the_data_sets() {
         out
     };
     let before = files(root);
-    let mut data = DataSync::new(DataStore::new(root));
+    let mut data = DataStore::new(root);
     let (sets, order) = import::sources(&mut data);
     assert_eq!(
         sets.iter().map(|s| format!("{}:{}", s.browser, s.profile)).collect::<Vec<_>>(),
@@ -473,12 +472,89 @@ fn the_import_once_over_the_data_sets() {
 
     // Nothing to import: the marker alone.
     let bare = temp();
-    let mut none = DataSync::new(DataStore::new(bare.path()));
+    let mut none = DataStore::new(bare.path());
     let (sets, order) = import::sources(&mut none);
     assert!(sets.is_empty() && order.is_empty());
     let (lib, _, _) = library(&bare.path().join("app"), false);
     assert_eq!(lib.import_once(&sets, &order), Some(Counts::default()));
     assert!(lib.is_imported() && lib.state().spaces.is_empty());
+}
+
+/// The extension's own set as a fresh install makes it (tests/fixtures/extension-default-set.json, written by
+/// tests/import-set.test.ts from model.ts's `defaultState` through data-set.ts: the copy's `importSet` answer).
+fn extension_default() -> serde_json::Map<String, Value> {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/extension-default-set.json");
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("the fixture")).expect("JSON");
+    v["values"].as_object().cloned().expect("its values")
+}
+
+#[test]
+fn a_copys_set_imported_once_by_its_own_marker_the_first_imports_sets_counted_its_untouched_defaults_marked() {
+    let dir = temp();
+    let (lib, seen, _) = library(dir.path(), false);
+    let set = |profile: &str, values: Value| ImportSet {
+        browser: "edge".into(),
+        profile: profile.into(),
+        values: values.as_object().cloned().unwrap(),
+    };
+    let space = |name: &str| json!({ "name": name, "emoji": "", "color": "", "order": 0 });
+    // The first import (an overlay-era set on disk): its sets are imported, by its own marker (`imports.done.sets`).
+    lib.import_once(&[set("p-old", json!({ "spaces": { "w": space("Work") } }))], &[]).expect("runs");
+    assert!(lib.set_imported("edge", "p-old") && !lib.set_imported("edge", "p-new"));
+    assert_eq!(
+        lib.import_set(&set("p-old", json!({ "spaces": { "x": space("X") } }))),
+        None,
+        "imported then: never again"
+    );
+    // A copy linked since: its set imported, its own marker; `imports.done` as it was.
+    let done = lib.item("imports", "done");
+    seen.take();
+    let counts = lib.import_set(&set("p-new", json!({ "spaces": { "h": space("Home") }, "pins": {}, "folders": {} })));
+    assert_eq!(counts, Some(Counts { spaces: 1, ..Counts::default() }));
+    assert!(lib.set_imported("edge", "p-new"));
+    assert_eq!(lib.item("imports", "done"), done, "the first import's marker untouched");
+    assert!(lib.state().spaces.iter().any(|s| &*s.id == "edge:p-new:h"));
+    assert_eq!(
+        lib.take_log().last().map(|n| n.text.clone()).as_deref(),
+        Some("library: imported edge:p-new: archive 0, folders 0, pins 0, spaces 1, tabs 0")
+    );
+    assert_eq!(lib.import_set(&set("p-new", json!({ "spaces": { "h": space("Home") } }))), None, "never twice");
+    // The extension's untouched defaults (a fresh profile: its default space, nothing the person made; the tabs it
+    // tracked of the person's own windows don't count): nothing imported, marked all the same.
+    let spaces_before = lib.state().spaces.len();
+    let mut fresh = extension_default();
+    fresh.insert("tabs".into(), json!({ "t-1": { "url": "https://own.example/", "spaceId": "personal", "order": 0 } }));
+    assert!(super::import::untouched(&fresh), "the extension's real default set");
+    assert_eq!(
+        lib.import_set(&ImportSet { browser: "chrome".into(), profile: "p-fresh".into(), values: fresh }),
+        Some(Counts::default())
+    );
+    assert_eq!(lib.state().spaces.len(), spaces_before, "no empty default space added");
+    assert!(lib.set_imported("chrome", "p-fresh"));
+    assert_eq!(
+        lib.take_log().last().map(|n| n.text.clone()).as_deref(),
+        Some("library: chrome:p-fresh: nothing of the person's")
+    );
+    // Touched: its default space renamed, or a pin, or a folder, or another space: the person's.
+    for (what, change) in [
+        (
+            "renamed",
+            json!({ "spaces": { "personal": { "name": "Home", "emoji": "🏠", "color": "#6c5ce7", "order": 0 } } }),
+        ),
+        ("a pin", json!({ "pins": { "p1": { "spaceId": "personal", "url": "https://p.example/" } } })),
+        ("a folder", json!({ "folders": { "f1": { "spaceId": "personal", "name": "F" } } })),
+        (
+            "another space",
+            json!({ "spaces": { "personal": extension_default()["spaces"]["personal"].clone(), "w": space("W") } }),
+        ),
+    ] {
+        let mut v = extension_default();
+        for (k, x) in change.as_object().unwrap() {
+            v.insert(k.clone(), x.clone());
+        }
+        assert!(!super::import::untouched(&v), "{what}");
+    }
 }
 
 // ---- cost -------------------------------------------------------------------------------------------------------------

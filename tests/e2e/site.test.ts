@@ -21,7 +21,9 @@ const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
 
 before(async () => {
   site = await startSite();
-  browser = await chromium.launch({ headless: true, args: ['--headless=new', `--host-resolver-rules=${HOST_RULES}`, '--autoplay-policy=no-user-gesture-required'] });
+  // (`--disable-audio-output`: Chromium's own clock for sound, never the Mac's speakers: a tune's time moved only while
+  // CoreAudio took its samples, and stood still at 0.02 s when it didn't, 2026-12-02; and nothing is heard.)
+  browser = await chromium.launch({ headless: true, args: ['--headless=new', `--host-resolver-rules=${HOST_RULES}`, '--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
   context = await browser.newContext({ viewport: { width: 1200, height: 860 } });
   context.on('request', (r) => {
     const u = new URL(r.url());

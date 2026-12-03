@@ -30,6 +30,7 @@ pub mod app_keys;
 pub mod app_settings;
 pub mod card;
 pub mod choice;
+mod copy_set;
 pub mod elsewhere;
 pub mod events;
 mod exec;
@@ -43,6 +44,7 @@ pub mod links;
 mod loading;
 mod navigate;
 mod page_area;
+mod page_settings;
 mod presses;
 pub mod push;
 pub mod quit;
@@ -194,6 +196,13 @@ pub trait Ports {
     /// The screen held from a pick until its show is over (screen.rs; the engine's freeze, HostEngine `holdPick`): its
     /// token for `releaseScreen`; None: not held (no freeze to take here).
     fn hold_screen(&self, _window: i64) -> Option<i64> {
+        None
+    }
+    /// A picture of a host's window as it shows now, taken by the OS itself (a JPEG or PNG data address), within
+    /// `wait` seconds: asked first for an item's card in another Margin window (elsewhere.rs `page_picture`), the
+    /// copy's `hostPicture` asked when it gives none. Windows takes one of any hosted window from its own surface; the
+    /// Mac none (an app's window would need Screen Recording): None.
+    fn host_picture(&self, _host: &str, _wait: f64) -> Option<String> {
         None
     }
 
@@ -743,10 +752,16 @@ pub enum Input {
     /// look again (a show waiting for its copy to come back: evidence, never a look on a timer).
     Linked {
         profile: String,
+        /// Its browser, when the shell says it at a link that came up: the copy's set asked for once for the import
+        /// (copy_set.rs). None: a link gone, or a shell that doesn't say it.
+        browser: Option<String>,
     },
     /// Margin quits (the engine's `quitAll` began): a copy's request made for it isn't waited for once its copy isn't
     /// reading it (`ask_held`).
     Quitting,
+    /// Margin's own settings changed (a Settings change kept): its page-feature ones told to the copies linked when
+    /// they changed (page_settings.rs).
+    SettingsChanged,
 }
 
 impl Input {
@@ -880,8 +895,12 @@ impl Input {
             "startupSkip" => Ok(Input::StartupSkip),
             "preparationOver" => Ok(Input::PreparationOver),
             "lastItem" => Ok(Input::LastItem { window: swift_int(o.get("window")).ok_or("no window")? }),
-            "linked" => Ok(Input::Linked { profile: s("profile").ok_or("no profile")?.to_string() }),
+            "linked" => Ok(Input::Linked {
+                profile: s("profile").ok_or("no profile")?.to_string(),
+                browser: s("browser").map(str::to_string),
+            }),
             "quitting" => Ok(Input::Quitting),
+            "settingsChanged" => Ok(Input::SettingsChanged),
             other => Err(format!("{other:?} isn't an input")),
         }
     }
@@ -942,6 +961,8 @@ pub(crate) struct Core {
     restart_ask: Cell<Option<(i64, restart::Asked)>>,
     /// The palette's search: the engine macOS names, the suggestions asked and kept (suggest.rs).
     suggest: RefCell<suggest::Suggest>,
+    /// Margin's page-feature settings as the linked copies were last told them (page_settings.rs).
+    page_settings: RefCell<Option<Value>>,
     /// The link from another app a rule moved to another space, the `link-routed` notice is about (links.rs).
     link_routed: RefCell<Option<links::Routed>>,
     /// The window whose space is set quietly as it opens (window_space.rs): its `setSpace` ask let go.
@@ -997,6 +1018,7 @@ impl Session {
             quit_at: Cell::new(None),
             restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),
+            page_settings: RefCell::new(None),
             link_routed: RefCell::new(None),
             quiet_space: Cell::new(None),
             last_closed: Cell::new(None),
@@ -1083,18 +1105,6 @@ impl Session {
             match serde_json::from_slice::<Value>(msg) {
                 Ok(Value::Object(m)) => c.copy_message(browser, profile, window, &m),
                 _ => c.refused("push", "a push that isn't an object"),
-            }
-            (None, None)
-        })
-    }
-
-    /// A Safari copy's `openTabs` as its state has it (`state`: that key's JSON): its items' tabs' sound.
-    pub fn copy_tabs(&self, profile: &str, state: &[u8]) -> Out {
-        self.0.call(false, |c| {
-            if let Ok(Value::Object(open)) = serde_json::from_slice::<Value>(state)
-                && let Some(tabs) = json::object(open.get("tabs"))
-            {
-                c.copy_tabs(profile, tabs);
             }
             (None, None)
         })
@@ -1384,7 +1394,14 @@ impl Core {
                     .map(|(item, target, name)| json!({ "item": item, "name": name, "target": target.json() }));
                 return (Some(last.unwrap_or(Value::Null)), None);
             }
-            Input::Linked { profile: _ } => self.exec.notify(),
+            Input::Linked { profile, browser } => {
+                self.exec.notify();
+                if let Some(browser) = browser {
+                    self.page_settings_to(&profile);
+                    self.copy_linked(&browser, &profile);
+                }
+            }
+            Input::SettingsChanged => self.page_settings_changed(),
             Input::Quitting => {
                 // (Every wait's bound read again at once: `ask_held`'s `quitWait` from now.)
                 if self.quit_at.get().is_none() {

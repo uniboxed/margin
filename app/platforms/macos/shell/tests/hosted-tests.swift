@@ -1097,8 +1097,12 @@ func hostedTests() {
     let front = tabs.first { $0["active"] as? Bool == true }
     check("hosted: the open items are the window's tabs, the one shown in front, the others kept",
           tabs.count == 3 && front?["mid"] as? String == aItem && int(front?["windowId"]) == 1 && kept[aItem] == nil && kept[editItem] == nil, "\(tabs) \(kept.keys)")
-    let source = LibraryWindowSource(library: library, session: session, profileSource: DataSetWindowSource(data: DataSync(root: tempFolder("hosted-profile")), library: library, pick: { nil }))
-    source.profileSource.perform("updateSettings", ["patch": ["sidebarPinnedOpen": false], "windowId": 1])
+    let source = LibraryWindowSource(library: library, session: session, profileSource: DataSetWindowSource(data: DataSets(root: tempFolder("hosted-profile")), library: library, pick: { nil }))
+    let markSettings = links.asked.count
+    run { _ = source.profileSource.perform("updateSettings", ["patch": ["sidebarPinnedOpen": false], "windowId": 1]) }
+    run {} // (The core's ask, made ready by the input, goes out in the next turn.)
+    check("hosted: a setting kept: the linked copy told its page features again (pageSettings: margin-core page_settings.rs)",
+          links.types(since: markSettings) == ["pageSettings"], "\(links.types(since: markSettings))")
     let drawnWhole = (try? JSONSerialization.jsonObject(with: Data(source.stateText().utf8))) as? JSONObject
     check("hosted: what Margin's window is pushed: the session's state, the profile's settings and site icons spliced in",
           ((drawnWhole?["openTabs"] as? JSONObject)?["tabs"] as? JSONObject)?.count == 3 && (drawnWhole?["settings"] as? JSONObject)?["sidebarPinnedOpen"] as? Bool == false
@@ -1106,7 +1110,7 @@ func hostedTests() {
     let bNumber = session.number(ofItem: bItem)
     let mark3 = links.asked.count
     run { _ = source.perform("activateTab", ["windowId": 1, "tabId": bNumber, "hint": ["url": "https://b.example/"]]) }
-    check("hosted: a press on an open item's row (its number): that item shown", session.shown[1] == bItem && links.types(since: mark3) == ["hostShow"])
+    check("hosted: a press on an open item's row (its number): that item shown", session.shown[1] == bItem && links.types(since: mark3) == ["hostShow"], "\(session.shown[1] ?? "none") \(links.types(since: mark3))")
     let searched = source.perform("search", ["windowId": 1, "query": "margin app"])
     check("hosted: a search typed in the palette: a web item at the engine's address", searched?["ok"] as? Bool == true
           && library.items(space: home).contains { ($0.value["url"] as? String)?.hasPrefix("https://www.google.com/search?") == true && ($0.value["url"] as? String)?.contains("q=margin%20app") == true })
@@ -1124,18 +1128,22 @@ func hostedTests() {
     let aRow = liveTab(aItem)
     check("hosted: an open item's tab carries its own name and the favorite it's the tab of", aRow?["customTitle"] as? String == "Renamed A" && aRow?["favoriteId"] as? String == favId
           && aRow?["audible"] == nil && aRow?["muted"] == nil, "\(String(describing: aRow))")
-    let aSafariTab = session.safariTabs[aItem] ?? -1
     var heardChange = 0
     let beforeChange = session.onChange
     session.onChange = { heardChange += 1; beforeChange?() }
-    session.copyTabs(profile: "s-default", tabs: [String(aSafariTab): ["id": aSafariTab, "audible": true, "muted": true]])
+    // (The copy says an item's sound itself: hosted.ts `hostSound`, core/session/route.rs `item_sound`.)
+    func sound(_ profile: String, _ audible: Bool, _ muted: Bool) {
+        let msg: JSONObject = ["type": "hostSound", "itemId": aItem, "audible": audible, "muted": muted]
+        session.copyMessage(browser: "safari", profile: profile, windowId: nil, text: jsonString(msg) ?? "{}")
+    }
+    sound("s-default", true, true)
     let playing = liveTab(aItem)
     check("hosted: its copy says its tab plays, muted: the row says so (the mini player, Unmute), the windows drawn again",
           playing?["audible"] as? Bool == true && playing?["muted"] as? Bool == true && heardChange == 1, "\(String(describing: playing)) \(heardChange)")
-    session.copyTabs(profile: "s-default", tabs: [String(aSafariTab): ["id": aSafariTab, "audible": true, "muted": true]])
-    session.copyTabs(profile: "s-work", tabs: [String(aSafariTab): ["id": aSafariTab]])
-    check("hosted: …the same again, or another profile's tab of that number: nothing drawn again", heardChange == 1 && liveTab(aItem)?["audible"] as? Bool == true)
-    session.copyTabs(profile: "s-default", tabs: [String(aSafariTab): ["id": aSafariTab]])
+    sound("s-default", true, true)
+    sound("s-work", false, false)
+    check("hosted: …the same again, or another profile's word for it: nothing drawn again", heardChange == 1 && liveTab(aItem)?["audible"] as? Bool == true)
+    sound("s-default", false, false)
     check("hosted: …stopped: no sound marks", liveTab(aItem)?["audible"] == nil && liveTab(aItem)?["muted"] == nil && heardChange == 2)
     session.onChange = beforeChange
     // (An open item's row with an empty binding: left out, the core's: library/snapshot_tests.rs.)

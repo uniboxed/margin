@@ -58,6 +58,8 @@ A page closed by Margin opens again where it was scrolled, once. That covers a w
 
 ## The merge
 
+**Gone from the extension (2026-12-02, the TS copy's retirement, step f2: DECISIONS.md).** The TypeScript reference (`extension/shared/data-merge.ts` `mergeData`) and its run of the vectors went with the copy's sync: margin-core's `data/set.rs` is the merge, and runs the vectors. What follows is history where it names the TS side.
+
 `extension/shared/data-merge.ts` `mergeData(base, changes)` is the reference; the app's Swift store runs the same test vectors (`tests/fixtures/data-merge/*.json`). Per item:
 
 - The later `updatedAt` wins (last write wins).
@@ -69,6 +71,8 @@ A change is `{ collection, id, updatedAt, value }` or `{ collection, id, updated
 
 ## The extension's cache and its queue
 
+**Gone from the extension (2026-12-02, the TS copy's retirement, step f2: DECISIONS.md).** The copy keeps no queue and no times (`dataMeta:<collection>` is no longer written; an older build's is left unread), and takes no set or changes from the app. The library is margin-core's; the app reads a copy's stored state once, read only (`importSet`: `shared/data-set.ts importSetFrom`). This section and the next two are history.
+
 - The extension's storage keeps working as before (`spaces`, `pins`, `folders`, `archive`, `settings`, `favicons`, the open tabs and `keptTabs` in `openTabs`): that is its cache of the data set.
 - For each collection it also keeps `dataMeta:<collection>` in `storage.local`: each item's time and a short fingerprint of its value, and the tombstones (`{ items: { id: [updatedAt, fingerprint] }, gone: { id: deletedAt } }`). A change's time is taken as the state keys the collection is made from are written (`background/store.ts` flush), and the meta is written in a `set()` of its own 1.5 s later, off a switch's way (in the same `set()`, its larger writes and change events made a carried sidebar miss a page's first frame in the WebKit host). If the background stops before that write, the collection's next write finds the change again, against the stored meta, with that later time. Pages ignore these keys.
 - The first time (storage from before this build, or wiped by Safari), every item starts at 0: what the cache had then isn't a change of the extension's, so a wiped cache that started from defaults never overwrites the app's data. Every change after that has its time.
@@ -78,9 +82,13 @@ A change is `{ collection, id, updatedAt, value }` or `{ collection, id, updated
 
 ## The converter (first link)
 
+**Gone (2026-12-02: the copies' data sync with Margin.app removed, DECISIONS.md).** The library is margin-core's; Margin.app reads the profiles' sets on disk only for its first import and the settings' seed (`DataSets.swift`, Windows' `import_once`), and asks each copy once for its stored set (`importSet`, `shared/data-set.ts` `importSetFrom`). What follows is history.
+
 `dataSetFromStorage(raw, { now })` turns all of `storage.local` (as `get(null)` returns it) into a data set, from any earlier build's storage too (records without Margin ids get them, an earlier build's `lostTabs` become kept tabs). Times come from `dataMeta` where it has them, else `now`. The app stores it as the profile's first data set.
 
 ## Refilling the cache
+
+**Gone (2026-12-02: the copies' data sync with Margin.app removed, DECISIONS.md).** The library is margin-core's; Margin.app reads the profiles' sets on disk only for its first import and the settings' seed (`DataSets.swift`, Windows' `import_once`), and asks each copy once for its stored set (`importSet`, `shared/data-set.ts` `importSetFrom`). What follows is history.
 
 `stateFromDataSet(state, set)` gives the extension's state from a data set (the app's, merged with the queue): spaces, pins, folders, the archive, settings, theme settings and site icons from the set; open tabs keep their browser tabs and take their Margin tab's space and place; Margin tabs that aren't open become kept tabs. The live state stays.
 
@@ -103,9 +111,13 @@ data/<browser>/<profile>/items/<collection>.json   { format, collection, items: 
 - Tests use a temporary folder (`Shell.Options.dataRoot`; a harness without one gets a new temporary folder), never the real one.
 - **The library** (`MarginHosted` on only: `Library.swift`, DECISIONS.md "Margin.app owns the spaces"): the app's own spaces, pins, folders and items in one set of the same format, flat in `data/app/` (`set.json`, `items/`), each profile's set imported into it once (namespaced ids, its marker in `imports`); the profiles' own sets are never written by it. Margin's own `settings`, `themeSettings` and `siteIcons` are kept there too, in hosted mode on every OS (margin-core `session/app_settings.rs`): seeded once from what a window drew before (the picked profile's set with what was changed in Margin's window over it, every set's icons; only from a set that could be read; never over a setting the library already had or deleted; marker `imports.settings`), a change written only for what changed, a site icon taken when newer than the one kept, sniffed by its bytes, at most 24 KB (all the extension keeps), all of them at most 4 MB (the oldest out first).
 
-The rest of the app reads the data through `Shell.data` (`DataSync`): `profiles(browser:)`, `set(of:)`, `values(_:of:)` (a collection's live values), `marginTabs(of:space:)`, `onChange`, and `change(_:_:)` for the app's own changes; `Shell.notOpenTabs(_:space:)` gives a profile's Margin tabs that aren't open (all of them for a profile that isn't linked).
+The rest of the app reads the profiles' sets through `Shell.data` (`DataSets`, read only since 2026-12-02): `profiles(browser:)`, `set(of:)`, `values(_:of:)` (a collection's live values).
 
 ## Messages
+
+**Gone (2026-12-02: the copies' data sync with Margin.app removed, DECISIONS.md).** The library is margin-core's; Margin.app reads the profiles' sets on disk only for its first import and the settings' seed (`DataSets.swift`, Windows' `import_once`), and asks each copy once for its stored set (`importSet`, `shared/data-set.ts` `importSetFrom`). What follows is history.
+
+**Gone from the extension (2026-12-02, the TS copy's retirement, step f2: DECISIONS.md).** Neither `data.hello`, `data.snapshot`, `data.changes` from the copy, nor `data.need`, `data.snapshot`, `data.changes`, `data.ack` from the app are sent or read by the copy now (an older app's are left as an unknown kind). margin-core's `data/sync.rs` and the Mac app's `DataSets.swift` still speak them (the Mac maintainer's to retire). History below.
 
 On the link (`docs/PROTOCOL.md`), next to the state messages, any time after `hello`. Each names the `profile`; the app's also carry the link's `epoch`. A message only ever touches the data set of the link it came on (its browser and profile): one naming another profile, or another epoch, is ignored.
 

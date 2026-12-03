@@ -5,8 +5,7 @@
 // core's too: mirror.rs, link_hub.rs), what the core says a state message did (LinkMessage.State), pass-through decisions
 // (PassThrough.swift), layout reports (PageLayout), shortcuts and their gating
 // (Shortcuts.swift, against a stand-in for Carbon), the coordinate flips, and
-// the lasting data (data-tests.swift: the data messages, through margin-core's
-// data sync); then each part's own suite (the host, Margin's window, the library, ...).
+// the profiles' sets as read (data-tests.swift, over margin-core's store); then each part's own suite (the host, Margin's window, the library, ...).
 // tools/app-tests/run.sh
 // builds and runs them (and the end-to-end check, e2e.swift).
 import AppKit
@@ -64,8 +63,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     shortcuts()
     geometry()
     pointerWant()
-    dataSync()
-    dataCarry() // data-tests.swift (the merge's vectors and the files: margin-core's tests)
+    dataSets() // data-tests.swift (the files themselves: margin-core's tests)
     libraryTests() // library-tests.swift: the app's own spaces, margin-core's library object
     libraryVectorsTests() // library-vectors-tests.swift: the Mac's outcome of a decided change (the cut through an emoji)
     profilesTests()
@@ -169,11 +167,10 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("drawn: the window and whether it's drawn", drawn?["k"] as? String == "drawn" && drawn?["epoch"] as? String == "e" && drawn?["windowId"] as? Int == 7 && drawn?["on"] as? Bool == false
           && (drawn?["at"] as? Double ?? 0) > 1.7e12)
     check("resync", object(AppMessage.resync(epoch: "e").encode())?["epoch"] as? String == "e")
-    check("a payload that isn't JSON: nothing", AppMessage.data(kind: "data.changes", body: ["d": Date()]).encode() == nil)
     let big = String(repeating: "x", count: LinkProtocol.maxAppMessage)
-    check("nothing over 1 MB goes from the app", AppMessage.data(kind: "data.changes", body: ["big": big]).encode() == nil)
+    check("nothing over 1 MB goes from the app", AppMessage.resync(epoch: big).encode() == nil)
     let almost = String(repeating: "x", count: LinkProtocol.maxAppMessage - 200)
-    check("just under 1 MB goes", AppMessage.data(kind: "data.changes", body: ["big": almost]).encode() != nil)
+    check("just under 1 MB goes", AppMessage.resync(epoch: almost).encode() != nil)
     let state = HandoffRequest.setWindowState(windowId: 90, state: .fullscreen, focused: true, notAfter: 1_800_000_002_000.4)
     check("setWindowState: the copy's window, full screen, focused, its notAfter, answered once asked (land: false)", state.type == "setWindowState"
           && same(state.payload, ["windowId": 90, "state": "fullscreen", "focused": true, "notAfter": 1_800_000_002_000, "land": false]), "\(state.payload)")

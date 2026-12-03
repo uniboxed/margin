@@ -4,24 +4,24 @@
 // icon the row's, nothing after a Backspace.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../extension/state/model.ts';
+import { PERSONAL, plainState, type PlainTab } from './ui/plain-state.ts';
 import { rankPalette } from '../extension/shared/search.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import type { State } from '../types/margin.d.ts';
 
 const ICON = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==';
 function state() {
-  let s = M.defaultState();
-  s = M.createSpace(s, { id: 'work', name: 'Work', emoji: '💼' });
-  const add = (id: number, title: string, url: string, spaceId: string, extra: Partial<BrowserTab> = {}) => {
-    s = M.upsertTab(s, { id, windowId: 1, index: id, url, title, favIconUrl: ICON, ...extra } as BrowserTab, id);
-    s = M.moveTab(s, id, spaceId);
-  };
-  add(1, 'GitHub Pull Requests', 'https://github.com/pulls', 'personal');
-  add(2, 'Gmail Inbox', 'https://mail.google.com/mail/u/0/', 'work');
-  add(3, 'Current page', 'https://current.example', 'personal', { active: true });
-  s = M.archiveTab(s, { id: 'a1', url: 'https://www.youtube.com/watch?v=abc', title: 'Lofi beats', spaceId: 'personal', closedAt: 5 });
-  return s;
+  const tab = (id: number, title: string, url: string, space: string, extra: Partial<PlainTab> = {}): PlainTab =>
+    ({ id, index: id, order: id - 1, url, title, favIconUrl: ICON, lastActive: id, space, ...extra });
+  return plainState({
+    spaces: [PERSONAL, { id: 'work', name: 'Work', emoji: '💼', color: '#00b894' }],
+    tabs: [
+      tab(1, 'GitHub Pull Requests', 'https://github.com/pulls', 'personal'),
+      tab(2, 'Gmail Inbox', 'https://mail.google.com/mail/u/0/', 'work'),
+      tab(3, 'Current page', 'https://current.example', 'personal', { active: true }),
+    ],
+    archive: [{ id: 'a1', url: 'https://www.youtube.com/watch?v=abc', title: 'Lofi beats', spaceId: 'personal', favIconUrl: '', closedAt: 5 }],
+  });
 }
 const ctx = { windowId: 1, tabId: 3, inNewTab: false, canToggleSidebar: true, canFullscreen: false };
 

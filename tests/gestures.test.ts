@@ -181,3 +181,52 @@ test('pull: at the page\'s top as seen under the fingers: a pane of the page\'s 
   const still = new Proxy({ nodeType: 1, scrollTop: 0 }, { get(target, key) { if (key === 'overflow') throw new Error('style asked'); return target[key as keyof typeof target]; } });
   assert.equal(at(still), true, 'an element at its top: its style never asked');
 }));
+
+// No bounce (and so no Safari pull-to-refresh): `overscroll-behavior-y: none` on <html> while blockGestures is on, as
+// an adopted stylesheet where the page can take one, else a <style> of Margin's own; removed when it's off, the page's
+// own sheets untouched (ported from tests/e2e/scroll.test.ts, "no page bounce while blocking is on; the setting gives
+// it back").
+test('no bounce: the overscroll rule is there while blocking is on and gone when it\'s off (adopted sheet, else a <style>)', () => {
+  // Adopted stylesheets.
+  class FakeSheet { css = ''; replaceSync(css: string) { this.css = css; } }
+  const pageSheet = new FakeSheet();
+  const doc = { adoptedStyleSheets: [pageSheet] as FakeSheet[] };
+  const win = { document: doc, CSSStyleSheet: FakeSheet, visualViewport: { scale: 1 }, addEventListener() {}, removeEventListener() {} } as unknown as Win;
+  let settings: { blockGestures?: boolean } | null = null;
+  const guard = installGestureGuard({ getSettings: () => settings, win });
+  const ours = () => doc.adoptedStyleSheets.filter((s) => s !== pageSheet);
+  assert.equal(ours().length, 1, 'before the settings are known: on (the default)');
+  assert.match(ours()[0].css, /:root\s*\{\s*overscroll-behavior-y:\s*none\s*!important;?\s*\}/);
+  assert.equal(doc.adoptedStyleSheets[0], pageSheet, 'the page\'s own sheet kept, first');
+  guard.update();
+  assert.equal(ours().length, 1, 'never added twice');
+  settings = { blockGestures: false };
+  guard.update();
+  assert.deepEqual(doc.adoptedStyleSheets, [pageSheet], 'off: removed, the page\'s kept');
+  settings = { blockGestures: true };
+  guard.update();
+  assert.equal(ours().length, 1, 'on again: added again');
+
+  // No adopted stylesheets: a <style> appended to <html>.
+  const children: object[] = [];
+  const html = { appendChild(el: { isConnected: boolean }) { children.push(el); el.isConnected = true; } };
+  const fallbackDoc = {
+    documentElement: html,
+    createElement: (tag: string) => ({ tag, textContent: '', isConnected: false, remove() { children.splice(children.indexOf(this), 1); this.isConnected = false; } }),
+  };
+  const plain = { document: fallbackDoc, visualViewport: { scale: 1 }, addEventListener() {}, removeEventListener() {} } as unknown as Win;
+  let on = true;
+  const other = installGestureGuard({ getSettings: () => ({ blockGestures: on }), win: plain });
+  assert.equal(children.length, 1);
+  const style = children[0] as { tag: string, textContent: string };
+  assert.equal(style.tag, 'style');
+  assert.match(style.textContent, /overscroll-behavior-y:\s*none/);
+  other.update();
+  assert.equal(children.length, 1, 'never added twice');
+  on = false;
+  other.update();
+  assert.equal(children.length, 0, 'off: removed');
+  on = true;
+  other.update();
+  assert.deepEqual(children, [style], 'on again: the same one back');
+});

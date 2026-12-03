@@ -163,23 +163,181 @@ fn the_mini_players_window_and_its_standing_push_taken_back() {
 }
 
 #[test]
-fn the_copys_tabs_sound_drawn_again_only_on_change() {
+fn margins_page_feature_settings_told_to_a_copy_at_its_link_and_to_every_copy_linked_when_they_change() {
+    let (s, world, _) = session();
+    *world.profiles.borrow_mut() = vec!["s-default".into(), "s-work".into()];
+    *world.settings.borrow_mut() =
+        json!({ "blockGestures": true, "theme": "arcadia", "neverSleepSites": ["a.example"] });
+    let said = |out: Out| {
+        // (One command handed out a turn: the session's next turns until none is left.)
+        let mut a = asks(&out);
+        for _ in 0..5 {
+            a.extend(asks(&s.tick(0.0)));
+        }
+        a.into_iter().filter(|a| a.2 == "pageSettings").map(|a| (a.1, a.3)).collect::<Vec<_>>()
+    };
+    // At a copy's link: Margin's own, only the ones its pages read.
+    let page = json!({ "blockGestures": true, "neverSleepSites": ["a.example"] });
+    let out = s.input(&json!({ "type": "linked", "profile": "s-default", "browser": "safari" }));
+    assert_eq!(said(out), [("s-default".to_string(), page.clone())]);
+    // A change to another setting: nothing; to one of them: every copy linked told.
+    *world.settings.borrow_mut() = json!({ "blockGestures": true, "theme": "noir", "neverSleepSites": ["a.example"] });
+    assert!(said(s.input(&json!({ "type": "settingsChanged" }))).is_empty());
+    *world.settings.borrow_mut() = json!({ "blockGestures": false, "swipeNavigation": true });
+    let mut told = said(s.input(&json!({ "type": "settingsChanged" })));
+    told.sort_by(|a, b| a.0.cmp(&b.0));
+    let want = json!({ "blockGestures": false, "swipeNavigation": true });
+    assert_eq!(told, [("s-default".to_string(), want.clone()), ("s-work".to_string(), want)]);
+}
+
+#[test]
+fn a_navigation_key_the_person_assigned_in_a_hosted_window_does_what_margins_own_key_does() {
     let (s, world, _) = session();
     set(
         &s,
-        json!({ "open": { "put": [["a", "safari:s-default", "s-default"]] }, "safariTabs": { "put": [["a", 500]] } }),
+        json!({ "safariWindows": { "put": [["s-default", "main", 90]] }, "open": { "put": [["e", "edge:p-e@e", "p-e"]] },
+                "hostingWindow": { "put": [[1]] } }),
     );
-    let tabs = |v: Value| json!({ "tabs": v }).to_string();
-    s.copy_tabs("s-default", tabs(json!({ "500": { "audible": true, "muted": 1 } })).as_bytes());
+    s.core().edit(Field::SafariWindows, |st| {
+        st.web_browsers.insert("p-e".into(), "edge".into());
+        st.item_windows.insert("e".into(), ("p-e".into(), 95));
+    });
+    acts(&world);
+    let command = |browser: &str, profile: &str, window: i64, name: &str| {
+        let m = json!({ "type": "appCommand", "name": name });
+        s.copy_message(browser, profile, Some(window), m.to_string().as_bytes());
+        named(&acts(&world), "push")
+    };
+    // From Edge's item's own window, Safari's main: Margin's page told the key, as `runKey` tells it; a tab key's
+    // picks are a cycle's.
+    let pushed = command("edge", "p-e", 95, "next-tab");
+    assert_eq!(pushed, [json!(["push", 1, r#"{"type":"command","name":"next-tab","repeat":false}"#])]);
+    assert!(s.core().read(|st| st.cycled_at.contains_key(&1)));
+    assert_eq!(command("safari", "s-default", 90, "prev-space").len(), 1);
+    // The person's own window, another profile's, a name that isn't a key of Margin's, New Window: nothing.
+    assert!(command("edge", "p-e", 55, "next-tab").is_empty());
+    assert!(command("edge", "p-other", 95, "next-tab").is_empty());
+    assert!(command("edge", "p-e", 95, "reload-everything").is_empty());
+    assert!(command("edge", "p-e", 95, "new-window").is_empty());
+}
+
+#[test]
+fn a_copy_linked_its_set_asked_once_and_imported_none_asked_again_at_the_next_link() {
+    let (s, _world, lib) = session();
+    // (The link said, then the session's next turns (one command handed out a turn): the sets it asked for.)
+    let linked = |browser: Option<&str>, profile: &str| {
+        let mut m = json!({ "type": "linked", "profile": profile });
+        if let Some(b) = browser {
+            m["browser"] = json!(b);
+        }
+        let mut a = asks(&s.input(&m));
+        for _ in 0..5 {
+            a.extend(asks(&s.tick(0.0)));
+        }
+        a.retain(|a| a.2 == "importSet");
+        a
+    };
+    let work = json!({ "values": { "spaces": { "w": { "name": "Work", "emoji": "", "color": "", "order": 0 } } } });
+    // No browser said (the Mac's link until its hello says one): nothing asked.
+    assert!(linked(None, "p-e").is_empty());
+    // Asked once; no answer (an error): nothing imported, no marker; asked again at the next link.
+    let a = linked(Some("edge"), "p-e");
+    assert_eq!((a.len(), a[0].1.as_str(), a[0].2.as_str()), (1, "p-e", "importSet"));
+    s.answer(a[0].0, json!({ "result": null, "error": "not linked" }));
+    assert!(!lib.lib.set_imported("edge", "p-e"));
+    let a = linked(Some("edge"), "p-e");
+    assert_eq!(a.len(), 1, "asked again");
+    s.answer(a[0].0, json!({ "result": work, "error": null }));
+    s.tick(0.0);
+    assert!(lib.lib.set_imported("edge", "p-e"));
+    assert!(lib.lib.state().spaces.iter().any(|sp| &*sp.id == "edge:p-e:w"), "its space in the library");
+    // Imported: never asked again; a set the first import took: never asked.
+    assert!(linked(Some("edge"), "p-e").is_empty());
+    lib.put("imports", "done", json!({ "at": 1, "sets": ["chrome:p-c"] }));
+    assert!(linked(Some("chrome"), "p-c").is_empty());
+    // A browser that isn't one: nothing asked.
+    assert!(linked(Some("firefox"), "p-f").is_empty());
+}
+
+#[test]
+fn a_hosted_pages_icon_as_its_copy_says_it_into_the_librarys_site_icons() {
+    let (s, world, lib) = session();
+    set(
+        &s,
+        json!({ "safariWindows": { "put": [["s-default", "main", 90]] }, "open": { "put": [["e", "edge:p-e@e", "p-e"]] } }),
+    );
+    s.core().edit(Field::SafariWindows, |st| {
+        st.web_browsers.insert("p-e".into(), "edge".into());
+        st.item_windows.insert("e".into(), ("p-e".into(), 95));
+    });
+    let png = {
+        let mut bytes = vec![0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+        bytes.resize(40, 7);
+        format!("data:image/png;base64,{}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes))
+    };
+    let icon = |browser: &str, profile: &str, window: i64, origin: &str, data: &str| {
+        let m = json!({ "type": "hostIcon", "origin": origin, "data": data, "href": format!("{origin}/favicon.ico") });
+        s.copy_message(browser, profile, Some(window), m.to_string().as_bytes())
+    };
+    let icons = || lib.lib.live("siteIcons");
+    // Not taken: the person's own window (55), another profile's, an origin that isn't one, bytes that aren't an image.
+    icon("safari", "s-default", 55, "https://a.test", &png);
+    icon("safari", "s-work", 90, "https://a.test", &png);
+    icon("safari", "s-default", 90, "javascript:alert(1)", &png);
+    icon("safari", "s-default", 90, "https://a.test", "data:image/png;base64,PGh0bWw+");
+    assert!(icons().is_empty());
+    acts(&world);
+    // Taken: Safari's main window, Edge's item's own; the windows draw again.
+    icon("safari", "s-default", 90, "https://a.test", &png);
+    icon("edge", "p-e", 95, "https://e.test", &png);
+    let kept = icons();
+    assert_eq!(kept.keys().cloned().collect::<Vec<_>>(), ["https://a.test", "https://e.test"]);
+    assert_eq!(kept["https://a.test"]["data"], json!(png));
+    assert_eq!(kept["https://a.test"]["href"], json!("https://a.test/favicon.ico"));
+    let told = acts(&world).iter().filter(|a| *a == &json!(["libraryChanged", ["siteIcons"]])).count();
+    assert_eq!(told, 2, "its observers told each time: the windows draw it");
+    // A page can't say one.
+    assert_eq!(
+        ui(&s, "siteIconSeen", json!({ "origin": "https://evil.test", "data": png })),
+        json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } })
+    );
+}
+
+#[test]
+fn an_items_sound_as_its_copy_says_it_drawn_again_only_on_change() {
+    let (s, world, _) = session();
+    set(
+        &s,
+        json!({ "open": { "put": [["a", "safari:s-default", "s-default"], ["e", "edge:p-e@e", "p-e"], ["n", "app:com.n", null]] } }),
+    );
+    // (The copy says each hosted item's sound itself: hosted.ts `hostSound`, any browser; not its own state's mirror.)
+    let sound = |browser: &str, profile: &str, v: Value| {
+        let mut m = json!({ "type": "hostSound" });
+        for (k, x) in v.as_object().cloned().unwrap_or_default() {
+            m[k] = x;
+        }
+        s.copy_message(browser, profile, Some(90), m.to_string().as_bytes())
+    };
+    let audio = |item: &str| s.core().read(|st| st.safari_audio.get(item).copied());
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": true, "muted": true }));
     assert_eq!(acts(&world), [json!(["changed"])]);
-    assert_eq!(s.core().read(|st| st.safari_audio.get("a").copied()), Some((true, true)));
-    s.copy_tabs("s-default", tabs(json!({ "500": { "audible": true, "muted": true } })).as_bytes());
-    s.copy_tabs("s-work", tabs(json!({ "500": {} })).as_bytes());
-    s.copy_tabs("s-default", b"{\"tabs\":5}");
+    assert_eq!(audio("a"), Some((true, true)));
+    // The same again; another profile's word for it; an item not open, an app's, none named, not an object's fields.
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": true, "muted": true }));
+    sound("safari", "s-work", json!({ "itemId": "a", "audible": false, "muted": false }));
+    sound("safari", "s-default", json!({ "itemId": "z", "audible": true }));
+    sound("safari", "s-default", json!({ "itemId": "n", "audible": true }));
+    sound("safari", "s-default", json!({ "audible": true }));
+    sound("safari", "s-default", json!({ "itemId": 5, "audible": true }));
     assert!(acts(&world).is_empty());
-    s.copy_tabs("s-default", tabs(json!({})).as_bytes());
+    assert_eq!((audio("z"), audio("n")), (None, None));
+    // Edge's item, from Edge's copy (Windows' items windows): the same.
+    sound("edge", "p-e", json!({ "itemId": "e", "audible": true, "muted": false }));
+    assert_eq!((acts(&world), audio("e")), (vec![json!(["changed"])], Some((true, false))));
+    // Quiet and not muted: nothing kept of it.
+    sound("safari", "s-default", json!({ "itemId": "a", "audible": false, "muted": false }));
     assert_eq!(acts(&world), [json!(["changed"])]);
-    assert_eq!(s.core().read(|st| st.safari_audio.get("a").copied()), None);
+    assert_eq!(audio("a"), None);
     assert_eq!(s.drawn_windows("safari", "s-default"), Vec::<i64>::new());
     set(
         &s,
@@ -480,6 +638,78 @@ fn new_window_greyed_where_the_platform_has_one_margin_window() {
     assert_eq!(new_window(&s), Some(json!(false)));
 }
 
+/// A hosted item's row follows its page, as in Arc: the page's title and address (each `visit`, history kept or not), the
+/// person's own name for it (`customTitle`, its rename) kept over them; never from the person's own window. Chrome's and
+/// Edge's: the item the copy names, of that copy's profile, even before its show is answered (its page can load first).
+#[test]
+fn a_hosted_items_row_follows_its_pages_title_unless_the_person_renamed_it() {
+    let (s, world, lib) = session();
+    let web = json!({ "kind": "web", "browser": "safari", "profile": "s-default" });
+    lib.put("spaces", "sp", json!({ "name": "Home", "emoji": "", "color": "", "order": 0 }));
+    item(
+        &lib,
+        "t-a",
+        json!({ "url": "https://a.example/", "title": "https://a.example/", "spaceId": "sp", "target": web }),
+    );
+    item(
+        &lib,
+        "t-r",
+        json!({ "url": "https://r.example/", "title": "R", "customTitle": "Mine", "spaceId": "sp", "target": web }),
+    );
+    set(
+        &s,
+        json!({ "open": { "put": [["t-a", "safari:s-default", "s-default"], ["t-r", "safari:s-default", "s-default"]] },
+                "safariWindows": { "put": [["s-default", "main", 90]] } }),
+    );
+    let visit = |window: i64, v: Value| {
+        let mut m = json!({ "type": "visit", "load": true });
+        for (k, x) in v.as_object().cloned().unwrap_or_default() {
+            m[k] = x;
+        }
+        message(&s, "s-default", Some(window), m);
+    };
+    let field = |id: &str, k: &str| lib.lib.item("tabs", id).and_then(|v| v.get(k).cloned());
+    // Its page loaded: the row's title and address the page's; then its title as it comes.
+    visit(90, json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/next", "title": "Next" }));
+    assert_eq!(
+        (field("t-a", "title"), field("t-a", "url")),
+        (Some(json!("Next")), Some(json!("https://a.example/next")))
+    );
+    visit(
+        90,
+        json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/next", "title": "Next — A", "load": false }),
+    );
+    assert_eq!(field("t-a", "title"), Some(json!("Next — A")));
+    // Renamed: its page's title kept under the person's own name, which the row shows.
+    visit(90, json!({ "itemId": "t-r", "tabId": 2, "url": "https://r.example/", "title": "R's page" }));
+    assert_eq!((field("t-r", "title"), field("t-r", "customTitle")), (Some(json!("R's page")), Some(json!("Mine"))));
+    // History off: the row follows all the same.
+    *world.settings.borrow_mut() = json!({ "keepHistory": false });
+    visit(90, json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/next", "title": "Later", "load": false }));
+    assert_eq!(field("t-a", "title"), Some(json!("Later")));
+    // The person's own window: nothing.
+    visit(55, json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/other", "title": "Theirs" }));
+    assert_eq!(field("t-a", "title"), Some(json!("Later")));
+    // Edge's item, its page loaded before its show was answered (not open yet): its row the page's all the same; never
+    // from another profile's copy, nor another browser's of the same profile name.
+    *world.settings.borrow_mut() = Value::Null;
+    let edge = json!({ "kind": "web", "browser": "edge", "profile": "p-e" });
+    item(
+        &lib,
+        "t-e",
+        json!({ "url": "https://e.example/", "title": "https://e.example/", "spaceId": "sp", "target": edge }),
+    );
+    let from = |browser: &str, profile: &str, title: &str| {
+        let m = json!({ "type": "visit", "load": true, "itemId": "t-e", "tabId": 7, "url": "https://e.example/", "title": title });
+        s.copy_message(browser, profile, Some(12), m.to_string().as_bytes());
+    };
+    from("edge", "p-other", "Other's");
+    from("chrome", "p-e", "Chrome's");
+    assert_eq!(field("t-e", "title"), Some(json!("https://e.example/")));
+    from("edge", "p-e", "E's page");
+    assert_eq!(field("t-e", "title"), Some(json!("E's page")));
+}
+
 /// Margin's history (library/history.rs, visits.rs): a copy's `visit` push recorded only for an item open in Margin
 /// of that copy's profile (its tag, else its tab), in a window Margin hosts for it, a web item, at an address that's
 /// recorded, with "Keep history" on; its title filled in; the page's search, ✕ and clear are the library object's,
@@ -502,7 +732,6 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
                 "safariWindows": { "put": [["s-default", "main", 90]] }, "safariTabs": { "put": [["t-a", 501]] } }),
     );
     let counts = || lib.lib.history_counts();
-    let rev = lib.lib.stored_rev();
     let visit = |profile: &str, window: Option<i64>, v: Value| {
         let mut m = json!({ "type": "visit", "tabId": 501, "url": "https://docs.example/guide", "title": "Guide", "load": true });
         for (k, x) in v.as_object().cloned().unwrap_or_default() {
@@ -531,6 +760,9 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
         Some(90),
         json!({ "itemId": "t-a", "url": "https://docs.example/api", "title": "API reference", "load": false }),
     );
+    // (Its item gone on to another page: the item follows its page, and the bar leaves out the pages it offers as
+    // items, so the history's row is the only one of that page.)
+    visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "https://elsewhere.example/", "title": "Elsewhere" }));
     let found = ui(&s, "history.search", json!({ "query": "api ref", "windowId": 1 }));
     assert_eq!(found["route"], json!("perform"));
     let answer = lib.lib.perform("history.search", &json!({ "query": "api ref" }));
@@ -547,7 +779,7 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
     // "Keep history" off: nothing more.
     *world.settings.borrow_mut() = json!({ "keepHistory": false });
     visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "https://c.example/" }));
-    assert_eq!(counts(), (3, 3));
+    assert_eq!(counts(), (4, 4));
     // …and no history rows: the search answers nothing while it's off (the store kept until cleared).
     assert_eq!(
         ui(&s, "history.search", json!({ "query": "api", "windowId": 1 })),
@@ -572,11 +804,10 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
     let bad = lib.lib.perform("historyClear", &json!({ "range": "today", "since": 1.0e15 }));
     assert_eq!(bad.outcome.error.as_deref(), Some("not today's start"));
     let all = lib.lib.perform("historyClear", &json!({ "range": "all" }));
-    assert_eq!((all.outcome.ok, all.outcome.result.clone()), (true, json!({ "removed": 2 })));
+    assert_eq!((all.outcome.ok, all.outcome.result.clone()), (true, json!({ "removed": 3 })));
     assert_eq!(counts(), (0, 0));
-    // Never in the library's set (unchanged: nothing of it synced to a copy), nor a window's state; the log says
-    // counts only.
-    assert_eq!(lib.lib.stored_rev(), rev, "the library's set untouched");
+    // Never in the library's set (only the item's own page is: it follows its page), nor a window's state; the log
+    // says counts only.
     assert!(lib.lib.values().keys().all(|c| !c.contains("history")));
     let state = s.state_text(&lib.lib, "");
     assert!(!state.contains("docs.example") && !state.contains("API reference"));

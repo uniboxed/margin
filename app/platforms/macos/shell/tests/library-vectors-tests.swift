@@ -85,7 +85,7 @@ extension Tests {
     hostRun { session.openApp("com.apple.TextEdit", windowId: 1); await session.idle() }
     let dataRoot = tempFolder("library-baseline-data")
     defer { try? FileManager.default.removeItem(at: dataRoot) }
-    let source = LibraryWindowSource(library: lib, session: session, profileSource: DataSetWindowSource(data: DataSync(root: dataRoot, background: false), library: lib, pick: { nil }))
+    let source = LibraryWindowSource(library: lib, session: session, profileSource: DataSetWindowSource(data: DataSets(root: dataRoot), library: lib, pick: { nil }))
     let drawn = { source.stateText() }
     check("library baseline: the draw has the open app item's row", drawn().contains(#""mid":"#), String(drawn().prefix(200)))
     let whole = median(25) { _ = drawn() }

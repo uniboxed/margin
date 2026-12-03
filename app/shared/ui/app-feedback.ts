@@ -64,17 +64,12 @@ export function createAppNotices({ show, send, frontTab = () => null, local = ()
   }
   return {
     /**
-     * What the copy pushed for this window: `notice { kind, tabId }`, or a
-     * switch it made here that didn't happen (`switch-failed`, with why).
-     * Whether a notice went up.
+     * What the copy pushed for this window: `notice { kind, tabId }`. (Its own switches' `switch-failed` went with
+     * its next/previous keys, step f.) Whether a notice went up.
      * */
     push(msg: any) {
       // The overlay's own notices are never the copy's to say.
       if (msg?.type === 'notice') return NOTICES[msg.kind]?.local ? false : put(msg.kind, msg.tabId);
-      if (msg?.type === 'switch-failed') {
-        const kind = switchFailure(msg.reason);
-        return kind ? put(kind) : false;
-      }
       return false;
     },
     /** A switch this overlay asked for didn't happen; `reason`: its request's error. */

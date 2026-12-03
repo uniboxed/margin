@@ -267,17 +267,18 @@ Each phase ends with the unit tests passing, the WebKit host scenarios that appl
 
 ### Phase 8: Margin for Windows (planned 2026-11-09, under way)
 
-`margin.exe`, a Rust shell over margin-core, on the hosted design: Margin's window (WebView2, the same page as the Mac's) hosts other apps' windows in its page area, Chrome and Edge as its browsers. The steps are `docs/HOSTED-WINDOWS-CHROMIUM.md` §11; where each stands (2026-12-01):
+`margin.exe`, a Rust shell over margin-core, on the hosted design: Margin's window (WebView2, the same page as the Mac's) hosts other apps' windows in its page area, Chrome and Edge as its browsers. The steps are `docs/HOSTED-WINDOWS-CHROMIUM.md` §11; where each stands (2026-12-02):
 
 - **Steps 1–5, done (2026-11-22):** the plan; the Chromium copy's hosted windows and mark; margin-core `hosted_browser`; the Windows adapter (OS-neutral half over a simulated Windows, then Win32), Margin's own window, the hole, `margin.exe --host-check`.
-- **Step 6, the session plugged in, behind `margin.exe --hosted`, in progress.** Each sub-step was seen on a real Windows 11 PC as well as tested:
+- **Step 6, the session plugged in, done (2026-11-30 to 12-02).** Each sub-step was seen on a real Windows 11 PC as well as tested (DECISIONS.md, each by its branch):
   - 6a (2026-11-30): Margin's window driven by margin-core's session and window source, its ground before the page draws, the first launch making the first space.
-  - 6b-1 and 6b-2 (2026-11-30 to 12-01): the installed apps (AppsFolder ids, the palette's list, starting one); the hosting engine on margin-core's runs (launch, acquire, show, close, Margin's quit, the apps a close asked to quit, crash recovery from the marker).
-  - 6d-1 (2026-11-30): Margin's keys (`RegisterHotKey` through the core's rules); Alt+F4 asks Margin's quit prompt.
-  - Not yet: the pointer (6b-3: the sidebar's reveal at the window's edge, so its window controls); the browsers' windows (6c); a hosted app's own keys and the Alt+F4 guard over it (6d); splits and the preview card; an app's own save prompt read on close; the budgets at rest (6f).
-- **Step 7, Chrome and Edge hosted on the Mac:** not started (margin-core still says "Chrome and Edge aren't hosted yet").
-- **Step 8, the import per set** on both OSes, the old Windows profile switch and `across` retired: not started.
-- **Step 9, hosted by default on Windows** once a real-PC run passes `docs/windows/UNVERIFIED.md`'s hosting list, and the old overlay shell removed: not started.
+  - 6b-1 and 6b-2 (2026-11-30 to 12-01): the installed apps (AppsFolder ids, the palette's list, starting one); the hosting engine on margin-core's runs (launch, acquire, show, close, Margin's quit, the apps a close asked to quit, crash recovery from the marker). 6b-3 (2026-12-01, `feat/hosted-pointer`): the pointer at the window's edge.
+  - 6c (2026-12-01): the copies' links, Edge's and Chrome's windows hosted, a window per web item (a popup), the covered route, new tabs as items; then splits, the preview card (`feat/windows-splits`, `feat/windows-card`).
+  - 6d (2026-11-30 to 12-01): Margin's keys (`RegisterHotKey` through the core's rules); Alt+F4 asks Margin's quit prompt; Ctrl+F4 in a hosted app is Margin's Close Tab; an app's own question at its close shown (`feat/hosted-asking`).
+  - Then (2026-12-02): New Window, spaces' pictures, opening at sign-in. Not recorded as measured: the budgets at rest (6f).
+- **Step 7, Chrome and Edge hosted on the Mac:** not started (Mac Chrome's and Edge's copies are linked and not hosted: they do nothing, DECISIONS.md 2026-12-01 and 2026-12-02).
+- **Step 8, the import per set** on both OSes: not started; now part of the TS copy's retirement (DECISIONS.md 2026-12-02, "A linked copy that Margin doesn't host keeps nothing": a copy's stored set sent once, read-only, imported per set).
+- **Step 9, hosted by default on Windows, the overlay shell removed: done (2026-12-02).** Hosted is margin.exe's only launch (`feat/windows-sign-in`), Windows' overlay shell removed (`chore/windows-overlay-removed`) and the overlay's core code (`refactor/core-overlay-removed`). The copies' own spaces and tracking (extension/state/model.ts's space-owning half) go in the TS copy's retirement, after steps a to e there (DECISIONS.md 2026-12-02).
 - **Still open:** the keys' defaults (provisional: Ctrl+Alt+arrows, Ctrl+T, Alt+S, Ctrl+N); the crash watchdog (chosen 2026-11-22, not built: recovery happens at the next start); distribution on Windows; Linux.
 
 ## 11. Decisions and open questions

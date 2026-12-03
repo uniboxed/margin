@@ -1,4 +1,4 @@
-// State owner. Non-persistent: every handler reads state through load(),
+// The copy's background. Non-persistent: every handler reads state through load(),
 // which rehydrates from storage.local after the worker is unloaded.
 // Bundled by scripts/build.ts into one classic script (background.bundle.js):
 // Chrome's service worker, Safari's non-persistent background page (the link
@@ -6,25 +6,21 @@
 // "module" for backgrounds.
 // The parts live in background/; every listener is registered here, at the
 // top level, as a service worker must.
-import * as M from './state/model.ts';
+// A copy keeps nothing new and tracks nothing (DECISIONS.md 2026-12-02, the TS copy's retirement): spaces, pins,
+// folders, items, the archive and kept tabs are Margin's library's (margin-core). What's left here: the windows
+// Margin.app hosts (background/hosted.ts), the pages' own features there, the link, themes, and what the copy already
+// stored, sent once for the import (handlers.ts importSet).
 import * as V from './shared/view.ts';
-import { api, cached, decided, isOwner, isStale, isSynced, load, markSynced, mutate, newId, now, recheck, recheckSoon, resync, StaleError } from './background/store.ts';
-import { takeClosing } from './background/closing.ts';
-import * as restore from './background/restore.ts';
-import { ensureCurrent, focusTab, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, resolveTab, setActivationHook, shownAt, switchAsked, tabClosed, tabLeft, tabShown, userSwitched } from './background/tabs.ts';
+import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
+import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
 import { handlers, hostedTabs, mediaHub, newTabHandOff } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
-import { archiveStale, archiveStaleThrottled, ARCHIVE_ALARM } from './background/archive.ts';
-import { sleepIdle, sleepIdleThrottled } from './background/sleep.ts';
-import { navActivated, navigate, NAV_ACTIONS } from './background/navigation.ts';
-import { tabGone, tabUpdated } from './background/tab-updates.ts';
 import { appLink, marginWindow } from './background/app-link.ts';
 import * as handoff from './background/handoff.ts';
 import * as pageLoads from './background/page-loads.ts';
-import * as away from './background/away.ts';
 import { linkedAgain } from './background/notices.ts';
 
 // ---- which copy is in charge ------------------------------------------------
@@ -56,55 +52,32 @@ api.runtime.onInstalled.addListener(owned((details) => {
   if (details.reason === 'install' || details.reason === 'update') injectIntoOpenTabs();
 }));
 
+// A browser starting a fresh session (where there's no storage.session to tell it: below): its open pages repaired.
 if (!api.storage.session) {
-  api.runtime.onStartup.addListener(owned(() => resync({ fresh: true, onSync: restore.synced })));
+  api.runtime.onStartup.addListener(owned(() => injectIntoOpenTabs()));
 }
 
-// The open tabs matched to the state, once per background start. Until a
-// copy's first one, the state's tab ids can be another copy's or the last
-// session's, so requests that name tabs wait for it (at most SYNC_WAIT_MS),
-// and pages trust the stored tabs only after (shared/stored.ts). A background
-// starting again within the same copy (the usual wake) has them matched
-// already: nothing waits.
-const SYNC_WAIT_MS = 5000;
-const firstSyncOnce = () => resync({ onSync: (sync) => {
-  restore.synced(sync);
-  // Stand-ins left from before this background started (Safari restored them, or their tab is gone): after this
-  // sync's write (background/away.ts).
-  void Promise.resolve().then(() => away.sweep(sync.tabs)).catch(() => {});
-  // A Safari relaunch can restore pages before it injects extensions into
-  // them. Repair this session's already-open pages as soon as the background
-  // has reconciled their authoritative ids, without waiting for WebKit's
-  // delayed static-content-script pass.
-  if (sync.fresh) void injectIntoOpenTabs();
-} }).then(() => { if (isOwner()) return markSynced(); });
-// Tried again if it fails (a storage error), a few times.
-const firstSync = (async () => {
+// This copy's start, once per background start: whether it owns the state, which it then marks as this copy's
+// (shared/stored.ts: the pages' word on whose tab ids they read). A Safari relaunch can restore pages before it
+// injects extensions into them: a fresh session's already-open pages are repaired at once (tabs.ts
+// injectIntoOpenTabs). Tried again if it fails (a storage error), a few times.
+const started = (async () => {
   for (let tries = 0; ; tries++) {
     try {
-      return await firstSyncOnce();
+      await decided();
+      if (!isOwner()) return;
+      await load();
+      await markSynced();
+      if (await freshSession()) void injectIntoOpenTabs();
+      return;
     } catch (err) {
       // A storage error, also while deciding who owns the state (still not
       // known then): tried again. Not in a copy that doesn't own it.
-      if (err instanceof StaleError || isStale() || tries >= 3) return void (err instanceof StaleError || isStale() || console.error('[margin] sync', err));
+      if (err instanceof StaleError || isStale() || tries >= 3) return void (err instanceof StaleError || isStale() || console.error('[margin] start', err));
       await new Promise<any>((resolve) => setTimeout(resolve, 500 * 2 ** tries));
     }
   }
 })();
-// A request that says when its page stops waiting (`deadline`: a switch)
-// waits only so long that SYNC_LEAVES_MS is left for the switch itself; one
-// that names its tab by address too (`hint`: found among Safari's open tabs
-// without the sync, background/tabs.ts resolveTab, by the sync's own
-// question if it's still under way), SYNC_HINTED_MS at most: with Safari slow
-// after a relaunch, the sync and its write can take seconds.
-const SYNC_LEAVES_MS = 2500;
-const SYNC_HINTED_MS = 1000;
-const untilSynced = (deadline = Infinity, hinted = false) => {
-  if (isSynced()) return null;
-  const ms = Math.max(0, Math.min(SYNC_WAIT_MS, deadline - SYNC_LEAVES_MS - Date.now(), deadline !== Infinity && hinted ? SYNC_HINTED_MS : Infinity));
-  let timer: Timer | undefined;
-  return Promise.race([firstSync, new Promise<any>((resolve) => { timer = setTimeout(resolve, ms); })]).finally(() => clearTimeout(timer));
-};
 // A background Safari stops and starts again (idle 30 s, then the next event)
 // doesn't redo this each time: once per START_WORK_MS.
 const START_WORK_MS = 10 * 60_000;
@@ -114,14 +87,9 @@ async function startWorkDue() {
   void Promise.resolve(api.storage.session?.set({ startWorkAt: Date.now() })).catch(() => {});
   return true;
 }
-// (The archive's pass once the link has started: it acts only where Margin.app draws, which the link says:
-// background/archive.ts.)
-firstSync.then(async () => {
-  if (!isOwner() || !isSynced()) return;
-  if (!(await startWorkDue())) return;
+started.then(async () => {
+  if (!isOwner() || !(await startWorkDue())) return;
   void engine.onboarding?.reportAccess(); // to Margin's Mac app, if it's open (its set-up window)
-  await linkStarted;
-  return archiveStale();
 }).catch((err) => { if (!(err instanceof StaleError)) console.error('[margin]', err); });
 
 // Margin allowed on more or fewer sites: the Mac app's set-up window shows it.
@@ -129,15 +97,14 @@ api.permissions?.onAdded?.addListener(owned(() => void engine.onboarding?.report
 api.permissions?.onRemoved?.addListener(owned(() => void engine.onboarding?.reportAccess()));
 
 // ---- tab events -----------------------------------------------------------
+// Nothing of a tab is written: the copy tracks none (its pages' features, the windows Margin.app hosts and the pages'
+// repair hear them).
 
 api.tabs.onCreated.addListener(owned(async (tab) => {
-  // Margin's stand-in for a tab shown in another window is never a Margin tab (background/away.ts).
-  if (away.isStandIn(tab.id, tab.windowId, tab)) return;
   // A new tab in Margin.app's preview card window: the card's page now (background/hosted.ts).
   void hostedTabs.tabCreated(tab);
   // ⌘T (a new tab showing the new-tab page, in front): handed back to the
-  // page the user was on at once (handlers.ts newTabHandOff); a new tab
-  // that stays is tracked as usual.
+  // page the user was on at once (handlers.ts newTabHandOff).
   if (tab.active && V.isNewTabPage(tab.pendingUrl || tab.url)) {
     void engine.newTabHint?.newTabPageSeen(tab); // ⌘T reaches Margin: the setting is Margin
     if (await newTabHandOff(tab)) return;
@@ -146,29 +113,21 @@ api.tabs.onCreated.addListener(owned(async (tab) => {
     if (!tab) return;
   }
   engine.newTabHint?.tabCreated(tab);
-  mutate((s) => {
-    restore.tabCreated(s, tab); // back from before the ids changed?
-    return M.upsertTab(s, tab, now());
-  });
 }));
 api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
-  if (away.isStandIn(tabId, tab?.windowId, tab)) return;
   if (handingOff.has(tabId)) {
     // A ⌘T tab about to close (handlers.ts newTabHandOff), unless it goes
-    // somewhere else first: then it stays, and is tracked from here.
+    // somewhere else first: then it stays.
     if (!change.url || V.isNewTabPage(change.url)) return;
     keepHandedOff(tabId);
   }
   // A tab a script found no page in may have one now (background/tabs.ts noPageFound).
   if (change.status || change.url) pageChanged(tabId);
-  // Into the state; a hidden tab's written a moment later (background/tab-updates.ts).
-  tabUpdated(tabId, change, tab);
   // The preview card page's address or title, for Margin.app's card bar; a page loaded in an item's tab, for Margin's
   // history (background/hosted.ts).
   hostedTabs.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
   if (change.status) pageLoads.statusChanged(tab, change.status);
-  if (change.url || change.status === 'complete') restore.tabChanged(tab); // its address may have come with the load
   if (change.url) void engine.newTabHint?.tabAddress(tabId, change.url);
   if (change.status === 'complete') engine.newTabHint?.tabLoaded(tabId);
   // Safari reloading a tab as it's shown: it had unloaded it (diagnostics).
@@ -176,107 +135,25 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
     console.info(`[margin] tab ${tabId} reloaded as it was shown`);
   }
 }));
-// What becomes of its Margin tab (state/model.ts closedTab): closed on its
-// own (Margin's ×, ⌘W, Safari's tab bar), it goes to the archive; lost with
-// its window (`isWindowClosing`), it stays, not open, in its space; closed by
-// Margin itself (background/closing.ts), as Margin said (put to sleep: kept).
-api.tabs.onRemoved.addListener(owned((tabId, removeInfo) => {
+api.tabs.onRemoved.addListener(owned((tabId) => {
   handingOff.delete(tabId);
   tabClosed(tabId); // gone: forgotten
   engine.newTabHint?.tabGone(tabId);
-  tabGone(tabId);
   forgetCurrent(tabId);
-  const by = takeClosing(tabId);
-  const windowClosing = removeInfo?.isWindowClosing === true;
-  // The windows that showed it away (another window had it live): each shows its next tab (background/away.ts).
-  const awayIn = Object.entries(cached()?.awayByWindow ?? {}).filter(([, id]) => id === tabId).map(([w]) => Number(w));
-  away.tabClosed(tabId, awayIn).catch(() => {});
-  mutate((s) => {
-    const closed = s.tabs[tabId];
-    const followed = closed && lastFollow.get(closed.windowId);
-    if (followed?.prevTabId === tabId && Date.now() - followed.at < STAY_MS) {
-      // The browser already brought a tab of another space to the front (its
-      // activation came first) and the window followed it: back.
-      lastFollow.delete(closed.windowId);
-      stayInSpace(closed.windowId, followed.from, tabId);
-    } else if (closed?.active && !windowClosing) {
-      closedShown.set(closed.windowId, { spaceId: s.tabSpace[tabId], at: Date.now(), tabId });
-    }
-    return M.closedTab(s, tabId, { by, windowClosing, now: now(), archiveId: newId() });
-  });
   shownAt.delete(tabId);
 }));
-// The tab in front closed (⌘W, Safari's close button): the browser picks the
-// next one, maybe of another space. The window stays in the closed tab's
-// space when that has other tabs here (Arc), whichever of the two events
-// comes first. (The sidebar's × picks the next tab itself: handlers.ts closeTab.)
-const STAY_MS = 1500;
-const closedShown = new Map(); // windowId → { spaceId, at, tabId }: removed while in front
-const lastFollow = new Map(); // windowId → { from, at, prevTabId }: the space followTab just left, and the tab in front then
-function stayInSpace(windowId: number, spaceId: string, closedId: number) {
-  // (Only in a window Margin.app draws: in the person's own, the browser's pick stands: app-link.ts marginWindow.)
-  if (!marginWindow(windowId)) return;
-  mutate((s) => {
-    const stay = M.recentTabOfSpace(s, windowId, spaceId, closedId);
-    if (!stay) return s; // nothing left there: the window follows the browser's pick
-    focusTab(stay.id, { source: 'close' }).catch(() => {});
-    return M.setActiveSpace(s, windowId, spaceId);
-  });
-}
-// A tab Margin.app's show brought to the front (background/hosted.ts `raisedByShow`: a run of them is a held key, a
-// fast run of picks): which tab is in front and when each was last used (and the space that follows it) are in the
-// state at once, and written within ACTIVATION_WRITE_MS, or sooner with any write before then (store.ts mutate
-// `within`). Every write reaches every open page (the hidden ones take it as they're shown, on the next switch's way:
-// background/tab-updates.ts) and Margin.app (the delta, and the data set's change it saves to disk and acks), so such
-// a run is a write or two, not one each; the app follows its own record of what it shows, not this one. Any other
-// switch is written at once: one made in the browser (its tab bar, a link), whose sidebar follows the stored state,
-// Margin's own (focusTab: its asker follows the stored state to see it land, shared/switching.ts), and one in a window
-// that showed a tab away (its stand-in goes: background/away.ts).
-const ACTIVATION_WRITE_MS = 1000;
 // A tab's copy of Margin checked (tabs.ts ensureCurrent) once its window's switches have settled: the tab in front
 // SETTLED_MS after the last one, not each tab a run of quick switches passes (each check asks Safari four times and
 // runs a script in the page, in the next switches' way).
 const SETTLED_MS = 300;
 const settling: Map<number, Timer> = new Map(); // windowId → the check of the tab it shows, due once it's settled
-// `left`: the tab it was shown in place of, as the activations came (not the
-// state's `active`, which lags a run of quick switches); null if not known.
-// Every activation waits for the state, so they go on in the order they came.
-const activated = owned(async ({ tabId, windowId }: { tabId: number, windowId: number }, left: number | null) => {
-  await load();
+// `left`: the tab it was shown in place of, as the activations came; null if not known.
+const activated = owned(({ tabId, windowId }: { tabId: number, windowId: number }, left: number | null) => {
   if (handingOff.has(tabId)) return;
-  // Margin's stand-in brought to the front (background/away.ts): the window still has its away tab chosen.
-  if (away.isStandIn(tabId, windowId)) return;
-  const wasAway = cached()?.awayByWindow?.[windowId] != null;
   // One found cut off while in front is loaded again now it's behind (background/tabs.ts).
   if (left != null && left !== tabId) tabLeft(left);
-  userSwitched(tabId, windowId);
   tabShown(tabId);
   shownAt.set(tabId, Date.now());
-  // The user switched tabs themselves: shortcut chaining restarts from here
-  // (not for the activations of a chain's own switches: navigation.ts).
-  navActivated(windowId, tabId);
-  const closed = closedShown.get(windowId);
-  closedShown.delete(windowId);
-  const shown = hostedTabs.raisedByShow(tabId);
-  mutate((s) => {
-    const next = M.activateTab(s, tabId, windowId, now());
-    if (closed && Date.now() - closed.at < STAY_MS && next.tabSpace[tabId] !== closed.spaceId) {
-      stayInSpace(windowId, closed.spaceId, closed.tabId);
-      return next;
-    }
-    const followed = M.followTab(next, tabId, windowId);
-    if (followed !== next) {
-      const prev = Object.values(s.tabs).find((t) => t.windowId === windowId && t.active && t.id !== tabId);
-      lastFollow.set(windowId, { from: V.activeSpaceId(next, windowId), at: Date.now(), prevTabId: prev?.id ?? null });
-    }
-    return followed;
-  }, { within: (s) => (shown && s.awayByWindow?.[windowId] == null ? ACTIVATION_WRITE_MS : null) });
-  // A tab of its own in front: the window's stand-in goes.
-  away.shownIn(windowId, tabId, wasAway);
-  if (!api.alarms) {
-    archiveStaleThrottled();
-    sleepIdleThrottled();
-  }
   // After the window's switches have settled (not in their way).
   clearTimeout(settling.get(windowId));
   settling.set(windowId, setTimeout(() => {
@@ -288,7 +165,7 @@ const activated = owned(async ({ tabId, windowId }: { tabId: number, windowId: n
 // each one leaves): a tab closed or moved away is no longer in front.
 const frontByWindow: Map<number, number> = new Map();
 const onActivation = (info: { tabId: number, windowId: number }) => {
-  const left = handingOff.has(info.tabId) ? null : frontByWindow.get(info.windowId) ?? (Object.values(cached()?.tabs ?? {}).find((t) => t.windowId === info.windowId && t.active && t.id !== info.tabId)?.id ?? null);
+  const left = handingOff.has(info.tabId) ? null : frontByWindow.get(info.windowId) ?? null;
   if (!handingOff.has(info.tabId)) frontByWindow.set(info.windowId, info.tabId);
   return activated(info, left);
 };
@@ -307,89 +184,22 @@ switchLogTo((line) => appLink.note(line));
 // that tab is checked too (a stale copy there: tabs.ts ensureCurrent).
 api.windows?.onFocusChanged?.addListener(owned((windowId) => {
   if (windowId == null || windowId < 0) return;
-  // Its chosen tab, shown in another window, follows it (background/away.ts).
-  away.focusChanged(windowId);
   api.tabs.query({ active: true, windowId }).then(([tab]) => tab && setTimeout(() => isOwner() && ensureCurrent(tab.id), 300), () => {});
 }));
-api.tabs.onMoved.addListener(owned(() => resync({ fresh: false })));
-api.tabs.onAttached.addListener(owned(() => resync({ fresh: false })));
-api.tabs.onDetached?.addListener(owned(() => resync({ fresh: false })));
 // Chrome: a window going full screen becomes Margin full screen, except a window Margin.app hosts: its state is the
 // app's (it puts it in full screen itself; an exit and an entry here would fight it: docs/HOSTED-WINDOWS-CHROMIUM.md).
 const { fullscreen } = engine;
 // Not in a window the app draws nothing over, nor with no app linked (app-link.ts marginWindow): the browser's own.
 if (fullscreen) api.windows?.onBoundsChanged?.addListener(owned((win) => (win.id == null || hostedTabs.isHosted(win.id) || !marginWindow(win.id) ? undefined : fullscreen.followFullscreen(win.id))));
-api.windows?.onRemoved.addListener(owned((windowId) => {
-  away.windowGone(windowId);
-  return mutate((s) => {
-    const next = M.setAway(s, windowId, null);
-    if (!(windowId in next.activeSpaceByWindow)) return next;
-    const activeSpaceByWindow = { ...next.activeSpaceByWindow };
-    delete activeSpaceByWindow[windowId];
-    return { ...next, activeSpaceByWindow };
-  });
-}));
 
 // sendResponse + `return true` works in both Safari and Chrome (Chrome
 // ignores promises returned from onMessage listeners).
-// A request naming a tab by the id its page drew comes with the tab's
-// address (content/core.ts send): it gets this copy's id for that tab, or
-// fails if the tab is gone (no other tab is closed or moved for it).
-// The tab found goes with it (`resolved`): a switch doesn't ask Safari for it
-// a second time before it starts (handlers.ts activateTab).
-// (`message`: a page's request as it came, checked by its handler.)
-async function withTab(message: Record<string, any>, sender: BrowserMessageSender) {
-  if (!Number.isInteger(message?.tabId) || !message.hint) return message;
-  const target = await resolveTab(message.tabId, message.hint, sender.tab?.windowId, { deadline: message.deadline });
-  if (!target) throw new Error('That tab is no longer open');
-  return { ...message, tabId: target.id, hint: null, resolved: target };
-}
-// A copy that doesn't own the state answers `stale`: its pages then stay out
-// of the way (content/core.ts). Requests that name no tab (a page starting,
-// its scroll and icon) don't wait for the first sync.
-const BEFORE_SYNC = new Set(['hello', 'owner', 'sidebarScroll', 'setSidebarScroll', 'pageIcon', 'windowState', 'pageLoading', 'pageScale', 'gesture']);
-// Requests whose page stops waiting at their `deadline` (content/core.ts
-// TIMED_REQUESTS) are answered before it, whatever is still under way: by
-// REPLY_GUARD_MS before it, an answer that the switch didn't happen (it
-// won't now: background/tabs.ts focusTab doesn't start one past its
-// deadline). A switch under way answers sooner itself (focusTab), so this
-// is for a wait before it: the background starting (decided, the first
-// sync), a slow storage (a space's write queued behind others), or a Safari
-// call that doesn't answer. Unanswered, the page said the switch didn't
-// happen, and a second later that Margin wasn't responding (2026-11-03).
-const TIMED = new Set(['activateTab', 'openPin', 'setSpace', 'newTab', 'search']);
-const REPLY_GUARD_MS = 500;
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   appLink.due(); // (a page's message is an event heard: the link's waits that are due run: background/link.ts)
   const handler = (handlers as Record<string, (message: any, sender: any) => Promise<any>>)[message?.type]; // (an unknown type: none)
   if (!handler) return false;
-  const deadline = TIMED.has(message.type) && Number.isFinite(message.deadline) ? message.deadline : Infinity;
-  // A page that waits past its deadline (content/core.ts SWITCH_GRACE_MS):
-  // answered by then. Its switch still plans to its deadline (focusTab); the
-  // grace is for timers that fire late and a Safari slow to carry out the
-  // show, so the page hears it was shown rather than that it didn't happen.
-  const latest = deadline !== Infinity && Number.isFinite(message.waitsUntil) ? Math.max(deadline, message.waitsUntil) : deadline;
-  let answered = false;
-  let guard: Timer | null = null;
-  // A switch asked for: work that can wait (background/tabs.ts
-  // injectIntoOpenTabs) gives way until it's answered (by the guard too).
-  const over = TIMED.has(message.type) ? switchAsked() : null;
-  const answer = (reply: any) => {
-    if (answered) return;
-    answered = true;
-    clearTimeout(guard);
-    over?.();
-    sendResponse(reply);
-  };
-  if (deadline !== Infinity) {
-    guard = setTimeout(() => {
-      if (answered) return;
-      console.warn(`[margin] ${message.type} still under way at its page's deadline: answered that it didn't happen`);
-      answer({ ok: false, error: 'Too late: Margin took too long to answer' });
-    }, Math.max(0, latest - REPLY_GUARD_MS - Date.now()));
-  }
   if (message.type === 'hello') appLink.poke(); // a page starting: the app asked for again, if it wasn't there
-  route(message, sender, deadline).then(answer);
+  route(message, sender).then(sendResponse);
   return true;
 });
 // A request run by its handler, as a page's (above) or Margin.app's UI's
@@ -397,31 +207,14 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // answered { ok, result } or { ok: false, error, stale? }, never thrown.
 // A request's answer: its result, or why there's none (`stale`: a newer copy owns the state).
 type Reply = { ok: boolean, result?: unknown, stale?: boolean, error?: string };
-function route(message: any, sender: any, deadline: number = Infinity) {
+function route(message: any, sender: any) {
   const handler = (handlers as Record<string, (message: any, sender: any) => Promise<any>>)[message?.type]; // (an unknown type: none)
   if (!handler) return Promise.resolve({ ok: false, error: `no such request: ${message?.type}` });
-  // DEVELOPMENT DIAGNOSTICS: how much of its page's wait was left as it came,
-  // and what it waited for before its switch started (the switch log's
-  // `before`: background/tabs.ts focusTab).
-  const arrival = deadline !== Infinity ? { at: Date.now(), left: deadline - Date.now(), decided: 0, sync: 0, resolve: 0 } : null;
-  const since = (from: number) => Date.now() - from;
-  let step = Date.now();
   // A page starting asks whether this copy still owns the state (a newer
   // one may have taken over since: copies don't hear each other's writes).
   return decided()
     .then(() => (message.type === 'hello' || message.type === 'owner' ? recheck() : null))
-    .then(() => {
-      if (arrival) [arrival.decided, step] = [since(step), Date.now()];
-      return isOwner() && !BEFORE_SYNC.has(message.type) ? untilSynced(deadline, Number.isInteger(message.tabId) && !!message.hint?.url) : null;
-    })
-    .then(() => {
-      if (arrival) [arrival.sync, step] = [since(step), Date.now()];
-      return isOwner() ? withTab(message, sender) : null;
-    })
-    .then((request): Reply | Promise<Reply> => {
-      if (arrival) arrival.resolve = since(step);
-      return isOwner() ? handler(arrival ? { ...request, arrival } : request, sender).then((result: unknown) => ({ ok: true, result })) : { ok: false, stale: true, error: 'a newer copy of Margin is running' };
-    })
+    .then((): Reply | Promise<Reply> => (isOwner() ? handler(message, sender).then((result: unknown) => ({ ok: true, result })) : { ok: false, stale: true, error: 'a newer copy of Margin is running' }))
     // A change made while a newer copy took over wasn't written (store.ts
     // mutate). Only a copy known not to own the state says `stale` (its pages
     // then stand down for good): a storage error while deciding is an error.
@@ -430,7 +223,7 @@ function route(message: any, sender: any, deadline: number = Infinity) {
 
 // ---- Margin.app (background/link.ts) ---------------------------------------------
 // Started once this copy knows it owns the state, with the settings it has.
-const linkStarted = firstSync.then(async () => {
+started.then(async () => {
   if (!isOwner()) return;
   const s = await load().catch(() => null);
   await appLink.start({ route, settings: s?.settings ?? null });
@@ -498,45 +291,34 @@ owned(async () => {
   if (old && ('pageZoom' in old || 'parkedWindows' in old)) await Promise.resolve().then(() => api.storage.local.remove(['pageZoom', 'parkedWindows'])).catch(() => {});
 })();
 
-// ---- auto-archive -----------------------------------------------------------
 
-if (api.alarms) {
-  // Then the tabs unused for a while put to sleep (background/sleep.ts).
-  api.alarms.onAlarm.addListener(owned(async (alarm) => {
-    if (alarm.name !== ARCHIVE_ALARM) return;
-    await linkStarted; // (a background the alarm started: what the link says first; both act only where it draws)
-    await archiveStale();
-    await sleepIdle();
-  }));
-  api.alarms.get(ARCHIVE_ALARM).then((alarm) => alarm || api.alarms!.create(ARCHIVE_ALARM, { periodInMinutes: 15 })); // (in this if: there)
-  console.log('[margin] auto-archive via browser.alarms');
-} else {
-  console.log('[margin] auto-archive via tab events (no browser.alarms)');
-}
-
-// Debug hook for Web Inspector and tests: `margin.archiveNow()`;
-// `margin.sleepNow(ms)`: a pass of sleeping tabs now, for tabs unused for `ms`
-// (the setting's hours if left out).
-globalThis.margin = { archiveNow: archiveStale, sleepNow: (ms: number | undefined) => sleepIdle(Number.isFinite(ms) ? { afterMs: ms } : {}), navigate };
+// The copy's own archive and sleep passes (gone in the TS copy's retirement, step f): their alarm, which the browser
+// keeps across launches, cleared.
+if (api.alarms) owned(() => Promise.resolve().then(() => { void api.alarms!.clear?.('archive'); }).catch(() => {}))();
 
 // ---- commands -------------------------------------------------------------
 
 // While Margin.app draws the UI (linked, or reconnecting), its keys are the
-// app's (Carbon hot keys following the Settings shortcuts: the `keys`
-// message): a UI command that reaches the extension anyway (⌘T, the
-// palette's, the sidebar's) does nothing visible here; the navigation
-// commands are the copy's (Windows' overlay shell, Chrome's ⌃⌘ arrows).
-// Anywhere else (a window the app draws nothing over, or not linked) a
-// command does nothing (DECISIONS.md "Nothing outside Margin's windows",
-// background/app-link.ts marginWindow): ⌘T there only tells Margin.app's
-// set-up window that it reached Margin (its ⌘T check).
+// app's (its hot keys following Margin's own settings): a UI command that
+// reaches the extension anyway (⌘T, the palette's, the sidebar's) does nothing
+// visible here. A navigation command (next/previous tab and space: keys the
+// person assigned at chrome://extensions/shortcuts; the manifest suggests none)
+// in a window the app hosts is told to it (`appCommand`, margin-core
+// session/route.rs): it does what Margin's own key does, over the library's
+// order; the copy's own tabs are never cycled (DECISIONS.md 2026-12-02, the TS
+// copy's retirement, step d). Anywhere else (a window the app draws nothing
+// over, or not linked) a command does nothing (DECISIONS.md "Nothing outside
+// Margin's windows", background/app-link.ts marginWindow): ⌘T there only tells
+// Margin.app's set-up window that it reached Margin (its ⌘T check).
 const APP_KEYS = new Set(['new-tab', 'open-palette', 'toggle-sidebar']);
+// The manifest's navigation commands (shared/shortcuts.ts ACTIONS).
+const NAV_ACTIONS = new Set(['next-tab', 'prev-tab', 'next-space', 'prev-space']);
 api.commands?.onCommand.addListener(owned(async (command, tabArg) => {
   const windowId = tabArg?.windowId ?? (await Promise.resolve(api.windows?.getLastFocused?.()).catch(() => null))?.id ?? null;
   if (command === 'new-tab') engine.onboarding?.reportEvent('cmdTKey');
   if (!marginWindow(windowId)) return void console.info(`[margin] ${command} in window ${windowId}: not a window Margin.app draws: nothing`);
   if (APP_KEYS.has(command)) return void console.info(`[margin] ${command} heard while Margin.app draws the UI: left to the app`);
-  if (!NAV_ACTIONS.has(command)) return;
-  await untilSynced();
-  return navigate(command, 'command', windowId);
+  if (!NAV_ACTIONS.has(command) || windowId == null) return;
+  if (!hostedTabs.isHosted(windowId)) return void console.info(`[margin] ${command} in window ${windowId}: not one Margin.app hosts: nothing`);
+  appLink.push(windowId, { type: 'appCommand', name: command });
 }));

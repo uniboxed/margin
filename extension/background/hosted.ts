@@ -64,9 +64,6 @@ function timedTabs(api: HostedTabsApi, steps: string[]): HostedTabsApi {
   };
 }
 
-/** How long after a show asked Safari to bring a tab to the front its activation is taken for the show's. */
-const RAISED_MS = 1500;
-
 export const PICTURE = { width: 1600, quality: 60 } as const;
 const PICTURE_URL = /^data:image\/(jpeg|png);base64,/;
 
@@ -84,7 +81,7 @@ const plain = (url: unknown) => String(url ?? '').replace(/#.*$/, '').replace(/\
 // window (`cardWindow`: its Esc and ⌘↩ are the card's, content/peek.ts).
 export const CARD_ITEM = 'peek-card';
 
-export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false) {
+export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false) {
   const byItem = new Map<string, number>();
   const cards = new Set<number>(); // the card windows (one per copy: its profile's)
   // The popups made for the app (Windows' item windows and the card's): Chromium puts a tab made in a popup into a normal
@@ -125,6 +122,10 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // or the preview card's. Only web pages: the app takes no other, so none is sent.
   const visits = new Map<number, string>(); // tab → the address and title last said ("url\ntitle")
   const hostedWindow = (id: number) => made.has(id) || shownIn.has(id) || cards.has(id);
+  const hostedItemTab = (tabId: number, windowId: number) => {
+    const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
+    return !!item && item !== CARD_ITEM && hostedWindow(windowId);
+  };
   function visit(tabId: number, change: { url?: string, title?: string, status?: string }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
     const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
     if (!item || item === CARD_ITEM || tab?.incognito === true || tab?.windowId == null || !hostedWindow(tab.windowId)) return;
@@ -143,8 +144,24 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     if (visits.size > 500) visits.delete(visits.keys().next().value!);
     push(tab.windowId, { type: 'visit', itemId: item, tabId, url, title, load });
   }
-  // The tabs a show brought to the front, and when it asked Safari to (`raisedByShow`).
-  const raising = new Map<number, number>();
+  // A hosted item's sound, for Margin's rows (the mini player, Unmute: margin-core session/route.rs `item_sound`): its
+  // tab's own `audible` and `mutedInfo`, said as `hostSound { itemId, audible, muted }` when they change (the tab changes
+  // heard here already) and at a show (from the tab the show has: no call of its own), only when it differs from what
+  // was last said (quiet and not muted at first: nothing). The same windows as `visit`'s: never the person's own tab, a
+  // private window's, one outside the windows the app hosts, the card's. (Not the copy's own state: it keeps none.)
+  const sounds = new Map<number, string>(); // tab → "audible,muted" last said
+  function sound(tabId: number, tab: Tab & { audible?: boolean, mutedInfo?: { muted?: boolean }, incognito?: boolean }) {
+    const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
+    if (!item || item === CARD_ITEM || tab?.incognito === true || tab?.windowId == null || !hostedWindow(tab.windowId)) return;
+    const audible = tab.audible === true;
+    const muted = tab.mutedInfo?.muted === true;
+    const now = `${audible},${muted}`;
+    if ((sounds.get(tabId) ?? 'false,false') === now) return;
+    sounds.delete(tabId);
+    sounds.set(tabId, now);
+    if (sounds.size > 500) sounds.delete(sounds.keys().next().value!);
+    push(tab.windowId, { type: 'hostSound', itemId: item, audible, muted });
+  }
   // The windows the app has shown items in (its hosted windows of this profile: main, a card, a split's panes; docs/
   // PEEK-SPLIT.md §1): a tab of an item in one of them, asked for in another, is moved there, never made again.
   const shownIn = new Set<number>();
@@ -268,14 +285,6 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       shownIn.delete(windowId);
       return out;
     },
-    /** Whether a show brought this tab to the front within RAISED_MS (its activation is the app's own: background.ts). */
-    raisedByShow(tabId: number) {
-      const at = raising.get(tabId);
-      if (at == null) return false;
-      if (Date.now() - at < RAISED_MS) return true;
-      raising.delete(tabId);
-      return false;
-    },
     /** For the tests: the item each tab is tagged with. */
     tags: () => new Map(byItem),
     /** The item a tab is tagged with (the mini player's sources name it: background/media.ts), null: none. */
@@ -372,10 +381,8 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       if (tab?.id == null) throw new Error('no tab');
       byItem.set(itemId, tab.id);
-      if (!created) {
-        raising.set(tab.id, Date.now()); // (before the call: Safari's activation can come before its answer)
-        await tabsNow().update(tab.id, { active: true }); // (one made or sent there is in front already)
-      }
+      sound(tab.id, { ...tab, windowId: tab.windowId ?? win });
+      if (!created) await tabsNow().update(tab.id, { active: true }); // (one made or sent there is in front already)
       return moved ? { tabId: tab.id, created, moved } : { tabId: tab.id, created };
     },
     async picture({ windowId, itemId }: { windowId?: unknown, itemId?: unknown }) {
@@ -525,15 +532,25 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
      * page's address or title, told to Margin.app for the card's bar; a page loaded in an item's tab, told for
      * Margin's history (`visit`). True: the card's.
      */
-    tabUpdated(tabId: number, change: { url?: string, title?: string, status?: string }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
+    tabUpdated(tabId: number, change: { url?: string, title?: string, status?: string, audible?: boolean, mutedInfo?: unknown }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
       if (byItem.get(CARD_ITEM) === tabId) {
         if (!(change?.url || change?.title !== undefined)) return false;
         sayCard(tab);
         return true;
       }
       visit(tabId, change ?? {}, tab);
+      if (change && ('audible' in change || 'mutedInfo' in change)) sound(tabId, tab);
+      // (Its page's icon as the browser has it, Chrome's and Edge's: for the app's site icons, background/site-icons.ts.)
+      const favIconUrl = (change as { favIconUrl?: unknown } | undefined)?.favIconUrl;
+      if (typeof favIconUrl === 'string' && favIconUrl && tab?.windowId != null && hostedItemTab(tabId, tab.windowId) && tab.incognito !== true) {
+        let origin = '';
+        try { origin = new URL(tab.url ?? '').origin; } catch { /* no page */ }
+        if (/^https?:/.test(origin)) icon(origin, favIconUrl, tab.windowId);
+      }
       return false;
     },
+    /** Whether a tab is an item's (not the card's) in a window the app hosts: what Margin draws, never the person's own. */
+    hostedItemTab,
     /** A window closed: not the card's any more. */
     windowRemoved(windowId: number) { cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId); },
   };

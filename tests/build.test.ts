@@ -50,9 +50,9 @@ test('each build loads one bundled script per context', () => {
     assert.doesNotMatch(background, /importScripts\(/, `${target}: nothing left to import`);
     const scripts = [...readFileSync(join(dir, 'newtab/newtab.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
     assert.deepEqual(scripts, ['newtab.bundle.js'], target);
-    const awayScripts = [...readFileSync(join(dir, 'away/away.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(awayScripts, ['away.bundle.js'], `${target}: the stand-in page (background/away.ts)`);
-    for (const file of ['content/content.bundle.js', 'newtab/newtab.bundle.js', 'away/away.bundle.js']) assert.ok(statSync(join(dir, file)).size > 0, `${target}/${file}`);
+    for (const file of ['content/content.bundle.js', 'newtab/newtab.bundle.js']) assert.ok(statSync(join(dir, file)).size > 0, `${target}/${file}`);
+    // (The stand-in page for a tab shown in another window went with the copy's own spaces: the TS copy's retirement.)
+    assert.ok(!existsSync(join(dir, 'away')), `${target}/away: gone`);
     // Nothing in the page's world (the page box, removed 2026-11-16: DECISIONS.md "Hosted only"): from
     // the manifest, registered by the background, or in the build.
     assert.equal(manifest.content_scripts.find((c: ContentScript) => c.world === 'MAIN'), undefined, target);
@@ -64,7 +64,7 @@ test('each build loads one bundled script per context', () => {
     // Pages draw none of Margin's UI (Margin 2 Phase 2 step 5): the UI
     // runtime and the theme loader aren't in the content
     // script or the new-tab page.
-    for (const file of ['content/content.bundle.js', 'newtab/newtab.bundle.js', 'away/away.bundle.js']) {
+    for (const file of ['content/content.bundle.js', 'newtab/newtab.bundle.js']) {
       const text = readFileSync(join(dir, file), 'utf8');
       for (const word of ['createRuntime', 'loadTheme', 'sanitizeCss', 'attachShadow']) assert.ok(!text.includes(word), `${target}/${file}: no ${word}`);
     }

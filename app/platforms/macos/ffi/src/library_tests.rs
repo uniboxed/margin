@@ -41,8 +41,8 @@ fn rules(l: *const MarginLibrary, name: &str, args: &Value) -> Value {
 #[test]
 fn every_vector_through_the_entry_with_the_macs_sorter() {
     // (en-US: the locale JSC resolved when the vectors were recorded, js.json's `locale`.)
-    let (checked, gap) = vectors::run_entry(&SystemCollation::new("en-US"));
-    eprintln!("the vectors through libicucore's collation: checked {checked:?}, {gap} skipped (the gap)");
+    let checked = vectors::run_entry(&SystemCollation::new("en-US"));
+    eprintln!("the vectors through libicucore's collation: checked {checked:?}");
 }
 
 #[test]
@@ -285,9 +285,8 @@ fn the_library_object_through_the_ffi_called_back_into() {
 
     // The import once, over a data object with a profile's set: its line in the answer's log; never twice.
     let data_root = dir.path().to_string_lossy().to_string();
-    // SAFETY: the root's bytes; no callbacks.
-    let d =
-        unsafe { crate::margin_data_new(data_root.as_ptr(), data_root.len(), false, std::ptr::null_mut(), None, None) };
+    // SAFETY: the root's bytes.
+    let d = unsafe { crate::margin_data_new(data_root.as_ptr(), data_root.len()) };
     {
         let mut store = margin_core::data::store::DataStore::new(dir.path());
         let set =

@@ -502,3 +502,14 @@ adapter of its own and no copy of the logic.
   `tests/fixtures/hosted-browser.json`. The Windows adapter (`hosting.rs`, `hosting/win32.rs`), `hole.rs`, `marker.rs`,
   `chromium.rs`, `appwindow.rs`, `hostcheck.rs`, `browsers::candidates`, `process::integrity`. Every real-PC check:
   docs/windows/UNVERIFIED.md "Hosting (the hosted design)".
+- 2026-11-30 to 12-02: step 6, the session plugged in, each sub-step seen on a real Windows 11 PC (PLAN.md's list, and
+  DECISIONS.md by branch): Margin's window on the core's session (6a), the apps and the hosting engine (6b-1, 6b-2), the
+  pointer at the window's edge (6b-3), the copies' links and Chrome's and Edge's windows (6c, its slices), the keys and
+  the quit prompt (6d), then splits, the preview card, New Window, spaces' pictures and opening at sign-in. Not recorded
+  as measured: the budgets at rest (6f).
+- 2026-12-02: step 9, done as written: hosted is margin.exe's only launch (`feat/windows-sign-in`), Windows' overlay
+  shell removed (`chore/windows-overlay-removed`, `overlay.rs` kept for the quit prompt) and the overlay's core code
+  (`refactor/core-overlay-removed`; `passthrough.rs` stays, the Mac's). Not in this step's text, decided since: the
+  copies' own spaces and tracking (model.ts's space-owning half) go in the TS copy's retirement, its steps a to f
+  (DECISIONS.md 2026-12-02), and step 8's import per set with it (a copy's stored set sent once, read-only).
+- Not started: step 7 (Chrome and Edge hosted on the Mac; their copies are linked and do nothing meanwhile).

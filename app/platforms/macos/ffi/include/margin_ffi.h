@@ -380,16 +380,14 @@ double margin_keys_next_tick(MarginKeys *keys);
 MarginKeyHit margin_keys_tick(MarginKeys *keys, double now, uint32_t modifiers_down);
 uint8_t *margin_keys_state(MarginKeys *keys, size_t *out_len);
 
-// The lasting data (data/, ffi data.rs): the profiles' sync and the app's library, each one JSON call; their stores
-// write on a thread of their own and call `wake` there after each save (hop to the main thread, then `written`). The
-// choice for a profile with no set: `need` gets the question as JSON and answers JSON allocated with malloc (or NULL:
-// ask), freed by the data object with free.
+// The lasting data (data/, ffi data.rs): the profiles' sets the copies kept before (read only: the import and the
+// settings' seed) and the app's library, each one JSON call; the library's store writes on a thread of its own and
+// calls `wake` there after each save (hop to the main thread).
 typedef struct MarginData MarginData;
 typedef struct MarginLibrary MarginLibrary;
 typedef void (*MarginDataWake)(void *ctx);
-typedef uint8_t *(*MarginDataNeed)(void *ctx, const uint8_t *question, size_t len, size_t *out_len);
 
-MarginData *margin_data_new(const uint8_t *root, size_t len, bool background, void *ctx, MarginDataWake wake, MarginDataNeed need);
+MarginData *margin_data_new(const uint8_t *root, size_t len);
 void margin_data_free(MarginData *data);
 uint8_t *margin_data_file_name(const uint8_t *name, size_t len, size_t *out_len);
 uint8_t *margin_data_call(MarginData *data, const uint8_t *request, size_t len, size_t *out_len);
@@ -563,14 +561,12 @@ uint8_t *margin_session_peek_open(const MarginSession *session, MarginBytes prof
                                   size_t *out_len);
 // Step 3's commit 9 (the loading bar, the copies' messages, the UI's numbers and rows), typed; the ones that answer
 // as `input` does take a status. `copy_message`: a copy's push as its JSON's bytes, routed by the core (the loading
-// bar's, the preview card's, the UI's); `copy_tabs`: a Safari copy's `openTabs` value's bytes. `number` gives an item its
-// UI number if it has none; `open_row` INT64_MIN: none; `item_of_tab` its length (-1: none; over `cap`: ask again).
+// bar's, the preview card's, the UI's, a hosted item's sound). `number` gives an item its UI number if it has none; `open_row` INT64_MIN: none; `item_of_tab` its length (-1: none; over `cap`: ask again).
 // `state`: what a Margin window draws, one call a draw (the library's kept snapshot with the session's open items as
 // tabs, `tail`, the profile's `"settings":…,"favicons":…`, before the last brace; `null` with no library).
 uint8_t *margin_session_loading(const MarginSession *session, const uint8_t *host, size_t len, MarginSessionStatus *status, size_t *out_len);
 uint8_t *margin_session_refresh_loading(const MarginSession *session, MarginSessionStatus *status, size_t *out_len);
 uint8_t *margin_session_copy_message(const MarginSession *session, MarginBytes browser, MarginBytes profile, bool has_window, int64_t window, const uint8_t *msg, size_t len, MarginSessionStatus *status, size_t *out_len);
-uint8_t *margin_session_copy_tabs(const MarginSession *session, MarginBytes profile, const uint8_t *state, size_t len, MarginSessionStatus *status, size_t *out_len);
 int64_t margin_session_number(const MarginSession *session, const uint8_t *item, size_t len);
 int64_t margin_session_open_row(const MarginSession *session, const uint8_t *item, size_t len);
 ptrdiff_t margin_session_item_of_tab(const MarginSession *session, int64_t n, uint8_t *buf, size_t cap);

@@ -5,7 +5,7 @@
 // Nothing is drawn over the person's own browser windows (decided 2026-11-16: hosted only).
 //
 //  - The links to Margin's extension copies (ExtensionLink.swift, one per browser profile) stay up as the tabs'
-//    drivers: each copy's state is mirrored (by margin-core: StateMirror.swift), its lasting data kept (DataSync.swift), its theme
+//    drivers: each copy's state is mirrored (by margin-core: StateMirror.swift), its theme
 //    package and its shortcuts heard; its pushes go to the session as they came (their JSON's text: the core routes
 //    them, core/session/route.rs): the loading bar's, the preview card's (HostedPeek.swift), the UI's to the Margin
 //    window they belong in (the mini player's `media`, `toast`).
@@ -20,7 +20,7 @@ final class Shell: ExtensionLinkDelegate {
         var harness = false
         var root: URL? // the UI page's folder (dist/app); default: the app's Resources/app
         var restPoll: TimeInterval = 0.25 // the host's poll while something is hosted or a copy is linked
-        // The lasting data's folder (margin-core's store, DataSync.swift). Default: ~/Library/Application Support/Margin/data,
+        // The lasting data's folder (margin-core's store, DataSets.swift). Default: ~/Library/Application Support/Margin/data,
         // or a new temporary folder for a harness (a test never touches the real one).
         var dataRoot: URL?
         var bundleIds = ["safari": safariIdentifier, "chrome": "com.google.Chrome", "edge": "com.microsoft.edgemac"]
@@ -69,8 +69,8 @@ final class Shell: ExtensionLinkDelegate {
     }
 
     let link: SocketLink
-    // The lasting data, one set per browser profile (DataSync.swift: the read API is there).
-    let data: DataSync
+    // The profiles' sets the copies kept before their sync went (DataSets.swift, read only: the import and the seed).
+    let data: DataSets
     // The app's own spaces, pins, folders and items (ShellLibrary.swift: margin-core's library object).
     let library: Library
     // The pictures its spaces' backgrounds name (BackgroundStore.swift, M2.9 step 7), beside the library.
@@ -142,15 +142,12 @@ final class Shell: ExtensionLinkDelegate {
         self.shortcuts = AppShortcuts(registrar: hotKeys)
         self.options = options
         let dataRoot = options.dataRoot
-            ?? (options.harness ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-harness-\(UUID().uuidString)", isDirectory: true) : DataSync.appRoot)
-        data = DataSync(root: dataRoot)
+            ?? (options.harness ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-harness-\(UUID().uuidString)", isDirectory: true) : DataSets.appRoot)
+        data = DataSets(root: dataRoot)
         library = Shell.openLibrary(dataRoot: dataRoot, data: data, harness: options.harness)
         backgrounds = Shell.openBackgrounds(dataRoot: dataRoot, library: library)
         link.delegate = self
         if let system = options.hostSystem { host = HostEngine(system: system, marker: nil, options: options.hostOptions ?? HostEngine.Options()) }
-        data.onChange = { [weak self] _, collections in
-            if collections.contains("spaces") || collections.contains("tabs") { self?.profilesSoon() }
-        }
         apps.onChange = { [weak self] _ in self?.soon() }
         shortcuts.onCommand = { [weak self] command, isRepeat in self?.run(command, isRepeat: isRepeat) }
         shortcuts.onQuit = { [weak self] _ in self?.quitKey() }
@@ -243,9 +240,10 @@ final class Shell: ExtensionLinkDelegate {
         if let hub = link.relay, let warning = Self.unheardPid(connection.key, connection.hello, heard: hub.heardPid) { Diagnostics.warn(warning) }
         links[connection.key] = entry
         options.sawBrowser?(connection.hello.browser)
-        data.linkUp(connection)
         apps.start()
-        if connection.hello.browser == "safari" { safariCopyLinked(); hosted?.linkChanged(profile: connection.hello.profile) }
+        if connection.hello.browser == "safari" { safariCopyLinked() }
+        // (Every browser's: the core imports a copy's stored set once, at its first link-up since: copy_set.rs.)
+        hosted?.linkChanged(profile: connection.hello.profile, browser: connection.hello.browser)
         profilesSoon()
         soon()
     }
@@ -258,12 +256,8 @@ final class Shell: ExtensionLinkDelegate {
             guard state.outcome == .applied else { return }
             if state.kind == .snapshot { profilesSoon(); themesTellCopy(entry) }
             if state.kind == .delta, state.keys.contains("spaces") { profilesSoon() }
-            // A Safari copy's tabs: the hosted items' sound (playing, muted), for the UI's rows (HostedSession.copyTabs: the
-            // value's JSON as the core keeps it, read there).
-            let tabsChanged = state.kind == .snapshot || (state.kind == .delta && state.keys.contains("openTabs"))
-            if tabsChanged, connection.hello.browser == "safari", let hosted, let data = entry.mirror.data("openTabs") {
-                data.withUnsafeBytes { hosted.copyTabs(profile: connection.hello.profile, openTabs: $0.bindMemory(to: UInt8.self)) }
-            }
+            // (The hosted items' sound comes as the copy's own `hostSound` push, core/session/route.rs `item_sound`: never
+            // read from its state's `openTabs`, which a copy no longer keeps.)
             tellDrawn(entry)
             soon()
         case .theme(let epoch, let theme):
@@ -281,8 +275,6 @@ final class Shell: ExtensionLinkDelegate {
             case .refused:
                 break // (said by the core: "KEY: a theme refused: WHY")
             }
-        case .data(let kind, let body):
-            data.received(connection, kind, body)
         case .push(_, let windowId, let push):
             // As it came (its JSON's text), to the session, which routes it (core/session/route.rs): a Safari copy's tabs
             // loading in the window Margin hosts for its profile (the loading bar); the preview card's (a page's click,
@@ -303,7 +295,6 @@ final class Shell: ExtensionLinkDelegate {
     func linkDown(_ connection: LinkConnection, _ why: String) {
         guard links[connection.key]?.connection === connection else { return }
         links[connection.key] = nil
-        data.linkDown(connection)
         if connection.hello.browser == "safari" { hosted?.linkChanged(profile: connection.hello.profile) }
         profilesSoon()
         soon()

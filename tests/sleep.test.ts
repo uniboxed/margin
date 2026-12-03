@@ -1,13 +1,9 @@
-// Sleeping tabs (background/sleep.ts, shared/sleep.ts, state/model.ts
-// sleepyTabs and seenTab), against a fake of Safari's API: which tabs sleep,
-// how (Safari closes the browser tab and keeps its Margin tab, not open:
-// tests/kept-tabs.test.ts has what's kept), and what Margin knows of a tab an
-// earlier build left on its sleep page. Chrome's tabs.discard is in
-// tests/sleep-chrome.test.ts.
+// What a page says of whether it may lose its page (background/sleep.ts sleepInPage, pageAnswer, mayLose: Margin.app's
+// item windows' cap, `hostMayClose`), the never-sleep list and an earlier build's sleep page (shared/sleep.ts), against
+// a fake of Safari's API. The copy's own sleep pass went with its own spaces (the TS copy's retirement, step f).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
-import type { Settings, State, TabRecord } from '../types/margin.d.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const BASE = 'safari-web-extension://test/';
@@ -85,20 +81,13 @@ globalThis.chrome = fakeBrowser({
   },
 });
 
-const { capabilities } = await import('../extension/shared/capabilities.ts');
-assert.equal(capabilities.sleepTabs, 'close', 'Safari closes a sleeping tab');
+
 const S = await import('../extension/shared/sleep.ts');
 const M = await import('../extension/state/model.ts');
 const { oldOwnPageAddress } = await import('../extension/background/cut-off.ts');
-const { sleepIdle, sleepInPage, setSleepTiming, wakeAll } = await import('../extension/background/sleep.ts');
-// Linked to an app that draws the windows and doesn't host them (Windows' overlay shell): the copy's own passes act
-// there (background/app-link.ts copyKeeps). Not linked, the person's own window, a hosted copy: outside-margin.test.ts.
-const { appLink } = await import('../extension/background/app-link.ts');
-appLink.drawsWindow = () => true;
-const { takeClosing } = await import('../extension/background/closing.ts');
-const { decided, mutate, load } = await import('../extension/background/store.ts');
-const { switchLogTo } = await import('../extension/background/switch-log.ts');
-setSleepTiming({ gapMs: 5, askMs: 150, wakeGapMs: 1 });
+const { mayLose, sleepInPage, setSleepTiming } = await import('../extension/background/sleep.ts');
+const { decided, mutate } = await import('../extension/background/store.ts');
+setSleepTiming({ askMs: 150 });
 
 // ---- a tab an earlier build left on Margin's sleep page (shared/sleep.ts) --------------
 
@@ -136,106 +125,13 @@ test('never-sleep list: what\'s typed is read generously, and a host matches its
   assert.equal(M.normalizeState({}).settings.sleepAfterHours, 4, 'four hours by default');
 });
 
-// ---- which tabs (state/model.ts sleepyTabs) ----------------------------------------
-
-const HOUR = 3600_000;
-const NOW = 1_800_000_000_000;
-const rec = (id: number, url: string, hoursAgo: number, extra: Partial<TabRecord> = {}): TabRecord => ({ id, windowId: 1, index: id, title: `t${id}`, url, favIconUrl: '', active: false, lastActive: NOW - hoursAgo * HOUR, ...extra });
-const withTabs = (records: TabRecord[], settings: Partial<Settings> = {}): State => {
-  const s = M.defaultState();
-  return { ...s, tabs: Object.fromEntries(records.map((r) => [r.id, r])), tabSpace: Object.fromEntries(records.map((r) => [r.id, 'personal'])), settings: { ...s.settings, ...settings } };
-};
-
-test('which tabs: web pages unused for the setting\'s hours, the longest unused first; not the tab in front, one asleep, Margin\'s own pages, a site on the never list, one woken lately; pinned tabs too; 0 = never', () => {
-  const s = withTabs([
-    rec(1, 'https://front.test/', 9, { active: true }),
-    rec(2, 'https://old.test/', 9),
-    rec(3, 'https://older.test/', 30),
-    rec(4, 'https://recent.test/', 3.9),
-    rec(5, `${BASE}newtab/newtab.html`, 50),
-    rec(6, 'about:blank', 50),
-    rec(7, 'https://asleep.test/', 50, { sleeping: { at: NOW - HOUR, how: 'page' } }),
-    rec(8, 'https://mail.kept.test/inbox', 50),
-    rec(9, 'https://woke.test/', 50, { wokeAt: NOW - HOUR }),
-    rec(10, 'https://pinned.test/', 5),
-    rec(11, 'file:///Users/x/a.html', 50),
-  ], { neverSleepSites: ['kept.test'] });
-  const pinned = M.addPin(s, { id: 'p', spaceId: 'personal', url: 'https://pinned.test/', title: 'Pinned' });
-  assert.deepEqual(M.sleepyTabs(pinned, NOW).map((t) => t.id), [3, 2, 10]);
-  assert.deepEqual(M.sleepyTabs({ ...pinned, settings: { ...pinned.settings, sleepAfterHours: 0 } }, NOW), [], 'never');
-  assert.deepEqual(M.sleepyTabs({ ...pinned, settings: { ...pinned.settings, sleepAfterHours: 'x' as unknown as number } }, NOW), []); // (not a number, as stored settings can be)
-  assert.deepEqual(M.sleepyTabs({ ...pinned, settings: { ...pinned.settings, sleepAfterHours: 0.5 } }, NOW).map((t) => t.id), [3, 2, 10, 4, 9], 'half an hour (9 woke an hour ago)');
-  assert.deepEqual(M.sleepyTabs({ ...pinned, settings: { ...pinned.settings, sleepAfterHours: 0 } }, NOW, { afterMs: 1 }).map((t) => t.id), [3, 2, 10, 4, 9], 'a pass asked for by hand: its own time');
-});
-
-test('which tabs: the time Safari was closed doesn\'t count (a relaunch moves every last use forward)', () => {
-  // Used 1 and 3 hours before Safari quit; Safari opened again 10 hours later.
-  const quitAt = NOW - 10 * HOUR;
-  const before = withTabs([rec(1, 'https://a.test/', 0, { lastActive: quitAt - HOUR }), rec(2, 'https://b.test/', 0, { lastActive: quitAt - 3 * HOUR })]);
-  const open = [{ id: 21, windowId: 5, index: 0, url: 'https://a.test/', title: 'a', active: true }, { id: 22, windowId: 5, index: 1, url: 'https://b.test/', title: 'b', active: false }];
-  const after = M.syncTabs(before, open, { fresh: true, now: NOW });
-  assert.equal(after.tabs[22].lastActive, NOW - 2 * HOUR, 'two hours before the last tab used, as before the quit');
-  assert.deepEqual(M.sleepyTabs(after, NOW).map((t) => t.id), [], 'not four hours yet');
-  assert.deepEqual(M.sleepyTabs(after, NOW + 2.5 * HOUR).map((t) => t.id), [22]);
-});
-
-// ---- what Margin keeps of a sleeping tab (state/model.ts seenTab) --------------------
-
-test('a tab on an earlier build\'s sleep page keeps its page\'s address, title and icon through its updates, is marked asleep, and is awake again once it has another address', () => {
-  let s = withTabs([rec(3, 'https://docs.test/a', 6, { title: 'Doc A', favIconUrl: 'data:image/png;base64,X' })]);
-  const asleep = oldAt('https://docs.test/a', { title: 'Doc A' });
-  // Safari's onUpdated: the sleep page's address, loading, then its title (the page's), complete.
-  s = M.upsertTab(s, { id: 3, windowId: 1, index: 3, url: asleep, status: 'loading', title: asleep, active: false }, NOW);
-  s = M.upsertTab(s, { id: 3, windowId: 1, index: 3, url: asleep, status: 'complete', title: 'Doc A', active: false }, NOW + 5);
-  assert.equal(s.tabs[3].url, 'https://docs.test/a');
-  assert.equal(s.tabs[3].title, 'Doc A');
-  assert.equal(s.tabs[3].favIconUrl, 'data:image/png;base64,X');
-  assert.equal(s.tabs[3].lastActive, NOW - 6 * HOUR, 'its last use stays');
-  assert.deepEqual(s.tabs[3].sleeping, { at: NOW, how: 'page' });
-  // Its pin, its row and the palette go by the page's address.
-  const pinned = M.addPin(s, { id: 'p', spaceId: 'personal', url: 'https://docs.test/a', title: 'Doc' });
-  assert.equal(M.pinForUrl(pinned, s.tabs[3].url, 'personal')?.id, 'p');
-  // Woken: its page's address again.
-  s = M.upsertTab(s, { id: 3, windowId: 1, index: 3, url: 'https://docs.test/a', status: 'loading', title: 'Doc A', active: false }, NOW + 9);
-  assert.equal(s.tabs[3].sleeping, undefined);
-  assert.equal(s.tabs[3].wokeAt, NOW + 9);
-  assert.deepEqual(M.sleepyTabs(s, NOW + HOUR).map((t) => t.id), [], 'not put to sleep again for its hours');
-  // A sleep page with no web address isn't taken for its page.
-  const broken = M.upsertTab(s, { id: 3, windowId: 1, index: 3, url: `${BASE}sleep/sleep.html?u=javascript%3Ax`, title: 'x' } as BrowserTab, NOW); // (no `active`: as the test gives it)
-  assert.match(broken.tabs[3].url, /^safari-web-extension:/);
-  assert.equal(broken.tabs[3].sleeping, undefined);
-});
-
-test('a tab on an earlier build\'s sleep page is archived by its page\'s address, title and icon, after the archive\'s hours, as any tab', () => {
-  let s = withTabs([rec(4, 'https://news.test/story', 13, { title: 'Story', favIconUrl: 'data:image/png;base64,Y' })]);
-  s = M.upsertTab(s, { id: 4, windowId: 1, index: 4, url: oldAt('https://news.test/story', { title: 'Story' }), title: 'Story', active: false }, NOW);
-  const stale = M.staleTabs(s, NOW);
-  assert.deepEqual(stale.map((t) => t.id), [4]);
-  const entry = M.archiveEntryForTab(s, stale[0], { id: 'a1', closedAt: NOW });
-  assert.deepEqual({ url: entry.url, title: entry.title, favIconUrl: entry.favIconUrl }, { url: 'https://news.test/story', title: 'Story', favIconUrl: 'data:image/png;base64,Y' });
-});
-
-test('after the update, a tab on an earlier build\'s sleep page is matched to its record by its page\'s address (its space kept), still asleep', () => {
-  const work = M.createSpace(withTabs([rec(1, 'https://a.test/', 1), rec(2, 'https://sleepy.test/x', 6, { sleeping: { at: NOW - HOUR, how: 'page' } })]), { id: 'work', name: 'Work' });
-  const before = { ...work, tabSpace: { 1: 'personal', 2: 'work' } };
-  const old = oldAt('https://sleepy.test/x', { title: 'Sleepy', base: 'safari-web-extension://old-copy/' });
-  const open = [{ id: 31, windowId: 9, index: 0, url: 'https://a.test/', active: true }, { id: 32, windowId: 9, index: 1, url: old, title: 'Sleepy', active: false }];
-  const after = M.syncTabs(before, open, { fresh: true, now: NOW });
-  assert.equal(after.tabSpace[32], 'work');
-  assert.equal(after.tabs[32].url, 'https://sleepy.test/x');
-  assert.ok(after.tabs[32].sleeping);
-  assert.equal(after.tabs[32].restored, true);
-  // Margin updated (no relaunch): the same, by renumbering.
-  const renumbered = M.syncTabs(before, open);
-  assert.equal(renumbered.tabSpace[32], 'work');
-});
-
-test('an earlier copy\'s sleep page isn\'t moved to this copy\'s (there\'s none: background/tabs.ts keeps or loads its tab); the new-tab page is', () => {
+test('an earlier copy\'s sleep page isn\'t moved to this copy\'s (there\'s none: background/tabs.ts loads its tab at its page\'s address); the new-tab page is', () => {
   assert.equal(oldOwnPageAddress(oldAt('https://a.test/?q=1', { base: 'safari-web-extension://old-copy/' }), BASE), null);
   assert.equal(oldOwnPageAddress('safari-web-extension://old-copy/newtab/newtab.html', BASE), `${BASE}newtab/newtab.html?again`, 'the new-tab page as before');
 });
 
-// ---- the sleep pass (background/sleep.ts) ------------------------------------------
+
+// ---- whether a page may lose its page (background/sleep.ts mayLose) --------------------------------
 
 async function setUp(tabs: any[], settings: Record<string, any> = {}) {
   fake.tabs = new Map(tabs.map((t) => [t.id, { windowId: 1, status: 'complete', active: false, audible: false, title: `T${t.id}`, ...t }]));
@@ -247,76 +143,11 @@ async function setUp(tabs: any[], settings: Record<string, any> = {}) {
   fake.asking = async () => {};
   fake.noAllFrames = false;
   fake.denied = new Set();
-  delete fake.session.sleepRefused;
   await decided();
-  await mutate((s) => {
-    let next: State = { ...s, tabs: {}, tabSpace: {}, settings: { ...s.settings, sleepAfterHours: 4, neverSleepSites: [], ...settings } };
-    for (const t of fake.tabs.values()) {
-      next = M.upsertTab(next, t, Date.now());
-      next = { ...next, tabs: { ...next.tabs, [t.id]: { ...next.tabs[t.id], active: !!t.active, lastActive: Date.now() - (t.idleHours ?? 5) * HOUR } } };
-    }
-    return next;
-  });
+  await mutate((s) => ({ ...s, settings: { ...s.settings, neverSleepSites: [], ...settings } }));
 }
-// The tabs a pass closed, each said to be Margin's own close, to keep (closing.ts 'keep', 'sleep').
-const slept = () => fake.removed.map((id) => {
-  assert.deepEqual(takeClosing(id), { how: 'keep', why: 'sleep' }, `${id}: closed to be kept, asleep`);
-  return id;
-});
 
-test('a pass: each tab long unused asked in its page, then closed as Margin\'s own close, to be kept (its Margin tab, not open), at most a few per pass, one at a time', async () => {
-  await setUp([{ id: 1, url: 'https://front.test/', active: true }, ...[2, 3, 4, 5, 6, 7, 8].map((id) => ({ id, url: `https://s${id}.test/p`, idleHours: 4 + id }))]);
-  const lines: string[] = [];
-  switchLogTo((line) => lines.push(line));
-  const pass = await sleepIdle();
-  switchLogTo(null);
-  assert.deepEqual(pass, { due: 7, slept: 5, skipped: { 'next pass': 2 }, stopped: null });
-  assert.deepEqual(slept(), [8, 7, 6, 5, 4], 'the longest unused first');
-  const asked = fake.scripts.filter((x) => x.func === 'sleepInPage');
-  assert.deepEqual(asked.map((x) => x.tabId), [8, 7, 6, 5, 4]);
-  assert.equal(asked[0].args![0], 'https://s8.test/p', 'asked whether it\'s still that page');
-  assert.deepEqual(fake.updates, [], 'none sent anywhere, none brought to the front');
-  assert.equal(lines.length, 1, 'one line in Margin.app\'s log for the pass');
-  assert.match(lines[0], /^sleep: 7 due, 5 put to sleep \(tab 8 closed, kept, unused 7\d\d min, its page judged by margin; tab 7 .*\); skipped: next pass 2 \(\d+ ms\)$/);
-  // The state as onRemoved brings it in (Margin's close, to keep: background.ts closedTab).
-  await mutate((s) => [8, 7, 6, 5, 4].reduce((st, id) => M.closedTab(st, id, { by: { how: 'keep', why: 'sleep' }, now: Date.now(), archiveId: `a${id}` }), s));
-  const s = await load();
-  assert.equal(s.tabs[8], undefined);
-  assert.ok(Object.values(s.keptTabs).some((k) => k.url === 'https://s8.test/p' && k.why === 'sleep'), 'kept, not open, asleep');
-  // The next pass: the two left (the five closed aren't due).
-  const next = await sleepIdle();
-  assert.deepEqual(next, { due: 2, slept: 2, skipped: {}, stopped: null });
-});
-
-test('a pass leaves alone: a tab in front, playing sound, loading, already asleep, not a web page, on the never list, not reachable, with a draft, playing, or shown meanwhile; one whose page doesn\'t answer in time, or has none (Safari unloaded it), waits for the next pass', async () => {
-  const tabs = [
-    { id: 1, url: 'https://front.test/', active: true },
-    { id: 2, url: 'https://sound.test/', audible: true },
-    { id: 3, url: 'https://loading.test/', status: 'loading' },
-    { id: 4, url: oldAt('https://zzz.test/', { base: 'safari-web-extension://old/' }) },
-    { id: 5, url: 'https://kept.test/', idleHours: 9 },
-    { id: 6, url: 'https://denied.test/' },
-    { id: 7, url: 'https://draft.test/' },
-    { id: 8, url: 'https://video.test/' },
-    { id: 9, url: 'https://silent.test/' },
-    { id: 10, url: 'https://unloaded.test/' },
-    { id: 11, url: 'https://shown.test/' },
-    { id: 12, url: 'https://sleepy.test/', idleHours: 3 },
-  ];
-  await setUp(tabs, { neverSleepSites: ['kept.test'] });
-  // (The one in front, as Safari has it, though Margin's record says otherwise.)
-  await mutate((s) => ({ ...s, tabs: { ...s.tabs, 1: { ...s.tabs[1], active: false } } }));
-  fake.denied = new Set(['denied.test']);
-  const answers: Record<number, Answer> = { 7: { ok: false, why: 'edited', judged: 'margin' }, 8: { ok: false, why: 'playing' }, 9: 'never', 10: null, 11: { ok: false, why: 'shown' } };
-  fake.page = (tabId) => (tabId in answers ? answers[tabId] : { ok: true });
-  const pass = (await sleepIdle())!; // (null only where tabs can't sleep: Safari's can)
-  assert.deepEqual(pass.skipped, { 'in front': 1, playing: 2, loading: 1, 'no access': 1, edited: 1, 'no answer': 1, 'no page': 1, shown: 1 });
-  assert.equal(pass.due, 9, 'one asleep already, one on the never list and one used lately aren\'t due');
-  assert.equal(pass.slept, 0);
-  assert.deepEqual([fake.updates, fake.removed], [[], []], 'none sent anywhere or closed');
-});
-
-test('a pass asks every frame of the page: text or media in another site\'s frame (a comment box, a form, a payment\'s), or a frame of another site that gave no answer, keeps the tab awake; the page\'s own checks are its top frame\'s', async () => {
+test('every frame of the page asked: text or media in another site\'s frame (a comment box, a form, a payment\'s), or a frame of another site that gave no answer, keeps its page; the page\'s own checks are its top frame\'s', async () => {
   await setUp([2, 3, 4, 5, 6, 7, 8].map((id) => ({ id, url: `https://f${id}.test/` })));
   // A frame of another site (its parent can't look into it), and WebKit's error for a frame it has no access to.
   const other = (result: Record<string, unknown>) => ({ frameId: 9, result: { top: false, apart: true, foreign: 0, ...result } });
@@ -332,70 +163,25 @@ test('a pass asks every frame of the page: text or media in another site\'s fram
   };
   fake.frames = (tabId) => frames[tabId] ?? [];
   fake.page = (tabId) => (tabId === 6 ? { ok: false, why: 'moved' } : { ok: true, judged: 'margin', foreign: 1 });
-  const pass = (await sleepIdle({ afterMs: 1 }))!;
-  assert.deepEqual(pass.skipped, { edited: 1, 'frame unknown': 2, playing: 1, moved: 1 });
-  assert.deepEqual(slept().sort(), [4, 7]);
+  const said: Record<number, unknown> = {};
+  for (const id of [2, 3, 4, 5, 6, 7, 8]) said[id] = await mayLose(id);
+  assert.deepEqual(said, {
+    2: { ok: false, why: 'edited' }, 3: { ok: false, why: 'frame unknown' }, 4: { ok: true }, 5: { ok: false, why: 'playing' },
+    6: { ok: false, why: 'moved' }, 7: { ok: true }, 8: { ok: false, why: 'frame unknown' },
+  });
   const asked = fake.scripts.filter((x) => x.func === 'sleepInPage');
   assert.equal(asked.length, 7);
   assert.ok(asked.every((x) => x.allFrames), 'every frame asked');
+  assert.deepEqual([fake.updates, fake.removed], [[], []], 'nothing closed by asking');
 });
 
-test('a browser that won\'t run the check in every frame: asked in the top frame alone, and a page with frames it can\'t look into stays awake', async () => {
+test('a browser that won\'t run the check in every frame: asked in the top frame alone, and a page with frames it can\'t look into is kept', async () => {
   await setUp([{ id: 2, url: 'https://framed.test/' }, { id: 3, url: 'https://plain.test/' }]);
   fake.noAllFrames = true;
   fake.page = (tabId) => ({ ok: true, judged: 'margin', foreign: tabId === 2 ? 1 : 0 });
-  const pass = (await sleepIdle({ afterMs: 1 }))!;
-  assert.deepEqual(pass.skipped, { 'frame unknown': 1 });
-  assert.deepEqual(slept(), [3]);
+  assert.deepEqual(await mayLose(2), { ok: false, why: 'frame unknown' });
+  assert.deepEqual(await mayLose(3), { ok: true });
   assert.deepEqual(fake.scripts.filter((x) => x.func === 'sleepInPage').map((x) => [x.tabId, x.allFrames]), [[2, true], [2, false], [3, true], [3, false]]);
-});
-
-test('a tab used while the pass goes on (in front a moment by Safari\'s tab bar or ⌘1–9, which no switch of Margin\'s sees) isn\'t put to sleep: neither one used during its own page\'s answer nor one used before its turn', async () => {
-  await setUp([{ id: 2, url: 'https://two.test/', idleHours: 9 }, { id: 3, url: 'https://three.test/', idleHours: 8 }]);
-  const use = (id: number) => mutate((s) => ({ ...s, tabs: { ...s.tabs, [id]: { ...s.tabs[id], lastActive: Date.now() } } }));
-  fake.asking = async (tabId) => {
-    if (tabId !== 2) return;
-    await use(2);
-    await use(3);
-  };
-  const pass = (await sleepIdle())!;
-  assert.deepEqual(pass.skipped, { used: 2 });
-  assert.deepEqual(fake.removed, [], 'none put to sleep');
-  assert.deepEqual(fake.scripts.filter((x) => x.func === 'sleepInPage').map((x) => x.tabId), [2], '3 not even asked');
-});
-
-test('a page that said no isn\'t asked again each pass (asking resumes its process): not until its tab is used again, or an hour has passed; a pass asked for by hand asks it', async () => {
-  await setUp([{ id: 2, url: 'https://draft.test/' }, { id: 3, url: 'https://idle.test/' }]);
-  let draft = true;
-  fake.page = (tabId) => (tabId === 2 && draft ? { ok: false, why: 'edited', judged: 'margin' } : { ok: true });
-  const askedOf = (id: number) => fake.scripts.filter((x) => x.func === 'sleepInPage' && x.tabId === id).length;
-  assert.deepEqual((await sleepIdle())!.skipped, { edited: 1 });
-  assert.equal(askedOf(2), 1);
-  await mutate((s) => M.closedTab(s, 3, { by: { how: 'keep', why: 'sleep' }, now: Date.now(), archiveId: 'a3' })); // 3 asleep, as onRemoved brings it in
-  assert.deepEqual(slept(), [3]);
-  assert.ok(fake.session.sleepRefused?.[2], 'kept in storage.session (a pass is often in a background started for it)');
-  // The next pass: not asked.
-  assert.deepEqual(await sleepIdle(), { due: 1, slept: 0, skipped: { 'asked lately': 1 }, stopped: null });
-  assert.equal(askedOf(2), 1);
-  // By hand: asked.
-  assert.deepEqual((await sleepIdle({ afterMs: 1 }))!.skipped, { edited: 1 });
-  assert.equal(askedOf(2), 2);
-  // Used since (its last use moved, still long ago): asked again.
-  await mutate((s) => ({ ...s, tabs: { ...s.tabs, 2: { ...s.tabs[2], lastActive: s.tabs[2].lastActive + 1000 } } }));
-  setSleepTiming({ refusedMs: 20 });
-  try {
-    assert.deepEqual((await sleepIdle())!.skipped, { edited: 1 });
-    assert.equal(askedOf(2), 3);
-    // Its time up: asked again; the draft sent meanwhile, it sleeps, and its refusal is forgotten.
-    assert.deepEqual((await sleepIdle())!.skipped, { 'asked lately': 1 });
-    await sleep(30);
-    draft = false;
-    assert.deepEqual(await sleepIdle(), { due: 1, slept: 1, skipped: {}, stopped: null });
-    assert.equal(askedOf(2), 4);
-    assert.equal(fake.session.sleepRefused?.[2], undefined);
-  } finally {
-    setSleepTiming({ refusedMs: 60 * 60_000 });
-  }
 });
 
 test('sleepInPage: only a hidden page at the same address with nothing typed (Margin\'s watch, or a generous look at the page without it) and nothing playing; another site\'s frame: nothing typed or playing there, its address its own; the top frame counts the frames it can\'t look into', () => {
@@ -452,12 +238,6 @@ test('sleepInPage: only a hidden page at the same address with nothing typed (Ma
     globalThis.Margin = was.Margin;
     globalThis.window = was.window;
   }
-});
-
-test('Wake all, in Safari: nothing to wake (a sleeping tab is closed, and opens as it\'s clicked); a tab on an earlier build\'s sleep page is left to the repair', async () => {
-  await setUp([{ id: 1, url: 'https://front.test/', active: true }, { id: 2, url: oldAt('https://two.test/') }, { id: 4, url: 'https://awake.test/' }]);
-  assert.equal(await wakeAll(), 0);
-  assert.deepEqual([fake.updates, fake.removed], [[], []]);
 });
 
 test('a page Margin.app would close past its windows\' cap is let go only as sleep would let it: never a site on the never list (the app\'s, or the copy\'s), nothing playing, nothing typed and not sent; shown or not (its window parked out of sight)', async () => {

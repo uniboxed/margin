@@ -102,7 +102,7 @@ function safari({ app = null, together = 15, answers = null }: { app?: FakeApp |
       const notes: string[] = [];
       const link = createLink({
         api: fakeBrowser(api), isOwner: () => true, copy: () => ({ origin: `safari-web-extension://${profile}/`, since: 1 }), instanceId: profile,
-        WebSocket: globalThis.WebSocket, enabled: () => true, canSocket: () => true, data: null,
+        WebSocket: globalThis.WebSocket, enabled: () => true, canSocket: () => true,
         theme: async () => null, commandKeys: () => ({}), log: (...a) => notes.push(a.join(' ')), timing: s.timing,
       });
       const c = { api, link, ports, native, notes, profile, wantLinks: () => native.filter((m) => m.type === 'wantLink').length };
@@ -114,7 +114,7 @@ function safari({ app = null, together = 15, answers = null }: { app?: FakeApp |
   return s;
 }
 
-const SURE = (id: string) => ({ [LINK_META]: { profile: id, acked: 0 } }); // Safari's id kept from an answer before
+const SURE = (id: string) => ({ [LINK_META]: { profile: id } }); // Safari's id kept from an answer before
 
 test('relink: five copies starting at once (Safari answers one wantLink): every copy links, each as its own profile', async () => {
   const app = await startFakeApp();

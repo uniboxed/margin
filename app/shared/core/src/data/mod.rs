@@ -1,5 +1,6 @@
 //! Margin's lasting data (docs/DATA.md), ported from app/platforms/macos/shell/: the data set and its merge (`set`, DataSet.swift),
-//! the per-profile files (`store`, DataStore.swift), the `data.*` messages (`sync`, DataSync.swift), the spaces
+//! the per-profile files (`store`, DataStore.swift; read only since the copies' sync with Margin.app went, 2026-12-02:
+//! what the copies kept before, read for the import and the settings' seed), the spaces
 //! across a browser's profiles (`profiles`, BrowserProfiles.swift) and the imported themes (`themes`,
 //! ThemeStore.swift and the OS-neutral part of ShellThemes.swift).
 //!
@@ -11,7 +12,6 @@ pub mod library;
 pub mod profiles;
 pub mod set;
 pub mod store;
-pub mod sync;
 pub mod theme_store;
 pub mod themes;
 

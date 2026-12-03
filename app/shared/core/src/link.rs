@@ -239,6 +239,11 @@ impl Link {
         self.own_keys = on;
     }
 
+    /// Whether the welcome says `ownKeys` ([`Self::set_own_keys`]).
+    pub fn owns_keys(&self) -> bool {
+        self.own_keys
+    }
+
     /// `connections`: every link up, by key.
     pub fn connections(&self) -> impl Iterator<Item = &Connection> {
         self.links.values()
@@ -1085,7 +1090,7 @@ mod tests {
         let big = json!({"big": "x".repeat(MAX_APP_MESSAGE)}).as_object().cloned().unwrap_or_default();
         assert_eq!(link.request(1, "x", big.clone(), None, 1.0).map(|r| r.0), Err(LinkError::NotJson));
         assert_eq!(link.request(1, "x", Object::new(), None, 1.0).map(|r| r.0), Ok(2), "the refused one took its id");
-        let data = AppMessage::Data { kind: "data.snapshot".into(), body: big };
+        let data = AppMessage::Resync { epoch: "x".repeat(MAX_APP_MESSAGE) };
         assert_eq!(link.send(1, &data, 1.0), Err(LinkError::NotJson));
         assert_eq!(link.connection("chrome:P1").map(Connection::refused), Some(1));
         assert!(link.send(1, &AppMessage::Resync { epoch: "ep-A".into() }, 1.0).is_ok());

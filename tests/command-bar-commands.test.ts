@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as M from '../extension/state/model.ts';
+import { PERSONAL, plainState } from './ui/plain-state.ts';
 import { ACTIONS_SCOPE, commandMatch, commandsOf, rankPalette } from '../extension/shared/search.ts';
 import { buildViewModel, paletteItems, type UiState } from '../app/shared/ui/view-model.ts';
 import { COMMAND_ICONS, commandIcon, commandKeys } from '../app/shared/ui/command-view.ts';
@@ -17,10 +17,13 @@ const COMMANDS = JSON.parse(readFileSync(new URL('./fixtures/commands.json', imp
 const MAC_KEYS = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
 
 function state(extra: Record<string, unknown> = {}) {
-  let s = M.defaultState();
-  s = M.createSpace(s, { id: 'work', name: 'Work', emoji: '💼' });
-  s = M.upsertTab(s, { id: 7, windowId: 1, index: 0, url: 'https://a.example/', title: 'Settled article', active: true } as BrowserTab, 7);
-  s = M.upsertTab(s, { id: 8, windowId: 1, index: 1, url: 'https://pinterest.example/', title: 'Pinterest board' } as BrowserTab, 8);
+  const s = plainState({
+    spaces: [PERSONAL, { id: 'work', name: 'Work', emoji: '💼', color: '#00b894' }],
+    tabs: [
+      { id: 7, index: 0, url: 'https://a.example/', title: 'Settled article', active: true, lastActive: 7 },
+      { id: 8, index: 1, url: 'https://pinterest.example/', title: 'Pinterest board', lastActive: 8 },
+    ],
+  });
   return { ...s, commands: COMMANDS, ...extra } as unknown as State;
 }
 const ctx = { windowId: 1, tabId: null, inNewTab: false };

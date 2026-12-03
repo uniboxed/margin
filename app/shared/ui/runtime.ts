@@ -1314,11 +1314,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       out: () => vm?.window.sidebar === 'peek',
     },
     /**
-     * A switch the copy makes in this window (a next/previous key: its
-     * 'switching' push), highlighted as one asked for here is; `request`
-     * settles with its 'switch-done' or 'switch-failed' (shared/switching.ts
-     * backgroundSwitches). A switch to the tab in front ends any under way,
-     * or goes on with a chain on screen (shared/switching.ts toFront).
+     * A switch made elsewhere in this window, highlighted as one asked for
+     * here is, until `request` settles. (The copy's own 'switching' push that
+     * used it went with its next/previous keys, step f: the theme tests drive
+     * it.) A switch to the tab in front ends any under way, or goes on with a
+     * chain on screen (shared/switching.ts toFront).
      * */
     switchTo(tabId: number | string, request: Promise<any>) {
       if (!(Number.isInteger(tabId) || typeof tabId === 'string')) return;

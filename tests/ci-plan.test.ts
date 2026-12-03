@@ -55,7 +55,7 @@ test('a theme test file itself: that file, in every theme it has (and no end-to-
 });
 
 test('what the theme suite never loads (the background, an e2e test, the connector): no theme tests, the end-to-end ones', () => {
-  for (const f of ['extension/background/store.ts', 'tests/e2e/scroll.test.ts', 'tests/e2e/harness/margin.ts', 'app/shared/connector/src/lib.rs']) {
+  for (const f of ['extension/background/store.ts', 'tests/e2e/chromium-relay.test.ts', 'tests/e2e/build-helpers.ts', 'app/shared/connector/src/lib.rs']) {
     const p = plan([f]);
     assert.deepEqual(p.themes.files, [], f);
     assert.deepEqual(kinds(p), ['e2e 1/1'], f);
@@ -69,7 +69,7 @@ test('a unit test alone: the unit tests, no browser', () => {
 });
 
 test('a tool alone: the unit tests (npm test type-checks tools/), no browser', () => {
-  for (const f of ['tools/store-shots.mts', 'tools/webkit-host/scenarios.mts']) {
+  for (const f of ['tools/glass-shots/pages.mts', 'tools/webkit-host/scenarios.mts']) {
     const p = plan([f]);
     assert.equal(p.unit, true, f);
     assert.deepEqual(p.browsers.include, [], f);

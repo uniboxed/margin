@@ -1,5 +1,7 @@
 # The e2e suite, rewritten: plan
 
+**History.** The suite this plan built (`tests/e2e/harness/` and the files that drove the copy's own spaces and the overlay) was removed on 2026-12-02, step f2 of the TS copy's retirement (DECISIONS.md); TESTING.md says what runs now.
+
 2026-11-06, branch `test/e2e-rewrite` (from `feat/margin-app`).
 
 A rewrite of the e2e suite was requested, testing on pages that look and behave like real sites, not plain text pages.

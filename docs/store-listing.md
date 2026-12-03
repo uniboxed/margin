@@ -1,6 +1,6 @@
 # Store listings
 
-The texts for the Chrome Web Store (and, later, Edge Add-ons). Screenshots: `node tools/store-shots.mts`, then scale to 1280 × 800.
+The texts for the Chrome Web Store (and, later, Edge Add-ons). Screenshots: to be made again against Margin's app-window page before the next listing update (`tools/store-shots.mts` drove the old overlay e2e harness and went with it, 2026-12-02), then scaled to 1280 × 800.
 
 ## Listing
 

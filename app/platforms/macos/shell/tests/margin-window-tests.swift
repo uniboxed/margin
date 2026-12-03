@@ -217,10 +217,8 @@ func marginWindowTests() {
     // in the UI kept and drawn again; nothing else asked of it does anything.
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("margin-hosted-tests-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: folder) }
-    let sync = DataSync(root: folder, background: false)
+    let sync = DataSets(root: folder)
     let settingsLibrary = Library.open(dataRoot: folder, background: false)
-    var shellHeard = 0
-    sync.onChange = { _, _ in shellHeard += 1 }
     let source = DataSetWindowSource(data: sync, library: settingsLibrary, pick: { nil })
     check("hosted source: no profile's set: seeded from Margin's own changes alone, once", settingsLibrary.settingsSeeded)
     var changed = 0
@@ -240,8 +238,6 @@ func marginWindowTests() {
     let drawn = source.settingsAndIcons()
     check("hosted source: what the library's draw takes (settingsAndIcons): the same settings, the site icons (none here)",
           NSDictionary(dictionary: drawn.settings).isEqual(to: settings) && drawn.icons.isEmpty)
-    sync.onChange?(DataProfile(browser: "safari", profile: "P"), ["spaces"])
-    check("hosted source: the shell still hears the data set's changes (the source's comes after)", shellHeard == 1)
     // Each draw's text of them (spliced into the library's state by the core): the same settings and icons, kept until
     // something it reads may have changed.
     let text = source.drawnText()
@@ -249,8 +245,7 @@ func marginWindowTests() {
     check("hosted source: each draw's text: the settings and site icons drawn",
           (read?["settings"] as? NSDictionary)?.isEqual(to: settings) == true && (read?["favicons"] as? JSONObject)?.isEmpty == true, text)
     let madeBefore = source.textsMade
-    sync.change(DataProfile(browser: "safari", profile: "P"), [])
-    check("hosted source: …kept while nothing it reads changed (a data set's change that isn't an icon)", source.drawnText() == text && source.textsMade == madeBefore)
+    check("hosted source: …kept while nothing it reads changed", source.drawnText() == text && source.textsMade == madeBefore)
     // Margin as macOS's default browser (docs/LINK-ROUTING.md): as macOS says it, in every draw; the switch asks macOS
     // and is never kept; the question's answer is (`defaultBrowserAsked`).
     var macDefault: Bool? = false
@@ -272,11 +267,12 @@ func marginWindowTests() {
     check("default browser: not said (a test's source): none drawn", source.drawnSettings["defaultBrowser"] == nil)
     source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true], "windowId": 3])
     check("hosted source: …a setting changed here: made again", source.drawnText().contains(#""sidebarPinnedOpen":true"#), source.drawnText())
-    // A profile set's site icons (the Safari copies fetch them) taken into the library's set as they change: drawn.
+    // Site icons: a hosted page's, said by its copy (`hostIcon`, the library object's `siteIconSeen`), taken into the
+    // library's set and drawn.
     let made = source.textsMade
     let png = "data:image/png;base64,iVBORw0KGgoAAAA="
-    sync.seed(DataProfile(browser: "safari", profile: "P"), [change("siteIcons", "https://a.test", 5, ["data": png, "href": "", "at": 5])])
-    check("hosted source: …a profile set's new site icon taken and drawn",
+    settingsLibrary.perform("siteIconSeen", ["origin": "https://a.test", "data": png, "href": ""])
+    check("hosted source: …a hosted page's icon its copy said: taken and drawn",
           source.drawnText().contains(#""favicons":{"https://a.test""#) && source.textsMade == made + 1, source.drawnText())
 
     // ---- a theme per space (2026-11-20): the theme of the space a window shows (the library's: the core's) ----
@@ -313,7 +309,7 @@ func marginWindowTests() {
         let root = tempFolder("window-settings")
         defer { try? FileManager.default.removeItem(at: root) }
         func source() -> DataSetWindowSource {
-            DataSetWindowSource(data: DataSync(root: root, background: false), library: Library.open(dataRoot: root, background: false), pick: { nil }, keeper: themeKeeper, settingsKeeper: keeper)
+            DataSetWindowSource(data: DataSets(root: root), library: Library.open(dataRoot: root, background: false), pick: { nil }, keeper: themeKeeper, settingsKeeper: keeper)
         }
         func width(_ s: DataSetWindowSource, _ theme: String) -> Any? { ((s.drawnSettings["themes"] as? JSONObject)?[theme] as? JSONObject)?["sidebarWidth"] }
         let first = source()

@@ -15446,6 +15446,43 @@ New Window's step (ii) (agreed with MacPro; on step (i), `refactor/windows-margi
   engine follows: "hosts in Margin's window 2", A parked, the first window's card), the first window in front (A taken
   back, the engine back in window 1, B parked), the second closed (Margin keeps running, A still hosted): 30/30 on the PC.
 
+## A card's picture: the window's own on Windows, the copy's on the Mac (`feat/chromium-card-picture`, 2026-12-02)
+
+An item shown in one Margin window while another hosts keeps a faded card with its picture (elsewhere.rs). Until now
+only a Safari item's had one: the core asked only Safari's copy (`hostPicture`), and Windows dropped the picture.
+Agreed with MacPro (the DWM-thumbnail plan dropped: a parked host is hidden, and a hidden window has no surface).
+
+- **The core** (`page_picture`): first `Ports::host_picture(host, wait)`, the OS's own picture of the host's window
+  within `pictureWait` (0.4 s), any item, an app's too; when it gives none (or not a JPEG or PNG data address), a web
+  item's copy is asked as before, now Chrome's and Edge's too (their profile's main window, `safari_windows`, or the
+  item's own window, `item_windows`), and a picture it can't take (a chrome:// page, the Web Store, a PDF) gives the
+  card alone. Tests: start_tests.rs (the OS's first, the copy never asked then; a GIF as none; Chrome's and Edge's
+  asks), hosted-tabs.test.ts (Chromium's refusals answer `{ data: null }`).
+- **The Mac:** `host_picture` is the trait's default, None: copy-only, as before, now with Chrome's and Edge's items.
+  An app's window would need Screen Recording there: the Mac pictures web items only, Windows every hosted window.
+- **Windows** (window_picture.rs): `PrintWindow` with `PW_RENDERFULLCONTENT` (DWM's composed content, a Chromium
+  window's too, covered or not), cut to the host's page (a browser's toolbar under Margin's window left out), at most
+  1600 px on its long side, JPEG at 0.6 through WIC (pictures.rs `jpeg_of`), as a data address. On a thread of its
+  own, waited for at most the wait; a window still being pictured isn't asked again until that's over; every pixel
+  alike (a window that drew nothing, or refuses capture: `SetWindowDisplayAffinity` shows black) gives none. Nothing
+  kept but the card's copy while it's shown; the log says only "taken" or "none" and the time. The page gets it as
+  the Mac's does: `pagePicture`, apart from `pageState`, and in a page's hello (window.rs). No permission asked.
+- **Why not Chromium's capture on Windows (measured on the PC, throwaway Edge profile, 2164 × 1284 at 200 %):**
+  `captureVisibleTab` took 31 to 71 ms with Edge's window seen, but 612 to 886 ms with the new Margin window over it
+  (New Window cascades over the first, so this is the usual case): Chromium counts a covered window as occluded and
+  makes a frame first. Through the copy that was 515 to 541 ms, past the 0.4 s wait: the card alone. Chromium also
+  allows 2 captures a second (`MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND`): a fast switch is refused, the card alone.
+  `PrintWindow` on the same window: 29 to 39 ms seen, 36 to 75 ms covered.
+- **Windows' times (e2e, the PC):** a test app's window pictured in 66 to 73 ms, Edge's covered in 85 to 109 ms, a
+  window that refuses capture given up in 43 to 45 ms (all within the 0.4 s wait; the copy not asked).
+- **Not seen:** a truly hung window (PrintWindow with full content reads DWM, never the window: a test app stuck on
+  `WM_PRINT` was pictured all the same; the cap is unit-tested); the Mac's Chrome under another Margin window (MacPro
+  times it in the gate).
+- **The e2e harness:** its page helper keeps to Margin's first window's page (with two windows the second's page could
+  be listed first, still loading: `hello` came back empty, New Window's check failed and the rest after it); a
+  `private` test app (refuses capture); checks: A's card in window 1 with its picture, the refusing window's card
+  alone, an Edge item's card with its picture while another Margin window covers it. 33/33 on the PC.
+
 ## Windows: the PC's checks of pictures and windows (`test/windows-pictures-checked`, 2026-12-02)
 
 UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no real files, no other account.
@@ -15474,3 +15511,346 @@ UNVERIFIED.md's items the PC can check (MacPro's list): test content only, no re
 - **Sign-in:** a real sign-out would end the session the checks run in; it stays for a person (the e2e's `--login`
   start covers the rest).
 - e2e: 31/31 on the PC.
+
+## The library's TS copy's retirement, step 0: the vectors as the spec (`refactor/library-vectors-spec`, 2026-12-02)
+
+The plan (agreed with MacPro): the extension's TypeScript library rules (extension/state/model.ts, M) retire in favour
+of margin-core's; first the shared vectors (tests/fixtures/library) become the rules' spec, both copies answering
+every step. Then M splits by who needs it (its space-owning half going with the copies' own spaces; what an unlinked
+copy still needs; the page's predictions, kept in TS with their vectors' subset: optimistic, the core's snapshot
+corrects them). No WebAssembly and no asking the app over the link (agreed).
+
+- **createSpace's emoji or colour given as something other than text:** stored as `""` in both copies (the core's rule,
+  spaces.rs `text_or`; model.ts `textOr`). Until now JS stored it as given (`emoji: 5`) and the core `""`: the next
+  reading of it is `""` either way, so the core's is the rule with no other effect; 20 steps were skipped for it.
+- **A name cut through an emoji** (a folder's name, a pin's or item's own title, a favorite's, library.ts's `str` and a
+  profile's name): the surrogate pair dropped whole in both copies (model.ts `cut16`, the core's js.rs `slice16`).
+  Until now JS kept the first half, which no stored value can hold (the vectors dropped it, `cut` steps), and renaming a
+  favorite through an emoji to the name it has rewrote it in JS and changed nothing in the core (edges.json case 16,
+  the one step answered otherwise, `vectors::KNOWN`, now empty). The core's `rename_favorite` lost its rewrite.
+- **The two breaks no test caught** (2026-11-23's 64 deliberate breaks: a bundle id's 255-unit check after its 255-unit
+  cut, Rust's `round` for JS's on ratios): no disagreement between the copies, code the answer doesn't depend on (the
+  cut already makes the check true; the ratios are positive, where the two `round`s agree). Nothing to settle.
+- **Collation** (MacPro asked whether the core's is the weaker rule): it isn't. `AsciiCollation` is only the core's
+  tests' stand-in; at runtime both apps hand the core the system's ICU set as JavaScriptCore sets `Intl.Collator`, in
+  the person's language (margin-ffi's libicucore, Windows' icu.dll), as the browsers' copies sort (V8's `localeCompare`
+  is ICU too). A collation of the core's own would ignore the person's language. Kept; and now checked on a PC:
+  margin-windows' tests run js.json's `localeCompare` cases (the 95 characters' order, all 9,025 ASCII signs, the 22
+  pairs) and every vector through icu.dll (en-US: 9,485 steps checked), as margin-ffi does for the Mac. The stand-in
+  refuses (panics on) a comparison a character past ASCII decides: none of the core's tests did.
+- **`npm run library:vectors:check`** (in `npm run gate`): a recording into a folder of its own, compared with the
+  files kept byte for byte. On a Mac only (the recording needs JavaScriptCore): not in `npm test`.
+- **Coverage** (tests/library-vectors/coverage.mjs, the fixtures' README): 75 of M's 111 exports run in the extension or
+  the page; the vectors reach 51 (the library's actions, its normalising); the 24 they don't are the copy's tracking of
+  the browser's real tabs, which only a copy that owns its spaces does: they go with that half, not into the core.
+- **Re-recorded on the Mac** (the PC has no JavaScriptCore): each of the two rule changes' commits with its own
+  recording, by `npm run library:vectors`.
+
+## A linked copy that Margin doesn't host keeps nothing (`fix/linked-copy-keeps-nothing`, 2026-12-02)
+
+The open item of 2026-12-01's "Nothing outside Margin's windows" (the copy's records, "left for a later branch"),
+decided with MacPro: **a copy keeps nothing new and tracks nothing; what it already stored is never deleted and is sent
+once, read-only, for the import, which is done per set (step 8), so a copy linked later is imported too.** That is what
+"linked but not hosted: nothing" meant. The tracking itself goes in the TS copy's retirement (its steps a to f); this
+branch fixes the one place a linked copy still changed something.
+
+- **The bug** (from the code, not seen on a Mac): `copyKeeps(null)` (a tab that isn't open) was `!hosts() &&
+  drawsWindow(null)`, true in any linked copy that isn't hosted: Mac Chrome's and Edge's, whose every window the Mac
+  says `drawn` false. Their archive pass then archived their kept tabs past `archiveAfterHours`.
+- **Now** (background/app-link.ts `copyKeeps`): the copy's own archive and sleep passes act only on a tab open in a
+  window the app said it draws (`drawn` true) in a copy it doesn't host: never a tab that isn't open, never a window the
+  app said nothing of (the overlay shell's rule, gone with it: every window Margin draws is hosted), never the person's
+  own. No shell says `drawn` true without hosting, so the passes act nowhere; they go with the copy's spaces.
+- Tests: outside-margin.test.ts (a linked, not-hosted copy with a stale kept tab: nothing archived, nothing asked,
+  failing first; a window never said: nothing), kept-tabs, sleep and sleep-chrome now stand in with `drawn` true.
+  `npm test` 1,283 pass.
+
+## A hosted item's sound from its copy's own word (`feat/item-sound-from-copy`, 2026-12-02)
+
+Step a of the TS copy's retirement (DECISIONS.md 2026-12-02, "the vectors as the spec"; the copy keeps nothing new):
+the items' sound (the rows' playing and muted marks, the mini player's Unmute) no longer comes from a copy's own state.
+
+- **Until now** (Mac only): Shell.swift read each Safari copy's mirrored `openTabs` (written by model.ts's `upsertTab`
+  and `seenTab`, the copy's own tracking) and handed it to the core's `copy_tabs`, matched to items by the copy's tab
+  numbers (`safariTabs`). Windows had no sound marks: it never reads the copies' states.
+- **Now:** the copy says each hosted item's sound itself, `hostSound { itemId, audible, muted }` (hosted.ts `sound`):
+  its tab's own `audible` and `mutedInfo`, from the tab changes it already hears (`tabUpdated`) and at a show (from the
+  tab the show has, no call of its own), only when it differs from what it last said (quiet and not muted at first:
+  nothing). The same windows as `visit`'s: never the person's own tab, a private window's, one outside the windows the
+  app hosts, the card's. The core takes it for any browser (route.rs `item_sound`): an item open in Margin in that
+  copy's profile; quiet and not muted, nothing kept; the windows drawn again only on a change.
+- **Gone:** the core's `Session::copy_tabs` and `route.rs` `copy_tabs`, margin-ffi's `margin_session_copy_tabs` and
+  its header line, SessionCore's and HostedSession's `copyTabs`, Shell.swift's `openTabs` read, StateMirror's `data`
+  (its only reader). Written on the PC: the Mac's build and its Swift test (hosted-tests.swift, now sending `hostSound`
+  through `copyMessage`) are MacPro's gate.
+- **Windows gains** Chrome's and Edge's items' sound marks (the same `copy_message` path as `visit`). Not seen on a PC
+  yet: an Edge item playing, its row marked.
+- Tests: routing_tests.rs (an item's sound as its copy says it, any browser, only on change; another profile's, an
+  item not open, an app's: nothing), hosted-tabs.test.ts (said on change and at a show; never the person's own tab, a
+  private window's, the card's).
+
+## A hosted page's site icon from its copy's own word (`feat/site-icons-from-copy`, 2026-12-02)
+
+Step b of the TS copy's retirement (on step a's branch: both touch route.rs's copy messages). Site icons reach the
+app's library from what its copies say of the pages Margin hosts, not from the copies' own kept sets.
+
+- **Until now:** the Mac merged each Safari profile set's `siteIcons` into the library as the set changed
+  (ShellHosted.swift, from model.ts's `rememberFavicon`, the copy's own state); Windows took none (it never reads the
+  copies' sets), and Chrome's and Edge's copies fetch no icons at all (the browser has `favIconUrl`).
+- **Now:** the copy says a hosted page's icon, `hostIcon { origin, data, href }` (background/site-icons.ts `sayIcon`),
+  only for a page in an item's tab in a window the app hosts (hosted.ts `hostedItemTab`; never the person's own tab, the
+  card's, a private window's): Safari's from the page's own link (`pageIcon`, fetched and kept as before, then said),
+  Chrome's and Edge's from the tab's `favIconUrl` (fetched, not kept), each once per site and link a week (memory only).
+  The core takes it from a window Margin hosts for that copy's profile (route.rs `site_icon`: a role's window or an
+  item's own) into the library's `siteIcons` by its rules (the library object's `siteIconSeen`: session/app_settings.rs
+  `merge_icons`, sniffed, newer than the one kept, within the 4 MB budget), its observers told `siteIcons` (the
+  windows draw it); a page's request of that name is refused, as `historyVisit`.
+- **The copy still keeps** Safari's fetched icons in its own state until step f removes its tracking; the Mac no longer
+  merges a set's icons as it changes (ShellHosted.swift: the seed's one-time merge stays; it hears the library's
+  `siteIcons` for its cached text instead); Library.swift's `mergeIcons` gone.
+- **Windows gains** site icons for Chrome's and Edge's items (unseen on a PC yet).
+- Tests: routing_tests.rs (taken from a hosted window, Safari's and Edge's item's; not from the person's own window,
+  another profile, a bad origin, bytes that aren't an image; a page can't say one), site-icons.test.ts (said once per
+  link, the kept one used when fresh, none when nothing's found), hosted-tabs.test.ts (`favIconUrl` handed on for a
+  hosted item only), margin-window-tests.swift (a set's new icon no longer taken; a copy's said one taken and drawn).
+
+## A copy's set imported on its own, once, at its link (`feat/copy-set-import`, 2026-12-02)
+
+Step c of the TS copy's retirement (on step b's branch), with MacPro: a copy keeps nothing new; what it already stored
+is sent once, read only, for the import, which is done per set (step 8), so a copy linked later is imported too.
+
+- **Until now:** one import for the whole library at the first hosted start (`import_once` over the sets on disk,
+  marker `imports.done`). A profile linked after it was never imported; on Windows (which never takes the copies'
+  `data.*`) no copy linked in hosted mode ever was.
+- **Asked once, at its link:** a shell says a link that came up with its browser (`linked { profile, browser }`:
+  Windows now; the Mac's hello path is MacPro's). The core (session/copy_set.rs) asks that copy `importSet` unless the
+  import took its set already, within 10 s; no answer, an error or no set: nothing imported, no marker, said in the log,
+  asked again at its next link.
+- **The copy's answer** (shared/data-set.ts `importSetFrom`, handlers.ts `importSet`): its storage as it is, the five
+  collections the import reads (spaces, pins, folders, Margin tabs, archive), nothing written or adopted, no icons or
+  settings; the app's request only, the owning copy only.
+- **Imported on its own** (library/object.rs `import_set`, the session-only action `copySetImport`, refused from a page):
+  the first import's own steps (`import_changes`, its spaces after the library's), its marker `imports.sets["<browser>:
+  <profile>"]` (counts, `at`) in the same save, `imports.done` as it was. A set is imported when the first import took
+  it (`imports.done.sets`, which it always recorded) or its own marker says so (`import::imported_in`): no migration
+  needed. MacPro's rule was "every set on disk is imported"; the first import's own list is the same intent, more
+  exact: a set that reached the disk after the first import (a copy linked since, synced) is the person's spaces in a
+  profile Margin hadn't taken yet, so it's imported when its copy is asked.
+- **The extension's untouched defaults** (MacPro): a set that's only what a fresh install makes (its default space,
+  `personal` "Personal" 🏠 `#6c5ce7`, unchanged, and no pin or folder; the tabs it tracked of the person's own
+  windows and its archive don't count: nothing the person made in Margin) imports nothing, marked all the same, said
+  "library: <browser>:<profile>: nothing of the person's". One rule (import.rs `untouched`), its test reading the
+  extension's real default set (tests/fixtures/extension-default-set.json, written and kept equal by
+  tests/import-set.test.ts from data-set.ts over empty storage).
+- **Windows' library lines:** said in Margin's log after each of the session's library calls (ports.rs `LibRef`), as the
+  Mac's FFI does; until now only the start's import's line was (a set's import, the command bar's learning lost).
+- **Still the copy's** until step f: its `data.*` sync and `adopt` (MacPro: f takes them).
+- Tests: object_tests.rs (one set per its marker, never twice, the first import's sets counted, the untouched defaults
+  marked with nothing imported, touched when renamed or with a pin, a folder or another space), routing_tests.rs (asked
+  once at a link with its browser, none without; an error: asked again; imported: never; a set the first import took:
+  never), import-set.test.ts, outside-margin.test.ts (`importSet`: read only, the app's only); e2e: Edge's fresh
+  throwaway profile linked: asked once, "nothing of the person's", no space added (32/32 on the PC).
+
+## Next and previous space and tab: Margin's, never a copy's own cycling (`feat/navigation-keys-margins`, 2026-12-02)
+
+Step d of the TS copy's retirement (on step c's branch), with MacPro. In hosted mode the keys were already Margin's on
+both OSes: its hot keys reach the core (`runKey`), whose answer tells Margin's page the command, and the page picks the
+next row over the core's snapshot by the one order rule (view.ts `cycleTab` and `cycleSpace`: the pins as the sidebar
+shows them, each split one stop, the space's items; kept in TS, MacPro: one copy, no port), then asks the library. The
+copy's own `navigate` (navigation.ts, over its own state) ran in two side cases only, both cycling tabs the library
+never heard of:
+
+- **Windows' hosted Chrome or Edge item in front:** the copy's page listener took its own shortcuts (Ctrl+Win+arrows by
+  default), because Windows' welcome never said `ownKeys`. Now it does (links.rs `Links::new`, as the Mac's FFI): the
+  copies' page listeners stand aside in the windows Margin draws; Margin's hot keys run there.
+- **`chrome.commands`** next/previous (keys the person assigned at chrome://extensions/shortcuts; the manifest
+  suggests none): in a window the app hosts, told to it (`appCommand { name }`, background.ts) instead of run; the
+  core (route.rs `app_command`: only from a window Margin hosts for that profile, a role's or an item's own) runs it as
+  Margin's own key (`run_key`: the page told, a tab key's picks a cycle's). Anywhere else, nothing (12-01).
+- **Visible:** Ctrl+Win+arrows in a hosted Edge item no longer cycle the copy's private tabs (which showed tabs the
+  sidebar didn't know). Margin's own keys: as before.
+- **Step f** deletes navigation.ts, content's `installNavigation` and the copy's `navigate` handler, which nothing then
+  calls.
+- Tests: links.rs (the welcome says `ownKeys`), routing_tests.rs (`appCommand` from a hosted window as Margin's key; the
+  person's own window, another profile, not a key, New Window: nothing), outside-margin.test.ts (a command in a hosted
+  window told to the app, the copy's tabs not switched; a window the app said nothing of: nothing); e2e: Ctrl+Alt+Down
+  with a hosted Edge item in front shows the next row of its space (33/33 on the PC; the probe now has the arrows).
+
+## Margin's page-feature settings told to the copies (`feat/page-settings-push`, 2026-12-02)
+
+Step e of the TS copy's retirement (on step d's branch), with MacPro: what a copy's own pages read came from its
+own data set (Margin's settings reached it only through `adopt` and `data.changes`, which step f2 removes). Now Margin
+tells them, as it tells the theme.
+
+- **What:** the settings a copy's pages read (session/page_settings.rs `PAGE_SETTINGS`): blockGestures, pullToRefresh,
+  swipeNavigation (the trackpad), fullscreenOnly, autoPeekPins (auto-preview from pins), neverSleepSites (the sleep
+  page), from Margin's own (`Ports::settings`), only those it has.
+- **When:** to a copy at its link (`linked` with its browser), and to every copy linked when they change (a new input,
+  `settingsChanged`, that a shell gives after a Settings change it kept: Windows now; the Mac's is MacPro's): only when
+  the page-feature ones changed. Not waited for: a copy that missed it is told again at its next link.
+- **The copy** (handlers.ts `pageSettings`, the app's request only, the owning copy only): those keys kept in its own
+  settings, where its pages already read them; anything else in the payload left out.
+- **`drawn` unchanged** (MacPro's step e had it waiting on the link instead of the copy's state): the state mirror (the
+  link's `snapshot`/`delta` of the copy's state and its window list) is not the data set's `data.*` sync that f2
+  removes; f keeps sending it, its state keys fewer, so both shells' `has_state` and the window list stay as they are.
+- **Found on the way** (step d's e2e on the PC, once in three runs): Margin's keys let go while a hosted Edge item was
+  brought to the front, never taken back. `keys_front` read the engine's shown window with `try_borrow`; the engine busy
+  in a call of its own (reacting to the same change in front) read as "not hosted". Now nothing is decided then: a look
+  is queued for once that call is over (win32.rs). Four full runs since: 34/34.
+- Tests: routing_tests.rs (told at a link; a change to another setting: nothing; to one of them: every copy linked),
+  outside-margin.test.ts (kept where the pages read them, only those, the app's request only); e2e: a setting changed in
+  Margin's Settings reaches Edge's copy's storage, and back (34/34 on the PC).
+
+## The copy's space-owning half removed (`refactor/copy-space-half-removed`, 2026-12-02)
+
+Step f1 of the TS copy's retirement (designed and approved with MacPro): the extension's own copy of the library rules
+goes, with its unit tests, keeping every behaviour people still have checked somewhere. f2 takes the `data.*` sync,
+`adopt`, the data queue and tests/e2e.
+
+- **Gone:** background/navigation.ts (the copy's next/previous; `NAV_ACTIONS` now background.ts's), archive.ts,
+  restore.ts, kept.ts, away.ts (with extension/away/ and shared/away.ts), tab-updates.ts, scroll-record.ts (background
+  and content), closing.ts, scroll.ts; sleep's passes and Wake all (sleep.ts keeps `sleepInPage`, `pageAnswer`,
+  `mayLose` for `hostMayClose`); the tab-tracking listeners, the start's sync, restore and away sweep, the archive alarm
+  (cleared once) and `globalThis.margin`; tabs.ts's `openTab`, `openBehind`, `resolveTab`; store.ts's `resync`;
+  shortcuts.ts `installNavigation` and its callers; app/shared/library/library.ts, tests/library-vectors/ (the
+  recorder) and tools/library-vectors/jsc.swift, `npm run library:vectors[:check]` (and from `gate`); model.ts down to
+  reading the stored state (defaults, `normalizeState`, its shortcuts and themes, `normalizeUrl`, theme ids,
+  `backgroundOf`).
+- **Handlers:** every one of the copy's own spaces, pins, folders, favorites, splits, link rules, tabs and archive, and
+  `navigate`, `setSpace`, `pageScroll`, `takeScroll`, `wakeSleeping`, `sleepNow`, `sidebarScroll`, `openLauncher`,
+  `openHere`, `cancelNewTab`, `mediaControl`, `awayShown`, `bringAway`. `APP_REQUESTS` is what Margin.app asks
+  (margin-core's `Command::Ask` kinds, the Mac shell's `userThemes` and `updateSettings`), plus `toggleFullscreen` and
+  `noticeAction` (handlers kept: the e2e harness sends the first; the second's notices still exist).
+- **Changed on the way:** a ⌘T hand-off finds the tab the person was on from the browser (no record of the copy's);
+  `newWindow` writes no space; a page's icon is fetched and said only for a page in a window Margin hosts, never kept
+  (`rememberFavicon` gone); a tab an earlier build left on its sleep page is loaded at its page's address in front or
+  hidden (closing a hidden one kept it as the copy's tab, which no longer exists); `newTabPage` stays.
+- **The vectors** (tests/fixtures/library) are Rust's only now, edited by hand with a rule changed on purpose.
+- **Checks kept** (each behaviour still there): the page check after switches settle, ported from quiet-switches to
+  startup.test.ts; `mayLose`'s every-frame checks, from sleep's pass tests to `mayLose` (sleep.test.ts); pinned-rules'
+  literal answers; split-model's menu and request checks in split-view.test.ts; page tests on plain states
+  (tests/ui/plain-state.ts). The library and model rules' own tests: the vectors' recorded-<test>.json and
+  margin-core's Rust tests.
+- **Not done here:** tools/webkit-host/scenarios.mts still drives the copy's own switches, spaces, kept tabs and sleep
+  (`activateTab`, `navigate`, `createSpace`, `sleepNow`): MacPro's to trim before the Mac gate. docs/PROTOCOL.md's
+  request lists not updated.
+
+## The copy's data sync and the overlay e2e removed (`refactor/copy-data-sync-removed`, 2026-12-02)
+
+Step f2 of the TS copy's retirement (designed and approved with MacPro): the overlay e2e suite and its harness go, the
+copy's `data.*` sync with Margin.app goes, each behaviour people still have keeping a check in CI or the Mac gate. The
+ports came first, each green before anything was deleted.
+
+- **Ported** (the e2e check, where it runs now):
+  - Site icons (icons-titles.test.ts): `iconUrlAllowed` (the page's own host over http or https; another host https only
+    and never a local network's: localhost, `*.local`, 127/8, 10/8, 192.168/16, 172.16–31, 169.254/16, 0/8, a
+    single-label name, a bracketed address; a `data:image` always; no other scheme) and `iconData` (a `data:` image kept
+    within its cap, a bigger one refused and never fetched; an SVG kept byte for byte, typed from its bytes; a download
+    over the cap refused by its header or its bytes, and over the stored cap with no canvas to shrink it):
+    tests/site-icons.test.ts (`npm test`). The shrink to 32 × 32 itself needs OffscreenCanvas: not in Node, so not
+    checked any more (Node falls back to the original's size check).
+  - No bounce while blocking is on (scroll.test.ts): the overscroll rule added and removed with `blockGestures`, as an
+    adopted sheet or a `<style>` of its own, the page's own sheets untouched: tests/gestures.test.ts (`npm test`).
+  - A long title cut on one line in its row and in the palette, whole in its tooltip (icons-titles.test.ts): every
+    built-in theme, light scheme, tests/theme/command-rows.test.ts (`npm run test:theme`; WebKit and Chromium). The row's
+    whole title is its `title`, or its accessible name where the theme gives the row none (Arcadia, Material:
+    `aria-label`).
+  - A short notice at least 160 px wide and on one or two lines (themes.test.ts): every built-in theme,
+    tests/theme/feedback.test.ts (`npm run test:theme`).
+  - On this PC (no Playwright browsers) the two theme ports ran on the installed Chrome through a local preload that
+    points Playwright's Chromium at it (not committed); WebKit's run is the Mac gate's and CI's. The e2e files aren't
+    run here: chrome-build.test.ts (touched: its helpers' import) needs Playwright's Chromium (a branded Chrome won't
+    load the unpacked build), so it's CI's macOS browser job and the Mac gate's.
+- **Deleted, and where each behaviour is checked now:**
+  - tests/e2e/archive, pins-folders, spaces, tabs: the copy's own archive, pins, folders, spaces and tabs (gone in
+    f1). The library's rules: margin-core's Rust tests and the vectors (tests/fixtures/library); the sidebar drawn and
+    driven: the theme suite (behaviors, intents, nested-indent, favorites-drop, split-*); a tab gone meanwhile's notice:
+    tests/app-feedback.test.ts.
+  - data: the `data.*` sync (gone here). The app's own store and merge: margin-core data/store.rs, data/set.rs (the
+    data-merge vectors); the import of a copy's set: tests/import-set.test.ts and core library/import.rs.
+  - icons-titles: site icons (above); a title changing reaching its row: tests/theme/browser.test.ts (`retitle`) and the
+    state mirror's deltas (tests/link.test.ts, tests/e2e/chromium-relay.test.ts); the closed pin's icon: the library's.
+  - link, link-drops: linking, a drop mended, the app gone, a goodbye, a wrong key: tests/link.test.ts and
+    link-relink.test.ts (a real WebSocket against tests/fake-app.ts), tests/e2e/chromium-relay.test.ts.
+  - loading: the loading marks and indicator, per theme: tests/theme/feedback.test.ts, page-state.test.ts.
+  - navigation: the copy's next/previous (gone in f1); the overlay's own chain of presses: tests/switching.test.ts;
+    Back and Forward: margin-core session/navigate.rs.
+  - newtab, palette: tests/newtab-page.test.ts, own-new-tab.test.ts, no-new-tab-page.test.ts, the command-bar and
+    palette unit tests (ranking, suggestions, search), the theme suite's palette (behaviors, command-rows).
+  - scroll: no bounce (above), the wheel and pull rules (tests/gestures.test.ts); the scroll record went in f1.
+  - sleep: the copy's sleep passes (gone in f1); `mayLose`: tests/sleep.test.ts.
+  - themes: each theme drawn: tests/theme/*'s own files; the short notice (above); no extension id for Margin's own
+    pages: tests/ui-view-model.test.ts.
+  - tests/e2e/harness/ (shell.ts, relay.ts, native-host.mts, seed.ts, ui.ts, build.ts, shots.ts, margin.ts, README.md):
+    chrome-build.test.ts's `ENGINES`, `SIZE` and its page picture moved to tests/e2e/build-helpers.ts. Kept:
+    chrome-build, chromium-hosted, chromium-relay, site.test.ts and tests/e2e/site/. ci.yml's `MARGIN_E2E_SLOW` for the
+    macOS browser job stays (MacPro, at the gate: site.test.ts and the theme tests read it too).
+  - tools/store-shots.mts (it drove the harness). **The Chrome Web Store screenshots need a rewrite against the
+    app-window page before the next listing update** (docs/store-listing.md says so).
+- **Removed with them:** `toggleFullscreen` from `APP_REQUESTS` (only the harness asked it over the link: the Mac's
+  and Windows' own full screen are the apps', MarginWindowController.swift `pageSend`, win32.rs `ui`; the handler stays
+  for Chrome's Margin full screen, a page's request). The overlay's incoming `switching`, `switch-done` and
+  `switch-failed` pushes, `backgroundSwitches` and `OVERLAY_SWITCH_PREFIX` (shared/switching.ts), and app-feedback's
+  `switch-failed` push (nothing sends any of them since f1); switching.test.ts's chain tests keep their cases with a
+  plain request per press. sleep.ts's `Pass` type (only the e2e named it).
+- **The sync removed:** link.ts's `data.hello`, `data.need`, `data.snapshot`, `data.changes`, `data.ack`, the
+  `adopt` path, the `data` option and `acked`/`rev` (an older app's `data.*` are now an unknown kind, left). `dataMeta:link`
+  keeps the profile id alone (an older build's `acked` and `rev` there are left unread). store.ts's data queue
+  (`dataMeta:<collection>` times, `pendingQueue`, `adoptAppSet`, `adoptDataSet`, `takeDataChanges`, `onDataChanges`,
+  `metaFromSet`): an older build's times stay in storage, unread. Kept: the state mirror (`snapshot`, `delta`, the
+  windows), theme, keys, requests, owner, load, mutate, `normalizeState` on load.
+- **data-set.ts and data-merge.ts:** data-set.ts keeps `IMPORT_COLLECTIONS`, `collectionFrom` and `importSetFrom`, and,
+  against the plan, `dataSetFromStorage` and `stateFromDataSet` (with `dataSetFrom`, `SOURCES`, `metaKey`): the Mac
+  app's tests' stand-in copy imports them (tools/app-tests/fake-extension.mts, MacPro's). data-merge.ts stays for the
+  same reason, down to `DATA_FORMAT`, `isName`, `usableKey`, `isItem` and `liveValues` (fake-extension.mts imports
+  `liveValues`); `mergeData` and `isChange` went, and with them tests/data-set.test.ts's run of the merge vectors (the
+  folder stays: margin-core runs it). tests/data-set.test.ts keeps the collections' tests and the converter and refill
+  the stand-in uses (the `__proto__` check among them).
+- **Left for MacPro (no sender from a copy any more):** DataSync.swift, Shell.swift's `.data` case, LinkMessage.swift's
+  data kinds, ShellProfiles.swift's `data.need`, data-tests.swift, tools/app-tests/e2e-data.swift and
+  fake-extension.mts's data messages; margin-core data/sync.rs and its routing in link.rs and link_hub.rs (Windows'
+  win32.rs also wires `DataSync`); tools/webkit-host/scenarios.mts still waits for the copy's `switching` push and
+  names tests/e2e/navigation.test.ts.
+- **Docs:** docs/PROTOCOL.md's message and request lists (no `data.*`, `APP_REQUESTS` as link.ts has it, no
+  `switching` push), DATA.md's notes on what's history, CORE-REFACTOR.md (library.ts, its recorder and the TS tests are
+  gone, the vectors Rust only), TESTING.md's e2e section, the data-merge fixtures' README.
+
+## The data sync's last parts removed (`refactor/data-sync-removed`, 2026-12-02)
+
+After f2 nothing sent `data.*`: the copy's side was gone, so Margin.app's side went too (MacPro; the Windows session's
+list).
+
+- margin-core: `data/sync.rs` (the sync, its hold and carry) deleted. The import reads the sets through `DataStore`
+  (`library::import::sources(&mut DataStore)`, a `values` read added to the store). `LinkMessage::Data` and
+  `AppMessage::Data` are gone from protocol.rs: an older copy's `data.*` is read as `Other` and left. Windows'
+  `import_once` reads through `DataStore` the same way.
+- margin-ffi: the data object is a read-only reader (`profiles`, `set`, `values`, `root`; `put` and `configure` for
+  tests); `margin_data_new(root, len)` only, `MarginDataNeed` gone; the link's `data.*` app messages refused.
+- Mac: `DataSync.swift` is `DataSets.swift` (read only: the import and the settings' seed); Shell's `.data` routing,
+  LinkMessage's data kinds, ShellProfiles' need/hold/carry wiring, and the data-change hooks that re-seeded settings
+  or refreshed profiles went. `data-tests.swift` now checks the reader (and keeps the helpers other checks write sets
+  with); `tools/app-tests/e2e-data.swift` and fake-extension.mts's data messages deleted.
+- Extension: `shared/data-merge.ts` deleted; `shared/data-set.ts` keeps only the import's read (`collectionFrom` for
+  the five collections, `importSetFrom`); its tests trimmed to match; tests/themes.test.ts's converter check dropped.
+- Left for later: BrowserProfiles' `carry` (the browser.json side of a signing change's new id) and the store's
+  `archive` (put away) have no caller now but their own tests.
+- Checks: cargo test (core, ffi), clippy; Swift unit 2427 (the sync's checks gone), app e2e 378; npm test 1049.
+
+## A hosted item's row follows its page's title (`fix/row-title-follows-page`, 2026-12-02)
+
+- **Checked on Windows first, as MacPro asked:** it didn't. A hosted Edge item's row kept the address it was opened
+  at. Two reasons. First, the core's `visit` returned before anything when "Keep history" was off, and it only fed
+  history, never the row. Second, on Edge the page's load can reach the core before the show's answer has recorded
+  the item as open (the trace had them in the same millisecond, the visit first), so the core dropped it as "not an
+  item open in Margin". The copy says a page once per load and once per new title, so the row never caught up.
+- **The rule (session/visits.rs):** every `visit` that passes the checks updates the item through the library's
+  `updateItem` (address, and title when the page has one), whether history is kept or not; the history record still
+  needs "Keep history". A renamed item keeps `customTitle` (the library already had the marker and the row prefers
+  it). The row's title underneath follows the page, so removing the name shows the page's title as it is now.
+- **Chrome's and Edge's visits:** the item the copy names counts as that copy's when its library target is that browser
+  and that profile, even if it isn't open yet. The tag only exists on tabs Margin itself showed, in windows the copy
+  knows are Margin's. Safari keeps the stricter rule (open for that profile, in a window Margin hosts), because its
+  tags are lost when the copy starts again.
+- **Tests:** a Rust routing test (the title as it loads and changes, a renamed item, history off, the person's own
+  window, and an Edge item not open yet from its own copy vs another profile's or browser's). The Windows e2e checks
+  that a hosted Edge item's row takes its page's title, then follows `document.title` as it changes and back.

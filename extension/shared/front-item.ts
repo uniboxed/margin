@@ -1,5 +1,5 @@
 // A space's item used last (the selected one breaks a tie, then its id): the item a split is made with when another is
-// added to it (app/shared/library/library.ts `addToSplit`, the TS library the core's vectors come from). Margin.app's own
+// added to it (margin-core's `addToSplit`, spec'd by tests/fixtures/library). Margin.app's own
 // copy is margin-core's (library/model/kept.rs `front_item_of`, library/picks.rs), which says its picks to the page in the
 // state (app/shared/ui/picks.ts): the page never applies this rule itself. (The real screen, 2026-11-21 19:32: "Add to
 // Split View" on the row of the Safari tab in front split it with Notes, used before it, while the page's own guess

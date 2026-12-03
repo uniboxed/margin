@@ -3,33 +3,41 @@
 // request has come back; the numbered rows in the sidebar's order.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../extension/state/model.ts';
+import { plainState, type PlainTab } from './ui/plain-state.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { numberedAction, numberedRows, pinToggle, togglePin } from '../app/shared/ui/shortcut-targets.ts';
 import type { State } from '../types/margin';
 
-function state() {
-  let s: State = M.defaultState();
-  s = M.setActiveSpace(s, 1, 'personal');
-  const tab = (id: number, url: string, active = false) => {
-    s = M.upsertTab(s, { id, windowId: 1, index: id, active, url, title: url } as any, id);
-    s = M.moveTab(s, id, 'personal');
-  };
-  tab(1, 'https://loose.example/');
-  tab(2, 'https://in-folder.example/', true);
-  tab(3, 'https://today.example/');
-  tab(4, 'https://sub.example/');
-  s = M.addPin(s, { id: 'p-loose', spaceId: 'personal', url: 'https://loose.example/', title: 'Loose' });
-  s = M.createFolder(s, { id: 'f', spaceId: 'personal', name: 'Folder' });
-  s = M.addPin(s, { id: 'p-in', spaceId: 'personal', url: 'https://in-folder.example/', title: 'In folder', folderId: 'f' });
-  s = M.createFolder(s, { id: 'f-sub', spaceId: 'personal', name: 'Sub', parentId: 'f' });
-  s = M.addPin(s, { id: 'p-sub', spaceId: 'personal', url: 'https://sub.example/', title: 'Sub pin', folderId: 'f-sub' });
-  s = M.bindTabToPin(s, 1, 'p-loose');
-  s = M.bindTabToPin(s, 2, 'p-in');
-  s = M.bindTabToPin(s, 4, 'p-sub');
-  s = M.addFavorite(s, { id: 'fav', scope: 'global', url: 'https://fav.example/', title: 'Fav' });
-  return s;
+// A tab of Personal in window 1 at `index` (its id), titled its address.
+const tab = (id: number, url: string, extra: Partial<PlainTab> = {}): PlainTab => ({ id, index: id, order: id - 1, url, title: url, lastActive: id, ...extra });
+
+// Window 1 in Personal: a loose pin, a folder holding a pin and a folder with one more, each pin bound to its tab
+// (the one in a folder in front), a tab of today, a favorite; `more` tabs after them.
+function state(more: PlainTab[] = []): State {
+  return plainState({
+    windows: { 1: 'personal' },
+    tabs: [
+      tab(1, 'https://loose.example/', { pinnedBy: 'p-loose' }),
+      tab(2, 'https://in-folder.example/', { active: true, pinnedBy: 'p-in' }),
+      tab(3, 'https://today.example/'),
+      tab(4, 'https://sub.example/', { pinnedBy: 'p-sub' }),
+      ...more,
+    ],
+    pins: [
+      { id: 'p-loose', spaceId: 'personal', url: 'https://loose.example/', title: 'Loose', pos: 0 },
+      { id: 'p-in', spaceId: 'personal', url: 'https://in-folder.example/', title: 'In folder', folderId: 'f', pos: 0 },
+      { id: 'p-sub', spaceId: 'personal', url: 'https://sub.example/', title: 'Sub pin', folderId: 'f-sub', pos: 0 },
+    ],
+    folders: [
+      { id: 'f', spaceId: 'personal', name: 'Folder', open: true, pos: 1 },
+      { id: 'f-sub', spaceId: 'personal', name: 'Sub', open: true, parentId: 'f', pos: 1 },
+    ],
+    favorites: [{ id: 'fav', scope: 'global', url: 'https://fav.example/', title: 'Fav', pos: 0 }],
+  });
 }
+
+// The state with these folders closed.
+const shut = (s: State, ...ids: string[]): State => ({ ...s, folders: s.folders.map((f) => (ids.includes(f.id) ? { ...f, open: false } : f)) });
 
 test('⌘D: a tab bound to a pin in a folder is unpinned (not pinned again: vm.space.pins holds only the loose pins)', () => {
   const s = state();
@@ -37,7 +45,7 @@ test('⌘D: a tab bound to a pin in a folder is unpinned (not pinned again: vm.s
   assert.equal(vm.space.pins.some((p) => p.id === 'p-in'), false, 'the folder\'s pin is not among the loose pins');
   assert.deepEqual(pinToggle(vm), { kind: 'unpin', pinId: 'p-in' });
   // In a closed folder, a level down.
-  const closed = M.setFolderOpen(M.setFolderOpen(s, 'f', false), 'f-sub', false);
+  const closed = shut(s, 'f', 'f-sub');
   const vm4 = buildViewModel({ state: { ...closed, tabs: { ...closed.tabs, 2: { ...closed.tabs[2], active: false }, 4: { ...closed.tabs[4], active: true } } }, ui: { windowId: 1, tabId: 4 } });
   assert.deepEqual(pinToggle(vm4), { kind: 'unpin', pinId: 'p-sub' });
 });
@@ -46,8 +54,7 @@ test('⌘D: a tab no pin has is pinned; one whose page is pinned already (to ano
   const s = state();
   assert.deepEqual(pinToggle(buildViewModel({ state: s, ui: { windowId: 1, tabId: 3 } })), { kind: 'pin', tabId: 3 });
   // Tab 5: the loose pin's page, the pin bound to tab 1.
-  let t = M.upsertTab(s, { id: 5, windowId: 1, index: 5, active: false, url: 'https://loose.example/', title: 'Again' } as any, 5);
-  t = M.moveTab(t, 5, 'personal');
+  const t = state([tab(5, 'https://loose.example/', { title: 'Again' })]);
   assert.deepEqual(pinToggle(buildViewModel({ state: t, ui: { windowId: 1, tabId: 5 } })), { kind: 'pinned-already' });
 });
 
@@ -98,7 +105,7 @@ test('⌘1–9: favorites, then the pins as the sidebar shows them (folders incl
   assert.deepEqual(numberedAction(vm, 5), { name: 'tab.activate', arg: 3 });
   assert.equal(numberedAction(vm, 6), null, 'nothing there');
   // A closed folder: only the pin shown in it (the one in front) counts.
-  const closed = M.setFolderOpen(s, 'f', false);
+  const closed = shut(s, 'f');
   const vmClosed = buildViewModel({ state: closed, ui: { windowId: 1, tabId: 2 } });
   assert.deepEqual(numberedRows(vmClosed).map((r) => `${r.kind}:${r.id}`), ['favorite:fav', 'pin:p-loose', 'pin:p-in', 'tab:3']);
 });

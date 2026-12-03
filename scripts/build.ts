@@ -85,7 +85,6 @@ const BUNDLES = {
   content: 'content/content.bundle.js',
   background: 'background.bundle.js',
   newtab: 'newtab/newtab.bundle.js',
-  away: 'away/away.bundle.js',
 };
 // What every bundle is built with: its engine's code for `#engine` (package.json "imports"), on top of
 // esbuild's own conditions.
@@ -125,8 +124,8 @@ function bundle(out: string, manifest: Record<string, any>, profile: Target) {
   if (bg.service_worker) bg.service_worker = BUNDLES.background;
   else bg.scripts = [BUNDLES.background];
 
-  // The new-tab page and the stand-in for a tab shown in another window (modules: they await at the top level).
-  for (const [page, file] of [['newtab', BUNDLES.newtab], ['away', BUNDLES.away]]) {
+  // The new-tab page (a module: it awaits at the top level).
+  for (const [page, file] of [['newtab', BUNDLES.newtab]]) {
     const html = readFileSync(`${out}/${page}/${page}.html`, 'utf8');
     const tag = /<script src="([^"]+)" type="module"><\/script>/.exec(html);
     if (!tag) throw new Error(`${page}.html: module script not found`);
@@ -139,8 +138,8 @@ function bundle(out: string, manifest: Record<string, any>, profile: Target) {
 // host, app/shared/ui/host-app.ts) as one script and its page, for the app's
 // Resources/app/ (scripts/xcode-add-sources.py). Safari's profile for now
 // (Margin 2 Phase 2 is Safari's; Chrome and Edge are Phase 5). The library's rules are margin-core's since step 4's
-// switch (docs/CORE-REFACTOR.md): library.js is no longer the app's (buildLibraryScript: the vectors' recorder's).
-export const LIBRARY_FILE = 'library.js';
+// switch (docs/CORE-REFACTOR.md); their TS copy (library.ts) and its vectors' recorder went in the TS copy's
+// retirement, step f.
 // Every built-in theme's package, for Margin.app to hand its window when that theme is chosen (ShellThemes.swift
 // BuiltinThemes): the window's page has only Arcadia of its own (FALLBACK_FILE), and the others came only from a
 // browser's copy, so choosing one in Margin's own Settings changed nothing (2026-11-19).
@@ -179,15 +178,6 @@ function bundleScript(out: string, entry: string, from: string, profile: Target)
     outfile: `${out}/${entry}.js`,
     logLevel: 'warning',
   });
-}
-
-// The library's rules as one script (app/shared/library/library.ts over state/model.ts: LIBRARY_FILE in `outDir`), as
-// Margin.app ran them in JavaScriptCore until step 4's switch: for the shared vectors' recorder only
-// (tests/library-vectors/record.ts runs it in JSC, whose answers the vectors keep). Built into no app.
-export function buildLibraryScript(outDir: string, { profile = 'safari' }: { profile?: Target } = {}) {
-  mkdirSync(outDir, { recursive: true });
-  bundleScript(outDir, 'library', 'library', profile);
-  return `${outDir}/${LIBRARY_FILE}`;
 }
 
 // Arcadia, bundled with the overlay (docs/phase6-themes.md §3): what it draws

@@ -1,6 +1,6 @@
-// The ⌘T-opens-the-homepage note (extension/engines/webkit/safari/newtab-hint.ts) and finding a
-// sleeping tab by its address (the rest of the old wake tests went with the wakes, Phase 2 step 8; a new
-// tab from the palette, tabs.ts openBehind: open-behind.test.ts), against a fake
+// The ⌘T-opens-the-homepage note (extension/engines/webkit/safari/newtab-hint.ts)
+// (the old wake tests went with the wakes, Phase 2 step 8; the copy's own new tabs and its finding a tab by its address
+// went with its own spaces, the TS copy's retirement), against a fake
 // browser API (Safari's: the note is Safari-only).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -145,7 +145,7 @@ globalThis.chrome = fakeBrowser({
   },
 });
 
-const { markMarginOpening, resolveTab } = await import('../../../../background/tabs.ts');
+const { markMarginOpening } = await import('../../../../background/tabs.ts');
 const hint = await import('../newtab-hint.ts');
 // Margin.app's overlay, linked: the notices pushed to it (background/notices.ts).
 const notices = await import('../../../../background/notices.ts');
@@ -285,18 +285,4 @@ test('homepage note: not for tabs Margin opened itself', async () => {
   await homepageTab(60, 'https://own.test/');
   await homepageTab(61, 'https://own.test/');
   assert.equal(fake.messages.length, 0);
-});
-
-// ---- a tab on an earlier build's sleep page ----------------------------------------
-// (A new tab from the palette, tabs.ts openBehind: open-behind.test.ts.)
-
-// A tab an earlier build left on Margin's sleep page (its address carries its
-// page's): Margin knows it by its page (state/model.ts seenTab) until the
-// open-tab repair handles it (tests/cut-off.test.ts).
-const oldSleepAt = (base: string, url: string) => `${base}sleep/sleep.html?${new URLSearchParams({ u: url, t: '', k: 'k' })}`;
-
-test('asleep: a page that names a tab on an earlier build\'s sleep page by its address (before this copy\'s ids are its own) finds it there', async () => {
-  reset([{ id: 1, url: 'https://a.test/', active: true }, { id: 64, url: oldSleepAt('safari-web-extension://test/', 'https://named.test/a') }]);
-  const found = await resolveTab(999, { url: 'https://named.test/a', index: 1, from: { origin: 'safari-web-extension://elsewhere/' } }, 1);
-  assert.equal(found?.id, 64);
 });

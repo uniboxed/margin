@@ -561,7 +561,7 @@ final class HostedSession {
         get { field(.safariTabs) { rows in Dictionary(rows.compactMap { r in r.s0.map { ($0, r.i0) } }, uniquingKeysWith: { a, _ in a }) } }
         set { setMap(.safariTabs, old: safariTabs, newValue) { CoreRow(i0: $1 ?? 0, s0: $0) } }
     }
-    // Each web item's tab's sound, as its profile's copy says (copyTabs): playing, muted. (None: not heard yet.)
+    // Each web item's tab's sound, as its profile's copy says (its `hostSound` push): playing, muted. (None: quiet.)
     private(set) var safariAudio: [String: (audible: Bool, muted: Bool)] {
         get {
             field(.safariAudio) { rows in
@@ -1476,7 +1476,16 @@ final class HostedSession {
     // The start screen's Try again and Continue without Safari; the preparation over (ready, or not done).
     func startupRetry() { drive(core.input(["type": "startupRetry"])) }
     // A browser copy's link came up or went down (the shell's linkUp/linkDown): the core's waits for a link look again.
-    func linkChanged(profile: String) { drive(core.input(["type": "linked", "profile": profile])) }
+    /// A copy's link up or down (Safari's: the session's waits read again). `browser` at a link-up only: the core asks
+    /// that copy once for its stored set to import, when it's never been imported (margin-core session/copy_set.rs).
+    func linkChanged(profile: String, browser: String? = nil) {
+        var input: JSONObject = ["type": "linked", "profile": profile]
+        if let browser { input["browser"] = browser }
+        drive(core.input(input))
+    }
+    /// Margin's own settings changed (one kept from its Settings): the core tells the linked copies their page features
+    /// again (margin-core session/page_settings.rs).
+    func settingsChanged() { drive(core.input(["type": "settingsChanged"])) }
     // Margin quits (before the engine's quitAll): the core's copy requests made for it aren't waited for once unread.
     func marginQuits() { drive(core.input(["type": "quitting"])) }
     func startupSkip() { drive(core.input(["type": "startupSkip"])) }
@@ -1783,16 +1792,6 @@ final class HostedSession {
     // the name the person gave it, only with a value), and `tail` (the profile's settings and site icons) spliced in.
     func stateText(tail: String = "") -> String { core.state(tail: tail) }
 
-    // A Safari copy's tabs, as its state says them now (`openTabs`, its JSON's bytes as the link's mirror keeps it:
-    // Shell.linkReceived): each item's tab's sound (the core's, core/session/route.rs `copy_tabs`); the windows draw
-    // again when that changed.
-    func copyTabs(profile: String, openTabs: UnsafeBufferPointer<UInt8>) { drive(core.copyTabs(profile: profile, openTabs)) }
-    // (As the tests give it: the copy's `openTabs.tabs`.)
-    func copyTabs(profile: String, tabs: JSONObject) {
-        guard let data = jsonText(["tabs": SessionRules.json(tabs)]) else { return }
-        data.withUnsafeBytes { copyTabs(profile: profile, openTabs: $0.bindMemory(to: UInt8.self)) }
-    }
-
     // ---- helpers ----
 
     // A web item's Safari profile: its own, else the default profile's copy (or, when only others have linked, the
@@ -1840,6 +1839,7 @@ final class LibraryWindowSource: MarginWindowSource {
         let before = session.onChange
         session.onChange = { [weak self] in before?(); self?.onChange?() }
         session.uiSettings = { [weak profileSource] in profileSource?.drawnSettings }
+        profileSource.onSettings = { [weak session] in session?.settingsChanged() }
     }
 
     func stateText() -> String { session.stateText(tail: profileSource.drawnText()) }

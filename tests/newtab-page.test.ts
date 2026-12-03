@@ -14,7 +14,7 @@ type Page = { link: unknown, settings: unknown, sent: string[], updates: [number
 const page: Page = { link: null, settings: null, sent: [], updates: [], refuse: false, reloads: 0, storageListeners: 0, keydown: null };
 const doc = { title: 'New Tab', getElementById: () => null, addEventListener() {} };
 globalThis.document = (doc as unknown as Document);
-// (The page's navigation listener, as it's added: shared/shortcuts.ts installNavigation.)
+// (A key listener the page adds: it adds none.)
 globalThis.addEventListener = ((type: string, fn: (e: unknown) => void, capture?: boolean) => { if (type === 'keydown' && capture === true) page.keydown = fn; }) as unknown as typeof globalThis.addEventListener;
 const loc = { hash: '', search: '', reload: () => { page.reloads++; } };
 globalThis.location = (loc as unknown as Location);
@@ -101,27 +101,5 @@ test('a window Margin.app asked for (?mark=): its title carries the mark, never 
 test('the link changing later never loads the page again (it draws nothing either way)', async () => {
   await load({ link: { state: 'off' }, fresh: false });
   assert.equal(page.reloads, 0);
-  assert.equal(page.storageListeners, 1, 'only the settings\' (the navigation keys)');
-});
-
-test('the page\'s next/previous keys: taken only in a window Margin.app draws and leaves them to the pages; in the person\'s own window, with no app linked, or where the app holds them itself, the key is Safari\'s (its ⌥⌘ arrows: its own tab keys)', async () => {
-  const press = () => {
-    const e = { code: 'ArrowDown', altKey: true, metaKey: true, ctrlKey: false, shiftKey: false, repeat: false, prevented: false, preventDefault() { e.prevented = true; }, stopImmediatePropagation() {} };
-    page.keydown!(e);
-    return e;
-  };
-  const settings = { shortcuts: { nextTab: 'Alt+Meta+ArrowDown' } };
-  for (const [what, link, taken] of [
-    ['no app linked', { state: 'off' }, false],
-    ['the person\'s own window', { state: 'linked', drawn: { 7: false } }, false],
-    ['where the app holds its keys itself', { state: 'linked', drawn: { 7: true }, ownKeys: true }, false],
-    ['a window the app draws, its keys left to the pages', { state: 'linked', drawn: { 7: true } }, true],
-  ] as const) {
-    await load({ link, settings, fresh: false });
-    assert.ok(page.keydown, `${what}: listening`);
-    const e = press();
-    await sleep(5);
-    assert.equal(e.prevented, taken, `${what}: ${taken ? 'taken' : 'left alone'}`);
-    assert.equal(page.sent.includes('navigate'), taken, `${what}: ${taken ? '' : 'no '}navigate sent`);
-  }
+  assert.equal(page.storageListeners, 0, 'none: it takes no keys (Margin.app\'s own)');
 });
