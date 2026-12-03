@@ -1,0 +1,28 @@
+# Throwaway (test/runner-app-e2e-probe, never merged): Margin.app's end to end on our own Mac's runner (margin-ci, a
+# background session), its output line by line, to see where it stops.
+name: Probe
+on:
+  push:
+    branches: [test/runner-app-e2e-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: [self-hosted, macOS, ARM64, margin-mac]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: The session
+        run: |
+          id -un; stat -f "console owner: %Su" /dev/console; who
+          swift -e 'import CoreGraphics; let d = CGSessionCopyCurrentDictionary() as? [String: Any]; print("on console:", d?["kCGSSessionOnConsoleKey"] ?? "?", "locked:", d?["CGSSessionScreenIsLocked"] ?? "-")' || true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: npm ci
+      - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - run: node scripts/build.ts
+      - name: The app's end to end, line by line (a pseudo-terminal), its own limit 9 min
+        env:
+          MARGIN_E2E_SLOW: "3"
+        run: script -q /dev/null tools/app-tests/run.sh e2e
