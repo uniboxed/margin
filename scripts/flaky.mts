@@ -9,7 +9,7 @@
 //
 // (DECISIONS.md, "The whole gate in CI".)
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +42,14 @@ export function noteFlake(file: string, tests: string[], env: NodeJS.ProcessEnv 
   const flake: Flake = { file, tests, date: new Date().toISOString().slice(0, 10), run: env.GITHUB_RUN_ID ?? '', job: env.SUITE ?? env.GITHUB_JOB ?? '' };
   console.log(`::warning title=Flaky test (passed when run again)::${file}: ${tests.join('; ') || '(no test named)'}`);
   mkdirSync('test-results', { recursive: true });
-  const had: Flake[] = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : [];
+  // (Read as it is, none there an empty list: never checked first and read after, which a change between the two would
+  // race: CodeQL js/file-system-race.)
+  let had: Flake[] = [];
+  try {
+    had = JSON.parse(readFileSync(OUT, 'utf8'));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+  }
   writeFileSync(OUT, `${JSON.stringify([...had, flake], null, 2)}\n`);
   if (env.GITHUB_STEP_SUMMARY) {
     appendFileSync(env.GITHUB_STEP_SUMMARY, `- **Flaky** (failed, then passed when run again): \`${file}\`: ${tests.join('; ') || '(no test named)'}. `
