@@ -28,7 +28,9 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
   the link up over an hour.
 - **Chrome's service worker opens `ws://127.0.0.1` with Origin `chrome-extension://<id>`.** Chrome may send another
   Origin from a worker, or none. Check: margin.log says `socket open` then `hello: chrome:p-…`, never
-  `socket refused: not from Margin's extension`. Same in Edge (`hello: edge:p-…`).
+  `socket refused: not from Margin's extension`. Same in Edge (`hello: edge:p-…`). **Seen for Edge** (every Windows
+  e2e run since 2026-12-01, `feat/hosted-links`; the e2e's "Edge's copy linked" check, and since 7083acac its socket
+  checks: the worker's own upgrade let in, never refused). **Not yet:** Chrome.
 - **Nagle off (`set_nodelay`) on the accepted socket.** Check: dragging a tab in the sidebar feels as quick as on the
   Mac (no 40 ms steps); margin.log never says `a connection's Nagle couldn't be turned off`.
 - **The listener made again.** A bind that fails is tried every second, an accept failing for 5 s makes it again on a
@@ -102,7 +104,9 @@ items below not named here.
   service worker's console means not.
 - **Brave and Chromium's keys.** Check the same way in each.
 - **The host file's `path` with spaces or non-ASCII letters.** JSON-escaped, absolute. Check: install under a folder
-  with a space and an accent.
+  with a space and an accent. **Checked for Edge (2026-12-03, `test/windows-link-checks` 7083acac):** the e2e run
+  from `…\Margin Tést Ünï` (above, the pipe's checks): Margin's start wrote the host file naming that folder's connector, and Edge started it and linked.
+  **Not yet:** Chrome.
 - **The install at each launch.** margin.log says `the browsers' host files written: N` (the registry keys are written
   every time, so N is at least 4), never `weren't written` or `no connector beside margin.exe`.
 - **An older registration naming `margin.exe`** (from before the connector): Chrome starting it makes it exit at once;
@@ -412,8 +416,19 @@ at the next launch.
   measured (step 6f). If the page never learns it's hidden it may keep animating behind other windows: then the window
   tells it itself, on `WM_SIZE` minimized and when it's cloaked (another virtual desktop), through the core's page-out
   and `visible` facts, as the Mac's `pageOut` rule does. **Seen (2026-12-01):** minimized, the page still says
-  `visible`.
-- **The budgets at rest** (`typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60`, private memory): **not yet**.
+  `visible`. **Measured (2026-12-03, 6f, `test/windows-budgets` 1559fd47):** with the occlusion check off and another app in front, nothing on the page
+  runs (no animation, no caret); margin.exe uses at most one clock tick a minute, WebView2's own processes about 1 %
+  of a core (DECISIONS.md, "Windows' budgets at rest, measured"). **Not yet:** a page animating while minimized (none
+  of the themes' rest states animate today).
+- **The budgets at rest:** **measured (2026-12-03, 6f, the e2e's `--budgets`: `test/windows-budgets` 1559fd47,
+  `perf/windows-webview-at-rest` 5cfff283, `feat/core-switch-time` 8f189a71)**, DECISIONS.md "Windows' budgets at rest,
+  measured" and "WebView2 at rest on Windows: one tuning pass":
+  - CPU: margin.exe 0 to 16 ms a minute; WebView2's own baseline about 1 % of a core, over §5's 0.5 %;
+  - memory with Margin in front: 210 to 246 MB private bytes, margin.exe about 10 MB of it, over §5's 150 MB; behind
+    another app, WebView2's working set drops to about 75 MB (`MemoryUsageTargetLevel` low);
+  - a switch, as the core says it (`switch: N ms`): 49 to 62 ms from the request to its window shown.
+
+  **Open, for Tirth:** whether the budgets are restated as Margin's own share, WebView2's measured baseline a ceiling.
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first
   launch, then the core's ground, kept). **Not yet:** dark mode's first launch (the system's colour should be dark),
   and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.
@@ -479,9 +494,9 @@ at the next launch.
     the marker is cleared, and the watchdog ends.
   - Margin and its watchdog both ended by force: the next start gives the windows back and quits the apps, as before.
   - Every quit in the run leaves no watchdog running (checked after each).
+  - Its cost (6f's `--budgets`, `test/windows-budgets` 1559fd47): 1.6 MB private bytes and no CPU.
 
   **Not yet:**
-  - the watchdog's memory (about 2 MB expected; 6f's measure);
   - an installer's update right after a quit (the image released once the watchdog ends: it ends with Margin);
   - a watchdog started inside a job that refuses breakaway (it then runs in Margin's job: Chrome's connector starts
     Margin with breakaway, so not expected);
