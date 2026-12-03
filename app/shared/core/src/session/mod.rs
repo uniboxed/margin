@@ -991,6 +991,8 @@ pub(crate) struct Core {
     first_seen: RefCell<std::collections::BTreeMap<String, f64>>,
     playing: RefCell<std::collections::BTreeMap<(String, i64), Vec<String>>>,
     archive_run: Cell<u64>,
+    /// Auto-archive's passes stopped while the start screen is held up (archive.rs: started again once it isn't).
+    archive_held: Cell<bool>,
 }
 
 /// The session: one per app. Every entry takes `&self` (re-entrant).
@@ -1042,6 +1044,7 @@ impl Session {
             first_seen: RefCell::default(),
             playing: RefCell::default(),
             archive_run: Cell::new(0),
+            archive_held: Cell::new(false),
         }));
         s.0.archive_with_nothing_to_prepare();
         s

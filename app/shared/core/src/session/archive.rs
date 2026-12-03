@@ -119,6 +119,12 @@ impl Core {
         let Some(c) = self.rc() else { return };
         self.exec.spawn(async move {
             while c.archive_run.get() == run {
+                // (The start screen held up: nothing wakes while it's up and idle (Tirth, 2026-11-23): no pass and no
+                // deadline until it's gone, `start_screen_released`.)
+                if c.start(|st| st.shown && st.stuck.is_some()) {
+                    c.archive_held.set(true);
+                    return;
+                }
                 let Some(after) = c.archive_after() else { return };
                 let next = c.archive_pass(after);
                 let wait = next.map_or(LOOK_AGAIN, |at| (at - c.ports.wall()).clamp(1.0, LOOK_AGAIN));
@@ -135,6 +141,13 @@ impl Core {
             !o.prepares_browser && !o.resumes_last
         };
         if nothing && self.archive_run.get() == 0 {
+            self.start_auto_archive();
+        }
+    }
+
+    /// The start screen no longer held up: the passes it stopped started again.
+    pub(crate) fn start_screen_released(&self) {
+        if self.archive_held.replace(false) {
             self.start_auto_archive();
         }
     }

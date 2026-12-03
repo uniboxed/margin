@@ -148,7 +148,7 @@ fn whole(d: f64) -> i64 {
 impl Core {
     // ---- the start screen's state ----
 
-    fn start<R>(&self, f: impl FnOnce(&StartScreen) -> R) -> R {
+    pub(crate) fn start<R>(&self, f: impl FnOnce(&StartScreen) -> R) -> R {
         self.read(|s| f(&s.start))
     }
 
@@ -267,12 +267,14 @@ impl Core {
                 self.set_start(|st| st.stuck = None);
                 self.ports.set_startup_stuck(w, None);
                 limit = self.options.borrow().startup_wait;
+                self.start_screen_released();
             }
         }
         if self.start(|st| st.stuck.is_some()) {
             self.set_start(|st| st.stuck = None);
             self.ports.set_startup_stuck(w, None);
         }
+        self.start_screen_released();
     }
 
     /// Held up: until Continue without Safari, a pick, Try again, or the browser ready after all. Re-checked only when
