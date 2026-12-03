@@ -376,6 +376,10 @@ impl Ports for Reentrant {
         self.reenter("setElsewhere");
         self.0.act(json!(["setElsewhere", window, label, app, picture]));
     }
+    fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool) {
+        self.reenter("setMinimized");
+        self.0.act(json!(["setMinimized", window, label, app, restorable]));
+    }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         self.reenter("setStartupStuck");
         self.0.act(json!(["setStartupStuck", window, why]));

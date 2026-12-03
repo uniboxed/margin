@@ -173,6 +173,13 @@ impl WinOs for Sim {
         self.count("unhide");
         self.windows.get_mut(&window).map(|w| w.visible = true).is_some()
     }
+    fn restore(&mut self, window: Hwnd) {
+        self.count("restore");
+        let elevated = self.windows.get(&window).is_some_and(|w| self.elevated.contains(&w.pid));
+        if let Some(w) = self.windows.get_mut(&window).filter(|_| !elevated) {
+            w.minimized = false;
+        }
+    }
     fn lift(&mut self, window: Hwnd, _margin: Hwnd) -> bool {
         self.count("lift");
         self.windows

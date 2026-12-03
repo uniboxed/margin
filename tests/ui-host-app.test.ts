@@ -1027,6 +1027,28 @@ test("the app host in Margin's own window: the start screen held up (`stuck` wit
   assert.equal(browserPage.perform('startup.skip'), false, 'over a browser (not Margin\'s own window): never');
 });
 
+// An app with only minimized windows (Tirth, 2026-12-03; margin-core session/minimized.rs): `minimized`, its name and
+// app, `pageRestorable` only while the card is up and its window can be brought back; its Show it here asked of the app
+// only then.
+test("the app host in Margin's own window: the minimized card, whether it can be brought back, and its Show it here", async () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'minimized', pageOpening: 'TextEdit', pageOpeningBundleId: 'com.apple.TextEdit', pageRestorable: true }), post: b.post });
+  assert.deepEqual([host.pageState, host.pageOpening, host.pageOpeningBundleId, host.pageRestorable], ['minimized', 'TextEdit', 'com.apple.TextEdit', true], 'its hello has the card');
+  assert.equal(host.perform('minimized.restore'), true, 'Show it here: asked of the app');
+  await Promise.resolve();
+  assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => p.name), ['minimized.restore']);
+  host.receive({ type: 'pageState', state: 'minimized', label: 'TextEdit', bundleId: 'com.apple.TextEdit' });
+  assert.equal(host.pageRestorable, false, "can't be brought back: no Show it here");
+  assert.equal(host.perform('minimized.restore'), false, '… refused');
+  host.receive({ type: 'pageState', state: 'minimized', label: 'TextEdit', restorable: true });
+  assert.equal(host.pageRestorable, true);
+  host.receive({ type: 'pageState', state: 'loading', label: 'TextEdit', restorable: true });
+  assert.deepEqual([host.pageState, host.pageRestorable], ['loading', false], 'only while the card is up');
+  assert.equal(host.perform('minimized.restore'), false, 'not minimized: refused');
+  const browserPage = createAppHost({ hello: hello({ pageState: 'minimized', pageOpening: 'TextEdit', pageRestorable: true }), post: bridge().post });
+  assert.equal(browserPage.perform('minimized.restore'), false, "over a browser (not Margin's own window): never");
+});
+
 // The profiles' names Margin.app tells (M2.10: a space's tooltip shows its profile): kept as the platform's
 // `profileNames`, drawn again; what isn't them, ignored.
 test('the app host: the profiles\' names as told (`profiles`), for the view model', () => {

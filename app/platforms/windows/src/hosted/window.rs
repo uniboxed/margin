@@ -491,6 +491,15 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
+    /// Its card for an item whose app has only minimized windows (none: no card), and whether its window can be
+    /// brought back.
+    pub fn set_minimized(&self, label: Option<&str>, app: Option<&str>, restorable: bool, now: f64) {
+        let new = self.page.borrow_mut().set_minimized(label, app, restorable);
+        if new {
+            self.settle(now);
+        }
+    }
+
     pub fn set_stuck(&self, why: Option<&str>) {
         let new = self.page.borrow_mut().set_stuck(why);
         if new {
@@ -753,6 +762,24 @@ mod tests {
         assert_eq!(*w.surface.keys.borrow(), vec![true, false], "each change once");
     }
 
+    // The minimized card (core session/minimized.rs): set, its state pushed to the page at once with its way back; set
+    // again the same, nothing new; taken off, the page back to its launcher.
+    #[test]
+    fn the_minimized_card_is_pushed_with_its_way_back_and_taken_off() {
+        let w = window();
+        w.hello(&FACTS);
+        let count = |w: &MarginWindow<Fake>| w.surface.pushed.borrow().len();
+        w.set_minimized(Some("Calculator"), Some("win.calc"), true, 1.0);
+        let last = w.surface.pushed.borrow().last().cloned().unwrap();
+        assert!(last.starts_with(r#"{"type":"pageState","state":"minimized""#), "{last}");
+        assert!(last.contains(r#""restorable":true"#), "{last}");
+        let n = count(&w);
+        w.set_minimized(Some("Calculator"), Some("win.calc"), true, 1.5);
+        assert_eq!(count(&w), n, "nothing new: nothing pushed");
+        w.set_minimized(None, None, false, 2.0);
+        assert_eq!(w.surface.pushed.borrow().last().unwrap(), r#"{"type":"pageState","state":"empty","label":null}"#);
+    }
+
     #[test]
     fn a_request_of_its_source_carries_its_window() {
         let w = window();
@@ -760,6 +787,14 @@ mod tests {
             Heard::Ask { name, arg } => {
                 assert_eq!(name, "tab.select");
                 assert_eq!((arg["id"].clone(), arg["windowId"].clone()), (json!("t-1"), json!(1)));
+            }
+            other => panic!("{other:?}"),
+        }
+        // (The minimized card's Show it here, posted with no arg: asked of the session with its window, which routes it
+        // to the core's `minimized.restore`.)
+        match said(&w, "perform", json!({ "name": "minimized.restore" })) {
+            Heard::Ask { name, arg } => {
+                assert_eq!((name.as_str(), arg["windowId"].clone()), ("minimized.restore", json!(1)))
             }
             other => panic!("{other:?}"),
         }

@@ -87,6 +87,9 @@ pub trait WinOs {
     /// Shown again where it is, without activating (a window Margin hid that it doesn't host: Margin quitting, a
     /// crash's recovery), nothing else changed.
     fn unhide(&mut self, window: Hwnd) -> bool;
+    /// A minimized window restored where it was, without activating (its card's click: the open that follows hosts
+    /// it); asked only: whether it took is read after (IsIconic).
+    fn restore(&mut self, window: Hwnd);
     /// Its taskbar button: removed (`ITaskbarList::DeleteTab`) or given back (`AddTab`).
     fn taskbar(&mut self, window: Hwnd, shown: bool) -> bool;
     /// Its placement (`GetWindowPlacement` and whether it's visible), before Margin touches it.

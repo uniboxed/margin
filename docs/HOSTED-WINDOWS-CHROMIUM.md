@@ -360,13 +360,25 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
 
 | Budget | Windows measure | Mac (Chrome hosted) measure |
 |---|---|---|
-| Idle < 0.5% CPU, no timers firing | `typeperf "\Process(margin*)\% Processor Time" "\Process(msedgewebview2*)\% Processor Time" -si 1 -sc 60` with three hosts at rest; margin.log's wake counter (one line a minute: timers fired, events taken) reads 0 timers | the screen suite's idle part, as for Safari |
-| < 150 MB | Private bytes of margin.exe and its WebView2 processes (Task Manager's details, or `Get-Process`), after 20 switches | as for Safari |
-| A switch < 16 ms of Margin's work | margin.log's `switch: N ms` (QueryPerformanceCounter around the calls Margin makes: region, `SetWindowPos`, `ShowWindow`, the link's write); the browser's own tab switch isn't Margin's | as for Safari |
+| Margin's own share idle < 0.5% CPU, no timers firing | margin.exe and its watchdog's CPU time over 60 s with three hosts at rest (the e2e's `--budgets`, which fails over it); margin.log's wake counter (one line a minute: timers fired, events taken) reads 0 timers | the screen suite's idle part, as for Safari |
+| Margin's own share < 150 MB | Private bytes of margin.exe and its watchdog after 20 switches (the e2e's `--budgets`, which fails over it) | as for Safari |
+| A switch < 16 ms of Margin's work | margin.log's `switch: N ms` (the core's: the request's arrival to its item shown in its window); the browser's own tab switch isn't Margin's | as for Safari |
 | Region and hit-test cost | unit-timed in Rust (`hole::region` for 4 holes: microseconds), set only on change | — |
 
-The WebView2 baseline is the risk to 150 MB (a browser, a GPU and a renderer process): one environment for every web
-view of the app (as today), `--renderer-process-limit=1` for Margin's own pages, measured first on a PC (step 4).
+**WebView2's baseline, held as a regression line** (Tirth, 2026-12-03): Margin's page runs in WebView2 (a browser, a
+GPU, a renderer and utility processes), whose own baseline is over 150 MB alone, so it isn't in Margin's budget. Its
+measured baseline is a line the e2e's `--budgets` fails over instead, so a change that grows it is caught:
+
+| WebView2's processes | Measured (2026-12-03, four runs, the real PC) | Its line |
+|---|---|---|
+| CPU at rest, three apps hosted | 0.38 to 0.68 % of one core (0.41 to 0.79 % after its tuning pass) | < 1 % |
+| Private bytes, Margin in front, after 20 switches | 198.8 to 201.3 MB (the GPU process about 95 MB) | < 240 MB |
+| Working set, another app in front for 30 s | 21.4 to 21.9 MB (two runs; `MemoryUsageTargetLevel` low) | < 30 MB |
+
+Margin's own share on the same runs: margin.exe and its watchdog 11.6 to 12.5 MB private bytes, 0 ms CPU a minute at
+rest. (The ~75 MB working set said before, behind another app, was margin.exe's and WebView2's together: margin.exe's
+is about 53 MB of mostly shared pages, its private bytes 10 MB.) One environment for every web view of the app,
+`--renderer-process-limit=1` for Margin's own pages and `--disable-component-update` keep the baseline where it is.
 
 ## 6. Testing
 
@@ -396,7 +408,7 @@ view of the app (as today), `--renderer-process-limit=1` for Margin's own pages,
 | The host flashes over Margin's window on each click into the hole | one frame of the page area's border covered | measured; the theme's corners are the only overlap |
 | Hidden windows left after a crash | the person's app invisible | the marker, the watchdog, the recovery at start |
 | Another app resets its window's styles or position | a fight | the loop guard; never a style change by default |
-| WebView2's memory | over 150 MB | one environment, a renderer limit, measured before step 6 |
+| WebView2's memory | over 150 MB alone | measured; held at its baseline's line (§5), not in Margin's own budget |
 | A per-monitor-aware app answering `WM_DPICHANGED` | one more placement on a monitor change | budgeted; checked on two monitors |
 | Virtual desktops | a host left on another desktop | detected, re-made for browsers, said for apps |
 
@@ -507,7 +519,8 @@ adapter of its own and no copy of the logic.
   pointer at the window's edge (6b-3), the copies' links and Chrome's and Edge's windows (6c, its slices), the keys and
   the quit prompt (6d), then splits, the preview card, New Window, spaces' pictures and opening at sign-in. The budgets at
   rest (6f) measured on 2026-12-03 (the e2e's `--budgets`; DECISIONS.md "Windows' budgets at rest, measured"): Margin's
-  own share in budget, WebView2's baseline over both the CPU and the memory budget, the choice open.
+  own share in budget, WebView2's baseline over both the CPU and the memory budget. Restated the same day (Tirth):
+  Margin's own share budgeted, WebView2's baseline held as a regression line, both checked by `--budgets` (§5).
 - 2026-12-02: step 9, done as written: hosted is margin.exe's only launch (`feat/windows-sign-in`), Windows' overlay
   shell removed (`chore/windows-overlay-removed`, `overlay.rs` kept for the quit prompt) and the overlay's core code
   (`refactor/core-overlay-removed`; `passthrough.rs` stays, the Mac's). Not in this step's text, decided since: the

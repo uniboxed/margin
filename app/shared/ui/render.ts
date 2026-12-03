@@ -173,6 +173,13 @@ m-page-loader[m-default]{position:fixed;box-sizing:border-box;display:flex;flex-
 [m-page-state="loading"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
 [m-page-state="elsewhere"]>m-page-loader[m-default]{opacity:.55;visibility:visible;pointer-events:none;transition:none}
 [m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
+[m-page-state="minimized"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
+[m-page-state="minimized"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
+m-page-restore{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-top:96px;pointer-events:none;background:none}
+m-page-restore>[m-restore-action]{display:block;flex:none;pointer-events:auto;padding:6px 16px;border:0;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
+m-page-restore>[m-restore-action]:hover{background:color-mix(in srgb,CanvasText 8%,Canvas)}
+m-page-restore>[m-restore-action]:active{background:color-mix(in srgb,CanvasText 14%,Canvas)}
+m-page-restore>[m-restore-action]:focus-visible{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,CanvasText 45%,transparent)}
 m-page-picture{position:fixed;z-index:2147483000;box-sizing:border-box;display:block;overflow:hidden;background:Canvas;color:CanvasText;pointer-events:none;font-size:13px;line-height:1.3}
 m-page-picture>img{display:block;width:100%;height:100%;object-fit:cover;object-position:top left;opacity:.45;filter:saturate(.6)}
 m-page-picture>[m-picture-label]{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);max-width:min(80%,420px);box-sizing:border-box;padding:7px 14px;border-radius:999px;background:Canvas;color:CanvasText;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

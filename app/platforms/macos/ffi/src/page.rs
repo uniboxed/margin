@@ -706,7 +706,7 @@ impl From<FrontCounts> for MarginFrontCounts {
     }
 }
 
-/// What the page holds, read at once: its state (0 empty, 1 loading, 2 shown, 3 elsewhere), hosting, the hosted
+/// What the page holds, read at once: its state (0 empty, 1 loading, 2 shown, 3 elsewhere, 4 minimized), hosting, the hosted
 /// window and its bounds, the hole and how many holes, the visible hosts, whether it follows a drag, its start's look,
 /// whether an engine's slow step or a show is under way, the ground's colour, how it's kept in front (0 level, 1
 /// order), what it lets in front and covers, the grace's deadline, and the counts.
@@ -1158,6 +1158,29 @@ pub unsafe extern "C" fn margin_page_set_elsewhere(
     p.page.set_elsewhere(label, app)
 }
 
+/// Its card while its item's app has only minimized windows (none: no card), and whether its window can be brought
+/// back. False: nothing new.
+///
+/// # Safety
+/// As `margin_page_set_loading`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_set_minimized(
+    page: *mut MarginPage,
+    label: *const u8,
+    label_len: usize,
+    has_label: bool,
+    app: *const u8,
+    app_len: usize,
+    has_app: bool,
+    restorable: bool,
+) -> bool {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_mut() }) else { return false };
+    // SAFETY: the contract above.
+    let (label, app) = unsafe { (opt_text(label, label_len, has_label), opt_text(app, app_len, has_app)) };
+    p.page.set_minimized(label, app, restorable)
+}
+
 /// What holds Margin's start up (none: nothing). False: nothing new.
 ///
 /// # Safety
@@ -1369,6 +1392,7 @@ pub unsafe extern "C" fn margin_page_read(page: *const MarginPage, out: *mut Mar
             PageState::Loading => 1,
             PageState::Shown => 2,
             PageState::Elsewhere => 3,
+            PageState::Minimized => 4,
         },
         hosting: p.hosting(),
         has_hosted: p.hosted().is_some(),

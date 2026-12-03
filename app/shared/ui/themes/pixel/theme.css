@@ -301,10 +301,10 @@ img.fav.app { width: 22px; height: 22px; margin: -2px; box-shadow: none; backgro
 .pixel > m-startup > [m-startup-spin] { display: none; }
 .pixel > m-startup [m-startup-action] { border: 2px solid var(--ink); border-radius: 0; background: var(--deep); text-transform: uppercase; }
 /* Its item in another Margin window (m-page-state="elsewhere"): the card, faded and still. */
-.pixel[m-page-state="elsewhere"] .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
-.pixel[m-page-state="elsewhere"] .opening-fill { animation: none; transform: scaleX(0); }
-.pixel[m-page-state="elsewhere"] .opening .opening-glass { animation: none; }
-.pixel[m-page-state="elsewhere"] .opening-head { white-space: normal; } /* (its words whole: wrapped above the bar) */
+.pixel:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
+.pixel:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .opening-fill { animation: none; transform: scaleX(0); }
+.pixel:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .opening .opening-glass { animation: none; }
+.pixel:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .opening-head { white-space: normal; } /* (its words whole: wrapped above the bar) */
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into the ground, the words in a box. */
 .pixel > m-page-picture { background: var(--ground); }
 .pixel > m-page-picture > [m-picture-label] { background: var(--deep); color: var(--ink); border: 2px solid var(--ink); border-radius: 0; box-shadow: none; font-size: 12px; text-transform: uppercase; }

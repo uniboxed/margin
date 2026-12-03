@@ -38,6 +38,9 @@ impl Page {
         if self.copy_slow() {
             o.push_str(",\"slow\":true");
         }
+        if self.minimized_restorable() {
+            o.push_str(",\"restorable\":true");
+        }
         o.push('}');
         o
     }

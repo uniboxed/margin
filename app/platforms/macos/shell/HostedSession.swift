@@ -70,6 +70,8 @@ protocol HostedEngine: AnyObject {
     func closeOutOfSight(_ id: HostID) async
     func pageRectChanged(_ placement: HostPlacement) async -> Bool
     func parkShown(why: String) async
+    // Its app's minimized window brought back (the minimized card's Show it here); why not, when it isn't.
+    func restoreMinimized(_ target: HostTarget) async -> (Bool, String)
     var shown: HostID? { get }
     var hasHosts: Bool { get }
     func isHosted(_ id: HostID) -> Bool
@@ -151,6 +153,10 @@ protocol HostedEngine: AnyObject {
     // started again with Margin's hosting arguments.
     func safariRun() -> HostSafariRun?
     func restartSafari(pid: pid_t) async -> HostSafariRestart
+}
+extension HostedEngine {
+    // (A stand-in that doesn't play it: never brought back.)
+    func restoreMinimized(_ target: HostTarget) async -> (Bool, String) { (false, "not played here") }
 }
 
 // The Safari running as the engine reads it: its process, whether it has Margin's hosting arguments, whether Margin
@@ -342,6 +348,9 @@ protocol HostedWindow: AnyObject {
     // `picture`: a web item's page as Safari last showed it (a data URL, the copy's `hostPicture`), drawn faded under
     // the card's words; nil: the card alone. In memory only, never logged.
     func setElsewhere(_ label: String?, app: String?, picture: String?)
+    // Its item's app has only minimized windows (Tirth, 2026-12-03): the page card says so, with a click to bring it
+    // back when `restorable`; nil: no card.
+    func setMinimized(_ label: String?, app: String?, restorable: Bool)
     // Margin's start held up (its default browser not ready within `startupWait`, or its extension didn't connect):
     // what's wrong, in Margin's words, drawn on the start screen with Try again and Continue without Safari; nil: not.
     func setStartupStuck(_ why: String?)
@@ -405,6 +414,7 @@ extension HostedWindow {
     func setPageMinimum(_ width: CGFloat?) {}
     func setElsewhere(_ label: String?, app: String?, picture: String?) {}
     func setElsewhere(_ label: String?, app: String?) { setElsewhere(label, app: app, picture: nil) }
+    func setMinimized(_ label: String?, app: String?, restorable: Bool) {}
     func setStartupStuck(_ why: String?) {}
     func setMarginPage(_ page: String?) {}
     func setVisibleHosts(_ list: [HostShownWindow]) {}
@@ -765,6 +775,16 @@ final class HostedSession {
                     let focused = await self.engine.focus(host, fronted: fronted)
                     self.drive(self.core.answer(id, ["focused": focused]))
                 }
+            // (The minimized card's Show it here: its app's minimized window brought back, margin-core session/minimized.rs.)
+            case "restore":
+                guard let target = Self.hostTarget(args["target"]) else {
+                    drive(core.answer(id, ["restored": false, "why": "the core's restore wasn't one"]))
+                    return
+                }
+                startNow {
+                    let (restored, why) = await self.engine.restoreMinimized(target)
+                    self.drive(self.core.answer(id, ["restored": restored, "why": why]))
+                }
             case "parkShown":
                 let why = args["why"] as? String ?? ""
                 startNow {
@@ -1016,6 +1036,7 @@ final class HostedSession {
         case .setPaneLoading?: held(w)?.setPaneLoading(text(), label: SessionCore.text(a.b), app: SessionCore.text(a.c))
         case .setLoadingTabs?: held(w)?.setLoadingTabs((text() ?? "").split(separator: ",").compactMap { Int($0) })
         case .setElsewhere?: held(w)?.setElsewhere(text(), app: SessionCore.text(a.b), picture: SessionCore.text(a.c))
+        case .setMinimized?: held(w)?.setMinimized(text(), app: SessionCore.text(a.b), restorable: a.flag)
         case .setStartupStuck?: held(w)?.setStartupStuck(text())
         case .clearCover?: held(w)?.cover(nil)
         case .hasHostedPlacement?: return held(w)?.hostedPlacement != nil ? 1 : 0
@@ -1100,6 +1121,9 @@ final class HostedSession {
     private static func json(_ r: HostResult) -> JSONObject {
         switch r {
         case .shown(let id, let placed): return ["shown": id.raw, "placed": placed]
+        // (Its app with only minimized windows: the core's `minimized`, and whether its window can be brought back.)
+        case .failed(.minimized, let why): return ["failed": "minimized", "why": why, "restorable": true]
+        case .failed(.minimizedFixed, let why): return ["failed": "minimized", "why": why, "restorable": false]
         case .failed(let step, let why): return ["failed": step.rawValue, "why": why]
         }
     }

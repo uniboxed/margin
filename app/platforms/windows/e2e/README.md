@@ -34,7 +34,9 @@ node app/platforms/windows/e2e/run.mts
 build on the apps part's); `--keep` leaves the run's folder (its logs); `--budgets` runs none of the
 checks and measures the budgets at rest instead (three test apps hosted: Margin's own processes' CPU over 60 s by
 process, a page-sized motion's frames, 20 switches timed by the core's `switch: N ms` lines, private bytes after them,
-and again with another app in front for 30 s; said, never failed on). `MARGIN_E2E_SLOW` multiplies
+and again with another app in front for 30 s). It fails when Margin's own share (margin.exe and its watchdog) is over
+its budget or WebView2's processes are over their baseline's regression line (docs/HOSTED-WINDOWS-CHROMIUM.md §5); the
+switch's time is said, never failed on. `MARGIN_E2E_SLOW` multiplies
 every wait's cap (1 here, 3 on CI); a wait is for evidence (a log line, a window, the page's state), never a fixed
 sleep. Timings are said in the output, never failed on.
 
@@ -69,7 +71,7 @@ on the clipboard;
 a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
 to show its window started once; an app with two windows (its frontmost hosted, the other left on screen); an app
-whose only window opens minimized (never hosted, the core's rule; its failure said, the app asked to quit); a
+whose only window opens minimized (its card says so with Show it here, its app never quit; Show it here restores the same window and hosts it); a
 single-instance app's window closed by the person (its item closed; opened again, a second process hands over and the
 first's new window is hosted; picked again within the grace: reopened, the new window adopted onto the same host); Ctrl+F4 in a
 hosted app; on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by

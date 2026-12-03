@@ -16351,3 +16351,54 @@ restarted, which gives its frames a new pid.
   never `"placed":false`, and its frame's pid one of ApplicationFrameHost's now and not the stopped one's (both said
   explicitly). Settings never opening a window is a failure, not a skip: the listing says it's there. Whatever happens,
   the items are closed and both apps ended after (on the runner only).
+
+## Windows: the budgets restated, Margin's own share budgeted and WebView2's baseline a regression line (`perf/windows-budgets-restated`, 2026-12-03)
+
+Tirth's answer to the morning list's question (relayed by MacPro): budget Margin's own share, and hold WebView2 at
+its measured baseline as a regression line, both checked by the e2e's `--budgets`. docs/HOSTED-WINDOWS-CHROMIUM.md
+§5 now says so in two tables.
+
+- **Margin's own share:** margin.exe and its watchdog (`margin.exe --watch`), < 150 MB private bytes and < 0.5 % of
+  one core at rest, as §5 had. Four runs on the PC: 11.6 to 12.5 MB, 0 ms CPU a minute.
+- **WebView2's lines**, from the same runs:
+  - CPU at rest: under 1 %, against 0.38 to 0.68 % measured (0.41 to 0.79 % in its tuning pass);
+  - private bytes in front: under 240 MB (Tirth's figure), against 198.8 to 201.3 MB, its GPU process now about 95 MB
+    where 6f read 128 MB;
+  - working set behind another app: under 30 MB, against 21.4 to 21.9 MB.
+- **The ~75 MB behind another app**, said since `perf/windows-webview-at-rest`, was margin.exe's and WebView2's working
+  sets together. margin.exe's alone is about 53 MB of mostly shared pages (its private bytes 10 MB), so WebView2's
+  line is set from its own processes' 21 to 22 MB, not from 75. Margin's own budget stays in private bytes.
+- **`--budgets` fails** when a line is crossed, naming each and its value, after Margin has quit. The switch's time (a
+  median of 15 ms on these runs) is still said, never failed on: a PC's other load moves it by a millisecond or two
+  around its 16 ms budget.
+
+## Windows: an app with only minimized windows, its card and its way back (`feat/windows-minimized-at-open`, 2026-12-03)
+
+Tirth's answer to the morning list: an app whose only window is minimized is hosted with a card on Margin's page that
+says so, with a click to bring it back when its window can be restored. MacPro's `feat/minimized-at-open` has the core
+rule, the card and the Mac's side; this is Windows' mechanism on it (no core change).
+
+- **The open** (hosted/open.rs): at the core's `AcquireStep::NoWindow { minimized_only: true }`, its main window if it's
+  minimized, else the first minimized one listed (`minimized_window`), answered `Outcome::Minimized`: never hosted,
+  its app never quit (the `quit_if` that ran first no longer does for it), whoever started it. The engine answers
+  `{"failed":"minimized","why","restorable"}`, and keeps it Margin's when Margin started it (its later close quits it,
+  as Margin's own quit asks it to).
+- **Restorable** (engine `Parts::restorable`): the window is there and minimized (IsIconic), and its process (a packaged
+  app's frame's) isn't above Margin's integrity: Windows refuses Margin's calls on an elevated app's windows.
+- **The card's click** (engine op `restore { target }`): the app's minimized window (the same pick) restored with
+  `SW_SHOWNOACTIVATE` (restores a minimized window without activating it: the session's show that follows places it
+  under Margin's window), then waited for at the engine's pace until Windows reads it not minimized, the open's window
+  wait (12 s) at most; a window gone, none minimized, or one that can't be restored answered `restored: false` with
+  why. The session's show then hosts the same window.
+- **The page's click** reaches the core as the Mac's does: the page's `perform('minimized.restore')` is `Said::Ask`, the
+  window's id added, the session's `ui` input `minimized.restore`.
+- **Checked:** open and engine tests (the person's app, one Margin started, one that can't be restored, a restore
+  answered when it takes, at its wait's end, or at once when nothing is minimized), the window's card pushed with its
+  way back and taken off, and an e2e check (the test app opened minimized: the card, Show it here pressed, the same
+  window hosted, its app quit with its item).
+- **The one shown before** (MacPro's core rule, host/show.rs `show_previous_after_open`, now every first-open failure's
+  on Windows through `OpenRun::open_failed`): never shown again for a minimized one. On Windows an open that ends before
+  its show never parked it (the show parks it first), so the engine parks it then: nothing shown, the session takes the
+  window off hosting and its page draws the card. Two core gaps found by the e2e on the PC and fixed by MacPro: the
+  failure path kept hosting the one before, and a pick from the palette (`app.open`) settled hosting while its item was
+  still asked for. The Windows e2e then 56/56.

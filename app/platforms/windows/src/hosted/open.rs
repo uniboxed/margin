@@ -12,7 +12,7 @@ use margin_core::host::acquire::{
     AcquireFacts, AcquireFor, AcquireRun, AcquireStep, AcquireWaits, Candidate, quits_given_up, quits_no_window,
 };
 use margin_core::host::launch::{KeysEnd, LaunchFacts, LaunchFail, LaunchRun, LaunchStep, LaunchWaits};
-use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep};
+use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep, show_previous_after_open};
 use margin_core::host::waits::Waits;
 use margin_core::system::ServerWindow;
 
@@ -42,6 +42,9 @@ pub trait OpenOs {
     fn windows(&mut self, pids: &[i64]) -> AppRead;
     /// Whether this window is minimized (None: not read).
     fn minimized(&mut self, window: i64) -> Option<bool>;
+    /// A minimized window Windows would restore for Margin (it's there, minimized, its app not above Margin's
+    /// integrity: Windows refuses Margin's calls on an elevated app's windows).
+    fn restorable(&mut self, window: i64) -> bool;
     /// Its processes' that are hosted now.
     fn pid_hosted(&self, pid: i64) -> bool;
     /// Hosted (recorded, its placement kept): Err why it can't be (an app running as administrator).
@@ -87,6 +90,24 @@ pub enum Outcome {
         why: String,
         previous: bool,
     },
+    /// Its app has only minimized windows (`window`, the one its card's click restores): not hosted, its app left
+    /// running (never quit for it), the one shown before shown again; the session's card says so (core
+    /// session/minimized.rs), with a way back when `restorable`.
+    Minimized {
+        window: i64,
+        pid: i64,
+        restorable: bool,
+        why: String,
+        /// The one shown before shown again: never (the core's rule): parked if it's still shown.
+        previous: bool,
+    },
+}
+
+/// An app's minimized window its card's click restores, from one read: its main window if it's minimized, else the
+/// first minimized one listed (None: none is).
+pub fn minimized_window(read: &AppRead) -> Option<i64> {
+    let minimized = |n: &i64| read.listed.iter().any(|(w, m)| w == n && *m);
+    read.main.filter(minimized).or_else(|| read.listed.iter().find(|(_, m)| *m).map(|(w, _)| *w))
 }
 
 /// What a pump ended at.
@@ -170,6 +191,20 @@ impl OpenRun {
         self.over(Outcome::Failed { step, why: why.into(), previous })
     }
 
+    /// A first open failed before its show (its app not ready, no window, given up): the one before shown again by the
+    /// core's rule (host/show.rs `show_previous_after_open`). (On Windows it was never parked for this open: its show
+    /// parks it first, so it's still shown and nothing is shown again.)
+    fn open_failed(
+        &mut self,
+        os: &mut impl OpenOs,
+        step: &'static str,
+        why: impl Into<String>,
+        superseded: bool,
+    ) -> Pumped {
+        let previous = show_previous_after_open(superseded, os.previous_ready(), false);
+        self.failed(step, why, previous)
+    }
+
     /// As far as the runs go now.
     pub fn pump(&mut self, os: &mut impl OpenOs) -> Pumped {
         for _ in 0..STEPS {
@@ -237,15 +272,15 @@ impl OpenRun {
             LaunchStep::Reuse(pid) => self.app_ready(pid, false, f.now),
             LaunchStep::Launched(pid) => self.app_ready(pid, true, f.now),
             LaunchStep::Failed(LaunchFail::Superseded) => {
-                Some(self.failed("superseded", "another item was picked", false))
+                Some(self.open_failed(os, "superseded", "another item was picked", true))
             }
             LaunchStep::Failed(LaunchFail::NotStarted) => {
                 let why = format!("{} couldn't be started", self.id);
-                Some(self.failed("launch", why, true))
+                Some(self.open_failed(os, "launch", why, false))
             }
             LaunchStep::Failed(LaunchFail::NoProcess) => {
                 let why = format!("{} didn't start within {} s", self.id, self.waits.launch as i64);
-                Some(self.failed("launch", why, true))
+                Some(self.open_failed(os, "launch", why, false))
             }
         }
     }
@@ -325,7 +360,7 @@ impl OpenRun {
                     self.line(format!("{}: its window {number:#x} chosen ({how:?})", self.id));
                     if let Err(why) = os.host(number, pid, self.launched_by_margin) {
                         self.quit_if(os, started_now);
-                        return Some(self.failed("window", why, true));
+                        return Some(self.open_failed(os, "window", why, false));
                     }
                     let run = ShowRun::new(true, false, os.has_previous());
                     self.phase = Phase::Show { run, window: number, pid, facts: ShowFacts::default() };
@@ -337,9 +372,24 @@ impl OpenRun {
                         os.quit(pid);
                         self.line(format!("{}: its open given up: pid {pid} asked to quit, not waited for", self.id));
                     }
-                    return Some(self.failed("superseded", "another item was picked", false));
+                    return Some(self.open_failed(os, "superseded", "another item was picked", true));
                 }
                 AcquireStep::NoWindow { minimized_only } => {
+                    // (Only minimized windows: its main one if it's among them, else the first listed; said so, its
+                    // app left running, whoever started it: Tirth's card, core session/minimized.rs.)
+                    if let Some(window) = minimized_window(&read).filter(|_| minimized_only) {
+                        let restorable = os.restorable(window);
+                        let way = if restorable { "it can be restored" } else { "Windows won't restore it for Margin" };
+                        self.line(format!(
+                            "{}: only minimized windows ({window:#x}: {way}): its app left running",
+                            self.id
+                        ));
+                        let why = format!("{} has only minimized windows", self.id);
+                        let pid = self.pid.unwrap_or(0);
+                        // (Never the one before again: its card takes the page area, the core's rule.)
+                        let previous = show_previous_after_open(false, os.previous_ready(), true);
+                        return Some(self.over(Outcome::Minimized { window, pid, restorable, why, previous }));
+                    }
                     self.quit_if(os, started_now);
                     let why = if !self.launched_by_margin && minimized_only {
                         format!("{} has only minimized windows: left as they are", self.id)
@@ -348,7 +398,7 @@ impl OpenRun {
                     } else {
                         format!("no window within {} s", self.waits.window as i64)
                     };
-                    return Some(self.failed("window", why, true));
+                    return Some(self.open_failed(os, "window", why, false));
                 }
             }
         }

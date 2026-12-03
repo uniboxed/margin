@@ -681,6 +681,20 @@ final class FakeHostWorld: HostSystem {
         return true
     }
 
+    // Brought back by Accessibility (no longer `minimized`); `unrestorable`: windows whose AXMinimized can't be set.
+    var unrestorable: Set<Int> = []
+    func restore(pid: pid_t, window: Int) async -> Bool {
+        calls.append("restore \(window)")
+        guard !fail.contains("ax"), let w = wins[window], w.pid == pid, !unrestorable.contains(window) else { return false }
+        minimized.remove(window)
+        wins[window]?.minimized = false
+        return true
+    }
+    func canRestore(pid: pid_t, window: Int) async -> Bool {
+        guard let w = wins[window], w.pid == pid else { return false }
+        return !fail.contains("ax") && !unrestorable.contains(window)
+    }
+
     // ---- apps ----
     // Apps NSWorkspace says have quit while their process goes on (a UIKit app attempting termination with no window in
     // any user Space: Maps, 2026-11-17, `isAttemptingTermination` and still running): not in `running` or `app(pid:)`,
@@ -4540,6 +4554,42 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         w.fail = []
         hostRun { await e.close(textEdit.id) }
         check("full screen fails: closed: its frame back, then quit", w.frameAtQuit["com.apple.TextEdit"] == original && w.apps[p] == nil && clean(w))
+    }
+
+    // ---- an app whose only window is minimized (Tirth, 2026-12-03): not shown, said so; brought back when asked ----
+    do {
+        let (w, e, _) = world()
+        _ = wired(e)
+        let p = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+        let n = w.apps[p]!.windows[0]
+        _ = hostRun { await w.minimize(pid: p, window: n) }
+        // (Notes shown first, the common case: it's parked for TextEdit's open and stays so, its card taking the page
+        // area: host/show.rs `show_previous_after_open`.)
+        _ = open(e, notes)
+        let r = open(e, textEdit)
+        guard case .failed(.minimized, let why) = r else { return check("minimized only: its open says minimized, its window can be brought back", false, "\(String(describing: r)) \(w.calls)") }
+        check("minimized only: its open says minimized, its window can be brought back", why.contains("only minimized windows") && !e.isHosted(textEdit.id))
+        check("minimized only: the one shown before stays parked, never shown again over the card", e.shown == nil && e.isHosted(notes.id), "\(String(describing: e.shown))")
+        check("minimized only: the person's app left running, its window left minimized", w.apps[p] != nil && !w.calls.contains("terminate \(p)") && w.wins[n]?.minimized == true)
+        let (restored, _) = hostRun { await e.restoreMinimized(textEdit) } ?? (false, "")
+        check("minimized only: Show it here: its window brought back by Accessibility", restored && w.wins[n]?.minimized == false && w.calls.contains("restore \(n)"), "\(w.calls)")
+        let again = open(e, textEdit)
+        check("minimized only: then its item shown: hosted", again == .shown(textEdit.id, placed: true), "\(String(describing: again))")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        // Its window's AXMinimized can't be set: said so, no way back offered; asking anyway changes nothing.
+        let (w, e, _) = world()
+        _ = wired(e)
+        let p = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+        let n = w.apps[p]!.windows[0]
+        _ = hostRun { await w.minimize(pid: p, window: n) }
+        w.unrestorable.insert(n)
+        let r = open(e, textEdit)
+        guard case .failed(.minimizedFixed, _) = r else { return check("minimized only, can't be brought back: said so", false, "\(String(describing: r))") }
+        let (restored, why) = hostRun { await e.restoreMinimized(textEdit) } ?? (true, "")
+        check("minimized only, can't be brought back: said so, still minimized, running", !restored && !why.isEmpty && w.wins[n]?.minimized == true && w.apps[p] != nil, why)
+        hostRun { await e.quitAll() }
     }
 
     // ---- an app the person opened (Phone, its Dock icon), its window on their Desktop ----

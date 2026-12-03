@@ -43,6 +43,7 @@ pub mod layout;
 mod layouts;
 pub mod links;
 mod loading;
+mod minimized;
 mod navigate;
 mod page_area;
 mod page_settings;
@@ -159,6 +160,9 @@ pub trait Ports {
     fn changed(&self);
     /// A Margin window's card for its item hosted in another window (`HostedWindow.setElsewhere`; None: no card).
     fn set_elsewhere(&self, window: i64, label: Option<&str>, app: Option<&str>, picture: Option<&str>);
+    /// A Margin window's card for its item whose app has only minimized windows (`HostedWindow.setMinimized`; None: no
+    /// card), and whether its window can be brought back (its click shown).
+    fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool);
     /// What the start screen says is wrong now (`HostedWindow.setStartupStuck`; None: nothing).
     fn set_startup_stuck(&self, window: i64, why: Option<&str>);
     /// None of the engine's windows under a Margin window (`cover(nil)`); its page area measured while hosting and at
@@ -956,6 +960,9 @@ pub(crate) struct Core {
     /// Hosts asked for (`host`, any window's), counted: a show that waited for its copy outside the queue reads
     /// whether another window's show took the engine meanwhile.
     hosts_asked: Cell<u64>,
+    /// By Margin window: its card's item whose app has only minimized windows, and the host target its click restores
+    /// (minimized.rs).
+    minimized: RefCell<std::collections::BTreeMap<i64, (String, Value)>>,
     /// When Margin began to quit (`Input::Quitting`), on the caller's clock.
     quit_at: Cell<Option<f64>>,
     /// The question about a Safari the person opened (restart.rs): the process it was asked for, how far it went.
@@ -1026,6 +1033,7 @@ impl Session {
             following: Cell::new(false),
             placing: Cell::new(false),
             hosts_asked: Cell::new(0),
+            minimized: RefCell::new(std::collections::BTreeMap::new()),
             quit_at: Cell::new(None),
             restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),

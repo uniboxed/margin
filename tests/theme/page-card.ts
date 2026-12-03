@@ -304,6 +304,32 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     const unpictured = await ev(() => T.rtPagePicture(false));
     assert.deepEqual([unpictured.attr, unpictured.el], [false, null], 'elsewhere: the picture gone with it, nothing of it left');
 
+    // ---- minimized: its item's app has only minimized windows (Tirth, 2026-12-03): the theme's card seen, still, with
+    // Margin's words; Margin's own Show it here over it when the window can be brought back, its click asked of the app ----
+    const mini = await ev(() => T.rtPageState('minimized', 'TextEdit', 'com.apple.TextEdit', null, true));
+    assert.equal(mini.attr, 'minimized');
+    assert.equal(mini.loader?.text.trim(), 'TextEdit is minimized.', 'minimized: Margin\'s words for the card');
+    const mcard = (await ev(() => T.rtLoader()))!;
+    assert.ok(mcard.visibility === 'visible' && mcard.opacity > 0.3, `minimized: the card seen (${JSON.stringify([mcard.visibility, mcard.opacity])})`);
+    const restore = await ev(() => {
+      const el = document.querySelector('m-page-restore');
+      const b = el?.querySelector('[m-restore-action]') as HTMLElement | null;
+      if (!el || !b) return null;
+      const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      return { text: b.textContent, box: [r.left, r.top, r.width, r.height], visible: cs.visibility === 'visible' && cs.display !== 'none' && r.width > 0, pointer: cs.pointerEvents, under: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b };
+    });
+    assert.ok(restore && restore.text === 'Show it here' && restore.visible && restore.pointer === 'auto' && restore.under, `minimized: Show it here drawn, on top, taking its click (${JSON.stringify(restore)})`);
+    const mlay = (await ev(() => T.rtLayouts())).at(-1)!;
+    const [bx, by, bw, bh] = restore!.box;
+    assert.ok(bx >= mlay.left && by >= mlay.top && bx + bw <= mlay.width - mlay.right && by + bh <= mlay.height - mlay.bottom, `minimized: Show it here inside the page's place (${JSON.stringify([restore!.box, mlay])})`);
+    const before = (await ev(() => T.rtPerformed())).length;
+    await page.mouse.click(bx + bw / 2, by + bh / 2);
+    assert.deepEqual((await ev(() => T.rtPerformed())).slice(before), ['minimized.restore'], 'minimized: its click asked of the app');
+    // Its window can't be brought back: the card alone, its words saying so, no Show it here.
+    const stuck = await ev(() => T.rtPageState('minimized', 'TextEdit', 'com.apple.TextEdit', null, false));
+    assert.equal(stuck.loader?.text.trim(), 'TextEdit is minimized and can\'t be shown here.');
+    assert.equal(await ev(() => !!document.querySelector('m-page-restore')), false, "can't be brought back: no Show it here");
+
     // ---- empty: the launcher; the loader gone, nothing of it running ----
     const empty = await ev(() => T.rtPageState('empty'));
     assert.deepEqual([empty.attr, empty.loader], ['empty', { own: true, text: '' }]);

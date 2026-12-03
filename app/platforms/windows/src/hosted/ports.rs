@@ -224,6 +224,10 @@ impl<S: Surface> Ports for WinPorts<S> {
         let now = self.0.now();
         self.0.with(window, |w| w.set_elsewhere(label, app, picture, now));
     }
+    fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool) {
+        let now = self.0.now();
+        self.0.with(window, |w| w.set_minimized(label, app, restorable, now));
+    }
     fn host_picture(&self, host: &str, wait: f64) -> Option<String> {
         let (window, page) =
             self.0.engine.borrow().pictured.iter().find(|(h, _, _)| h == host).map(|(_, w, p)| (*w, *p))?;

@@ -21,7 +21,7 @@ use margin_core::host::waits::Waits;
 use serde_json::{Map, Value, json};
 
 use super::close::{self, CloseOs, Closing};
-use super::open::{AppRead, OpenOs, OpenRun, Outcome, Pumped, Said};
+use super::open::{AppRead, OpenOs, OpenRun, Outcome, Pumped, Said, minimized_window};
 use crate::hosting::{Event, GaveBack, Hosting, WinHost, WinOs, WinRoute};
 use margin_core::host::close::Exit;
 use margin_core::host::closing::{QuitAllFacts, QuitAllRun, QuitAllStep};
@@ -355,6 +355,9 @@ pub struct Engine<O: WinOs, A: Apps> {
     /// Layouts asked (`setLayout`), one applied at a time.
     layouts: VecDeque<(u64, Map<String, Value>)>,
     layout_job: Option<LayoutJob>,
+    /// Minimized windows asked back (`restore`: a card's click): the command each answers, the window, and until when
+    /// it's waited for (the open's window wait).
+    restores: Vec<(u64, i64, f64)>,
 }
 
 /// What the shell does after a pump: the answers to send, and when to look again (None: at the next event only), with
@@ -367,6 +370,13 @@ pub struct After {
 }
 
 impl<O: WinOs, A: Apps> Parts<O, A> {
+    /// A minimized window Windows would restore for Margin: there, minimized, its process (a packaged app's frame's)
+    /// not above Margin's integrity (Windows refuses Margin's calls on an elevated app's windows).
+    fn restorable(&mut self, window: i64) -> bool {
+        self.apps.minimized(window) == Some(true)
+            && self.apps.owner(window).is_some_and(|pid| self.hosting.os.higher_integrity(pid) != Some(true))
+    }
+
     /// The crash marker written now, before anything's done to the window just taken (`journal`).
     fn journal(&mut self) {
         if let Some(mut f) = self.journal.take() {
@@ -734,6 +744,9 @@ impl<O: WinOs, A: Apps> OpenOs for Ctx<'_, O, A> {
     fn minimized(&mut self, window: i64) -> Option<bool> {
         self.p.apps.minimized(window)
     }
+    fn restorable(&mut self, window: i64) -> bool {
+        self.p.restorable(window)
+    }
     fn pid_hosted(&self, pid: i64) -> bool {
         self.p.app_pids.values().any(|p| *p == pid)
     }
@@ -820,6 +833,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             layout_job: None,
             closes: Vec::new(),
             quitting: None,
+            restores: Vec::new(),
         }
     }
 
@@ -943,8 +957,72 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 return None;
             }
             "start" => json!({ "started": false }),
+            // (The minimized card's click, core session/minimized.rs: its app's minimized window restored, then waited
+            // for (IsIconic false), the open's window wait at most; the session's show that follows hosts it.)
+            "restore" => {
+                let target = args.get("target");
+                let s = |k: &str| target.and_then(|t| t.get(k)).and_then(Value::as_str).unwrap_or("").to_string();
+                let bundle = s("bundle");
+                if s("kind") != "app" || bundle.is_empty() {
+                    return Some(json!({ "restored": false, "why": "only an app's window is restored on Windows" }));
+                }
+                let pids = self.parts.apps.instances(&bundle);
+                let hosted: Vec<i64> = self.parts.hosting.hosts.iter().map(|h| h.window).collect();
+                let read = self.parts.apps.windows(&pids, &hosted);
+                let Some(window) = minimized_window(&read) else {
+                    self.parts.line(format!("host: app:{bundle}: asked back, none of its windows is minimized"));
+                    return Some(json!({ "restored": false, "why": "none of its windows is minimized" }));
+                };
+                if !self.parts.restorable(window) {
+                    self.parts.line(format!("host: app:{bundle}: its minimized window {window:#x} can't be restored"));
+                    return Some(json!({ "restored": false, "why": "Windows won't restore it for Margin" }));
+                }
+                self.parts
+                    .line(format!("host: app:{bundle}: its minimized window {window:#x} restored (its card's click)"));
+                self.parts.hosting.os.restore(window);
+                let until = now + self.parts.waits.window;
+                // (Answered at once when it took, else by a later pump.)
+                let answer = self.restore_read(window, until);
+                if answer.is_none() {
+                    self.restores.push((command, window, until));
+                }
+                return answer;
+            }
             _ => json!({}),
         })
+    }
+
+    /// The restores asked (`restore`): each answered once its window isn't minimized, or at its wait's end; the next
+    /// read due set on `after` while one waits.
+    fn pump_restores(&mut self, after: &mut After) {
+        let now = self.parts.now;
+        let every = self.parts.waits.every;
+        for (command, window, until) in std::mem::take(&mut self.restores) {
+            match self.restore_read(window, until) {
+                Some(answer) => after.answers.push((command, answer)),
+                None => {
+                    let next = until.min(now + every);
+                    after.until = Some(after.until.map_or(next, |u| u.min(next)));
+                    self.restores.push((command, window, until));
+                }
+            }
+        }
+    }
+
+    /// A restore's answer now (None: its window still minimized, its wait not over).
+    fn restore_read(&mut self, window: i64, until: f64) -> Option<Value> {
+        // (IsIconic reads false for a window gone: whether it's there is read first.)
+        let read = if self.parts.apps.window_open(window) { self.parts.apps.minimized(window) } else { None };
+        match read {
+            Some(false) => Some(json!({ "restored": true })),
+            None => Some(json!({ "restored": false, "why": "its window went" })),
+            Some(true) if self.parts.now >= until => {
+                let why = format!("still minimized after {} s", self.parts.waits.window as i64);
+                self.parts.line(format!("host: its window {window:#x} {why}"));
+                Some(json!({ "restored": false, "why": why }))
+            }
+            Some(true) => None,
+        }
     }
 
     /// The open under way (and those queued after it) driven as far as they go now; `wanted`: the session's word
@@ -1068,6 +1146,30 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                             }
                             json!({ "failed": step, "why": why })
                         }
+                        // (Only minimized windows: not hosted, its app left running; Margin's still when it started
+                        // it (its host's close, once the card's click hosts it, quits it); the card says so: core
+                        // session/minimized.rs.)
+                        Outcome::Minimized { window, pid, restorable, why, previous } => {
+                            // (The one before never shown again (the core's rule): still shown, since this open
+                            // never reached its show (which parks it first), it's parked now, nothing shown, so
+                            // the session takes the window off hosting and its page draws the card.)
+                            if previous {
+                                self.parts.show_previous(o.previous.as_deref());
+                            } else if let Some(s) = self.parts.shown.clone() {
+                                self.parts
+                                    .line(format!("host: {s} parked: the card for {} takes the page area", o.host));
+                                self.parts.retire();
+                            }
+                            if o.run.launched_by_margin() {
+                                self.parts.launched.insert(o.host.clone());
+                                if pid != 0 && !self.parts.launched_pids.contains(&pid) {
+                                    self.parts.launched_pids.push(pid);
+                                }
+                            }
+                            let way = if restorable { "restorable" } else { "not restorable" };
+                            self.parts.line(format!("host: {}: only minimized windows ({window:#x}, {way})", o.host));
+                            json!({ "failed": "minimized", "why": why, "restorable": restorable })
+                        }
                     };
                     if o.command == LAYOUT_OPEN {
                         self.layout_opened(&answer);
@@ -1078,6 +1180,7 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
             }
         }
         self.pump_closes(&mut after);
+        self.pump_restores(&mut after);
         self.take_back_overdue();
         // (The next ask to come due: read then at the latest.)
         let quit = self.parts.waits.quit;

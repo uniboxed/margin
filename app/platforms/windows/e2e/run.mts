@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const BIN = resolve(ROOT, opt('--bin') ?? 'target/release');
 const ONLY = opt('--only');
-// `--budgets`: only the budgets at rest, measured and said (`budgets()`), none of the checks.
+// `--budgets`: only the budgets at rest, measured, said and checked against their lines (`budgets()`), none of the checks.
 const BUDGETS = args.includes('--budgets');
 const KEEP = args.includes('--keep');
 const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW ?? (process.env.CI ? 3 : 1)) || 1);
@@ -841,22 +841,34 @@ async function apps() {
     await send('closeTab', { tabId: item.id });
     await until('TWO gone (its process ended)', () => !running('two'), 20);
   });
-  await check("an app whose only window opens minimized: never hosted (the core's acquire: only minimized windows, never), the open's failure said, the app Margin started asked to quit", async () => {
+  await check("an app whose only window opens minimized: its card says so with Show it here (Tirth, 2026-12-03), its window left minimized, its app never quit; Show it here: the same window restored and hosted", async () => {
     await openApp('minimized');
-    await until('its minimized window', () => testApp('minimized')?.minimized, 10);
-    // (Watched until the open ends: never hosted or restored meanwhile.)
+    const first = await until('its minimized window', () => { const w = testApp('minimized'); return w?.minimized ? w : undefined; }, 10);
+    // (Watched until the card is up: never restored or hosted meanwhile; the open ends at its window wait, 12 s.)
     let seen: Win | undefined;
-    await until('the open\'s failure said', () => {
+    await until('the card: minimized, a way back', async () => {
       const w = testApp('minimized');
       if (w && !w.minimized) seen = w;
-      return saidSince(/minimized\.exe: window failed: no window/);
-    }, 20);
-    must(!seen, `its window restored or hosted: ${JSON.stringify(seen)}`);
-    must(!saidSince(/minimized\.exe opened \(pid/), 'hosted');
-    await waitLog(/minimized\.exe: pid \d+ asked to quit/, 5);
-    await until('MINIMIZED gone (its process ended)', () => !running('minimized'), 10);
+      const h = await hello();
+      return h?.pageState === 'minimized' && h?.pageRestorable === true ? true : undefined;
+    }, 25).catch((e) => { throw new Error(`${e.message}: ${since().split('\n').filter((l) => !/asked for its state/.test(l)).join('\n').slice(-1200)}`); });
+    must(!seen, `its window restored or hosted before the click: ${JSON.stringify(seen)}`);
+    must(saidSince(/minimized\.exe: only minimized windows \(0x[0-9a-f]+, restorable\)/), `not said: ${since().slice(-600)}`);
+    must(!saidSince(/minimized\.exe: pid \d+ asked to quit/), 'its app asked to quit');
+    must(running('minimized'), 'its app ended');
+    markLog();
+    await pressButton('Show it here');
+    const w = await until('its window hosted', () => { const x = testApp('minimized'); return x && !x.minimized && x.z > margin().z ? x : undefined; }, 20)
+      .catch((e) => { throw new Error(`${e.message}: ${since().slice(-800)}`); });
+    hostedUnder(w);
+    must(w.hwnd === first.hwnd, `another window hosted (${w.hwnd}, the minimized one ${first.hwnd})`);
+    must(instances('minimized') === 1, `started ${instances('minimized')} times`);
+    must(saidSince(/its minimized window 0x[0-9a-f]+ restored \(its card's click\)/), `the restore not said: ${since().slice(-600)}`);
+    await until('the card gone, the item shown', async () => ((await hello())?.pageState === 'shown' ? true : undefined), 10);
     const item = await appItem('minimized');
-    if (item) await send('closeTab', { tabId: item.id });
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('MINIMIZED gone (its process ended: Margin started it)', () => !running('minimized'), 20);
   });
   await check("a single-instance app's shown window closed by the person (its process left running): heard, its item closed (the core's: no other window of its app's to adopt); opened again, Windows' reopen starts a second process that hands over and exits, the first's new window hosted", async () => {
     await openApp('single');
@@ -1339,12 +1351,24 @@ const byName = (ps: Proc[]) => {
   return [...groups].map(([name, g]) => `${name} ×${g.n} ${mb(g.priv)}`).join(', ');
 };
 
+// Margin's own share's budget, and WebView2's measured baseline held as a regression line (docs/HOSTED-WINDOWS-CHROMIUM.md
+// §5): over either fails the run.
+const MARGIN_MB = 150, MARGIN_CPU = 0.5;
+const WEBVIEW_MB = 240, WEBVIEW_BEHIND_WS_MB = 30, WEBVIEW_CPU = 1.0;
+const isMargin = (p: Proc) => /^margin$/i.test(p.name);
+const isWebView = (p: Proc) => /^msedgewebview2( |$)/i.test(p.name);
+
 // Three test apps hosted, then: CPU over 60 s at rest, 20 switches timed (the request sent to the window shown at its
-// place, the other parked), private bytes after them. Said, never failed on (budgets: docs/HOSTED-WINDOWS-CHROMIUM.md
-// §5; the run's own PC, its other load as it is).
+// place, the other parked), private bytes after them, and the working set with another app in front. Margin's own share
+// (margin.exe and its watchdog) checked against its budget, WebView2's processes against their baseline's line; the
+// switch's time said (the run's own PC, its other load as it is).
 async function budgets() {
   const REST_S = 60;
-  await check('the budgets at rest: three apps hosted, CPU over a minute, 20 switches, the memory after', async () => {
+  const over: string[] = [];
+  const line = (what: string, value: number, limit: number, unit: string) => {
+    if (value >= limit) over.push(`${what} ${value.toFixed(unit === '%' ? 2 : 1)} ${unit}, its line ${limit} ${unit}`);
+  };
+  await check("the budgets at rest: three apps hosted, CPU over a minute, 20 switches, the memory after; Margin's own share within its budget, WebView2's within its baseline's line", async () => {
     await until('Margin\'s window', () => margin(), 30);
     await waitLog(/its page drawn/, 30);
     for (const k of ['a', 'b', 'private']) {
@@ -1364,7 +1388,11 @@ async function budgets() {
     const kept = new Set(after.map((p) => p.pid));
     const used = cpu(after) - cpu(before.filter((p) => kept.has(p.pid)));
     const each = after.map((p) => ({ ...p, used: p.cpu - (before.find((q) => q.pid === p.pid)?.cpu ?? 0) })).filter((p) => p.used > 0);
-    console.log(`# at rest (${(wall / 1000).toFixed(0)} s, 3 apps hosted): ${used.toFixed(0)} ms CPU = ${(used / wall * 100).toFixed(2)} % of one core (budget < 0.5 %); by process: ${each.map((p) => `${p.name} ${p.pid} ${p.used.toFixed(0)} ms`).join(', ') || 'none'}`);
+    const share = (f: (p: Proc) => boolean) => each.filter(f).reduce((s, p) => s + p.used, 0) / wall * 100;
+    const marginCpu = share(isMargin), webviewCpu = share(isWebView);
+    console.log(`# at rest (${(wall / 1000).toFixed(0)} s, 3 apps hosted): ${used.toFixed(0)} ms CPU = ${(used / wall * 100).toFixed(2)} % of one core; Margin's own ${marginCpu.toFixed(2)} % (budget < ${MARGIN_CPU} %), WebView2's ${webviewCpu.toFixed(2)} % (its line ${WEBVIEW_CPU} %); by process: ${each.map((p) => `${p.name} ${p.pid} ${p.used.toFixed(0)} ms`).join(', ') || 'none'}`);
+    line("Margin's own CPU at rest", marginCpu, MARGIN_CPU, '%');
+    line("WebView2's CPU at rest", webviewCpu, WEBVIEW_CPU, '%');
     // (What may keep Margin's page drawing at rest: its running animations, the element in focus (a caret blinks).)
     const awake = await inPage(`(() => {
       const running = document.getAnimations().filter((a) => a.playState === 'running').map((a) => {
@@ -1411,10 +1439,14 @@ async function budgets() {
     await until('Margin in front, its keys held', () => { probe('front', margin().hwnd); return keys() === 'held' ? true : undefined; }, 10);
     await new Promise((r) => setTimeout(r, 5_000));
     const mem = marginTree();
-    const own = mem.filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
+    const own = mem.filter((p) => p.pid === marginProc?.pid || isWebView(p));
     const total = own.reduce((s, p) => s + p.priv, 0);
-    const watchdog = mem.filter((p) => /^margin$/i.test(p.name) && p.pid !== marginProc?.pid);
-    console.log(`# private bytes after 20 switches: Margin and its WebView2 ${mb(total)} (budget < 150 MB): ${byName(own)}; its watchdog ${watchdog.map((p) => mb(p.priv)).join(', ') || 'not found'}`);
+    const watchdog = mem.filter((p) => isMargin(p) && p.pid !== marginProc?.pid);
+    const marginMb = mem.filter(isMargin).reduce((s, p) => s + p.priv, 0) / 1048576;
+    const webviewMb = mem.filter(isWebView).reduce((s, p) => s + p.priv, 0) / 1048576;
+    console.log(`# private bytes after 20 switches: Margin and its WebView2 ${mb(total)}: ${byName(own)}; its watchdog ${watchdog.map((p) => mb(p.priv)).join(', ') || 'not found'}; Margin's own (margin.exe and its watchdog) ${marginMb.toFixed(1)} MB (budget < ${MARGIN_MB} MB), WebView2's ${webviewMb.toFixed(1)} MB (its line ${WEBVIEW_MB} MB)`);
+    line("Margin's own private bytes", marginMb, MARGIN_MB, 'MB');
+    line("WebView2's private bytes in front", webviewMb, WEBVIEW_MB, 'MB');
     // Another app in front (the build's own test app, started by the run, never Margin's): its web views' memory target
     // low; read again once WebView2 has trimmed. (Margin minimized instead left nothing else in front at times.)
     markLog();
@@ -1423,12 +1455,15 @@ async function budgets() {
       const w = await until('the other app\'s window', () => windows('--pid', other.pid ?? 0)[0], 10);
       await until('the other app in front, Margin\'s keys let go', () => { probe('front', w.hwnd); return keys() === 'let go' ? true : undefined; }, 10);
       await new Promise((r) => setTimeout(r, 30_000));
-      const away = marginTree().filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
-      console.log(`# private bytes with another app in front (30 s on): ${mb(away.reduce((s, p) => s + p.priv, 0))}: ${byName(away)}; working set ${mb(away.reduce((s, p) => s + p.ws, 0))} (in front: ${mb(own.reduce((s, p) => s + p.ws, 0))})`);
+      const away = marginTree().filter((p) => p.pid === marginProc?.pid || isWebView(p));
+      const behindWs = away.filter(isWebView).reduce((s, p) => s + p.ws, 0) / 1048576;
+      console.log(`# private bytes with another app in front (30 s on): ${mb(away.reduce((s, p) => s + p.priv, 0))}: ${byName(away)}; working set ${mb(away.reduce((s, p) => s + p.ws, 0))} (in front: ${mb(own.reduce((s, p) => s + p.ws, 0))}), WebView2's ${behindWs.toFixed(1)} MB (its line ${WEBVIEW_BEHIND_WS_MB} MB)`);
+      line("WebView2's working set behind another app", behindWs, WEBVIEW_BEHIND_WS_MB, 'MB');
     } finally {
       other.kill();
     }
     await quitMargin();
+    must(over.length === 0, `over: ${over.join('; ')}`);
   });
 }
 

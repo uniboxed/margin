@@ -6,20 +6,22 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
 
 ## Open questions for Tirth (the morning list)
 
-- **An app whose only window opens minimized** is never hosted: the open fails at 12 s ("no window"), and the app
-  Margin started is asked to quit. That's margin-core's acquire rule ("only minimized windows: never"), so the Mac does
-  the same today. Should Margin restore such a window and host it instead? (Checked by the e2e, below: "The runs'
-  reads".)
-- **The budgets' restatement:** Margin's own share in budget, WebView2's measured baseline over §5's CPU and memory
-  budgets. Restate them as Margin's own share, with WebView2's baseline as a ceiling? (Below: "The budgets at rest".)
-- **Alt+Tab to a hosted app isn't checked.** The hosted app has no taskbar button, so Alt+Tab on the PC went to
-  another app's window, and the check was dropped. Is a hosted app meant to be reachable by Alt+Tab, or is Margin's
-  own window the one Alt+Tab should bring?
-- **ApplicationFrameHost restarted (Settings, Calculator and other packaged apps' frames):** an open right after that
-  restart is now a CI-only check (#93, reviewed by MacPro). GitHub's Windows runner has such apps
-  (Settings, Windows Security, Feedback Hub; found by a one-off listing, #92, closed), so nothing is installed. On the
-  PC it's skipped, since ApplicationFrameHost frames your own apps there. Is CI-only enough, or should it also run on
-  the PC at a moment you choose?
+- **An app whose only window opens minimized: answered (2026-12-03), done.** Its card on Margin's page says it's
+  minimized, with Show it here when its window can be brought back (not when its app runs as administrator); its app
+  is never quit for it. Show it here restores the same window (without activating it) and hosts it. The app shown
+  before is parked so the card takes the page area. Checked by the e2e on the PC (56/56): the test app opened
+  minimized over another app shown, its card, Show it here pressed, the same window hosted (DECISIONS.md, "Windows: an
+  app with only minimized windows, its card and its way back"). **Not yet:** a real app that starts minimized (a
+  shortcut set to "Run: Minimized"), and the card's words read by a person in each theme.
+- **The budgets' restatement: answered (2026-12-03), done.** §5 now budgets Margin's own share (margin.exe and its
+  watchdog: < 150 MB, idle < 0.5 % CPU) and holds WebView2 at its measured baseline as a regression line (< 240 MB
+  private in front, < 30 MB working set behind another app, < 1 % CPU at rest); the e2e's `--budgets` fails over either.
+  (Below: "The budgets at rest".)
+- **Alt+Tab to a hosted app: answered (2026-12-03), keep both entries (decision 1); checked by hand, and it doesn't
+  hold today.** Alt held through Tabs never reaches the hosted app: removing its taskbar button also takes it out of
+  Alt+Tab on this Windows 11. With MacPro. (Below: "Alt+Tab".)
+- **ApplicationFrameHost restarted: answered (2026-12-03), closed.** The check stays CI-only (#93, merged; it passed on
+  GitHub's runner), skipped on the PC since ApplicationFrameHost frames your own apps there.
 
 ### Tonight's Windows work (2026-12-02 to 12-03), for the morning
 
@@ -323,6 +325,14 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   own entry: **not yet** (it needs Alt held through several Tabs). **Tried (2026-12-03, `--hosted`):** one Alt+Tab
   from Margin, with the app the last window used before it, went to another app's window: the hosted app isn't next
   in Windows' order (its taskbar button removed). Picking its entry needs the switcher read, so it's left to a person.
+  **Checked by hand (2026-12-03, Tirth's ask: keep both entries):** a throwaway Margin with test app A hosted, an
+  unhosted test window, A activated and then Margin. Alt held through 1, 2 and 3 Tabs from Margin (SendInput, every
+  modifier let go after; computer use couldn't send them: it minimizes windows of apps not granted to it, the test
+  app's and WebView2's among them, and their grant was refused) went to the unhosted test window (1 and 2) and then
+  to the person's next window (3), **never to A**. A is an ordinary top-level window (no owner, no `WS_EX_TOOLWINDOW`);
+  the only thing Margin does to it there is `ITaskbarList::DeleteTab`, which on this Windows 11 also takes it out of
+  Alt+Tab. So decision 1's "both listed" doesn't hold today: **a finding, with MacPro** (keeping the hosted app's
+  entry would mean keeping its taskbar button, or another way to list it).
 - **Minimize, restore, maximize.** Minimize Margin's window (its button, Win+↓, the taskbar): the hosted window is
   hidden with it; restore: both back, the app at the page area. Win+↓ while the app has the keyboard: Margin's window
   minimizes too (`MinimizeMargin`). Win+↑ while the app has it: Margin's window maximizes (`MaximizeMargin`) and the
@@ -498,7 +508,11 @@ at the next launch.
     (median 30) since `perf/windows-frame-host-pids` (DECISIONS.md, "Windows: ApplicationFrameHost's pids kept"); 14 to
     17 ms (median 15, within the 16 ms budget) since `perf/windows-switch-replacements`.
 
-  **Open, for Tirth:** whether the budgets are restated as Margin's own share, WebView2's measured baseline a ceiling.
+  **Restated (2026-12-03, Tirth; `perf/windows-budgets-restated`):** Margin's own share budgeted, WebView2's baseline
+  held as a regression line, both checked by `--budgets` (docs/HOSTED-WINDOWS-CHROMIUM.md §5, its tables). On four runs
+  that day: margin.exe and its watchdog 11.6 to 12.5 MB, 0 ms CPU a minute; WebView2 198.8 to 201.3 MB in front, 0.38
+  to 0.68 % CPU, 21.4 to 21.9 MB working set behind another app (the ~75 MB above is margin.exe's and WebView2's
+  together).
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first
   launch, then the core's ground, kept). **Not yet:** dark mode's first launch (the system's colour should be dark),
   and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.
