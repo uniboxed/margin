@@ -107,6 +107,10 @@ const fn grace_timer(window: i64) -> usize {
 const fn close_timer(window: i64) -> usize {
     0x434c_0000 + window as usize
 }
+/// Its cap: a park never answered never holds a Margin window's close longer. (A window that refuses to hide isn't
+/// this: its park is answered as it's asked, and Windows' refusal is the reconciler's after: window mode, the window
+/// left on screen.)
+const CLOSE_HOLD_MS: u32 = 3000;
 /// The engine's open's next time gate (or its keys' pace), and a look again while a hosted window is gone (its grace).
 const ENGINE_TIMER: usize = 3;
 const LOOK_TIMER: usize = 4;
@@ -1338,11 +1342,22 @@ impl Runner {
         self.keys_front();
         self.keep_marker();
         self.tell_drawn();
-        // (A hosted window gone, or a show's late watch running: looked at again soon, whatever else is heard.)
-        let unsettled = engine.try_borrow().is_ok_and(|e| e.parts.hosting.any_gone());
-        if unsettled && !self.look_armed.replace(true) {
+        // (A hosted window gone, or a show's late watch running: looked at again soon, whatever else is heard. A
+        // correction the loop guard held: looked at again as its hold ends, nothing else bringing a look then.)
+        let (gone, held) = engine
+            .try_borrow()
+            .map(|e| (e.parts.hosting.any_gone(), e.held_until().map(|until| until - self.desk.now())))
+            .unwrap_or((false, None));
+        let wait = match (gone, held) {
+            (true, held) => Some(held.map_or(250.0, |h| h.min(0.25) * 1000.0)),
+            (false, Some(h)) => Some(h * 1000.0),
+            (false, None) => None,
+        };
+        if let Some(wait) = wait
+            && !self.look_armed.replace(true)
+        {
             let weak = Rc::downgrade(self);
-            self.msg.set_timer(LOOK_TIMER, 250, move || {
+            self.msg.set_timer(LOOK_TIMER, wait.ceil().clamp(1.0, 1000.0) as u32 + 1, move || {
                 if let Some(r) = weak.upgrade() {
                     r.msg.kill_timer(LOOK_TIMER);
                     r.look_armed.set(false);
@@ -1935,7 +1950,7 @@ impl Runner {
 
     /// A Margin window's close asked (its close button, Alt+F4 on its frame): the last one quits Margin, as before;
     /// another is held while what it shows is parked (`windowClosing`, its `then` answered by a `Done`), then closed;
-    /// at most 3 s.
+    /// at most `CLOSE_HOLD_MS` (said in the log as it's held).
     fn close_asked(self: &Rc<Self>, window: i64) {
         if self.desk.windows.borrow().len() <= 1 {
             return self.quit("its window closed");
@@ -1951,8 +1966,9 @@ impl Runner {
             self.closing.borrow_mut().remove(&then);
             return self.close_window(window);
         }
+        log::note(format!("hosted: Margin's window {window}: its close held at most {CLOSE_HOLD_MS} ms"));
         let weak = Rc::downgrade(self);
-        self.msg.set_timer(close_timer(window), 3000, move || {
+        self.msg.set_timer(close_timer(window), CLOSE_HOLD_MS, move || {
             let Some(r) = weak.upgrade() else { return };
             r.msg.kill_timer(close_timer(window));
             let held = r.closing.borrow().iter().find(|(_, w)| **w == window).map(|(t, _)| *t);

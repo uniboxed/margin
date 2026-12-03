@@ -16150,3 +16150,57 @@ there may be nothing there to catch, and that is frame pacing, which is a real M
 real Mac only"). With `MARGIN_FRAME_BUDGET=off` (CI), none caught there is logged and part 2 skipped; anywhere else
 (the local gate) it fails as before. Parts 1 and 3 catch the settle's later half, which slow frames reach, and stay
 judged everywhere.
+
+## Windows: the runs' reads checked (`test/windows-runs-reads`, 2026-12-03)
+
+The test app has four new modes for UNVERIFIED.md's runs' reads and New Window's hold: `two`, `minimized`, `single`,
+`stays` (e2e/test_app.rs). Three are run by the Windows e2e. What they showed:
+
+- **Two windows:** Margin hosts the app's frontmost window. That's Windows' reading of the main window
+  (hosting/apps.rs): the test app's second window, shown last without the keys, is the frontmost. The other is left on
+  screen as it was.
+- **Only a minimized window:** never hosted, by the core's acquire rule ("only minimized windows: never", the Mac's
+  too). The open fails at 12 s ("no window"), and the app Margin started is asked to quit. Whether a person expects a
+  minimized app's window to be restored and hosted instead is a product question, left as it is.
+- **A window that refuses to hide** (`SWP_HIDEWINDOW` taken out as it's asked): a Margin window closed while it
+  hosts one is held, and the hold is answered as soon as the engine has asked for the park (about 160 ms). The
+  reconciler finds Windows' refusal after, steps down to window mode, and leaves the window on screen. So the hold's
+  cap (now `CLOSE_HOLD_MS` in hosted/win32.rs, said in the log as each hold starts) is reached only by a park never
+  answered, which no test stands for yet.
+- **A hosted window closed by the person while its process keeps running** (the test app's `single`, as many
+  single-instance apps behave). First taken for unnoticed; corrected the same night (`fix/windows-destroyed-window`):
+  it is heard. Its destroy event comes from the watched pid, the look finds it gone, and after the grace the core's
+  reaction runs: no other window of its app's to adopt, so its item is closed (`windowClosed`). It was only silent:
+  nothing in the log said it, which read as nothing happening. The engine now says it (`its window closed, its app
+  running: told (windowClosed)`), and the `single` check is in the run: closed, its item closed; opened again, Windows'
+  reopen starts a second process that hands over and exits, and the first's new window is hosted. **Still open:** an
+  open of that item within the grace (picked again at once) answers `shown` (not fitted) for the gone window, and the
+  grace's end then closes the item. A missed destroy event is caught at the next look any event brings (a foreground
+  change anywhere), since Windows' engine has no poll at rest by design.
+- **The harness:** `tasklist`'s table cuts image names at 25 characters, so "is it running" was always false for
+  `margin-test-app-private.exe` (that check's "gone" passed whatever happened) and for the longer new names. It reads
+  tasklist's CSV now.
+
+## Windows: Win+↑ and a burst of corrections (`test/windows-window-keys`, 2026-12-03)
+
+The e2e now presses Windows' window keys with the hosted app holding the keyboard: Win+↓, Win+↑, and Win+D twice.
+Every modifier is let go after each chord and again in a `finally`, and Win+D is never pressed a third time. Adding
+them showed two bugs, both in Windows' own mechanism (no core change), both fixed:
+
+- **A restore read back as a minimum** (hosting.rs `place`). Win+↑ maximizes the hosted app, and the engine places it
+  back restored first. The read-back right after a restore-and-place is a few pixels larger than asked (4 × 15 px on
+  the PC: its borders were read while it was maximized). The engine learned that as the app's minimum, which is never
+  lowered, so a split's pane afterwards never took: the app was held at the whole page area's width, left of Margin's
+  window. A placement that restored first is now made once more from what the window reads restored, and nothing is
+  learned from the restore. A learned minimum is said in the log (`its minimum learned W×H (asked …, restored first:
+  …)`). Calculator's "minimum 4 px wider and 15 px taller than the page area" (UNVERIFIED.md, 2026-12-01) is the same
+  offset, so it may have been this.
+- **A correction held by the loop guard was never made** (hosted/engine.rs, hosted/win32.rs). After a burst (Win+↑, a
+  restore, full screen in and out within a second), margin-core's loop guard holds reactions until the second is
+  over. The engine said "held" eight times in a pass, and then nothing brought another look: the window stayed where
+  the burst left it. The guard's own rule is that a caller found held waits for `held_until`. The engine now stops a
+  pass at a hold (said once) and gives its `held_until`, and the window asks for a look then (with the existing look
+  timer, as for a window gone).
+
+Alt+Tab to the hosted app's own entry isn't checked: one Alt+Tab from Margin goes to another app's window, since the
+hosted app isn't next in Windows' order (its taskbar button is removed).

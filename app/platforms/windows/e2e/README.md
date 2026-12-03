@@ -10,7 +10,9 @@
   says who it is and its state (`Margin Test App B [open]`, `[asking]` while its close asks to save). Its name and
   mode come from its file's name, so renamed copies are other apps to the Start menu: `margin-test-app-a.exe`,
   `-b.exe`, `-ask.exe` (its close asks "Save changes?"), `-slow.exe` (its window made 3 s after it starts) and
-  `-private.exe` (it refuses to be captured, `SetWindowDisplayAffinity`).
+  `-private.exe` (it refuses to be captured, `SetWindowDisplayAffinity`), `-two.exe` (a second window beside its
+  first), `-minimized.exe` (its window made minimized), `-single.exe` (one instance: a second start hands over to the
+  first, and its window's close leaves its process running) and `-stays.exe` (its window refuses to be hidden).
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
   back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore,
   the monitors with their work areas and scales, a window moved).
@@ -48,24 +50,35 @@ sleep. Timings are said in the output, never failed on.
 
 ## The checks
 
-Margin's window and page; the test apps among its apps; a browser profile's set (written before the first start)
+Margin's window and page; the browsers' host files written at its start (at least 4); the page's script dialogs
+returning at once (`alert`, `confirm`: none shown); a fetch to the web refused by the page's policy (`connect-src`); the
+test apps among its apps; a browser profile's set (written before the first start)
 imported into the library once; an app hosted at the page area under Margin's window;
 another, the first parked; back to the first; New Window (a second Margin window on the first's space, moved onto
 another monitor where the PC has one, an app shown there inside it moving the engine with it and the first window's
 card with its app's picture, the first in front taking its app back, the second in front again and closed while it hosts: held while its app
-parks, then gone with Margin running); a window that refuses capture: its card alone; Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
+parks, then gone with Margin running); a window that refuses capture: its card alone; a Margin window closed while it hosts a window that refuses to hide
+(its close held with its cap said, answered as the park is asked, the refusal said after, the window left on screen); Margin minimized and restored (its title bar's command and ShowWindow); Windows' keys with the hosted app holding the
+keyboard: Win+↓ (Margin minimized with it, restored: back), Win+↑ (Margin maximized, the app at its new page area,
+restored: both back), Win+D twice (both out of sight, then both back; never pressed a third time); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
 by its id alone, junk refused, removed at the next start when no space names it); opening at sign-in
 the run's own key, never the person's Run key; Settings' switch off and on; Windows' Startup switch said); Copy Link
 on the clipboard;
 a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
-to show its window started once; Ctrl+F4 in a
+to show its window started once; an app with two windows (its frontmost hosted, the other left on screen); an app
+whose only window opens minimized (never hosted, the core's rule; its failure said, the app asked to quit); a
+single-instance app's window closed by the person (its item closed; opened again, a second process hands over and the
+first's new window is hosted); Ctrl+F4 in a
 hosted app; Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 an Edge item's card in window 1 with its picture while another Margin window covers it;
 Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a start at sign-in (its window out of
-sight until a second launch shows it); a crash with its watchdog (`margin.exe --watch`: the hidden window given back at
+sight until a second launch shows it, the second saying once that another Margin is running); a crash with its watchdog (`margin.exe --watch`: the hidden window given back at
 once, Margin not started again; every quit leaves no watchdog running); a crash that takes the watchdog too and the
 next start's recovery. With Edge's copy linked: the link's socket turning away an upgrade without the token, or with it
 from no extension (403, said, no welcome); Margin quit and started again with Edge open, its copy linking again each
-time (3 times; `MARGIN_E2E_RESTARTS` for more).
+time (3 times; `MARGIN_E2E_RESTARTS` for more); its connector this build's, started by Edge's main process through
+`cmd.exe /d … /c`; the copy reloaded: its native port's connector gone within a second of the port's close (its exit
+time read from its own process, opened before), the copy linking again; Margin ended by force and started again as
+many times, the copy linking again each time; every link the run made with Nagle turned off (never said otherwise).
