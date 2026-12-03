@@ -35,6 +35,9 @@ pub(crate) struct SimWin {
     /// Its DPI (the monitor it's on): a per-monitor-aware window taken to another is scaled by the ratio as it crosses,
     /// its minimum with it (an app's minimum is in its own units).
     pub(crate) dpi: u32,
+    /// Restored and placed in one call, it reads back this much larger once (Windows' restore of a maximized window:
+    /// seen on the PC, 4 × 15 px), as if its maximized frame's borders were still in it.
+    pub(crate) restore_overhang: Option<Size>,
 }
 
 #[derive(Default)]
@@ -71,6 +74,7 @@ impl Sim {
                 taskbar: true,
                 desktop: true,
                 dpi: 96,
+                restore_overhang: None,
             },
         );
     }
@@ -129,6 +133,7 @@ impl WinOs for Sim {
         if elevated {
             return false;
         }
+        let overhang = if restore && w.maximized { w.restore_overhang } else { None };
         if restore {
             w.minimized = false;
             w.maximized = false;
@@ -150,7 +155,13 @@ impl WinOs for Sim {
             return true;
         }
         let min = w.min.unwrap_or_default();
-        w.bounds = Rect::new(asked.x, asked.y, asked.width.max(min.width), asked.height.max(min.height));
+        let over = overhang.unwrap_or_default();
+        w.bounds = Rect::new(
+            asked.x,
+            asked.y,
+            asked.width.max(min.width) + over.width,
+            asked.height.max(min.height) + over.height,
+        );
         self.under_margin_now(window);
         true
     }
@@ -494,6 +505,32 @@ fn the_person_minimizing_or_maximizing_the_hosted_window_is_margins_to_follow() 
     assert_eq!(passes.iter().map(|p| p.1.clone()).collect::<Vec<_>>(), vec![Correction::FrameWindow]);
     assert!(!h.os.windows[&10].maximized);
     assert_eq!(h.os.windows[&10].bounds, PAGE);
+}
+
+// Maximized by the person (Win+↑), placed back restored first: the restore's read-back is a few pixels larger than
+// asked, never its minimum. Placed again from what it reads restored, and nothing learned: a smaller place later (a
+// split's pane) takes.
+#[test]
+fn a_maximized_window_restored_and_placed_learns_no_minimum_from_its_restore() {
+    let mut sim = Sim::with(10, 42, PAGE);
+    sim.win(10).restore_overhang = Some(Size::new(4.0, 15.0));
+    let mut h = hosting(sim);
+    let mut d = Driver::new();
+    let mut t = 0.0;
+    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:notepad", Some(PAGE));
+    d.shown("app:notepad");
+    settle(&mut d, &mut h, &mut t);
+    h.os.win(10).maximized = true;
+    h.os.win(10).bounds = AREA;
+    settle(&mut d, &mut h, &mut t);
+    assert_eq!(h.os.windows[&10].bounds, PAGE, "at its place, the restore's overhang gone");
+    assert_eq!(h.get("app:notepad").and_then(|x| x.min), None, "no minimum learned from the restore");
+    let pane = Rect::new(PAGE.x, PAGE.y, PAGE.width / 2.0, PAGE.height);
+    h.set_rect("app:notepad", Some(pane));
+    d.shown("app:notepad");
+    settle(&mut d, &mut h, &mut t);
+    assert_eq!(h.os.windows[&10].bounds, pane, "a smaller place takes");
 }
 
 #[test]

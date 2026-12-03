@@ -372,6 +372,33 @@ fn a_window_gone_is_told_to_the_session() {
     assert_eq!(e.shown(), None);
 }
 
+// A correction held by the loop guard's per-second hold (a burst: Win+↑, a restore, full screen in and out within a
+// second) is waited for, then made: the engine says when it wants its next look (the hold's end), and that look places
+// the window. Said once, not at every pass.
+#[test]
+fn a_correction_held_by_the_guard_is_made_once_its_hold_ends() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    let placed = e.parts.hosting.os.windows[&0x10].bounds;
+    // (The hold in force: every reaction this second spent.)
+    let until = (0..64).find_map(|_| e.parts.driver.guard.budgeted(5.0)).expect("held");
+    e.parts.hosting.os.win(0x10).bounds = Rect::new(0.0, 0.0, 640.0, 480.0);
+    e.take_told();
+    e.look(5.1, false);
+    assert_eq!(e.parts.hosting.os.windows[&0x10].bounds, Rect::new(0.0, 0.0, 640.0, 480.0), "held, not placed");
+    assert_eq!(e.held_until(), Some(until), "its next look asked for at the hold's end");
+    let lines: Vec<String> = e
+        .take_told()
+        .into_iter()
+        .filter_map(|t| if let Told::Line { text, .. } = t { Some(text) } else { None })
+        .collect();
+    assert_eq!(lines.iter().filter(|l| l.contains("too many reactions")).count(), 1, "said once: {lines:?}");
+    e.look(until, false);
+    assert_eq!(e.parts.hosting.os.windows[&0x10].bounds, placed, "placed once the hold is over");
+    assert_eq!(e.held_until(), None);
+}
+
 #[test]
 fn an_app_that_replaces_its_window_has_the_new_one_hosted() {
     // (A packaged app's first frame swapped for its own as it starts: Calculator, on the PC.)

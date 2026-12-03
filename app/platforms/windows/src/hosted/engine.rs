@@ -531,6 +531,10 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
             if let Applied::Failed(why) = &applied {
                 self.line(format!("host: {host}: {} → {why}", c.text()));
             }
+            // (Held: every pass would be held too until the hold ends, when the next look makes it: `held_until`.)
+            if self.driver.guard.held_until(self.now).is_some() {
+                break;
+            }
         }
     }
 
@@ -829,6 +833,12 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
     /// What it told since the last call.
     pub fn take_told(&mut self) -> Vec<Told> {
         std::mem::take(&mut self.parts.told)
+    }
+
+    /// When the loop guard's per-second hold in force ends (None: none at the last look): a correction it held is made
+    /// by a look then, which nothing else may bring (the guard's own word: wait for it, never ask again at once).
+    pub fn held_until(&self) -> Option<f64> {
+        self.parts.driver.guard.held_until(self.parts.now)
     }
 
     /// One of the session's engine operations: its answer now, or None (an open: answered by a later pump).

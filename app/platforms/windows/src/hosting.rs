@@ -593,7 +593,9 @@ impl<O: WinOs> Hosting<O> {
             let ok = self.os.place(h.window, borders(&f).outset(&visible), margin, restore);
             let after = self.os.facts(h.window, h.pid, margin);
             tries += 1;
-            if !ok || !crossed(&f, &after) || tries == 2 {
+            // (Restored first: its read-back is the restore's, a few pixels off (4 × 15 px on the PC), and its borders
+            // were read maximized: placed once more from what it reads restored, nothing learned from the restore.)
+            if !ok || (!crossed(&f, &after) && !restore) || tries == 2 {
                 break (ok, visible, after);
             }
             (f, restore) = (after, false);
@@ -607,10 +609,16 @@ impl<O: WinOs> Hosting<O> {
         h.taskbar_removed |= removed;
         if ok && after.exists && h.route != WinRoute::Framed && !crossed(&f, &after) && (larger.0 || larger.1) {
             let min = h.min.unwrap_or_default();
-            h.min = Some(Size::new(
+            let learned = Size::new(
                 min.width.max(if larger.0 { after.bounds.width } else { 0.0 }),
                 min.height.max(if larger.1 { after.bounds.height } else { 0.0 }),
-            ));
+            );
+            h.min = Some(learned);
+            let line = format!(
+                "{id}: its minimum learned {}x{} (asked {}x{}, restored first: {restore})",
+                learned.width, learned.height, visible.width, visible.height
+            );
+            self.said.push(line);
         }
         ok
     }
