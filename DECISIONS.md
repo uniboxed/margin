@@ -15854,3 +15854,17 @@ list).
 - **Tests:** a Rust routing test (the title as it loads and changes, a renamed item, history off, the person's own
   window, and an Edge item not open yet from its own copy vs another profile's or browser's). The Windows e2e checks
   that a hosted Edge item's row takes its page's title, then follows `document.title` as it changes and back.
+
+## Parked: a row's one-frame jump at a slide's end on a virtual Mac (2026-12-03)
+
+CI run 47009441956 (#53, GitHub's virtual Mac, its frames 100-450 ms apart), Arcadia in WebKit, tests/theme/intents.test.ts
+"a close: the row gone on the next frame…": the row after the closed one slid up 437 → 396 and, at the end, went back
+down to 410.7 for one frame before landing (…396.5, 396.1, 410.7, 396): a second slide started from a box ~15 px below
+where the row was drawn, and ended within one slow frame. Not reproduced on this Mac, four runs under ten busy cores.
+row-motion.ts reads and plays in one task (runtime.ts render: before, update, after), so the stale box's source isn't
+known yet; candidates: `unpainted` (a change before the last one's first frame) and a re-drawn row element.
+
+Parked (Tirth unsure, MacPro's call: one frame, only where frames are that slow): the strict "each frame higher" check
+is skipped only on a virtual Mac (`MARGIN_E2E_SLOW` > 1) and kept everywhere else, the local gate among them. To pick it
+up: trace `before`/`after`'s boxes and the row elements' identity frame by frame with Chromium's CPU throttling or
+WebKit on a loaded machine, until the 410.7 shows.
