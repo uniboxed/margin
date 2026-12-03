@@ -69,7 +69,7 @@ Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with i
 to show its window started once; an app with two windows (its frontmost hosted, the other left on screen); an app
 whose only window opens minimized (never hosted, the core's rule; its failure said, the app asked to quit); a
 single-instance app's window closed by the person (its item closed; opened again, a second process hands over and the
-first's new window is hosted); Ctrl+F4 in a
+first's new window is hosted; picked again within the grace: reopened, the new window adopted onto the same host); Ctrl+F4 in a
 hosted app; Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 an Edge item's card in window 1 with its picture while another Margin window covers it;

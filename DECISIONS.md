@@ -15949,3 +15949,24 @@ them showed two bugs, both in Windows' own mechanism (no core change), both fixe
 
 Alt+Tab to the hosted app's own entry isn't checked: one Alt+Tab from Margin goes to another app's window, since the
 hosted app isn't next in Windows' order (its taskbar button is removed).
+## Windows: a pick of a host whose window went reopens it, by the core's bring-in (`fix/windows-in-grace-pick`, 2026-12-03)
+
+A hosted window closed by the person while its app runs is heard, and its item closes after the core's grace (1 s,
+`GONE_GRACE`). Picked again within that grace, Windows' engine used to answer `shown` (not fitted) for the gone window:
+its open of an already hosted host went straight to a show, and nothing on that path asked the core about a gone
+window. The Mac asks `HostModel::bring_in(Start)`: a gone window means reopen (a Dock-icon click, the new window
+adopted), or the window is gone when nothing comes. Windows' engine has no HostModel, so (MacPro's review, against
+copying the rule into Windows):
+
+- **The core:** `host::model::bring_in_start(gone)`, the Start point's rule alone, extracted from `HostModel::bring_in`,
+  which now calls it (the same behaviour; the Mac unchanged, no Swift edit). Unit-tested on its own; the model's test
+  already covers Start both ways.
+- **Windows' engine** asks `bring_in_start(window_gone)` when an open finds its host already hosted. On `Reopen` it
+  runs the open's own runs rather than the show: the core's `AcquireRun`, whose Windows reopen is a launch again (a
+  single-instance app hands over to its first process, which makes its window again). The window found is adopted
+  onto the same host (`Hosting::adopt`, the reconciler's `Adopt` made callable: window and pid replaced, its
+  placement kept), so the host keeps what it was (started by Margin, its item), and the open is answered `shown` only
+  then. If no window comes, the open fails and the host's item is closed (`windowClosed`), as the grace's end would.
+- **Checked:** engine tests (the reopen adopted onto the same host, never answered before; no window: the item
+  closed), and the e2e: SINGLE's window closed, picked again at once: reopened through the hand-over, the same pid,
+  never `"placed":false`. On CI's slower runner a pick that misses the 1 s grace is a fresh open, said in the output.

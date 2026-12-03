@@ -875,6 +875,30 @@ async function apps() {
     try { execFileSync('taskkill', ['/F', '/IM', 'margin-test-app-single.exe'], { stdio: 'ignore' }); } catch { /* gone */ }
     await until('SINGLE gone', () => !running('single'), 10);
   });
+  await check("a single-instance app's shown window closed by the person, picked again at once (within the grace): reopened (the core's bring-in: its window gone), the second process hands over, the first's new window adopted and hosted; never shown without a window", async () => {
+    const app = ((await hello())?.apps ?? []).find((x: any) => x?.name === appName('single'));
+    must(app, 'SINGLE not among the apps');
+    await openApp('single');
+    const w = await until('SINGLE hosted', () => { const w = testApp('single'); return w && w.z > margin().z ? w : undefined; }, 20);
+    markLog();
+    probe('close', w.hwnd);
+    await until('its window gone', () => (!testApp('single') ? true : undefined), 10);
+    const t0 = Date.now();
+    await send('app.open', { bundleId: app.bundleId });
+    const again = await until('its new window hosted', () => { const x = testApp('single'); return x && x.hwnd !== w.hwnd && x.z > margin().z ? x : undefined; }, 30);
+    hostedUnder(again);
+    must(again.pid === w.pid, `hosted another process's window (${again.pid}, the first ${w.pid})`);
+    must(!saidSince(/single\.exe","placed":false/), `answered shown without its window: ${since().slice(-600)}`);
+    const inGrace = saidSince(/single\.exe: its window gone, its app running: reopened/);
+    // (On the PC the pick lands within the core's 1 s grace; CI's runner may be slower: a fresh open then, said.)
+    if (CI && !inGrace) console.log(`# the pick came after the grace (${Date.now() - t0} ms to hosted): opened afresh`);
+    else must(inGrace, `not reopened within the grace: ${since().slice(-600)}`);
+    await until('the second process gone', () => (instances('single') === 1 ? true : undefined), 10);
+    const now = await appItem('single');
+    if (now) await send('closeTab', { tabId: now.id });
+    try { execFileSync('taskkill', ['/F', '/IM', 'margin-test-app-single.exe'], { stdio: 'ignore' }); } catch { /* gone */ }
+    await until('SINGLE gone', () => !running('single'), 10);
+  });
   await check('Ctrl+F4 in a hosted app: Margin\'s Close Tab', async () => {
     await openApp('b');
     const w = await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
