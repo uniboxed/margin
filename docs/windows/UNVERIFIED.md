@@ -324,7 +324,11 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   few MB. A look's time in the log (µs) after a click in the hole or a move of Margin's window: under 16 ms (16000 µs).
   **Seen:** a restack 3.6–5.6 ms, a placement after maximize or restore 2.4–4.2 ms, a park 4.7–9.7 ms; but the first
   placement of a window 44–56 ms and showing it again after a park 18–31 ms, over the budget: which call costs is
-  **not yet** timed. The idle CPU and memory: **not yet**.
+  **not yet** timed. The idle CPU and memory: **not yet**. **Timed in `--hosted` (2026-12-03,
+  `perf/windows-frame-host-pids`):** the Win32 calls of a placement are about 2.5 ms, a park 1.3 ms, the taskbar's
+  DeleteTab 4 to 8 ms (first show only). The rest of a switch was a process snapshot after every engine call, now
+  kept: a switch 27 to 35 ms (DECISIONS.md, "Windows: ApplicationFrameHost's pids kept"). host-check itself wasn't
+  timed again.
 
 ### Chrome and Edge for the hosted design (chromium.rs, browsers.rs `candidates`, the extension's `newWindow { mark }`)
 
@@ -458,7 +462,8 @@ at the next launch.
   - CPU: margin.exe 0 to 16 ms a minute; WebView2's own baseline about 1 % of a core, over §5's 0.5 %;
   - memory with Margin in front: 210 to 246 MB private bytes, margin.exe about 10 MB of it, over §5's 150 MB; behind
     another app, WebView2's working set drops to about 75 MB (`MemoryUsageTargetLevel` low);
-  - a switch, as the core says it (`switch: N ms`): 49 to 62 ms from the request to its window shown.
+  - a switch, as the core says it (`switch: N ms`): 49 to 62 ms from the request to its window shown; 27 to 35 ms
+    (median 30) since `perf/windows-frame-host-pids` (DECISIONS.md, "Windows: ApplicationFrameHost's pids kept").
 
   **Open, for Tirth:** whether the budgets are restated as Margin's own share, WebView2's measured baseline a ceiling.
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first

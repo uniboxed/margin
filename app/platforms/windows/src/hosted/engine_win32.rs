@@ -124,7 +124,7 @@ impl Apps for WinApps {
     }
 
     fn runs(&mut self, pid: i64) -> bool {
-        u32::try_from(pid).is_ok_and(|p| crate::process::all().iter().any(|(q, _)| *q == p))
+        u32::try_from(pid).is_ok_and(crate::process::runs)
     }
     fn started(&mut self, pid: i64) -> Option<f64> {
         // (100 ns since 1601, as seconds.)
