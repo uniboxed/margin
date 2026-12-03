@@ -231,10 +231,9 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
    the Windows combinations (keys.rs). The hosted app's own keys work as normal otherwise.
 7. **Alt+Tab, the taskbar:** Margin's window has the taskbar button and the Alt+Tab entry. A shown host's taskbar
    button is removed while it's hosted (`ITaskbarList::DeleteTab`, given back with `AddTab`); parked ones are hidden
-   (no button). Alt+Tab still lists the shown host (Windows lists any visible, unowned, non-tool window): picking it
-   activates it, and §4.3.5 puts Margin's window back over it, so the person lands in Margin with that app's keys.
-   Removing it from Alt+Tab would need `WS_EX_TOOLWINDOW` on another app's window (an app may reset its styles):
-   Tirth's call (§9).
+   (no button). Removing the taskbar button takes the shown host out of Alt+Tab too (seen on Windows 11, 2026-12-03:
+   docs/windows/UNVERIFIED.md "Alt+Tab"), so Alt+Tab lists Margin's window alone, and picking it brings Margin back
+   with the app it hosts under it. Kept so (Tirth, 2026-12-03, §9's decision 1): no style changed on the app's window.
 8. **Minimize and restore:** Margin's window minimized (its button, the taskbar, Win+↓) parks every shown host;
    restored, they're shown and placed again under it. A shown host minimized by itself (Win+↓ while it has the keys)
    is taken as Margin's minimize (Margin's window minimized, the host parked, not restored on its own:
@@ -422,9 +421,11 @@ recovery after `taskkill /f`; the budgets.
 
 ## 9. Decisions for Tirth (with my recommendation)
 
-1. **Alt+Tab entries of hosted windows.** Leave them (picking one lands in Margin with that app's keys) — or hide them
-   with `WS_EX_TOOLWINDOW` on the other app's window (cleaner list, but changes another app's window style, which the app
-   may undo). *Recommend: leave them for now; the taskbar button is removed either way.*
+1. **Alt+Tab entries of hosted windows.** *Decided (Tirth, 2026-12-03): as it is.* A hosted app has no Alt+Tab entry of
+   its own: removing its taskbar button (`ITaskbarList::DeleteTab`) takes it out of Alt+Tab as well, which the plan
+   didn't expect (it said both were listed; checked by hand on the PC, docs/windows/UNVERIFIED.md "Alt+Tab"). Margin's
+   entry brings it back with Margin. Nothing is set on the app's window (no `WS_EX_TOOLWINDOW`), and its button isn't
+   kept to keep an entry.
 2. **The library's rules on Windows.** QuickJS embedded in margin-core (one runner for Windows, Linux and the Rust tests),
    or a hidden WebView2 page (no new dependency, tied to a web view's life), or a Rust port (a second copy of the rules:
    against the 2026-11-15 decision). *Recommend: QuickJS (`rquickjs`).*
