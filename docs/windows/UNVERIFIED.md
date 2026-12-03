@@ -10,8 +10,10 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
   Margin started is asked to quit. That's margin-core's acquire rule ("only minimized windows: never"), so the Mac does
   the same today. Should Margin restore such a window and host it instead? (Checked by the e2e, below: "The runs'
   reads".)
-- **The budgets' restatement:** Margin's own share in budget, WebView2's measured baseline over §5's CPU and memory
-  budgets. Restate them as Margin's own share, with WebView2's baseline as a ceiling? (Below: "The budgets at rest".)
+- **The budgets' restatement: answered (2026-12-03), done.** §5 now budgets Margin's own share (margin.exe and its
+  watchdog: < 150 MB, idle < 0.5 % CPU) and holds WebView2 at its measured baseline as a regression line (< 240 MB
+  private in front, < 30 MB working set behind another app, < 1 % CPU at rest); the e2e's `--budgets` fails over either.
+  (Below: "The budgets at rest".)
 - **Alt+Tab to a hosted app isn't checked.** The hosted app has no taskbar button, so Alt+Tab on the PC went to
   another app's window, and the check was dropped. Is a hosted app meant to be reachable by Alt+Tab, or is Margin's
   own window the one Alt+Tab should bring?
@@ -498,7 +500,11 @@ at the next launch.
     (median 30) since `perf/windows-frame-host-pids` (DECISIONS.md, "Windows: ApplicationFrameHost's pids kept"); 14 to
     17 ms (median 15, within the 16 ms budget) since `perf/windows-switch-replacements`.
 
-  **Open, for Tirth:** whether the budgets are restated as Margin's own share, WebView2's measured baseline a ceiling.
+  **Restated (2026-12-03, Tirth; `perf/windows-budgets-restated`):** Margin's own share budgeted, WebView2's baseline
+  held as a regression line, both checked by `--budgets` (docs/HOSTED-WINDOWS-CHROMIUM.md §5, its tables). On four runs
+  that day: margin.exe and its watchdog 11.6 to 12.5 MB, 0 ms CPU a minute; WebView2 198.8 to 201.3 MB in front, 0.38
+  to 0.68 % CPU, 21.4 to 21.9 MB working set behind another app (the ~75 MB above is margin.exe's and WebView2's
+  together).
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first
   launch, then the core's ground, kept). **Not yet:** dark mode's first launch (the system's colour should be dark),
   and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.

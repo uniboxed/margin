@@ -34,7 +34,9 @@ node app/platforms/windows/e2e/run.mts
 build on the apps part's); `--keep` leaves the run's folder (its logs); `--budgets` runs none of the
 checks and measures the budgets at rest instead (three test apps hosted: Margin's own processes' CPU over 60 s by
 process, a page-sized motion's frames, 20 switches timed by the core's `switch: N ms` lines, private bytes after them,
-and again with another app in front for 30 s; said, never failed on). `MARGIN_E2E_SLOW` multiplies
+and again with another app in front for 30 s). It fails when Margin's own share (margin.exe and its watchdog) is over
+its budget or WebView2's processes are over their baseline's regression line (docs/HOSTED-WINDOWS-CHROMIUM.md §5); the
+switch's time is said, never failed on. `MARGIN_E2E_SLOW` multiplies
 every wait's cap (1 here, 3 on CI); a wait is for evidence (a log line, a window, the page's state), never a fixed
 sleep. Timings are said in the output, never failed on.
 
