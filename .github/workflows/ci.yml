@@ -146,7 +146,7 @@ jobs:
         run: npx playwright install chromium webkit
       - name: Rust (stable, by the runner's own rustup), for the connector's end-to-end test
         if: matrix.rust
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
       - if: matrix.rust && runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
@@ -349,7 +349,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Rust (stable, by the runner's own rustup)
-        run: rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy && rustup default stable
+        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy && rustup default stable
       - if: runner.environment == 'github-hosted'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Rust on a Mac (scripts/rust-test.sh)
@@ -406,8 +406,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Rust (stable, by the runner's own rustup), for the hosting core the shell links
-        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        run: command -v rustup >/dev/null || { curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path && export PATH="$HOME/.cargo/bin:$PATH"; }; rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+      - if: runner.environment == 'github-hosted'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: The build (the checks load its page)
         run: node scripts/build.ts
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad

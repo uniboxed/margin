@@ -16329,5 +16329,8 @@ machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on 
   Carbon checks there; both undone.) Its own program took ~100 s there; 90 s more compiling it.
 - **Caches:** GitHub's cache action keeps paths relative to the job's folder, which is a level deeper on our runner, so
   Playwright's browsers were restored beside its home, not in it. On ours, the browsers are installed in place (kept in
-  its ~/Library/Caches between runs) and the Rust cache action is skipped (its own ~/.cargo stays).
+  its ~/Library/Caches between runs) and the Rust cache action is skipped in every Mac job: in the app's end to end it
+  wasn't (run 47134888314), and its clean-up deleted margin-ci's `~/.cargo/bin/rustup`, so the next job's `rustup`
+  wasn't found. Each Mac job's Rust step now installs rustup first when it's missing (the runner mends itself, no
+  password; a no-op on GitHub's Macs).
 - **Not yet:** the jobs run one at a time on one runner; the two-job layout and parallel lanes come next.
