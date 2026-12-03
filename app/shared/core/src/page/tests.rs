@@ -728,3 +728,42 @@ fn a_splits_panes_along_the_top_are_below_the_covered_strip() {
         assert_eq!((a.y, a.height), (b.y + 21.0, b.height - 21.0), "{i}: below the strip (29 less the inset 8)");
     }
 }
+
+#[test]
+fn an_app_with_only_minimized_windows_has_its_card_with_a_way_back_when_it_can_be_restored() {
+    // (Tirth, 2026-12-03: an app whose window opens minimized: the page area says so, with a click to bring it back
+    // when its window can be restored, else that it can't be shown here.)
+    let mut p = Page::new(0.12, "x");
+    assert!(p.set_minimized(Some("TextEdit"), Some("com.apple.TextEdit"), true));
+    assert!(!p.set_minimized(Some("TextEdit"), Some("com.apple.TextEdit"), true), "nothing new");
+    assert!(matches!(p.settle(1.0), Settled::Applied(Applied { changed: true, shown: false })));
+    assert_eq!(
+        (p.state(), p.loader(), p.loader_app()),
+        (PageState::Minimized, Some("TextEdit"), Some("com.apple.TextEdit"))
+    );
+    assert!(p.minimized_restorable());
+    assert!(p.hello(&hello::HelloFacts::default()).contains("\"pageState\":\"minimized\""));
+    assert!(p.hello(&hello::HelloFacts::default()).contains("\"pageRestorable\":true"));
+    // Its window can't be brought back: the card alone, no click.
+    assert!(p.set_minimized(Some("TextEdit"), Some("com.apple.TextEdit"), false));
+    p.settle(1.5);
+    assert_eq!(p.state(), PageState::Minimized);
+    assert!(!p.minimized_restorable());
+    assert!(!p.hello(&hello::HelloFacts::default()).contains("pageRestorable"));
+    // Another item in another window's card (elsewhere) comes first; and once the card is dropped, the launcher.
+    p.set_elsewhere(Some("Notes"), Some("n"));
+    p.settle(2.0);
+    assert_eq!(p.state(), PageState::Elsewhere);
+    p.set_elsewhere(None, None);
+    assert!(p.set_minimized(None, None, true));
+    assert!(!p.minimized_restorable(), "no card: nothing to bring back");
+    p.settle(2.5);
+    assert_eq!(p.state(), PageState::Empty);
+    // From the card back hosting (the item picked again): the loader at once, no grace, as from elsewhere's.
+    p.set_minimized(Some("TextEdit"), None, true);
+    p.settle(3.0);
+    p.set_hosting(true);
+    p.set_showing(Some("TextEdit"), None, Pace::Usual);
+    assert!(matches!(p.settle(3.1), Settled::Applied(_)));
+    assert_eq!(p.state(), PageState::Loading);
+}

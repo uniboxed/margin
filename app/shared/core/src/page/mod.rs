@@ -3,7 +3,7 @@
 //! page object). What its page card shows and when, where the hosted windows show through and what's around them, how
 //! it's kept in front of them, and the page area its page's layout makes:
 //!
-//! - **The page card's state** (`empty`, `loading`, `shown`, `elsewhere`): hosting, with a window hosted and ready
+//! - **The page card's state** (`empty`, `loading`, `shown`, `elsewhere`, `minimized`): hosting, with a window hosted and ready
 //!   (no slow step, no show under way) `shown`, else `loading`; not hosting, its card when its item is in another
 //!   window, else the launcher (`empty`). Into `loading` from neither `loading` nor `elsewhere`, for a show not known to
 //!   be slow, what's drawn stays for the loader's grace (a deadline: the caller's one timer calls `grace_over` then);
@@ -70,6 +70,9 @@ pub enum PageState {
     Loading,
     Shown,
     Elsewhere,
+    /// Its item's app has only minimized windows (Tirth, 2026-12-03): the card says so, with a way to bring it back
+    /// when its window can be restored (`minimized_restorable`).
+    Minimized,
 }
 
 impl PageState {
@@ -79,6 +82,7 @@ impl PageState {
             PageState::Loading => "loading",
             PageState::Shown => "shown",
             PageState::Elsewhere => "elsewhere",
+            PageState::Minimized => "minimized",
         }
     }
 }
@@ -219,6 +223,11 @@ pub struct Page {
     copy_slow: bool,
     elsewhere: Option<String>,
     elsewhere_app: Option<String>,
+    /// `setMinimized`'s card: the item whose app has only minimized windows, its app, and whether its window can be
+    /// brought back.
+    minimized: Option<String>,
+    minimized_app: Option<String>,
+    minimized_restorable: bool,
     stuck: Option<String>,
     state: PageState,
     loader: Option<String>,
@@ -296,6 +305,9 @@ impl Page {
             copy_slow: false,
             elsewhere: None,
             elsewhere_app: None,
+            minimized: None,
+            minimized_app: None,
+            minimized_restorable: false,
             stuck: None,
             state: PageState::Empty,
             loader: None,
@@ -669,6 +681,27 @@ impl Page {
         true
     }
 
+    /// `setMinimized`'s card (its item's app has only minimized windows; None: none), and whether its window can be
+    /// brought back. False: nothing new.
+    pub fn set_minimized(&mut self, label: Option<&str>, app: Option<&str>, restorable: bool) -> bool {
+        let restorable = label.is_some() && restorable;
+        if label == self.minimized.as_deref()
+            && app == self.minimized_app.as_deref()
+            && restorable == self.minimized_restorable
+        {
+            return false;
+        }
+        self.minimized = label.map(str::to_owned);
+        self.minimized_app = label.and(app).map(str::to_owned);
+        self.minimized_restorable = restorable;
+        true
+    }
+
+    /// The minimized card's window can be brought back (its click shown): only while the card is up.
+    pub fn minimized_restorable(&self) -> bool {
+        self.state == PageState::Minimized && self.minimized_restorable
+    }
+
     /// `setStartupStuck`: what holds Margin's start up (None: nothing). False: nothing new.
     pub fn set_stuck(&mut self, why: Option<&str>) -> bool {
         if why == self.stuck.as_deref() {
@@ -800,7 +833,13 @@ impl Page {
     fn target(&self) -> PageState {
         let ready = self.hosting && self.hosted.is_some() && self.loading.is_none() && self.showing.is_none();
         if !self.hosting {
-            if self.elsewhere.is_some() { PageState::Elsewhere } else { PageState::Empty }
+            if self.elsewhere.is_some() {
+                PageState::Elsewhere
+            } else if self.minimized.is_some() {
+                PageState::Minimized
+            } else {
+                PageState::Empty
+            }
         } else if ready || self.cover.is_some() {
             // (A split's panes covered: each pane's own loader says it, never the page area's: cover.rs.)
             PageState::Shown
@@ -819,6 +858,7 @@ impl Page {
         if target == PageState::Loading
             && self.state != PageState::Loading
             && self.state != PageState::Elsewhere
+            && self.state != PageState::Minimized
             && self.loading.is_none()
             && self.showing_pace != Pace::Slow
             && !self.copy_slow
@@ -842,6 +882,7 @@ impl Page {
             PageState::Loading if self.loading.is_some() => (self.loading.as_deref(), self.loading_app.as_deref()),
             PageState::Loading => (self.showing.as_deref(), self.showing_app.as_deref()),
             PageState::Elsewhere => (self.elsewhere.as_deref(), self.elsewhere_app.as_deref()),
+            PageState::Minimized => (self.minimized.as_deref(), self.minimized_app.as_deref()),
             _ => (None, None),
         };
         let changed = state != self.state || label != self.loader.as_deref() || app != self.loader_app.as_deref();
