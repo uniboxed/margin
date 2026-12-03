@@ -59,7 +59,9 @@ another, the first parked; back to the first; New Window (a second Margin window
 another monitor where the PC has one, an app shown there inside it moving the engine with it and the first window's
 card with its app's picture, the first in front taking its app back, the second in front again and closed while it hosts: held while its app
 parks, then gone with Margin running); a window that refuses capture: its card alone; a Margin window closed while it hosts a window that refuses to hide
-(its close held with its cap said, answered as the park is asked, the refusal said after, the window left on screen); Margin minimized and restored (its title bar's command and ShowWindow); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
+(its close held with its cap said, answered as the park is asked, the refusal said after, the window left on screen); Margin minimized and restored (its title bar's command and ShowWindow); Windows' keys with the hosted app holding the
+keyboard: Win+↓ (Margin minimized with it, restored: back), Win+↑ (Margin maximized, the app at its new page area,
+restored: both back), Win+D twice (both out of sight, then both back; never pressed a third time); full screen and back; a setting kept in Margin's own store; a space's picture (chosen in its picker, dropped, served
 by its id alone, junk refused, removed at the next start when no space names it); opening at sign-in
 the run's own key, never the person's Run key; Settings' switch off and on; Windows' Startup switch said); Copy Link
 on the clipboard;

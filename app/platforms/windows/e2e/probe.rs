@@ -41,11 +41,11 @@ mod win {
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         INPUT, INPUT_0, INPUT_KEYBOARD, IsWindowEnabled, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
-        VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F4, VK_LWIN, VK_MENU, VK_RETURN, VK_SHIFT, VK_UP,
+        VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F4, VK_LWIN, VK_MENU, VK_RETURN, VK_SHIFT, VK_TAB, VK_UP,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         BM_CLICK, EnumChildWindows, EnumWindows, GA_ROOT, GW_OWNER, GetAncestor, GetClassNameW, GetForegroundWindow,
-        GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
+        GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed,
         PostMessageW, SC_MINIMIZE, SC_RESTORE, SMTO_ABORTIFHUNG, SW_MINIMIZE, SW_RESTORE, SendMessageTimeoutW,
         SendMessageW, SetForegroundWindow, ShowWindow, WM_CLOSE, WM_SYSCOMMAND, WindowFromPoint,
     };
@@ -123,11 +123,12 @@ mod win {
 
     fn describe(w: HWND, z: usize) -> Value {
         // SAFETY: plain reads of a window that may be gone (then answered as such).
-        let (minimized, owner) =
-            unsafe { (IsIconic(w).as_bool(), GetWindow(w, GW_OWNER).map(|o| o.0 as i64).unwrap_or(0)) };
+        let (minimized, maximized, owner) = unsafe {
+            (IsIconic(w).as_bool(), IsZoomed(w).as_bool(), GetWindow(w, GW_OWNER).map(|o| o.0 as i64).unwrap_or(0))
+        };
         json!({
             "hwnd": w.0 as i64, "pid": pid(w), "class": class(w), "title": text(w), "minimized": minimized,
-            "cloaked": cloaked(w), "owner": owner, "frame": frame(w), "z": z,
+            "maximized": maximized, "cloaked": cloaked(w), "owner": owner, "frame": frame(w), "z": z,
         })
     }
 
@@ -177,6 +178,8 @@ mod win {
             "enter" => VK_RETURN,
             "down" => VK_DOWN,
             "up" => VK_UP,
+            "win" => VK_LWIN,
+            "tab" => VK_TAB,
             k if k.len() == 1 => VIRTUAL_KEY(k.to_ascii_uppercase().as_bytes()[0] as u16),
             _ => return None,
         })
