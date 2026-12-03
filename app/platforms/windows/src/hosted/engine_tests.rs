@@ -21,6 +21,8 @@ struct Apps2 {
     browser: Vec<crate::chromium::Candidate>,
     /// Browser windows' top bands as read (pixels: their frame's top to their page's).
     bands: Vec<(i64, f64)>,
+    /// How many times its processes were listed (a snapshot of every process on Windows: 13 ms).
+    instance_reads: usize,
 }
 
 impl Apps for Apps2 {
@@ -29,6 +31,7 @@ impl Apps for Apps2 {
         true
     }
     fn instances(&mut self, id: &str) -> Vec<i64> {
+        self.instance_reads += 1;
         self.running.iter().filter(|(a, _)| a == id).map(|(_, p)| *p).collect()
     }
     fn windows(&mut self, pids: &[i64], hosted: &[i64]) -> AppRead {
@@ -178,6 +181,22 @@ fn another_shown_parks_the_one_before_and_showing_it_again_parks_that_one() {
     e.op(0.3, 4, "open", &open_args("map", "i2"));
     assert_eq!(e.pump(0.3, &always).answers, vec![(4, json!({ "shown": "app:map", "placed": true }))]);
     assert!(e.parts.apps.calls.is_empty(), "{:?}", e.parts.apps.calls);
+}
+
+// A parked host shown again: its window still hidden by Margin's own park as the show begins is never taken for one
+// its app hid or closed, so its app's processes aren't listed for a replacement (a snapshot of every process, 17 ms of
+// a 33 ms switch on the PC).
+#[test]
+fn a_parked_host_shown_again_never_lists_its_apps_processes() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.op(0.1, 2, "open", &open_args("map", "i2"));
+    e.pump(0.1, &always);
+    e.parts.apps.instance_reads = 0;
+    let shown = e.op(0.2, 3, "show", &json!({ "host": "app:calc" }).as_object().cloned().unwrap());
+    assert_eq!(shown, Some(json!({ "shown": "app:calc", "placed": true })));
+    assert_eq!(e.parts.apps.instance_reads, 0, "its processes listed for a replacement");
 }
 
 #[test]

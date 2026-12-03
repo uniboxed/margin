@@ -463,7 +463,8 @@ at the next launch.
   - memory with Margin in front: 210 to 246 MB private bytes, margin.exe about 10 MB of it, over §5's 150 MB; behind
     another app, WebView2's working set drops to about 75 MB (`MemoryUsageTargetLevel` low);
   - a switch, as the core says it (`switch: N ms`): 49 to 62 ms from the request to its window shown; 27 to 35 ms
-    (median 30) since `perf/windows-frame-host-pids` (DECISIONS.md, "Windows: ApplicationFrameHost's pids kept").
+    (median 30) since `perf/windows-frame-host-pids` (DECISIONS.md, "Windows: ApplicationFrameHost's pids kept"); 14 to
+    17 ms (median 15, within the 16 ms budget) since `perf/windows-switch-replacements`.
 
   **Open, for Tirth:** whether the budgets are restated as Margin's own share, WebView2's measured baseline a ceiling.
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first

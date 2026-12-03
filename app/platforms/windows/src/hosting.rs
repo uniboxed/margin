@@ -153,7 +153,8 @@ pub struct WinHost {
     pub fixed: Option<Size>,
     /// The DPI `min` and `fixed` are at (0: not read yet).
     sizes_dpi: u32,
-    placed: bool,
+    /// At its rect since its last show (a new show clears it until placed).
+    pub(crate) placed: bool,
     taskbar_removed: bool,
     off_screen_reads: u32,
     stray_reads: u32,
