@@ -594,6 +594,10 @@ struct Runner {
     quitting: Cell<bool>,
     /// The processes heard ending (pids aren't used again soon, but a wait on one is never set again).
     ended: RefCell<HashSet<u32>>,
+    /// ApplicationFrameHost's pids, kept (super::frame_host: read again only at an open's start or one's end), and
+    /// whether an open was under way at the last look.
+    frame_hosts: RefCell<Option<Vec<u32>>>,
+    was_opening: Cell<bool>,
     moves: RefCell<Vec<(isize, bool)>>,
     front_hwnd: Cell<isize>,
     exits: OnceCell<ExitWatch>,
@@ -1268,14 +1272,22 @@ impl Runner {
             }
             // (The frames' host while anything is hosted or opened: a packaged app's window is ApplicationFrameHost's,
             // and a frame it swaps is heard from there.)
-            if e.opening() || !e.parts.hosting.hosts.is_empty() {
-                pids.extend(
-                    crate::process::all()
-                        .into_iter()
-                        .filter(|(_, exe)| exe == "applicationframehost.exe")
-                        .map(|(pid, _)| pid),
-                );
+            let opening = e.opening();
+            if opening || !e.parts.hosting.hosts.is_empty() {
+                let mut kept = self.frame_hosts.borrow_mut();
+                let ended: Vec<u32> = self.ended.borrow().iter().copied().collect();
+                if super::frame_host::refresh(kept.as_deref(), self.was_opening.get(), opening, &ended) {
+                    *kept = Some(
+                        crate::process::all()
+                            .into_iter()
+                            .filter(|(_, exe)| exe == "applicationframehost.exe")
+                            .map(|(pid, _)| pid)
+                            .collect(),
+                    );
+                }
+                pids.extend(kept.iter().flatten().copied());
             }
+            self.was_opening.set(opening);
             (told, view, e.shown_window(), pids, e.shown_band(), e.pane_band())
         };
         drop(e);
@@ -2760,6 +2772,8 @@ pub fn run(login: bool) -> i32 {
         frame_queued: Cell::new(false),
         quitting: Cell::new(false),
         ended: RefCell::new(HashSet::new()),
+        frame_hosts: RefCell::new(None),
+        was_opening: Cell::new(false),
         moves: RefCell::new(Vec::new()),
         front_hwnd: Cell::new(0),
         exits: OnceCell::new(),
