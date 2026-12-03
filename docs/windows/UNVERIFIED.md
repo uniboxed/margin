@@ -17,9 +17,9 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
   watchdog: < 150 MB, idle < 0.5 % CPU) and holds WebView2 at its measured baseline as a regression line (< 240 MB
   private in front, < 30 MB working set behind another app, < 1 % CPU at rest); the e2e's `--budgets` fails over either.
   (Below: "The budgets at rest".)
-- **Alt+Tab to a hosted app: answered (2026-12-03), keep both entries (decision 1); checked by hand, and it doesn't
-  hold today.** Alt held through Tabs never reaches the hosted app: removing its taskbar button also takes it out of
-  Alt+Tab on this Windows 11. With MacPro. (Below: "Alt+Tab".)
+- **Alt+Tab to a hosted app: answered (2026-12-03), done: as it is.** Checked by hand, Alt held through Tabs never
+  reaches the hosted app (removing its taskbar button also takes it out of Alt+Tab on this Windows 11); you kept it so:
+  Margin's entry brings it back with Margin. The plan is corrected. (Below: "Alt+Tab".)
 - **ApplicationFrameHost restarted: answered (2026-12-03), closed.** The check stays CI-only (#93, merged; it passed on
   GitHub's runner), skipped on the PC since ApplicationFrameHost frames your own apps there.
 
@@ -318,9 +318,9 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   of the app over Margin's: **not yet** (no 120 fps recording; the display runs at 29 Hz).
 - **An app that raises its own window again and again** is stopped at the third time in 5 s (`restack 3 times within
   5 s: left in front`). Hard to make on purpose; note it if the log ever says so.
-- **Alt+Tab.** Margin's window and the hosted window are both listed (decision 1 in the plan). Pick the hosted one: it
-  comes in front with the keyboard and Margin's window goes back over it (`restacked 1`). Pick Margin: its window, the
-  hosted one under it.
+- **Alt+Tab.** **Decided (Tirth, 2026-12-03): as it is.** Margin's window alone is listed: the hosted window has no
+  entry of its own (its taskbar button removed takes it out of Alt+Tab too, checked by hand below), and Margin's entry
+  brings it back with Margin, the hosted one under it (the plan's §4 item 7 and decision 1, corrected).
   **Seen:** Alt+Tab from the hosted app to Margin: Margin's window in front, the app under it. Picking the hosted app's
   own entry: **not yet** (it needs Alt held through several Tabs). **Tried (2026-12-03, `--hosted`):** one Alt+Tab
   from Margin, with the app the last window used before it, went to another app's window: the hosted app isn't next
@@ -331,8 +331,7 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   app's and WebView2's among them, and their grant was refused) went to the unhosted test window (1 and 2) and then
   to the person's next window (3), **never to A**. A is an ordinary top-level window (no owner, no `WS_EX_TOOLWINDOW`);
   the only thing Margin does to it there is `ITaskbarList::DeleteTab`, which on this Windows 11 also takes it out of
-  Alt+Tab. So decision 1's "both listed" doesn't hold today: **a finding, with MacPro** (keeping the hosted app's
-  entry would mean keeping its taskbar button, or another way to list it).
+  Alt+Tab. The plan's "both listed" didn't hold; Tirth kept it so (no entry of its own), and the plan now says so.
 - **Minimize, restore, maximize.** Minimize Margin's window (its button, Win+↓, the taskbar): the hosted window is
   hidden with it; restore: both back, the app at the page area. Win+↓ while the app has the keyboard: Margin's window
   minimizes too (`MinimizeMargin`). Win+↑ while the app has it: Margin's window maximizes (`MaximizeMargin`) and the
