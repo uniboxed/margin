@@ -48,7 +48,9 @@ sleep. Timings are said in the output, never failed on.
 
 ## The checks
 
-Margin's window and page; the test apps among its apps; a browser profile's set (written before the first start)
+Margin's window and page; the browsers' host files written at its start (at least 4); the page's script dialogs
+returning at once (`alert`, `confirm`: none shown); a fetch to the web refused by the page's policy (`connect-src`); the
+test apps among its apps; a browser profile's set (written before the first start)
 imported into the library once; an app hosted at the page area under Margin's window;
 another, the first parked; back to the first; New Window (a second Margin window on the first's space, moved onto
 another monitor where the PC has one, an app shown there inside it moving the engine with it and the first window's
@@ -68,4 +70,4 @@ sight until a second launch shows it); a crash with its watchdog (`margin.exe --
 once, Margin not started again; every quit leaves no watchdog running); a crash that takes the watchdog too and the
 next start's recovery. With Edge's copy linked: the link's socket turning away an upgrade without the token, or with it
 from no extension (403, said, no welcome); Margin quit and started again with Edge open, its copy linking again each
-time (3 times; `MARGIN_E2E_RESTARTS` for more).
+time (3 times; `MARGIN_E2E_RESTARTS` for more); every link the run made with Nagle turned off (never said otherwise).
