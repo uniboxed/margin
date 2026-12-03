@@ -600,7 +600,7 @@ async function apps() {
     await send('activateTab', { tabId: a.id });
     await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
   });
-  await check("a Margin window closed while it hosts an app whose window refuses to hide: its close held (its cap said), answered once the park is asked, not held to the cap; the refused park said, the app's window left on screen; Margin running", async () => {
+  await check("a Margin window closed while it hosts a window that refuses to hide: its close held only until the park is asked (its cap, said, is for a park never answered); the refusal the reconciler's: window mode, the window left on screen; Margin running", async () => {
     const first = margin();
     markLog();
     must((await send('newWindow', { fromWindowId: 1 }))?.ok === true, 'no new window');
@@ -650,6 +650,37 @@ async function apps() {
     await until(`A hidden (`+JSON.stringify(testApp('a'))+`)`, () => !testApp('a'), 10);
     probe('restore', margin().hwnd);
     await backAt('a', before);
+  });
+  // Windows' own window keys with the hosted app holding the keyboard (sent only once it has it; every modifier let go
+  // after each chord, and again whatever happened).
+  await check('Win+Down with the hosted app\'s keys: Margin minimized with it; restored: back at its place', async () => {
+    const before = testApp('a')!.frame;
+    try {
+      await keysInto(testApp('a')!.hwnd, 'win+down');
+      await until('Margin minimized', () => margin()?.minimized, 10);
+      await until('A hidden', () => !testApp('a'), 10);
+    } finally {
+      probe('keys', 'release');
+      if (margin()?.minimized) probe('restore', margin().hwnd);
+    }
+    await backAt('a', before);
+  });
+  await check('Win+Up with the hosted app\'s keys: Margin maximized, the app at its new page area; restored: both back', async () => {
+    const before = margin().frame;
+    const work: number[] = (probe('monitors').monitors ?? []).find((m: any) => before[0] >= m.rect[0] && before[0] < m.rect[0] + m.rect[2])?.work;
+    must(work, 'Margin\'s monitor not read');
+    markLog();
+    try {
+      await keysInto(testApp('a')!.hwnd, 'win+up');
+      // (Maximized: its client the work area, its frame past it by the resize border on each side.)
+      await until(`Margin maximized over ${work}`, () => { const f = margin()?.frame; return f && f[0] <= work[0] && f[1] <= work[1] && f[0] + f[2] >= work[0] + work[2] && f[1] + f[3] >= work[1] + work[3] ? true : undefined; }, 10);
+      await placed('a');
+    } finally {
+      probe('keys', 'release');
+      probe('restore', margin().hwnd);
+    }
+    await until(`its place back ${before}`, () => JSON.stringify(margin()?.frame) === JSON.stringify(before), 10);
+    await placed('a');
   });
   await check('full screen: Margin\'s window over its monitor, the app at its page area; out again: its place back', async () => {
     const before = margin().frame;

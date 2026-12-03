@@ -4,6 +4,15 @@ Written against Microsoft's documentation and checked only by compiling for Wind
 parts, the link's listener among them, by tests on the Mac). One line each: what, why it might be wrong, how to check.
 Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
 
+## Open questions for Tirth (the morning list)
+
+- **An app whose only window opens minimized** is never hosted: the open fails at 12 s ("no window"), and the app
+  Margin started is asked to quit. That's margin-core's acquire rule ("only minimized windows: never"), so the Mac does
+  the same today. Should Margin restore such a window and host it instead? (Checked by the e2e, below: "The runs'
+  reads".)
+- **The budgets' restatement:** Margin's own share in budget, WebView2's measured baseline over §5's CPU and memory
+  budgets. Restate them as Margin's own share, with WebView2's baseline as a ceiling? (Below: "The budgets at rest".)
+
 ## margin-windows (the Windows layer)
 
 ### The link's WebSocket (tcp.rs, margin-core socket.rs)
@@ -279,14 +288,20 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   comes in front with the keyboard and Margin's window goes back over it (`restacked 1`). Pick Margin: its window, the
   hosted one under it.
   **Seen:** Alt+Tab from the hosted app to Margin: Margin's window in front, the app under it. Picking the hosted app's
-  own entry: **not yet** (it needs Alt held through several Tabs).
+  own entry: **not yet** (it needs Alt held through several Tabs). **Tried (2026-12-03, `--hosted`):** one Alt+Tab
+  from Margin, with the app the last window used before it, went to another app's window: the hosted app isn't next
+  in Windows' order (its taskbar button removed). Picking its entry needs the switcher read, so it's left to a person.
 - **Minimize, restore, maximize.** Minimize Margin's window (its button, Win+↓, the taskbar): the hosted window is
   hidden with it; restore: both back, the app at the page area. Win+↓ while the app has the keyboard: Margin's window
   minimizes too (`MinimizeMargin`). Win+↑ while the app has it: Margin's window maximizes (`MaximizeMargin`) and the
   app is placed at the new page area. Win+D, then Win+D: both back, in order.
   **Seen:** minimize (the theme's button, once fixed) parks the app and Margin's taskbar button brings both back;
   maximize and restore place the app at the new page area (2.6–4.2 ms); Win+D hides both (`park again`) and Margin's
-  taskbar button brings both back. Win+↓/Win+↑ with the app's keys and a second Win+D: **not yet**.
+  taskbar button brings both back. Win+↓/Win+↑ with the app's keys and a second Win+D: **checked (2026-12-03, e2e,
+  `test/windows-window-keys`)** in `--hosted`: Win+↓ minimizes Margin with the app, Win+↑ maximizes it with the app
+  at the new page area, Win+D then Win+D hides both and brings both back. Found and fixed on the way: Win+↑'s
+  restore-and-place learned the restore's read-back (4 × 15 px larger than asked) as the app's minimum, so a split's
+  pane never took (DECISIONS.md, "Windows: Win+↑ and a burst of corrections").
 - **A window that can't be resized** (charmap): centred in the page area at its own size. A window with a minimum wider
   than the page area (make the check window narrow): at its minimum, its right edge at the page area's, the rest under
   the sidebar's room; never a fight (the log settles after one look).
@@ -503,7 +518,9 @@ at the next launch.
 - **Windows at their own size and at their minimum:** **seen (2026-12-01)** Character Map (no sizing border) centred at
   its own size (954 × 826 in a 2168 × 1328 page area), Paint at the page area to the pixel. Calculator's minimum
   depends on its layout and is large at 200 % (a window of it 1404 wide held 2189 tall): hosted, it's at the minimum
-  it was learned at (4 px wider and 15 px taller than the page area, right edge and top at the page area's), and with
+  it was learned at (4 px wider and 15 px taller than the page area, right edge and top at the page area's; that
+  offset is the read-back of a restore-and-place, learned as a minimum until `test/windows-window-keys`, so it may
+  not be Calculator's own: to look at again), and with
   Margin's window made small it stays that size, its left part past Margin's window on the desktop (`layout::fit`'s
   rule). A learned minimum is never lowered at one scale (an app whose minimum shrinks stays larger than it needs); at
   another it's scaled by the ratio (DECISIONS.md, "Windows: the PC's checks of pictures and windows").

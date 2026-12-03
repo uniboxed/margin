@@ -15921,3 +15921,26 @@ The test app has four new modes for UNVERIFIED.md's runs' reads and New Window's
 - **The harness:** `tasklist`'s table cuts image names at 25 characters, so "is it running" was always false for
   `margin-test-app-private.exe` (that check's "gone" passed whatever happened) and for the longer new names. It reads
   tasklist's CSV now.
+## Windows: Win+↑ and a burst of corrections (`test/windows-window-keys`, 2026-12-03)
+
+The e2e now presses Windows' window keys with the hosted app holding the keyboard: Win+↓, Win+↑, and Win+D twice.
+Every modifier is let go after each chord and again in a `finally`, and Win+D is never pressed a third time. Adding
+them showed two bugs, both in Windows' own mechanism (no core change), both fixed:
+
+- **A restore read back as a minimum** (hosting.rs `place`). Win+↑ maximizes the hosted app, and the engine places it
+  back restored first. The read-back right after a restore-and-place is a few pixels larger than asked (4 × 15 px on
+  the PC: its borders were read while it was maximized). The engine learned that as the app's minimum, which is never
+  lowered, so a split's pane afterwards never took: the app was held at the whole page area's width, left of Margin's
+  window. A placement that restored first is now made once more from what the window reads restored, and nothing is
+  learned from the restore. A learned minimum is said in the log (`its minimum learned W×H (asked …, restored first:
+  …)`). Calculator's "minimum 4 px wider and 15 px taller than the page area" (UNVERIFIED.md, 2026-12-01) is the same
+  offset, so it may have been this.
+- **A correction held by the loop guard was never made** (hosted/engine.rs, hosted/win32.rs). After a burst (Win+↑, a
+  restore, full screen in and out within a second), margin-core's loop guard holds reactions until the second is
+  over. The engine said "held" eight times in a pass, and then nothing brought another look: the window stayed where
+  the burst left it. The guard's own rule is that a caller found held waits for `held_until`. The engine now stops a
+  pass at a hold (said once) and gives its `held_until`, and the window asks for a look then (with the existing look
+  timer, as for a window gone).
+
+Alt+Tab to the hosted app's own entry isn't checked: one Alt+Tab from Margin goes to another app's window, since the
+hosted app isn't next in Windows' order (its taskbar button is removed).
