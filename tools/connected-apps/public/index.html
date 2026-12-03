@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <title>Connected Apps · Margin</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to workspace</a>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div>
+          <div class="brand-name">Margin</div>
+          <div class="brand-caption">Connected apps</div>
+        </div>
+      </div>
+
+      <section class="account-nav" aria-labelledby="accounts-heading">
+        <div class="sidebar-heading">
+          <h2 id="accounts-heading">Accounts</h2>
+          <span id="connected-count" class="connected-count"></span>
+        </div>
+        <nav id="service-nav" aria-label="Accounts"></nav>
+      </section>
+
+      <div class="privacy-note">
+        <span class="privacy-icon" aria-hidden="true"></span>
+        <div>
+          <strong>Local workspace</strong>
+          <p>Read-only access on this computer.</p>
+        </div>
+      </div>
+    </aside>
+
+    <main id="workspace" class="workspace" tabindex="-1">
+      <header class="page-heading">
+        <h1>Connected apps</h1>
+        <p>Read your mail, events, and conversations after you close their tabs.</p>
+      </header>
+
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <section class="service-panel" aria-labelledby="service-heading" aria-busy="true">
+        <div class="service-header">
+          <div class="service-identity">
+            <span id="service-icon" class="service-icon service-icon-large" aria-hidden="true"></span>
+            <div class="service-title">
+              <h2 id="service-heading"></h2>
+              <p id="service-caption"></p>
+            </div>
+          </div>
+          <div id="service-actions" class="service-actions"></div>
+        </div>
+
+        <nav id="sections" class="sections" aria-label="Data views" hidden></nav>
+        <div id="workspace-body" class="workspace-body"></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
