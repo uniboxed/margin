@@ -304,6 +304,22 @@ impl WebView {
         }
     }
 
+    /// Its memory target (`ICoreWebView2_19`): low while no Margin window is in front (WebView2 trims what it can,
+    /// slower to come back), normal again when one is. Said in the log only when it couldn't be set.
+    pub fn set_memory_low(&self, low: bool) {
+        let level = if low {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+        } else {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+        };
+        // SAFETY: an open web view, on this thread; a plain value.
+        if let Ok(w19) = self.0.webview.cast::<ICoreWebView2_19>()
+            && let Err(e) = unsafe { w19.SetMemoryUsageTargetLevel(level) }
+        {
+            log::warn(format!("webview: its memory target wasn't set: {}", error_text(e)));
+        }
+    }
+
     /// Alt+F4 taken from the page while it has the keyboard, said as `WebViewEvent::AltF4` (on), or left to close its
     /// window (off, the default).
     /// Ctrl+W taken from the page while it has the keyboard, said as `WebViewEvent::CloseKey` (on), or left to it.

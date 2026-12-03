@@ -10,14 +10,12 @@
 
 use serde_json::{Map, Value};
 
-/// The web view's browser arguments: nothing in the background (no component updates, no metrics, no field trials over
-/// the network), then `more` (hosted mode's).
+/// The web view's browser arguments: nothing in the background (no metrics or field trials over the network; no
+/// component updater, which was most of WebView2's CPU with Margin at rest, 2026-12-03: Margin's page is its own and
+/// needs none of Edge's components), then `more` (hosted mode's).
 pub fn browser_arguments(more: &str) -> String {
-    if more.is_empty() {
-        "--disable-background-networking".to_string()
-    } else {
-        format!("--disable-background-networking {more}")
-    }
+    const QUIET: &str = "--disable-background-networking --disable-component-update";
+    if more.is_empty() { QUIET.to_string() } else { format!("{QUIET} {more}") }
 }
 
 /// The variable that opens the page's DevTools on a port of this machine: a test override (the end-to-end checks',
@@ -107,11 +105,12 @@ mod tests {
     }
 
     #[test]
-    fn the_overlay_shells_browser_arguments_unchanged_and_hosteds_after_them() {
-        assert_eq!(browser_arguments(""), "--disable-background-networking");
+    fn nothing_in_the_background_then_hosteds_own() {
+        // (No component updates: WebView2's updater was most of its idle CPU, 2026-12-03's 6f; Margin's page is its own.)
+        assert_eq!(browser_arguments(""), "--disable-background-networking --disable-component-update");
         assert_eq!(
             browser_arguments("--disable-features=CalculateNativeWinOcclusion"),
-            "--disable-background-networking --disable-features=CalculateNativeWinOcclusion"
+            "--disable-background-networking --disable-component-update --disable-features=CalculateNativeWinOcclusion"
         );
     }
     use serde_json::json;

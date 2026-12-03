@@ -15790,3 +15790,52 @@ and never fails on it.
   - the GPU process's share.
 
   And whether to build §5's in-process switch timing.
+
+## WebView2 at rest on Windows: one tuning pass (`perf/windows-webview-at-rest`, 2026-12-03)
+
+The pass MacPro asked for after 6f's measures ("Windows' budgets at rest, measured"), bounded to one round: name the
+browser process's idle work, try what Margin never uses, try one thing for the GPU process, keep only what measurably
+helps and breaks no e2e check. Measured on the same PC with the e2e's `--budgets` (three apps hosted) and Margin alone
+in a throwaway folder (no app, no DevTools port), CPU per thread by Chromium's thread names (`GetThreadDescription`).
+Each read is one run: the CPU clock's tick is 15.6 ms, so a minute's reading varies by about 100 ms from run to run.
+
+- **The idle work, named:** the WebView2 browser process's thread pool:
+  - background workers: 230 to 280 ms a minute;
+  - foreground workers: about 160 ms;
+  - its main thread: 30 to 140 ms.
+
+  Not Margin's page (its renderer's main thread: 15 to 30 ms).
+- **What stops it: `--disable-component-update` alone.** Edge's component updater runs in every WebView2 browser
+  process, and Margin's page is its own (local files, no network), so it needs none of Edge's components.
+
+  | Margin alone, a minute at rest | Browser process | All of WebView2 |
+  |---|---|---|
+  | Before | 440 to 640 ms | 500 to 770 ms (about 1 % of one core) |
+  | With `--disable-component-update` | 30 to 60 ms | 63 to 94 ms (about 0.15 %) |
+  | The other switches tried, alone (domain reliability, client-side phishing detection, default apps, sync, pings) | | no change |
+  | Every Edge feature tried, off (Translate, SmartScreen, shopping assistant, web assist, autofill's server, optimization hints, media router, implicit sign-in, collections, spellcheck) | | no change |
+
+  It's now in `bridge::browser_arguments`; the others aren't. With three apps hosted and the e2e's DevTools port open:
+  0.41 to 0.79 % of one core, against 1.2 to 1.6 % before. The rest is mostly the e2e's own DevTools connection's
+  browser and renderer work.
+- **The memory target:** each Margin web view's `MemoryUsageTargetLevel` is set low while no Margin window is in front
+  (the core's `hosted_active`, the same change that lets Margin's keys go), and normal when one is. With Margin
+  minimized for 30 s:
+
+  | | Private bytes | Working set |
+  |---|---|---|
+  | With the target | 241 → 186 MB (GPU process 128 → 75 MB) | 345 → 76 MB |
+  | Without it (a control build, the same 30 s) | 239 MB | 409 MB |
+
+  After 10 s neither had moved yet. In front nothing changes: the e2e is 39/39 with the target following every
+  change.
+- **The GPU process, one try:** `--disable-gpu-compositing` took it from 128 to 60 MB (174 MB in all, in front), but
+  motion suffered. A page-sized element moved and faded for 2 s ran at 40 fps with 42 of 79 frames over 20 ms, against
+  57 fps and 2 slow frames (the first) with the GPU's compositing. **Not kept.**
+- **Where it stands against §5's budgets:**
+  - CPU at rest: in budget for Margin alone (about 0.15 %); 0.4 to 0.8 % in the e2e's measure, its DevTools included.
+  - Memory in front: still about 214 to 241 MB (margin.exe 10 to 11 MB, WebView2's GPU process 96 to 128 MB, its
+    renderer 47 to 52 MB, its browser process 32 to 35 MB, utility processes 18 MB, crashpad 3 MB).
+  - Memory with another app in front: about 186 MB, and a working set of 76 MB.
+- The budgets' restatement (Margin's own share as the budget, WebView2's measured baseline as a ceiling a regression
+  check guards) is MacPro's to take to Tirth.
