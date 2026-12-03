@@ -16319,14 +16319,14 @@ machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on 
   GitHub's Macs only (ours has one Xcode, its user isn't an admin, and a new user has both settings off). The slow
   machine's settings (`MARGIN_E2E_SLOW`, `MARGIN_HOST_SLOW` 3, `MARGIN_FRAME_BUDGET=off`) follow the runner: on ours,
   waits at 1 and frame pacing and costs judged, as `npm run gate` does.
-- **A background session's limits (the first run, 47115016842):** the runner's user is a session switched to the
-  background (Tirth works in his). There, Margin.app reads the screen as away (HostSystem `readScreenAway`: a session not
-  on the console, like a locked or sleeping screen) and shows nothing, so **Margin.app end to end** waited until it timed
-  out; and a global hot key registers only in the session on the screen, so the 2 Carbon checks failed. So the app's end
-  to end stays on GitHub's Macs (their runner's session is the one on the screen), and the Carbon checks say they're
-  skipped outside that session (tests.swift; the local gate and GitHub's Macs still check them). Everything else runs
-  here: the WebKit theme tests and Chrome's Mac tests (headless browsers), the Swift checks, Rust, the WebKit host. A Mac
-  whose runner user is the one on its screen (a dedicated Mac mini, logged in automatically) could take the rest.
+- **The runner's session (first runs, 47115016842 and 47117907180):** WebKit never launched (Playwright's launch timed
+  out at 180 s), Margin.app's end to end printed nothing until its own 180 s limit, and the 2 Carbon checks failed. The
+  cause: GitHub's runner template starts the runner with `SessionCreate`, a security session of its own with no window
+  server. Its LaunchAgent now has no `SessionCreate` and `LimitLoadToSessionType: Aqua` (margin-ci's logged-in session;
+  setup.sh does it). Then the app's end to end passed whole there (378 checks, a probe run 47125713747), in a session
+  that's not the one on the screen (`kCGSessionOnConsoleKey` false: Tirth's is). (A first reading blamed Margin's
+  screen-away rule for a session off the screen, and moved the app's end to end back to GitHub's Macs and skipped the
+  Carbon checks there; both undone.) Its own program took ~100 s there; 90 s more compiling it.
 - **Caches:** GitHub's cache action keeps paths relative to the job's folder, which is a level deeper on our runner, so
   Playwright's browsers were restored beside its home, not in it. On ours, the browsers are installed in place (kept in
   its ~/Library/Caches between runs) and the Rust cache action is skipped (its own ~/.cargo stays).

@@ -390,10 +390,9 @@ jobs:
     name: Margin.app end to end (macOS)
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.app == 'true' && needs.changes.outputs.macos == 'true')) }}
-    # GitHub's Macs, always: Margin.app reads a session that isn't the one on the screen as the screen away (HostSystem
-    # readScreenAway) and shows nothing, so on our runner (a background user, DECISIONS.md "The Mac jobs on our own Mac")
-    # every check waited. A Mac whose runner user is the one on its screen could take it.
-    runs-on: macos-latest
+    # This repository's own pull requests, pushes and nightly runs: the Mac runner (margin-mac: a standard user, margin-ci,
+    # on Tirth's Mac, DECISIONS.md "The Mac jobs on our own Mac"). A fork's pull request never runs there: GitHub's.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","margin-mac"]') || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

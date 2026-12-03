@@ -568,20 +568,13 @@ final class FakeRegistrar: HotKeyRegistrar {
     reg.onRelease?(right)
     spaceKeys.set(active: false)
     check("held next space: it repeats", spaceRepeats == 8)
-    // Carbon itself, with a key no one uses (held for a moment, never pressed). Only in the session on the screen: a
-    // global hot key registers nowhere else, so a session switched to the background (the Mac runner's own user,
-    // DECISIONS.md "The Mac jobs on our own Mac") says so and skips them; the local gate and GitHub's Macs check them.
-    let onScreen = (CGSessionCopyCurrentDictionary() as? [String: Any])?[kCGSessionOnConsoleKey as String] as? Bool != false
-    if onScreen {
-        let carbon = CarbonHotKeys()
-        let odd = Combo.parse("Ctrl+Alt+Shift+Meta+F19")!
-        check("Carbon: a key registered and let go", carbon.register(odd, id: 99))
-        carbon.unregister(id: 99)
-        check("Carbon: again after letting go", carbon.register(odd, id: 99))
-        carbon.unregister(id: 99)
-    } else {
-        print("  skip Carbon: a key registered and let go, again after letting go (this session isn't the one on the screen: global hot keys register only there)")
-    }
+    // Carbon itself, with a key no one uses (held for a moment, never pressed).
+    let carbon = CarbonHotKeys()
+    let odd = Combo.parse("Ctrl+Alt+Shift+Meta+F19")!
+    check("Carbon: a key registered and let go", carbon.register(odd, id: 99))
+    carbon.unregister(id: 99)
+    check("Carbon: again after letting go", carbon.register(odd, id: 99))
+    carbon.unregister(id: 99)
   }
 
   static func geometry() {
