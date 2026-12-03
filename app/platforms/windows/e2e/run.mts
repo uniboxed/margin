@@ -918,9 +918,10 @@ async function apps() {
 // ApplicationFrameHost's processes (it draws packaged apps' frames: Settings', Windows Security's).
 const frameHosts = (): number[] => execFileSync('tasklist', ['/FI', 'IMAGENAME eq ApplicationFrameHost.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8' })
   .split('\n').map((l) => l.split('","')[1]).filter(Boolean).map(Number);
-// A packaged app among Margin's apps, by its package family's name (its id's part before `_`).
-const packagedApp = (family: string) => until(`${family} among Margin's apps`, async () =>
-  ((await hello())?.apps ?? []).find((x: any) => String(x?.bundleId ?? '').toLowerCase().startsWith(`${family}_`)), 20);
+// A packaged app among Margin's apps, by its package's name (its AppsFolder id's part before `_`). The page has the
+// core's token for the id (margin-core `app_token`: `win.` and the id, `_` written `-5f`).
+const packagedApp = (name: string) => until(`${name} among Margin's apps`, async () =>
+  ((await hello())?.apps ?? []).find((x: any) => String(x?.bundleId ?? '').toLowerCase().startsWith(`win.${name}-5f`)), 20);
 // A packaged app's frame (ApplicationFrameHost's ApplicationFrameWindow) hosted under Margin's window, waited for.
 const hostedFrame = (what: string) => until(`${what}'s frame hosted`, () => windows('--class', 'ApplicationFrameWindow')
   .find((w) => { try { hostedUnder(w); return true; } catch { return false; } }), 30)
