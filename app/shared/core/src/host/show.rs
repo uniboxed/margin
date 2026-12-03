@@ -135,9 +135,10 @@ impl ShowRun {
 }
 
 /// A first open that failed: the one shown before (parked for it) shown again, unless it was given up for another
-/// item (that one's open is next) or the one before can't be now.
-pub fn show_previous_after_open(superseded: bool, previous_ready: bool) -> bool {
-    !superseded && previous_ready
+/// item (that one's open is next), its app has only minimized windows (its card takes the page area: Tirth,
+/// 2026-12-03, session/minimized.rs), or the one before can't be now.
+pub fn show_previous_after_open(superseded: bool, previous_ready: bool, minimized: bool) -> bool {
+    !superseded && !minimized && previous_ready
 }
 
 /// A full screen that failed (or its window didn't take the page area's size that way): shown in window mode instead
@@ -219,9 +220,10 @@ mod tests {
 
     #[test]
     fn after_a_failed_open_and_who_falls_back_to_a_window() {
-        assert!(show_previous_after_open(false, true));
-        assert!(!show_previous_after_open(true, true), "given up for another item: that one's next");
-        assert!(!show_previous_after_open(false, false));
+        assert!(show_previous_after_open(false, true, false));
+        assert!(!show_previous_after_open(true, true, false), "given up for another item: that one's next");
+        assert!(!show_previous_after_open(false, false, false));
+        assert!(!show_previous_after_open(false, true, true), "its app has only minimized windows: its card instead");
         assert!(falls_back_to_window(true, false));
         assert!(!falls_back_to_window(true, true), "made ready out of sight: never shown as a window");
         assert!(!falls_back_to_window(false, false), "a browser's window: its full screen is Margin's");

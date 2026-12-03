@@ -1109,8 +1109,8 @@ nonisolated extension HostCore {
         return call(request)
     }
     // A failed first open's one before shown again; a failed full screen shown in window mode instead (host/show.rs).
-    func showRules(superseded: Bool, previousReady: Bool, isApp: Bool, preparing: Bool) -> (showPrevious: Bool, fallsBack: Bool) {
-        let a = call(["type": "showRules", "superseded": superseded, "previousReady": previousReady, "isApp": isApp, "preparing": preparing])
+    func showRules(superseded: Bool, previousReady: Bool, isApp: Bool, preparing: Bool, minimized: Bool = false) -> (showPrevious: Bool, fallsBack: Bool) {
+        let a = call(["type": "showRules", "superseded": superseded, "previousReady": previousReady, "isApp": isApp, "preparing": preparing, "minimized": minimized])
         return (a["showPrevious"] as? Bool ?? false, a["fallsBack"] as? Bool ?? false)
     }
     // An open's window found (core host/acquire.rs): its run begun with the engine's waits, then a read's next step.
