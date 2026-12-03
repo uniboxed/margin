@@ -474,10 +474,12 @@ at the next launch.
   - an app whose only window opens minimized: never hosted (the core's acquire: only minimized windows, never), the
     open's failure said at 12 s and the app Margin started asked to quit.
 
-  **Found, open:** a hosted window closed by the person while its process keeps running (the test app's `--single`)
-  isn't noticed: nothing logged, the item still shown with its window gone; opened again, the engine answers it
-  `shown` (not fitted). **Not yet:** a desktop app whose shortcut names its executable (Chrome's); a second process
-  started by a reopen (waits on the finding).
+  - a single-instance app's shown window closed by the person, its process left running (`fix/windows-destroyed-window`):
+    heard, its item closed after the grace (said: `told (windowClosed)`); opened again, Windows' reopen starts a second
+    process that hands over and exits, and the first's new window is hosted.
+
+  **Open:** that item picked again within the grace answers `shown` (not fitted) for the gone window. **Not yet:** a
+  desktop app whose shortcut names its executable (Chrome's).
 - **A host's close and Margin's quit** (feat/hosted-close): **seen** an app Margin started closed by its item (given
   back, `WM_CLOSE`, gone) and Margin's quit closing Paint before the window went. **Not yet:** an app asking something
   as it's closed. The core's `asking` (a Mac app's sheet or alert) has a Windows equivalent: a modal dialog the app's

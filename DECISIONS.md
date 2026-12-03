@@ -15912,15 +15912,20 @@ The test app has four new modes for UNVERIFIED.md's runs' reads and New Window's
   reconciler finds Windows' refusal after, steps down to window mode, and leaves the window on screen. So the hold's
   cap (now `CLOSE_HOLD_MS` in hosted/win32.rs, said in the log as each hold starts) is reached only by a park never
   answered, which no test stands for yet.
-- **Found, held for MacPro and Tirth:** a hosted window closed by the person while its process keeps running (the
-  test app's `single`, as many single-instance apps behave) isn't noticed at all: nothing is logged, and the item
-  stays shown with its window gone. Picked again at once, the engine answers it `shown` (not fitted) and nothing is
-  found again. In one run, a reopen came about 12 s later; in another, none within 20 s. The window events don't
-  report a hosted window destroyed in a process that lives on. What Margin should do then (the core's replacement or
-  reopen) is the core's, so it's not changed here. The `single` check is left out of the e2e until it is.
+- **A hosted window closed by the person while its process keeps running** (the test app's `single`, as many
+  single-instance apps behave). First taken for unnoticed; corrected the same night (`fix/windows-destroyed-window`):
+  it is heard. Its destroy event comes from the watched pid, the look finds it gone, and after the grace the core's
+  reaction runs: no other window of its app's to adopt, so its item is closed (`windowClosed`). It was only silent:
+  nothing in the log said it, which read as nothing happening. The engine now says it (`its window closed, its app
+  running: told (windowClosed)`), and the `single` check is in the run: closed, its item closed; opened again, Windows'
+  reopen starts a second process that hands over and exits, and the first's new window is hosted. **Still open:** an
+  open of that item within the grace (picked again at once) answers `shown` (not fitted) for the gone window, and the
+  grace's end then closes the item. A missed destroy event is caught at the next look any event brings (a foreground
+  change anywhere), since Windows' engine has no poll at rest by design.
 - **The harness:** `tasklist`'s table cuts image names at 25 characters, so "is it running" was always false for
   `margin-test-app-private.exe` (that check's "gone" passed whatever happened) and for the longer new names. It reads
   tasklist's CSV now.
+
 ## Windows: Win+↑ and a burst of corrections (`test/windows-window-keys`, 2026-12-03)
 
 The e2e now presses Windows' window keys with the hosted app holding the keyboard: Win+↓, Win+↑, and Win+D twice.
