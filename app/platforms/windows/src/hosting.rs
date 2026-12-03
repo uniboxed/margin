@@ -691,6 +691,28 @@ impl<O: WinOs> Hosting<O> {
             .collect()
     }
 
+    /// Another window of its app's taken as the host's own (a replacement the reconciler found, or the window a reopen
+    /// brought): its placement kept to give it back as found, placed where the host goes (parked if it's parked).
+    pub fn adopt(&mut self, host: &str, window: Hwnd, pid: u32) -> bool {
+        let Some(h) = self.get(host).cloned() else { return false };
+        let kept = if h.made_by_margin { None } else { self.os.placement(window) };
+        if let Some(x) = self.get_mut(host) {
+            x.window = window;
+            x.pid = pid;
+            x.kept = kept;
+            x.placed = false;
+            x.taskbar_removed = false;
+            x.replacement = None;
+            x.gone_since = None;
+        }
+        if h.rect.is_some() { self.place(host) } else { self.os.hide(window) }
+    }
+
+    /// Whether a host's window is gone now (the reconciler's `window_gone`: Windows no longer has it as its process's).
+    pub fn window_gone(&self, host: &str) -> bool {
+        self.get(host).is_some_and(|h| !self.os.facts(h.window, h.pid, self.margin).exists)
+    }
+
     /// A host's window is gone (its grace running: the reconciler closes its item at its end), or a shown one's late
     /// watch runs: looked at again soon whatever's heard.
     pub fn any_gone(&self) -> bool {
@@ -749,19 +771,9 @@ impl<O: WinOs> HostAdapter for Hosting<O> {
             | Correction::BringForward { rung: Forward::Activate } => self.place(host),
             Correction::ParkAgain => self.os.hide(h.window),
             Correction::Adopt { window } => {
-                // (Its process the replacement's, its placement kept to give it back as found.)
+                // (Its process the replacement's.)
                 let pid = h.replacement.filter(|r| r.0 == *window).map_or(h.pid, |r| r.1);
-                let kept = if h.made_by_margin { None } else { self.os.placement(*window) };
-                if let Some(x) = self.get_mut(host) {
-                    x.window = *window;
-                    x.pid = pid;
-                    x.kept = kept;
-                    x.placed = false;
-                    x.taskbar_removed = false;
-                    x.replacement = None;
-                    x.gone_since = None;
-                }
-                if h.rect.is_some() { self.place(host) } else { self.os.hide(*window) }
+                self.adopt(host, *window, pid)
             }
             Correction::CloseItem => {
                 // (Its window is gone: nothing of it to give back.)

@@ -110,6 +110,12 @@ pub enum BringInPoint {
     Placed,
 }
 
+/// `bring_in`'s Start point, its rule alone (an engine with no HostModel asks it too: Windows'): its window gone while
+/// its app runs, its app asked for another; else on to the next point.
+pub fn bring_in_start(gone: bool) -> BringIn {
+    if gone { BringIn::Reopen } else { BringIn::Go }
+}
+
 /// The OS side's facts `bring_in` reads (not the model's).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BringInFacts {
@@ -728,7 +734,7 @@ impl HostModel {
         let page = self.page_of(h);
         let Some(s) = self.get_mut(h) else { return BringIn::Go };
         match at {
-            BringInPoint::Start if s.gone => BringIn::Reopen,
+            BringInPoint::Start => bring_in_start(s.gone),
             BringInPoint::Take if f.is_new && f.is_app && !f.taken => BringIn::Take,
             BringInPoint::Route => {
                 if s.mode == Mode::Window && s.retry_full_screen && !f.is_new && !f.retrying && !f.preparing {

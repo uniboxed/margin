@@ -418,6 +418,71 @@ fn a_correction_held_by_the_guard_is_made_once_its_hold_ends() {
     assert_eq!(e.held_until(), None);
 }
 
+// Picked again while its window is gone (within the grace, its app still running): the core's bring-in Start says
+// reopen. Windows' reopen is a launch again (a single-instance app hands over to its first process, which makes a new
+// window); the window found is adopted onto the same host, and only then is the open answered shown.
+#[test]
+fn an_open_of_a_host_whose_window_went_reopens_its_app_and_adopts_the_new_window() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.parts.hosting.os.windows.remove(&0x10);
+    e.parts.apps.windows = vec![(0x20, 20)];
+    e.look(0.2, false);
+    e.take_told();
+    e.op(0.3, 2, "open", &open_args("calc", "i1"));
+    let after = e.pump(0.3, &always);
+    assert!(after.answers.is_empty(), "never answered shown with its window gone: {after:?}");
+    // (No window of its app's: launched again, the reopen.)
+    let mut t = 0.3;
+    while !e.parts.apps.calls.iter().any(|c| c == "launch calc") && t < 20.0 {
+        t += 0.1;
+        let a = e.pump(t, &always);
+        assert!(a.answers.is_empty(), "answered before its reopen: {a:?}");
+    }
+    // (The hand-over: the first process makes its window again.)
+    e.parts.hosting.os.add(0x11, 10, Rect::new(500.0, 500.0, 300.0, 400.0));
+    e.parts.apps.windows = vec![(0x11, 10), (0x20, 20)];
+    let mut answers = Vec::new();
+    while answers.is_empty() && t < 20.0 {
+        t += 0.1;
+        answers = e.pump(t, &always).answers;
+    }
+    assert_eq!(answers, vec![(2, json!({ "shown": "app:calc", "placed": true }))]);
+    assert!(e.parts.apps.calls.iter().any(|c| c == "launch calc"), "reopened by a launch: {:?}", e.parts.apps.calls);
+    let h: Vec<_> = e.parts.hosting.hosts.iter().filter(|h| h.id == "app:calc").collect();
+    assert_eq!((h.len(), h[0].window), (1, 0x11), "the same host, its new window adopted");
+    assert!(!e.take_told().iter().any(|t| matches!(t, Told::Input(v) if v["kind"] == "windowClosed")), "its item kept");
+}
+
+// The same, no window coming of the reopen: the open fails and the host's item is closed (`windowClosed`), as the
+// grace's end would have.
+#[test]
+fn a_reopen_that_brings_no_window_closes_the_hosts_item() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.parts.hosting.os.windows.remove(&0x10);
+    e.parts.apps.windows = vec![(0x20, 20)];
+    e.look(0.2, false);
+    e.take_told();
+    e.op(0.3, 2, "open", &open_args("calc", "i1"));
+    let mut t = 0.3;
+    let mut answers = Vec::new();
+    while answers.is_empty() && t < 60.0 {
+        t += 0.5;
+        answers = e.pump(t, &always).answers;
+    }
+    assert_eq!(answers.len(), 1);
+    assert!(answers[0].1.get("failed").is_some(), "{answers:?}");
+    assert!(!e.parts.is_hosted("app:calc"));
+    let told = e.take_told();
+    assert!(
+        told.contains(&Told::Input(json!({ "type": "hostEvent", "kind": "windowClosed", "host": "app:calc" }))),
+        "{told:?}"
+    );
+}
+
 #[test]
 fn an_app_that_replaces_its_window_has_the_new_one_hosted() {
     // (A packaged app's first frame swapped for its own as it starts: Calculator, on the PC.)

@@ -15,6 +15,7 @@ use margin_core::host::driver::{Applied, Driver, HostAdapter};
 use margin_core::host::front::covers_sidebar;
 use margin_core::host::layout::{self, Placement};
 use margin_core::host::layout_run::{LayoutRun, LayoutStep};
+use margin_core::host::model::{BringIn, bring_in_start};
 use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep};
 use margin_core::host::waits::Waits;
 use serde_json::{Map, Value, json};
@@ -223,6 +224,9 @@ struct Pending {
     item: String,
     run: OpenRun,
     previous: Option<String>,
+    /// A reopen of a host whose window went (the core's bring-in Start): the window found adopted onto it; none, its
+    /// item closed.
+    reopen: bool,
 }
 
 /// A browser window's open (Chrome's or Edge's): its copy makes a window for Margin, found by the mark in its title.
@@ -738,6 +742,13 @@ impl<O: WinOs, A: Apps> OpenOs for Ctx<'_, O, A> {
         let owner = self.p.apps.owner(window).unwrap_or(u32::try_from(pid).unwrap_or(0));
         // (Given back as it was found, whoever started it, until the core's close (MacPro's step 7) says which apps a
         // close quits.)
+        // (A reopen: the window its app made again adopted onto the host it replaces.)
+        if self.p.is_hosted(self.host) && self.p.hosting.window_gone(self.host) {
+            self.p.hosting.adopt(self.host, window, owner);
+            self.p.app_pids.insert(self.host.to_string(), pid);
+            self.p.journal();
+            return Ok(());
+        }
         let h = WinHost::new(self.host, window, owner, exe, WinRoute::Window);
         self.p
             .hosting
@@ -1044,6 +1055,17 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                             if previous {
                                 self.parts.show_previous(o.previous.as_deref());
                             }
+                            // (A reopen that brought no window: gone as a closed window, its item closed.)
+                            if o.reopen && self.parts.is_hosted(&o.host) && self.parts.hosting.window_gone(&o.host) {
+                                self.parts.hosting.hosts.retain(|h| h.id != o.host);
+                                self.parts.forget(&o.host);
+                                self.parts.line(format!(
+                                    "host: {}: no window came of its reopen: told (windowClosed)",
+                                    o.host
+                                ));
+                                let event = json!({ "type": "hostEvent", "kind": "windowClosed", "host": o.host });
+                                self.parts.told.push(Told::Input(event));
+                            }
                             json!({ "failed": step, "why": why })
                         }
                     };
@@ -1162,7 +1184,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         if parked && self.parts.is_hosted(&host) {
             return Err(json!({ "parked": host }));
         }
-        if self.parts.is_hosted(&host) {
+        // (Hosted already: shown again at once; its window gone while its app runs, the core's bring-in Start says to
+        // reopen it: its app's window asked for again by the open's own runs, the one found adopted onto this host.)
+        let reopen =
+            self.parts.is_hosted(&host) && bring_in_start(self.parts.hosting.window_gone(&host)) == BringIn::Reopen;
+        if reopen {
+            self.parts.line(format!("host: {host}: its window gone, its app running: reopened"));
+        } else if self.parts.is_hosted(&host) {
             return Err(match self.parts.show(&host, false, false) {
                 Ok(placed) => json!({ "shown": host, "placed": placed }),
                 Err((step, why, _)) => json!({ "failed": step, "why": why }),
@@ -1347,7 +1375,13 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         if parked && self.parts.is_hosted(&host) {
             return Err(json!({ "parked": host }));
         }
-        if self.parts.is_hosted(&host) {
+        // (Hosted already: shown again at once; its window gone while its app runs, the core's bring-in Start says to
+        // reopen it: its app's window asked for again by the open's own runs, the one found adopted onto this host.)
+        let reopen =
+            self.parts.is_hosted(&host) && bring_in_start(self.parts.hosting.window_gone(&host)) == BringIn::Reopen;
+        if reopen {
+            self.parts.line(format!("host: {host}: its window gone, its app running: reopened"));
+        } else if self.parts.is_hosted(&host) {
             return Err(match self.parts.show(&host, false, false) {
                 Ok(placed) => json!({ "shown": host, "placed": placed }),
                 Err((step, why, _)) => json!({ "failed": step, "why": why }),
@@ -1365,7 +1399,9 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 self.parts.waits,
                 self.parts.exits.iter().filter(|e| e.id == host).map(|e| (e.pid, e.asked_at)).collect(),
             ),
-            previous: self.parts.shown.clone(),
+            // (A reopen's host is the one shown: never parked as the one before it.)
+            previous: self.parts.shown.clone().filter(|p| !(reopen && *p == host)),
+            reopen,
         })
     }
 

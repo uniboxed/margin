@@ -329,6 +329,13 @@ fn the_hold_both_ways() {
     assert_eq!(m.release(), ShownSet::Keep, "nothing held");
 }
 
+// The Start point's rule alone, for an engine with no HostModel (Windows'): its window gone, its app asked for another.
+#[test]
+fn bring_in_start_reopens_only_a_gone_window() {
+    assert_eq!(bring_in_start(true), BringIn::Reopen);
+    assert_eq!(bring_in_start(false), BringIn::Go);
+}
+
 #[test]
 fn bring_in_at_each_point() {
     let mut m = model();
