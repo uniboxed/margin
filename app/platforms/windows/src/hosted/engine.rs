@@ -1149,8 +1149,17 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         // (Only minimized windows: not hosted, its app left running; Margin's still when it started
                         // it (its host's close, once the card's click hosts it, quits it); the card says so: core
                         // session/minimized.rs.)
-                        Outcome::Minimized { window, pid, restorable, why } => {
-                            self.parts.show_previous(o.previous.as_deref());
+                        Outcome::Minimized { window, pid, restorable, why, previous } => {
+                            // (The one before never shown again (the core's rule): still shown, since this open
+                            // never reached its show (which parks it first), it's parked now, nothing shown, so
+                            // the session takes the window off hosting and its page draws the card.)
+                            if previous {
+                                self.parts.show_previous(o.previous.as_deref());
+                            } else if let Some(s) = self.parts.shown.clone() {
+                                self.parts
+                                    .line(format!("host: {s} parked: the card for {} takes the page area", o.host));
+                                self.parts.retire();
+                            }
                             if o.run.launched_by_margin() {
                                 self.parts.launched.insert(o.host.clone());
                                 if pid != 0 && !self.parts.launched_pids.contains(&pid) {

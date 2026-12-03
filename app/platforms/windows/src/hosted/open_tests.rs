@@ -238,7 +238,7 @@ fn not_started_or_no_process_in_time_fails_its_launch() {
     let mut os = Sim { refuses: true, ..Sim::default() };
     let p = open().pump(&mut os);
     assert!(
-        matches!(&p, Pumped::Over(Outcome::Failed { step: "launch", why, previous: true }) if why.contains("couldn't be started")),
+        matches!(&p, Pumped::Over(Outcome::Failed { step: "launch", why, previous: false }) if why.contains("couldn't be started")),
         "{p:?}"
     );
     let mut os = Sim::default();
@@ -308,7 +308,7 @@ fn the_persons_app_with_only_minimized_windows_is_left_as_it_is_and_said_minimiz
     os.windows.main = None;
     let p = to_the_end(&mut open(), &mut os);
     assert!(
-        matches!(&p, Pumped::Over(Outcome::Minimized { window: 3, pid: 40, restorable: true, why }) if why.contains("only minimized")),
+        matches!(&p, Pumped::Over(Outcome::Minimized { window: 3, pid: 40, restorable: true, why, .. }) if why.contains("only minimized")),
         "{p:?}"
     );
     assert!(!os.calls.iter().any(|c| c.starts_with("quit")), "the person's: never quit");
@@ -329,6 +329,22 @@ fn an_app_margin_started_whose_only_window_opens_minimized_is_said_minimized_nev
     assert!(matches!(&p, Pumped::Over(Outcome::Minimized { window: 0x900, pid: 77, restorable: true, .. })), "{p:?}");
     assert!(!os.calls.iter().any(|c| c.starts_with("quit")), "never quit: {:?}", os.calls);
     assert!(r.launched_by_margin(), "Margin's still: its host's close quits it");
+}
+
+// The one before is never shown again for a minimized one (its card takes the page area), even ready; a failure
+// before the show shows it again only when it's ready (the core's `show_previous_after_open`).
+#[test]
+fn the_one_before_follows_the_cores_rule_never_again_for_a_minimized_one() {
+    let mut os = Sim::with_app(40);
+    os.window(3, 40);
+    os.windows.listed = vec![(3, true)];
+    os.windows.main = None;
+    (os.previous, os.previous_parked) = (true, true);
+    let p = to_the_end(&mut open(), &mut os);
+    assert!(matches!(&p, Pumped::Over(Outcome::Minimized { previous: false, .. })), "{p:?}");
+    let mut os = Sim { refuses: true, previous: true, previous_parked: true, ..Sim::default() };
+    let p = open().pump(&mut os);
+    assert!(matches!(&p, Pumped::Over(Outcome::Failed { step: "launch", previous: true, .. })), "{p:?}");
 }
 
 #[test]

@@ -257,6 +257,22 @@ fn only_a_minimized_window_is_answered_minimized_never_hosted_or_quit_and_its_ca
     assert_eq!(e.parts.hosting.hosts.iter().map(|h| h.window).collect::<Vec<_>>(), [0x10]);
 }
 
+// Another app shown, then one with only a minimized window picked: the one shown parked (never shown again: the core's
+// rule), nothing shown, so the session takes the window off hosting and its page draws the card.
+#[test]
+fn the_one_shown_before_a_minimized_open_is_parked_for_its_card() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("map", "i1"));
+    e.pump(0.0, &always);
+    assert_eq!(e.shown(), Some("app:map"));
+    e.parts.apps.minimized.push(0x10);
+    e.op(1.0, 2, "open", &open_args("calc", "i2"));
+    assert_eq!(answered(&mut e, 2, 1.0)["failed"], json!("minimized"));
+    assert_eq!(e.shown(), None, "nothing shown");
+    assert!(!e.parts.hosting.os.windows[&0x20].visible, "the one before parked (hidden)");
+    assert!(e.parts.is_hosted("app:map"), "hosted still: its item shows it again");
+}
+
 #[test]
 fn an_elevated_apps_minimized_window_is_said_not_restorable_and_never_asked() {
     let mut e = engine();
