@@ -299,6 +299,9 @@ final class PageCore {
     func setElsewhere(_ label: String?, app: String?) -> Bool {
         withText(label) { l, ln, lh in withText(app) { a, an, ah in margin_page_set_elsewhere(page, l, ln, lh, a, an, ah) } }
     }
+    func setMinimized(_ label: String?, app: String?, restorable: Bool) -> Bool {
+        withText(label) { l, ln, lh in withText(app) { a, an, ah in margin_page_set_minimized(page, l, ln, lh, a, an, ah, restorable) } }
+    }
     func setStuck(_ why: String?) -> Bool { withText(why) { margin_page_set_stuck(page, $0, $1, $2) } }
     func setCopySlow(_ on: Bool) -> Bool { margin_page_set_copy_slow(page, on) }
     var copySlow: Bool { margin_page_copy_slow(page) }

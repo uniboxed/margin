@@ -342,6 +342,9 @@ protocol HostedWindow: AnyObject {
     // `picture`: a web item's page as Safari last showed it (a data URL, the copy's `hostPicture`), drawn faded under
     // the card's words; nil: the card alone. In memory only, never logged.
     func setElsewhere(_ label: String?, app: String?, picture: String?)
+    // Its item's app has only minimized windows (Tirth, 2026-12-03): the page card says so, with a click to bring it
+    // back when `restorable`; nil: no card.
+    func setMinimized(_ label: String?, app: String?, restorable: Bool)
     // Margin's start held up (its default browser not ready within `startupWait`, or its extension didn't connect):
     // what's wrong, in Margin's words, drawn on the start screen with Try again and Continue without Safari; nil: not.
     func setStartupStuck(_ why: String?)
@@ -405,6 +408,7 @@ extension HostedWindow {
     func setPageMinimum(_ width: CGFloat?) {}
     func setElsewhere(_ label: String?, app: String?, picture: String?) {}
     func setElsewhere(_ label: String?, app: String?) { setElsewhere(label, app: app, picture: nil) }
+    func setMinimized(_ label: String?, app: String?, restorable: Bool) {}
     func setStartupStuck(_ why: String?) {}
     func setMarginPage(_ page: String?) {}
     func setVisibleHosts(_ list: [HostShownWindow]) {}
@@ -1014,6 +1018,7 @@ final class HostedSession {
         case .setPaneLoading?: held(w)?.setPaneLoading(text(), label: SessionCore.text(a.b), app: SessionCore.text(a.c))
         case .setLoadingTabs?: held(w)?.setLoadingTabs((text() ?? "").split(separator: ",").compactMap { Int($0) })
         case .setElsewhere?: held(w)?.setElsewhere(text(), app: SessionCore.text(a.b), picture: SessionCore.text(a.c))
+        case .setMinimized?: held(w)?.setMinimized(text(), app: SessionCore.text(a.b), restorable: a.flag)
         case .setStartupStuck?: held(w)?.setStartupStuck(text())
         case .clearCover?: held(w)?.cover(nil)
         case .hasHostedPlacement?: return held(w)?.hostedPlacement != nil ? 1 : 0

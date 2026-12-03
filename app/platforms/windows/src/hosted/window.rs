@@ -491,6 +491,15 @@ impl<S: Surface> MarginWindow<S> {
         }
     }
 
+    /// Its card for an item whose app has only minimized windows (none: no card), and whether its window can be
+    /// brought back.
+    pub fn set_minimized(&self, label: Option<&str>, app: Option<&str>, restorable: bool, now: f64) {
+        let new = self.page.borrow_mut().set_minimized(label, app, restorable);
+        if new {
+            self.settle(now);
+        }
+    }
+
     pub fn set_stuck(&self, why: Option<&str>) {
         let new = self.page.borrow_mut().set_stuck(why);
         if new {

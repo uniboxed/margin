@@ -724,6 +724,7 @@ uint8_t margin_page_slides_change(MarginPage *page); // pageSlides: 0 no change,
 bool margin_page_set_loading(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app);
 bool margin_page_set_showing(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, uint8_t pace); // pace: 0 usual, 1 a quick switch, 2 slow
 bool margin_page_set_elsewhere(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app);
+bool margin_page_set_minimized(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, bool restorable);
 bool margin_page_set_stuck(MarginPage *page, const uint8_t *why, size_t len, bool has);
 bool margin_page_set_copy_slow(MarginPage *page, bool on); // the browser's copy slow for the item shown, or no longer
 bool margin_page_copy_slow(const MarginPage *page); // the loader says so

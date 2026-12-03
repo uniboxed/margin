@@ -159,6 +159,9 @@ pub trait Ports {
     fn changed(&self);
     /// A Margin window's card for its item hosted in another window (`HostedWindow.setElsewhere`; None: no card).
     fn set_elsewhere(&self, window: i64, label: Option<&str>, app: Option<&str>, picture: Option<&str>);
+    /// A Margin window's card for its item whose app has only minimized windows (`HostedWindow.setMinimized`; None: no
+    /// card), and whether its window can be brought back (its click shown).
+    fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool);
     /// What the start screen says is wrong now (`HostedWindow.setStartupStuck`; None: nothing).
     fn set_startup_stuck(&self, window: i64, why: Option<&str>);
     /// None of the engine's windows under a Margin window (`cover(nil)`); its page area measured while hosting and at
