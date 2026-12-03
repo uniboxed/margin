@@ -16047,3 +16047,23 @@ restarted, which gives its frames a new pid.
   never `"placed":false`, and its frame's pid one of ApplicationFrameHost's now and not the stopped one's (both said
   explicitly). Settings never opening a window is a failure, not a skip: the listing says it's there. Whatever happens,
   the items are closed and both apps ended after (on the runner only).
+
+## Windows: the budgets restated, Margin's own share budgeted and WebView2's baseline a regression line (`perf/windows-budgets-restated`, 2026-12-03)
+
+Tirth's answer to the morning list's question (relayed by MacPro): budget Margin's own share, and hold WebView2 at
+its measured baseline as a regression line, both checked by the e2e's `--budgets`. docs/HOSTED-WINDOWS-CHROMIUM.md
+§5 now says so in two tables.
+
+- **Margin's own share:** margin.exe and its watchdog (`margin.exe --watch`), < 150 MB private bytes and < 0.5 % of
+  one core at rest, as §5 had. Four runs on the PC: 11.6 to 12.5 MB, 0 ms CPU a minute.
+- **WebView2's lines**, from the same runs:
+  - CPU at rest: under 1 %, against 0.38 to 0.68 % measured (0.41 to 0.79 % in its tuning pass);
+  - private bytes in front: under 240 MB (Tirth's figure), against 198.8 to 201.3 MB, its GPU process now about 95 MB
+    where 6f read 128 MB;
+  - working set behind another app: under 30 MB, against 21.4 to 21.9 MB.
+- **The ~75 MB behind another app**, said since `perf/windows-webview-at-rest`, was margin.exe's and WebView2's working
+  sets together. margin.exe's alone is about 53 MB of mostly shared pages (its private bytes 10 MB), so WebView2's
+  line is set from its own processes' 21 to 22 MB, not from 75. Margin's own budget stays in private bytes.
+- **`--budgets` fails** when a line is crossed, naming each and its value, after Margin has quit. The switch's time (a
+  median of 15 ms on these runs) is still said, never failed on: a PC's other load moves it by a millisecond or two
+  around its 16 ms budget.
