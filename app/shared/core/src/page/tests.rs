@@ -744,9 +744,13 @@ fn an_app_with_only_minimized_windows_has_its_card_with_a_way_back_when_it_can_b
     assert!(p.minimized_restorable());
     assert!(p.hello(&hello::HelloFacts::default()).contains("\"pageState\":\"minimized\""));
     assert!(p.hello(&hello::HelloFacts::default()).contains("\"pageRestorable\":true"));
-    // Its window can't be brought back: the card alone, no click.
+    // Its window can't be brought back: the card alone, no click (its change alone told the page: Margin.app's glue
+    // check, 2026-12-03, the same card and words with the click left drawn).
     assert!(p.set_minimized(Some("TextEdit"), Some("com.apple.TextEdit"), false));
-    p.settle(1.5);
+    assert!(
+        matches!(p.settle(1.5), Settled::Applied(Applied { changed: true, .. })),
+        "the way back's change alone is news"
+    );
     assert_eq!(p.state(), PageState::Minimized);
     assert!(!p.minimized_restorable());
     assert!(!p.hello(&hello::HelloFacts::default()).contains("pageRestorable"));
