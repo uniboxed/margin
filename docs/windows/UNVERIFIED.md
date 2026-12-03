@@ -498,8 +498,10 @@ at the next launch.
     heard, its item closed after the grace (said: `told (windowClosed)`); opened again, Windows' reopen starts a second
     process that hands over and exits, and the first's new window is hosted.
 
-  **Open:** that item picked again within the grace answers `shown` (not fitted) for the gone window. **Not yet:** a
-  desktop app whose shortcut names its executable (Chrome's).
+  - that item picked again within the grace (`fix/windows-in-grace-pick`): reopened (the core's bring-in Start: its
+    window gone), the hand-over's new window adopted onto the same host and hosted; never answered `shown` without it.
+
+  **Not yet:** a desktop app whose shortcut names its executable (Chrome's).
 - **A host's close and Margin's quit** (feat/hosted-close): **seen** an app Margin started closed by its item (given
   back, `WM_CLOSE`, gone) and Margin's quit closing Paint before the window went. **Not yet:** an app asking something
   as it's closed. The core's `asking` (a Mac app's sheet or alert) has a Windows equivalent: a modal dialog the app's
