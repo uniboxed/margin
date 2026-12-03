@@ -569,10 +569,11 @@ const withRuntime = Object.assign(T, {
   // `empty`: nothing hosted (the launcher); `loading`: an item opening (`name`; `bundleId`: the app whose icon the
   // loader shows, looked up in the state's `apps`: rtApps); `shown`: a hosted window shows through.
   // (`held`: the keys an app reads as it starts still held, Margin.app's `keysHeld`: the loader says to let go of them.)
-  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null) {
-    const named = state === 'loading' || state === 'elsewhere';
-    // (`elsewhere`: not hosting, its item in another Margin window: its card, the sidebar still docked, no launcher.)
-    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held });
+  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false) {
+    const named = state === 'loading' || state === 'elsewhere' || state === 'minimized';
+    // (`elsewhere`: not hosting, its item in another Margin window: its card, the sidebar still docked, no launcher.
+    // `minimized`: its item's app has only minimized windows: its card, with Show it here when `restorable`.)
+    Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held, pageRestorable: state === 'minimized' && restorable });
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();
     const loader = root?.querySelector('m-page-loader');

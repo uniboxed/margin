@@ -34,8 +34,20 @@ impl Core {
     /// Another window's item kept on `w` as its card: the app's name, else the page's title, else its address (120
     /// characters at most: counted as Unicode scalars, as step 1's caps).
     pub(crate) fn show_elsewhere(&self, item: &str, w: i64, picture: Option<&str>) {
-        let Some(value) = self.item_value(item) else { return };
+        let Some((name, app)) = self.card_name(item) else { return };
         self.set_elsewhere_item(w, Some(item));
+        self.ports.set_elsewhere(w, Some(&name), Some(&app), picture);
+        let with = if picture.is_some() { " with its page's picture" } else { "" };
+        self.note(format!(
+            "Margin's window {w}: its item {item} shown in another window now: its card{with}, until it's in front again"
+        ));
+    }
+
+    /// A card's words for `item` (elsewhere's, minimized's): the app's name, else the page's title, else its address
+    /// (120 characters at most: counted as Unicode scalars, as step 1's caps), and the app it's shown with. None: no
+    /// such item.
+    pub(crate) fn card_name(&self, item: &str) -> Option<(String, String)> {
+        let value = self.item_value(item)?;
         let (name, app) = match self.target_of(item) {
             Some(Target::App { bundle, name }) => (self.ports.app_name(&bundle).unwrap_or(name), bundle),
             _ => {
@@ -44,12 +56,7 @@ impl Core {
                 (name.to_string(), SAFARI_BUNDLE.to_string())
             }
         };
-        let name: String = name.chars().take(120).collect();
-        self.ports.set_elsewhere(w, Some(&name), Some(&app), picture);
-        let with = if picture.is_some() { " with its page's picture" } else { "" };
-        self.note(format!(
-            "Margin's window {w}: its item {item} shown in another window now: its card{with}, until it's in front again"
-        ));
+        Some((name.chars().take(120).collect(), app))
     }
 
     /// Its card off `w` (the window hosts again: straight to the loader).
@@ -142,6 +149,7 @@ impl Core {
         let card = self.elsewhere_in(window).map(|i| format!(", its card for {i} gone")).unwrap_or_default();
         self.note(format!("Margin's window {window} closed: its items stay open (parked){card}"));
         self.forget_elsewhere(Some(window), None);
+        self.minimized.borrow_mut().remove(&window);
         self.set_requested(window, None);
         self.edit(Field::Shown, |s| s.shown.remove(&window));
         self.edit(Field::MarginPages, |s| s.margin_pages.remove(&window));

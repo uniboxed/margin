@@ -841,22 +841,34 @@ async function apps() {
     await send('closeTab', { tabId: item.id });
     await until('TWO gone (its process ended)', () => !running('two'), 20);
   });
-  await check("an app whose only window opens minimized: never hosted (the core's acquire: only minimized windows, never), the open's failure said, the app Margin started asked to quit", async () => {
+  await check("an app whose only window opens minimized: its card says so with Show it here (Tirth, 2026-12-03), its window left minimized, its app never quit; Show it here: the same window restored and hosted", async () => {
     await openApp('minimized');
-    await until('its minimized window', () => testApp('minimized')?.minimized, 10);
-    // (Watched until the open ends: never hosted or restored meanwhile.)
+    const first = await until('its minimized window', () => { const w = testApp('minimized'); return w?.minimized ? w : undefined; }, 10);
+    // (Watched until the card is up: never restored or hosted meanwhile; the open ends at its window wait, 12 s.)
     let seen: Win | undefined;
-    await until('the open\'s failure said', () => {
+    await until('the card: minimized, a way back', async () => {
       const w = testApp('minimized');
       if (w && !w.minimized) seen = w;
-      return saidSince(/minimized\.exe: window failed: no window/);
-    }, 20);
-    must(!seen, `its window restored or hosted: ${JSON.stringify(seen)}`);
-    must(!saidSince(/minimized\.exe opened \(pid/), 'hosted');
-    await waitLog(/minimized\.exe: pid \d+ asked to quit/, 5);
-    await until('MINIMIZED gone (its process ended)', () => !running('minimized'), 10);
+      const h = await hello();
+      return h?.pageState === 'minimized' && h?.pageRestorable === true ? true : undefined;
+    }, 25).catch((e) => { throw new Error(`${e.message}: ${since().split('\n').filter((l) => !/asked for its state/.test(l)).join('\n').slice(-1200)}`); });
+    must(!seen, `its window restored or hosted before the click: ${JSON.stringify(seen)}`);
+    must(saidSince(/minimized\.exe: only minimized windows \(0x[0-9a-f]+, restorable\)/), `not said: ${since().slice(-600)}`);
+    must(!saidSince(/minimized\.exe: pid \d+ asked to quit/), 'its app asked to quit');
+    must(running('minimized'), 'its app ended');
+    markLog();
+    await pressButton('Show it here');
+    const w = await until('its window hosted', () => { const x = testApp('minimized'); return x && !x.minimized && x.z > margin().z ? x : undefined; }, 20)
+      .catch((e) => { throw new Error(`${e.message}: ${since().slice(-800)}`); });
+    hostedUnder(w);
+    must(w.hwnd === first.hwnd, `another window hosted (${w.hwnd}, the minimized one ${first.hwnd})`);
+    must(instances('minimized') === 1, `started ${instances('minimized')} times`);
+    must(saidSince(/its minimized window 0x[0-9a-f]+ restored \(its card's click\)/), `the restore not said: ${since().slice(-600)}`);
+    await until('the card gone, the item shown', async () => ((await hello())?.pageState === 'shown' ? true : undefined), 10);
     const item = await appItem('minimized');
-    if (item) await send('closeTab', { tabId: item.id });
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('MINIMIZED gone (its process ended: Margin started it)', () => !running('minimized'), 20);
   });
   await check("a single-instance app's shown window closed by the person (its process left running): heard, its item closed (the core's: no other window of its app's to adopt); opened again, Windows' reopen starts a second process that hands over and exits, the first's new window hosted", async () => {
     await openApp('single');

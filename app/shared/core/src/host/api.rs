@@ -470,6 +470,9 @@ pub enum Request {
         previous_ready: bool,
         is_app: bool,
         preparing: bool,
+        /// The open ended with its app's only windows minimized (its card instead of the one before).
+        #[serde(default)]
+        minimized: bool,
     },
     /// A read of the shown window in Margin's place (evidence.rs `off_screen_count`): its count after it.
     #[serde(rename_all = "camelCase")]
@@ -1197,8 +1200,8 @@ impl HostCore {
                     SheetStep::Done { sheet, moved } => json!({ "step": "done", "sheet": sheet, "moved": moved }),
                 }
             }
-            Request::ShowRules { superseded, previous_ready, is_app, preparing } => json!({
-                "showPrevious": super::show::show_previous_after_open(superseded, previous_ready),
+            Request::ShowRules { superseded, previous_ready, is_app, preparing, minimized } => json!({
+                "showPrevious": super::show::show_previous_after_open(superseded, previous_ready, minimized),
                 "fallsBack": super::show::falls_back_to_window(is_app, preparing),
             }),
             Request::OffScreenCount { prev, at_rest, listed, own_on_screen, minimized, reads_final } => {

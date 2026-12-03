@@ -6,11 +6,13 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
 
 ## Open questions for Tirth (the morning list)
 
-- **An app whose only window opens minimized: answered (2026-12-03), in progress.** Host it, with a card on Margin's
-  page: if its window can be brought back, the card says it's minimized with a click to bring it back; if it can't, it
-  says it's minimized and can't be shown here. MacPro changes the core's acquire rule ("only minimized windows: never")
-  and adds the card and the Mac's side; Windows' mechanism (restorable or not, restored on the click, adopted) follows
-  on MacPro's branch. Until then the open fails at 12 s as before (the e2e, below: "The runs' reads").
+- **An app whose only window opens minimized: answered (2026-12-03), done.** Its card on Margin's page says it's
+  minimized, with Show it here when its window can be brought back (not when its app runs as administrator); its app
+  is never quit for it. Show it here restores the same window (without activating it) and hosts it. The app shown
+  before is parked so the card takes the page area. Checked by the e2e on the PC (56/56): the test app opened
+  minimized over another app shown, its card, Show it here pressed, the same window hosted (DECISIONS.md, "Windows: an
+  app with only minimized windows, its card and its way back"). **Not yet:** a real app that starts minimized (a
+  shortcut set to "Run: Minimized"), and the card's words read by a person in each theme.
 - **The budgets' restatement: answered (2026-12-03), done.** §5 now budgets Margin's own share (margin.exe and its
   watchdog: < 150 MB, idle < 0.5 % CPU) and holds WebView2 at its measured baseline as a regression line (< 240 MB
   private in front, < 30 MB working set behind another app, < 1 % CPU at rest); the e2e's `--budgets` fails over either.

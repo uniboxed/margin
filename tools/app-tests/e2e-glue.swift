@@ -452,6 +452,23 @@ func glueScenario() async {
   made.onKey = onKey
   check("a press on its card's page area: its item asked back in this window, once; outside it or with no card, nothing", cardPage != nil && cardAsks == [c.id], "\(cardAsks) \(String(describing: cardPage))")
 
+  // ---- its minimized card (its item's app with only minimized windows, Tirth 2026-12-03): the window says so, the page
+  // draws Margin's words and its own Show it here, whose click is asked of the session ----
+  let findCard = "const all = [document, ...[...document.querySelectorAll('*')].map((e) => e.shadowRoot).filter(Boolean)]; const root = all.map((d) => d.querySelector('[m-page-state]')).find(Boolean); "
+  c.setMinimized("TextEdit", app: "com.apple.TextEdit", restorable: true)
+  let minimizedState = c.pageState == .minimized && c.loaderLabel == "TextEdit"
+  let cardDrawn = await waitJS(c.webView, findCard + "return !!root && root.getAttribute('m-page-state') === 'minimized' && !!root.querySelector('m-page-restore > [m-restore-action]') && (root.textContent ?? '').includes('TextEdit is minimized.')")
+  check("its minimized card: the window's page state minimized, the page draws Margin's words and Show it here", minimizedState && cardDrawn, "\(c.pageState) \(String(describing: c.loaderLabel))")
+  let minimizedAsks = c.asks.count
+  _ = await js(c.webView, findCard + "root?.querySelector('m-page-restore > [m-restore-action]')?.click(); return true")
+  let restoreAsked = await until(5) { c.asks.dropFirst(minimizedAsks).contains("minimized.restore") }
+  check("…its Show it here: asked of the session (minimized.restore), with this window", restoreAsked, "\(c.asks.suffix(4))")
+  c.setMinimized("TextEdit", app: "com.apple.TextEdit", restorable: false)
+  let noButton = await waitJS(c.webView, findCard + "return !!root && root.getAttribute('m-page-state') === 'minimized' && !root.querySelector('m-page-restore') && (root.textContent ?? '').includes(\"can't be shown here\")")
+  check("…can't be brought back: Margin's words say so, no Show it here", noButton)
+  c.setMinimized(nil, app: nil, restorable: false)
+  check("…its card gone: not minimized any more", c.pageState != .minimized, "\(c.pageState)")
+
   // ---- closed (its close button) while it hosts: held until what it shows is parked, then only this window closes
   // (a second window of its own; the session's hooks put back after) ----
   do {

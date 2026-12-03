@@ -165,8 +165,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // `elsewhere`: not hosting, its item in another Margin window or parked (one window hosts at a time): its card, faded
     // ("… is in another window. Click to show it here."); focused, the item comes back here (HostedSession `focused`).
     enum PageState: String {
-        case empty, loading, shown, elsewhere
-        init(code: UInt8) { self = code == 1 ? .loading : code == 2 ? .shown : code == 3 ? .elsewhere : .empty }
+        case empty, loading, shown, elsewhere, minimized
+        init(code: UInt8) { self = code == 1 ? .loading : code == 2 ? .shown : code == 3 ? .elsewhere : code == 4 ? .minimized : .empty }
     }
     // One of Margin's own pages in the page area while nothing's hosted there (HostedSession: ItemTarget.margin), nil:
     // the launcher. The page draws it (ui/host-app.ts `marginPage`); hosting covers it as it covers the launcher.
@@ -188,6 +188,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             push(pagePictureJSON, kept: false)
         }
         guard core.setElsewhere(label, app: app) else { return }
+        settlePage()
+    }
+    func setMinimized(_ label: String?, app: String?, restorable: Bool) {
+        guard core.setMinimized(label, app: app, restorable: restorable) else { return }
         settlePage()
     }
     private var pagePictureJSON: String {

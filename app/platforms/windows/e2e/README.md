@@ -71,7 +71,7 @@ on the clipboard;
 a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
 to show its window started once; an app with two windows (its frontmost hosted, the other left on screen); an app
-whose only window opens minimized (never hosted, the core's rule; its failure said, the app asked to quit); a
+whose only window opens minimized (its card says so with Show it here, its app never quit; Show it here restores the same window and hosts it); a
 single-instance app's window closed by the person (its item closed; opened again, a second process hands over and the
 first's new window is hosted; picked again within the grace: reopened, the new window adopted onto the same host); Ctrl+F4 in a
 hosted app; on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by

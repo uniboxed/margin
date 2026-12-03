@@ -175,6 +175,7 @@ enum PortKind {
     MarginActive = 66,
     ActivateMargin = 67,
     EngineShows = 68,
+    SetMinimized = 69,
 }
 
 const NONE: i64 = i64::MIN;
@@ -458,6 +459,15 @@ impl Ports for SwiftPorts {
             return;
         }
         self.ask(json!({ "port": "setElsewhere", "window": window, "label": label, "app": app, "picture": picture }));
+    }
+    fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool) {
+        if let Some(c) = self.call {
+            self.number(c, PortKind::SetMinimized, Some(window), restorable, [label, app, None]);
+            return;
+        }
+        self.ask(
+            json!({ "port": "setMinimized", "window": window, "label": label, "app": app, "restorable": restorable }),
+        );
     }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         if let Some(c) = self.call {

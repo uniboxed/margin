@@ -135,6 +135,10 @@ impl Page {
         if self.copy_slow() {
             o.push_str(",\"pageSlow\":true");
         }
+        // (The minimized card's click: only when its window can be brought back.)
+        if self.minimized_restorable() {
+            o.push_str(",\"pageRestorable\":true");
+        }
         if self.starting() {
             o.push_str(",\"pageStarting\":true");
             if let Some(why) = self.stuck() {

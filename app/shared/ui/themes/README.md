@@ -211,6 +211,8 @@ your root element, `m-page-state`:
 | `shown` | a hosted window is in place and ready, seen through the hole | **nothing**: no background, shadow or pseudo-element inside `<m-page>`'s content box; your frame and the corners outside the card's curve are yours, over the app. The pointer goes through to the app there. |
 | `loading` | an item is being opened, made ready or fitted again | an opaque card with a loader: whatever happens to the app behind it isn't seen. The pointer is Margin's. |
 | `empty` | nothing to show | your launcher, as before. |
+| `elsewhere` | its item is shown in another Margin window | your card, still (no loader running), with Margin's words ("Notes is in another window. Click to show it here."); the pointer goes through to the window. |
+| `minimized` | its item's app has only minimized windows | your card, still, with Margin's words ("TextEdit is minimized.", or "… and can't be shown here."); Margin draws its own **Show it here** over it when the window can be brought back (below). |
 
 ```css
 .root[m-page-state="loading"] .page { box-shadow: 0 0 0 1px var(--line), var(--frame); }
@@ -250,6 +252,16 @@ the card, its icon is always there and sharp, and a site's icon is often a
   </div>
 </template>
 ```
+
+While the state is `minimized` and the app's window can be brought back,
+Margin lays its own `<m-page-restore>` over the page's place (as it does
+`<m-page-slow>`, "Safari is slow…"), holding one button, `[m-restore-action]`
+("Show it here"), a little below the centre: under your card's words, in
+every theme, whatever your card draws. Its click asks Margin.app to bring the
+window back and show it. Restyle it with a rule on
+`m-page-restore > [m-restore-action]` if you want; show your card in this
+state as you do for `elsewhere` (`:is([m-page-state="elsewhere"],
+[m-page-state="minimized"])`), so the words above it are seen.
 
 A theme with no `page-loader` part gets Margin's default: the opening app's
 icon (32 px, when there is one), a quiet spinner and the label, centred on an opaque card laid exactly over the page's place

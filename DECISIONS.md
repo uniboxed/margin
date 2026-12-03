@@ -16067,3 +16067,34 @@ its measured baseline as a regression line, both checked by the e2e's `--budgets
 - **`--budgets` fails** when a line is crossed, naming each and its value, after Margin has quit. The switch's time (a
   median of 15 ms on these runs) is still said, never failed on: a PC's other load moves it by a millisecond or two
   around its 16 ms budget.
+
+## Windows: an app with only minimized windows, its card and its way back (`feat/windows-minimized-at-open`, 2026-12-03)
+
+Tirth's answer to the morning list: an app whose only window is minimized is hosted with a card on Margin's page that
+says so, with a click to bring it back when its window can be restored. MacPro's `feat/minimized-at-open` has the core
+rule, the card and the Mac's side; this is Windows' mechanism on it (no core change).
+
+- **The open** (hosted/open.rs): at the core's `AcquireStep::NoWindow { minimized_only: true }`, its main window if it's
+  minimized, else the first minimized one listed (`minimized_window`), answered `Outcome::Minimized`: never hosted,
+  its app never quit (the `quit_if` that ran first no longer does for it), whoever started it. The engine answers
+  `{"failed":"minimized","why","restorable"}`, and keeps it Margin's when Margin started it (its later close quits it,
+  as Margin's own quit asks it to).
+- **Restorable** (engine `Parts::restorable`): the window is there and minimized (IsIconic), and its process (a packaged
+  app's frame's) isn't above Margin's integrity: Windows refuses Margin's calls on an elevated app's windows.
+- **The card's click** (engine op `restore { target }`): the app's minimized window (the same pick) restored with
+  `SW_SHOWNOACTIVATE` (restores a minimized window without activating it: the session's show that follows places it
+  under Margin's window), then waited for at the engine's pace until Windows reads it not minimized, the open's window
+  wait (12 s) at most; a window gone, none minimized, or one that can't be restored answered `restored: false` with
+  why. The session's show then hosts the same window.
+- **The page's click** reaches the core as the Mac's does: the page's `perform('minimized.restore')` is `Said::Ask`, the
+  window's id added, the session's `ui` input `minimized.restore`.
+- **Checked:** open and engine tests (the person's app, one Margin started, one that can't be restored, a restore
+  answered when it takes, at its wait's end, or at once when nothing is minimized), the window's card pushed with its
+  way back and taken off, and an e2e check (the test app opened minimized: the card, Show it here pressed, the same
+  window hosted, its app quit with its item).
+- **The one shown before** (MacPro's core rule, host/show.rs `show_previous_after_open`, now every first-open failure's
+  on Windows through `OpenRun::open_failed`): never shown again for a minimized one. On Windows an open that ends before
+  its show never parked it (the show parks it first), so the engine parks it then: nothing shown, the session takes the
+  window off hosting and its page draws the card. Two core gaps found by the e2e on the PC and fixed by MacPro: the
+  failure path kept hosting the one before, and a pick from the palette (`app.open`) settled hosting while its item was
+  still asked for. The Windows e2e then 56/56.

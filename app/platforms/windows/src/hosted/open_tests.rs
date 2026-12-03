@@ -16,6 +16,8 @@ struct Sim {
     process: Option<(i64, f64)>,
     windows: AppRead,
     elevated: bool,
+    /// A minimized window Windows wouldn't restore for Margin (its app elevated).
+    unrestorable: bool,
     previous: bool,
     previous_parked: bool,
     retire_fails: bool,
@@ -76,6 +78,9 @@ impl OpenOs for Sim {
     fn minimized(&mut self, window: i64) -> Option<bool> {
         self.call(format!("minimized {window}"));
         Some(false)
+    }
+    fn restorable(&mut self, _window: i64) -> bool {
+        !self.unrestorable
     }
     fn pid_hosted(&self, _pid: i64) -> bool {
         false
@@ -233,7 +238,7 @@ fn not_started_or_no_process_in_time_fails_its_launch() {
     let mut os = Sim { refuses: true, ..Sim::default() };
     let p = open().pump(&mut os);
     assert!(
-        matches!(&p, Pumped::Over(Outcome::Failed { step: "launch", why, previous: true }) if why.contains("couldn't be started")),
+        matches!(&p, Pumped::Over(Outcome::Failed { step: "launch", why, previous: false }) if why.contains("couldn't be started")),
         "{p:?}"
     );
     let mut os = Sim::default();
@@ -285,21 +290,70 @@ fn an_elevated_apps_window_isnt_hosted() {
     assert!(!os.calls.iter().any(|c| c.starts_with("place")));
 }
 
+/// The open driven to its end, each wait's `until` reached with no event.
+fn to_the_end(r: &mut OpenRun, os: &mut Sim) -> Pumped {
+    let mut p = r.pump(os);
+    while let Pumped::Wait { until, .. } = p {
+        os.now = until;
+        p = r.pump(os);
+    }
+    p
+}
+
 #[test]
-fn the_persons_app_with_only_minimized_windows_is_left_as_it_is() {
+fn the_persons_app_with_only_minimized_windows_is_left_as_it_is_and_said_minimized() {
     let mut os = Sim::with_app(40);
     os.window(3, 40);
     os.windows.listed = vec![(3, true)];
     os.windows.main = None;
-    let mut r = open();
-    let mut p = r.pump(&mut os);
-    while let Pumped::Wait { until, .. } = p {
-        os.now = until;
-        p = r.pump(&mut os);
-    }
+    let p = to_the_end(&mut open(), &mut os);
     assert!(
-        matches!(&p, Pumped::Over(Outcome::Failed { step: "window", why, .. }) if why.contains("only minimized")),
+        matches!(&p, Pumped::Over(Outcome::Minimized { window: 3, pid: 40, restorable: true, why, .. }) if why.contains("only minimized")),
         "{p:?}"
     );
     assert!(!os.calls.iter().any(|c| c.starts_with("quit")), "the person's: never quit");
+    assert!(!os.calls.iter().any(|c| c.starts_with("host") || c.starts_with("restore")), "{:?}", os.calls);
+}
+
+#[test]
+fn an_app_margin_started_whose_only_window_opens_minimized_is_said_minimized_never_quit() {
+    // (Tirth, 2026-12-03: the card says so, with a way back; its app isn't quit for it.)
+    let mut os = Sim { process: Some((77, 0.0)), ..Sim::default() };
+    let mut r = open();
+    r.pump(&mut os);
+    os.now = 0.3;
+    os.window(0x900, 77);
+    os.windows.listed = vec![(0x900, true)];
+    os.windows.main = None;
+    let p = to_the_end(&mut r, &mut os);
+    assert!(matches!(&p, Pumped::Over(Outcome::Minimized { window: 0x900, pid: 77, restorable: true, .. })), "{p:?}");
+    assert!(!os.calls.iter().any(|c| c.starts_with("quit")), "never quit: {:?}", os.calls);
+    assert!(r.launched_by_margin(), "Margin's still: its host's close quits it");
+}
+
+// The one before is never shown again for a minimized one (its card takes the page area), even ready; a failure
+// before the show shows it again only when it's ready (the core's `show_previous_after_open`).
+#[test]
+fn the_one_before_follows_the_cores_rule_never_again_for_a_minimized_one() {
+    let mut os = Sim::with_app(40);
+    os.window(3, 40);
+    os.windows.listed = vec![(3, true)];
+    os.windows.main = None;
+    (os.previous, os.previous_parked) = (true, true);
+    let p = to_the_end(&mut open(), &mut os);
+    assert!(matches!(&p, Pumped::Over(Outcome::Minimized { previous: false, .. })), "{p:?}");
+    let mut os = Sim { refuses: true, previous: true, previous_parked: true, ..Sim::default() };
+    let p = open().pump(&mut os);
+    assert!(matches!(&p, Pumped::Over(Outcome::Failed { step: "launch", previous: true, .. })), "{p:?}");
+}
+
+#[test]
+fn a_minimized_window_that_cant_be_restored_is_said_so() {
+    let mut os = Sim::with_app(40);
+    os.window(3, 40);
+    os.windows.listed = vec![(3, true)];
+    os.windows.main = None;
+    os.unrestorable = true;
+    let p = to_the_end(&mut open(), &mut os);
+    assert!(matches!(&p, Pumped::Over(Outcome::Minimized { window: 3, restorable: false, .. })), "{p:?}");
 }

@@ -126,6 +126,10 @@ protocol HostSystem: AnyObject {
     func asking(pid: pid_t, window: Int) async -> Bool?
     // Minimized into the Dock as its yellow button would (AXMinimized set, never a click). True: asked.
     func minimize(pid: pid_t, window: Int) async -> Bool
+    // Brought back from the Dock (AXMinimized cleared, never a click). True: asked. And whether its window lets
+    // Accessibility do that (AXMinimized settable): the minimized card's Show it here (Tirth, 2026-12-03).
+    func restore(pid: pid_t, window: Int) async -> Bool
+    func canRestore(pid: pid_t, window: Int) async -> Bool
     // AXEnhancedUserInterface on the app's element (what assistive apps set; some apps expose their windows to
     // Accessibility only with it): read (nil: unread), and set. True: Accessibility took it.
     func enhancedUserInterface(pid: pid_t) async -> Bool?
@@ -267,6 +271,8 @@ extension HostSystem {
     // (A stand-in that doesn't play it: none.)
     func focusedWindow(pid: pid_t) async -> Int? { nil }
     func minimize(pid: pid_t, window: Int) async -> Bool { false }
+    func restore(pid: pid_t, window: Int) async -> Bool { false }
+    func canRestore(pid: pid_t, window: Int) async -> Bool { false }
     func frameError(window: Int) -> Int32? { nil }
     func pressError(window: Int) -> Int32? { nil }
     func refreshWindow(pid: pid_t, window: Int) async -> Bool { false }
@@ -608,6 +614,27 @@ nonisolated final class HostAX: @unchecked Sendable {
         }
     }
 
+    // Brought back (AXMinimized cleared), and whether AXMinimized can be set at all.
+    func restore(pid: pid_t, window: Int) async -> Bool {
+        guard !refuses, AXIsProcessTrusted() else { return false }
+        return await withCheckedContinuation { c in
+            queue.async {
+                guard let e = self.element(pid, window) else { return c.resume(returning: false) }
+                c.resume(returning: AXUIElementSetAttributeValue(e, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success)
+            }
+        }
+    }
+    func canRestore(pid: pid_t, window: Int) async -> Bool {
+        guard !refuses, AXIsProcessTrusted() else { return false }
+        return await withCheckedContinuation { c in
+            queue.async {
+                guard let e = self.element(pid, window) else { return c.resume(returning: false) }
+                var settable: DarwinBoolean = false
+                c.resume(returning: AXUIElementIsAttributeSettable(e, kAXMinimizedAttribute as CFString, &settable) == .success && settable.boolValue)
+            }
+        }
+    }
+
     // The app's AXEnhancedUserInterface (an attribute of its application element, not a window's).
     func enhancedUserInterface(pid: pid_t) async -> Bool? {
         guard !refuses, AXIsProcessTrusted() else { return nil }
@@ -945,6 +972,8 @@ final class RealHostSystem: HostSystem {
     func pressError(window: Int) -> Int32? { pressErrors[window] }
     func asking(pid: pid_t, window: Int) async -> Bool? { await ax.asking(pid: pid, window: window) }
     func minimize(pid: pid_t, window: Int) async -> Bool { await ax.minimize(pid: pid, window: window) }
+    func restore(pid: pid_t, window: Int) async -> Bool { await ax.restore(pid: pid, window: window) }
+    func canRestore(pid: pid_t, window: Int) async -> Bool { await ax.canRestore(pid: pid, window: window) }
 
     func isHidden(pid: pid_t) -> Bool? {
         guard let a = runningApp(pid) else { return nil }

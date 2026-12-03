@@ -97,7 +97,7 @@ export type UiState = {
    * Margin.app's own window: an item is being opened in the page area (its name, as the app says it): the page card's
    * loader; `bundleId`: the app whose icon it shows (the app's own, the browser's for a web item), from the state's `apps`.
    * */
-  pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean } | null,
+  pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean, minimized?: boolean, restorable?: boolean } | null,
   /**
    * Margin.app's own window: the keys an app reads as it starts still held as it's to be started (their symbols, the
    * app's name): the loader says to let go of them (`letGoWords`).
@@ -359,7 +359,7 @@ export type ViewModel = {
   gesture: GestureView | null,
   launcher: LauncherView | null,
   /** The page card's loader (the `page-loader` part), while an item opens in the page area: Margin's words for it. */
-  pageLoader: { name: string, label: string, icon: string | null } | null,
+  pageLoader: { name: string, label: string, icon: string | null, minimized?: boolean, restorable?: boolean } | null,
   settingsForm: SettingsFormView | null,
   settingsTab: SettingsTabView | null,
   settings: Record<string, string | number | boolean>,
@@ -558,12 +558,17 @@ function fresh(input: ViewModelInput): ViewModel {
   // (Margin's start, its default browser first: its own words, never "Opening Getting you started…".)
   // (Its item in another Margin window: its card, faded, saying where it is; brought in front or clicked, this window
   // takes it back.)
-  const loadingLabel = ui.pageOpening?.elsewhere === true ? `${loadingName || 'This tab'} is in another window. Click to show it here.`
+  // (Its app has only minimized windows (Tirth, 2026-12-03): saying so, with Show it here when its window can be brought
+  // back, else that it can't be shown here.)
+  const minimized = ui.pageOpening?.minimized === true;
+  const restorable = minimized && ui.pageOpening?.restorable === true;
+  const loadingLabel = minimized ? (restorable ? `${loadingName || 'This app'} is minimized.` : `${loadingName || 'This app'} is minimized and can't be shown here.`)
+    : ui.pageOpening?.elsewhere === true ? `${loadingName || 'This tab'} is in another window. Click to show it here.`
     : ui.pageOpening?.starting === true ? 'Getting you started…' : loadingName ? `Opening ${loadingName}…` : 'Opening…';
   // (The keys an app reads as it starts held: its loader says to let go of them, its start waits for them.)
   // (Margin's start too: its default browser waits for them as any app; its name, never "Getting you started".)
-  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
-  const pageLoader = ui.pageOpening ? { name: loadingName, label: held ?? loadingLabel, icon: checkIconUrl(loadingIcon) ? loadingIcon : null } : null;
+  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true && !minimized ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
+  const pageLoader = ui.pageOpening ? { name: loadingName, label: held ?? loadingLabel, icon: checkIconUrl(loadingIcon) ? loadingIcon : null, ...(minimized ? { minimized, restorable } : {}) } : null;
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,

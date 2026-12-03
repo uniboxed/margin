@@ -215,6 +215,7 @@ impl Core {
             return false;
         }
         self.hosts_asked.set(self.hosts_asked.get() + 1);
+        self.clear_minimized(w);
         let Some((placement, token, space)) = self.prepare(w, target).await else {
             self.settle_hosting();
             return false;
@@ -260,6 +261,13 @@ impl Core {
         }
         let why = result.get("why").and_then(Value::as_str).unwrap_or("");
         self.note(format!("{target_id}: {step} failed: {why}"));
+        // (Its app has only minimized windows: not a failure the person is left with: the card says so, with a way back
+        // when its window can be restored: minimized.rs.)
+        if step == "minimized" {
+            // (The one shown before stays parked, host/show.rs `show_previous_after_open`: nothing shown now, so
+            // `settle_hosting` below takes the window off hosting and its page draws the card.)
+            self.show_minimized(item, w, &target.json(), json::flag(result.get("restorable")) == Some(true));
+        }
         self.settle_hosting();
         false
     }
