@@ -6,10 +6,12 @@
 //! - **In use:** shown in a Margin window, a pane of a window's layout, asked for in one (on its way), or playing: its
 //!   page plays sound (its copy's `hostSound`, any browser) or plays in a Safari copy's mini player (its `media` push:
 //!   a source `playing`). Archiving one would close its page and stop its sound, as the old extension never did.
-//! - **Unused since:** the library's `lastUsed` (wall ms), set when it's picked and again when it stops being in use
-//!   (`updateItem`'s `usedAt`, written after the state change that took it out of use, never from inside it; and for
-//!   each item in use when Margin quits): an item shown for hours counts as used until it left, also after a restart.
-//!   An item never used (`lastUsed` 0 or missing) counts as used when this run first saw it.
+//! - **Unused since:** the later of the library's `lastUsed` (wall ms, set when it's picked) and its `usedUntil` (wall
+//!   ms, set when it stops being in use: `updateItem`'s `usedAt`, written after the state change that took it out of
+//!   use, never from inside it; and for each item in use when Margin quits): an item shown for hours counts as used
+//!   until it left, also after a restart. Its own field: `lastUsed` stays the last pick, which the library's picks
+//!   read (a split's partner, the item after a close). An item never used (neither set) counts as used when this run
+//!   first saw it.
 //! - **When:** passes on the session's own deadlines (`sleep`), never a timer of the platform's: the first once the
 //!   start is over (`preparation_over`: never before the start shows its last item again; where nothing is prepared at
 //!   the start, Windows', with the session), then at the earliest item's due time, at most an hour apart (a change the
@@ -177,10 +179,11 @@ impl Core {
             {
                 continue;
             }
-            let picked = v.get("lastUsed").and_then(Value::as_f64).filter(|t| t.is_finite() && *t > 0.0);
-            let used = match picked {
-                Some(ms) => ms / 1000.0,
-                None => *self.first_seen.borrow_mut().entry(id.clone()).or_insert(wall),
+            let ms = |key: &str| v.get(key).and_then(Value::as_f64).filter(|t| t.is_finite() && *t > 0.0);
+            let used = match (ms("lastUsed"), ms("usedUntil")) {
+                (Some(a), Some(b)) => a.max(b) / 1000.0,
+                (Some(t), None) | (None, Some(t)) => t / 1000.0,
+                (None, None) => *self.first_seen.borrow_mut().entry(id.clone()).or_insert(wall),
             };
             let at = used + after;
             if at <= wall {

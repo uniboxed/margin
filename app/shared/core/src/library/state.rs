@@ -531,6 +531,10 @@ pub struct Item {
     pub favorite_id: Option<Str>,
     pub custom_title: Option<Str>,
     pub imported: Option<Imported>,
+    /// Used until then (stored as `usedUntil`, wall ms; only when set): when it last stopped being in use, the core's
+    /// auto-archive's (session/archive.rs), written by `updateItem`'s `usedAt`. Never read by the picks: `last_active`
+    /// is the last pick.
+    pub used_until: Option<f64>,
 }
 
 // ---- a JS object's keys ------------------------------------------------------------------------------------------------
@@ -919,6 +923,7 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
             favorite_id: some_str(t.get("favoriteId")).map(Str::from),
             custom_title: some_text(t.get("customTitle"), 200).map(Str::from),
             imported,
+            used_until: t.get("usedUntil").and_then(Value::as_f64).filter(|u| u.is_finite() && *u > 0.0),
         };
         kept.insert(id, Rc::new(item));
     }

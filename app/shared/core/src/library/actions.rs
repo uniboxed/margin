@@ -475,6 +475,7 @@ fn add_item(s: &LibState, id: &str, n: NewItem<'_>) -> LibState {
         favorite_id: some_id(n.favorite_id).map(Str::from),
         custom_title: None,
         imported: None,
+        used_until: None,
     };
     let mut next = s.clone();
     Rc::make_mut(&mut next.kept).insert(id.into(), Rc::new(item));
@@ -794,11 +795,11 @@ fn update_item(s: &LibState, cx: &mut Cx) -> Done {
             if let Some(icon) = cx.str("icon") {
                 item.fav_icon_url = js::slice16(icon, ICON_MAX).into();
             }
-            // (The core's auto-archive, session/archive.rs: used until it left view, wall ms; only ever later.)
-            if let Some(at) =
-                cx.get("usedAt").and_then(Value::as_f64).filter(|t| t.is_finite() && *t > item.last_active)
-            {
-                item.last_active = at;
+            // (The core's auto-archive, session/archive.rs: used until it stopped being in use, wall ms, only ever
+            // later; in its own field, `lastUsed` left the last pick, which the picks read.)
+            let until = item.used_until.unwrap_or(0.0);
+            if let Some(at) = cx.get("usedAt").and_then(Value::as_f64).filter(|t| t.is_finite() && *t > until) {
+                item.used_until = Some(at);
             }
             done(replaced(item))
         }

@@ -15641,13 +15641,19 @@ ports came first, each green before anything was deleted.
   despite the name), and a Safari copy's mini player sources marked `playing` (its `media` push, recorded per window
   in route.rs `copy_push`). Chrome's and Edge's `media` push doesn't reach the core, so for them `hostSound` is the
   signal.
-- **Unused since:** the library's `lastUsed`. It's set when the item is picked, and again when the item stops being
-  in use: `updateItem` now takes `usedAt` (wall ms, only ever moved later), written after the state change that took
-  the item out of use (a task queued from `bump`, since no port may be read inside a state change: the test ports
-  call back into the session, and a `wall` read there overflowed the stack). Items in use when Margin quits are written
-  too. The first version kept the leave time in memory; MacPro's example showed a restart then archives an item read
-  until an hour before, so it's in the library now. That's one write per switch, like the pick's own. An item with no
-  `lastUsed` (0 or missing) counts as used when this run first saw it, not in 1970.
+- **Unused since:** the later of the item's `lastUsed` (set when it's picked) and its `usedUntil` (set when it stops
+  being in use). `updateItem` now takes `usedAt` (wall ms) and writes it to `usedUntil`, only ever later and only for
+  a web item. It's written after the state change that took the item out of use (a task queued from `bump`, since no
+  port may be read inside a state change: the test ports call back into the session, and a `wall` read there
+  overflowed the stack). Items in use when Margin quits are written too. The first version kept the leave time in
+  memory; MacPro's example showed a restart then archives an item read until an hour before, so it's in the library
+  now. That's a second write per switch, after the pick's own.
+- **Why its own field:** the first library version moved `lastUsed` itself, and the Mac gate's split-real-use 7 caught
+  it. `lastUsed` means "picked last" to the library's own picks (a split's partner, the item after a close, a space's
+  front: 13 readers of `last_active`). Item d leaving view after a was picked made d newer than a, so `addToSplit`
+  paired c with d instead of the shown a. `usedUntil` is read only by auto-archive, written in a row only when set (the
+  vectors' rows unchanged), and never by the snapshot the page reads.
+- **Never used:** an item with neither (0 or missing) counts as used when this run first saw it, not in 1970.
 - **When:** on the session's own deadlines (`sleep`), no platform timer. The first pass once the start is over
   (`preparation_over`, so never before the start shows its last item again). Where nothing is prepared and no last
   item is shown again (`preparesBrowser` and `resumesLast` false, Windows'), it begins with the session: Windows never
@@ -15659,6 +15665,8 @@ ports came first, each green before anything was deleted.
 - **Tests:** Rust (session/archive_tests.rs): what's archived and what isn't, the deadline at the next due time, the
   use written when an item leaves and at quit, an item never used, a playing item kept until it stops (Safari's mini
   player, Edge's sound), 0 and a settings change, a value that isn't a number, the start's wait and Windows' options,
-  nothing at quit; library/actions_tests.rs: `usedAt` only moves a web item's `lastUsed` later. The Windows e2e: a
+  nothing at quit; library/actions_tests.rs: `usedAt` only moves a web item's `usedUntil` later and leaves `lastUsed`;
+  library/picks_tests.rs: a `usedUntil` written never changes a space's front, a split's partner or the item after a
+  close. The Windows e2e: a
   web item that's never shown is archived on the session's own deadline with a 2-second setting, and the apps' items
   stay.

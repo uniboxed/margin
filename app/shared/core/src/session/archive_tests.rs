@@ -169,6 +169,10 @@ fn last_used(lib: &TestLibrary, id: &str) -> Option<f64> {
     lib.lib.item("tabs", id).and_then(|v| v.get("lastUsed").and_then(Value::as_f64))
 }
 
+fn used_until(lib: &TestLibrary, id: &str) -> Option<f64> {
+    lib.lib.item("tabs", id).and_then(|v| v.get("usedUntil").and_then(Value::as_f64))
+}
+
 #[test]
 fn an_item_out_of_use_is_written_as_used_until_then_kept_across_a_restart() {
     // (Picked at 9:00, read until 20:00, Margin quit at 20:05 and opened again at 21:30: 1.5 h unused, not 12.5.)
@@ -179,12 +183,16 @@ fn an_item_out_of_use_is_written_as_used_until_then_kept_across_a_restart() {
     later(&s, &world, 5.0 * HOUR);
     set(&s, json!({ "shown": { "del": [1] } }));
     later(&s, &world, 0.0);
-    assert_eq!(last_used(&lib, "t-read"), Some((WALL + 5.0 * HOUR) * 1000.0), "in the library: kept by a restart");
-    assert_eq!(last_used(&lib, "t-still"), Some(used_ago(13.0)));
+    assert_eq!(used_until(&lib, "t-read"), Some((WALL + 5.0 * HOUR) * 1000.0), "in the library: kept by a restart");
+    assert_eq!(
+        (last_used(&lib, "t-read"), used_until(&lib, "t-still")),
+        (Some(used_ago(13.0)), None),
+        "the last pick kept"
+    );
     // What's in use when Margin quits: used until then.
     later(&s, &world, HOUR);
     s.input(&json!({ "type": "quitting" }));
-    assert_eq!(last_used(&lib, "t-still"), Some((WALL + 6.0 * HOUR) * 1000.0));
+    assert_eq!(used_until(&lib, "t-still"), Some((WALL + 6.0 * HOUR) * 1000.0));
 }
 
 #[test]
@@ -243,8 +251,8 @@ fn an_item_playing_is_in_use_and_counts_as_used_until_it_stops() {
     media(json!([]));
     sound(false);
     later(&s, &world, 0.0);
-    assert_eq!(last_used(&lib, "t-song"), Some((WALL + HOUR) * 1000.0));
-    assert_eq!(last_used(&lib, "t-loud"), Some((WALL + HOUR) * 1000.0));
+    assert_eq!(used_until(&lib, "t-song"), Some((WALL + HOUR) * 1000.0));
+    assert_eq!(used_until(&lib, "t-loud"), Some((WALL + HOUR) * 1000.0));
     later(&s, &world, 12.0 * HOUR - 2.0);
     assert!(kept(&lib, "t-song") && kept(&lib, "t-loud"));
     later(&s, &world, 3.0);

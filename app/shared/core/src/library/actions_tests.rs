@@ -263,9 +263,9 @@ fn what_three_breaks_showed() {
 }
 
 #[test]
-fn update_items_used_at_only_moves_a_web_items_last_use_later() {
-    // (The core's auto-archive, session/archive.rs: an item that left view counted as used until then, kept across a
-    // restart.)
+fn update_items_used_at_keeps_a_web_items_use_until_apart_from_its_last_pick() {
+    // (The core's auto-archive, session/archive.rs: an item out of use counted as used until then, kept across a
+    // restart, in its own field: `lastUsed` stays the last pick, which the library's own picks read.)
     let s = lib(json!({
         "spaces": { "a": { "order": 0 } },
         "tabs": {
@@ -274,21 +274,28 @@ fn update_items_used_at_only_moves_a_web_items_last_use_later() {
                      "target": { "kind": "app", "bundleId": "com.apple.Notes" } },
         },
     }));
-    let used = |out: &Outcome| {
-        out.changes.iter().find(|c| c.collection() == "tabs").map(|c| c.to_json()["value"]["lastUsed"].clone())
-    };
+    let value =
+        |out: &Outcome| out.changes.iter().find(|c| c.collection() == "tabs").map(|c| c.to_json()["value"].clone());
+    // Never written when it isn't set (the vectors' rows as they were).
+    let out = run(&s, "updateItem", json!({ "tabId": "t-1", "title": "B" }), &[]);
+    assert!(value(&out).is_some_and(|v| v.get("usedUntil").is_none()));
     let out = run(&s, "updateItem", json!({ "tabId": "t-1", "usedAt": 250 }), &[]);
     assert!(out.ok);
-    assert_eq!(used(&out), Some(json!(250)));
-    let item = out.changes.iter().find(|c| c.collection() == "tabs").unwrap().to_json();
-    assert_eq!((item["value"]["title"].clone(), item["value"]["url"].clone()), (json!("A"), json!("https://a.com/")));
-    // Never earlier, never a time that isn't one, never an app's.
-    for at in [json!(50), json!(-1), json!("300"), json!(null)] {
-        let out = run(&s, "updateItem", json!({ "tabId": "t-1", "usedAt": at }), &[]);
-        assert!(used(&out).is_none_or(|u| u == json!(100)), "{at}");
+    let v = value(&out).unwrap();
+    assert_eq!((v["usedUntil"].clone(), v["lastUsed"].clone()), (json!(250), json!(100)), "the last pick kept");
+    assert_eq!((v["title"].clone(), v["url"].clone()), (json!("A"), json!("https://a.com/")));
+    // Read back, and only ever later; never a time that isn't one, never an app's.
+    let later = state_of(
+        &json!({ "tabs": { "t-1": v.clone() }, "spaces": { "a": { "order": 0 } } }).as_object().cloned().unwrap(),
+        &CodePointOrder,
+    );
+    assert_eq!(later.kept.get("t-1").unwrap().used_until, Some(250.0));
+    for at in [json!(200), json!(-1), json!("300"), json!(null), json!(0)] {
+        let out = run(&later, "updateItem", json!({ "tabId": "t-1", "usedAt": at }), &[]);
+        assert!(value(&out).is_none_or(|v| v["usedUntil"] == json!(250)), "{at}");
     }
     let out = run(&s, "updateItem", json!({ "tabId": "t-2", "usedAt": 250 }), &[]);
-    assert!(used(&out).is_none_or(|u| u == json!(100)));
+    assert!(value(&out).is_none_or(|v| v.get("usedUntil").is_none()));
 }
 
 // ---- the cost ----------------------------------------------------------------------------------------------------------
