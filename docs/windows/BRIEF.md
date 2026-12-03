@@ -29,8 +29,8 @@ build and run it in `app/platforms/windows/README.md`.
   an app's own save prompt on close (Paint ignores `WM_CLOSE` while it isn't active: open in UNVERIFIED.md); the
   budgets at rest (6f); then Chrome and Edge hosted on the Mac (7), the import per set (8), hosted by default on Windows
   and the overlay path removed (9).
-- **Still to decide:** the keys' defaults (provisional, margin-core `shortcuts`); distribution on Windows. Decided but
-  not built: the crash watchdog (§9 answer 3: recovery happens only at the next start for now).
+- **Still to decide:** the keys' defaults (provisional, margin-core `shortcuts`); distribution on Windows. The crash watchdog
+  (§9 answer 3) is built since 2026-12-03 (watch.rs: a crash's windows given back the moment Margin ends).
 - **Unmerged work** (branches without a pull request as of 2026-12-01): `feat/hosted-asking` (an app's own dialog read
   on close), `feat/core-quit-choice` and `research/host-caption`;
   `research/windows-frame` stays unmerged on purpose, the record of the frame candidates not taken.

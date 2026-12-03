@@ -60,4 +60,6 @@ hosted app; Edge's copy linked and its profile named on the page; an Edge item i
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 an Edge item's card in window 1 with its picture while another Margin window covers it;
 Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a start at sign-in (its window out of
-sight until a second launch shows it); a crash and the next start's recovery.
+sight until a second launch shows it); a crash with its watchdog (`margin.exe --watch`: the hidden window given back at
+once, Margin not started again; every quit leaves no watchdog running); a crash that takes the watchdog too and the
+next start's recovery.

@@ -512,4 +512,6 @@ adapter of its own and no copy of the logic.
   (`refactor/core-overlay-removed`; `passthrough.rs` stays, the Mac's). Not in this step's text, decided since: the
   copies' own spaces and tracking (model.ts's space-owning half) go in the TS copy's retirement, its steps a to f
   (DECISIONS.md 2026-12-02), and step 8's import per set with it (a copy's stored set sent once, read-only).
+- 2026-12-03: the crash watchdog (§4.6, §9 answer 3), `margin.exe --watch` (watch.rs, `fix/windows-crash-watchdog`):
+  a crash's hidden windows given back about 160 ms after Margin ends, not at the next start.
 - Not started: step 7 (Chrome and Edge hosted on the Mac; their copies are linked and do nothing meanwhile).

@@ -449,6 +449,27 @@ at the next launch.
 - **Crash recovery** (feat/hosted-recovery): **seen again (2026-12-01)** with a packaged app: Calculator hosted, Margin
   ended by force, at the next start its frame given back (maximized, as found), the app asked to quit and gone 100 ms
   later, the marker gone.
+- **The crash watchdog** (watch.rs, `margin.exe --watch <pid> <start>`, fix/windows-crash-watchdog): **checked
+  (2026-12-03, e2e)**:
+  - Margin ended by force (TerminateProcess) with one test app hosted and one parked (hidden): the parked one is on
+    screen again in about 160 ms, Margin not started again. The watchdog's log (`watch.log`, capped like Margin's)
+    says the end and each window given back. The apps Margin started are left running (on screen, the person's now),
+    the marker is cleared, and the watchdog ends.
+  - Margin and its watchdog both ended by force: the next start gives the windows back and quits the apps, as before.
+  - Every quit in the run leaves no watchdog running (checked after each).
+
+  **Not yet:**
+  - the watchdog's memory (about 2 MB expected; 6f's measure);
+  - an installer's update right after a quit (the image released once the watchdog ends: it ends with Margin);
+  - a watchdog started inside a job that refuses breakaway (it then runs in Margin's job: Chrome's connector starts
+    Margin with breakaway, so not expected);
+  - the taskbar button given back (COM is now initialized before either recovery; before 2026-12-03 the start's ran
+    first, so its `ITaskbarList` couldn't be made and a removed button stayed removed until the window was shown
+    again: unseen either way).
+
+  **Limits, by decision (MacPro, 2026-12-03):**
+  - a Margin that hangs without ending never wakes it (no heartbeat);
+  - `taskkill /f /im margin.exe` ends the watchdog too (the same image name), so that case recovers at the next start.
 - **A check's own tool:** computer use (a screenshot, even a pointer move) minimizes the web view's own top-level window
   (msedgewebview2's `Chrome_WidgetWin_1`, titled "Margin", a tool window at Margin's window's frame) to mask it: the
   page then says `hidden`, draws nothing new and no longer follows Margin's window's size (`SetBounds` still called);
