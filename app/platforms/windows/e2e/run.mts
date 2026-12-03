@@ -433,6 +433,32 @@ async function apps() {
     await waitLog(/its page drawn/, 30);
     must(await inPage('!!document.querySelector("*")'), 'no page');
   });
+  await check("the browsers' host files written at the start (Chrome's, Edge's and the rest: at least 4)", async () => {
+    const written = await until('the line said', () => logNow().match(/the browsers' host files written: (\d+)/)?.[1], 10);
+    must(Number(written) >= 4, `only ${written} written`);
+    must(!/host files weren't written|no connector beside margin\.exe/.test(logNow()), 'a warning said');
+  });
+  await check("the page's script dialogs return at once (alert and confirm, no handler: none shown)", async () => {
+    const asked = cdp(await page(), `(() => { const t = performance.now(); alert('Margin e2e'); const c = confirm('Margin e2e'); return { ms: Math.round(performance.now() - t), c }; })()`);
+    const out: any = await Promise.race([asked, new Promise((r) => setTimeout(() => r('held'), 5000 * SLOW))]);
+    if (out === 'held') {
+      // (A dialog left up holds the page: dismissed so the run can go on, and the check fails.)
+      const s = await session(await page());
+      try { await s.call('Page.handleJavaScriptDialog', { accept: false }); } catch { /* none */ } finally { s.close(); }
+      throw new Error(`a dialog held the page for ${5 * SLOW} s`);
+    }
+    must(out?.ms < 1000, `held ${out?.ms} ms`);
+    must(out?.c === false, `confirm answered ${out?.c}`);
+  });
+  await check("the page can't reach the network: a fetch to the web refused by its policy (connect-src)", async () => {
+    const out: any = await inPage(`new Promise((r) => {
+      const said = (e) => r({ directive: e.effectiveDirective || e.violatedDirective, uri: e.blockedURI });
+      document.addEventListener('securitypolicyviolation', said, { once: true });
+      fetch('https://example.com/').then(() => r({ fetched: true }), () => setTimeout(() => r({ failed: true }), 1000));
+    })`);
+    must(!out?.fetched, 'fetched');
+    must(out?.directive === 'connect-src', `not refused by the policy: ${JSON.stringify(out)}`);
+  });
   await check('the test apps are among Margin\'s apps', async () => {
     const names = await until('the apps listed', async () => {
       const list: any[] = (await hello())?.apps ?? [];
@@ -896,6 +922,10 @@ async function edge() {
     // (Left in front with its keys held, as the checks before left it: a fresh start isn't, the run's window is.)
     const keys = () => [...logNow().matchAll(/Margin's keys (held|let go)/g)].pop()?.[1];
     await until('Margin in front, its keys held', () => { probe('front', margin().hwnd); return keys() === 'held' ? true : undefined; }, 10);
+  });
+  await check('every link the run made had Nagle turned off (never "a connection\'s Nagle couldn\'t be turned off")', () => {
+    must(/links: linked: edge:/.test(logNow()), 'no link made');
+    must(!/Nagle couldn't be turned off/.test(logNow()), 'said');
   });
 }
 

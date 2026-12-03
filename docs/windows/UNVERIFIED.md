@@ -30,7 +30,9 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
   Origin from a worker, or none. Check: margin.log says `socket open` then `hello: chrome:p-…`, never
   `socket refused: not from Margin's extension`. Same in Edge (`hello: edge:p-…`).
 - **Nagle off (`set_nodelay`) on the accepted socket.** Check: dragging a tab in the sidebar feels as quick as on the
-  Mac (no 40 ms steps); margin.log never says `a connection's Nagle couldn't be turned off`.
+  Mac (no 40 ms steps); margin.log never says `a connection's Nagle couldn't be turned off`. **Checked (2026-12-03,
+  e2e "every link the run made had Nagle turned off", `test/windows-webview-guards`):** never said over a run's links
+  (Edge's copy, its restarts, the refused sockets). **Not yet:** a drag in the sidebar felt by a person.
 - **The listener made again.** A bind that fails is tried every second, an accept failing for 5 s makes it again on a
   new port (`listener waiting`, `listener still waiting after 5 s: made again`). Check after sleep and wake, and a
   network change (Wi-Fi off and on, a VPN): the link comes back; a new port's `listening on` line if it was made again.
@@ -104,7 +106,9 @@ items below not named here.
 - **The host file's `path` with spaces or non-ASCII letters.** JSON-escaped, absolute. Check: install under a folder
   with a space and an accent.
 - **The install at each launch.** margin.log says `the browsers' host files written: N` (the registry keys are written
-  every time, so N is at least 4), never `weren't written` or `no connector beside margin.exe`.
+  every time, so N is at least 4), never `weren't written` or `no connector beside margin.exe`. **Checked (2026-12-03,
+  e2e "the browsers' host files written at the start", `test/windows-webview-guards`):** N at least 4, no warning, on
+  the PC and on CI's runner.
 - **An older registration naming `margin.exe`** (from before the connector): Chrome starting it makes it exit at once;
   the app's next launch points the browsers at the connector. The old `NativeMessagingHosts\com.unibox.margin.json`
   under `%LOCALAPPDATA%\Margin` is left behind, unused.
@@ -143,7 +147,9 @@ items below not named here.
   WebSockets aren't seen by that event (the CSP's `connect-src 'none'` blocks them). Check: Resource Monitor's Network
   tab or Wireshark, filtered to `msedgewebview2.exe`, while the overlay runs: no connections.
 - **The CSP header on the app's own responses is applied.** Check: in the page, `fetch('https://example.com')` fails
-  with a CSP error in the console (open DevTools only in a debug build).
+  with a CSP error in the console (open DevTools only in a debug build). **Checked (2026-12-03, e2e "the page can't
+  reach the network…", `test/windows-webview-guards`):** the fetch fails and the page's `securitypolicyviolation` names
+  `connect-src`.
 - **The transparent background.** `DefaultBackgroundColor` alpha 0 and `WEBVIEW2_DEFAULT_BACKGROUND_COLOR=00000000`
   (its format may want another spelling). Check: no white flash as an overlay first shows.
 - **Mouse forwarding.** Wheel deltas (signed, as `mouseData`), horizontal wheel, X buttons, double clicks, leave, the
@@ -151,6 +157,8 @@ items below not named here.
 - **Keyboard focus by `MoveFocus` under visual hosting.** Check: after `take_keyboard` and `focus`, the palette's field
   takes typing.
 - **Script dialogs off without a handler.** `alert()` should return at once. Check: `alert(1)` in the page.
+  **Checked (2026-12-03, e2e "the page's script dialogs return at once", `test/windows-webview-guards`):** `alert` and
+  `confirm` together return in about 10 ms, `confirm` answering false, nothing shown.
 - **The page's bridge.** `overlay.ts` speaks WebKit's `messageHandlers` only: the WebView2 side (`postMessage({ id, op
   })`, replies as `message` events) is a reviewed change to shared code still to make (BRIEF.md). Check after it.
 - **The rasterization scale follows the overlay's monitor.** Check: drag a browser window to a monitor of another
