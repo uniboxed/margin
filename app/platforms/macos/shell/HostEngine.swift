@@ -1162,6 +1162,18 @@ final class HostEngine {
 
     // The one shown parked at once, nothing in its place (Margin's window leaving full screen: the hosted window must
     // never be left on a Desktop or in a full-screen Space of its own). Shown again by the next open or show.
+    // The minimized card's Show it here: its app's first minimized window brought back by Accessibility, then read until
+    // it's no longer minimized (`windowWait` at most); the session shows its item again after. False, with why: not.
+    func restoreMinimized(_ target: HostTarget) async -> (Bool, String) {
+        guard case .app(let bundle) = target else { return (false, "not an app") }
+        guard let app = sys.running(bundleId: bundle).first else { return (false, "\(bundle) isn't running") }
+        guard let w = (await sys.windows(pid: app.pid) ?? []).first(where: { $0.minimized }) else { return (true, "no minimized window left") }
+        guard await sys.restore(pid: app.pid, window: w.number) else { return (false, "Accessibility didn't bring window \(w.number) back") }
+        let back = await wait(options.windowWait) { await self.sys.window(pid: app.pid, number: w.number)?.minimized == false }
+        Diagnostics.note("host: app:\(bundle): its minimized window \(w.number) brought back\(back ? "" : " (still minimized after \(Int(options.windowWait)) s)")")
+        return back ? (true, "") : (false, "still minimized")
+    }
+
     func parkShown(why: String) async {
         await serial(planned: true) { await self.parkShownNow(why: why) }
     }
@@ -3319,6 +3331,7 @@ final class HostEngine {
         if case .app = target { isApp = true }
         var info: HostWindow?
         var minimizedOnly = false
+        var minimizedWindow: Int? // (its first minimized window, when it has only those: the card's to bring back)
         var rule: HostWindowChoice.Rule?
         // (When the window server first listed a window of it, and Accessibility first did: said with its window's time.)
         var serverSeenAt: Double?, axSeenAt: Double?
@@ -3396,6 +3409,7 @@ final class HostEngine {
                     break reading
                 default: // ("noWindow")
                     minimizedOnly = step["minimizedOnly"] as? Bool == true
+                    if minimizedOnly { minimizedWindow = listed.first { $0.minimized }?.number }
                     break reading
                 }
             }
@@ -3411,6 +3425,13 @@ final class HostEngine {
             return .failed(.superseded, "another item was picked")
         }
         guard let window = number else {
+            // (Only minimized windows: not a failure the person is left with: Margin's window says so, with Show it here when
+            // Accessibility can bring the window back (margin-core session/minimized.rs). The app left running, whoever
+            // started it: its window is what's wanted back.)
+            if minimizedOnly, let m = minimizedWindow {
+                let restorable = await sys.canRestore(pid: app.pid, window: m)
+                return fail(id, restorable ? .minimized : .minimizedFixed, "\(bundle) has only minimized windows\(restorable ? "" : " (Accessibility can't bring them back)")")
+            }
             // (An app Margin started that has no host: quit, as a first open's own launch is; one left running by an open
             // given up included.)
             if startedNow || (launchedByMargin && isApp && !hosts.values.contains(where: { $0.pid == app.pid })) { await quitApp(app.pid, bundle: bundle) }

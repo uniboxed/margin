@@ -117,6 +117,10 @@ nonisolated enum HostStep: String, Sendable, Codable {
     // icon whose window can't go full screen isn't shown in Margin's full-screen Space: seen 2026-11-28). Never said:
     // the open goes on at once.
     case redock = "opened again with no Dock icon"
+    // Its app has only minimized windows (Tirth, 2026-12-03): not shown; Margin's window says so (margin-core
+    // session/minimized.rs), with Show it here when Accessibility can bring the window back (`minimized`), else not.
+    case minimized
+    case minimizedFixed = "minimized, can't be restored"
 }
 
 // How a host is shown, Margin's window its whole width below it either way. `fullScreen`: its window full screen in a
