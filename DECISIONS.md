@@ -16403,6 +16403,21 @@ rule, the card and the Mac's side; this is Windows' mechanism on it (no core cha
   failure path kept hosting the one before, and a pick from the palette (`app.open`) settled hosting while its item was
   still asked for. The Windows e2e then 56/56.
 
+## CodeQL on what ships, security findings only (`ci/codeql-scope`, 2026-12-03)
+
+The CodeQL check kept failing pull requests, and the open alerts kept growing. All six open were in test and tool
+code (the Windows end to end's runner, the flaky-test recorder, a unit test), and of 66 dismissed before, most were
+"used in tests" (tests/e2e, tools/webkit-host, tests/theme…). Tirth's call: keep CodeQL (a public repository, an
+extension in people's browsers, CI now on his own Mac: its `actions` analysis guards the workflows), and tune it.
+
+- **`security-extended`** instead of `security-and-quality`: security findings only; the quality suite's style notes
+  (an unused variable) no longer fail a security check.
+- **What ships only:** `paths-ignore` adds `tests/**`, `tools/**` and `app/platforms/windows/e2e/**` beside `docs/**`.
+  The extension, the apps (`app/`), the crates, `scripts/` and the workflows stay scanned. This replaces the earlier
+  "tests and tools stay scanned, their findings dismissed one by one".
+- **Fixed, not hidden:** scripts/flaky.mts read test-results/flaky.json after an `existsSync` check (js/file-system-race,
+  high): now read directly, a missing file an empty list.
+
 ## Every change through a pull request, CI the gate (`chore/gate-in-ci`, 2026-12-03)
 
 Tirth approved it in full on 2026-12-01 (memory: gate-to-github) and said yes again on 2026-12-03, once CI's Mac jobs

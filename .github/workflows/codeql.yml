@@ -34,12 +34,19 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-          queries: security-and-quality
-          # docs/ holds design boards and notes, never shipped or run: their sketches' scripts aren't Margin's code.
-          # Tests and tools stay scanned (their findings are dismissed one by one, with the reason).
+          # Security findings only (the quality suite's style notes, an unused variable, failed a security check over
+          # nits), on what ships: docs/ holds design boards and notes; the tests, their tools and the Windows end to end's
+          # harness never run in a person's browser or on their Mac (most of what was dismissed before was "used in
+          # tests"). The extension, the apps, the crates, the scripts and the workflows stay scanned. (Tirth, 2026-12-03:
+          # this replaces "tests and tools stay scanned, their findings dismissed one by one"; DECISIONS.md "CodeQL on
+          # what ships, security findings only".)
+          queries: security-extended
           config: |
             paths-ignore:
               - docs/**
+              - tests/**
+              - tools/**
+              - app/platforms/windows/e2e/**
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
