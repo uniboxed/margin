@@ -58,6 +58,8 @@ const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newT
 const TOAST_MS = 1800;
 // What the page card says while the browser's copy asked to show its item is slow (followSlow).
 const SLOW_WORDS = 'Safari is slow\u2026';
+// The minimized card's Show it here (followRestore).
+const RESTORE_WORDS = 'Show it here';
 // What's shown ahead of the state lasts this long at most (sidebar.js SHOWN_SPACE_MS).
 const PENDING_MS = 3000;
 // The page was shown this recently: its own tab's space until the state
@@ -295,8 +297,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     inNewTab: !!host.inNewTab,
     launcherPage: !!host.launcher,
     // Margin.app's own window, an item opening in the page area: the page card's loader, with its name.
-    pageOpening: host.pageState === 'loading' || host.pageState === 'elsewhere'
-      ? { name: host.pageOpening ?? '', bundleId: host.pageOpeningBundleId ?? null, starting: host.pageStarting === true, elsewhere: host.pageState === 'elsewhere' } : null,
+    pageOpening: host.pageState === 'loading' || host.pageState === 'elsewhere' || host.pageState === 'minimized'
+      ? { name: host.pageOpening ?? '', bundleId: host.pageOpeningBundleId ?? null, starting: host.pageStarting === true, elsewhere: host.pageState === 'elsewhere',
+          minimized: host.pageState === 'minimized', restorable: host.pageState === 'minimized' && host.pageRestorable === true } : null,
     // ...the keys an app reads as it starts held meanwhile: the loader says to let go of them.
     keysHeld: (host as { keysHeld?: { keys: string[], app: string | null } | null }).keysHeld ?? null,
     // Margin.app's own window hosting another app's window beside it: no page area here (ui/host-app.ts).
@@ -594,6 +597,30 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!root.hasAttribute('m-page-slow')) root.setAttribute('m-page-slow', '');
     if (slowNote.parentNode !== root) root.appendChild(slowNote);
   }
+  // Its item's app has only minimized windows and its window can be brought back (host.pageRestorable: margin-core
+  // session/minimized.rs; Tirth, 2026-12-03): `<m-page-restore>`, Margin's own, over the page's place, holds Show it here
+  // under whatever card the theme draws (its words say it's minimized), the same in every theme (BASE_CSS; a theme may
+  // restyle it); `m-page-restore` on the root meanwhile. Its click asks the app to bring the window back.
+  let restoreNote: HTMLElement | null = null;
+  function followRestore(root: HTMLElement, state: string) {
+    const on = state === 'minimized' && host.pageRestorable === true;
+    if (!on) {
+      if (restoreNote) { restoreNote.remove(); restoreNote = null; }
+      if (root.hasAttribute('m-page-restore')) root.removeAttribute('m-page-restore');
+      return;
+    }
+    if (!restoreNote) {
+      restoreNote = doc.createElement('m-page-restore');
+      const button = doc.createElement('button');
+      button.setAttribute('type', 'button');
+      button.setAttribute('m-restore-action', '');
+      button.textContent = RESTORE_WORDS;
+      button.addEventListener('click', () => { host.perform?.('minimized.restore'); });
+      restoreNote.append(button);
+    }
+    if (!root.hasAttribute('m-page-restore')) root.setAttribute('m-page-restore', '');
+    if (restoreNote.parentNode !== root) root.appendChild(restoreNote);
+  }
   // `m-startup` (Margin.app's own window, host.pageStarting: its default browser getting ready, HostedSession.swift
   // resumeLast): the start screen. `<m-startup>`, Margin's, over the whole window and everything in it, takes the
   // pointer (nothing under it can be pressed); a theme draws its loader's own marks in it, with no app's icon and no
@@ -683,11 +710,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (root.getAttribute('m-page-state') !== state) root.setAttribute('m-page-state', state);
     followPicture(root, state);
     followSlow(root, state);
+    followRestore(root, state);
     followStartup(root);
     const own = view.parts.has('page-loader') && !!root.querySelector('m-page-loader:not([m-default])');
     if (own) { defaultLoader?.remove(); defaultLoader = null; placeLoader(); return; }
     if (!defaultLoader) {
-      if (state !== 'loading' && state !== 'elsewhere') return; // (made the first time it's needed)
+      if (state !== 'loading' && state !== 'elsewhere' && state !== 'minimized') return; // (made the first time it's needed)
       defaultLoader = doc.createElement('m-page-loader');
       defaultLoader.setAttribute('m-default', '');
       defaultLoader.setAttribute('role', 'status');
@@ -704,7 +732,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       defaultLoader.append(icon, spin, label);
     }
     if (defaultLoader.parentNode !== root) root.appendChild(defaultLoader);
-    if (state === 'loading' || state === 'elsewhere') {
+    if (state === 'loading' || state === 'elsewhere' || state === 'minimized') {
       const label = (defaultLoader.lastChild as HTMLElement);
       const text = vm?.pageLoader?.label ?? '';
       if (label.textContent !== text) label.textContent = text;
@@ -717,7 +745,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
   // Margin's default loader over the page's place: `<m-page>`'s content box and its corners, as the view measures them.
   function placeLoader() {
-    const els = [defaultLoader, picture, slowNote].filter((el): el is HTMLElement => !!el?.isConnected);
+    const els = [defaultLoader, picture, slowNote, restoreNote].filter((el): el is HTMLElement => !!el?.isConnected);
     const g = els.length ? view.measure() : null;
     if (g) for (const el of els) place(el, g);
   }

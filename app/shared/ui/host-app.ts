@@ -529,11 +529,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // browser, or not yet). A split drawn waits for them before its own drawing shows (behaviors/split.ts).
   let hostedFrames: HostedWindowFrame[] | undefined;
   // The page card's state (Margin's own window only), and the name of what's opening while it's `loading`.
-  const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' ? v : 'empty');
-  // (Its item's name and app said while it opens, and while it's in another Margin window: its card.)
-  const named = (s: string) => s === 'loading' || s === 'elsewhere';
+  const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' || v === 'minimized' ? v : 'empty');
+  // (Its item's name and app said while it opens, while it's in another Margin window, and while its app has only
+  // minimized windows: their cards.)
+  const named = (s: string) => s === 'loading' || s === 'elsewhere' || s === 'minimized';
   const nameOf = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 120) : null);
-  let pageState: 'empty' | 'loading' | 'shown' | 'elsewhere' = pageStateOf(hello?.pageState);
+  let pageState: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' = pageStateOf(hello?.pageState);
+  // ...the minimized card's window can be brought back (its Show it here: margin-core page `minimized_restorable`).
+  let pageRestorable = pageState === 'minimized' && hello?.pageRestorable === true;
   let pageOpening: string | null = named(pageState) ? nameOf(hello?.pageOpening) : null;
   let pageOpeningBundleId: string | null = named(pageState) && isBundleId(hello?.pageOpeningBundleId) ? hello.pageOpeningBundleId : null;
   // Margin's start (its default browser starting first): the loader's own words, "Getting you started…".
@@ -830,6 +833,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get pageStarting() { return pageStarting; },
     get pageStuck() { return pageStarting ? pageStuck : null; },
     get pageSlow() { return pageSlow; },
+    get pageRestorable() { return pageRestorable; },
     get pagePicture() { return pageState === 'elsewhere' ? pagePicture : null; },
     /**
      * The sidebar kept docked whatever its setting: only beside another app's window (`pageOutside`: Margin's window is
@@ -964,6 +968,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'startup.retry':
         case 'startup.skip':
           if (!appWindow || !pageStarting) return false;
+          void post('perform', { name }).catch(() => {});
+          return true;
+        // The minimized card's Show it here (margin-core session/minimized.rs): only while it's up and its window can be
+        // brought back.
+        case 'minimized.restore':
+          if (!appWindow || pageState !== 'minimized' || !pageRestorable) return false;
           void post('perform', { name }).catch(() => {});
           return true;
         // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.
@@ -1141,7 +1151,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const starting = next === 'loading' && msg.starting === true;
           const stuck = starting ? stuckOf(msg.stuck) : null;
           const slow = next === 'loading' && !starting && msg.slow === true;
-          if (next === pageState && name === pageOpening && bundleId === pageOpeningBundleId && starting === pageStarting && stuck === pageStuck && slow === pageSlow) return;
+          const restorable = next === 'minimized' && msg.restorable === true;
+          if (next === pageState && name === pageOpening && bundleId === pageOpeningBundleId && starting === pageStarting && stuck === pageStuck && slow === pageSlow && restorable === pageRestorable) return;
+          pageRestorable = restorable;
           pageStuck = stuck;
           pageSlow = slow;
           pageState = next;

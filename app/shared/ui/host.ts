@@ -101,7 +101,7 @@ export type Host = {
    * (`pageOpening`: its name), the card opaque with the loader; `empty`: nothing to show, the launcher.
    * Undefined in every other host (the page is the browser's own).
    */
-  readonly pageState?: 'empty' | 'loading' | 'shown' | 'elsewhere',
+  readonly pageState?: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized',
   readonly pageOpening?: string | null,
   /** The app whose icon the loader shows (its bundle id: the app's, or the browser's for a web item), as the app says it. */
   readonly pageOpeningBundleId?: string | null,
@@ -111,6 +111,8 @@ export type Host = {
   readonly pageStuck?: string | null,
   /** The browser's copy asked to show the item opening is slow (`loading`, not Margin's start): "Safari is slow…" under the loader. */
   readonly pageSlow?: boolean,
+  /** The minimized card's window can be brought back (its Show it here): only while `pageState` is `minimized`. */
+  readonly pageRestorable?: boolean,
   /** Its item in another Margin window (`elsewhere`), a web page: that page as Safari last showed it (a JPEG or PNG data URL), drawn faded under the card's words. */
   readonly pagePicture?: string | null,
   readonly focusLauncherAtMount?: boolean,

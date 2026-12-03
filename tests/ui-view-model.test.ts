@@ -373,6 +373,14 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', elsewhere: true }), { name: 'Notes', label: 'Notes is in another window. Click to show it here.', icon: notes },
     'its item in another Margin window: its card\'s words, the app\'s icon');
   assert.equal(loader({ name: 'Notes', bundleId: 'com.apple.Notes' }, { ...state, apps: [{ bundleId: 'com.apple.Notes', name: 'Notes', icon: 'data:text/html;base64,PHA+' }] })?.icon, null, 'never anything but a data: image');
+  // Its app has only minimized windows (Tirth, 2026-12-03): the card says so, with Show it here when its window can be
+  // brought back, else that it can't be shown here; the keys an app reads as it starts never asked of it.
+  assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true, restorable: true }),
+    { name: 'Notes', label: 'Notes is minimized.', icon: notes, minimized: true, restorable: true }, 'minimized, its window can be brought back');
+  assert.deepEqual(loader({ name: 'Notes', bundleId: 'com.apple.Notes', minimized: true }),
+    { name: 'Notes', label: 'Notes is minimized and can\'t be shown here.', icon: notes, minimized: true, restorable: false }, 'minimized, it can\'t be brought back');
+  assert.equal(loader({ name: '', minimized: true, restorable: true })?.label, 'This app is minimized.', 'no name said: "This app"');
+  assert.equal(loader({ name: 'Notes', restorable: true })?.restorable, undefined, 'restorable alone, not minimized: nothing of it');
   // The keys an app reads as it starts still held (Margin.app's `keysHeld`, margin-core host/keys.rs): to let go of them.
   const held = (pageOpening: UiState['pageOpening'], keysHeld: UiState['keysHeld']) => build(state, { pageOpening, keysHeld }).pageLoader;
   assert.deepEqual(held({ name: 'Music', bundleId: 'com.apple.Notes' }, { keys: ['⌥', '⌘'], app: 'Music' }), { name: 'Music', label: 'Let go of ⌥ ⌘ to open Music', icon: notes }, 'keys held: to let go of them, its icon kept');
@@ -381,6 +389,7 @@ test('the page card\'s loader: the opening item\'s icon (the app\'s, Safari\'s f
   assert.equal(held({ name: 'Notes' }, null)?.label, 'Opening Notes…');
   assert.equal(held(null, { keys: ['⌘'], app: 'Music' }), null, 'not loading: no loader');
   assert.equal(held({ name: 'Notes', elsewhere: true }, { keys: ['⌘'], app: 'Notes' })?.label, 'Notes is in another window. Click to show it here.', "another window's card: its own words");
+  assert.equal(held({ name: 'Notes', minimized: true, restorable: true }, { keys: ['⌘'], app: 'Notes' })?.label, 'Notes is minimized.', "the minimized card: its own words");
   assert.equal(held({ name: 'Getting you started', starting: true }, { keys: ['⌘'], app: 'Safari' })?.label, 'Let go of ⌘ to open Safari', "Margin's start: its browser waits for them too");
   assert.equal(held({ name: 'Getting you started', starting: true }, null)?.label, 'Getting you started…', "...else its own words");
   assert.equal(letGoWords({ keys: ['⌃', '⌥'], app: 'Photos' }, ''), 'Let go of ⌃ ⌥ to open Photos');
