@@ -957,14 +957,14 @@ async function startWatched(): Promise<number> {
 
 // Margin's processes: margin.exe, every process under it (its WebView2's, its watchdog), each one's CPU time so far
 // (ms) and private bytes, read by one PowerShell call.
-type Proc = { pid: number, name: string, cpu: number, priv: number };
+type Proc = { pid: number, name: string, cpu: number, priv: number, ws: number };
 function marginTree(): Proc[] {
   const root = marginProc?.pid;
   if (!root) return [];
   // (A WebView2 process named by its kind, from its command line's `--type=`: the browser process has none.)
   const script = `$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine;
 $ids = @(${root}); do { $n = $ids.Count; $ids = @($ids + @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId })) | Select-Object -Unique } while ($ids.Count -gt $n);
-@($ids | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } | ForEach-Object { $id = $_.Id; $line = ($all | Where-Object { $_.ProcessId -eq $id }).CommandLine; $kind = if ($line -match '--type=([a-z-]+)') { $matches[1] } elseif ($_.ProcessName -match 'webview') { 'browser' } else { '' }; [pscustomobject]@{ pid = $id; name = if ($kind) { "$($_.ProcessName) ($kind)" } else { $_.ProcessName }; cpu = $_.TotalProcessorTime.TotalMilliseconds; priv = $_.PrivateMemorySize64 } }) | ConvertTo-Json -Compress`;
+@($ids | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } | ForEach-Object { $id = $_.Id; $line = ($all | Where-Object { $_.ProcessId -eq $id }).CommandLine; $kind = if ($line -match '--type=([a-z-]+)') { $matches[1] } elseif ($_.ProcessName -match 'webview') { 'browser' } else { '' }; [pscustomobject]@{ pid = $id; name = if ($kind) { "$($_.ProcessName) ($kind)" } else { $_.ProcessName }; cpu = $_.TotalProcessorTime.TotalMilliseconds; priv = $_.PrivateMemorySize64; ws = $_.WorkingSet64 } }) | ConvertTo-Json -Compress`;
   const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' }).trim();
   const list = out ? JSON.parse(out) : [];
   return Array.isArray(list) ? list : [list];
@@ -990,10 +990,12 @@ async function budgets() {
     }
     // (Settled: what a start and three opens do is over.)
     await new Promise((r) => setTimeout(r, 10_000));
-    const before = marginTree();
+    // (Margin's own processes: margin.exe, its watchdog, its WebView2's; never the apps it started and hosts.)
+    const ours = (ps: Proc[]) => ps.filter((p) => /^(margin|msedgewebview2)( |$)/i.test(p.name));
+    const before = ours(marginTree());
     const t0 = Date.now();
     await new Promise((r) => setTimeout(r, REST_S * 1000));
-    const after = marginTree();
+    const after = ours(marginTree());
     const wall = Date.now() - t0;
     const cpu = (ps: Proc[]) => ps.reduce((s, p) => s + p.cpu, 0);
     const kept = new Set(after.map((p) => p.pid));
@@ -1009,6 +1011,20 @@ async function budgets() {
       return JSON.stringify({ running, focus: f ? f.tagName + (f.id ? '#' + f.id : '') : null, visibility: document.visibilityState });
     })()`);
     console.log(`# Margin's page at rest: ${awake}`);
+    // Motion: an element the size of the page moved and faded for 2 s (what the compositor carries, as the page's own
+    // motion does), its frames counted and the slow ones (over 20 ms) among them; then removed.
+    const motion = await inPage(`(async () => {
+      const el = document.createElement('div');
+      el.style.cssText = 'position:fixed;inset:0;background:linear-gradient(45deg,#345,#a63);z-index:2147483647;pointer-events:none;will-change:transform,opacity';
+      document.body.appendChild(el);
+      const anim = el.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(30%)', opacity: 0.4 }], { duration: 2000, iterations: 1 });
+      const gaps = []; let last = performance.now();
+      await new Promise((done) => { const f = (t) => { gaps.push(t - last); last = t; if (anim.playState === 'running') requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+      el.remove();
+      const slow = gaps.filter((g) => g > 20).length;
+      return JSON.stringify({ frames: gaps.length, fps: Math.round(gaps.length / 2), slow, worst: Math.round(Math.max(...gaps)) });
+    })()`);
+    console.log(`# motion (the page's size moved and faded for 2 s): ${motion}`);
     const a = await appItem('a'), b = await appItem('b');
     must(a && b, 'no items of A and B');
     const times: number[] = [];
@@ -1027,6 +1043,15 @@ async function budgets() {
     const total = own.reduce((s, p) => s + p.priv, 0);
     const watchdog = mem.filter((p) => /^margin$/i.test(p.name) && p.pid !== marginProc?.pid);
     console.log(`# private bytes after 20 switches: Margin and its WebView2 ${mb(total)} (budget < 150 MB): ${byName(own)}; its watchdog ${watchdog.map((p) => mb(p.priv)).join(', ') || 'not found'}`);
+    // Another app in front (Margin minimized): its web views' memory target low; read again once WebView2 has trimmed.
+    const m = margin();
+    probe('syscommand', m.hwnd, 'minimize');
+    await waitLog(/Margin's keys let go: another app in front/, 10);
+    await new Promise((r) => setTimeout(r, 30_000));
+    const away = marginTree().filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
+    console.log(`# private bytes with another app in front (Margin minimized, 30 s on): ${mb(away.reduce((s, p) => s + p.priv, 0))}: ${byName(away)}; working set ${mb(away.reduce((s, p) => s + p.ws, 0))} (in front: ${mb(own.reduce((s, p) => s + p.ws, 0))})`);
+    probe('syscommand', m.hwnd, 'restore');
+    await until('Margin restored', () => (margin()?.minimized === false ? true : undefined), 10);
     await quitMargin();
   });
 }

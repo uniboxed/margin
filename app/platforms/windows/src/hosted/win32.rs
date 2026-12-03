@@ -2060,6 +2060,12 @@ impl Runner {
                 "hosted: Margin's keys {}",
                 if active { "held: Margin in front" } else { "let go: another app in front" }
             ));
+            // (Its web views' memory follows the same change: low while another app is in front, 2026-12-03's 6f.)
+            for w in self.desk.windows.borrow().clone() {
+                if let Some(web) = w.surface.web.borrow().as_ref() {
+                    web.set_memory_low(!active);
+                }
+            }
         }
         // The quit guard (Alt+F4: Margin's quit prompt first), by the core's gate and the kept setting.
         let asks = self.source.borrow().asks_before_quit();
