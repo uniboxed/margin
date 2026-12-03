@@ -3193,7 +3193,8 @@ final class HostEngine {
         if case .failed(.redock, _) = result { result = await openNew(target) }
         // (Given up for another item: that one's open is next, so the one before isn't shown again in between.)
         if case .failed(let step, _) = result, let previous,
-           core.showRules(superseded: step == .superseded, previousReady: previousReady(previous), isApp: true, preparing: false).showPrevious {
+           core.showRules(superseded: step == .superseded, previousReady: previousReady(previous), isApp: true, preparing: false,
+                          minimized: step == .minimized || step == .minimizedFixed).showPrevious {
             Diagnostics.note("host: \(previous.id) shown again after \(id)'s open failed")
             _ = await bringIn(previous, isNew: false, retrying: true)
         }

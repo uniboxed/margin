@@ -1140,3 +1140,43 @@ fn an_app_with_only_minimized_windows_gets_its_card_and_its_click_brings_it_back
     input(&s, json!({ "type": "windowClosed", "window": 1 }));
     assert!(s.core().minimized.borrow().is_empty(), "a closed window's card forgotten");
 }
+
+#[test]
+fn a_minimized_app_picked_over_another_shown_leaves_that_one_parked_and_draws_its_card() {
+    // (The Windows session, 2026-12-03: another app still shown in the window, the common case: the open never reached
+    // its show, the one before stayed hosting, and the page never drew the card.)
+    let (s, world, lib) = session();
+    world.names.borrow_mut().insert("com.apple.TextEdit".into(), "TextEdit".into());
+    put(&lib, "tabs", "n", json!({ "target": { "kind": "app", "bundleId": "com.apple.Notes", "name": "Notes" } }));
+    put(
+        &lib,
+        "tabs",
+        "te",
+        json!({ "target": { "kind": "app", "bundleId": "com.apple.TextEdit", "name": "TextEdit" } }),
+    );
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "n", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut shows(&world));
+    assert_eq!(
+        (s.core().hosting(), world.shown.borrow().as_deref()),
+        (Some(1), Some("app:com.apple.Notes")),
+        "Notes shown"
+    );
+    acts(&world);
+    // TextEdit picked: its app has only minimized windows; the engine parks Notes and doesn't show it again.
+    let mut answers = |c: &Command| match c {
+        Command::Engine { op, args } if op == "open" && args["target"]["bundle"] == json!("com.apple.TextEdit") => {
+            *world.shown.borrow_mut() = None;
+            json!({ "failed": "minimized", "why": "only minimized windows", "restorable": true })
+        }
+        c => shows(&world)(c),
+    };
+    let out =
+        input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "te", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(
+        named(&acts(&world), "setMinimized"),
+        [json!(["setMinimized", 1, "TextEdit", "com.apple.TextEdit", true])]
+    );
+    assert_eq!(s.core().hosting(), None, "nothing shown now: the window no longer hosts, so its page draws the card");
+    assert_eq!(s.core().shown_in(1), None, "Notes isn't the one shown there any more");
+}

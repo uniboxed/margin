@@ -4557,9 +4557,13 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         let p = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
         let n = w.apps[p]!.windows[0]
         _ = hostRun { await w.minimize(pid: p, window: n) }
+        // (Notes shown first, the common case: it's parked for TextEdit's open and stays so, its card taking the page
+        // area: host/show.rs `show_previous_after_open`.)
+        _ = open(e, notes)
         let r = open(e, textEdit)
         guard case .failed(.minimized, let why) = r else { return check("minimized only: its open says minimized, its window can be brought back", false, "\(String(describing: r)) \(w.calls)") }
         check("minimized only: its open says minimized, its window can be brought back", why.contains("only minimized windows") && !e.isHosted(textEdit.id))
+        check("minimized only: the one shown before stays parked, never shown again over the card", e.shown == nil && e.isHosted(notes.id), "\(String(describing: e.shown))")
         check("minimized only: the person's app left running, its window left minimized", w.apps[p] != nil && !w.calls.contains("terminate \(p)") && w.wins[n]?.minimized == true)
         let (restored, _) = hostRun { await e.restoreMinimized(textEdit) } ?? (false, "")
         check("minimized only: Show it here: its window brought back by Accessibility", restored && w.wins[n]?.minimized == false && w.calls.contains("restore \(n)"), "\(w.calls)")

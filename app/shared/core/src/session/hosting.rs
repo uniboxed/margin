@@ -264,6 +264,8 @@ impl Core {
         // (Its app has only minimized windows: not a failure the person is left with: the card says so, with a way back
         // when its window can be restored: minimized.rs.)
         if step == "minimized" {
+            // (The one shown before stays parked, host/show.rs `show_previous_after_open`: nothing shown now, so
+            // `settle_hosting` below takes the window off hosting and its page draws the card.)
             self.show_minimized(item, w, &target.json(), json::flag(result.get("restorable")) == Some(true));
         }
         self.settle_hosting();
