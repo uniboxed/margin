@@ -4,6 +4,15 @@ Written against Microsoft's documentation and checked only by compiling for Wind
 parts, the link's listener among them, by tests on the Mac). One line each: what, why it might be wrong, how to check.
 Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
 
+## Open questions for Tirth (the morning list)
+
+- **An app whose only window opens minimized** is never hosted: the open fails at 12 s ("no window"), and the app
+  Margin started is asked to quit. That's margin-core's acquire rule ("only minimized windows: never"), so the Mac does
+  the same today. Should Margin restore such a window and host it instead? (Checked by the e2e, below: "The runs'
+  reads".)
+- **The budgets' restatement:** Margin's own share in budget, WebView2's measured baseline over §5's CPU and memory
+  budgets. Restate them as Margin's own share, with WebView2's baseline as a ceiling? (Below: "The budgets at rest".)
+
 ## margin-windows (the Windows layer)
 
 ### The link's WebSocket (tcp.rs, margin-core socket.rs)

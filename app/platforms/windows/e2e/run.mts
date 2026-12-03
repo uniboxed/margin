@@ -600,7 +600,7 @@ async function apps() {
     await send('activateTab', { tabId: a.id });
     await until('A hosted', () => { const w = testApp('a'); return w && w.z > margin().z ? w : undefined; }, 20);
   });
-  await check("a Margin window closed while it hosts an app whose window refuses to hide: its close held (its cap said), answered once the park is asked, not held to the cap; the refused park said, the app's window left on screen; Margin running", async () => {
+  await check("a Margin window closed while it hosts a window that refuses to hide: its close held only until the park is asked (its cap, said, is for a park never answered); the refusal the reconciler's: window mode, the window left on screen; Margin running", async () => {
     const first = margin();
     markLog();
     must((await send('newWindow', { fromWindowId: 1 }))?.ok === true, 'no new window');

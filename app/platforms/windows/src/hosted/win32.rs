@@ -107,7 +107,9 @@ const fn grace_timer(window: i64) -> usize {
 const fn close_timer(window: i64) -> usize {
     0x434c_0000 + window as usize
 }
-/// Its cap: an app that never parks (a window that refuses to hide) never holds a Margin window's close longer.
+/// Its cap: a park never answered never holds a Margin window's close longer. (A window that refuses to hide isn't
+/// this: its park is answered as it's asked, and Windows' refusal is the reconciler's after: window mode, the window
+/// left on screen.)
 const CLOSE_HOLD_MS: u32 = 3000;
 /// The engine's open's next time gate (or its keys' pace), and a look again while a hosted window is gone (its grace).
 const ENGINE_TIMER: usize = 3;
