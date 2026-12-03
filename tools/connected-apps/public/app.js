@@ -57,6 +57,9 @@ const state = {
 let statusRequest;
 let dataRequest;
 let detailRequest;
+const statusChannel = typeof BroadcastChannel === 'function'
+  ? new BroadcastChannel('margin-connected-apps-status')
+  : null;
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -132,7 +135,8 @@ function mutate(path, provider) {
 }
 
 async function fetchStatus(quiet = false) {
-  if (quiet && (statusRequest || state.mutation)) return;
+  if (quiet && state.mutation) return;
+  quiet = quiet && Boolean(state.status);
   statusRequest?.abort();
   const controller = new AbortController();
   statusRequest = controller;
@@ -202,6 +206,7 @@ async function disconnect() {
     await mutate('/api/disconnect', provider);
     state.status[provider] = { ...state.status[provider], connected: false, account: null };
     state.views = [];
+    statusChannel?.postMessage('status changed');
     notice(`${services[provider].name} disconnected.`);
   } catch (error) {
     notice(error.message, true);
@@ -623,10 +628,17 @@ function renderData() {
 if (query.has('connection') || query.has('error')) {
   history.replaceState(null, '', location.pathname);
   if (callbackError) notice(callbackError, true);
-  else if (knownProvider(returnedProvider)) notice(`${services[returnedProvider].name} connected. You can load your data now.`);
+  else if (knownProvider(returnedProvider)) {
+    statusChannel?.postMessage('status changed');
+    notice(`${services[returnedProvider].name} connected. You can load your data now.`);
+  }
 }
 
 void fetchStatus();
+
+statusChannel?.addEventListener('message', (event) => {
+  if (event.data === 'status changed') void fetchStatus(true);
+});
 
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) void fetchStatus(true);
