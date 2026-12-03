@@ -548,12 +548,14 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
         let margin = self.hosting.margin;
         let hosted: Vec<i64> = self.hosting.hosts.iter().map(|h| h.window).collect();
         for i in 0..self.hosting.hosts.len() {
-            let (id, window, pid, shown) = {
+            let (id, window, pid, shown, placed) = {
                 let h = &self.hosting.hosts[i];
-                (h.id.clone(), h.window, h.pid, h.rect.is_some())
+                (h.id.clone(), h.window, h.pid, h.rect.is_some(), h.placed)
             };
             let f = self.hosting.os.facts(window, pid, margin);
-            let lost = !f.exists || (!f.visible && !f.minimized);
+            // (Hidden as a show begins, not placed since: Margin's own park, about to be undone; not its app's doing.)
+            let parked_by_margin = f.exists && !f.visible && !placed;
+            let lost = !parked_by_margin && (!f.exists || (!f.visible && !f.minimized));
             let mut found = None;
             if shown
                 && lost
