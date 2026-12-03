@@ -16417,3 +16417,23 @@ extension in people's browsers, CI now on his own Mac: its `actions` analysis gu
   "tests and tools stay scanned, their findings dismissed one by one".
 - **Fixed, not hidden:** scripts/flaky.mts read test-results/flaky.json after an `existsSync` check (js/file-system-race,
   high): now read directly, a missing file an empty list.
+
+## Every change through a pull request, CI the gate (`chore/gate-in-ci`, 2026-12-03)
+
+Tirth approved it in full on 2026-12-01 (memory: gate-to-github) and said yes again on 2026-12-03, once CI's Mac jobs
+ran on our own Mac's runner (#53, 3 of 3 green there; "The Mac jobs on our own Mac").
+
+- **The rule:** every change reaches `main` through a pull request and main's merge queue, once `CI result` is green.
+  No direct pushes; the admin bypass (organization admins, the repository's admin role) stays for emergencies only.
+  The local `npm run gate` is optional, no longer required before a merge, and the old two-path rule (`ci` for
+  Windows-only and docs, `local` for the rest) is gone: `scripts/merge-gate.mts` now says only whether the change reaches
+  the Mac (its jobs run) or not.
+- **`CI result`** (ci.yml's last job): `needs` every job and passes only when each passed or was skipped (not needed
+  for this change). It's the one required check because GitHub requires checks by name, and a matrix's and the plan's
+  jobs change name and number with what a change reaches. It replaces the old required checks (Unit tests (Linux),
+  Rust (Linux, Windows targets checked), Rust (Windows)).
+- **The merge queue:** ci.yml runs on `merge_group` too (its plan diffs against the queue's base, `merge_group.base_sha`);
+  the queued change is checked on main as it will be before it lands, so branches ready together no longer need a
+  hand-made candidate gated once.
+- **Not yet:** the nightly timing run on this Mac (frame pacing and switch budgets, log-only in CI) and the theme tests'
+  restructure (behaviour on the reference theme, a conformance check per theme), both in the approved plan.

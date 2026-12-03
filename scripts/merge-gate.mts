@@ -1,14 +1,11 @@
-// Which check a branch needs before it's merged into main (decided by Tirth, 2026-11-30: the two sessions shouldn't queue
-// behind one Mac's 27-minute gate when a change can't reach the Mac at all).
+// How a branch gets into main (Tirth, 2026-12-01 and 2026-12-03: every change through a pull request, CI the gate):
+// through its pull request and main's merge queue, once its one required check, `CI result`, is green
+// (.github/workflows/ci.yml: every job the change reaches passed). The Mac jobs run on our own Mac's runner (margin-ci,
+// DECISIONS.md "The Mac jobs on our own Mac"); what a change reaches decides which run (scripts/ci-plan.mts).
 //
-// - `ci`: every file it changes is Windows-only or documentation. GitHub's CI on its pull request runs everything such
-//   a change can reach (scripts/ci-plan.mts: the type check and unit tests on Linux, Rust on Linux with both Windows
-//   targets and on Windows itself; the Mac app's jobs don't run for Windows' own shell, which can't reach them). It's merged
-//   once every check of its pull request is green, through the pull request.
-// - `local`: anything else (the shared core, the extension, the Mac app, the UI, the build, the tests, the workflows):
-//   `npm run gate` on a Mac before main, as always. Only a real Mac runs the app's end-to-end checks against macOS's
-//   window server, which a CI virtual machine is too slow for. Several branches ready at once are merged together and
-//   gated once.
+// Said here: whether the change reaches the Mac at all (`mac`), and why. A Windows-only or documentation change runs no
+// Mac job and waits for none; anything else (the shared core, the extension, the Mac app, the UI, the build, the tests,
+// the workflows) does. `npm run gate` on a Mac is no longer required before main: run it to check a change yourself.
 //
 // `node scripts/merge-gate.mts [range]` (default `origin/main...HEAD`): says which, and why.
 import { execFileSync } from 'node:child_process';
@@ -23,26 +20,26 @@ const DOCS = [/^docs\/.+\.md$/, /^[^/]+\.md$/];
 // Windows crate adds is built only for Windows, and CI builds the whole workspace `--locked` on Linux, Windows and the Mac.
 const LOCK = /^Cargo\.lock$/;
 
-export type Gate = { gate: 'ci' | 'local'; reasons: string[] };
+export type Gate = { gate: 'queue'; mac: boolean; reasons: string[] };
 
 export function mergeGate(files: string[]): Gate {
   const changed = files.map((f) => f.trim()).filter(Boolean);
-  if (!changed.length) return { gate: 'local', reasons: ['no files changed: nothing to tell apart (the gate, to be safe)'] };
+  if (!changed.length) return { gate: 'queue', mac: true, reasons: ['no files changed: nothing to tell apart (the Mac jobs, to be safe)'] };
   const windows = changed.some((f) => WINDOWS_ONLY.some((re) => re.test(f)));
   const reaching = changed.filter((f) => {
     if (WINDOWS_ONLY.some((re) => re.test(f)) || DOCS.some((re) => re.test(f))) return false;
     if (LOCK.test(f)) return !windows || changed.includes('Cargo.toml');
     return true;
   });
-  if (reaching.length) return { gate: 'local', reasons: reaching.map((f) => `${f}: can reach the Mac`) };
-  return { gate: 'ci', reasons: [windows ? 'Windows-only and documentation: its pull request\'s CI' : 'documentation only: its pull request\'s CI'] };
+  if (reaching.length) return { gate: 'queue', mac: true, reasons: reaching.map((f) => `${f}: can reach the Mac`) };
+  return { gate: 'queue', mac: false, reasons: [windows ? 'Windows-only and documentation: no Mac job' : 'documentation only: no Mac job'] };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const range = process.argv[2] ?? 'origin/main...HEAD';
   const files = execFileSync('git', ['diff', '--name-only', range], { encoding: 'utf8' }).split('\n');
   const g = mergeGate(files);
-  console.log(g.gate === 'ci' ? `ci: merge through its pull request once every check is green (${range})` : `local: npm run gate on a Mac before main (${range})`);
+  console.log(`through its pull request and main's merge queue, once \`CI result\` is green; ${g.mac ? 'the Mac jobs run (our own Mac\'s runner)' : 'no Mac job'} (${range})`);
   for (const r of g.reasons.slice(0, 20)) console.log(`  ${r}`);
   if (g.reasons.length > 20) console.log(`  … and ${g.reasons.length - 20} more`);
 }
