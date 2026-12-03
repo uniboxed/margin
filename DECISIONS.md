@@ -16204,3 +16204,67 @@ them showed two bugs, both in Windows' own mechanism (no core change), both fixe
 
 Alt+Tab to the hosted app's own entry isn't checked: one Alt+Tab from Margin goes to another app's window, since the
 hosted app isn't next in Windows' order (its taskbar button is removed).
+
+## Windows: ApplicationFrameHost's pids kept, not read at every look (`perf/windows-frame-host-pids`, 2026-12-03)
+
+Item 6's timing (MacPro's queue). Timed on the PC with temporary instrumentation (not committed), in the e2e's apps
+part at 200 %:
+
+- **The Win32 calls weren't the cost.** In a 28 to 56 ms switch they add up to about 5 to 15 ms: a placement
+  (ShowWindow and SetWindowPos, synchronous across processes) about 2.5 ms, with outliers of 10 to 20 ms while the
+  target app is busy; a park about 1.3 ms; a window's facts under 1 ms; the taskbar's DeleteTab 4 to 8 ms, at a
+  first show only. So host-check's "first placement 44 to 56 ms" (UNVERIFIED.md) wasn't these calls either.
+- **The cost was the runner's `after_engine`**, which runs after every engine operation, pump and look. Over one
+  run: 345 calls, 317 of them over 5 ms, 4.4 s in all. Its first step took a median of 13.3 ms (p90 17, max 34);
+  every other step was under 1 ms at the median. That step was a snapshot of every process on the PC
+  (`process::all`, each process's exe name), taken to find ApplicationFrameHost's pids whenever anything was hosted
+  or opened. A switch paid it two or three times.
+
+The fix, Windows' runner only (no core change):
+
+- **ApplicationFrameHost's pids are kept** (hosted/win32.rs) and read again only when `hosted/frame_host.rs
+  refresh` says so: never read yet; an open starting; one of the kept pids heard ended (ApplicationFrameHost started
+  again under another pid; the exits watcher already watches them). Never at a look or a pump at rest. The rule is
+  unit-tested.
+- **A class name instead wasn't enough.** ApplicationFrameHost's windows are `ApplicationFrameWindow`, so the class
+  of a window already held answers "is this a frame". But what's needed is the pid itself: per-pid event hooks hear a
+  frame made or swapped during an open only from that process, before any window of it is held. So the pids stay,
+  kept.
+- **`runs(pid)`** (engine_win32.rs) took the same snapshot to check one pid. It reads that process's exit code by its
+  handle now (`process::runs`), with the snapshot only when the handle can't be opened.
+- **Not checked end to end:** an open right after ApplicationFrameHost restarts. Ending ApplicationFrameHost on the
+  PC would close the frames of the person's own packaged apps, so the rule's test stands for it ("a kept pid ended:
+  read again").
+
+Measured with the e2e's `--budgets` (three test apps hosted, 20 switches as the core says them):
+
+| | switch median | fastest | slowest | CPU at rest, 62 s |
+|---|---|---|---|---|
+| before (main) | 53 ms | 50 ms | 65 ms | 0.61 % |
+| after, run 1 | 30 ms | 27 ms | 35 ms | 0.53 % |
+| after, run 2 | 31 ms | 27 ms | 34 ms | 0.58 % |
+
+margin.exe itself stays below one clock tick at rest before and after (no events at rest bring a look). The rest is
+WebView2's own baseline, which varies by run. The Windows e2e stays 54/54.
+
+## Windows: a pick of a host whose window went reopens it, by the core's bring-in (`fix/windows-in-grace-pick`, 2026-12-03)
+
+A hosted window closed by the person while its app runs is heard, and its item closes after the core's grace (1 s,
+`GONE_GRACE`). Picked again within that grace, Windows' engine used to answer `shown` (not fitted) for the gone window:
+its open of an already hosted host went straight to a show, and nothing on that path asked the core about a gone
+window. The Mac asks `HostModel::bring_in(Start)`: a gone window means reopen (a Dock-icon click, the new window
+adopted), or the window is gone when nothing comes. Windows' engine has no HostModel, so (MacPro's review, against
+copying the rule into Windows):
+
+- **The core:** `host::model::bring_in_start(gone)`, the Start point's rule alone, extracted from `HostModel::bring_in`,
+  which now calls it (the same behaviour; the Mac unchanged, no Swift edit). Unit-tested on its own; the model's test
+  already covers Start both ways.
+- **Windows' engine** asks `bring_in_start(window_gone)` when an open finds its host already hosted. On `Reopen` it
+  runs the open's own runs rather than the show: the core's `AcquireRun`, whose Windows reopen is a launch again (a
+  single-instance app hands over to its first process, which makes its window again). The window found is adopted
+  onto the same host (`Hosting::adopt`, the reconciler's `Adopt` made callable: window and pid replaced, its
+  placement kept), so the host keeps what it was (started by Margin, its item), and the open is answered `shown` only
+  then. If no window comes, the open fails and the host's item is closed (`windowClosed`), as the grace's end would.
+- **Checked:** engine tests (the reopen adopted onto the same host, never answered before; no window: the item
+  closed), and the e2e: SINGLE's window closed, picked again at once: reopened through the hand-over, the same pid,
+  never `"placed":false`. On CI's slower runner a pick that misses the 1 s grace is a fresh open, said in the output.

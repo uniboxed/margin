@@ -1,6 +1,6 @@
 //! Other processes: their executable's path, their parent, when they started, their integrity level. Windows only.
 
-use windows::Win32::Foundation::{FILETIME, HANDLE};
+use windows::Win32::Foundation::{FILETIME, HANDLE, STILL_ACTIVE};
 use windows::Win32::Security::{
     GetSidSubAuthority, GetSidSubAuthorityCount, GetTokenInformation, TOKEN_MANDATORY_LABEL, TOKEN_QUERY,
     TokenIntegrityLevel,
@@ -9,7 +9,7 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetProcessTimes, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32,
+    GetCurrentProcess, GetExitCodeProcess, GetProcessTimes, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32,
     PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::core::PWSTR;
@@ -35,6 +35,15 @@ pub fn image_path(pid: u32) -> Option<String> {
 }
 
 /// When a process started (FILETIME as one number: 100 ns since 1601).
+/// Whether a process runs now: its exit code still STILL_ACTIVE, read by its handle (a snapshot of every process, 13 ms
+/// on the PC, only when its handle can't be opened).
+pub fn runs(pid: u32) -> bool {
+    let Some(process) = open(pid) else { return all().iter().any(|(p, _)| *p == pid) };
+    let mut code = 0u32;
+    // SAFETY: a handle opened above with PROCESS_QUERY_LIMITED_INFORMATION, as GetExitCodeProcess requires.
+    unsafe { GetExitCodeProcess(process.raw(), &mut code) }.is_ok() && code == STILL_ACTIVE.0 as u32
+}
+
 pub fn started_at(pid: u32) -> Option<u64> {
     let process = open(pid)?;
     let (mut created, mut exited, mut kernel, mut user) =
