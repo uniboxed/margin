@@ -808,10 +808,7 @@ mod tests {
         assert_eq!(sent, Ok(()));
         let m = texts(&out, Which::Tcp, 1);
         assert_eq!(m[0]["k"], "drawn");
-        let big = AppMessage::Data {
-            kind: "data.changes".into(),
-            body: json!({"x":"x".repeat(MAX_APP_MESSAGE)}).as_object().cloned().unwrap_or_default(),
-        };
+        let big = AppMessage::Resync { epoch: "x".repeat(MAX_APP_MESSAGE) };
         let (sent, out) = h.send(1, &big, 1.0);
         assert_eq!(sent, Err(LinkError::NotJson));
         assert!(logged(&out, "not sent to safari:P1: not JSON, or over 1000000 bytes"));

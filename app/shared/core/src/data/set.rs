@@ -1,6 +1,5 @@
 //! Margin's lasting data set (docs/DATA.md): items, changes and the merge (app/platforms/macos/shell/DataSet.swift). The rules are
-//! `extension/shared/data-merge.ts` `mergeData`'s (the reference), and this runs the same JSON vectors
-//! (`tests/fixtures/data-merge/`):
+//! the vectors' (`tests/fixtures/data-merge/`, the TS reference's until it went, 2026-12-02), which this runs:
 //!
 //! - an item is `{ updatedAt, value }` or a tombstone `{ updatedAt, deleted: true }`;
 //! - per item, the later `updatedAt` wins; on the same time a deletion wins over a live item, otherwise the

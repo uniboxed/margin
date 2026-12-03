@@ -17,7 +17,7 @@ use super::js::{self, LocaleCompare};
 use super::state;
 use super::values::{self, Change};
 use crate::data::profiles::BrowserProfiles;
-use crate::data::sync::DataSync;
+use crate::data::store::DataStore;
 
 /// The browsers a set can be of (LT:39 `BROWSERS`).
 const BROWSERS: [&str; 3] = ["safari", "chrome", "edge"];
@@ -305,18 +305,18 @@ pub fn import_changes(
 /// `tabs` and `archive`; and each browser's spaces in the person's order (data/<browser>/browser.json, read only: the
 /// slots rule, `BrowserProfiles::resolve`, over each set's spaces by their `order` and id), `[browser, profile,
 /// space]` each. Nothing written.
-pub fn sources(data: &mut DataSync) -> (Vec<ImportSet>, Vec<(String, String, String)>) {
+pub fn sources(data: &mut DataStore) -> (Vec<ImportSet>, Vec<(String, String, String)>) {
     let all = data.profiles(None);
     let mut browsers: Vec<&str> = all.iter().map(|p| p.browser.as_str()).collect();
     browsers.sort_by(|a, b| (*a != "safari", *a).cmp(&(*b != "safari", *b)));
     browsers.dedup();
-    let root = data.store().root().to_path_buf();
+    let root = data.root().to_path_buf();
     let mut sets = Vec::new();
     let mut order = Vec::new();
     for browser in browsers {
         let mut spaces: HashMap<String, Vec<String>> = HashMap::new();
         for p in all.iter().filter(|p| p.browser == browser) {
-            if data.set(p).is_none() {
+            if data.load(p).is_none() {
                 continue;
             }
             let mut values = Map::new();

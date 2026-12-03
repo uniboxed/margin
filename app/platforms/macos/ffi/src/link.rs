@@ -282,7 +282,7 @@ fn state_json(conn: u64, key: &str, a: StateApplied) -> Value {
 }
 
 /// A message the Mac's Swift sends, from its JSON (`{ k, … }` as on the wire, `at` stamped here): `drawn`,
-/// `resync`, a data message.
+/// `resync`.
 fn app_message(m: &Object) -> Option<AppMessage> {
     let k = json::string(m.get("k"))?;
     let epoch = || json::string(m.get("epoch")).map(str::to_owned);
@@ -293,11 +293,6 @@ fn app_message(m: &Object) -> Option<AppMessage> {
             on: json::flag(m.get("on"))?,
         }),
         "resync" => Some(AppMessage::Resync { epoch: epoch()? }),
-        k if k.starts_with("data.") => {
-            let mut body = m.clone();
-            body.remove("k");
-            Some(AppMessage::Data { kind: k.to_owned(), body })
-        }
         _ => None,
     }
 }
@@ -347,7 +342,7 @@ pub unsafe extern "C" fn margin_link_free(link: *mut MarginLink) {
 /// `origins` (origins), `relays` (version: the relays' welcome's), `listening` (port or null), `woken` (json: the
 /// notification's), `appUp` (runningFor: how long Safari has run, or null), `dispatched` (name, n, why or null),
 /// `accept` and `ended` (conn; error), `relayOpen` and `relayEnded` (conn), `tick`, `send` (conn, message: `drawn`,
-/// `resync` or a data message; answers `sent`, `error`, `refused`), `request` (conn, kind, payload, windowId; answers
+/// or `resync`; answers `sent`, `error`, `refused`), `request` (conn, kind, payload, windowId; answers
 /// `id` or `error`; its answer comes on evidence only, never after a time), `cancel` (conn, id: answers `cancelled`,
 /// whether it still waited; no answer comes for it then), `slow` (conn: answers `slow`, the age in seconds of its
 /// oldest request the copy hasn't acked, or null), `close` (conn, code, why), `stop` (why), `heardPid` (pid; answers `heard`), `mirror` (conn;
@@ -723,7 +718,7 @@ mod tests {
         assert_eq!(a["sent"], true);
         let a = call(
             l,
-            json!({"type":"send","conn":3,"message":{"k":"data.changes","x":"x".repeat(MAX_APP_MESSAGE)},"now":2}),
+            json!({"type":"send","conn":3,"message":{"k":"resync","epoch":"x".repeat(MAX_APP_MESSAGE)},"now":2}),
         );
         assert_eq!(
             (a["sent"].clone(), a["error"].clone(), a["refused"].clone()),
@@ -805,10 +800,9 @@ mod tests {
             protocol(json!({"type":"encode","message":{"k":"drawn","epoch":"e","windowId":7,"on":false},"at":5.0}));
         let text: Value = serde_json::from_str(drawn["text"].as_str().unwrap_or("")).unwrap_or(Value::Null);
         assert_eq!(text, json!({"k":"drawn","epoch":"e","windowId":7,"on":false,"at":5}));
-        let ack = protocol(json!({"type":"encode","message":{"k":"data.ack","upTo":5,"profile":"P1"},"at":5.0}));
-        let text: Value = serde_json::from_str(ack["text"].as_str().unwrap_or("")).unwrap_or(Value::Null);
-        assert_eq!(text, json!({"k":"data.ack","upTo":5,"profile":"P1"}));
-        let big = json!({"type":"encode","message":{"k":"data.changes","x":"x".repeat(MAX_APP_MESSAGE)},"at":5.0});
+        let data = protocol(json!({"type":"encode","message":{"k":"data.ack","upTo":5},"at":5.0}));
+        assert_eq!(data["text"], Value::Null, "the data sync's went (2026-12-02)");
+        let big = json!({"type":"encode","message":{"k":"resync","epoch":"x".repeat(MAX_APP_MESSAGE)},"at":5.0});
         assert_eq!(protocol(big)["text"], Value::Null, "over 1 MB: none");
         assert_eq!(protocol(json!({"type":"encode","message":{"k":"tick"}}))["text"], Value::Null, "the session's own");
     }

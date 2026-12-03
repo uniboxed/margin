@@ -134,10 +134,10 @@ extension Tests {
   static func importChecks() {
     let root = tempFolder("library-import")
     defer { try? FileManager.default.removeItem(at: root) }
-    let profiles = DataSync(root: root, background: false)
+    let profiles = DataSets(root: root)
     profiles.testClock(1000)
     func put(_ profile: String, _ items: [String: [String: Any]]) {
-      profiles.seed(DataProfile(browser: "safari", profile: profile), items.flatMap { c, list in list.map { change(c, $0.key, 10, $0.value) } })
+      profiles.seed(DataProfile(browser: "safari", profile: profile), items)
     }
     let tab: (String, String, Double) -> JSONObject = { url, space, order in ["url": url, "title": "", "icon": "", "spaceId": space, "order": order, "lastUsed": 1, "selected": false] }
     put("s-default", [
@@ -176,7 +176,7 @@ extension Tests {
     let bare = tempFolder("library-bare")
     defer { try? FileManager.default.removeItem(at: bare) }
     let none = Library.open(dataRoot: bare, background: false)
-    check("library import: no profiles: marked, empty", none.importOnce(from: DataSync(root: bare, background: false)) && none.isImported && none.spaces().isEmpty)
+    check("library import: no profiles: marked, empty", none.importOnce(from: DataSets(root: bare)) && none.isImported && none.spaces().isEmpty)
   }
 
   // The shell's: the library opened and imported at its start.

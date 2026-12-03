@@ -109,7 +109,7 @@ final class Library {
     private var observers: [Int: (Set<String>) -> Void] = [:]
     private var nextObserver = 0
 
-    // data/app under the lasting data's root (DataSync.appRoot, or a test's folder).
+    // data/app under the lasting data's root (DataSets.appRoot, or a test's folder).
     static func folder(in dataRoot: URL) -> URL { dataRoot.appendingPathComponent("app", isDirectory: true) }
 
     // margin-core's library object, for the session made over it (SessionCore: it lives as long as this library).
@@ -247,7 +247,7 @@ final class Library {
     // (after the others: its data was never deleted); the core's (library/import.rs `sources`, `import_once`). Its marker
     // (`imports.done`) goes in the same save as what it brought, and set.json is written last, so a crash before then
     // runs it again, which gives the same ids. Nothing in the profiles' files is written. False if it had run already.
-    @discardableResult func importOnce(from profiles: DataSync) -> Bool {
+    @discardableResult func importOnce(from profiles: DataSets) -> Bool {
         core.importOnce(profiles.corePointer)
     }
 
@@ -273,7 +273,7 @@ final class Library {
     // Once: the settings a window drew before the library's set had them (the picked profile's set, `ui` and
     // `uiThemes` over them: what was changed in Margin's window, the app's defaults) and every set's site icons, into
     // the set; never over a setting it already had. False: it ran already, or the picked set can't be read now.
-    @discardableResult func seedSettings(from profiles: DataSync, picked: DataProfile?, ui: JSONObject, uiThemes: JSONObject) -> Bool {
+    @discardableResult func seedSettings(from profiles: DataSets, picked: DataProfile?, ui: JSONObject, uiThemes: JSONObject) -> Bool {
         var request: JSONObject = ["ui": ui, "uiThemes": uiThemes, "at": now()]
         if let picked { request["picked"] = ["browser": picked.browser, "profile": picked.profile] } else { request["picked"] = NSNull() }
         return core.seedSettings(profiles.corePointer, request)

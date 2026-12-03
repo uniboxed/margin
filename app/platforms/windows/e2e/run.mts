@@ -731,6 +731,19 @@ async function edge() {
     const w = await until('its popup', () => windows('--title', 'E2E One')[0], 20);
     hostedUnder(w);
   });
+  await check('a hosted Edge item\'s row follows its page\'s title: its title once loaded, then as the page changes it', async () => {
+    const one = (await targets(EDGE_PORT)).find((t) => t.type === 'page' && String(t.url).endsWith('/one'));
+    must(one, 'no page of the item');
+    const titled = (want: string) => until(`its row titled ${want}`, async () => {
+      const row = (await items()).find((t) => String(t?.url ?? '').endsWith('/one'));
+      return row?.title === want ? true : undefined;
+    }, 10);
+    await titled('E2E One');
+    await cdp(one.webSocketDebuggerUrl, 'document.title = "E2E One Retitled"');
+    await titled('E2E One Retitled');
+    await cdp(one.webSocketDebuggerUrl, 'document.title = "E2E One"');
+    await titled('E2E One');
+  });
   await check('a link opening a new tab in it: a new item, shown in a popup of its own', async () => {
     const one = (await targets(EDGE_PORT)).find((t) => t.type === 'page' && String(t.url).endsWith('/one'));
     must(one, 'no page of the item');

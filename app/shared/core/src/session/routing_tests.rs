@@ -638,6 +638,78 @@ fn new_window_greyed_where_the_platform_has_one_margin_window() {
     assert_eq!(new_window(&s), Some(json!(false)));
 }
 
+/// A hosted item's row follows its page, as in Arc: the page's title and address (each `visit`, history kept or not), the
+/// person's own name for it (`customTitle`, its rename) kept over them; never from the person's own window. Chrome's and
+/// Edge's: the item the copy names, of that copy's profile, even before its show is answered (its page can load first).
+#[test]
+fn a_hosted_items_row_follows_its_pages_title_unless_the_person_renamed_it() {
+    let (s, world, lib) = session();
+    let web = json!({ "kind": "web", "browser": "safari", "profile": "s-default" });
+    lib.put("spaces", "sp", json!({ "name": "Home", "emoji": "", "color": "", "order": 0 }));
+    item(
+        &lib,
+        "t-a",
+        json!({ "url": "https://a.example/", "title": "https://a.example/", "spaceId": "sp", "target": web }),
+    );
+    item(
+        &lib,
+        "t-r",
+        json!({ "url": "https://r.example/", "title": "R", "customTitle": "Mine", "spaceId": "sp", "target": web }),
+    );
+    set(
+        &s,
+        json!({ "open": { "put": [["t-a", "safari:s-default", "s-default"], ["t-r", "safari:s-default", "s-default"]] },
+                "safariWindows": { "put": [["s-default", "main", 90]] } }),
+    );
+    let visit = |window: i64, v: Value| {
+        let mut m = json!({ "type": "visit", "load": true });
+        for (k, x) in v.as_object().cloned().unwrap_or_default() {
+            m[k] = x;
+        }
+        message(&s, "s-default", Some(window), m);
+    };
+    let field = |id: &str, k: &str| lib.lib.item("tabs", id).and_then(|v| v.get(k).cloned());
+    // Its page loaded: the row's title and address the page's; then its title as it comes.
+    visit(90, json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/next", "title": "Next" }));
+    assert_eq!(
+        (field("t-a", "title"), field("t-a", "url")),
+        (Some(json!("Next")), Some(json!("https://a.example/next")))
+    );
+    visit(
+        90,
+        json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/next", "title": "Next — A", "load": false }),
+    );
+    assert_eq!(field("t-a", "title"), Some(json!("Next — A")));
+    // Renamed: its page's title kept under the person's own name, which the row shows.
+    visit(90, json!({ "itemId": "t-r", "tabId": 2, "url": "https://r.example/", "title": "R's page" }));
+    assert_eq!((field("t-r", "title"), field("t-r", "customTitle")), (Some(json!("R's page")), Some(json!("Mine"))));
+    // History off: the row follows all the same.
+    *world.settings.borrow_mut() = json!({ "keepHistory": false });
+    visit(90, json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/next", "title": "Later", "load": false }));
+    assert_eq!(field("t-a", "title"), Some(json!("Later")));
+    // The person's own window: nothing.
+    visit(55, json!({ "itemId": "t-a", "tabId": 1, "url": "https://a.example/other", "title": "Theirs" }));
+    assert_eq!(field("t-a", "title"), Some(json!("Later")));
+    // Edge's item, its page loaded before its show was answered (not open yet): its row the page's all the same; never
+    // from another profile's copy, nor another browser's of the same profile name.
+    *world.settings.borrow_mut() = Value::Null;
+    let edge = json!({ "kind": "web", "browser": "edge", "profile": "p-e" });
+    item(
+        &lib,
+        "t-e",
+        json!({ "url": "https://e.example/", "title": "https://e.example/", "spaceId": "sp", "target": edge }),
+    );
+    let from = |browser: &str, profile: &str, title: &str| {
+        let m = json!({ "type": "visit", "load": true, "itemId": "t-e", "tabId": 7, "url": "https://e.example/", "title": title });
+        s.copy_message(browser, profile, Some(12), m.to_string().as_bytes());
+    };
+    from("edge", "p-other", "Other's");
+    from("chrome", "p-e", "Chrome's");
+    assert_eq!(field("t-e", "title"), Some(json!("https://e.example/")));
+    from("edge", "p-e", "E's page");
+    assert_eq!(field("t-e", "title"), Some(json!("E's page")));
+}
+
 /// Margin's history (library/history.rs, visits.rs): a copy's `visit` push recorded only for an item open in Margin
 /// of that copy's profile (its tag, else its tab), in a window Margin hosts for it, a web item, at an address that's
 /// recorded, with "Keep history" on; its title filled in; the page's search, ✕ and clear are the library object's,
@@ -660,7 +732,6 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
                 "safariWindows": { "put": [["s-default", "main", 90]] }, "safariTabs": { "put": [["t-a", 501]] } }),
     );
     let counts = || lib.lib.history_counts();
-    let rev = lib.lib.stored_rev();
     let visit = |profile: &str, window: Option<i64>, v: Value| {
         let mut m = json!({ "type": "visit", "tabId": 501, "url": "https://docs.example/guide", "title": "Guide", "load": true });
         for (k, x) in v.as_object().cloned().unwrap_or_default() {
@@ -689,6 +760,9 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
         Some(90),
         json!({ "itemId": "t-a", "url": "https://docs.example/api", "title": "API reference", "load": false }),
     );
+    // (Its item gone on to another page: the item follows its page, and the bar leaves out the pages it offers as
+    // items, so the history's row is the only one of that page.)
+    visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "https://elsewhere.example/", "title": "Elsewhere" }));
     let found = ui(&s, "history.search", json!({ "query": "api ref", "windowId": 1 }));
     assert_eq!(found["route"], json!("perform"));
     let answer = lib.lib.perform("history.search", &json!({ "query": "api ref" }));
@@ -705,7 +779,7 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
     // "Keep history" off: nothing more.
     *world.settings.borrow_mut() = json!({ "keepHistory": false });
     visit("s-default", Some(90), json!({ "itemId": "t-a", "url": "https://c.example/" }));
-    assert_eq!(counts(), (3, 3));
+    assert_eq!(counts(), (4, 4));
     // …and no history rows: the search answers nothing while it's off (the store kept until cleared).
     assert_eq!(
         ui(&s, "history.search", json!({ "query": "api", "windowId": 1 })),
@@ -730,11 +804,10 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
     let bad = lib.lib.perform("historyClear", &json!({ "range": "today", "since": 1.0e15 }));
     assert_eq!(bad.outcome.error.as_deref(), Some("not today's start"));
     let all = lib.lib.perform("historyClear", &json!({ "range": "all" }));
-    assert_eq!((all.outcome.ok, all.outcome.result.clone()), (true, json!({ "removed": 2 })));
+    assert_eq!((all.outcome.ok, all.outcome.result.clone()), (true, json!({ "removed": 3 })));
     assert_eq!(counts(), (0, 0));
-    // Never in the library's set (unchanged: nothing of it synced to a copy), nor a window's state; the log says
-    // counts only.
-    assert_eq!(lib.lib.stored_rev(), rev, "the library's set untouched");
+    // Never in the library's set (only the item's own page is: it follows its page), nor a window's state; the log
+    // says counts only.
     assert!(lib.lib.values().keys().all(|c| !c.contains("history")));
     let state = s.state_text(&lib.lib, "");
     assert!(!state.contains("docs.example") && !state.contains("API reference"));

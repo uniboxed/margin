@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 use super::*;
 use crate::data::library::LibraryStore;
 use crate::data::store::{DataProfile, DataStore, Stored};
-use crate::data::sync::DataSync;
 use crate::data::testing::temp;
 use crate::library::vectors::{self, AsciiCollation};
 
@@ -419,7 +418,7 @@ fn the_import_once_over_the_data_sets() {
         out
     };
     let before = files(root);
-    let mut data = DataSync::new(DataStore::new(root));
+    let mut data = DataStore::new(root);
     let (sets, order) = import::sources(&mut data);
     assert_eq!(
         sets.iter().map(|s| format!("{}:{}", s.browser, s.profile)).collect::<Vec<_>>(),
@@ -473,7 +472,7 @@ fn the_import_once_over_the_data_sets() {
 
     // Nothing to import: the marker alone.
     let bare = temp();
-    let mut none = DataSync::new(DataStore::new(bare.path()));
+    let mut none = DataStore::new(bare.path());
     let (sets, order) = import::sources(&mut none);
     assert!(sets.is_empty() && order.is_empty());
     let (lib, _, _) = library(&bare.path().join("app"), false);

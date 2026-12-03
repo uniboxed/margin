@@ -36,7 +36,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::set::{DataSet, FORMAT, TOMBSTONE_CAP, TOMBSTONE_MS};
@@ -446,6 +446,11 @@ impl DataStore {
 
     // ---- reading ----
 
+    /// A collection's live values in the profile's set: `{ id: value }` (none without a set).
+    pub fn values(&mut self, collection: &str, p: &DataProfile) -> Map<String, Value> {
+        self.load(p).map(|s| s.set.live_values(collection)).unwrap_or_default()
+    }
+
     /// The profile's data set, or `None` if it has none (never linked, or the first set's write didn't finish)
     /// or it's a later format's.
     pub fn load(&mut self, p: &DataProfile) -> Option<&Stored> {
@@ -694,7 +699,7 @@ impl DataStore {
         self.cache.remove(p);
     }
 
-    /// A profile's set put away, whole and as it was (carried to another id: `DataSync::carry`): its folder
+    /// A profile's set put away, whole and as it was (carried to another id, while the copies' sync ran): its folder
     /// renamed to `<browser>/.archived/<profile>-<ms>`, where `profiles` never looks, so the profile has no set
     /// any more. Nothing is deleted. Where it went, or `None` if it had no folder or the rename failed.
     pub fn archive(&mut self, p: &DataProfile) -> Option<PathBuf> {

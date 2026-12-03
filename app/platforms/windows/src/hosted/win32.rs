@@ -518,7 +518,7 @@ fn import_once(library: &Library, data: &std::path::Path) {
     if library.is_imported() {
         return;
     }
-    let mut sets = margin_core::data::sync::DataSync::new(DataStore::new(data));
+    let mut sets = DataStore::new(data);
     let (sources, order) = margin_core::library::import::sources(&mut sets);
     library.import_once(&sources, &order);
     for n in library.take_log() {

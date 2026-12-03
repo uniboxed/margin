@@ -151,9 +151,7 @@ enum LinkMessage {
     case reply(id: Int, body: JSONObject)
     case tock
     case bye(why: String)
-    // The lasting data (docs/DATA.md "Messages": data.hello, data.snapshot, data.changes), as it came.
-    case data(kind: String, body: JSONObject)
-    // A kind this app doesn't know (a newer extension): left.
+    // A kind this app doesn't know (a newer extension; an older one's data.*: the sync went 2026-12-02): left.
     case other(String)
 
     // A push's message as the core gives it (ffi link.rs `wire`): its JSON's text and its type; read as an object only
@@ -168,7 +166,6 @@ enum LinkMessage {
     // A message as the core read it (protocol.rs LinkMessage::object: its wire form, every field checked there).
     init?(core m: JSONObject) {
         guard let k = m["k"] as? String else { return nil }
-        if k.hasPrefix("data.") { self = .data(kind: k, body: m); return }
         let epoch = m["epoch"] as? String ?? ""
         switch k {
         case "hello":
@@ -207,15 +204,12 @@ enum AppMessage {
     case resync(epoch: String)
     // Whether Margin draws that window of the copy's: true only for the Safari window it hosts (Shell.tellDrawn).
     case drawn(epoch: String, windowId: Int, on: Bool)
-    // The lasting data (docs/DATA.md "Messages": data.need, data.snapshot, data.changes, data.ack).
-    case data(kind: String, body: JSONObject)
 
     // As the core takes it: `{ k, … }` (`at` stamped there).
     var core: JSONObject {
         switch self {
         case .resync(let epoch): return ["k": "resync", "epoch": epoch]
         case .drawn(let epoch, let windowId, let on): return ["k": "drawn", "epoch": epoch, "windowId": windowId, "on": on]
-        case .data(let kind, let body): return body.merging(["k": kind]) { $1 }
         }
     }
 
