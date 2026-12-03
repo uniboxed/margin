@@ -1027,16 +1027,21 @@ async function budgets() {
     console.log(`# motion (the page's size moved and faded for 2 s): ${motion}`);
     const a = await appItem('a'), b = await appItem('b');
     must(a && b, 'no items of A and B');
+    // Each switch's time as the core says it (`switch: N ms`: the request's arrival to its item shown in its window), and
+    // the window seen shown and the other parked from outside before the next.
     const times: number[] = [];
     for (let i = 0; i < 20; i++) {
       const [to, from, item] = i % 2 === 0 ? ['a', 'b', a] : ['b', 'a', b];
-      const s = Date.now();
+      markLog();
       await send('activateTab', { tabId: item.id });
+      // (The page names the item by the UI's number, the log by its library id: one switch since the mark.)
+      const said = /switch: (\d+) ms \(\S+ in Margin's window 1\)/;
+      await waitLog(said, 10);
+      times.push(Number(since().match(said)?.[1]));
       await until(`${appName(to)} shown, ${appName(from)} parked`, () => { const w = testApp(to); return w && w.z > margin().z && !testApp(from) ? true : undefined; }, 10);
-      times.push(Date.now() - s);
     }
     const sorted = [...times].sort((x, y) => x - y);
-    console.log(`# 20 switches, seen from outside (the request to the window shown and the other parked, the probe's 100 ms polling included): median ${sorted[10]} ms, fastest ${sorted[0]} ms, slowest ${sorted[19]} ms`);
+    console.log(`# 20 switches, as the core says them (the request to its item shown): median ${sorted[10]} ms, fastest ${sorted[0]} ms, slowest ${sorted[19]} ms (budget < 16 ms of Margin's own work)`);
     await new Promise((r) => setTimeout(r, 5_000));
     const mem = marginTree();
     const own = mem.filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));

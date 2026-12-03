@@ -15839,3 +15839,24 @@ Each read is one run: the CPU clock's tick is 15.6 ms, so a minute's reading var
   - Memory with another app in front: about 186 MB, and a working set of 76 MB.
 - The budgets' restatement (Margin's own share as the budget, WebView2's measured baseline as a ceiling a regression
   check guards) is MacPro's to take to Tirth.
+
+## A switch's time, said by the core (`feat/core-switch-timing`, 2026-12-03)
+
+docs/HOSTED-WINDOWS-CHROMIUM.md §5 asked for a `switch: N ms` log line, never built. MacPro (2026-12-03): build it in
+the core, where the switch is decided, so both platforms get it from one copy.
+
+- **What's timed:** a show request (the library's `activateTab`, `newTab`, `restoreArchive`, `setSpace` with an item,
+  pins' and favorites' opens, `showSplit`), from its arrival (`library_request`, inside the library's perform: the
+  input) to its item shown in its Margin window (`shown_in(w)` once the request's `handle` is over). It's measured on
+  the session's clock (`ports.now()`, the one port that never calls back), and a request's wait in the queue behind
+  another counts.
+- **What's said:** one log line, `hosted: switch: N ms (<item> in Margin's window <w>)`, rounded to the millisecond.
+  Only the log's: not a note (`done`, which the page reads), so no other test's notes change. A show that failed or
+  was overtaken by another pick says nothing.
+- **On Windows** (`--budgets`, three test apps, 20 switches between two of them, the PC as in 6f): 52 to 60 ms, median
+  56 ms. That's the whole switch as the core sees it: the engine's calls, Windows placing and showing the hosted window
+  and parking the other, and the engine's answer. It isn't Margin's CPU alone (§5's 16 ms was for that), and how much
+  of it is waiting on Windows isn't measured yet. The e2e's `--budgets` now reads these lines instead of polling from
+  outside (it read 160 to 180 ms, its own polling included).
+- **Tests:** session/requests_tests.rs `a_switch_said_in_the_log_with_its_time_from_the_request_to_its_window_shown`
+  (123 ms on the session's clock said as 123; a failed show says none; never in the notes).

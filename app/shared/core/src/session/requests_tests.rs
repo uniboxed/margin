@@ -171,6 +171,36 @@ fn a_show_request_drawn_in_front_at_once_then_an_app_hosted() {
 }
 
 #[test]
+fn a_switch_said_in_the_log_with_its_time_from_the_request_to_its_window_shown() {
+    // (docs/HOSTED-WINDOWS-CHROMIUM.md §5's `switch: N ms`, both platforms': the session's clock, the request's arrival
+    // to the item shown in that window; never a note of the page's.)
+    let (s, world, lib) = session();
+    item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+    item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
+    let switches = || -> Vec<String> {
+        world.lines.borrow().iter().filter(|l| l.text.contains("switch:")).map(|l| l.text.clone()).collect()
+    };
+    world.now.set(100.0);
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a1", "windowId": 1 } }));
+    pump(&s, &world, out, &mut |c| {
+        if matches!(c, Command::Engine { op, .. } if op == "open") {
+            world.now.set(100.1234);
+        }
+        usual(c)
+    });
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a1"));
+    assert_eq!(switches(), ["hosted: switch: 123 ms (a1 in Margin's window 1)"]);
+    assert!(!s.done().iter().any(|l| l.contains("switch:")), "the log's, not a note the page shows");
+    // A show that failed: no switch said.
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a2", "windowId": 1 } }));
+    pump(&s, &world, out, &mut |c| match c {
+        Command::Engine { op, .. } if op == "open" => json!({ "failed": "launch", "why": "no such app" }),
+        c => usual(c),
+    });
+    assert_eq!(switches().len(), 1, "{:?}", switches());
+}
+
+#[test]
 fn a_show_overtaken_before_it_started_is_skipped_and_a_failed_one_draws_the_one_before() {
     let (s, world, lib) = session();
     item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
