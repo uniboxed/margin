@@ -97,7 +97,11 @@ func hostedScenario() async {
           && c.panel.frame == c.window.frame && !c.panel.canBecomeKey && !c.panel.canBecomeMain && !c.panel.hidesOnDeactivate && c.webView.window === c.panel
           && c.window.contentView?.subviews.isEmpty == true && c.window.backgroundColor == .clear,
         "style \(c.panel.styleMask.rawValue) child \(c.panel.parent === c.window) level \(c.panel.level.rawValue)/\(c.window.level.rawValue) frame \(c.panel.frame) \(c.window.frame)")
-  guard await until(15, { c.isReady }) else { return check("its page drawn", false) }
+  // (Said when it fails: how far the page got, read from the web view alone, nothing asked of a page that may not
+  // answer. Once on GitHub's virtual Mac, 2026-12-03: not drawn in 45 s, no warning, the windows after it drawn.)
+  guard await until(15, { c.isReady }) else {
+    return check("its page drawn", false, "loading \(c.webView.isLoading), progress \(c.webView.estimatedProgress), at \(c.webView.url?.absoluteString ?? "nothing"), titled '\(c.webView.title ?? "")', warnings \(warned)")
+  }
   let hello = await js(c.webView, "return marginApp.appWindow()") as? JSONObject ?? [:]
   check("the page knows it's in Margin's window, windowed", hello["appWindow"] as? Bool == true && hello["mode"] as? String == "windowed", "\(hello)")
   let rows = await js(c.webView, "return document.body.innerText") as? String ?? ""
