@@ -1042,21 +1042,29 @@ async function budgets() {
     }
     const sorted = [...times].sort((x, y) => x - y);
     console.log(`# 20 switches, as the core says them (the request to its item shown): median ${sorted[10]} ms, fastest ${sorted[0]} ms, slowest ${sorted[19]} ms (budget < 16 ms of Margin's own work)`);
+    // (Margin in front for the reading: the run's own window, a terminal, may have the front, and the memory target
+    // follows it. Said by Margin's log's last word on its keys.)
+    const keys = () => [...logNow().matchAll(/Margin's keys (held|let go)/g)].pop()?.[1];
+    await until('Margin in front, its keys held', () => { probe('front', margin().hwnd); return keys() === 'held' ? true : undefined; }, 10);
     await new Promise((r) => setTimeout(r, 5_000));
     const mem = marginTree();
     const own = mem.filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
     const total = own.reduce((s, p) => s + p.priv, 0);
     const watchdog = mem.filter((p) => /^margin$/i.test(p.name) && p.pid !== marginProc?.pid);
     console.log(`# private bytes after 20 switches: Margin and its WebView2 ${mb(total)} (budget < 150 MB): ${byName(own)}; its watchdog ${watchdog.map((p) => mb(p.priv)).join(', ') || 'not found'}`);
-    // Another app in front (Margin minimized): its web views' memory target low; read again once WebView2 has trimmed.
-    const m = margin();
-    probe('syscommand', m.hwnd, 'minimize');
-    await waitLog(/Margin's keys let go: another app in front/, 10);
-    await new Promise((r) => setTimeout(r, 30_000));
-    const away = marginTree().filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
-    console.log(`# private bytes with another app in front (Margin minimized, 30 s on): ${mb(away.reduce((s, p) => s + p.priv, 0))}: ${byName(away)}; working set ${mb(away.reduce((s, p) => s + p.ws, 0))} (in front: ${mb(own.reduce((s, p) => s + p.ws, 0))})`);
-    probe('syscommand', m.hwnd, 'restore');
-    await until('Margin restored', () => (margin()?.minimized === false ? true : undefined), 10);
+    // Another app in front (the build's own test app, started by the run, never Margin's): its web views' memory target
+    // low; read again once WebView2 has trimmed. (Margin minimized instead left nothing else in front at times.)
+    markLog();
+    const other = spawn(join(BIN, 'margin-test-app.exe'), [], { stdio: 'ignore' });
+    try {
+      const w = await until('the other app\'s window', () => windows('--pid', other.pid ?? 0)[0], 10);
+      await until('the other app in front, Margin\'s keys let go', () => { probe('front', w.hwnd); return keys() === 'let go' ? true : undefined; }, 10);
+      await new Promise((r) => setTimeout(r, 30_000));
+      const away = marginTree().filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
+      console.log(`# private bytes with another app in front (30 s on): ${mb(away.reduce((s, p) => s + p.priv, 0))}: ${byName(away)}; working set ${mb(away.reduce((s, p) => s + p.ws, 0))} (in front: ${mb(own.reduce((s, p) => s + p.ws, 0))})`);
+    } finally {
+      other.kill();
+    }
     await quitMargin();
   });
 }

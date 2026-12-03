@@ -15819,16 +15819,23 @@ Each read is one run: the CPU clock's tick is 15.6 ms, so a minute's reading var
   0.41 to 0.79 % of one core, against 1.2 to 1.6 % before. The rest is mostly the e2e's own DevTools connection's
   browser and renderer work.
 - **The memory target:** each Margin web view's `MemoryUsageTargetLevel` is set low while no Margin window is in front
-  (the core's `hosted_active`, the same change that lets Margin's keys go), and normal when one is. With Margin
-  minimized for 30 s:
+  (the core's `hosted_active`, the same change that lets Margin's keys go), and normal when one is. After 30 s:
 
   | | Private bytes | Working set |
   |---|---|---|
-  | With the target | 241 → 186 MB (GPU process 128 → 75 MB) | 345 → 76 MB |
-  | Without it (a control build, the same 30 s) | 239 MB | 409 MB |
+  | With the target, another app in front, Margin visible behind it | 210 → 205 MB | 349 → 75 MB |
+  | Without it (a control build), the same | 208 → 205 MB | 412 → 409 MB |
+  | With the target, Margin minimized | 241 → 186 MB (GPU process 128 → 75 MB) | 345 → 76 MB |
+  | Without it, Margin minimized | 239 MB | 409 MB |
 
-  After 10 s neither had moved yet. In front nothing changes: the e2e is 39/39 with the target following every
-  change.
+  So the low target gives back about 275 MB of physical memory while another app is in front. Margin's committed
+  bytes only fall when it's minimized too (the GPU process frees its share then). After 10 s nothing had moved yet. In
+  front nothing changes: the e2e is 39/39 with the target following every change.
+
+  *Corrected 2026-12-03 (`feat/core-switch-timing`):* this entry first gave only the minimized rows, as if they were
+  "another app in front". The first readings also didn't put Margin in front before measuring "in front", so they
+  depended on which window the run started behind. `--budgets` now brings Margin forward first and waits for its keys
+  held, then brings another window forward (the build's own test app) and waits for them let go.
 - **The GPU process, one try:** `--disable-gpu-compositing` took it from 128 to 60 MB (174 MB in all, in front), but
   motion suffered. A page-sized element moved and faded for 2 s ran at 40 fps with 42 of 79 frames over 20 ms, against
   57 fps and 2 slow frames (the first) with the GPU's compositing. **Not kept.**
@@ -15836,7 +15843,8 @@ Each read is one run: the CPU clock's tick is 15.6 ms, so a minute's reading var
   - CPU at rest: in budget for Margin alone (about 0.15 %); 0.4 to 0.8 % in the e2e's measure, its DevTools included.
   - Memory in front: still about 214 to 241 MB (margin.exe 10 to 11 MB, WebView2's GPU process 96 to 128 MB, its
     renderer 47 to 52 MB, its browser process 32 to 35 MB, utility processes 18 MB, crashpad 3 MB).
-  - Memory with another app in front: about 186 MB, and a working set of 76 MB.
+  - Memory with another app in front: about 205 MB committed, and a working set of 75 MB (186 MB committed when
+    Margin is minimized too).
 - The budgets' restatement (Margin's own share as the budget, WebView2's measured baseline as a ceiling a regression
   check guards) is MacPro's to take to Tirth.
 
