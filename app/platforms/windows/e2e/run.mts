@@ -21,6 +21,8 @@ const args = process.argv.slice(2);
 const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const BIN = resolve(ROOT, opt('--bin') ?? 'target/release');
 const ONLY = opt('--only');
+// `--budgets`: only the budgets at rest, measured and said (`budgets()`), none of the checks.
+const BUDGETS = args.includes('--budgets');
 const KEEP = args.includes('--keep');
 const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW ?? (process.env.CI ? 3 : 1)) || 1);
 const CI = !!process.env.CI;
@@ -951,6 +953,84 @@ async function startWatched(): Promise<number> {
   return pid;
 }
 
+// ---- the budgets at rest (`--budgets`: docs/HOSTED-WINDOWS-CHROMIUM.md §5, step 6f) ----
+
+// Margin's processes: margin.exe, every process under it (its WebView2's, its watchdog), each one's CPU time so far
+// (ms) and private bytes, read by one PowerShell call.
+type Proc = { pid: number, name: string, cpu: number, priv: number };
+function marginTree(): Proc[] {
+  const root = marginProc?.pid;
+  if (!root) return [];
+  // (A WebView2 process named by its kind, from its command line's `--type=`: the browser process has none.)
+  const script = `$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine;
+$ids = @(${root}); do { $n = $ids.Count; $ids = @($ids + @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId })) | Select-Object -Unique } while ($ids.Count -gt $n);
+@($ids | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } | ForEach-Object { $id = $_.Id; $line = ($all | Where-Object { $_.ProcessId -eq $id }).CommandLine; $kind = if ($line -match '--type=([a-z-]+)') { $matches[1] } elseif ($_.ProcessName -match 'webview') { 'browser' } else { '' }; [pscustomobject]@{ pid = $id; name = if ($kind) { "$($_.ProcessName) ($kind)" } else { $_.ProcessName }; cpu = $_.TotalProcessorTime.TotalMilliseconds; priv = $_.PrivateMemorySize64 } }) | ConvertTo-Json -Compress`;
+  const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' }).trim();
+  const list = out ? JSON.parse(out) : [];
+  return Array.isArray(list) ? list : [list];
+}
+const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
+const byName = (ps: Proc[]) => {
+  const groups = new Map<string, { n: number, priv: number }>();
+  for (const p of ps) { const g = groups.get(p.name) ?? { n: 0, priv: 0 }; g.n++; g.priv += p.priv; groups.set(p.name, g); }
+  return [...groups].map(([name, g]) => `${name} ×${g.n} ${mb(g.priv)}`).join(', ');
+};
+
+// Three test apps hosted, then: CPU over 60 s at rest, 20 switches timed (the request sent to the window shown at its
+// place, the other parked), private bytes after them. Said, never failed on (budgets: docs/HOSTED-WINDOWS-CHROMIUM.md
+// §5; the run's own PC, its other load as it is).
+async function budgets() {
+  const REST_S = 60;
+  await check('the budgets at rest: three apps hosted, CPU over a minute, 20 switches, the memory after', async () => {
+    await until('Margin\'s window', () => margin(), 30);
+    await waitLog(/its page drawn/, 30);
+    for (const k of ['a', 'b', 'private']) {
+      await openApp(k);
+      await until(`${appName(k)} hosted`, () => { const w = testApp(k); return w && w.z > margin().z ? w : undefined; }, 20);
+    }
+    // (Settled: what a start and three opens do is over.)
+    await new Promise((r) => setTimeout(r, 10_000));
+    const before = marginTree();
+    const t0 = Date.now();
+    await new Promise((r) => setTimeout(r, REST_S * 1000));
+    const after = marginTree();
+    const wall = Date.now() - t0;
+    const cpu = (ps: Proc[]) => ps.reduce((s, p) => s + p.cpu, 0);
+    const kept = new Set(after.map((p) => p.pid));
+    const used = cpu(after) - cpu(before.filter((p) => kept.has(p.pid)));
+    const each = after.map((p) => ({ ...p, used: p.cpu - (before.find((q) => q.pid === p.pid)?.cpu ?? 0) })).filter((p) => p.used > 0);
+    console.log(`# at rest (${(wall / 1000).toFixed(0)} s, 3 apps hosted): ${used.toFixed(0)} ms CPU = ${(used / wall * 100).toFixed(2)} % of one core (budget < 0.5 %); by process: ${each.map((p) => `${p.name} ${p.pid} ${p.used.toFixed(0)} ms`).join(', ') || 'none'}`);
+    // (What may keep Margin's page drawing at rest: its running animations, the element in focus (a caret blinks).)
+    const awake = await inPage(`(() => {
+      const running = document.getAnimations().filter((a) => a.playState === 'running').map((a) => {
+        const t = a.effect && a.effect.target; return (a.animationName || a.transitionProperty || 'animation') + ' on ' + (t ? (t.tagName + (t.id ? '#' + t.id : '') + (t.className && typeof t.className === 'string' ? '.' + t.className.trim().split(/\\s+/).join('.') : '')) : '?');
+      });
+      const f = document.activeElement;
+      return JSON.stringify({ running, focus: f ? f.tagName + (f.id ? '#' + f.id : '') : null, visibility: document.visibilityState });
+    })()`);
+    console.log(`# Margin's page at rest: ${awake}`);
+    const a = await appItem('a'), b = await appItem('b');
+    must(a && b, 'no items of A and B');
+    const times: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      const [to, from, item] = i % 2 === 0 ? ['a', 'b', a] : ['b', 'a', b];
+      const s = Date.now();
+      await send('activateTab', { tabId: item.id });
+      await until(`${appName(to)} shown, ${appName(from)} parked`, () => { const w = testApp(to); return w && w.z > margin().z && !testApp(from) ? true : undefined; }, 10);
+      times.push(Date.now() - s);
+    }
+    const sorted = [...times].sort((x, y) => x - y);
+    console.log(`# 20 switches, seen from outside (the request to the window shown and the other parked, the probe's 100 ms polling included): median ${sorted[10]} ms, fastest ${sorted[0]} ms, slowest ${sorted[19]} ms`);
+    await new Promise((r) => setTimeout(r, 5_000));
+    const mem = marginTree();
+    const own = mem.filter((p) => p.pid === marginProc?.pid || /msedgewebview2/i.test(p.name));
+    const total = own.reduce((s, p) => s + p.priv, 0);
+    const watchdog = mem.filter((p) => /^margin$/i.test(p.name) && p.pid !== marginProc?.pid);
+    console.log(`# private bytes after 20 switches: Margin and its WebView2 ${mb(total)} (budget < 150 MB): ${byName(own)}; its watchdog ${watchdog.map((p) => mb(p.priv)).join(', ') || 'not found'}`);
+    await quitMargin();
+  });
+}
+
 async function main() {
   console.log(`# Margin for Windows end to end: ${BIN}, slow x${SLOW}, the run's folder ${run}`);
   must(existsSync(join(BIN, 'margin.exe')) && existsSync(join(BIN, 'margin-test-app.exe')) && existsSync(join(BIN, 'margin-e2e-probe.exe')), `no build in ${BIN} (cargo build --release -p margin-windows --features e2e)`);
@@ -963,6 +1043,10 @@ async function main() {
     await menuListed();
     await serve();
     startMargin();
+    if (BUDGETS) {
+      await budgets();
+      return;
+    }
     if (ONLY !== 'edge') await apps();
     else await check('Margin\'s window is up, its page drawn', async () => { await until('Margin\'s window', () => margin(), 30); await waitLog(/its page drawn/, 30); });
     if (ONLY !== 'apps') await edge();
