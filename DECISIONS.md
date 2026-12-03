@@ -16334,3 +16334,20 @@ machine, none reproducible on a real Mac. Tirth's decision: run the Mac jobs on 
   wasn't found. Each Mac job's Rust step now installs rustup first when it's missing (the runner mends itself, no
   password; a no-op on GitHub's Macs).
 - **Not yet:** the jobs run one at a time on one runner; the two-job layout and parallel lanes come next.
+
+## Windows: an open right after ApplicationFrameHost restarted, checked on GitHub's runner (`test/windows-frame-host-restart`, 2026-12-03)
+
+Margin keeps ApplicationFrameHost's pids between opens (`hosted/frame_host.rs`, from `perf/windows-frame-host-pids`)
+and reads them again only at an open's start or one's end. Nothing checked an open after ApplicationFrameHost
+restarted, which gives its frames a new pid.
+
+- **Where it runs:** GitHub's Windows runner only. A one-off listing in the e2e's log (#92, closed unmerged) showed the
+  runner has packaged apps framed by ApplicationFrameHost (Settings, Windows Security, Feedback Hub) and no
+  ApplicationFrameHost running at the start, so nothing is installed. On the PC it's skipped with its reason
+  (`# SKIP`): ApplicationFrameHost frames the person's own apps there, and is never stopped.
+- **The check** (MacPro's review): Settings opened and hosted (its frame ApplicationFrameHost's), closed through its
+  item, and its frame's handle gone (the probe's new `exists`, IsWindow) before anything is stopped, so the restart is
+  the only thing tested. ApplicationFrameHost stopped by its pid and waited for gone. Windows Security opened: hosted,
+  never `"placed":false`, and its frame's pid one of ApplicationFrameHost's now and not the stopped one's (both said
+  explicitly). Settings never opening a window is a failure, not a skip: the listing says it's there. Whatever happens,
+  the items are closed and both apps ended after (on the runner only).

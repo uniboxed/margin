@@ -12,6 +12,38 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
   reads".)
 - **The budgets' restatement:** Margin's own share in budget, WebView2's measured baseline over §5's CPU and memory
   budgets. Restate them as Margin's own share, with WebView2's baseline as a ceiling? (Below: "The budgets at rest".)
+- **Alt+Tab to a hosted app isn't checked.** The hosted app has no taskbar button, so Alt+Tab on the PC went to
+  another app's window, and the check was dropped. Is a hosted app meant to be reachable by Alt+Tab, or is Margin's
+  own window the one Alt+Tab should bring?
+- **ApplicationFrameHost restarted (Settings, Calculator and other packaged apps' frames):** an open right after that
+  restart is now a CI-only check (#93, reviewed by MacPro). GitHub's Windows runner has such apps
+  (Settings, Windows Security, Feedback Hub; found by a one-off listing, #92, closed), so nothing is installed. On the
+  PC it's skipped, since ApplicationFrameHost frames your own apps there. Is CI-only enough, or should it also run on
+  the PC at a moment you choose?
+
+### Tonight's Windows work (2026-12-02 to 12-03), for the morning
+
+Each item merged to main through its pull request's CI or MacPro's Mac gate; DECISIONS.md has the detail.
+
+- **The link checked on the PC:** the socket turns away a wrong token, a missing one and a web page's Origin; Margin
+  started again with Edge already open links; the pipe held first still links.
+- **The web view's guards and the connector checked end to end:** alert and confirm return at once, the page's
+  `connect-src` refuses the web, Nagle is off on every link; Edge starts the connector through `cmd.exe`, and its
+  process ends within a second of the copy's reload.
+- **The runs' reads checked:** an app with two windows, one opening minimized (never hosted, the question above), a
+  single-instance app, and one that refuses to hide.
+- **Window keys checked end to end** (Win+Down, Win+Up, Win+D twice). Two placement bugs they found are fixed: a
+  maximized window restored learned a wrong minimum size, and a correction held by the loop guard was never made.
+- **A hosted window closed by you:** heard and said in the log; picked again within the 1 s grace, the app is now
+  reopened (through the core's own rule, shared with the Mac) instead of being answered "shown" with no window.
+- **A switch between hosted apps: 53 ms → 30 ms → 15 ms** (median of 20, the budget is 16 ms). ApplicationFrameHost's
+  pids are kept instead of listing every process each switch, and a host Margin itself parked is no longer taken for a
+  lost window. The crash marker's write (about 4 ms) stays: each switch really changes it.
+- **CI's Mac jobs now run on your Mac** for this repository's own pull requests: a self-hosted runner in its own macOS
+  user, `margin-ci` (MacPro's #53; DECISIONS.md, "The Mac jobs on our own Mac"). Pull requests from forks still go to
+  GitHub's Macs.
+- **Not done tonight:** Chrome (only Edge was used, on throwaway profiles), and anything needing another account on
+  the PC. The ApplicationFrameHost restart check (above) merges once its first run on the runner passes.
 
 ## margin-windows (the Windows layer)
 

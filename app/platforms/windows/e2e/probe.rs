@@ -8,6 +8,7 @@
 //! - `keys <chord>`: a key chord pressed and let go (`ctrl+w`, `ctrl+f4`, `alt+f4`, `escape`, `enter`), every modifier
 //!   let go after it, whatever happened.
 //! - `button <owner> <text>`: a dialog the window `owner` owns (a message box) answered by its button `text`.
+//! - `exists <hwnd>`: whether a window still exists, shown or hidden (IsWindow).
 //! - `close <hwnd>`: WM_CLOSE posted to a window (Margin quits as its close does).
 //! - `minimize <hwnd>`, `restore <hwnd>`: minimized and restored (ShowWindow: Margin follows its window's WM_SIZE either
 //!   way; a posted WM_SYSCOMMAND was left undone on GitHub's runners).
@@ -45,9 +46,9 @@ mod win {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         BM_CLICK, EnumChildWindows, EnumWindows, GA_ROOT, GW_OWNER, GetAncestor, GetClassNameW, GetForegroundWindow,
-        GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed,
-        PostMessageW, SC_MINIMIZE, SC_RESTORE, SMTO_ABORTIFHUNG, SW_MINIMIZE, SW_RESTORE, SendMessageTimeoutW,
-        SendMessageW, SetForegroundWindow, ShowWindow, WM_CLOSE, WM_SYSCOMMAND, WindowFromPoint,
+        GetWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+        IsZoomed, PostMessageW, SC_MINIMIZE, SC_RESTORE, SMTO_ABORTIFHUNG, SW_MINIMIZE, SW_RESTORE,
+        SendMessageTimeoutW, SendMessageW, SetForegroundWindow, ShowWindow, WM_CLOSE, WM_SYSCOMMAND, WindowFromPoint,
     };
     use windows::core::BOOL;
 
@@ -278,6 +279,8 @@ mod win {
                 Some(owner) => button(owner, args.get(2).map_or("", String::as_str)),
                 None => json!({ "ok": false }),
             },
+            // SAFETY: a plain read of a handle that may be gone (answered false then).
+            Some("exists") => json!({ "exists": n(1).is_some_and(|w| unsafe { IsWindow(Some(h(w))) }.as_bool()) }),
             Some("close") => match n(1) {
                 // SAFETY: a message posted to a window that may be gone (refused then).
                 Some(w) => json!({ "ok": unsafe { PostMessageW(Some(h(w)), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok() }),

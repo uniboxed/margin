@@ -47,6 +47,8 @@ sleep. Timings are said in the output, never failed on.
   removes it again in a step that always runs).
 - Keys go only into a window of the run's own once it has the keyboard (the probe reads the foreground first).
 - The connector's registration is written only on CI (`margin-connector.exe --install`).
+- ApplicationFrameHost is stopped only on CI (it frames packaged apps' windows, the person's among them on a PC), and
+  Settings and Windows Security are opened there only, then closed (by Margin, and ended after whatever happened).
 
 ## The checks
 
@@ -70,7 +72,9 @@ to show its window started once; an app with two windows (its frontmost hosted, 
 whose only window opens minimized (never hosted, the core's rule; its failure said, the app asked to quit); a
 single-instance app's window closed by the person (its item closed; opened again, a second process hands over and the
 first's new window is hosted; picked again within the grace: reopened, the new window adopted onto the same host); Ctrl+F4 in a
-hosted app; Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
+hosted app; on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by
+Margin and its frame gone, ApplicationFrameHost stopped, Windows Security opened: its frame hosted with the new
+process's pid, never the stopped one's; skipped on the PC, where ApplicationFrameHost frames the person's own apps); Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
 an Edge item's card in window 1 with its picture while another Margin window covers it;
 Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a start at sign-in (its window out of
