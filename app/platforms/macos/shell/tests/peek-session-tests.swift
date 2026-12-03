@@ -73,13 +73,21 @@ func peekSessionTests() {
         window.pushed.dropFirst(mark).compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? JSONObject }.filter { $0["type"] as? String == "peek" }
     }
     func asked(_ type: String, since mark: Int) -> [JSONObject] { links.asked.dropFirst(mark).filter { $0.type == type }.map(\.payload) }
+    // The page's answers since a mark, once `n` have come: the core asks each from a task of its own, which the session's
+    // idle never waits for (core/session/exec.rs `idle`), so on a slow machine the last one came after `run` returned
+    // (GitHub's virtual Mac, 2026-12-03: peek-7's refusal). Turned until they're in, 5 s of real time at most.
+    func pageAnswers(since mark: Int, count n: Int) -> [JSONObject] {
+        let until = Date().addingTimeInterval(5)
+        while asked("peekAnswer", since: mark).count < n, Date() < until { run {}; RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        return asked("peekAnswer", since: mark)
+    }
     let later = { Date().timeIntervalSince1970 * 1000 + 5000 }
 
     // ---- a page's Shift+click: answered at once, the card window made at its page, laid out at <m-preview-page> ----
     window.cardRect = rect
     var mark = links.asked.count, pmark = window.pushed.count, lmark = window.loadings.count
     run { session.peekOpen(profile: "s-default", windowId: 90, msg: ["id": "peek-1", "url": "https://docs.example.org/guide", "source": "shift-click", "notAfter": later()]) }
-    let answers = asked("peekAnswer", since: mark)
+    let answers = pageAnswers(since: mark, count: 1)
     check("peek session: a page's click answered yes at once, before anything else is asked of the copy",
           answers.count == 1 && answers[0]["id"] as? String == "peek-1" && answers[0]["ok"] as? Bool == true && links.asked.dropFirst(mark).first?.type == "peekAnswer", "\(links.types(since: mark))")
     let newWindows = asked("newWindow", since: mark)
@@ -176,7 +184,7 @@ func peekSessionTests() {
     run { session.peekOpen(profile: "s-default", windowId: 7, msg: ["id": "peek-5", "url": "https://x.example/", "notAfter": later()]) }
     run { session.peekOpen(profile: "s-default", windowId: 90, msg: ["id": "peek-6", "url": "https://x.example/", "notAfter": Date().timeIntervalSince1970 * 1000 - 10]) }
     run { session.peekOpen(profile: "s-default", windowId: 90, msg: ["id": "peek-7", "url": "javascript:alert(1)", "notAfter": later()]) }
-    let noes = asked("peekAnswer", since: mark)
+    let noes = pageAnswers(since: mark, count: 3)
     check("peek session: refused (the page opens the link itself): not a window Margin hosts, too late, not a web address",
           noes.map { $0["id"] as? String ?? "" } == ["peek-5", "peek-6", "peek-7"] && noes.allSatisfy { $0["ok"] as? Bool == false } && session.cards.isEmpty, "\(noes)")
     run { session.peekOpen(profile: "s-default", windowId: 90, msg: ["id": "peek-8", "url": "https://late.example/", "notAfter": later()]) }
