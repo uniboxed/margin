@@ -16281,3 +16281,21 @@ copying the rule into Windows):
   once (`activateShown`) as "what the poll queued, run to its end", but on a slow machine the Task reached the engine's
   serial queue after that turn, so `windowClosed` wasn't heard yet. The check now turns the engine until its item is
   closed (5 s of real time at most), as hosted-tests' `spin` does.
+
+## Windows: a switch under its 16 ms budget: a parked host shown again isn't taken for a lost one (`perf/windows-switch-replacements`, 2026-12-03)
+
+The second timing pass on a switch (MacPro's ask after `perf/windows-frame-host-pids` brought it to 30 ms), timed on
+the PC with temporary instrumentation (not committed):
+
+- **What was left:** inside the engine's open pump, 17 ms sat between parking the one before (1.1 ms) and placing the
+  one shown (3 ms). It was `replacements()` in the engine's settle. The host being shown had its rect set but its
+  window still hidden by Margin's own park, so it read as lost (hidden, not minimized). Its app's processes were then
+  listed for a replacement window, which is a snapshot of every process on the PC.
+- **The fix** (hosted/engine.rs, Windows' mechanism only): a window that exists, is hidden, and hasn't been placed
+  since its show began is Margin's own park about to be undone, never its app's doing, so no replacement is looked
+  for. A window gone, or hidden after its placement, is still looked at as before. Engine test:
+  `a_parked_host_shown_again_never_lists_its_apps_processes`.
+- **Measured** with the e2e's `--budgets` (20 switches, as the core says them): a median of 15 ms (14 to 17), from
+  30 to 31 ms. A switch's time is now about a third each: the pump's Win32 calls (a park 1.1 ms, a placement 3 ms,
+  synchronous across processes), the crash marker's write in the runner's `after_engine` (about 4 ms), and the rest
+  of the core's and the page's work. The marker's write is the next candidate if the budget needs room.
