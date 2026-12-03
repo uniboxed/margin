@@ -42,6 +42,9 @@ pub trait OpenOs {
     fn windows(&mut self, pids: &[i64]) -> AppRead;
     /// Whether this window is minimized (None: not read).
     fn minimized(&mut self, window: i64) -> Option<bool>;
+    /// A minimized window Windows would restore for Margin (it's there, minimized, its app not above Margin's
+    /// integrity: Windows refuses Margin's calls on an elevated app's windows).
+    fn restorable(&mut self, window: i64) -> bool;
     /// Its processes' that are hosted now.
     fn pid_hosted(&self, pid: i64) -> bool;
     /// Hosted (recorded, its placement kept): Err why it can't be (an app running as administrator).
@@ -87,6 +90,22 @@ pub enum Outcome {
         why: String,
         previous: bool,
     },
+    /// Its app has only minimized windows (`window`, the one its card's click restores): not hosted, its app left
+    /// running (never quit for it), the one shown before shown again; the session's card says so (core
+    /// session/minimized.rs), with a way back when `restorable`.
+    Minimized {
+        window: i64,
+        pid: i64,
+        restorable: bool,
+        why: String,
+    },
+}
+
+/// An app's minimized window its card's click restores, from one read: its main window if it's minimized, else the
+/// first minimized one listed (None: none is).
+pub fn minimized_window(read: &AppRead) -> Option<i64> {
+    let minimized = |n: &i64| read.listed.iter().any(|(w, m)| w == n && *m);
+    read.main.filter(minimized).or_else(|| read.listed.iter().find(|(_, m)| *m).map(|(w, _)| *w))
 }
 
 /// What a pump ended at.
@@ -340,6 +359,19 @@ impl OpenRun {
                     return Some(self.failed("superseded", "another item was picked", false));
                 }
                 AcquireStep::NoWindow { minimized_only } => {
+                    // (Only minimized windows: its main one if it's among them, else the first listed; said so, its
+                    // app left running, whoever started it: Tirth's card, core session/minimized.rs.)
+                    if let Some(window) = minimized_window(&read).filter(|_| minimized_only) {
+                        let restorable = os.restorable(window);
+                        let way = if restorable { "it can be restored" } else { "Windows won't restore it for Margin" };
+                        self.line(format!(
+                            "{}: only minimized windows ({window:#x}: {way}): its app left running",
+                            self.id
+                        ));
+                        let why = format!("{} has only minimized windows", self.id);
+                        let pid = self.pid.unwrap_or(0);
+                        return Some(self.over(Outcome::Minimized { window, pid, restorable, why }));
+                    }
                     self.quit_if(os, started_now);
                     let why = if !self.launched_by_margin && minimized_only {
                         format!("{} has only minimized windows: left as they are", self.id)

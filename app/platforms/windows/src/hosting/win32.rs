@@ -212,6 +212,16 @@ impl WinOs for Win32 {
         }
     }
 
+    fn restore(&mut self, window: Hwnd) {
+        // SAFETY: as above: restored where it was (SW_SHOWNOACTIVATE restores a minimized window), never activated:
+        // the open that follows places it under Margin's window.
+        unsafe {
+            if IsIconic(hwnd(window)).as_bool() {
+                let _ = ShowWindow(hwnd(window), SW_SHOWNOACTIVATE);
+            }
+        }
+    }
+
     fn lift(&mut self, window: Hwnd, margin: Hwnd) -> bool {
         // SAFETY: as above: shown without activating, raised, then Margin's own window put directly under it; only
         // places in the z-order: nothing moved, sized or given the keyboard.

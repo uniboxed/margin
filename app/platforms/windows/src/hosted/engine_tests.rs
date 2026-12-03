@@ -23,6 +23,8 @@ struct Apps2 {
     bands: Vec<(i64, f64)>,
     /// How many times its processes were listed (a snapshot of every process on Windows: 13 ms).
     instance_reads: usize,
+    /// Windows minimized as Windows reads them (IsIconic): listed so, never a window server's candidate.
+    minimized: Vec<i64>,
 }
 
 impl Apps for Apps2 {
@@ -42,11 +44,11 @@ impl Apps for Apps2 {
                 pid: *pid as u32,
                 layer: 0,
                 bounds: Rect::new(10.0, 10.0, 640.0, 480.0),
-                on_screen: true,
+                on_screen: !self.minimized.contains(w),
                 alpha: 1.0,
                 order: 0,
             });
-            r.listed.push((*w, false));
+            r.listed.push((*w, self.minimized.contains(w)));
             r.main.get_or_insert(*w);
         }
         r
@@ -54,8 +56,8 @@ impl Apps for Apps2 {
     fn held(&mut self) -> Vec<String> {
         Vec::new()
     }
-    fn minimized(&mut self, _window: i64) -> Option<bool> {
-        Some(false)
+    fn minimized(&mut self, window: i64) -> Option<bool> {
+        Some(self.minimized.contains(&window))
     }
     fn quit(&mut self, pid: i64) {
         self.calls.push(format!("quit {pid}"));
@@ -213,6 +215,73 @@ fn parked_then_closed_gives_the_window_back_as_it_was_found() {
     assert_eq!((w.bounds, w.visible, w.taskbar), (Rect::new(10.0, 10.0, 640.0, 480.0), true, true), "as found");
     assert!(!e.parts.is_hosted("app:calc"));
     assert!(e.parts.apps.calls.is_empty(), "the person's app: never closed or asked to quit");
+}
+
+/// A command's answer, its pumps driven at each wait's end with no event at all.
+fn answered(e: &mut Engine<Sim, Apps2>, command: u64, mut now: f64) -> Value {
+    // (A restore is read at the engine's pace: a few hundred pumps over the window's wait.)
+    for _ in 0..1000 {
+        let after = e.pump(now, &always);
+        if let Some((_, v)) = after.answers.into_iter().find(|(c, _)| *c == command) {
+            return v;
+        }
+        now = after.until.expect("a wait, or its answer");
+    }
+    panic!("never answered");
+}
+
+fn restore_args(app: &str) -> Map<String, Value> {
+    json!({ "target": { "kind": "app", "bundle": app } }).as_object().cloned().unwrap()
+}
+
+// Tirth (2026-12-03): an app with only minimized windows isn't a failed open: the card says so, with a way back.
+#[test]
+fn only_a_minimized_window_is_answered_minimized_never_hosted_or_quit_and_its_cards_click_restores_it() {
+    let mut e = engine();
+    e.parts.apps.minimized.push(0x10);
+    e.parts.hosting.os.windows.get_mut(&0x10).unwrap().minimized = true;
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    let v = answered(&mut e, 1, 0.0);
+    assert_eq!((&v["failed"], &v["restorable"]), (&json!("minimized"), &json!(true)), "{v}");
+    assert!(!e.parts.is_hosted("app:calc"));
+    assert!(e.parts.apps.calls.iter().all(|c| !c.starts_with("quit")), "{:?}", e.parts.apps.calls);
+    assert!(e.parts.hosting.os.windows[&0x10].minimized, "left as it was");
+    // The card's click: restored (never activated: Margin's own place follows), waited for until Windows reads it so.
+    assert_eq!(e.op(20.0, 2, "restore", &restore_args("calc")), None, "waited for");
+    assert!(!e.parts.hosting.os.windows[&0x10].minimized);
+    e.parts.apps.minimized.clear();
+    assert_eq!(e.pump(20.1, &always).answers, vec![(2, json!({ "restored": true }))]);
+    // The session's show that follows: the same window hosted.
+    e.op(20.2, 3, "open", &open_args("calc", "i1"));
+    assert_eq!(e.pump(20.2, &always).answers, vec![(3, json!({ "shown": "app:calc", "placed": true }))]);
+    assert_eq!(e.parts.hosting.hosts.iter().map(|h| h.window).collect::<Vec<_>>(), [0x10]);
+}
+
+#[test]
+fn an_elevated_apps_minimized_window_is_said_not_restorable_and_never_asked() {
+    let mut e = engine();
+    e.parts.apps.minimized.push(0x10);
+    e.parts.hosting.os.elevated.insert(10);
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    assert_eq!(answered(&mut e, 1, 0.0)["restorable"], json!(false));
+    let v = e.op(20.0, 2, "restore", &restore_args("calc"));
+    assert_eq!(v.as_ref().map(|v| &v["restored"]), Some(&json!(false)), "{v:?}");
+    assert_eq!(e.parts.hosting.os.calls.get("restore"), None, "never asked of Windows");
+}
+
+#[test]
+fn a_restore_windows_never_takes_is_answered_at_the_windows_wait() {
+    let mut e = engine();
+    e.parts.apps.minimized.push(0x10);
+    assert_eq!(e.op(0.0, 2, "restore", &restore_args("calc")), None);
+    // (Windows still reads it minimized: read at the engine's pace, answered at the open's window wait, 12 s.)
+    let v = answered(&mut e, 2, 0.0);
+    assert_eq!(v["restored"], json!(false));
+    assert!(v["why"].as_str().is_some_and(|w| w.contains("still minimized after 12 s")), "{v}");
+    // (No minimized window at all: answered at once.)
+    e.parts.apps.minimized.clear();
+    let v = e.op(13.0, 3, "restore", &restore_args("calc"));
+    assert_eq!(v.as_ref().map(|v| &v["restored"]), Some(&json!(false)), "{v:?}");
 }
 
 /// An open of an app not running yet: Margin starts it (its process listed at once, its window there).
