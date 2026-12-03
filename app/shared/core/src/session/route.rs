@@ -148,13 +148,21 @@ impl Core {
             return;
         }
         let mut items: Vec<String> = Vec::new();
+        let mut playing: Vec<String> = Vec::new();
         let Some(page) = push::page(msg, &mut |entry| {
             let (item, n) = self.ui_number(profile, entry)?;
+            if json::flag(entry.get("playing")) == Some(true) {
+                playing.push(item.clone());
+            }
             items.push(item);
             Some(n)
         }) else {
             return;
         };
+        if kind == "media" {
+            // (What plays in that window's mini player now: in use, never auto-archived: archive.rs.)
+            self.playing_in(profile, window, playing);
+        }
         let ids = self.ports.window_ids();
         let showing: Vec<i64> = match items.first().and_then(|i| self.space_of_item(i)) {
             Some(space) => {
