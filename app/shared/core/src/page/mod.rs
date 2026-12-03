@@ -232,6 +232,8 @@ pub struct Page {
     state: PageState,
     loader: Option<String>,
     loader_app: Option<String>,
+    /// What the page was told of the minimized card's way back (`minimized_restorable`): its change alone is news too.
+    loader_restorable: bool,
     grace_until: Option<f64>,
     page_rect: Option<Rect>,
     page_radius: f64,
@@ -312,6 +314,7 @@ impl Page {
             state: PageState::Empty,
             loader: None,
             loader_app: None,
+            loader_restorable: false,
             grace_until: None,
             page_rect: None,
             page_radius: 0.0,
@@ -885,11 +888,16 @@ impl Page {
             PageState::Minimized => (self.minimized.as_deref(), self.minimized_app.as_deref()),
             _ => (None, None),
         };
-        let changed = state != self.state || label != self.loader.as_deref() || app != self.loader_app.as_deref();
+        let restorable = state == PageState::Minimized && self.minimized_restorable;
+        let changed = state != self.state
+            || label != self.loader.as_deref()
+            || app != self.loader_app.as_deref()
+            || restorable != self.loader_restorable;
         if changed {
             let (label, app) = (label.map(str::to_owned), app.map(str::to_owned));
             self.loader = label;
             self.loader_app = app;
+            self.loader_restorable = restorable;
         }
         self.state = state;
         Applied { changed, shown: state == PageState::Shown }
