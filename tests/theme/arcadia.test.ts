@@ -269,8 +269,9 @@ for (const [name, engine] of ENGINES) {
         // in real time, so a slow machine's frames can all miss where it's to be caught (the settle on past it, or over);
         // that gesture is made again, up to five times (times MARGIN_E2E_SLOW: a virtual Mac's frames came 100-450 ms apart,
         // the settle 220 ms), and the test fails only if none is caught there.
-        const catchWhere = async (steps: number[], when: { below?: number, above?: number, moving?: boolean, toward?: number }) => {
-          const tries: string[] = [];
+        // (tryCatchWhere: none caught is null, with what each try saw; catchWhere: none caught fails.)
+        type When = { below?: number, above?: number, moving?: boolean, toward?: number };
+        const tryCatchWhere = async (steps: number[], when: When, tries: string[]) => {
           for (let i = 0; i < 5 * Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1); i++) {
             await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
             const start = await spaceOf();
@@ -283,8 +284,15 @@ for (const [name, engine] of ENGINES) {
             if (r) return { ...r, start };
             tries.push(`try ${i + 1}: no frame drawn there before it ended`);
           }
-          assert.fail(`never caught where ${JSON.stringify(when)}: ${tries.join('; ')}`);
+          return null;
         };
+        const catchWhere = async (steps: number[], when: When) => {
+          const tries: string[] = [];
+          return (await tryCatchWhere(steps, when, tries)) ?? assert.fail(`never caught where ${JSON.stringify(when)}: ${tries.join('; ')}`);
+        };
+        // Frame pacing is a real Mac's to judge (MARGIN_FRAME_BUDGET=off on CI's virtual Macs: DECISIONS.md, "Frame pacing
+        // judged on a real Mac only").
+        const budgets = process.env.MARGIN_FRAME_BUDGET !== 'off';
         // (1) On past the next space: two quick swipes, a third space.
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
@@ -307,7 +315,13 @@ for (const [name, engine] of ENGINES) {
         // (2) Back to where it set out from: caught early, swiped back, at rest there: that space asked back of the copy.
         // (Still moving as they lift: it heads for the next space; caught under way, short of half the width by more than
         // the settle moves while the phase is sent.)
-        const early = await catchWhere([20, 20, 20, 20, 20, 20], { above: -width / 2 + 12, moving: true, toward: -1 });
+        // (Short of half the width is the settle's first 25-40 ms after the lift; a virtual Mac's first frame of it comes
+        // ~50 ms after (CI, 2026-12-03: 15 tries, none drawn there), so there it may have no frame to be caught at: logged,
+        // not judged. A real Mac's frames reach it: judged there, `npm run gate`.)
+        const early = budgets ? await catchWhere([20, 20, 20, 20, 20, 20], { above: -width / 2 + 12, moving: true, toward: -1 })
+          : await tryCatchWhere([20, 20, 20, 20, 20, 20], { above: -width / 2 + 12, moving: true, toward: -1 }, []);
+        if (!early) console.log('  (a settle caught early: no frame drawn in its first stretch on this machine; judged on a real Mac only)');
+        if (early) {
         const home = early.start;
         assert.ok(early.before.settling && !early.after.settling, `caught: ${JSON.stringify(early)}`);
         assert.equal(early.after.space, home, `nearer where it set out from: still that space (${JSON.stringify(early)})`);
@@ -320,6 +334,7 @@ for (const [name, engine] of ENGINES) {
         await page.waitForFunction(() => T.rtCount('.m-swiping') === 0, null, { timeout: 3000 });
         assert.equal(await spaceOf(), home, 'back where it set out from');
         assert.deepEqual((await asked()).slice(-1), [home], 'that space asked back of the copy');
+        }
         await page.evaluate(() => T.unmountRuntime());
 
         // (3) A touch and no swipe: settled again, to the nearest space.

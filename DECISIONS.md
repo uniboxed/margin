@@ -15872,6 +15872,14 @@ WebKit on a loaded machine, until the 410.7 shows.
 Seen on this Mac too, 2026-12-03: `npm run test:theme` alone, Arcadia in WebKit, the same jump (…396.5, 396.1, 410.2,
 396). So it isn't a virtual Mac's alone, and the local gate's strict check can fail on it: worth picking up.
 
+A second test, the same signature (CI run 47073295983, WebKit, arcadia.test.ts "space swipe, Dia's feel"): the swipe's
+settle, one CSS transition (`linear()` spring) toward −260, drawn …−259.04, −259.52, then **−259.17** for one frame, then
+−260. The transition's own time had moved on (232 → 262 ms) while the frame showed a place from about 200 ms. So near a
+transition's end WebKit drew an earlier value for one frame. This isn't the spring's overshoot (it was still short of
+the target), and it's the same as the row's 396.1 → 410.2 → 396. It also failed once in a local gate (2026-12-02). Not
+reproduced on demand here: 6 runs alone and 8 with every core busy all passed. The checks stay strict (they catch what
+a person would see as a twitch). Picking it up is the parked item above, now with two tests to reproduce it with.
+
 ## Browser tests where their engine is the real one: Chromium's on Linux, WebKit's on one Mac (`ci/full-gate`, 2026-12-03)
 
 GitHub's macOS runners are few for a public repository. Over 25 runs, 36 of 77 Mac jobs never got a machine and were
@@ -16132,3 +16140,13 @@ runs, recorded in UNVERIFIED.md.
     look slow (2979 ms). It now asks only about those not yet seen ended.
   - With `--only edge`, its Ctrl+Alt+Down check failed once in four runs (passed in the other three and in every full
     run). Not chased here.
+
+## A settle caught early: judged on a real Mac only (`ci/full-gate`, 2026-12-03)
+
+arcadia.test.ts "space swipe, a settle caught", part 2, catches the settle short of half the sidebar's width: the
+spring's first 25-40 ms after the lift. A virtual Mac's first frame of it comes about 50 ms after the lift (CI run
+47073295983: 15 tries, no frame drawn there; its trace's first settle frame at 50 ms was already at −232 of −260). So
+there may be nothing there to catch, and that is frame pacing, which is a real Mac's to judge ("Frame pacing judged on a
+real Mac only"). With `MARGIN_FRAME_BUDGET=off` (CI), none caught there is logged and part 2 skipped; anywhere else
+(the local gate) it fails as before. Parts 1 and 3 catch the settle's later half, which slow frames reach, and stay
+judged everywhere.
