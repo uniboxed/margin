@@ -167,14 +167,9 @@ impl Source {
     }
 
     /// A settings request of the UI's (the core's `settings` route), kept in the library's set at `at` (ms)
-    /// (`app_settings::perform`): true when what's drawn changed. A key only the Mac has (`defaultBrowser`: macOS's
-    /// own setting) is never kept, said.
-    pub fn perform(&mut self, lib: &Library, kind: &str, payload: &Object, at: f64, say: &dyn Fn(&str)) -> bool {
-        if kind == "updateSettings"
-            && payload.get("patch").and_then(Value::as_object).is_some_and(|p| p.contains_key("defaultBrowser"))
-        {
-            say("Margin as the default browser: not on Windows yet");
-        }
+    /// (`app_settings::perform`): true when what's drawn changed. Margin as the default browser (`defaultBrowser`) is
+    /// Windows' own setting, asked of Windows (win32.rs `default_browser_asked`), never kept here.
+    pub fn perform(&mut self, lib: &Library, kind: &str, payload: &Object, at: f64, _say: &dyn Fn(&str)) -> bool {
         app_settings::perform(lib, kind, &Value::Object(payload.clone()), at)
     }
 
@@ -285,7 +280,7 @@ mod tests {
         let theme = obj(json!({ "themeId": "pixel", "patch": { "scale": 2 } }));
         assert!(s.perform(&lib, "updateThemeSettings", &theme, AT, &say));
         assert!(!s.perform(&lib, "updateSettings", &obj(json!({ "patch": { "defaultBrowser": false } })), AT, &say));
-        assert_eq!(said.borrow().len(), 2, "the Mac's own key said each time, never kept");
+        assert!(said.borrow().is_empty(), "Windows' own setting: asked of Windows by the runner, never kept here");
         assert_eq!(s.settings(&lib), obj(json!({ "theme": "pixel", "themes": { "pixel": { "scale": 2 } } })));
         // (The one chosen in Margin's Settings, a built-in Margin has.)
         assert_eq!(s.theme(&lib, None), Some(package("pixel")));

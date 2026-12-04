@@ -49,6 +49,8 @@ sleep. Timings are said in the output, never failed on.
   removes it again in a step that always runs).
 - Keys go only into a window of the run's own once it has the keyboard (the probe reads the foreground first).
 - The connector's registration is written only on CI (`margin-connector.exe --install`).
+- Margin's registration as a browser and to open at sign-in: under the run's own key (`MARGIN_TEST_RUN_KEY`), removed
+  after; Windows Settings is never opened by a test run (said in the log instead).
 - ApplicationFrameHost is stopped only on CI (it frames packaged apps' windows, the person's among them on a PC), and
   Settings and Windows Security are opened there only, then closed (by Margin, and ended after whatever happened).
 
@@ -83,7 +85,12 @@ Alt+F4 (Margin's quit prompt, Alt+F4 again quits); Margin's window's close; a st
 sight until a second launch shows it, the second saying once that another Margin is running); a crash with its watchdog (`margin.exe --watch`: the hidden window given back at
 once, Margin not started again; every quit leaves no watchdog running); a crash that takes the watchdog too and the
 next start's recovery. With Edge's copy linked: the link's socket turning away an upgrade without the token, or with it
-from no extension (403, said, no welcome); Margin quit and started again with Edge open, its copy linking again each
+from no extension (403, said, no welcome); links from other apps, `margin.exe --link` called as Windows would (the
+PC's default browser never changed; docs/LINK-ROUTING.md): Margin's registration as a browser under the run's own key,
+a link handed to the running Margin and opened in the space it came from (its Edge item hosted, its address never
+logged), an address holding `"` and flags taken whole, `javascript:` and `file:` refused, a rule's link said with Open
+Here Instead and brought back by it, and two links while Margin starts (the one that started it, one handed over
+before its window takes messages: no second Margin); Margin quit and started again with Edge open, its copy linking again each
 time (3 times; `MARGIN_E2E_RESTARTS` for more); its connector this build's, started by Edge's main process through
 `cmd.exe /d … /c`; the copy reloaded: its native port's connector gone within a second of the port's close (its exit
 time read from its own process, opened before), the copy linking again; Margin ended by force and started again as

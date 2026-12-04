@@ -601,8 +601,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   (platform.features as any).history = appWindow;
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
-  // Margin.app as the Mac's default browser (Settings › Browsing; margin-core session/links.rs).
-  (platform.features as any).defaultBrowser = appWindow && platform.os === 'mac';
+  // Margin as the default browser, the Mac's and Windows' own window (Settings › Browsing; margin-core
+  // session/links.rs; docs/LINK-ROUTING.md).
+  (platform.features as any).defaultBrowser = appWindow && (platform.os === 'mac' || platform.os === 'win');
   // Margin opening at sign-in (Settings › Browsing; margin-core session/sign_in.rs): Margin's own window on Windows (the
   // Mac's login item, through System Settings, until its side is added).
   (platform.features as any).openAtSignIn = appWindow && platform.os === 'win';

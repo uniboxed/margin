@@ -264,6 +264,12 @@ test('Settings › Browsing (Margin.app on the Mac): open links from other apps 
   assert.deepEqual((saveField(f({})!, true, {}) as { payload: { patch: unknown } }).payload.patch, { defaultBrowser: true });
   assert.equal(categoryOf('defaultBrowser'), 'browsing');
   assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'defaultBrowser'), 'a browser\'s Settings: never');
+  assert.match(f({})!.help!, /macOS asks you to confirm\. Turned off, Safari opens them again\./);
+  // Windows' own window: Windows' setting, its page in Settings (only the person chooses there).
+  const win = settingsFields({ defaultBrowser: true }, { ...SAFARI, defaultBrowser: true }, { os: 'win' }).find((x) => x.id === 'defaultBrowser')!;
+  assert.equal(win.checked, true, 'Windows says Margin is the default');
+  assert.match(win.help!, /Margin opens Windows Settings › Default apps, where you choose Set default\. To turn it off, choose another browser in Windows Settings › Default apps\./);
+  assert.doesNotMatch(win.help!, /macOS|Safari/);
 });
 
 test('Settings › Browsing (Margin on Windows): open Margin at sign-in, as Windows has it; turned off in Windows\' Startup settings: said, never overridden', () => {
