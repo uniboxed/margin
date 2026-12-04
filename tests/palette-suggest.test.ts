@@ -9,6 +9,7 @@ import { settingsFields } from '../app/shared/ui/settings-form.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
+import { tick } from './support/wait.ts';
 
 const ENGINE = { id: 'duckduckgo', name: 'DuckDuckGo' };
 
@@ -22,20 +23,19 @@ function appHost(answer: (payload: Record<string, any>) => unknown, appWindow = 
   const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', platform: { browser: 'safari', os: 'mac', app: true }, state: stored, windows: [], theme: null, ...(appWindow ? { host: 'app-window' } : {}) };
   return { host: createAppHost({ hello, post }), posts };
 }
-const settle = () => new Promise((r) => setTimeout(r, 0));
 
 test('the app host: each change typed asks the app; a known answer is drawn at once, a fetched one when pushed', async () => {
   const { host, posts } = appHost((p) => (p.query === 'we' ? { ok: true, result: { engine: ENGINE, on: true, query: 'we', items: ['web', 'weather'] } } : { ok: true, result: { engine: ENGINE, on: true } }));
   const drawn: any[] = [];
   host.onState((s) => drawn.push(s));
   host.suggest!('we');
-  await settle();
+  await tick();
   assert.deepEqual(posts.at(-1), { op: 'send', type: 'search.suggest', payload: { query: 'we', windowId: W } });
   assert.deepEqual(host.getState()!.search, { query: 'we', items: ['web', 'weather'], engine: ENGINE });
   assert.equal(drawn.length, 1);
   // Asked of the engine: nothing new drawn until the push; an older query's push dropped, this one's drawn.
   host.suggest!('weat');
-  await settle();
+  await tick();
   assert.equal(drawn.length, 1, 'the engine kept, nothing else changed');
   host.receive({ type: 'suggestions', query: 'we', items: ['old'], engine: ENGINE });
   assert.equal(drawn.length, 1, 'not what is typed now');
@@ -51,11 +51,11 @@ test('the app host: each change typed asks the app; a known answer is drawn at o
 test('the app host: nothing asked outside Margin\'s own window; a bad answer ignored', async () => {
   const over = appHost(() => ({ ok: true, result: { items: ['x'] } }), false);
   over.host.suggest!('a');
-  await settle();
+  await tick();
   assert.equal(over.posts.length, 0);
   const bad = appHost(() => ({ ok: false, error: 'no' }));
   bad.host.suggest!('a');
-  await settle();
+  await tick();
   assert.equal(bad.host.getState()!.search, undefined);
   assert.equal(suggestionsOf(null), null);
   assert.equal(suggestionsOf({ query: 1, items: [] }), null);

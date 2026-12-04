@@ -13,6 +13,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -76,7 +77,7 @@ for (const [engineName, engine] of ENGINES) {
           });
           const open = async () => {
             await ev(() => T.rtDispatch('palette.open'));
-            await page.waitForFunction(() => document.activeElement?.getAttribute('m-input') === 'palette', null, { timeout: 3000 });
+            await page.waitForFunction(() => document.activeElement?.getAttribute('m-input') === 'palette', null, { timeout: scaled(3000) });
           };
           const shot = (name: string) => (SHOTS ? (mkdirSync(SHOTS, { recursive: true }), page.screenshot({ animations: 'disabled' }).then((b) => writeFileSync(join(SHOTS, `${id}-${engineName}-${scheme}-${name}.png`), b))) : Promise.resolve());
 
@@ -84,7 +85,7 @@ for (const [engineName, engine] of ENGINES) {
             await open();
             await ev((rows) => T.rtHistory('rust', rows), ROWS);
             await page.keyboard.type('rust');
-            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.filter((r: { isHistory: boolean }) => r.isHistory).length === 3, null, { timeout: 3000 });
+            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.filter((r: { isHistory: boolean }) => r.isHistory).length === 3, null, { timeout: scaled(3000) });
             assert.ok((await ev(() => T.rtHistoryAsked())).includes('rust'), 'what\'s typed asked of the host');
             const rows = await drawn();
             assert.equal(rows.length, 3, `drawn: ${JSON.stringify(rows.map((r) => r.id))}`);
@@ -111,7 +112,7 @@ for (const [engineName, engine] of ENGINES) {
             assert.notDeepEqual([after.color, after.bg, after.shadow], [before.color, before.bg, before.shadow], 'its hover visibly its own');
             await shot('history-hover');
             await page.locator('.row-x').first().click();
-            await page.waitForFunction(() => !(window as any).__rt.runtime.vm.palette.rows.some((r: { id: string }) => r.id === 'history:00000000000000a1'), null, { timeout: 3000 });
+            await page.waitForFunction(() => !(window as any).__rt.runtime.vm.palette.rows.some((r: { id: string }) => r.id === 'history:00000000000000a1'), null, { timeout: scaled(3000) });
             assert.deepEqual(await ev(() => T.rtForgotten()), ['https://www.rust-lang.org/']);
             assert.equal(await ev(() => (window as any).__rt.runtime.ui.palette.open), true, 'the bar stays open');
             assert.equal(await ev(() => document.activeElement?.getAttribute('m-input')), 'palette', 'the field keeps the keys');
@@ -131,7 +132,7 @@ for (const [engineName, engine] of ENGINES) {
             const selected = await ev(() => (window as any).__rt.runtime.vm.palette.rows.findIndex((r: { selected: boolean }) => r.selected));
             for (let i = selected; i < at; i++) await page.keyboard.press('ArrowDown');
             await page.keyboard.press('Shift+Backspace');
-            await page.waitForFunction(() => !(window as any).__rt.runtime.vm.palette.rows.some((r: { id: string }) => r.id === 'history:00000000000000a3'), null, { timeout: 3000 });
+            await page.waitForFunction(() => !(window as any).__rt.runtime.vm.palette.rows.some((r: { id: string }) => r.id === 'history:00000000000000a3'), null, { timeout: scaled(3000) });
             assert.deepEqual((await ev(() => T.rtForgotten())).at(-1), 'https://crates.io/search?q=rusty');
             assert.equal(await ev(() => (window as any).__rt.runtime.ui.palette.query), 'rust', 'what\'s typed untouched');
             assert.ok(await ev(() => (window as any).__rt.runtime.vm.palette.rows.some((r: { id: string }) => r.id === 'history:00000000000000a2')), 'the other page kept');
@@ -143,7 +144,7 @@ for (const [engineName, engine] of ENGINES) {
             await open();
             await ev((rows) => T.rtHistory('rust', rows), ROWS);
             await page.keyboard.type('rust');
-            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.length > 0, null, { timeout: 3000 });
+            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows.length > 0, null, { timeout: scaled(3000) });
             assert.equal(await ev(() => (window as any).__rt.runtime.vm.palette.rows.filter((r: { isHistory: boolean }) => r.isHistory).length), 0);
             assert.equal(await ev(() => document.querySelectorAll('.row-x').length), 0, 'no ✕ drawn');
             await page.keyboard.press('Escape');

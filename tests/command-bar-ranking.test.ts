@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { WEIGHTS, rankCandidates, learnedOf, typedText, type RankInput } from '../extension/shared/ranking.ts';
+import { tick } from './support/wait.ts';
 
 const VECTORS = JSON.parse(readFileSync(new URL('./fixtures/ranking.json', import.meta.url), 'utf8'));
 
@@ -98,10 +99,10 @@ test('the app host tells the core a pick (palettePicked), only in Margin\'s own 
   host.picked!('   ', 'pin:pc');
   host.picked!('do', '');
   host.picked!('x'.repeat(65), 'pin:pc');
-  await new Promise((r) => setTimeout(r, 0));
+  await tick();
   assert.deepEqual(posts.filter((p) => p.op === 'send').map((p) => [p.type, p.payload]), [['palettePicked', { query: 'do', key: 'pin:pc' }]]);
   const over = make(false);
   over.host.picked!('do', 'pin:pc');
-  await new Promise((r) => setTimeout(r, 0));
+  await tick();
   assert.equal(over.posts.length, 0, 'over a browser\'s page: nothing learned');
 });

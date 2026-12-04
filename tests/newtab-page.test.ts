@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
 import { capabilities } from '../extension/shared/capabilities.ts';
 import { ownNewTabUrl } from '../extension/shared/own-new-tab.ts';
+import { elapse } from './support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 type Page = { link: unknown, settings: unknown, sent: string[], updates: [number, { url?: string }][], refuse: boolean, reloads: number, storageListeners: number, keydown: ((e: unknown) => void) | null };
 const page: Page = { link: null, settings: null, sent: [], updates: [], refuse: false, reloads: 0, storageListeners: 0, keydown: null };
 const doc = { title: 'New Tab', getElementById: () => null, addEventListener() {} };
@@ -48,7 +48,7 @@ async function load({ link = null as unknown, fresh = true, hash = '', search = 
   loc.hash = hash;
   loc.search = search;
   await import(`../extension/newtab/newtab.ts?${++n}`);
-  await sleep(20);
+  await elapse(20, 'unexamined: was a fixed wait');
 }
 
 test('the browser\'s own new tab for this build: Safari\'s start page or Chrome\'s new tab', () => {

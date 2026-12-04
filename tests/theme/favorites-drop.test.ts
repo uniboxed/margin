@@ -7,19 +7,13 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { eventually } from '../support/wait.ts';
 
 declare const T: Harness;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['neubrutalism', NEO], ['pixel', PIXEL], ['material', MATERIAL]] as const;
 const script = harnessScript();
-
-async function eventually<R>(check: () => Promise<R>, ms = 2000): Promise<R> {
-  const end = Date.now() + ms;
-  for (;;) {
-    try { return await check(); } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 30)); }
-  }
-}
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
@@ -52,14 +46,14 @@ for (const [name, engine] of ENGINES) {
           const z = await ev(() => T.rtRect('.favorites-drop-zone'));
           assert.ok(z && z.width > 100 && z.height >= 30, `the drop target drawn: ${JSON.stringify(z)}`);
           return z!;
-        });
+        }, { timeout: 2000 });
         // (The row dragged aside: pressed, a theme may scale it a little.)
         const others = (list: (readonly [number | string, number | null])[]) => list.filter(([t]) => t !== tabId);
         assert.deepEqual(others(await ev(() => T.rtTodayTops())), others(tops), 'nothing moved');
         await page.mouse.move(zone.x, zone.y, { steps: 6 });
-        await eventually(async () => assert.ok((await ev(() => T.rtClasses('.favorites-drop', 0)))!.includes('m-drop-into'), 'marked as the drop\'s place'));
+        await eventually(async () => assert.ok((await ev(() => T.rtClasses('.favorites-drop', 0)))!.includes('m-drop-into'), 'marked as the drop\'s place'), { timeout: 2000 });
         await page.mouse.up();
-        await eventually(async () => assert.ok((await ev(() => T.rtSent())).some(([type, p]) => type === 'addFavorite' && p?.tabId === tabId), `asked to add it: ${JSON.stringify(await ev(() => T.rtSent()))}`));
+        await eventually(async () => assert.ok((await ev(() => T.rtSent())).some(([type, p]) => type === 'addFavorite' && p?.tabId === tabId), `asked to add it: ${JSON.stringify(await ev(() => T.rtSent()))}`), { timeout: 2000 });
         assert.equal(await ev(() => T.rtDisplay('.favorites-drop')), 'none', 'gone with the drag');
         assert.deepEqual(errors, []);
       } finally {

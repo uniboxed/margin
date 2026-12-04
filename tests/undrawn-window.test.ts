@@ -8,8 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
+import { elapse, untilOr } from './support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // A listener, called with whatever its event gives.
 type Listener = (...args: any[]) => unknown;
 const listeners: Record<string, Listener[]> = {};
@@ -103,7 +103,7 @@ function ask(type: string, payload: Record<string, unknown> = {}, from = 1) {
 await import('../extension/background.ts');
 const store = await import('../extension/background/store.ts');
 const { appLink } = await import('../extension/background/app-link.ts');
-for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
 
 
@@ -122,7 +122,7 @@ function linkSays({ drawn = {}, linked = true }: { drawn?: Record<number, boolea
 await chrome.storage.local.set({ appLink: { state: 'linked', epoch: 'e1', drawn: {} } });
 fake.tabs.set(20, { id: 20, windowId: 2, url: 'https://a.test/', title: 'A', index: 0, active: true, status: 'complete' });
 fake.tabs.set(30, { id: 30, windowId: 3, url: 'https://a.test/', title: 'A', index: 0, active: true, status: 'complete' });
-await sleep(30);
+await elapse(30, 'unexamined: was a fixed wait');
 
 test('⌘T\'s, the palette\'s and the sidebar\'s commands in a window Margin.app draws nothing over: nothing (no tab, nothing pushed); in one it draws: left to the app', async () => {
   linkSays({ drawn: { 1: false, 2: true } });
@@ -131,12 +131,12 @@ test('⌘T\'s, the palette\'s and the sidebar\'s commands in a window Margin.app
   fake.created.length = 0;
   pushes.length = 0;
   for (const command of ['new-tab', 'open-palette', 'toggle-sidebar']) await fire('onCommand', command, { id: 1, windowId: 1 });
-  await sleep(30);
+  await elapse(30, 'a negative check: nothing happens within it');
   // (The empty lists typed: deepEqual narrows what it checks to the type of what it expects.)
   assert.deepEqual(fake.created, [] as (string | undefined)[], 'undrawn: nothing (DECISIONS.md "Nothing outside Margin\'s windows")');
   assert.deepEqual(pushes, [] as typeof pushes, 'nothing pushed for the app');
   await fire('onCommand', 'new-tab', { id: 20, windowId: 2 });
-  await sleep(30);
+  await elapse(30, 'a negative check: nothing happens within it');
   assert.equal(fake.created.length, 0, 'drawn: no tab');
   assert.deepEqual(pushes, [] as typeof pushes, 'left to the app: nothing pushed');
 });
@@ -146,18 +146,18 @@ test('a new tab Safari made in a window Margin.app draws nothing over stays, wit
   fake.tabs.set(9, { id: 9, windowId: 1, url: NEW_TAB, title: 'New Tab', index: 1, active: true, status: 'complete' });
   fake.tabs.get(1).active = false;
   await fire('onCreated', { ...fake.tabs.get(9) });
-  await sleep(50);
+  await elapse(50, 'unexamined: was a fixed wait');
   fake.removed.length = 0;
   pushes.length = 0;
   assert.deepEqual(await ask('newTabPage', {}, 9), { ok: true, result: { app: false } }, 'undrawn: the page shows its own');
   assert.deepEqual(fake.removed, [] as number[], 'the new tab stays');
   assert.deepEqual(pushes, [] as typeof pushes, 'no palette pushed');
   await fire('onCreated', { ...fake.tabs.get(20) }); // (the web page in window 2, as Margin's state has it)
-  await sleep(50);
+  await elapse(50, 'unexamined: was a fixed wait');
   fake.tabs.set(29, { id: 29, windowId: 2, url: NEW_TAB, title: 'New Tab', index: 1, active: true, status: 'complete' });
   fake.tabs.get(20).active = false;
   await fire('onCreated', { ...fake.tabs.get(29) });
-  await sleep(50);
+  await elapse(50, 'unexamined: was a fixed wait');
   // (Handed off as Safari made it: background.ts onCreated.)
   assert.deepEqual(pushes.find(([w]) => w === 2), [2, { type: 'palette', newTab: true }]);
   assert.ok(fake.removed.includes(29), 'the new tab closed');

@@ -7,6 +7,7 @@ import { settingsFields, fieldsIn, storePrompt, storeRows, storeWords, storeKey,
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
 import { smallState, W } from './ui/fixtures.ts';
+import { tick } from './support/wait.ts';
 
 const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [f.id, f]));
 const ROWS = [
@@ -122,7 +123,7 @@ test('the app host: the store\'s requests carry a theme\'s id only, in Margin\'s
   host.perform('prompt', { id: 'report-theme:dusk', action: 'broken' });
   host.perform('prompt', { id: 'share-theme:mine', action: 'cancel' });
   host.perform('prompt', { id: 'share-theme:mine', action: 'share' });
-  await new Promise((r) => setTimeout(r, 0));
+  await tick();
   assert.deepEqual(posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]), [
     ['theme.store.open', null], ['theme.store.try', { id: 'dusk' }], ['theme.share', { id: 'mine' }],
     ['theme.save', { value: { format: 2, id: 'dusk' }, store: true }],

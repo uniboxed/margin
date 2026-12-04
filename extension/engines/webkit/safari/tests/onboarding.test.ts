@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from '../../../../../tests/fake-browser.ts';
+import { elapse } from '../../../../../tests/support/wait.ts';
 
 // What was sent to the app: Margin's own messages (any, as types/browser.d.ts has them), each with the app it went to.
 const sent: Record<string, any>[] = [];
@@ -27,7 +28,6 @@ globalThis.chrome = fakeBrowser({
 const onboarding = await import('../onboarding.ts');
 const types = () => sent.map((m) => (m.type === 'status' ? `status:${m.allSites}` : m.name));
 
-const tick = () => new Promise((r) => setTimeout(r, 5));
 
 test('onboarding: access is reported when it changes (first at start), events as they happen (once for two reports)', async () => {
   await onboarding.reportAccess();
@@ -39,7 +39,7 @@ test('onboarding: access is reported when it changes (first at start), events as
   onboarding.reportEvent('marginNewTabPage');
   onboarding.reportEvent('marginNewTabPage'); // the same tab, from its page too
   onboarding.reportEvent('cmdTKey');
-  await tick();
+  await elapse(5, 'unexamined: was a fixed wait');
   assert.deepEqual(types().slice(2), ['marginNewTabPage', 'cmdTKey']);
 });
 
@@ -51,12 +51,12 @@ test('onboarding: the app closed (or none: a temporary extension) → access is 
   await onboarding.reportAccess();
   assert.deepEqual(types(), ['status:false'], 'not heard: waits before trying again');
   onboarding.reportEvent('safariNewTab');
-  await tick();
+  await elapse(5, 'unexamined: was a fixed wait');
   assert.deepEqual(types(), ['status:false', 'safariNewTab'], 'events still go: the app may have opened since');
   appOpen = true;
   onboarding.reportEvent('marginNewWindowPage');
-  await tick();
-  await tick();
+  await elapse(5, 'unexamined: was a fixed wait');
+  await elapse(5, 'unexamined: was a fixed wait');
   assert.deepEqual(types(), ['status:false', 'safariNewTab', 'marginNewWindowPage', 'status:false'], 'the app is open now: access again');
   await onboarding.reportAccess();
   assert.equal(sent.length, 4, 'heard: no more until it changes');

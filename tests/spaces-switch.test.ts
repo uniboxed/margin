@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
 import type { State } from '../types/margin.d.ts';
+import { elapse } from './support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // The browser's side: tabs by id, each tab's zoom, what was asked and sent (Margin's messages: any), storage (stored JSON).
 const fake = { zoom: {} as Record<number, number>, tabs: new Map<number, BrowserTab>(), nextId: 100, calls: { get: 0, contains: 0, create: [] as (string | undefined)[] }, messages: [] as Record<string, any>[], access: true, local: {} as Record<string, any>, current: new Set<number>(), injected: [] as { tabId: number, files: string[] }[], probes: 0, probeHangs: false, removed: [] as number[][], history: [] as [string, number][] };
 const orderMoves: { id: number, index: number }[] = [];
@@ -66,9 +66,9 @@ globalThis.chrome = fakeBrowser({
       if (func?.name !== 'pageThere' && String(func).includes('Margin?.content')) {
         fake.probes++;
         if (fake.probeHangs) return new Promise(() => {});
-        return sleep(2).then(() => [{ result: fake.current.has(target.tabId) }]);
+        return elapse(2, 'the fake page\'s latency').then(() => [{ result: fake.current.has(target.tabId) }]);
       }
-      return sleep(2).then(() => [{ result: true }]);
+      return elapse(2, 'the fake page\'s latency').then(() => [{ result: true }]);
     },
   },
   storage: {

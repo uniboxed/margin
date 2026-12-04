@@ -13,6 +13,7 @@ import { absent, enginesInScope } from './engines.ts';
 import type { Page } from 'playwright';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -153,7 +154,7 @@ for (const [name, engine] of ENGINES) {
           await page.waitForFunction(() => T.rtRowActive('t-picked') === true, null, { timeout: SLOW });
           for (const o of open) assert.notEqual(await ev((i) => T.rtRowActive(i), o), true, `no open tab lit (${o})`);
           await ev(() => T.rtDispatch('space.switch', 'personal'));
-          await page.waitForFunction(() => T.rtVm().space === 'personal', null, { timeout: 3000 });
+          await page.waitForFunction(() => T.rtVm().space === 'personal', null, { timeout: scaled(3000) });
         });
 
         await t.test('a close that fails: the row comes back', async () => {
@@ -161,7 +162,7 @@ for (const [name, engine] of ENGINES) {
           const victim = (await ev(() => T.rtTodayIds(3)))[0];
           await ev((i) => T.rtDispatch('tab.close', i), victim);
           assert.equal(await ev((i) => T.rtRow(i) != null, victim), false, 'gone at once');
-          await page.waitForFunction((i) => T.rtRow(i) != null, victim, { timeout: 3000 });
+          await page.waitForFunction((i) => T.rtRow(i) != null, victim, { timeout: scaled(3000) });
         });
 
         await t.test('a pin\'s open that fails: back to the row in front', async () => {
@@ -170,7 +171,7 @@ for (const [name, engine] of ENGINES) {
           await page.waitForTimeout(50);
           await ev((i) => T.rtDispatch('pin.open', i), pin);
           assert.equal(await ev((i) => T.rtRowActive(i), pin), true, 'in front at once');
-          await page.waitForFunction((i) => T.rtRowActive(i) === false, pin, { timeout: 1500 });
+          await page.waitForFunction((i) => T.rtRowActive(i) === false, pin, { timeout: scaled(1500) });
         });
 
         await t.test('a second click while the first is pending: the newest wins, and stays', async () => {

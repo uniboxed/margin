@@ -11,6 +11,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -54,10 +55,10 @@ for (const [name, engine] of ENGINES) {
         const settled = () => page.waitForFunction((s) => {
           const el = document.querySelector(s);
           return !!el && el.getAnimations({ subtree: true }).every((a) => a.playState !== 'running' || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
-        }, slot, { timeout: 2000 });
+        }, slot, { timeout: scaled(2000) });
         // Gone: its slot taken out once its close's motion is over (card.ts CARD_MOTION_MS, a timer).
         const gone = async (what: string) => {
-          await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: 2000 }).catch(() => {});
+          await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(2000) }).catch(() => {});
           assert.equal(await ev((s) => T.rtCount(s), slot), 0, what);
         };
 

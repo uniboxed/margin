@@ -6,8 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
+import { elapse, untilOr } from './support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // A listener, called with whatever its event gives.
 type Listener = (...args: any[]) => unknown;
 const listeners: Record<string, Listener[]> = {};
@@ -103,11 +103,11 @@ function ask(type: string, payload: Record<string, unknown> = {}, from = 1) {
 
 await import('../extension/background.ts');
 const store = await import('../extension/background/store.ts');
-for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
 
 test('the page box\'s registration and kept sheet walks, left from before its removal, are dropped at start; nothing is registered', async () => {
-  for (let i = 0; i < 50 && (fake.registered.size || 'sheetWalkIndex' in fake.local); i++) await sleep(10);
+  await untilOr(() => !(fake.registered.size || 'sheetWalkIndex' in fake.local), { timeout: 500, interval: 10 });
   assert.equal(fake.registered.size, 0);
   assert.ok(!('sheetWalkIndex' in fake.local) && !('sheetWalk:https://a.test' in fake.local));
 });
@@ -115,7 +115,7 @@ test('the page box\'s registration and kept sheet walks, left from before its re
 test('not linked: ⌘T\'s, the palette\'s and the sidebar\'s commands do nothing (DECISIONS.md "Nothing outside Margin\'s windows"); no tab made, no page asked to draw a palette', async () => {
   fake.created.length = 0;
   for (const command of ['new-tab', 'open-palette', 'toggle-sidebar']) await fire('onCommand', command, { id: 1, windowId: 1 });
-  await sleep(20);
+  await elapse(20, 'a negative check: nothing happens within it');
   assert.deepEqual(fake.created, [] as string[], 'no new tab');
   assert.ok(!fake.toPages.some((t) => t === 'show-palette' || t === 'command'), 'nothing asked of a page');
 });

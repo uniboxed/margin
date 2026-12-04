@@ -5,6 +5,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 declare const T: Harness;
 declare const __rt: HarnessRt;
 declare const spaceAnswers: { resolve: (value?: unknown) => void, reject: (error: Error) => void }[];
@@ -75,7 +76,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         });
         assert.equal((await page.evaluate(() => T.rtUi())).switchingTo, null);
         assert.equal((await page.evaluate(() => T.rtVmFull())).space, 'personal');
-        await page.waitForFunction(() => T.rtVmFull().space === 'work', null, { timeout: 4500 });
+        await page.waitForFunction(() => T.rtVmFull().space === 'work', null, { timeout: scaled(4500) });
 
         await page.evaluate(() => {
           T.rtApply('switchSpace', 'personal');

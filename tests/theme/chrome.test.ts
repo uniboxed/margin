@@ -13,6 +13,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { frames } from '../support/frames.ts';
 
 declare const T: Harness;
 
@@ -39,7 +40,6 @@ for (const [name, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-        const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
         const tabs = (await ev(() => T.rtTodayIds(3))) as number[];
@@ -48,7 +48,7 @@ for (const [name, engine] of ENGINES) {
 
         // The toolbar a sheet holds down: Margin's bar over its band, its height, at the page area's top.
         await ev((m) => T.rtHostChrome(m), { [item]: { bar: 52, dialog: null, find: null } });
-        await frames();
+        await frames(page);
         let c = await ev(() => T.rtChromeCovers());
         assert.equal(c.length, 1, 'one cover');
         assert.equal(c[0].inPane, false, 'one item shown: the page area\'s box');
@@ -63,7 +63,7 @@ for (const [name, engine] of ENGINES) {
 
         // The find banner: Margin's find bar over it, Safari's field as typed and its count; its buttons and field act.
         await ev((m) => T.rtHostChrome(m), { [item]: { bar: null, dialog: null, find: { value: 'margin', matches: '3 matches', height: 43 } } });
-        await frames();
+        await frames(page);
         c = await ev(() => T.rtChromeCovers());
         assert.equal(c[0].bar, null, 'the bar gone with its sheet');
         assert.ok(c[0].find?.visible && c[0].find.inside && band(c[0].find, 43), `the find bar over the banner: ${JSON.stringify(c[0].find)}`);
@@ -77,14 +77,14 @@ for (const [name, engine] of ENGINES) {
           await page.mouse.click(b.x, b.y);
         }
         await page.mouse.click(c[0].field!.left + 10, c[0].field!.top + c[0].field!.height / 2);
-        await frames();
+        await frames(page);
         assert.deepEqual(await sent(), [{ item, action: 'findNext' }, { item, action: 'findPrevious' }, { item, action: 'findDone' }, { item, action: 'focusFind' }]);
 
         // A page's `confirm`: Margin's card over the whole box, Safari's line naming the page, its buttons in order, the
         // last the default; a press of one presses Safari's.
         const confirm = { kind: 'confirm', from: 'From “example.com”:', message: 'Delete this draft?', value: null, buttons: ['Cancel', 'OK'] };
         await ev((m) => T.rtHostChrome(m), { [item]: { bar: null, dialog: confirm, find: null } });
-        await frames();
+        await frames(page);
         c = await ev(() => T.rtChromeCovers());
         assert.equal(c[0].kind, 'confirm');
         // (The whole box inside a theme's frame drawn over its edge.)
@@ -96,13 +96,13 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(c[0].buttons.map((b) => [b.title, b.def]), [['Cancel', false], ['OK', true]]);
         await ev(() => T.rtSentClear());
         await page.mouse.click(c[0].buttons[0].x, c[0].buttons[0].y);
-        await frames();
+        await frames(page);
         assert.deepEqual(await sent(), [{ item, action: 'press', title: 'Cancel' }]);
 
         // Over Safari's own card whole when its box is said (at its middle, at least its size).
         const rect: [number, number, number, number] = [Math.round(c[0].box.width / 2 - 220), Math.round(c[0].box.height / 2 - 60), 440, 120];
         await ev((m) => T.rtHostChrome(m), { [item]: { bar: null, dialog: { ...confirm, rect }, find: null } });
-        await frames();
+        await frames(page);
         c = await ev(() => T.rtChromeCovers());
         const card = c[0].card!;
         const sx = c[0].box.left + rect[0], sy = c[0].box.top + rect[1];
@@ -111,13 +111,13 @@ for (const [name, engine] of ENGINES) {
         // A `prompt`: its text as typed; its field given Safari's keys at a click.
         const prompt = { kind: 'prompt', from: 'From “example.com”:', message: 'Your name?', value: 'Tirth', buttons: ['Cancel', 'OK'] };
         await ev((m) => T.rtHostChrome(m), { [item]: { bar: null, dialog: prompt, find: null } });
-        await frames();
+        await frames(page);
         c = await ev(() => T.rtChromeCovers());
         assert.equal(c[0].field?.text, 'Tirth');
         await ev(() => T.rtSentClear());
         await page.mouse.click(c[0].field!.left + 10, c[0].field!.top + c[0].field!.height / 2);
         await page.mouse.click(c[0].buttons[1].x, c[0].buttons[1].y);
-        await frames();
+        await frames(page);
         assert.deepEqual(await sent(), [{ item, action: 'focusField' }, { item, action: 'press', title: 'OK' }]);
 
         // A sheet up (Print, Save As; Tirth, 2026-11-30): never a bar, Margin's backdrop over the whole page area, whole
@@ -125,8 +125,8 @@ for (const [name, engine] of ENGINES) {
         // panel's (no hit over it: a click reaches it), around it Margin's; its page told once it's drawn.
         await ev(() => T.rtSentClear());
         await ev((m) => T.rtHostChrome(m), { [item]: { bar: null, dialog: null, find: null, backdrop: { hole: null } } });
-        await frames();
-        await frames();
+        await frames(page);
+        await frames(page);
         let k = await ev(() => T.rtChromeBackdrop());
         const near2 = (a: { left: number, top: number, width: number, height: number } | null, b: { left: number, top: number, width: number, height: number }, e = 2) =>
           !!a && near(a.left, b.left, e) && near(a.top, b.top, e) && near(a.width, b.width, e * 2) && near(a.height, b.height, e * 2);
@@ -138,7 +138,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await sent('chromeDrawn'), [{ item }], 'its page tells the app it\'s drawn');
         const holeAt = { x: Math.round(k[0].page.width / 2 - 260), y: 40, w: 520, h: 300 };
         await ev((m) => T.rtHostChrome(m), { [item]: { bar: null, dialog: null, find: null, backdrop: { hole: [holeAt.x, holeAt.y, holeAt.w, holeAt.h] } } });
-        await frames();
+        await frames(page);
         k = await ev(() => T.rtChromeBackdrop());
         assert.ok(k[0].hole && /evenodd/.test(k[0].clip ?? ''), `the sheet's hole cut out of it: ${k[0].clip}`);
         // (The hole from the item's box's top left: here the page area's, inside a theme's frame over its edge.)
@@ -156,23 +156,23 @@ for (const [name, engine] of ENGINES) {
         assert.ok(css0.includes('m-chrome-backdrop'), `${id} styles m-chrome-backdrop`);
         for (const scheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme: scheme });
-          await frames();
+          await frames(page);
           const kc = await ev(() => T.rtChromeColors());
           assert.ok(kc.backdrop && kc.backdrop.bg[3] >= 0.99, `${scheme}: the backdrop opaque (alpha ${kc.backdrop?.bg[3]})`);
         }
         await page.emulateMedia({ colorScheme: 'light' });
         // (Gone with its sheet.)
         await ev((m) => T.rtHostChrome(m), {});
-        await frames();
+        await frames(page);
         assert.equal((await ev(() => T.rtChromeBackdrop())).length, 0, 'the backdrop gone with its sheet');
 
         // A split: the cover inside its own pane only.
         await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
-        await frames();
+        await frames(page);
         const p = await ev(() => T.rtPanes());
         assert.equal(p.panes.length, 2, 'two panes');
         await ev((m) => T.rtHostChrome(m), { [String(tabs[1])]: { bar: 52, dialog: { kind: 'alert', from: 'From “example.org”:', message: 'Saved.', value: null, buttons: ['Close'] }, find: null } });
-        await frames();
+        await frames(page);
         c = await ev(() => T.rtChromeCovers());
         assert.equal(c.length, 1, 'one cover');
         assert.ok(c[0].inPane && c[0].item === String(tabs[1]), 'in its pane');
@@ -182,7 +182,7 @@ for (const [name, engine] of ENGINES) {
         // A pane's sheet: the backdrop over the whole page area, both panes, its hole from that pane's box.
         const second = String(tabs[1]);
         await ev((m) => T.rtHostChrome(m), { [second]: { bar: null, dialog: null, find: null, backdrop: { hole: [20, 30, 300, 200] } } });
-        await frames();
+        await frames(page);
         k = await ev(() => T.rtChromeBackdrop());
         assert.ok(k.length === 1 && k[0].item === second && near2(k[0].backdrop, k[0].page, 8), `over both panes: ${JSON.stringify(k)}`);
         const paneHole = { left: p.panes[1].left + 20, top: p.panes[1].top + 30, right: p.panes[1].left + 320, bottom: p.panes[1].top + 230 };
@@ -199,13 +199,13 @@ for (const [name, engine] of ENGINES) {
         const div = divs[0];
         const crossX = div.left - p.panes[1].left - 60;
         await ev((m) => T.rtHostChrome(m), { [second]: { bar: null, dialog: null, find: null, backdrop: { hole: [crossX, 30, 160, 200] } } });
-        await frames();
+        await frames(page);
         const crossHits = await ev(() => T.rtPageHits());
         const mx = (div.left + div.right) / 2, my = p.panes[1].top + 130;
         assert.ok(mx > p.panes[1].left + crossX && mx < p.panes[1].left + crossX + 160, `the test's hole crosses the divider: ${mx} ${JSON.stringify(div)}`);
         assert.ok(!crossHits.some(([l, tp, w, h]) => mx >= l && mx <= l + w && my >= tp && my <= tp + h), `the divider inside the hole is no press of Margin's: ${JSON.stringify(crossHits)}`);
         await ev((m) => T.rtHostChrome(m), {});
-        await frames();
+        await frames(page);
         const back = await ev(() => T.rtDividers());
         assert.ok(back.length > 0 && back.every((d) => d.visibility === 'visible'), `the dividers back with the sheet gone: ${JSON.stringify(back)}`);
 
@@ -219,7 +219,7 @@ for (const [name, engine] of ENGINES) {
           const base = scheme === 'light' ? [255, 255, 255] : [30, 30, 30];
           for (const covers of [{ bar: 52, dialog: confirm, find: null }, { bar: null, dialog: null, find: { value: 'margin', matches: '3 matches', height: 43 } }]) {
             await ev((m) => T.rtHostChrome(m), { [one]: covers });
-            await frames();
+            await frames(page);
             const k = await ev(() => T.rtChromeColors());
             for (const [name, part, min] of [['bar', k.bar, 4.5], ['find bar', k.find, 4.5], ['card', k.card, 4.5], ['message', k.message, 4.5], ['default button', k.def, 3], ['button', k.button, 3]] as const) {
               if (!part) continue;
@@ -236,13 +236,13 @@ for (const [name, engine] of ENGINES) {
         // (Pixel's cursors stand still, its covers' too: fix/pixel-no-blink.)
         if (id === 'pixel') {
           await ev((m) => T.rtHostChrome(m), { [one]: { bar: null, dialog: null, find: { value: 'margin', matches: '', height: 43 } } });
-          await frames();
+          await frames(page);
           assert.equal(await ev(() => T.rtComputed('m-chrome-caret', 'animation-name')), 'none', 'Pixel\'s cover caret, still');
         }
 
         // Nothing said: nothing drawn.
         await ev((m) => T.rtHostChrome(m), {});
-        await frames();
+        await frames(page);
         assert.equal((await ev(() => T.rtChromeCovers())).length, 0, 'gone');
         assert.equal((await ev(() => T.rtChromeBackdrop())).length, 0, 'no backdrop');
         assert.deepEqual(errors, []);

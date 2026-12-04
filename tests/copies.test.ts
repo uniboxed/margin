@@ -6,12 +6,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser, type FakeBrowserApi, type FakeStorageArea } from './fake-browser.ts';
 import type { Settings, TabRecord } from '../types/margin.d.ts';
+import { elapse } from './support/wait.ts';
 
 // The store module, as each copy's own instance of it (imported with a query) is.
 type Store = typeof import('../extension/background/store.ts');
 
 const local = new Map<string, any>(); // shared by both copies: stored JSON
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 function fakeApi(origin: string): FakeBrowserApi {
   const session = new Map<string, any>();
   const area = (map: Map<string, any>): FakeStorageArea => ({
@@ -42,7 +42,7 @@ test('copies: the newest owns the state; the older one stops writing as soon as 
   assert.equal(storedTabs().origin, 'safari-web-extension://OLD/');
   assert.equal(storedTabs().synced, true);
 
-  await sleep(5); // started later
+  await elapse(5, 'the newer copy starts later (a newer start time)'); // started later
   const newer = await startCopy('safari-web-extension://NEW/');
   assert.equal(newer.isOwner(), true);
   assert.equal(storedTabs().synced, false, 'its claim marks the stored tabs unmatched at once');
@@ -129,7 +129,7 @@ test('copies: an older copy claiming over a newer one is claimed back, with the 
   local.set('openTabs', { ...storedTabs(), origin: 'safari-web-extension://OLDER/', since: 1, tabs: { 99: { id: 99 } } });
   assert.equal(await newer.recheck(), 'owner');
   assert.equal(newer.isSynced(), true);
-  await sleep(20);
+  await elapse(20, 'unexamined: was a fixed wait');
   assert.equal(storedTabs().origin, 'safari-web-extension://NEWER/');
   assert.equal(storedTabs().synced, true);
   assert.deepEqual(Object.keys(storedTabs().tabs), ['5']);
@@ -166,7 +166,7 @@ test('store: a change with nothing new isn\'t written; a real one is, with the t
   assert.equal(local.get('settings').sidebarWidth, 301);
   // No times for Margin.app's queue written after it (the data set's sync went, step f2).
   written.length = 0;
-  await sleep(1700);
+  await elapse(1700, 'a negative check: nothing more written');
   assert.deepEqual(written, [], 'nothing more');
   assert.equal(local.get('dataMeta:settings'), undefined);
   chrome.storage.local.set = set;

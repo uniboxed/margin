@@ -14,6 +14,7 @@ import { APP_FILES, BUILTIN_THEMES, buildApp, builtinThemeFile } from '../script
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
 import { smallState, W } from './ui/fixtures.ts';
 import type { State } from '../types/margin.d.ts';
+import { tick } from './support/wait.ts';
 
 // The state as pages read it (shared/stored.ts fromStorage): the stored state, and whose its tabs are.
 type PageState = State & { openTabsBy: { origin: string, since: number, synced: boolean } | null };
@@ -351,7 +352,7 @@ test("the app host in Margin's own window: Margin's covers over Safari's own chr
   host.chromeAction('t-a', 'findNext');
   host.chromeAction('t-a', 'click');
   host.chromeAction('t-other', 'findNext');
-  await new Promise((r) => setTimeout(r, 0));
+  await tick();
   assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeAction', { item: 't-a', action: 'press', title: 'OK' }], ['chromeAction', { item: 't-a', action: 'findNext' }]], 'only a known action, only for an item covered');
   // A sheet's backdrop (2026-11-30): whole, or with its sheet's hole (which may start left of a narrow pane), alone or
   // not; a bad hole is none (the backdrop whole); told drawn only for an item with a backdrop.
@@ -364,7 +365,7 @@ test("the app host in Margin's own window: Margin's covers over Safari's own chr
   b.posts.length = 0;
   host.chromeDrawn('t-b');
   host.chromeDrawn('t-other');
-  await new Promise((r) => setTimeout(r, 0));
+  await tick();
   assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'drawn: only for an item with a backdrop');
   // (Its backdrop taken down: drawn without it still told, once, so Margin.app's freeze can end; never for one it never had.)
   host.receive({ type: 'hostChrome', items: { 't-a': { backdrop: { hole: null } } } });
@@ -372,7 +373,7 @@ test("the app host in Margin's own window: Margin's covers over Safari's own chr
   host.chromeDrawn('t-b');
   host.chromeDrawn('t-b');
   host.chromeDrawn('t-z');
-  await new Promise((r) => setTimeout(r, 0));
+  await tick();
   assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'a backdrop taken down: told once');
   host.receive({ type: 'hostChrome', items: [] });
   assert.deepEqual(host.hostChrome, {}, 'not an object: none');
@@ -944,7 +945,7 @@ test('the app host and themes: the index from the hello and `themes`; Import, a 
   assert.equal(host.perform('theme.unlink', { id: 'mine' }), true);
   assert.equal(host.perform('theme.unlink', { id: '../x' }), false);
   assert.equal(host.perform('theme.unlink', {}), false);
-  await new Promise((r) => setTimeout(r, 0));
+  await tick();
   assert.deepEqual(performed(), [['theme.import', null], ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.remove', { id: 'mine' }],
     ['theme.link', null], ['theme.save', { value: { format: 2, id: 'mine' }, linked: true }], ['theme.save', { value: { format: 2, id: 'mine' }, link: 'mine' }],
     ['theme.save', { value: { format: 2, id: 'mine' } }], ['theme.unlink', { id: 'mine' }]]);

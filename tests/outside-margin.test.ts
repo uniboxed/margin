@@ -7,8 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
+import { elapse, untilOr } from './support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 type Listener = (...args: any[]) => unknown;
 const listeners: Record<string, Listener[]> = {};
 const event = (name: string) => ({ addListener: (fn: Listener) => (listeners[name] ??= []).push(fn), removeListener() {}, hasListener: () => false });
@@ -89,7 +89,7 @@ const { appLink } = await import('../extension/background/app-link.ts');
 const { setSleepTiming } = await import('../extension/background/sleep.ts');
 const { handlers } = await import('../extension/background/handlers.ts');
 setSleepTiming({ askMs: 150 });
-for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
 
 // The link's word, as the background's link object would have it (background/link.ts drawn, drawsWindow, hosts).
@@ -168,7 +168,7 @@ test('in the person\'s own window, and with no app linked: the navigation comman
     }
     const handled = listeners.onMessage[0]({ type: 'navigate', action: 'next-tab' }, { tab: { ...fake.tabs.get(10) }, url: 'https://t10.test/' }, () => {});
     assert.equal(handled, false, `${what}: a page's press is no request of the copy's (its pages take no keys)`);
-    await sleep(60);
+    await elapse(60, 'a negative check: nothing happens within it');
     assert.deepEqual([fake.updates, fake.moves, fake.removed], [[], [], []], `${what}: nothing switched, moved or closed`);
     assert.equal(fake.tabs.get(10).active, true, `${what}: the tab in front stays`);
   }
@@ -184,14 +184,14 @@ test('a navigation command the person assigned, in a window Margin.app hosts: to
     await handlers.hostShow({ windowId: 1, itemId: 't-item', url: 'https://t10.test/' }, { app: true, tab: { windowId: 1 } } as unknown as BrowserMessageSender);
     Object.assign(fake, { updates: [], moves: [] });
     for (const command of ['next-tab', 'prev-tab', 'next-space', 'prev-space']) await fire('onCommand', command, { id: 10, windowId: 1 });
-    await sleep(60);
+    await elapse(60, 'unexamined: was a fixed wait');
     assert.deepEqual(pushed.filter(([, m]) => m.type === 'appCommand'), ['next-tab', 'prev-tab', 'next-space', 'prev-space'].map((name) => [1, { type: 'appCommand', name }]));
     assert.deepEqual([fake.updates, fake.moves], [[], []], 'nothing switched by the copy');
     // A window the app said nothing of (the overlay shell's, gone), and one it doesn't host: nothing told, nothing switched.
     pushed.length = 0;
     linkSays({ drawn: {} });
     await fire('onCommand', 'next-tab', { id: 20, windowId: 2 });
-    await sleep(60);
+    await elapse(60, 'a negative check: nothing happens within it');
     assert.deepEqual([pushed, fake.updates], [[], []]);
   } finally {
     appLink.push = push;

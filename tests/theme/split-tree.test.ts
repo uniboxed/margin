@@ -11,6 +11,8 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { frames } from '../support/frames.ts';
+import { eventually } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -18,13 +20,6 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
 const script = harnessScript();
 const near = (a: number, b: number, e = 2) => Math.abs(a - b) <= e;
-
-async function eventually<R>(check: () => Promise<R>, ms = 3000): Promise<R> {
-  const end = Date.now() + ms;
-  for (;;) {
-    try { return await check(); } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 30)); }
-  }
-}
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
@@ -39,14 +34,13 @@ for (const [name, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-        const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
         const tabs = (await ev(() => T.rtTodayIds(3))) as number[];
         const [a, b, c] = tabs.map(String);
         const tree = { axis: 'horizontal', kids: [a, { axis: 'vertical', kids: [b, c], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] };
         assert.ok(await ev(({ t, tree }) => T.rtSplit(t, { ratios: [0.5, 0.25, 0.25], tree }), { t: tabs, tree }));
-        await frames();
+        await frames(page);
         const s = await ev(() => T.rtSplitTree());
         assert.equal(s.axis, 'row');
         assert.deepEqual(s.groups.map((g) => [g.path, g.axis, g.parent]), [['1', 'column', 'm-page']], 'the column a group in the page');
@@ -79,7 +73,7 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtSentClear());
         await page.mouse.move(colDivider.x, colDivider.y);
         await page.mouse.down();
-        for (let i = 1; i <= 5; i++) { await page.mouse.move(colDivider.x, colDivider.y + 12 * i); await frames(); }
+        for (let i = 1; i <= 5; i++) { await page.mouse.move(colDivider.x, colDivider.y + 12 * i); await frames(page); }
         await page.mouse.up();
         await eventually(async () => {
           const sent = (await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit').map(([, p]) => p);
@@ -105,7 +99,7 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.down();
         await page.mouse.up();
         await eventually(async () => {
-          await frames();
+          await frames(page);
           const f = await ev(() => T.rtPaneArrows());
           const fb = f.find((x) => x.id === b)!, fc = f.find((x) => x.id === c)!;
           assert.ok(near(fb.height, need, 3), `b opened to its app's ${need}: ${JSON.stringify(fb)}`);

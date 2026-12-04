@@ -11,6 +11,7 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import type { createPreviewBar } from '../../app/shared/ui/theme-preview.ts';
+import { scaled } from '../support/wait.ts';
 
 // What the page below puts on its window: the preview bar it made, and what its buttons said.
 declare const P: { log: string[], make(ms: number): void, bar: ReturnType<typeof createPreviewBar> };
@@ -83,7 +84,7 @@ for (const [name, engine] of ENGINES) {
 
       await t.test('with no answer it cancels by itself', async () => {
         await page.evaluate(() => { P.log.length = 0; P.make(300); P.bar.show({ name: 'A', version: '1.0.0' }); });
-        await page.waitForFunction(() => P.log.length > 0, null, { timeout: 3000 });
+        await page.waitForFunction(() => P.log.length > 0, null, { timeout: scaled(3000) });
         assert.deepEqual(await page.evaluate(() => P.log), ['cancel:timeout']);
       });
       await context.close();

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSwitching, describeSwitchRun, type SwitchRun } from '../extension/shared/switching.ts';
+import { elapse, tick } from './support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function fakeDocument() {
   const listeners: Record<string, (() => void)[]> = { visibilitychange: [], pagehide: [] };
@@ -41,7 +41,7 @@ test('switching: highlighted at once; ends when the page is hidden (the switch l
   switching.start(7, new Promise(() => {}));
   assert.deepEqual(events, [['change', 7]]);
   assert.equal(switching.target(), 7);
-  await sleep(50);
+  await elapse(50, 'switching\'s own timers, under test');
   doc.hide();
   assert.deepEqual(events, [['change', 7], ['change', null]], 'no pill for a quick switch');
 });
@@ -49,7 +49,7 @@ test('switching: highlighted at once; ends when the page is hidden (the switch l
 test('switching: the pill only once it takes longer than 150ms', async () => {
   const { doc, events, switching } = setup();
   switching.start(7, new Promise(() => {}));
-  await sleep(200);
+  await elapse(200, 'switching\'s own timers, under test');
   assert.deepEqual(events, [['change', 7], ['slow', true]]);
   doc.hide();
   assert.deepEqual(events.slice(2), [['slow', false], ['change', null]]);
@@ -60,9 +60,9 @@ test('switching: still showing after the request says it switched (split view): 
   let done!: (value?: unknown) => void; // set by the promise, at once
   switching.start(7, new Promise((resolve) => { done = resolve; }));
   done();
-  await sleep(100);
+  await elapse(100, 'switching\'s own timers, under test');
   assert.equal(switching.target(), 7, 'a moment for the page to be hidden');
-  await sleep(400);
+  await elapse(400, 'switching\'s own timers, under test');
   assert.equal(switching.target(), null);
   assert.deepEqual(events, [['change', 7], ['change', null]]);
 });
@@ -71,9 +71,9 @@ test('switching: the pill goes as soon as the request is done', async () => {
   const { events, switching } = setup();
   let done!: (value?: unknown) => void; // set by the promise, at once
   switching.start(7, new Promise((resolve) => { done = resolve; }));
-  await sleep(200);
+  await elapse(200, 'switching\'s own timers, under test');
   done();
-  await sleep(10);
+  await elapse(10, 'switching\'s own timers, under test');
   assert.deepEqual(events, [['change', 7], ['slow', true], ['slow', false]]);
 });
 
@@ -84,21 +84,21 @@ test('switching: an older switch\'s request doesn\'t end a newer one to the same
   switching.start(8);
   switching.start(7, new Promise(() => {}));
   first();
-  await sleep(400);
+  await elapse(400, 'switching\'s own timers, under test');
   assert.equal(switching.target(), 7);
 });
 
 test('switching: a send that fails ends it at once', async () => {
   const { switching } = setup();
   switching.start(7, Promise.reject(new Error('no tab')));
-  await sleep(5);
+  await elapse(5, 'switching\'s own timers, under test');
   assert.equal(switching.target(), null);
 });
 
 test('switching: a request that says it didn\'t switch ends it at once, and says so', async () => {
   const { events, switching } = setup();
   switching.start(7, Promise.resolve('failed'));
-  await sleep(5);
+  await elapse(5, 'switching\'s own timers, under test');
   assert.equal(switching.target(), null);
   assert.deepEqual(events, [['change', 7], ['change', null], ['failed', 7]]);
 });
@@ -106,14 +106,14 @@ test('switching: a request that says it didn\'t switch ends it at once, and says
 test('switching: a request still waiting for its answer keeps it on (no going back after 2.5s)', async () => {
   const { switching } = setup();
   switching.start(7, new Promise(() => {}));
-  await sleep(2700);
+  await elapse(2700, 'switching\'s own timers, under test');
   assert.equal(switching.target(), 7, 'covered while Margin answers');
 });
 
 test('switching: without a request (the background\'s next/previous), it ends by itself at the latest', async () => {
   const { switching } = setup();
   switching.start(7);
-  await sleep(2600);
+  await elapse(2600, 'switching\'s own timers, under test');
   assert.equal(switching.target(), null);
 });
 
@@ -179,16 +179,16 @@ test('switching, on screen: each chain as it ends, for Margin.app\'s log: its ta
   // Landed on its last target.
   let s = onScreen();
   s.key(2, 'nav-1'); s.key(3, 'nav-2'); s.done(3, 'nav-2');
-  await sleep(0);
+  await tick();
   s.state(3);
   assert.deepEqual(only(s.runs), [{ targets: 2, landed: true, back: 0, elsewhere: 0, failed: false }]);
   assert.ok(s.runs[0].ms >= 0 && s.runs[0].ms < 100);
   // A passed tab in front past PASSED_MS: the highlight went back to it.
   s = onScreen();
   s.key(2, 'nav-1'); s.key(3, 'nav-2'); s.done(3, 'nav-2');
-  await sleep(0);
+  await tick();
   s.state(2);
-  await sleep(PASSED_MS + 50);
+  await elapse(PASSED_MS + 50, 'switching\'s own timers, under test');
   assert.deepEqual(only(s.runs), [{ targets: 2, landed: false, back: 1, elsewhere: 0, failed: false }]);
   // Another tab, outside the chain: elsewhere, not back.
   s = onScreen();
@@ -199,7 +199,7 @@ test('switching, on screen: each chain as it ends, for Margin.app\'s log: its ta
   s = onScreen();
   s.key(2, 'nav-1');
   s.switching.start(4, Promise.resolve(undefined));
-  await sleep(0);
+  await tick();
   assert.deepEqual(only(s.runs), [{ targets: 2, landed: false, back: 0, elsewhere: 0, failed: true }]);
 });
 
@@ -208,7 +208,7 @@ test('switching, on screen: answered before the state has the tab, the highlight
   let answer!: (value?: unknown) => void; // set by the promise, at once
   switching.start(2, new Promise((resolve) => { answer = resolve; }));
   answer({ shown: 2 });
-  await sleep(400); // past the old 300 ms grace: before, the highlight went back to tab 1 here
+  await elapse(400, 'switching\'s own timers, under test'); // past the old 300 ms grace: before, the highlight went back to tab 1 here
   assert.deepEqual(drawn, [1, 2]);
   state(2); // the state's delta, late
   assert.deepEqual(drawn, [1, 2], 'one change, to the new tab');
@@ -229,7 +229,7 @@ test('switching, on screen: the state with the tab in front before the answer en
   let fail!: (value?: unknown) => void; // set by the promise, at once
   s.switching.start(2, new Promise((resolve) => { fail = resolve; }));
   fail(undefined);
-  await sleep(0);
+  await tick();
   assert.deepEqual(s.drawn, [1, 2, 1], 'the switch really failed: back to the tab in front');
 });
 
@@ -238,7 +238,7 @@ test('switching, on screen: answered but the state never says so: over after SET
   const { SETTLE_MS } = await import('../extension/shared/switching.ts');
   assert.equal(SETTLE_MS, 2000);
   switching.start(2, Promise.resolve({ shown: 2 }));
-  await sleep(50);
+  await elapse(50, 'switching\'s own timers, under test');
   assert.equal(switching.target(), 2);
   assert.deepEqual(drawn, [1, 2]);
 });
@@ -251,11 +251,11 @@ test('switching, on screen: a chain of key switches never draws an earlier tab (
   const s = onScreen();
   s.key(2, 'nav-1');
   s.done(2, 'nav-1');
-  await sleep(0);
+  await tick();
   s.key(3, 'nav-2'); // before the state has 2 in front
   s.state(2); // 2's change, late: before, the highlight went back to 2 here
   s.done(3, 'nav-2');
-  await sleep(0);
+  await tick();
   s.state(3);
   assert.deepEqual(s.drawn, [1, 2, 3]);
   assert.equal(s.switching.target(), null, 'landed: over');
@@ -266,7 +266,7 @@ test('switching, on screen: next then back (the chain back at its start): the st
   s.key(2, 'nav-1');
   s.key(1, 'nav-2'); // back to the tab the state still has in front
   s.done(1, 'nav-2'); // the copy's word for 1 before the state has even had 2
-  await sleep(0);
+  await tick();
   s.state(1); // a change that isn't the front's (favicons): the state still says 1
   assert.equal(s.switching.target(), 1, 'not over on the stale front');
   s.state(2); // 2's change, late
@@ -279,7 +279,7 @@ test('switching, on screen: a click on the tab in front during a key chain goes 
   const s = onScreen();
   s.key(2, 'nav-1');
   s.click(1, Promise.resolve({ shown: 1 })); // the row of the tab the state still has in front
-  await sleep(0);
+  await tick();
   s.state(2);
   s.state(1);
   assert.deepEqual(s.drawn, [1, 2, 1]);
@@ -293,11 +293,11 @@ test('switching, on screen: the chain\'s target closes and Safari shows a passed
   s.key(2, 'nav-1');
   s.key(3, 'nav-2');
   s.done(3, 'nav-2');
-  await sleep(0);
+  await tick();
   s.state(2); // 2 in front: the chain's echo for a moment, then a real switch (3 closed)
-  await sleep(100);
+  await elapse(100, 'switching\'s own timers, under test');
   assert.deepEqual(s.drawn, [1, 2, 3], 'held on the target for a moment');
-  await sleep(PASSED_MS);
+  await elapse(PASSED_MS, 'switching\'s own timers, under test');
   assert.deepEqual(s.drawn, [1, 2, 3, 2], 'then the tab in front');
   assert.equal(s.switching.target(), null);
 });
@@ -308,12 +308,12 @@ test('switching, on screen: Safari slower than PASSED_MS with the newest target:
   s.key(2, 'nav-1');
   s.key(3, 'nav-2'); // Safari still carrying out 2
   s.state(2); // 2 lands and stays in front while Safari takes its time with 3 (a 450 ms switch)
-  await sleep(PASSED_MS + 150);
+  await elapse(PASSED_MS + 150, 'switching\'s own timers, under test');
   assert.deepEqual(s.drawn, [1, 2, 3], 'held on the newest target: its request isn\'t answered yet');
   assert.equal(s.switching.target(), 3);
   s.done(3, 'nav-2'); // answered, but the state still says 2 (its change late)
-  await sleep(0);
-  await sleep(PASSED_MS - 100);
+  await tick();
+  await elapse(PASSED_MS - 100, 'switching\'s own timers, under test');
   assert.deepEqual(s.drawn, [1, 2, 3], 'still held for PASSED_MS after the answer');
   s.state(3);
   assert.deepEqual(s.drawn, [1, 2, 3]);
@@ -323,16 +323,16 @@ test('switching, on screen: Safari slower than PASSED_MS with the newest target:
   t.key(2, 'nav-1');
   t.key(3, 'nav-2');
   t.state(2);
-  await sleep(50);
+  await elapse(50, 'switching\'s own timers, under test');
   t.done(3, 'nav-2');
-  await sleep(PASSED_MS + 50);
+  await elapse(PASSED_MS + 50, 'switching\'s own timers, under test');
   assert.deepEqual(t.drawn, [1, 2, 3, 2], 'followed PASSED_MS after the answer');
   // No answer ever: not held past SETTLE_MS.
   const u = onScreen();
   u.key(2, 'nav-1');
   u.key(3, 'nav-2');
   u.state(2);
-  await sleep(SETTLE_MS + 50);
+  await elapse(SETTLE_MS + 50, 'switching\'s own timers, under test');
   assert.deepEqual(u.drawn, [1, 2, 3, 2], 'a request with no answer holds it SETTLE_MS at most');
 });
 
@@ -340,11 +340,11 @@ test('switching, on screen: the newest target answered while the state lags half
   const s = onScreen();
   s.key(2, 'nav-1'); s.key(3, 'nav-2'); s.key(4, 'nav-3');
   s.state(2); // Safari carried out an earlier press first; its change arrives
-  await sleep(50);
+  await elapse(50, 'switching\'s own timers, under test');
   s.done(4, 'nav-3'); // Safari has 4 in front now, but the state with it is half a second behind
-  await sleep(600);
+  await elapse(600, 'switching\'s own timers, under test');
   s.state(3); // another earlier one's late change
-  await sleep(100);
+  await elapse(100, 'switching\'s own timers, under test');
   assert.deepEqual(s.drawn, [1, 2, 3, 4], 'held on the newest target throughout');
   s.state(4);
   assert.deepEqual(s.drawn, [1, 2, 3, 4], 'landed, never having gone back');

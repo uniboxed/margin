@@ -12,10 +12,10 @@ import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, existsSync, readFi
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { elapse } from './support/wait.ts';
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'app-swap.sh');
 const mac = process.platform === 'darwin';
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 // A Margin.app whose executable is a stand-in; `mark` names the build.
@@ -39,7 +39,7 @@ async function run(exe: string, { ignoreTerm = false } = {}) {
     let comm = '';
     try { comm = execFileSync('ps', ['-o', 'comm=', '-p', String(child.pid)], { encoding: 'utf8' }).trim(); } catch {}
     if (comm === exe) break;
-    await wait(20);
+    await elapse(20, 'a poll\'s interval: ps looked at again');
   }
   return { pid: child.pid!, ended }; // started: it has a pid (ps saw it above)
 }
@@ -107,7 +107,7 @@ test('app swap: one that ignores the SIGTERM is killed after the wait, its copy 
       try { swapped = readFileSync(join(dest, 'build'), 'utf8') === 'new'; } catch {}
       const kept = existsSync(`${dest}.old`);
       seen.push({ old: kept, swapped, alive: alive(running.pid) });
-      await wait(20);
+      await elapse(20, 'a poll\'s interval: the swap sampled again');
     }
     const { code, out } = await swapping.done;
     assert.equal(code, 0, out);

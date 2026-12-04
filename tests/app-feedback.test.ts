@@ -15,9 +15,9 @@ import assert from 'node:assert/strict';
 import { fakeBrowser, type FakeBrowserApi, type FakeInjection } from './fake-browser.ts';
 import type { Said } from '../extension/background/link.ts';
 import type { UiState } from '../app/shared/ui/view-model.ts';
+import { elapse, untilOr } from './support/wait.ts';
 
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Every event's listeners, by the event's name: each called with what that event gives.
 const listeners: Record<string, ((...args: any[]) => unknown)[]> = {};
 const event = (name: string) => ({ addListener: (fn: (...args: any[]) => unknown) => (listeners[name] ??= []).push(fn), removeListener() {}, hasListener: () => false });
@@ -109,7 +109,7 @@ function ask(type: string, payload = {}, from = 1) {
 
 await import('../extension/background.ts');
 const store = await import('../extension/background/store.ts');
-for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
 
 // The link, linked: what's pushed to each window's overlay.
@@ -246,26 +246,26 @@ test('loading: the tab\'s status, the page being left, a site\'s own navigation,
   const loads = () => pushed.filter((p) => p.msg.type === 'loading').map((p) => [p.windowId, p.msg.tabIds]);
   // The page in front being left (its beforeunload): long before Safari says the tab is loading.
   await ask('pageLoading', { on: true, why: 'leaving' }, 1);
-  await sleep(40);
+  await elapse(40, 'unexamined: was a fixed wait');
   assert.deepEqual(loads(), [[1, [1]]]);
   await fire('onUpdated', 1, { status: 'loading' }, { ...fake.tabs.get(1), status: 'loading' });
-  await sleep(40);
+  await elapse(40, 'unexamined: was a fixed wait');
   assert.deepEqual(loads(), [[1, [1]]], 'loading still: nothing new to say');
   await fire('onUpdated', 1, { status: 'complete' }, { ...fake.tabs.get(1), status: 'complete' });
-  await sleep(40);
+  await elapse(40, 'unexamined: was a fixed wait');
   assert.deepEqual(loads(), [[1, [1]], [1, []]], 'its next page loaded: done, the leaving too');
   // A same-page navigation.
   await ask('pageLoading', { on: true, why: 'navigating' }, 1);
-  await sleep(40);
+  await elapse(40, 'unexamined: was a fixed wait');
   await ask('pageLoading', { on: false, why: 'navigating' }, 1);
-  await sleep(40);
+  await elapse(40, 'unexamined: was a fixed wait');
   assert.deepEqual(loads().slice(2), [[1, [1]], [1, []]]);
   // A tab in another window: told to that window only; closed: gone.
   await fire('onUpdated', 30, { status: 'loading' }, { ...fake.tabs.get(30), status: 'loading' });
-  await sleep(40);
+  await elapse(40, 'unexamined: was a fixed wait');
   assert.deepEqual(loads().at(-1), [4, [30]]);
   await fire('onRemoved', 30, { windowId: 4, isWindowClosing: false });
-  await sleep(40);
+  await elapse(40, 'unexamined: was a fixed wait');
   assert.deepEqual(loads().at(-1), [4, []]);
   assert.deepEqual(pageLoads.loadingTabs(1), []);
 });
@@ -278,9 +278,9 @@ test('loading: a sign that never ends goes after its time', async () => {
   MAX_MS.leaving = 60;
   try {
     pageLoads.pageSaid(7, 2, true, 'leaving');
-    await sleep(30);
+    await elapse(30, 'MAX_MS.leaving (60 ms), under test');
     assert.deepEqual(pageLoads.loadingTabs(2), [7]);
-    await sleep(80);
+    await elapse(80, 'MAX_MS.leaving (60 ms), under test');
     assert.deepEqual(pageLoads.loadingTabs(2), []);
     assert.deepEqual(pushed.filter((p) => p.msg.type === 'loading').map((p) => p.msg.tabIds), [[7], []]);
   } finally {
@@ -504,15 +504,15 @@ test('loads: the page being left told at once, taken back when it stays; a slow 
   assert.deepEqual(said.at(-1), ['pageLoading', { on: false, why: 'leaving' }], 'the person did something there: it stayed');
   // A "Leave page?" prompt: taken back once the event is done.
   handlers.beforeunload[0]({ defaultPrevented: true });
-  await sleep(5);
+  await elapse(5, 'unexamined: was a fixed wait');
   assert.deepEqual(said.slice(-2), [['pageLoading', { on: true, why: 'leaving' }], ['pageLoading', { on: false, why: 'leaving' }]]);
   let finish: ((value?: unknown) => void) | undefined;
   win.navigation.transition = { finished: new Promise((resolve) => { finish = resolve; }) };
   handlers['nav:navigate'][0]();
-  await sleep(TRANSITION_MS + 40);
+  await elapse(TRANSITION_MS + 40, 'TRANSITION_MS, under test');
   assert.deepEqual(said.at(-1), ['pageLoading', { on: true, why: 'navigating' }]);
   finish!();
-  await sleep(5);
+  await elapse(5, 'unexamined: was a fixed wait');
   assert.deepEqual(said.at(-1), ['pageLoading', { on: false, why: 'navigating' }]);
   on = false;
   const before = said.length;

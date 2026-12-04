@@ -16,6 +16,8 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import { APPS, decodePng, px } from './page-card.ts';
 import type { Harness } from './harness.ts';
+import { frames } from '../support/frames.ts';
+import { eventually } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -23,13 +25,6 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
 const script = harnessScript();
 const SHOTS = process.env.PANE_COVER_SHOTS ?? '';
-
-async function eventually<R>(check: () => Promise<R>, ms = 3000): Promise<R> {
-  const end = Date.now() + ms;
-  for (;;) {
-    try { return await check(); } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 30)); }
-  }
-}
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
@@ -44,7 +39,6 @@ for (const [name, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-        const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
         await ev((apps) => T.rtApps(apps), APPS);
@@ -53,7 +47,7 @@ for (const [name, engine] of ENGINES) {
         // The one window shown before (an app alone, over the whole page area): a new split's drawing waits for its
         // windows then (`m-moving`); not while its panes are covered.
         await ev((t) => T.rtSplit(t, { id: 'spc-before' }), tabs);
-        await frames();
+        await frames(page);
         const pg = (await ev(() => T.rtPanes())).panes;
         assert.equal(pg.length, 2);
         const whole = { left: Math.min(...pg.map((x) => x.left)) - 1, top: Math.min(...pg.map((x) => x.top)) - 1, right: Math.max(...pg.map((x) => x.left + x.width)) + 1, bottom: Math.max(...pg.map((x) => x.top + x.height)) + 1 };
@@ -64,7 +58,7 @@ for (const [name, engine] of ENGINES) {
         // The split picked, neither window open: its panes covered.
         const cover = [{ item: String(tabs[0]), name: 'Notes', bundleId: 'com.apple.Notes' }, { item: String(tabs[1]), name: 'Example Page', bundleId: 'com.apple.Safari' }];
         await ev((c) => T.rtPanesCover(c), cover);
-        await frames();
+        await frames(page);
         const split = await ev(() => T.rtPanes());
         assert.ok(split.split === 'spc-first' && !split.moving && split.dividers.length === 1 && split.dividers.every((d) => d.visibility === 'visible'),
           `the split drawn at once, its divider shown: ${JSON.stringify({ moving: split.moving, dividers: split.dividers.map((d) => d.visibility) })}`);
@@ -98,14 +92,14 @@ for (const [name, engine] of ENGINES) {
 
         // Notes' window let through first: its loader gone, the other's kept.
         await ev((c) => T.rtPanesCover(c), cover.slice(1));
-        await frames();
+        await frames(page);
         const one = await ev(() => T.rtPaneLoaders());
         assert.deepEqual(one.map((l) => [l.loading, l.text]), [[false, null], [true, 'Opening Example Page…']], 'pane by pane');
         assert.ok(!(await ev(() => T.rtPanes())).moving, 'the split still drawn');
         // Both in: nothing over the panes.
         await ev(() => T.rtHostedFrames('atPanes'));
         await ev(() => T.rtPanesCover([]));
-        await frames();
+        await frames(page);
         const none = await ev(() => T.rtPaneLoaders());
         assert.deepEqual(none.map((l) => l.loading), [false, false]);
         assert.ok(!(await ev(() => T.rtPanes())).moving);

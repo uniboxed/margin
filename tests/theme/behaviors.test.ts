@@ -9,6 +9,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, NEO, PIXEL, GLASS } from './package.ts';
 import type { Harness } from './harness.ts';
+import { SLOW, eventually, scaled } from '../support/wait.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
@@ -23,8 +24,6 @@ const THEMES = [
   ['liquid-glass', GLASS, { root: '.lg', docked: 281, def: 264, min: 200, max: 420, dragged: 314 }],
 ] as const;
 const SCROLL = /^(sidebarScroll|setSidebarScroll)$/;
-// How much longer the waits for what does come may run (CI's virtual Macs: MARGIN_E2E_SLOW=3).
-const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
 
 for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInScope(THEMES)) {
   const gap = th.docked - th.def; // the page's left inset less the sidebar's width
@@ -131,17 +130,11 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
       notes: (await ev(() => T.rtNotes())).filter((n) => /drag/i.test(n)).slice(-5),
       scrolls: await ev(() => (window as any).__scrolls ?? null),
     });
-    // (Both for what does come: scaled by MARGIN_E2E_SLOW, as every such wait here; run 46858323275's 7th attempt timed out
+    // (For what does come: scaled by MARGIN_E2E_SLOW, as every such wait here; run 46858323275's 7th attempt timed out
     // a swipe's setSpace and a peek at the unscaled 3 s on a virtual Mac.)
     const wait = <A,>(fn: (arg: A) => unknown, arg?: A) => page.waitForFunction(fn as (arg: unknown) => unknown, arg, { timeout: 3000 * SLOW });
-    // An assertion tried again until it holds (or 3 s, scaled): what follows a pointer, a drop or a scroll is drawn and
-    // sent a frame or more later on a slow machine.
-    const eventually = async <T,>(check: () => T | Promise<T>, ms = 3000 * SLOW) => {
-      const end = Date.now() + ms;
-      for (;;) {
-        try { return await check(); } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 25)); }
-      }
-    };
+    // (`eventually`, tests/support/wait.ts: an assertion tried again until it holds, 3 s scaled by default: what follows
+    // a pointer, a drop or a scroll is drawn and sent a frame or more later on a slow machine.)
 
     try {
       await t.test('a press highlights its row at once and switches; the click after it sends nothing more', async () => {
@@ -464,7 +457,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
 
         // Onto another space's chip. (The drop above landed first: its copy gone. A press while it's still landing
         // starts no drag (behaviors/drag.ts), and a slow machine lands it late.)
-        await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the drop landed, its copy gone'), 5000);
+        await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the drop landed, its copy gone'), { timeout: 5000 });
         await shown('.today .tab', 4);
         const [row, chip] = await ends(['.today .tab', 1], ['.chip', 1]);
         await page.mouse.move(row.x, row.y);
@@ -480,7 +473,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
 
         // Into a folder (its row, below its top quarter): pinned there.
         // Scroll to the top first so Lisbon stays clear of the 36 px auto-scroll edge even with the Mini Player shown.
-        await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the chip\'s drop over, its copy gone'), 5000);
+        await eventually(async () => assert.deepEqual(await ev(() => T.rtMarked()), [], 'the chip\'s drop over, its copy gone'), { timeout: 5000 });
         await shown('.folder-head', 0);
         const [start, folder] = await ends(['.today .tab', 2], ['.folder-head', 1, false]);
         assert.ok(start.bottom < 830, 'the row in view');
@@ -518,7 +511,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
           let last = T.rtScrollTop('.tabs'), still = 0;
           const frame = () => { const now = T.rtScrollTop('.tabs'); still = now === last ? still + 1 : 0; last = now; if (still >= 5) done(true); else requestAnimationFrame(frame); };
           requestAnimationFrame(frame);
-        }), null, { timeout: 5000 });
+        }), null, { timeout: scaled(5000) });
         await eventually(async () => {
           const saved = (await lastSent('setSidebarScroll'))!;
           assert.equal(saved[1].windowId, 1);

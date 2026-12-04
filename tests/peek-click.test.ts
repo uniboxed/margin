@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek, type PeekLink } from '../extension/content/peek.ts';
 import { createPeekAnswers } from '../extension/background/peek.ts';
+import { elapse } from './support/wait.ts';
 
 const PAGE = 'https://mail.example.com/inbox';
 function stand() {
@@ -35,7 +36,6 @@ function click(link: any, mods: Partial<{ shiftKey: boolean, metaKey: boolean, c
   };
   return e;
 }
-const later = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function setup({ drawn = true, pinned = false, auto = true, answer = (async () => true) as (url: string, source: string, newTab: boolean) => Promise<unknown>, timeoutMs = 60 } = {}) {
   const s = stand();
@@ -64,7 +64,7 @@ test('Preview click: Shift+click on a link asks for the card and cancels the def
   assert.deepEqual(s.asked, ['shift-click https://docs.example.org/a']);
   assert.equal(e.prevented, 1, 'its default cancelled at once (it can\'t be later)');
   assert.equal(e.stopped, 0, 'the page\'s other listeners still hear it');
-  await later(80);
+  await elapse(80, 'a negative check: nothing happens within it');
   assert.deepEqual(s.fell, [], 'the app took it: nothing else opened');
 });
 
@@ -112,7 +112,7 @@ test('Preview click: refused by the app: the link opens as the page would have h
   s.fire('click', click(anchor('https://docs.example.org/a'), { shiftKey: true }));
   s.fire('click', click(anchor('https://docs.example.org/b', { target: '_blank' }), { shiftKey: true }));
   s.fire('click', click(anchor('https://docs.example.org/c', { target: '_self' }), { shiftKey: true }));
-  await later(10);
+  await elapse(10, 'unexamined: was a fixed wait');
   assert.deepEqual(s.fell.map((l) => [l.url, l.newTab]), [['https://docs.example.org/a', false], ['https://docs.example.org/b', true], ['https://docs.example.org/c', false]]);
   assert.deepEqual(s.asked[1], 'shift-click https://docs.example.org/b new-tab');
 });
@@ -121,14 +121,14 @@ test('Preview click: no answer in time: the link opens anyway, once (a late yes 
   let late: (v: unknown) => void = () => {};
   const s = setup({ answer: () => new Promise((r) => { late = r; }), timeoutMs: 30 });
   s.fire('click', click(anchor('https://docs.example.org/a'), { shiftKey: true }));
-  await later(50);
+  await elapse(50, 'the answer\'s 30 ms limit, under test');
   assert.equal(s.fell.length, 1);
   late(true);
-  await later(5);
+  await elapse(5, 'a negative check: nothing happens within it');
   assert.equal(s.fell.length, 1, 'never twice');
   const t = setup({ answer: async () => { throw new Error('no background'); } });
   t.fire('click', click(anchor('https://docs.example.org/a'), { shiftKey: true }));
-  await later(5);
+  await elapse(5, 'unexamined: was a fixed wait');
   assert.equal(t.fell.length, 1);
   assert.equal(PEEK_ANSWER_MS, 400);
 });

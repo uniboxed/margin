@@ -21,6 +21,7 @@ import { lookOf } from '../../app/shared/ui/background-look.ts';
 import { backgroundOf } from '../../extension/state/model.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import type { SpaceBackground } from '../../types/margin';
+import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
 declare const __rt: HarnessRt;
@@ -138,7 +139,7 @@ for (const [engineName, engine] of ENGINES) {
             assert.deepEqual(await attrs(), ['', 'light']);
             // (The engine tells the page of a change of scheme as it next draws a frame, which a slow machine draws late:
             // waited for, as long as it takes. Put back to light whatever happens, so the checks after it see light.)
-            const appearance = (want: string) => page.waitForFunction((w) => __rt.runtime!.view.rootElement()!.getAttribute('m-appearance') === w, want, { timeout: 2000 }).then(() => {}, () => {});
+            const appearance = (want: string) => page.waitForFunction((w) => __rt.runtime!.view.rootElement()!.getAttribute('m-appearance') === w, want, { timeout: scaled(2000) }).then(() => {}, () => {});
             try {
               await page.emulateMedia({ colorScheme: 'dark' });
               await appearance('dark');
@@ -257,7 +258,7 @@ for (const [engineName, engine] of ENGINES) {
               await ev(() => T.rtWheelPhase('ended'));
               // (Let go: wherever it settles (Arcadia's goes back; Material's plain feel goes on, the test's host refusing the
               // switch, so it comes back with a cross-fade), once it has, nothing of the slide's left in either.)
-              await page.waitForFunction(() => !document.querySelector('.m-swiping') && (T.rtBackground() as any).sets.length === 1 && (T.rtBackground() as any).float?.sets.length === 1, null, { timeout: 3000 }).catch(() => {});
+              await page.waitForFunction(() => !document.querySelector('.m-swiping') && (T.rtBackground() as any).sets.length === 1 && (T.rtBackground() as any).float?.sets.length === 1, null, { timeout: scaled(3000) }).catch(() => {});
               await settled();
               const back = await ev(() => T.rtBackground());
               assert.deepEqual([back.sets.length, back.float!.sets.length, back.sets.some((x) => x.sliding), await ev(() => (window as any).__rt.runtime.vm.space.id)], [1, 1, false, 'personal'], 'settled: each its own set only, this space\'s');

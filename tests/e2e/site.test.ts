@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { request } from 'node:http';
 import { HOST_RULES, startSite } from './site/server.ts';
 import type { Browser, BrowserContext, Dialog } from 'playwright';
+import { SLOW, elapse } from '../support/wait.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright') as typeof import('playwright');
@@ -16,8 +17,6 @@ let site: Awaited<ReturnType<typeof startSite>>;
 let browser: Browser;
 let context: BrowserContext;
 const leaks: string[] = [];
-// How much longer the waits for what does come may run (CI's virtual Macs: MARGIN_E2E_SLOW=3).
-const SLOW = Math.max(1, Number(process.env.MARGIN_E2E_SLOW) || 1);
 
 before(async () => {
   site = await startSite();
@@ -86,7 +85,7 @@ test('every page loads whole: its title, its pictures, no errors, nothing outsid
       });
       if (!waiting.length) break;
       assert.ok(Date.now() < end, `${s.host}${path}: pictures not in after ${8000 * SLOW} ms: ${waiting.slice(0, 5).join(' ')}`);
-      await new Promise((r) => setTimeout(r, 50));
+      await elapse(50, 'a poll\'s interval (each look scrolls the next picture in)');
     }
     await page.evaluate(() => scrollTo(0, 0));
     const broken = await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src));

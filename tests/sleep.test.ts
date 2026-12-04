@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const BASE = 'safari-web-extension://test/';
 
 // tabs: id → { id, url, active, windowId, status, audible, title }. `page(tabId)`:

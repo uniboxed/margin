@@ -24,6 +24,7 @@ import { media } from './make-media.mts';
 import { notFound, type Link, type Out, type Site } from './sites/common.ts';
 import { SITES } from './sites/index.ts';
 import { searchResults as resultsPage } from './sites/search.ts';
+import { elapse } from '../../support/wait.ts';
 
 export const HOST_RULES = 'MAP *.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1';
 export { SITES };
@@ -51,7 +52,7 @@ export async function startSite({ port = 0, verbose = !!process.env.MARGIN_E2E_V
       if (!site) return send(res, { status: 404, type: 'text/plain; charset=utf-8', body: 'No such site on the test server.' });
       // On every page: `?wait=<ms>` answers that late (a slow server), `?nocontent` with 204 (the page stays).
       const wait = Number(u.searchParams.get('wait'));
-      if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, 10_000)));
+      if (wait > 0) await elapse(Math.min(wait, 10_000), 'the page\'s asked-for lateness (a slow server)');
       if (u.searchParams.has('nocontent')) { res.writeHead(204, { 'cache-control': 'no-store' }); return res.end(); }
       const out = await route(site, req, res, u, url);
       if (out === undefined) return; // the handler wrote it
@@ -137,7 +138,7 @@ function readBody(req: IncomingMessage) {
 
 async function send(res: ServerResponse, out: Out, u?: URL) {
   if (typeof out === 'string') out = { body: out };
-  if (out.delay) await new Promise((r) => setTimeout(r, out.delay));
+  if (out.delay) await elapse(out.delay, 'the route\'s own delay (a slow page)');
   const type = out.type ?? 'text/html; charset=utf-8';
   let body = out.body ?? '';
   res.statusCode = out.status ?? (out.location ? 302 : 200);

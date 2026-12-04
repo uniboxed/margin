@@ -6,8 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
+import { elapse, untilOr } from './support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const listeners: Record<string, ((...args: any[]) => unknown)[]> = {};
 const event = (name: string) => ({ addListener: (fn: (...args: any[]) => unknown) => (listeners[name] ??= []).push(fn), removeListener() {}, hasListener: () => false });
 const fire = (name: string, ...args: unknown[]) => Promise.all((listeners[name] ?? []).map((fn) => fn(...args)));
@@ -113,7 +113,7 @@ await import('../extension/background.ts');
 const store = await import('../extension/background/store.ts');
 const { capabilities } = await import('../extension/shared/capabilities.ts');
 const { handlers, hostedTabs } = await import('../extension/background/handlers.ts');
-for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
 assert.equal(capabilities.name, 'chrome', 'Chromium\'s build');
 const app = { app: true } as BrowserMessageSender;
@@ -163,7 +163,7 @@ test('Chrome\'s own "Margin full screen" leaves a hosted window alone; elsewhere
   await handlers.setWindowState({ windowId: id, state: 'fullscreen', land: false });
   fake.windowUpdates.length = 0;
   await fire('wBounds', { ...fake.windows.get(id) });
-  await sleep(30);
+  await elapse(30, 'a negative check: nothing happens within it');
   assert.deepEqual(fake.windowUpdates, [], 'no exit and entry of its own in a window the app hosts');
 
   // A window going full screen (F11) with no app linked, or in the person's own window (`drawn` false: Mac Chrome's,
@@ -176,7 +176,7 @@ test('Chrome\'s own "Margin full screen" leaves a hosted window alone; elsewhere
       appLink.drawsWindow = draws;
       fake.windows.get(1)!.state = 'fullscreen';
       await fire('wBounds', { ...fake.windows.get(1) });
-      await sleep(30);
+      await elapse(30, 'a negative check: nothing happens within it');
       assert.deepEqual(fake.windowUpdates, [], what);
       fake.windows.get(1)!.state = 'normal';
     }
@@ -185,7 +185,7 @@ test('Chrome\'s own "Margin full screen" leaves a hosted window alone; elsewhere
     appLink.drawsWindow = () => true;
     fake.windows.get(1)!.state = 'fullscreen';
     await fire('wBounds', { ...fake.windows.get(1) });
-    for (let i = 0; i < 50 && fake.windowUpdates.length < 2; i++) await sleep(10);
+    await untilOr(() => fake.windowUpdates.length >= 2, { timeout: 500, interval: 10 });
     const updates: ({ id: number } & Record<string, unknown>)[] = fake.windowUpdates; // (not narrowed by the deepEqual above)
     assert.deepEqual(updates.map((u) => [u.id, u.state]), [[1, 'normal'], [1, 'fullscreen']]);
   } finally {

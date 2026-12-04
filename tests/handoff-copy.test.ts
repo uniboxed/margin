@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startFakeApp } from './fake-app.ts';
 import { fakeBrowser, type FakeBrowserApi } from './fake-browser.ts';
+import { elapse, untilOr } from './support/wait.ts';
 
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Every event's listeners, by the event's name: each called with what that event gives.
 const listeners: Record<string, ((...args: any[]) => unknown)[]> = {};
 const event = (name: string) => ({ addListener: (fn: (...args: any[]) => unknown) => (listeners[name] ??= []).push(fn), removeListener() {}, hasListener: () => false });
@@ -145,7 +145,7 @@ type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 // The windows calls' answers as each test reads them: refused (late, or busy), or the window's state.
 type Refused = { refused?: string, pastMs?: number, busy?: boolean };
 type Landed = { windowId: number, state: string | null, landedAt?: number, timedOut?: boolean };
-for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
 setHandoffTiming({ pollMs: 10, landMs: 300, focusOwnMs: 150 });
 
@@ -221,7 +221,7 @@ test('one windows call per window: a second setWindowState or closeWindow while 
   fake.windows.get(2)!.state = 'normal';
   fake.holdUpdate = true;
   const first = handlers.setWindowState({ windowId: 2, state: 'fullscreen', notAfter: Date.now() + 5000 });
-  await sleep(10);
+  await elapse(10, 'unexamined: was a fixed wait');
   assert.equal(fake.windowUpdates.length, 1);
   assert.deepEqual(await handlers.setWindowState({ windowId: 2, state: 'normal', notAfter: Date.now() + 5000 }), { busy: true });
   assert.deepEqual(await handlers.closeWindow({ windowId: 2, notAfter: Date.now() + 5000 }), { busy: true });
@@ -242,7 +242,7 @@ test('one windows call per window: a second setWindowState or closeWindow while 
   fake.windows.set(8, win(8, { state: 'normal' }));
   fake.holdUpdate = true;
   const held = handlers.setWindowState({ windowId: 8, state: 'fullscreen', notAfter: Date.now() + 5000 });
-  await sleep(10);
+  await elapse(10, 'unexamined: was a fixed wait');
   assert.equal(await handlers.closeWindow({ windowId: 8 }), null, 'a close with no notAfter: run');
   assert.ok(!fake.windows.has(8));
   fake.release();
