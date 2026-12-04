@@ -21,7 +21,8 @@ outside link comes to Margin and the same rules decide where it lands.
 
 **margin-core** (the rules, one copy for the Mac and Windows):
 - `openLink` (session/requests.rs, a flow beside `openApp`): an `http`/`https` address only (anything else refused
-  and noted); the front Margin window (none: noted); the rule it matches (the library's `routeUrl`); the library's
+  and noted); the front Margin window (none yet: the link kept, at most 20, and opened in the first window that opens,
+  `windowOpened`, after the item it shows again: one copy of that rule for both OSes); the rule it matches (the library's `routeUrl`); the library's
   `newTab` for the window (which applies the same rule); when the rule's space isn't the window's, the notice
   (`hostNote` `link-routed`: the space's name, the rule's pattern) and the item kept as the one the notice is about.
 - `linkHere` (session/ui.rs, the notice's Open Here Instead): that item moved to the space it was opened from
@@ -32,8 +33,9 @@ outside link comes to Margin and the same rules decide where it lands.
 **Mac** (mechanism only):
 - Info.plist (scripts/make-xcode.sh): `CFBundleURLTypes` for `http` and `https` (role Viewer) and `CFBundleDocumentTypes`
   for HTML, as a browser declares them, so macOS lists Margin as a web browser.
-- AppDelegate `application(_:open:)`: each `http`/`https` address handed to the shell, which hands it to the session's
-  `openLink` once there's a Margin window (kept until then: a link that started Margin). Margin is brought in front.
+- AppDelegate `application(_:open:)`: Margin's window shown (which makes the session), each `http`/`https` address
+  handed to the shell, which hands it to the session's `openLink`; the core keeps it until the window's opened. The
+  shell's own `linksWaiting` holds only what comes before the session is made (the first run's setup window).
 - The default browser read and set through `NSWorkspace` (`urlForApplication(toOpen:)`,
   `setDefaultApplication(at:toOpenURLsWithScheme:)` for `http` and `https`).
 

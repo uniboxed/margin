@@ -979,6 +979,8 @@ pub(crate) struct Core {
     last_closed: Cell<Option<i64>>,
     /// Whether Margin asked this start to be the default browser (links.rs).
     browser_asked: Cell<bool>,
+    /// Links from other apps kept while there's no Margin window, opened once one opens (links.rs).
+    links_waiting: RefCell<Vec<String>>,
     /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
     /// of keys held.
     opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
@@ -1042,6 +1044,7 @@ impl Session {
             quiet_space: Cell::new(None),
             last_closed: Cell::new(None),
             browser_asked: Cell::new(false),
+            links_waiting: RefCell::new(Vec::new()),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
@@ -1405,6 +1408,8 @@ impl Core {
             Input::WindowOpened { window, from } => {
                 self.window_space_at_open(window, from);
                 self.resume_last(window);
+                // (Links kept until a Margin window is there: links.rs.)
+                self.release_links(window);
             }
             Input::WindowFocused { window } => self.focused(window),
             Input::WindowClosing { window, then } => return (Some(json!(self.window_closing(window, then))), None),

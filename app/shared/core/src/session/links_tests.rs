@@ -73,7 +73,7 @@ fn a_rules_link_opens_in_its_space_said_and_open_here_instead_moves_it_back() {
 }
 
 #[test]
-fn only_http_links_are_opened_from_another_app_and_none_with_no_margin_window() {
+fn only_http_links_are_opened_from_another_app() {
     let (s, world, lib) = session();
     space(&lib, "home", 1);
     for refused in ["file:///etc/hosts", "javascript:alert(1)", "mailto:a@b.c"] {
@@ -81,10 +81,55 @@ fn only_http_links_are_opened_from_another_app_and_none_with_no_margin_window() 
         assert!(lib.lib.live("tabs").is_empty(), "{refused}");
     }
     assert!(s.done().iter().all(|l| !l.contains("hosts") && !l.contains("alert")), "the address never logged");
+}
+
+fn window_opened(s: &Session, world: &World, window: i64) {
+    world.windows.borrow_mut().insert(0, window);
+    let out = s.input(&json!({ "type": "windowOpened", "window": window }));
+    pump(s, world, out, &mut usual);
+}
+
+#[test]
+fn links_with_no_margin_window_are_kept_and_opened_in_order_once_one_opens() {
+    let (s, world, lib) = session();
+    space(&lib, "home", 1);
     world.windows.borrow_mut().clear();
-    open(&s, &world, "https://a.example/");
-    assert!(lib.lib.live("tabs").is_empty());
-    assert_eq!(s.done().last().map(String::as_str), Some("link: no Margin window"));
+    open(&s, &world, "https://a.example/one");
+    open(&s, &world, "javascript:alert(1)");
+    open(&s, &world, "https://a.example/two");
+    assert!(lib.lib.live("tabs").is_empty(), "nothing opened with no window");
+    assert_eq!(
+        s.done().last().map(String::as_str),
+        Some("link: no Margin window yet: kept until one is opened (2 kept)")
+    );
+    assert!(s.done().iter().all(|l| !l.contains("a.example")), "the address never logged");
+    window_opened(&s, &world, 1);
+    assert_eq!(space_of(&lib, "https://a.example/one").as_deref(), Some("home"));
+    assert_eq!(space_of(&lib, "https://a.example/two").as_deref(), Some("home"));
+    let made: Vec<_> = lib.lib.live("tabs").into_iter().map(|(_, v)| v["url"].clone()).collect();
+    assert_eq!(made.len(), 2, "only the two http(s) links: {made:?}");
+    assert!(
+        s.done().iter().any(|l| l == "link: Margin's window 1 opened: 2 link(s) kept until now opened"),
+        "{:?}",
+        s.done()
+    );
+    // Kept once: another window opening opens nothing again.
+    window_opened(&s, &world, 2);
+    assert_eq!(lib.lib.live("tabs").len(), 2);
+}
+
+#[test]
+fn at_most_twenty_links_are_kept_with_no_margin_window_more_refused_and_said() {
+    let (s, world, lib) = session();
+    space(&lib, "home", 1);
+    world.windows.borrow_mut().clear();
+    for n in 0..links::LINKS_WAITING_MAX + 2 {
+        open(&s, &world, &format!("https://a.example/{n}"));
+    }
+    assert_eq!(s.done().last().map(String::as_str), Some("link: no Margin window, 20 links kept already: refused"));
+    window_opened(&s, &world, 1);
+    assert_eq!(lib.lib.live("tabs").len(), links::LINKS_WAITING_MAX);
+    assert_eq!(space_of(&lib, "https://a.example/21"), None, "the one over the limit");
 }
 
 #[test]
