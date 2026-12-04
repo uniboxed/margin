@@ -32,11 +32,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ALL = /^(\.github\/workflows\/ci\.yml|package(-lock)?\.json|tsconfig(\.tests)?\.json|scripts\/build\.ts|scripts\/ci-plan\.mts)$/;
 // (Unit tests read some of the app's files too: the Chromium crate's extension id, the host page; and npm test
 // type-checks tools/ and the browser tests. The end-to-end tests
-// load the built extension and the host page, their site, harness and fixtures, and build the
-// connector for the Chromium relay's test.)
+// load the built extension and the host page, their site, harness and fixtures, the tests' shared waits
+// (tests/support/), and build the connector for the Chromium relay's test.)
 const REACH = {
   unit: /^(extension|app|tests|types|scripts|tools)\//,
-  e2e: /^(extension|app\/shared\/(host|connector|ui)|types|scripts|tests\/(e2e|fixtures))\/|^tests\/fake-app\.ts$/,
+  e2e: /^(extension|app\/shared\/(host|connector|ui)|types|scripts|tests\/(e2e|fixtures|support))\/|^tests\/fake-app\.ts$/,
   rust: /\.rs$|(^|\/)Cargo\.(toml|lock)$|^rustfmt\.toml$|^scripts\/rust-test\.sh$|^tests\/fixtures\//,
   app: /^(app|tools|extension|tests\/fixtures)\/|\.swift$/,
 };
