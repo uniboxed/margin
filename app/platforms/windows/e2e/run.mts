@@ -1272,6 +1272,30 @@ async function apps() {
       if (a) await send('closeTab', { tabId: a.id });
     }
   });
+  await check('Margin\'s web view reached no network over the run so far: none of its WebView2 processes holds a connection to an address off this PC', async () => {
+    const m = margin();
+    must(m, 'no Margin');
+    // (Margin's WebView2's processes: every descendant of margin.exe; their TCP connections, listeners aside, by remote
+    // address: only loopback allowed. Its requests answered by Margin itself, its policy's connect-src 'none'.)
+    const script = `$all = Get-CimInstance Win32_Process; $ids = @(${m.pid}); do { $n = $ids.Count; $ids = @($ids + @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { $_.ProcessId })) | Select-Object -Unique } while ($ids.Count -gt $n);`
+      + ` $web = @($all | Where-Object { $ids -contains $_.ProcessId -and $_.Name -eq 'msedgewebview2.exe' } | ForEach-Object { $_.ProcessId });`
+      + ` $c = @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $web -contains $_.OwningProcess -and $_.State -ne 'Listen' -and $_.RemoteAddress -notmatch '^(127\.|::1$|0\.0\.0\.0$|::$)' } | ForEach-Object { "$($_.OwningProcess) $($_.RemoteAddress):$($_.RemotePort) $($_.State)" });`
+      + ` @{ web = $web.Count; off = $c } | ConvertTo-Json -Compress`;
+    const out = JSON.parse(execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' }).trim());
+    must(out.web > 0, 'no WebView2 process of Margin\'s found');
+    const off = [].concat(out.off ?? []);
+    must(off.length === 0, `connections off this PC: ${off.join('; ')}`);
+  });
+  await check('margin.exe started as a browser starts a native host (an old registration naming it): exits at once, never a second Margin, the running one left alone', async () => {
+    const before = windows('--class', 'MarginAppWindow').length;
+    markLog();
+    const t0 = Date.now();
+    const host = spawn(join(BIN, 'margin.exe'), ['chrome-extension://njeebbcmlenfopaecfbphgcfihbdmkec/', '--parent-window=0'], { env: marginEnv(), stdio: ['pipe', 'ignore', 'ignore'] });
+    await until('it exited', () => (host.exitCode != null ? true : undefined), 10);
+    console.log(`  # exited in ${Date.now() - t0} ms, code ${host.exitCode}`);
+    must(!saidSince(/another Margin is running|Margin opened again/), `it reached the running Margin: ${since().slice(-300)}`);
+    must(windows('--class', 'MarginAppWindow').length === before, 'Margin\'s windows changed');
+  });
   await frameHostRestart();
 }
 

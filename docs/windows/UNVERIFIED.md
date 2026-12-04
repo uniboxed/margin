@@ -189,8 +189,8 @@ items below not named here.
 
 - **Chrome Beta, Dev and Canary read `HKCU\Software\Google\Chrome\NativeMessagingHosts`.** Canary may use its own
   key (`Google\Chrome SxS`). Check: the link comes up in each; "Specified native messaging host not found" in the
-  service worker's console means not.
-- **Brave and Chromium's keys.** Check the same way in each.
+  service worker's console means not. **Needs Tirth:** none of them is on the PC.
+- **Brave and Chromium's keys.** Check the same way in each. **Needs Tirth:** neither is on the PC.
 - **The host file's `path` with spaces or non-ASCII letters.** JSON-escaped, absolute. Check: install under a folder
   with a space and an accent. **Checked for Edge (2026-12-03, `test/windows-link-checks` 7083acac):** the e2e run
   from `…\Margin Tést Ünï` (above, the pipe's checks): Margin's start wrote the host file naming that folder's connector, and Edge started it and linked.
@@ -201,15 +201,17 @@ items below not named here.
   the PC and on CI's runner.
 - **An older registration naming `margin.exe`** (from before the connector): Chrome starting it makes it exit at once;
   the app's next launch points the browsers at the connector. The old `NativeMessagingHosts\com.unibox.margin.json`
-  under `%LOCALAPPDATA%\Margin` is left behind, unused.
+  under `%LOCALAPPDATA%\Margin` is left behind, unused. **Checked (2026-12-04, e2e, `test/windows-unverified-older`):**
+  `margin.exe` started as a browser starts a native host (`chrome-extension://<id>/ --parent-window=0`) exits at once,
+  never reaching the running Margin or making a window.
 - **`Local\Margin-<SID>` is one per sign-in session.** Fast user switching gives each session its own app (wanted).
   Check: double-click `margin.exe` twice; margin.log says "another Margin is running" once. **Checked (2026-12-03, e2e
   "at sign-in…", `test/windows-connector-checks`):** a second launch while Margin runs says it once, shows the first's
-  window and exits. **Not yet:** fast user switching (another account).
+  window and exits. **Needs Tirth:** fast user switching (another account).
 - **Opening at sign-in through the Run key.** Settings › Apps › Startup can turn it off apart (`StartupApproved`),
   which `opens_at_login` doesn't read. Check: turn it on, sign out and in; margin.log says "starting at sign-in".
   (The e2e starts Margin with `--login` and checks it kept out of sight; a real sign-out would end the PC's session the
-  checks run in, so it's left to a person: 2026-12-02.)
+  checks run in, so it's left to a person: 2026-12-02.) **Needs Tirth:** a sign-out and sign-in.
 
 ### Links from other apps (browser.rs, args.rs `link_of`; docs/LINK-ROUTING.md)
 
@@ -217,7 +219,8 @@ Checked by the e2e on the PC under the run's own key, by calling `margin.exe --l
 browser is never changed): the registration's values, a link handed to the running Margin and opened in the space it
 came from, an address holding `"` and flags taken whole, `javascript:` and `file:` refused, a rule's link with Open
 Here Instead, and two links while Margin starts (the one that started it, one handed over before its window took
-messages). Not checked here:
+messages). Not checked here (**Needs Tirth:** each needs Margin as the PC's default browser, or Settings, never
+changed by a run):
 
 - **Windows itself starting Margin for a link.** Only once Margin is the default browser, which the PC never is in a
   test. Check: on a PC of your own, Settings › Apps › Default apps › Margin › Set default, then click a link in Mail:
@@ -244,21 +247,30 @@ messages). Not checked here:
 
 - **DIPs on monitors at different scales.** The layout follows Chromium's shape (screens.rs) but its offset rule may
   differ. Check: a window on a 100% monitor beside a 150% primary; compare `bounds` with `windows.get` (left, top).
+  **Needs Tirth:** 100 % and 150 % (the PC is at 200 % and 300 %, its display settings left as they are).
 - **Elevated browsers.** `OpenProcess` on a Chrome running as administrator fails from a normal Margin: not found.
-  Check: start Chrome "as administrator": not hosted (expected), no errors in the log.
+  Check: start Chrome "as administrator": not hosted (expected), no errors in the log. **Needs Tirth:** an elevated
+  start.
 - **The window events.** Out-of-context hooks: foreground for every process, the rest per browser pid (the browser
   process owns all its top-level windows). Check: move, resize, minimize, restore, switch virtual desktops
-  (EVENT_OBJECT_CLOAKED), open and close windows: each makes Margin read again.
+  (EVENT_OBJECT_CLOAKED), open and close windows: each makes Margin read again. **Checked in the hosted design (e2e):**
+  Margin's window moved, maximized, minimized, restored, full screen, on another virtual desktop, and its apps' windows
+  opened and closed: each followed.
 - **EnumWindows' order is the z-order, front to back.** Check: two Chrome windows overlapping; the front one has the
-  lower `order`.
+  lower `order`. **Checked (e2e):** the probe lists windows by `EnumWindows` front to back, and every check of a
+  hosted window under Margin's reads that order.
 
 ### Keys (hotkeys.rs)
 
-- **WM_HOTKEY on a message-only window.** Check: a hot key while Chrome is in front reaches Margin.
+- **WM_HOTKEY on a message-only window.** Check: a hot key while Chrome is in front reaches Margin. **Checked (e2e,
+  2026-12-04):** with another app in front (a hosted test app holding the keyboard), Ctrl+F4 and Ctrl+T reach Margin
+  (its Close Tab, its palette). **Needs Tirth:** Chrome in front.
 - **Held keys repeat, and the repeats are marked.** RegisterHotKey without `MOD_NOREPEAT` repeats at the keyboard's
-  rate; `repeat` is true until the key is let go (polled every 30 ms). Check: hold the next-tab key.
+  rate; `repeat` is true until the key is let go (polled every 30 ms). Check: hold the next-tab key. **Not yet** (the
+  probe presses and lets go: no held key).
 - **Printable keys in other layouts.** The key's scan code → the layout of the window in front. Check on AZERTY:
-  the palette's Ctrl+T is the key in the T place of a US keyboard, as on the Mac.
+  the palette's Ctrl+T is the key in the T place of a US keyboard, as on the Mac. **Needs Tirth:** another keyboard
+  layout on the PC.
 - **Win-key combinations.** Windows keeps most for itself: they fail to register (reported). Check the log.
 
 ### The web view (webview.rs, serve.rs, bridge.rs)
@@ -266,7 +278,10 @@ messages). Not checked here:
 - **Nothing reaches the network.** `WebResourceRequested` with `*`, all contexts and (where the runtime has
   `ICoreWebView2_22`) all request sources, workers included, answers every request; `--disable-background-networking` and SmartScreen off for the runtime's own.
   WebSockets aren't seen by that event (the CSP's `connect-src 'none'` blocks them). Check: Resource Monitor's Network
-  tab or Wireshark, filtered to `msedgewebview2.exe`, while the overlay runs: no connections.
+  tab or Wireshark, filtered to `msedgewebview2.exe`, while the overlay runs: no connections. **Checked (2026-12-04,
+  e2e, `test/windows-unverified-older`):** after the apps part's checks (the page's fetches, pictures, themes, splits),
+  none of Margin's WebView2 processes holds a TCP connection to an address off the PC (`Get-NetTCPConnection` by its
+  processes, every descendant of margin.exe). A snapshot: a connection opened and closed in between isn't seen.
 - **The CSP header on the app's own responses is applied.** Check: in the page, `fetch('https://example.com')` fails
   with a CSP error in the console (open DevTools only in a debug build). **Checked (2026-12-03, e2e "the page can't
   reach the network…", `test/windows-webview-guards`):** the fetch fails and the page's `securitypolicyviolation` names
@@ -276,22 +291,27 @@ messages). Not checked here:
 - **Mouse forwarding.** Wheel deltas (signed, as `mouseData`), horizontal wheel, X buttons, double clicks, leave, the
   capture while dragging, and the page's cursor. Check: scroll the sidebar, drag a tab, hover links (hand cursor).
 - **Keyboard focus by `MoveFocus` under visual hosting.** Check: after `take_keyboard` and `focus`, the palette's field
-  takes typing.
+  takes typing. **Checked (2026-12-04, e2e, `test/windows-unverified-hosted-mode`):** Ctrl+T's palette, its field
+  focused, the keys typed in it, from a hosted app holding the keyboard.
 - **Script dialogs off without a handler.** `alert()` should return at once. Check: `alert(1)` in the page.
   **Checked (2026-12-03, e2e "the page's script dialogs return at once", `test/windows-webview-guards`):** `alert` and
   `confirm` together return in about 10 ms, `confirm` answering false, nothing shown.
 - **The page's bridge.** `overlay.ts` speaks WebKit's `messageHandlers` only: the WebView2 side (`postMessage({ id, op
   })`, replies as `message` events) is a reviewed change to shared code still to make (BRIEF.md). Check after it.
+  **Done since and checked:** the page speaks to Margin through `chrome.webview` (the e2e drives every check through it).
 - **The rasterization scale follows the overlay's monitor.** Check: drag a browser window to a monitor of another
-  scale: the overlay's text stays sharp.
+  scale: the overlay's text stays sharp. **Needs Tirth:** sharpness to the eye (the e2e checks the layout at 200 %
+  and 300 %).
 
 ### The app's start (app.rs, log.rs)
 
 - **DPI awareness from `SetProcessDpiAwarenessContext` rather than a manifest.** Some APIs read the manifest only. Check:
   on a 150% monitor, the windows Margin hosts line up with its page area to the pixel; else embed a manifest (`dpiAwareness`
-  PerMonitorV2) with a build script.
+  PerMonitorV2) with a build script. **Checked at 200 % and 300 % (e2e):** hosted windows at the page area to the pixel
+  on both monitors. **Needs Tirth:** 150 % (the display settings stay as they are).
 - **The log rotating.** Rust opens files with FILE_SHARE_DELETE, so a rename while the file is open should work.
-  Check: margin.log rotates to margin.1.log at about 1 MiB.
+  Check: margin.log rotates to margin.1.log at about 1 MiB. **Checked (2026-12-04, unit test):** rotation at the limit,
+  and with another writer holding the same file open (`rotates_while_another_writer_holds_the_file_open`).
 
 ## Hosting (the hosted design, 2026-11-22)
 

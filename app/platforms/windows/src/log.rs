@@ -175,4 +175,21 @@ mod tests {
         assert!(old.len() >= 100 && now.len() < 100, "{} {}", old.len(), now.len());
         assert!(now.contains("line 06") && !now.contains("line 05"));
     }
+
+    #[test]
+    fn rotates_while_another_writer_holds_the_file_open() {
+        // (A second Margin's start, or the watchdog, appending to the same file: Rust opens files sharing delete, so
+        // the rename goes through with its handle open.)
+        let dir = tempfile::tempdir().unwrap();
+        let mut other = FileLog::new(dir.path(), "t", u64::MAX);
+        other.write_line("the other writer's line");
+        assert!(other.file.is_some(), "held open");
+        let mut log = FileLog::new(dir.path(), "t", 100);
+        for i in 0..7 {
+            log.write_line(&format!("line {i:02} ........"));
+        }
+        let old = std::fs::read_to_string(dir.path().join("t.1.log")).unwrap();
+        assert!(old.contains("the other writer's line"), "rotated with the other's handle open");
+        assert!(std::fs::read_to_string(dir.path().join("t.log")).unwrap().contains("line 06"));
+    }
 }
