@@ -360,6 +360,20 @@ impl AppWindow {
         unsafe { SetForegroundWindow(self.hwnd) }.as_bool()
     }
 
+    /// The keyboard to it right after a key of Margin's own that another app's window had the input of (a hosted app
+    /// in front): an input of Margin's own first (a mouse move of nothing), so it has the last input, then the
+    /// foreground asked again.
+    pub fn take_keyboard_after_key(&self) -> bool {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
+        let nothing = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
+        // SAFETY: one input of its own size; our window.
+        unsafe {
+            SendInput(&[nothing], size_of::<INPUT>() as i32);
+            SetForegroundWindow(self.hwnd)
+        }
+        .as_bool()
+    }
+
     /// Whether it's full screen (`toggle_full_screen`).
     pub fn full_screen(&self) -> bool {
         self.state.full_screen.get()

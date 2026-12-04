@@ -86,7 +86,10 @@ person opened, maximized, hosted and given back as it was found; the hole (the p
 frame beside it Margin's); a
 single-instance app's window closed by the person (its item closed; opened again, a second process hands over and the
 first's new window is hosted; picked again within the grace: reopened, the new window adopted onto the same host); Ctrl+F4 in a
-hosted app; on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by
+hosted app; Ctrl+T with a hosted app holding the keyboard (the palette opened, Margin's window given the keyboard, the
+keys typed in its field); Alt+F4 with a hosted app holding the keyboard (Margin's quit prompt, never the app's close;
+Escape cancels it; not pressed where another program holds the hot key, said); another virtual desktop letting Margin's
+keys go; on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by
 Margin and its frame gone, ApplicationFrameHost stopped, Windows Security opened: its frame hosted with the new
 process's pid, never the stopped one's; skipped on the PC, where ApplicationFrameHost frames the person's own apps); Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;
