@@ -903,9 +903,15 @@ async function apps() {
     must(a && b, 'items');
     const made = await send('createSplit', { panes: [a.mid, b.mid], focus: b.mid });
     must(made?.ok !== false, `refused: ${JSON.stringify(made)}`);
-    const [wa, wb] = await until('both hosted', () => { const x = testApp('a'), y = testApp('b'); return x && y ? [x, y] as const : undefined; }, 20);
+    // (Waited for side by side, not just both shown: the app shown before keeps the whole page area until it's laid out
+    // into its pane a moment after the other's, seen on GitHub's runner, 2026-12-04.)
+    let seen = '';
+    const [wa, wb] = await until('both hosted side by side', () => {
+      const x = testApp('a'), y = testApp('b');
+      seen = `${x?.frame} ${y?.frame}`;
+      return x && y && x.frame[0] + x.frame[2] <= y.frame[0] + 2 ? [x, y] as const : undefined;
+    }, 20).catch((e) => { throw new Error(`${(e as Error).message}: not side by side: ${seen}`); });
     hostedUnder(wa); hostedUnder(wb);
-    must(wa.frame[0] + wa.frame[2] <= wb.frame[0] + 2, `not side by side: ${wa.frame} ${wb.frame}`);
   });
   await check('the split stacked: one above the other', async () => {
     const split = ((await hello())?.state?.splits ?? [])[0];
