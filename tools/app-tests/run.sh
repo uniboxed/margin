@@ -38,8 +38,10 @@ while read -r folder; do
 done < ../../app/platforms/macos/swift-sources.txt
 # The stand-in for Safari's folder, for the unit checks and the end-to-end ones.
 FAKE_SAFARI=../../app/engines/webkit/safari/tests/fake-safari.swift
-# Chameleon's switches (tools/screen-tests/apps/Chameleon): the unit checks' stand-in world plays them (behaviour-world.swift).
-CHAMELEON_SWITCHES=../screen-tests/apps/Chameleon/Switches.swift
+# Chameleon's switches (tools/screen-tests/apps/Chameleon): the unit checks' stand-in world plays them (behaviour-world.swift);
+# the behaviour scenarios, defined once beside them (BehaviourScenarios.swift): the stand-in tests play the same list
+# the real-screen suite does (host-behaviour-tests.swift).
+CHAMELEON_SWITCHES=(../screen-tests/apps/Chameleon/Switches.swift ../screen-tests/apps/Chameleon/BehaviourScenarios.swift)
 # The hosting core (app/platforms/macos/ffi, Rust: margin-core's host module) the shell links through `import MarginCore`:
 # built for this Mac (scripts/build-core.sh host), its module map's `link` line linking it.
 CORE_LIB=$(sh ../../scripts/build-core.sh host) || exit 1
@@ -102,7 +104,7 @@ if [ "$WHAT" = unit ] || [ "$WHAT" = all ]; then
   "$CARGO" build -q --release -p margin-connector --manifest-path ../../Cargo.toml || exit 1
   CONNECTOR="$(cd ../.. && pwd)/target/release/margin-connector"
   app_page
-  build tests "${UNIT_TESTS[@]}" "$CHAMELEON_SWITCHES" "${SHELL_SOURCES[@]}"
+  build tests "${UNIT_TESTS[@]}" "${CHAMELEON_SWITCHES[@]}" "${SHELL_SOURCES[@]}"
   MARGIN_DATA_VECTORS="$PWD/../../tests/fixtures/data-merge" MARGIN_LIBRARY_VECTORS="$PWD/../../tests/fixtures/library" MARGIN_LINK_VECTORS="$PWD/../../tests/fixtures/link-protocol.json" MARGIN_CONNECTOR_BIN="$CONNECTOR" "$BUILD/tests" || status=1
 fi
 if [ "$WHAT" = e2e ] || [ "$WHAT" = all ]; then

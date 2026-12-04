@@ -104,7 +104,21 @@ Every behaviour a real app has shown becomes a **behaviour class** with:
    app's own defaults before it launches;
 2. a model of it in the **stand-in world** used by `tools/app-tests` (so the reconciler is tested off screen
    against the same behaviour);
-3. a **scenario** in the real-screen suite.
+3. a **scenario**, defined once for both worlds.
+
+The behaviour scenarios live in one place: `tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift`
+(`behaviourScenarios`), pure data beside `Switches.swift` and compiled the same way into the real-screen suite and the
+app's unit checks. Each has its name, the Chameleon switches it sets, its steps in a world-neutral form (host, the
+desired state, show the plain copy, wait, still running, show it again, ask an extra window, hold, its item closed,
+forget) and the outcome the design wants (`framed`, `auxiliary`, `settles`). The real-screen suite
+(`suite/Scenarios.swift`) turns each step into its own window-server steps; the stand-in tests
+(`app/platforms/macos/shell/tests/host-behaviour-tests.swift`) play the same steps through `BehaviourWorld` and the host
+engine off screen. Both judge the desired state by one rule, `BehaviourRule.judge`, over the facts each world reads;
+what only one world can read (the window server's order in front of Margin's panel and a hold's stability on screen;
+what the engine let in front, Mission Control and a frozen screen off screen) is listed in that file. **Adding a
+scenario there gives it to both worlds.** One the stand-in can't play is marked `screenOnly` with its reason, never
+skipped silently. The stand-in keeps a few variants of its own below the shared list (world knobs no Chameleon switch
+has, a real-screen story replayed).
 
 Classes from the table above, to start:
 
@@ -127,7 +141,7 @@ The **real-screen suite** moves from `/tmp/margin-toolbar-test/hosted/check10.sw
 
 - scenarios as data: a list of steps (launch Margin from a given Space, host a Chameleon with given switches,
   switch, resize, swipe, quit, relaunch) and assertions read from the window server, Margin's dev hook and the
-  test app's own log;
+  test app's own log; the behaviour scenarios' list is the shared one above (`BehaviourScenarios.swift`);
 - the safety rules of check10, kept: an idle gate, own test apps only, a watchdog with a full restore on any
   exit or signal, the starting Space put back, no modifier keys left held;
 - required before every install; never in CI (it needs a real screen); a later stage runs it inside a macOS VM
