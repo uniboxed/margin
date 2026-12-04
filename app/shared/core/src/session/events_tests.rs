@@ -293,8 +293,13 @@ fn a_first_run_with_no_space_makes_personal_and_the_first_page_drawn_opens_its_e
 
 #[test]
 fn a_pane_window_unused_for_fifteen_minutes_is_given_back_not_before() {
-    let (s, world, _lib) = session();
+    let (s, world, lib) = session();
     world.profiles.borrow_mut().push("p".into());
+    // (A split of the library still needs it: kept for its 15 minutes, not given back at once.)
+    let web = json!({ "target": { "kind": "web", "browser": "safari", "profile": "p" }, "url": "https://x/" });
+    super::requests_tests::item(&lib, "a", web.clone());
+    super::requests_tests::item(&lib, "b", web);
+    lib.put("splits", "sp", json!({ "panes": ["a", "b"] }));
     set(
         &s,
         json!({ "open": { "put": [["b", "safari:p#pane1", "p"]] }, "safariWindows": { "put": [["p", "pane1", 92], ["p", "main", 90]] } }),
@@ -334,6 +339,135 @@ fn a_pane_window_unused_for_fifteen_minutes_is_given_back_not_before() {
     // The main window is never a pane's: kept; the one gone is forgotten.
     assert!(s.core().read(|x| x.safari_windows.contains_key(&("p".into(), crate::hosted_browser::Role::Main))));
     assert!(s.core().pane_idle_since.borrow().is_empty());
+}
+
+/// A Safari page of profile `p` in the library, and a split of `panes`.
+fn web(lib: &TestLibrary, id: &str, p: &str) {
+    super::requests_tests::item(
+        lib,
+        id,
+        json!({ "target": { "kind": "web", "browser": "safari", "profile": p }, "url": format!("https://{id}/") }),
+    );
+}
+
+/// Whatever is queued run (the `edited` input does nothing of its own: the session's tasks run after it).
+fn settle(s: &Session, world: &World) -> Vec<Command> {
+    let out = s.input(&json!({ "type": "edited" }));
+    pump(s, world, out, &mut usual)
+}
+
+fn has_window(s: &Session, p: &str, n: u8) -> bool {
+    s.core().read(|x| x.safari_windows.contains_key(&(p.to_string(), crate::hosted_browser::Role::Pane(n))))
+}
+
+#[test]
+fn a_pane_window_no_split_needs_is_given_back_at_once_one_a_split_still_needs_waits_its_fifteen_minutes() {
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().push("p".into());
+    for id in ["a", "b", "c"] {
+        web(&lib, id, "p");
+    }
+    // Split 2 (three pages: main, pane1, pane2) shown in window 1; split 1 (two pages: main, pane1) in the library.
+    lib.put("splits", "s1", json!({ "panes": ["a", "b"] }));
+    lib.put("splits", "s2", json!({ "panes": ["a", "b", "c"] }));
+    set(
+        &s,
+        json!({ "open": { "put": [["a", "safari:p", "p"], ["b", "safari:p#pane1", "p"], ["c", "safari:p#pane2", "p"]] },
+                "safariWindows": { "put": [["p", "main", 90], ["p", "pane1", 92], ["p", "pane2", 93]] } }),
+    );
+    set(
+        &s,
+        json!({ "layouts": { "put": [[1, "a", null, [["b", "pane", [0, 0, 10, 10]], ["c", "pane", [10, 0, 10, 10]]], "a", "s2"]] } }),
+    );
+    world.now.set(100.0);
+    // Split 2 broken up in the library while it's still shown: nothing closed (in use).
+    lib.delete("splits", "s2");
+    crate::library::RequestSink::changed(&**s.core(), &["splits".to_string()].into());
+    settle(&s, &world);
+    assert!(has_window(&s, "p", 1) && has_window(&s, "p", 2), "still laid out: kept");
+    // Its layout gone (a page shown alone in its place): pane2, which no split needs now, given back at once; pane1,
+    // which split 1 still needs, kept and timed for its 15 minutes.
+    let n = s.done().len();
+    s.core().set_layout_of(1, None);
+    let seen = settle(&s, &world);
+    assert!(!has_window(&s, "p", 2), "pane2 given back at once");
+    assert!(s.core().read(|x| !x.open.contains_key("c")), "its page with it");
+    assert_eq!(kinds(&seen), ["ask closeWindow"], "its copy asked to close it");
+    assert!(has_window(&s, "p", 1), "pane1 kept: split 1 needs it");
+    let pane1 = ("p".to_string(), crate::hosted_browser::Role::Pane(1));
+    assert_eq!(s.core().pane_idle_since.borrow().get(&pane1), Some(&100.0), "pane1 timed");
+    assert!(
+        s.done()[n..].iter().any(|l| l == "Safari window of p's pane2: no split needs it any more: closed"),
+        "{:?}",
+        &s.done()[n..]
+    );
+    assert!(!s.done()[n..].iter().any(|l| l.contains("pane1")), "nothing said of pane1");
+    // Split 1 closed too: pane1 given back at once, not 15 minutes on.
+    lib.delete("splits", "s1");
+    crate::library::RequestSink::changed(&**s.core(), &["splits".to_string()].into());
+    settle(&s, &world);
+    assert!(!has_window(&s, "p", 1), "pane1 given back at once");
+    assert!(s.core().pane_idle_since.borrow().is_empty(), "nothing timed");
+    // The main window is never a pane's: kept.
+    assert!(s.core().read(|x| x.safari_windows.contains_key(&("p".into(), crate::hosted_browser::Role::Main))));
+}
+
+#[test]
+fn what_a_split_needs_counts_its_safari_pages_per_profile_only() {
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().extend(["p".to_string(), "q".to_string()]);
+    web(&lib, "a", "p");
+    web(&lib, "b", "p");
+    web(&lib, "d", "q");
+    super::requests_tests::item(&lib, "e", json!({ "target": { "kind": "web", "browser": "chrome", "profile": "p" } }));
+    super::requests_tests::item(&lib, "f", json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" } }));
+    let pane = |p: &str, n: u8| (p.to_string(), crate::hosted_browser::Role::Pane(n));
+    let needed = |panes: &[&str]| {
+        lib.put("splits", "s", json!({ "panes": panes }));
+        s.core().panes_needed()
+    };
+    assert!(needed(&["a", "d"]).is_empty(), "one page of each profile: each in its main window");
+    assert!(needed(&["a", "e", "f"]).is_empty(), "Chrome's page and an app need no Safari pane");
+    assert_eq!(needed(&["a", "b", "d"]), [pane("p", 1)].into(), "two of p's: p's pane1");
+    assert_eq!(needed(&["a", "b", "a", "b", "a"]).len(), 3, "at most three panes (pane1…pane3)");
+    assert!(needed(&["a"]).is_empty(), "a split of one page is no split");
+    // A page of a profile Margin can't open counts for the default profile too (where it would open instead).
+    world.unopenable.borrow_mut().push("q".into());
+    web(&lib, "g", "q");
+    web(&lib, "h", "s-default");
+    let n = needed(&["d", "g", "h"]);
+    assert!(n.contains(&pane("q", 1)) && n.contains(&pane("s-default", 1)), "{n:?}");
+    // A page with no profile of its own (the linked copies decide): for the default profile and each profile Margin has
+    // a Safari window of too (a copy's relink can change where it resolves).
+    super::requests_tests::item(
+        &lib,
+        "n1",
+        json!({ "target": { "kind": "web", "browser": "safari" }, "url": "https://n1/" }),
+    );
+    super::requests_tests::item(
+        &lib,
+        "n2",
+        json!({ "target": { "kind": "web", "browser": "safari" }, "url": "https://n2/" }),
+    );
+    set(&s, json!({ "safariWindows": { "put": [["p", "main", 90]] } }));
+    let n = needed(&["n1", "n2"]);
+    assert!(n.contains(&pane("s-default", 1)) && n.contains(&pane("p", 1)), "{n:?}");
+    // Several splits: the most any one needs.
+    lib.put("splits", "t", json!({ "panes": ["a", "b"] }));
+    assert!(needed(&["d", "a"]).contains(&pane("p", 1)), "split t needs p's pane1");
+}
+
+#[test]
+fn a_library_change_that_isnt_a_splits_or_a_pages_checks_nothing() {
+    let (s, world, _lib) = session();
+    world.profiles.borrow_mut().push("p".into());
+    set(&s, json!({ "safariWindows": { "put": [["p", "main", 90], ["p", "pane1", 92]] } }));
+    crate::library::RequestSink::changed(&**s.core(), &["spaces".to_string()].into());
+    settle(&s, &world);
+    assert!(has_window(&s, "p", 1), "a space's change: not checked");
+    crate::library::RequestSink::changed(&**s.core(), &["tabs".to_string()].into());
+    settle(&s, &world);
+    assert!(!has_window(&s, "p", 1), "a page's change: checked, and no split needs it");
 }
 
 #[test]

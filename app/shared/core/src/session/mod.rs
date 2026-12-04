@@ -988,6 +988,8 @@ pub(crate) struct Core {
     /// Each pane window of Safari's in no Margin window's layout: since when, on the caller's clock (events.rs
     /// `sweep_pane_windows`).
     pane_idle_since: RefCell<std::collections::BTreeMap<(String, crate::hosted_browser::Role), f64>>,
+    /// A pane-window check queued (events.rs `pane_check_soon`): the changes before it run, taken by that one.
+    pane_check_due: Cell<bool>,
     /// The first run's space, until a window's page opens its editor (first_run.rs).
     first_space: RefCell<Option<String>>,
     /// The pick holds of the screen held, and the windows a pick covered (screen.rs).
@@ -1048,6 +1050,7 @@ impl Session {
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
+            pane_check_due: Cell::new(false),
             first_space: RefCell::new(None),
             holds: RefCell::default(),
             in_view: RefCell::default(),
@@ -1477,6 +1480,10 @@ impl Core {
         // (What's in use: each item that left it counted as used until then, auto-archive's: archive.rs.)
         if matches!(f, Field::Shown | Field::Layouts | Field::Requested | Field::SafariAudio) {
             self.view_changed();
+        }
+        // (A window's layout changed: a pane window it left may be needed by no split now: events.rs.)
+        if f == Field::Layouts {
+            self.pane_check_soon();
         }
     }
 

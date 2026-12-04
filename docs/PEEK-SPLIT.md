@@ -115,7 +115,11 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
 - **Model:** the library's `splits` (items, axis, ratios) as Track 2 made it. A split is shown when one of its items is
   picked; its other items are the panes, the picked one focused.
 - **Hosts:** an app pane is that app's host (an app can be in a split once). Web panes of one profile: the first uses
-  the profile's main window, the others `#pane1`…`#pane3`, each tab moved into its window by `hostShow`.
+  the profile's main window, the others `#pane1`…`#pane3`, each tab moved into its window by `hostShow`. Every split
+  of a profile shares its pane windows. One in no split shown is parked, then given back (closed by its copy, its tabs
+  with it): at once when no split of the library needs it any more (its split closed or broken up, its pages closed or
+  moved: a split with k Safari pages of a profile needs its `#pane1`…`#pane(k-1)`), else after 15 minutes unused, so
+  going back to a split soon finds its pages as they were (margin-core session/events.rs `sweep_pane_windows`).
 - **Rects:** when the shown item is in a split, Margin's renderer puts `<m-pane>` boxes (one per pane, flex by the
   ratios) and `<m-divider>`s between them inside `<m-page>`; themes style the gap, the divider and the focused pane.
   The overlay measures each `m-pane` and sends the rects with the page's. Least size: Arc's, 220 pt each (its split

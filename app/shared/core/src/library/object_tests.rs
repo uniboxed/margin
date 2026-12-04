@@ -224,6 +224,35 @@ fn a_windows_space_theme_and_state() {
     assert!(lib.keeps("t-a") && !lib.keeps("t-b"), "kept: an item the snapshot has as a tab");
 }
 
+/// A sink that hears the collections an edit changed too (the session's: a split or a page gone checks its pane
+/// windows, session/events.rs `pane_check_soon`).
+struct ChangeSink {
+    seen: Rc<Seen>,
+}
+
+impl RequestSink for ChangeSink {
+    fn request(&self, r: &actions::Request) {
+        self.seen.push(format!("request {}", r.get("type").and_then(Value::as_str).unwrap_or("?")));
+    }
+    fn changed(&self, collections: &BTreeSet<String>) {
+        self.seen.push(format!("sink changed {}", collections.iter().cloned().collect::<Vec<_>>().join(",")));
+    }
+}
+
+#[test]
+fn an_edit_tells_the_sink_what_it_changed_after_the_observers_and_before_its_requests_nothing_when_nothing_changed() {
+    let dir = temp();
+    let (lib, seen, _host) = library(dir.path(), false);
+    let sink: Rc<dyn RequestSink> = Rc::new(ChangeSink { seen: seen.clone() });
+    lib.set_sink(Some(Rc::downgrade(&sink)));
+    assert!(lib.perform("createSpace", &json!({ "windowId": 1, "name": "Work" })).outcome.ok);
+    assert_eq!(seen.take(), ["env", "now", "changed spaces,windows", "sink changed spaces,windows"]);
+    // A perform that changes nothing (a space renamed to its own name): neither told.
+    let again = lib.perform("renameSpace", &json!({ "spaceId": "sp-id1x0", "name": "Work" }));
+    assert!(again.changed.is_empty(), "{again:?}");
+    assert!(!seen.take().iter().any(|l| l.contains("changed")), "nothing changed: no word");
+}
+
 #[test]
 fn a_perform_as_library_swift_makes_it() {
     let dir = temp();
