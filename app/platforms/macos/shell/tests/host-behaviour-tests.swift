@@ -1,13 +1,18 @@
-// The hosting core's stage 3, end to end off screen: every behaviour class of docs/HOSTING-CORE.md, played by the
+// The hosting core's stage 3, end to end off screen: the behaviour scenarios of docs/HOSTING-CORE.md, played by the
 // stand-in world (behaviour-world.swift's BehaviourWorld over FakeHostWorld, with the real Mac's pacing of full screen,
-// `staged`), hosted by the engine through its public API, the shell's poll every 250 ms, and the design's desired state
-// read the way the real-screen suite reads it (tools/screen-tests/suite/Behaviours.swift `evaluate`): exactly one main
-// window at the page area (inside it for a fixed size), on screen, in Margin's Space only; no other window of the app in
-// a user Space (the ones the person keeps aside: an auxiliary, an extra window); no strip on screen; nothing let in
-// front of Margin's window over its sidebar, nor a leftover or a strip; Mission Control lists Margin's Space only; and
-// that state held. Part of tests.swift's run (`hostBehaviourTests`).
+// `staged`), hosted by the engine through its public API, the shell's poll every 250 ms. Part of tests.swift's run
+// (`hostBehaviourTests`).
 //
-// Which of these fail on the engine before the reconciler (the stage-2 tree with these files): DECISIONS.md's entry
+// The scenarios aren't stated here: they're the real-screen suite's own list, defined once for both worlds
+// (tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift `behaviourScenarios`, compiled in by
+// tools/app-tests/run.sh). Each is played step by step (its switches, hosted, the desired state, its own steps, held or
+// its item closed, its item removed) and judged by the same rule the suite judges by (`BehaviourRule.judge`), over what
+// this world reads; what only this world reads (what the engine let in front of Margin's window, Mission Control
+// listing Margin's Space only, the screen not frozen) is added, as BehaviourScenarios.swift lists. A scenario the stand-in
+// can't play is marked there, `screenOnly`, with its reason, and said here. Below them: the engine's own mechanism read
+// for some scenarios (`engineChecks`, by name), and variants only this world plays (world knobs no Chameleon switch has).
+//
+// Which of these failed on the engine before the reconciler (the stage-2 tree with these files): DECISIONS.md's entry
 // for stage 3 says how it was checked and which.
 import AppKit
 import Foundation
@@ -17,8 +22,9 @@ func hostBehaviourTests() {
     defer { try? FileManager.default.removeItem(at: folder) }
     let page = CGRect(x: 276, y: 41, width: 1228, height: 933)
     let placement = HostPlacement(page: page, area: FakeHostWorld.display)
-    let chameleon = "test.margin.chameleon.3", plain = "test.margin.chameleon.1"
+    let chameleon = chameleonBundle(3), plain = chameleonBundle(plainCopy)
     let margin = FakeHostWorld.marginSpace
+    let checksBefore = passed + failures
     var made = 0
 
     final class Run {
@@ -30,15 +36,15 @@ func hostBehaviourTests() {
         var events: [HostEvent] = []
         init(w: FakeHostWorld, b: BehaviourWorld, e: HostEngine) { self.w = w; self.b = b; self.e = e }
     }
-    func make(_ raw: [String: String], _ configure: (FakeHostWorld) -> Void = { _ in }) -> Run {
+    func make(_ bundle: String, _ raw: [String: String], _ configure: (FakeHostWorld) -> Void = { _ in }) -> Run {
         made += 1
         let w = FakeHostWorld()
         w.launchInCurrent = true // (an app started with no Dock icon opens its windows in the current Space: Margin's)
         w.staged = true // (full screen as the real Mac paces it: the early path)
         w.autoOnScreen = true // (the on-screen list: the current Space's windows)
         let b = BehaviourWorld(w)
-        b.add(chameleon, raw)
-        b.add(plain, [:])
+        b.add(bundle, raw)
+        if bundle != plain { b.add(plain, [:]) }
         configure(w)
         let e = HostEngine(system: w, marker: folder.appendingPathComponent("\(made)/\(HostMarker.fileName)"), pid: 1, observation: FakeObservation(w))
         e.observer.schedule = { _, run in run() }
@@ -72,44 +78,52 @@ func hostBehaviourTests() {
             t += 0.25
         }
     }
-    // The desired state, as the suite reads it (numbers only). `framed`: inside the page area is enough.
-    func desired(_ r: Run, _ bundle: String, framed: Bool = false) -> (ok: Bool, why: String) {
-        // (Its process, whatever NSWorkspace says: an app that attempted termination runs on.)
-        guard let pid = r.w.apps.values.first(where: { $0.bundle == bundle })?.pid, r.w.processRuns(pid: pid) else { return (false, "not running") }
+    // What this world reads of the app, for the shared rule: its windows (FakeHostWorld's), where they are, the person's
+    // (BehaviourWorld's `kept`), a full-screen window's own toolbar (known to the world). Running: its process, whatever
+    // NSWorkspace says (an app that attempted termination runs on). A user Space: any window not parked (Margin's Space
+    // too: BehaviourScenarios.swift's differences).
+    func facts(_ r: Run, _ bundle: String) -> BehaviourFacts {
         let w = r.w
-        func b(_ n: Int) -> CGRect { w.bounds(window: n) ?? .zero }
-        func isStrip(_ n: Int) -> Bool { b(n).height <= 120 && b(n).width >= 0.8 * FakeHostWorld.display.width }
-        func inUser(_ n: Int) -> Bool { w.wins[n].map { $0.priv == nil && !$0.spaces.isEmpty } ?? false }
-        let windows = (w.apps[pid]?.windows ?? []).sorted()
-        let mainKind = windows.filter { b($0).width >= 200 && b($0).height >= 200 && !isStrip($0) }
-        let mains = mainKind.filter { n in
-            !r.b.kept.contains(n) && w.shows(n) && w.spaces(window: n) == [margin] && (framed ? page.insetBy(dx: -2, dy: -2).contains(b(n)) : HostLayout.near(b(n), page, within: 2))
+        var f = BehaviourFacts(running: false, page: page, marginSpace: margin, stripWidth: FakeHostWorld.display.width, windows: [])
+        guard let pid = w.apps.values.first(where: { $0.bundle == bundle })?.pid, w.processRuns(pid: pid) else { return f }
+        f.running = true
+        f.windows = (w.apps[pid]?.windows ?? []).sorted().map { n in
+            BehaviourWindow(n: n, frame: w.bounds(window: n) ?? .zero, onScreen: w.shows(n), spaces: w.spaces(window: n) ?? [],
+                            inUserSpace: w.wins[n].map { $0.priv == nil && !$0.spaces.isEmpty } ?? false, kept: r.b.kept.contains(n), ownToolbar: w.toolbarHost(n) != nil)
         }
+        return f
+    }
+    // The desired state: the shared rule, and what only this world reads (BehaviourScenarios.swift's differences).
+    func desired(_ r: Run, _ bundle: String, _ o: BehaviourOutcome = BehaviourOutcome()) -> (ok: Bool, why: String) {
+        let f = facts(r, bundle)
+        let j = BehaviourRule.judge(f, o)
+        guard j.running else { return (false, "not running") }
+        let w = r.w
         var problems: [String] = []
-        if mains.count != 1 { problems.append("\(mains.count) main windows at the page area (\(windows.map { "\($0) \(Int(b($0).minX)),\(Int(b($0).minY)) \(Int(b($0).width))×\(Int(b($0).height)) \(w.shows($0) ? "on" : "off") \(w.wins[$0].map { $0.priv != nil ? "parked" : "\($0.spaces)" } ?? "?")" }))") }
-        let leftovers = mainKind.filter { $0 != mains.first && !r.b.kept.contains($0) && inUser($0) }
-        if !leftovers.isEmpty { problems.append("leftovers in user Spaces \(leftovers)") }
-        // (A full-screen window's own toolbar resting above its frame, behind Margin's panel, out of the page area: the
-        // suite's strip is the display's width, which Safari's 1154-wide one isn't; the stand-in's page is wider.)
-        let strips = windows.filter { isStrip($0) && w.shows($0) && w.toolbarHost($0) == nil }
-        if !strips.isEmpty { problems.append("strips on screen \(strips)") }
-        if let f = r.letInFront {
+        if j.mains.count != 1 { problems.append("\(j.mains.count) main windows \(o.framed ? "inside" : "at") the page area (\(f.windows.map { "\($0.n) \(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))×\(Int($0.frame.height)) \($0.onScreen ? "on" : "off") \(w.wins[$0.n].map { $0.priv != nil ? "parked" : "\($0.spaces)" } ?? "?")" }))") }
+        if !j.leftovers.isEmpty { problems.append("leftovers in user Spaces \(j.leftovers.map(\.n))") }
+        // (A full-screen window's own toolbar resting above its frame, behind Margin's panel, out of the page area: known to
+        // the world, `ownToolbar`; the stand-in's page is wider than 0.8 of the display, so its place can't tell it.)
+        if !j.strips.isEmpty { problems.append("strips on screen \(j.strips.map(\.n))") }
+        // This world's own reads: what the engine let in front of Margin's window (only the person's window beside it, and
+        // never over the sidebar), Mission Control listing Margin's Space only, the screen not frozen.
+        if let n = r.letInFront {
             let side = CGRect(x: FakeHostWorld.display.minX, y: FakeHostWorld.display.minY, width: page.minX - FakeHostWorld.display.minX, height: FakeHostWorld.display.height)
-            let i = b(f).intersection(side)
-            if !r.b.kept.contains(f) || (!i.isNull && i.width > 8 && i.height > 8) { problems.append("\(f) let in front of Margin's window") }
+            let i = (w.bounds(window: n) ?? .zero).intersection(side)
+            if !r.b.kept.contains(n) || (!i.isNull && i.width > 8 && i.height > 8) { problems.append("\(n) let in front of Margin's window") }
         }
         if !w.listsMarginOnly { problems.append("Mission Control lists \(w.tiles.keys.sorted())") }
         if w.frozen { problems.append("the screen frozen") }
-        return (problems.isEmpty, problems.isEmpty ? "main \(mains[0])" : problems.joined(separator: "; "))
+        return (problems.isEmpty, problems.isEmpty ? "main \(j.mains[0].n)" : problems.joined(separator: "; "))
     }
     // The desired state at every poll for `seconds` (`except`: reads to leave out, the moment after an app's own change).
-    func held(_ r: Run, _ bundle: String, _ seconds: Double, framed: Bool = false, except: (Run) -> Bool = { _ in false }) -> (ok: Bool, why: String) {
+    func held(_ r: Run, _ bundle: String, _ seconds: Double, _ o: BehaviourOutcome = BehaviourOutcome(), except: (Run) -> Bool = { _ in false }) -> (ok: Bool, why: String) {
         var reads = 0, good = 0
         var first: String?
         run(r, seconds) {
             guard !except(r) else { return }
             reads += 1
-            let d = desired(r, bundle, framed: framed)
+            let d = desired(r, bundle, o)
             if d.ok { good += 1 } else if first == nil { first = String(format: "%.2f: ", r.w.clock) + d.why }
         }
         return (good == reads && reads > 0, "\(good) of \(reads) reads\(first.map { "; first miss \($0)" } ?? "")")
@@ -120,9 +134,147 @@ func hostBehaviourTests() {
         return { Diagnostics.echo = echo }
     }
     func said(_ r: Run, _ what: String) -> Int { r.lines.filter { $0.contains(what) }.count }
-    // A scenario: Chameleon 1 shown plain first (what a park shows instead), then Chameleon 3 with the switches.
+    func finish(_ r: Run) {
+        hostRun { await r.e.quitAll() }
+        r.w.clock += 1
+        r.w.advance()
+    }
+    let shown = { (r: HostResult?) -> Bool in if case .shown? = r { return true }; return false }
+
+    // ---- the shared scenarios (BehaviourScenarios.swift), each played step by step through BehaviourWorld ----
+    // The stand-in's own bound on a scenario's `settles`: polled exactly, an app's change is adopted within two polls
+    // (tighter than the scenario's, which allows for the real screen's 0.5 s reads and its log's latency).
+    let standInSettle = 0.55
+    // Window-mode scenarios the outcome wants only inside the page area (AppKit keeps the window under the menu bar's band
+    // on screen): the stand-in has no band, so it also wants them at the page area, held 5 s more.
+    let atPageInStandIn: Set<String> = ["replacesWindow-every", "noFullScreen"]
+    // An app's own change the engine can only answer at its next poll: the stand-in reads at every poll, right after the
+    // app's change in it, so a hold leaves out that one read (the line BehaviourWorld says for it, within the same poll).
+    // ordersOut-after: its window ordered out while shown, brought back at the next poll (the real screen's 0.5 s reads
+    // land on that moment only by chance; its expect reads again once Margin's correction is over).
+    let samePollChange: [String: String] = ["ordersOut-after": "ordered out"]
+    // The engine's own mechanism, read for some scenarios after their end (Margin's log lines, the world's calls): how it
+    // got there, which only this world can read. Each names a shared scenario (checked).
+    struct Played { let r: Run; let bundle: String; let pid: pid_t; let id: HostID }
+    let engineChecks: [String: (Played) -> (String, Bool, String)] = [
+        "windowless": { p in ("its app left running, its item closed once (the engine's close its item), never a reopen", p.r.w.processRuns(pid: p.pid) && said(p.r, "→ close its item") == 1 && said(p.r, "→ reopen") == 0,
+                              "\(p.r.events) \(p.r.lines.filter { $0.contains("→") || $0.contains("gone") })") },
+        "ordersOut-untilActive": { p in ("its window not listed by Accessibility until its app is brought forward: activated once, found, hosted", said(p.r, "→ bring forward (activate)") == 1,
+                                         "\(p.r.lines.filter { $0.contains("bring forward") || $0.contains("failed") })") },
+        "ordersOut-after": { p in ("ordered out by its app while shown (in Margin's Space, off screen; its app the front app): its app's reopen ordering it in again, on screen, full screen by the early path twice", said(p.r, "on screen 0 ms after reopen") == 1 && said(p.r, "full screen by the early path") == 2,
+                                   "\(p.r.lines.filter { $0.contains("→") || $0.contains("after activate") || $0.contains("after reopen") || $0.contains("placed again") } + p.r.b.said.filter { $0.contains("ordered") })") },
+        "replacesWindow-every": { p in ("each new window adopted in place of the old one (\(said(p.r, "adopted in place of")) times), still hosted", said(p.r, "adopted in place of") >= 3 && p.r.e.isHosted(p.id),
+                                        "\(p.r.lines.filter { $0.contains("adopt") || $0.contains("→") }.suffix(6))") },
+        "strip": { p in ("its full-width strip parked out of sight", said(p.r, "→ park strip") >= 1, "\(p.r.lines.filter { $0.contains("strip") })") },
+        "noFullScreen": { p in ("window mode, its app made the front app (AXFrontmost) as it's shown, no rung of bring forward needed", p.r.e.mode(of: p.id) == .window && said(p.r, "→ bring forward") == 0 && p.r.w.calls.contains("frontmost \(p.pid)"),
+                                "\(p.r.lines.filter { $0.contains("→") || $0.contains("screen") })") },
+        "fixedSize": { p in ("window mode, its app made the front app (AXFrontmost) as it's shown, no rung of bring forward needed", p.r.e.mode(of: p.id) == .window && said(p.r, "→ bring forward") == 0 && p.r.w.calls.contains("frontmost \(p.pid)"),
+                             "\(p.r.lines.filter { $0.contains("→") || $0.contains("screen") })") },
+    ]
+    let names = behaviourScenarios.map(\.name)
+    check("behaviour scenarios: \(names.count), each name once, every engine check and stand-in exception naming one of them",
+          Set(names).count == names.count && Set(engineChecks.keys).isSubset(of: names) && atPageInStandIn.isSubset(of: names)
+          && Set(samePollChange.keys).isSubset(of: names), "\(names)")
+    var played = 0
+    var screenOnly: [String] = []
+    for s in behaviourScenarios {
+        if case .screenOnly(let why) = s.standIn {
+            screenOnly.append(s.name)
+            check("behaviour \(s.name): screen only, its reason said", !why.isEmpty)
+            print("  (behaviour \(s.name): screen only: \(why))")
+            continue
+        }
+        played += 1
+        let bundle = chameleonBundle(s.copy)
+        let id = HostTarget.app(bundle).id
+        // (The real Mac's window mode, 2026-11-17: a window that can't go full screen stays off screen in Margin's Space
+        // until its app is made the front app (AXFrontmost): the world as it is, for every scenario.)
+        let r = make(bundle, s.switches) { $0.windowedHiddenInFullScreen = true; $0.frontShows = true }
+        keep.append(r)
+        let done = listen(r)
+        let label = "behaviour \(s.name) (\(s.parsed.on.joined(separator: " ")))"
+        let settle = s.outcome.settles
+        let change = samePollChange[s.name]
+        let except: (Run) -> Bool = { r in
+            (settle.flatMap { st in r.b.lastSaid(bundle, st.line).map { r.w.clock - $0 < min(st.seconds, standInSettle) } } ?? false)
+                || (change.flatMap { line in r.b.lastSaid(bundle, line).map { r.w.clock - $0 < 0.2 } } ?? false)
+        }
+        var pid: pid_t = 0
+        var callsAtShow = 0
+        _ = open(r, plain) // (the plain copy first: what a park shows instead)
+        for step in s.steps {
+            switch step {
+            case .setSwitches, .prime: break // (set as the world was made: BehaviourWorld plays a primed restore from the switch itself)
+            case .host:
+                let result = open(r, bundle)
+                run(r, 1)
+                pid = r.w.running(bundleId: bundle).first?.pid ?? 0
+                callsAtShow = r.w.calls.count
+                check("\(label): hosted, the engine says it's shown", shown(result), "\(String(describing: result)) \(r.lines.filter { $0.contains("→") })")
+            case .switchesRead:
+                check("\(label): its switches read, none refused", s.parsed.errors.isEmpty && !s.parsed.on.isEmpty && r.b.switches[bundle] == s.parsed, "\(s.parsed.errors)")
+            case .restored(let count):
+                check("\(label): it restored exactly \(count) window(s)", r.b.said.contains { $0.hasPrefix(bundle + " ") && $0.contains(" restored \(count) ") }, "\(r.b.said)")
+            case .expectDesired:
+                let d = desired(r, bundle, s.outcome)
+                check("\(label): the desired state: \(d.why)", d.ok)
+            case .showPlain:
+                _ = show(r, plain)
+            case .wait(let secs, _):
+                run(r, secs)
+            case .expectRunning:
+                let running = r.w.running(bundleId: bundle).first.map { r.w.processRuns(pid: $0.pid) } ?? r.w.apps.values.contains { $0.bundle == bundle }
+                check("\(label): still running, still hosted", running && r.e.isHosted(id))
+            case .showAgain(let maxMs):
+                let t0 = r.w.clock
+                let back = show(r, bundle)
+                let took = r.w.clock - t0
+                check("\(label): shown again by a switch (\(Int(took * 1000)) ms\(maxMs.map { ", \($0) ms or less" } ?? ""))", shown(back) && maxMs.map { took * 1000 <= Double($0) } != false, "\(String(describing: back))")
+            case .askExtraWindow:
+                check("\(label): its extra window asked of it, made", r.b.openExtra(bundle: bundle) != nil)
+            case .holdDesired(let secs):
+                let h = held(r, bundle, secs, s.outcome, except: except)
+                check("\(label): held \(Int(secs)) s: \(h.why)", h.ok)
+            case .expectItemClosed:
+                let onScreen = r.b.inUserSpaces(pid).filter { r.w.shows($0) }
+                let reopened = r.w.calls.dropFirst(callsAtShow).contains("reopen \(pid)")
+                check("\(label): its window closed by its app and no other came: its item closed (the engine's windowClosed), nothing of it shown, nothing reopened",
+                      r.events.contains(.windowClosed(id)) && !r.e.isHosted(id) && r.e.shown == nil && onScreen.isEmpty && !reopened,
+                      "\(r.events) \(onScreen) \(r.lines.filter { $0.contains("→") || $0.contains("gone") })")
+            case .forget:
+                if atPageInStandIn.contains(s.name) {
+                    var at = s.outcome
+                    at.framed = false
+                    let h = held(r, bundle, 5, at, except: except)
+                    check("\(label): at the page area (the stand-in has no menu bar's band), held 5 s: \(h.why)", h.ok)
+                }
+                done()
+                if let c = engineChecks[s.name] {
+                    let (what, ok, detail) = c(Played(r: r, bundle: bundle, pid: pid, id: id))
+                    check("\(label): \(what)", ok, detail)
+                }
+                // (Restored by AppKit, its windows kept at quit: the ones beside the hosted window parked, never closed, given
+                // back to its Desktop before its app is asked to quit.)
+                if let rs = s.parsed.restore, rs.via == .system {
+                    let count = r.w.apps[pid]?.windows.count ?? 0
+                    let given = Set(r.w.apps[pid]?.windows ?? []).subtracting(r.e.hosts.values.map(\.window))
+                    r.w.calls = []
+                    finish(r)
+                    check("\(label): its restored windows parked, never closed (its app keeps its windows at quit), given back to its Desktop before its app is asked to quit; nothing left",
+                          count == rs.count && given.allSatisfy { n in r.w.calls.contains("move \(n) \(FakeHostWorld.desktop)") } && r.w.apps[pid] == nil && r.w.privates.isEmpty && r.w.listsMarginOnly,
+                          "\(count) \(given) \(r.w.calls) \(r.w.privates)")
+                } else {
+                    finish(r)
+                }
+            }
+        }
+    }
+    print("  (behaviour scenarios: \(played) of \(behaviourScenarios.count) played off screen\(screenOnly.isEmpty ? "" : ", screen only: \(screenOnly.joined(separator: ", "))"))")
+
+    // ---- variants only this world plays: world knobs no Chameleon switch has, or a real-screen story replayed ----
+    // Chameleon 1 shown plain first (what a park shows instead), then Chameleon 3 with the switches.
     func scenario(_ raw: [String: String], _ configure: (FakeHostWorld) -> Void = { _ in }) -> (Run, HostResult?) {
-        let r = make(raw, configure)
+        let r = make(chameleon, raw, configure)
         keep.append(r)
         let done = listen(r)
         _ = open(r, plain)
@@ -131,16 +283,10 @@ func hostBehaviourTests() {
         done()
         return (r, result)
     }
-    func finish(_ r: Run) {
-        hostRun { await r.e.quitAll() }
-        r.w.clock += 1
-        r.w.advance()
-    }
-    let shown = { (r: HostResult?) -> Bool in if case .shown? = r { return true }; return false }
-
-    // ---- restore: windows restored at launch, beside the one Margin hosts: leftovers, parked out of sight ----
-    for (switchValue, name) in [("2:normal", "restore-normal"), ("1:fullscreen", "restore-fullscreen"), ("3:both", "restore-both"), ("2:fullscreen", "restore-fullscreen ×2")] {
-        let (r, result) = scenario(["restore": switchValue])
+    // (Two windows restored in full screen by AppKit, kept at quit: the screen suite's restore-code asks them of its app.)
+    do {
+        let (r, result) = scenario(["restore": "2:fullscreen"])
+        let name = "restore 2:fullscreen"
         let d = desired(r, chameleon)
         let h = held(r, chameleon, 5)
         check("behaviour \(name): shown, its restored windows out of sight (parked), Mission Control Margin's Space only: \(d.why)", shown(result) && d.ok, "\(String(describing: result)) \(r.lines.filter { $0.contains("→") })")
@@ -151,7 +297,7 @@ func hostBehaviourTests() {
         r.w.calls = []
         finish(r)
         check("behaviour \(name): its restored windows parked, never closed (its app keeps its windows at quit), given back to its Desktop before its app is asked to quit; nothing left",
-              count == Int(switchValue.prefix(1)) && given.allSatisfy { n in r.w.calls.contains("move \(n) \(FakeHostWorld.desktop)") } && r.w.apps[pid] == nil && r.w.privates.isEmpty && r.w.listsMarginOnly,
+              count == 2 && given.allSatisfy { n in r.w.calls.contains("move \(n) \(FakeHostWorld.desktop)") } && r.w.apps[pid] == nil && r.w.privates.isEmpty && r.w.listsMarginOnly,
               "\(count) \(given) \(r.w.calls) \(r.w.privates)")
     }
     do {
@@ -166,23 +312,7 @@ func hostBehaviourTests() {
         check("behaviour restore-normal, its app discarding windows at quit: shown, its restored window out of sight: \(d.why)", shown(result) && d.ok, "\(others)")
         finish(r)
     }
-    // ---- windowless: its own window closed 8 s after it's shown, the app runs on with none: no other main window within
-    // the grace, so its item closed (Tirth, 2026-11-17: a window closed, as by the person's ⌘W, closes its item; never a
-    // window reopened for it) ----
-    do {
-        let (r, result) = scenario(["windowless": "close:8"])
-        let done = listen(r)
-        let pid = r.w.running(bundleId: chameleon).first?.pid ?? 0
-        r.w.calls = []
-        run(r, 9)
-        let id = HostTarget.app(chameleon).id
-        done()
-        check("behaviour windowless: its window closed by its app, no other came within the grace: its item closed (the engine's windowClosed), nothing reopened, its app left running, nothing of it shown",
-              shown(result) && r.events.contains(.windowClosed(id)) && !r.e.isHosted(id) && r.e.shown == nil && !r.w.calls.contains("reopen \(pid)") && r.w.processRuns(pid: pid)
-              && said(r, "→ close its item") == 1 && said(r, "→ reopen") == 0,
-              "\(r.events) \(r.lines.filter { $0.contains("→") || $0.contains("gone") })")
-        finish(r)
-    }
+
     // ---- the person's ⌘W on a full-screen member (Chameleon 1 plain): its item closed after the grace, not before ----
     do {
         let (r, _) = scenario(["windowless": "YES"]) // (an app that runs on with no window: its last one closed doesn't quit it)
@@ -198,84 +328,7 @@ func hostBehaviourTests() {
               during && r.events.contains(.windowClosed(id)) && !r.e.isHosted(id) && said(r, "→ reopen") == 0, "\(during) \(r.events) \(r.lines.filter { $0.contains("→") })")
         finish(r)
     }
-    // ---- autoTerminate: parked 15 s, it attempts termination (or AppKit's is on): still hosted, still Margin's, a switch back ----
-    for value in ["attempt:5", "system"] {
-        let (r, result) = scenario(["autoTerminate": value])
-        _ = show(r, plain)
-        run(r, 15)
-        let running = r.w.running(bundleId: chameleon).first.map { r.w.processRuns(pid: $0.pid) } ?? (r.w.apps.values.contains { $0.bundle == chameleon })
-        let t0 = r.w.clock
-        let back = show(r, chameleon)
-        let took = r.w.clock - t0
-        let d = desired(r, chameleon)
-        check("behaviour autoTerminate \(value): parked 15 s: still running, still hosted; shown again by a switch (\(Int(took * 1000)) ms): \(d.why)",
-              shown(result) && running && shown(back) && took < 0.1 && d.ok, "\(String(describing: back)) \(running)")
-        finish(r)
-    }
-    // ---- dialogMain, axBusy, auxiliary: shown as the design wants (these passed before the reconciler too) ----
-    for (raw, name) in [(["dialogMain": "YES"], "dialogMain"), (["axBusy": "2.5"], "axBusy"), (["auxiliary": "settings"], "auxiliary-settings"), (["auxiliary": "sidebar,at:3"], "auxiliary-sidebar")] {
-        let (r, result) = scenario(raw)
-        run(r, name == "axBusy" ? 3 : 4)
-        let d = desired(r, chameleon)
-        let h = held(r, chameleon, 5)
-        check("behaviour \(name): shown at the page area, nothing of it over the sidebar in front of Margin's window: \(d.why)", shown(result) && d.ok, "\(String(describing: result))")
-        check("behaviour \(name): held 5 s: \(h.why)", h.ok)
-        finish(r)
-    }
-    // ---- ordersOut untilActive: its window never ordered in until its app is activated: brought forward, then hosted ----
-    do {
-        let (r, result) = scenario(["ordersOut": "untilActive"])
-        let d = desired(r, chameleon)
-        let h = held(r, chameleon, 5)
-        check("behaviour ordersOut untilActive: its window not listed by Accessibility until its app is brought forward: activated, found, hosted: \(d.why)",
-              shown(result) && d.ok && said(r, "→ bring forward (activate)") == 1, "\(String(describing: result)) \(r.lines.filter { $0.contains("bring forward") || $0.contains("failed") })")
-        check("behaviour ordersOut untilActive: held 5 s: \(h.why)", h.ok)
-        finish(r)
-    }
-    // ---- ordersOut after:3: its shown window ordered out 3 s after it's on screen: back in sight, the same window ----
-    do {
-        let (r, result) = scenario(["ordersOut": "after:3"])
-        let done = listen(r)
-        run(r, 5)
-        let d = desired(r, chameleon)
-        let h = held(r, chameleon, 5)
-        done()
-        let story = r.lines.filter { $0.contains("→") || $0.contains("after activate") || $0.contains("after reopen") || $0.contains("placed again") } + r.b.said.filter { $0.contains("ordered") }
-        check("behaviour ordersOut after:3: ordered out by its app while shown (in Margin's Space, off screen; its app the front app): brought forward, its app's reopen ordering it in again, on screen, still hosted: \(d.why)",
-              shown(result) && d.ok && said(r, "on screen 0 ms after reopen") == 1 && said(r, "full screen by the early path") == 2, "\(story)")
-        check("behaviour ordersOut after:3: held 5 s: \(h.why)", h.ok, "\(story)")
-        finish(r)
-    }
-    // ---- replacesWindow every:4: a new main window every 4 s, the old one closed: adopted each time, never fought ----
-    do {
-        let (r, result) = scenario(["replacesWindow": "every:4"])
-        let done = listen(r)
-        let pid = r.w.running(bundleId: chameleon).first?.pid ?? 0
-        // (The moment between its app's replacement and its adoption, a poll's: left out, as the suite does.)
-        let h = held(r, chameleon, 13) { r in (r.b.replacedAt[pid]).map { r.w.clock - $0 < 0.55 } ?? false }
-        done()
-        check("behaviour replacesWindow every:4: each new window adopted in place of the old one (\(said(r, "adopted in place of")) times), the desired state between: \(h.why)",
-              shown(result) && h.ok && said(r, "adopted in place of") >= 3 && r.e.isHosted(HostTarget.app(chameleon).id), "\(r.lines.filter { $0.contains("adopt") || $0.contains("→") }.suffix(6))")
-        finish(r)
-    }
-    // ---- replacesWindow twin: a second window at its main one's frame from its launch: a leftover, parked ----
-    do {
-        let (r, result) = scenario(["replacesWindow": "twin"])
-        let d = desired(r, chameleon)
-        let h = held(r, chameleon, 5)
-        check("behaviour replacesWindow twin: its twin made as it launched: parked out of sight, never let in front: \(d.why)", shown(result) && d.ok, "\(r.lines.filter { $0.contains("→") })")
-        check("behaviour replacesWindow twin: held 5 s: \(h.why)", h.ok)
-        finish(r)
-    }
-    // ---- strip: a full-width strip of its own while it's in full screen (left after an exit): parked, never seen ----
-    do {
-        let (r, result) = scenario(["strip": "linger"])
-        let d = desired(r, chameleon)
-        let h = held(r, chameleon, 5)
-        check("behaviour strip linger: its full-width strip out of sight (parked), its window at the page area: \(d.why)", shown(result) && d.ok && said(r, "→ park strip") >= 1, "\(r.lines.filter { $0.contains("strip") })")
-        check("behaviour strip linger: held 5 s: \(h.why)", h.ok)
-        finish(r)
-    }
+
     // ---- a full-screen window's own toolbar window resting above its frame (Safari, the real-apps run of 2026-11-17 19:17:
     // its toolbar window 74772 at the page's width above 74770, in the same Space, moved by the window server with it;
     // parked as a strip, it took the hosted window out of Margin's Space each time, brought back, parked again, until
@@ -301,29 +354,14 @@ func hostBehaviourTests() {
               shown(away) && shown(back) && parkedTogether && h2.ok && said(r, "→ park strip") == 0 && said(r, "out of Margin's Space") == 0, "\(r.lines.filter { $0.contains("→") || $0.contains("out of Margin's Space") })")
         finish(r)
     }
-    // ---- noFullScreen, fixedSize: window mode, its window off screen in Margin's Space until its app is the front app (the
-    // real Mac's, 2026-11-17: the Phone's came on screen when it made itself the front process; Margin's activation is
-    // refused since Margin is never the active app): made the front app at its show by AXFrontmost, on screen at once ----
-    for (raw, name, framed) in [(["noFullScreen": "YES"], "noFullScreen", false), (["noFullScreen": "YES", "fixedSize": "400x300"], "fixedSize", true)] {
-        let (r, result) = scenario(raw) { $0.windowedHiddenInFullScreen = true; $0.frontShows = true }
-        let done = listen(r)
-        run(r, 3)
-        let d = desired(r, chameleon, framed: framed)
-        let h = held(r, chameleon, 5, framed: framed)
-        done()
-        let pid = r.w.running(bundleId: chameleon).first?.pid ?? 0
-        check("behaviour \(name): window mode, its app made the front app (AXFrontmost) as it's shown: on screen inside the page area, no rung of bring forward needed: \(d.why)",
-              shown(result) && r.e.mode(of: HostTarget.app(chameleon).id) == .window && d.ok && said(r, "→ bring forward") == 0 && r.w.calls.contains("frontmost \(pid)"),
-              "\(r.lines.filter { $0.contains("→") || $0.contains("screen") })")
-        check("behaviour \(name): held 5 s: \(h.why)", h.ok)
-        finish(r)
-    }
+
     // (An app that comes forward only on its own reopen, as the Phone's UIKit did: the activate rung, then the reopen rung.)
-    for (raw, name, framed) in [(["noFullScreen": "YES"], "noFullScreen", false)] {
+    do {
+        let (raw, name, framed) = (["noFullScreen": "YES"], "noFullScreen", false)
         let (r, result) = scenario(raw) { $0.windowedHiddenInFullScreen = true; $0.reopenShows = true }
         let done = listen(r)
         run(r, 3)
-        let d = desired(r, chameleon, framed: framed)
+        let d = desired(r, chameleon, BehaviourOutcome(framed: framed))
         done()
         check("behaviour \(name), shown only after its own reopen: brought forward (activated, then a Dock-icon click), on screen inside the page area: \(d.why)",
               shown(result) && d.ok && said(r, "→ bring forward (reopen)") == 1, "\(r.lines.filter { $0.contains("→") || $0.contains("screen") })")
@@ -358,7 +396,7 @@ func hostBehaviourTests() {
               shown(back) && ms >= 80 && ms < 150 && took >= 0.08 && (line?.contains("its app in front first") ?? false), "\(String(describing: line))")
         finish(r)
     }
-    // ---- restore-code (2026-11-17 real screen): its second window asked into full screen by its app lands in a Space of its
+    // ---- restore-code replayed (2026-11-17 real screen; the shared restore-code scenario asks it of its app): its second window asked into full screen by its app lands in a Space of its
     // own after Margin parked it, with a toolbar strip there, and the hosted member re-laid out to the display's size:
     // the leftover parked again (its Space destroyed), the strip parked, the member placed again at the page area ----
     do {
@@ -391,18 +429,11 @@ func hostBehaviourTests() {
         run(r, 4)
         done()
         let d = desired(r, chameleon)
-        check("behaviour restore-code: a parked leftover its app took into full screen afterwards: parked again, its Space destroyed (Mission Control Margin's only)",
+        check("behaviour restore-code replayed: a parked leftover its app took into full screen afterwards: parked again, its Space destroyed (Mission Control Margin's only)",
               parkedFirst && r.w.wins[other]?.priv != nil && r.w.tiles[space] == nil && said(r, "→ park leftover \(other)") >= 1, "\(other) \(String(describing: r.w.wins[other])) \(r.w.tiles.keys.sorted()) \(r.lines.filter { $0.contains("→") })")
-        check("behaviour restore-code: the toolbar strip in that Space parked too (not taken for the member's own)", r.w.wins[strip].map { $0.priv != nil || $0.spaces.isEmpty } ?? true, "\(String(describing: r.w.wins[strip]))")
-        check("behaviour restore-code: the member re-laid out to the display's size placed again at the page area: \(d.why)", shown(result) && said(r, "→ place again") == 1 && d.ok, "\(r.lines.filter { $0.contains("→") || $0.contains("placed again") })")
+        check("behaviour restore-code replayed: the toolbar strip in that Space parked too (not taken for the member's own)", r.w.wins[strip].map { $0.priv != nil || $0.spaces.isEmpty } ?? true, "\(String(describing: r.w.wins[strip]))")
+        check("behaviour restore-code replayed: the member re-laid out to the display's size placed again at the page area: \(d.why)", shown(result) && said(r, "→ place again") == 1 && d.ok, "\(r.lines.filter { $0.contains("→") || $0.contains("placed again") })")
         finish(r)
     }
-    // ---- extraWindow: another window opened on demand (the menu): the person's, kept beside, never over the sidebar in front ----
-    do {
-        let (r, result) = scenario(["extraWindow": "menu"])
-        _ = r.b.openExtra(bundle: chameleon)
-        let h = held(r, chameleon, 5)
-        check("behaviour extraWindow: its extra window (the person's, over the sidebar) kept behind Margin's window, the main one at the page area: \(h.why)", shown(result) && h.ok, "\(String(describing: r.letInFront))")
-        finish(r)
-    }
+    print("  (host behaviour checks: \(passed + failures - checksBefore))")
 }
