@@ -1585,10 +1585,20 @@ async function chromiumHosting() {
     const w = await showItem('before-an-app');
     const [sx, sy] = stripPoint(w);
     must(probe('at', sx, sy).hwnd === margin().hwnd, 'no strip over the Edge item\'s band');
+    // (Where Margin's rows over Edge's window end, down its middle: its frame's room above the page area, then the strip
+    // Margin draws in the page area's top when Edge's band is taller than that room (host/layout.rs `covered_strip`).
+    // At 100 % Edge's band fits in the room and there's no strip: GitHub's runner, 2026-12-04; at 200 % a strip of 42
+    // px. Found as the first of Edge's own rows.)
+    let edgeFrom = w.frame[1];
+    while (edgeFrom < w.frame[1] + Math.min(w.frame[3], 200) && probe('at', sx, edgeFrom).hwnd !== w.hwnd) edgeFrom++;
     await openApp('a');
     await placed('a');
     const a = testApp('a');
-    must(probe('at', sx, sy).hwnd === a.hwnd, `the strip's point (${sx}, ${sy}) is ${JSON.stringify(probe('at', sx, sy))}, not A's; Edge's window ${w.frame}, A ${a.frame}, Margin ${margin().frame}`);
+    // (The strip's point: the page area's first row, Margin's strip while the Edge item was shown when there was one.)
+    const py = a.frame[1] + 1;
+    const strip = edgeFrom > py;
+    console.log(`  # the covered strip here: ${strip ? `${edgeFrom - a.frame[1]} px` : 'none (Edge\'s band fits in the room above the page area)'}`);
+    must(probe('at', sx, py).hwnd === a.hwnd, `the strip's point (${sx}, ${py}) is ${JSON.stringify(probe('at', sx, py))}, not A's; Edge's window ${w.frame} (its own rows from ${edgeFrom}), A ${a.frame}, Margin ${margin().frame}`);
     // (The page area's own top: below where the covered Edge window starts, its band above it under Margin's frame;
     // the same bottom.)
     must(a.frame[1] > w.frame[1] && Math.abs(a.frame[1] + a.frame[3] - (w.frame[1] + w.frame[3])) <= 2, `A ${a.frame}, Edge's covered window ${w.frame}`);
