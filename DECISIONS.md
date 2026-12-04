@@ -16575,7 +16575,8 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   - tests/theme/intents.test.ts: a click's row lit/gone "on the next frame" (frames ≤ 2; behaviour: drawn before the
     answer, `rtWatchedFirst` no longer gives up at frame 3); the close's rows still sliding one round trip later and
     their fills read then; the next row seen over ≥ 2 frames (behaviour keeps "each frame higher"); the 50-row close's
-    median work < 16 ms (not gated before) and longest frame gap < 50 ms (behaviour: each row gone). Fixed 300 ms /
+    median work < 16 ms (not gated before) and longest frame gap < 50 ms (behaviour: each row gone); a space's switch
+    lighting the core's pick within the slow host's 400 ms (was the wait's own unscaled timeout; behaviour: lit). Fixed 300 ms /
     `SLOW × 2 + 200` / 500 ms waits → `rtSliding()` / `rtSlowAnswered()` conditions.
   - tests/theme/arcadia.test.ts: the swipe held over > 5 frames; the settle over > 3 frames, its animation caught
     running, a frame on its way (behaviour: offset, linear() spring, fills `forwards` whenever read, never back); the

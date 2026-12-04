@@ -158,14 +158,18 @@ for (const [name, engine] of ENGINES) {
           }
         });
 
-        await t.test('a space\'s switch: the row Margin\'s core picks for it lit at once, a closed item too', async () => {
+        await t.test('a space\'s switch: the row Margin\'s core picks for it lit at once, a closed item too', async (st) => {
           // (The core shows the space's item used last, open or not: library/picks.rs, the state's `picks.spaces`. The
           // page's old guess looked only at the window's open tabs, so it lit one of those, then the state moved it.)
           await ev((ms) => T.rtSlowHost(ms), SLOW);
           const open = await ev(() => T.rtSpacePick('work'));
+          const from = Date.now();
           await ev(() => T.rtDispatch('space.switch', 'work'));
-          // (The answer never moves the state here: lit, it's the page's drawing of the core's pick.)
-          await page.waitForFunction(() => T.rtRowActive('t-picked') === true, null, { timeout: SLOW });
+          // (The answer never moves the state here: lit, it's the page's drawing of the core's pick. Within the slow
+          // host's 400 ms, before its answer: a motion check.)
+          await page.waitForFunction(() => T.rtRowActive('t-picked') === true, null, { timeout: scaled(3000) });
+          const litIn = Date.now() - from;
+          await motion(st, 'lit within the slow host\'s 400 ms', () => assert.ok(litIn < SLOW, `${litIn} ms`));
           for (const o of open) assert.notEqual(await ev((i) => T.rtRowActive(i), o), true, `no open tab lit (${o})`);
           await ev(() => T.rtDispatch('space.switch', 'personal'));
           await page.waitForFunction(() => T.rtVm().space === 'personal', null, { timeout: scaled(3000) });
