@@ -617,7 +617,11 @@ impl<O: WinOs> Hosting<O> {
         // so its own is read before its first placement, in `host`.)
         let larger = (after.bounds.width > visible.width + 1.0, after.bounds.height > visible.height + 1.0);
         let Some(h) = self.get_mut(id) else { return ok };
-        h.placed = ok;
+        // (Its window gone meanwhile, the person's close (Windows hides a window, then destroys it): left as it was, so a
+        // shown window stays shown and its item closes after the grace, never taken for one that was never placed.)
+        if ok || after.exists {
+            h.placed = ok;
+        }
         h.was_placed |= ok;
         h.taskbar_removed |= removed;
         if ok && after.exists && h.route != WinRoute::Framed && !crossed(&f, &after) && (larger.0 || larger.1) {
