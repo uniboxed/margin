@@ -16506,3 +16506,20 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   are listed (CIM); one whose user data isn't under the run's folder, or is in the browsers' own folders, fails the
   run (one whose command line can't be read is judged by its parent: the run's Edge or the harness). A browser the
   person opens while a run goes fails it too, said.
+
+## Signed commits (`docs/signed-commits`, 2026-12-03)
+
+- Before: only the commits GitHub makes (merge-queue merges) showed Verified; every commit made on the Mac or the PC was
+  unsigned, as neither machine had signing set up.
+- Now: each machine signs with its own SSH key, made for this alone (ed25519, no passphrase, so sessions and background
+  jobs sign without a prompt). Both are on the account as signing keys ("Margin MacPro" and "Margin Windows").
+- Set in each machine's global git config (`gpg.format ssh`, `user.signingkey`, `commit.gpgsign`, `tag.gpgsign`, an
+  allowed-signers file for local checks), so every repository signs, not only this one (Tirth's ask). GitHub shows
+  Verified only when the commit's email is a verified email on the account holding the key: a repository committing
+  under another account's email turns signing off in its own config (`git config commit.gpgsign false`), else its
+  commits show Unverified.
+- Commits pushed before this stay unsigned: re-signing them would rewrite a public history.
+- Left off, by choice (Tirth, 2026-12-04): the ruleset's "require signed commits" on main. Main already takes only what
+  Tirth merges through a pull request, so enforcing it would only stop an unsigned commit of ours showing Unverified,
+  while every first-time contributor would have to set up signing first (a merge-queue merge brings a pull request's
+  own commits into main). Worth another look with regular outside committers, or releases that need proof of origin.
