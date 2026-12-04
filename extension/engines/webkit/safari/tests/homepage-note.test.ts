@@ -5,8 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser, type FakeBrowserApi, type FakeInjection, type FakeInjectionResult } from '../../../../../tests/fake-browser.ts';
+import { elapse } from '../../../../../tests/support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // tabs: id → { id, url, active, windowId, status }. `scriptDelay(tabId)`:
 // how long the page takes to run a script (null: no page, it fails at once).
@@ -80,7 +80,7 @@ const readiness = async (tabId: number, [ms]: number[]) => {
     if (tab.status === 'complete') return 'loaded';
     if (fake.painted.has(tabId)) return 'painted';
     if (Date.now() >= until) return 'timeout';
-    await sleep(5);
+    await elapse(5, 'the fake page\'s own poll');
   }
 };
 globalThis.chrome = fakeBrowser({
@@ -120,13 +120,13 @@ globalThis.chrome = fakeBrowser({
       if (!again) fake.scripts.push({ tabId: target.tabId, at: Date.now(), world, func: func ?? { name: 'files' }, args, files });
       const suspended = fake.suspended.get(target.tabId);
       if (suspended) return suspended.wait().then(() => (chrome.scripting.executeScript as (injection: Injection) => Promise<FakeInjectionResult[]>)({ target, world, func, args, files, again: true }));
-      if (fake.scriptError?.(target.tabId)) return sleep(1).then(() => [{ result: null, error: 'Failed to execute script.' }]);
+      if (fake.scriptError?.(target.tabId)) return elapse(1, 'the fake\'s own latency').then(() => [{ result: null, error: 'Failed to execute script.' }]);
       const delay = fake.scriptDelay(target.tabId, func);
       if (delay == null) return Promise.reject(new Error('Could not execute script on this tab'));
-      if (func?.name === 'readyInPage') return sleep(delay).then(() => readiness(target.tabId, args!)).then((result) => [{ result }]); // asked with its limit
-      if (func?.name === 'paintBarrierInPage') return sleep(delay + fake.barrierMs(target.tabId)).then(() => [{ result: 'drawn' }]);
+      if (func?.name === 'readyInPage') return elapse(delay, 'the fake\'s own latency').then(() => readiness(target.tabId, args!)).then((result) => [{ result }]); // asked with its limit
+      if (func?.name === 'paintBarrierInPage') return elapse(delay + fake.barrierMs(target.tabId), 'the fake\'s own latency').then(() => [{ result: 'drawn' }]);
       const result = func?.name === 'prepareSidebarInPage' ? fake.prepare(args) : func?.name === 'cutOffInPage' ? (fake.cutOff?.(target.tabId, args) ?? { cutOff: false }) : func?.name === 'pageThere' && fake.unseen.has(target.tabId) ? 'unseen' : func?.name === 'pageThere' && fake.seen.has(target.tabId) ? 'seen' : true;
-      return sleep(delay).then(() => [{ result }]);
+      return elapse(delay, 'the fake\'s own latency').then(() => [{ result }]);
     },
   },
   storage: {
@@ -137,7 +137,7 @@ globalThis.chrome = fakeBrowser({
     // `fake.sessionMs`: how long a read takes (a background Safari just started).
     session: {
       get: async (keys) => {
-        if (fake.sessionMs) await sleep(fake.sessionMs);
+        if (fake.sessionMs) await elapse(fake.sessionMs, 'the fake session read\'s latency');
         return Object.fromEntries(([] as string[]).concat(keys!).filter((k) => k in fake.session).map((k) => [k, structuredClone(fake.session[k])]));
       },
       set: async (items) => { Object.assign(fake.session, structuredClone(items)); },
@@ -184,7 +184,7 @@ async function homepageTab(id: number, url: string, extra: Partial<BrowserTab> =
   await hint.tabAddress(id, url);
   fake.tabs.get(id)!.status = 'complete';
   hint.tabLoaded(id);
-  await sleep(5);
+  await elapse(5, 'unexamined: was a fixed wait');
 }
 
 test('homepage note: the same page opening in a new tab from nothing, twice: said in the window\'s overlay', async () => {

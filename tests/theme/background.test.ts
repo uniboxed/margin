@@ -21,6 +21,8 @@ import { lookOf } from '../../app/shared/ui/background-look.ts';
 import { backgroundOf } from '../../extension/state/model.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import type { SpaceBackground } from '../../types/margin';
+import { scaled, until } from '../support/wait.ts';
+import { motion } from '../support/motion.ts';
 
 declare const T: Harness;
 declare const __rt: HarnessRt;
@@ -138,7 +140,7 @@ for (const [engineName, engine] of ENGINES) {
             assert.deepEqual(await attrs(), ['', 'light']);
             // (The engine tells the page of a change of scheme as it next draws a frame, which a slow machine draws late:
             // waited for, as long as it takes. Put back to light whatever happens, so the checks after it see light.)
-            const appearance = (want: string) => page.waitForFunction((w) => __rt.runtime!.view.rootElement()!.getAttribute('m-appearance') === w, want, { timeout: 2000 }).then(() => {}, () => {});
+            const appearance = (want: string) => page.waitForFunction((w) => __rt.runtime!.view.rootElement()!.getAttribute('m-appearance') === w, want, { timeout: scaled(2000) }).then(() => {}, () => {});
             try {
               await page.emulateMedia({ colorScheme: 'dark' });
               await appearance('dark');
@@ -162,14 +164,16 @@ for (const [engineName, engine] of ENGINES) {
             assert.equal((await ev(() => T.rtBackground())).sets[0].textureOpacity, '0');
           });
 
-          await tt.test('another space with one: cross-faded; at once with less motion', async () => {
+          await tt.test('another space with one: cross-faded; at once with less motion', async (st) => {
             await ev(() => T.rtChange('setBackground', 'work', { colors: ['#6c5ce7'], appearance: 'light' }));
             try {
-              // (Its sets counted from the switch on, each frame, until one is left: the fade's 0.3 s by the page's clock.)
+              // (Its sets counted from the switch on (the first in the switch's own task), each frame, until one is left
+              // or 3 s went by: the fade's 0.3 s by the page's clock, a lower bound a slow machine only lengthens.)
               const seen = await ev(() => T.rtSwitchSampled('work'));
               assert.equal(seen[0].sets, 2, 'both while it fades');
               assert.deepEqual(seen.filter((s) => s.at < 300 && s.sets !== 2), [], 'both for the whole fade');
-              assert.equal(seen.at(-1)!.sets, 1, `the new one alone after (${JSON.stringify(seen.slice(-3))})`);
+              await until(() => ev(() => T.rtBackground().sets.length === 1), { what: 'the new one alone' });
+              await motion(st, 'the cross-fade over within the 3 s it is sampled for', () => assert.equal(seen.at(-1)!.sets, 1, JSON.stringify(seen.slice(-3))));
               await page.emulateMedia({ reducedMotion: 'reduce' });
               await ev(() => T.rtChange('switchSpace', 'personal'));
               await ev(() => T.rtFrames(2));
@@ -257,7 +261,7 @@ for (const [engineName, engine] of ENGINES) {
               await ev(() => T.rtWheelPhase('ended'));
               // (Let go: wherever it settles (Arcadia's goes back; Material's plain feel goes on, the test's host refusing the
               // switch, so it comes back with a cross-fade), once it has, nothing of the slide's left in either.)
-              await page.waitForFunction(() => !document.querySelector('.m-swiping') && (T.rtBackground() as any).sets.length === 1 && (T.rtBackground() as any).float?.sets.length === 1, null, { timeout: 3000 }).catch(() => {});
+              await page.waitForFunction(() => !document.querySelector('.m-swiping') && (T.rtBackground() as any).sets.length === 1 && (T.rtBackground() as any).float?.sets.length === 1, null, { timeout: scaled(3000) }).catch(() => {});
               await settled();
               const back = await ev(() => T.rtBackground());
               assert.deepEqual([back.sets.length, back.float!.sets.length, back.sets.some((x) => x.sliding), await ev(() => (window as any).__rt.runtime.vm.space.id)], [1, 1, false, 'personal'], 'settled: each its own set only, this space\'s');

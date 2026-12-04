@@ -13,6 +13,7 @@ import { applyMediaCommand, snapshotMedia, startMedia } from '../extension/conte
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
+import { tick } from './support/wait.ts';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
@@ -34,7 +35,6 @@ function fakeTime(start = 10_000) {
     },
   };
 }
-const flush = () => new Promise((r) => setTimeout(r, 0));
 
 test('mini player: the tab in front never shows; a background one does (the state\'s audible tabs, the extension\'s own UI)', () => {
   // Tab 1 plays, tab 2 doesn't; `front` the one in front of window 1.
@@ -143,7 +143,7 @@ test('mini player: artwork from an address is read in the background, never wait
   hub.report({ id: 1, windowId: 5 }, { playing: true, title: 'A2', artworkUrl: 'https://img.example/a.jpg' });
   assert.deepEqual(asked, ['https://img.example/a.jpg'], 'asked once while it\'s being made');
   release(PNG);
-  await flush();
+  await tick();
   assert.equal(pushed.at(-1)?.[0].artwork, PNG, 'then again with it');
   hub.report({ id: 2, windowId: 5 }, { playing: true, title: 'B', artworkUrl: 'https://img.example/a.jpg' });
   assert.equal(pushed.at(-1)?.find((s) => s.tabId === 2)?.artwork, PNG, 'kept: another tab with the same artwork has it at once');

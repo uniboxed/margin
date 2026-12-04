@@ -103,6 +103,12 @@ test('a tool alone: the unit tests (npm test type-checks tools/), no browser', (
   }
 });
 
+test('the tests\' shared waits (tests/support/): the unit tests, the theme-agnostic browser tests and the end-to-end ones', () => {
+  const p = plan(['tests/support/wait.ts']);
+  assert.deepEqual([p.unit, p.e2e], [true, true]);
+  assert.deepEqual(p.themes.files, AGNOSTIC);
+});
+
 test('Rust and the app only: no browser tests', () => {
   const p = plan(['app/platforms/windows/src/main.rs']);
   assert.equal(p.rust, true);

@@ -9,20 +9,12 @@ import assert from 'node:assert/strict';
 import { startFakeApp } from './fake-app.ts';
 import { fakeBrowser } from './fake-browser.ts';
 import type { Said } from '../extension/background/link.ts';
+import { untilOr } from './support/wait.ts';
+import { motion } from './support/motion.ts';
 
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p) => `safari-web-extension://test/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
 const { createLink, LINK_META } = await import('../extension/background/link.ts');
 type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(check: () => boolean | Promise<boolean>, ms = 2000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    if (await check()) return true;
-    await wait(10);
-  }
-  return false;
-}
 
 function area(initial: Record<string, any> = {}) { // stored JSON
   const data = structuredClone(initial);
@@ -116,7 +108,7 @@ function safari({ app = null, together = 15, answers = null }: { app?: FakeApp |
 
 const SURE = (id: string) => ({ [LINK_META]: { profile: id } }); // Safari's id kept from an answer before
 
-test('relink: five copies starting at once (Safari answers one wantLink): every copy links, each as its own profile', async () => {
+test('relink: five copies starting at once (Safari answers one wantLink): every copy links, each as its own profile', async (t) => {
   const app = await startFakeApp();
   const s = safari({ app });
   const ids = ['s-default', 's-aaaa', 's-bbbb', 's-cccc', 's-dddd'];
@@ -124,9 +116,10 @@ test('relink: five copies starting at once (Safari answers one wantLink): every 
   try {
     const t0 = Date.now();
     await Promise.all(copies.map((c) => c.link.start({ route: async () => ({ ok: true }) })));
-    assert.ok(await until(() => copies.every((c) => c.link.linked()), 3000), `linked: ${copies.map((c) => `${c.profile} ${c.link.linked()}`).join(', ')}`);
-    assert.ok(Date.now() - t0 < 1500, `within the dispatch's time, not after waiting out the lost answers (${Date.now() - t0} ms)`);
+    assert.ok(await untilOr(() => copies.every((c) => c.link.linked()), { timeout: 3000 }), `linked: ${copies.map((c) => `${c.profile} ${c.link.linked()}`).join(', ')}`);
+    const took = Date.now() - t0;
     assert.deepEqual(copies.map((c) => c.wantLinks()), [1, 1, 1, 1, 1], 'each asked once');
+    await motion(t, 'all linked within 1.5 s: the dispatch\'s time, not after waiting out the lost answers', () => assert.ok(took < 1500, `${took} ms`));
     const hellos: Said[] = [];
     // (`test` typed as fake-app.ts's default has it, `=> true`: a boolean in fact.)
     for (let i = 0; i < ids.length; i++) hellos.push((await app.next('hello', { test: ((m: Said) => !hellos.includes(m)) as (m: Said) => true }))!);
@@ -142,7 +135,7 @@ test('relink: a wantLink Safari never answers, and no link: asked again on the s
   const c = s.copy({ profile: 's-aaaa', local: SURE('s-aaaa') });
   try {
     await c.link.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => c.wantLinks() >= 3, 3000), `asked again and again (${c.wantLinks()})`);
+    assert.ok(await untilOr(() => c.wantLinks() >= 3, { timeout: 3000 }), `asked again and again (${c.wantLinks()})`);
     const times = c.native.map((m) => m.at);
     const gaps = times.slice(1).map((t, i) => t - times[i]);
     assert.ok(gaps.every((g) => g >= 400 + 150 - 20), `each after the answer's wait and the short wait, no busy loop: ${gaps}`);
@@ -166,7 +159,7 @@ test('relink: the app starting while a wantLink waits on a lost answer: asked ag
     s.app = app;
     lose = false;
     s.dispatch({ name: 'appUp', userInfo: { e: JSON.stringify({ v: 2, at: Date.now() }) } });
-    assert.ok(await until(() => c.link.linked(), 1500), 'linked soon after the first try ends, not at the 5 s ask');
+    assert.ok(await untilOr(() => c.link.linked(), { timeout: 1500 }), 'linked soon after the first try ends, not at the 5 s ask');
     assert.equal(c.wantLinks(), 2);
   } finally {
     c.link.stop();
@@ -188,7 +181,7 @@ test('relink: a page starting, or the person asking, while a try waits on a lost
       s.app = app;
       lose = false;
       c.link[how]();
-      assert.ok(await until(() => c.link.linked(), 1500), `${how}: linked once the try under way ended`);
+      assert.ok(await untilOr(() => c.link.linked(), { timeout: 1500 }), `${how}: linked once the try under way ended`);
       assert.equal(c.wantLinks(), 2, how);
     } finally {
       c.link.stop();
@@ -206,10 +199,10 @@ test('relink: a try stuck past STUCK_MS (a promise that never settles) is left a
   const c = s.copy({ profile: 's-aaaa', local: SURE('s-aaaa') });
   try {
     void c.link.start({ route: async () => ({ ok: true }) }); // (its first try never ends by itself)
-    assert.ok(await until(() => c.wantLinks() === 1));
+    assert.ok(await untilOr(() => c.wantLinks() === 1, { timeout: 2000 }));
     s.app = app;
     lose = false;
-    assert.ok(await until(() => c.link.linked(), 2000), 'linked by a new try');
+    assert.ok(await untilOr(() => c.link.linked(), { timeout: 2000 }), 'linked by a new try');
     assert.equal(c.wantLinks(), 2);
     assert.ok(c.notes.some((n) => /under way \d+ s .*left, and the link asked for again/.test(n)), `said in the log: ${c.notes.join(' | ')}`);
   } finally {
@@ -225,7 +218,7 @@ test('relink: a copy whose profile id Safari hasn\'t given yet waits for the ans
   const c = s.copy({ profile: 's-eeee', local: {} }); // storage wiped: a profile id of its own
   try {
     await c.link.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => c.link.linked(), 2500), 'linked at the next ask');
+    assert.ok(await untilOr(() => c.link.linked(), { timeout: 2500 }), 'linked at the next ask');
     assert.equal(c.wantLinks(), 2, 'the first answer lost, asked again');
     assert.equal((await app.next('hello'))!.profile, 's-eeee', 'Safari\'s id, not one of its own');
     assert.equal(c.api.storage.local.data[LINK_META].profile, 's-eeee');
@@ -235,7 +228,7 @@ test('relink: a copy whose profile id Safari hasn\'t given yet waits for the ans
   }
 });
 
-test('relink: the app quits (bye) and starts again with five copies: every copy links again from its appUp', async () => {
+test('relink: the app quits (bye) and starts again with five copies: every copy links again from its appUp', async (t) => {
   const app = await startFakeApp();
   const s = safari({ app });
   s.timing = { ...s.timing, ask: [5000, 60_000] }; // after the goodbye, only appUp would ask soon
@@ -246,17 +239,18 @@ test('relink: the app quits (bye) and starts again with five copies: every copy 
     // Linked one after another (no burst), then the app says goodbye to all.
     for (const c of copies) {
       await c.link.start({ route: async () => ({ ok: true }) });
-      assert.ok(await until(() => c.link.linked(), 1500), `${c.profile} linked first`);
+      assert.ok(await untilOr(() => c.link.linked(), { timeout: 1500 }), `${c.profile} linked first`);
     }
     s.app = null;
     app.send({ k: 'bye', why: 'Margin.app quit' });
-    assert.ok(await until(() => copies.every((c) => !c.link.linked()), 1000));
+    assert.ok(await untilOr(() => copies.every((c) => !c.link.linked()), { timeout: 1000 }));
     app2 = await startFakeApp();
     s.app = app2;
     const t0 = Date.now();
     s.dispatch({ name: 'appUp', userInfo: { e: JSON.stringify({ v: 2, at: Date.now() }) } });
-    assert.ok(await until(() => copies.every((c) => c.link.linked()), 2000), `linked again: ${copies.map((c) => `${c.profile} ${c.link.linked()}`).join(', ')}`);
-    assert.ok(Date.now() - t0 < 1500, `at once (${Date.now() - t0} ms)`);
+    assert.ok(await untilOr(() => copies.every((c) => c.link.linked()), { timeout: 2000 }), `linked again: ${copies.map((c) => `${c.profile} ${c.link.linked()}`).join(', ')}`);
+    const took = Date.now() - t0;
+    await motion(t, 'linked again within 1.5 s of the appUp', () => assert.ok(took < 1500, `${took} ms`));
   } finally {
     for (const c of copies) c.link.stop();
     await app.close();

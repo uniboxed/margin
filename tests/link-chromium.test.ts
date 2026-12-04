@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startFakeApp } from './fake-app.ts';
 import { fakeBrowser } from './fake-browser.ts';
+import { elapse } from './support/wait.ts';
 
 // Chrome's build, as detected (shared/capabilities.ts detect): its own scheme.
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p: string) => `chrome-extension://njeebbcmlenfopaecfbphgcfihbdmkec/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
@@ -19,7 +20,6 @@ setAgent(MAC_CHROME);
 const { createLink, SESSION_KEY } = await import('../extension/background/link.ts');
 const { capabilities, linksApp, browserName } = await import('../extension/shared/capabilities.ts');
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function area(initial: Record<string, any> = {}) {
   const data: Record<string, any> = { ...initial };
@@ -138,7 +138,7 @@ test('a Chrome copy in Edge says edge; one started again links with its kept lin
   } finally {
     second?.stop();
     first.stop();
-    await wait(10);
+    await elapse(10, 'unexamined: was a fixed wait');
     await app.close();
     setAgent(MAC_CHROME);
   }

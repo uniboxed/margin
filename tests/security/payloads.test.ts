@@ -10,6 +10,7 @@ import { checkManifest } from '../../app/shared/ui/theme-schema.ts';
 import { checkPackage, contentMatches, svgStarts } from '../../app/shared/ui/theme-loader.ts';
 import { TEMPLATE_PAYLOADS_2, CSS_PAYLOADS_2, CSS_KEPT_2, MANIFEST_PAYLOADS, MANIFEST_REMOVED, FILE_PAYLOADS, wrap } from '../theme/payloads.ts';
 import { auditTree } from '../theme/audit.ts';
+import { motion } from '../support/motion.ts';
 
 const said = (r: { errors: string[], removed: Removed[] }) => [...r.errors, ...r.removed.map((x) => `${x.kind} ${x.name}: ${x.reason}`)].join('\n');
 const PKG = { manifest: '{"format":2,"id":"mine","name":"Mine","version":"1.0.0"}', html: wrap(''), css: '' };
@@ -131,7 +132,7 @@ test('svg: the same files pass and fail as with the regex it replaced', () => {
   for (const [name, text] of SVG_CASES) assert.equal(svgStarts(text), OLD_SVG_START.test(text), name);
 });
 
-test('svg: files made to slow the check are refused at once (CodeQL js/redos)', () => {
+test('svg: files made to slow the check are refused at once (CodeQL js/redos)', async (t) => {
   const crafted = [
     '<!---->'.repeat(4000) + 'x', // took the regex minutes and more
     '<!-- -->'.repeat(2000) + 'x',
@@ -140,11 +141,14 @@ test('svg: files made to slow the check are refused at once (CodeQL js/redos)', 
     ('<!-- a -->' + ' '.repeat(50)).repeat(1500) + 'x',
     ' '.repeat(500000) + 'x',
   ];
+  const took: string[] = [];
   for (const text of crafted) {
     const started = performance.now();
     const ok = contentMatches('evil.svg', new TextEncoder().encode(text));
-    const took = performance.now() - started;
+    const ms = performance.now() - started;
     assert.equal(ok, false);
-    assert.ok(took < 200, `${text.length} characters checked in ${took.toFixed(1)} ms`);
+    if (!(ms < 200)) took.push(`${text.length} characters checked in ${ms.toFixed(1)} ms`);
   }
+  // (Linear, not the regex's minutes: each well under 200 ms on a fast machine.)
+  await motion(t, 'each checked in under 200 ms', () => assert.deepEqual(took, []));
 });

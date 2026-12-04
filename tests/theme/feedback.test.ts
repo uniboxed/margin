@@ -11,6 +11,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
@@ -47,18 +48,18 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), false, 'nothing loading: no indicator');
           assert.ok((await ev(() => T.rtLoading(true))) > 0);
           // Past the indicator's fade in (it can take longer than its 350 ms on a slow machine).
-          await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: 3000 }).catch(() => {});
+          await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
           assert.ok((await ev(() => T.rtCount('.busy'))) > 0, 'rows marked');
           if (sel.loadingRoot) assert.ok((await ev((r) => T.rtClasses(r), sel.root))!.includes('loading'));
           assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), true, 'the indicator shows');
           await ev(() => T.rtSetUi({ sidebar: 'hidden' }));
           await page.waitForTimeout(350);
-          await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: 3000 }).catch(() => {});
+          await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
           assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), true, 'with the sidebar hidden too, no hover');
           await ev(() => T.rtLoading(false));
           await ev(() => T.rtSetUi({ sidebar: 'open' }));
           // Past its fade out (as long as the fade in on a slow machine).
-          await page.waitForFunction((s) => T.rtCount('.busy') === 0 && !T.rtVisible(s), sel.indicator, { timeout: 3000 }).catch(() => {});
+          await page.waitForFunction((s) => T.rtCount('.busy') === 0 && !T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
           assert.equal(await ev(() => T.rtCount('.busy')), 0);
           assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), false, 'done: gone');
         });
@@ -128,7 +129,7 @@ for (const [name, engine] of ENGINES) {
             await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false }));
             await page.waitForFunction(() => T.rtLayouts().length > 0);
             await ev(() => T.rtSetUi({ notice: { id: 'tab-gone#1', text: 'That tab is no longer open.', actions: [] } }));
-            await page.waitForFunction(() => T.rtVisible('.notice .text'), undefined, { timeout: 3000 });
+            await page.waitForFunction(() => T.rtVisible('.notice .text'), undefined, { timeout: scaled(3000) });
             // Measured once it's still (past the theme's way in).
             let box = await ev(() => T.rtRect('.notice'));
             for (let i = 0; i < 30; i++) {

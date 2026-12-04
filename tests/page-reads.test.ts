@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { faviconsMark, firstReadKeys, fromStorage, readForPage, sameStored, toStorage, withChanges } from '../extension/shared/stored.ts';
 import { fakeBrowser, type FakeStorageArea } from './fake-browser.ts';
 import type { Favicon } from '../types/margin.d.ts';
+import { untilOr } from './support/wait.ts';
 
 // What a page holds and storage keeps: stored JSON (fromStorage's, any).
 type Stored = Record<string, any>;
@@ -238,7 +239,7 @@ test('page reads: icons a build before the mark kept are written again with it o
   // Its own instance (the query): typed as the module, its address not one tsc resolves.
   const store: Store = await import('../extension/background/store.ts?marks' as string);
   await store.load();
-  for (let i = 0; i < 20 && !local.has('faviconsMark'); i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  await untilOr(() => local.has('faviconsMark'), { timeout: 100, interval: 5 });
   assert.equal(local.get('faviconsMark'), faviconsMark(icons(3)));
   assert.deepEqual(local.get('favicons'), icons(3), 'the icons as they were');
 });
@@ -283,7 +284,7 @@ test('page reads: a new mark is stored only once its icons are, whatever order S
   const learned = icon(999, 9000);
   await store.mutate((state) => ({ ...state, favicons: { ...state.favicons, 'https://new.test': learned } }));
   page = fromStorage(await readForPage(get, () => page)); // during the retry's wait
-  for (let i = 0; i < 100 && local.get('faviconsMark') !== faviconsMark({ ...icons(3), 'https://new.test': learned }); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  await untilOr(() => local.get('faviconsMark') === faviconsMark({ ...icons(3), 'https://new.test': learned }), { timeout: 1000, interval: 10 });
   assert.deepEqual(ahead, [], 'never a mark of icons not stored');
   assert.deepEqual(local.get('favicons')['https://new.test'], learned, 'written again');
   page = fromStorage(await readForPage(get, () => page));

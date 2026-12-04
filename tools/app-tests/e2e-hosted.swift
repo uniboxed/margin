@@ -414,10 +414,11 @@ func hostedScenario() async {
       let held = (await swaps()).last
       let heldDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia') && !document.querySelector('.nb')")
       let waited = (held?["waitedMs"] as? NSNumber)?.intValue ?? -1
-      check("a bigger page area: the theme before held until the hosted window took it, then drawn in one go", holding && held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 0 && waited < 290
+      check("a bigger page area: the theme before held until the hosted window took it, then drawn in one go", holding && held?["id"] as? String == "arcadia" && held?["covered"] as? Bool == true && waited >= 0
             && heldDrawn, "holding \(holding) \(String(describing: held))")
-      // The window never coming: drawn anyway after 300 ms, never stuck. (By 600 ms: a real-time budget, a real Mac's to
-      // judge; MARGIN_FRAME_BUDGET=off logs the figure. A virtual Mac ran the page's 300 ms timer after 1.1 s, 2026-12-01.)
+      motion("a bigger page area: the hosted window took it before the 300 ms fallback (\(waited) ms, under 290)", waited < 290, "\(waited) ms")
+      // The window never coming: drawn anyway after 300 ms, never stuck. (By 600 ms: a real-time budget, a motion check:
+      // a virtual Mac ran the page's 300 ms timer after 1.1 s, 2026-12-01.)
       await send(["type": "theme", "theme": neo])
       _ = await waitJS(c.webView, "return !!document.querySelector('.nb')")
       await send(["type": "hostedFrame", "rect": small])
@@ -427,9 +428,9 @@ func hostedScenario() async {
       let late = (await swaps()).last
       let lateDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
       let lateMs = (late?["waitedMs"] as? NSNumber)?.intValue ?? -1
-      if !realTimeBudgets { print("  (the theme drawn anyway after \(lateMs) ms; its 600 ms budget judged on a real Mac only)") }
-      check("the hosted window not at the bigger page area in 300 ms: the new theme drawn anyway, never stuck", late?["covered"] as? Bool == false && lateMs >= 290 && (lateMs < 600 || !realTimeBudgets)
+      check("the hosted window not at the bigger page area in 300 ms: the new theme drawn anyway, never stuck", late?["covered"] as? Bool == false && lateMs >= 290
             && lateDrawn, "\(String(describing: late))")
+      motion("the hosted window not at the bigger page area: the theme drawn anyway within 600 ms (\(lateMs) ms)", lateMs < 600, "\(lateMs) ms")
       await send(["type": "hostedFrame", "rect": NSNull()])
     } else {
       check("Arcadia's and Neubrutalism's packages beside the app's page (dist/webkit/themes)", false, themes.path)

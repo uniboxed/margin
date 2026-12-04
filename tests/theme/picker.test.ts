@@ -15,6 +15,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL, themesInScope } from './package.ts';
 import { SPACE_COLORS } from '../../app/shared/ui/behaviors/menu-items.ts';
 import type { Harness, HarnessRt } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
 declare const __rt: HarnessRt;
@@ -61,7 +62,7 @@ for (const [engineName, engine] of ENGINES) {
         const item = await ev(() => T.rtBoxText('.menu-item', 'Edit Theme Color…'));
         assert.ok(item, 'the space\'s menu has Edit Theme Color…');
         await page.mouse.click(item!.x, item!.y);
-        await page.waitForFunction(() => T.rtPanel().open, null, { timeout: 3000 });
+        await page.waitForFunction(() => T.rtPanel().open, null, { timeout: scaled(3000) });
         return chip;
       };
 
@@ -100,7 +101,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.mouse.down();
         for (let i = 1; i <= 4; i++) await page.mouse.move(key.x - i * 25, key.y - i * 15, { steps: 2 });
         // Redrawn on the drag's next frame: frames come 100-250 ms apart on a virtual Mac, so waited for, not 50 ms.
-        const redrawn = await page.waitForFunction((b) => T.rtBackground().sets[0].colors !== b, before, { timeout: 3000 }).then(() => true, () => false);
+        const redrawn = await page.waitForFunction((b) => T.rtBackground().sets[0].colors !== b, before, { timeout: scaled(3000) }).then(() => true, () => false);
         const during = (await ev(() => T.rtBackground())).sets[0].colors;
         assert.ok(redrawn, `redrawn while dragging (${during}, before ${before})`);
         assert.equal((await saves()).length, 1, 'nothing sent while dragging');
@@ -147,7 +148,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('ArrowLeft');
         assert.equal((await saves()).length, n, 'not yet: a burst');
         // Saved once the keys rest: waited for (a slow machine's timer runs late), then counted.
-        await page.waitForFunction((k) => T.rtSent().filter(([type]) => type === 'renameSpace').length > (k as number), n, { timeout: 3000 }).catch(() => {});
+        await page.waitForFunction((k) => T.rtSent().filter(([type]) => type === 'renameSpace').length > (k as number), n, { timeout: scaled(3000) }).catch(() => {});
         assert.equal((await saves()).length, n + 1, 'once at rest');
         assert.ok(Math.abs((await saves()).at(-1).background.intensity - 0.65) <= 0.02);
         await apply();
@@ -164,12 +165,12 @@ for (const [engineName, engine] of ENGINES) {
         await page.mouse.wheel(0, 44);
         // (Saved once the wheel is at rest: waited for, not a fixed time, since a slow machine runs the rest's timer
         // late; then nothing more comes. The swipe's texture the same way.)
-        const saved = (count: number) => page.waitForFunction((c) => T.rtSent().filter(([type]) => type === 'renameSpace').length >= c, count, { timeout: 3000 }).then(() => {}, () => {});
+        const saved = (count: number) => page.waitForFunction((c) => T.rtSent().filter(([type]) => type === 'renameSpace').length >= c, count, { timeout: scaled(3000) }).then(() => {}, () => {});
         await saved(n + 1);
         assert.equal((await saves()).length, n + 1);
         assert.equal((await saves()).at(-1).background.amount, 0.35, 'two steps');
         await page.mouse.wheel(80, 0);
-        await page.waitForFunction(() => T.rtSent().filter(([type]) => type === 'renameSpace').at(-1)?.[1].background?.texture === 'denim', null, { timeout: 3000 }).catch(() => {});
+        await page.waitForFunction(() => T.rtSent().filter(([type]) => type === 'renameSpace').at(-1)?.[1].background?.texture === 'denim', null, { timeout: scaled(3000) }).catch(() => {});
         assert.equal((await saves()).at(-1).background.texture, 'denim');
         p = (await parts())!;
         assert.equal(p.dialValue, 'Denim, 35%');
@@ -182,7 +183,7 @@ for (const [engineName, engine] of ENGINES) {
         // (A turn is drawn on the next frame (ui/picker/controls.ts live), which a slow machine draws late: what it shows
         // waited for while the button is still down. The button let go whatever happens: the dial holds the pointer, and
         // a press left down would be ended by the next check's click.)
-        const drawn = (value: string) => page.waitForFunction((v) => T.rtPicker()?.dialValue === v, value, { timeout: 2000 }).then(() => {}, () => {});
+        const drawn = (value: string) => page.waitForFunction((v) => T.rtPicker()?.dialValue === v, value, { timeout: scaled(2000) }).then(() => {}, () => {});
         // The ring (radius 40, from bottom left round to bottom right): its top is half, its right 225/270 of it.
         await page.mouse.move(dial.x, dial.y - 40);
         await page.mouse.down();
@@ -329,9 +330,9 @@ for (const [engineName, engine] of ENGINES) {
           await page.mouse.click(chip.x, chip.y, { button: 'right' });
           const item = await ev(() => T.rtBoxText('.menu-item', 'Edit Theme Color…'));
           await page.mouse.click(item!.x, item!.y);
-          await page.waitForTimeout(100);
         };
         await openFor('work');
+        await page.waitForFunction(() => T.rtPanel().open, null, { timeout: scaled(2000) }).catch(() => {});
         assert.deepEqual((await ev(() => T.rtSent())).filter(([type]) => type === 'setSpace').at(-1)?.[1]?.spaceId, 'work', 'switched to it');
         assert.equal((await ev(() => T.rtVmFull())).space, 'work');
         assert.equal((await ev(() => T.rtPanel())).open, true, 'opened once it\'s shown');
@@ -343,7 +344,7 @@ for (const [engineName, engine] of ENGINES) {
         // A switch the app doesn't make (no answer): the space it was asked for never shown, so never opened.
         await mount(ARCADIA, 'arcadia');
         await openFor('studio');
-        await page.waitForTimeout(200);
+        await page.waitForTimeout(300); // (nothing comes: the switch is never answered)
         assert.equal((await ev(() => T.rtVmFull())).space, 'personal');
         assert.equal((await ev(() => T.rtPanel())).open, false);
       });

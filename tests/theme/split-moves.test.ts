@@ -8,6 +8,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { frames } from '../support/frames.ts';
 
 declare const T: Harness;
 
@@ -28,7 +29,6 @@ for (const [name, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-        const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
         const tabs = (await ev(() => T.rtTodayIds(3))) as number[];
@@ -36,7 +36,7 @@ for (const [name, engine] of ENGINES) {
         const tree = { axis: 'horizontal', kids: [a, { axis: 'vertical', kids: [b, c], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] };
         // (a in front: the focused pane.)
         assert.ok(await ev(({ t, tree }) => T.rtSplit(t, { ratios: [0.5, 0.25, 0.25], tree }), { t: tabs, tree }));
-        await frames();
+        await frames(page);
         const key = (verb: 'focus' | 'move', d: 'left' | 'right' | 'top' | 'bottom') => ev(({ verb, d }) => T.rtSplitKey(verb, d), { verb, d });
         const focused = (r: { sent: [string, any][] }) => r.sent.filter(([type]) => type === 'activateTab').map(([, p]) => p?.tabId);
         // From a: right is b (the nearer one at the top of the column, first of the two as near); nothing to its left.
@@ -50,7 +50,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(moved.sent.filter(([type]) => type === 'swapSplit').map(([, p]) => [p.splitId, p.a, p.b]), [['spv-1', 0, 1]]);
         // With c focused: up is b, left is a, down none.
         await ev(({ t, tree }) => T.rtSplit(t, { ratios: [0.5, 0.25, 0.25], tree, front: t[2] }), { t: tabs, tree });
-        await frames();
+        await frames(page);
         assert.deepEqual(focused(await key('focus', 'top')), [tabs[1]]);
         assert.deepEqual(focused(await key('focus', 'left')), [tabs[0]]);
         assert.equal((await key('focus', 'bottom')).did, false);

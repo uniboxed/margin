@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { cutOffAction, cutOffInPage, oldOwnPageAddress } from '../extension/background/cut-off.ts';
 import { fakeBrowser } from './fake-browser.ts';
+import { elapse, until } from './support/wait.ts';
+import { motion } from './support/motion.ts';
 
 const OWN = 'safari-web-extension://NEW/';
 const OLD = 'safari-web-extension://OLD/';
@@ -65,13 +67,14 @@ test('cut off: the world bound to the copy that\'s gone, or to none, is', async 
   assert.equal((await run(page({ storage: 'fails' }))).cutOff, true, 'its calls fail');
 });
 
-test('cut off: a world bound to another copy that still answers isn\'t (a copy Safari keeps running beside this one), and nothing in it is touched', async () => {
+test('cut off: a world bound to another copy that still answers isn\'t (a copy Safari keeps running beside this one), and nothing in it is touched', async (t) => {
   const p = page({ storage: 'answers' });
   assert.deepEqual({ ...(await run(p, true)) }, { cutOff: false, otherCopy: true });
   assert.equal(p.hosts[0].style.getPropertyValue('display'), '', 'its sidebar left as that copy has it');
   const started = Date.now();
   assert.equal((await run(page())).cutOff, true);
-  assert.ok(Date.now() - started < 1000, 'a dead world is waited for briefly');
+  const took = Date.now() - started;
+  await motion(t, 'a dead world waited for briefly (under 1 s)', () => assert.ok(took < 1000, `${took} ms`));
 });
 
 test('cut off: something typed makes it busy (not loaded again)', async () => {
@@ -204,7 +207,6 @@ async function background() {
   await store.decided();
   return tabs;
 }
-const sleepMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const loadsOf = (id: number) => fake.updates.filter((u) => u.id === id && (u.change.url || u.change.reload));
 
 test('cut off, in front: put out of sight at once, not loaded again in front; loaded again once it\'s left, behind', async () => {
@@ -219,9 +221,9 @@ test('cut off, in front: put out of sight at once, not loaded again in front; lo
   fake.tabs.get(1).active = false;
   fake.tabs.get(2).active = true;
   tabs.tabLeft(1);
-  await sleepMs(250);
+  await elapse(250, 'the repair\'s timing, under test');
   assert.deepEqual(loadsOf(1), [], 'not at once: once the switch away has landed');
-  await sleepMs(400);
+  await elapse(400, 'the repair\'s timing, under test');
   assert.equal(loadsOf(1).length, 1, `loaded again once behind: ${JSON.stringify(fake.updates)}`);
   assert.equal(loadsOf(1)[0].change.url, 'https://front.test/a');
 });
@@ -235,7 +237,7 @@ test('cut off, in front and in use (something typed): put out of sight, not load
   fake.tabs.get(5).active = false;
   fake.tabs.get(6).active = true;
   tabs.tabLeft(5);
-  await sleepMs(500);
+  await elapse(500, 'unexamined: was a fixed wait');
   assert.deepEqual(loadsOf(5), []);
 });
 
@@ -256,7 +258,7 @@ test('cut off, with a switch to it under way (behind still): put out of sight in
   fake.tabs.get(7).active = false;
   fake.tabs.get(8).active = true;
   tabs.tabLeft(7);
-  await sleepMs(700);
+  await elapse(700, 'unexamined: was a fixed wait');
   assert.equal(loadsOf(7).length, 1);
 });
 
@@ -273,7 +275,7 @@ async function queuedBehind(tabs: Awaited<ReturnType<typeof background>>, ids: [
   fake.probe = (id) => (id === first || id === second ? { cutOff: true, busy: false, hidden: true, proven: true } : { cutOff: false });
   const repairs = [tabs.repairCutOff({ ...fake.tabs.get(first) }), tabs.repairCutOff({ ...fake.tabs.get(second) })];
   // The first's load is out (its gap running), the second's waits behind it.
-  while (!loadsOf(first).length) await sleepMs(5);
+  await until(() => loadsOf(first).length, { interval: 5, what: 'the first\'s load out' });
   assert.deepEqual(loadsOf(second), [], 'the second waits its turn');
   return repairs;
 }
@@ -283,11 +285,11 @@ test('cleanup reload after an update: a hidden tab selected while its load waits
   const [first, second] = [41, 42];
   const repairs = await queuedBehind(tabs, [first, second, 43], 9);
   // Safari slow to carry the activation out: the switch is under way when the second's turn comes.
-  fake.hold = (id, change) => (id === second && change?.active ? sleepMs(400) : undefined);
+  fake.hold = (id, change) => (id === second && change?.active ? elapse(400, 'the fake Safari\'s slow activation (its latency)') : undefined);
   const switching = tabs.focusTab(second, { source: 'test' });
   const [, secondRepair] = await Promise.all(repairs);
   await switching;
-  await sleepMs(300);
+  await elapse(300, 'unexamined: was a fixed wait');
   assert.equal(fake.tabs.get(second).active, true, 'selected');
   assert.deepEqual(loadsOf(second), [], `not loaded again: ${JSON.stringify(fake.updates)}`);
   assert.equal(secondRepair, 'quiet', 'put out of sight instead (loaded again once it\'s left)');
@@ -302,7 +304,7 @@ test('cleanup reload after an update: a hidden tab selected while its load waits
   await tabs.focusTab(second, { source: 'test' });
   assert.equal(fake.tabs.get(second).active, true, 'selected, the switch done');
   await Promise.all(repairs);
-  await sleepMs(300);
+  await elapse(300, 'a negative check: nothing happens within it');
   assert.deepEqual(loadsOf(second), [], `the tab in front not loaded again: ${JSON.stringify(fake.updates)}`);
 });
 

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { buildTo } from '../../scripts/build.ts';
 import { startFakeApp } from '../fake-app.ts';
+import { elapse, until } from '../support/wait.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ID = 'njeebbcmlenfopaecfbphgcfihbdmkec';
@@ -57,8 +58,6 @@ async function site() {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/item`, close: () => new Promise<void>((r) => { server.closeAllConnections?.(); server.close(() => r()); }) };
 }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test('Chrome hosted: a marked window, an item shown in it, its picture, full screen kept, its tab and window closed', { timeout: 180_000, skip: process.platform !== 'darwin' && 'the Mac only (the build links where its user agent says Mac or Windows)' }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'margin-hosted-'));
@@ -103,15 +102,6 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
       assert.equal(reply.ok, true, `${type}: ${reply.error ?? ''}`);
       return reply.result;
     };
-    const until = async <T>(what: string, check: () => Promise<T>, ms = 10_000): Promise<T> => {
-      const end = Date.now() + ms;
-      for (;;) {
-        const v = await check();
-        if (v) return v;
-        if (Date.now() > end) assert.fail(`not within ${ms} ms: ${what}`);
-        await sleep(50);
-      }
-    };
     const tabsOf = (windowId: number) => worker.evaluate((w: number) => chrome.tabs.query({ windowId: w }).then((ts) => ts.map((t) => ({ id: t.id, url: t.url || t.pendingUrl || '', title: t.title ?? '' }))), windowId);
     const stateOf = (windowId: number) => worker.evaluate((w: number) => chrome.windows.get(w).then((x) => x.state), windowId);
 
@@ -120,15 +110,15 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     const made = await ask('newWindow', { fullscreen: false, hosted: true, mark });
     assert.ok(Number.isInteger(made?.windowId), JSON.stringify(made));
     const win = made.windowId as number;
-    const marked = await until('the marked page\'s title', async () => (await tabsOf(win)).find((t: any) => t.title === `Margin ${mark}`));
+    const marked = await until(async () => (await tabsOf(win)).find((t: any) => t.title === `Margin ${mark}`), { timeout: 10_000, interval: 50, what: 'the marked page\'s title' });
     assert.match(marked.url, /\/newtab\/newtab\.html\?mark=e2eMark1234$/);
     assert.equal((await tabsOf(win)).length, 1, 'one tab, the marked page: never handed off as a ⌘T tab');
 
     // The item shown there: the marked page replaced by the item's tab.
     const shown = await ask('hostShow', { windowId: win, itemId: 't-e2eitem', url: page.url });
     assert.equal(shown.created, true);
-    await until('the item\'s page alone in the window', async () => { const ts = await tabsOf(win); return ts.length === 1 && ts[0].url === page.url && ts[0].id === shown.tabId; });
-    await until('the item\'s page loaded', async () => (await tabsOf(win))[0].title === 'Item page');
+    await until(async () => { const ts = await tabsOf(win); return ts.length === 1 && ts[0].url === page.url && ts[0].id === shown.tabId; }, { timeout: 10_000, interval: 50, what: 'the item\'s page alone in the window' });
+    await until(async () => (await tabsOf(win))[0].title === 'Item page', { timeout: 10_000, interval: 50, what: 'the item\'s page loaded' });
 
     // The window into full screen by the app; Chromium's own "Margin full screen" leaves it there: every windows call
     // the copy makes is recorded from here (the background's `api.windows` is this object), and its bounds changes.
@@ -141,10 +131,10 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
       chrome.windows.onBoundsChanged?.addListener(() => { g.__bounds++; });
     });
     await ask('setWindowState', { windowId: win, state: 'fullscreen', land: false });
-    await until('full screen', async () => (await stateOf(win)) === 'fullscreen');
-    await until('its bounds change heard', () => worker.evaluate(() => (globalThis as any).__bounds > 0));
+    await until(async () => (await stateOf(win)) === 'fullscreen', { timeout: 10_000, interval: 50, what: 'full screen' });
+    await until(() => worker.evaluate(() => (globalThis as any).__bounds > 0), { timeout: 10_000, interval: 50, what: 'its bounds change heard' });
     const seen = new Set<string>();
-    for (let i = 0; i < 20; i++) { seen.add(await stateOf(win)); await sleep(50); }
+    for (let i = 0; i < 20; i++) { seen.add(await stateOf(win)); await elapse(50, 'watched for a second: never taken out of full screen (a negative check)'); }
     assert.deepEqual([...seen], ['fullscreen'], 'never taken out of full screen by the copy');
     assert.deepEqual(await worker.evaluate(() => (globalThis as any).__updates), [[win, { state: 'fullscreen' }]], 'the app\'s one call, nothing of the copy\'s own');
 
@@ -160,9 +150,9 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
 
     // Closed from Margin's sidebar, then the window let go.
     assert.deepEqual(await ask('hostClose', { itemId: 't-e2eitem2' }), { closed: true });
-    await until('its tab gone', async () => !(await tabsOf(win)).some((t: any) => t.id === second.tabId));
+    await until(async () => !(await tabsOf(win)).some((t: any) => t.id === second.tabId), { timeout: 10_000, interval: 50, what: 'its tab gone' });
     await ask('closeWindow', { windowId: win });
-    await until('the window gone', async () => !(await worker.evaluate((w: number) => chrome.windows.getAll().then((all) => all.some((x) => x.id === w)), win)));
+    await until(async () => !(await worker.evaluate((w: number) => chrome.windows.getAll().then((all) => all.some((x) => x.id === w)), win)), { timeout: 10_000, interval: 50, what: 'the window gone' });
   } finally {
     await context?.close().catch(() => {});
     await relay?.close();

@@ -6,9 +6,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startFakeApp } from './fake-app.ts';
 import { fakeBrowser, type FakeBrowserApi } from './fake-browser.ts';
+import { elapse, untilOr } from './support/wait.ts';
+import { motion } from './support/motion.ts';
 
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Every event's listeners, by the event's name: each called with what that event gives.
 const listeners: Record<string, ((...args: any[]) => unknown)[]> = {};
 const event = (name: string) => ({ addListener: (fn: (...args: any[]) => unknown) => (listeners[name] ??= []).push(fn), removeListener() {}, hasListener: () => false });
@@ -145,7 +146,7 @@ type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 // The windows calls' answers as each test reads them: refused (late, or busy), or the window's state.
 type Refused = { refused?: string, pastMs?: number, busy?: boolean };
 type Landed = { windowId: number, state: string | null, landedAt?: number, timedOut?: boolean };
-for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
 setHandoffTiming({ pollMs: 10, landMs: 300, focusOwnMs: 150 });
 
@@ -181,14 +182,15 @@ test('setWindowState: past notAfter, refused with nothing called; in time, Safar
   fake.landMs = 0;
 });
 
-test('setWindowState with land: false (a window Margin.app hosts): answered as Safari takes the ask, no wait for a state that never lands there, the window free for the next call at once', async () => {
+test('setWindowState with land: false (a window Margin.app hosts): answered as Safari takes the ask, no wait for a state that never lands there, the window free for the next call at once', async (t) => {
   fresh();
   fake.windows.get(2)!.state = 'normal';
   fake.landMs = 10_000; // (Safari never says fullscreen for a window the app moves out of its full-screen Space)
   const started = Date.now();
   const answer = await handlers.setWindowState({ windowId: 2, state: 'fullscreen', focused: true, notAfter: Date.now() + 1500, land: false });
+  const took = Date.now() - started;
   assert.deepEqual(answer, { windowId: 2, state: 'fullscreen', asked: true });
-  assert.ok(Date.now() - started < 200, `answered at once (${Date.now() - started} ms), not after the 3 s (here 300 ms) a state takes to be given up on`);
+  await motion(t, 'answered within 200 ms, not after the 3 s (here 300 ms) a state takes to be given up on', () => assert.ok(took < 200, `${took} ms`));
   assert.deepEqual(fake.windowUpdates, [{ id: 2, state: 'fullscreen', focused: true }], 'Safari asked once');
   assert.equal(said.windowsNow, 1, 'the window list sent at once');
   assert.ok(said.notes.some((n) => /^setWindowState window 2: fullscreen asked \(\d+ ms\)$/.test(n)), `the log: ${said.notes.join(' | ')}`);
@@ -221,7 +223,7 @@ test('one windows call per window: a second setWindowState or closeWindow while 
   fake.windows.get(2)!.state = 'normal';
   fake.holdUpdate = true;
   const first = handlers.setWindowState({ windowId: 2, state: 'fullscreen', notAfter: Date.now() + 5000 });
-  await sleep(10);
+  await elapse(10, 'unexamined: was a fixed wait');
   assert.equal(fake.windowUpdates.length, 1);
   assert.deepEqual(await handlers.setWindowState({ windowId: 2, state: 'normal', notAfter: Date.now() + 5000 }), { busy: true });
   assert.deepEqual(await handlers.closeWindow({ windowId: 2, notAfter: Date.now() + 5000 }), { busy: true });
@@ -242,7 +244,7 @@ test('one windows call per window: a second setWindowState or closeWindow while 
   fake.windows.set(8, win(8, { state: 'normal' }));
   fake.holdUpdate = true;
   const held = handlers.setWindowState({ windowId: 8, state: 'fullscreen', notAfter: Date.now() + 5000 });
-  await sleep(10);
+  await elapse(10, 'unexamined: was a fixed wait');
   assert.equal(await handlers.closeWindow({ windowId: 8 }), null, 'a close with no notAfter: run');
   assert.ok(!fake.windows.has(8));
   fake.release();

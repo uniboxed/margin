@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
+import { scaled } from '../support/wait.ts';
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const bundle = buildSync({
@@ -53,7 +54,7 @@ for (const [name, engine] of ENGINES) {
       // first waited for, and a timer set then runs after each key's outcome timer, set as the key was dispatched,
       // since timers of the same delay run in the order they were set.)
       const outcome = async () => {
-        await page.waitForFunction(() => (window as any).outcome.length > 0, null, { timeout: 2000 }).catch(() => {});
+        await page.waitForFunction(() => (window as any).outcome.length > 0, null, { timeout: scaled(2000) }).catch(() => {});
         return page.evaluate(() => new Promise<string[]>((done) => setTimeout(() => done((window as any).outcome.splice(0)))));
       };
       const heard = () => page.evaluate(() => (window as any).heard.splice(0));

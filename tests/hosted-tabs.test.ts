@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARD_ITEM, createHostedTabs, SLOW_SHOW_MS } from '../extension/background/hosted.ts';
 import { switchLogTo } from '../extension/background/switch-log.ts';
+import { elapse } from './support/wait.ts';
 
 const NEW_TAB = 'safari-web-extension://abc/newtab/newtab.html';
 type T = { id: number, windowId: number, url: string, active: boolean };
@@ -268,7 +269,7 @@ test('hostShow: a slow show says each Safari call\'s time in the app\'s log; a q
     await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
     assert.deepEqual(lines, [], 'a quick show: nothing said');
     const update = f.api.update;
-    f.api.update = async (id, props) => { await new Promise((r) => setTimeout(r, SLOW_SHOW_MS + 20)); return update(id, props); };
+    f.api.update = async (id, props) => { await elapse(SLOW_SHOW_MS + 20, 'the fake Safari\'s slow show (its latency)'); return update(id, props); };
     await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
     assert.equal(lines.length, 1, `${lines}`);
     // (The update's own time, at least the slow mark: a timer may fire a millisecond before its delay, 2026-12-02 CI.)

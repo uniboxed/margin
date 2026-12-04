@@ -15,6 +15,7 @@ import { absent, enginesInScope } from './engines.ts';
 import type { Browser } from 'playwright';
 import { harnessScript, themeForPage } from './package.ts';
 import type { Harness } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
@@ -209,7 +210,7 @@ for (const [name, engine] of ENGINES) {
           }
         }
         // The layout callback fires once a frame after a change (a frame or more later on a slow machine).
-        await page.waitForFunction(() => T.layoutLog().length > 0, null, { timeout: 3000 }).catch(() => {});
+        await page.waitForFunction(() => T.layoutLog().length > 0, null, { timeout: scaled(3000) }).catch(() => {});
         const log = await page.evaluate(() => T.layoutLog());
         assert.ok(log.length > 0);
         t.diagnostic(JSON.stringify(rows.map(({ outer, ...r }) => r)));

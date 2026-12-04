@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { HOST_RULES, startSite, searchResults } from './site/server.ts';
 import { ENGINES, SIZE, shoot } from './build-helpers.ts';
 import type { BrowserContext, Worker } from 'playwright';
+import { elapse, until } from '../support/wait.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright') as typeof import('playwright');
@@ -25,15 +26,6 @@ let site: Awaited<ReturnType<typeof startSite>>;
 let root: string;
 const leaks: string[] = [];
 const bg = <R, A>(fn: (arg: A) => R | Promise<R>, arg?: A) => worker.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-const until = async <T,>(check: () => T | Promise<T>, { timeout = 5000, what = 'a condition' } = {}) => {
-  const end = Date.now() + timeout;
-  for (;;) {
-    const v = await check();
-    if (v) return v;
-    if (Date.now() > end) throw new Error(`waited ${timeout} ms for ${what}`);
-    await new Promise((r) => setTimeout(r, 30));
-  }
-};
 
 before(async () => {
   root = mkdtempSync(join(tmpdir(), 'margin-e2e-chrome-'));
@@ -85,7 +77,7 @@ test('Chrome\'s own site icons: nothing fetched', async () => {
   await page.goto(site.url('shop.test', '/'));
   const tab = await until(() => bg(() => chrome.tabs.query({ url: '*://shop.test/*' }).then(([x]) => x?.favIconUrl && x)), { what: 'Chrome\'s icon for the shop' });
   assert.match((tab as BrowserTab).favIconUrl!, /^http:\/\/shop\.test:\d+\//, 'the shop\'s own icon, as Chrome found it');
-  await new Promise((r) => setTimeout(r, 1200));
+  await elapse(1200, 'a negative check: nothing fetched within it');
   assert.deepEqual(await bg(() => chrome.storage.local.get('favicons').then((r) => r.favicons ?? {})), {}, 'Margin fetched nothing');
   await page.close();
 });
@@ -93,7 +85,7 @@ test('Chrome\'s own site icons: nothing fetched', async () => {
 test('pages get nothing of Margin\'s: no gesture blocking, the bounce left alone', async (t) => {
   const page = await context.newPage();
   await page.goto(site.url('harbor.test', '/'));
-  await new Promise((r) => setTimeout(r, 500));
+  await elapse(500, 'a negative check: time for Margin to touch the page, which it mustn\'t');
   assert.equal(await page.evaluate(() => innerWidth), SIZE.width);
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'auto', 'the bounce left alone');
   await page.evaluate(() => { (window as typeof window & { __wheel: boolean[] }).__wheel = []; document.addEventListener('wheel', (e) => (window as typeof window & { __wheel: boolean[] }).__wheel.push(e.defaultPrevented)); });

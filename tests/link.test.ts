@@ -11,22 +11,14 @@ import { createHash } from 'node:crypto';
 import { startFakeApp } from './fake-app.ts';
 import { fakeBrowser, type FakeBrowserApi } from './fake-browser.ts';
 import type { Said } from '../extension/background/link.ts';
+import { elapse, untilOr } from './support/wait.ts';
+import { motion } from './support/motion.ts';
 
 type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p) => `safari-web-extension://test/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
 const { createLink, keyBindings, themePieces, SESSION_KEY, LINK_META, STATE_KEYS, APP_REQUESTS, WINDOW_CALLS, windowCallRefusal } = await import('../extension/background/link.ts');
 const { APP_LINK_KEY, appDraws, appHoldsKeys, drawsWindow, pageKeysAside } = await import('../extension/shared/app-link.ts');
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(test: () => unknown, ms = 2000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    if (await test()) return true;
-    await wait(10);
-  }
-  return false;
-}
 
 function area(initial: Record<string, any> = {}) { // stored JSON
   const data = { ...initial };
@@ -135,7 +127,7 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   for (const type of ['activateTab', 'openHere', 'search', 'newTab', 'closeTab', 'pinTab', 'createSpace', 'setSpace', 'navigate', 'restoreArchive', 'clearToday', 'wakeSleeping']) assert.ok(!APP_REQUESTS.has(type), type);
 });
 
-test('link: the link in the extension handler\'s answer (the app\'s note): linked at once, with nothing dispatched; a stale or foreign one is never used', async () => {
+test('link: the link in the extension handler\'s answer (the app\'s note): linked at once, with nothing dispatched; a stale or foreign one is never used', async (t) => {
   const app = await startFakeApp();
   // Safari's handler, answering from the app's note: the link in its reply, this copy's nonce.
   const answering = (nonce: string, patch = {}) => ({ ok: true, appOpen: true, launching: false, link: { ...JSON.parse(app.linkInfo(nonce).userInfo.e), ...patch } });
@@ -148,7 +140,8 @@ test('link: the link in the extension handler\'s answer (the app\'s note): linke
     await link.start({ route: async () => ({ ok: true }) });
     assert.ok(link.linked(), 'linked');
     assert.ok(await app.next('hello'), 'said hello');
-    assert.ok(Date.now() - t0 < 1000, `at once (${Date.now() - t0} ms)`);
+    const took = Date.now() - t0;
+    await motion(t, 'linked from the answer within 1 s', () => assert.ok(took < 1000, `${took} ms`));
     assert.equal(api.native.filter((m) => m.type === 'wantLink').length, 1, 'asked once');
     assert.equal(api.ports.flatMap((p) => p.posted).filter((m) => m.name === 'link').length, 0, 'nothing dispatched');
   } finally {
@@ -194,7 +187,7 @@ test('link: linked — the port kept used, wantLink, the key checked, hello, sna
     assert.equal(snap.seq, 1);
     assert.deepEqual(Object.keys(snap.state).sort(), Object.keys(STATE).filter((k) => STATE_KEYS.includes(k)).sort(), 'the state as pages read it, no theme package or data times');
     assert.deepEqual(snap.windows, [{ windowId: 7, left: 0, top: 0, width: 1280, height: 800, state: 'fullscreen', focused: true }], 'no tab in front (no app reads it)');
-    assert.ok(await until(() => app.received.filter((m) => m.k === 'theme').length >= 2));
+    assert.ok(await untilOr(() => app.received.filter((m) => m.k === 'theme').length >= 2, { timeout: 2000 }));
     const pieces = app.received.filter((m) => m.k === 'theme');
     const whole = Buffer.concat(pieces.sort((a, b) => a.part - b.part).map((p) => Buffer.from(p.data, 'base64')));
     assert.equal(createHash('sha256').update(whole).digest('hex'), pieces[0].transfer);
@@ -202,13 +195,13 @@ test('link: linked — the port kept used, wantLink, the key checked, hello, sna
     const keys = (await app.next('keys'))!;
     assert.deepEqual(keys.bindings['toggle-sidebar'], ['Alt+KeyK']);
     assert.deepEqual(keys.bindings['next-tab'], ['Alt+Meta+ArrowDown', 'Ctrl+Meta+ArrowDown'], 'Safari\'s Settings default and its command key');
-    await wait(60);
+    await elapse(60, 'a negative check: nothing happens within it');
     assert.equal(app.received.some((m) => String(m.k).startsWith('data.')), false, 'nothing of the data set\'s sync (step f2)');
     assert.deepEqual(api.storage.session.data[SESSION_KEY], { port: app.port, token: app.token, key: app.key }, 'the link kept for a background starting again');
     assert.equal(api.storage.local.data[LINK_META].profile, hello.profile, 'the profile id kept');
-    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked'), 'pages told');
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked', { timeout: 2000 }), 'pages told');
     assert.deepEqual(changed, ['linked']);
-    await wait(120);
+    await elapse(120, 'the link\'s pings, under test');
     assert.ok(api.ports[0].posted.filter((m) => m.type === 'ping').length >= 2, 'the native port used again and again');
     assert.equal(api.ports.length, 1, 'one lasting port');
   } finally {
@@ -251,7 +244,7 @@ test('link: Safari\'s own profile id (the handler\'s reply) is kept over the cop
     await link.start({ route: async () => ({ ok: true }) });
     const hello = (await app.next('hello'))!;
     assert.equal(hello.profile, 's-3f2a', 'Safari\'s id');
-    assert.ok(await until(() => api.storage.local.data[LINK_META]?.profile === 's-3f2a'), 'kept');
+    assert.ok(await untilOr(() => api.storage.local.data[LINK_META]?.profile === 's-3f2a', { timeout: 2000 }), 'kept');
   } finally {
     link.stop();
     await app.close();
@@ -276,7 +269,7 @@ test('link: the app\'s welcome says whether it holds Margin\'s keys itself (ownK
     const { link } = makeLink(api);
     try {
       await link.start({ route: async () => ({ ok: true }) });
-      assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked'), 'pages told');
+      assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked', { timeout: 2000 }), 'pages told');
       assert.equal(api.storage.local.data[APP_LINK_KEY].ownKeys === true ? true : undefined, said, `welcome ownKeys ${String(ownKeys)}`);
     } finally {
       link.stop();
@@ -293,21 +286,21 @@ test('link: the app\'s word that it hosts this copy\'s windows (hosting: its hos
     link.hosting();
     assert.equal(link.hosts(), false, 'not linked: no app hosts anything');
     await link.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => link.linked()), 'linked');
+    assert.ok(await untilOr(() => link.linked(), { timeout: 2000 }), 'linked');
     assert.equal(link.hosts(), false, 'never assumed');
     link.hosting();
     assert.equal(link.hosts(), true);
-    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.hosts === true), 'pages told');
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.hosts === true, { timeout: 2000 }), 'pages told');
     // The app stops ticking: dropped, reconnecting, linked again with a new epoch.
-    assert.ok(await until(() => link.pageState() === 'reconnecting', 1500));
+    assert.ok(await untilOr(() => link.pageState() === 'reconnecting', { timeout: 1500 }));
     assert.equal(link.hosts(), true, 'kept while reconnecting');
-    assert.ok(await until(() => link.linked(), 1500), 'linked again');
+    assert.ok(await untilOr(() => link.linked(), { timeout: 1500 }), 'linked again');
     assert.equal(link.hosts(), true, 'kept across the new epoch');
     api.app = null;
     await app.close();
-    assert.ok(await until(() => link.pageState() === 'off', 2500), 'the app gone');
+    assert.ok(await untilOr(() => link.pageState() === 'off', { timeout: 2500 }), 'the app gone');
     assert.equal(link.hosts(), false, 'gone when off');
-    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'off' && !('hosts' in api.storage.local.data[APP_LINK_KEY])));
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.state === 'off' && !('hosts' in api.storage.local.data[APP_LINK_KEY]), { timeout: 2000 }));
   } finally {
     link.stop();
     await app.close();
@@ -321,7 +314,7 @@ test('link: what isn\'t the app — a wrong key, a link of another nonce, no app
   try {
     await link.start({ route: async () => ({ ok: true }) });
     assert.ok(!link.linked(), 'a welcome with another key: closed');
-    assert.ok(await until(() => impostor.open === 0));
+    assert.ok(await untilOr(() => impostor.open === 0, { timeout: 2000 }));
     assert.ok(!impostor.received.some((m) => m.k === 'hello'), 'nothing said to it');
   } finally {
     link.stop();
@@ -332,7 +325,7 @@ test('link: what isn\'t the app — a wrong key, a link of another nonce, no app
   const { link: l2 } = makeLink(api2);
   try {
     const started = l2.start({ route: async () => ({ ok: true }) });
-    await wait(5);
+    await elapse(5, 'unexamined: was a fixed wait');
     api2.ports[0].deliver(app.linkInfo('another-nonce'));
     await started;
     assert.ok(!l2.linked(), 'another copy\'s link (another nonce): left');
@@ -345,12 +338,12 @@ test('link: what isn\'t the app — a wrong key, a link of another nonce, no app
   await l3.start({ route: async () => ({ ok: true }) });
   assert.ok(!l3.linked());
   assert.equal(l3.pageState(), 'off', 'no app: pages draw their own');
-  await wait(250);
+  await elapse(250, 'the link\'s asks again later, under test');
   assert.ok(api3.native.filter((m) => m.type === 'wantLink').length >= 2, 'asked again later');
   l3.stop();
 });
 
-test('link: Safari refusing the native message (another copy of Margin\'s extension handler in use): asked again at the short busy wait, and linked as soon as the other one is idle', async () => {
+test('link: Safari refusing the native message (another copy of Margin\'s extension handler in use): asked again at the short busy wait, and linked as soon as the other one is idle', async (t) => {
   const app = await startFakeApp();
   const api = browser({ app });
   const at: number[] = [];
@@ -365,11 +358,12 @@ test('link: Safari refusing the native message (another copy of Margin\'s extens
   const { link } = makeLink(api, { timing: { ...FAST, ask: [150, 1200], busyAsk: 30, busyAsks: 5 } });
   try {
     await link.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => at.length >= 4, 1000), `asked 4 times (${at.length})`);
+    assert.ok(await untilOr(() => at.length >= 4, { timeout: 1000 }), `asked 4 times (${at.length})`);
     const gaps = at.slice(1, 4).map((t, i) => t - at[i]);
-    assert.ok(gaps.every((g) => g < 120), `asked again at the busy wait, not doubling: ${gaps}`);
+    // (Under the doubled wait's 150 ms, the busy one's 30: an upper bound on a real clock, a loaded machine's to blur.)
+    await motion(t, 'asked again at the busy wait (each gap under 120 ms), not doubling', () => assert.ok(gaps.every((g) => g < 120), `${gaps}`));
     busy = false;
-    assert.ok(await until(() => link.linked(), 500), 'linked at the next busy ask once the other handler is idle');
+    assert.ok(await untilOr(() => link.linked(), { timeout: 500 }), 'linked at the next busy ask once the other handler is idle');
   } finally {
     link.stop();
     await app.close();
@@ -384,9 +378,11 @@ test('link: Safari refusing the native message (another copy of Margin\'s extens
   const { link: l2 } = makeLink(api2, { timing: { ...FAST, ask: [150, 1200], busyAsk: 30, busyAsks: 2 } });
   try {
     await l2.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => at2.length >= 5, 3000), `asked 5 times (${at2.length})`);
+    assert.ok(await untilOr(() => at2.length >= 5, { timeout: 3000 }), `asked 5 times (${at2.length})`);
     const gaps = at2.slice(1, 5).map((t, i) => t - at2[i]);
-    assert.ok(gaps[0] < 120 && gaps[1] < 120 && gaps[2] >= 150 && gaps[3] >= 290, `twice at the busy wait, then doubling: ${gaps}`);
+    // (Lower bounds a slow machine only lengthens: the behaviour. The busy waits' upper bounds: motion.)
+    assert.ok(gaps[2] >= 150 && gaps[3] >= 290, `then doubling: ${gaps}`);
+    await motion(t, 'twice at the busy wait (each gap under 120 ms)', () => assert.ok(gaps[0] < 120 && gaps[1] < 120, `${gaps}`));
   } finally {
     l2.stop();
   }
@@ -406,7 +402,7 @@ test('link: a copy no longer in charge (a newer copy of Margin claimed its profi
     // (Another build's copy claimed the state; the app closes this copy's socket, as it does a hello with owner false.)
     owner = false;
     app.drop();
-    await wait(600);
+    await elapse(600, 'a negative check: nothing happens within it');
     assert.equal(hellos(), h0, 'no hello again (each would be closed by the app, and opened again at once)');
     assert.equal(asked(), a0, 'no wantLink again');
     assert.equal(app.open, 0, 'no socket open');
@@ -417,7 +413,7 @@ test('link: a copy no longer in charge (a newer copy of Margin claimed its profi
   }
 });
 
-test('link: Margin.app running but sending no link (one an update left): asked again at the short wait three times, then less and less often; pages told it isn\'t answering', async () => {
+test('link: Margin.app running but sending no link (one an update left): asked again at the short wait three times, then less and less often; pages told it isn\'t answering', async (t) => {
   const api = browser({ app: null, appOpen: () => true });
   const at: number[] = [];
   const sendNative = api.runtime.sendNativeMessage;
@@ -428,11 +424,16 @@ test('link: Margin.app running but sending no link (one an update left): asked a
   const { link } = makeLink(api, { timing: { ...FAST, linkWait: 20, noLinkAsk: 60, noLinkAsks: 3, ask: [150, 1200], gone: 50 } });
   try {
     await link.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => at.length >= 7, 4000), `asked 7 times (${at.length})`);
+    assert.ok(await untilOr(() => at.length >= 7, { timeout: 4000 }), `asked 7 times (${at.length})`);
     const gaps = at.slice(1).map((t, i) => t - at[i]);
-    // Each gap is the link's wait (20 ms) and then the wait before asking again.
-    assert.ok(gaps.slice(0, 3).every((g) => g >= 70 && g < 150), `three asks after the short wait: ${gaps}`);
-    assert.ok(gaps[3] >= 150 && gaps[4] > gaps[3] + 80 && gaps[5] > gaps[4] + 160, `then doubling: ${gaps}`);
+    // Each gap is the link's wait (20 ms) and then the wait before asking again. Lower bounds a slow machine only
+    // lengthens: the behaviour. How much each grows, and the short waits' upper bound: motion (a loaded machine's late
+    // wait is, by design, not counted in the doubling: link.ts `lateInTry`).
+    assert.ok(gaps.slice(0, 3).every((g) => g >= 70) && gaps[3] >= 150, `three asks after the short wait, then the longer ones: ${gaps}`);
+    await motion(t, 'three asks after the short wait (under 150 ms), then doubling', () => {
+      assert.ok(gaps.slice(0, 3).every((g) => g < 150), `${gaps}`);
+      assert.ok(gaps[4] > gaps[3] + 80 && gaps[5] > gaps[4] + 160, `${gaps}`);
+    });
     assert.equal(link.pageState(), 'off');
     const written = api.storage.local.data[APP_LINK_KEY];
     assert.equal(written?.state, 'off');
@@ -452,10 +453,10 @@ test('link: Margin.app running but sending no link (one an update left): asked a
   const { link: l2 } = makeLink(api2, { timing: { ...FAST, linkWait: 20, noLinkAsk: 60, noLinkAsks: 3, ask: [150, 1200], gone: 50 } });
   try {
     await l2.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => api2.storage.local.data[APP_LINK_KEY]?.why === 'no-link', 1000));
+    assert.ok(await untilOr(() => api2.storage.local.data[APP_LINK_KEY]?.why === 'no-link', { timeout: 1000 }));
     answering = true;
-    assert.ok(await until(() => l2.linked(), 1000), 'linked at the next short ask');
-    assert.ok(await until(() => api2.storage.local.data[APP_LINK_KEY]?.state === 'linked', 500));
+    assert.ok(await untilOr(() => l2.linked(), { timeout: 1000 }), 'linked at the next short ask');
+    assert.ok(await untilOr(() => api2.storage.local.data[APP_LINK_KEY]?.state === 'linked', { timeout: 500 }));
     assert.equal(api2.storage.local.data[APP_LINK_KEY]?.why, undefined, 'linked: no why');
   } finally {
     l2.stop();
@@ -465,7 +466,7 @@ test('link: Margin.app running but sending no link (one an update left): asked a
   const api3 = browser({ app: null });
   const { link: l3 } = makeLink(api3);
   await l3.start({ route: async () => ({ ok: true }) });
-  assert.ok(await until(() => api3.storage.local.data[APP_LINK_KEY] === undefined || api3.storage.local.data[APP_LINK_KEY]?.why === undefined, 300));
+  assert.ok(await untilOr(() => api3.storage.local.data[APP_LINK_KEY] === undefined || api3.storage.local.data[APP_LINK_KEY]?.why === undefined, { timeout: 300 }));
   assert.equal(api3.storage.local.data[APP_LINK_KEY]?.why, undefined);
   l3.stop();
 });
@@ -479,7 +480,7 @@ test('link: an app started on demand (the handler says `launching`) is asked aga
     await link.start({ route: async () => ({ ok: true }) });
     assert.ok(!link.linked());
     setTimeout(() => { up = true; }, 60);
-    assert.ok(await until(() => link.linked(), 1000), 'linked once it runs');
+    assert.ok(await untilOr(() => link.linked(), { timeout: 1000 }), 'linked once it runs');
     assert.ok(api.native.length >= 2 && api.native.length <= 6, `asked every 30 ms meanwhile (${api.native.length})`);
     // What happened, passed on to the app's log through the lasting port, each line once a minute.
     const logged = api.ports.flatMap((p) => p.posted).filter((m) => m.type === 'log').map((m) => m.line);
@@ -503,7 +504,7 @@ test('link: asked for now (the new-tab page\'s "Start Margin.app"): from the sta
     const asked = api.native.filter((m) => m.type === 'wantLink').length;
     up = true;
     assert.equal(link.askNow(), true);
-    assert.ok(await until(() => link.linked(), 1000), 'linked at once');
+    assert.ok(await untilOr(() => link.linked(), { timeout: 1000 }), 'linked at once');
     assert.equal(api.native.filter((m) => m.type === 'wantLink').length, asked + 1);
     assert.equal(link.askNow(), true, 'linked: nothing more to do');
   } finally {
@@ -549,14 +550,14 @@ test('link: ticks, requests as the window\'s, deltas, windows, resync', async ()
     const win = (await app.next('windows', { from }))!;
     assert.equal(win.seq, 4);
     assert.equal(win.list[0].width, 1440);
-    await wait(120);
+    await elapse(120, 'a negative check: nothing happens within it');
     assert.equal(app.received.filter((m) => m.k === 'windows').length, 1, 'only on a change');
     // Another tab shown in front (tabs.onActivated): no report, as the list says no tab in front, and Safari isn't
     // asked for its tabs (each tab switch did, in the next one's way).
     let queried = 0;
     api.tabs.query = async () => { queried++; return [{ id: 14, windowId: 7, active: true }]; };
     link.tabActivated();
-    await wait(120);
+    await elapse(120, 'a negative check: nothing happens within it');
     assert.equal(app.received.filter((m) => m.k === 'windows').length, 1, 'a tab shown sends no report');
     assert.equal(queried, 0, 'no tab in front asked for');
     // A window focused, one created: when the copy heard each, for the app to tell same-bounds windows apart.
@@ -579,7 +580,7 @@ test('link: ticks, requests as the window\'s, deltas, windows, resync', async ()
     const snap = (await app.next('snapshot', { from: before }))!;
     assert.ok(snap.seq > win.seq);
     app.send({ k: 'resync', epoch: 'old' });
-    await wait(60);
+    await elapse(60, 'a negative check: nothing happens within it');
     assert.equal(app.received.slice(before).filter((m) => m.k === 'snapshot').length, 1, 'not for another epoch');
     // A push for one window's UI.
     assert.ok(link.push(7, { type: 'palette', newTab: true }));
@@ -608,8 +609,8 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
     app.send({ k: 'drawn', epoch: 'old', windowId: 8, on: true, at: 1 });
     app.send({ k: 'drawn', epoch: hello.epoch, windowId: 8, on: false, at: 2 });
     const stored = () => api.storage.local.data[APP_LINK_KEY];
-    assert.ok(await until(() => stored()?.drawn?.[8] === false && stored()?.drawn?.[7] === true));
-    await wait(40);
+    assert.ok(await untilOr(() => stored()?.drawn?.[8] === false && stored()?.drawn?.[7] === true, { timeout: 2000 }));
+    await elapse(40, 'a negative check: nothing happens within it');
     assert.deepEqual(told, [[7, true], [8, false]], 'a change only, this epoch\'s only');
     assert.equal(link.drawn(8), false);
     assert.equal(link.drawn(9), undefined, 'not said');
@@ -619,23 +620,23 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
     // Window 8 closed: what the app said of it goes.
     api.windowList = api.windowList.slice(0, 1);
     link.windowClosed(8);
-    assert.ok(await until(() => stored()?.drawn && !(8 in stored().drawn)));
+    assert.ok(await untilOr(() => stored()?.drawn && !(8 in stored().drawn), { timeout: 2000 }));
     // A drop and a new epoch: what the epoch before said of the windows goes as the new one says hello.
     app.send({ k: 'drawn', epoch: hello.epoch, windowId: 7, on: false, at: 3 });
-    assert.ok(await until(() => stored()?.drawn?.[7] === false));
+    assert.ok(await untilOr(() => stored()?.drawn?.[7] === false, { timeout: 2000 }));
     const from = app.received.length;
     app.drop();
     const again = (await app.next('hello', { from }))!;
     assert.notEqual(again.epoch, hello.epoch);
-    assert.ok(await until(() => stored()?.state === 'linked' && stored()?.epoch === again.epoch));
+    assert.ok(await untilOr(() => stored()?.state === 'linked' && stored()?.epoch === again.epoch, { timeout: 2000 }));
     assert.deepEqual(stored().drawn, {}, 'drawn: none said yet this epoch');
     assert.ok(link.drawsWindow(7), 'not said: drawn (an app that never says behaves as before)');
     // Off: none either.
     app.send({ k: 'drawn', epoch: again.epoch, windowId: 7, on: false, at: 4 });
-    assert.ok(await until(() => stored()?.drawn?.[7] === false));
+    assert.ok(await untilOr(() => stored()?.drawn?.[7] === false, { timeout: 2000 }));
     api.app = null;
     app.send({ k: 'bye', why: 'Margin.app quit' });
-    assert.ok(await until(() => stored()?.state === 'off'));
+    assert.ok(await untilOr(() => stored()?.state === 'off', { timeout: 2000 }));
     assert.deepEqual(stored().drawn, {});
     assert.ok(!link.drawsWindow(7));
   } finally {
@@ -653,10 +654,10 @@ test('link: a background started again keeps what the one before said of the win
   const { link } = makeLink(api);
   try {
     await link.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => writes.length > 0));
+    assert.ok(await untilOr(() => writes.length > 0, { timeout: 2000 }));
     assert.equal(writes[0].state, 'reconnecting');
     assert.deepEqual(writes[0].drawn, { 7: true }, 'window 41 isn\'t open any more');
-    assert.ok(await until(() => writes.at(-1)!.state === 'off', 3000), 'no link: off');
+    assert.ok(await untilOr(() => writes.at(-1)!.state === 'off', { timeout: 3000 }), 'no link: off');
     assert.deepEqual(writes.at(-1)!.drawn, {}, 'off: nothing of the windows kept');
   } finally {
     link.stop();
@@ -683,8 +684,8 @@ test('link: the copy\'s blur on each window\'s entry; focus and flags in Margin.
     win = (await app.next('windows', { from, test: (m) => m.list[0].focusedAt === T0 + 700 }))!;
     assert.equal(win.list[0].blurredAt, T0 + 600, 'kept: the last blur heard');
     for (const field of ['viewport', 'viewportTimes', 'visible', 'visibleAt', 'pageFullscreen', 'wasParked']) assert.ok(!(field in win.list[0]), `${field}: no longer sent`);
-    assert.ok(await until(() => logged().some((l) => /^focus heard: none \(WINDOW_ID_NONE\) at \d\d:\d\d:\d\d\.\d{3}$/.test(l)) && logged().some((l) => /^focus heard: window 7 at /.test(l))), `${logged()}`);
-    assert.ok(await until(() => logged().some((l) => /^windows report at [\d:.]+: 7 focused \(focus heard [\d:.]+\); blur heard [\d:.]+$/.test(l)), 1500), `${logged().filter((l) => l.startsWith('windows report'))}`);
+    assert.ok(await untilOr(() => logged().some((l) => /^focus heard: none \(WINDOW_ID_NONE\) at \d\d:\d\d:\d\d\.\d{3}$/.test(l)) && logged().some((l) => /^focus heard: window 7 at /.test(l)), { timeout: 2000 }), `${logged()}`);
+    assert.ok(await untilOr(() => logged().some((l) => /^windows report at [\d:.]+: 7 focused \(focus heard [\d:.]+\); blur heard [\d:.]+$/.test(l)), { timeout: 1500 }), `${logged().filter((l) => l.startsWith('windows report'))}`);
     const reports = logged().filter((l) => l.startsWith('windows report')).map((l) => Number(/at (\d\d):(\d\d):(\d\d)\.(\d{3})/.exec(l)?.slice(1).reduce((a, x, i) => a + Number(x) * [3600e3, 60e3, 1e3, 1][i], 0)));
     assert.ok(reports.every((t, i) => i === 0 || t - reports[i - 1] >= 990), `the flags' line at most once a second: ${logged().filter((l) => l.startsWith('windows report'))}`);
     assert.ok(!logged().some((l) => /https?:|example/.test(l)), 'ids and times only');
@@ -703,8 +704,8 @@ test('link: a drop — reconnecting for pages, the kept link tried again, linked
     const first = (await app.next('hello'))!;
     // The app stops ticking: dropped after `dead`, tried again with the kept link.
     const from = app.received.length;
-    assert.ok(await until(() => changed.includes('reconnecting'), 1500), 'reconnecting after no tick for the limit');
-    assert.ok(await until(() => link.linked(), 1500), 'linked again');
+    assert.ok(await untilOr(() => changed.includes('reconnecting'), { timeout: 1500 }), 'reconnecting after no tick for the limit');
+    assert.ok(await untilOr(() => link.linked(), { timeout: 1500 }), 'linked again');
     const again = (await app.next('hello', { from }))!;
     assert.notEqual(again.epoch, first.epoch, 'a new epoch');
     assert.equal(again.profile, first.profile, 'the same profile');
@@ -713,9 +714,9 @@ test('link: a drop — reconnecting for pages, the kept link tried again, linked
     // The app crashes (its sockets gone, no goodbye) and isn't running any more.
     api.app = null;
     await app.close();
-    assert.ok(await until(() => link.pageState() === 'reconnecting', 1000));
-    assert.ok(await until(() => link.pageState() === 'off', 1500), 'off (pages lose their box) once it\'s clear the app is gone');
-    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'off'));
+    assert.ok(await untilOr(() => link.pageState() === 'reconnecting', { timeout: 1000 }));
+    assert.ok(await untilOr(() => link.pageState() === 'off', { timeout: 1500 }), 'off (pages lose their box) once it\'s clear the app is gone');
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.state === 'off', { timeout: 2000 }));
   } finally {
     link.stop();
     await app.close();
@@ -731,7 +732,7 @@ test('link: the app says goodbye (it quit) — off for pages at once', async () 
     await app.next('hello');
     api.app = null;
     app.send({ k: 'bye', why: 'Margin.app quit' });
-    assert.ok(await until(() => link.pageState() === 'off', 300));
+    assert.ok(await untilOr(() => link.pageState() === 'off', { timeout: 300 }));
     assert.ok(!changed.includes('reconnecting'), 'no reconnecting');
     assert.equal(api.storage.session.data[SESSION_KEY], undefined, 'the kept link forgotten');
   } finally {
@@ -768,7 +769,7 @@ test('link: a left socket note in an empty session — off for this session only
     assert.equal(api.storage.local.data.appLinkHung?.count, 1, 'seen once');
     assert.equal(api.storage.local.data.appLinkOpening, undefined, 'the note taken');
     assert.ok(logLines(api).some((l) => l.startsWith('the socket guard turned the link off') && l.includes('the rest of this Safari session')), 'said in Margin.app\'s log');
-    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.why === 'sockets-off'));
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.why === 'sockets-off', { timeout: 2000 }));
     const off = api.storage.local.data[APP_LINK_KEY];
     assert.equal(off.state, 'off');
     assert.ok(off.offAt > 0 && off.offUntil === undefined, 'when, and no end but the session\'s');
@@ -787,7 +788,7 @@ test('link: a left socket note in an empty session — off for this session only
     assert.ok(l2.linked(), 'the next session links');
     const hello = (await app.next('hello'))!;
     assert.match(hello.socketsOff ?? '', /unfinished socket in 1 Safari session, last at /, 'the app hears of it');
-    assert.ok(await until(() => api2.storage.local.data.appLinkHung === undefined), 'forgotten once a link opened');
+    assert.ok(await untilOr(() => api2.storage.local.data.appLinkHung === undefined, { timeout: 2000 }), 'forgotten once a link opened');
   } finally {
     l2.stop();
     await app.close();
@@ -805,7 +806,7 @@ test('link: a left socket note in two Safari sessions — off until 24 h later, 
     const off = api.storage.local.data.appLinkOff;
     assert.equal(off?.count, 2);
     assert.ok(off.until >= t0 + 24 * 3600_000 && off.until <= Date.now() + 24 * 3600_000, 'off for 24 h, no longer');
-    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.offUntil === off.until), 'pages know until when');
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.offUntil === off.until, { timeout: 2000 }), 'pages know until when');
     assert.ok(logLines(api).some((l) => l.includes('in 2 Safari sessions; no link until')));
   } finally {
     link.stop();
@@ -848,7 +849,7 @@ test('link: the socket\'s handlers are on before the note is removed — the wel
   const api = browser({ app, local: STATE });
   const remove = api.storage.local.remove.bind(api.storage.local);
   api.storage.local.remove = async (keys) => {
-    if ([keys].flat().includes('appLinkOpening')) await wait(50);
+    if ([keys].flat().includes('appLinkOpening')) await elapse(50, 'the fake storage\'s latency');
     return remove(keys);
   };
   const { link } = makeLink(api);
@@ -871,12 +872,12 @@ test('link: Try again (the new-tab page) ends the socket guard\'s off at once an
     await link.start({ route: async () => ({ ok: true }) });
     assert.ok(!link.linked() && api.storage.local.data.appLinkOff, 'off for 24 h');
     assert.equal(await link.retrySockets(), true);
-    assert.ok(await until(() => link.linked()), 'linked');
+    assert.ok(await untilOr(() => link.linked(), { timeout: 2000 }), 'linked');
     assert.equal(api.storage.local.data.appLinkOff, undefined);
     assert.equal(api.storage.local.data.appLinkHung, undefined, 'its count too');
     assert.equal(api.storage.session.data.appLinkSessionOff, undefined);
     assert.ok(logLines(api).some((l) => l.startsWith('sockets on again: Try again chosen')));
-    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked' && !('why' in api.storage.local.data[APP_LINK_KEY])));
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked' && !('why' in api.storage.local.data[APP_LINK_KEY]), { timeout: 2000 }));
   } finally {
     link.stop();
     await app.close();
@@ -896,14 +897,14 @@ test('link: notes made while the native port is down arrive in order once it\'s 
   const { link } = makeLink(api);
   try {
     await link.start({ route: async () => ({ ok: true }) });
-    await wait(20);
+    await elapse(20, 'unexamined: was a fixed wait');
     api.ports[0].lose();
     const made = Date.now();
     link.note('first');
-    await wait(5);
+    await elapse(5, 'unexamined: was a fixed wait');
     link.note('second');
     link.note('first'); // already waiting: once
-    assert.ok(await until(() => api.ports.length === 2, 1000), 'a new port at the next ping');
+    assert.ok(await untilOr(() => api.ports.length === 2, { timeout: 1000 }), 'a new port at the next ping');
     const lines = api.ports[1].posted.filter((m) => m.type === 'log').map((m) => m.line);
     const held = lines.filter((l) => l.startsWith('(at '));
     assert.match(held[0], /^\(at \d\d:\d\d:\d\d\.\d{3}\) the native port disconnected/, 'the loss itself, first');
@@ -919,7 +920,7 @@ test('link: notes made while the native port is down arrive in order once it\'s 
     // 25 notes with no port: the newest 20, and how many were lost.
     api.ports[1].lose();
     for (let i = 0; i < 25; i++) link.note(`n${i}`);
-    assert.ok(await until(() => api.ports.length === 3, 1000));
+    assert.ok(await untilOr(() => api.ports.length === 3, { timeout: 1000 }));
     const third = api.ports[2].posted.filter((m) => m.type === 'log').map((m) => m.line);
     assert.equal(third[0], '(5 earlier notes lost while the native port was down)', 'n0–n4 lost (the port\'s own notes held back: one a minute)');
     assert.deepEqual(third.slice(1, 21).map((l) => l.replace(/^\(at [^)]*\) /, '')), Array.from({ length: 20 }, (_, i) => `n${i + 5}`));
@@ -943,11 +944,11 @@ test('link: the background\'s start and each try of the kept link are noted, wit
     assert.ok(logLines(api).includes('background started (kept link: no, page state before: none, last stop: none noted this Safari session)'), `${logLines(api)}`);
     await app.next('hello');
     app.drop(); // no close frame
-    assert.ok(await until(() => logLines(api).some((l) => /^kept link try 1 of 3 \(port \d+\): open in \d+ ms$/.test(l)), 1500), `${logLines(api)}`);
+    assert.ok(await untilOr(() => logLines(api).some((l) => /^kept link try 1 of 3 \(port \d+\): open in \d+ ms$/.test(l)), { timeout: 1500 }), `${logLines(api)}`);
     assert.ok(logLines(api).includes('dropped: closed by the app (1006)'), 'why it dropped');
     // Linked again as stored, as the next background reads it (the page state is written a moment after the line:
     // under load it can still say reconnecting then).
-    assert.ok(await until(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked', 1500), 'stored as linked again');
+    assert.ok(await untilOr(() => api.storage.local.data[APP_LINK_KEY]?.state === 'linked', { timeout: 1500 }), 'stored as linked again');
     // (No stop: the next background starts while this one was linked, as when Safari tears it down.)
     const second = start(api, { timing: { ...FAST, dead: 10_000 } });
     await second.start({ route: async () => ({ ok: true }) });
@@ -987,10 +988,10 @@ test('link: a check that runs late (the background paused) never drops a link th
   try {
     await link.start({ route: async () => ({ ok: true }) });
     await app.next('hello');
-    await wait(300);
+    await elapse(300, 'the link\'s dead-link check, under test');
     app.send({ k: 'tick', at: Date.now() }); // (queued in the socket through the pause)
     pause(700); // over DEAD (400 ms here) and 3 checks
-    await wait(600);
+    await elapse(600, 'the link\'s dead-link check, under test');
     assert.ok(link.linked() && !changed.includes('reconnecting'), 'not dropped');
     assert.ok(logLines(api).some((l) => /^paused 0\.\d s \(a link check ran late\); probing the app, judged from now$/.test(l)), `${logLines(api)}`);
   } finally {
@@ -1000,7 +1001,7 @@ test('link: a check that runs late (the background paused) never drops a link th
   }
 });
 
-test('link: a check that runs late with the app silent drops within DEAD of the probe, not at once', async () => {
+test('link: a check that runs late with the app silent drops within DEAD of the probe, not at once', async (t) => {
   const app = await startFakeApp();
   const api = browser({ app, local: STATE });
   const { link, changed } = makeLink(api);
@@ -1008,18 +1009,19 @@ test('link: a check that runs late with the app silent drops within DEAD of the 
   try {
     await link.start({ route: async () => ({ ok: true }) });
     await app.next('hello');
-    await wait(300);
+    await elapse(300, 'the link\'s dead-link check, under test');
     clearInterval(ticking);
     ticking = null;
     const from = app.received.length;
     pause(700);
     const resumed = Date.now();
-    await wait(200);
+    await elapse(200, 'the link\'s dead-link check, under test');
     assert.ok(!changed.includes('reconnecting'), 'not at once: 0.2 s after the pause it\'s still linked');
     assert.ok(await app.next('tock', { from, ms: 500 }), 'the app sent a tock (the probe)');
-    assert.ok(await until(() => changed.includes('reconnecting'), 1000), 'dropped');
+    assert.ok(await untilOr(() => changed.includes('reconnecting'), { timeout: 1000 }), 'dropped');
     const after = Date.now() - resumed;
-    assert.ok(after >= 380 && after <= 900, `within DEAD (400 ms) of the probe, not before: ${after} ms`);
+    assert.ok(after >= 380, `not before DEAD (400 ms) from the probe: ${after} ms`);
+    await motion(t, 'dropped within 900 ms of the pause (DEAD, 400 ms, from the probe)', () => assert.ok(after <= 900, `${after} ms`));
     assert.ok(logLines(api).includes('dropped: no word from the app for 40 s'));
   } finally {
     if (ticking) clearInterval(ticking);
@@ -1107,15 +1109,15 @@ test('link: a req is acked before its handler resolves; a repeated id runs once,
     assert.deepEqual(await app.next('ack', { from }), { k: 'ack', id: 1 }, 'acked at once');
     assert.equal(replies(app, from, 1).length, 0, 'before its handler resolved');
     app.send(show); // the app sending it again (read past: §1 rule 4)
-    assert.ok(await until(() => app.received.slice(from).filter((m) => m.k === 'ack').length === 2), 'acked again');
-    await wait(50);
+    assert.ok(await untilOr(() => app.received.slice(from).filter((m) => m.k === 'ack').length === 2, { timeout: 2000 }), 'acked again');
+    await elapse(50, 'a negative check: nothing happens within it');
     assert.equal(routed.length, 1, 'a repeated id that\'s running: left, its reply comes');
     release();
-    assert.ok(await until(() => replies(app, from, 1).length === 1));
+    assert.ok(await untilOr(() => replies(app, from, 1).length === 1, { timeout: 2000 }));
     assert.deepEqual(replies(app, from, 1)[0], { k: 'reply', id: 1, ok: true, result: { shown: 'a' } });
     assert.ok(app.tooks.length > 0, 'its reply says the copy\'s own time on it (`took`, ms)');
     app.send(show);
-    assert.ok(await until(() => replies(app, from, 1).length === 2), 'answered already: its reply again');
+    assert.ok(await untilOr(() => replies(app, from, 1).length === 2, { timeout: 2000 }), 'answered already: its reply again');
     assert.deepEqual(replies(app, from, 1)[1], replies(app, from, 1)[0]);
     assert.equal(routed.length, 1, 'run once');
     app.send({ k: 'req', id: 2, epoch: 'old', windowId: 7, type: 'goBack', payload: {} });
@@ -1148,15 +1150,15 @@ test('link: cancel — a req not started yet (held after a pause) is dropped; on
     app.send(req(hello.epoch, 1, 'hostShow', { n: 1, windowId: 7, itemId: 'a', url: 'https://a.example/' }));
     await app.next('ack', { from });
     app.send({ k: 'cancel', id: 1 });
-    await wait(60);
+    await elapse(60, 'unexamined: was a fixed wait');
     release();
-    await wait(100);
+    await elapse(100, 'unexamined: was a fixed wait');
     assert.deepEqual(checks, [true], 'under way: its check says stop');
     assert.equal(replies(app, from, 1).length, 0, 'and it isn\'t answered');
     app.send(req(hello.epoch, 2, 'hostShow', { n: 2, windowId: 7, itemId: 'b', url: 'https://b.example/' }));
     app.send({ k: 'cancel', id: 2 });
     pause(700); // both queued in the socket: read after the pause, the queue first
-    await wait(300);
+    await elapse(300, 'unexamined: was a fixed wait');
     assert.ok(app.received.slice(from).some((m) => m.k === 'ack' && m.id === 2), 'acked as it was read');
     assert.deepEqual(routed, [1], 'not started: dropped');
     assert.equal(replies(app, from, 2).length, 0, 'and answered nothing');
@@ -1199,11 +1201,11 @@ test('link: hostShows for one window run one at a time — the running one finis
     await app.next('ack', { from, test: (m) => m.id === 2 });
     app.send(req(hello.epoch, 3, 'hostShow', { windowId: 9, itemId: 'c', url: 'https://c.example/' }, null));
     await app.next('ack', { from, test: (m) => m.id === 3 });
-    await new Promise((r) => setTimeout(r, 50));
+    await elapse(50, 'a negative check: nothing happens within it');
     assert.deepEqual(calls, [], 'the newer ones wait for the one running (its Safari call under way)');
     assert.equal(replies(app, from, 2).length + replies(app, from, 3).length, 0);
     release();
-    assert.ok(await until(() => replies(app, from, 3).length === 1), 'the newest shown after it');
+    assert.ok(await untilOr(() => replies(app, from, 3).length === 1, { timeout: 2000 }), 'the newest shown after it');
     assert.equal(replies(app, from, 1)[0]?.ok, true, 'the running one finished: its tab shown');
     assert.deepEqual(replies(app, from, 2)[0], { k: 'reply', id: 2, ok: false, error: 'overtaken' }, 'overtaken while it waited');
     assert.equal(replies(app, from, 3)[0].ok, true);
@@ -1230,7 +1232,7 @@ test('link: after a detected pause, a show and a newer show for that window queu
     app.send(req(hello.epoch, 2, 'hostShow', { windowId: 8, itemId: 'c', url: 'https://c.example/' }));
     app.send(req(hello.epoch, 3, 'hostShow', { windowId: 7, itemId: 'b', url: 'https://b.example/' }));
     pause(700);
-    assert.ok(await until(() => [1, 2, 3].every((id) => replies(app, from, id).length === 1)), 'each answered');
+    assert.ok(await untilOr(() => [1, 2, 3].every((id) => replies(app, from, id).length === 1), { timeout: 2000 }), 'each answered');
     assert.deepEqual(routed.map((m) => m.itemId), ['c', 'b'], 'the newest of window 7, and window 8\'s');
     assert.deepEqual(replies(app, from, 1)[0], { k: 'reply', id: 1, ok: false, error: 'overtaken' });
     assert.ok(logLines(api).some((l) => /^paused 0\.\d s \(a link check ran late\)/.test(l)));
@@ -1250,14 +1252,14 @@ test('link: waits advanced by events — an extension event runs the ask that wa
     await link.start({ route: async () => ({ ok: true }) });
     assert.equal(asks(), 1);
     link.windowFocused(7);
-    await wait(50);
+    await elapse(50, 'a negative check: nothing happens within it');
     assert.equal(asks(), 1, 'not due yet: an event changes nothing');
     offset += 5000; // 5 s gone for the copy, its timer not run (the background's loop late)
     link.windowFocused(7);
-    assert.ok(await until(() => asks() === 2, 300), 'asked at the event');
+    assert.ok(await untilOr(() => asks() === 2, { timeout: 300 }), 'asked at the event');
     offset += 10_000;
     link.due(); // (tabs.onUpdated, runtime.onMessage: background.ts)
-    assert.ok(await until(() => asks() === 3, 300), 'and at any other event');
+    assert.ok(await untilOr(() => asks() === 3, { timeout: 300 }), 'and at any other event');
   } finally {
     link.stop();
   }
@@ -1289,10 +1291,10 @@ test('link: a welcome wait whose timer ran late doesn\'t give up (the welcome th
     const { link } = makeLink(api, { now: () => performance.now() + offset, Socket: Sock });
     links.push(link);
     void link.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => Sock.made.length === 1, 1000));
-    await wait(100);
+    assert.ok(await untilOr(() => Sock.made.length === 1, { timeout: 1000 }));
+    await elapse(100, 'the link\'s timers, under test');
     offset += 1000;
-    await wait(550); // its timer ran (late)
+    await elapse(550, 'the link\'s timers, under test'); // its timer ran (late)
     Sock.made[0].welcome();
     assert.ok(link.linked(), 'linked');
     assert.equal(Sock.made[0].closed, null);
@@ -1304,8 +1306,8 @@ test('link: a welcome wait whose timer ran late doesn\'t give up (the welcome th
     const { link: l2 } = makeLink(api2, { Socket: Sock });
     links.push(l2);
     void l2.start({ route: async () => ({ ok: true }) });
-    assert.ok(await until(() => Sock.made.length === 2, 1000));
-    assert.ok(await until(() => Sock.made[1].closed != null, 1000), 'closed');
+    assert.ok(await untilOr(() => Sock.made.length === 2, { timeout: 1000 }));
+    assert.ok(await untilOr(() => Sock.made[1].closed != null, { timeout: 1000 }), 'closed');
     assert.ok(logLines(api2).some((l) => l.includes('no welcome within 500 ms (slow)')), `${logLines(api2)}`);
     assert.ok(!l2.linked());
   } finally {

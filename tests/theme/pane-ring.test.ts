@@ -15,6 +15,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { frames } from '../support/frames.ts';
 
 declare const T: Harness;
 
@@ -42,14 +43,13 @@ for (const [name, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-        const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
         const tabs = (await ev(() => T.rtTodayIds(2))) as number[];
         assert.ok(await ev((t) => T.rtSplit(t), tabs.slice(0, 2)), 'a split of two');
         for (const scheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme: scheme });
-          await frames();
+          await frames(page);
           // The ring's first shadow's colour and width, the gap's colour (the divider's), each made sRGB by a canvas.
           const look = await ev(() => {
             const rgba = (c: string) => {

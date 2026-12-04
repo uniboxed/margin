@@ -15,6 +15,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness, HarnessRt } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -71,7 +72,7 @@ for (const [engineName, engine] of ENGINES) {
           }));
           const open = async () => {
             await ev(() => T.rtDispatch('palette.open'));
-            await page.waitForFunction(() => document.activeElement?.getAttribute('m-input') === 'palette', null, { timeout: 3000 });
+            await page.waitForFunction(() => document.activeElement?.getAttribute('m-input') === 'palette', null, { timeout: scaled(3000) });
           };
 
           // (Ported from tests/e2e/icons-titles.test.ts, "a long title is cut in the row and in the palette, whole in
@@ -102,7 +103,7 @@ for (const [engineName, engine] of ENGINES) {
             assert.equal(inRow.name, title, 'the row says the whole title (its tooltip, or its accessible name)');
             await open();
             await page.keyboard.type('river remembers');
-            await page.waitForFunction((s) => [...document.querySelectorAll('.palette-row, .result')].some((r) => r.getAttribute('title') === s), title, { timeout: 3000 });
+            await page.waitForFunction((s) => [...document.querySelectorAll('.palette-row, .result')].some((r) => r.getAttribute('title') === s), title, { timeout: scaled(3000) });
             const inPalette = await cut(true);
             assert.ok(inPalette, 'the palette\'s result draws the whole title');
             assert.equal(inPalette.tooltip, title, 'the whole title as its tooltip');
@@ -111,19 +112,19 @@ for (const [engineName, engine] of ENGINES) {
             assert.equal(inPalette.lines, 1, 'on one line');
             assert.ok(inPalette.right <= inPalette.rowRight + 0.5, 'kept inside its result');
             await page.keyboard.press('Escape');
-            await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: 3000 });
+            await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(3000) });
           });
 
           await t.test(`${scheme}: Tab with nothing typed: the Actions scope, its pill, commands only; Tab again leaves it`, async () => {
             await open();
             await page.keyboard.press('Tab');
-            await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.site === 'actions', null, { timeout: 3000 });
+            await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.site === 'actions', null, { timeout: scaled(3000) });
             const pill = await ev(() => document.querySelector('.site-pill, [class*="site-pill"]')?.textContent?.trim() ?? null);
             assert.match(pill ?? '', /actions/i, 'the pill says Actions');
             const vm = await ev(() => (window as any).__rt.runtime.vm.palette.rows.map((r: { id: string }) => r.id));
             assert.ok(vm.length > 20 && vm.every((r: string) => r.startsWith('cmd:')), 'commands only');
             await page.keyboard.press('Tab');
-            await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.site == null, null, { timeout: 3000 });
+            await page.waitForFunction(() => (window as any).__rt.runtime.ui.palette.site == null, null, { timeout: scaled(3000) });
             await page.keyboard.press('Escape');
           });
 
@@ -131,7 +132,7 @@ for (const [engineName, engine] of ENGINES) {
             await open();
             await page.keyboard.press('Tab');
             await page.keyboard.type('work');
-            await page.waitForFunction(() => document.querySelectorAll('.cmd-icon').length > 0, null, { timeout: 3000 });
+            await page.waitForFunction(() => document.querySelectorAll('.cmd-icon').length > 0, null, { timeout: scaled(3000) });
             let rows = await drawn();
             const work = rows.find((r) => r.id === 'cmd:focus-space:work')!;
             assert.ok(work, `Focus on Work drawn: ${JSON.stringify(rows.map((r) => r.id))}`);
@@ -147,7 +148,7 @@ for (const [engineName, engine] of ENGINES) {
             await open();
             await page.keyboard.press('Tab');
             await page.keyboard.type('reading');
-            await page.waitForFunction(() => document.querySelectorAll('.cmd-chip-name').length > 0, null, { timeout: 3000 });
+            await page.waitForFunction(() => document.querySelectorAll('.cmd-chip-name').length > 0, null, { timeout: scaled(3000) });
             rows = await drawn();
             assert.equal(rows.find((r) => r.id === 'cmd:pin-to-folder:f-read')?.capsules.join(), 'Reading');
             await page.keyboard.press('Escape');
@@ -155,7 +156,7 @@ for (const [engineName, engine] of ENGINES) {
             await open();
             await page.keyboard.press('Tab');
             await page.keyboard.type('split');
-            await page.waitForFunction(() => document.querySelectorAll('.cmd-icon').length > 2, null, { timeout: 3000 });
+            await page.waitForFunction(() => document.querySelectorAll('.cmd-icon').length > 2, null, { timeout: scaled(3000) });
             rows = await drawn();
             const add = rows.find((r) => r.id === 'cmd:add-split')!;
             const flip = rows.find((r) => r.id === 'cmd:flip-split')!;
@@ -177,14 +178,14 @@ for (const [engineName, engine] of ENGINES) {
           await t.test(`${scheme}: Enter on a command runs it through the UI's actions (Toggle Sidebar: the setting saved)`, async () => {
             await open();
             await page.keyboard.type('toggle sidebar');
-            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows[0]?.id === 'cmd:toggle-sidebar', null, { timeout: 3000 });
+            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows[0]?.id === 'cmd:toggle-sidebar', null, { timeout: scaled(3000) });
             const row = (await drawn()).find((r) => r.id === 'cmd:toggle-sidebar')!;
             assert.deepEqual([row.icon, row.selected], [true, true], 'first, an exact alias\'s');
             assert.ok(row.caps.length >= 2, `its key: ${row.caps}`);
             if (SHOTS) writeFileSync(join(SHOTS, `${id}-${engineName}-${scheme}-typed.png`), await page.screenshot({ animations: 'disabled' }));
             await ev(() => T.rtSentClear());
             await page.keyboard.press('Enter');
-            await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: 3000 });
+            await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(3000) });
             const sent = await ev(() => T.rtSent());
             assert.deepEqual(sent.filter(([type]) => type === 'updateSettings').map(([, p]) => Object.keys(p.patch)), [['sidebarPinnedOpen']]);
           });
@@ -192,12 +193,12 @@ for (const [engineName, engine] of ENGINES) {
           await t.test(`${scheme}: New Window through the palette: the core's command, its key, a window asked (newWindow); the pick told`, async () => {
             await open();
             await page.keyboard.type('new window');
-            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows[0]?.id === 'cmd:new-window', null, { timeout: 3000 });
+            await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.rows[0]?.id === 'cmd:new-window', null, { timeout: scaled(3000) });
             const row = (await drawn()).find((r) => r.id === 'cmd:new-window')!;
             assert.deepEqual([row.icon, row.faded, row.caps], [true, false, ['⌘', 'N']], 'its icon, its key: ⌘N');
             await ev(() => T.rtSentClear());
             await page.keyboard.press('Enter');
-            await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: 3000 });
+            await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(3000) });
             const sent = await ev(() => T.rtSent());
             assert.deepEqual(sent.filter(([type]) => type === 'newWindow'), [['newWindow', { windowId: 1, fromWindowId: 1 }]]);
             assert.deepEqual((await ev(() => T.rtPalettePicks())).at(-1), ['new window', 'cmd:new-window'], 'what was typed and the row: for the core to learn');

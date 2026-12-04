@@ -5,9 +5,11 @@
 # (margin-ffi's macOS parts), Margin.app's Swift checks (run.sh unit) and the WebKit host (npm run test:webkit) in one
 # job, the app's end-to-end checks (run.sh e2e: real windows, off screen, against the window server) in another, side
 # by side. Rust: also on Linux with both Windows targets checked, and tested on Windows itself. On the virtual Macs the
-# waits that end on evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3), and timing budgets (frame pacing, how
-# fast a switch or a fallback is in place) are only logged, never failed on (MARGIN_FRAME_BUDGET=off): a real Mac judges
-# them (DECISIONS.md, "The whole gate in CI"). A browser test file or WebKit host scenario that fails runs once more on
+# waits that end on evidence run longer (MARGIN_E2E_SLOW, MARGIN_HOST_SLOW: 3). Motion checks (frame pacing, a slide's
+# frames, how fast a switch or a fallback is in place: TESTING.md "Motion and behaviour") are apart from the behaviour
+# checks: on every pull request, push and merge queue they're only logged, never failed on (MARGIN_MOTION=log, in the
+# job's summary); the nightly run on our own Mac judges them (MARGIN_MOTION=judge), as `npm run gate` does on a person's
+# Mac (DECISIONS.md, "Motion checks apart from behaviour checks"). A browser test file or WebKit host scenario that fails runs once more on
 # its own (scripts/ci-test-run.mts, tools/webkit-host/run.sh): a pass then is a flake, a warning and in the job's
 # summary, the job green (record it in tests/flaky.json: node scripts/flaky.mts record --run <id>); a second failure
 # fails the job. Locally (npm run gate) nothing is run again.
@@ -174,8 +176,8 @@ jobs:
           MARGIN_TEST_ENGINES: ${{ matrix.engines }}
           # Waits for what does come, three times as long on a virtual Mac (tests/e2e/site.test.ts, tests/theme's).
           MARGIN_E2E_SLOW: ${{ runner.environment == 'github-hosted' && '3' || '1' }}
-          # Frame-pacing budgets are a real Mac's to judge (npm run gate); here their numbers are only logged.
-          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
+          # Motion checks judged only by the nightly run on our own Mac (and npm run gate); otherwise only logged.
+          MARGIN_MOTION: ${{ github.event_name == 'schedule' && runner.environment != 'github-hosted' && 'judge' || 'log' }}
           SUITE: ${{ matrix.suite }}
         # One file at a time, this shard's (scripts/ci-test-run.mts); a file that fails is run once more on its own: a
         # pass then is a flake, a warning and in the job's summary, the job green; a second failure fails it.
@@ -240,10 +242,10 @@ jobs:
           SHARD: ${{ matrix.shard }}
           MARGIN_TEST_THEMES: ${{ matrix.themes }}
           MARGIN_TEST_ENGINES: ${{ matrix.engines }}
-          # (As on the Mac: waits for what does come three times as long on a shared runner, frame-pacing budgets only
-          # logged: a real Mac's to judge, npm run gate.)
+          # (As on the Mac: waits for what does come three times as long on a shared runner; motion checks only logged,
+          # always: a shared runner is no machine to judge them on.)
           MARGIN_E2E_SLOW: "3"
-          MARGIN_FRAME_BUDGET: "off"
+          MARGIN_MOTION: log
           SUITE: ${{ matrix.suite }}
         run: node scripts/ci-test-run.mts --retry --shard "$SHARD" $FILES
       - name: Test results (and test-results/flaky.json, a flake's record), when there are any
@@ -364,8 +366,9 @@ jobs:
       - name: The app's Swift checks
         if: env.APP == 'true'
         env:
-          # Real-time costs (µs a step on the stand-in) are a real Mac's to judge (npm run gate): here only logged.
-          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
+          # Real-time costs (µs a step on the stand-in) are motion checks: judged by the nightly run on our own Mac (and
+          # npm run gate), otherwise only logged.
+          MARGIN_MOTION: ${{ github.event_name == 'schedule' && runner.environment != 'github-hosted' && 'judge' || 'log' }}
         run: node scripts/build.ts && tools/app-tests/run.sh unit
       - name: Scroll bars that show while scrolling only, as on a Mac with a trackpad
         run: defaults write -g AppleShowScrollBars -string WhenScrolling
@@ -428,9 +431,9 @@ jobs:
       - name: The app's end-to-end checks (tools/app-tests/run.sh e2e), their waits three times as long on a virtual Mac
         env:
           MARGIN_E2E_SLOW: ${{ runner.environment == 'github-hosted' && '3' || '1' }}
-          # Real-time budgets (a switch in place within 120 ms) are a real Mac's to judge (npm run gate); here their
-          # figures are only logged.
-          MARGIN_FRAME_BUDGET: ${{ runner.environment == 'github-hosted' && 'off' || '' }}
+          # Real-time budgets (a switch in place within 120 ms) are motion checks: judged by the nightly run on our own
+          # Mac (and npm run gate), otherwise only logged.
+          MARGIN_MOTION: ${{ github.event_name == 'schedule' && runner.environment != 'github-hosted' && 'judge' || 'log' }}
         run: tools/app-tests/run.sh e2e
 
   # The one check main's ruleset requires (GitHub can't require a matrix's or a plan's jobs by name: they change with

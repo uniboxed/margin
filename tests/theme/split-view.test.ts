@@ -11,6 +11,8 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { frames } from '../support/frames.ts';
+import { eventually } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -22,13 +24,6 @@ const script = harnessScript();
 const near = (a: number, b: number, e = 2) => Math.abs(a - b) <= e;
 
 const layoutHas = (s: { layout: { id: string }[] | null, layoutSplit: string | null }, split: string) => s.layoutSplit === split && (s.layout?.length ?? 0) > 1;
-
-async function eventually<R>(check: () => Promise<R>, ms = 3000): Promise<R> {
-  const end = Date.now() + ms;
-  for (;;) {
-    try { return await check(); } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 30)); }
-  }
-}
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
@@ -43,7 +38,6 @@ for (const [name, engine] of ENGINES) {
         await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
-        const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
 
         // Margin's own window with nothing hosted (the launcher): a split's item in front draws no panes.
@@ -51,14 +45,14 @@ for (const [name, engine] of ENGINES) {
         const tabs = (await ev(() => T.rtTodayIds(3))) as number[];
         assert.equal(tabs.length, 3, 'three tabs to split');
         await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
-        await frames();
+        await frames(page);
         assert.equal((await ev(() => T.rtPanes())).panes.length, 0, 'nothing hosted: no panes in the launcher');
 
         // Hosting: the split's panes.
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
         const split = await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
         assert.ok(split, 'the front tab is a pane: the view model has the split');
-        await frames();
+        await frames(page);
         let p = await ev(() => T.rtPanes());
         assert.equal(p.axis, 'row');
         assert.equal(p.split, 'spv-1');
@@ -102,12 +96,12 @@ for (const [name, engine] of ENGINES) {
         const d = p.dividers[0];
         await page.mouse.move(d.x, d.y);
         await page.mouse.down();
-        for (let i = 1; i <= 6; i++) { await page.mouse.move(d.x - 30 * i, d.y); await frames(); }
+        for (let i = 1; i <= 6; i++) { await page.mouse.move(d.x - 30 * i, d.y); await frames(page); }
         const mid = await ev(() => T.rtPanes());
         assert.ok(mid.panes[0].width < a.width - 150, `the left pane narrower as it's dragged: ${mid.panes[0].width}`);
         assert.ok(near(mid.layout![0].rect[2], mid.panes[0].width, 1), 'each frame\'s layout sent with the panes as drawn');
         await page.mouse.up();
-        await frames();
+        await frames(page);
         const performed = (await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'split.resizing').map(([, arg]) => (arg as { on: boolean }).on);
         assert.deepEqual(performed, [true, false], 'the app told the drag began and ended');
         const saved = (await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit');
@@ -119,18 +113,18 @@ for (const [name, engine] of ENGINES) {
         // Safari's 574: that window is shown cut by Margin.app, §4b), never at the window's minimum.
         await ev((m) => T.rtPaneMin(m), { [String(tabs[0])]: [500, 0] });
         await ev((m) => T.rtAppMin(m), { web: [574, 220] });
-        await frames();
+        await frames(page);
         p = await ev(() => T.rtPanes());
         await page.mouse.move(p.dividers[0].x, p.dividers[0].y);
         await page.mouse.down();
-        for (let i = 1; i <= 6; i++) { await page.mouse.move(p.dividers[0].x - 200 * i, p.dividers[0].y); await frames(); }
+        for (let i = 1; i <= 6; i++) { await page.mouse.move(p.dividers[0].x - 200 * i, p.dividers[0].y); await frames(page); }
         await page.mouse.up();
-        await frames();
+        await frames(page);
         p = await ev(() => T.rtPanes());
         assert.ok(near(p.panes[0].width, 220, 1.5), `stopped at Arc's 220, not at its window's 500: ${p.panes.map((x) => x.width)}`);
         await ev((m) => T.rtPaneMin(m), {});
         await ev((m) => T.rtAppMin(m), {});
-        await frames();
+        await frames(page);
         // The snap (Arc's 14 pt): dragged slowly to within it of an even split, even, with one haptic (a slow drag:
         // 120 pt/s at most); dragged fast through it, even too, no haptic.
         p = await ev(() => T.rtPanes());
@@ -140,10 +134,10 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.move(p.dividers[0].x, p.dividers[0].y);
         await page.mouse.down();
         await page.mouse.move(target - 40, p.dividers[0].y, { steps: 4 });
-        await frames();
+        await frames(page);
         for (let i = 1; i <= 30; i++) { await page.mouse.move(target - 40 + i, p.dividers[0].y); await page.waitForTimeout(16); }
         await page.mouse.up();
-        await frames();
+        await frames(page);
         let haptics = (await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'haptic.alignment').length;
         let snapSaved = (await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit').at(-1);
         assert.deepEqual(snapSaved?.[1].ratios, [0.5, 0.5], `within 14 of even: even (${JSON.stringify(snapSaved?.[1].ratios)})`);
@@ -152,14 +146,14 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.move(p.dividers[0].x, p.dividers[0].y);
         await page.mouse.down();
         await page.mouse.move(p.dividers[0].x - 120, p.dividers[0].y, { steps: 3 });
-        await frames();
+        await frames(page);
         await ev(() => T.rtSentClear());
         const before = (await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'haptic.alignment').length;
         target = p.dividers[0].x;
         await page.mouse.move(target - 6, p.dividers[0].y, { steps: 2 });
-        await frames();
+        await frames(page);
         await page.mouse.up();
-        await frames();
+        await frames(page);
         haptics = (await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'haptic.alignment').length - before;
         snapSaved = (await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit').at(-1);
         assert.deepEqual(snapSaved?.[1].ratios, [0.5, 0.5], 'a fast drag into the snap: even too');
@@ -195,7 +189,7 @@ for (const [name, engine] of ENGINES) {
         // (Resting over the pane: nothing opens by itself.)
         await page.mouse.move(arrows[1].left + arrows[1].width / 2, arrows[1].top + 120, { steps: 3 });
         await page.waitForTimeout(700);
-        await frames();
+        await frames(page);
         arrows = await ev(() => T.rtPaneArrows());
         assert.ok(near(arrows[0].width, arrows[1].width, 3), `nothing opens by itself: ${arrows.map((a) => a.width)}`);
         // Pressed: opened to its app's minimum, the other just narrower.
@@ -203,7 +197,7 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.down();
         await page.mouse.up();
         await eventually(async () => {
-          await frames();
+          await frames(page);
           const a = await ev(() => T.rtPaneArrows());
           assert.ok(near(a[1].width, need, 2) && near(a[0].width, room - need, 2), `opened to its app's minimum, the other narrower: ${a.map((x) => x.width)} of ${need}`);
           assert.ok(a[1].arrow?.opened && a[1].arrow.edge === 'right' && /^Back /.test(a[1].arrow.label ?? ''), `its arrow pointing back: ${JSON.stringify(a[1].arrow)}`);
@@ -217,14 +211,14 @@ for (const [name, engine] of ENGINES) {
         assert.ok(focused.every((x) => x === tabs[1]), `its pane focused, if it wasn't: ${JSON.stringify(focused)}`);
         // Resting, then pressed back: the split at its sizes.
         await page.waitForTimeout(600);
-        await frames();
+        await frames(page);
         arrows = await ev(() => T.rtPaneArrows());
         assert.ok(near(arrows[1].width, need, 2), 'it stays open');
         await page.mouse.move(arrows[1].arrow!.x, arrows[1].arrow!.y);
         await page.mouse.down();
         await page.mouse.up();
         await eventually(async () => {
-          await frames();
+          await frames(page);
           const a = await ev(() => T.rtPaneArrows());
           assert.ok(near(a[0].width, a[1].width, 3) && a[1].arrow && !a[1].arrow.opened, `back at its sizes, its arrow pointing out again: ${JSON.stringify(a.map((x) => [x.width, x.arrow?.opened]))}`);
         });
@@ -241,14 +235,14 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.down();
         await page.mouse.up();
         await eventually(async () => {
-          await frames();
+          await frames(page);
           const a = await ev(() => T.rtPaneArrows());
           assert.ok(near(a[1].width, 220, 2) && near(a[0].width, room - 220, 2), `as much as the other's floor leaves: ${a.map((x) => x.width)}`);
         });
         await page.mouse.move(arrows[0].arrow!.x, arrows[0].arrow!.y);
         await page.mouse.down();
         await page.mouse.up();
-        await eventually(async () => { await frames(); const a = await ev(() => T.rtPaneArrows()); assert.ok(near(a[0].width, a[1].width, 3), 'back'); });
+        await eventually(async () => { await frames(page); const a = await ev(() => T.rtPaneArrows()); assert.ok(near(a[0].width, a[1].width, 3), 'back'); });
         // Both fit: no arrow.
         await ev((m) => T.rtPaneMin(m), {});
         await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow where every app fits'); });
@@ -286,7 +280,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(!(await ev(() => T.rtPanes())).moving, 'its windows never in place: drawn after the longest wait');
         // (Back to the split before, its windows in place.)
         await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
-        await frames();
+        await frames(page);
         await ev(() => T.rtHostedFrames('atPanes'));
         await eventually(async () => assert.ok(!(await ev(() => T.rtPanes())).moving));
         assert.equal(errors.length, 0, errors.join('\n'));
@@ -294,7 +288,7 @@ for (const [name, engine] of ENGINES) {
         // A pane's window opening beside the one shown (Notes added): its loader over its own box only, the other pane
         // drawn as it was (its window shows and takes the pointer); gone when it's in place.
         await ev((item) => T.rtPaneLoading({ item, name: 'Notes' }), String(tabs[1]));
-        await frames();
+        await frames(page);
         let loaders = await ev(() => T.rtPaneLoaders());
         assert.deepEqual(loaders.map((l) => l.loading), [false, true], 'only the pane opening is loading');
         assert.ok(loaders[1].visible && loaders[1].inside && loaders[1].text === 'Opening Notes…' && loaders[1].spinning, `its loader in its box: ${JSON.stringify(loaders)}`);
@@ -302,7 +296,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(loaders[0].text, null, 'the other pane: nothing over it');
         assert.equal(await ev(() => T.rtComputed('m-pane[m-loading]', 'pointer-events')), 'none', 'never the pointer\'s');
         await ev(() => T.rtPaneLoading(null));
-        await frames();
+        await frames(page);
         loaders = await ev(() => T.rtPaneLoaders());
         assert.deepEqual(loaders.map((l) => [l.loading, l.text]), [[false, null], [false, null]], 'in place: gone');
 
@@ -327,21 +321,21 @@ for (const [name, engine] of ENGINES) {
         assert.ok(kHits.some(([x, y, w, h]) => Math.abs(x - kb.left) <= 1 && Math.abs(y - kb.top) <= 1 && Math.abs(w - kb.width) <= 1 && Math.abs(h - kb.height) <= 1), `its box Margin's to press: ${JSON.stringify(kHits)}`);
         await ev(() => T.rtSentClear());
         await page.mouse.click(words[1].x, words[1].y);
-        await frames();
+        await frames(page);
         const picked = (await ev(() => T.rtSent())).filter(([type]) => type === 'activateTab');
         assert.deepEqual(picked.map(([, p]) => p.tabId), [tabs[1]], `Try Again: the pane picked: ${JSON.stringify(await ev(() => T.rtSent()))}`);
         await ev((item) => T.rtPaneLoading({ item, name: 'Notes' }), String(tabs[1]));
-        await frames();
+        await frames(page);
         words = await ev(() => T.rtPaneWords());
         assert.ok(words[1].loading && !words[1].unopened && words[1].text === null, `opening again: its loader, not its words: ${JSON.stringify(words[1])}`);
         await ev(() => T.rtPaneLoading(null));
         await ev(() => T.rtPanesUnopened([]));
-        await frames();
+        await frames(page);
         words = await ev(() => T.rtPaneWords());
         assert.deepEqual(words.map((w) => [w.unopened, w.text]), [[false, null], [false, null]], 'opened: gone');
         // (Back to the split before, its windows in place.)
         await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
-        await frames();
+        await frames(page);
         await ev(() => T.rtHostedFrames('atPanes'));
         await eventually(async () => assert.ok(!(await ev(() => T.rtPanes())).moving));
         assert.equal(errors.length, 0, errors.join('\n'));
@@ -349,7 +343,7 @@ for (const [name, engine] of ENGINES) {
         // A double-click: equal sizes again.
         await ev(() => T.rtSentClear());
         await page.mouse.dblclick(p.dividers[0].x, p.dividers[0].y);
-        await frames();
+        await frames(page);
         const equal = (await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit').at(-1);
         assert.deepEqual(equal?.[1].ratios, [0.5, 0.5], 'equal sizes saved');
 
@@ -406,7 +400,7 @@ for (const [name, engine] of ENGINES) {
 
         // Three panes stacked.
         await ev((t) => T.rtSplit(t, { axis: 'vertical', ratios: [0.5, 0.25, 0.25] }), tabs);
-        await frames();
+        await frames(page);
         p = await ev(() => T.rtPanes());
         assert.equal(p.axis, 'column');
         assert.equal(p.panes.length, 3);
@@ -430,16 +424,16 @@ for (const [name, engine] of ENGINES) {
         // Chrome's or Edge's windows (Windows): their own top band, as Margin.app says it (`hostBand`), lies in the gap
         // under Margin's window: the band that tall; back to Safari's once it's not said.
         await ev((b) => T.rtPaneBand(b), 70);
-        await frames();
+        await frames(page);
         p = await ev(() => T.rtPanes());
         for (const [i, dv] of p.dividers.entries()) assert.ok(dv.band && dv.height >= 70 && dv.height <= 72, `the band above pane ${i + 1}, Chromium's: ${dv.height}`);
         assert.ok(near(p.layout![1].rect[1] - (p.layout![0].rect[1] + p.layout![0].rect[3]), p.dividers[0].height, 1), `the panes sent with that band between them: ${JSON.stringify(p.layout)}`);
         await ev((b) => T.rtPaneBand(b), 0);
-        await frames();
+        await frames(page);
         // Room for another stacked pane counts the bands: three floors (Arc's 220) and two plain gaps would fit in 694,
         // not with two 52 pt bands.
         await ev((t) => T.rtSplit(t, { axis: 'vertical' }), tabs.slice(0, 2));
-        await frames();
+        await frames(page);
         const stackedTight = await ev(({ t }) => T.rtSplitAdd(t, 1200, 220 * 3 + 2 * 12 + 10), { t: tabs[2] });
         assert.equal(stackedTight.toast, 'Not enough room for another pane', 'stacked: the bands counted in the room');
         const stackedRoomy = await ev(({ t }) => T.rtSplitAdd(t, 1200, 220 * 3 + 2 * 60), { t: tabs[2] });
@@ -456,7 +450,7 @@ for (const [name, engine] of ENGINES) {
 
         // No split: the page's place as before.
         await ev(() => T.rtNoSplit());
-        await frames();
+        await frames(page);
         p = await ev(() => T.rtPanes());
         assert.equal(p.panes.length + p.dividers.length, 0, 'no split: nothing in the page\'s place');
         assert.equal(p.axis, null);

@@ -7,8 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeBrowser } from './fake-browser.ts';
+import { elapse, untilOr } from './support/wait.ts';
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // A listener, called with whatever its event gives.
 type Listener = (...args: any[]) => unknown;
 const listeners: Record<string, Listener[]> = {};
@@ -28,7 +28,7 @@ const fake = {
 };
 let turn: Promise<unknown> = Promise.resolve();
 const safari = <T>(what: string, tabId: number | null, name: string | null, fn: () => T | Promise<T>): Promise<T> => {
-  const call = turn.then(() => (fake.callMs ? sleep(fake.callMs) : null)).then(() => {
+  const call = turn.then(() => (fake.callMs ? elapse(fake.callMs, 'the fake Safari call\'s latency') : null)).then(() => {
     fake.calls.push({ what, tabId, name, at: Date.now() });
     return fn();
   });
@@ -71,7 +71,7 @@ globalThis.chrome = fakeBrowser({
       if (change.active) bringToFront(id);
       return { ...fake.tabs.get(id) };
     }),
-    sendMessage: (tabId, message) => (fake.noPage.has(tabId) ? Promise.reject(new Error('no page')) : sleep(2).then(() => (message?.type === 'switching' || message?.type === 'margin-release' ? true : message?.type === 'margin-hold' ? new Promise(() => {}) : undefined))),
+    sendMessage: (tabId, message) => (fake.noPage.has(tabId) ? Promise.reject(new Error('no page')) : elapse(2, 'the fake sendMessage\'s latency').then(() => (message?.type === 'switching' || message?.type === 'margin-release' ? true : message?.type === 'margin-hold' ? new Promise(() => {}) : undefined))),
     getZoom: async () => 1, getZoomSettings: async () => ({ defaultZoomFactor: 1 }),
     create: async () => { throw new Error('not here'); }, remove: async () => {}, reload: async () => {},
     onActivated: event('onActivated'), onCreated: event('onCreated'), onUpdated: event('onUpdated'), onRemoved: event('onRemoved'),
@@ -141,14 +141,14 @@ test('a tab found with no page is asked again once a tab event says its page cha
 
 // (From quiet-switches.test.ts, gone with the copy's own tracking of its tabs.)
 test('a run of quick switches: the page check (its copy of Margin, tabs.ts ensureCurrent) is the last tab\'s only, once the window has settled', async () => {
-  for (let i = 0; i < 100 && !store.isSynced(); i++) await sleep(10);
+  await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
   const from = Date.now();
   // Eight activations 40 ms apart (a held key's shows), each a tab never checked yet.
   for (let id = 10; id <= 17; id++) {
     bringToFront(id);
-    await sleep(40);
+    await elapse(40, 'a held key\'s shows, 40 ms apart');
   }
-  await sleep(500);
+  await elapse(500, 'unexamined: was a fixed wait');
   // (Of the eight: the repair's own later passes may ask others meanwhile.)
   const checked = new Set(fake.calls.filter((c) => c.at >= from && c.what === 'script' && c.tabId! >= 10 && c.tabId! <= 17).map((c) => c.tabId));
   assert.deepEqual([...checked], [17], 'the tab in front once the window settled, none of those passed');

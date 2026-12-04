@@ -339,7 +339,8 @@ private func paneClickHoldTests() {
         for i in 0..<n { _ = c.pressed(press(i % 2 == 0 ? inLeft : CGPoint(x: 890, y: 500))) }
         let us = Date().timeIntervalSince(t0) / Double(n) * 1e6
         print("  (pane click: a press that passes (the focused pane, the divider) costs \(String(format: "%.2f", us)) µs in the tap's decision on the stand-in, \(n) presses; nothing read, nothing said)")
-        check("pane click: a press that passes costs the tap's decision under 20 µs (the stand-in)", (us < 20 || !costBudgets) && f.keyReads == 0 && f.coverAsks == 0, "\(us)")
+        check("pane click: a press that passes reads nothing and asks nothing", f.keyReads == 0 && f.coverAsks == 0, "\(f.keyReads) key reads, \(f.coverAsks) cover asks")
+        motion("pane click: a press that passes costs the tap's decision under 20 µs (the stand-in)", us < 20, "\(us)")
     }
 }
 

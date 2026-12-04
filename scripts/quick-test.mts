@@ -96,6 +96,8 @@ function reach(file: string): Set<string> { // every file `file` imports, direct
 
 // ---- the plan -----------------------------------------------------------------------------------
 const UNIT = readdirSync(join(ROOT, 'tests')).filter((n) => n.endsWith('.test.ts')).map((n) => join(ROOT, 'tests', n));
+// The tests' shared helpers' own tests (tests/support/: the waits).
+UNIT.push(...readdirSync(join(ROOT, 'tests/support')).filter((n) => n.endsWith('.test.ts')).map((n) => join(ROOT, 'tests/support', n)));
 // Tests next to what they test: each engine's and browser's own (extension/engines/**/tests/*.test.ts), run with the unit tests.
 UNIT.push(...walk(join(ROOT, 'extension/engines')).filter((f) => /\/tests\/[^/]+\.test\.ts$/.test(rel(f))));
 const SECURITY = existsSync(join(ROOT, 'tests/security')) ? readdirSync(join(ROOT, 'tests/security')).filter((n) => n.endsWith('.test.ts')).map((n) => join(ROOT, 'tests/security', n)) : [];

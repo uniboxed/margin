@@ -14,13 +14,32 @@ import Foundation
 import WebKit
 
 var failures = 0
-// Real-time costs (µs a step on the stand-in) are a real Mac's to judge: MARGIN_FRAME_BUDGET=off (CI's virtual Macs) logs
-// them and checks the rest (DECISIONS.md, "Frame pacing judged on a real Mac only"; a keeper step measured 35 µs there
-// usually, 79 µs once, against a 50 µs limit: 2026-12-03).
-let costBudgets = ProcessInfo.processInfo.environment["MARGIN_FRAME_BUDGET"] != "off"
 var passed = 0
 func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
   if ok { passed += 1 } else { failures += 1; print("FAIL \(label)" + (detail().isEmpty ? "" : ": \(detail())")) }
+}
+// Motion checks, apart from the behaviour checks (TESTING.md, "Motion and behaviour"): a real-time cost (µs a step on
+// the stand-in) is a fast machine's to judge, never a behaviour's. MARGIN_MOTION=judge (the default with CI unset: a
+// person's Mac, npm run gate; CI's nightly run on our Mac) checks it; MARGIN_MOTION=log (the default under CI) only
+// prints what failed (a keeper step measured 35 µs on a virtual Mac usually, 79 µs once, against a 50 µs limit:
+// 2026-12-03). The behaviour around it is always a plain `check`.
+let motionJudged = motionMode(ProcessInfo.processInfo.environment) == "judge"
+func motionMode(_ env: [String: String]) -> String {
+  switch env["MARGIN_MOTION"] ?? "" {
+  case "judge": return "judge"
+  case "log": return "log"
+  case "": return ["", "0", "false"].contains(env["CI"] ?? "") ? "judge" : "log"
+  case let other: print("MARGIN_MOTION=\(other): judge or log"); exit(2)
+  }
+}
+func motion(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
+  if motionJudged { check("motion: \(label)", ok, detail()); return }
+  guard !ok else { passed += 1; return }
+  let line = "motion (logged, not judged): \(label)" + (detail().isEmpty ? "" : ": \(detail())")
+  print(line)
+  if let summary = ProcessInfo.processInfo.environment["GITHUB_STEP_SUMMARY"], let h = FileHandle(forWritingAtPath: summary) {
+    h.seekToEndOfFile(); h.write(Data((line + "\n").utf8)); h.closeFile()
+  }
 }
 func object(_ text: String?) -> JSONObject? {
   text.flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? JSONObject }

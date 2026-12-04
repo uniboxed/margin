@@ -17,6 +17,7 @@ import type { TestContext } from 'node:test';
 import type { Browser, BrowserContextOptions, Page } from 'playwright';
 import { themeForPage } from './package.ts';
 import type { Harness } from './harness.ts';
+import { scaled } from '../support/wait.ts';
 
 declare const T: Harness;
 
@@ -195,7 +196,7 @@ const loaderTransitions = () => document.getAnimations()
 export async function loaderFaded(page: Page, what: string) {
   const fading = await page.evaluate(loaderTransitions);
   assert.deepEqual(fading.filter((a) => !(a.end <= LOADER_FADE_MS)), [], `${what}: the card's fade over in at most ${LOADER_FADE_MS} ms, its delay included (${JSON.stringify(fading)})`);
-  const left = await page.waitForFunction(`(${loaderTransitions})().length === 0`, null, { timeout: 2000 }).then(() => [], () => page.evaluate(loaderTransitions));
+  const left = await page.waitForFunction(`(${loaderTransitions})().length === 0`, null, { timeout: scaled(2000) }).then(() => [], () => page.evaluate(loaderTransitions));
   assert.deepEqual(left, [], `${what}: the card's fade finished, none of the loader's transitions left`);
 }
 

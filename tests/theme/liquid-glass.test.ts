@@ -16,6 +16,8 @@ import { harnessScript, themeForPage, GLASS } from './package.ts';
 import { pageLoaderChecks } from './page-card.ts';
 import type { Harness, HarnessRt } from './harness.ts';
 import { settingsPageChecks } from './settings-page.ts';
+import { scaled } from '../support/wait.ts';
+import { motion } from '../support/motion.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
@@ -179,7 +181,7 @@ for (const [name, engine] of ENGINES) {
           await ev(() => T.rtDispatch('palette.open'));
           assert.ok(await count('.palette-row') > 8);
           // (It drops in (lg-drop, 0.16 s from a little smaller): measured once that has run, however late it starts.)
-          await page.waitForFunction(() => T.rtStill('.palette'), null, { timeout: 2000 });
+          await page.waitForFunction(() => T.rtStill('.palette'), null, { timeout: scaled(2000) });
           const box = await rect('.palette');
           assert.ok(box.top >= 0 && box.bottom <= height, `${height}: the box stays in the window (${box.top}–${box.bottom})`);
           assert.ok(Math.abs(box.x - 720) <= 1 && box.width === 680, `${height}: centred, 680 wide (${box.left}–${box.right})`);
@@ -242,12 +244,28 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtDispatch('editor.cancel'));
       });
 
-      await t.test('the page\'s box: docked, hidden with the frame, and edge to edge with "keep the frame" off; the loading light', async () => {
+      await t.test('the page\'s box: docked, hidden with the frame, and edge to edge with "keep the frame" off; the loading light', async (st) => {
         const at = (o: Record<string, unknown>) => ({ width: 1440, height: 900, windowId: 1, mode: 'fullscreen', ...o });
         await mount({ settings: { sidebarPinnedOpen: false } });
         assert.deepEqual(await layout(), at({ left: 9, top: 9, right: 9, bottom: 9, radius: 23 }), 'hidden, with the frame');
-        await ev(() => T.rtSetUi({ sidebar: 'peek' }));
-        await page.waitForTimeout(320);
+        // (Its slide in (0.24 s) watched on the page from the peek on, each frame, till it's at rest (or 3 s × SLOW): when
+        // it rests is the machine's pace, a motion check; where it rests, the behaviour's.)
+        const peekMs = await ev((cap) => new Promise<number>((done) => {
+          const t0 = performance.now();
+          T.rtSetUi({ sidebar: 'peek' });
+          // (At rest: no slide running, and one seen or the panel unmoved (its transform none): the peek may be drawn a
+          // frame or more after it's asked for.)
+          let seen = false;
+          const tick = () => {
+            const el = (window as any).__rt.target.querySelector('.sidebar') as Element | null;
+            const moving = !!el && el.getAnimations().some((a) => a.playState === 'running');
+            seen ||= moving;
+            const unmoved = !!el && ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(el).transform);
+            if ((!moving && (seen || unmoved)) || performance.now() - t0 > cap) done(performance.now() - t0); else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }), scaled(3000));
+        await motion(st, 'the peeking panel at rest within 320 ms (its 0.24 s slide)', () => assert.ok(peekMs < 320, `${peekMs.toFixed(1)} ms`));
         assert.equal((await ev(() => T.rtLayouts())).at(-1)!.left, 9, 'peek moves nothing');
         const side = await rect('.sidebar');
         assert.deepEqual([side.left, side.top, side.width], [8, 8, 264], 'the peeking panel floats in from the edge');
