@@ -750,8 +750,9 @@ at the next launch.
 - **Turned upright by its EXIF orientation.** WIC's metadata names tried: `/app1/ifd/{ushort=274}` (JPEG),
   `/ifd/{ushort=274}` (TIFF), `/heifProps/{ushort=274}` (HEIF); the turn and flip are margin-core's `upright`. A JPEG's
   orientation 6 is **checked (2026-12-02)**: pictures.rs's test writes one through WIC's own metadata writer
-  (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Not yet:** a phone's own photo (its maker's
-  EXIF layout), and a HEIC's orientation (`/heifProps`).
+  (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Needs Tirth:** a phone's own photo (its maker's
+  EXIF layout), and a HEIC's orientation (`/heifProps`): WIC's HEIF encoder on the PC writes no orientation (tried
+  2026-12-04), so a turned HEIC can't be made here; a test photo from a phone is needed.
 - **HEIC needs Windows' HEIF extension, WebP its codec.** Without them WIC can't decode it: refused ("Margin couldn't
   read that picture."). **With them, checked (2026-12-02):** an opaque HEIC made by the PC's HEIF encoder is kept, as
   JPEG. **Not yet:** a PC without the HEIF Image Extensions (taking them off the PC would change it for its person):
@@ -764,16 +765,23 @@ at the next launch.
 
 ### Several Margin windows (New Window: hosted/win32.rs)
 
+- **A hosted app that stops responding:** **found failing and fixed (2026-12-04,
+  `test/windows-unverified-several-windows`):** with a hung app hosted (the test app's `hung`, Windows calling it not
+  responding), showing another app held Margin's own thread until the app was ended (`switch: 10274 ms`): showing,
+  hiding and moving another thread's window wait for that thread. Now a window that doesn't answer within 200 ms is
+  asked without waiting (decisions/2026-12-04-windows-hung-hosted-app.md). **Checked (e2e):** the hung app hosted,
+  another app shown over it and it shown again, Margin's page answering in about 30 ms throughout.
 - **A card's picture from the window's own surface** (window_picture.rs; DECISIONS.md, "A card's picture: the
   window's own on Windows, the copy's on the Mac"): **seen (2026-12-02, e2e)** for a test app's window, an Edge
-  item's covered by another Margin window, and a window that refuses capture (its card alone). **Not yet:** a window
-  that's truly hung (PrintWindow with `PW_RENDERFULLCONTENT` reads DWM's surface, never asking the window: a test app
-  stuck on `WM_PRINT` was pictured all the same; the 400 ms cap is unit-tested); an elevated app's window (never
-  hosted); HDR or 10-bit surfaces (the picture is GDI's 8-bit read); the picture as the page draws it, faded (only its
-  arrival is checked: `pagePicture` sent, the log's "with its page's picture").
+  item's covered by another Margin window, and a window that refuses capture (its card alone). A window that's truly hung: hosted and parked
+  without holding Margin (above); its card's picture (PrintWindow with `PW_RENDERFULLCONTENT` reads DWM's surface,
+  never asking the window: a test app stuck on `WM_PRINT` was pictured all the same; the 400 ms cap is unit-tested)
+  **not yet** read for the hung test app; the picture as the page draws it, faded (only its arrival is checked:
+  `pagePicture` sent, the log's "with its page's picture"). **Needs Tirth:** an elevated app's window (never hosted);
+  HDR or 10-bit surfaces (the picture is GDI's 8-bit read).
 - **An item moving to a window on another monitor or scale:** **checked (2026-12-02, e2e)**, window 2 on the PC's
-  300 % monitor beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Not yet:**
-  100 % and 150 %.
+  300 % monitor beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Needs
+  Tirth:** 100 % and 150 % (the PC's display settings stay as they are).
 - **A close held while what it shows is parked:** **checked (2026-12-02, e2e)**, window 2 closed while it hosts: held,
   its app parked, then gone, the hold answered by the core's `Done` (never its cap). **Checked (2026-12-03, e2e,
   `test/windows-runs-reads`):** with a window that refuses to hide (the test app's `stays`), the hold is answered as

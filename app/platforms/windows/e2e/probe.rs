@@ -281,6 +281,10 @@ mod win {
                 Some(owner) => button(owner, args.get(2).map_or("", String::as_str)),
                 None => json!({ "ok": false }),
             },
+            // SAFETY: a plain read (Windows' own: no message sent to the window).
+            Some("hung") => {
+                json!({ "hung": n(1).is_some_and(|w| unsafe { windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow(h(w)) }.as_bool()) })
+            }
             // SAFETY: a plain read of a handle that may be gone (answered false then).
             Some("exists") => json!({ "exists": n(1).is_some_and(|w| unsafe { IsWindow(Some(h(w))) }.as_bool()) }),
             Some("close") => match n(1) {

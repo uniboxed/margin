@@ -909,9 +909,10 @@ impl Runner {
         let windows = crate::browsers::candidates(|pid| pid);
         for w in list.iter_mut().filter(|w| w.hwnd.is_none()) {
             if let Some(h) = crate::chromium::start_window(&windows, &w.mark) {
-                // SAFETY: a top-level window of another process; ShowWindow on it only asks its thread to hide it.
+                // SAFETY: a top-level window of another process, asked to hide without waiting for its thread (a
+                // browser busy starting never holds Margin's).
                 let _ = unsafe {
-                    windows::Win32::UI::WindowsAndMessaging::ShowWindow(
+                    windows::Win32::UI::WindowsAndMessaging::ShowWindowAsync(
                         HWND(h as isize as *mut _),
                         windows::Win32::UI::WindowsAndMessaging::SW_HIDE,
                     )
