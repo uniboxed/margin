@@ -114,6 +114,7 @@ for (const [name, engine] of ENGINES) {
             await ev((i) => T.rtWatchSlide(i), ids[3]);
             await pressClose(page, victim);
             const sliding = await ev(() => T.rtTodayTransforms(2, 3));
+            const fills = await ev((i) => T.rtRowFills(i), ids[3]);
             const lit = await ev(() => T.rtWatchedFirst());
             assert.ok(lit.frames >= 1 && lit.frames <= 2, `gone on the next frame (frame ${lit.frames}, ${Math.round(lit.ms)} ms)`);
             assert.ok(lit.asked.includes('closeTab') && lit.answered === 0, `before the state came back (asked ${lit.asked.join(', ')}, ${lit.answered} answered)`);
@@ -122,6 +123,7 @@ for (const [name, engine] of ENGINES) {
             assert.ok(!r.capped, 'the state came back');
             assert.ok(steady(r.seen), 'it never comes back (the state agreed)');
             assert.ok(sliding.some((v) => v && v !== 'none'), `the rows after it slide (${sliding.join(' | ')})`);
+            assert.ok(fills.length > 0 && fills.every((f) => f === 'forwards'), `its end held till it's finished (WebKit's last millisecond: ${fills.join(', ')})`);
             await page.waitForTimeout(300);
             assert.deepEqual(await ev(() => T.rtTodayTransforms(2, 3)), ['none', 'none', 'none'], 'the slide is over');
             const after = new Map(await ev(() => T.rtTodayTops()));
@@ -130,12 +132,10 @@ for (const [name, engine] of ENGINES) {
             // once went to their places at once, slid back down and jumped again, 2026-12-02).
             const slid = await ev(() => T.rtSlideTops());
             const [was, now] = [tops.get(ids[3])!, after.get(ids[3])!];
-            // (Parked on a virtual Mac only, its frames 100-450 ms apart: there a row once went back down 15 px for one
-            // frame at the slide's end (CI 47009441956: …396.5, 396.1, 410.7, 396), never seen on a real Mac under
-            // load. Kept strict everywhere else, the local gate among them. DECISIONS.md "Parked: a row's one-frame
-            // jump at a slide's end on a virtual Mac".)
-            const virtualMac = Number(process.env.MARGIN_E2E_SLOW) > 1;
-            assert.ok(slid.length >= 2 && (virtualMac || slid.every((y, n) => y <= was + 0.5 && y >= now - 0.5 && (n === 0 || y <= slid[n - 1] + 0.5))),
+            // (A row once went back down 15 px for one frame at the slide's end (…396.5, 396.1, 410.7, 396): WebKit's
+            // last millisecond of an animation that just ends; its end held since: DECISIONS.md "An animation's last
+            // millisecond in WebKit".)
+            assert.ok(slid.length >= 2 && slid.every((y, n) => y <= was + 0.5 && y >= now - 0.5 && (n === 0 || y <= slid[n - 1] + 0.5)),
               `the next row slid up from ${was} to ${now}, each frame higher (${slid.join(', ')})`);
             assert.equal((await ev(() => T.rtSlowSent())).filter((s) => s.type === 'closeTab').length, 1);
           } finally {

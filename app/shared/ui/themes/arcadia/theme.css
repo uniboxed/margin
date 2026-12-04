@@ -488,12 +488,14 @@
 /* The space's part (name, editor, list), which a sideways swipe drags
    (Margin's m-swipe), with Dia's own feel (`--m-swipe-feel: dia`: half the
    fingers' distance, its choice at the lift, its rubber band, a haptic tick
-   past halfway, the settle its spring as Margin's `--m-swipe-transition`). */
+   past halfway, the settle its spring as Margin's `--m-swipe-settle`, from
+   `--m-swipe-from`, its end held: `forwards`). */
+@keyframes arcadia-swipe-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
 .margin-sidebar { --m-swipe-feel: dia; }
 .margin-sidebar .space-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .margin-sidebar.m-swiping { overflow: clip; }
 .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
-.margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); transition: var(--m-swipe-transition, none); }
+.margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 
 /* One list for the pinned area and the tabs; it scrolls under the top and
    the bottom bar, never the page. The one place that rubber-bands. */
@@ -2047,7 +2049,7 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
 .arcadia.creating .margin-sidebar :is(.address-bar, .favorites, .space-pane, .mini-player, .top .nav) { display: none; }
 .margin-sidebar .new-space { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 46px 6px 0; color: var(--fg); }
 .margin-sidebar.m-swiping .new-space { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
-.margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); transition: var(--m-swipe-transition, none); }
+.margin-sidebar.m-settling .new-space { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 .margin-sidebar .ns-art { flex: none; height: 42px; display: flex; align-items: center; justify-content: center; }
 .margin-sidebar .ns-card { width: 28px; height: 34px; margin: 0 -4px; display: grid; place-items: center; border-radius: 4px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); font-size: 17px; line-height: 1; }
 .margin-sidebar .ns-card:first-child { transform: rotate(-14deg) translateY(3px); }

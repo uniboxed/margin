@@ -15857,6 +15857,8 @@ list).
 
 ## Parked: a row's one-frame jump at a slide's end on a virtual Mac (2026-12-03)
 
+(Found and fixed: "An animation's last millisecond in WebKit", below.)
+
 CI run 47009441956 (#53, GitHub's virtual Mac, its frames 100-450 ms apart), Arcadia in WebKit, tests/theme/intents.test.ts
 "a close: the row gone on the next frame…": the row after the closed one slid up 437 → 396 and, at the end, went back
 down to 410.7 for one frame before landing (…396.5, 396.1, 410.7, 396): a second slide started from a box ~15 px below
@@ -16437,3 +16439,36 @@ ran on our own Mac's runner (#53, 3 of 3 green there; "The Mac jobs on our own M
   hand-made candidate gated once.
 - **Not yet:** the nightly timing run on this Mac (frame pacing and switch budgets, log-only in CI) and the theme tests'
   restructure (behaviour on the reference theme, a conformance check per theme), both in the approved plan.
+
+## An animation's last millisecond in WebKit (`fix/webkit-end-twitch`, 2026-12-03)
+
+The parked one-frame jump (a row's slide: …396.5, 396.1, 410.2, 396; the swipe's settle: …−259.04, −259.52, −259.17,
+−260) is WebKit's, not Margin's, and it isn't a slow machine's. A plain page in Playwright's WebKit, one box sliding 41 px
+up in 250 ms, its top read each frame, random main-thread stalls (scratch probe, 1000 slides a run):
+
+- **When:** only in a frame within about 1 ms of the animation's end (its `currentTime` 249 of 250). There WebKit gave
+  a value near the start for that one frame (435.9 of a slide from 437 to 396; a computed transform of 38.4 px where 0.16
+  was due), sometimes in `getBoundingClientRect` alone, sometimes in the computed style too. 3–8 of 45–90 such frames per
+  1000 slides; also with no stalls (1 in 800). Chromium: 191 such frames, none bad.
+- **Not the cause:** the easing (linear too), a lone keyframe (both keyframes given: the same), the swipe's sampled
+  `linear()` spring. A transition run past its end, holding still over the extra time: the same, at the new end.
+- **What avoids it:** the end held. A Web Animation with `fill: 'forwards'` (cancelled once it's finished), a CSS
+  animation with `forwards`, a CSS transition given `fill: 'forwards'` through its Animation: 0 bad in 300+ such
+  frames. CSS transitions can't hold their end from CSS.
+- **Why it matters beyond a test:** Margin reads these places while they move. A row's box is read when the next change
+  comes (row-motion's `before`), and the swipe's place each frame for the space's colour and when fingers catch it
+  (`drawnNow`). A read in that millisecond would start the next slide, or draw the colour, from near the start. Whether
+  WebKit also paints that frame isn't known (Playwright's screencast is ~5 frames a second); the hold covers both.
+
+**What changed:**
+- Row slides (row-motion.ts `play`): `fill: 'forwards'`, cancelled on finish (Arc's closed-row copies had it already;
+  the drag's glide and fade too).
+- The swipe's settle: a CSS animation, not a transition. Margin gives `--m-swipe-settle` (its time and `linear()`
+  curve) and `--m-swipe-from` (the offset drawn at its start) under `m-settling`; the theme's moving part plays its own
+  keyframes from there with `forwards`, held until the settle is over and `m-settling` goes. `--m-swipe-transition` is
+  gone: only Arcadia used it, and no theme from outside exists yet (the store isn't live). Element's `getAnimations`
+  stays out of Margin's code (DECISIONS.md "A slot's way out followed by events"), so the transition couldn't be held
+  through its Animation.
+- Tests: the close's slide and the swipe's settle check their end is held (`forwards`), so a change that drops it
+  fails at once, not one run in hundreds; the strict "each frame higher" stays.
+

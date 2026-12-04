@@ -198,7 +198,7 @@ for (const [name, engine] of ENGINES) {
       // shared/space-swipe.ts ARC and FEELS, from their code): half the fingers' distance; with the trackpad's phases
       // (Margin.app), held while the fingers rest and let go at the lift, never by a pause; Dia's tick past halfway; its
       // spring (0.25 s) played as one transition the browser runs; the next space shown as it lands.
-      await t.test('space swipe, Dia\'s feel: half the distance, held while the fingers rest, let go at the lift, a tick past halfway, its spring as one transition', async () => {
+      await t.test('space swipe, Dia\'s feel: half the distance, held while the fingers rest, let go at the lift, a tick past halfway, its spring as one animation, its end held', async () => {
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
         assert.equal((await page.evaluate(() => T.rtComputed('.margin-sidebar', '--m-swipe-feel')))?.trim(), 'dia', 'Arcadia asks for Dia\'s feel');
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
@@ -223,8 +223,8 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtWheelPhase('ended'));
         const settle = await page.evaluate(() => T.rtSwipeTraceTimed('.margin-sidebar', 700));
         // (Every frame of it for a failure's message: its time (ms from the lift), where it's drawn, settling or not, the
-        // moving part's and its transition's ids, that transition's own time and the document's: a frame drawn back
-        // says whether the transition was restarted, replaced or read at an earlier time.)
+        // moving part's and its animation's ids, that animation's own time and the document's: a frame drawn back
+        // says whether the animation was restarted, replaced or read at an earlier time.)
         const shown = settle.slice(0, settle.length - [...settle].reverse().findIndex((f) => f.settling) + 2); // (to two frames after it)
         const trace = JSON.stringify(shown.map((f) => [f.t.toFixed(1), f.drawn, f.settling ? 'settling' : '', f.pane, f.anim, f.animTime === null ? null : +f.animTime.toFixed(1), f.timeline === null ? null : +f.timeline.toFixed(1)]));
         const during = settle.filter((f) => f.settling);
@@ -232,12 +232,13 @@ for (const [name, engine] of ENGINES) {
         // virtual Macs, logs the count and keeps the rest: DECISIONS.md, "Frame pacing judged on a real Mac only".)
         const budgets = process.env.MARGIN_FRAME_BUDGET !== 'off';
         if (!budgets) console.log(`  (the swipe's settle: ${during.length} frames drawn while settling; more than 3 judged on a real Mac only)`);
-        assert.ok((during.length > 3 || (!budgets && during.length > 0)) && during.every((f) => f.offset === -width), `the offset at its end at once: the browser moves it (${JSON.stringify(during.slice(0, 2))}; [t, drawn, settling, pane, transition, its time, timeline] ${trace})`);
-        assert.match(during[0].transition, /^transform \d+ms linear\(0, [\d., ]+, 1\)$/, 'its spring as one transition (a linear() easing)');
+        assert.ok((during.length > 3 || (!budgets && during.length > 0)) && during.every((f) => f.offset === -width), `the offset at its end at once: the browser moves it (${JSON.stringify(during.slice(0, 2))}; [t, drawn, settling, pane, animation, its time, timeline] ${trace})`);
+        assert.match(during[0].settle, /^\d+ms linear\(0, [\d., ]+, 1\)$/, 'its spring as one animation (a linear() easing)');
+        assert.ok(during.some((f) => f.fill === 'forwards'), `its end held (WebKit's last millisecond: ${JSON.stringify(during.map((f) => f.fill))})`);
         const drawn = during.map((f) => f.drawn).filter((x): x is number => x != null);
         assert.ok((drawn.length > 3 || (!budgets && drawn.length > 0)) && drawn.some((x) => x > -width + 1 && x < -61), `drawn on its way between frames (${drawn.slice(0, 6)}; ${trace})`);
         const off = drawn.findIndex((x, i) => (i > 0 && x > drawn[i - 1] + 0.05) || x < -width - 0.5);
-        assert.ok(off < 0, `toward the next space, never past it: settling frame ${off} drawn ${drawn[off]} after ${drawn[off - 1]}; [t, drawn, settling, pane, transition, its time, timeline] ${trace}`);
+        assert.ok(off < 0, `toward the next space, never past it: settling frame ${off} drawn ${drawn[off]} after ${drawn[off - 1]}; [t, drawn, settling, pane, animation, its time, timeline] ${trace}`);
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'setSpace').at(-1)?.[1].spaceId), 'work', 'the next space asked for at the lift');
         await page.waitForFunction(() => T.rtVmFull().spaceName === 'Work', null, { timeout: 2000 });
         // (Asked once: its switch as it lands takes the lift's request; each ask has Margin.app show the space's item
@@ -1051,10 +1052,10 @@ for (const [engineName, engine] of ENGINES) {
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
         const sentBefore = (await ev(() => T.rtSent())).length;
         await ev((id) => T.rtDispatch('space.switch', id), next);
-        const during = await ev(() => { const el = document.querySelector('.margin-sidebar') as HTMLElement; return { classes: [...el.classList].filter((c) => c.startsWith('m-')), transition: el.style.getPropertyValue('--m-swipe-transition'), ghosts: el.querySelectorAll('.m-swipe-ghost').length, offset: el.style.getPropertyValue('--m-swipe-offset') }; });
+        const during = await ev(() => { const el = document.querySelector('.margin-sidebar') as HTMLElement; return { classes: [...el.classList].filter((c) => c.startsWith('m-')), settle: el.style.getPropertyValue('--m-swipe-settle'), ghosts: el.querySelectorAll('.m-swipe-ghost').length, offset: el.style.getPropertyValue('--m-swipe-offset') }; });
         assert.deepEqual(during.classes.sort(), ['m-settling', 'm-swiping'], 'sliding');
-        assert.match(during.transition, /^transform 251ms linear\(0, 0\.\d+, /, `Arc's switch spring (${during.transition.slice(0, 60)})`);
-        assert.equal(during.transition.split(',').length, 61, 'its 61 samples');
+        assert.match(during.settle, /^251ms linear\(0, 0\.\d+, /, `Arc's switch spring (${during.settle.slice(0, 60)})`);
+        assert.equal(during.settle.split(',').length, 61, 'its 61 samples');
         assert.ok(during.ghosts >= 1, 'the space it goes to drawn beside this one');
         assert.ok(parseFloat(during.offset) < -200, `sliding toward it (${during.offset})`);
         assert.equal((await ev(() => T.rtSent())).slice(sentBefore).filter(([k]) => k === 'setSpace').at(0)?.[1].spaceId, next, 'its tab asked for at once');

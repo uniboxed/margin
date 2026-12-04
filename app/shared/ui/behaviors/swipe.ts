@@ -15,9 +15,10 @@
 // the swiping part; shared/space-swipe.ts ARC and FEELS, from their code): the
 // sidebar at half the fingers' distance, their choice at the lift (the speed
 // over the last 100 ms, else the nearest space), their rubber band, the settle
-// their spring (Arc 0.4 s, Dia 0.25 s) played as one transition sampled at
-// 240 Hz (`--m-swipe-transition`, a `linear()` easing, under `m-settling`: the
-// theme's moving part takes it), and with Dia's a haptic tick in Margin.app as
+// their spring (Arc 0.4 s, Dia 0.25 s) played as one CSS animation sampled at
+// 240 Hz (`--m-swipe-settle`, its time and a `linear()` easing, from
+// `--m-swipe-from`, under `m-settling`: the theme's moving part plays its own
+// keyframes with them, its end held), and with Dia's a haptic tick in Margin.app as
 // the nearer space changes. In Margin.app the trackpad's own phases say when
 // the fingers touch and lift (`m-wheel-phase`, app/shared/host/overlay.ts):
 // let go at the lift, the momentum after it never moves the space, and fingers
@@ -335,7 +336,8 @@ export function installSwipe(rt: Rt) {
     s.el.classList.remove('m-swiping', 'm-settling');
     s.el.style.removeProperty('--m-swipe-offset');
     s.el.style.removeProperty('--m-swipe-progress');
-    s.el.style.removeProperty('--m-swipe-transition');
+    s.el.style.removeProperty('--m-swipe-settle');
+    s.el.style.removeProperty('--m-swipe-from');
     s.el.style.overflow = s.overflow;
     s.el.style.position = s.position;
     for (const list of Object.values(s.ghosts)) for (const g of list ?? []) g.remove();
@@ -361,6 +363,22 @@ export function installSwipe(rt: Rt) {
     settleTo(s, settle({ offset: offset - s.base.offset, speed, events: precise ? Infinity : events - s.base.events, width: s.width, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, 0);
   }
 
+  // Arc's or Dia's settle as the theme plays it: its time and curve (`--m-swipe-settle`, e.g. `250ms linear(…)`; none:
+  // at once) and where it starts (`--m-swipe-from`, the offset drawn now), the offset its end, under `m-settling`. The
+  // theme's moving part plays its own keyframes from there, its end held (`forwards`) until the settle is over. A CSS
+  // animation, not a transition, which can't hold its end: in WebKit one that just ended put the moving part near its
+  // start for its last frame, within 1 ms of its end (…−259.04, −259.52, −259.17, −260), read and followed by the
+  // colour; held, never (DECISIONS.md "An animation's last millisecond in WebKit").
+  function playSettle(s: NonNullable<typeof swiping>, timing: string | null, to: number) {
+    // (One under way already: taken away first, so this one starts afresh; the same keyframes again wouldn't.)
+    if (s.el.classList.contains('m-settling')) { s.el.classList.remove('m-settling'); void getComputedStyle(s.panes[0] ?? s.el).animationName; }
+    s.el.style.setProperty('--m-swipe-from', s.el.style.getPropertyValue('--m-swipe-offset') || '0px');
+    if (timing) s.el.style.setProperty('--m-swipe-settle', timing); else s.el.style.removeProperty('--m-swipe-settle');
+    s.settling = true;
+    s.el.classList.add('m-settling');
+    draw(s, to, false);
+  }
+
   // The settle toward the space `dir` that way (0: back), at `velocity` (px/s) for Arc's and Dia's spring; `curve`, a
   // fixed easing instead (a click's or a key's switch: Arc's own, `slideTo`).
   function settleTo(s: NonNullable<typeof swiping>, dir: -1 | 0 | 1, velocity: number, curve: { duration: number, points: number[] } | null = null) {
@@ -380,10 +398,7 @@ export function installSwipe(rt: Rt) {
       duration = curve.duration;
       s.spring = null;
       s.settledAt = performance.now();
-      s.el.style.setProperty('--m-swipe-transition', `transform ${duration}ms linear(${curve.points.join(', ')})`);
-      s.settling = true;
-      s.el.classList.add('m-settling');
-      draw(s, dir ? -dir * s.width : 0, false);
+      playSettle(s, `${duration}ms linear(${curve.points.join(', ')})`, dir ? -dir * s.width : 0);
       s.el.style.setProperty('--m-swipe-progress', dir ? '1' : '0');
     } else if (s.arc) {
       // From where it's drawn (rubber band and all), at the lift's speed only when that heads where it goes (Arc).
@@ -395,12 +410,9 @@ export function installSwipe(rt: Rt) {
       duration = points ? Math.round(spring.duration * 1000) : 0;
       s.spring = points ? spring : null;
       s.settledAt = performance.now();
-      // As Dia plays it (keyframes Core Animation moves, not the app each frame): one transition of the moving part, its
+      // As Dia plays it (keyframes Core Animation moves, not the app each frame): one animation of the moving part, its
       // easing the spring's positions every 1/240 s, from where it's drawn to where it goes; the browser runs it.
-      if (points) s.el.style.setProperty('--m-swipe-transition', `transform ${duration}ms linear(${points.join(', ')})`);
-      s.settling = true;
-      s.el.classList.add('m-settling');
-      draw(s, to, false);
+      playSettle(s, points ? `${duration}ms linear(${points.join(', ')})` : null, to);
       s.el.style.setProperty('--m-swipe-progress', dir ? '1' : '0');
     } else {
       s.settling = true;
@@ -509,13 +521,13 @@ export function installSwipe(rt: Rt) {
     const x = drawnNow(s);
     s.token++; // (its end never comes)
     s.settling = false;
-    // (Stopped where it's drawn: its transition taken away with the offset there, and the style worked out at once, so
-    // the transition is cancelled before anything else changes. Without that step WebKit kept it running to its end.)
-    s.el.style.setProperty('--m-swipe-transition', 'none');
+    // (Stopped where it's drawn: its animation taken away with the offset there, and the style worked out at once, so
+    // it's over before anything else changes.)
     draw(s, x);
-    void getComputedStyle(s.panes[0] ?? s.el).transform;
-    s.el.style.removeProperty('--m-swipe-transition');
     s.el.classList.remove('m-settling');
+    s.el.style.removeProperty('--m-swipe-settle');
+    s.el.style.removeProperty('--m-swipe-from');
+    void getComputedStyle(s.panes[0] ?? s.el).transform;
     const near = Math.round(-x / s.width);
     const dir = near > 0 ? 1 : near < 0 ? -1 : 0;
     const to = dir ? s.neighbours[dir] : undefined;
