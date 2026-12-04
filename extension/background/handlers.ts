@@ -398,6 +398,12 @@ export const handlers = {
     if (!isOwner()) throw new Error('not the owner');
     return importSetFrom(await api.storage.local.get(null));
   },
+  // Margin.app finding its windows again (margin-core session/relearn.rs): Safari gives every window a new id when this
+  // copy's background starts again (issue #124), so the app matches its windows by the pages in them.
+  async hostWindows(_message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.windows();
+  },
   async hostPicture(message: { windowId?: number, itemId?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.picture(message);

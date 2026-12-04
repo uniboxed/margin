@@ -65,6 +65,10 @@ function timedTabs(api: HostedTabsApi, steps: string[]): HostedTabsApi {
 }
 
 export const PICTURE = { width: 1600, quality: 60 } as const;
+// What `windows` lists at most (a profile has a few windows of Margin's; the person's own are listed too, never used).
+const WINDOWS_LISTED = 50;
+const TABS_LISTED = 200;
+const URL_LISTED = 2048;
 const PICTURE_URL = /^data:image\/(jpeg|png);base64,/;
 
 const ITEM = /^[A-Za-z0-9_.:-]{1,256}$/;
@@ -409,6 +413,25 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (!created && !(tab === found && found?.active === true)) await tabsNow().update(tab.id, { active: true });
       if ((tab.windowId ?? win) === win) placed.set(itemId, { tabId: tab.id, windowId: win });
       return moved ? { tabId: tab.id, created, moved } : { tabId: tab.id, created };
+    },
+    /** Every window of this profile and the addresses of its tabs (`hostWindows`): what Margin.app finds its windows by
+     * after this copy's background started again, when Safari has given each window a new id (issue #124). At most
+     * WINDOWS_LISTED windows and TABS_LISTED addresses each, each address cut at URL_LISTED characters (a cut one
+     * only matches less). Nothing kept. */
+    async windows() {
+      const list = await tabs().query({}).catch(() => [] as Tab[]);
+      const by = new Map<number, string[]>();
+      for (const t of list) {
+        if (t.windowId == null) continue;
+        if (!by.has(t.windowId)) {
+          if (by.size >= WINDOWS_LISTED) continue;
+          by.set(t.windowId, []);
+        }
+        const urls = by.get(t.windowId)!;
+        const url = String(t.url || t.pendingUrl || '');
+        if (urls.length < TABS_LISTED && url) urls.push(url.slice(0, URL_LISTED));
+      }
+      return { windows: [...by].map(([windowId, urls]) => ({ windowId, urls })) };
     },
     async picture({ windowId, itemId }: { windowId?: unknown, itemId?: unknown }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');

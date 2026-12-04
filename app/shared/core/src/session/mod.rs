@@ -50,6 +50,7 @@ mod page_settings;
 mod presses;
 pub mod push;
 pub mod quit;
+mod relearn;
 mod requests;
 pub mod restart;
 pub mod restored;
@@ -988,6 +989,9 @@ pub(crate) struct Core {
     /// Each pane window of Safari's in no Margin window's layout: since when, on the caller's clock (events.rs
     /// `sweep_pane_windows`).
     pane_idle_since: RefCell<std::collections::BTreeMap<(String, crate::hosted_browser::Role), f64>>,
+    /// Each Safari window's id its copy no longer has and the one it was found again as, per profile (relearn.rs): a show
+    /// asked with the old one goes to the new.
+    window_renames: RefCell<std::collections::BTreeMap<(String, i64), i64>>,
     /// A pane-window check queued (events.rs `pane_check_soon`): the changes before it run, taken by that one.
     pane_check_due: Cell<bool>,
     /// The first run's space, until a window's page opens its editor (first_run.rs).
@@ -1050,6 +1054,7 @@ impl Session {
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
+            window_renames: RefCell::new(std::collections::BTreeMap::new()),
             pane_check_due: Cell::new(false),
             first_space: RefCell::new(None),
             holds: RefCell::default(),
@@ -1435,6 +1440,11 @@ impl Core {
                 if let Some(browser) = browser {
                     self.page_settings_to(&profile);
                     self.copy_linked(&browser, &profile);
+                    // (Its windows found again: Safari's ids for them are new if its background started again,
+                    // relearn.rs.)
+                    if browser == "safari" {
+                        self.relearn_soon(&profile);
+                    }
                 }
             }
             Input::SettingsChanged => {

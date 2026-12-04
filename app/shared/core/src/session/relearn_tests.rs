@@ -1,0 +1,243 @@
+//! Safari's windows found again after a copy's background started again (relearn.rs, issue #124): Safari gives every
+//! window a new id then; Margin finds its windows by the pages it shows in them, never by a guess.
+
+use std::collections::BTreeSet;
+
+use super::relearn::{match_windows, window_not_found};
+use super::requests_tests::{item, kinds, pump, usual};
+use super::*;
+
+fn urls(list: &[&str]) -> BTreeSet<String> {
+    list.iter().map(|u| u.to_string()).collect()
+}
+
+#[test]
+fn a_window_is_matched_only_to_the_one_holding_the_most_of_its_pages_and_never_shared() {
+    let main = (Role::Main, urls(&["https://a", "https://b"]));
+    let pane = (Role::Pane(1), urls(&["https://c"]));
+    let windows =
+        vec![(505, urls(&["https://a", "https://x"])), (508, urls(&["https://c"])), (511, urls(&["https://y"]))];
+    let m = match_windows(&[main.clone(), pane.clone()], &windows);
+    assert_eq!(m.get(&Role::Main), Some(&505));
+    assert_eq!(m.get(&Role::Pane(1)), Some(&508));
+    // Two windows holding as many of its pages: none (never guessed).
+    let tie = vec![(505, urls(&["https://a"])), (506, urls(&["https://b"]))];
+    assert!(match_windows(std::slice::from_ref(&main), &tie).is_empty());
+    // More in one than the other: that one.
+    let more = vec![(505, urls(&["https://a", "https://b"])), (506, urls(&["https://b"]))];
+    assert_eq!(match_windows(std::slice::from_ref(&main), &more).get(&Role::Main), Some(&505));
+    // None of its pages anywhere, or no pages of its own: none.
+    assert!(match_windows(&[(Role::Main, urls(&["https://z"]))], &windows).is_empty());
+    assert!(match_windows(&[(Role::Pane(2), BTreeSet::new())], &windows).is_empty());
+    // Two of Margin's windows found in the same one: neither.
+    let both = vec![(505, urls(&["https://a", "https://c"]))];
+    assert!(match_windows(&[main, pane], &both).is_empty());
+}
+
+#[test]
+fn the_errors_that_say_a_window_is_gone() {
+    assert!(window_not_found("Invalid call to tabs.create(). Window not found."));
+    assert!(window_not_found("No window with id: 90."));
+    assert!(!window_not_found("overtaken"));
+    assert!(!window_not_found("the link went down"));
+}
+
+/// Profile `p`'s main window (90) showing `a`, its pane1 (92) showing `b`, both made by Margin; its copy linked.
+fn two_windows(s: &Session, world: &World, lib: &TestLibrary) {
+    world.profiles.borrow_mut().push("p".into());
+    let web = |u: &str| json!({ "target": { "kind": "web", "browser": "safari", "profile": "p" }, "url": u });
+    item(lib, "a", web("https://a.example/one#top"));
+    item(lib, "b", web("https://b.example/"));
+    super::set(
+        s,
+        json!({ "open": { "put": [["a", "safari:p", "p"], ["b", "safari:p#pane1", "p"]] },
+                "safariWindows": { "put": [["p", "main", 90], ["p", "pane1", 92]] },
+                "made": { "put": [[90], [92]] } }),
+    );
+}
+
+/// The copy's answer to `hostWindows`: its windows now (new ids) and their tabs' addresses.
+fn listed(c: &Command) -> Option<Value> {
+    match c {
+        Command::Ask { kind, .. } if kind == "hostWindows" => Some(json!({ "result": { "windows": [
+            { "windowId": 505, "urls": ["https://a.example/one", "about:blank"] },
+            { "windowId": 508, "urls": ["https://b.example"] },
+            { "windowId": 600, "urls": ["https://someone-elses.example/"] },
+        ] } })),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_copy_linked_again_with_new_window_ids_its_windows_found_again_by_their_pages() {
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    let seen = pump(&s, &world, out, &mut |c| listed(c).unwrap_or_else(|| usual(c)));
+    assert!(kinds(&seen).contains(&"ask hostWindows".to_string()), "{:?}", kinds(&seen));
+    let st = |f: &dyn Fn(&state::State) -> bool| s.core().read(|x| f(x));
+    assert!(st(&|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&505)), "main found by its page");
+    assert!(st(&|x| x.safari_windows.get(&("p".into(), Role::Pane(1))) == Some(&508)), "pane1 by its page");
+    assert!(st(&|x| x.made.contains(&505) && x.made.contains(&508) && !x.made.contains(&90) && !x.made.contains(&92)));
+    assert!(!st(&|x| x.made.contains(&600)), "the person's own window: never Margin's");
+    assert_eq!(s.core().window_now("p", 90), 505);
+    assert!(
+        s.done().iter().any(|l| l
+            == "Safari window of p's main: its id 90 gone (its copy started again), found again as 505 by its pages"),
+        "{:?}",
+        s.done()
+    );
+}
+
+#[test]
+fn a_copy_linked_again_with_the_same_ids_or_no_windows_of_margins_changes_nothing() {
+    // Its ids still there (a link that dropped, its background running on): nothing changed.
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostWindows" => json!({ "result": { "windows": [
+            { "windowId": 90, "urls": ["https://a.example/one"] }, { "windowId": 92, "urls": ["https://b.example/"] }] } }),
+        c => usual(c),
+    });
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&90)));
+    assert!(!s.done().iter().any(|l| l.contains("gone")), "{:?}", s.done());
+    // No window of Margin's for that profile: nothing asked.
+    let (s2, world2, _lib2) = session();
+    world2.profiles.borrow_mut().push("q".into());
+    let out = s2.input(&json!({ "type": "linked", "profile": "q", "browser": "safari" }));
+    let seen = kinds(&pump(&s2, &world2, out, &mut usual));
+    assert!(!seen.contains(&"ask hostWindows".to_string()), "{seen:?}");
+}
+
+#[test]
+fn a_window_not_found_by_its_pages_is_left_as_it_was_and_said() {
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s, &world, out, &mut |c| match c {
+        // (b's page in two windows: which is pane1's can't be told.)
+        Command::Ask { kind, .. } if kind == "hostWindows" => json!({ "result": { "windows": [
+            { "windowId": 505, "urls": ["https://a.example/one"] },
+            { "windowId": 508, "urls": ["https://b.example/"] }, { "windowId": 509, "urls": ["https://b.example/"] }] } }),
+        c => usual(c),
+    });
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&505)), "main found");
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Pane(1))) == Some(&92)), "pane1 left as it was");
+    assert!(
+        s.done().iter().any(|l| l == "Safari window of p's pane1: its id 92 gone (its copy started again), not found among its copy's windows: left as it was"),
+        "{:?}",
+        s.done()
+    );
+    // The copy not answering: nothing changed, said.
+    let (s2, world2, lib2) = session();
+    two_windows(&s2, &world2, &lib2);
+    let out = s2.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s2, &world2, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostWindows" => {
+            json!({ "error": "not a request Margin's UI makes: hostWindows" })
+        }
+        c => usual(c),
+    });
+    assert!(s2.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&90)));
+    assert!(s2.done().iter().any(|l| l.starts_with("Safari windows of p: not listed by its copy")), "{:?}", s2.done());
+}
+
+#[test]
+fn a_show_refused_for_a_window_gone_finds_its_window_and_shows_its_tab_there() {
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    world.hosted.borrow_mut().push(HostTarget::Safari("p".into(), Role::Main).id());
+    let mut shows: Vec<Value> = Vec::new();
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a", "windowId": 1 } }));
+    let seen = pump(&s, &world, out, &mut |c| {
+        if let Some(v) = listed(c) {
+            return v;
+        }
+        match c {
+            Command::Ask { kind, payload, .. } if kind == "hostShow" => {
+                shows.push(payload.get("windowId").cloned().unwrap_or_default());
+                if payload.get("windowId") == Some(&json!(90)) {
+                    json!({ "error": "Invalid call to tabs.create(). Window not found." })
+                } else {
+                    json!({ "result": { "tabId": 7, "created": false } })
+                }
+            }
+            c => usual(c),
+        }
+    });
+    assert_eq!(shows, [json!(90), json!(505)], "asked again once, in the window found: {:?}", kinds(&seen));
+    assert_eq!(s.core().read(|x| x.safari_tabs.get("a").copied()), Some(7), "shown");
+    assert!(
+        s.done().iter().any(|l| l == "a: its window's id gone, found again: its tab asked for there"),
+        "{:?}",
+        s.done()
+    );
+    assert!(!s.done().iter().any(|l| l.starts_with("a: its tab wasn't shown")), "{:?}", s.done());
+}
+
+#[test]
+fn a_show_refused_again_after_the_look_isnt_asked_a_third_time() {
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    world.hosted.borrow_mut().push(HostTarget::Safari("p".into(), Role::Main).id());
+    let mut shows = 0;
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a", "windowId": 1 } }));
+    pump(&s, &world, out, &mut |c| {
+        if let Some(v) = listed(c) {
+            return v;
+        }
+        match c {
+            Command::Ask { kind, .. } if kind == "hostShow" => {
+                shows += 1;
+                json!({ "error": "Invalid call to tabs.create(). Window not found." })
+            }
+            c => usual(c),
+        }
+    });
+    assert_eq!(shows, 2, "once, then once more in the window found: never a loop");
+    assert!(s.done().iter().any(|l| l.starts_with("a: its tab wasn't shown (Invalid call")), "{:?}", s.done());
+}
+
+#[test]
+fn a_split_whose_windows_ids_went_stale_finds_them_by_their_pages_and_shows_both_panes() {
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    lib.put("splits", "sp", json!({ "panes": ["a", "b"] }));
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("a".into(), Rect::new(260.0, 8.0, 618.0, 933.0)), ("b".into(), Rect::new(886.0, 8.0, 618.0, 933.0))],
+    ));
+    world.hosted.borrow_mut().extend(["safari:p".to_string(), "safari:p#pane1".to_string()]);
+    let mut shows: Vec<Value> = Vec::new();
+    let mut laid = super::layouts_tests::laid_out(&[]);
+    let out = s.input(
+        &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "a", "windowId": 1 } }),
+    );
+    let seen = pump(&s, &world, out, &mut |c: &Command| {
+        if let Some(v) = listed(c) {
+            return v;
+        }
+        match c {
+            Command::Ask { kind, payload, .. } if kind == "hostShow" => {
+                let w = payload.get("windowId").cloned().unwrap_or_default();
+                shows.push(w.clone());
+                if w == json!(90) || w == json!(92) {
+                    json!({ "error": "Invalid call to tabs.create(). Window not found." })
+                } else {
+                    json!({ "result": { "tabId": 7, "created": false } })
+                }
+            }
+            c => laid(c),
+        }
+    });
+    // (The first refused finds both windows: the next pane's show asks its new id at once.)
+    assert_eq!(shows, [json!(90), json!(505), json!(508)], "{:?}", kinds(&seen));
+    let l = s.core().layout_of(1).expect("the split laid out");
+    assert_eq!((l.main.as_str(), l.split.as_deref(), l.extras.len()), ("a", Some("sp"), 1), "both panes shown");
+    assert!(
+        s.done().iter().any(|l| l == "layout: a: its window's id gone, found again: its tab asked for there"),
+        "{:?}",
+        s.done()
+    );
+}

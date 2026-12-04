@@ -858,12 +858,13 @@ impl Core {
         w: i64,
         item: &str,
         p: &str,
-        payload: Object,
+        mut payload: Object,
         label: &str,
         pace: Pace,
         slowed: &Cell<bool>,
     ) -> Option<Object> {
         let mut epoch = self.ports.link_epoch(p);
+        let mut relearned = false;
         loop {
             let asked = self
                 .ask_until(
@@ -913,6 +914,19 @@ impl Core {
                     "{item}: overtaken while its copy was asked for its tab ({why}): its copy showed the newer"
                 ));
                 return None;
+            }
+            // (Its window's id gone, its copy's background started again: its windows found again by their pages and
+            // the show asked once more in the one found, relearn.rs.)
+            if super::relearn::window_not_found(&error) && !relearned {
+                relearned = true;
+                let was = swift_int(payload.get("windowId"));
+                self.relearn_safari_windows(p).await;
+                // (Found now, or by a look done meanwhile: the copy's link coming back asks it too.)
+                if let Some(new) = was.map(|w| self.window_now(p, w)).filter(|n| Some(*n) != was) {
+                    self.note(format!("{item}: its window's id gone, found again: its tab asked for there"));
+                    payload.insert("windowId".into(), json!(new));
+                    continue;
+                }
             }
             if !link_went_down(&error) {
                 self.note(format!("{item}: its tab wasn't shown ({error})"));
