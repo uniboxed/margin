@@ -97,6 +97,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     screenCardTests() // screen-card-tests.swift: the real screen's finds of 2026-11-21 with the preview card over a split (the window server's order)
     splitRealUseTests() // split-real-use-tests.swift: split view as Tirth used it on the real screen, 2026-11-21 (a pane born in full screen, its room, its failure, its raise, a drag of two)
     launchSplitTests() // launch-split-tests.swift: a split restored at Margin's launch, Safari started by Margin, its copy relinking mid-way (2026-12-01)
+    closedWhilePlacedTests() // closed-while-placed-tests.swift: a window the person closes while Margin places it again closes its item, never unshown (fix/mac-was-shown)
     closeNextTests() // close-next-tests.swift: a row's close and the next item, a split of hosted windows: held as one change, the closed window's hole never kept (2026-12-01)
     splitFirstOpenTests() // split-first-open-tests.swift: a split's first open, neither app running: drawn at once with a loader per pane, never the page area's, each pane's hole once its window is in (2026-12-01)
     chromeTests() // chrome-tests.swift: Safari's own chrome over a hosted window (its address field's keys, Margin's covers)
