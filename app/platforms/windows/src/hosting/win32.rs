@@ -15,9 +15,9 @@ use windows::Win32::UI::Shell::{ITaskbarList, IVirtualDesktopManager, TaskbarLis
 use windows::Win32::UI::WindowsAndMessaging::{
     GA_ROOT, GW_HWNDPREV, GWL_STYLE, GetAncestor, GetLastActivePopup, GetWindow, GetWindowLongPtrW, GetWindowPlacement,
     GetWindowRect, GetWindowThreadProcessId, HWND_TOP, IsIconic, IsWindow, IsWindowVisible, IsZoomed, PostMessageW,
-    SW_HIDE, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOOWNERZORDER, SWP_NOSIZE, SetForegroundWindow, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT,
-    WM_CLOSE, WS_THICKFRAME,
+    SET_WINDOW_POS_FLAGS, SW_HIDE, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNOACTIVATE, SW_SHOWNORMAL,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetForegroundWindow, SetWindowPlacement, SetWindowPos,
+    ShowWindow, WINDOWPLACEMENT, WM_CLOSE, WS_THICKFRAME,
 };
 
 use super::{Hwnd, WinOs, WindowFacts};
@@ -34,6 +34,51 @@ fn rect(r: &RECT) -> Rect {
 /// How far up the z-order the walk from a hosted window looks for Margin's window (a desktop has hundreds of windows at
 /// most; a cycle can't happen, but a bound keeps a bad list from holding the UI thread).
 const ORDER_WALK: usize = 4096;
+
+/// How long a hosted window has to answer before it's asked without waiting (`answers`).
+const ANSWER_MS: u32 = 200;
+
+/// Whether another process's window answers its messages now: Windows doesn't call it not responding, and an empty
+/// message comes back within `ANSWER_MS`. Showing, hiding or moving a window waits for its thread to take the
+/// change; one that doesn't answer is asked without waiting (`show`, `set_pos`), or Margin's own thread would wait
+/// with it (found on the PC, 2026-12-04: a hung app's park held Margin until the app was ended).
+fn answers(w: HWND) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL};
+    // SAFETY: a read, then an empty message sent with a cap; a stale handle answers false.
+    unsafe {
+        !IsHungAppWindow(w).as_bool()
+            && SendMessageTimeoutW(w, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, ANSWER_MS, None).0 != 0
+    }
+}
+
+/// `ShowWindow` on another process's window, without waiting when it doesn't answer (`ShowWindowAsync`: taken when
+/// its thread runs again). Whether it was asked.
+fn show(w: HWND, how: windows::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::ShowWindowAsync;
+    // SAFETY: asks of another process's window (see the module's header).
+    unsafe {
+        if answers(w) {
+            let _ = ShowWindow(w, how);
+            true
+        } else {
+            crate::log::note(format!("hosting: window {:#x} not responding: asked without waiting", w.0 as usize));
+            ShowWindowAsync(w, how).as_bool()
+        }
+    }
+}
+
+/// `SetWindowPos` on another process's window, without waiting when it doesn't answer (`SWP_ASYNCWINDOWPOS`).
+fn set_pos(w: HWND, after: Option<HWND>, (x, y, cx, cy): (i32, i32, i32, i32), flags: SET_WINDOW_POS_FLAGS) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::SWP_ASYNCWINDOWPOS;
+    let flags = if answers(w) {
+        flags
+    } else {
+        crate::log::note(format!("hosting: window {:#x} not responding: moved without waiting", w.0 as usize));
+        flags | SWP_ASYNCWINDOWPOS
+    };
+    // SAFETY: asks of another process's window (see the module's header).
+    unsafe { SetWindowPos(w, after, x, y, cx, cy, flags) }.is_ok()
+}
 
 /// Windows' own calls.
 #[derive(Default)]
@@ -173,26 +218,23 @@ impl WinOs for Win32 {
         unsafe {
             if restore || !IsWindowVisible(w).as_bool() {
                 // (SW_SHOWNOACTIVATE also restores a minimized or maximized window: SetWindowPos alone keeps it so.)
-                let _ = ShowWindow(w, SW_SHOWNOACTIVATE);
+                show(w, SW_SHOWNOACTIVATE);
             }
             let after = if margin != 0 { Some(hwnd(margin)) } else { None };
-            SetWindowPos(
-                w,
-                after,
+            let at = (
                 outer.x.round() as i32,
                 outer.y.round() as i32,
                 outer.width.round() as i32,
                 outer.height.round() as i32,
-                SWP_NOACTIVATE | SWP_NOOWNERZORDER,
-            )
-            .is_ok()
+            );
+            set_pos(w, after, at, SWP_NOACTIVATE | SWP_NOOWNERZORDER)
         }
     }
 
     fn hide(&mut self, window: Hwnd) -> bool {
         // SAFETY: as above. (ShowWindow answers whether it was visible before: hidden either way.)
         unsafe {
-            let _ = ShowWindow(hwnd(window), SW_HIDE);
+            show(hwnd(window), SW_HIDE);
             !IsWindowVisible(hwnd(window)).as_bool()
         }
     }
@@ -201,7 +243,7 @@ impl WinOs for Win32 {
         // SAFETY: as above: shown where it is, never activated.
         unsafe {
             if !IsWindowVisible(hwnd(window)).as_bool() {
-                let _ = ShowWindow(hwnd(window), SW_SHOWNOACTIVATE);
+                show(hwnd(window), SW_SHOWNOACTIVATE);
             }
             IsWindowVisible(hwnd(window)).as_bool()
         }
@@ -212,7 +254,7 @@ impl WinOs for Win32 {
         // the open that follows places it under Margin's window.
         unsafe {
             if IsIconic(hwnd(window)).as_bool() {
-                let _ = ShowWindow(hwnd(window), SW_SHOWNOACTIVATE);
+                show(hwnd(window), SW_SHOWNOACTIVATE);
             }
         }
     }
@@ -222,11 +264,10 @@ impl WinOs for Win32 {
         // places in the z-order: nothing moved, sized or given the keyboard.
         unsafe {
             if !IsWindowVisible(hwnd(window)).as_bool() {
-                let _ = ShowWindow(hwnd(window), SW_SHOWNOACTIVATE);
+                show(hwnd(window), SW_SHOWNOACTIVATE);
             }
             let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
-            let _ =
-                SetWindowPos(hwnd(window), Some(windows::Win32::UI::WindowsAndMessaging::HWND_TOP), 0, 0, 0, 0, flags);
+            let _ = set_pos(hwnd(window), Some(HWND_TOP), (0, 0, 0, 0), flags);
             SetWindowPos(hwnd(margin), Some(hwnd(window)), 0, 0, 0, 0, flags).is_ok()
         }
     }
@@ -260,19 +301,13 @@ impl WinOs for Win32 {
     }
 
     fn restack(&mut self, window: Hwnd, margin: Hwnd) -> bool {
-        // SAFETY: as above: only its place in the z-order, under Margin's window; it keeps the keyboard.
-        unsafe {
-            SetWindowPos(
-                hwnd(window),
-                Some(hwnd(margin)),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
-            )
-            .is_ok()
-        }
+        // (Only its place in the z-order, under Margin's window; it keeps the keyboard.)
+        set_pos(
+            hwnd(window),
+            Some(hwnd(margin)),
+            (0, 0, 0, 0),
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+        )
     }
 
     fn taskbar(&mut self, window: Hwnd, shown: bool) -> bool {
@@ -319,6 +354,13 @@ impl WinOs for Win32 {
             },
             ..Default::default()
         };
+        // (A window that doesn't answer: its frame and its show asked without waiting, as SetWindowPlacement can't be.)
+        if !answers(hwnd(window)) {
+            let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER;
+            let at = (n.x.round() as i32, n.y.round() as i32, n.width.round() as i32, n.height.round() as i32);
+            let moved = set_pos(hwnd(window), None, at, flags);
+            return self::show(hwnd(window), show) && moved;
+        }
         // SAFETY: a WINDOWPLACEMENT with its length set; asks of another process's window.
         unsafe { SetWindowPlacement(hwnd(window), &wp) }.is_ok()
     }
@@ -334,10 +376,10 @@ impl WinOs for Win32 {
         // follows the person's input in Margin's window.
         unsafe {
             if !IsWindowVisible(w).as_bool() || IsIconic(w).as_bool() {
-                let _ = ShowWindow(w, SW_SHOWNOACTIVATE);
+                show(w, SW_SHOWNOACTIVATE);
             }
             // (Over Margin's window and everything else; a dialog it owns stays over it.)
-            let _ = SetWindowPos(w, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            let _ = set_pos(w, Some(HWND_TOP), (0, 0, 0, 0), SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             // (The keys to what asks: its dialog when it has one up, itself else. A window under a modal dialog is
             // disabled and couldn't take them.)
             let _ = SetForegroundWindow(GetLastActivePopup(w));

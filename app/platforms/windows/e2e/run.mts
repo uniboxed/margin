@@ -31,7 +31,7 @@ const PAGE_PORT = 9441;
 const EDGE_PORT = 9442;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
-const APPS = ['a', 'b', 'ask', 'slow', 'private', 'two', 'minimized', 'single', 'stays', 'fixed', 'pushy', 'found'] as const;
+const APPS = ['a', 'b', 'ask', 'slow', 'private', 'two', 'minimized', 'single', 'stays', 'fixed', 'pushy', 'found', 'hung'] as const;
 const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 
 // ---- the run's own folder ----
@@ -1225,6 +1225,40 @@ async function apps() {
       const item = await appItem('b');
       if (item) await send('closeTab', { tabId: item.id });
       await until('B closed (its process ended)', () => !running('b'), 20);
+    }
+  });
+  await check('a hosted app that stops responding: Margin answers all the while, another app shown over it and it shown again', async () => {
+    // (Margin's page answering, timed: Margin's own thread stuck on the hung window would hold it.)
+    const answers = async () => { const t = Date.now(); must(await hello(), 'no answer'); return Date.now() - t; };
+    const slowest: number[] = [];
+    try {
+      await openApp('hung');
+      await until('HUNG hosted', () => { const w = testApp('hung'); return w && w.z > margin().z ? w : undefined; }, 20);
+      const item = await appItem('hung');
+      must(item, 'no item');
+      // (Its thread stops answering 2.5 s after its window shows; Windows calls it not responding after 5 s more.)
+      await until('HUNG not answering', () => (/[hung]/.test(String(testApp('hung')?.title ?? '')) ? true : undefined), 10);
+      const hwnd = testApp('hung')!.hwnd;
+      await until('HUNG not responding, as Windows says it', () => (probe('hung', hwnd).hung ? true : undefined), 15);
+      slowest.push(await answers());
+      await openApp('a');
+      await placed('a', 10);
+      slowest.push(await answers());
+      await send('activateTab', { tabId: item.id });
+      await until('HUNG shown again (or its card)', async () => ((await hello())?.pageState ? true : undefined), 10);
+      slowest.push(await answers());
+      const a = await appItem('a');
+      must(a, 'no item of A');
+      await send('activateTab', { tabId: a.id });
+      await placed('a', 10);
+      slowest.push(await answers());
+      console.log(`# a hung app hosted: Margin's answers ${slowest.join(', ')} ms`);
+      must(Math.max(...slowest) < 2000 * SLOW, `Margin answered in ${slowest.join(', ')} ms`);
+    } finally {
+      try { execFileSync('taskkill', ['/F', '/IM', 'margin-test-app-hung.exe'], { stdio: 'ignore' }); } catch { /* gone */ }
+      await until('HUNG gone', () => !running('hung'), 10);
+      const a = await appItem('a');
+      if (a) await send('closeTab', { tabId: a.id });
     }
   });
   await frameHostRestart();

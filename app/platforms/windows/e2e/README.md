@@ -14,10 +14,11 @@
   first), `-minimized.exe` (its window made minimized), `-single.exe` (one instance: a second start hands over to the
   first, and its window's close leaves its process running), `-stays.exe` (its window refuses to be hidden),
   `-fixed.exe` (no sizing border), `-pushy.exe` (it raises its own window to the top every 0.4 s, never activating it)
-  and `-found.exe` (the run starts it itself, as a person would, never Margin).
+  `-found.exe` (the run starts it itself, as a person would, never Margin) and `-hung.exe` (2.5 s after its window
+  shows, its thread stops answering for 60 s: an app not responding).
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
   back with their frames, the window at a point, the foreground, keys (the arrows among them), a dialog's button,
-  close, minimize, restore, maximize, the monitors with their work areas and scales, a window moved).
+  close, minimize, restore, maximize, whether Windows calls a window not responding, the monitors with their work areas and scales, a window moved).
   Every key chord lets go of every modifier after it.
 - `run.mts`: the harness (Node, no packages). It drives Margin's page over WebView2's DevTools port and Edge's copy
   over Edge's, reads windows through the probe and Margin's log, and prints `ok N - …` / `not ok N - …`.
@@ -89,7 +90,8 @@ first's new window is hosted; picked again within the grace: reopened, the new w
 hosted app; Ctrl+T with a hosted app holding the keyboard (the palette opened, Margin's window given the keyboard, the
 keys typed in its field); Alt+F4 with a hosted app holding the keyboard (Margin's quit prompt, never the app's close;
 Escape cancels it; not pressed where another program holds the hot key, said); another virtual desktop letting Margin's
-keys go; on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by
+keys go; a hosted app that stops responding (Margin's page answering all the while, another app shown over it and it
+shown again); on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by
 Margin and its frame gone, ApplicationFrameHost stopped, Windows Security opened: its frame hosted with the new
 process's pid, never the stopped one's; skipped on the PC, where ApplicationFrameHost frames the person's own apps); Edge's copy linked and its profile named on the page; an Edge item in its own popup; a link opening a new tab (a new item in a popup of its
 own); two Edge items stacked with the band between them; the card from Quick Tab, expanded in place, another closed;

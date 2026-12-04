@@ -21,7 +21,9 @@
 //! - `stays`: its window refuses to be hidden (`SWP_HIDEWINDOW` taken out as it's asked): an app Margin can't park;
 //! - `fixed`: no sizing border (`--fixed`), its own size 900 × 640: a window that can't be resized;
 //! - `pushy`: raises its own window to the top of the z-order every 0.4 s, never activating it: an app that comes up
-//!   over Margin's window again and again.
+//!   over Margin's window again and again;
+//! - `hung`: 2.5 s after its window shows, its window's thread stops answering for 60 s (`[hung]` in its title
+//!   first): an app that's not responding.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -71,12 +73,15 @@ mod win {
         single: bool,
         stays: bool,
         pushy: bool,
+        hung: bool,
     }
 
     /// The single instance's hand-over: the first's message-only window (its class, titled by its label), told to make
     /// its window again.
     const SIGNAL_CLASS: windows::core::PCWSTR = w!("MarginTestAppSignal");
     const WM_AGAIN: u32 = WM_APP + 1;
+    /// The hung app's timer: its thread stops answering when it fires.
+    const HUNG_TIMER: usize = 2;
 
     static OPTS: OnceLock<Opts> = OnceLock::new();
 
@@ -99,6 +104,7 @@ mod win {
                 single: named.contains("single"),
                 stays: named.contains("stays"),
                 pushy: named.contains("pushy"),
+                hung: named.contains("hung"),
             };
             let mut args = std::env::args().skip(1);
             while let Some(a) = args.next() {
@@ -119,6 +125,7 @@ mod win {
                     "--single" => o.single = true,
                     "--stays" => o.stays = true,
                     "--pushy" => o.pushy = true,
+                    "--hung" => o.hung = true,
                     _ => {}
                 }
             }
@@ -228,6 +235,10 @@ mod win {
                 let _ = SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
             }
             let _ = ShowWindow(hwnd, show);
+            if o.hung {
+                // (It stops answering 2.5 s after: `WM_TIMER` below.)
+                let _ = windows::Win32::UI::WindowsAndMessaging::SetTimer(Some(hwnd), HUNG_TIMER, 2500, None);
+            }
             if o.pushy {
                 // (Its window raised again every 0.4 s: `WM_TIMER` below.)
                 let _ = windows::Win32::UI::WindowsAndMessaging::SetTimer(Some(hwnd), 1, 400, None);
@@ -299,6 +310,15 @@ mod win {
                         }
                     }
                     let _ = DestroyWindow(hwnd);
+                    return LRESULT(0);
+                }
+                windows::Win32::UI::WindowsAndMessaging::WM_TIMER if opts().hung && wparam.0 == HUNG_TIMER => {
+                    // (Said in its title first, then its thread stops answering: Windows calls it not responding after
+                    // 5 s; it answers again after 60.)
+                    let _ = windows::Win32::UI::WindowsAndMessaging::KillTimer(Some(hwnd), HUNG_TIMER);
+                    let _ = SetWindowTextW(hwnd, &title("hung"));
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                    let _ = SetWindowTextW(hwnd, &title("open"));
                     return LRESULT(0);
                 }
                 windows::Win32::UI::WindowsAndMessaging::WM_TIMER if opts().pushy => {
