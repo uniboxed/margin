@@ -256,12 +256,15 @@ the card, its icon is always there and sharp, and a site's icon is often a
 While the state is `minimized` and the app's window can be brought back,
 Margin lays its own `<m-page-restore>` over the page's place (as it does
 `<m-page-slow>`, "Safari is slow…"), holding one button, `[m-restore-action]`
-("Show it here"), a little below the centre: under your card's words, in
-every theme, whatever your card draws. Its click asks Margin.app to bring the
-window back and show it. Restyle it with a rule on
-`m-page-restore > [m-restore-action]` if you want; show your card in this
-state as you do for `elsewhere` (`:is([m-page-state="elsewhere"],
-[m-page-state="minimized"])`), so the words above it are seen.
+("Show it here"), its middle 100 px below the page's centre: under your
+card's words when they sit within about 60 px under the centre, as every
+built-in theme's do. Its click asks Margin.app to bring the window back and
+show it. Restyle it with a rule on `m-page-restore > [m-restore-action]` if you
+want, or move it with `m-page-restore`'s `padding-top` (twice the offset)
+if your words sit lower; the theme tests check it's at least 8 px under them.
+Show your card in this state as you do for `elsewhere`
+(`:is([m-page-state="elsewhere"], [m-page-state="minimized"])`), so the words
+above it are seen; the launcher is never drawn in either state.
 
 A theme with no `page-loader` part gets Margin's default: the opening app's
 icon (32 px, when there is one), a quiet spinner and the label, centred on an opaque card laid exactly over the page's place

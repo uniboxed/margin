@@ -319,6 +319,22 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
       return { text: b.textContent, box: [r.left, r.top, r.width, r.height], visible: cs.visibility === 'visible' && cs.display !== 'none' && r.width > 0, pointer: cs.pointerEvents, under: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b };
     });
     assert.ok(restore && restore.text === 'Show it here' && restore.visible && restore.pointer === 'auto' && restore.under, `minimized: Show it here drawn, on top, taking its click (${JSON.stringify(restore)})`);
+    // The card's words seen, nothing drawn over them, and Show it here under them, never over them (found on the PC,
+    // 2026-12-03: Arcadia's and Material's words sat where the button was).
+    const words = await ev(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let el: HTMLElement | null = null;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue?.trim() === 'TextEdit is minimized.') { el = n.parentElement; break; }
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const up = new Set<Element>(); let opacity = 1;
+      for (let n: Element | null = el; n; n = n.parentElement) { up.add(n); opacity *= Number(getComputedStyle(n).opacity); }
+      const over = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        .filter((e) => !up.has(e) && e.localName !== 'm-page-restore' && e.localName !== 'html' && e.localName !== 'body').map((e) => e.localName + '.' + e.className);
+      return { bottom: r.bottom, height: r.height, opacity, visibility: getComputedStyle(el).visibility, over };
+    });
+    assert.ok(words && words.height > 0 && words.opacity >= 0.5 && words.visibility === 'visible' && words.over.length === 0, `minimized: the card's words seen, nothing over them (${JSON.stringify(words)})`);
+    assert.ok(restore!.box[1] >= words!.bottom + 8, `minimized: Show it here under the words (its top ${restore!.box[1]}, their bottom ${words!.bottom})`);
     const mlay = (await ev(() => T.rtLayouts())).at(-1)!;
     const [bx, by, bw, bh] = restore!.box;
     assert.ok(bx >= mlay.left && by >= mlay.top && bx + bw <= mlay.width - mlay.right && by + bh <= mlay.height - mlay.bottom, `minimized: Show it here inside the page's place (${JSON.stringify([restore!.box, mlay])})`);
