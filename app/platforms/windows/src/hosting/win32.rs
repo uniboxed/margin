@@ -37,11 +37,8 @@ fn rect(r: &RECT) -> Rect {
 /// most; a cycle can't happen, but a bound keeps a bad list from holding the UI thread).
 const ORDER_WALK: usize = 4096;
 
-/// How long a hosted window has to answer before it's asked without waiting (`answers`).
-const ANSWER_MS: u32 = 200;
-
 /// How long a window's answer is kept (`Answers`): the calls of one pass (a switch's show, place and z-order) ask it
-/// once, so a busy window costs a switch at most `ANSWER_MS`.
+/// once.
 const ANSWER_KEPT_MS: f64 = 250.0;
 /// How long a window not asked about is remembered (its answer and whether it's said as not responding).
 const ANSWER_FORGOTTEN_MS: f64 = 10_000.0;
@@ -82,17 +79,16 @@ impl Answers {
     }
 }
 
-/// Whether another process's window answers its messages now: Windows doesn't call it not responding, and an empty
-/// message comes back within `ANSWER_MS`. Showing, hiding or moving a window waits for its thread to take the
-/// change; one that doesn't answer is asked without waiting (`Win32::show`, `Win32::set_pos`), or Margin's own thread
-/// would wait with it (found on the PC, 2026-12-04: a hung app's park held Margin until the app was ended).
+/// Whether another process's window answers its messages now, by Windows' own word: `IsHungAppWindow` (no messages
+/// taken for 5 s). Showing, hiding or moving a window waits for its thread to take the change; one Windows calls
+/// hung is asked without waiting (`Win32::show`, `Win32::set_pos`), or Margin's own thread would wait with it (found
+/// on the PC, 2026-12-04: a hung app's park held Margin until the app was ended). A window only busy (a browser's
+/// window as it starts) is asked as before, waiting: asked without waiting it would be read back before it took the
+/// change (seen on GitHub's runner, 2026-12-04: Edge's new popup missed a 200 ms probe and was placed late).
 fn asked_answers(w: HWND) -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL};
-    // SAFETY: a read, then an empty message sent with a cap; a stale handle answers false.
-    unsafe {
-        !IsHungAppWindow(w).as_bool()
-            && SendMessageTimeoutW(w, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, ANSWER_MS, None).0 != 0
-    }
+    use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
+    // SAFETY: a read of Windows' own state of the window; a stale handle answers false.
+    !unsafe { IsHungAppWindow(w) }.as_bool()
 }
 
 /// Windows' own calls.
