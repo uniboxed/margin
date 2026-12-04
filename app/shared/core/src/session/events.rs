@@ -6,11 +6,15 @@
 //! The engine tells its events (the Mac: HostEngine `onEvent`, the `hostEvent` input); every choice of what's
 //! forgotten, closed or drawn again is here.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde_json::{Value, json};
 
 use super::hosting::HostTarget;
 use super::state::role_name;
+use super::target::Target;
 use super::{Core, Field, SAFARI_BUNDLE};
+use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::page::Pace;
 
@@ -270,13 +274,73 @@ impl Core {
         });
     }
 
-    /// The shell's poll over Safari's pane windows (`#pane1`…`#pane3`): one in no Margin window's layout is timed from
-    /// the first poll that finds it so; unused for `pane_idle` (15 minutes), it's given back (`close_pane_window`: its
-    /// copy closes it, its tabs with it; an item of it shown again opens its page in the window it's shown in). One in
-    /// a layout again starts over; one gone is forgotten. Margin's own windows are never counted.
+    /// The pane windows a split of the library needs: a split with k Safari pages of one profile shows them in that
+    /// profile's main window and its `#pane1`…`#pane(k-1)` (at most three: layouts.rs `apply_layout_in`, whichever of
+    /// them is shown first), so each of those is needed while the split is there. Each page counts for every profile it
+    /// could be laid out in, so a window is never thought unneeded that a split could still use: its own profile (as a
+    /// layout reads it, `resolve`), and the default one too when Margin can't open it (`profile_fallback`); a page with
+    /// no profile of its own (the linked copies decide, which a copy's relink changes) for the default profile and each
+    /// profile Margin has a Safari window of as well.
+    pub(crate) fn panes_needed(&self) -> BTreeSet<(String, Role)> {
+        let mut counts: BTreeMap<String, u8> = BTreeMap::new();
+        let windowed: BTreeSet<String> = self.read(|s| s.safari_windows.keys().map(|(p, _)| p.clone()).collect());
+        let mut ids: Vec<String> = self.library.collection("splits").keys().cloned().collect();
+        ids.sort();
+        for id in ids {
+            let Some(split) = self.split(&id) else { continue };
+            let mut here: BTreeMap<String, u8> = BTreeMap::new();
+            for item in &split.panes {
+                let Some(Target::Web { browser, profile }) = self.target_of(item) else { continue };
+                if browser != "safari" {
+                    continue;
+                }
+                let p = self.resolve(profile.as_deref());
+                let mut could: BTreeSet<String> = BTreeSet::from([p.clone()]);
+                if p != DEFAULT_PROFILE && self.ports.unopenable(&p) {
+                    could.insert(DEFAULT_PROFILE.to_string());
+                }
+                if profile.is_none() {
+                    could.insert(DEFAULT_PROFILE.to_string());
+                    could.extend(windowed.iter().cloned());
+                }
+                for p in could {
+                    *here.entry(p).or_default() += 1;
+                }
+            }
+            for (p, k) in here {
+                let most = counts.entry(p).or_default();
+                *most = (*most).max(k);
+            }
+        }
+        counts.into_iter().flat_map(|(p, k)| (1..k.min(4)).map(move |n| (p.clone(), Role::Pane(n)))).collect()
+    }
+
+    /// A change that can leave a pane window needed by nothing (a split closed or broken up, a page of one closed or
+    /// moved, a window's layout changed): its check (`sweep_pane_windows`) soon, once however many come before it.
+    pub(crate) fn pane_check_soon(&self) {
+        if self.pane_check_due.replace(true) {
+            return;
+        }
+        let Some(c) = self.rc() else { return self.pane_check_due.set(false) };
+        self.exec.spawn(async move {
+            c.pane_check_due.set(false);
+            c.sweep_pane_windows();
+        });
+    }
+
+    /// Safari's pane windows (`#pane1`…`#pane3`), at the shell's poll and after a change that can leave one needed by
+    /// nothing (`pane_check_soon`). One in no Margin window's layout:
+    /// - that no split of the library needs (`panes_needed`: its split closed or broken up, or its pages closed): given
+    ///   back at once (`close_pane_window`: its copy closes it, its tabs with it);
+    /// - that a split still needs: timed from the first check that finds it so, and given back once unused for
+    ///   `pane_idle` (15 minutes), so going back to that split soon finds it as it was.
+    ///
+    /// An item of one given back, shown again, opens its page in the window it's shown in. One in a layout again starts
+    /// over; one gone is forgotten. Margin's own windows are never counted.
     pub(crate) fn sweep_pane_windows(&self) {
         let now = self.ports.now();
         let idle = self.options.borrow().pane_idle;
+        let needed = self.panes_needed();
         let (panes, used) = self.read(|s| {
             let used: std::collections::BTreeSet<String> = s
                 .layouts
@@ -288,12 +352,17 @@ impl Core {
                 s.safari_windows.keys().filter(|(_, r)| matches!(r, Role::Pane(_))).cloned().collect();
             (panes, used)
         });
-        let mut closing = Vec::new();
+        let (mut closing, mut unneeded) = (Vec::new(), Vec::new());
         {
             let mut since = self.pane_idle_since.borrow_mut();
             for k in &panes {
                 if used.contains(&HostTarget::Safari(k.0.clone(), k.1).id()) {
                     since.remove(k);
+                    continue;
+                }
+                if !needed.contains(k) {
+                    since.remove(k);
+                    unneeded.push(k.clone());
                     continue;
                 }
                 let Some(&t) = since.get(k) else {
@@ -307,6 +376,10 @@ impl Core {
                 closing.push(k.clone());
             }
             since.retain(|k, _| panes.contains(k));
+        }
+        for (profile, role) in unneeded {
+            self.note(format!("Safari window of {profile}'s {}: no split needs it any more: closed", role_name(role)));
+            self.close_pane_window(&profile, role);
         }
         for (profile, role) in closing {
             self.note(format!(

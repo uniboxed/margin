@@ -106,7 +106,7 @@ private func splitSessionTests() {
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
-    var clock = 1000.0
+    let clock = 1000.0
     session.now = { clock }
     let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
     session.window = { id in id == nil || id == 1 ? window : nil }
@@ -336,18 +336,12 @@ private func splitSessionTests() {
           library.split(sp) == nil && session.layout[1] == nil && session.shown[1] == a && engine.shown == safari && engine.visible.count == 1 && bounds(safari) == window.hostedPlacement?.page
           && links.asked.dropFirst(mark).contains { $0.type == "hostClose" && $0.payload["itemId"] as? String == b }, "\(String(describing: session.layout[1])) \(engine.visible)")
 
-    // ---- the pane window unused: closed after 15 minutes ----
-    session.closeIdlePaneWindows()
-    clock += 60
-    session.closeIdlePaneWindows()
-    let early = session.safariWindows[SafariKey("s-default", .pane(1))] != nil
-    clock += 900
-    mark = links.asked.count
-    session.closeIdlePaneWindows()
+    // ---- the split ended: its pane window, needed by no split now, closed at once (not 15 minutes on: a split still
+    // there keeps it for 15 minutes, core/session/events.rs `sweep_pane_windows`, its tests there) ----
     run {}
-    check("split session: a pane window unused for 15 minutes is closed by its copy (not before)",
-          early && session.safariWindows[SafariKey("s-default", .pane(1))] == nil && links.asked.dropFirst(mark).contains { $0.type == "closeWindow" && int($0.payload["windowId"]) == 91 },
-          "\(early) \(session.safariWindows) \(links.types(since: mark))")
+    check("split session: the split ended, its pane window needed by no split: closed by its copy at once, no 15 minutes' wait",
+          session.safariWindows[SafariKey("s-default", .pane(1))] == nil && links.asked.dropFirst(mark).contains { $0.type == "closeWindow" && int($0.payload["windowId"]) == 91 },
+          "\(session.safariWindows) \(links.types(since: mark))")
 
     // ---- a pane window goes with its profile's main window ----
     run { _ = library.perform("createSplit", ["windowId": 1, "panes": [a, c]]) }

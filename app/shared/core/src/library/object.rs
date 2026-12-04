@@ -64,6 +64,9 @@ pub trait LibraryHost {
 /// `library_request`), given each one inside the perform that made it. Free to call back in.
 pub trait RequestSink {
     fn request(&self, request: &Request);
+    /// The collections an edit changed, once they're stored (after the host's observers, `LibraryHost::changed`). Free
+    /// to call back in. (The session: a split or a page gone may leave a pane window needed by nothing.)
+    fn changed(&self, _collections: &BTreeSet<String>) {}
 }
 
 /// A perform's outcome as Library.swift's `LibraryOutcome` has it: the rules' (`ok`, `result`, `error`, the changes,
@@ -583,6 +586,10 @@ impl Library {
         let applied = self.apply(&entries, at);
         if !applied.changed.is_empty() {
             self.host.changed(&applied.changed);
+            let sink = self.sink.borrow().as_ref().and_then(Weak::upgrade);
+            if let Some(sink) = sink {
+                sink.changed(&applied.changed);
+            }
         }
         applied.changed
     }

@@ -1137,4 +1137,12 @@ impl crate::library::RequestSink for Core {
         self.library_request(request);
         self.depth.set(self.depth.get() - 1);
     }
+
+    /// A split or a page changed (closed, broken up, moved): a pane window may be needed by no split now, checked soon
+    /// (events.rs `pane_check_soon`, after the edit's own requests).
+    fn changed(&self, collections: &std::collections::BTreeSet<String>) {
+        if collections.contains("splits") || collections.contains("tabs") {
+            self.pane_check_soon();
+        }
+    }
 }
