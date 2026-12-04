@@ -800,3 +800,30 @@ fn a_browsers_own_full_screen_has_no_sizing_border_and_still_follows_the_page_ar
     settle(&mut d, &mut h, &mut t);
     assert_eq!(h.os.windows[&10].bounds, narrower, "at the new page area, not its first size");
 }
+
+// Shown, then being placed again (its `placed` cleared: a miss, Margin's window restored), its window gone meanwhile:
+// it was shown this show, so the person closed it (the core's `was_shown`): the grace, then its item closed, never a
+// reopen or "no window to host".
+#[test]
+fn a_shown_host_being_placed_again_whose_window_goes_is_closed_not_lost() {
+    let mut h = hosting(Sim::with(10, 42, PAGE));
+    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:notepad", Some(PAGE));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    h.get_mut("app:notepad").unwrap().placed = false;
+    h.os.windows.remove(&10);
+    let s = h.situation("app:notepad");
+    assert!(s.was_shown && s.phase == Phase::Preparing && s.window_gone, "{s:?}");
+    let first = settle(&mut d, &mut h, &mut t);
+    assert!(first.iter().all(|p| matches!(p.1, Correction::Wait { .. })), "within the grace: {first:?}");
+    t += 1.5;
+    let later = settle(&mut d, &mut h, &mut t);
+    assert!(later.iter().any(|p| p.1 == Correction::CloseItem), "{later:?}");
+    assert!(!h.events.iter().any(|e| matches!(e, Event::Fallback { .. })), "{:?}", h.events);
+    // A new show: not shown yet with it, so not said.
+    let mut h = hosting(Sim::with(11, 43, PAGE));
+    h.host(host("app:charmap", 11, 43)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:charmap", Some(PAGE));
+    assert!(!h.situation("app:charmap").was_shown, "never placed this show");
+}
