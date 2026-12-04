@@ -21,7 +21,7 @@ Thanks for helping. This page covers setting up, testing and sending a change. H
 
 | Command | What it runs | When |
 |---|---|---|
-| `npm run test:quick` | only the tests your change reaches (usually under a few minutes) | before each commit |
+| `npm run test:quick` | light: the build, type checks and the unit tests your change reaches (about a minute); the heavy parts it reaches are left to CI (`--full` runs them here) | before each commit |
 | `npm test` | type check and unit tests | any time |
 | `npm run test:rust` | Rust: format, clippy, tests, the Windows targets | Rust changes |
 | `npm run gate` | everything: unit, Rust, theme, security, the app's checks, end-to-end, the WebKit host | before a pull request is merged |
