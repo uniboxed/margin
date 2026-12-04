@@ -1379,31 +1379,48 @@ async function chromiumHosting() {
   const middle = (w: Win) => [Math.round(w.frame[0] + w.frame[2] / 2), Math.round(w.frame[1] + w.frame[3] / 2)] as const;
   await check("a covered Edge item, Margin's window maximized and restored: its window follows the page area, Margin's strip over its band each time", async () => {
     must(edgeSpace, 'no E2E Edge space');
-    await send('setSpace', { spaceId: edgeSpace.id });
-    const w0 = await showItem('covered');
-    const m0 = margin().frame;
-    // (Followed: inside Margin's new frame, under it, its middle its own and the strip over its band Margin's.)
-    const followed = async (what: string, want: (w: Win, m: Win) => boolean) => {
-      const w = await until(`its window at the page area ${what}`, () => {
-        const x = titled('E2E Link covered'), m = margin();
-        if (!x || !m || !want(x, m)) return undefined;
-        try { hostedUnder(x, m); } catch { return undefined; }
-        return x;
-      }, 10).catch((e) => { throw new Error(`${(e as Error).message}: Edge's window ${titled('E2E Link covered')?.frame}, Margin ${margin()?.frame}`); });
-      const [mx, my] = middle(w), [sx, sy] = stripPoint(w);
-      must(probe('at', mx, my).hwnd === w.hwnd, `its middle isn't its own ${what}`);
-      must(probe('at', sx, sy).hwnd === margin().hwnd, `the strip over its band isn't Margin's ${what}`);
-    };
-    // (Maximized and restored by Margin's own keys, as a person does: Win+↑ and Win+↓ with Margin in front.)
+    // (Margin's window first made three quarters of its monitor's work area, so maximizing grows its page area on any
+    // screen: on GitHub's 1024x768 runner Margin's own size already fills the work area and its page area stays the same
+    // maximized, found 2026-12-04. Its own frame put back after.)
+    const was = margin().frame;
+    const work: number[] = (probe('monitors').monitors ?? []).find((m: any) => was[0] + was[2] / 2 >= m.rect[0] && was[0] + was[2] / 2 < m.rect[0] + m.rect[2])?.work;
+    must(work, 'Margin\'s monitor not read');
+    const smaller = [work[0] + Math.round(work[2] / 8), work[1] + Math.round(work[3] / 8), Math.round((work[2] * 3) / 4), Math.round((work[3] * 3) / 4)];
+    // (The probe moves the window's own rectangle, its frame read without the invisible resize border: near, not equal;
+    // the border's difference then used to put its frame back exactly.)
+    probe('move', margin().hwnd, ...smaller);
+    const near = await until(`Margin at about ${smaller}`, () => { const f = margin()?.frame; return f && f.every((v, i) => Math.abs(v - smaller[i]) <= 24) ? f : undefined; }, 10);
+    const border = smaller.map((v, i) => v - near[i]);
     try {
-      await keysInto(margin().hwnd, 'win+up');
-      await until('Margin maximized', () => margin()?.maximized, 10);
-      await followed('maximized', (x, m) => x.frame[2] > w0.frame[2] && m.frame[2] > m0[2]);
+      await send('setSpace', { spaceId: edgeSpace.id });
+      const w0 = await showItem('covered');
+      const m0 = margin().frame;
+      // (Followed: inside Margin's new frame, under it, its middle its own and the strip over its band Margin's.)
+      const followed = async (what: string, want: (w: Win, m: Win) => boolean) => {
+        const w = await until(`its window at the page area ${what}`, () => {
+          const x = titled('E2E Link covered'), m = margin();
+          if (!x || !m || !want(x, m)) return undefined;
+          try { hostedUnder(x, m); } catch { return undefined; }
+          return x;
+        }, 10).catch((e) => { throw new Error(`${(e as Error).message}: Edge's window ${titled('E2E Link covered')?.frame}, Margin ${margin()?.frame}`); });
+        const [mx, my] = middle(w), [sx, sy] = stripPoint(w);
+        must(probe('at', mx, my).hwnd === w.hwnd, `its middle isn't its own ${what}`);
+        must(probe('at', sx, sy).hwnd === margin().hwnd, `the strip over its band isn't Margin's ${what}`);
+      };
+      // (Maximized and restored by Margin's own keys, as a person does: Win+↑ and Win+↓ with Margin in front.)
+      try {
+        await keysInto(margin().hwnd, 'win+up');
+        await until('Margin maximized', () => margin()?.maximized, 10);
+        await followed('maximized', (x, m) => x.frame[2] > w0.frame[2] && m.frame[2] > m0[2]);
+      } finally {
+        if (margin()?.maximized) await keysInto(margin().hwnd, 'win+down');
+        await until('Margin restored', () => (margin() && !margin().maximized ? true : undefined), 10);
+      }
+      await followed('restored', (x) => JSON.stringify(x.frame) === JSON.stringify(w0.frame));
     } finally {
-      if (margin()?.maximized) await keysInto(margin().hwnd, 'win+down');
-      await until('Margin restored', () => (margin() && !margin().maximized ? true : undefined), 10);
+      probe('move', margin().hwnd, ...was.map((v, i) => v + border[i]));
+      await until(`Margin back at ${was}`, () => JSON.stringify(margin()?.frame) === JSON.stringify(was), 10);
     }
-    await followed('restored', (x) => JSON.stringify(x.frame) === JSON.stringify(w0.frame));
   });
   await check("from a covered Edge item to an app: the strip gone, the app's window at the whole page area (the strip's point the app's)", async () => {
     const w = await showItem('before-an-app');
