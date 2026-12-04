@@ -253,10 +253,15 @@ for (const [name, engine] of ENGINES) {
         const peekMs = await ev((cap) => new Promise<number>((done) => {
           const t0 = performance.now();
           T.rtSetUi({ sidebar: 'peek' });
+          // (At rest: no slide running, and one seen or the panel unmoved (its transform none): the peek may be drawn a
+          // frame or more after it's asked for.)
+          let seen = false;
           const tick = () => {
-            const el = document.querySelector('.sidebar');
+            const el = (window as any).__rt.target.querySelector('.sidebar') as Element | null;
             const moving = !!el && el.getAnimations().some((a) => a.playState === 'running');
-            if (!moving || performance.now() - t0 > cap) done(performance.now() - t0); else requestAnimationFrame(tick);
+            seen ||= moving;
+            const unmoved = !!el && ['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(el).transform);
+            if ((!moving && (seen || unmoved)) || performance.now() - t0 > cap) done(performance.now() - t0); else requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
         }), scaled(3000));
