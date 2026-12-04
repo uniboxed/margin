@@ -165,12 +165,21 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // The windows the app has shown items in (its hosted windows of this profile: main, a card, a split's panes; docs/
   // PEEK-SPLIT.md §1): a tab of an item in one of them, asked for in another, is moved there, never made again.
   const shownIn = new Set<number>();
-  // The item's tagged tab in another of those windows, moved into `win` (keeps its page: logins, scroll, history). A
-  // tab alone in its window gets a blank one left behind first (a window with no tab closes, and it's Margin's).
-  async function moveHere(itemId: string, win: number, t = tabs): Promise<Tab | null> {
+  // Where this copy last showed each item: its tab and that window (a show's end; a tab attached to another window
+  // since: that one, `tabAttached`). Only a hint for the next show in the same window, which then brings the tab to
+  // the front with its one Safari call and takes it only if Safari's answer has it there (`showIn`); the tag
+  // (`byItem`) is what says which tab is the item's.
+  const placed = new Map<string, { tabId: number, windowId: number }>();
+  const placedIn = (itemId: string, win: number) => {
+    const p = placed.get(itemId);
+    return p && p.windowId === win && byItem.get(itemId) === p.tabId ? p.tabId : null;
+  };
+  // The item's tagged tab `tab` (read by the caller), in another of those windows, moved into `win` (keeps its page:
+  // logins, scroll, history). A tab alone in its window gets a blank one left behind first (a window with no tab
+  // closes, and it's Margin's).
+  async function moveHere(tab: Tab | null, win: number, t = tabs): Promise<Tab | null> {
     const move = t().move;
     if (!move) return null;
-    const tab = await own(itemId, null, t);
     if (tab?.id == null || tab.windowId == null || tab.windowId === win || !shownIn.has(tab.windowId)) return null;
     await leaveBlank(tab.windowId, t);
     const moved = await move.call(t(), tab.id, { windowId: win, index: -1 }).catch(() => null);
@@ -346,18 +355,32 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       return out;
     },
     async showIn(win: number, itemId: string, url: string, tabsNow = tabs) {
-      // (Moved first: its tag found in another window is forgotten by `own`.)
-      let tab: Tab | null = await moveHere(itemId, win, tabsNow);
-      const moved = tab != null;
+      // The item's tab where this copy last showed it, in this window (a split's pane, main, switched back to): brought
+      // to the front with one Safari call (Safari's calls are most of a show's time, each slower with Safari behind
+      // Margin: issue #43). Taken only if Safari's answer has that tab in this window; else, or gone, found as below.
+      const known = placedIn(itemId, win);
+      if (known != null) {
+        const front = await tabsNow().update(known, { active: true }).catch(() => null);
+        if (front?.id === known && front.windowId === win) {
+          shownIn.add(win);
+          sound(known, front);
+          return { tabId: known, created: false };
+        }
+        placed.delete(itemId);
+      }
+      // (One read of its tag: in this window, used; in another of Margin's, moved here; anywhere else, its tag forgotten.)
+      const found = await own(itemId, null, tabsNow);
+      let tab: Tab | null = found?.windowId === win ? found : await moveHere(found, win, tabsNow);
+      const moved = tab != null && tab !== found;
+      if (found && !tab) byItem.delete(itemId);
       // (Moved into a window Margin made that had only its first page (a blank page, the new-tab page): that page goes,
       // the moved tab alone there, the keys in its page: docs/PEEK-SPLIT.md §4.)
-      if (tab?.id != null) {
+      if (moved && tab?.id != null) {
         const movedId = tab.id;
         const rest = (await tabsNow().query({ windowId: win }).catch(() => [] as Tab[])).filter((t) => t.id != null && t.id !== movedId);
         const blank = (t: Tab) => isNewTabPage(t.url || t.pendingUrl) || !(t.url || t.pendingUrl) || t.url === 'about:blank';
         if (rest.length === 1 && !tagged(rest[0].id!) && blank(rest[0])) await tabsNow().remove(rest[0].id!).catch(() => {});
       }
-      tab ??= await own(itemId, win, tabsNow);
       let created = false;
       shownIn.add(win);
       if (!tab) {
@@ -382,7 +405,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (tab?.id == null) throw new Error('no tab');
       byItem.set(itemId, tab.id);
       sound(tab.id, { ...tab, windowId: tab.windowId ?? win });
-      if (!created) await tabsNow().update(tab.id, { active: true }); // (one made or sent there is in front already)
+      // (One made or sent there is in front already, and so is its own tab Safari has in front of this window.)
+      if (!created && !(tab === found && found?.active === true)) await tabsNow().update(tab.id, { active: true });
+      if ((tab.windowId ?? win) === win) placed.set(itemId, { tabId: tab.id, windowId: win });
       return moved ? { tabId: tab.id, created, moved } : { tabId: tab.id, created };
     },
     async picture({ windowId, itemId }: { windowId?: unknown, itemId?: unknown }) {
@@ -401,6 +426,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
       const tab = await own(itemId, null);
       byItem.delete(itemId);
+      placed.delete(itemId);
       if (tab?.id == null) return { closed: false };
       // (The last tab of a window the app shows items in (a split's pane window, its card): a blank one left first, as
       // a move does, so that window, Margin's, isn't closed with it; the app shows what comes next there, or parks it.)
@@ -552,6 +578,14 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     /** Whether a tab is an item's (not the card's) in a window the app hosts: what Margin draws, never the person's own. */
     hostedItemTab,
     /** A window closed: not the card's any more. */
-    windowRemoved(windowId: number) { cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId); },
+    windowRemoved(windowId: number) {
+      cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId);
+      for (const [item, p] of placed) if (p.windowId === windowId) placed.delete(item);
+    },
+    /** A tab attached to a window (tabs.onAttached: a move, this copy's or not): where it is now, for an item's next show. */
+    tabAttached(tabId: number, windowId: number) {
+      if (!Number.isInteger(windowId)) return;
+      for (const p of placed.values()) if (p.tabId === tabId) p.windowId = windowId;
+    },
   };
 }

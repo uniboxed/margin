@@ -255,6 +255,8 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.mutedInfo) mediaHub.muted(tabId, !!change.mutedInfo.muted);
 });
 api.tabs.onAttached.addListener((tabId, info) => pageLoads.tabMoved(tabId, info?.newWindowId ?? null));
+// ...and where an item's tab is now, for its next show there (background/hosted.ts `placed`).
+api.tabs.onAttached.addListener((tabId, info) => hostedTabs.tabAttached(tabId, info?.newWindowId));
 appLink.onPageState((state) => {
   // The notices decided while the link was down, said now (background/notices.ts).
   if (state === 'linked') void linkedAgain().catch(() => {});
