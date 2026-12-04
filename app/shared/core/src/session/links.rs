@@ -6,6 +6,9 @@
 //!   puts it in the space of the rule it matches, else the window's own: where it was opened from), shown there. A rule
 //!   that moved it to another space says so: the `link-routed` notice (the space's name, the rule's pattern), whose
 //!   Open Here Instead is `link_here`.
+//! - With no Margin window yet (a link that started Margin, or one handed over before its window is made), the link is
+//!   kept, at most `LINKS_WAITING_MAX`, and opened once a window opens (`release_links`): one copy of that rule for
+//!   every platform, which only hands addresses over.
 //! - `link_here`: that item moved to the space it was opened from and shown there; nothing once it's gone.
 //! - `ask_default_browser`: Margin asks once whether it should be the default browser (the `default-browser` notice),
 //!   once its start is over (`preparation_over`), while the platform says it isn't (the `defaultBrowser` setting, read
@@ -21,6 +24,9 @@ use crate::json;
 
 /// The longest address taken from another app.
 pub const LINK_MAX: usize = 8 * 1024;
+/// The most links kept while there's no Margin window (a link that started Margin, links before its window is made);
+/// more are refused, said.
+pub const LINKS_WAITING_MAX: usize = 20;
 
 /// An address another app handed over, as Margin opens it: trimmed, `http` or `https` (as the browsers parse it), at
 /// most `LINK_MAX`; else none (refused: a `file:`, `javascript:` or anything else is never opened from outside).
@@ -54,7 +60,7 @@ impl Core {
         let Some(url) = link_address(raw) else {
             return self.note(format!("link: refused (not an http(s) address, {} characters)", raw.chars().count()));
         };
-        let Some(w) = self.ports.window(window) else { return self.note("link: no Margin window".into()) };
+        let Some(w) = self.ports.window(window) else { return self.keep_link(url) };
         let here = self.space_of_window(w);
         let route = self.perform("routeUrl", object(json!({ "url": url })));
         let rule = route.ok.then_some(&route.result).and_then(Value::as_object).and_then(|r| {
@@ -85,6 +91,32 @@ impl Core {
         self.link_routed.replace(Some(Routed { window: w, item, from }));
         let note = json!({ "type": "hostNote", "kind": "link-routed", "space": name, "rule": pattern });
         self.ports.push(w, &note.to_string());
+    }
+
+    /// A link with no Margin window to open in: kept until one is opened (`release_links`), at most
+    /// `LINKS_WAITING_MAX`.
+    fn keep_link(&self, url: String) {
+        let mut waiting = self.links_waiting.borrow_mut();
+        if waiting.len() >= LINKS_WAITING_MAX {
+            drop(waiting);
+            return self.note(format!("link: no Margin window, {LINKS_WAITING_MAX} links kept already: refused"));
+        }
+        waiting.push(url);
+        let n = waiting.len();
+        drop(waiting);
+        self.note(format!("link: no Margin window yet: kept until one is opened ({n} kept)"));
+    }
+
+    /// A Margin window opened: the links kept meanwhile opened in it, in the order they came.
+    pub(crate) fn release_links(&self, window: i64) {
+        let links = std::mem::take(&mut *self.links_waiting.borrow_mut());
+        if links.is_empty() {
+            return;
+        }
+        self.note(format!("link: Margin's window {window} opened: {} link(s) kept until now opened", links.len()));
+        for url in links {
+            self.open_link(&url, Some(window));
+        }
     }
 
     /// The `link-routed` notice's Open Here Instead: its item moved to the space it was opened from and shown there.

@@ -406,6 +406,29 @@ fn notes() -> Value {
 }
 
 #[test]
+fn a_link_kept_until_the_first_window_opens_is_the_item_it_shows_not_the_one_shown_last() {
+    let (s, world, lib) = session();
+    selected(&lib, "n", notes(), "");
+    input(&s, json!({ "type": "options", "options": { "preparesBrowser": false } }));
+    world.windows.borrow_mut().clear();
+    let out = input(
+        &s,
+        json!({ "type": "call", "flow": "openLink", "args": { "url": "https://a.example/x", "window": null } }),
+    );
+    pump(&s, &world, out, 100, &mut usual);
+    world.windows.borrow_mut().push(1);
+    let out = input(&s, json!({ "type": "windowOpened", "window": 1 }));
+    pump(&s, &world, out, 100, &mut usual);
+    let tabs = lib.lib.live("tabs");
+    let link = tabs.iter().find(|(_, v)| v["url"] == json!("https://a.example/x")).expect("the link's item");
+    // (Its show asked after the last item's: the test's world has no Safari window, so it goes no further.)
+    let done = s.done();
+    let at = |t: &str| done.iter().position(|l| l.contains(t));
+    assert!(at("the item it showed last (n)") < at(&format!("{}: no Safari window", link.0)), "{done:?}");
+    assert_ne!(s.core().shown_in(1).as_deref(), Some("n"), "{done:?}");
+}
+
+#[test]
 fn the_last_item_behind_the_loader_then_shown_once_the_window_is_up() {
     let (s, world, lib) = session();
     selected(&lib, "n", notes(), "");

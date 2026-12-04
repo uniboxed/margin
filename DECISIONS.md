@@ -16479,6 +16479,17 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
 - Tests: the close's slide and the swipe's settle check their end is held (`forwards`), so a change that drops it
   fails at once, not one run in hundreds; the strict "each frame higher" stays.
 
+## Links from other apps kept by the core until a Margin window opens (2026-12-03)
+
+- **The rule:** a link another app hands over while there's no Margin window (one that started Margin, or one handed over
+  before its window is made) is kept by margin-core (session/links.rs `keep_link`), at most 20 (more refused, said), and
+  opened in the first Margin window that opens (`windowOpened` → `release_links`), in the order they came, after the
+  item the window shows again: the link is the one asked for last, so it's the one shown. Addresses are never logged.
+- **Why in the core:** Windows' link routing (docs/LINK-ROUTING.md) needs the same hold; one copy of the rule for both
+  OSes (MacPro's review), the platforms only hand addresses over. Before, the core noted "no Margin window" and dropped
+  the link; the Mac's shell held links only until the session was made.
+- **The Mac:** unchanged in this step. AppDelegate shows Margin's window first (which makes the session), so the shell's
+  `linksWaiting` now holds only what comes before the session exists (the first run's setup window).
 
 ## Signed commits (`docs/signed-commits`, 2026-12-03)
 
