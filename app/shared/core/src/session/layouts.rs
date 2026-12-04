@@ -887,7 +887,19 @@ impl Core {
             }
         };
         let wanted = || self.layout_wanted(w, items);
-        let shown = self.ask_held(p, "hostShow", payload, wanted).await;
+        let mut shown = self.ask_held(p, "hostShow", payload.clone(), wanted).await;
+        // (Its window's id gone, its copy's background started again: its windows found again by their pages and the
+        // show asked once more in the one found, relearn.rs.)
+        if shown.result.is_none() && shown.error.as_deref().is_some_and(super::relearn::window_not_found) {
+            self.relearn_safari_windows(p).await;
+            let now = self.window_now(p, window_id);
+            if now != window_id && wanted() {
+                self.note(format!("layout: {}: its window's id gone, found again: its tab asked for there", part.item));
+                let mut again = payload;
+                again.insert("windowId".into(), json!(now));
+                shown = self.ask_held(p, "hostShow", again, wanted).await;
+            }
+        }
         let Some(result) = shown.result else {
             let why = shown.error.as_deref().unwrap_or("no answer");
             self.note(format!("layout: {}: its tab wasn't shown ({why})", part.item));

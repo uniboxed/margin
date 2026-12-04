@@ -368,6 +368,32 @@ test('hostShow, issue #43: a tab moved by Safari (tabs.onAttached) is remembered
   assert.deepEqual(f.calls, [`update ${again.tabId} active`]);
 });
 
+test('hostWindows, issue #124: every window of the profile and its tabs\' addresses, for Margin.app to find its windows by after Safari gave them new ids; nothing kept, nothing changed', async () => {
+  const f = fakeTabs([
+    { id: 1, windowId: 505, url: 'https://a.example/one', active: true },
+    { id: 2, windowId: 505, url: 'about:blank', active: false },
+    { id: 3, windowId: 508, url: 'https://b.example/', active: true },
+    { id: 4, windowId: 600, url: '', active: true },
+  ]);
+  const h = createHostedTabs(() => f.api);
+  assert.deepEqual(await h.windows(), { windows: [
+    { windowId: 505, urls: ['https://a.example/one', 'about:blank'] },
+    { windowId: 508, urls: ['https://b.example/'] },
+    { windowId: 600, urls: [] },
+  ] });
+  assert.deepEqual(f.calls, [], 'nothing asked of Safari but the list');
+  assert.deepEqual([...h.tags()], [], 'nothing tagged');
+  // Long addresses cut, and the list capped (a profile with very many windows or tabs).
+  const many = fakeTabs([
+    ...Array.from({ length: 60 }, (_, i) => ({ id: 100 + i, windowId: 1000 + i, url: `https://w${i}.example/`, active: true })),
+    ...Array.from({ length: 250 }, (_, i) => ({ id: 1000 + i, windowId: 1000, url: `https://t${i}.example/${'x'.repeat(i === 0 ? 3000 : 0)}`, active: false })),
+  ]);
+  const listed = (await createHostedTabs(() => many.api).windows()).windows;
+  assert.equal(listed.length, 50, 'at most 50 windows');
+  assert.equal(listed.find((w) => w.windowId === 1000)!.urls.length, 200, 'at most 200 addresses a window');
+  assert.ok(listed.every((w) => w.urls.every((u) => u.length <= 2048)), 'each cut at 2048 characters');
+});
+
 test('hostMayClose: the item\'s tab asked as sleep would ask it (its window\'s close past the app\'s cap), the app\'s never-sleep list passed on; no tab: nothing to lose', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const h = createHostedTabs(() => f.api);

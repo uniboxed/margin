@@ -940,6 +940,8 @@ mod keys_tests;
 mod layouts_tests;
 #[path = "links_tests.rs"]
 mod links_tests;
+#[path = "relearn_tests.rs"]
+mod relearn_tests;
 #[path = "restart_tests.rs"]
 mod restart_tests;
 #[path = "screen_tests.rs"]
