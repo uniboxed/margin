@@ -31,3 +31,7 @@ changes):
   copydata framing); the e2e under the run's own key (registration, hand-over, a quote and flags, refusals, a rule's
   link and Open Here Instead, two links while Margin starts). What only a real default browser shows:
   docs/windows/UNVERIFIED.md, "Links from other apps".
+- **The link checks' own pages (the soak, 2026-12-04, 1 run in 15):** each link opens a page of its own
+  (`/link/<name>`, titled "E2E Link <name>": the test server reads a page by its path, its query aside), so a check
+  finds its link's own window, never an older "E2E One" one; and an address is compared decoded, since Edge reports a
+  tab's address back encoded (`"` and blanks as %22 and %20) and the item takes it.
