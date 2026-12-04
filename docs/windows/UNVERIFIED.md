@@ -268,7 +268,11 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   (`fix/app-window-frame`, `hole::button_command`): minimize, maximize, restore and close each seen working.
 - **Per-monitor DPI.** Drag it to a monitor of another scale: it takes Windows' suggested size (no jump), the page area
   is laid out again at the new scale and the hosted window follows.
-  **Not yet:** one display on this PC (a second needs the laptop's lid open: Tirth's).
+  **Checked (2026-12-04, e2e, `--hosted`):** the PC has a 300 % monitor beside its 200 % one now. Win+Shift+→ and
+  Win+Shift+← move Margin's window across and back with an app hosted: each time the page area is laid out again at
+  the new scale and the app is placed at it (its share of Margin's window within 3 % of what it was). New Window's check
+  (2026-12-03) moves a second Margin window there too. A drag with the mouse across the monitors' edge (the same
+  `WM_DPICHANGED`, its suggested rect at every step): not checked.
 
 ### The hole (hole.rs, `SetWindowRgn`)
 
@@ -294,6 +298,9 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   at rest went to Margin, its toggle 4 ms after the press); without `SWP_FRAMECHANGED` after each toggle, even clicks
   200 ms after arriving landed wrong. 4 of 9 wrong in the last sweep, with the host in front. Not taken: DECISIONS.md "The
   hole on Windows is the window region".
+  **Checked (2026-12-04, e2e, `--hosted`, the real app's web view):** the point at the page area's middle is the hosted
+  app's window (`WindowFromPoint`), one in Margin's frame beside the page area Margin's; and every run hosts, types into
+  and answers dialogs of apps through the hole. The theme's rounded corners over a hosted app, by eye: **not yet**.
 
 ### The hosted window (hosting.rs, hosting/win32.rs)
 
@@ -315,9 +322,13 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   the keyboard, the log says `restacked 1` each time and never `left in front`; look for a frame where the app covers
   Margin's frame (record the screen at 120 fps if you can): none, or one frame at most.
   **Seen:** 10 of 10 `restacked 1` (each look 3.6–5.6 ms), never `left in front`, the app keeping the keyboard. A frame
-  of the app over Margin's: **not yet** (no 120 fps recording; the display runs at 29 Hz).
+  of the app over Margin's: **not yet** (no 120 fps recording; the display runs at 29 Hz). **Needs Tirth:** a screen
+  recording at 120 fps or more (a camera or a capture card), which the checks can't make.
 - **An app that raises its own window again and again** is stopped at the third time in 5 s (`restack 3 times within
   5 s: left in front`). Hard to make on purpose; note it if the log ever says so.
+  **Checked (2026-12-04, e2e, the test app `pushy`, which raises its window to the top every 0.4 s without activating
+  it):** put back under Margin's window, then left in front at the third time (1.2 s after its show), said once, and
+  over Margin's window after.
 - **Alt+Tab.** **Decided (Tirth, 2026-12-03): as it is.** Margin's window alone is listed: the hosted window has no
   entry of its own (its taskbar button removed takes it out of Alt+Tab too, checked by hand below), and Margin's entry
   brings it back with Margin, the hosted one under it (the plan's §4 item 7 and decision 1, corrected).
@@ -349,17 +360,33 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   **Seen, wrong:** Character Map (no sizing border, 1461 × 1295 of its own) is stretched to the page area (2430 × 1842):
   `SetWindowPos` resizes any window, so the read-back never shows it can't be resized. To fix with margin-core's
   `layout::window_frame` and the window's own size from before its first placement (its own branch).
+  **Fixed since** (a window without a sizing border keeps its own size, read before its first placement) and
+  **checked (2026-12-04, e2e, the test app `fixed`, no sizing border):** hosted at its own size, centred in the page
+  area to 2 px, never stretched to it.
 - **Its window closed by the person** (the app's own close, Alt+F4 into it): the check ends (`closeItem` after 1 s).
+  **Checked (e2e, `--hosted`):** a single-instance app's window closed by the person closes its item (the grace, then
+  `windowClosed`), and one closed within its show too (fixed 2026-12-04, #107: it had been taken for a lost window).
 - **An elevated app.** Start Notepad as administrator, then `--host-check <its window>`: `not hosted: Elevated`, nothing
   moved. Also check `process::integrity` reads a normal app as 0x2000 and the elevated one as 0x3000 (or fails: then
   the refusal comes from `SetWindowPos` failing instead; the log says `Windows refused`).
+  **Needs Tirth:** starting an app as administrator asks the PC's own consent (UAC), which the checks never answer.
 - **Virtual desktops.** Move Margin's window to another desktop (Task View, right-click, Move to): the log says
   `OtherDesktop` once. What the session does then is step 6's.
+  **Found and fixed (2026-12-04, #114):** with an app hosted, another desktop made current (Win+Ctrl+D) left the hosted
+  app on screen there, alone, and nothing was said: Windows shows a window whose taskbar button was removed on every
+  desktop. Margin now reads its own window's desktop: away, its hosts are hidden with it and `OtherDesktop` said once;
+  back, they're placed again. An e2e check makes and closes a desktop of its own (closed only once Margin's window
+  reads cloaked). Task View's Move to: not checked (the same reading).
 - **Given back as found.** Host an already open, maximized window (`--host-check <window>`), then close Margin's window:
   the app is maximized again, where it was, with its taskbar button.
+  **Checked (2026-12-04, e2e, `--hosted`):** an app the run opened as a person would, maximized, then hosted and its
+  item closed: maximized again at the same frame, the same window, its app still running. Its taskbar button: not read
+  (no check reads the taskbar's own list).
 - **Crash recovery.** Host a window, then `taskkill /f /im margin.exe`: the hosted window stays hidden or under where
   Margin was (expected). Start `margin.exe --host-check` again (any target): the log's first lines say `recovery: window
   … given back: true` and the window is back as it was; `%LOCALAPPDATA%\Margin\hosted.json` is gone after.
+  **Checked (e2e, `--hosted`, since 2026-12-02):** a crash's hidden windows given back at once by Margin's watchdog,
+  and, when the crash takes the watchdog too, by the next start; the marker gone after.
 - **The budgets.** At rest with a window hosted: `typeperf "\Process(margin)\% Processor Time" -si 1 -sc 60` reads 0
   (no timer runs at rest; only window events wake it); Task Manager's private memory for margin.exe in the check is a
   few MB. A look's time in the log (µs) after a click in the hole or a move of Margin's window: under 16 ms (16000 µs).
@@ -369,7 +396,8 @@ yet**. Windows 10 and Arm: not on this PC (untested).
   `perf/windows-frame-host-pids`):** the Win32 calls of a placement are about 2.5 ms, a park 1.3 ms, the taskbar's
   DeleteTab 4 to 8 ms (first show only). The rest of a switch was a process snapshot after every engine call, now
   kept: a switch 27 to 35 ms (DECISIONS.md, "Windows: ApplicationFrameHost's pids kept"). host-check itself wasn't
-  timed again.
+  timed again. The idle CPU and memory: **checked (2026-12-03, the e2e's `--budgets`, #95)** in `--hosted` against
+  the restated budgets (docs/HOSTED-WINDOWS-CHROMIUM.md §5), a switch 15 ms.
 
 ### Chrome and Edge for the hosted design (chromium.rs, browsers.rs `candidates`, the extension's `newWindow { mark }`)
 

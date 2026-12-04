@@ -12,10 +12,12 @@
   `-b.exe`, `-ask.exe` (its close asks "Save changes?"), `-slow.exe` (its window made 3 s after it starts) and
   `-private.exe` (it refuses to be captured, `SetWindowDisplayAffinity`), `-two.exe` (a second window beside its
   first), `-minimized.exe` (its window made minimized), `-single.exe` (one instance: a second start hands over to the
-  first, and its window's close leaves its process running) and `-stays.exe` (its window refuses to be hidden).
+  first, and its window's close leaves its process running), `-stays.exe` (its window refuses to be hidden),
+  `-fixed.exe` (no sizing border), `-pushy.exe` (it raises its own window to the top every 0.4 s, never activating it)
+  and `-found.exe` (the run starts it itself, as a person would, never Margin).
 - `probe.rs`: what the harness reads of the screen and does to it, each a command printing JSON (windows front to
-  back with their frames, the window at a point, the foreground, keys, a dialog's button, close, minimize, restore,
-  the monitors with their work areas and scales, a window moved).
+  back with their frames, the window at a point, the foreground, keys (the arrows among them), a dialog's button,
+  close, minimize, restore, maximize, the monitors with their work areas and scales, a window moved).
   Every key chord lets go of every modifier after it.
 - `run.mts`: the harness (Node, no packages). It drives Margin's page over WebView2's DevTools port and Edge's copy
   over Edge's, reads windows through the probe and Margin's log, and prints `ok N - …` / `not ok N - …`.
@@ -75,6 +77,11 @@ a split side by side, then stacked;
 Ctrl+W in Margin's page (its Close Tab); a close that asks (the app shown with its question, answered); an app slow
 to show its window started once; an app with two windows (its frontmost hosted, the other left on screen); an app
 whose only window opens minimized (its card says so with Show it here, its app never quit; Show it here restores the same window and hosts it); a
+window that can't be resized (hosted at its own size, centred, never stretched); an app that raises its own window
+again and again (put back under, then left in front at the third time within 5 s, said); Margin moved by the keyboard
+to a monitor at another scale and back where the PC has one (the page area laid out again, the app at it); an app the
+person opened, maximized, hosted and given back as it was found; the hole (the page area's middle the hosted app's, Margin's
+frame beside it Margin's); a
 single-instance app's window closed by the person (its item closed; opened again, a second process hands over and the
 first's new window is hosted; picked again within the grace: reopened, the new window adopted onto the same host); Ctrl+F4 in a
 hosted app; on GitHub's runner only, an open right after ApplicationFrameHost restarted (Settings opened, closed by

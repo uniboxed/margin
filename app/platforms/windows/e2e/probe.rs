@@ -179,6 +179,8 @@ mod win {
             "enter" => VK_RETURN,
             "down" => VK_DOWN,
             "up" => VK_UP,
+            "left" => windows::Win32::UI::Input::KeyboardAndMouse::VK_LEFT,
+            "right" => windows::Win32::UI::Input::KeyboardAndMouse::VK_RIGHT,
             "win" => VK_LWIN,
             "tab" => VK_TAB,
             k if k.len() == 1 => VIRTUAL_KEY(k.to_ascii_uppercase().as_bytes()[0] as u16),
@@ -286,9 +288,13 @@ mod win {
                 Some(w) => json!({ "ok": unsafe { PostMessageW(Some(h(w)), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok() }),
                 None => json!({ "ok": false }),
             },
-            Some("minimize") | Some("restore") => match n(1) {
+            Some("minimize") | Some("restore") | Some("maximize") => match n(1) {
                 Some(w) => {
-                    let how = if args[0] == "minimize" { SW_MINIMIZE } else { SW_RESTORE };
+                    let how = match args[0].as_str() {
+                        "minimize" => SW_MINIMIZE,
+                        "maximize" => windows::Win32::UI::WindowsAndMessaging::SW_MAXIMIZE,
+                        _ => SW_RESTORE,
+                    };
                     // SAFETY: a window that may be gone (nothing done then).
                     let _ = unsafe { ShowWindow(h(w), how) };
                     json!({ "ok": true })
