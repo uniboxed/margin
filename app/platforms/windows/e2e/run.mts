@@ -1450,6 +1450,114 @@ async function edge() {
     must(/links: linked: edge:/.test(logNow()), 'no link made');
     must(!/Nagle couldn't be turned off/.test(logNow()), 'said');
   });
+  await chromiumHosting();
+}
+
+// ---- UNVERIFIED.md's Chrome and Edge for the hosted design, checked on the run's throwaway Edge (2026-12-04) ----
+
+// (Margin starting Edge itself isn't checked here: Edge disables an unpacked copy loaded from the command line at its
+// profile's next start (disable reason 1 << 24 in its Secure Preferences, seen 2026-12-04), so only a profile's first
+// start, the run's own, can load the test's copy. docs/windows/UNVERIFIED.md says what's left for Tirth's own Edge.)
+const titled = (title: string) => windows('--title', title)[0];
+
+async function chromiumHosting() {
+  const edgeSpace = ((await hello())?.state?.spaces ?? []).find((s: any) => s?.name === 'E2E Edge');
+  // A link page shown as an Edge item, its popup hosted (the covered route: Edge's band under Margin's strip).
+  const showItem = async (name: string) => {
+    await send('newTab', { url: at(`/link/${name}`) });
+    return until(`E2E Link ${name} hosted`, () => { try { const w = titled(`E2E Link ${name}`); hostedUnder(w); return w; } catch { return undefined; } }, 20);
+  };
+  // A point in the strip over Edge's band, inside the page area (a covered Edge window starts at Margin's own top, its
+  // band above and under the strip): Margin's while an Edge item is shown.
+  const stripPoint = (w: Win) => [Math.round(w.frame[0] + w.frame[2] / 2), w.frame[1] + 30] as const;
+  const middle = (w: Win) => [Math.round(w.frame[0] + w.frame[2] / 2), Math.round(w.frame[1] + w.frame[3] / 2)] as const;
+  await check("a covered Edge item, Margin's window maximized and restored: its window follows the page area, Margin's strip over its band each time", async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    // (Margin's window first made three quarters of its monitor's work area, so maximizing grows its page area on any
+    // screen: on GitHub's 1024x768 runner Margin's own size already fills the work area and its page area stays the same
+    // maximized, found 2026-12-04. Its own frame put back after.)
+    const was = margin().frame;
+    const work: number[] = (probe('monitors').monitors ?? []).find((m: any) => was[0] + was[2] / 2 >= m.rect[0] && was[0] + was[2] / 2 < m.rect[0] + m.rect[2])?.work;
+    must(work, 'Margin\'s monitor not read');
+    const smaller = [work[0] + Math.round(work[2] / 8), work[1] + Math.round(work[3] / 8), Math.round((work[2] * 3) / 4), Math.round((work[3] * 3) / 4)];
+    // (The probe moves the window's own rectangle, its frame read without the invisible resize border: near, not equal;
+    // the border's difference then used to put its frame back exactly.)
+    probe('move', margin().hwnd, ...smaller);
+    const near = await until(`Margin at about ${smaller}`, () => { const f = margin()?.frame; return f && f.every((v, i) => Math.abs(v - smaller[i]) <= 24) ? f : undefined; }, 10);
+    const border = smaller.map((v, i) => v - near[i]);
+    try {
+      await send('setSpace', { spaceId: edgeSpace.id });
+      const w0 = await showItem('covered');
+      const m0 = margin().frame;
+      // (Followed: inside Margin's new frame, under it, its middle its own and the strip over its band Margin's.)
+      const followed = async (what: string, want: (w: Win, m: Win) => boolean) => {
+        const w = await until(`its window at the page area ${what}`, () => {
+          const x = titled('E2E Link covered'), m = margin();
+          if (!x || !m || !want(x, m)) return undefined;
+          try { hostedUnder(x, m); } catch { return undefined; }
+          return x;
+        }, 10).catch((e) => { throw new Error(`${(e as Error).message}: Edge's window ${titled('E2E Link covered')?.frame}, Margin ${margin()?.frame}`); });
+        const [mx, my] = middle(w), [sx, sy] = stripPoint(w);
+        must(probe('at', mx, my).hwnd === w.hwnd, `its middle isn't its own ${what}`);
+        must(probe('at', sx, sy).hwnd === margin().hwnd, `the strip over its band isn't Margin's ${what}`);
+      };
+      // (Maximized and restored by Margin's own keys, as a person does: Win+↑ and Win+↓ with Margin in front.)
+      try {
+        await keysInto(margin().hwnd, 'win+up');
+        await until('Margin maximized', () => margin()?.maximized, 10);
+        await followed('maximized', (x, m) => x.frame[2] > w0.frame[2] && m.frame[2] > m0[2]);
+      } finally {
+        if (margin()?.maximized) await keysInto(margin().hwnd, 'win+down');
+        await until('Margin restored', () => (margin() && !margin().maximized ? true : undefined), 10);
+      }
+      await followed('restored', (x) => JSON.stringify(x.frame) === JSON.stringify(w0.frame));
+    } finally {
+      probe('move', margin().hwnd, ...was.map((v, i) => v + border[i]));
+      await until(`Margin back at ${was}`, () => JSON.stringify(margin()?.frame) === JSON.stringify(was), 10);
+    }
+  });
+  await check("from a covered Edge item to an app: the strip gone, the app's window at the whole page area (the strip's point the app's)", async () => {
+    const w = await showItem('before-an-app');
+    const [sx, sy] = stripPoint(w);
+    must(probe('at', sx, sy).hwnd === margin().hwnd, 'no strip over the Edge item\'s band');
+    await openApp('a');
+    await placed('a');
+    const a = testApp('a');
+    must(probe('at', sx, sy).hwnd === a.hwnd, `the strip's point (${sx}, ${sy}) is ${JSON.stringify(probe('at', sx, sy))}, not A's; Edge's window ${w.frame}, A ${a.frame}, Margin ${margin().frame}`);
+    // (The page area's own top: below where the covered Edge window starts, its band above it under Margin's frame;
+    // the same bottom.)
+    must(a.frame[1] > w.frame[1] && Math.abs(a.frame[1] + a.frame[3] - (w.frame[1] + w.frame[3])) <= 2, `A ${a.frame}, Edge's covered window ${w.frame}`);
+  });
+  await check('two Edge items opened at once: each its own popup, never "not told apart"; each hosted when shown', async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    await send('setSpace', { spaceId: edgeSpace.id });
+    markLog();
+    await Promise.all([send('newTab', { url: at('/link/together-one') }), send('newTab', { url: at('/link/together-two') })]);
+    const one = await until('the first item', () => itemAt(at('/link/together-one')), 20);
+    const two = await until('the second item', () => itemAt(at('/link/together-two')), 20);
+    for (const [item, name] of [[one, 'together-one'], [two, 'together-two']] as const) {
+      await send('activateTab', { tabId: item.id });
+      await until(`E2E Link ${name} hosted`, () => { try { hostedUnder(titled(`E2E Link ${name}`)); return true; } catch { return undefined; } }, 20);
+    }
+    // (Each address one page of Edge's: a popup each, never one shared or made twice. A parked popup is hidden, so its
+    // window isn't listed: its page is.)
+    const pages = (await targets(EDGE_PORT)).filter((t) => t.type === 'page');
+    for (const name of ['together-one', 'together-two']) {
+      const n = pages.filter((t) => String(t.url).endsWith(`/link/${name}`)).length;
+      must(n === 1, `${name}: ${n} pages`);
+    }
+    must(!saidSince(/not told apart/), `bound by a guess: ${since().split('\n').filter((l) => /candidates/.test(l)).join('\n')}`);
+  });
+  await check('a page opening tabs one right after another (window.open ×5, a gesture each): each a new item, none lost', async () => {
+    const opener = await showItem('opener');
+    must(opener, 'no opener');
+    const page = (await targets(EDGE_PORT)).find((t) => t.type === 'page' && String(t.url).endsWith('/link/opener'));
+    must(page, 'no page of the opener');
+    // (Edge's popup blocker lets one `window.open` through per user gesture, as any page meets it: one gesture each,
+    // back to back.)
+    for (let i = 1; i <= 5; i++) await cdp(page.webSocketDebuggerUrl, `window.open('/link/many-${i}', '_blank')`);
+    for (let i = 1; i <= 5; i++) await until(`item many-${i}`, () => itemAt(at(`/link/many-${i}`)), 20);
+  });
 }
 
 // An HTTP upgrade to the link's socket as a copy would send it (`/?t=<token>`, an `Origin` when one is given), its
