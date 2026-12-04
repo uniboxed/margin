@@ -526,16 +526,22 @@ at the next launch.
   Calculator's; minimize, maximize (Calculator following) and restore pressed. **Since fix/windows-snap-flyout:** the
   controls are the window's client, pressed by Margin: no snap layouts' flyout over them on a rest (Win+Z opens it),
   each control pressed after a 1.5 s rest (maximize and restore three of three, twice over), close too (DECISIONS.md,
-  "The theme's window controls on Windows"). **Not yet:** a drag by the title area. **Open:** right after a restore by
+  "The theme's window controls on Windows"). **Needs Tirth:** a drag by the title area (a person's mouse drag; the
+  run's keys never drag). **Open:** right after a restore by
   the control, the sidebar comes out a move late (the page draws its hidden sidebar only at the next input).
 - **A resize, a maximize, a move to a monitor at another scale:** the web view follows the window's size; the page lays
   out again. **Seen (2026-12-01):** eight resizes in a row, each followed (the page's size and the page area); a
   maximize (the page 1280 × 752, the hosted window at the new page area to the pixel) and a restore. A monitor at
   another scale: **seen (2026-12-02, e2e)** for a second Margin window moved by `SetWindowPos` onto a 300 % monitor
-  beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Not yet:** a person's drag
-  across the monitors' edge (Windows' suggested size mid-drag).
+  beside the 200 % one (DECISIONS.md, "Windows: the PC's checks of pictures and windows"). **Needs Tirth:** a person's
+  drag across the monitors' edge (Windows' suggested size mid-drag).
 - **A field of Margin's taking the keys** (the palette, a rename): the window takes the keyboard (`take_keyboard`).
-  **Not yet** checked.
+  **Found failing and fixed (2026-12-04, `test/windows-unverified-hosted-mode`):** with a hosted app holding the
+  keyboard, Ctrl+T opened the palette and focused its field, but Windows refused Margin's window the foreground (the
+  hot key was the app's input), so the keys typed went to the app. Now, within a second of a key of Margin's own, the
+  window takes the keyboard after an input of its own (decisions/2026-12-04-windows-field-takes-keys-from-hosted-app.md).
+  **Checked (e2e):** Ctrl+T with the app holding the keyboard: Margin's window the foreground, the palette's field
+  focused, the keys typed in it. **Not yet:** a rename's field (the same `keyboard` op).
 - **Chromium's occlusion check off** (`--disable-features=CalculateNativeWinOcclusion`, `--hosted`'s environment only, in
   its own user data folder `%LOCALAPPDATA%\Margin\WebView2Hosted`): with it on, the shown window's page was `hidden` and
   drew nothing. With it off, nothing pauses Margin's page when it's covered or minimized: its idle CPU then, **not yet**
@@ -562,21 +568,25 @@ at the next launch.
   to 0.68 % CPU, 21.4 to 21.9 MB working set behind another app (the ~75 MB above is margin.exe's and WebView2's
   together).
 - **The ground before the page draws** (feat/hosted-window-ground): seen in light mode (the system's white on a first
-  launch, then the core's ground, kept). **Not yet:** dark mode's first launch (the system's colour should be dark),
-  and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.
+  launch, then the core's ground, kept). **Needs Tirth:** dark mode's first launch (the system's colour should be
+  dark: the PC's own setting), and whether a flash of it shows at all to the eye between the window's showing and the page's first frame.
 - **The apps** (feat/hosted-apps): **seen** the palette's list in the hello (124 hostable of the shell's 146, Explorer's
   order) and Character Map and Notepad started by their ids and hosted. **Not yet:** an app whose window isn't its own
   process' (Calculator, Settings: a UWP app's window is ApplicationFrameHost's), found by evidence (step 6b-2); a desktop
   app the shell starts without giving its process; the apps' icons (none sent yet); Margin listed as itself (needs a
   Start menu shortcut with `Unibox.Margin`).
 - **Margin's keys** (feat/hosted-keys): **seen** held with Margin in front and let go with another app in front,
-  Ctrl+T's palette, typing into it, Enter to the session. **Not yet:** a held tab key's repeats at the keyboard's rate; a
-  key another app holds said once; Margin's window on another virtual desktop letting its keys go; a hosted app in
-  front holding them (step 6b-2); Alt+F4's guard and Margin's quit prompt (wave 3's words).
+  Ctrl+T's palette, typing into it, Enter to the session. **Checked (2026-12-04, e2e):** a hosted app in front holding
+  them (Ctrl+F4 as Margin's Close Tab, Ctrl+T's palette, above); Margin's window on another virtual desktop letting them
+  go (`Margin's keys let go`); Alt+F4's guard with a hosted app in front (Margin's quit prompt, cancelled by Escape, the
+  app left open), on GitHub's runner: on the PC another program holds Alt+F4 (below), so the check says so and doesn't
+  press it. A key another app holds: **found** said at every change of the front window (Alt+F4's warning, the run's
+  log), now said once each (`test/windows-unverified-hosted-mode`). **Not yet:** a held tab key's repeats at the
+  keyboard's rate.
 - **The quit prompt** (feat/hosted-quit-prompt): **seen** Alt+F4's prompt, Cancel, Quit, Always quit and Left with
-  Margin in front. **Not yet:** with a hosted app in front (step 6b), where Alt+F4 needs the hot key and another program
-  on this PC already holds it (which one, and whether a low-level keyboard hook should stand in, is open); its look in
-  dark mode; a note of three lines.
+  Margin in front. **Checked (2026-12-04, e2e, GitHub's runner):** with a hosted app in front (Alt+F4 through the hot
+  key). **Needs Tirth:** the same on the PC, where another program holds Alt+F4 (which one, and whether a low-level
+  keyboard hook should stand in, is open); its look in dark mode; a note of three lines.
 - **Which program holds Alt+F4 on this PC** (RegisterHotKey: "already registered"): not named. Windows has no API that
   says a hot key's owner, and naming it for sure means quitting programs or hooking into them. The candidates in the
   session: Deskflow (`deskflow-core`, user-set hot keys: the first suspect), Lenovo's `FnHotkeyUtility` and
@@ -596,10 +606,13 @@ at the next launch.
   - that item picked again within the grace (`fix/windows-in-grace-pick`): reopened (the core's bring-in Start: its
     window gone), the hand-over's new window adopted onto the same host and hosted; never answered `shown` without it.
 
-  **Not yet:** a desktop app whose shortcut names its executable (Chrome's).
+  A desktop app whose Start menu shortcut names its executable (as Chrome's does): **checked by the e2e** (each test
+  app is opened through such a shortcut, `Margin E2E`, and hosted). **Needs Tirth:** Chrome's own shortcut (its
+  profile is the person's).
 - **A host's close and Margin's quit** (feat/hosted-close): **seen** an app Margin started closed by its item (given
-  back, `WM_CLOSE`, gone) and Margin's quit closing Paint before the window went. **Not yet:** an app asking something
-  as it's closed. The core's `asking` (a Mac app's sheet or alert) has a Windows equivalent: a modal dialog the app's
+  back, `WM_CLOSE`, gone) and Margin's quit closing Paint before the window went. An app asking something as it's
+  closed: **checked by the e2e** (`margin-test-app-ask.exe`, "Save changes?": shown to the person with its question,
+  closed once answered); Paint's own prompt, below. The core's `asking` (a Mac app's sheet or alert) has a Windows equivalent: a modal dialog the app's
   window owns (an enabled window owned by the hosted one, with the hosted one disabled, `IsWindowEnabled` false). Read,
   it would make a row's close ask the app to quit at once and leave its window where it is (`QuitAtOnce`), as on the
   Mac; until then `asking` is always false, so its window is given back and pressed while its dialog is up (the dialog

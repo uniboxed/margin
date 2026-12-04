@@ -134,6 +134,8 @@ const START_LOOK_TIMER: usize = 9;
 const START_LOOK_MS: u32 = 100;
 /// The folders of Chrome's and Edge's copies Margin learned (margin-core host/browser_start.rs), in the data folder.
 const BROWSER_JSON: &str = "browser.json";
+/// How long after a key of Margin's own a field of its may take the keyboard from a hosted app.
+const KEY_FIELD_MS: f64 = 1000.0;
 /// The first Margin window's id.
 const FIRST_WINDOW: i64 = 1;
 
@@ -194,7 +196,19 @@ impl Surface for WinSurface {
         // (A field of Margin's wants the keys: its window in front, then the web view given the focus, as the overlay
         // shell's: under DirectComposition the web view gets no keys until it's moved there.)
         if on {
-            self.app.take_keyboard();
+            // (Windows refuses the foreground to a process that didn't have the last input: a key of Margin's pressed
+            // while a hosted app has the keyboard is that app's input (its key-ups after). Right after such a key, the
+            // keyboard taken with an input of Margin's own first; never otherwise. Found on the PC, 2026-12-04.)
+            let mut took = self.app.take_keyboard();
+            if !took && self.runner.upgrade().is_some_and(|r| r.key_just_pressed()) {
+                took = self.app.take_keyboard_after_key();
+            }
+            if !took {
+                log::note(format!(
+                    "hosted: Margin's window {}: a field of its wants the keys, the foreground refused",
+                    self.id
+                ));
+            }
             if let Some(w) = self.web.borrow().as_ref() {
                 w.focus();
             }
@@ -573,6 +587,10 @@ struct Runner {
     links_came: RefCell<Vec<String>>,
     /// Margin's window kept out of sight: a start at sign-in, until Margin is opened (a later launch's message).
     hidden: Cell<bool>,
+    /// When a key of Margin's own was last pressed (`wall_ms`): a field it opens may take the keyboard from a hosted app.
+    key_at: Cell<f64>,
+    /// The keys another app holds, said in the log (once each).
+    held_said: RefCell<BTreeSet<String>>,
     data_root: PathBuf,
     msg: Rc<MessageWindow>,
     tick_queued: Cell<bool>,
@@ -2208,8 +2226,11 @@ impl Runner {
                 if app_keys { "Margin's Close Tab (a hosted app in front)" } else { "the front window's own" }
             ));
         }
+        // (Each key another app holds said once, not at every change of the front window.)
         for why in registrar.failed {
-            log::warn(format!("hosted: {why}: another app's, not Margin's"));
+            if self.held_said.borrow_mut().insert(why.clone()) {
+                log::warn(format!("hosted: {why}: another app's, not Margin's"));
+            }
         }
     }
 
@@ -2217,6 +2238,7 @@ impl Runner {
     /// the quit key to the quit prompt.
     fn key_hit(self: &Rc<Self>, hit: HotKeyHit) {
         let now = self.desk.now();
+        self.key_at.set(wall_ms());
         let pressed = {
             let mut keys = self.keys.borrow_mut();
             if hit.repeat { keys.os_repeat(hit.id).map(Hit::Command) } else { keys.press(hit.id, now) }
@@ -2241,6 +2263,11 @@ impl Runner {
             }
             KeyDo::Nothing => {}
         }
+    }
+
+    /// Whether a key of Margin's own was pressed within the last second (its field's keyboard follows it).
+    fn key_just_pressed(&self) -> bool {
+        wall_ms() - self.key_at.get() < KEY_FIELD_MS
     }
 
     /// A hosted app's own key Margin took (Ctrl+F4 on Windows: margin-core `app_key_combo`), in the window of its that
@@ -2873,6 +2900,8 @@ pub fn run(login: bool, link: Option<String>) -> i32 {
         default_browser: Cell::new(crate::browser::is_default(crate::browser::https_class().as_deref())),
         links_came: RefCell::new(link.into_iter().collect()),
         hidden: Cell::new(!sign_in::shows_window(login)),
+        key_at: Cell::new(f64::NEG_INFINITY),
+        held_said: RefCell::new(BTreeSet::new()),
         data_root: paths.data.clone(),
         msg: msg.clone(),
         tick_queued: Cell::new(false),

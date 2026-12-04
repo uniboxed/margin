@@ -992,8 +992,11 @@ async function apps() {
     await send('closeTab', { tabId: item.id });
     await until('MINIMIZED gone (its process ended: Margin started it)', () => !running('minimized'), 20);
   });
-  await check("another virtual desktop made current (Win+Ctrl+D) while an app is hosted: the app hidden with Margin's window, said once (`OtherDesktop`); that desktop closed (Win+Ctrl+F4): Margin and its app back as they were", async () => {
+  await check("another virtual desktop made current (Win+Ctrl+D) while an app is hosted: the app hidden with Margin's window, said once (`OtherDesktop`), Margin's keys let go there; that desktop closed (Win+Ctrl+F4): Margin and its app back as they were", async () => {
     await openApp('a');
+    // (Margin in front first: its keys held, so their letting go on the other desktop is the desktop's doing.)
+    probe('front', margin().hwnd);
+    await until('Margin in front', () => probe('foreground').hwnd === margin()?.hwnd, 5);
     await placed('a');
     markLog();
     probe('keys', 'win+ctrl+d');
@@ -1007,6 +1010,7 @@ async function apps() {
       await until('A off the screen with Margin (hidden, cloaked or minimized)', () => { const w = testApp('a'); return !w || w.cloaked || w.minimized ? true : undefined; }, 5)
         .catch(() => { throw new Error(`A left on screen on the other desktop: ${JSON.stringify(testApp('a'))}, Margin ${JSON.stringify(margin())}`); });
       await waitLog(/is on another virtual desktop/, 10);
+      await waitLog(/Margin's keys let go/, 10);
     } finally {
       if (moved) probe('keys', 'win+ctrl+f4');
       await until('Margin\'s window on the current desktop again', () => { const w = margin(); return w && !w.cloaked ? true : undefined; }, 10);
@@ -1067,6 +1071,61 @@ async function apps() {
     await keysInto(w.hwnd, 'ctrl+f4');
     await waitLog(/Ctrl\+F4 in the hosted app/, 10);
     await until('B closed (its process ended)', () => !running('b'), 20);
+  });
+  await check('a field of Margin\'s taking the keys from a hosted app: Ctrl+T with the app holding the keyboard opens the palette, Margin\'s window takes the keyboard and the keys typed go to its field', async () => {
+    await openApp('b');
+    const w = await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
+    // (The page's focused element, through its shadow roots: the palette's field once it has the keys.)
+    const focused = async () => {
+      const v = await inPage(`(() => { let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;
+        return JSON.stringify({ tag: e ? e.localName : null, input: e && e.getAttribute ? e.getAttribute('m-input') : null, value: e && 'value' in e ? String(e.value) : null, page: document.hasFocus() }); })()`);
+      return JSON.parse(String(v)) as { tag: string | null, input: string | null, value: string | null, page: boolean };
+    };
+    try {
+      await keysInto(w.hwnd, 'ctrl+t');
+      await until('Margin\'s window in front with the keys', () => probe('foreground').hwnd === margin()?.hwnd, 5)
+        .catch((e) => { throw new Error(`${(e as Error).message}: the foreground ${JSON.stringify(probe('foreground'))}`); });
+      await until('the palette\'s field focused in the page', async () => { const f = await focused(); return f.page && f.tag === 'input' && f.input === 'palette' ? f : undefined; }, 5)
+        .catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(await focused())}`); });
+      // (Typed only while Margin's window has the keyboard: the probe reads the foreground first.)
+      await keysInto(margin().hwnd, 'q');
+      await keysInto(margin().hwnd, 'z');
+      await until('"qz" in the palette\'s field', async () => ((await focused()).value ?? '').endsWith('qz'), 5)
+        .catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(await focused())}`); });
+    } finally {
+      if (probe('foreground').hwnd === margin()?.hwnd) probe('keys', 'escape');
+      const item = await appItem('b');
+      if (item) await send('closeTab', { tabId: item.id });
+      await until('B closed (its process ended)', () => !running('b'), 20);
+    }
+  });
+  await check('Alt+F4 with a hosted app holding the keyboard: Margin\'s quit prompt, never the app\'s close; Escape cancels it, Margin and the app left as they were', async () => {
+    // (Alt+F4 is Margin's only through its hot key: where another program holds it, said in the log at start, the app
+    // would get its own Alt+F4: not pressed then.)
+    const heldElsewhere = () => (logNow().match(/Alt\+\S+ didn't register[^\n]*/) ?? [])[0];
+    if (heldElsewhere()) { console.log(`# Alt+F4 with a hosted app in front: not pressed, another program holds the hot key here (${heldElsewhere()})`); return; }
+    await openApp('b');
+    const w = await until('B hosted', () => { const w = testApp('b'); return w && w.z > margin().z ? w : undefined; }, 20);
+    try {
+      markLog();
+      probe('front', w.hwnd);
+      await until('B in front with the keys', () => probe('foreground').hwnd === w.hwnd, 5);
+      // (Read again with B in front: the guard is registered as the front changes.)
+      const held = heldElsewhere();
+      if (held) { console.log(`# Alt+F4 with a hosted app in front: not pressed, another program holds the hot key here (${held})`); return; }
+      await keysInto(w.hwnd, 'alt+f4');
+      await waitLog(/Margin's quit prompt/, 10);
+      const prompt = await until('the prompt in front', () => { const f = probe('foreground'); return f.pid === margin()?.pid && f.hwnd !== margin()?.hwnd ? f : undefined; }, 10);
+      await keysInto(prompt.hwnd, 'escape');
+      await waitLog(/Margin's quit prompt: Cancel/, 10);
+      must(running('b'), 'B closed by the Alt+F4');
+      must(margin(), 'Margin gone');
+      await until('B hosted again', () => { try { hostedUnder(testApp('b')); return true; } catch { return undefined; } }, 10);
+    } finally {
+      const item = await appItem('b');
+      if (item) await send('closeTab', { tabId: item.id });
+      await until('B closed (its process ended)', () => !running('b'), 20);
+    }
   });
   await frameHostRestart();
 }
