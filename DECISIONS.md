@@ -16524,6 +16524,23 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   while every first-time contributor would have to set up signing first (a merge-queue merge brings a pull request's
   own commits into main). Worth another look with regular outside committers, or releases that need proof of origin.
 
+## A shown host placed again whose window goes: closed by the person, one rule for both OSes (2026-12-04)
+
+- **The rule** (margin-core host/reconciler.rs): a host's window gone while it's shown waits the grace for another main
+  window of its app's, then closes its item. Now the same while its phase is `preparing` again after being shown this
+  show (`Situation.was_shown`): the Mac's six re-placements into full screen set `preparing` on a shown host, and a
+  close by the person during one fell to Unhide/Reopen (the app's window brought back, its item not closed). A host
+  never shown this show keeps today's path (Reopen, then the fallback).
+- **`was_shown`** defaults to false (serde's default), so callers from before it, and the Mac's JSON until it's wired,
+  are unchanged.
+- **Windows** sets it: a host placed at least once since its show (`was_placed`, cleared at a new show and when another
+  window is adopted). It covers Windows' own form of the race too (a failed placement of a window gone meanwhile,
+  hosting.rs `place`, fixed apart in #107).
+- **The Mac** wires it next (MacPro): HostEngine.swift's re-placements set it.
+- **Checked:** the reconciler's rows (shown and placed again: waited for, then closed, a replacement adopted; never
+  shown this show: reopened as before; the JSON's default) and Windows' hosting test (a shown host being placed again
+  whose window goes: the grace, then closed, never the fallback).
+
 ## The minimized card seen in every theme: no launcher over it, Show it here under its words (2026-12-03)
 
 - **Found on the PC** (the Windows e2e's new check, each built-in theme in Margin's real window): the minimized card's
