@@ -158,6 +158,9 @@ pub struct WinHost {
     sizes_dpi: u32,
     /// At its rect since its last show (a new show clears it until placed).
     pub(crate) placed: bool,
+    /// Placed at least once since its last show (with this window): one being placed again whose window goes was
+    /// closed by the person (the core's `was_shown`), never lost.
+    was_placed: bool,
     taskbar_removed: bool,
     off_screen_reads: u32,
     stray_reads: u32,
@@ -195,6 +198,7 @@ impl WinHost {
             fixed: None,
             sizes_dpi: 0,
             placed: false,
+            was_placed: false,
             taskbar_removed: false,
             off_screen_reads: 0,
             stray_reads: 0,
@@ -319,6 +323,8 @@ pub fn situation(h: &WinHost, f: &WindowFacts, area: &Rect) -> Situation {
         mode: Mode::Window,
         window: Some(h.window),
         window_gone: !f.exists,
+        // (Placed since its show, being placed again: its window going is the person's close.)
+        was_shown: h.rect.is_some() && h.was_placed,
         place,
         on_screen: Some(f.visible && !f.minimized),
         off_screen_reads: h.off_screen_reads,
@@ -428,6 +434,7 @@ impl<O: WinOs> Hosting<O> {
         let show = h.rect.is_none() && rect.is_some();
         if show {
             h.placed = false; // (a new show: placed again, its budgets the driver's `shown`)
+            h.was_placed = false;
             h.misses = 0;
             h.shown_at = now;
             h.said_restack = false;
@@ -615,6 +622,7 @@ impl<O: WinOs> Hosting<O> {
         if ok || after.exists {
             h.placed = ok;
         }
+        h.was_placed |= ok;
         h.taskbar_removed |= removed;
         if ok && after.exists && h.route != WinRoute::Framed && !crossed(&f, &after) && (larger.0 || larger.1) {
             let min = h.min.unwrap_or_default();
@@ -708,6 +716,7 @@ impl<O: WinOs> Hosting<O> {
             x.pid = pid;
             x.kept = kept;
             x.placed = false;
+            x.was_placed = false;
             x.taskbar_removed = false;
             x.replacement = None;
             x.gone_since = None;
