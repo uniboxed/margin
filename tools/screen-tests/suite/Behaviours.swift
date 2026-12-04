@@ -254,52 +254,50 @@ extension Runner {
 
   // Margin's page area and its front line now.
   func pageNow() -> (CGRect, String?)? { let f = front(); return rectIn(f, "page area").map { ($0, f) } }
-  func isStrip(_ r: CGRect) -> Bool { r.height <= 120 && r.width >= 0.8 * marginWindow.r.width }
   // The desired state, once: (ok, what's wrong or what's there, a signature of the state for the hold's stability).
+  // The rule is the one both worlds judge by (apps/Chameleon/BehaviourScenarios.swift `BehaviourRule.judge`), over the
+  // window server's facts; Margin's panel in front of it (the window server's order) is this world's own read.
   func evaluate(_ d: Desired, page: CGRect) -> (ok: Bool, why: String, sig: String) {
     guard let a = app(d.target.id) else { return (false, "\(d.target.text) isn't running", "gone") }
     let pid = a.processIdentifier
     let list = onScreen()
-    let all = windowsOf(pid)
+    let all = windowsOf(pid).filter { $0.layer == 0 }
     let user = userSpaces()
     // (A window its app closed and the window server still lists, off screen: gone, as Margin's model takes it by
     // Accessibility's destroyed. A copy says which it closed.)
     let closed: Set<Int> = { if case .copy(let n) = d.target { return closedWindows(copyLog(n).split(separator: "\n").map(String.init)) }; return [] }()
-    let mainKind = all.filter { $0.layer == 0 && $0.r.width >= 200 && $0.r.height >= 200 && !isStrip($0.r) && !($0.on == false && closed.contains($0.n)) }
     let preexisting = Set(before.realApps.first { $0.bundle == d.target.id }?.windows.map(\.n) ?? [])
+    var facts = BehaviourFacts(running: true, page: page, marginSpace: marginSpace, stripWidth: marginWindow.r.width, windows: all.map { w in
+      BehaviourWindow(n: w.n, frame: w.r, onScreen: w.on, visible: w.alpha > 0, spaces: w.spaces, inUserSpace: !w.spaces.filter(user.contains).isEmpty,
+                      gone: !w.on && closed.contains(w.n), preexisting: preexisting.contains(w.n))
+    })
     var auxiliary: Set<Int> = []
     if d.auxiliary {
       // (A copy's auxiliary window, and an extra window it opened on demand: the person's, kept beside the main one.)
       if case .copy(let n) = d.target { auxiliary = Set(copyWindows(n, "auxiliary window") + copyLines(n, "extra window ").compactMap { match($0, #"extra window (\d+) opened"#).flatMap { Int($0[0]) } }) }
-      else { auxiliary = Set(mainKind.filter { $0.r.width * $0.r.height < 0.3 * page.width * page.height }.map(\.n)) }
+      else { auxiliary = Set(BehaviourRule.mainKind(facts).filter { $0.frame.width * $0.frame.height < 0.3 * page.width * page.height }.map(\.n)) }
+      for i in facts.windows.indices { facts.windows[i].kept = auxiliary.contains(facts.windows[i].n) }
     }
-    let mains = mainKind.filter { w in !auxiliary.contains(w.n) && w.on && w.spaces == [marginSpace] && (d.framed ? page.insetBy(dx: -2, dy: -2).contains(w.r) : near(w.r, page)) }
+    let j = BehaviourRule.judge(facts, BehaviourOutcome(framed: d.framed, auxiliary: d.auxiliary))
     var problems: [String] = []
-    if mains.count != 1 { problems.append("\(mains.count) main windows \(d.framed ? "inside" : "at") the page area \(rect(page)) in Margin's Space") }
-    let main = mains.first
+    if j.mains.count != 1 { problems.append("\(j.mains.count) main windows \(d.framed ? "inside" : "at") the page area \(rect(page)) in Margin's Space") }
+    let main = j.main
     let panelIndex = (panelN.flatMap { p in list.firstIndex { $0.n == p } }) ?? (big(m.processIdentifier).flatMap { b in list.firstIndex { $0.n == b.n } })
     if let main, let pi = panelIndex, let wi = list.firstIndex(where: { $0.n == main.n }), wi < pi { problems.append("its window #\(main.n) in front of Margin's panel") }
     if panelIndex == nil { problems.append("Margin's panel not on screen") }
-    let leftovers = mainKind.filter { w in w.n != main?.n && !preexisting.contains(w.n) && !auxiliary.contains(w.n) && !w.spaces.filter(user.contains).isEmpty }
     // (Which Space, said: Margin's Space has a new number every part, and "in [9202]" read as another Space, 2026-11-17.)
     func spacesText(_ sp: [UInt64]) -> String { "\(sp)\(sp == [marginSpace] ? " (Margin's)" : "")" }
-    if !leftovers.isEmpty { problems.append("leftover(s) in user Spaces: \(leftovers.map { "#\($0.n) \(rect($0.r)) \($0.on ? "on screen " : "off screen ")in \(spacesText($0.spaces))" })") }
-    // (The main window's own full-screen toolbar window is the app's, not a strip: at its width, at its top edge (inside it,
-    // Chameleon's 52 pt band; or resting just above it), in its Spaces. Seen as a strip once the page area was wider than
-    // 0.8 of the display: 1244 pt beside a 260 pt sidebar, the run of 23:31.)
-    func ownToolbar(_ w: AnyWin) -> Bool {
-      guard let main, w.spaces == main.spaces else { return false }
-      return abs(w.r.minX - main.r.minX) <= 2 && abs(w.r.width - main.r.width) <= 2 && w.r.minY <= main.r.minY + 2 && w.r.maxY >= main.r.minY - 2
-    }
-    let strips = all.filter { $0.on && $0.alpha > 0 && $0.layer == 0 && isStrip($0.r) && !ownToolbar($0) }
-    if !strips.isEmpty { problems.append("strip(s) on screen: \(strips.map { "#\($0.n) \(rect($0.r))" })") }
+    if !j.leftovers.isEmpty { problems.append("leftover(s) in user Spaces: \(j.leftovers.map { "#\($0.n) \(rect($0.frame)) \($0.onScreen ? "on screen " : "off screen ")in \(spacesText($0.spaces))" })") }
+    // (The main window's own full-screen toolbar window is the app's, not a strip (`BehaviourRule.toolbarOf`): seen as a
+    // strip once the page area was wider than 0.8 of the display: 1244 pt beside a 260 pt sidebar, the run of 23:31.)
+    if !j.strips.isEmpty { problems.append("strip(s) on screen: \(j.strips.map { "#\($0.n) \(rect($0.frame))" })") }
     let sidebar = CGRect(x: marginWindow.r.minX, y: page.minY, width: max(0, page.minX - marginWindow.r.minX), height: page.height)
     if let pi = panelIndex {
       let covering = list.enumerated().filter { i, w in w.pid == pid && i < pi && w.alpha > 0 && w.r.intersection(sidebar).width > 8 && w.r.intersection(sidebar).height > 8 }.map(\.element)
       if !covering.isEmpty { problems.append("over the sidebar in front of Margin's panel: \(covering.map { "#\($0.n) \(rect($0.r)) layer \($0.layer)" })") }
     }
-    let there = "main \(main.map { "#\($0.n) \(rect($0.r)) in \($0.spaces)" } ?? "none"); \(all.filter { $0.layer == 0 }.count) window(s) of layer 0, \(auxiliary.count) auxiliary"
-    let sig = "\(main.map { rect($0.r) } ?? "none") \(main?.spaces ?? []) leftovers \(leftovers.count) strips \(strips.count)"
+    let there = "main \(main.map { "#\($0.n) \(rect($0.frame)) in \($0.spaces)" } ?? "none"); \(all.count) window(s) of layer 0, \(auxiliary.count) auxiliary"
+    let sig = "\(main.map { rect($0.frame) } ?? "none") \(main?.spaces ?? []) leftovers \(j.leftovers.count) strips \(j.strips.count)"
     return (problems.isEmpty, problems.isEmpty ? there : problems.joined(separator: "; ") + " (\(there))", sig)
   }
   // The desired state read every 0.5 s for `seconds`: every read in it, and the same state all along (no flicker, no

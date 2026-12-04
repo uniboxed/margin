@@ -67,13 +67,19 @@ It logs every window event it makes and gets (made, ordered in/out, closed, key/
 changes, reopen and terminate asks, key codes, clicks with their count, its grid's drags and releases, the field's
 length) to `/tmp/margin-screen-tests/<id>.log`.
 The stand-in world plays the same switches off screen: `app/platforms/macos/shell/tests/behaviour-world.swift`
-(`tools/app-tests/run.sh unit`).
+(`tools/app-tests/run.sh unit`), and the same behaviour scenarios (below).
 
 ## Scenarios (`suite/Scenarios.swift`, as data)
 
 - `core`: check10's steps L, 0, d1-d4, a1-a4, m1-m2, b1-b2, k1-k3, c1-c2, e1-e6, f, s0-s5, w, x1-x2, R, with Chameleon 1
   and 2 as its two test panes.
-- `behaviours-1…4`: each part opens Margin and hosts Chameleon 1 plain, then one scenario per behaviour class with
+- `behaviours-1…4`: the behaviour scenarios are defined ONCE, for this suite and the off-screen stand-in tests alike, in
+  `apps/Chameleon/BehaviourScenarios.swift` (`behaviourScenarios`: name, switches, world-neutral steps, the outcome
+  wanted; `BehaviourRule.judge` the desired state's rule both read by). Add or change a scenario there, not in
+  `suite/Scenarios.swift` (which only turns each step into its own) nor in
+  `app/platforms/macos/shell/tests/host-behaviour-tests.swift` (which plays the same list through the stand-in world):
+  a scenario added there runs in both worlds; one the stand-in can't play says why (`screenOnly`). Each part opens
+  Margin and hosts Chameleon 1 plain, then one scenario per behaviour class with
   Chameleon 3: set its switches (prime it for `restore`), host it, check it read them, check the design's desired
   state, any class-specific steps (park and back, its own window closed, an extra window asked), then the desired
   state held for 30 s, then its item removed. Desired state (read from the window server): exactly one main window at
