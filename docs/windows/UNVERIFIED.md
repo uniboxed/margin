@@ -4,6 +4,62 @@ Written against Microsoft's documentation and checked only by compiling for Wind
 parts, the link's listener among them, by tests on the Mac). One line each: what, why it might be wrong, how to check.
 Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
 
+## Tirth's checklist: what only a person on the PC can check (2026-12-04)
+
+Everything else in this file is checked, by the e2e, a unit test or a one-off on the PC, or marked not yet. Each item
+below says how; the section named after it has the detail. Settings changed for a check go back after it.
+
+**Your own Edge and Chrome, with Margin's extension installed in a real profile** (the runs use throwaway Edge only:
+Edge disables an unpacked copy at its profile's next start, so Margin starting a browser can't be tested that way):
+- [ ] Margin starting Edge for a space, steps 1–6: Edge closed; open with another profile; Startup boost on; a profile
+  restoring its last session; Margin quit, and ended by force ("Chrome and Edge for the hosted design").
+- [ ] The same, and everything else, with Chrome: its copy's hello (`chrome:p-…` in the log), its connector started
+  through `cmd.exe` by Chrome, the copy linking again after Margin restarts, a hot key with Chrome in front, Chrome's
+  own Start menu shortcut opened from the palette ("The connector and the pipe", "Keys", "--hosted").
+- [ ] Items' popups: an item moved from the main window keeps its page (scroll, a typed field); Margin's quit with your
+  own Edge window closed, then open; Edge's own popup rules (full screen, `window.resizeTo`, "Open in new window").
+- [ ] The card: a real Shift+click in an item's page; a link in the card that opens a tab; the card at quit and after a
+  crash; Edge's favorites bar, side panel and vertical tabs with an item shown.
+- [ ] Chrome Beta, Dev, Canary, Brave, Chromium, if you want them: install one, open Margin, the link comes up.
+
+**Margin as the default browser** (Settings › Apps › Default apps › Margin › Set default; your browser back after):
+- [ ] A link clicked in Mail: Margin comes to the front with the link's item.
+- [ ] Default apps lists Margin with its icon, offering http and https; Margin's Settings › Browsing switch opens that
+  page and shows on when you come back.
+- [ ] An internet shortcut (`.url`) picked in Margin's palette opens once, as a web item; a link from a sandboxed
+  (AppContainer) app arrives, or the log says it didn't take it in time.
+
+**Display settings** (Settings › System › Display and Personalization; back after):
+- [ ] 100 %, 125 % and 150 % scale: hosted windows at the page area to the pixel, an item moved to a window on that
+  monitor, the card's band under the theme's 52 pt bar, the text sharp after a move between scales.
+- [ ] Dark mode, then Margin's first launch (a new data folder): no white before the page draws.
+- [ ] An HDR monitor: a card's picture of a hosted window looks right.
+
+**By hand and by eye:**
+- [ ] Drag Margin by its title area, and across the monitors' edge (Windows' suggested size mid-drag).
+- [ ] Drag a tab in the sidebar: as quick as on the Mac (no 40 ms steps).
+- [ ] Hold the next-tab key: it repeats at the keyboard's rate.
+- [ ] Watch Margin's start and pages opening: no console window flashes.
+- [ ] An app that raises itself over Margin's window: at most one frame over it (a 120 fps recording: a camera or a
+  capture card).
+- [ ] A space's picture from a phone's turned photo, and from a HEIC: shown upright.
+- [ ] A real app set to start minimized (a shortcut with Run: Minimized): its card, Show it here.
+
+**Your session and the PC's settings:**
+- [ ] Sign out and in with Margin set to open at sign-in: the log says "starting at sign-in".
+- [ ] Sleep and wake; Wi-Fi off and on; a VPN: Edge's copy links again (a new `listening on` line if made again).
+- [ ] Another keyboard layout (AZERTY): Ctrl+T is the key in the T place of a US keyboard.
+- [ ] An app, and Chrome, started as administrator (answering the UAC prompt): never hosted, the refusal in the log.
+- [ ] Which program holds Alt+F4: quit Deskflow, then Lenovo's hot key tools, one at a time, starting Margin after each;
+  when hosted.log no longer says "Alt+vk0x73 didn't register", that one held it. Then Alt+F4 with a hosted app in
+  front: Margin's quit prompt.
+- [ ] An hour of normal use with Edge's copy linked: the link stays up, no `socket ended before its hello`.
+
+**Another Windows account** (fast user switching):
+- [ ] Each account gets its own Margin (its own `Local\Margin-<SID>`).
+- [ ] From that account, Margin's pipe refuses its connector, and its port answers a WebSocket upgrade without the token
+  with `403`.
+
 ## Open questions for Tirth (the morning list)
 
 - **An app whose only window opens minimized: answered (2026-12-03), done.** Its card on Margin's page says it's
@@ -92,8 +148,8 @@ every PC run. Throwaway Edge profiles and the run's own test apps only.
   WebSocket traffic, or slow it. Check: with Windows Security (and any other antivirus) on, the link comes up within a
   second of Chrome starting; margin.log has no `socket ended before its hello` lines in normal use; `tick`/`tock` keep
   the link up over an hour. **Checked (2026-12-04, the PC, Defender's real-time protection and network inspection
-  on):** 114 kept e2e runs' logs, 544 links (Edge's copy), no `socket ended before its hello`. **Not yet:** an hour's
-  link (the e2e's are minutes); another antivirus.
+  on):** 114 kept e2e runs' logs, 544 links (Edge's copy), no `socket ended before its hello`. **Needs Tirth:** an hour's
+  link in normal use (the e2e's are minutes); another antivirus.
 - **Chrome's service worker opens `ws://127.0.0.1` with Origin `chrome-extension://<id>`.** Chrome may send another
   Origin from a worker, or none. Check: margin.log says `socket open` then `hello: chrome:p-…`, never
   `socket refused: not from Margin's extension`. Same in Edge (`hello: edge:p-…`). **Seen for Edge** (every Windows
@@ -134,7 +190,8 @@ items below not named here.
   its parent `cmd.exe /d /s /c …`, whose parent is Edge's main process. **Needs Tirth:** Chrome.
 - **The connector, a console program, flashes no console window** when Chrome starts it (Chrome hides its hosts'
   consoles), nor when the app runs its `--install` (`CREATE_NO_WINDOW`). Check: nothing flashes at Margin's start or
-  when a page opens.
+  when a page opens. **Needs Tirth:** watched by eye at Margin's start and as pages open (a flash is too brief for a
+  run's reads).
 - **The pipe's checks of both ends.** The app lets in only `margin-connector.exe` beside `margin.exe`
   (`GetNamedPipeClientProcessId` → `QueryFullProcessImageNameW`); the connector links only to the `margin.exe` beside it
   (`GetNamedPipeServerProcessId`). Paths compare case-insensitively without `\\?\`, but 8.3 short names, a `subst`
@@ -189,8 +246,8 @@ items below not named here.
 
 - **Chrome Beta, Dev and Canary read `HKCU\Software\Google\Chrome\NativeMessagingHosts`.** Canary may use its own
   key (`Google\Chrome SxS`). Check: the link comes up in each; "Specified native messaging host not found" in the
-  service worker's console means not.
-- **Brave and Chromium's keys.** Check the same way in each.
+  service worker's console means not. **Needs Tirth:** none of them is on the PC.
+- **Brave and Chromium's keys.** Check the same way in each. **Needs Tirth:** neither is on the PC.
 - **The host file's `path` with spaces or non-ASCII letters.** JSON-escaped, absolute. Check: install under a folder
   with a space and an accent. **Checked for Edge (2026-12-03, `test/windows-link-checks` 7083acac):** the e2e run
   from `…\Margin Tést Ünï` (above, the pipe's checks): Margin's start wrote the host file naming that folder's connector, and Edge started it and linked.
@@ -201,15 +258,17 @@ items below not named here.
   the PC and on CI's runner.
 - **An older registration naming `margin.exe`** (from before the connector): Chrome starting it makes it exit at once;
   the app's next launch points the browsers at the connector. The old `NativeMessagingHosts\com.unibox.margin.json`
-  under `%LOCALAPPDATA%\Margin` is left behind, unused.
+  under `%LOCALAPPDATA%\Margin` is left behind, unused. **Checked (2026-12-04, e2e, `test/windows-unverified-older`):**
+  `margin.exe` started as a browser starts a native host (`chrome-extension://<id>/ --parent-window=0`) exits at once,
+  never reaching the running Margin or making a window.
 - **`Local\Margin-<SID>` is one per sign-in session.** Fast user switching gives each session its own app (wanted).
   Check: double-click `margin.exe` twice; margin.log says "another Margin is running" once. **Checked (2026-12-03, e2e
   "at sign-in…", `test/windows-connector-checks`):** a second launch while Margin runs says it once, shows the first's
-  window and exits. **Not yet:** fast user switching (another account).
+  window and exits. **Needs Tirth:** fast user switching (another account).
 - **Opening at sign-in through the Run key.** Settings › Apps › Startup can turn it off apart (`StartupApproved`),
   which `opens_at_login` doesn't read. Check: turn it on, sign out and in; margin.log says "starting at sign-in".
   (The e2e starts Margin with `--login` and checks it kept out of sight; a real sign-out would end the PC's session the
-  checks run in, so it's left to a person: 2026-12-02.)
+  checks run in, so it's left to a person: 2026-12-02.) **Needs Tirth:** a sign-out and sign-in.
 
 ### Links from other apps (browser.rs, args.rs `link_of`; docs/LINK-ROUTING.md)
 
@@ -217,7 +276,8 @@ Checked by the e2e on the PC under the run's own key, by calling `margin.exe --l
 browser is never changed): the registration's values, a link handed to the running Margin and opened in the space it
 came from, an address holding `"` and flags taken whole, `javascript:` and `file:` refused, a rule's link with Open
 Here Instead, and two links while Margin starts (the one that started it, one handed over before its window took
-messages). Not checked here:
+messages). Not checked here (**Needs Tirth:** each needs Margin as the PC's default browser, or Settings, never
+changed by a run):
 
 - **Windows itself starting Margin for a link.** Only once Margin is the default browser, which the PC never is in a
   test. Check: on a PC of your own, Settings › Apps › Default apps › Margin › Set default, then click a link in Mail:
@@ -244,21 +304,30 @@ messages). Not checked here:
 
 - **DIPs on monitors at different scales.** The layout follows Chromium's shape (screens.rs) but its offset rule may
   differ. Check: a window on a 100% monitor beside a 150% primary; compare `bounds` with `windows.get` (left, top).
+  **Needs Tirth:** 100 % and 150 % (the PC is at 200 % and 300 %, its display settings left as they are).
 - **Elevated browsers.** `OpenProcess` on a Chrome running as administrator fails from a normal Margin: not found.
-  Check: start Chrome "as administrator": not hosted (expected), no errors in the log.
+  Check: start Chrome "as administrator": not hosted (expected), no errors in the log. **Needs Tirth:** an elevated
+  start.
 - **The window events.** Out-of-context hooks: foreground for every process, the rest per browser pid (the browser
   process owns all its top-level windows). Check: move, resize, minimize, restore, switch virtual desktops
-  (EVENT_OBJECT_CLOAKED), open and close windows: each makes Margin read again.
+  (EVENT_OBJECT_CLOAKED), open and close windows: each makes Margin read again. **Checked in the hosted design (e2e):**
+  Margin's window moved, maximized, minimized, restored, full screen, on another virtual desktop, and its apps' windows
+  opened and closed: each followed.
 - **EnumWindows' order is the z-order, front to back.** Check: two Chrome windows overlapping; the front one has the
-  lower `order`.
+  lower `order`. **Checked (e2e):** the probe lists windows by `EnumWindows` front to back, and every check of a
+  hosted window under Margin's reads that order.
 
 ### Keys (hotkeys.rs)
 
-- **WM_HOTKEY on a message-only window.** Check: a hot key while Chrome is in front reaches Margin.
+- **WM_HOTKEY on a message-only window.** Check: a hot key while Chrome is in front reaches Margin. **Checked (e2e,
+  2026-12-04):** with another app in front (a hosted test app holding the keyboard), Ctrl+F4 and Ctrl+T reach Margin
+  (its Close Tab, its palette). **Needs Tirth:** Chrome in front.
 - **Held keys repeat, and the repeats are marked.** RegisterHotKey without `MOD_NOREPEAT` repeats at the keyboard's
-  rate; `repeat` is true until the key is let go (polled every 30 ms). Check: hold the next-tab key.
+  rate; `repeat` is true until the key is let go (polled every 30 ms). Check: hold the next-tab key. **Needs Tirth:** a key held
+  down (the run's probe presses and lets go).
 - **Printable keys in other layouts.** The key's scan code → the layout of the window in front. Check on AZERTY:
-  the palette's Ctrl+T is the key in the T place of a US keyboard, as on the Mac.
+  the palette's Ctrl+T is the key in the T place of a US keyboard, as on the Mac. **Needs Tirth:** another keyboard
+  layout on the PC.
 - **Win-key combinations.** Windows keeps most for itself: they fail to register (reported). Check the log.
 
 ### The web view (webview.rs, serve.rs, bridge.rs)
@@ -266,7 +335,10 @@ messages). Not checked here:
 - **Nothing reaches the network.** `WebResourceRequested` with `*`, all contexts and (where the runtime has
   `ICoreWebView2_22`) all request sources, workers included, answers every request; `--disable-background-networking` and SmartScreen off for the runtime's own.
   WebSockets aren't seen by that event (the CSP's `connect-src 'none'` blocks them). Check: Resource Monitor's Network
-  tab or Wireshark, filtered to `msedgewebview2.exe`, while the overlay runs: no connections.
+  tab or Wireshark, filtered to `msedgewebview2.exe`, while the overlay runs: no connections. **Checked (2026-12-04,
+  e2e, `test/windows-unverified-older`):** after the apps part's checks (the page's fetches, pictures, themes, splits),
+  none of Margin's WebView2 processes holds a TCP connection to an address off the PC (`Get-NetTCPConnection` by its
+  processes, every descendant of margin.exe). A snapshot: a connection opened and closed in between isn't seen.
 - **The CSP header on the app's own responses is applied.** Check: in the page, `fetch('https://example.com')` fails
   with a CSP error in the console (open DevTools only in a debug build). **Checked (2026-12-03, e2e "the page can't
   reach the network…", `test/windows-webview-guards`):** the fetch fails and the page's `securitypolicyviolation` names
@@ -276,22 +348,27 @@ messages). Not checked here:
 - **Mouse forwarding.** Wheel deltas (signed, as `mouseData`), horizontal wheel, X buttons, double clicks, leave, the
   capture while dragging, and the page's cursor. Check: scroll the sidebar, drag a tab, hover links (hand cursor).
 - **Keyboard focus by `MoveFocus` under visual hosting.** Check: after `take_keyboard` and `focus`, the palette's field
-  takes typing.
+  takes typing. **Checked (2026-12-04, e2e, `test/windows-unverified-hosted-mode`):** Ctrl+T's palette, its field
+  focused, the keys typed in it, from a hosted app holding the keyboard.
 - **Script dialogs off without a handler.** `alert()` should return at once. Check: `alert(1)` in the page.
   **Checked (2026-12-03, e2e "the page's script dialogs return at once", `test/windows-webview-guards`):** `alert` and
   `confirm` together return in about 10 ms, `confirm` answering false, nothing shown.
 - **The page's bridge.** `overlay.ts` speaks WebKit's `messageHandlers` only: the WebView2 side (`postMessage({ id, op
   })`, replies as `message` events) is a reviewed change to shared code still to make (BRIEF.md). Check after it.
+  **Done since and checked:** the page speaks to Margin through `chrome.webview` (the e2e drives every check through it).
 - **The rasterization scale follows the overlay's monitor.** Check: drag a browser window to a monitor of another
-  scale: the overlay's text stays sharp.
+  scale: the overlay's text stays sharp. **Needs Tirth:** sharpness to the eye (the e2e checks the layout at 200 %
+  and 300 %).
 
 ### The app's start (app.rs, log.rs)
 
 - **DPI awareness from `SetProcessDpiAwarenessContext` rather than a manifest.** Some APIs read the manifest only. Check:
   on a 150% monitor, the windows Margin hosts line up with its page area to the pixel; else embed a manifest (`dpiAwareness`
-  PerMonitorV2) with a build script.
+  PerMonitorV2) with a build script. **Checked at 200 % and 300 % (e2e):** hosted windows at the page area to the pixel
+  on both monitors. **Needs Tirth:** 150 % (the display settings stay as they are).
 - **The log rotating.** Rust opens files with FILE_SHARE_DELETE, so a rename while the file is open should work.
-  Check: margin.log rotates to margin.1.log at about 1 MiB.
+  Check: margin.log rotates to margin.1.log at about 1 MiB. **Checked (2026-12-04, unit test):** rotation at the limit,
+  and with another writer holding the same file open (`rotates_while_another_writer_holds_the_file_open`).
 
 ## Hosting (the hosted design, 2026-11-22)
 
