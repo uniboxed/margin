@@ -988,6 +988,28 @@ async function apps() {
     await send('closeTab', { tabId: item.id });
     await until('MINIMIZED gone (its process ended: Margin started it)', () => !running('minimized'), 20);
   });
+  await check("another virtual desktop made current (Win+Ctrl+D) while an app is hosted: the app hidden with Margin's window, said once (`OtherDesktop`); that desktop closed (Win+Ctrl+F4): Margin and its app back as they were", async () => {
+    await openApp('a');
+    await placed('a');
+    markLog();
+    probe('keys', 'win+ctrl+d');
+    // (Only a desktop the run made is ever closed: Margin's window cloaked means the current desktop is another.)
+    const moved = await until('Margin\'s window on another desktop (cloaked)', () => (margin()?.cloaked ? true : undefined), 5).catch(() => false);
+    try {
+      must(moved, 'no other desktop made current (Win+Ctrl+D did nothing)');
+      // (The hosted app goes with Margin's window, never left on screen on the other desktop alone; hidden: the probe
+      // lists visible windows only. Found on the PC, 2026-12-04: Windows shows a window with no taskbar button on every
+      // desktop.)
+      await until('A off the screen with Margin (hidden, cloaked or minimized)', () => { const w = testApp('a'); return !w || w.cloaked || w.minimized ? true : undefined; }, 5)
+        .catch(() => { throw new Error(`A left on screen on the other desktop: ${JSON.stringify(testApp('a'))}, Margin ${JSON.stringify(margin())}`); });
+      await waitLog(/is on another virtual desktop/, 10);
+    } finally {
+      if (moved) probe('keys', 'win+ctrl+f4');
+      await until('Margin\'s window on the current desktop again', () => { const w = margin(); return w && !w.cloaked ? true : undefined; }, 10);
+    }
+    await placed('a');
+    must((since().match(/is on another virtual desktop/g) ?? []).length === 1, `said ${(since().match(/is on another virtual desktop/g) ?? []).length} times`);
+  });
   await check("a single-instance app's shown window closed by the person (its process left running): heard, its item closed (the core's: no other window of its app's to adopt); opened again, Windows' reopen starts a second process that hands over and exits, the first's new window hosted", async () => {
     await openApp('single');
     const w = await until('SINGLE hosted', () => { const w = testApp('single'); return w && w.z > margin().z ? w : undefined; }, 20);
