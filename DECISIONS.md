@@ -1,15 +1,11 @@
 # Decisions
 
+> **Closed to new entries since 2026-12-04.** Every decision since then is its own file in [decisions/](decisions/)
+> (`decisions/README.md` says how), so pull requests never clash over this file. The open follow-ups moved to
+> [decisions/follow-ups.md](decisions/follow-ups.md). What is here stays as written, and references to its sections
+> (`DECISIONS.md "…"`) stay valid; `tests/decisions.test.ts` keeps it unchanged.
+
 Ambiguous calls made while building Margin, newest milestone last. "Verified" means verified in headless Chromium tests only; nothing here has been run in Safari.
-
-## Follow-ups (open; read first)
-
-Things to revisit. Remove an item once it's done.
-
-- **Archive/palette E2E is intermittent.** On 2026-11-10, `archive.test.ts`'s palette restore sometimes failed waiting for the dashboard in front or its highlighted row. The startup work changed no extension or browser-harness code; isolated runs also failed, then an isolated run and a full 149-test run passed unchanged. Not fixed by the startup work; investigate the remaining restore/close ordering (see the startup decision below).
-- **Safari's search engine still needs a better answer.** Margin learns it only from a search made in Safari's own address bar, so after changing Safari → Settings → Search, Margin keeps the old engine until one such search (see "Searches use the browser's search engine"). Safari gives extensions no search API and no access to its settings. Ideas to explore: a better first-run default or prompt; detecting the engine some other way; an optional manual override. Flagged (2026-10-25): "we will have to do something about this."
-- **Squircle corners, once Safari draws them.** Safari's "CSS corner-shape property" flag (Testable) made Margin's squircles draw as squares, so they were removed. When a shipping Safari has corner-shape on by default (stable in WebKit's development version already) and it draws correctly, re-add `border-radius: 11px; corner-shape: squircle` for the page card (fitted to Arc: error 0.34 vs 3.06 for the 6.25px circle) and ×1.75 radii elsewhere. Gate it on that Safari, not on `@supports`. The removed code is in commit "feat(ui): use squircles, navigation api, top layer and switches where supported"; see "Squircles removed" below.
-- **Trackpad gestures are a first version to improve later** (the note: "we will improvise it more later"): pull-to-refresh, swipe back/forward and pinch-zoom feel and thresholds (shared/pull.js, shared/gestures.js).
 
 ## Environment
 

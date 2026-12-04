@@ -25,6 +25,13 @@ test('docs only: nothing heavy runs', () => {
   assert.deepEqual(kinds(p), []);
 });
 
+test('a decision recorded (DECISIONS.md, decisions/): the unit tests only, which keep their form', () => {
+  for (const f of ['DECISIONS.md', 'decisions/2026-12-04-one-wait-rule.md', 'decisions/follow-ups.md']) {
+    const p = plan([f]);
+    assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any, p.browsers_linux_any], [true, false, false, false, false, false, false], f);
+  }
+});
+
 test('everything (a nightly, by hand, no base) and the workflow itself: every theme test in every theme, Chromium on two Linux runners, WebKit on one Mac', () => {
   for (const p of [plan([], { everything: true }), plan(['.github/workflows/ci.yml']), plan(['package-lock.json'])]) {
     assert.deepEqual([p.unit, p.e2e, p.rust, p.rust_mac, p.app, p.browsers_any, p.browsers_linux_any], [true, true, true, true, true, true, true]);
