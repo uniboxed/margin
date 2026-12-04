@@ -16486,9 +16486,11 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   unsigned, as neither machine had signing set up.
 - Now: each machine signs with its own SSH key, made for this alone (ed25519, no passphrase, so sessions and background
   jobs sign without a prompt). Both are on the account as signing keys ("Margin MacPro" and "Margin Windows").
-- Set in the margin repository's own git config (`gpg.format ssh`, `user.signingkey`, `commit.gpgsign`, `tag.gpgsign`,
-  an allowed-signers file for local checks), which every worktree shares; never in the global config, where it would
-  sign other repositories' commits made under other emails and mark them Unverified.
+- Set in each machine's global git config (`gpg.format ssh`, `user.signingkey`, `commit.gpgsign`, `tag.gpgsign`, an
+  allowed-signers file for local checks), so every repository signs, not only this one (Tirth's ask). GitHub shows
+  Verified only when the commit's email is a verified email on the account holding the key: a repository committing
+  under another account's email turns signing off in its own config (`git config commit.gpgsign false`), else its
+  commits show Unverified.
 - Commits pushed before this stay unsigned: re-signing them would rewrite a public history.
 - Not yet: the ruleset's "require signed commits" on main. A merge-queue merge brings a pull request's own commits into
   main, so with it on, every branch commit must be signed and an outside contributor's unsigned commits are refused.
