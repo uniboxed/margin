@@ -102,6 +102,51 @@ fn every_row() {
             S,
             vec![C::CloseItem],
         ),
+        // A shown host placed again (its phase preparing again: the Mac out of full screen and back in), its window gone
+        // meanwhile: the person closed it, as when shown (MacPro, 2026-12-04; Windows saw its own form on the PC).
+        (
+            "shown, placed again, its window gone a moment ago: waited for",
+            member(|s| {
+                s.phase = Phase::Preparing;
+                s.was_shown = true;
+                s.window_gone = true;
+                s.gone_for = Some(0.5)
+            }),
+            S,
+            vec![wait("its window went: another main window of its app's waited for")],
+        ),
+        (
+            "shown, placed again, its window gone past the grace: its item closed, never reopened",
+            member(|s| {
+                s.phase = Phase::Preparing;
+                s.was_shown = true;
+                s.window_gone = true;
+                s.gone_for = Some(1.2)
+            }),
+            S,
+            vec![C::CloseItem],
+        ),
+        (
+            "shown, placed again, its window gone, a new main: adopted",
+            member(|s| {
+                s.phase = Phase::Preparing;
+                s.was_shown = true;
+                s.window_gone = true;
+                s.replacement = Some(72046)
+            }),
+            S,
+            vec![C::Adopt { window: 72046 }],
+        ),
+        (
+            "never shown this show (preparing), its window gone: brought back, as before",
+            member(|s| {
+                s.phase = Phase::Preparing;
+                s.window_gone = true;
+                s.gone_for = Some(1.2)
+            }),
+            S,
+            vec![C::Reopen],
+        ),
         (
             "its window gone, a new main: adopted",
             member(|s| {
@@ -630,4 +675,7 @@ fn json_shape() {
     assert_eq!(back, C::ParkStrip { window: 7 });
     let s: Situation = serde_json::from_str(r#"{"phase":"shown","window":5,"place":"margin"}"#).unwrap();
     assert!(s.running && s.margin_current, "defaults: running, Margin current");
+    assert!(!s.was_shown, "was_shown: false unless said (a caller from before it)");
+    let said: Situation = serde_json::from_str(r#"{"phase":"preparing","wasShown":true}"#).unwrap();
+    assert!(said.was_shown);
 }
