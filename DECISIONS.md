@@ -16490,3 +16490,19 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   the link; the Mac's shell held links only until the session was made.
 - **The Mac:** unchanged in this step. AppDelegate shows Margin's window first (which makes the session), so the shell's
   `linksWaiting` now holds only what comes before the session exists (the first run's setup window).
+
+## A test run never starts the person's own browser (2026-12-04)
+
+- **Found on the PC:** the Windows e2e never told Margin its throwaway Edge folder (`MARGIN_TEST_BROWSER_DATA`), so
+  when Margin's starter started Edge itself (an item asking for a window before Edge's copy had linked again), it used
+  the browser's own folder: the person's Edge profile was started, with Margin's off-screen marker window, on
+  2026-12-04 03:45:57Z and once before, on 2026-12-02. Nothing of the person's Edge data was read or changed by the
+  run afterwards; Tirth was told.
+- **Margin refuses it:** `chromium::data_choice`: a test run (`MARGIN_DATA_ROOT` set) that names no throwaway folder
+  gets no browser data at all, for every browser; the starter's start and its launch both refuse then, said in the
+  log, never a fall back to the browser's own folder.
+- **The harness passes its folder** (`MARGIN_TEST_BROWSER_DATA`, `MARGIN_TEST_BROWSER_EXTENSION`) and keeps a
+  backstop: after every check, and once more at the end, Edge's and Chrome's main processes started during the run
+  are listed (CIM); one whose user data isn't under the run's folder, or is in the browsers' own folders, fails the
+  run (one whose command line can't be read is judged by its parent: the run's Edge or the harness). A browser the
+  person opens while a run goes fails it too, said.
