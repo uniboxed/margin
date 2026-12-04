@@ -212,23 +212,38 @@ let core = Scenario(name: "core", title: "check10's steps: Margin's window in fr
   .sidebarDrags(1, [60, 20, 80, 40, 10, 0]), .frontMechanism, .spaceSwipes(hosted: 1, own: 2, times: 3), .freshHost(2), .busyWithExtras(2), .relaunch(1),
 ], estimate: 420)
 
-// ---- one scenario per behaviour class (docs/HOSTING-CORE.md's table): Chameleon 3 hosted with that switch, Chameleon 1
-// hosted plain first (the item a park shows instead) ----
-let hold = 30.0
-func behaviour(_ name: String, _ title: String, _ switches: [String: String], framed: Bool = false, auxiliary: Bool = false, prime: Bool = false, settles: (String, Double)? = nil, then: [Step] = [], closesItem: Bool = false, copy n: Int = 3) -> Scenario {
-  let d = Desired(target: .copy(n), framed: framed, auxiliary: auxiliary, settles: settles)
-  var steps: [Step] = [.setSwitches(n, switches)]
-  if prime { steps.append(.prime(n)) }
+// ---- one scenario per behaviour class (docs/HOSTING-CORE.md's table), defined once for both worlds in
+// apps/Chameleon/BehaviourScenarios.swift (the stand-in tests play the same list off screen): Chameleon 3 hosted with
+// that switch, Chameleon 1 hosted plain first (the item a park shows instead). Here each world-neutral step becomes the
+// suite's own. ----
+let hold = behaviourHold
+func behaviour(_ b: BehaviourScenario) -> Scenario {
+  let n = b.copy
+  let d = Desired(target: .copy(n), framed: b.outcome.framed, auxiliary: b.outcome.auxiliary, settles: b.outcome.settles.map { ($0.line, $0.seconds) })
   // (It read its switches: its launch line names them, as Switches.swift writes them.)
-  let on = ChameleonSwitches.parse(switches).on.joined(separator: " ")
-  steps += [.host(.copy(n)), .expect(.said(n, "options pid")), .expect(.said(n, " on \(on)"))]
-  // (Primed: AppKit restored exactly the windows the switch made, nothing an earlier scenario left.)
-  if prime, let r = ChameleonSwitches.parse(switches).restore { steps.append(.expect(.said(n, " restored \(r.count) "))) }
-  steps += [.expect(.desired(d))]
-  steps += then
-  // (Its window closed for good: the item closed, and still so 10 s later; else the desired state held.)
-  steps += closesItem ? [.expect(.itemClosed(n)), .wait(10, "nothing reopened meanwhile"), .expect(.itemClosed(n)), .forget(.copy(n))] : [.hold(.desired(d), seconds: hold), .forget(.copy(n))]
-  return Scenario(name: name, title: title, copies: [n], steps: steps, estimate: 22 + (closesItem ? 14 : hold) + (prime ? 15 : 0) + then.reduce(0) { $0 + $1.estimate })
+  let on = b.parsed.on.joined(separator: " ")
+  func steps(_ s: BehaviourStep) -> [Step] {
+    switch s {
+    case .setSwitches: return [.setSwitches(n, b.switches)]
+    case .prime: return [.prime(n)]
+    case .host: return [.host(.copy(n))]
+    case .switchesRead: return [.expect(.said(n, "options pid")), .expect(.said(n, " on \(on)"))]
+    // (Primed: AppKit restored exactly the windows the switch made, nothing an earlier scenario left.)
+    case .restored(let count): return [.expect(.said(n, " restored \(count) "))]
+    case .expectDesired: return [.expect(.desired(d))]
+    case .showPlain: return [.show(.copy(plainCopy), maxMs: nil)]
+    case .wait(let secs, let why): return [.wait(secs, why)]
+    case .expectRunning: return [.expect(.running(.copy(n), true))]
+    case .showAgain(let ms): return [.show(.copy(n), maxMs: ms)]
+    case .askExtraWindow: return [.trigger(n)]
+    case .holdDesired(let secs): return [.hold(.desired(d), seconds: secs)]
+    case .expectItemClosed: return [.expect(.itemClosed(n))]
+    case .forget: return [.forget(.copy(n))]
+    }
+  }
+  let ends: Double = { switch b.end { case .holds(let secs): return secs; case .itemClosed: return 14 } }()
+  return Scenario(name: b.name, title: b.title, copies: [n], steps: b.steps.flatMap(steps),
+                  estimate: 22 + ends + (b.prime ? 15 : 0) + b.then.flatMap(steps).reduce(0) { $0 + $1.estimate })
 }
 extension Step {
   var estimate: Double {
@@ -240,37 +255,7 @@ extension Step {
     }
   }
 }
-let parkAndBack: [Step] = [.show(.copy(1), maxMs: nil), .wait(15, "parked: its windows in no user Space"), .expect(.running(.copy(3), true)), .show(.copy(3), maxMs: 99)]
-let behaviours: [Scenario] = [
-  behaviour("restore-normal", "restores 2 normal windows (AppKit's state restoration, primed)", ["restore": "2:normal"], prime: true),
-  behaviour("restore-fullscreen", "restores its window in full screen, in a Space the Dock made as it launched (Maps)", ["restore": "1:fullscreen"], prime: true),
-  behaviour("restore-both", "restores 3 windows, one in full screen (Safari's 15:19)", ["restore": "3:both"], prime: true),
-  behaviour("restore-code", "makes 2 windows and asks both into full screen as it launches", ["restore": "2:fullscreen:code"]),
-  // (Its window closed as the person's ⌘W would close it: its item closes, its window never reopened (Tirth, 2026-11-17).)
-  behaviour("windowless", "closes its own window 8 s after it's shown and runs on with none (Maps); its item closes", ["windowless": "close:8"], then: [.wait(10, "its window closed by itself")], closesItem: true),
-  behaviour("autoTerminate-attempt", "parked, attempts termination after 5 s and runs on (UIKit's, Maps)", ["autoTerminate": "attempt:5"], then: parkAndBack),
-  behaviour("autoTerminate-system", "AppKit's automatic termination on, parked (Margin launches it with -NSDisableAutomaticTermination YES)", ["autoTerminate": "system"], then: parkAndBack),
-  behaviour("dialogMain", "its main window is an AXDialog (the Phone's)", ["dialogMain": "YES"]),
-  behaviour("ordersOut-untilActive", "never orders its window in until it's activated (the Phone's)", ["ordersOut": "untilActive"]),
-  behaviour("ordersOut-after", "orders its shown window out 3 s after it's first on screen", ["ordersOut": "after:3"]),
-  // (Each new window adopted as a window in the page area, the design's way for a replacement (fast, no full-screen
-  // change): AppKit keeps a window's top below the menu bar's band, so inside the page area, not at it.)
-  behaviour("replacesWindow-every", "closes and remakes its main window at the same frame every 4 s (Messages)", ["replacesWindow": "every:4"], framed: true, settles: ("replaced ", 1.0)),
-  behaviour("replacesWindow-twin", "keeps a twin window at its main window's frame (Messages)", ["replacesWindow": "twin"]),
-  behaviour("axBusy", "Accessibility busy (-25200) for 2.5 s as its window first shows (Mail)", ["axBusy": "2.5"]),
-  behaviour("strip", "a full-width toolbar strip of its own while in full screen, left after an exit (Mail)", ["strip": "linger"]),
-  behaviour("auxiliary-settings", "a settings window beside its main one (Mail)", ["auxiliary": "settings"], auxiliary: true),
-  behaviour("auxiliary-sidebar", "a window of its own over Margin's sidebar 3 s after launch (Mail)", ["auxiliary": "sidebar,at:3"], auxiliary: true),
-  // (Inside the page area, as the real window-mode apps are: AppKit keeps a resizable window to the screen's visible
-  // frame, the menu bar's and the Dock's bands out (1154×869 asked 1154×933, 2026-11-17 19:15), and Margin centres it.)
-  behaviour("noFullScreen", "can't go full screen (Calculator, Phone)", ["noFullScreen": "YES"], framed: true),
-  behaviour("fixedSize", "a fixed-size window that can't go full screen (Calculator)", ["fixedSize": "400x300", "noFullScreen": "YES"], framed: true),
-  // (The extra window is the person's, asked of the app: kept beside the main one, never over the sidebar in front.)
-  behaviour("extraWindow", "opens another window on demand, like Safari's profile wake", ["extraWindow": "menu"], auxiliary: true, then: [.trigger(3), .wait(3, "its extra window made")]),
-  // (Started with no Dock icon its window can't go full screen; Margin gives it its Dock icon in place and shows it full
-  // screen (the hosting core's docked.rs, 2026-11-28). Last, and on copy 2: Margin remembers what a Dock icon did per copy and version (noFullScreen teaches it "no" for copy 3), so it never decides another scenario's start.)
-  behaviour("implicitFullScreen", "goes full screen only with its Dock icon (Music, Reminders, App Store): given it, shown full screen", ["implicitFullScreen": "YES"], copy: 2),
-]
+let behaviours: [Scenario] = behaviourScenarios.map(behaviour)
 // The part every behaviour part starts with: Margin open, Chameleon 1 hosted plain (what a park shows instead).
 let behaviourSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 hosted plain", copies: [1], steps: [.setSwitches(1, [:]), .openMargin, .host(.copy(1)), .expect(.desired(Desired(target: .copy(1))))], estimate: 45)
 

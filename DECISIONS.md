@@ -16524,94 +16524,50 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   while every first-time contributor would have to set up signing first (a merge-queue merge brings a pull request's
   own commits into main). Worth another look with regular outside committers, or releases that need proof of origin.
 
-## One waiting rule for the tests (`test/one-wait-rule`, 2026-12-04)
+## A shown host placed again whose window goes: closed by the person, one rule for both OSes (2026-12-04)
 
-- **The rule** (tests/support/wait.ts, TESTING.md "Waiting"): a test waits on a condition (`until`, `untilOr`,
-  `eventually`) or an event, never for a fixed time and then acts. Real time passes only through `elapse(ms, why)` (a
-  timer under test, a fake's own latency, a deliberate "nothing happens within N ms"), never scaled; every timeout of
-  a wait for what does come is scaled by `MARGIN_E2E_SLOW` (`SLOW`, `scaled(ms)`), read in that one place.
-- **Why:** each file had its own copy: 24 one-line sleeps (`sleep`, `wait`, `later`, `sleepMs`, `tick`, `flush`,
-  `settle`), 4 `until`s (two giving false, two throwing, none scaled), 6 `eventually`s (one scaled), 4 reads of
-  `MARGIN_E2E_SLOW`, 14 hand-made poll loops (the `store.isSynced()` loop in 7 files), 8 copies of a two-frame wait in
-  the theme tests, and 116 literal Playwright timeouts in tests/theme that a slow runner never got more of.
-- **What changed, each call site's meaning kept:** the sleeps became `elapse(ms, why)` (117 calls) or `tick()` (a zero
-  wait); 36 of the `elapse`s whose purpose wasn't clear from the test say `'unexamined: was a fixed wait'`, the next ones
-  to turn into conditions. The `until` copies that gave false (link, link-relink: `assert.ok(await until(…))`) use
-  `untilOr` with their old 2000 ms default passed; the throwing ones `until`; the `eventually` copies `eventually` with
-  their old default (2000 ms in split-drop and favorites-drop); the poll loops that went on silently `untilOr` with
-  their old cap (iterations × interval), the unbounded one in cut-off `until`. The theme tests' `{ timeout: N }` are
-  `{ timeout: scaled(N) }`. With `MARGIN_E2E_SLOW` unset (a real Mac, CI's unit job) every wait is as long as before;
-  only the GitHub-hosted browser jobs (3) wait longer for what does come. The frame waits are tests/support/frames.ts
-  `frames(page)`; the copies that read something back (pixel, liquid-glass, neubrutalism: the layouts; page-card.ts,
-  through its own `ev`) stay as they were.
-- **Kept:** `tests/wait-rule.test.ts` fails on a test file's own sleep, until or eventually, an awaited bare timer, or
-  its own read of `MARGIN_E2E_SLOW` (a page's code and the page-side theme harness are left out: Node's modules don't
-  load there); and Playwright's `waitForTimeout(` counts per file are held at `tests/wait-rule-baseline.json` (128 in 24
-  files): more fails, fewer fails until the baseline is lowered, so it only goes down. `tests/support/` reaches the
-  e2e plan in CI (scripts/ci-plan.mts) and its tests run with the unit tests (npm test, the quick tier).
-- **Next:** the `waitForTimeout` batch (each one a condition, or `elapse` with its reason), then the 36 unexamined
-  `elapse`s. Windows' e2e (app/platforms/windows/e2e/run.mts) keeps its own scaled `until`: its own session's.
+- **The rule** (margin-core host/reconciler.rs): a host's window gone while it's shown waits the grace for another main
+  window of its app's, then closes its item. Now the same while its phase is `preparing` again after being shown this
+  show (`Situation.was_shown`): the Mac's six re-placements into full screen set `preparing` on a shown host, and a
+  close by the person during one fell to Unhide/Reopen (the app's window brought back, its item not closed). A host
+  never shown this show keeps today's path (Reopen, then the fallback).
+- **`was_shown`** defaults to false (serde's default), so callers from before it, and the Mac's JSON until it's wired,
+  are unchanged.
+- **Windows** sets it: a host placed at least once since its show (`was_placed`, cleared at a new show and when another
+  window is adopted). It covers Windows' own form of the race too (a failed placement of a window gone meanwhile,
+  hosting.rs `place`, fixed apart in #107).
+- **The Mac** wires it next (MacPro): HostEngine.swift's re-placements set it.
+- **Checked:** the reconciler's rows (shown and placed again: waited for, then closed, a replacement adopted; never
+  shown this show: reopened as before; the JSON's default) and Windows' hosting test (a shown host being placed again
+  whose window goes: the grace, then closed, never the fallback).
 
-## Motion checks apart from behaviour checks (`test/motion-apart`, 2026-12-04)
+## Behaviour scenarios defined once for both worlds (`test/shared-behaviour-scenarios`, 2026-12-04)
 
-- **The rule** (TESTING.md "Motion and behaviour", tests/support/motion.ts): a slow frame (a loaded machine) never
-  fails a behaviour test. What judges motion or timing (frame pacing, a slide's duration or frame count, a frame caught
-  mid-slide or part of the way, per-frame keeping-up, a wall-clock budget, a real-clock timer's upper bound) is a
-  motion check of its own (`motion(t, name, fn)`: the subtest `motion: <name>`; Swift `motion(label, ok, detail)`);
-  the behaviour test keeps the outcomes (end state, classes, what's shown, declared timings from styles or
-  `getTiming()`, per-frame invariants a dropped frame can't break). No claim dropped: each timing claim is a motion check.
-- **`MARGIN_MOTION`** (`judge` | `log`) replaces `MARGIN_FRAME_BUDGET` everywhere (ci.yml, the theme tests, e2e.swift's
-  `realTimeBudgets`, the shell tests' `costBudgets`). Unset: `judge` without `CI` (a person's Mac, `npm run gate`,
-  `npm run test:quick`), `log` with it. `log` runs the check and, if it fails, prints `motion (logged, not judged):
-  <name>: <message>` (the test's diagnostic; the job's summary under GitHub Actions) and passes. CI: `log` on every pull
-  request, push and merge queue (the self-hosted Mac judged its budgets on every run before: no longer), `judge` on the
-  nightly run (`schedule`) on our own Mac; the Linux browser job always `log`. Anything else is an error. This supersedes
-  "Frame pacing judged on a real Mac only" (2026-12-01) and the 2026-12-03 `costBudgets` note.
-- **Behaviour reads made load-proof** (instead of catching a moment): a read in the task that sets it (a switch's
-  classes and spring, a folder's row animations, the lift and its trace, the second switch a frame into the first's
-  slide, the Library swipe begun in the task that starts the Spaces slide); fixed sleeps that assumed a slide or fade was
-  over became condition waits (tests/support/wait.ts), and the `waitForTimeout` baseline went down by 19.
-- **Moved to motion checks** (the behaviour part kept as a plain check):
-  - tests/theme/intents.test.ts: a click's row lit/gone "on the next frame" (frames ≤ 2; behaviour: drawn before the
-    answer, `rtWatchedFirst` no longer gives up at frame 3); the close's rows still sliding one round trip later and
-    their fills read then; the next row seen over ≥ 2 frames (behaviour keeps "each frame higher"); the 50-row close's
-    median work < 16 ms (not gated before) and longest frame gap < 50 ms (behaviour: each row gone); a space's switch
-    lighting the core's pick within the slow host's 400 ms (was the wait's own unscaled timeout; behaviour: lit). Fixed 300 ms /
-    `SLOW × 2 + 200` / 500 ms waits → `rtSliding()` / `rtSlowAnswered()` conditions.
-  - tests/theme/arcadia.test.ts: the swipe held over > 5 frames; the settle over > 3 frames, its animation caught
-    running, a frame on its way (behaviour: offset, linear() spring, fills `forwards` whenever read, never back); the
-    settle caught (parts 1-3, each a motion check that a frame landed there; what's caught stays behaviour); the
-    tooltip not yet at 300 ms, shown by 560 (behaviour: declared 0.47 s delay, shown, placed); still sliding one round
-    trip after a click's switch; the colour blend part of the way, in step with the slide frame by frame, last frame
-    the landed ground, the background part of the way (behaviour: 0 to 1 never back, the colour coming in, the copy's,
-    two grounds, gone as it lands); the folder unfolded at rest within 300 ms and the closed row's copy gone within
-    350 ms; the Library's slide over within 45 frames; into Spaces and out: frames between, > 2 frames, over within 50
-    frames (traces now run till the slide is over); the box button's frames on Arc's curve per timestamp and a frame
-    part of the way. Also: "one space" swipe reads and "short of half: back" waited on, not read at once / after 700 ms.
-  - tests/theme/background.test.ts: the cross-fade over within its 3 s sample (behaviour: both sets at the switch and
-    for its 300 ms, then the new one alone, waited on).
-  - tests/theme/liquid-glass.test.ts: the peek at rest within 320 ms (watched on the page; behaviour: where it rests).
-  - tests/theme/page-state.test.ts: the 260 ms sleep → `loaderFaded` (its declared ≤ 150 ms fade, then none left).
-  - tests/theme/picker.test.ts: "opened once it's shown" waited on (was a 100 ms sleep); the others are "nothing
-    happens within N ms" checks, kept.
-  - Unit: link.test.ts (linked < 1 s; busy-wait gaps < 120 ms; no-link gaps < 150 ms and the doubling's growth; dropped
-    ≤ 900 ms; the lower bounds stay behaviour: a late wait isn't counted in the doubling by design, link.ts
-    `lateInTry`), link-relink.test.ts (< 1.5 s twice), handoff-copy.test.ts (< 200 ms), cut-off.test.ts (< 1 s),
-    security/payloads.test.ts (each crafted SVG < 200 ms), switching.test.ts (a chain's ms < 100: a real clock),
-    e2e/site.test.ts (the report's first part < 500 ms).
-  - Swift: pane-click's tap decision < 20 µs, panes-active's keeper < 50 µs and engine < 100 µs (behaviour: nothing
-    read or sent); e2e-glue's switch back < 120 ms (behaviour: no loader, hole kept, hosted window); e2e-hosted's theme
-    drawn anyway < 600 ms and held one taken before the 300 ms fallback (< 290; behaviour: covered, ≥ 290 ms, drawn).
-- **Left as they are:** lower bounds (a slow machine only lengthens them: "both for the whole fade", `slid.ms >= 240`,
-  backoff gaps' minimums, the report's last part ≥ 2.2 s); "nothing happens within N ms" checks (picker, link's drops);
-  e2e-glue's hover pushes ≤ elapsed × 120 + 2 (scales with what elapsed); tools/screen-tests (never in CI).
-- **tests/flaky.json** keeps its entries as history: arcadia's colour blend (2026-12-02) and liquid-glass's page box
-  with the peek (2026-12-02) are the kind this split takes out of the behaviour tests.
-- **Checked under load** (Chromium's CPU throttled with CDP `Emulation.setCPUThrottlingRate`, arcadia + intents,
-  `MARGIN_MOTION=log`, a hack not kept): at 6× every behaviour and motion check passes; at 20× (with
-  `MARGIN_E2E_SLOW=3`, as CI) intents' behaviour all passes and 6 motion checks are logged (the 50-row close's work,
-  a space's pick within 400 ms, the folder's unfold, the Library's frames part of the way and into Spaces); the same
-  tests before this change failed 7 there. Three arcadia behaviour checks still fail at 20×, none of them motion: the
-  settle caught's "two quick swipes, a third space" and the Library's "swipe back out" (trackpad gestures whose
-  events, 16 ms apart in real time, arrive as a slower gesture: the input itself changes) and "↓ Clear" shown under
-  the pointer within 6 s; the first and last failed the same way before.
+- **One list:** the 20 behaviour scenarios (one per behaviour class of docs/HOSTING-CORE.md) are data in
+  `tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift` (`behaviourScenarios`): name, title, the Chameleon
+  switches, the copy (3, implicitFullScreen 2), primed or not, world-neutral steps (host, switches read, restored count,
+  the desired state, show the plain copy, wait, still running, show again in N ms, ask an extra window, hold N s, its
+  item closed, forget), the outcome wanted (`framed`, `auxiliary`, `settles`) and whether the stand-in plays it
+  (`screenOnly(<why>)` otherwise). Pure Foundation + CoreGraphics beside `Switches.swift`, compiled the same way into
+  the screen suite (`run.sh`) and the app's unit checks (`tools/app-tests/run.sh`).
+- **The screen suite** (`suite/Scenarios.swift` `behaviour(_:)`) only turns each step into its own `Step`s: its
+  `--dry-run` and `--list-parts` are byte-for-byte the same as before (only the idle seconds differ), same names, order,
+  steps, estimates and parts.
+- **The stand-in tests** (`host-behaviour-tests.swift`) iterate the same list through BehaviourWorld and the host engine
+  instead of their own switch tables: all 20 are played off screen (implicitFullScreen newly: BehaviourWorld maps the
+  switch to FakeHostWorld's `dockFullScreen`), none screen-only. Each step is a check (shown, switches read, restored,
+  desired, still running, the switch back's time, held 30 s, item closed), plus the engine's own mechanism by scenario
+  name (`engineChecks`, checked to name real scenarios) and the restored windows given back at quit (from the switch).
+  The window-mode knobs (`windowedHiddenInFullScreen`, `frontShows`) are on for every shared scenario: the real Mac's
+  world, not a per-scenario setting. Variants with world knobs no switch has (discard at quit, ⌘W, a toolbar above,
+  reopen-only, never on screen, a switch's time, restore-code replayed, two restored in full screen by AppKit) stay
+  below as the stand-in's own. Host behaviour checks: 47 before, 115 after.
+- **One rule, differences said:** the desired state's core (one main window at, or inside, the page area, on screen,
+  in Margin's Space only; no main-kind leftover in a user Space but the person's; no strip on screen) is
+  `BehaviourRule.judge` over a facts struct both worlds fill. What each still reads its own way is listed in that file,
+  not merged: user Spaces (the stand-in counts Margin's Space too: stricter), a strip's measure (Margin's window vs the
+  display; the stand-in's own toolbars known to the world), in front of Margin (window-server order vs what the engine
+  let in front, Mission Control, a frozen screen), a hold's stability and page card (suite only), running (NSWorkspace
+  vs the process), `settles` (the stand-in tighter, 0.55 s), framed window-mode scenarios also asked at the page area
+  off screen (`atPageInStandIn`), and ordersOut-after's order-out read in its own poll left out off screen
+  (`samePollChange`: the old stand-in test skipped its first 5 s instead).
