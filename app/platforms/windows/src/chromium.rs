@@ -151,6 +151,28 @@ pub fn user_data_under(local_app_data: &std::path::Path, browser: &str) -> Optio
     Some(rest.iter().fold(local_app_data.to_path_buf(), |p, r| p.join(r)))
 }
 
+/// Which browser data Margin reads and starts browsers with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DataChoice {
+    /// A test's throwaway folder (`MARGIN_TEST_BROWSER_DATA`).
+    Test(String),
+    /// The person's own (a real run).
+    Own,
+    /// None: a test run (`MARGIN_DATA_ROOT` set) that named no throwaway folder never reads or starts the person's
+    /// browser (found 2026-12-04: the e2e's Margin started the person's Edge profile for an item before its copy linked).
+    None,
+}
+
+/// The browser data for these settings (`test`: `MARGIN_TEST_BROWSER_DATA`'s value; `test_root`: `MARGIN_DATA_ROOT`
+/// set).
+pub fn data_choice(test: Option<&str>, test_root: bool) -> DataChoice {
+    match test.filter(|t| !t.is_empty()) {
+        Some(t) => DataChoice::Test(t.to_string()),
+        None if test_root => DataChoice::None,
+        None => DataChoice::Own,
+    }
+}
+
 /// Margin's own tests' browser (never the person's): `MARGIN_TEST_BROWSER_DATA` a throwaway user data folder, started
 /// with Margin's extension from `MARGIN_TEST_BROWSER_EXTENSION`; its arguments after `launch_args`.
 pub fn test_args(user_data: &str, extension: Option<&str>) -> Vec<String> {
@@ -250,14 +272,20 @@ mod win {
     }
 
     /// A browser's user data folder: a test's throwaway (`MARGIN_TEST_BROWSER_DATA`) with its arguments, or the
-    /// browser's own.
+    /// browser's own; none in a test run that named no throwaway (`super::data_choice`: never the person's).
     pub fn user_data(browser: &str) -> Option<(PathBuf, Vec<String>)> {
-        if let Some(t) = std::env::var("MARGIN_TEST_BROWSER_DATA").ok().filter(|t| !t.is_empty()) {
-            let ext = std::env::var("MARGIN_TEST_BROWSER_EXTENSION").ok();
-            return Some((PathBuf::from(&t), super::test_args(&t, ext.as_deref())));
+        let test = std::env::var("MARGIN_TEST_BROWSER_DATA").ok();
+        match super::data_choice(test.as_deref(), crate::paths::test_root().is_some()) {
+            super::DataChoice::Test(t) => {
+                let ext = std::env::var("MARGIN_TEST_BROWSER_EXTENSION").ok();
+                Some((PathBuf::from(&t), super::test_args(&t, ext.as_deref())))
+            }
+            super::DataChoice::Own => {
+                let local = std::env::var_os("LOCALAPPDATA")?;
+                Some((super::user_data_under(std::path::Path::new(&local), browser)?, Vec::new()))
+            }
+            super::DataChoice::None => None,
         }
-        let local = std::env::var_os("LOCALAPPDATA")?;
-        Some((super::user_data_under(std::path::Path::new(&local), browser)?, Vec::new()))
     }
 
     /// Whether the browser of this user data folder runs: its `lockfile` held (Chromium's process singleton keeps it
@@ -305,6 +333,15 @@ mod tests {
         assert_eq!(start_window(&list, "s1A2b3C4d6"), None);
         list[1].owned = true;
         assert_eq!(start_window(&list, "s1A2b3C4d5"), None, "a dialog never");
+    }
+
+    #[test]
+    fn a_test_run_never_reads_or_starts_the_persons_browser() {
+        assert_eq!(data_choice(None, false), DataChoice::Own, "a real run: the person's");
+        assert_eq!(data_choice(Some("T"), true), DataChoice::Test("T".into()));
+        assert_eq!(data_choice(Some("T"), false), DataChoice::Test("T".into()));
+        assert_eq!(data_choice(None, true), DataChoice::None, "a test run naming no throwaway: none");
+        assert_eq!(data_choice(Some(""), true), DataChoice::None);
     }
 
     #[test]

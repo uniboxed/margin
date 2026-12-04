@@ -45,6 +45,9 @@ sleep. Timings are said in the output, never failed on.
 - Margin's own data: everything goes under the run's folder (`MARGIN_DATA_ROOT`, a test override Margin says in its
   log at start). The page's DevTools open on a port of the run's own (`MARGIN_TEST_DEVTOOLS_PORT`, the same kind).
 - Edge: a throwaway `--user-data-dir` in the run's folder, with `dist/chromium` loaded; its processes ended after.
+  Margin is told that folder too (`MARGIN_TEST_BROWSER_DATA`), for any browser it starts itself; a test run naming
+  none starts none. After every check the run lists Edge's and Chrome's main processes started since it began and
+  fails on any not on its own folder (the person's own browser, never).
 - The Start menu: a `Margin E2E` folder of shortcuts to the test apps, removed after the run whatever happened (CI
   removes it again in a step that always runs).
 - Keys go only into a window of the run's own once it has the keyboard (the probe reads the foreground first).
