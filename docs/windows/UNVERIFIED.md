@@ -448,6 +448,13 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
   6. Margin quit: Edge's start window gone, Edge itself gone when it has no window of the person's; Margin ended by
      force: Edge left running with its start window hidden (open: closed at the next start, or left).
   7. The same with Chrome (`chrome.exe` from App Paths, `%LOCALAPPDATA%\Google\Chrome\User Data`).
+
+  **Why a throwaway can't stand in for 1–6 (found 2026-12-04):** the test's copy is unpacked, loaded with
+  `--load-extension`, and Edge disables such a copy at its profile's next start (its Secure Preferences:
+  `disable_reasons` 16777216, 1 << 24; its pages an error; developer mode on changes nothing). So only a profile's first
+  start can load it, which is why 2026-12-01's start worked: Margin started a throwaway Edge again later, the copy
+  never linked and the item gave up at 30 s. These need Margin's copy installed in Tirth's own Edge and Chrome, as
+  listed; the e2e checks only what a first start shows.
 - **The covered route** (feat/covered-route, DECISIONS "The covered route for Chrome and Edge on Windows"). **Seen
   (2026-12-01, throwaway Edge, 200 %):** an Edge item's window with its band (160 px) under Margin's window, the page's
   bar drawn over the strip (72 points), Margin's region opaque above the hole and the hole below the strip. **Not yet:**
@@ -458,6 +465,13 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
   5. Chrome (its band, its render widget's class).
   6. Margin's window dragged high, its top above the screen's: Edge's window above the monitor's top (Edge may refit
      it).
+
+  **Checked (2026-12-04, e2e, throwaway Edge):** 3, maximized and restored (Win+↑, Win+↓) with a covered Edge item
+  shown: its window inside Margin's new frame each time, its middle its own and the strip over its band Margin's
+  (`WindowFromPoint`), back at its frame once restored; 4, a switch from a covered Edge item to an app: the strip's point
+  the app's now, the app from the page area's top (below where the covered window starts) to the same bottom. **Needs
+  Tirth:** 1 (display scales other than this PC's 200 % and 300 %: changing them is the person's), 2 and 5 (his own Edge's
+  favorites bar and side panel, and Chrome), 6 by eye.
 - **An item's own window a popup** (feat/item-popups, DECISIONS "An item's own window a popup on Windows"). **Seen
   (2026-12-01, throwaway Edge):** an item's popup made around its address, bound by its bounds and title, covered (a
   21-point strip); Margin's quit moved its tab into the throwaway's own normal window. **Fixed (feat/new-tab-items):** a `target=_blank` link or `window.open` from a page in a popup is a new item of
@@ -472,6 +486,9 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
      the copy had no title for it; a title that changed after the answer: the open fails at 5 s (the Try Again card).
   5. Edge's own popup rules: a popup asking for full screen, a site's `window.resizeTo`, Edge's "Open in new window".
   6. Chrome.
+
+  **Checked (2026-12-04, e2e, throwaway Edge):** 2, two items asked at once: each its own popup (one page of Edge's per
+  address), each hosted when shown, never "not told apart". Not yet: 1, 3, 4, 5; 6 needs Tirth's Chrome.
 - **New tabs from a hosted item's page** (feat/new-tab-items, DECISIONS "New tabs from a hosted Chrome or Edge item
   become Margin items"). **Seen (2026-12-01, throwaway Edge):** `window.open` â†’ a new item right below its opener,
   shown, its popup made around its tab; a Ctrl+click and a middle click (trusted, the debugging port's input) â†’ items
@@ -487,6 +504,10 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
      to another item hides it, back shows it; it closes itself when signed in, Margin never closes or moves it.
   4. A page that opens many tabs at once: each an item, none lost; the item windows' cap (6) and sleep's checks.
   5. Chrome.
+
+  **Checked (2026-12-04, e2e, throwaway Edge):** 4 in part, five tabs opened by a page one right after another (a user
+  gesture each: Edge's popup blocker lets one `window.open` through per gesture, as any page meets it): five items, none
+  lost. The item windows' cap and sleep: not yet. 1–3 and 5 stay Tirth's.
 - **The mark in the window's title.** In Chrome with Margin's extension linked (the overlay app), the copy's
   `newWindow { mark: "abcd1234" }` opens a window whose title is `Margin abcd1234 - Google Chrome` (Edge:
   `Margin abcd1234 - <profile> - Microsoft Edge`) until an item is shown there. **Seen for Edge** (above): the window found
@@ -498,11 +519,18 @@ the framed and covered routes, Chrome (not testable here: below). A browser not 
 - **`--no-startup-window`.** `chrome.exe --profile-directory="Profile 1" --no-startup-window` with Chrome not running:
   no window opens, the profile's copy links (margin.log `hello: chrome:p-…`), and a later `newWindow` opens one window
   with no restored session around it. Same for `msedge.exe`.
+  **Seen for Edge (2026-12-01, above):** not running, it quits at once with no window (exit 0): why Margin starts it
+  with an off-screen window of its own instead. Chrome: Tirth's.
 - **App Paths.** `chromium::executable("chrome.exe")` and `("msedge.exe")` find both browsers on a stock install
   (per-user Chrome installs register under HKCU).
+  **Read on the PC (2026-12-04):** both registered machine-wide (HKLM `App Paths`), their files there; Edge's found and
+  started by Margin in every e2e run. A per-user Chrome install (HKCU): not on this PC.
 - **A copy ↔ its profile folder** (the mark opened from the command line: `chrome.exe --profile-directory="Profile 1"
   chrome-extension://njeebbcmlenfopaecfbphgcfihbdmkec/newtab/newtab.html?mark=abcd1234`): does Chrome open an extension
   page from its command line, in that profile? If not, the plan's mapping needs another way (§3.3).
+  **Not needed now:** the copy's folder is learned when Margin starts its browser (starter.rs, "a copy's folder
+  learned"), and its windows are found by the mark in `newWindow`'s title; nothing opens an extension page from the
+  command line.
 
 ### `--hosted`: Margin's window driven by the core's session (step 6a-1, hosted/)
 

@@ -97,4 +97,9 @@ before its window takes messages: no second Margin); Margin quit and started aga
 time (3 times; `MARGIN_E2E_RESTARTS` for more); its connector this build's, started by Edge's main process through
 `cmd.exe /d … /c`; the copy reloaded: its native port's connector gone within a second of the port's close (its exit
 time read from its own process, opened before), the copy linking again; Margin ended by force and started again as
-many times, the copy linking again each time; every link the run made with Nagle turned off (never said otherwise).
+many times, the copy linking again each time; every link the run made with Nagle turned off (never said otherwise);
+a covered Edge item with Margin's window maximized and restored (its window following, its middle its own, the strip
+over its band Margin's); from a covered Edge item to an app (the strip's point the app's, the app at the whole page
+area); two Edge items asked at once (each its own popup, never "not told apart"); five tabs a page opens one right
+after another (five items, none lost). Margin starting Edge itself isn't checked: Edge disables the test's unpacked
+copy at its profile's next start (docs/windows/UNVERIFIED.md).
