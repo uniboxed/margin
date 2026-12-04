@@ -16541,6 +16541,37 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   shown this show: reopened as before; the JSON's default) and Windows' hosting test (a shown host being placed again
   whose window goes: the grace, then closed, never the fallback).
 
+## Behaviour scenarios defined once for both worlds (`test/shared-behaviour-scenarios`, 2026-12-04)
+
+- **One list:** the 20 behaviour scenarios (one per behaviour class of docs/HOSTING-CORE.md) are data in
+  `tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift` (`behaviourScenarios`): name, title, the Chameleon
+  switches, the copy (3, implicitFullScreen 2), primed or not, world-neutral steps (host, switches read, restored count,
+  the desired state, show the plain copy, wait, still running, show again in N ms, ask an extra window, hold N s, its
+  item closed, forget), the outcome wanted (`framed`, `auxiliary`, `settles`) and whether the stand-in plays it
+  (`screenOnly(<why>)` otherwise). Pure Foundation + CoreGraphics beside `Switches.swift`, compiled the same way into
+  the screen suite (`run.sh`) and the app's unit checks (`tools/app-tests/run.sh`).
+- **The screen suite** (`suite/Scenarios.swift` `behaviour(_:)`) only turns each step into its own `Step`s: its
+  `--dry-run` and `--list-parts` are byte-for-byte the same as before (only the idle seconds differ), same names, order,
+  steps, estimates and parts.
+- **The stand-in tests** (`host-behaviour-tests.swift`) iterate the same list through BehaviourWorld and the host engine
+  instead of their own switch tables: all 20 are played off screen (implicitFullScreen newly: BehaviourWorld maps the
+  switch to FakeHostWorld's `dockFullScreen`), none screen-only. Each step is a check (shown, switches read, restored,
+  desired, still running, the switch back's time, held 30 s, item closed), plus the engine's own mechanism by scenario
+  name (`engineChecks`, checked to name real scenarios) and the restored windows given back at quit (from the switch).
+  The window-mode knobs (`windowedHiddenInFullScreen`, `frontShows`) are on for every shared scenario: the real Mac's
+  world, not a per-scenario setting. Variants with world knobs no switch has (discard at quit, ⌘W, a toolbar above,
+  reopen-only, never on screen, a switch's time, restore-code replayed, two restored in full screen by AppKit) stay
+  below as the stand-in's own. Host behaviour checks: 47 before, 115 after.
+- **One rule, differences said:** the desired state's core (one main window at, or inside, the page area, on screen,
+  in Margin's Space only; no main-kind leftover in a user Space but the person's; no strip on screen) is
+  `BehaviourRule.judge` over a facts struct both worlds fill. What each still reads its own way is listed in that file,
+  not merged: user Spaces (the stand-in counts Margin's Space too: stricter), a strip's measure (Margin's window vs the
+  display; the stand-in's own toolbars known to the world), in front of Margin (window-server order vs what the engine
+  let in front, Mission Control, a frozen screen), a hold's stability and page card (suite only), running (NSWorkspace
+  vs the process), `settles` (the stand-in tighter, 0.55 s), framed window-mode scenarios also asked at the page area
+  off screen (`atPageInStandIn`), and ordersOut-after's order-out read in its own poll left out off screen
+  (`samePollChange`: the old stand-in test skipped its first 5 s instead).
+
 ## One waiting rule for the tests (`test/one-wait-rule`, 2026-12-04)
 
 - **The rule** (tests/support/wait.ts, TESTING.md "Waiting"): a test waits on a condition (`until`, `untilOr`,
