@@ -115,6 +115,7 @@ double margin_guard_held_until(MarginHostCore *core, double now); // the loop gu
 // 4/5 given up (say/said, count), 6 held (until), 8 + 1 make Margin's Space current + 2 move its window in.
 uint8_t margin_watch_poll_read(MarginHostCore *core, uint32_t handle, uint8_t read);
 uint8_t margin_watch_poll_gone(MarginHostCore *core, uint32_t handle, double now, int8_t runs, bool parked_own);
+bool margin_watch_gone_while_placed(MarginHostCore *core, uint32_t handle, double now, uint8_t read, bool runs); // a placing's step failed, its window read: true, the person's close of one shown this show (marked gone)
 bool margin_watch_poll_place(MarginHostCore *core, uint32_t handle, uint8_t place, bool margin_here);
 uint8_t margin_watch_stray(MarginHostCore *core, uint32_t handle, double now, uint8_t place, bool margin_here, bool margin_now, uint32_t *count);
 bool margin_watch_still_off(bool margin_on, bool host_on, int8_t own_on); // own_on -1: not read yet

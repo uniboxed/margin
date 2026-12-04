@@ -171,6 +171,9 @@ nonisolated struct HostSituation: Equatable, Sendable {
     var window: Int? = nil // the window Margin hosts (nil: none chosen yet)
     var windowGone = false // its bounds didn't read twice in a row: closed
     var goneFor: Double? = nil // ...this long ago (the grace for a replacement main window)
+    // Shown this show and being placed again (its phase preparing again: a re-placement into full screen): its window
+    // going is the person's close, as when shown (the core's model, `was_shown`).
+    var wasShown = false
     var place = WindowPlace.unread // where it is (the model's)
     var onScreen: Bool? = nil
     var offScreenReads = 0 // polls in a row it was in Margin's Space, the current one, and off the on-screen list (its own read too)
@@ -267,7 +270,7 @@ nonisolated extension HostSituation {
     var coreJSON: [String: Any] {
         var d: [String: Any] = [
             "running": running, "launchedByMargin": launchedByMargin, "phase": phase.rawValue, "mode": mode == .window ? "window" : "fullScreen",
-            "member": member, "windowGone": windowGone, "place": place.coreName, "offScreenReads": offScreenReads, "strayReads": strayReads,
+            "member": member, "windowGone": windowGone, "wasShown": wasShown, "place": place.coreName, "offScreenReads": offScreenReads, "strayReads": strayReads,
             "offPageReads": offPageReads, "tile": tile, "tileStale": tileStale, "dragging": dragging, "marginCurrent": marginCurrent, "busy": busy,
             "leftovers": leftovers.map(\.coreJSON), "strips": strips.map(\.coreJSON), "ownWindows": ownWindows.map(\.coreJSON), "tries": tries,
         ]
