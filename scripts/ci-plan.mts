@@ -35,7 +35,8 @@ const ALL = /^(\.github\/workflows\/ci\.yml|package(-lock)?\.json|tsconfig(\.tes
 // load the built extension and the host page, their site, harness and fixtures, and build the
 // connector for the Chromium relay's test.)
 const REACH = {
-  unit: /^(extension|app|tests|types|scripts|tools)\//,
+  // (DECISIONS.md and decisions/: tests/decisions.test.ts keeps them, decisions/README.md.)
+  unit: /^(extension|app|tests|types|scripts|tools|decisions)\/|^DECISIONS\.md$/,
   e2e: /^(extension|app\/shared\/(host|connector|ui)|types|scripts|tests\/(e2e|fixtures))\/|^tests\/fake-app\.ts$/,
   rust: /\.rs$|(^|\/)Cargo\.(toml|lock)$|^rustfmt\.toml$|^scripts\/rust-test\.sh$|^tests\/fixtures\//,
   app: /^(app|tools|extension|tests\/fixtures)\/|\.swift$/,

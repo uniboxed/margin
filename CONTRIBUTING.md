@@ -1,7 +1,7 @@
 # Contributing to Margin
 
 Thanks for helping. This page covers setting up, testing and sending a change. How Margin is put together is in
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md); why things are the way they are is in [DECISIONS.md](DECISIONS.md).
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md); why things are the way they are is in [DECISIONS.md](DECISIONS.md) and, since 2026-12-04, one file each in [decisions/](decisions/).
 
 ## Setting up
 

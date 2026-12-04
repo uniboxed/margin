@@ -9,7 +9,7 @@
 
 **Issue #15 resource candidate (2026-11-11):** retain the themed WebView. Optional checked WebKit related-view SPI may reuse an owned layout renderer for the disposable cover, with isolated allocation as fallback. No global renderer preferences, persistent warm cover or readiness bypass. Shared process crashes and retained cache costs require explicit validation; normal default selection and Low Power Mode follow the user decision above. Details: `docs/PRIVATE-APIS.md`.
 
-You are building a working prototype of **Margin**, a Safari Web Extension for macOS that recreates the feel of the Arc browser *inside real Safari*: a hover-reveal sidebar with spaces and pinned tabs, a custom new-tab page, and a command palette. Work autonomously through the milestones below. Commit after each milestone. Do not stop to ask me questions unless you hit a genuine blocker; when a decision is ambiguous, pick the simplest reasonable option, note it in `DECISIONS.md`, and keep going.
+You are building a working prototype of **Margin**, a Safari Web Extension for macOS that recreates the feel of the Arc browser *inside real Safari*: a hover-reveal sidebar with spaces and pinned tabs, a custom new-tab page, and a command palette. Work autonomously through the milestones below. Commit after each milestone. Do not stop to ask me questions unless you hit a genuine blocker; when a decision is ambiguous, pick the simplest reasonable option, note it as a new file in `decisions/` (`decisions/README.md`; `DECISIONS.md` holds those before 2026-12-04), and keep going.
 
 ## Environment (important)
 
@@ -86,7 +86,8 @@ margin/
   tests/
   README.md
   TESTING.md
-  DECISIONS.md
+  DECISIONS.md              # closed 2026-12-04
+  decisions/                # one file per decision since
 ```
 
 ## Data model (storage.local)
@@ -153,7 +154,7 @@ The first prototype's milestones, kept as history. Margin 2's phases are in `PLA
 - A clean final build, all unit tests passing, and an updated `TESTING.md` with a manual checklist covering every feature above.
 
 ## Safari behaviors to design defensively around
-You can't test these in the cloud. Write the code so each one degrades gracefully if false (feature-detect, fall back), list each as a manual check at the top of `TESTING.md`, and note your fallback in `DECISIONS.md`:
+You can't test these in the cloud. Write the code so each one degrades gracefully if false (feature-detect, fall back), list each as a manual check at the top of `TESTING.md`, and note your fallback in a decision file in `decisions/`:
 1. `chrome_url_overrides.newtab` works in the installed Safari version.
 2. `tab.favIconUrl` is populated.
 3. The `commands` shortcuts work, and which key combos are available.

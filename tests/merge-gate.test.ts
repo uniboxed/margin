@@ -13,6 +13,7 @@ test('windows-only and its docs: no mac job', () => {
   assert.equal(mergeGate(['app/platforms/windows/src/hosting/apps.rs', 'docs/windows/UNVERIFIED.md', 'DECISIONS.md']).mac, false);
   assert.equal(mergeGate(['docs/HOSTED-WINDOWS-CHROMIUM.md']).mac, false);
   assert.equal(mergeGate(['README.md', 'docs/HOST-ENGINE-CORE.md']).mac, false, 'documentation only');
+  assert.equal(mergeGate(['decisions/2026-12-04-one-wait-rule.md', 'decisions/follow-ups.md']).mac, false, 'a decision recorded');
 });
 
 test('the lock file with a windows-only change: CI; with the workspace changed or no windows code: the gate', () => {

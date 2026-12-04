@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 // Windows-only: its shell and engine, its docs. (The shared core, the Chromium crate and the root Cargo.toml reach the Mac.)
 const WINDOWS_ONLY = [/^app\/platforms\/windows\//, /^docs\/windows\//, /^docs\/HOSTED-WINDOWS-CHROMIUM\.md$/];
 // Documentation: no code reads it.
-const DOCS = [/^docs\/.+\.md$/, /^[^/]+\.md$/];
+const DOCS = [/^docs\/.+\.md$/, /^decisions\/.+\.md$/, /^[^/]+\.md$/];
 // The lock file, when the change's own crate is the only one that moves in it (the root Cargo.toml unchanged): what the
 // Windows crate adds is built only for Windows, and CI builds the whole workspace `--locked` on Linux, Windows and the Mac.
 const LOCK = /^Cargo\.lock$/;
