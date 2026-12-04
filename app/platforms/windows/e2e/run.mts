@@ -31,7 +31,7 @@ const PAGE_PORT = 9441;
 const EDGE_PORT = 9442;
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const MENU = join(process.env.APPDATA ?? '', 'Microsoft\\Windows\\Start Menu\\Programs\\Margin E2E');
-const APPS = ['a', 'b', 'ask', 'slow', 'private', 'two', 'minimized', 'single', 'stays'] as const;
+const APPS = ['a', 'b', 'ask', 'slow', 'private', 'two', 'minimized', 'single', 'stays', 'fixed', 'pushy', 'found'] as const;
 const appName = (k: string) => `Margin Test App ${k.toUpperCase()}`;
 
 // ---- the run's own folder ----
@@ -167,7 +167,7 @@ async function until<T>(what: string, fn: () => T | Promise<T>, cap = 10): Promi
 
 // ---- the probe (Win32 reads, keys) ----
 
-type Win = { hwnd: number, pid: number, class: string, title: string, minimized: boolean, cloaked: boolean, owner: number, frame: [number, number, number, number], z: number };
+type Win = { hwnd: number, pid: number, class: string, title: string, minimized: boolean, maximized: boolean, cloaked: boolean, owner: number, frame: [number, number, number, number], z: number };
 const probe = (...a: (string | number)[]): any => JSON.parse(execFileSync(join(BIN, 'margin-e2e-probe.exe'), a.map(String), { encoding: 'utf8' }));
 const windows = (...a: (string | number)[]): Win[] => probe('windows', ...a);
 const margin = () => windows('--class', 'MarginAppWindow')[0];
@@ -256,6 +256,80 @@ async function pressButton(words: string) {
     const x = (q[0] + q[2] + q[4] + q[6]) / 4, y = (q[1] + q[3] + q[5] + q[7]) / 4;
     for (const type of ['mousePressed', 'mouseReleased']) await s.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   } finally { s.close(); }
+}
+// The minimized card drawn in each built-in theme (Tirth, 2026-12-03): the theme's words ("… is minimized.") seen,
+// nothing over them (the launcher drew over every theme's card before 2026-12-03), and Margin's Show it here on top,
+// under them; both inside Margin's window; a picture of each kept in the run's folder (`--keep`) for a look by eye. The
+// theme in use before is used again after.
+async function minimizedCardInEachTheme() {
+  const before = (await drawnSettings()).theme;
+  // (The built-in themes, as the build bundles them: each folder of app/shared/ui/themes with its theme.json.)
+  const themes = join(ROOT, 'app/shared/ui/themes');
+  const ids = readdirSync(themes).filter((d) => existsSync(join(themes, d, 'theme.json')));
+  must(ids.length >= 2, `themes listed: ${JSON.stringify(ids)}`);
+  const said: string[] = [], failed: string[] = [];
+  try {
+    for (const id of ids) {
+      await send('updateSettings', { patch: { theme: id } });
+      await until(`${id} in use`, async () => ((await drawnSettings()).theme === id ? true : undefined), 10);
+      const s = await session(await page());
+      try {
+        // (Drawn: two frames after the theme's in use, then its words and the button found and hit-tested.)
+        let last = '';
+        const picture = async () => writeFileSync(join(run, `minimized-card-${id}.png`), Buffer.from((await s.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+        const seen = await until(`${id}: the card's words and Show it here, each on top`, async () => {
+          await s.call('Runtime.evaluate', { expression: 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))', awaitPromise: true });
+          const { root } = await s.call('DOM.getDocument', { depth: -1, pierce: true });
+          let words: any = null, button: any = null;
+          const walk = (n: any, parent: any) => {
+            if (!words && n.nodeType === 3 && /is minimized\./.test(String(n.nodeValue))) words = { text: n, parent };
+            if (!button && n.localName === 'button' && (n.attributes ?? []).includes('m-restore-action')) button = n;
+            for (const k of [...(n.children ?? []), ...(n.shadowRoots ?? []), ...(n.contentDocument ? [n.contentDocument] : [])]) walk(k, n.nodeType === 1 ? n : parent);
+          };
+          walk(root, null);
+          last = `words ${words ? 'found' : 'not found'}, Show it here ${button ? 'found' : 'not found'}`;
+          if (!words || !button) return undefined;
+          const middle = async (node: any) => {
+            const { model } = await s.call('DOM.getBoxModel', { backendNodeId: node.backendNodeId });
+            const q: number[] = model.border;
+            return { x: (q[0] + q[2] + q[4] + q[6]) / 4, y: (q[1] + q[3] + q[5] + q[7]) / 4, w: model.width, h: model.height };
+          };
+          const at = async (p: { x: number, y: number }) => (await s.call('DOM.getNodeForLocation', { x: Math.round(p.x), y: Math.round(p.y), includeUserAgentShadowDOM: true, ignorePointerEventsNone: true })).backendNodeId;
+          const wp = await middle(words.parent), bp = await middle(button);
+          const { cssVisualViewport: v } = await s.call('Page.getLayoutMetrics');
+          const inside = (p: { x: number, y: number, w: number, h: number }) => p.w > 0 && p.h > 0 && p.x > 0 && p.y > 0 && p.x < v.clientWidth && p.y < v.clientHeight;
+          const atButton = await at(bp);
+          const buttonOnTop = atButton === button.backendNodeId || (button.children ?? []).some((c: any) => c.backendNodeId === atButton);
+          // The words seen: their opacity (theirs and every ancestor's) and visibility, and nothing over their middle
+          // but their own ancestors (the card lets the pointer through, so the hit test can't say: every element
+          // drawn there is listed, a theme's launcher among them, and only Margin's see-through layer of Show it here
+          // is let pass).
+          const { object } = await s.call('DOM.resolveNode', { backendNodeId: words.parent.backendNodeId });
+          const look = (await s.call('Runtime.callFunctionOn', { objectId: object.objectId, returnByValue: true, functionDeclaration: `function () {
+            const up = new Set(); let o = 1;
+            for (let n = this; n && n.nodeType === 1; n = n.parentElement || (n.getRootNode() && n.getRootNode().host)) { up.add(n); o *= Number(getComputedStyle(n).opacity); }
+            const c = getComputedStyle(this), r = this.getBoundingClientRect();
+            const name = (e) => e.localName + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : '');
+            const over = this.getRootNode().elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+              .filter((e) => !up.has(e) && e.localName !== 'm-page-restore' && e.localName !== 'html' && e.localName !== 'body').map(name).slice(0, 4);
+            return { opacity: Math.round(o * 100) / 100, visibility: c.visibility, over, bottom: r.bottom };
+          }` })).result.value;
+          const buttonTop = bp.y - bp.h / 2;
+          const seenWords = look.opacity >= 0.5 && look.visibility === 'visible' && look.over.length === 0;
+          const under = buttonTop >= look.bottom + 8;
+          last = `words <${words.parent.localName}> "${String(words.text.nodeValue).trim()}" at ${JSON.stringify(wp)}${inside(wp) ? '' : ' (outside)'}, opacity ${look.opacity} ${look.visibility}, over them: ${JSON.stringify(look.over)}; Show it here at ${JSON.stringify(bp)}${inside(bp) ? '' : ' (outside)'}, on top: ${buttonOnTop ? 'yes' : `no (${atButton})`}, ${Math.round(buttonTop - look.bottom)} px under the words; the view ${v.clientWidth}x${v.clientHeight}`;
+          return inside(wp) && inside(bp) && seenWords && buttonOnTop && under ? { words: String(words.text.nodeValue).trim(), gap: Math.round(buttonTop - look.bottom) } : undefined;
+        }, 10).catch(async (e) => { await picture().catch(() => {}); failed.push(`${id}: ${e.message}: ${last}`); return null; });
+        if (!seen) continue;
+        await picture();
+        said.push(`${id}: "${seen.words}", Show it here ${seen.gap} px under them`);
+      } finally { s.close(); }
+    }
+  } finally {
+    if (typeof before === 'string') await send('updateSettings', { patch: { theme: before } });
+  }
+  console.log(`  # the minimized card in each theme: ${said.join('; ') || 'none drawn right'}`);
+  must(failed.length === 0, failed.join('\n'));
 }
 // Margin's first window's page: the one found first, kept while it's there (a second Margin window's page is another
 // target on the same port, maybe listed first, maybe still loading); after a restart, the new first one.
@@ -437,7 +511,11 @@ function serve(): Promise<void> {
       '/two': `<title>E2E Two</title><h1>Two</h1>`,
       '/card': `<title>E2E Card</title><h1>Card</h1>`,
     };
-    const body = pages[req.url ?? ''] ?? '<title>E2E</title>';
+    // (By its path, its query aside; `/link/<name>`: a link's own page, titled by its name, so its window is told from
+    // every other's: a link check once found an older "E2E One" window and passed or failed by where that one was.)
+    const path = new URL(req.url ?? '/', 'http://e2e').pathname;
+    const link = path.match(/^\/link\/([a-z0-9-]+)$/)?.[1];
+    const body = link ? `<title>E2E Link ${link}</title><h1>${link}</h1>` : pages[path] ?? '<title>E2E</title>';
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><meta charset="utf-8">${body}`);
   });
@@ -899,6 +977,7 @@ async function apps() {
     must(saidSince(/minimized\.exe: only minimized windows \(0x[0-9a-f]+, restorable\)/), `not said: ${since().slice(-600)}`);
     must(!saidSince(/minimized\.exe: pid \d+ asked to quit/), 'its app asked to quit');
     must(running('minimized'), 'its app ended');
+    await minimizedCardInEachTheme();
     markLog();
     await pressButton('Show it here');
     const w = await until('its window hosted', () => { const x = testApp('minimized'); return x && !x.minimized && x.z > margin().z ? x : undefined; }, 20)
@@ -912,6 +991,122 @@ async function apps() {
     must(item, 'no item');
     await send('closeTab', { tabId: item.id });
     await until('MINIMIZED gone (its process ended: Margin started it)', () => !running('minimized'), 20);
+  });
+  // ---- UNVERIFIED.md's hosted window, checked (2026-12-04) ----
+  await check("a window that can't be resized (no sizing border): hosted at its own size, centred in the page area, never stretched to it", async () => {
+    await openApp('a');
+    await placed('a');
+    const page = testApp('a').frame;
+    await openApp('fixed');
+    const f = await until('FIXED hosted', () => { try { const w = testApp('fixed'); hostedUnder(w); return w; } catch { return undefined; } }, 20);
+    const [x, y, w, h] = f.frame;
+    must(w < page[2] - 10 && h < page[3] - 10, `stretched to the page area: ${f.frame} in ${page}`);
+    must(Math.abs(x + w / 2 - (page[0] + page[2] / 2)) <= 2 && Math.abs(y + h / 2 - (page[1] + page[3] / 2)) <= 2, `not centred: ${f.frame} in ${page}`);
+    const item = await appItem('fixed');
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('FIXED gone', () => !running('fixed'), 20);
+  });
+  await check("an app that raises its own window over Margin's again and again: put back under, then left in front after the third time within 5 s, said", async () => {
+    markLog();
+    await openApp('pushy');
+    await waitLog(/pushy\.exe: restack \d+ times within [\d.]+ s: left in front/, 20)
+      .catch((e) => { throw new Error(`${e.message}: ${since().split('\n').filter((l) => /pushy|restack/.test(l)).slice(-8).join('\n')}`); });
+    // (The loop guard counts the restacks it made: the stop is said once, the restacks before it aren't.)
+    const w = await until('PUSHY over Margin\'s window, left there', () => { const x = testApp('pushy'); return x && x.z < margin().z ? x : undefined; }, 5);
+    must(!w.minimized, 'minimized');
+    const item = await appItem('pushy');
+    must(item, 'no item');
+    await send('closeTab', { tabId: item.id });
+    await until('PUSHY gone', () => !running('pushy'), 20);
+  });
+  const monitors: any[] = probe('monitors').monitors ?? [];
+  const scales = new Set(monitors.map((m) => m.scale));
+  if (monitors.length < 2 || scales.size < 2) {
+    skip('Margin moved by the keyboard to a monitor at another scale and back', 'one monitor, or all at one scale, here');
+  } else await check("Margin moved by the keyboard (Win+Shift+→, Win+Shift+←) to a monitor at another scale and back: the page area laid out again there, the hosted app at it each time", async () => {
+    await openApp('a');
+    await placed('a');
+    const on = (f: number[]) => monitors.find((m) => f[0] + f[2] / 2 >= m.rect[0] && f[0] + f[2] / 2 < m.rect[0] + m.rect[2]);
+    const start = on(margin().frame);
+    must(start, 'Margin on no monitor');
+    // (The app's share of Margin's window, kept across the move: the page area laid out again at the new scale.)
+    const share = () => { const m = margin().frame, a = testApp('a').frame; return [a[2] / m[2], a[3] / m[3]]; };
+    const before = share();
+    const move = async (keys: string, want: (m: any) => boolean, what: string) => {
+      await keysInto(margin().hwnd, keys);
+      await until(`Margin's window ${what}`, () => { const m = on(margin().frame); return m && want(m) ? true : undefined; }, 10);
+      await placed('a');
+      const now = share();
+      must(Math.abs(now[0] - before[0]) < 0.03 && Math.abs(now[1] - before[1]) < 0.03, `the app's share of Margin's window ${now} (was ${before})`);
+    };
+    const other = monitors.find((m) => m.scale !== start.scale)!;
+    const toOther = other.rect[0] > start.rect[0] ? 'win+shift+right' : 'win+shift+left';
+    const back = toOther === 'win+shift+right' ? 'win+shift+left' : 'win+shift+right';
+    try {
+      await move(toOther, (m) => m.scale === other.scale, `on the ${other.scale * 100} % monitor`);
+    } finally {
+      await move(back, (m) => m.scale === start.scale, `back on the ${start.scale * 100} % monitor`);
+    }
+  });
+  await check("an app the person opened, maximized, hosted, then its item closed: given back as it was found, maximized where it was, its app left running", async () => {
+    // (Started by the run as a person would, not by Margin.)
+    const exe = join(appsDir, 'margin-test-app-found.exe');
+    const person = spawn(exe, [], { detached: true, stdio: 'ignore' });
+    person.unref();
+    try {
+      const w0 = await until('FOUND open', () => testApp('found'), 10);
+      probe('maximize', w0.hwnd);
+      const was = await until('FOUND maximized', () => { const x = testApp('found'); return x?.maximized ? x : undefined; }, 5);
+      await openApp('found');
+      await until('FOUND hosted', () => { try { const x = testApp('found'); hostedUnder(x); return x.hwnd === was.hwnd && !x.maximized ? x : undefined; } catch { return undefined; } }, 20);
+      const item = await appItem('found');
+      must(item, 'no item');
+      await send('closeTab', { tabId: item.id });
+      const back = await until('FOUND given back as found', () => { const x = testApp('found'); return x && x.maximized && JSON.stringify(x.frame) === JSON.stringify(was.frame) ? x : undefined; }, 10)
+        .catch((e) => { throw new Error(`${e.message}: ${JSON.stringify(testApp('found'))}, was ${JSON.stringify(was)}`); });
+      must(back.hwnd === was.hwnd && running('found'), 'not its own window, or its app ended');
+    } finally {
+      try { execFileSync('taskkill', ['/F', '/IM', 'margin-test-app-found.exe'], { stdio: 'ignore' }); } catch { /* gone */ }
+    }
+  });
+  await check("the hole over the page's own composition: a point in the page area is the hosted app's, one in Margin's frame beside it Margin's", async () => {
+    await openApp('a');
+    // (Margin in front first, as a person's click in it does: on GitHub's runner the step before can leave the runner's
+    // own console over Margin's window once the app it closed is gone, found 2026-12-04; the hole is read within Margin's.)
+    probe('front', margin().hwnd);
+    await until('Margin in front', () => probe('foreground').hwnd === margin()?.hwnd, 5);
+    await placed('a');
+    const a = testApp('a'), m = margin();
+    const mid = probe('at', Math.round(a.frame[0] + a.frame[2] / 2), Math.round(a.frame[1] + a.frame[3] / 2));
+    must(mid.hwnd === a.hwnd, `the page area's middle is ${mid.class} "${mid.title}", not A's`);
+    // (Left of the page area, inside Margin's window: its sidebar, or its frame with the sidebar hidden.)
+    const x = a.frame[0] - Math.max(4, Math.min(40, Math.round((a.frame[0] - m.frame[0]) / 2)));
+    must(x > m.frame[0], `no room left of the page area: ${a.frame} in ${m.frame}`);
+    const side = probe('at', x, Math.round(a.frame[1] + a.frame[3] / 2));
+    must(side.hwnd === m.hwnd, `Margin's own place (${x}) is ${side.class} "${side.title}", not Margin's`);
+  });
+  await check("another virtual desktop made current (Win+Ctrl+D) while an app is hosted: the app hidden with Margin's window, said once (`OtherDesktop`); that desktop closed (Win+Ctrl+F4): Margin and its app back as they were", async () => {
+    await openApp('a');
+    await placed('a');
+    markLog();
+    probe('keys', 'win+ctrl+d');
+    // (Only a desktop the run made is ever closed: Margin's window cloaked means the current desktop is another.)
+    const moved = await until('Margin\'s window on another desktop (cloaked)', () => (margin()?.cloaked ? true : undefined), 5).catch(() => false);
+    try {
+      must(moved, 'no other desktop made current (Win+Ctrl+D did nothing)');
+      // (The hosted app goes with Margin's window, never left on screen on the other desktop alone; hidden: the probe
+      // lists visible windows only. Found on the PC, 2026-12-04: Windows shows a window with no taskbar button on every
+      // desktop.)
+      await until('A off the screen with Margin (hidden, cloaked or minimized)', () => { const w = testApp('a'); return !w || w.cloaked || w.minimized ? true : undefined; }, 5)
+        .catch(() => { throw new Error(`A left on screen on the other desktop: ${JSON.stringify(testApp('a'))}, Margin ${JSON.stringify(margin())}`); });
+      await waitLog(/is on another virtual desktop/, 10);
+    } finally {
+      if (moved) probe('keys', 'win+ctrl+f4');
+      await until('Margin\'s window on the current desktop again', () => { const w = margin(); return w && !w.cloaked ? true : undefined; }, 10);
+    }
+    await placed('a');
+    must((since().match(/is on another virtual desktop/g) ?? []).length === 1, `said ${(since().match(/is on another virtual desktop/g) ?? []).length} times`);
   });
   await check("a single-instance app's shown window closed by the person (its process left running): heard, its item closed (the core's: no other window of its app's to adopt); opened again, Windows' reopen starts a second process that hands over and exits, the first's new window hosted", async () => {
     await openApp('single');
@@ -1186,6 +1381,7 @@ async function edge() {
     }
     must(!saidSince(/welcome|link down/), `a refused socket welcomed, or the copy's link went: ${since().slice(0, 400)}`);
   });
+  await linksFromOtherApps(profile);
   const restarts = Math.max(1, Number(process.env.MARGIN_E2E_RESTARTS ?? 3) || 3);
   await check(`Margin quit and started again ${restarts} times with Edge open: its copy links again each time, the pipe made each time`, async () => {
     const quits: number[] = [];
@@ -1254,10 +1450,236 @@ async function edge() {
     must(/links: linked: edge:/.test(logNow()), 'no link made');
     must(!/Nagle couldn't be turned off/.test(logNow()), 'said');
   });
+  await chromiumHosting();
+}
+
+// ---- UNVERIFIED.md's Chrome and Edge for the hosted design, checked on the run's throwaway Edge (2026-12-04) ----
+
+// (Margin starting Edge itself isn't checked here: Edge disables an unpacked copy loaded from the command line at its
+// profile's next start (disable reason 1 << 24 in its Secure Preferences, seen 2026-12-04), so only a profile's first
+// start, the run's own, can load the test's copy. docs/windows/UNVERIFIED.md says what's left for Tirth's own Edge.)
+const titled = (title: string) => windows('--title', title)[0];
+
+async function chromiumHosting() {
+  const edgeSpace = ((await hello())?.state?.spaces ?? []).find((s: any) => s?.name === 'E2E Edge');
+  // A link page shown as an Edge item, its popup hosted (the covered route: Edge's band under Margin's strip).
+  const showItem = async (name: string) => {
+    await send('newTab', { url: at(`/link/${name}`) });
+    return until(`E2E Link ${name} hosted`, () => { try { const w = titled(`E2E Link ${name}`); hostedUnder(w); return w; } catch { return undefined; } }, 20);
+  };
+  // A point in the strip over Edge's band, inside the page area (a covered Edge window starts at Margin's own top, its
+  // band above and under the strip): Margin's while an Edge item is shown.
+  const stripPoint = (w: Win) => [Math.round(w.frame[0] + w.frame[2] / 2), w.frame[1] + 30] as const;
+  const middle = (w: Win) => [Math.round(w.frame[0] + w.frame[2] / 2), Math.round(w.frame[1] + w.frame[3] / 2)] as const;
+  await check("a covered Edge item, Margin's window maximized and restored: its window follows the page area, Margin's strip over its band each time", async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    // (Margin's window first made three quarters of its monitor's work area, so maximizing grows its page area on any
+    // screen: on GitHub's 1024x768 runner Margin's own size already fills the work area and its page area stays the same
+    // maximized, found 2026-12-04. Its own frame put back after.)
+    const was = margin().frame;
+    const work: number[] = (probe('monitors').monitors ?? []).find((m: any) => was[0] + was[2] / 2 >= m.rect[0] && was[0] + was[2] / 2 < m.rect[0] + m.rect[2])?.work;
+    must(work, 'Margin\'s monitor not read');
+    const smaller = [work[0] + Math.round(work[2] / 8), work[1] + Math.round(work[3] / 8), Math.round((work[2] * 3) / 4), Math.round((work[3] * 3) / 4)];
+    // (The probe moves the window's own rectangle, its frame read without the invisible resize border: near, not equal;
+    // the border's difference then used to put its frame back exactly.)
+    probe('move', margin().hwnd, ...smaller);
+    const near = await until(`Margin at about ${smaller}`, () => { const f = margin()?.frame; return f && f.every((v, i) => Math.abs(v - smaller[i]) <= 24) ? f : undefined; }, 10);
+    const border = smaller.map((v, i) => v - near[i]);
+    try {
+      await send('setSpace', { spaceId: edgeSpace.id });
+      const w0 = await showItem('covered');
+      const m0 = margin().frame;
+      // (Followed: inside Margin's new frame, under it, its middle its own and the strip over its band Margin's.)
+      const followed = async (what: string, want: (w: Win, m: Win) => boolean) => {
+        const w = await until(`its window at the page area ${what}`, () => {
+          const x = titled('E2E Link covered'), m = margin();
+          if (!x || !m || !want(x, m)) return undefined;
+          try { hostedUnder(x, m); } catch { return undefined; }
+          return x;
+        }, 10).catch((e) => { throw new Error(`${(e as Error).message}: Edge's window ${titled('E2E Link covered')?.frame}, Margin ${margin()?.frame}`); });
+        const [mx, my] = middle(w), [sx, sy] = stripPoint(w);
+        must(probe('at', mx, my).hwnd === w.hwnd, `its middle isn't its own ${what}`);
+        must(probe('at', sx, sy).hwnd === margin().hwnd, `the strip over its band isn't Margin's ${what}`);
+      };
+      // (Maximized and restored by Margin's own keys, as a person does: Win+↑ and Win+↓ with Margin in front.)
+      try {
+        await keysInto(margin().hwnd, 'win+up');
+        await until('Margin maximized', () => margin()?.maximized, 10);
+        await followed('maximized', (x, m) => x.frame[2] > w0.frame[2] && m.frame[2] > m0[2]);
+      } finally {
+        if (margin()?.maximized) await keysInto(margin().hwnd, 'win+down');
+        await until('Margin restored', () => (margin() && !margin().maximized ? true : undefined), 10);
+      }
+      await followed('restored', (x) => JSON.stringify(x.frame) === JSON.stringify(w0.frame));
+    } finally {
+      probe('move', margin().hwnd, ...was.map((v, i) => v + border[i]));
+      await until(`Margin back at ${was}`, () => JSON.stringify(margin()?.frame) === JSON.stringify(was), 10);
+    }
+  });
+  await check("from a covered Edge item to an app: the strip gone, the app's window at the whole page area (the strip's point the app's)", async () => {
+    const w = await showItem('before-an-app');
+    const [sx, sy] = stripPoint(w);
+    must(probe('at', sx, sy).hwnd === margin().hwnd, 'no strip over the Edge item\'s band');
+    await openApp('a');
+    await placed('a');
+    const a = testApp('a');
+    must(probe('at', sx, sy).hwnd === a.hwnd, `the strip's point (${sx}, ${sy}) is ${JSON.stringify(probe('at', sx, sy))}, not A's; Edge's window ${w.frame}, A ${a.frame}, Margin ${margin().frame}`);
+    // (The page area's own top: below where the covered Edge window starts, its band above it under Margin's frame;
+    // the same bottom.)
+    must(a.frame[1] > w.frame[1] && Math.abs(a.frame[1] + a.frame[3] - (w.frame[1] + w.frame[3])) <= 2, `A ${a.frame}, Edge's covered window ${w.frame}`);
+  });
+  await check('two Edge items opened at once: each its own popup, never "not told apart"; each hosted when shown', async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    await send('setSpace', { spaceId: edgeSpace.id });
+    markLog();
+    await Promise.all([send('newTab', { url: at('/link/together-one') }), send('newTab', { url: at('/link/together-two') })]);
+    const one = await until('the first item', () => itemAt(at('/link/together-one')), 20);
+    const two = await until('the second item', () => itemAt(at('/link/together-two')), 20);
+    for (const [item, name] of [[one, 'together-one'], [two, 'together-two']] as const) {
+      await send('activateTab', { tabId: item.id });
+      await until(`E2E Link ${name} hosted`, () => { try { hostedUnder(titled(`E2E Link ${name}`)); return true; } catch { return undefined; } }, 20);
+    }
+    // (Each address one page of Edge's: a popup each, never one shared or made twice. A parked popup is hidden, so its
+    // window isn't listed: its page is.)
+    const pages = (await targets(EDGE_PORT)).filter((t) => t.type === 'page');
+    for (const name of ['together-one', 'together-two']) {
+      const n = pages.filter((t) => String(t.url).endsWith(`/link/${name}`)).length;
+      must(n === 1, `${name}: ${n} pages`);
+    }
+    must(!saidSince(/not told apart/), `bound by a guess: ${since().split('\n').filter((l) => /candidates/.test(l)).join('\n')}`);
+  });
+  await check('a page opening tabs one right after another (window.open ×5, a gesture each): each a new item, none lost', async () => {
+    const opener = await showItem('opener');
+    must(opener, 'no opener');
+    const page = (await targets(EDGE_PORT)).find((t) => t.type === 'page' && String(t.url).endsWith('/link/opener'));
+    must(page, 'no page of the opener');
+    // (Edge's popup blocker lets one `window.open` through per user gesture, as any page meets it: one gesture each,
+    // back to back.)
+    for (let i = 1; i <= 5; i++) await cdp(page.webSocketDebuggerUrl, `window.open('/link/many-${i}', '_blank')`);
+    for (let i = 1; i <= 5; i++) await until(`item many-${i}`, () => itemAt(at(`/link/many-${i}`)), 20);
+  });
 }
 
 // An HTTP upgrade to the link's socket as a copy would send it (`/?t=<token>`, an `Origin` when one is given), its
 // answer as it came (the status line first), the connection's end awaited (a refusal closes it), at most 5 s.
+// ---- links from other apps (docs/LINK-ROUTING.md, browser.rs) ----
+
+// `margin.exe --link <address>` as Windows starts it for a link another app opened (the PC's default browser is never
+// changed: the run calls margin.exe itself, with the command Margin registered under the run's own key). Its exit code.
+function linkLaunch(rest: string): Promise<number | null> {
+  // (Verbatim: the command line exactly as Windows makes it from `"<margin.exe>" --link %1`, the address unquoted.)
+  const p = spawn(join(BIN, 'margin.exe'), [`--link ${rest}`], { stdio: 'ignore', env: marginEnv(), windowsVerbatimArguments: true });
+  return new Promise((r) => { p.on('exit', (code) => r(code)); p.on('error', () => r(null)); });
+}
+// (An address as Margin may have it: Edge reports a tab's address back encoded (`"` and blanks as %22 and %20), and
+// the item takes it, sooner or later: compared decoded.)
+const decoded = (u: unknown) => { try { return decodeURIComponent(String(u ?? '')); } catch { return String(u ?? ''); } };
+const itemAt = async (url: string) => (await items()).find((t) => decoded(t?.url) === decoded(url));
+// (The space Margin's first window shows: the state's `openTabs.activeSpaceByWindow`.)
+const windowSpace = async (): Promise<string | undefined> => (await hello())?.state?.openTabs?.activeSpaceByWindow?.['1'];
+// (A link's address never in the log: only the link lines are read, the engine's own lines name its items' pages.)
+const linkLinesSaid = (needle: string) => since().split('\n').filter((l) => /\blinks?\b/i.test(l) && !/host: edge/.test(l)).some((l) => l.includes(needle));
+
+async function linksFromOtherApps(profile: string) {
+  // Every link here opens in a space of the run's own Edge profile (E2E Edge and its sibling): never the person's.
+  const spaces = async () => ((await hello())?.state?.spaces ?? []) as any[];
+  const edgeSpace = (await spaces()).find((s) => s?.name === 'E2E Edge');
+  await check("Margin registered as a browser Windows can choose, under the run's own key: its link class's command, http and https, Default apps' line", async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    const read = (key: string, value: string | null) => {
+      try {
+        return execFileSync('reg', ['query', `HKCU\\${SIGN_IN_KEY}\\${key}`, ...(value ? ['/v', value] : ['/ve'])], { encoding: 'utf8' })
+          .split(/\r?\n/).map((l) => l.trim()).find((l) => /REG_SZ/.test(l))?.replace(/^.*?REG_SZ\s+/, '') ?? null;
+      } catch { return null; }
+    };
+    must(read('Classes\\MarginURL\\shell\\open\\command', null) === `"${join(BIN, 'margin.exe')}" --link %1`, `its command: ${read('Classes\\MarginURL\\shell\\open\\command', null)}`);
+    const caps = `${SIGN_IN_KEY}\\Clients\\StartMenuInternet\\Margin\\Capabilities`;
+    for (const scheme of ['http', 'https']) must(read('Clients\\StartMenuInternet\\Margin\\Capabilities\\URLAssociations', scheme) === 'MarginURL', `${scheme} not Margin's`);
+    must(read('RegisteredApplications', 'Margin') === caps, `Default apps' line: ${read('RegisteredApplications', 'Margin')}`);
+    must((await drawnSettings()).defaultBrowser === false, 'drawn as Windows says it: the PC\'s default browser isn\'t Margin');
+  });
+  await check('a link from another app (margin.exe --link, Margin running): handed to it, opened in the space it was opened from, its Edge item hosted; the second launch exits; the address never in the log', async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    await send('setSpace', { spaceId: edgeSpace.id });
+    await until('E2E Edge in front', async () => ((await windowSpace()) === edgeSpace.id ? true : undefined), 10);
+    markLog();
+    const url = at('/link/another-app');
+    must(await linkLaunch(url) === 0, 'the second launch didn\'t exit cleanly');
+    await waitLog(/another Margin is running: a link from another app handed to it, this one exits/, 10);
+    await waitLog(/1 link\(s\) from another app: opened in Margin/, 10);
+    const item = await until('its item', () => itemAt(url), 20);
+    must(item.spaceId === undefined || item.spaceId === edgeSpace.id, `in another space: ${JSON.stringify(item)}`);
+    await waitLog(/link: \S+ opened in Margin's window \d+, in the space it was opened from/, 10);
+    // (Its own window, by its page's own title: no other window has it.)
+    const w = await until('its popup', () => windows('--title', 'E2E Link another-app')[0], 20);
+    hostedUnder(w);
+    must(!linkLinesSaid('another-app'), `the address logged: ${since().slice(-600)}`);
+    await send('closeTab', { tabId: item.id });
+  });
+  await check('an address holding a quote and flags: one address, whole; never read as Margin\'s flags (no hidden window, no second Margin)', async () => {
+    markLog();
+    const url = `${at('/link/quoted')}?q="x" --login --watch 1 2`;
+    must(await linkLaunch(url) === 0, 'the second launch didn\'t exit cleanly');
+    await waitLog(/1 link\(s\) from another app: opened in Margin/, 10);
+    // (Whole: the quote and the flags in its address, as given or as Edge reports it back, encoded.)
+    const item = await until('its item, its address whole', async () => (await items()).find((t) => decoded(t?.url).endsWith('?q="x" --login --watch 1 2')), 20);
+    must(margin() && !saidSince(/started at sign-in/), 'Margin hidden or started again');
+    await send('closeTab', { tabId: item.id });
+  });
+  await check('a link that isn\'t a web address (javascript:, file:): refused, said without it, nothing opened', async () => {
+    const before = (await items()).length;
+    markLog();
+    for (const bad of ['javascript:alert(1)', 'file:///C:/Windows/win.ini']) {
+      must(await linkLaunch(bad) === 0, `${bad}: the second launch didn't exit cleanly`);
+    }
+    await until('both refused', () => (since().match(/link: refused \(not an http\(s\) address/g)?.length ?? 0) >= 2 ? true : undefined, 10);
+    must((await items()).length === before, 'something opened');
+    must(!/alert|win\.ini/.test(since()), 'the address logged');
+  });
+  await check("a link a rule sends to another space: opened there, said with Open Here Instead; Open Here Instead brings it to the space it was opened from", async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    must(profile, 'no profile');
+    await send('createSpace', { name: 'E2E Edge Links', emoji: '', color: '', browser: 'edge', profile });
+    const here = await until('E2E Edge Links in front', async () => { const s = (await spaces()).find((x) => x?.name === 'E2E Edge Links'); return s && (await windowSpace()) === s.id ? s : undefined; }, 10);
+    const rule = await send('addAirTrafficRule', { pattern: '127.0.0.1', spaceId: edgeSpace.id });
+    const ruleId = rule?.result;
+    must(typeof ruleId === 'string', `no rule: ${JSON.stringify(rule)}`);
+    try {
+      markLog();
+      const url = at('/link/a-rule');
+      must(await linkLaunch(url) === 0, 'the second launch didn\'t exit cleanly');
+      const item = await until('its item', () => itemAt(url), 20);
+      must(item.spaceId === undefined || item.spaceId === edgeSpace.id, `not in the rule's space: ${JSON.stringify(item)}`);
+      await waitLog(/link: \S+ opened in \S+ \(its rule 127\.0\.0\.1\), not in \S+: said, with Open Here Instead/, 10);
+      markLog();
+      await send('linkHere');
+      await waitLog(/link: \S+ moved to \S+ and shown there \(Open Here Instead\)/, 10);
+      const moved = await until('in the space it was opened from', async () => { const t = await itemAt(url); return t && (t.spaceId === undefined || t.spaceId === here.id) ? t : undefined; }, 10);
+      await send('closeTab', { tabId: moved.id });
+    } finally {
+      await send('removeAirTrafficRule', { ruleId });
+      await send('setSpace', { spaceId: edgeSpace.id });
+    }
+  });
+  await check('links while Margin starts: the one that started it and one handed over before its window takes messages (its ready event): both opened, no second Margin', async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    await until('E2E Edge in front', async () => ((await windowSpace()) === edgeSpace.id ? true : undefined), 10);
+    await quitMargin();
+    const first = at('/link/started-it'), second = at('/link/while-starting');
+    startMargin(['--link', first]);
+    // (At once: Margin's message window isn't up yet; this launch waits for its ready event, never a second Margin.)
+    must(await linkLaunch(second) === 0, 'the second launch didn\'t exit cleanly');
+    await until('Margin\'s window', () => margin(), 30);
+    await waitLog(/links: linked: edge:/, 30);
+    const a = await until('the first link\'s item', () => itemAt(first), 30);
+    const b = await until('the second link\'s item', () => itemAt(second), 30);
+    must(windows('--class', 'MarginAppWindow').length === 1, 'a second Margin');
+    must(!saidSince(/wasn't ready within/), `the wait ran out: ${since().slice(-600)}`);
+    await send('closeTab', { tabId: a.id });
+    await send('closeTab', { tabId: b.id });
+  });
+}
+
 function upgrade(port: number, token: string, origin: string): Promise<string> {
   return new Promise((done, fail) => {
     let got = '';

@@ -143,6 +143,11 @@ test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happ
   assert.deepEqual(words.NOTICES['link-routed'].actions.map((a) => a.id), ['here', 'ok']);
   assert.deepEqual(words.NOTICES['default-browser'].actions.map((a) => a.id), ['use', 'later']);
   assert.equal(words.NOTICES['default-browser'].expires, 'later');
+  // Its words by the OS: how the person confirms it there (macOS asks; Windows lets only the person choose, in Settings).
+  const asked = (os: unknown) => words.fillNotice(words.NOTICES['default-browser'].text, { os });
+  assert.equal(asked('mac'), 'Open links from other apps in Margin? Links from email, chat and other apps then open here, in the space your link rules pick. macOS asks you to confirm. You can change this in Settings › Browsing.');
+  assert.equal(asked('win'), 'Open links from other apps in Margin? Links from email, chat and other apps then open here, in the space your link rules pick. Windows Settings opens, where you choose Set default. You can change this in Settings › Browsing.');
+  assert.equal(asked(undefined), asked('mac'), 'no OS said: the Mac\'s');
   // Chrome's or Edge's profile Margin couldn't start (margin-core session/hosting.rs browser_linked): the browser's name
   // and the space's filled in.
   assert.match(words.fillNotice(words.NOTICES['browser-profile'].text, { browser: 'Edge', space: 'Work' }), /^Margin couldn’t open the Edge profile of “Work”/);

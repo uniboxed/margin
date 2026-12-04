@@ -343,6 +343,8 @@ final class HostEngine {
         var offPageReads: Int { get { Int(model.int(handle, .offPageReads)) } set { model.setInt(handle, .offPageReads, Int64(newValue)) } }
         var gone: Bool { get { model.flag(handle, .gone) } set { model.setFlag(handle, .gone, newValue) } }
         var goneAt: Double? { get { model.real(handle, .goneAt) } set { model.setReal(handle, .goneAt, newValue) } }
+        // Shown this show (the core's, from its phase: set when shown, kept while it's placed again, cleared when parked).
+        var wasShown: Bool { model.flag(handle, .wasShown) }
         // Its full-screen window's own toolbar windows (`ownToolbar`): left as they are while they're where it is.
         var toolbars: Set<Int> = []
         // Live resize: its window's own tile, moved into Margin's Space (its window sized by the tile's rect, shown or
@@ -2094,6 +2096,7 @@ final class HostEngine {
         s.window = host.window
         s.windowGone = host.gone
         s.goneFor = host.gone ? host.goneAt.map { sys.now() - $0 } : nil
+        s.wasShown = host.wasShown
         s.offPageReads = host.offPageReads
         s.marginCurrent = marginWindow == 0 || (sys.spaces(window: marginWindow)?.contains(marginSpace) != false && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace)
         s.offScreenReads = host.offScreenReads
@@ -2409,7 +2412,8 @@ final class HostEngine {
         case .fallback(let why):
             await fallBackNow(host, why)
         case .closeItem:
-            if host.gone, host.phase == .shown { windowGone(host) }
+            // (Shown, or shown this show and placed again when its window went.)
+            if host.gone, host.phase == .shown || host.wasShown { windowGone(host) }
         case .placeAgain:
             host.offPageReads = 0
             if host.phase == .shown, host.member {
@@ -4495,6 +4499,7 @@ final class HostEngine {
     // whatever it reached and shown in window mode (many AppKit apps refuse full screen with no Dock icon); Safari's
     // fails (its window is Margin's own).
     private func fallBack(_ host: Host, isNew: Bool, retrying: Bool, _ step: HostStep, _ reason: String, previous: Host?) async -> HostResult {
+        if closedWhilePlaced(host, step, reason) { return .failed(step, "its window closed while it was placed again") }
         // (Being prepared out of sight: never shown as a window instead.)
         var isApp = false
         if case .app = host.target { isApp = true }
@@ -6598,12 +6603,28 @@ final class HostEngine {
         return true
     }
 
+    // A step of a placing failed: its window closed by the person mid-way? The core's rule (host/model/watch.rs
+    // `gone_while_placed`): shown this show and placed again, its window not there now, its app running: their close, as
+    // a shown one's (Tirth, 2026-11-17: a window the person closes closes its item, never reopened): marked gone and the
+    // one shown again (its phase shown), the reconciler's grace for another main window of its app's, then its item
+    // closed. Never fallen back to window mode, parked or unshown: nothing of it is backed out here (its window's gone),
+    // and it's in `shown` again if its placing took it out (the page area keeps its item until the reconciler closes it).
+    private func closedWhilePlaced(_ host: Host, _ step: HostStep, _ reason: String) -> Bool {
+        let read: HostCore.PollRead = closedByItsApp(host) ? .closed : sys.bounds(window: host.window) == nil ? .unread : .read
+        guard core.goneWhilePlaced(host.handle, now: sys.now(), read: read, runs: sys.processRuns(pid: host.pid)) else { return false }
+        if shown == nil, !isVisible(host.id) { shown = host.id }
+        saveMarker()
+        Diagnostics.note("host: \(host.id): \(step.rawValue) failed (\(reason)) and its window \(host.window) is gone, its app running: closed by the person while it was placed again → its item closed unless another main window of its app's comes within \(Int(HostReconciler.goneGrace * 1000)) ms")
+        return true
+    }
+
     // A step failed while showing `host`: it leaves full screen (its Space goes with it), an emptied Space of its is
     // destroyed; a new one is closed again, one shown before is parked again. `previous`: the one shown before, already
     // parked by this show: shown again.
     // The one shown before can be shown again now: parked, nothing shown, still hosted.
     private func previousReady(_ previous: Host) -> Bool { previous.phase == .parked && shown == nil && hosts[previous.id] != nil }
     private func giveUp(_ host: Host, isNew: Bool, _ step: HostStep, _ reason: String, previous: Host?) async -> HostResult {
+        if closedWhilePlaced(host, step, reason) { return .failed(step, "its window closed while it was placed again") }
         let result = fail(host.id, step, reason)
         let frozen = host.member && !viaCopy(host) ? holdFreeze() : false
         await backOut(host)

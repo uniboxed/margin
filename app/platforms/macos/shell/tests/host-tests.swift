@@ -30,7 +30,10 @@ final class FakeHostWorld: HostSystem {
     static let display = CGRect(x: 0, y: 33, width: 1512, height: 949) // a full-screen Space's layout area
 
     var clock = 0.0
-    var calls: [String] = []
+    // (A test's: told of each call as it's made, before the stand-in acts on it: something the person does mid-way
+    // through an operation, as the window closed while it's placed again.)
+    var onCall: ((String) -> Void)?
+    var calls: [String] = [] { didSet { if let f = onCall, let last = calls.last { f(last) } } }
     var fail: Set<String> = [] // launch, ax, fullScreen, exitFullScreen, moveIn, destroy, park, setCurrent, frame, close, server, freeze
     var installed: Set<String> = ["com.apple.TextEdit", "com.apple.Notes", "com.apple.Safari", "com.apple.FaceTime", "com.apple.calculator", "com.apple.mobilephone"]
     // Apps whose windows can't go full screen (started with no Dock icon, as on the real Mac), a fixed size's, limits.

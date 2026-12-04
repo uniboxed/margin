@@ -81,6 +81,7 @@ nonisolated final class HostCore: @unchecked Sendable {
         case window = 0, pid, role, phase, mode, resizable, member, tiled, noTiles, unread, strays, offScreenReads, offPageReads,
              offSaid, reentrySaid, fullScreenFailures, retryFullScreen, gone, freshFront
         case minUnreadSaid = 21 // (19, 20: a cut pane's slide, removed)
+        case wasShown = 22 // (read only: the core derives it from its phase)
         case visibleAt = 32, goneAt, offActedFor, offInPlaceSaid, narrowestHeld
         case rect = 64, placedPage, minSize
         case returns = 96, offTries, reentries
@@ -690,6 +691,13 @@ nonisolated final class HostCore: @unchecked Sendable {
         case 4: return .windowGone
         default: return .nothing
         }
+    }
+    // A step of a placing failed, its window read now: true, the person closed it while it was placed again after it was
+    // shown this show (marked gone in the core: the reconciler's grace, then its item closed), never fallen back.
+    func goneWhilePlaced(_ h: UInt32, now: Double, read: PollRead, runs: Bool) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return margin_watch_gone_while_placed(core, h, now, read.rawValue, runs)
     }
     // Its window read, where it is: true, the one shown brought back in its turn (a stray twice in a row, or in no Space).
     func pollPlace(_ h: UInt32, _ place: Place, marginHere: Bool) -> Bool {

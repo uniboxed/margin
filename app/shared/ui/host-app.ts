@@ -601,8 +601,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   (platform.features as any).history = appWindow;
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
-  // Margin.app as the Mac's default browser (Settings › Browsing; margin-core session/links.rs).
-  (platform.features as any).defaultBrowser = appWindow && platform.os === 'mac';
+  // Margin as the default browser, the Mac's and Windows' own window (Settings › Browsing; margin-core
+  // session/links.rs; docs/LINK-ROUTING.md).
+  (platform.features as any).defaultBrowser = appWindow && (platform.os === 'mac' || platform.os === 'win');
   // Margin opening at sign-in (Settings › Browsing; margin-core session/sign_in.rs): Margin's own window on Windows (the
   // Mac's login item, through System Settings, until its side is added).
   (platform.features as any).openAtSignIn = appWindow && platform.os === 'win';
@@ -850,8 +851,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get mode() { return (mode as 'fullscreen' | 'windowed'); },
     // Margin's start page (#launcher, #settings) chooses a new tab; a new-tab page opens it there.
     get inNewTab() { const p = frontPage(); return !!p && !/#(launcher|settings)\b/.test(p.url); },
-    // Margin's own window with nothing hosted beside it: its page area is the launcher (never a see-through hole).
-    get launcher() { return appWindow ? !pageOutside && !pageHosted : !!frontPage(); },
+    // Margin's own window with nothing hosted beside it: its page area is the launcher (never a see-through hole). Not
+    // while it draws a card for an item (`minimized`, `elsewhere`), which comes with nothing hosted: the launcher drew
+    // over that card in every theme (found on the PC, 2026-12-03).
+    get launcher() { return appWindow ? !pageOutside && !pageHosted && pageState !== 'minimized' && pageState !== 'elsewhere' : !!frontPage(); },
     // Its Settings asked for: Margin's window's Settings tab (margin://settings) in its page area; over a browser, the
     // new-tab page's #settings (a Settings button elsewhere).
     get settingsAsked() { return appWindow ? marginPage === 'settings' && !pageOutside && !pageHosted : !!frontPage()?.url.includes('#settings'); },

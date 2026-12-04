@@ -54,6 +54,86 @@ fn a_window_gone_by_its_hosts_phase_and_its_app() {
 }
 
 #[test]
+fn shown_this_show_derived_from_its_phase_alone() {
+    // A new host: never shown. Shown: set; placed again (preparing): kept; parked: cleared; a write of its own: nothing.
+    let (mut m, h) = model(Phase::Preparing);
+    assert_eq!(m.int(h, Field::WasShown), 0, "a new host (a first open) was never shown");
+    m.set_int(h, Field::Phase, Phase::Shown as i64);
+    assert_eq!(m.int(h, Field::WasShown), 1);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert_eq!(m.int(h, Field::WasShown), 1, "placed again after it was shown: still shown this show");
+    m.set_int(h, Field::Phase, Phase::Shown as i64);
+    m.set_int(h, Field::Phase, Phase::Parked as i64);
+    assert_eq!(m.int(h, Field::WasShown), 0, "parked: its show over");
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert_eq!(m.int(h, Field::WasShown), 0, "shown again from parked: preparing is a new show");
+    m.set_int(h, Field::WasShown, 1);
+    assert_eq!(m.int(h, Field::WasShown), 0, "read only: derived from its phase");
+    assert_eq!(Field::from_u32(22), Some(Field::WasShown));
+}
+
+#[test]
+fn a_window_gone_while_placed_again_after_it_was_shown_is_the_shown_ones() {
+    // Shown, then placed again (preparing): its window going is the person's close, as when shown: marked gone (the
+    // reconciler's grace, then its item closed), its process read first. Never "gone as any" (no grace: a replacement
+    // window never adopted), never reopened.
+    let (mut m, h) = model(Phase::Shown);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert_eq!(m.poll_gone(h, 10.0, None, false), Gone::AskRuns);
+    assert_eq!(m.poll_gone(h, 10.0, Some(true), false), Gone::Shown);
+    assert_eq!(
+        (m.int(h, Field::Gone), m.real(h, Field::GoneAt), m.int(h, Field::Phase), m.int(h, Field::WasShown)),
+        (1, Some(10.0), Phase::Shown as i64, 1),
+        "marked gone, the one shown again (its window gone)"
+    );
+    // Its app quit: gone as any (the app's quit is its own path).
+    let (mut m, h) = model(Phase::Shown);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert_eq!(m.poll_gone(h, 10.0, Some(false), false), Gone::WindowGone);
+    // Shown from parked (preparing again, a new show): being made, gone as any, as before.
+    let (mut m, h) = model(Phase::Parked);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert_eq!(m.poll_gone(h, 5.0, None, false), Gone::WindowGone);
+}
+
+#[test]
+fn a_placing_that_failed_with_its_window_gone_after_it_was_shown_is_the_persons_close() {
+    // Shown, placed again, a step failed and its window doesn't read: the person's close, marked gone (the
+    // reconciler's), true; one read is enough (the failed step read it too).
+    let (mut m, h) = model(Phase::Shown);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert!(m.gone_while_placed(h, 7.0, Read::Unread, true));
+    assert_eq!(
+        (m.int(h, Field::Gone), m.real(h, Field::GoneAt), m.int(h, Field::Phase)),
+        (1, Some(7.0), Phase::Shown as i64)
+    );
+    assert!(!m.gone_while_placed(h, 8.0, Read::Unread, true), "marked already (shown, gone): nothing more");
+    // Closed by its app (still listed, in no Space): the same.
+    let (mut m, h) = model(Phase::Shown);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert!(m.gone_while_placed(h, 7.0, Read::Closed, true));
+    // Its window there: the placing's own failure (fallen back as before), nothing marked.
+    let (mut m, h) = model(Phase::Shown);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert!(!m.gone_while_placed(h, 7.0, Read::Read, true));
+    assert_eq!(m.int(h, Field::Gone), 0);
+    // Its app quit meanwhile: not this (its quit's own path).
+    assert!(!m.gone_while_placed(h, 7.0, Read::Unread, false));
+    assert_eq!(m.int(h, Field::Gone), 0);
+    // A first open (never shown), or shown again from parked: the placing's own failure, as before.
+    let (mut m, h) = model(Phase::Preparing);
+    assert!(!m.gone_while_placed(h, 7.0, Read::Unread, true));
+    let (mut m, h) = model(Phase::Parked);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert!(!m.gone_while_placed(h, 7.0, Read::Unread, true));
+    assert_eq!(m.int(h, Field::Gone), 0);
+    // Not being placed (shown, parked): the poll's, not this.
+    let (mut m, h) = model(Phase::Shown);
+    assert!(!m.gone_while_placed(h, 7.0, Read::Unread, true));
+    assert!(!m.gone_while_placed(99, 7.0, Read::Unread, true), "an unknown host: nothing");
+}
+
+#[test]
 fn a_stray_counted_twice_in_a_row_or_at_once_in_no_space() {
     let (mut m, h) = model(Phase::Shown);
     assert!(!m.poll_place(h, Place::Elsewhere, true), "one read can miss");

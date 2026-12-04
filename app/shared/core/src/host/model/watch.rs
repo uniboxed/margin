@@ -140,12 +140,17 @@ impl HostModel {
 
     /// Its window gone (`poll_read`): what's done. `runs`: its process read again (None: not yet; asked for only when
     /// it decides). `parked_own`: an app Margin started, its host parked. Marks it gone (at `now`) when it waits.
+    /// One being placed again after it was shown this show (`was_shown`: the Mac's re-placements into full screen) is
+    /// the one shown's: its window going is the person's close (Tirth, 2026-11-17: a window the person closes closes its
+    /// item, never reopened), the reconciler's grace then its item closed. It's the one shown again (its phase shown: what
+    /// is visible, what the reconciler wants of it, its adoption and its item's close all read it so), its window gone.
+    /// One being made (a first open, or shown again from parked), gone as any.
     pub fn poll_gone(&mut self, h: Handle, now: f64, runs: Option<bool>, parked_own: bool) -> Gone {
         let Some(s) = self.get_mut(h) else { return Gone::Nothing };
         if s.gone {
             return Gone::Nothing;
         }
-        if s.phase == Phase::Preparing {
+        if s.phase == Phase::Preparing && !s.was_shown {
             return Gone::WindowGone;
         }
         let Some(runs) = runs else { return Gone::AskRuns };
@@ -157,12 +162,27 @@ impl HostModel {
             s.gone_at = Some(now);
             return Gone::Reopen;
         }
-        if s.phase == Phase::Shown {
+        if s.phase == Phase::Shown || (s.phase == Phase::Preparing && s.was_shown) {
+            s.phase = Phase::Shown;
             s.gone = true;
             s.gone_at = Some(now);
             return Gone::Shown;
         }
         Gone::WindowGone
+    }
+
+    /// A step of a placing failed (the Mac: its full screen not taken, its window not into Margin's Space) and its
+    /// window's read now (`read`) says it isn't there: true, the person closed it while it was placed again after it was
+    /// shown this show (`poll_gone`'s rule, marked gone at `now`: the reconciler's grace for another main window of its
+    /// app's, then its item closed), never fallen back to window mode or parked with nothing shown. False: the
+    /// placing's own failure (its window there, a first open, its app gone). The failed step read it already, so one
+    /// read that misses is enough here (the poll, between operations, wants two).
+    pub fn gone_while_placed(&mut self, h: Handle, now: f64, read: Read, runs: bool) -> bool {
+        let Some(s) = self.get(h) else { return false };
+        if read == Read::Read || s.phase != Phase::Preparing || !s.was_shown || s.gone {
+            return false;
+        }
+        self.poll_gone(h, now, Some(runs), false) == Gone::Shown
     }
 
     /// Its window read, where it is (`margin_here`: Margin's window in its Space): where it mustn't be counted (the one

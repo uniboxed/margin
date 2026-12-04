@@ -213,6 +213,19 @@ test("the app host in Margin's own window: the page card's state from the app (h
   assert.equal(over.pageState, undefined, 'over a browser (the Windows shell): no page state');
 });
 
+test("the app host in Margin's own window: a card's state (minimized, elsewhere) is its card, never the launcher, though nothing's hosted (found on the PC, 2026-12-03: the launcher drew over every theme's card)", () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: bridge().post });
+  assert.equal(host.launcher, true, 'nothing hosted, nothing named: the launcher');
+  host.receive({ type: 'pageState', state: 'minimized', label: 'Notes', restorable: true });
+  assert.deepEqual([host.pageHosted, host.pageState, host.launcher], [false, 'minimized', false], 'minimized: its card, no launcher over it');
+  host.receive({ type: 'pageState', state: 'elsewhere', label: 'Notes' });
+  assert.deepEqual([host.pageState, host.launcher], ['elsewhere', false], 'elsewhere: its card too');
+  host.receive({ type: 'pageState', state: 'empty' });
+  assert.equal(host.launcher, true, 'its card gone: the launcher again');
+  const started = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'minimized', pageOpening: 'Notes', pageRestorable: true }), post: bridge().post });
+  assert.equal(started.launcher, false, 'from the hello');
+});
+
 test("the app host in Margin's own window: the keys an app reads as it starts still held (`keysHeld`): checked, the four keys only, in their order; none over a browser", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });

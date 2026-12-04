@@ -31,7 +31,6 @@ pub(crate) struct SimWin {
     /// Another app's window between Margin's and it in the z-order.
     pub(crate) between: bool,
     pub(crate) taskbar: bool,
-    pub(crate) desktop: bool,
     /// Its DPI (the monitor it's on): a per-monitor-aware window taken to another is scaled by the ratio as it crosses,
     /// its minimum with it (an app's minimum is in its own units).
     pub(crate) dpi: u32,
@@ -52,6 +51,8 @@ pub(crate) struct Sim {
     pub(crate) monitors: Option<(f64, u32, u32)>,
     /// Windows being destroyed (the person closed them): gone by the time a placement asks for them.
     pub(crate) closing: BTreeSet<Hwnd>,
+    /// Margin's window on a virtual desktop that isn't the one shown now.
+    pub(crate) margin_away: bool,
 }
 
 impl Sim {
@@ -74,7 +75,6 @@ impl Sim {
                 above_margin: true,
                 between: false,
                 taskbar: true,
-                desktop: true,
                 dpi: 96,
                 restore_overhang: None,
             },
@@ -123,7 +123,6 @@ impl WinOs for Sim {
                 (Some(i), Some(m)) => i == m + 1 && w.visible,
                 _ => !w.above_margin && !w.between && w.visible,
             },
-            on_current_desktop: w.desktop,
             dpi: w.dpi,
         }
     }
@@ -256,6 +255,9 @@ impl WinOs for Sim {
     }
     fn higher_integrity(&self, pid: u32) -> Option<bool> {
         Some(self.elevated.contains(&pid))
+    }
+    fn margin_on_desktop(&self, _margin: Hwnd) -> bool {
+        !self.margin_away
     }
     fn started(&self, pid: u32) -> Option<u64> {
         Some(pid as u64 * 1000)
@@ -778,19 +780,6 @@ fn an_app_window_margin_made_is_closed_when_given_back() {
 }
 
 #[test]
-fn another_desktop_said_once() {
-    let mut h = hosting(Sim::with(10, 42, PAGE));
-    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
-    h.set_rect("app:notepad", Some(PAGE));
-    let (mut d, mut t) = (Driver::new(), 0.0);
-    settle(&mut d, &mut h, &mut t);
-    h.os.win(10).desktop = false;
-    h.observe();
-    h.observe();
-    assert_eq!(h.events, vec![Event::OtherDesktop { host: "app:notepad".into() }]);
-}
-
-#[test]
 fn a_hosts_situation_as_the_core_reads_it() {
     let h = WinHost { rect: Some(PAGE), ..WinHost::new("app:x", 1, 1, "x", WinRoute::Window) };
     let at = WindowFacts {
@@ -799,7 +788,6 @@ fn a_hosts_situation_as_the_core_reads_it() {
         visible: true,
         bounds: PAGE,
         resizable: true,
-        on_current_desktop: true,
         ..WindowFacts::default()
     };
     let s: Situation = situation(&h, &at, &AREA);
@@ -856,4 +844,32 @@ fn a_shown_host_being_placed_again_whose_window_goes_is_closed_not_lost() {
     h.host(host("app:charmap", 11, 43)).unwrap_or_else(|e| panic!("{e:?}"));
     h.set_rect("app:charmap", Some(PAGE));
     assert!(!h.situation("app:charmap").was_shown, "never placed this show");
+}
+
+// Another virtual desktop made current (seen on the PC, 2026-12-04): Margin's window stays on its own, but a hosted
+// window, its taskbar button removed, is shown on every desktop by Windows (and read as on the current one). Margin's own
+// window says where Margin is: away, its hosts are hidden with it and said once; back, they're shown at the page area.
+#[test]
+fn margin_on_another_virtual_desktop_its_hosts_go_with_it_and_come_back() {
+    let mut h = hosting(Sim::with(10, 42, PAGE));
+    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:notepad", Some(PAGE));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    assert!(h.os.windows[&10].visible);
+    h.os.margin_away = true;
+    settle(&mut d, &mut h, &mut t);
+    assert!(!h.os.windows[&10].visible, "hidden with Margin's window, never left on the other desktop alone");
+    settle(&mut d, &mut h, &mut t);
+    let said = h.events.iter().filter(|e| matches!(e, Event::OtherDesktop { .. })).count();
+    assert_eq!(said, 1, "said once: {:?}", h.events);
+    h.os.margin_away = false;
+    settle(&mut d, &mut h, &mut t);
+    let w = &h.os.windows[&10];
+    assert!(w.visible, "shown again with Margin");
+    assert_eq!(w.bounds, PAGE, "at the page area");
+    // Away again later: said again (a new time).
+    h.os.margin_away = true;
+    settle(&mut d, &mut h, &mut t);
+    assert_eq!(h.events.iter().filter(|e| matches!(e, Event::OtherDesktop { .. })).count(), 2);
 }

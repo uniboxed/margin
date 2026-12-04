@@ -1,6 +1,10 @@
 #!/usr/bin/env node
-// npm run test:quick: the fast tier, for while you work. It runs only the tests a change can
-// reach, usually in well under a minute. The full gate (npm run gate) runs once, before main.
+// npm run test:quick: the fast tier, for while you work, run before each commit. By default it's LIGHT: the build, the
+// type checks and the unit tests a change can reach, about a minute. The heavy parts the change reaches (the theme tests,
+// the Swift checks, the Rust checks, changed e2e files) are left to CI, which runs them once on the same Mac's runner
+// (CLAUDE.md: CI is the check; running them here too only doubles the Mac's work). They're listed at the end. Run them
+// here with --full (all of them, as this tier did before 2026-12-04) or one at a time (--theme, --swift, --rust, --e2e):
+// to reproduce a CI failure, or for what CI can't run.
 //
 // What changed: this branch's commits since it left main (git merge-base), plus whatever is
 // staged, unstaged or untracked. Then:
@@ -18,7 +22,8 @@
 //   suite), so you know what the gate still has to say.
 //
 // Options: --base REF (compare with REF instead of main), --files a b … (these files instead of
-// git's), --all (every quick test), --dry (print the plan, run nothing).
+// git's), --all (every quick test), --dry (print the plan, run nothing), --full (the heavy parts too), --theme, --swift,
+// --rust, --e2e (that heavy part too).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, basename } from 'node:path';
@@ -142,14 +147,25 @@ if (changed.some((f) => /^(extension|app\/shared\/ui|tools\/webkit-host)\//.test
 if (swift) notRun.push('the app\'s e2e checks (tools/app-tests/run.sh e2e)');
 
 const sel = (list: string[]) => list.filter((t) => why.has(t));
-const plan = { unit: sel([...UNIT, ...SECURITY]), theme: sel(THEME), e2e: e2eFiles, swift, rust };
+// Light by default: the heavy parts the change reaches go to CI unless asked for here (--full, or each by its flag).
+const full = flag('--full');
+const want = { theme: full || flag('--theme'), swift: full || flag('--swift'), rust: full || flag('--rust'), e2e: full || flag('--e2e') };
+const reached = { unit: sel([...UNIT, ...SECURITY]), theme: sel(THEME), e2e: e2eFiles, swift, rust };
+const plan = { unit: reached.unit, theme: want.theme ? reached.theme : [], e2e: want.e2e ? reached.e2e : [], swift: want.swift && reached.swift, rust: want.rust && reached.rust };
+const toCi: string[] = [];
+if (reached.theme.length && !want.theme) toCi.push(`the theme tests (${reached.theme.length} files; --theme)`);
+if (reached.swift && !want.swift) toCi.push('the Swift unit checks (--swift)');
+if (reached.rust && !want.rust) toCi.push('the Rust checks (--rust)');
+if (reached.e2e.length && !want.e2e) toCi.push(`the changed e2e files (${reached.e2e.length}; --e2e)`);
 
 console.log(`quick tests: ${all ? 'everything quick' : `${changed.length} changed file(s)`}${option('--base') ? ` since ${option('--base')}` : ''}`);
-for (const [t, reason] of [...why].sort()) console.log(`  ${rel(t)}  (${reason})`);
-if (swift) console.log('  Swift unit checks (the app\'s Swift or its tests changed)');
-if (rust) console.log('  Rust checks (a crate or the workspace changed)');
+const planned = new Set([...plan.unit, ...plan.theme]);
+for (const [t, reason] of [...why].sort()) if (planned.has(t)) console.log(`  ${rel(t)}  (${reason})`);
+if (plan.swift) console.log('  Swift unit checks (the app\'s Swift or its tests changed)');
+if (plan.rust) console.log('  Rust checks (a crate or the workspace changed)');
 for (const t of plan.e2e) console.log(`  ${rel(t)}  (changed)`);
-if (!why.size && !swift && !rust && !plan.e2e.length) console.log('  no tests reach these changes: the build and the type check only');
+if (!planned.size && !plan.swift && !plan.rust && !plan.e2e.length) console.log('  no unit tests reach these changes: the build and the type checks only');
+if (toCi.length) console.log(`  left to CI (light; --full runs them here): ${toCi.join('; ')}`);
 if (flag('--dry')) process.exit(0);
 
 // ---- run -------------------------------------------------------------------------------------------
@@ -187,5 +203,6 @@ if (plan.e2e.length) ok = step(`e2e (${plan.e2e.length} changed files)`, node, [
 
 console.log('\n== quick tests: ' + (ok ? 'passed' : 'FAILED') + ` in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 for (const r of results) console.log(`  ${r.ok ? 'ok  ' : 'FAIL'} ${r.label} (${r.s} s)`);
-if (notRun.length) console.log(`  not run here (npm run gate runs them before main): ${notRun.join('; ')}`);
+if (toCi.length) console.log(`  left to CI (light; --full runs them here): ${toCi.join('; ')}`);
+if (notRun.length) console.log(`  never run by this tier (CI runs them): ${notRun.join('; ')}`);
 process.exit(ok ? 0 : 1);
