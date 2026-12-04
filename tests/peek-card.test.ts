@@ -99,10 +99,11 @@ test('Preview card: Expand moves its tab into main\'s window as the new item\'s 
   assert.equal(h.tags().get('t-new1'), 2);
   assert.equal(h.tags().has(CARD_ITEM), false);
   assert.deepEqual(f.told, [[2, { type: 'cardWindow', on: false }]]);
-  // Shown as the item it is now: a tab switch in main's window, never a new tab.
+  // Shown as the item it is now: its tab in main's window, never a new tab (in front there already, Expand's: nothing
+  // to switch, no Safari call).
   f.calls.length = 0;
   assert.deepEqual(await h.show({ windowId: 9, itemId: 't-new1', url: 'https://peek.example/doc' }), { tabId: 2, created: false });
-  assert.deepEqual(f.calls, ['update 2 active']);
+  assert.deepEqual(f.calls, []);
   h.windowRemoved(12);
   assert.equal(h.isCard(12), false);
 });

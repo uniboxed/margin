@@ -280,6 +280,94 @@ test('hostShow: a slow show says each Safari call\'s time in the app\'s log; a q
   }
 });
 
+// Every Safari call a show makes, reads too (each one Safari's round trip, slower with Safari behind Margin: issue #43).
+function counting<A extends ReturnType<typeof fakeTabs>['api']>(api: A, reads: string[]): A {
+  return {
+    ...api,
+    async get(id: number) { reads.push(`get ${id}`); return api.get(id); },
+    async query(q: { windowId?: number }) { reads.push(`query ${q.windowId}`); return api.query(q); },
+  };
+}
+
+test('hostShow, issue #43: an item shown again in the window this copy last showed it in (a split\'s pane, main, switched back to): one Safari call, its tab brought to the front', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const reads: string[] = [];
+  const h = createHostedTabs(() => counting(withMove(f), reads));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' }); // (tab 101, in front)
+  f.calls.length = 0;
+  reads.length = 0;
+  assert.deepEqual(await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 100, created: false });
+  assert.deepEqual([...reads, ...f.calls], ['update 100 active'], 'no read first: the switch itself, Safari\'s answer says where the tab is');
+  assert.equal(f.tabs.get(100)!.active, true);
+  assert.equal(f.tabs.get(101)!.active, false);
+  // And back, the same.
+  f.calls.length = 0;
+  assert.deepEqual(await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' }), { tabId: 101, created: false });
+  assert.deepEqual([...reads, ...f.calls], ['update 101 active']);
+  // A show cancelled before it starts makes no call, as before.
+  f.calls.length = 0;
+  await assert.rejects(h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }, () => true), /overtaken/);
+  assert.deepEqual([...reads, ...f.calls], []);
+});
+
+test('hostShow, issue #43: the tab not where this copy left it (moved without its word), or gone: found as before from Safari\'s answer, never shown in the wrong window', async () => {
+  // Moved to another of the app's windows, no event heard: the switch's answer has it there, so it's read and moved here.
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 2, windowId: 7, url: NEW_TAB, active: true }]);
+  const reads: string[] = [];
+  const h = createHostedTabs(() => counting(withMove(f), reads));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100 in 9)
+  await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' }); // (tab 101 in 9)
+  await h.show({ windowId: 7, itemId: 't-cccc', url: 'https://c.example/' }); // (tab 102 in 7)
+  f.tabs.get(100)!.windowId = 7;
+  f.tabs.get(100)!.active = false;
+  f.calls.length = 0;
+  reads.length = 0;
+  assert.deepEqual(await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 100, created: false, moved: true });
+  assert.equal(f.tabs.get(100)!.windowId, 9);
+  assert.equal(f.tabs.get(100)!.active, true);
+  // (The switch tried where it was left answered with window 7: not taken there.)
+  assert.deepEqual(f.calls, ['update 100 active', 'move 100 9 -1', 'update 100 active']);
+  assert.deepEqual(reads, ['get 100', 'query 7', 'query 9'], 'one read of its tag, then the window it leaves (a blank kept there) and the one it came into (its lone blank page)');
+  // Closed outside Margin: the switch refused, then found as before (its address, else made).
+  await f.api.remove(101);
+  f.calls.length = 0;
+  reads.length = 0;
+  assert.deepEqual(await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' }), { tabId: 103, created: true });
+  assert.deepEqual(reads, ['get 101', 'query 9']);
+  assert.equal(h.tags().get('t-bbbb'), 103);
+});
+
+test('hostShow, issue #43: a tab moved by Safari (tabs.onAttached) is remembered where it is now; a closed window and a closed item forget theirs; its own tab in front already: no switch', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 2, windowId: 7, url: NEW_TAB, active: true }]);
+  const reads: string[] = [];
+  const h = createHostedTabs(() => counting(withMove(f), reads));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100 in 9)
+  await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' }); // (tab 101 in 9)
+  await h.show({ windowId: 7, itemId: 't-cccc', url: 'https://c.example/' }); // (tab 102 in 7)
+  f.tabs.get(100)!.windowId = 7;
+  h.tabAttached(100, 7);
+  f.calls.length = 0;
+  reads.length = 0;
+  assert.deepEqual(await h.show({ windowId: 7, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 100, created: false });
+  assert.deepEqual([...reads, ...f.calls], ['update 100 active']);
+  // Its window closed: nothing remembered there (read again next time).
+  h.windowRemoved(7);
+  f.calls.length = 0;
+  await h.show({ windowId: 7, itemId: 't-aaaa', url: 'https://a.example/' });
+  assert.deepEqual(reads, ['get 100'], 'read, and in front there already: no switch');
+  assert.deepEqual(f.calls, []);
+  // Closed from Margin's sidebar: its tag and where it was both gone; shown again: found by its address in its window.
+  await h.close({ itemId: 't-bbbb' });
+  f.calls.length = 0;
+  reads.length = 0;
+  await f.api.create({ windowId: 9, url: 'https://b.example/', active: false }); // (the same address open there)
+  f.calls.length = 0;
+  const again = await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
+  assert.deepEqual(reads, ['query 9']);
+  assert.deepEqual(f.calls, [`update ${again.tabId} active`]);
+});
+
 test('hostMayClose: the item\'s tab asked as sleep would ask it (its window\'s close past the app\'s cap), the app\'s never-sleep list passed on; no tab: nothing to lose', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const h = createHostedTabs(() => f.api);
