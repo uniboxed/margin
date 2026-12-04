@@ -50,6 +50,8 @@ pub(crate) struct Sim {
     pub(crate) order: Vec<Hwnd>,
     /// Two monitors at different DPIs where a test models them: the second's left edge, each one's DPI.
     pub(crate) monitors: Option<(f64, u32, u32)>,
+    /// Windows being destroyed (the person closed them): gone by the time a placement asks for them.
+    pub(crate) closing: BTreeSet<Hwnd>,
 }
 
 impl Sim {
@@ -127,6 +129,10 @@ impl WinOs for Sim {
     }
     fn place(&mut self, window: Hwnd, outer: Rect, _margin: Hwnd, restore: bool) -> bool {
         self.count("place");
+        if self.closing.remove(&window) {
+            self.windows.remove(&window);
+            return false;
+        }
         let elevated = self.windows.get(&window).is_some_and(|w| self.elevated.contains(&w.pid));
         let monitors = self.monitors;
         let Some(w) = self.windows.get_mut(&window) else { return false };
@@ -712,6 +718,30 @@ fn its_window_gone_its_item_closes_after_the_grace() {
     let later = settle(&mut d, &mut h, &mut t);
     assert!(later.iter().any(|p| p.1 == Correction::CloseItem), "{later:?}");
     assert!(h.events.contains(&Event::Closed { host: "app:notepad".into() }));
+}
+
+// The person closed a shown window (seen on the PC, 2026-12-04, a close 0.2 s after the show): Windows hides it first
+// and destroys it a moment later, so the look sees it hidden and asks for it back, and the placement finds it gone. It
+// was shown: its item closes after the grace, as for any shown window that went, never "no window to host".
+#[test]
+fn a_shown_window_gone_while_being_put_back_is_closed_by_the_person_not_lost() {
+    let mut h = hosting(Sim::with(10, 42, PAGE));
+    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:notepad", Some(PAGE));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    h.os.win(10).visible = false;
+    h.os.closing.insert(10);
+    let first = settle(&mut d, &mut h, &mut t);
+    assert!(
+        !first.iter().any(|p| matches!(p.1, Correction::Fallback { .. } | Correction::Reopen)),
+        "never taken for a lost window: {first:?}"
+    );
+    t += 1.5;
+    let later = settle(&mut d, &mut h, &mut t);
+    assert!(later.iter().any(|p| p.1 == Correction::CloseItem), "{later:?}");
+    assert!(h.events.contains(&Event::Closed { host: "app:notepad".into() }), "{:?}", h.events);
+    assert!(!h.events.iter().any(|e| matches!(e, Event::Fallback { .. })), "{:?}", h.events);
 }
 
 #[test]

@@ -257,6 +257,80 @@ async function pressButton(words: string) {
     for (const type of ['mousePressed', 'mouseReleased']) await s.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   } finally { s.close(); }
 }
+// The minimized card drawn in each built-in theme (Tirth, 2026-12-03): the theme's words ("… is minimized.") seen,
+// nothing over them (the launcher drew over every theme's card before 2026-12-03), and Margin's Show it here on top,
+// under them; both inside Margin's window; a picture of each kept in the run's folder (`--keep`) for a look by eye. The
+// theme in use before is used again after.
+async function minimizedCardInEachTheme() {
+  const before = (await drawnSettings()).theme;
+  // (The built-in themes, as the build bundles them: each folder of app/shared/ui/themes with its theme.json.)
+  const themes = join(ROOT, 'app/shared/ui/themes');
+  const ids = readdirSync(themes).filter((d) => existsSync(join(themes, d, 'theme.json')));
+  must(ids.length >= 2, `themes listed: ${JSON.stringify(ids)}`);
+  const said: string[] = [], failed: string[] = [];
+  try {
+    for (const id of ids) {
+      await send('updateSettings', { patch: { theme: id } });
+      await until(`${id} in use`, async () => ((await drawnSettings()).theme === id ? true : undefined), 10);
+      const s = await session(await page());
+      try {
+        // (Drawn: two frames after the theme's in use, then its words and the button found and hit-tested.)
+        let last = '';
+        const picture = async () => writeFileSync(join(run, `minimized-card-${id}.png`), Buffer.from((await s.call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+        const seen = await until(`${id}: the card's words and Show it here, each on top`, async () => {
+          await s.call('Runtime.evaluate', { expression: 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))', awaitPromise: true });
+          const { root } = await s.call('DOM.getDocument', { depth: -1, pierce: true });
+          let words: any = null, button: any = null;
+          const walk = (n: any, parent: any) => {
+            if (!words && n.nodeType === 3 && /is minimized\./.test(String(n.nodeValue))) words = { text: n, parent };
+            if (!button && n.localName === 'button' && (n.attributes ?? []).includes('m-restore-action')) button = n;
+            for (const k of [...(n.children ?? []), ...(n.shadowRoots ?? []), ...(n.contentDocument ? [n.contentDocument] : [])]) walk(k, n.nodeType === 1 ? n : parent);
+          };
+          walk(root, null);
+          last = `words ${words ? 'found' : 'not found'}, Show it here ${button ? 'found' : 'not found'}`;
+          if (!words || !button) return undefined;
+          const middle = async (node: any) => {
+            const { model } = await s.call('DOM.getBoxModel', { backendNodeId: node.backendNodeId });
+            const q: number[] = model.border;
+            return { x: (q[0] + q[2] + q[4] + q[6]) / 4, y: (q[1] + q[3] + q[5] + q[7]) / 4, w: model.width, h: model.height };
+          };
+          const at = async (p: { x: number, y: number }) => (await s.call('DOM.getNodeForLocation', { x: Math.round(p.x), y: Math.round(p.y), includeUserAgentShadowDOM: true, ignorePointerEventsNone: true })).backendNodeId;
+          const wp = await middle(words.parent), bp = await middle(button);
+          const { cssVisualViewport: v } = await s.call('Page.getLayoutMetrics');
+          const inside = (p: { x: number, y: number, w: number, h: number }) => p.w > 0 && p.h > 0 && p.x > 0 && p.y > 0 && p.x < v.clientWidth && p.y < v.clientHeight;
+          const atButton = await at(bp);
+          const buttonOnTop = atButton === button.backendNodeId || (button.children ?? []).some((c: any) => c.backendNodeId === atButton);
+          // The words seen: their opacity (theirs and every ancestor's) and visibility, and nothing over their middle
+          // but their own ancestors (the card lets the pointer through, so the hit test can't say: every element
+          // drawn there is listed, a theme's launcher among them, and only Margin's see-through layer of Show it here
+          // is let pass).
+          const { object } = await s.call('DOM.resolveNode', { backendNodeId: words.parent.backendNodeId });
+          const look = (await s.call('Runtime.callFunctionOn', { objectId: object.objectId, returnByValue: true, functionDeclaration: `function () {
+            const up = new Set(); let o = 1;
+            for (let n = this; n && n.nodeType === 1; n = n.parentElement || (n.getRootNode() && n.getRootNode().host)) { up.add(n); o *= Number(getComputedStyle(n).opacity); }
+            const c = getComputedStyle(this), r = this.getBoundingClientRect();
+            const name = (e) => e.localName + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : '');
+            const over = this.getRootNode().elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+              .filter((e) => !up.has(e) && e.localName !== 'm-page-restore' && e.localName !== 'html' && e.localName !== 'body').map(name).slice(0, 4);
+            return { opacity: Math.round(o * 100) / 100, visibility: c.visibility, over, bottom: r.bottom };
+          }` })).result.value;
+          const buttonTop = bp.y - bp.h / 2;
+          const seenWords = look.opacity >= 0.5 && look.visibility === 'visible' && look.over.length === 0;
+          const under = buttonTop >= look.bottom + 8;
+          last = `words <${words.parent.localName}> "${String(words.text.nodeValue).trim()}" at ${JSON.stringify(wp)}${inside(wp) ? '' : ' (outside)'}, opacity ${look.opacity} ${look.visibility}, over them: ${JSON.stringify(look.over)}; Show it here at ${JSON.stringify(bp)}${inside(bp) ? '' : ' (outside)'}, on top: ${buttonOnTop ? 'yes' : `no (${atButton})`}, ${Math.round(buttonTop - look.bottom)} px under the words; the view ${v.clientWidth}x${v.clientHeight}`;
+          return inside(wp) && inside(bp) && seenWords && buttonOnTop && under ? { words: String(words.text.nodeValue).trim(), gap: Math.round(buttonTop - look.bottom) } : undefined;
+        }, 10).catch(async (e) => { await picture().catch(() => {}); failed.push(`${id}: ${e.message}: ${last}`); return null; });
+        if (!seen) continue;
+        await picture();
+        said.push(`${id}: "${seen.words}", Show it here ${seen.gap} px under them`);
+      } finally { s.close(); }
+    }
+  } finally {
+    if (typeof before === 'string') await send('updateSettings', { patch: { theme: before } });
+  }
+  console.log(`  # the minimized card in each theme: ${said.join('; ') || 'none drawn right'}`);
+  must(failed.length === 0, failed.join('\n'));
+}
 // Margin's first window's page: the one found first, kept while it's there (a second Margin window's page is another
 // target on the same port, maybe listed first, maybe still loading); after a restart, the new first one.
 let firstPage = '';
@@ -903,6 +977,7 @@ async function apps() {
     must(saidSince(/minimized\.exe: only minimized windows \(0x[0-9a-f]+, restorable\)/), `not said: ${since().slice(-600)}`);
     must(!saidSince(/minimized\.exe: pid \d+ asked to quit/), 'its app asked to quit');
     must(running('minimized'), 'its app ended');
+    await minimizedCardInEachTheme();
     markLog();
     await pressButton('Show it here');
     const w = await until('its window hosted', () => { const x = testApp('minimized'); return x && !x.minimized && x.z > margin().z ? x : undefined; }, 20)
