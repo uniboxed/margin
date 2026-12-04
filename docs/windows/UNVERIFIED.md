@@ -131,7 +131,7 @@ items below not named here.
   (`hello: chrome:p-…`) and its windows getting overlays; the connector's pid's parent chain in Process Explorer ends
   at chrome.exe's main process (the one with no `--type=`); same for Edge. **Checked for Edge (2026-12-03, e2e
   "Edge's copy's connector…", `test/windows-connector-checks`):** every connector of the run's Edge is this build's,
-  its parent `cmd.exe /d /s /c …`, whose parent is Edge's main process. **Not yet:** Chrome.
+  its parent `cmd.exe /d /s /c …`, whose parent is Edge's main process. **Needs Tirth:** Chrome.
 - **The connector, a console program, flashes no console window** when Chrome starts it (Chrome hides its hosts'
   consoles), nor when the app runs its `--install` (`CREATE_NO_WINDOW`). Check: nothing flashes at Margin's start or
   when a page opens.
@@ -145,7 +145,8 @@ items below not named here.
   connector, and the next start of the usual build put it back. **Not yet:** 8.3 short names, a `subst` drive, a
   symbolic link.
 - **The pipe's DACL (`D:P(A;;GA;;;<SID>)`) lets this user's connector in and nobody else.** Check: linking works at
-  all; another user's `margin-connector.exe` can't open the pipe.
+  all; another user's `margin-connector.exe` can't open the pipe. **Needs Tirth:** another user (never run here:
+  another account).
 - **`FILE_FLAG_FIRST_PIPE_INSTANCE` refuses a pipe someone else made first.** Check: in PowerShell
   `$s = New-Object IO.Pipes.NamedPipeServerStream('Margin-<your SID>')`, then start Margin: margin.log says
   `relay: Chrome and Edge can't find the app: the pipe couldn't be made` (`whoami /user` shows the SID). **Checked
@@ -165,17 +166,24 @@ items below not named here.
 
   **Checked with kills (2026-12-03, e2e "Margin ended by force and started again…", `test/windows-connector-checks`):**
   Margin ended by `TerminateProcess` (its watchdog left to recover) and started again 3 times with the throwaway Edge
-  open: each start, Edge's copy linked again, its page drawn, no `the pipe couldn't be made`. **Not yet:** Chrome.
+  open: each start, Edge's copy linked again, its page drawn, no `the pipe couldn't be made`. **Needs Tirth:** Chrome.
 - **The connector starting the app outlives the connector.** Chrome may run hosts in a job that kills its processes
   when the host exits and refuses `CREATE_BREAKAWAY_FROM_JOB`. Check: quit Margin, open a new tab in Chrome (the copy
-  asks; the connector starts the app); close the tab: `margin.exe` must still be running in Task Manager.
+  asks; the connector starts the app); close the tab: `margin.exe` must still be running in Task Manager. **Checked for
+  Edge (2026-12-04, one-off on the PC):** no Margin running, a throwaway Edge (a new folder, the unpacked build) given a
+  test run's Margin environment (its own data folder, run key and browser folder) and no `MARGIN_CONNECTOR_NO_LAUNCH`.
+  Its copy's connector started `margin.exe` (the connector its parent); Margin kept running after that connector
+  exited, and after Edge was ended by force; then ended by the script, nothing left running. **Needs Tirth:** Chrome.
 - **The connector inherits none of Chrome's handles to the app.** Otherwise Chrome's port wouldn't close when the
   connector exits. Check: after `port.disconnect()`, the connector process is gone within a second. **Checked for Edge
   (2026-12-03, e2e "Edge's copy reloaded…", `test/windows-connector-checks`):** the copy's worker reloaded (its port
   closed), each of its connectors' exit time read from its own process: gone 6 to 8 ms after the port's close; the
-  copy linked again. **Not yet:** Chrome.
+  copy linked again. **Needs Tirth:** Chrome.
 - **The version check.** Built with the same `MARGIN_APP_VERSION`, both link; another version's connector exits on
   the app's welcome (the browser starts the new one next time). Built without it, the connector isn't checked.
+  **Checked (2026-12-04, e2e, `test/windows-unverified-connector`):** two connectors started as a browser starts one,
+  their versions told by `MARGIN_CONNECTOR_VERSION`: another version's exits at Margin's welcome (code 0); Margin's
+  own stays, its ping answered by Margin (`appOpen`).
 
 ### The host registration, one instance, sign-in (connector `--install`, app.rs, instance.rs, margin-core sign_in.rs)
 

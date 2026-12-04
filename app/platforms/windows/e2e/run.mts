@@ -1492,6 +1492,46 @@ async function edge() {
     must(!saidSince(/welcome|link down/), `a refused socket welcomed, or the copy's link went: ${since().slice(0, 400)}`);
   });
   await linksFromOtherApps(profile);
+  await check("the connector's version check: one of another version exits at Margin's welcome; one of Margin's own stays, its ping answered by Margin", async () => {
+    const version = [...logNow().matchAll(/Margin (\S+) starting/g)].pop()?.[1];
+    must(version, 'Margin\'s version not read from its log');
+    // (A connector as a browser starts one, its version told by its test override: frames in, frames out.)
+    const connector = (v: string) => {
+      const c = spawn(join(BIN, 'margin-connector.exe'), [], {
+        env: { ...process.env, MARGIN_CONNECTOR_VERSION: v, MARGIN_CONNECTOR_BROWSER: 'edge', MARGIN_CONNECTOR_NO_LAUNCH: '1' },
+        stdio: ['pipe', 'pipe', 'ignore'],
+      });
+      const replies: any[] = [];
+      let buffer = Buffer.alloc(0);
+      c.stdout!.on('data', (d: Buffer) => {
+        buffer = Buffer.concat([buffer, d]);
+        while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32LE(0)) {
+          const n = buffer.readUInt32LE(0);
+          try { replies.push(JSON.parse(buffer.subarray(4, 4 + n).toString('utf8'))); } catch { /* not ours */ }
+          buffer = buffer.subarray(4 + n);
+        }
+      });
+      const send = (m: unknown) => { const body = Buffer.from(JSON.stringify(m)); const head = Buffer.alloc(4); head.writeUInt32LE(body.length); c.stdin!.write(Buffer.concat([head, body])); };
+      return { c, replies, send };
+    };
+    const other = connector('0.0.0-e2e-other');
+    const own = connector(version);
+    try {
+      await until('the other version\'s connector gone at the welcome', () => (other.c.exitCode != null ? true : undefined), 10);
+      must(other.c.exitCode === 0, `it ended with ${other.c.exitCode}`);
+      // (Margin's own: linked, its ping answered by Margin, the app open; asked again until linked, as a copy does.)
+      await until('its ping answered by Margin', () => {
+        if (own.replies.some((r) => r?.appOpen === true)) return true;
+        own.send({ type: 'ping' });
+        return undefined;
+      }, 10).catch((e) => { throw new Error(`${(e as Error).message}: replies ${JSON.stringify(own.replies).slice(0, 300)}`); });
+      must(own.c.exitCode == null, 'Margin\'s own version\'s connector ended');
+    } finally {
+      for (const x of [other, own]) { try { x.c.stdin!.end(); } catch { /* gone */ } }
+      await until('both connectors ended (their stdin closed)', () => (other.c.exitCode != null && own.c.exitCode != null ? true : undefined), 10)
+        .catch(() => { for (const x of [other, own]) x.c.kill(); });
+    }
+  });
   const restarts = Math.max(1, Number(process.env.MARGIN_E2E_RESTARTS ?? 3) || 3);
   await check(`Margin quit and started again ${restarts} times with Edge open: its copy told goodbye at each quit, linking again each time, the pipe made each time`, async () => {
     const quits: number[] = [];
