@@ -59,8 +59,6 @@ pub struct WindowFacts {
     pub above_margin: bool,
     /// Margin's window is the first shown window above it (none of another app between: they'd hide it).
     pub under_margin: bool,
-    /// On the virtual desktop shown now (IsWindowOnCurrentVirtualDesktop; true when it can't be read).
-    pub on_current_desktop: bool,
     /// Its DPI (GetDpiForWindow: its monitor's for a per-monitor-aware window); 0 when it can't be read.
     pub dpi: u32,
 }
@@ -105,6 +103,9 @@ pub trait WinOs {
     fn higher_integrity(&self, pid: u32) -> Option<bool>;
     /// Its process's start time (with the pid, the process itself: marker.rs).
     fn started(&self, pid: u32) -> Option<u64>;
+    /// Whether Margin's own window is on the virtual desktop shown now (true when it can't be read). Read from Margin's
+    /// window, never a host's: a hosted window, its taskbar button removed, is shown on every desktop by Windows.
+    fn margin_on_desktop(&self, margin: Hwnd) -> bool;
 }
 
 /// How a host is held at its rect.
@@ -368,6 +369,8 @@ pub struct Hosting<O: WinOs> {
     guard: LoopGuard,
     /// Margin's window is minimized: every host parked whatever its rect.
     minimized: bool,
+    /// Margin's window is on a virtual desktop other than the one shown now: every host parked (hidden) with it.
+    away: bool,
     /// Several shown together (a layout): their order front to back (the card's in front of the panes), by host id;
     /// empty: each only under Margin's window.
     pub front: Vec<String>,
@@ -385,6 +388,7 @@ impl<O: WinOs> Hosting<O> {
             said: Vec::new(),
             guard: LoopGuard::new(),
             minimized: false,
+            away: false,
             front: Vec::new(),
             now: 0.0,
         }
@@ -462,15 +466,48 @@ impl<O: WinOs> Hosting<O> {
         }
     }
 
+    /// Every host parked whatever its rect: Margin's window minimized, or on another virtual desktop.
+    fn parked_all(&self) -> bool {
+        self.minimized || self.away
+    }
+
     fn desired_of(&self, h: &WinHost) -> Desired {
-        if h.rect.is_some() && !self.minimized { Desired::Shown } else { Desired::Parked }
+        if h.rect.is_some() && !self.parked_all() { Desired::Shown } else { Desired::Parked }
+    }
+
+    /// Margin's window on another virtual desktop, or back on the one shown: its shown hosts hidden at once and said
+    /// once each (`OtherDesktop`); back, placed again at their rects.
+    fn follow_desktop(&mut self) {
+        let away = !self.os.margin_on_desktop(self.margin);
+        if away == self.away {
+            return;
+        }
+        self.away = away;
+        for i in 0..self.hosts.len() {
+            let (id, window, shown) = {
+                let h = &self.hosts[i];
+                (h.id.clone(), h.window, h.rect.is_some() && !self.minimized)
+            };
+            if away {
+                if shown {
+                    self.os.hide(window);
+                    if !std::mem::replace(&mut self.hosts[i].said_desktop, true) {
+                        self.events.push(Event::OtherDesktop { host: id });
+                    }
+                }
+            } else {
+                self.hosts[i].placed = false;
+                self.hosts[i].said_desktop = false;
+            }
+        }
     }
 
     /// A look after Windows said something changed (a window event): what the person did to a shown host, said once
     /// each, and the read counters the reconciler goes by.
     pub fn observe(&mut self) {
+        self.follow_desktop();
         let margin = self.margin;
-        let minimized = self.minimized;
+        let minimized = self.parked_all();
         for i in 0..self.hosts.len() {
             let f = self.os.facts(self.hosts[i].window, self.hosts[i].pid, margin);
             let h = &mut self.hosts[i];
@@ -505,12 +542,6 @@ impl<O: WinOs> Hosting<O> {
                 } else if f.maximized && !h.said_maximized {
                     h.said_maximized = true;
                     self.events.push(Event::MaximizeMargin { host: h.id.clone() });
-                }
-                if !f.on_current_desktop && !h.said_desktop {
-                    h.said_desktop = true;
-                    self.events.push(Event::OtherDesktop { host: h.id.clone() });
-                } else if f.on_current_desktop {
-                    h.said_desktop = false;
                 }
             }
             // (The core's counts, Windows' reads final: no Space transition to wait out. Read at rest only once its show's
@@ -548,7 +579,7 @@ impl<O: WinOs> Hosting<O> {
         for (k, i) in order.iter().copied().chain(others).enumerate() {
             let (id, window, pid, shown) = {
                 let h = &self.hosts[i];
-                (h.id.clone(), h.window, h.pid, h.rect.is_some() && h.placed && !self.minimized)
+                (h.id.clone(), h.window, h.pid, h.rect.is_some() && h.placed && !self.parked_all())
             };
             let f = self.os.facts(window, pid, margin);
             if !shown || !f.exists {
@@ -746,7 +777,7 @@ impl<O: WinOs> Hosting<O> {
                 started: self.os.started(h.pid).unwrap_or(0),
                 kept: h.kept,
                 taskbar_removed: h.taskbar_removed,
-                hidden: h.rect.is_none() || self.minimized,
+                hidden: h.rect.is_none() || self.parked_all(),
                 browser_window: h.browser_window.clone(),
                 // (Its app's own facts: the engine's, which knows who started it.)
                 app_pid: None,
@@ -771,7 +802,7 @@ impl<O: WinOs> HostAdapter for Hosting<O> {
         let Some(h) = self.get(host) else { return Situation::default() };
         let f = self.os.facts(h.window, h.pid, self.margin);
         let mut s = situation(h, &f, &self.area);
-        if self.minimized {
+        if self.parked_all() {
             s.phase = Phase::Parked;
         }
         s.gone_for = h.gone_since.map(|t| self.now - t);
