@@ -92,8 +92,8 @@ every PC run. Throwaway Edge profiles and the run's own test apps only.
   WebSocket traffic, or slow it. Check: with Windows Security (and any other antivirus) on, the link comes up within a
   second of Chrome starting; margin.log has no `socket ended before its hello` lines in normal use; `tick`/`tock` keep
   the link up over an hour. **Checked (2026-12-04, the PC, Defender's real-time protection and network inspection
-  on):** 114 kept e2e runs' logs, 544 links (Edge's copy), no `socket ended before its hello`. **Not yet:** an hour's
-  link (the e2e's are minutes); another antivirus.
+  on):** 114 kept e2e runs' logs, 544 links (Edge's copy), no `socket ended before its hello`. **Needs Tirth:** an hour's
+  link in normal use (the e2e's are minutes); another antivirus.
 - **Chrome's service worker opens `ws://127.0.0.1` with Origin `chrome-extension://<id>`.** Chrome may send another
   Origin from a worker, or none. Check: margin.log says `socket open` then `hello: chrome:p-…`, never
   `socket refused: not from Margin's extension`. Same in Edge (`hello: edge:p-…`). **Seen for Edge** (every Windows
@@ -134,7 +134,8 @@ items below not named here.
   its parent `cmd.exe /d /s /c …`, whose parent is Edge's main process. **Needs Tirth:** Chrome.
 - **The connector, a console program, flashes no console window** when Chrome starts it (Chrome hides its hosts'
   consoles), nor when the app runs its `--install` (`CREATE_NO_WINDOW`). Check: nothing flashes at Margin's start or
-  when a page opens.
+  when a page opens. **Needs Tirth:** watched by eye at Margin's start and as pages open (a flash is too brief for a
+  run's reads).
 - **The pipe's checks of both ends.** The app lets in only `margin-connector.exe` beside `margin.exe`
   (`GetNamedPipeClientProcessId` → `QueryFullProcessImageNameW`); the connector links only to the `margin.exe` beside it
   (`GetNamedPipeServerProcessId`). Paths compare case-insensitively without `\\?\`, but 8.3 short names, a `subst`
@@ -266,8 +267,8 @@ changed by a run):
   2026-12-04):** with another app in front (a hosted test app holding the keyboard), Ctrl+F4 and Ctrl+T reach Margin
   (its Close Tab, its palette). **Needs Tirth:** Chrome in front.
 - **Held keys repeat, and the repeats are marked.** RegisterHotKey without `MOD_NOREPEAT` repeats at the keyboard's
-  rate; `repeat` is true until the key is let go (polled every 30 ms). Check: hold the next-tab key. **Not yet** (the
-  probe presses and lets go: no held key).
+  rate; `repeat` is true until the key is let go (polled every 30 ms). Check: hold the next-tab key. **Needs Tirth:** a key held
+  down (the run's probe presses and lets go).
 - **Printable keys in other layouts.** The key's scan code → the layout of the window in front. Check on AZERTY:
   the palette's Ctrl+T is the key in the T place of a US keyboard, as on the Mac. **Needs Tirth:** another keyboard
   layout on the PC.
