@@ -5,13 +5,13 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 ## Automated (cloud / any machine with Node 22)
 
 ```sh
-npm run test:quick  # while working: only the tests a change reaches, usually under a minute
+npm run test:quick  # before each commit: light, the build, type checks and the unit tests a change reaches (about a minute)
 npm run gate        # once, before merging to main: every suite below, in order (about 10-15 min)
 npm test            # unit tests: node --test tests/*.test.js
 npm run test:e2e    # builds dist/, then the e2e suite: headless Chromium and WebKit, two files at a time
 ```
 
-**The quick tier** (`scripts/quick-test.mts`) compares the branch with `main` (its commits since it left `main`, plus anything staged, unstaged or untracked). It always runs the build and the type check. It runs:
+**The quick tier** (`scripts/quick-test.mts`) compares the branch with `main` (its commits since it left `main`, plus anything staged, unstaged or untracked). It always runs the build and the type check. Since 2026-12-04 it's **light** by default: it runs only the first two kinds below (the unit tests) and lists the heavy parts the change reaches as left to CI, which runs them once on the same Mac's runner (`decisions/2026-12-04-light-quick-tests.md`). `--full` runs everything below here; `--theme`, `--swift`, `--rust` and `--e2e` add one heavy part (to reproduce a CI failure). It runs:
 - the JS tests whose imports reach a changed file, followed through every relative import;
 - the tests that name a changed theme, page or fixture file;
 - every theme test when a theme or the UI runtime changed (two at a time: more made the drag tests flaky);

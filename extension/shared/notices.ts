@@ -106,10 +106,11 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     tab: false,
     local: true,
   },
-  // Margin.app's question, asked once (margin-core session/links.rs): whether it should be the default browser, so links
+  // Margin's question, asked once (margin-core session/links.rs): whether it should be the default browser, so links
   // from other apps reach it. Every answer goes back (Not now too, its time out: `expires`): it's never asked again.
+  // `{how}`: how the OS has the person confirm it (app/shared/host/overlay.ts fills it by the OS).
   'default-browser': {
-    text: 'Open links from other apps in Margin? Links from Mail, Messages and other apps then open here, in the space your link rules pick. macOS asks you to confirm. You can change this in Settings › Browsing.',
+    text: 'Open links from other apps in Margin? Links from email, chat and other apps then open here, in the space your link rules pick. {how} You can change this in Settings › Browsing.',
     actions: [{ id: 'use', label: 'Use Margin', primary: true }, { id: 'later', label: 'Not Now' }],
     ms: 30000,
     tab: false,
@@ -137,9 +138,17 @@ export function fillNotice(text: string, values: Record<string, unknown> = {}): 
   // (`{space}`: a space's name as the person typed it.)
   // (`{rule}`: a link rule's site pattern, as the person made it.)
   // (`{browser}`: Chrome's or Edge's name, as the core says it.)
+  // (`{how}`: how the OS has the person confirm Margin as the default browser, by `os`: Margin's own words.)
   return text.replace(/\{app\}/g, clean(values.app) || 'An app').replace(/\{space\}/g, clean(values.space) || 'this space')
-    .replace(/\{rule\}/g, clean(values.rule) || 'this site').replace(/\{browser\}/g, clean(values.browser) || 'your browser');
+    .replace(/\{rule\}/g, clean(values.rule) || 'this site').replace(/\{browser\}/g, clean(values.browser) || 'your browser')
+    .replace(/\{how\}/g, values.os === 'win' ? DEFAULT_BROWSER_HOW.win : DEFAULT_BROWSER_HOW.mac);
 }
+
+/** How each OS has the person make Margin the default browser (the `default-browser` notice's `{how}`). */
+export const DEFAULT_BROWSER_HOW = Object.freeze({
+  mac: 'macOS asks you to confirm.',
+  win: 'Windows Settings opens, where you choose Set default.',
+});
 
 /** Whether `kind` is one of Margin's notices. */
 export const isNotice = (kind: unknown) => typeof kind === 'string' && Object.prototype.hasOwnProperty.call(NOTICES, kind);

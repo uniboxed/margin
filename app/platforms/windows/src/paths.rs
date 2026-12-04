@@ -78,6 +78,12 @@ pub fn mutex_name(sid: &str) -> String {
     format!(r"Local\Margin-{sid}")
 }
 
+/// The event the running Margin sets once its message window takes a later launch's messages (a link, show your
+/// window), in this session's namespace: `Local\Margin-Ready-<SID>`.
+pub fn ready_event_name(sid: &str) -> String {
+    format!(r"Local\Margin-Ready-{sid}")
+}
+
 /// The pipe's security descriptor: a protected DACL (nothing inherited) giving this user, and no one else,
 /// full access. SYSTEM and Administrators aren't listed: the pipe is only ever opened by this user's connector.
 pub fn pipe_sddl(sid: &str) -> String {

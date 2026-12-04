@@ -145,10 +145,6 @@ impl WinOs for Win32 {
             )
             .is_ok();
             let style = GetWindowLongPtrW(w, GWL_STYLE) as u32;
-            let on_current_desktop = self
-                .desktop_manager()
-                .and_then(|m| m.IsWindowOnCurrentVirtualDesktop(w).ok())
-                .is_none_or(|b| b.as_bool());
             WindowFacts {
                 exists: true,
                 running: true,
@@ -166,7 +162,6 @@ impl WinOs for Win32 {
                 resizable: style & WS_THICKFRAME.0 != 0,
                 above_margin: margin != 0 && Self::above(w, hwnd(margin)),
                 under_margin: margin != 0 && Self::under(w, hwnd(margin)),
-                on_current_desktop,
                 dpi: GetDpiForWindow(w),
             }
         }
@@ -357,5 +352,15 @@ impl WinOs for Win32 {
 
     fn started(&self, pid: u32) -> Option<u64> {
         crate::process::started_at(pid)
+    }
+
+    fn margin_on_desktop(&self, margin: Hwnd) -> bool {
+        if margin == 0 {
+            return true;
+        }
+        // SAFETY: Margin's own window's handle; a read that fails counts as on the desktop shown.
+        self.desktop_manager()
+            .and_then(|m| unsafe { m.IsWindowOnCurrentVirtualDesktop(hwnd(margin)) }.ok())
+            .is_none_or(|b| b.as_bool())
     }
 }

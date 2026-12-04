@@ -83,6 +83,35 @@ mod win {
         Ok(if existed { Claim::Running } else { Claim::First(Instance(handle)) })
     }
 
+    /// The event saying the running Margin's message window takes a later launch's messages
+    /// (`paths::ready_event_name`): made by whichever comes first, the first Margin or a later launch (the same
+    /// object either way: manual reset, not set). Held for the app's life by the first, set once (`set_ready`).
+    pub struct Ready(Handle);
+
+    pub fn ready_event(sid: &str) -> Option<Ready> {
+        use windows::Win32::System::Threading::CreateEventW;
+        let name = HSTRING::from(crate::paths::ready_event_name(sid));
+        // SAFETY: a named event with the default security (this user's), manual reset, not set; the name alive.
+        let h = unsafe { CreateEventW(None, true, false, &name) }.ok()?;
+        // SAFETY: CreateEventW gave a handle we own.
+        unsafe { Handle::new(h) }.map(Ready)
+    }
+
+    impl Ready {
+        /// Set: Margin's message window is up, its handlers in.
+        pub fn set(&self) {
+            // SAFETY: our own event's handle.
+            let _ = unsafe { windows::Win32::System::Threading::SetEvent(self.0.raw()) };
+        }
+
+        /// A later launch's wait for it, at most `ms`: true once it's set.
+        pub fn wait(&self, ms: u32) -> bool {
+            use windows::Win32::Foundation::WAIT_OBJECT_0;
+            // SAFETY: our own event's handle, waited on with a bound.
+            unsafe { windows::Win32::System::Threading::WaitForSingleObject(self.0.raw(), ms) == WAIT_OBJECT_0 }
+        }
+    }
+
     /// The registration read: the Run value's command (None: none), and whether Windows' Startup settings turned it
     /// off.
     pub fn read_sign_in(keys: &SignInKeys) -> (Option<String>, bool) {
