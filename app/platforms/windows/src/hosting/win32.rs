@@ -79,16 +79,34 @@ impl Answers {
     }
 }
 
-/// Whether another process's window answers its messages now, by Windows' own word: `IsHungAppWindow` (no messages
-/// taken for 5 s). Showing, hiding or moving a window waits for its thread to take the change; one Windows calls
-/// hung is asked without waiting (`Win32::show`, `Win32::set_pos`), or Margin's own thread would wait with it (found
-/// on the PC, 2026-12-04: a hung app's park held Margin until the app was ended). A window only busy (a browser's
-/// window as it starts) is asked as before, waiting: asked without waiting it would be read back before it took the
-/// change (seen on GitHub's runner, 2026-12-04: Edge's new popup missed a 200 ms probe and was placed late).
+/// How long a hosted window has to answer before it's asked without waiting (`answers`).
+const ANSWER_MS: u32 = 200;
+
+/// Whether another process's window answers its messages now: Windows doesn't call it not responding, and an empty
+/// message comes back within `ANSWER_MS`. Showing, hiding or moving a window waits for its thread to take the
+/// change; one that doesn't answer is asked without waiting (`Win32::show`, `Win32::set_pos`), or Margin's own thread
+/// would wait with it (found on the PC, 2026-12-04: a hung app's park held Margin until the app was ended; and within
+/// a hang's first 5 s, before Windows calls it hung, the same). A window only busy for a moment (a browser's new
+/// window as it starts) may miss it too: what it was asked then is asked again, waiting, once it answers (`Owed`).
 fn asked_answers(w: HWND) -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
-    // SAFETY: a read of Windows' own state of the window; a stale handle answers false.
-    !unsafe { IsHungAppWindow(w) }.as_bool()
+    use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL};
+    // SAFETY: a read, then an empty message sent with a cap; a stale handle answers false.
+    unsafe {
+        !IsHungAppWindow(w).as_bool()
+            && SendMessageTimeoutW(w, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, ANSWER_MS, None).0 != 0
+    }
+}
+
+/// What a window was last asked without waiting (it didn't answer): its show, and its place (where, after which window,
+/// how), asked again, waiting, once it answers. Its own start-up may have taken its place back meanwhile (Edge's new
+/// popup on GitHub's runner, 2026-12-04: placed without waiting, read back where Edge had put it).
+/// A place asked: the window to go after in the z-order, x, y, width and height, and the flags.
+type Place = (Option<HWND>, (i32, i32, i32, i32), SET_WINDOW_POS_FLAGS);
+
+#[derive(Default)]
+struct Owed {
+    show: Option<windows::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD>,
+    place: Option<Place>,
 }
 
 /// Windows' own calls.
@@ -98,8 +116,10 @@ pub struct Win32 {
     desktops: OnceCell<Option<IVirtualDesktopManager>>,
     /// Margin's own integrity level (its token's mandatory label).
     own: OnceCell<Option<u32>>,
-    /// The hosted windows' answering (`answers`), and when this Win32 was made (its clock).
+    /// The hosted windows' answering (`answers`), what each not answering was asked (`Owed`), and when this Win32 was
+    /// made (its clock).
     answers: RefCell<Answers>,
+    owed: RefCell<HashMap<Hwnd, Owed>>,
     since: OnceCell<Instant>,
 }
 
@@ -118,10 +138,46 @@ impl Win32 {
                 "hosting: window {:#x} not responding: shown, hidden and moved without waiting until it answers",
                 w.0 as usize
             )),
-            Some(Said::Again) => crate::log::note(format!("hosting: window {:#x} answering again", w.0 as usize)),
+            Some(Said::Again) => {
+                crate::log::note(format!("hosting: window {:#x} answering again", w.0 as usize));
+                self.pay(w);
+            }
             None => {}
         }
         answer
+    }
+
+    /// What a window that answers again was asked while it didn't, asked again now, waiting (its own place may have won
+    /// meanwhile).
+    fn pay(&self, w: HWND) {
+        let Some(owed) = self.owed.borrow_mut().remove(&(w.0 as Hwnd)) else { return };
+        // SAFETY: asks of another process's window (see the module's header), one that answers now.
+        unsafe {
+            if let Some(how) = owed.show {
+                let _ = ShowWindow(w, how);
+            }
+            if let Some((after, (x, y, cx, cy), flags)) = owed.place {
+                let _ = SetWindowPos(w, after, x, y, cx, cy, flags);
+            }
+        }
+        crate::log::note(format!(
+            "hosting: window {:#x}: asked again what it was asked while it didn't answer",
+            w.0 as usize
+        ));
+    }
+
+    /// A window with something owed (`Owed`): whether it answers again, read once per `ANSWER_KEPT_MS` as its facts
+    /// are read (each pass), so what it's owed is paid at the next pass after it answers; a window gone owes nothing.
+    fn settle(&self, w: HWND) {
+        if !self.owed.borrow().contains_key(&(w.0 as Hwnd)) {
+            return;
+        }
+        // SAFETY: a plain read of a handle that may be gone.
+        if !unsafe { IsWindow(Some(w)) }.as_bool() {
+            self.owed.borrow_mut().remove(&(w.0 as Hwnd));
+            return;
+        }
+        let _ = self.answers(w);
     }
 
     /// `ShowWindow` on another process's window, without waiting when it doesn't answer (`ShowWindowAsync`: taken
@@ -135,6 +191,7 @@ impl Win32 {
                 let _ = ShowWindow(w, how);
                 true
             } else {
+                self.owed.borrow_mut().entry(w.0 as Hwnd).or_default().show = Some(how);
                 ShowWindowAsync(w, how).as_bool()
             }
         }
@@ -143,7 +200,12 @@ impl Win32 {
     /// `SetWindowPos` on another process's window, without waiting when it doesn't answer (`SWP_ASYNCWINDOWPOS`).
     fn set_pos(&self, w: HWND, after: Option<HWND>, at: (i32, i32, i32, i32), flags: SET_WINDOW_POS_FLAGS) -> bool {
         use windows::Win32::UI::WindowsAndMessaging::SWP_ASYNCWINDOWPOS;
-        let flags = if self.answers(w) { flags } else { flags | SWP_ASYNCWINDOWPOS };
+        let flags = if self.answers(w) {
+            flags
+        } else {
+            self.owed.borrow_mut().entry(w.0 as Hwnd).or_default().place = Some((after, at, flags));
+            flags | SWP_ASYNCWINDOWPOS
+        };
         let (x, y, cx, cy) = at;
         // SAFETY: asks of another process's window (see the module's header).
         unsafe { SetWindowPos(w, after, x, y, cx, cy, flags) }.is_ok()
@@ -219,6 +281,8 @@ impl Win32 {
 impl WinOs for Win32 {
     fn facts(&self, window: Hwnd, pid: u32, margin: Hwnd) -> WindowFacts {
         let w = hwnd(window);
+        // (What it's owed, paid at this pass once it answers again: `settle`.)
+        self.settle(w);
         // SAFETY (the block): reads of another process's window by its handle (see the module's header).
         unsafe {
             if !IsWindow(Some(w)).as_bool() {

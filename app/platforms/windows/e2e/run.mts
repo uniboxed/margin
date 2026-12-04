@@ -1227,7 +1227,7 @@ async function apps() {
       await until('B closed (its process ended)', () => !running('b'), 20);
     }
   });
-  await check('a hosted app that stops responding: Margin answers all the while, another app shown over it and it shown again', async () => {
+  await check('a hosted app that stops responding: Margin answers all the while, another app shown over it at once (before Windows calls it hung) and again after, it shown again', async () => {
     // (Margin's page answering, timed: Margin's own thread stuck on the hung window would hold it.)
     const answers = async () => { const t = Date.now(); must(await hello(), 'no answer'); return Date.now() - t; };
     const slowest: number[] = [];
@@ -1236,13 +1236,17 @@ async function apps() {
       await until('HUNG hosted', () => { const w = testApp('hung'); return w && w.z > margin().z ? w : undefined; }, 20);
       const item = await appItem('hung');
       must(item, 'no item');
-      // (Its thread stops answering 2.5 s after its window shows; Windows calls it not responding after 5 s more.)
-      await until('HUNG not answering', () => (/[hung]/.test(String(testApp('hung')?.title ?? '')) ? true : undefined), 10);
+      // (Its thread stops answering 2.5 s after its window shows, saying so in its title first; Windows calls it not
+      // responding after 5 s more. Switched away at once, within those 5 s: the likeliest moment to leave a frozen app.)
+      await until('HUNG not answering', () => (/\[hung\]/.test(String(testApp('hung')?.title ?? '')) ? true : undefined), 10);
       const hwnd = testApp('hung')!.hwnd;
-      await until('HUNG not responding, as Windows says it', () => (probe('hung', hwnd).hung ? true : undefined), 15);
-      slowest.push(await answers());
+      must(!probe('hung', hwnd).hung, 'Windows called it hung already: the first 5 s not checked');
       await openApp('a');
       await placed('a', 10);
+      slowest.push(await answers());
+      must(!probe('hung', hwnd).hung || slowest[0] < 2000 * SLOW, 'the switch waited for Windows to call it hung');
+      // (Then after Windows calls it hung: shown again, and another shown over it again.)
+      await until('HUNG not responding, as Windows says it', () => (probe('hung', hwnd).hung ? true : undefined), 15);
       slowest.push(await answers());
       await send('activateTab', { tabId: item.id });
       await until('HUNG shown again (or its card)', async () => ((await hello())?.pageState ? true : undefined), 10);
@@ -1258,8 +1262,11 @@ async function apps() {
       must(said === 1, `its not responding said ${said} times`);
       must(Math.max(...slowest) < 2000 * SLOW, `Margin answered in ${slowest.join(', ')} ms`);
     } finally {
+      // (Its item closed first, then the app ended: an item left open would have Margin start it again.)
+      const hung = await appItem('hung');
+      if (hung) await send('closeTab', { tabId: hung.id });
       try { execFileSync('taskkill', ['/F', '/IM', 'margin-test-app-hung.exe'], { stdio: 'ignore' }); } catch { /* gone */ }
-      await until('HUNG gone', () => !running('hung'), 10);
+      await until('HUNG gone, its item closed', async () => (!running('hung') && !(await appItem('hung')) ? true : undefined), 10);
       const a = await appItem('a');
       if (a) await send('closeTab', { tabId: a.id });
     }
