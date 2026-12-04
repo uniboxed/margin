@@ -51,6 +51,28 @@ bare timer (`new Promise((r) => setTimeout(r, ms))`) or reads `MARGIN_E2E_SLOW` 
 more Playwright `waitForTimeout(` calls than `tests/wait-rule-baseline.json` allows, or fewer (lower the baseline:
 the count only goes down).
 
+## Motion and behaviour
+
+**A slow frame never fails a behaviour test.** A loaded machine (a busy Mac, a CI runner) draws late, so anything that
+judges motion or timing lives in its own **motion check**, apart from the behaviour test it came from; the behaviour test
+keeps only outcomes: the end state, the classes, what's shown, the timing values the theme declares (read from styles or
+an animation's `getTiming()`: not real time), and per-frame invariants a dropped frame can't break (never back, every
+frame cut where the card is). A motion check is frame pacing, a slide's frame count or duration, a frame caught
+mid-slide, a frame drawn part of the way, a wall-clock budget, a timer's upper bound on a real clock. No claim is
+dropped: each timing claim is a motion check.
+
+- TypeScript: `tests/support/motion.ts` `motion(t, name, fn)` runs `fn` as the subtest `motion: <name>`. Prefer reading
+  the data during the behaviour test's own run and asserting on it inside `fn` (no extra run). A read that only makes
+  sense mid-animation goes inside the motion check; the behaviour test asserts the end, or reads what was set in the
+  task that set it (a `page.evaluate` that dispatches and reads in one go).
+- Swift: `motion(label, ok, detail)` beside `check` in tools/app-tests/e2e.swift and
+  app/platforms/macos/shell/tests/tests.swift.
+- `MARGIN_MOTION`: `judge` (a failing motion check fails) or `log` (it runs; a failure prints `motion (logged, not
+  judged): <name>: <message>`, the test's diagnostic and the job's summary under GitHub Actions, and passes). Unset:
+  `judge` without `CI` (a person's Mac: `npm run gate`, `npm run test:quick`), `log` with it. CI sets `log` on every pull
+  request, push and merge queue, and `judge` on the nightly run on our own Mac (`.github/workflows/ci.yml`). Anything
+  else is an error.
+
 Everything below "The e2e suite" is **manual, in Safari on macOS**. The automated tests prove the extension and the overlay work in Chromium and WebKit, against a stand-in Margin.app. `npm run test:webkit` and `npm run test:app` cover the extension on WebKit's own engine and the real app, off screen: the WebKit host's window stays at −20000, −20000 for the whole run, never on a display (until 2026-11-06 AppKit moved it to the top left of the main display, in front of your windows). Sections marked superseded test what Margin 2 removed: they're kept as history.
 
 ## The e2e suite

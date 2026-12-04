@@ -245,7 +245,8 @@ private func panesActiveKeeperTests() {
         for _ in 0..<n { sent += k.step(panes: four, focused: 10, front: a, margin: margin, hosted: { _ in true }, allowed: { _ in true }, now: now).count }
         let us = Date().timeIntervalSince(t0) / Double(n) * 1e6
         print("  (panes active: a keeper step at rest (four panes, nothing changed) costs \(String(format: "%.2f", us)) µs on the stand-in, \(n) steps; nothing sent)")
-        check("panes active: keeper: a step at rest (four panes) sends nothing and costs a few µs (\(String(format: "%.2f", us)) µs)", sent == 0 && (us < 50 || !costBudgets))
+        check("panes active: keeper: a step at rest (four panes) sends nothing", sent == 0, "\(sent) sent")
+        motion("panes active: keeper: a step at rest (four panes) costs a few µs (under 50)", us < 50, String(format: "%.2f µs", us))
     }
 }
 
@@ -299,7 +300,8 @@ private func panesActiveEngineTests() {
         for _ in 0..<n { e.stepActives() }
         let us = Date().timeIntervalSince(t0) / Double(n) * 1e6
         print("  (panes active: the engine's step at rest (a split of two, front read, hosts looked up) costs \(String(format: "%.2f", us)) µs on the stand-in, \(n) steps; \(w.activeCalls.count - mark) sent)")
-        check("panes active: engine: a step at rest sends nothing and costs a few µs", w.activeCalls.count == mark && (us < 100 || !costBudgets))
+        check("panes active: engine: a step at rest sends nothing", w.activeCalls.count == mark, "\(w.activeCalls.count - mark) sent")
+        motion("panes active: engine: a step at rest costs a few µs (under 100)", us < 100, String(format: "%.2f µs", us))
     }
     for _ in 0..<50 { e.panesShown(scene(e, focused: textEdit.id)); e.stepActives() }
     var moved = scene(e, focused: textEdit.id)!

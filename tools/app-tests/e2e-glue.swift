@@ -650,12 +650,12 @@ func glueScenario() async {
   await session.idle()
   let switchMs = Int((Date().timeIntervalSince(backAt) * 1000).rounded())
   engine.hostedWindow = hostedBefore
-  if !realTimeBudgets { print("  (the switch back to the app: \(switchMs) ms on the stand-in; its 120 ms budget judged on a real Mac only)") }
   check("back to the app: no full-screen exit or entry, Safari's window parked as it is", world.inMargin == [editWindow]
         && !world.calls.suffix(4).contains { $0.hasPrefix("fullScreen") } && c.loadingLabel == nil && c.loadingTabs.isEmpty && world.wins[safariWin]?.fullScreen == true, "\(world.calls.suffix(6))")
-  check("back to the app (a prepared, parked window): shown → shown with no loader (nothing said to the page, the hole never closed), in \(switchMs) ms on the stand-in (under the loader's 120 ms grace)",
-        (switchMs < 120 || !realTimeBudgets) && c.pageStates.count == statesBefore && !holeClosed && c.pageState == .shown && c.hosted == editWindow && c.hole == page,
-        "\(switchMs) ms, states \(c.pageStates.dropFirst(statesBefore)) closed \(holeClosed)")
+  check("back to the app (a prepared, parked window): shown → shown with no loader (nothing said to the page, the hole never closed)",
+        c.pageStates.count == statesBefore && !holeClosed && c.pageState == .shown && c.hosted == editWindow && c.hole == page,
+        "states \(c.pageStates.dropFirst(statesBefore)) closed \(holeClosed)")
+  motion("back to the app (a prepared, parked window): in place in \(switchMs) ms on the stand-in, under the loader's 120 ms grace", switchMs < 120, "\(switchMs) ms")
   // (A show that isn't in place within the grace: the loader, with the item's name, then shown again.)
   c.setShowing("Slow one")
   let inGrace = c.pageState == .shown && c.hole == page
