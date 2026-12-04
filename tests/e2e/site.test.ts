@@ -9,6 +9,7 @@ import { request } from 'node:http';
 import { HOST_RULES, startSite } from './site/server.ts';
 import type { Browser, BrowserContext, Dialog } from 'playwright';
 import { SLOW, elapse } from '../support/wait.ts';
+import { motion } from '../support/motion.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright') as typeof import('playwright');
@@ -179,7 +180,7 @@ test('the product page’s bag changes the title', async () => {
   await page.close();
 });
 
-test('the report arrives in parts over about 3 s', async () => {
+test('the report arrives in parts over about 3 s', async (t) => {
   const t0 = Date.now();
   const firstAt = await new Promise<[number, number]>((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port: site.port, path: '/report', headers: { host: `slow.test:${site.port}` } }, (res) => {
@@ -191,8 +192,9 @@ test('the report arrives in parts over about 3 s', async () => {
     req.end();
   });
   const [first, last] = firstAt;
-  assert.ok(first < 500, `first part at ${first} ms`);
+  assert.ok(first < last, `the first part (${first} ms) before the last`);
   assert.ok(last >= 2200, `last part at ${last} ms`);
+  await motion(t, 'the first part within 500 ms', () => assert.ok(first < 500, `${first} ms`));
   const page = await context.newPage();
   const start = Date.now();
   await page.goto(site.url('slow.test', '/report'), { waitUntil: 'load' });

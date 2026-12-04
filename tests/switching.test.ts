@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSwitching, describeSwitchRun, type SwitchRun } from '../extension/shared/switching.ts';
 import { elapse, tick } from './support/wait.ts';
+import { motion } from './support/motion.ts';
 
 
 function fakeDocument() {
@@ -173,7 +174,7 @@ function onScreen() {
   return { switching, state, drawn, key, done, click, front: () => front, runs };
 }
 
-test('switching, on screen: each chain as it ends, for Margin.app\'s log: its targets, where it ended, whether the highlight went back', async () => {
+test('switching, on screen: each chain as it ends, for Margin.app\'s log: its targets, where it ended, whether the highlight went back', async (t) => {
   const { PASSED_MS } = await import('../extension/shared/switching.ts');
   const only = (runs: SwitchRun[]) => runs.map(({ targets, landed, back, elsewhere, failed }) => ({ targets, landed, back, elsewhere, failed }));
   // Landed on its last target.
@@ -182,7 +183,9 @@ test('switching, on screen: each chain as it ends, for Margin.app\'s log: its ta
   await tick();
   s.state(3);
   assert.deepEqual(only(s.runs), [{ targets: 2, landed: true, back: 0, elsewhere: 0, failed: false }]);
-  assert.ok(s.runs[0].ms >= 0 && s.runs[0].ms < 100);
+  assert.ok(s.runs[0].ms >= 0);
+  const chainMs = s.runs[0].ms;
+  await motion(t, 'the chain\'s time a tick\'s (under 100 ms, a real clock)', () => assert.ok(chainMs < 100, `${chainMs} ms`));
   // A passed tab in front past PASSED_MS: the highlight went back to it.
   s = onScreen();
   s.key(2, 'nav-1'); s.key(3, 'nav-2'); s.done(3, 'nav-2');

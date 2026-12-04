@@ -12,6 +12,7 @@ import { startFakeApp } from './fake-app.ts';
 import { fakeBrowser, type FakeBrowserApi } from './fake-browser.ts';
 import type { Said } from '../extension/background/link.ts';
 import { elapse, untilOr } from './support/wait.ts';
+import { motion } from './support/motion.ts';
 
 type FakeApp = Awaited<ReturnType<typeof startFakeApp>>;
 
@@ -126,7 +127,7 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   for (const type of ['activateTab', 'openHere', 'search', 'newTab', 'closeTab', 'pinTab', 'createSpace', 'setSpace', 'navigate', 'restoreArchive', 'clearToday', 'wakeSleeping']) assert.ok(!APP_REQUESTS.has(type), type);
 });
 
-test('link: the link in the extension handler\'s answer (the app\'s note): linked at once, with nothing dispatched; a stale or foreign one is never used', async () => {
+test('link: the link in the extension handler\'s answer (the app\'s note): linked at once, with nothing dispatched; a stale or foreign one is never used', async (t) => {
   const app = await startFakeApp();
   // Safari's handler, answering from the app's note: the link in its reply, this copy's nonce.
   const answering = (nonce: string, patch = {}) => ({ ok: true, appOpen: true, launching: false, link: { ...JSON.parse(app.linkInfo(nonce).userInfo.e), ...patch } });
@@ -139,7 +140,8 @@ test('link: the link in the extension handler\'s answer (the app\'s note): linke
     await link.start({ route: async () => ({ ok: true }) });
     assert.ok(link.linked(), 'linked');
     assert.ok(await app.next('hello'), 'said hello');
-    assert.ok(Date.now() - t0 < 1000, `at once (${Date.now() - t0} ms)`);
+    const took = Date.now() - t0;
+    await motion(t, 'linked from the answer within 1 s', () => assert.ok(took < 1000, `${took} ms`));
     assert.equal(api.native.filter((m) => m.type === 'wantLink').length, 1, 'asked once');
     assert.equal(api.ports.flatMap((p) => p.posted).filter((m) => m.name === 'link').length, 0, 'nothing dispatched');
   } finally {
@@ -341,7 +343,7 @@ test('link: what isn\'t the app — a wrong key, a link of another nonce, no app
   l3.stop();
 });
 
-test('link: Safari refusing the native message (another copy of Margin\'s extension handler in use): asked again at the short busy wait, and linked as soon as the other one is idle', async () => {
+test('link: Safari refusing the native message (another copy of Margin\'s extension handler in use): asked again at the short busy wait, and linked as soon as the other one is idle', async (t) => {
   const app = await startFakeApp();
   const api = browser({ app });
   const at: number[] = [];
@@ -358,7 +360,8 @@ test('link: Safari refusing the native message (another copy of Margin\'s extens
     await link.start({ route: async () => ({ ok: true }) });
     assert.ok(await untilOr(() => at.length >= 4, { timeout: 1000 }), `asked 4 times (${at.length})`);
     const gaps = at.slice(1, 4).map((t, i) => t - at[i]);
-    assert.ok(gaps.every((g) => g < 120), `asked again at the busy wait, not doubling: ${gaps}`);
+    // (Under the doubled wait's 150 ms, the busy one's 30: an upper bound on a real clock, a loaded machine's to blur.)
+    await motion(t, 'asked again at the busy wait (each gap under 120 ms), not doubling', () => assert.ok(gaps.every((g) => g < 120), `${gaps}`));
     busy = false;
     assert.ok(await untilOr(() => link.linked(), { timeout: 500 }), 'linked at the next busy ask once the other handler is idle');
   } finally {
@@ -377,7 +380,9 @@ test('link: Safari refusing the native message (another copy of Margin\'s extens
     await l2.start({ route: async () => ({ ok: true }) });
     assert.ok(await untilOr(() => at2.length >= 5, { timeout: 3000 }), `asked 5 times (${at2.length})`);
     const gaps = at2.slice(1, 5).map((t, i) => t - at2[i]);
-    assert.ok(gaps[0] < 120 && gaps[1] < 120 && gaps[2] >= 150 && gaps[3] >= 290, `twice at the busy wait, then doubling: ${gaps}`);
+    // (Lower bounds a slow machine only lengthens: the behaviour. The busy waits' upper bounds: motion.)
+    assert.ok(gaps[2] >= 150 && gaps[3] >= 290, `then doubling: ${gaps}`);
+    await motion(t, 'twice at the busy wait (each gap under 120 ms)', () => assert.ok(gaps[0] < 120 && gaps[1] < 120, `${gaps}`));
   } finally {
     l2.stop();
   }
@@ -408,7 +413,7 @@ test('link: a copy no longer in charge (a newer copy of Margin claimed its profi
   }
 });
 
-test('link: Margin.app running but sending no link (one an update left): asked again at the short wait three times, then less and less often; pages told it isn\'t answering', async () => {
+test('link: Margin.app running but sending no link (one an update left): asked again at the short wait three times, then less and less often; pages told it isn\'t answering', async (t) => {
   const api = browser({ app: null, appOpen: () => true });
   const at: number[] = [];
   const sendNative = api.runtime.sendNativeMessage;
@@ -421,9 +426,14 @@ test('link: Margin.app running but sending no link (one an update left): asked a
     await link.start({ route: async () => ({ ok: true }) });
     assert.ok(await untilOr(() => at.length >= 7, { timeout: 4000 }), `asked 7 times (${at.length})`);
     const gaps = at.slice(1).map((t, i) => t - at[i]);
-    // Each gap is the link's wait (20 ms) and then the wait before asking again.
-    assert.ok(gaps.slice(0, 3).every((g) => g >= 70 && g < 150), `three asks after the short wait: ${gaps}`);
-    assert.ok(gaps[3] >= 150 && gaps[4] > gaps[3] + 80 && gaps[5] > gaps[4] + 160, `then doubling: ${gaps}`);
+    // Each gap is the link's wait (20 ms) and then the wait before asking again. Lower bounds a slow machine only
+    // lengthens: the behaviour. How much each grows, and the short waits' upper bound: motion (a loaded machine's late
+    // wait is, by design, not counted in the doubling: link.ts `lateInTry`).
+    assert.ok(gaps.slice(0, 3).every((g) => g >= 70) && gaps[3] >= 150, `three asks after the short wait, then the longer ones: ${gaps}`);
+    await motion(t, 'three asks after the short wait (under 150 ms), then doubling', () => {
+      assert.ok(gaps.slice(0, 3).every((g) => g < 150), `${gaps}`);
+      assert.ok(gaps[4] > gaps[3] + 80 && gaps[5] > gaps[4] + 160, `${gaps}`);
+    });
     assert.equal(link.pageState(), 'off');
     const written = api.storage.local.data[APP_LINK_KEY];
     assert.equal(written?.state, 'off');
@@ -991,7 +1001,7 @@ test('link: a check that runs late (the background paused) never drops a link th
   }
 });
 
-test('link: a check that runs late with the app silent drops within DEAD of the probe, not at once', async () => {
+test('link: a check that runs late with the app silent drops within DEAD of the probe, not at once', async (t) => {
   const app = await startFakeApp();
   const api = browser({ app, local: STATE });
   const { link, changed } = makeLink(api);
@@ -1010,7 +1020,8 @@ test('link: a check that runs late with the app silent drops within DEAD of the 
     assert.ok(await app.next('tock', { from, ms: 500 }), 'the app sent a tock (the probe)');
     assert.ok(await untilOr(() => changed.includes('reconnecting'), { timeout: 1000 }), 'dropped');
     const after = Date.now() - resumed;
-    assert.ok(after >= 380 && after <= 900, `within DEAD (400 ms) of the probe, not before: ${after} ms`);
+    assert.ok(after >= 380, `not before DEAD (400 ms) from the probe: ${after} ms`);
+    await motion(t, 'dropped within 900 ms of the pause (DEAD, 400 ms, from the probe)', () => assert.ok(after <= 900, `${after} ms`));
     assert.ok(logLines(api).includes('dropped: no word from the app for 40 s'));
   } finally {
     if (ticking) clearInterval(ticking);

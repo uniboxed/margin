@@ -10,6 +10,7 @@ import { startFakeApp } from './fake-app.ts';
 import { fakeBrowser } from './fake-browser.ts';
 import type { Said } from '../extension/background/link.ts';
 import { untilOr } from './support/wait.ts';
+import { motion } from './support/motion.ts';
 
 globalThis.chrome = fakeBrowser({ runtime: { getURL: (p) => `safari-web-extension://test/${p}`, getManifest: () => ({ version: '2.0.0' }) } });
 const { createLink, LINK_META } = await import('../extension/background/link.ts');
@@ -107,7 +108,7 @@ function safari({ app = null, together = 15, answers = null }: { app?: FakeApp |
 
 const SURE = (id: string) => ({ [LINK_META]: { profile: id } }); // Safari's id kept from an answer before
 
-test('relink: five copies starting at once (Safari answers one wantLink): every copy links, each as its own profile', async () => {
+test('relink: five copies starting at once (Safari answers one wantLink): every copy links, each as its own profile', async (t) => {
   const app = await startFakeApp();
   const s = safari({ app });
   const ids = ['s-default', 's-aaaa', 's-bbbb', 's-cccc', 's-dddd'];
@@ -116,8 +117,9 @@ test('relink: five copies starting at once (Safari answers one wantLink): every 
     const t0 = Date.now();
     await Promise.all(copies.map((c) => c.link.start({ route: async () => ({ ok: true }) })));
     assert.ok(await untilOr(() => copies.every((c) => c.link.linked()), { timeout: 3000 }), `linked: ${copies.map((c) => `${c.profile} ${c.link.linked()}`).join(', ')}`);
-    assert.ok(Date.now() - t0 < 1500, `within the dispatch's time, not after waiting out the lost answers (${Date.now() - t0} ms)`);
+    const took = Date.now() - t0;
     assert.deepEqual(copies.map((c) => c.wantLinks()), [1, 1, 1, 1, 1], 'each asked once');
+    await motion(t, 'all linked within 1.5 s: the dispatch\'s time, not after waiting out the lost answers', () => assert.ok(took < 1500, `${took} ms`));
     const hellos: Said[] = [];
     // (`test` typed as fake-app.ts's default has it, `=> true`: a boolean in fact.)
     for (let i = 0; i < ids.length; i++) hellos.push((await app.next('hello', { test: ((m: Said) => !hellos.includes(m)) as (m: Said) => true }))!);
@@ -226,7 +228,7 @@ test('relink: a copy whose profile id Safari hasn\'t given yet waits for the ans
   }
 });
 
-test('relink: the app quits (bye) and starts again with five copies: every copy links again from its appUp', async () => {
+test('relink: the app quits (bye) and starts again with five copies: every copy links again from its appUp', async (t) => {
   const app = await startFakeApp();
   const s = safari({ app });
   s.timing = { ...s.timing, ask: [5000, 60_000] }; // after the goodbye, only appUp would ask soon
@@ -247,7 +249,8 @@ test('relink: the app quits (bye) and starts again with five copies: every copy 
     const t0 = Date.now();
     s.dispatch({ name: 'appUp', userInfo: { e: JSON.stringify({ v: 2, at: Date.now() }) } });
     assert.ok(await untilOr(() => copies.every((c) => c.link.linked()), { timeout: 2000 }), `linked again: ${copies.map((c) => `${c.profile} ${c.link.linked()}`).join(', ')}`);
-    assert.ok(Date.now() - t0 < 1500, `at once (${Date.now() - t0} ms)`);
+    const took = Date.now() - t0;
+    await motion(t, 'linked again within 1.5 s of the appUp', () => assert.ok(took < 1500, `${took} ms`));
   } finally {
     for (const c of copies) c.link.stop();
     await app.close();

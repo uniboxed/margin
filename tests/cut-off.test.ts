@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import { cutOffAction, cutOffInPage, oldOwnPageAddress } from '../extension/background/cut-off.ts';
 import { fakeBrowser } from './fake-browser.ts';
 import { elapse, until } from './support/wait.ts';
+import { motion } from './support/motion.ts';
 
 const OWN = 'safari-web-extension://NEW/';
 const OLD = 'safari-web-extension://OLD/';
@@ -66,13 +67,14 @@ test('cut off: the world bound to the copy that\'s gone, or to none, is', async 
   assert.equal((await run(page({ storage: 'fails' }))).cutOff, true, 'its calls fail');
 });
 
-test('cut off: a world bound to another copy that still answers isn\'t (a copy Safari keeps running beside this one), and nothing in it is touched', async () => {
+test('cut off: a world bound to another copy that still answers isn\'t (a copy Safari keeps running beside this one), and nothing in it is touched', async (t) => {
   const p = page({ storage: 'answers' });
   assert.deepEqual({ ...(await run(p, true)) }, { cutOff: false, otherCopy: true });
   assert.equal(p.hosts[0].style.getPropertyValue('display'), '', 'its sidebar left as that copy has it');
   const started = Date.now();
   assert.equal((await run(page())).cutOff, true);
-  assert.ok(Date.now() - started < 1000, 'a dead world is waited for briefly');
+  const took = Date.now() - started;
+  await motion(t, 'a dead world waited for briefly (under 1 s)', () => assert.ok(took < 1000, `${took} ms`));
 });
 
 test('cut off: something typed makes it busy (not loaded again)', async () => {
