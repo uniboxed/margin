@@ -16,7 +16,9 @@ split he has only switched away from.
   or `tabs` changed. For the latter the library tells its sink the collections an edit changed, after its observers
   and before its requests (library/object.rs `RequestSink::changed`, called from `commit`). Both triggers are needed:
   a split broken up while it's shown changes the library before its layout, and it's still in use until the layout
-  goes.
+  goes. With no pane window there, nothing is queued, so a library edit leaves the session idle as before (CI's
+  margin-ffi test `the_library_object_through_the_ffi_called_back_into` caught the first version queuing a check on
+  every page edit).
 - **Never too eager:** each page counts for every profile it could be laid out in:
   - its own profile, read as a layout reads it (`resolve`);
   - the default profile too, when Margin can't open its own (where it would open instead);
