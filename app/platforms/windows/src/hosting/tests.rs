@@ -53,6 +53,8 @@ pub(crate) struct Sim {
     pub(crate) closing: BTreeSet<Hwnd>,
     /// Margin's window on a virtual desktop that isn't the one shown now.
     pub(crate) margin_away: bool,
+    /// The windows the adapter said are no longer hosts' (`forget`), in order.
+    pub(crate) forgotten: Vec<Hwnd>,
 }
 
 impl Sim {
@@ -259,6 +261,9 @@ impl WinOs for Sim {
     fn margin_on_desktop(&self, _margin: Hwnd) -> bool {
         !self.margin_away
     }
+    fn forget(&mut self, window: Hwnd) {
+        self.forgotten.push(window);
+    }
     fn started(&self, pid: u32) -> Option<u64> {
         Some(pid as u64 * 1000)
     }
@@ -358,6 +363,7 @@ fn revealed_where_it_is_in_front_its_taskbar_button_back_and_no_longer_a_host() 
     let w = &h.os.windows[&10];
     assert_eq!((w.bounds, w.visible, w.above_margin, w.taskbar), (PAGE, true, true, true), "in place, in front");
     assert!(h.get("app:notepad").is_none(), "no longer a host");
+    assert_eq!(h.os.forgotten, vec![10], "nothing kept about it");
     assert_eq!(h.os.calls.get("set placement"), None, "never put back where it was found");
     // Nothing of Margin's moves it again: no restack under Margin's window, no stray parked again.
     assert_eq!(h.keep_order(false), 0);
@@ -744,6 +750,22 @@ fn a_shown_window_gone_while_being_put_back_is_closed_by_the_person_not_lost() {
     assert!(later.iter().any(|p| p.1 == Correction::CloseItem), "{later:?}");
     assert!(h.events.contains(&Event::Closed { host: "app:notepad".into() }), "{:?}", h.events);
     assert!(!h.events.iter().any(|e| matches!(e, Event::Fallback { .. })), "{:?}", h.events);
+    assert_eq!(h.os.forgotten, vec![10], "its item closed: nothing kept about its window");
+}
+
+#[test]
+fn a_window_replaced_by_another_is_forgotten() {
+    let mut sim = Sim::with(10, 42, PAGE);
+    sim.add(11, 42, PAGE);
+    let mut h = hosting(sim);
+    h.host(host("app:notepad", 10, 42)).unwrap_or_else(|e| panic!("{e:?}"));
+    h.set_rect("app:notepad", Some(PAGE));
+    let (mut d, mut t) = (Driver::new(), 0.0);
+    settle(&mut d, &mut h, &mut t);
+    assert!(h.adopt("app:notepad", 11, 42));
+    assert_eq!(h.os.forgotten, vec![10], "the window it held before");
+    assert!(h.adopt("app:notepad", 11, 42));
+    assert_eq!(h.os.forgotten, vec![10], "the same window again: nothing forgotten");
 }
 
 #[test]
@@ -766,7 +788,9 @@ fn given_back_as_found_and_its_record_for_a_crash() {
     assert!(w.maximized && w.taskbar, "maximized again, its taskbar button back");
     assert_eq!(w.bounds, Rect::new(10.0, 10.0, 500.0, 400.0));
     assert!(h.hosts.is_empty());
+    assert_eq!(h.os.forgotten, vec![10], "nothing kept about it once given back");
     assert_eq!(h.give_back("app:notepad"), GaveBack::NotHosted);
+    assert_eq!(h.os.forgotten, vec![10], "a host not there: nothing to forget");
 }
 
 #[test]
