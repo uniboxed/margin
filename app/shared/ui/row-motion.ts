@@ -3,7 +3,8 @@
 // a folder opened) the rows after it slide down to make its room and it fades in. FLIP: every sidebar row's box is
 // read before the view draws the change and again after (two layouts, all reads before any write), and each row that
 // moved is animated from where it was to where it is with a transform; a new row with its opacity. Only transform and
-// opacity, through the Web Animations API (on the compositor, removed when done: nothing left in the theme's styles).
+// opacity, through the Web Animations API (on the compositor, its end held until it's finished, then removed: nothing
+// left in the theme's styles).
 //
 // Not on the first drawing, not when the space changes (its list is drawn whole), not for a pure reorder (a drag's
 // drop: the rows are where the person put them), not while a row is dragged, and never with reduced motion (the change
@@ -121,9 +122,13 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
     // keyframes (Arc's new rows). (`offset: 0`: a lone keyframe without one is the animation's end (Web Animations), so
     // the rows went to their places at once, slid back to where they'd been and jumped again, and a new row faded out:
     // traced frame by frame in both engines, 2026-12-02.)
-    try { a = el.animate(Array.isArray(frames) ? frames : [{ ...frames, offset: 0 }], timing); } catch { return; }
+    // (Its end held (`fill: 'forwards'`, the row's own value there) and taken away once it's finished: one that just
+    // ends gave, in WebKit, a box near its start for its last frame, a frame within 1 ms of its end (…396.5, 396.1,
+    // 410.2, 396), a read that went back; held, never: DECISIONS.md "An animation's last millisecond in WebKit".)
+    try { a = el.animate(Array.isArray(frames) ? frames : [{ ...frames, offset: 0 }], { ...timing, fill: 'forwards' }); } catch { return; }
     running.add(a);
-    a.onfinish = a.oncancel = () => running.delete(a);
+    a.onfinish = () => a.cancel();
+    a.oncancel = () => running.delete(a);
   };
   // The theme's feel for its rows, asked at each change (`--m-rows-feel` on its root): Arc's, or Margin's own.
   const arcRows = () => {

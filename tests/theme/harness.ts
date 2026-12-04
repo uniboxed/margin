@@ -846,14 +846,14 @@ const withRuntime = Object.assign(T, {
   async rtSwipeTrace(selector: string, ms: number) {
     const el = rt.target.querySelector(selector) as HTMLElement;
     // `drawn`: where the moving part is on screen (its computed transform's x: mid-transition, the browser's own value).
-    const out: { t: number, offset: number | null, drawn: number | null, transition: string, settling: boolean, swiping: boolean }[] = [];
+    const out: { t: number, offset: number | null, drawn: number | null, settle: string, from: string, settling: boolean, swiping: boolean }[] = [];
     const t0 = performance.now();
     await new Promise<void>((done) => {
       const frame = () => {
         const v = el.style.getPropertyValue('--m-swipe-offset');
         const pane = el.querySelector('.space-pane:not(.m-swipe-ghost)');
         const m = pane ? /matrix\(([^)]+)\)/.exec(getComputedStyle(pane).transform) : null;
-        out.push({ t: performance.now() - t0, offset: v ? parseFloat(v) : null, drawn: m ? parseFloat(m[1].split(',')[4]) : null, transition: el.style.getPropertyValue('--m-swipe-transition'), settling: el.classList.contains('m-settling'), swiping: el.classList.contains('m-swiping') });
+        out.push({ t: performance.now() - t0, offset: v ? parseFloat(v) : null, drawn: m ? parseFloat(m[1].split(',')[4]) : null, settle: el.style.getPropertyValue('--m-swipe-settle'), from: el.style.getPropertyValue('--m-swipe-from'), settling: el.classList.contains('m-settling'), swiping: el.classList.contains('m-swiping') });
         if (performance.now() - t0 < ms) requestAnimationFrame(frame); else done();
       };
       requestAnimationFrame(frame);
@@ -903,25 +903,25 @@ const withRuntime = Object.assign(T, {
       frame();
     });
   },
-  // As rtSwipeTrace, each frame also with what the browser is running: the moving part (`pane`) and its transform
-  // transition (`anim`) as ids that stay the same while they do, that transition's own time and progress, and the
+  // As rtSwipeTrace, each frame also with what the browser is running: the moving part (`pane`) and its settle's
+  // animation (`anim`, `fill` its fill) as ids that stay the same while they do, that transition's own time and progress, and the
   // document's timeline: a settle drawn out of order says whether it was restarted, replaced or read at an earlier time.
   async rtSwipeTraceTimed(selector: string, ms: number) {
     const el = rt.target.querySelector(selector) as HTMLElement;
     const ids = new WeakMap<object, number>();
     let count = 0;
     const idOf = (o: object | null | undefined) => { if (!o) return null; if (!ids.has(o)) ids.set(o, ++count); return ids.get(o)!; };
-    const out: { t: number, offset: number | null, drawn: number | null, transition: string, settling: boolean, swiping: boolean, pane: number | null, anim: number | null, animTime: number | null, progress: number | null, timeline: number | null }[] = [];
+    const out: { t: number, offset: number | null, drawn: number | null, settle: string, settling: boolean, swiping: boolean, pane: number | null, anim: number | null, fill: string | null, animTime: number | null, progress: number | null, timeline: number | null }[] = [];
     const t0 = performance.now();
     await new Promise<void>((done) => {
       const frame = () => {
         const v = el.style.getPropertyValue('--m-swipe-offset');
         const pane = el.querySelector('.space-pane:not(.m-swipe-ghost)');
         const m = pane ? /matrix\(([^)]+)\)/.exec(getComputedStyle(pane).transform) : null;
-        const anim = pane?.getAnimations().find((a) => (a as CSSTransition).transitionProperty === 'transform') ?? null;
+        const anim = pane?.getAnimations().find((a) => (a as CSSAnimation).animationName || (a as CSSTransition).transitionProperty === 'transform') ?? null;
         out.push({
-          t: performance.now() - t0, offset: v ? parseFloat(v) : null, drawn: m ? parseFloat(m[1].split(',')[4]) : null, transition: el.style.getPropertyValue('--m-swipe-transition'), settling: el.classList.contains('m-settling'), swiping: el.classList.contains('m-swiping'),
-          pane: idOf(pane), anim: idOf(anim), animTime: anim ? Number(anim.currentTime) : null, progress: anim?.effect?.getComputedTiming().progress ?? null, timeline: document.timeline.currentTime === null ? null : Number(document.timeline.currentTime),
+          t: performance.now() - t0, offset: v ? parseFloat(v) : null, drawn: m ? parseFloat(m[1].split(',')[4]) : null, settle: el.style.getPropertyValue('--m-swipe-settle'), settling: el.classList.contains('m-settling'), swiping: el.classList.contains('m-swiping'),
+          pane: idOf(pane), anim: idOf(anim), fill: anim?.effect?.getTiming().fill ?? null, animTime: anim ? Number(anim.currentTime) : null, progress: anim?.effect?.getComputedTiming().progress ?? null, timeline: document.timeline.currentTime === null ? null : Number(document.timeline.currentTime),
         });
         if (performance.now() - t0 < ms) requestAnimationFrame(frame); else done();
       };
@@ -1357,6 +1357,8 @@ const withRuntime = Object.assign(T, {
     requestAnimationFrame(tick);
   },
   rtSlideTops() { return [...(rt.slideTops ?? [])]; },
+  // How a row's slides fill (`forwards`: their end held until they're finished, WebKit's last millisecond: row-motion.ts).
+  rtRowFills(id: number | string) { return (rowEl(id)?.getAnimations() ?? []).map((a) => a.effect?.getTiming().fill ?? null); },
   // Today's rows' transform this instant (a slide under way: not 'none').
   rtTodayTransforms(from = 0, count = 10) { return rt.runtime!.vm!.space.today.slice(from, from + count).map((t) => { const el = rowEl(t.id); return el ? getComputedStyle(el).transform : null; }); },
   // The host answering the switch, open and close requests `ms` later, with the state of what they did (as
