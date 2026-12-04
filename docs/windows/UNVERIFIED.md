@@ -73,7 +73,10 @@ every PC run. Throwaway Edge profiles and the run's own test apps only.
 
 - **Windows Firewall doesn't ask about a listener on 127.0.0.1.** It prompts for programs that listen on other
   addresses; a loopback-only one shouldn't. Check: the first launch of a fresh `margin.exe` shows no "Windows Defender
-  Firewall has blocked some features" dialog; margin.log says `listening on 127.0.0.1:<port>`.
+  Firewall has blocked some features" dialog; margin.log says `listening on 127.0.0.1:<port>`. **Checked (2026-12-04, the
+  PC):** a running Margin's only listener read as `127.0.0.1:<port>` (`Get-NetTCPConnection`), and Windows holds no
+  firewall rule naming a Margin program after hundreds of e2e runs from new folders (the prompt, answered either way,
+  leaves one).
 - **Loopback is reachable by every local user and process, so the token carries it.** Another user's session on the
   same PC (fast user switching, Remote Desktop) can connect to the port; only the token (32 random bytes, in the
   `link`, which only this user's connector gets) lets a socket in. Check: from another user's PowerShell,
@@ -84,25 +87,30 @@ every PC run. Throwaway Edge profiles and the run's own test apps only.
   - the copy's own token with a web page's Origin, and with none: `403`, `socket refused: not from Margin's extension`;
   - never a welcome, and the copy stays linked.
 
-  **Not yet:** from another user's session (never run here: another account).
+  **Needs Tirth:** from another user's session (never run here: another account).
 - **Antivirus, proxies or "web protection" on loopback.** Some security products inspect or block local HTTP and
   WebSocket traffic, or slow it. Check: with Windows Security (and any other antivirus) on, the link comes up within a
   second of Chrome starting; margin.log has no `socket ended before its hello` lines in normal use; `tick`/`tock` keep
-  the link up over an hour.
+  the link up over an hour. **Checked (2026-12-04, the PC, Defender's real-time protection and network inspection
+  on):** 114 kept e2e runs' logs, 544 links (Edge's copy), no `socket ended before its hello`. **Not yet:** an hour's
+  link (the e2e's are minutes); another antivirus.
 - **Chrome's service worker opens `ws://127.0.0.1` with Origin `chrome-extension://<id>`.** Chrome may send another
   Origin from a worker, or none. Check: margin.log says `socket open` then `hello: chrome:p-…`, never
   `socket refused: not from Margin's extension`. Same in Edge (`hello: edge:p-…`). **Seen for Edge** (every Windows
   e2e run since 2026-12-01, `feat/hosted-links`; the e2e's "Edge's copy linked" check, and since 7083acac its socket
-  checks: the worker's own upgrade let in, never refused). **Not yet:** Chrome.
+  checks: the worker's own upgrade let in, never refused). **Needs Tirth:** Chrome (its own profile).
 - **Nagle off (`set_nodelay`) on the accepted socket.** Check: dragging a tab in the sidebar feels as quick as on the
   Mac (no 40 ms steps); margin.log never says `a connection's Nagle couldn't be turned off`. **Checked (2026-12-03,
   e2e "every link the run made had Nagle turned off", `test/windows-webview-guards`):** never said over a run's links
-  (Edge's copy, its restarts, the refused sockets). **Not yet:** a drag in the sidebar felt by a person.
+  (Edge's copy, its restarts, the refused sockets). **Needs Tirth:** a drag in the sidebar felt by a person.
 - **The listener made again.** A bind that fails is tried every second, an accept failing for 5 s makes it again on a
   new port (`listener waiting`, `listener still waiting after 5 s: made again`). Check after sleep and wake, and a
   network change (Wi-Fi off and on, a VPN): the link comes back; a new port's `listening on` line if it was made again.
+  **Needs Tirth:** the PC's sleep and its network changed (never done by a run).
 - **The `bye`s on quitting.** Dropping the listener gives queued writes 0.3 s. Check: quit Margin with the copy linked;
-  its log says the app said goodbye (the overlay pages' `link: off` at once, not after 6 s).
+  its log says the app said goodbye (the overlay pages' `link: off` at once, not after 6 s). **Checked (2026-12-04,
+  e2e, `test/windows-unverified-link-socket`):** at each of the restarts' quits, Edge's copy's worker says "the app
+  said goodbye" (read from its console), never a link found gone by its timeout.
 - **Ending a connection.** `end` writes what's queued, shuts down sending, and waits up to 2 s for the copy's end.
   Check: a wrong token's 403 reaches the copy (its log says refused, not a timeout), and Task Manager's thread count
   for margin.exe stays steady over a day of links coming and going.

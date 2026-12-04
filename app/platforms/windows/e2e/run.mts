@@ -217,14 +217,15 @@ async function cdp(wsUrl: string, expression: string): Promise<any> {
   } finally { ws.close(); }
 }
 // A DevTools session of several calls (one socket), closed by `close`.
-async function session(wsUrl: string) {
+// (`heard`: each event the target sends, a domain's once it's enabled.)
+async function session(wsUrl: string, heard?: (event: { method: string, params: any }) => void) {
   const ws = new WebSocket(wsUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0;
   const waiting = new Map<number, (v: any) => void>();
   ws.onmessage = (m) => {
     const v = JSON.parse(String(m.data));
-    if (typeof v.id !== 'number') return;
+    if (typeof v.id !== 'number') { if (typeof v.method === 'string') heard?.(v); return; }
     const done = waiting.get(v.id);
     if (typeof done === 'function') { waiting.delete(v.id); done(v); }
   };
@@ -1492,18 +1493,29 @@ async function edge() {
   });
   await linksFromOtherApps(profile);
   const restarts = Math.max(1, Number(process.env.MARGIN_E2E_RESTARTS ?? 3) || 3);
-  await check(`Margin quit and started again ${restarts} times with Edge open: its copy links again each time, the pipe made each time`, async () => {
+  await check(`Margin quit and started again ${restarts} times with Edge open: its copy told goodbye at each quit, linking again each time, the pipe made each time`, async () => {
     const quits: number[] = [];
-    for (let i = 0; i < restarts; i++) {
-      const t0 = Date.now();
-      await quitMargin();
-      quits.push(Date.now() - t0);
-      startMargin();
-      await until('Margin\'s window', () => margin(), 30);
-      await waitLog(/links: linked: edge:/, 30);
-      await waitLog(/its page drawn/, 30);
-      must(!saidSince(/the pipe couldn't be made|PIPE_BUSY/), `the pipe: ${since().slice(-300)}`);
-    }
+    // (Each quit says goodbye to the copy before the link goes: the copy's own words, "the app said goodbye: Margin
+    // quit", never its link found gone by a timeout.)
+    let byes = 0;
+    const worker = await session(await copyWorker(), (e) => {
+      if (e.method === 'Runtime.consoleAPICalled' && (e.params?.args ?? []).some((a: any) => /the app said goodbye/.test(String(a?.value)))) byes += 1;
+    });
+    await worker.call('Runtime.enable');
+    try {
+      for (let i = 0; i < restarts; i++) {
+        const t0 = Date.now();
+        const had = byes;
+        await quitMargin();
+        quits.push(Date.now() - t0);
+        await until('the copy told goodbye as Margin quit', () => (byes > had ? true : undefined), 5);
+        startMargin();
+        await until('Margin\'s window', () => margin(), 30);
+        await waitLog(/links: linked: edge:/, 30);
+        await waitLog(/its page drawn/, 30);
+        must(!saidSince(/the pipe couldn't be made|PIPE_BUSY/), `the pipe: ${since().slice(-300)}`);
+      }
+    } finally { worker.close(); }
     budget(`a quit with Edge's copy linked (${restarts} of them, slowest)`, Math.max(...quits), 2000);
     // (Left in front with its keys held, as the checks before left it: a fresh start isn't, the run's window is.)
     const keys = () => [...logNow().matchAll(/Margin's keys (held|let go)/g)].pop()?.[1];

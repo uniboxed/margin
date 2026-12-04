@@ -106,6 +106,9 @@ pub trait WinOs {
     /// Whether Margin's own window is on the virtual desktop shown now (true when it can't be read). Read from Margin's
     /// window, never a host's: a hosted window, its taskbar button removed, is shown on every desktop by Windows.
     fn margin_on_desktop(&self, margin: Hwnd) -> bool;
+    /// No longer a host's (given back, revealed, closed, or replaced by another window): nothing kept about it, as
+    /// Windows may give its handle to another window later (what it was owed while it didn't answer, win32.rs `Owed`).
+    fn forget(&mut self, window: Hwnd);
 }
 
 /// How a host is held at its rect.
@@ -698,12 +701,21 @@ impl<O: WinOs> Hosting<O> {
                 self.os.taskbar(h.window, true);
             }
         }
-        self.os.reveal(window)
+        let shown = self.os.reveal(window);
+        self.os.forget(window);
+        shown
     }
 
     /// Given back: put back as it was found (or closed, if Margin made it), its taskbar button back. Gone from the list.
     pub fn give_back(&mut self, id: &str) -> GaveBack {
         let Some(at) = self.hosts.iter().position(|h| h.id == id) else { return GaveBack::NotHosted };
+        let window = self.hosts[at].window;
+        let gave = self.give_back_at(at);
+        self.os.forget(window);
+        gave
+    }
+
+    fn give_back_at(&mut self, at: usize) -> GaveBack {
         let h = self.hosts.remove(at);
         if h.taskbar_removed {
             self.os.taskbar(h.window, true);
@@ -742,6 +754,9 @@ impl<O: WinOs> Hosting<O> {
     pub fn adopt(&mut self, host: &str, window: Hwnd, pid: u32) -> bool {
         let Some(h) = self.get(host).cloned() else { return false };
         let kept = if h.made_by_margin { None } else { self.os.placement(window) };
+        if h.window != window {
+            self.os.forget(h.window);
+        }
         if let Some(x) = self.get_mut(host) {
             x.window = window;
             x.pid = pid;
@@ -825,6 +840,7 @@ impl<O: WinOs> HostAdapter for Hosting<O> {
             Correction::CloseItem => {
                 // (Its window is gone: nothing of it to give back.)
                 self.hosts.retain(|x| x.id != host);
+                self.os.forget(h.window);
                 self.events.push(Event::Closed { host: host.into() });
                 true
             }

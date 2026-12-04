@@ -515,6 +515,13 @@ impl WinOs for Win32 {
         crate::process::started_at(pid)
     }
 
+    fn forget(&mut self, window: Hwnd) {
+        self.owed.borrow_mut().remove(&window);
+        let mut answers = self.answers.borrow_mut();
+        answers.last.remove(&window);
+        answers.stopped.remove(&window);
+    }
+
     fn margin_on_desktop(&self, margin: Hwnd) -> bool {
         if margin == 0 {
             return true;
@@ -554,6 +561,18 @@ mod tests {
         assert_eq!(switch(&mut answers, 2000.0, true, &mut asked), vec![Said::Again], "said once as it answers again");
         assert_eq!(switch(&mut answers, 3000.0, true, &mut asked), vec![], "nothing said while it answers");
         assert_eq!(asked, 4);
+    }
+
+    #[test]
+    fn a_window_no_longer_hosted_owes_nothing_and_its_answer_is_forgotten() {
+        use super::super::WinOs;
+        use super::{Owed, Win32};
+        let mut os = Win32::new();
+        os.owed.borrow_mut().insert(7, Owed::default());
+        os.answers.borrow_mut().of(7, 0.0, || false);
+        os.forget(7);
+        assert!(os.owed.borrow().is_empty(), "nothing owed");
+        assert!(os.answers.borrow().last.is_empty() && os.answers.borrow().stopped.is_empty(), "nothing kept");
     }
 
     #[test]

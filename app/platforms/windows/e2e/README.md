@@ -105,8 +105,8 @@ PC's default browser never changed; docs/LINK-ROUTING.md): Margin's registration
 a link handed to the running Margin and opened in the space it came from (its Edge item hosted, its address never
 logged), an address holding `"` and flags taken whole, `javascript:` and `file:` refused, a rule's link said with Open
 Here Instead and brought back by it, and two links while Margin starts (the one that started it, one handed over
-before its window takes messages: no second Margin); Margin quit and started again with Edge open, its copy linking again each
-time (3 times; `MARGIN_E2E_RESTARTS` for more); its connector this build's, started by Edge's main process through
+before its window takes messages: no second Margin); Margin quit and started again with Edge open, its copy told goodbye at each quit (its worker's own words) and linking
+again each time (3 times; `MARGIN_E2E_RESTARTS` for more); its connector this build's, started by Edge's main process through
 `cmd.exe /d … /c`; the copy reloaded: its native port's connector gone within a second of the port's close (its exit
 time read from its own process, opened before), the copy linking again; Margin ended by force and started again as
 many times, the copy linking again each time; every link the run made with Nagle turned off (never said otherwise);
