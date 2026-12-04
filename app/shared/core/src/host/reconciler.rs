@@ -226,6 +226,9 @@ pub struct Situation {
     pub window: Option<i64>,
     pub window_gone: bool,
     pub gone_for: Option<f64>,
+    /// It was shown this show and is being placed again (its phase `preparing` again: the Mac's re-placements into full
+    /// screen): its window going is the person's close, as when shown (grace, then its item closed), never a reopen.
+    pub was_shown: bool,
     pub place: WindowPlace,
     pub on_screen: Option<bool>,
     pub off_screen_reads: u32,
@@ -265,6 +268,7 @@ impl Default for Situation {
             window: None,
             window_gone: false,
             gone_for: None,
+            was_shown: false,
             place: WindowPlace::Unread,
             on_screen: None,
             off_screen_reads: 0,
@@ -438,7 +442,8 @@ pub fn step(s: &Situation, d: Desired) -> Vec<Correction> {
         add(&mut out, Correction::Launch);
         return if out.is_empty() { vec![Correction::Fallback { why: "it doesn't start".into() }] } else { out };
     }
-    if s.window_gone && s.phase == Phase::Shown {
+    // (Shown, or shown this show and being placed again: its window going is the person's close.)
+    if s.window_gone && (s.phase == Phase::Shown || (s.phase == Phase::Preparing && s.was_shown)) {
         if let Some(r) = s.replacement {
             add(&mut out, Correction::Adopt { window: r });
             if !out.is_empty() {
