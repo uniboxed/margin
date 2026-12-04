@@ -1072,6 +1072,10 @@ async function apps() {
   });
   await check("the hole over the page's own composition: a point in the page area is the hosted app's, one in Margin's frame beside it Margin's", async () => {
     await openApp('a');
+    // (Margin in front first, as a person's click in it does: on GitHub's runner the step before can leave the runner's
+    // own console over Margin's window once the app it closed is gone, found 2026-12-04; the hole is read within Margin's.)
+    probe('front', margin().hwnd);
+    await until('Margin in front', () => probe('foreground').hwnd === margin()?.hwnd, 5);
     await placed('a');
     const a = testApp('a'), m = margin();
     const mid = probe('at', Math.round(a.frame[0] + a.frame[2] / 2), Math.round(a.frame[1] + a.frame[3] / 2));
