@@ -27,7 +27,10 @@
 //   auxiliary      a small window (settings: 520×420; sidebar: 1000×800 at the display's top left) in the current
 //                  Space at launch or <s> after, for <s> or for good;
 //   extraWindow    another normal window in the current Space on `openExtra` (the menu item, the notification) or <s>
-//                  after launch.
+//                  after launch;
+//   implicitFullScreen  FakeHostWorld's `dockFullScreen`: full screen refused while it has no Dock icon.
+// The behaviour scenarios played on it are the real-screen suite's own list (tools/screen-tests/apps/Chameleon/
+// BehaviourScenarios.swift; host-behaviour-tests.swift plays them).
 // `reopen(pid:)` plays a Dock-icon click (kAEReopenApplication): its main window ordered in, or a new one made.
 import AppKit
 import Foundation
@@ -73,11 +76,19 @@ final class BehaviourWorld {
         if s.dialogMain { world.axRoles[bundle] = "AXWindow/AXDialog" }
         if let busy = s.axBusy { world.axBusyFor[bundle] = busy }
         if case .onFullScreen(let linger)? = s.strip { world.stripOnFullScreen.insert(bundle); if linger { world.stripLingers.insert(bundle) } }
+        if s.implicitFullScreen { world.dockFullScreen.insert(bundle) } // (full screen only once it has its Dock icon: docked.rs)
     }
     func add(_ bundle: String, _ raw: [String: String]) { add(bundle, ChameleonSwitches.parse(raw)) }
 
     private func switchesOf(_ pid: pid_t) -> ChameleonSwitches? { world.apps[pid].flatMap { switches[$0.bundle] } }
-    private func note(_ pid: pid_t, _ what: String) { said.append("\(world.apps[pid]?.bundle ?? "?") \(String(format: "%.2f", world.clock)): \(what)") }
+    private func note(_ pid: pid_t, _ what: String) {
+        let bundle = world.apps[pid]?.bundle ?? "?"
+        said.append("\(bundle) \(String(format: "%.2f", world.clock)): \(what)")
+        saidAt.append((bundle, world.clock, what))
+    }
+    private var saidAt: [(bundle: String, at: Double, what: String)] = []
+    // When an app last said something containing `what` (a scenario's `settles` line: its own change).
+    func lastSaid(_ bundle: String, _ what: String) -> Double? { saidAt.last { $0.bundle == bundle && $0.what.contains(what) }?.at }
     func mainWindow(_ pid: pid_t) -> Int? { world.main[pid] ?? world.apps[pid]?.windows.first }
     private func activations(_ pid: pid_t) -> Int { world.calls.filter { $0.hasPrefix("activate \(pid) ") }.count }
     // The windows of an app in a user Space (not parked in a private one, not ordered out), its strips and spares left out.
