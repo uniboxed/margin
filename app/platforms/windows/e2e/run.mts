@@ -1253,6 +1253,9 @@ async function apps() {
       await placed('a', 10);
       slowest.push(await answers());
       console.log(`# a hung app hosted: Margin's answers ${slowest.join(', ')} ms`);
+      // (Said once for its window across the switches, not at every call: `Answers`.)
+      const said = (logNow().match(new RegExp(`window 0x${hwnd.toString(16)} not responding`, 'g')) ?? []).length;
+      must(said === 1, `its not responding said ${said} times`);
       must(Math.max(...slowest) < 2000 * SLOW, `Margin answered in ${slowest.join(', ')} ms`);
     } finally {
       try { execFileSync('taskkill', ['/F', '/IM', 'margin-test-app-hung.exe'], { stdio: 'ignore' }); } catch { /* gone */ }

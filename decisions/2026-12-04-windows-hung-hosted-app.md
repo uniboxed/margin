@@ -10,11 +10,13 @@ hung thread never does. While it waited, Margin's page, its keys and its other w
 The fix (hosting/win32.rs): before each of those calls on a hosted window, Margin asks whether the window answers.
 Windows must not call it hung, and an empty message (`WM_NULL`, `SMTO_ABORTIFHUNG`) must come back within 200 ms. A
 window that answers is asked as before, so nothing changes for the apps that do. One that doesn't is asked without
-waiting: `ShowWindowAsync`, `SWP_ASYNCWINDOWPOS`, and `SetWindowPlacement` split into those two. Each such call is said
-in the log ("not responding: asked without waiting"). The change takes effect once the app runs again. Until then the
+waiting: `ShowWindowAsync`, `SWP_ASYNCWINDOWPOS`, and `SetWindowPlacement` split into those two. Each window's
+answer is kept for 250 ms (`Answers`), so the calls of one switch (show, place, z-order) ask it once, and a busy window
+costs a switch at most 200 ms. The log says it once as the window stops answering and once as it answers again, not
+at every call (MacPro's review). The change takes effect once the app runs again. Until then the
 reconciler reads its window as it is and treats it as any window that refused (its retries, then window mode). A
 browser's start window, hidden as it's found, is now always hidden with `ShowWindowAsync`, since nothing reads it back.
 
-At most a call waits 200 ms on a window that's busy but not hung, where before it waited for as long as the window
+At most a switch waits 200 ms per window that's busy but not hung, where before it waited for as long as the window
 took. Checked by the e2e: the hung app hosted, another app shown over it and it shown again, Margin's page answering
 throughout.

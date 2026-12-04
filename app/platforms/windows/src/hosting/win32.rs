@@ -4,7 +4,9 @@
 //! another process's window only asks it something; a stale handle answers false or fails, it never touches memory of
 //! ours. Windows only; compile-checked, not run yet (docs/windows/UNVERIFIED.md "Hosting").
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
+use std::collections::{HashMap, HashSet};
+use std::time::Instant;
 
 use margin_core::geometry::Rect;
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
@@ -38,46 +40,59 @@ const ORDER_WALK: usize = 4096;
 /// How long a hosted window has to answer before it's asked without waiting (`answers`).
 const ANSWER_MS: u32 = 200;
 
+/// How long a window's answer is kept (`Answers`): the calls of one pass (a switch's show, place and z-order) ask it
+/// once, so a busy window costs a switch at most `ANSWER_MS`.
+const ANSWER_KEPT_MS: f64 = 250.0;
+/// How long a window not asked about is remembered (its answer and whether it's said as not responding).
+const ANSWER_FORGOTTEN_MS: f64 = 10_000.0;
+
+/// What's said of a window's answering when it changes: once as it stops, once as it answers again.
+#[derive(Debug, PartialEq)]
+enum Said {
+    Stopped,
+    Again,
+}
+
+/// Each window's last answer, kept for `ANSWER_KEPT_MS`, and the windows said as not responding (once each).
+#[derive(Default)]
+struct Answers {
+    last: HashMap<Hwnd, (bool, f64)>,
+    stopped: HashSet<Hwnd>,
+}
+
+impl Answers {
+    /// Whether `w` answers at `now` (ms), asked by `ask` only when no answer within `ANSWER_KEPT_MS` is kept; what to
+    /// say when its answering changed.
+    fn of(&mut self, w: Hwnd, now: f64, ask: impl FnOnce() -> bool) -> (bool, Option<Said>) {
+        if let Some(&(answer, at)) = self.last.get(&w)
+            && now - at < ANSWER_KEPT_MS
+        {
+            return (answer, None);
+        }
+        let answer = ask();
+        self.last.retain(|_, (_, at)| now - *at < ANSWER_FORGOTTEN_MS);
+        self.stopped.retain(|h| self.last.contains_key(h) || *h == w);
+        self.last.insert(w, (answer, now));
+        let said = match answer {
+            false if self.stopped.insert(w) => Some(Said::Stopped),
+            true if self.stopped.remove(&w) => Some(Said::Again),
+            _ => None,
+        };
+        (answer, said)
+    }
+}
+
 /// Whether another process's window answers its messages now: Windows doesn't call it not responding, and an empty
 /// message comes back within `ANSWER_MS`. Showing, hiding or moving a window waits for its thread to take the
-/// change; one that doesn't answer is asked without waiting (`show`, `set_pos`), or Margin's own thread would wait
-/// with it (found on the PC, 2026-12-04: a hung app's park held Margin until the app was ended).
-fn answers(w: HWND) -> bool {
+/// change; one that doesn't answer is asked without waiting (`Win32::show`, `Win32::set_pos`), or Margin's own thread
+/// would wait with it (found on the PC, 2026-12-04: a hung app's park held Margin until the app was ended).
+fn asked_answers(w: HWND) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{IsHungAppWindow, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL};
     // SAFETY: a read, then an empty message sent with a cap; a stale handle answers false.
     unsafe {
         !IsHungAppWindow(w).as_bool()
             && SendMessageTimeoutW(w, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, ANSWER_MS, None).0 != 0
     }
-}
-
-/// `ShowWindow` on another process's window, without waiting when it doesn't answer (`ShowWindowAsync`: taken when
-/// its thread runs again). Whether it was asked.
-fn show(w: HWND, how: windows::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD) -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::ShowWindowAsync;
-    // SAFETY: asks of another process's window (see the module's header).
-    unsafe {
-        if answers(w) {
-            let _ = ShowWindow(w, how);
-            true
-        } else {
-            crate::log::note(format!("hosting: window {:#x} not responding: asked without waiting", w.0 as usize));
-            ShowWindowAsync(w, how).as_bool()
-        }
-    }
-}
-
-/// `SetWindowPos` on another process's window, without waiting when it doesn't answer (`SWP_ASYNCWINDOWPOS`).
-fn set_pos(w: HWND, after: Option<HWND>, (x, y, cx, cy): (i32, i32, i32, i32), flags: SET_WINDOW_POS_FLAGS) -> bool {
-    use windows::Win32::UI::WindowsAndMessaging::SWP_ASYNCWINDOWPOS;
-    let flags = if answers(w) {
-        flags
-    } else {
-        crate::log::note(format!("hosting: window {:#x} not responding: moved without waiting", w.0 as usize));
-        flags | SWP_ASYNCWINDOWPOS
-    };
-    // SAFETY: asks of another process's window (see the module's header).
-    unsafe { SetWindowPos(w, after, x, y, cx, cy, flags) }.is_ok()
 }
 
 /// Windows' own calls.
@@ -87,11 +102,55 @@ pub struct Win32 {
     desktops: OnceCell<Option<IVirtualDesktopManager>>,
     /// Margin's own integrity level (its token's mandatory label).
     own: OnceCell<Option<u32>>,
+    /// The hosted windows' answering (`answers`), and when this Win32 was made (its clock).
+    answers: RefCell<Answers>,
+    since: OnceCell<Instant>,
 }
 
 impl Win32 {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Whether another process's window answers now (`asked_answers`, asked at most once per `ANSWER_KEPT_MS`); a
+    /// change said once in the log.
+    fn answers(&self, w: HWND) -> bool {
+        let now = self.since.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0;
+        let (answer, said) = self.answers.borrow_mut().of(w.0 as Hwnd, now, || asked_answers(w));
+        match said {
+            Some(Said::Stopped) => crate::log::note(format!(
+                "hosting: window {:#x} not responding: shown, hidden and moved without waiting until it answers",
+                w.0 as usize
+            )),
+            Some(Said::Again) => crate::log::note(format!("hosting: window {:#x} answering again", w.0 as usize)),
+            None => {}
+        }
+        answer
+    }
+
+    /// `ShowWindow` on another process's window, without waiting when it doesn't answer (`ShowWindowAsync`: taken
+    /// when its thread runs again). Whether it was asked.
+    fn show(&self, w: HWND, how: windows::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::ShowWindowAsync;
+        let answers = self.answers(w);
+        // SAFETY: asks of another process's window (see the module's header).
+        unsafe {
+            if answers {
+                let _ = ShowWindow(w, how);
+                true
+            } else {
+                ShowWindowAsync(w, how).as_bool()
+            }
+        }
+    }
+
+    /// `SetWindowPos` on another process's window, without waiting when it doesn't answer (`SWP_ASYNCWINDOWPOS`).
+    fn set_pos(&self, w: HWND, after: Option<HWND>, at: (i32, i32, i32, i32), flags: SET_WINDOW_POS_FLAGS) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::SWP_ASYNCWINDOWPOS;
+        let flags = if self.answers(w) { flags } else { flags | SWP_ASYNCWINDOWPOS };
+        let (x, y, cx, cy) = at;
+        // SAFETY: asks of another process's window (see the module's header).
+        unsafe { SetWindowPos(w, after, x, y, cx, cy, flags) }.is_ok()
     }
 
     fn taskbar_list(&self) -> Option<&ITaskbarList> {
@@ -218,7 +277,7 @@ impl WinOs for Win32 {
         unsafe {
             if restore || !IsWindowVisible(w).as_bool() {
                 // (SW_SHOWNOACTIVATE also restores a minimized or maximized window: SetWindowPos alone keeps it so.)
-                show(w, SW_SHOWNOACTIVATE);
+                self.show(w, SW_SHOWNOACTIVATE);
             }
             let after = if margin != 0 { Some(hwnd(margin)) } else { None };
             let at = (
@@ -227,14 +286,14 @@ impl WinOs for Win32 {
                 outer.width.round() as i32,
                 outer.height.round() as i32,
             );
-            set_pos(w, after, at, SWP_NOACTIVATE | SWP_NOOWNERZORDER)
+            self.set_pos(w, after, at, SWP_NOACTIVATE | SWP_NOOWNERZORDER)
         }
     }
 
     fn hide(&mut self, window: Hwnd) -> bool {
         // SAFETY: as above. (ShowWindow answers whether it was visible before: hidden either way.)
         unsafe {
-            show(hwnd(window), SW_HIDE);
+            self.show(hwnd(window), SW_HIDE);
             !IsWindowVisible(hwnd(window)).as_bool()
         }
     }
@@ -243,7 +302,7 @@ impl WinOs for Win32 {
         // SAFETY: as above: shown where it is, never activated.
         unsafe {
             if !IsWindowVisible(hwnd(window)).as_bool() {
-                show(hwnd(window), SW_SHOWNOACTIVATE);
+                self.show(hwnd(window), SW_SHOWNOACTIVATE);
             }
             IsWindowVisible(hwnd(window)).as_bool()
         }
@@ -254,7 +313,7 @@ impl WinOs for Win32 {
         // the open that follows places it under Margin's window.
         unsafe {
             if IsIconic(hwnd(window)).as_bool() {
-                show(hwnd(window), SW_SHOWNOACTIVATE);
+                self.show(hwnd(window), SW_SHOWNOACTIVATE);
             }
         }
     }
@@ -264,10 +323,10 @@ impl WinOs for Win32 {
         // places in the z-order: nothing moved, sized or given the keyboard.
         unsafe {
             if !IsWindowVisible(hwnd(window)).as_bool() {
-                show(hwnd(window), SW_SHOWNOACTIVATE);
+                self.show(hwnd(window), SW_SHOWNOACTIVATE);
             }
             let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
-            let _ = set_pos(hwnd(window), Some(HWND_TOP), (0, 0, 0, 0), flags);
+            let _ = self.set_pos(hwnd(window), Some(HWND_TOP), (0, 0, 0, 0), flags);
             SetWindowPos(hwnd(margin), Some(hwnd(window)), 0, 0, 0, 0, flags).is_ok()
         }
     }
@@ -302,7 +361,7 @@ impl WinOs for Win32 {
 
     fn restack(&mut self, window: Hwnd, margin: Hwnd) -> bool {
         // (Only its place in the z-order, under Margin's window; it keeps the keyboard.)
-        set_pos(
+        self.set_pos(
             hwnd(window),
             Some(hwnd(margin)),
             (0, 0, 0, 0),
@@ -355,11 +414,11 @@ impl WinOs for Win32 {
             ..Default::default()
         };
         // (A window that doesn't answer: its frame and its show asked without waiting, as SetWindowPlacement can't be.)
-        if !answers(hwnd(window)) {
+        if !self.answers(hwnd(window)) {
             let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER;
             let at = (n.x.round() as i32, n.y.round() as i32, n.width.round() as i32, n.height.round() as i32);
-            let moved = set_pos(hwnd(window), None, at, flags);
-            return self::show(hwnd(window), show) && moved;
+            let moved = self.set_pos(hwnd(window), None, at, flags);
+            return self.show(hwnd(window), show) && moved;
         }
         // SAFETY: a WINDOWPLACEMENT with its length set; asks of another process's window.
         unsafe { SetWindowPlacement(hwnd(window), &wp) }.is_ok()
@@ -376,10 +435,10 @@ impl WinOs for Win32 {
         // follows the person's input in Margin's window.
         unsafe {
             if !IsWindowVisible(w).as_bool() || IsIconic(w).as_bool() {
-                show(w, SW_SHOWNOACTIVATE);
+                self.show(w, SW_SHOWNOACTIVATE);
             }
             // (Over Margin's window and everything else; a dialog it owns stays over it.)
-            let _ = set_pos(w, Some(HWND_TOP), (0, 0, 0, 0), SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            let _ = self.set_pos(w, Some(HWND_TOP), (0, 0, 0, 0), SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             // (The keys to what asks: its dialog when it has one up, itself else. A window under a modal dialog is
             // disabled and couldn't take them.)
             let _ = SetForegroundWindow(GetLastActivePopup(w));
@@ -404,5 +463,51 @@ impl WinOs for Win32 {
         self.desktop_manager()
             .and_then(|m| unsafe { m.IsWindowOnCurrentVirtualDesktop(hwnd(margin)) }.ok())
             .is_none_or(|b| b.as_bool())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ANSWER_KEPT_MS, Answers, Said};
+
+    /// A switch's calls on one window (show, place, z-order) at `at` ms: how often it was asked, what was said.
+    fn switch(answers: &mut Answers, at: f64, answering: bool, asked: &mut u32) -> Vec<Said> {
+        (0..3)
+            .filter_map(|i| {
+                answers
+                    .of(7, at + f64::from(i), || {
+                        *asked += 1;
+                        answering
+                    })
+                    .1
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_window_not_answering_is_asked_once_per_switch_and_said_once_until_it_answers_again() {
+        let (mut answers, mut asked) = (Answers::default(), 0);
+        assert_eq!(switch(&mut answers, 0.0, false, &mut asked), vec![Said::Stopped], "said as it stops");
+        assert_eq!(asked, 1, "a switch's three calls ask it once");
+        assert_eq!(switch(&mut answers, 1000.0, false, &mut asked), vec![], "not said again at the next switch");
+        assert_eq!(asked, 2, "asked once at that switch too");
+        assert_eq!(switch(&mut answers, 2000.0, true, &mut asked), vec![Said::Again], "said once as it answers again");
+        assert_eq!(switch(&mut answers, 3000.0, true, &mut asked), vec![], "nothing said while it answers");
+        assert_eq!(asked, 4);
+    }
+
+    #[test]
+    fn an_answer_is_kept_only_for_a_pass() {
+        let (mut answers, mut asked) = (Answers::default(), 0);
+        let mut ask = |a: &mut Answers, at: f64| {
+            a.of(9, at, || {
+                asked += 1;
+                true
+            })
+        };
+        ask(&mut answers, 0.0);
+        ask(&mut answers, ANSWER_KEPT_MS - 1.0);
+        ask(&mut answers, ANSWER_KEPT_MS + 1.0);
+        assert_eq!(asked, 2, "kept within the pass, asked again after it");
     }
 }
