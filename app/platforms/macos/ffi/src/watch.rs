@@ -51,6 +51,29 @@ pub unsafe extern "C" fn margin_watch_poll_gone(
     }
 }
 
+/// A step of a placing failed and its window's read now (`read`: 0 closed by its app, 1 its bounds unread, 2 read),
+/// its process running (`runs`): true, the person closed it while it was placed again after it was shown this show
+/// (marked gone: the reconciler's grace, then its item closed), never fallen back or parked.
+///
+/// # Safety
+/// `core` null or a live core (one thread at a time).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_watch_gone_while_placed(
+    core: *mut HostCore,
+    h: Handle,
+    now: f64,
+    read: u8,
+    runs: bool,
+) -> bool {
+    let read = match read {
+        0 => Read::Closed,
+        1 => Read::Unread,
+        _ => Read::Read,
+    };
+    // SAFETY: the contract above.
+    unsafe { core.as_mut() }.is_some_and(|c| c.model.gone_while_placed(h, now, read, runs))
+}
+
 /// Its window read, its place (0 unread, 1 in no Space, 2 in Margin's alone, 3 elsewhere) and Margin's window in its
 /// Space: true, the one shown brought back in its turn.
 ///

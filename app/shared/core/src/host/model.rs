@@ -104,6 +104,10 @@ pub struct HostState {
     pub gone: bool,
     pub gone_at: Option<f64>,
     pub fresh_front: bool,
+    /// Shown this show: set as its phase becomes shown, kept while it's placed again (shown, then preparing: the Mac's
+    /// re-placements into full screen), cleared once it's parked. Derived from its phase alone (`set_int`): its window
+    /// going while it's placed again is the person's close, as when shown (`poll_gone`, `gone_while_placed`).
+    pub was_shown: bool,
 }
 
 impl HostState {
@@ -144,6 +148,7 @@ impl HostState {
             gone: false,
             gone_at: None,
             fresh_front: false,
+            was_shown: false,
         }
     }
 }
@@ -175,6 +180,8 @@ pub enum Field {
     FreshFront = 18,
     // (19, 20: a cut pane's slide, removed 2026-11-28; the numbers left unused.)
     MinUnreadSaid = 21,
+    /// Read only: derived from its phase (`HostState::was_shown`); a write is taken as nothing.
+    WasShown = 22,
     // Times and lengths (f64; NaN: none).
     VisibleAt = 32,
     GoneAt = 33,
@@ -215,6 +222,7 @@ impl Field {
             17 => Gone,
             18 => FreshFront,
             21 => MinUnreadSaid,
+            22 => WasShown,
             32 => VisibleAt,
             33 => GoneAt,
             34 => OffActedFor,
@@ -455,6 +463,7 @@ impl HostModel {
             Field::Gone => flag(s.gone),
             Field::FreshFront => flag(s.fresh_front),
             Field::MinUnreadSaid => flag(s.min_unread_said),
+            Field::WasShown => flag(s.was_shown),
             _ => 0,
         }
     }
@@ -478,6 +487,12 @@ impl HostModel {
                     1 => Phase::Shown,
                     2 => Phase::Parked,
                     _ => Phase::Preparing,
+                };
+                // (Shown this show: from shown on, through a placing again, until it's parked.)
+                match s.phase {
+                    Phase::Shown => s.was_shown = true,
+                    Phase::Parked => s.was_shown = false,
+                    Phase::Preparing => {}
                 }
             }
             Field::Mode => s.mode = if v == 1 { Mode::Window } else { Mode::FullScreen },

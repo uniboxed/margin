@@ -18,7 +18,10 @@
 //! - `single`: one instance, as many apps are: a second start hands over to the first (which makes its window again if
 //!   it has none) and exits; its window's close leaves its process running, windowless (Windows' reopen starts it
 //!   again: the second process the core's reopen makes);
-//! - `stays`: its window refuses to be hidden (`SWP_HIDEWINDOW` taken out as it's asked): an app Margin can't park.
+//! - `stays`: its window refuses to be hidden (`SWP_HIDEWINDOW` taken out as it's asked): an app Margin can't park;
+//! - `fixed`: no sizing border (`--fixed`), its own size 900 × 640: a window that can't be resized;
+//! - `pushy`: raises its own window to the top of the z-order every 0.4 s, never activating it: an app that comes up
+//!   over Margin's window again and again.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -67,6 +70,7 @@ mod win {
         minimized: bool,
         single: bool,
         stays: bool,
+        pushy: bool,
     }
 
     /// The single instance's hand-over: the first's message-only window (its class, titled by its label), told to make
@@ -86,7 +90,7 @@ mod win {
             let mut o = Opts {
                 label: named.to_uppercase(),
                 min: None,
-                fixed: false,
+                fixed: named.contains("fixed"),
                 ask_close: named.contains("ask"),
                 slow: named.contains("slow"),
                 private: named.contains("private"),
@@ -94,6 +98,7 @@ mod win {
                 minimized: named.contains("minimized"),
                 single: named.contains("single"),
                 stays: named.contains("stays"),
+                pushy: named.contains("pushy"),
             };
             let mut args = std::env::args().skip(1);
             while let Some(a) = args.next() {
@@ -113,6 +118,7 @@ mod win {
                     "--minimized" => o.minimized = true,
                     "--single" => o.single = true,
                     "--stays" => o.stays = true,
+                    "--pushy" => o.pushy = true,
                     _ => {}
                 }
             }
@@ -222,6 +228,10 @@ mod win {
                 let _ = SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
             }
             let _ = ShowWindow(hwnd, show);
+            if o.pushy {
+                // (Its window raised again every 0.4 s: `WM_TIMER` below.)
+                let _ = windows::Win32::UI::WindowsAndMessaging::SetTimer(Some(hwnd), 1, 400, None);
+            }
             Some(hwnd)
         }
     }
@@ -289,6 +299,14 @@ mod win {
                         }
                     }
                     let _ = DestroyWindow(hwnd);
+                    return LRESULT(0);
+                }
+                windows::Win32::UI::WindowsAndMessaging::WM_TIMER if opts().pushy => {
+                    use windows::Win32::UI::WindowsAndMessaging::{
+                        HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
+                    };
+                    // (Up over everything, Margin's window too, never activated; a hidden one stays hidden.)
+                    let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                     return LRESULT(0);
                 }
                 WM_WINDOWPOSCHANGING if opts().stays => {
