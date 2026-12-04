@@ -16519,5 +16519,7 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   under another account's email turns signing off in its own config (`git config commit.gpgsign false`), else its
   commits show Unverified.
 - Commits pushed before this stay unsigned: re-signing them would rewrite a public history.
-- Not yet: the ruleset's "require signed commits" on main. A merge-queue merge brings a pull request's own commits into
-  main, so with it on, every branch commit must be signed and an outside contributor's unsigned commits are refused.
+- Left off, by choice (Tirth, 2026-12-04): the ruleset's "require signed commits" on main. Main already takes only what
+  Tirth merges through a pull request, so enforcing it would only stop an unsigned commit of ours showing Unverified,
+  while every first-time contributor would have to set up signing first (a merge-queue merge brings a pull request's
+  own commits into main). Worth another look with regular outside committers, or releases that need proof of origin.
