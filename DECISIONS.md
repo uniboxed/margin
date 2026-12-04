@@ -16607,3 +16607,11 @@ up in 250 ms, its top read each frame, random main-thread stalls (scratch probe,
   e2e-glue's hover pushes ≤ elapsed × 120 + 2 (scales with what elapsed); tools/screen-tests (never in CI).
 - **tests/flaky.json** keeps its entries as history: arcadia's colour blend (2026-12-02) and liquid-glass's page box
   with the peek (2026-12-02) are the kind this split takes out of the behaviour tests.
+- **Checked under load** (Chromium's CPU throttled with CDP `Emulation.setCPUThrottlingRate`, arcadia + intents,
+  `MARGIN_MOTION=log`, a hack not kept): at 6× every behaviour and motion check passes; at 20× (with
+  `MARGIN_E2E_SLOW=3`, as CI) intents' behaviour all passes and 6 motion checks are logged (the 50-row close's work,
+  a space's pick within 400 ms, the folder's unfold, the Library's frames part of the way and into Spaces); the same
+  tests before this change failed 7 there. Three arcadia behaviour checks still fail at 20×, none of them motion: the
+  settle caught's "two quick swipes, a third space" and the Library's "swipe back out" (trackpad gestures whose
+  events, 16 ms apart in real time, arrive as a slower gesture: the input itself changes) and "↓ Clear" shown under
+  the pointer within 6 s; the first and last failed the same way before.
