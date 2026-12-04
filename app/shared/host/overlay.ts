@@ -71,9 +71,9 @@ const notices = createAppNotices({
     // Margin.app's question about a Safari the person opened (margin-core session/restart.rs): every answer goes back,
     // Not now too (its time out, closed: `expires`), so the show waiting on it goes on.
     if (kind === 'safari-restart') void host?.send('safariRestart', { action: action === 'restart' ? 'restart' : 'later' });
-    // Margin.app's links from other apps (margin-core session/links.rs): a rule's link moved back to the space it was
-    // opened from; the question about the default browser answered once, whatever the answer (Use Margin: macOS's own
-    // setting changed by Margin.app, which asks the person to confirm).
+    // Margin's links from other apps (margin-core session/links.rs): a rule's link moved back to the space it was opened
+    // from; the question about the default browser answered once, whatever the answer (Use Margin: the OS's own
+    // setting, macOS's changed by Margin.app, which asks the person to confirm; Windows' page in Settings opened).
     if (kind === 'link-routed' && action === 'here') void host?.send('linkHere', {});
     if (kind === 'default-browser') void host?.send('updateSettings', { patch: action === 'use' ? { defaultBrowser: true, defaultBrowserAsked: true } : { defaultBrowserAsked: true } });
   },
@@ -1011,7 +1011,8 @@ function onMessage(msg: any) {
       // (A link from another app a rule opened in another space, and the question whether Margin should be the default
       // browser: margin-core session/links.rs.)
       if (msg.kind === 'link-routed') notices.say(msg.kind, { space: msg.space, rule: msg.rule });
-      if (msg.kind === 'default-browser') notices.say(msg.kind);
+      // (Its `{how}` by the OS: macOS asks to confirm; Windows lets only the person choose, on Margin's page in Settings.)
+      if (msg.kind === 'default-browser') notices.say(msg.kind, { os: (host?.platform as any)?.os });
       return;
     case 'push':
       switch (msg.msg?.type) {

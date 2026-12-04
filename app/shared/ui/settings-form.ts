@@ -147,7 +147,7 @@ function field(f: Partial<SettingsField> & { id: string, kind: SettingsField['ki
  * and the form's own state (`ui`: the
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
-export function settingsFields(settings: any, features: any = {}, ui: { recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
+export function settingsFields(settings: any, features: any = {}, ui: { os?: string, recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
@@ -237,12 +237,15 @@ export function settingsFields(settings: any, features: any = {}, ui: { recordin
     list.push(field({ id: 'fullscreenOnly', kind: 'toggle', label: 'Use Margin only in full screen (in a window, it offers full screen instead)', checked: s.fullscreenOnly !== false }));
   }
   list.push(field({ id: 'frameWhenHidden', kind: 'toggle', label: 'With the sidebar hidden, keep the frame around pages', checked: s.frameWhenHidden !== false }));
-  // Margin.app as the Mac's default browser (`features.defaultBrowser`; margin-core session/links.rs): macOS's own
-  // setting, as Margin.app reads it, changed by Margin.app (macOS asks to confirm).
+  // Margin as the default browser (`features.defaultBrowser`; margin-core session/links.rs): the OS's own setting, as
+  // Margin reads it. The Mac's changed by Margin.app (macOS asks to confirm); Windows lets only the person change it,
+  // so Margin opens its page in Windows Settings (the switch shows Windows' setting again when Margin comes back).
   if (f.defaultBrowser) {
     list.push(field({
       id: 'defaultBrowser', kind: 'toggle', label: 'Open links from other apps in Margin',
-      help: 'Margin becomes your default browser: links from Mail, Messages and other apps open in Margin, in the space a link rule picks, else the space you’re in. macOS asks you to confirm. Turned off, Safari opens them again.',
+      help: ui.os === 'win'
+        ? 'Links from other apps open in Margin, in the space a link rule picks, else the space you’re in. Margin opens Windows Settings › Default apps, where you choose Set default. To turn it off, choose another browser in Windows Settings › Default apps.'
+        : 'Margin becomes your default browser: links from Mail, Messages and other apps open in Margin, in the space a link rule picks, else the space you’re in. macOS asks you to confirm. Turned off, Safari opens them again.',
       checked: s.defaultBrowser === true,
     }));
   }

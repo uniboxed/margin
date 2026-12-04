@@ -92,6 +92,12 @@ const START_LOOK: u32 = message_id(54);
 const THEME_PICKED: u32 = message_id(55);
 /// A space's picture chosen or dropped, made and kept (or not) on a thread of its own.
 const PICTURE_DONE: u32 = message_id(56);
+/// Links from other apps handed over (`WM_COPYDATA`, browser.rs), queued: opened in their own turn.
+const LINKS_CAME: u32 = message_id(57);
+/// Margin came to the front: Windows' default browser read again (it may have been changed in Settings).
+const BROWSER_READ: u32 = message_id(58);
+/// How long a later launch waits for a starting Margin's message window (the ready event: instance.rs `Ready`).
+const READY_WAIT_MS: u32 = 30_000;
 /// A person's input this soon before a raise: theirs (a click in the hole), never a loop.
 const PERSON_MS: u32 = 500;
 /// The quit prompt's window (DIPs: the Mac's panel is 460 wide; tall enough for a three-line note).
@@ -559,6 +565,12 @@ struct Runner {
     /// test run that named none), and this executable's path.
     sign_in: Option<crate::instance::SignInKeys>,
     exe: String,
+    /// Where Margin's registration as a browser is (browser.rs: the person's; a test's own; none for a test run that
+    /// named none), whether Windows says it's the default browser (read at the start and when Margin comes to the
+    /// front), and the links from other apps handed over, waiting for their turn.
+    browser: Option<crate::browser::BrowserKeys>,
+    default_browser: Cell<bool>,
+    links_came: RefCell<Vec<String>>,
     /// Margin's window kept out of sight: a start at sign-in, until Margin is opened (a later launch's message).
     hidden: Cell<bool>,
     data_root: PathBuf,
@@ -1604,6 +1616,51 @@ impl Runner {
         }
     }
 
+    /// The links from other apps waiting (this Margin's own start's, or a later launch's): Margin's window shown and
+    /// each handed to the session's `openLink` (margin-core session/links.rs: a link rule's space, else the window's;
+    /// kept until a window's opened). Addresses never logged.
+    fn open_links(self: &Rc<Self>) {
+        let links = std::mem::take(&mut *self.links_came.borrow_mut());
+        if links.is_empty() {
+            return;
+        }
+        log::note(format!("hosted: {} link(s) from another app: opened in Margin", links.len()));
+        self.show_asked();
+        for url in links {
+            let _ = self.input(json!({ "type": "call", "flow": "openLink", "args": { "url": url, "window": null } }));
+        }
+    }
+
+    /// Whether Windows says Margin is the default browser, read again (Margin came to the front: it may have been
+    /// changed in Settings): drawn again when it changed.
+    fn read_default_browser(&self) {
+        let now = crate::browser::is_default(crate::browser::https_class().as_deref());
+        if self.default_browser.replace(now) != now {
+            log::note(format!(
+                "hosted: Margin {} the default browser now (Windows' setting)",
+                if now { "is" } else { "isn't" }
+            ));
+            self.settings_changed();
+            self.draw();
+        }
+    }
+
+    /// Settings' switch, or the question's Use Margin: Windows lets only the person choose the default browser, so its
+    /// own page is opened (on: Margin's, where they choose Set default; off: Default apps, to pick another). A test
+    /// run's never opened, said.
+    fn default_browser_asked(&self, on: bool) {
+        let page = if on { crate::browser::SETTINGS_PAGE } else { crate::browser::DEFAULT_APPS };
+        let persons =
+            self.browser.as_ref().is_some_and(|k| crate::browser::browser_keys(None, false).as_ref() == Some(k));
+        if !persons {
+            return log::note(format!("hosted: default browser: Windows Settings not opened at {page} (a test run)"));
+        }
+        match crate::browser::open_settings(page) {
+            Ok(()) => log::note(format!("hosted: default browser: Windows Settings opened at {page}")),
+            Err(e) => log::warn(format!("hosted: default browser: Windows Settings not opened ({e})")),
+        }
+    }
+
     /// A later launch's (the person opened Margin while it ran): Margin's window shown (kept out of sight at sign-in),
     /// restored and brought to the front.
     fn show_asked(&self) {
@@ -1714,7 +1771,8 @@ impl Runner {
     /// What every window's draw splices into the state: the settings (Windows' own, opening at sign-in, laid over) and
     /// the site icons.
     fn tail(&self) -> String {
-        let extra = self.sign_in_drawn();
+        let mut extra = self.sign_in_drawn();
+        extra.extend(self.browser_drawn());
         self.source.borrow().tail(&self.library, &extra)
     }
 
@@ -1818,9 +1876,22 @@ impl Runner {
         }
     }
 
-    /// The settings the session reads (its `settings` port), again.
+    /// The settings the session reads (its `settings` port), again, Margin as the default browser among them (the
+    /// core's one question reads it: links.rs).
     fn settings_changed(&self) {
-        *self.desk.settings.borrow_mut() = Value::Object(self.source.borrow().settings(&self.library));
+        let mut settings = self.source.borrow().settings(&self.library);
+        settings.extend(self.browser_drawn());
+        *self.desk.settings.borrow_mut() = Value::Object(settings);
+    }
+
+    /// Margin as the default browser as Windows says it (read at the start and when Margin comes to the front), never
+    /// kept. Nothing for a test run that registered nothing.
+    fn browser_drawn(&self) -> margin_core::json::Object {
+        let mut o = margin_core::json::Object::new();
+        if self.browser.is_some() {
+            o.insert("defaultBrowser".into(), Value::Bool(self.default_browser.get()));
+        }
+        o
     }
 
     fn hello(&self, w: &MarginWindow<WinSurface>) -> String {
@@ -1882,8 +1953,16 @@ impl Runner {
                 if let Some(on) = asked {
                     self.sign_in_asked(on);
                 }
+                // (Margin as the default browser: Windows' own setting, its page opened, never kept: browser.rs.)
+                let browser = (kind == "updateSettings")
+                    .then(|| payload.get("patch").and_then(|p| p.get("defaultBrowser")).and_then(Value::as_bool))
+                    .flatten();
+                if let Some(on) = browser {
+                    self.default_browser_asked(on);
+                }
                 let changed = self.source.borrow_mut().perform(&self.library, &kind, &payload, wall_ms(), &say);
-                if asked.is_some() && !changed {
+                // (The switch drawn back as Windows says it now: the person may not choose Margin there.)
+                if (asked.is_some() || browser.is_some()) && !changed {
                     self.draw();
                 }
                 if changed {
@@ -2604,7 +2683,9 @@ fn person_just_acted() -> bool {
 }
 
 /// `--hosted`, until Margin's window closes. Its exit code.
-pub fn run(login: bool) -> i32 {
+/// Margin, started by hand, at sign-in (`login`), or by Windows for a link another app opened (`link`: its address,
+/// args.rs `link_of`).
+pub fn run(login: bool, link: Option<String>) -> i32 {
     // SAFETY: process-wide, before any window (as app.rs).
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let Some(paths) = Paths::for_user() else { return 1 };
@@ -2650,14 +2731,32 @@ pub fn run(login: bool) -> i32 {
             return 1;
         }
     };
+    // (The event a later launch waits on until this Margin's message window takes its messages: made before the claim,
+    // so a launch that finds the mutex finds the event too.)
+    let ready = crate::instance::ready_event(&sid);
     let _instance = match crate::instance::claim(&sid) {
         Ok(crate::instance::Claim::First(i)) => Some(i),
         Ok(crate::instance::Claim::Running) => {
-            let shown = crate::instance::show_running();
-            log::note(format!(
-                "hosted: another Margin is running: {}, this one exits",
-                if shown { "asked to show its window" } else { "its window not found" }
-            ));
+            // (A Margin still starting: waited for, never a second Margin, its link never dropped; a bound tied to its
+            // ready event.)
+            if !ready.as_ref().is_some_and(|r| r.wait(READY_WAIT_MS)) {
+                log::warn(format!(
+                    "hosted: another Margin is running but wasn't ready within {} s: {}",
+                    READY_WAIT_MS / 1000,
+                    if link.is_some() { "its link tried anyway" } else { "asked anyway" }
+                ));
+            }
+            let said = match &link {
+                // (Its address never logged.)
+                Some(url) => match crate::browser::send_link(url) {
+                    crate::browser::Sent::Taken => "a link from another app handed to it",
+                    crate::browser::Sent::NoMargin => "its window not found: the link not handed over",
+                    crate::browser::Sent::NotTaken => "it didn't take the link in time",
+                },
+                None if crate::instance::show_running() => "asked to show its window",
+                None => "its window not found",
+            };
+            log::note(format!("hosted: another Margin is running: {said}, this one exits"));
             return 0;
         }
         Err(e) => {
@@ -2727,12 +2826,23 @@ pub fn run(login: bool) -> i32 {
     let test_run_key = std::env::var(crate::instance::TEST_RUN_KEY_VAR).ok();
     if let Some(k) = &test_run_key {
         log::warn(format!(
-            "hosted: {} is set: opening at sign-in registered under HKCU\\{k} (a test's override)",
+            "hosted: {} is set: opening at sign-in and Margin as a browser registered under HKCU\\{k} (a test's override)",
             crate::instance::TEST_RUN_KEY_VAR
         ));
     }
     let sign_in_keys = crate::instance::sign_in_keys(test_run_key.as_deref(), crate::paths::test_root().is_some());
     sign_in_at_start(&library, sign_in_keys.as_ref(), &exe);
+    // Margin as a browser Windows can choose (browser.rs): registered for this user, rewritten only where it differs.
+    let browser_keys = crate::browser::browser_keys(test_run_key.as_deref(), crate::paths::test_root().is_some());
+    if let Some(keys) = &browser_keys {
+        match crate::browser::register(keys, &exe) {
+            Ok(0) => {}
+            Ok(n) => {
+                log::note(format!("hosted: Margin registered as a browser Windows can choose ({n} value(s) written)"))
+            }
+            Err(e) => log::warn(format!("hosted: Margin not registered as a browser: {e}")),
+        }
+    }
     // The spaces' pictures (margin-core's `BackgroundStore`, beside the library): the files no space names removed now,
     // not as a space changes (so Edit Theme Color's undo can bring one back while Margin runs).
     let pictures_root = paths.data.join("app").join("backgrounds");
@@ -2759,6 +2869,9 @@ pub fn run(login: bool) -> i32 {
         local_states: RefCell::new(HashMap::new()),
         sign_in: sign_in_keys.clone(),
         exe: exe.clone(),
+        browser: browser_keys.clone(),
+        default_browser: Cell::new(crate::browser::is_default(crate::browser::https_class().as_deref())),
+        links_came: RefCell::new(link.into_iter().collect()),
         hidden: Cell::new(!sign_in::shows_window(login)),
         data_root: paths.data.clone(),
         msg: msg.clone(),
@@ -3060,6 +3173,48 @@ pub fn run(login: bool) -> i32 {
             }
         });
     }
+    // (A later launch's link (browser.rs): copied out at once, its sender of this session and its tag Margin's, else
+    // dropped without a word; opened in a turn of its own. Its address never logged.)
+    let weak = Rc::downgrade(&runner);
+    msg.on(windows::Win32::UI::WindowsAndMessaging::WM_COPYDATA, move |wparam, lparam| {
+        let Some(r) = weak.upgrade() else { return };
+        if lparam.0 == 0 || !crate::browser::same_session(HWND(wparam.0 as *mut _)) {
+            return;
+        }
+        // SAFETY: WM_COPYDATA's lParam is a COPYDATASTRUCT the sender keeps alive until this handler returns; its
+        // bytes are read only once their count is known to be within the limit.
+        let cds = unsafe { &*(lparam.0 as *const windows::Win32::System::DataExchange::COPYDATASTRUCT) };
+        let len = cds.cbData as usize;
+        let came = crate::browser::received(cds.dwData, len, || {
+            if cds.lpData.is_null() {
+                return Vec::new();
+            }
+            // SAFETY: as above: `len` bytes at lpData, the sender's, alive for this call.
+            unsafe { std::slice::from_raw_parts(cds.lpData as *const u8, len) }.to_vec()
+        });
+        match came {
+            crate::browser::Received::Link(url) => {
+                r.links_came.borrow_mut().push(url);
+                (r.msg.waker(LINKS_CAME))();
+            }
+            crate::browser::Received::TooLong(n) => {
+                log::note(format!("link: refused (handed over with {n} bytes, over {})", crate::browser::COPYDATA_MAX))
+            }
+            crate::browser::Received::NotOurs => {}
+        }
+    });
+    let weak = Rc::downgrade(&runner);
+    msg.on(LINKS_CAME, move |_, _| {
+        if let Some(r) = weak.upgrade() {
+            r.open_links();
+        }
+    });
+    let weak = Rc::downgrade(&runner);
+    msg.on(BROWSER_READ, move |_, _| {
+        if let Some(r) = weak.upgrade() {
+            r.read_default_browser();
+        }
+    });
     let weak = Rc::downgrade(&runner);
     msg.on(QUIT_CHOSEN, move |_, _| {
         if let Some(r) = weak.upgrade() {
@@ -3073,6 +3228,10 @@ pub fn run(login: bool) -> i32 {
             r.front_pid.set(Some(e.pid));
             r.front_hwnd.set(e.hwnd);
             (r.msg.waker(KEYS))();
+            // (Margin in front: the default browser may have been changed in Settings meanwhile.)
+            if e.pid == std::process::id() {
+                (r.msg.waker(BROWSER_READ))();
+            }
         }
         // (The person's move-size loop on a window: recorded, the next look tells the core. Any event: a look, and
         // an open under way read again then.)
@@ -3095,6 +3254,8 @@ pub fn run(login: bool) -> i32 {
     }
     // (A crash's apps Margin started, asked to quit and waited for together, now the engine runs.)
     runner.recovery_pump();
+    // (The link this Margin was started for: the core keeps it until its window's opened.)
+    runner.open_links();
 
     // Its page: the overlay's files beside margin.exe, in one web view environment.
     let exe = std::env::current_exe().unwrap_or_default();
@@ -3122,6 +3283,11 @@ pub fn run(login: bool) -> i32 {
         }
     });
 
+    // (A later launch's messages taken from now on: its link, or its ask to show the window. They wait in this thread's
+    // queue until the loop below runs.)
+    if let Some(r) = &ready {
+        r.set();
+    }
     let code = crate::app::message_loop();
     // (Every host given back; its keys let go, its events stopped.)
     runner.give_back_all();

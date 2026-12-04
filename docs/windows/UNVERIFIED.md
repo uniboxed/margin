@@ -12,7 +12,7 @@ Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
   before is parked so the card takes the page area. Checked by the e2e on the PC (56/56): the test app opened
   minimized over another app shown, its card, Show it here pressed, the same window hosted (DECISIONS.md, "Windows: an
   app with only minimized windows, its card and its way back"). **Not yet:** a real app that starts minimized (a
-  shortcut set to "Run: Minimized"), and the card's words read by a person in each theme.
+  shortcut set to "Run: Minimized"). The card's words in each theme: checked (below, "The real-PC pass").
 - **The budgets' restatement: answered (2026-12-03), done.** §5 now budgets Margin's own share (margin.exe and its
   watchdog: < 150 MB, idle < 0.5 % CPU) and holds WebView2 at its measured baseline as a regression line (< 240 MB
   private in front, < 30 MB working set behind another app, < 1 % CPU at rest); the e2e's `--budgets` fails over either.
@@ -46,6 +46,26 @@ Each item merged to main through its pull request's CI or MacPro's Mac gate; DEC
   GitHub's Macs.
 - **Not done tonight:** Chrome (only Edge was used, on throwaway profiles), and anything needing another account on
   the PC. The ApplicationFrameHost restart check (above) merges once its first run on the runner passes.
+
+### The real-PC pass of the day's merged changes (2026-12-03)
+
+The full e2e on the PC against main (b97890ea and later): 56/56, the ApplicationFrameHost restart check skipped as on
+every PC run. Throwaway Edge profiles and the run's own test apps only.
+
+- **An app started minimized:** its card, Show it here (the same window restored and hosted, one process), and the
+  card that can't bring it back: checked. **Found and fixed (#104):** in Margin's real window the card's words were
+  drawn in no theme. The launcher, drawn whenever nothing is hosted, covered the card; and Show it here sat on
+  Arcadia's and Material's words. The e2e now goes through each built-in theme in Margin's window (words seen, nothing
+  over them, Show it here on top and at least 8 px under them, a picture of each kept with `--keep`); all five read
+  right by eye after the fix.
+- **Hosted with no arguments, hidden at sign-in, the Settings switch:** checked (the sign-in check starts Margin with
+  `--login` under the run's own Run key: its window kept out of sight, shown when opened again; the switch turns the
+  registration off and on; Windows' own Startup switch is said, never overridden). **Not checked:** a real sign-in
+  (signing out of the PC's session), and the person's own Run key (tests never touch it).
+- **A reopen never starts an app Margin started again, its window waited for:** checked (the slow app, its window 3 s
+  after its start: started once, hosted when its window comes).
+- **After the overlay shell's removal:** open, switch, split (side by side and stacked), Alt+F4 → the quit prompt →
+  Alt+F4 quits with every window given back: all checked.
 
 ## margin-windows (the Windows layer)
 
@@ -174,6 +194,35 @@ items below not named here.
   which `opens_at_login` doesn't read. Check: turn it on, sign out and in; margin.log says "starting at sign-in".
   (The e2e starts Margin with `--login` and checks it kept out of sight; a real sign-out would end the PC's session the
   checks run in, so it's left to a person: 2026-12-02.)
+
+### Links from other apps (browser.rs, args.rs `link_of`; docs/LINK-ROUTING.md)
+
+Checked by the e2e on the PC under the run's own key, by calling `margin.exe --link` as Windows would (the PC's default
+browser is never changed): the registration's values, a link handed to the running Margin and opened in the space it
+came from, an address holding `"` and flags taken whole, `javascript:` and `file:` refused, a rule's link with Open
+Here Instead, and two links while Margin starts (the one that started it, one handed over before its window took
+messages). Not checked here:
+
+- **Windows itself starting Margin for a link.** Only once Margin is the default browser, which the PC never is in a
+  test. Check: on a PC of your own, Settings › Apps › Default apps › Margin › Set default, then click a link in Mail:
+  Margin's window comes to the front with the link's item; set the old browser back after.
+- **Margin listed in Default apps with its icon and words.** The registration is written for the person only by a
+  real (non-test) Margin. Check: open Margin once, then Settings › Apps › Default apps: "Margin" is there, its page
+  offers http and https.
+- **The switch's page.** `ms-settings:defaultapps?registeredAppUser=Margin` should open Margin's own page; on a
+  Windows that doesn't know the parameter it opens Default apps. Check: Settings › Browsing › Open links from other
+  apps in Margin, turned on.
+- **The switch drawn again when Margin comes back to the front** (Margin reads Windows' choice then). Check: choose
+  Margin in Settings, go back to Margin: the switch is on.
+- **An internet shortcut (`.url`) in the Start menu, picked in Margin's palette, with Margin the default:** reaches
+  Margin once, as a link, and opens as a web item (one hop, no loop). Not checkable without Margin the default.
+- **`AllowSetForegroundWindow` for the running Margin.** A link from an app in front should bring Margin's window
+  forward, not only flash its taskbar button. Check with Margin the default browser.
+- **A lower-integrity sender** (an app sandboxed at low integrity starting the link): Windows' message filter may
+  stop its `WM_COPYDATA`; the link is then lost, said in the second launch's log ("it didn't take the link in time").
+  Check: a link from a sandboxed app (an AppContainer one) with Margin the default.
+- **Removing the registration.** There's no installer yet; an uninstall should remove `MarginURL`, Margin's
+  `StartMenuInternet` key and its `RegisteredApplications` line.
 
 ### Windows (browsers.rs, screens.rs)
 

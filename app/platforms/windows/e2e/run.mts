@@ -511,7 +511,11 @@ function serve(): Promise<void> {
       '/two': `<title>E2E Two</title><h1>Two</h1>`,
       '/card': `<title>E2E Card</title><h1>Card</h1>`,
     };
-    const body = pages[req.url ?? ''] ?? '<title>E2E</title>';
+    // (By its path, its query aside; `/link/<name>`: a link's own page, titled by its name, so its window is told from
+    // every other's: a link check once found an older "E2E One" window and passed or failed by where that one was.)
+    const path = new URL(req.url ?? '/', 'http://e2e').pathname;
+    const link = path.match(/^\/link\/([a-z0-9-]+)$/)?.[1];
+    const body = link ? `<title>E2E Link ${link}</title><h1>${link}</h1>` : pages[path] ?? '<title>E2E</title>';
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><meta charset="utf-8">${body}`);
   });
@@ -1261,6 +1265,7 @@ async function edge() {
     }
     must(!saidSince(/welcome|link down/), `a refused socket welcomed, or the copy's link went: ${since().slice(0, 400)}`);
   });
+  await linksFromOtherApps(profile);
   const restarts = Math.max(1, Number(process.env.MARGIN_E2E_RESTARTS ?? 3) || 3);
   await check(`Margin quit and started again ${restarts} times with Edge open: its copy links again each time, the pipe made each time`, async () => {
     const quits: number[] = [];
@@ -1333,6 +1338,124 @@ async function edge() {
 
 // An HTTP upgrade to the link's socket as a copy would send it (`/?t=<token>`, an `Origin` when one is given), its
 // answer as it came (the status line first), the connection's end awaited (a refusal closes it), at most 5 s.
+// ---- links from other apps (docs/LINK-ROUTING.md, browser.rs) ----
+
+// `margin.exe --link <address>` as Windows starts it for a link another app opened (the PC's default browser is never
+// changed: the run calls margin.exe itself, with the command Margin registered under the run's own key). Its exit code.
+function linkLaunch(rest: string): Promise<number | null> {
+  // (Verbatim: the command line exactly as Windows makes it from `"<margin.exe>" --link %1`, the address unquoted.)
+  const p = spawn(join(BIN, 'margin.exe'), [`--link ${rest}`], { stdio: 'ignore', env: marginEnv(), windowsVerbatimArguments: true });
+  return new Promise((r) => { p.on('exit', (code) => r(code)); p.on('error', () => r(null)); });
+}
+// (An address as Margin may have it: Edge reports a tab's address back encoded (`"` and blanks as %22 and %20), and
+// the item takes it, sooner or later: compared decoded.)
+const decoded = (u: unknown) => { try { return decodeURIComponent(String(u ?? '')); } catch { return String(u ?? ''); } };
+const itemAt = async (url: string) => (await items()).find((t) => decoded(t?.url) === decoded(url));
+// (The space Margin's first window shows: the state's `openTabs.activeSpaceByWindow`.)
+const windowSpace = async (): Promise<string | undefined> => (await hello())?.state?.openTabs?.activeSpaceByWindow?.['1'];
+// (A link's address never in the log: only the link lines are read, the engine's own lines name its items' pages.)
+const linkLinesSaid = (needle: string) => since().split('\n').filter((l) => /\blinks?\b/i.test(l) && !/host: edge/.test(l)).some((l) => l.includes(needle));
+
+async function linksFromOtherApps(profile: string) {
+  // Every link here opens in a space of the run's own Edge profile (E2E Edge and its sibling): never the person's.
+  const spaces = async () => ((await hello())?.state?.spaces ?? []) as any[];
+  const edgeSpace = (await spaces()).find((s) => s?.name === 'E2E Edge');
+  await check("Margin registered as a browser Windows can choose, under the run's own key: its link class's command, http and https, Default apps' line", async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    const read = (key: string, value: string | null) => {
+      try {
+        return execFileSync('reg', ['query', `HKCU\\${SIGN_IN_KEY}\\${key}`, ...(value ? ['/v', value] : ['/ve'])], { encoding: 'utf8' })
+          .split(/\r?\n/).map((l) => l.trim()).find((l) => /REG_SZ/.test(l))?.replace(/^.*?REG_SZ\s+/, '') ?? null;
+      } catch { return null; }
+    };
+    must(read('Classes\\MarginURL\\shell\\open\\command', null) === `"${join(BIN, 'margin.exe')}" --link %1`, `its command: ${read('Classes\\MarginURL\\shell\\open\\command', null)}`);
+    const caps = `${SIGN_IN_KEY}\\Clients\\StartMenuInternet\\Margin\\Capabilities`;
+    for (const scheme of ['http', 'https']) must(read('Clients\\StartMenuInternet\\Margin\\Capabilities\\URLAssociations', scheme) === 'MarginURL', `${scheme} not Margin's`);
+    must(read('RegisteredApplications', 'Margin') === caps, `Default apps' line: ${read('RegisteredApplications', 'Margin')}`);
+    must((await drawnSettings()).defaultBrowser === false, 'drawn as Windows says it: the PC\'s default browser isn\'t Margin');
+  });
+  await check('a link from another app (margin.exe --link, Margin running): handed to it, opened in the space it was opened from, its Edge item hosted; the second launch exits; the address never in the log', async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    await send('setSpace', { spaceId: edgeSpace.id });
+    await until('E2E Edge in front', async () => ((await windowSpace()) === edgeSpace.id ? true : undefined), 10);
+    markLog();
+    const url = at('/link/another-app');
+    must(await linkLaunch(url) === 0, 'the second launch didn\'t exit cleanly');
+    await waitLog(/another Margin is running: a link from another app handed to it, this one exits/, 10);
+    await waitLog(/1 link\(s\) from another app: opened in Margin/, 10);
+    const item = await until('its item', () => itemAt(url), 20);
+    must(item.spaceId === undefined || item.spaceId === edgeSpace.id, `in another space: ${JSON.stringify(item)}`);
+    await waitLog(/link: \S+ opened in Margin's window \d+, in the space it was opened from/, 10);
+    // (Its own window, by its page's own title: no other window has it.)
+    const w = await until('its popup', () => windows('--title', 'E2E Link another-app')[0], 20);
+    hostedUnder(w);
+    must(!linkLinesSaid('another-app'), `the address logged: ${since().slice(-600)}`);
+    await send('closeTab', { tabId: item.id });
+  });
+  await check('an address holding a quote and flags: one address, whole; never read as Margin\'s flags (no hidden window, no second Margin)', async () => {
+    markLog();
+    const url = `${at('/link/quoted')}?q="x" --login --watch 1 2`;
+    must(await linkLaunch(url) === 0, 'the second launch didn\'t exit cleanly');
+    await waitLog(/1 link\(s\) from another app: opened in Margin/, 10);
+    // (Whole: the quote and the flags in its address, as given or as Edge reports it back, encoded.)
+    const item = await until('its item, its address whole', async () => (await items()).find((t) => decoded(t?.url).endsWith('?q="x" --login --watch 1 2')), 20);
+    must(margin() && !saidSince(/started at sign-in/), 'Margin hidden or started again');
+    await send('closeTab', { tabId: item.id });
+  });
+  await check('a link that isn\'t a web address (javascript:, file:): refused, said without it, nothing opened', async () => {
+    const before = (await items()).length;
+    markLog();
+    for (const bad of ['javascript:alert(1)', 'file:///C:/Windows/win.ini']) {
+      must(await linkLaunch(bad) === 0, `${bad}: the second launch didn't exit cleanly`);
+    }
+    await until('both refused', () => (since().match(/link: refused \(not an http\(s\) address/g)?.length ?? 0) >= 2 ? true : undefined, 10);
+    must((await items()).length === before, 'something opened');
+    must(!/alert|win\.ini/.test(since()), 'the address logged');
+  });
+  await check("a link a rule sends to another space: opened there, said with Open Here Instead; Open Here Instead brings it to the space it was opened from", async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    must(profile, 'no profile');
+    await send('createSpace', { name: 'E2E Edge Links', emoji: '', color: '', browser: 'edge', profile });
+    const here = await until('E2E Edge Links in front', async () => { const s = (await spaces()).find((x) => x?.name === 'E2E Edge Links'); return s && (await windowSpace()) === s.id ? s : undefined; }, 10);
+    const rule = await send('addAirTrafficRule', { pattern: '127.0.0.1', spaceId: edgeSpace.id });
+    const ruleId = rule?.result;
+    must(typeof ruleId === 'string', `no rule: ${JSON.stringify(rule)}`);
+    try {
+      markLog();
+      const url = at('/link/a-rule');
+      must(await linkLaunch(url) === 0, 'the second launch didn\'t exit cleanly');
+      const item = await until('its item', () => itemAt(url), 20);
+      must(item.spaceId === undefined || item.spaceId === edgeSpace.id, `not in the rule's space: ${JSON.stringify(item)}`);
+      await waitLog(/link: \S+ opened in \S+ \(its rule 127\.0\.0\.1\), not in \S+: said, with Open Here Instead/, 10);
+      markLog();
+      await send('linkHere');
+      await waitLog(/link: \S+ moved to \S+ and shown there \(Open Here Instead\)/, 10);
+      const moved = await until('in the space it was opened from', async () => { const t = await itemAt(url); return t && (t.spaceId === undefined || t.spaceId === here.id) ? t : undefined; }, 10);
+      await send('closeTab', { tabId: moved.id });
+    } finally {
+      await send('removeAirTrafficRule', { ruleId });
+      await send('setSpace', { spaceId: edgeSpace.id });
+    }
+  });
+  await check('links while Margin starts: the one that started it and one handed over before its window takes messages (its ready event): both opened, no second Margin', async () => {
+    must(edgeSpace, 'no E2E Edge space');
+    await until('E2E Edge in front', async () => ((await windowSpace()) === edgeSpace.id ? true : undefined), 10);
+    await quitMargin();
+    const first = at('/link/started-it'), second = at('/link/while-starting');
+    startMargin(['--link', first]);
+    // (At once: Margin's message window isn't up yet; this launch waits for its ready event, never a second Margin.)
+    must(await linkLaunch(second) === 0, 'the second launch didn\'t exit cleanly');
+    await until('Margin\'s window', () => margin(), 30);
+    await waitLog(/links: linked: edge:/, 30);
+    const a = await until('the first link\'s item', () => itemAt(first), 30);
+    const b = await until('the second link\'s item', () => itemAt(second), 30);
+    must(windows('--class', 'MarginAppWindow').length === 1, 'a second Margin');
+    must(!saidSince(/wasn't ready within/), `the wait ran out: ${since().slice(-600)}`);
+    await send('closeTab', { tabId: a.id });
+    await send('closeTab', { tabId: b.id });
+  });
+}
+
 function upgrade(port: number, token: string, origin: string): Promise<string> {
   return new Promise((done, fail) => {
     let got = '';
