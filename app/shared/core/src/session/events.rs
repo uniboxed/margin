@@ -316,8 +316,12 @@ impl Core {
     }
 
     /// A change that can leave a pane window needed by nothing (a split closed or broken up, a page of one closed or
-    /// moved, a window's layout changed): its check (`sweep_pane_windows`) soon, once however many come before it.
+    /// moved, a window's layout changed): its check (`sweep_pane_windows`) soon, once however many come before it. With
+    /// no pane window there's nothing to check: nothing queued (a library edit leaves the session idle, as before).
     pub(crate) fn pane_check_soon(&self) {
+        if !self.read(|s| s.safari_windows.keys().any(|(_, r)| matches!(r, Role::Pane(_)))) {
+            return;
+        }
         if self.pane_check_due.replace(true) {
             return;
         }
