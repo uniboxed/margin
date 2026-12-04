@@ -91,12 +91,52 @@ async function check(name: string, fn: () => Promise<void> | void) {
   const t0 = Date.now();
   try {
     await fn();
+    // (Whatever the check did, no browser was started on the person's own data: the backstop, below.)
+    strayBrowsersFail();
     console.log(`ok ${n} - ${name} (${Date.now() - t0} ms)`);
   } catch (e) {
     failed++;
     console.log(`not ok ${n} - ${name}`);
     console.log(`  # ${String((e as Error)?.message ?? e).split('\n').join('\n  # ')}`);
   }
+}
+
+// ---- the backstop: throwaway browsers only ----
+
+// Edge's and Chrome's main processes (no `--type=`) now: their pids, parents and command lines. Every throwaway one
+// seen is remembered: a process whose command line can't be read (one starting or ending) is judged by its parent.
+const throwawayPids = new Set<number>();
+function browserMains(): { pid: number, ppid: number, cmd: string }[] {
+  try {
+    const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      "@(Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' OR Name='chrome.exe'\" | Select-Object ProcessId, ParentProcessId, CommandLine) | ConvertTo-Json -Compress"], { encoding: 'utf8' }).trim();
+    const list = (out ? [JSON.parse(out)].flat() : []).map((p: any) => ({ pid: Number(p?.ProcessId), ppid: Number(p?.ParentProcessId), cmd: String(p?.CommandLine ?? '') }));
+    for (const p of list) if (p.cmd.toLowerCase().includes(`--user-data-dir=${edgeData}`.toLowerCase())) throwawayPids.add(p.pid);
+    return list.filter((p) => p.pid && !/\s--type=/.test(p.cmd));
+  } catch { return []; }
+}
+// Those running before the run (the person's own, never looked at again), by pid.
+const browsersBefore = new Set(browserMains().map((p) => p.pid));
+const strayReported = new Set<number>();
+// A browser started during the run on anything but the run's throwaway folder: its user data not named, or named
+// outside the run's folder, or in the browsers' own folders under %LOCALAPPDATA% (2026-12-04: Margin's starter had
+// started the person's Edge profile). One the person opened while the run went is listed too: the run fails, said.
+function strayBrowsers(): { pid: number, ppid: number, cmd: string }[] {
+  const local = (process.env.LOCALAPPDATA ?? '').toLowerCase();
+  const own = [join(local, 'microsoft', 'edge'), join(local, 'google', 'chrome')].filter(() => local);
+  return browserMains().filter((p) => {
+    if (browsersBefore.has(p.pid) || strayReported.has(p.pid)) return false;
+    // (Unreadable: the run's own when its parent is the run's Edge or this harness.)
+    if (!p.cmd) return !(throwawayPids.has(p.ppid) || p.ppid === process.pid || p.ppid === edgeProc?.pid);
+    const cmd = p.cmd.toLowerCase();
+    const dir = cmd.match(/--user-data-dir="?([^"]+?)"?(?:\s|$)/)?.[1] ?? '';
+    return !dir || !dir.startsWith(run.toLowerCase()) || own.some((o) => cmd.includes(o));
+  });
+}
+function strayBrowsersFail() {
+  const stray = strayBrowsers();
+  stray.forEach((p) => strayReported.add(p.pid));
+  must(stray.length === 0, `a browser started on data that isn't the run's throwaway folder (never the person's): ${stray.map((p) => `pid ${p.pid} (parent ${p.ppid}): ${p.cmd.slice(0, 300) || 'its command line unreadable'}`).join('; ')}`);
 }
 // A check not run here, said with its reason (TAP's `# SKIP`).
 function skip(name: string, why: string) {
@@ -306,12 +346,15 @@ function removeMenu() {
   }
 }
 
-// Margin's environment in a run: its own data, no connector launch, the page's DevTools port, the picker's answer, and
-// its sign-in registration under the run's own key.
+// Margin's environment in a run: its own data, no connector launch, the page's DevTools port, the picker's answer, its
+// sign-in registration under the run's own key, and the run's throwaway Edge folder for any browser Margin starts
+// itself (its starter: never the person's own Edge or Chrome data; before 2026-12-04 a start it made used the person's).
 function marginEnv() {
   return {
     ...process.env,
     MARGIN_DATA_ROOT: dataRoot,
+    MARGIN_TEST_BROWSER_DATA: edgeData,
+    MARGIN_TEST_BROWSER_EXTENSION: join(ROOT, 'dist', 'chromium'),
     MARGIN_CONNECTOR_NO_LAUNCH: '1',
     MARGIN_TEST_DEVTOOLS_PORT: String(PAGE_PORT),
     MARGIN_TEST_PICK: themeDir,
@@ -1602,6 +1645,8 @@ async function main() {
     // (The quit, sign-in and crash checks build on the apps part: its test apps, its picture, its sign-in registration.
     // `--only edge` ends with the Edge part.)
     if (ONLY !== 'edge') await quitAndRecover();
+    // (The backstop once more at the end, the run's Edge still there: any browser it didn't start fails the run.)
+    await check('every browser started during the run used the run\'s throwaway folder, never the person\'s own data', () => {});
   } finally {
     probe('keys', 'release');
     if (windows('--class', 'MarginAppWindow').length) await quitMargin().catch(() => marginProc?.kill('SIGKILL'));

@@ -792,6 +792,12 @@ impl Runner {
         let done = match look {
             Some(look) => self.starter.borrow_mut().ensure(id, &browser, &profile, look, self.desk.now()),
             None => {
+                if crate::paths::test_root().is_some() {
+                    log::warn(format!(
+                        "hosted: {browser} not started: a test run that names no throwaway browser folder \
+                         (MARGIN_TEST_BROWSER_DATA) never starts the person's"
+                    ));
+                }
                 let o = self.session().answer(id, json!({ "linked": false, "why": "start" }));
                 self.drive(o);
                 return;
@@ -811,8 +817,15 @@ impl Runner {
                     self.drive(o);
                 }
                 StartDo::Launch { browser, folder, window } => {
+                    // (Its data folder chosen again: none (a test run naming no throwaway one) refuses the launch,
+                    // never a fall back to the browser's own folder, the person's.)
+                    let Some((_, extra)) = crate::chromium::user_data(&browser) else {
+                        let why = "a test run that names no throwaway browser folder never starts the person's";
+                        log::warn(format!("hosted: {browser} not launched: {why}"));
+                        more.extend(self.starter.borrow_mut().launch_failed(&browser, why));
+                        continue;
+                    };
                     let exe = crate::chromium::exe_name(&browser).and_then(crate::chromium::executable);
-                    let extra = crate::chromium::user_data(&browser).map(|(_, a)| a).unwrap_or_default();
                     // (Not running: one window of its own, off the screens, hidden once found by its mark.)
                     let mark = if window { margin_core::hosted_browser::new_mark() } else { None };
                     let args = match &mark {
