@@ -1359,6 +1359,9 @@ const withRuntime = Object.assign(T, {
   rtSlideTops() { return [...(rt.slideTops ?? [])]; },
   // How a row's slides fill (`forwards`: their end held until they're finished, WebKit's last millisecond: row-motion.ts).
   rtRowFills(id: number | string) { return (rowEl(id)?.getAnimations() ?? []).map((a) => a.effect?.getTiming().fill ?? null); },
+  // Whether any of today's rows is sliding this instant (a slide's animation is taken away once it's finished:
+  // row-motion.ts): a wait for a slide to be over waits on this.
+  rtSliding() { return rt.runtime!.vm!.space.today.some((t) => (rowEl(t.id)?.getAnimations().length ?? 0) > 0); },
   // Today's rows' transform this instant (a slide under way: not 'none').
   rtTodayTransforms(from = 0, count = 10) { return rt.runtime!.vm!.space.today.slice(from, from + count).map((t) => { const el = rowEl(t.id); return el ? getComputedStyle(el).transform : null; }); },
   // The host answering the switch, open and close requests `ms` later, with the state of what they did (as
@@ -1368,10 +1371,12 @@ const withRuntime = Object.assign(T, {
     const host = rt.host;
     const sent: [string, any, number][] = [];
     (T as any).__slowSent = sent;
+    (T as any).__slowAnswered = 0;
     host.send = (type: string, payload: any = {}) => {
       host.sent.push({ type, payload });
       sent.push([type, payload, performance.now()]);
       return new Promise((resolve) => setTimeout(() => {
+        (T as any).__slowAnswered++;
         if (fail.includes(type)) return resolve(undefined);
         const m = rt.mock;
         if (type === 'activateTab') { m.activate(payload.tabId); host.setState(m.state); return resolve({ shown: payload.tabId }); }
@@ -1429,6 +1434,8 @@ const withRuntime = Object.assign(T, {
       requestAnimationFrame(tick);
     });
   },
+  // How many of rtSlowHost's requests have been answered.
+  rtSlowAnswered() { return (T as any).__slowAnswered as number; },
   rtSlowSent() { return ((T as any).__slowSent as [string, any, number][]).map(([type, payload, at]) => ({ type, payload, at })); },
   // (Group "intents": a click's drawing ordered against the host's answer instead of raced with a timer. On a slow
   // machine one late frame can outlast any fixed answer time, and then the frame count can't tell whether the click
@@ -1462,9 +1469,10 @@ const withRuntime = Object.assign(T, {
     }, Math.max(0, held.t0 + after - performance.now())));
   },
   // rtWatch against rtHeldHost: from the next `event` on the theme, every frame's answer (row `id` drawn `want`) and
-  // how many answers were in by then. `rtWatchedFirst` resolves at the first frame drawn `want`, or after frame 3
-  // without it, with the requests sent by then; `rtWatchedHeld` once every request is answered and `settle` frames
-  // and `after` ms have followed the last answer (`capped`: `cap` ms went by first).
+  // how many answers were in by then. `rtWatchedFirst` resolves at the first frame drawn `want` (however many frames
+  // in: how many is a motion check's to judge, TESTING.md "Motion and behaviour"), or with frames -1 once an answer is
+  // in or `cap` ms went by without it, with the requests sent by then; `rtWatchedHeld` once every request is answered
+  // and `settle` frames and `after` ms have followed the last answer (`capped`: `cap` ms went by first).
   rtWatchHeld(event: string, id: number | string, want: 'active' | 'gone', { after = 500, settle = 10, cap = 10000 } = {}) {
     const test = () => { const el = rowEl(id); return want === 'gone' ? el == null : !!el && (el.classList.contains('active') || el.classList.contains('on')); };
     const held = (T as any).__held as { asked: string[], answered: [string, number][], released: boolean, t0: number };
@@ -1485,7 +1493,7 @@ const withRuntime = Object.assign(T, {
           seen.push(ok);
           answers.push(held.answered.length);
           if (ok && !lit) { lit = { frames, ms: now - t0, answered: held.answered.length, asked: [...held.asked] }; first(lit); }
-          if (!lit && frames > 2) first({ frames: -1, ms: now - t0, answered: held.answered.length, asked: [...held.asked] });
+          if (!lit && held.answered.length > 0) first({ frames: -1, ms: now - t0, answered: held.answered.length, asked: [...held.asked] });
           const all = held.released && held.asked.length > 0 && held.answered.length === held.asked.length;
           const following = all ? answers.filter((n) => n === held.answered.length).length : 0;
           if (all && following >= settle && now - held.answered.at(-1)![1] >= after) return done({ seen, following, capped: false });

@@ -186,7 +186,7 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtPageState('shown'));
         const fading = (await ev(() => T.rtLoader()))!;
         assert.ok(fading.pointer === 'none' && parseFloat(fading.transition) <= 0.15 && parseFloat(fading.transition) > 0, `shown again: the loader lets the pointer through at once and fades in at most 150 ms (${fading.transition})`);
-        await page.waitForTimeout(260);
+        await loaderFaded(page, 'shown again');
         const gone = (await ev(() => T.rtLoader()))!;
         assert.deepEqual([gone.opacity, gone.visibility], [0, 'hidden'], "… and it's gone");
         at = await shot();

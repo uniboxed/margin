@@ -330,9 +330,9 @@ for (const [engineName, engine] of ENGINES) {
           await page.mouse.click(chip.x, chip.y, { button: 'right' });
           const item = await ev(() => T.rtBoxText('.menu-item', 'Edit Theme Color…'));
           await page.mouse.click(item!.x, item!.y);
-          await page.waitForTimeout(100);
         };
         await openFor('work');
+        await page.waitForFunction(() => T.rtPanel().open, null, { timeout: scaled(2000) }).catch(() => {});
         assert.deepEqual((await ev(() => T.rtSent())).filter(([type]) => type === 'setSpace').at(-1)?.[1]?.spaceId, 'work', 'switched to it');
         assert.equal((await ev(() => T.rtVmFull())).space, 'work');
         assert.equal((await ev(() => T.rtPanel())).open, true, 'opened once it\'s shown');
@@ -344,7 +344,7 @@ for (const [engineName, engine] of ENGINES) {
         // A switch the app doesn't make (no answer): the space it was asked for never shown, so never opened.
         await mount(ARCADIA, 'arcadia');
         await openFor('studio');
-        await page.waitForTimeout(200);
+        await page.waitForTimeout(300); // (nothing comes: the switch is never answered)
         assert.equal((await ev(() => T.rtVmFull())).space, 'personal');
         assert.equal((await ev(() => T.rtPanel())).open, false);
       });

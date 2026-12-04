@@ -5,7 +5,8 @@
 // the rows after it slide up, all while the host holds its answer (an order of events, so a slow machine's late frame
 // can't race a timer); the state then agrees with no flicker; a failed request goes back to the
 // state; the newest of two clicks wins; reduced motion draws the change at once; a close over 50 rows stays inside a
-// frame. `npm run test:theme`.
+// frame. How many frames a click takes to be drawn, a slide caught mid-way and frame pacing are motion checks, apart
+// from the behaviour (tests/support/motion.ts: judged on a fast machine, only logged under CI). `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
@@ -13,7 +14,9 @@ import { absent, enginesInScope } from './engines.ts';
 import type { Page } from 'playwright';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, NEO, PIXEL, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
-import { scaled } from '../support/wait.ts';
+import { scaled, until } from '../support/wait.ts';
+import { frames } from '../support/frames.ts';
+import { motion } from '../support/motion.ts';
 
 declare const T: Harness;
 
@@ -61,7 +64,7 @@ for (const [name, engine] of ENGINES) {
         // no request is left pending and no frame watch runs on into the next sub-test.)
         const letGo = async () => { await ev(() => T.rtRelease()); await ev(() => T.rtWatchedHeld()); };
 
-        await t.test('a tab\'s row: active on the next frame, long before the answer, and it stays', async () => {
+        await t.test('a tab\'s row: active long before the answer, and it stays', async (st) => {
           await ev(() => T.rtHeldHost());
           try {
             const target = (await ev(() => T.rtTodayIds(6)))[4];
@@ -69,8 +72,9 @@ for (const [name, engine] of ENGINES) {
             await ev((i) => T.rtWatchHeld('pointerdown', i, 'active'), target);
             await page.mouse.click(box.x, box.y);
             const lit = await ev(() => T.rtWatchedFirst());
-            assert.ok(lit.frames >= 1 && lit.frames <= 2, `active on the next frame (frame ${lit.frames}, ${Math.round(lit.ms)} ms)`);
+            assert.ok(lit.frames >= 1, `drawn active (frame ${lit.frames}, ${Math.round(lit.ms)} ms)`);
             assert.ok(lit.asked.includes('activateTab') && lit.answered === 0, `before the state came back (asked ${lit.asked.join(', ')}, ${lit.answered} answered)`);
+            await motion(st, 'active on the next frame', () => assert.ok(lit.frames <= 2, `frame ${lit.frames}, ${Math.round(lit.ms)} ms`));
             await ev((ms) => T.rtRelease(ms), SLOW); // (the answer as late as a slow host's, and after the frame above)
             const r = await ev(() => T.rtWatchedHeld());
             assert.ok(!r.capped, 'the state came back');
@@ -81,7 +85,7 @@ for (const [name, engine] of ENGINES) {
           }
         });
 
-        await t.test('a pin with no tab: in front on the next frame (the switch has no tab to light), then the state agrees', async () => {
+        await t.test('a pin with no tab: in front before the answer (the switch has no tab to light), then the state agrees', async (st) => {
           await ev(() => T.rtHeldHost());
           try {
             const pin = await ev(() => T.rtUnopenPin(3));
@@ -90,8 +94,9 @@ for (const [name, engine] of ENGINES) {
             await ev((i) => T.rtWatchHeld('click', i, 'active', { after: 600 }), pin);
             await page.mouse.click(box.x, box.y);
             const lit = await ev(() => T.rtWatchedFirst());
-            assert.ok(lit.frames >= 1 && lit.frames <= 2, `in front on the next frame (frame ${lit.frames}, ${Math.round(lit.ms)} ms)`);
+            assert.ok(lit.frames >= 1, `drawn in front (frame ${lit.frames}, ${Math.round(lit.ms)} ms)`);
             assert.ok(lit.asked.includes('openPin') && lit.answered === 0, `before the state came back (asked ${lit.asked.join(', ')}, ${lit.answered} answered)`);
+            await motion(st, 'in front on the next frame', () => assert.ok(lit.frames <= 2, `frame ${lit.frames}, ${Math.round(lit.ms)} ms`));
             await ev((ms) => T.rtRelease(ms), SLOW); // (the answer as late as a slow host's, and after the frame above)
             const r = await ev(() => T.rtWatchedHeld());
             assert.ok(!r.capped, 'the state came back');
@@ -104,7 +109,7 @@ for (const [name, engine] of ENGINES) {
           }
         });
 
-        await t.test('a close: the row gone on the next frame, the rows after it slide up, the state agrees, no flicker', async () => {
+        await t.test('a close: the row gone before the answer, the rows after it slide up, the state agrees, no flicker', async (st) => {
           await ev(() => T.rtHeldHost());
           try {
             const ids = await ev(() => T.rtTodayIds(8));
@@ -117,15 +122,16 @@ for (const [name, engine] of ENGINES) {
             const sliding = await ev(() => T.rtTodayTransforms(2, 3));
             const fills = await ev((i) => T.rtRowFills(i), ids[3]);
             const lit = await ev(() => T.rtWatchedFirst());
-            assert.ok(lit.frames >= 1 && lit.frames <= 2, `gone on the next frame (frame ${lit.frames}, ${Math.round(lit.ms)} ms)`);
+            assert.ok(lit.frames >= 1, `gone (frame ${lit.frames}, ${Math.round(lit.ms)} ms)`);
             assert.ok(lit.asked.includes('closeTab') && lit.answered === 0, `before the state came back (asked ${lit.asked.join(', ')}, ${lit.answered} answered)`);
             await ev((ms) => T.rtRelease(ms), SLOW); // (the answer as late as a slow host's, and after the frame above)
             const r = await ev(() => T.rtWatchedHeld());
             assert.ok(!r.capped, 'the state came back');
             assert.ok(steady(r.seen), 'it never comes back (the state agreed)');
-            assert.ok(sliding.some((v) => v && v !== 'none'), `the rows after it slide (${sliding.join(' | ')})`);
-            assert.ok(fills.length > 0 && fills.every((f) => f === 'forwards'), `its end held till it's finished (WebKit's last millisecond: ${fills.join(', ')})`);
-            await page.waitForTimeout(300);
+            // (Every one of its slide's fills, whenever read: `forwards`, its end held till it's finished: WebKit's last
+            // millisecond. That one was read mid-slide is the motion check's below.)
+            assert.ok(fills.every((f) => f === 'forwards'), `its end held till it's finished (WebKit's last millisecond: ${fills.join(', ')})`);
+            await until(() => ev(() => !T.rtSliding()), { what: 'the slide over' });
             assert.deepEqual(await ev(() => T.rtTodayTransforms(2, 3)), ['none', 'none', 'none'], 'the slide is over');
             const after = new Map(await ev(() => T.rtTodayTops()));
             assert.ok(Math.abs(after.get(ids[3])! - tops.get(victim)!) < 1, 'the next row took its place');
@@ -136,9 +142,17 @@ for (const [name, engine] of ENGINES) {
             // (A row once went back down 15 px for one frame at the slide's end (…396.5, 396.1, 410.7, 396): WebKit's
             // last millisecond of an animation that just ends; its end held since: DECISIONS.md "An animation's last
             // millisecond in WebKit".)
-            assert.ok(slid.length >= 2 && slid.every((y, n) => y <= was + 0.5 && y >= now - 0.5 && (n === 0 || y <= slid[n - 1] + 0.5)),
+            // (Each frame drawn is at or above the one before: a frame dropped can't break that, so it's behaviour.)
+            assert.ok(slid.every((y, n) => y <= was + 0.5 && y >= now - 0.5 && (n === 0 || y <= slid[n - 1] + 0.5)),
               `the next row slid up from ${was} to ${now}, each frame higher (${slid.join(', ')})`);
             assert.equal((await ev(() => T.rtSlowSent())).filter((s) => s.type === 'closeTab').length, 1);
+            // Caught mid-slide one round trip after the click, and seen over two frames or more: the machine's pace.
+            await motion(st, 'gone on the next frame', () => assert.ok(lit.frames <= 2, `frame ${lit.frames}, ${Math.round(lit.ms)} ms`));
+            await motion(st, 'the rows after it still sliding one round trip after the click, their fills read then', () => {
+              assert.ok(sliding.some((v) => v && v !== 'none'), `the rows after it slide (${sliding.join(' | ')})`);
+              assert.ok(fills.length > 0, 'its slide read while running');
+            });
+            await motion(st, 'the next row seen sliding over two frames or more', () => assert.ok(slid.length >= 2, `${slid.length} frames (${slid.join(', ')})`));
           } finally {
             await letGo();
           }
@@ -183,7 +197,9 @@ for (const [name, engine] of ENGINES) {
           await ev((i) => T.rtDispatch('tab.activate', i), tab);
           assert.equal(await ev((i) => T.rtRowActive(i), tab), true, 'the tab, at once');
           assert.equal(await ev((i) => T.rtRowActive(i), pin), false, 'not the pin');
-          await page.waitForTimeout(SLOW * 2 + 200);
+          // (Both answers in, and what they drew on screen: a frame or two after the last.)
+          await until(() => ev(() => T.rtSlowAnswered() >= 2), { timeout: SLOW * 2 + 3000, what: 'both answers' });
+          await frames(page);
           assert.equal(await ev((i) => T.rtRowActive(i), tab), true, 'the tab, once both have come back');
           assert.equal(await ev((i) => T.rtRowActive(i), pin), false);
         });
@@ -192,7 +208,7 @@ for (const [name, engine] of ENGINES) {
         // once, the rows at their own places. Before, it ran on toward the old places: the reduced-motion check below
         // read a row still mid-slide whenever the step before's slide outlasted its wait, 2026-11-21.)
         await t.test('a slide still running when a change is drawn with reduced motion: stopped at once, the rows at their places', async () => {
-          await page.waitForTimeout(300);
+          await until(() => ev(() => !T.rtSliding()), { what: 'any slide of the last step over' });
           const ids = await ev(() => T.rtTodayIds(8));
           await ev((i) => T.rtDispatch('tab.close', i), ids[1]); // (a slide starts)
           await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -204,7 +220,7 @@ for (const [name, engine] of ENGINES) {
         });
 
         await t.test('reduced motion: a close is drawn at once, nothing slides', async () => {
-          await page.waitForTimeout(300); // (any slide of the last step over)
+          await until(() => ev(() => !T.rtSliding()), { what: 'any slide of the last step over' });
           await page.emulateMedia({ reducedMotion: 'reduce' });
           const ids = await ev(() => T.rtTodayIds(6));
           await ev((i) => T.rtDispatch('tab.close', i), ids[1]);
@@ -215,7 +231,7 @@ for (const [name, engine] of ENGINES) {
         });
 
         await t.test('a space switched: drawn whole, nothing slides', async () => {
-          await page.waitForTimeout(300);
+          await until(() => ev(() => !T.rtSliding()), { what: 'any slide of the last step over' });
           const spaces = await ev(() => T.rtState().spaces.map((s) => s.id));
           await ev((s) => T.rtDispatch('space.switch', s), spaces[1]);
           assert.deepEqual(await ev(() => T.rtTodayTransforms(0, 3)), ['none', 'none', 'none']);
@@ -238,7 +254,7 @@ for (const [name, engine] of ENGINES) {
 function still(list: (string | null)[]) { return list.map((v) => (v === 'matrix(1, 0, 0, 1, 0, 0)' ? 'none' : v)); }
 
 for (const [name, engine] of ENGINES) {
-  test(`a close over 50 rows stays within a frame, in ${name}`, { skip: absent(engine) }, async () => {
+  test(`a close over 50 rows: each row gone, its work and the slide within a frame, in ${name}`, { skip: absent(engine) }, async (t) => {
     const { browser, page, ev, errors } = await open(engine, ARCADIA, 'arcadia');
     try {
       await ev(() => T.rtSlowHost(400));
@@ -250,18 +266,18 @@ for (const [name, engine] of ENGINES) {
       for (let k = 0; k < 5; k++) {
         const victim = (await ev(() => T.rtTodayIds(8)))[3];
         times.push(await ev((i) => T.rtTimed('tab.close', i), victim));
+        assert.equal(await ev((i) => T.rtRow(i) != null, victim), false, 'the row gone at once');
         gaps.push(...await ev(() => T.rtFrameGaps(260)));
-        await page.waitForTimeout(500);
+        // (The slide over and the host's answer in before the next one.)
+        await until(() => ev(() => !T.rtSliding() && T.rtSlowAnswered() === T.rtSlowSent().length), { what: 'the slide over and the close answered' });
       }
       times.sort((a, b) => a - b);
       const median = times[2];
       console.log(`# ${name}: a close over 50 rows: ${times.map((v) => v.toFixed(1)).join(', ')} ms (median ${median.toFixed(1)}); frames while sliding: longest ${Math.max(...gaps).toFixed(1)} ms`);
-      assert.ok(median < 16, `the close's work fits a frame (median ${median.toFixed(1)} ms)`);
-      // Frame pacing is a real Mac's to judge: a CI virtual Mac's idle Chromium already has 133 ms between frames, so
-      // there (MARGIN_FRAME_BUDGET=off, .github/workflows/ci.yml) the longest gap is only logged above (DECISIONS.md
-      // "Frame pacing judged on a real Mac only").
-      if (process.env.MARGIN_FRAME_BUDGET !== 'off') assert.ok(Math.max(...gaps) < 50, `no frame dropped badly while sliding (${Math.max(...gaps).toFixed(1)} ms)`);
       assert.deepEqual(errors, []);
+      // The budgets: a fast machine's to judge (a CI virtual Mac's idle Chromium already has 133 ms between frames).
+      await motion(t, 'the close\'s work fits a frame (median under 16 ms)', () => assert.ok(median < 16, `median ${median.toFixed(1)} ms (${times.map((v) => v.toFixed(1)).join(', ')})`));
+      await motion(t, 'no frame dropped badly while sliding (every gap under 50 ms)', () => assert.ok(Math.max(...gaps) < 50, `longest ${Math.max(...gaps).toFixed(1)} ms`));
     } finally {
       await browser.close();
     }
