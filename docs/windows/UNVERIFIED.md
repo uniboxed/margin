@@ -4,6 +4,62 @@ Written against Microsoft's documentation and checked only by compiling for Wind
 parts, the link's listener among them, by tests on the Mac). One line each: what, why it might be wrong, how to check.
 Log: `%LOCALAPPDATA%\Margin\logs\margin.log`.
 
+## Tirth's checklist: what only a person on the PC can check (2026-12-04)
+
+Everything else in this file is checked, by the e2e, a unit test or a one-off on the PC, or marked not yet. Each item
+below says how; the section named after it has the detail. Settings changed for a check go back after it.
+
+**Your own Edge and Chrome, with Margin's extension installed in a real profile** (the runs use throwaway Edge only:
+Edge disables an unpacked copy at its profile's next start, so Margin starting a browser can't be tested that way):
+- [ ] Margin starting Edge for a space, steps 1–6: Edge closed; open with another profile; Startup boost on; a profile
+  restoring its last session; Margin quit, and ended by force ("Chrome and Edge for the hosted design").
+- [ ] The same, and everything else, with Chrome: its copy's hello (`chrome:p-…` in the log), its connector started
+  through `cmd.exe` by Chrome, the copy linking again after Margin restarts, a hot key with Chrome in front, Chrome's
+  own Start menu shortcut opened from the palette ("The connector and the pipe", "Keys", "--hosted").
+- [ ] Items' popups: an item moved from the main window keeps its page (scroll, a typed field); Margin's quit with your
+  own Edge window closed, then open; Edge's own popup rules (full screen, `window.resizeTo`, "Open in new window").
+- [ ] The card: a real Shift+click in an item's page; a link in the card that opens a tab; the card at quit and after a
+  crash; Edge's favorites bar, side panel and vertical tabs with an item shown.
+- [ ] Chrome Beta, Dev, Canary, Brave, Chromium, if you want them: install one, open Margin, the link comes up.
+
+**Margin as the default browser** (Settings › Apps › Default apps › Margin › Set default; your browser back after):
+- [ ] A link clicked in Mail: Margin comes to the front with the link's item.
+- [ ] Default apps lists Margin with its icon, offering http and https; Margin's Settings › Browsing switch opens that
+  page and shows on when you come back.
+- [ ] An internet shortcut (`.url`) picked in Margin's palette opens once, as a web item; a link from a sandboxed
+  (AppContainer) app arrives, or the log says it didn't take it in time.
+
+**Display settings** (Settings › System › Display and Personalization; back after):
+- [ ] 100 %, 125 % and 150 % scale: hosted windows at the page area to the pixel, an item moved to a window on that
+  monitor, the card's band under the theme's 52 pt bar, the text sharp after a move between scales.
+- [ ] Dark mode, then Margin's first launch (a new data folder): no white before the page draws.
+- [ ] An HDR monitor: a card's picture of a hosted window looks right.
+
+**By hand and by eye:**
+- [ ] Drag Margin by its title area, and across the monitors' edge (Windows' suggested size mid-drag).
+- [ ] Drag a tab in the sidebar: as quick as on the Mac (no 40 ms steps).
+- [ ] Hold the next-tab key: it repeats at the keyboard's rate.
+- [ ] Watch Margin's start and pages opening: no console window flashes.
+- [ ] An app that raises itself over Margin's window: at most one frame over it (a 120 fps recording: a camera or a
+  capture card).
+- [ ] A space's picture from a phone's turned photo, and from a HEIC: shown upright.
+- [ ] A real app set to start minimized (a shortcut with Run: Minimized): its card, Show it here.
+
+**Your session and the PC's settings:**
+- [ ] Sign out and in with Margin set to open at sign-in: the log says "starting at sign-in".
+- [ ] Sleep and wake; Wi-Fi off and on; a VPN: Edge's copy links again (a new `listening on` line if made again).
+- [ ] Another keyboard layout (AZERTY): Ctrl+T is the key in the T place of a US keyboard.
+- [ ] An app, and Chrome, started as administrator (answering the UAC prompt): never hosted, the refusal in the log.
+- [ ] Which program holds Alt+F4: quit Deskflow, then Lenovo's hot key tools, one at a time, starting Margin after each;
+  when hosted.log no longer says "Alt+vk0x73 didn't register", that one held it. Then Alt+F4 with a hosted app in
+  front: Margin's quit prompt.
+- [ ] An hour of normal use with Edge's copy linked: the link stays up, no `socket ended before its hello`.
+
+**Another Windows account** (fast user switching):
+- [ ] Each account gets its own Margin (its own `Local\Margin-<SID>`).
+- [ ] From that account, Margin's pipe refuses its connector, and its port answers a WebSocket upgrade without the token
+  with `403`.
+
 ## Open questions for Tirth (the morning list)
 
 - **An app whose only window opens minimized: answered (2026-12-03), done.** Its card on Margin's page says it's
