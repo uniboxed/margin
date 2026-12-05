@@ -4826,6 +4826,27 @@ func hostLayoutTests() {
 }
 
 func hostCallsTests() {
+    // A step down held for an app names the build of Margin that made it: another build tries the app's best route
+    // again (the core's routes.rs), the same build keeps it; with no routes.json yet, the first hold names this build.
+    do {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("margin-routes-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("routes.json")
+        let all: [HostRoute] = [.tiles, .members, .window]
+        let first = HostCore()
+        first.loadRoutes(from: url, margin: "build a")
+        _ = first.stepDown(now: 1, bundle: "b", version: "1", from: .tiles, available: all, why: "loop")
+        first.saveRoutes(to: url)
+        let same = HostCore()
+        same.loadRoutes(from: url, margin: "build a")
+        let other = HostCore()
+        other.loadRoutes(from: url, margin: "build b")
+        check("routes: a hold kept by the build of Margin that made it, tried again by another build",
+              same.route(bundle: "b", version: "1", available: all).route == .members && other.route(bundle: "b", version: "1", available: all).route == .tiles,
+              "\(same.route(bundle: "b", version: "1", available: all)) \(other.route(bundle: "b", version: "1", available: all))")
+        check("routes: this build named (a version, a build and when it was made)", HostCore.marginBuild.split(separator: " ").count >= 3, HostCore.marginBuild)
+    }
     // The engine's OS-neutral waits: the core's (host/waits.rs), every one the Options' default.
     do {
         let o = HostEngine.Options()

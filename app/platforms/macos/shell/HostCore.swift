@@ -887,9 +887,19 @@ nonisolated extension HostCore {
         return (a["route"] as? String).flatMap(HostRoute.init(rawValue:))
     }
     // The routes held, as saved (Application Support/Margin/routes.json), read at launch and written after a change.
-    func loadRoutes(from url: URL) {
-        guard let data = try? Data(contentsOf: url), let routes = try? JSONSerialization.jsonObject(with: data) else { return }
-        _ = call(["type": "loadRoutes", "routes": routes])
+    // `margin`: this build of Margin (`marginBuild`): holds another build made are tried again (the core's routes.rs),
+    // and new ones name it. Called even with no file yet, so the first hold names this build.
+    func loadRoutes(from url: URL, margin: String) {
+        let saved = (try? Data(contentsOf: url)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
+        _ = call(["type": "loadRoutes", "routes": saved ?? ["held": [String: Any]()], "margin": margin])
+    }
+    // This build of Margin: its version, its build and when its executable was made (a local build keeps the version).
+    static var marginBuild: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        let made = Bundle.main.executableURL.flatMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+        return "\(short) (\(build)) \(made.map { String(Int($0.timeIntervalSince1970)) } ?? "?")"
     }
     func saveRoutes(to url: URL) {
         guard let routes = call(["type": "saveRoutes"])["routes"], JSONSerialization.isValidJSONObject(routes),
