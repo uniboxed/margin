@@ -255,7 +255,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   if (f.quickWindows) {
     list.push(field({
       id: 'quickWindows', kind: 'toggle', label: 'Open links from other apps in a quick window',
-      help: 'A link from Mail, Messages or another app opens in a small window of its space’s browser, over the app you’re in; Open in Margin (⌘↩) moves it into its space. While you’re in Margin, a link opens in a preview instead. Turned off, they open in Margin’s window.',
+      help: 'A link from Mail, Messages or another app opens in a small window of its space’s browser with Margin’s bar, over the app you’re in; Open in (⌘O) moves it into its space. While you’re in Margin, a link opens in a preview instead. Turned off, they open in Margin’s window.',
       checked: s.quickWindows !== false,
     }));
   }

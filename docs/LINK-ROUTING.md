@@ -129,14 +129,31 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   core's `safari_windows`), so the engine never places, parks, covers or closes it, Margin's page features never run in
   it (the copy's `hostedWindow` is false), and the restored-window sweep (session/restored.rs) only runs at a profile's
   first link of a Safari run, before any quick window. A copy started again forgets it: from then it's the person's.
-- **Its chrome:** Safari's own toolbar (address and title, back, forward) and its close button, with Margin's toolbar
-  button of its extension (Safari's build only: `action`), enabled only in a quick window's page: **Open in ⟨space⟩
-  (⌘↩)**; and ⌘↩ in its page (not in a field, not taken by the page: content/peek.ts `startQuickKeys`). Little Arc's ⌘O
-  is Safari's Open File… there, so ⌘↩, the card's Expand, is kept.
-- **Margin's own bar instead (Tirth's choice, 2026-12-05): not reached.** A Safari window outside Margin's Space can't
-  hide its toolbar, so Margin's bar would be a window of Margin's kept on Safari's, and that pair comes apart. Measured
-  on this Mac (macOS 27.2, Stage Manager on; stand-in windows of two processes, the labs in "Margin's bar over the quick
-  window" below): see there. Until one mechanism reaches it, the quick window keeps Safari's toolbar.
+- **Its chrome: Margin's own bar (Tirth, 2026-12-05), Little Arc's**, laid over Safari's title bar and toolbar (their
+  height read by Accessibility: 52 pt on Safari 27.2) in a panel of Margin's (QuickBar.swift), drawn by the theme's
+  `quick-bar` part (themes/README.md; Margin's own when a theme has none): its window's three buttons, a field with
+  the profile and the page's host (a press copies the link: "Copied" for a moment), **Open in ⟨space⟩ ⌘O** and a menu
+  of the other spaces. What it shows and does is the core's (session/quick.rs `quick_bar`, `quickBar` pushes; its
+  presses `quick.open`, `quick.close`, `quick.copy`); minimize and zoom press Safari's own window buttons (Accessibility).
+  Zoom is Safari's own full screen: the bar hides there and the window is Safari's until it's back. ⌘O is Margin's only
+  while a quick window has the keys (core shortcuts.rs `guards_quick_keys`: Safari's own Open File… everywhere else);
+  ⌘↩ in its page too. Every other key is Safari's (⌘W closes it as Safari does). Safari's toolbar button of the
+  first build (`action`) is gone.
+- **Kept on its window** (the follower, research below): every millisecond the window's composed transform
+  (`SLSGetCatenatedWindowTransform`, row 46 of PRIVATE-APIS.md) is the cheap gate; only while it changes is the
+  window's drawn box read (the window list) and the bar's own transform set to lie over its top at its scale
+  (`SLSSetWindowTransform` on Margin's panel, row 47). Moved by a drag of the bar (Accessibility moves the window: 1.6 ms
+  a step on Safari 27.2, the bar following it), resized by Safari's own edges (the bar laid out again), sprung into
+  Stage Manager's strip and out (the bar on its thumbnail, taking no press there), covered by other apps (an ordinary
+  window, ordered just above Safari's), hidden with it (minimized, its app hidden, another Space, full screen, closed)
+  and back with it. Out of Mission Control and the window cycle (`transient`): Mission Control shows the Safari window
+  with its own toolbar. Without the two calls: the bar hides while the window's box isn't its size (Safari's toolbar
+  shows through a spring) and comes back once it is.
+- **Never the host's:** its window's number is told to the host engine as it's found (Stage Manager may have moved it:
+  the app's window of that size, the newest), and until then, from the link's handing over, the engine adopts no
+  window and takes every window of the app it doesn't host for a quick one, and no new window is parked as a waking
+  profile's (the real Mac: made Safari's main window, the quick window was taken as the hosted item's replacement, and
+  once parked as a wake's window).
 - **One page:** a link its page opens in a new tab becomes its page, the one before closed (as the card's).
 - **Open in Margin** (core `quick_expand`): a new item of its space at its page now, its tab moved into the profile's
   main window as that item's (`hostPromoteQuick`: `tabs.move`, no reload; the quick window closes with its last tab),
@@ -162,8 +179,25 @@ ask: a cold Safari's copies linked in about 12 s on the real Mac (MARGIN-APP.md,
 come seconds after the click, by a start path nothing else uses. Margin's window opening with the link shows the person
 something at once; revisit with a windowless start of the session.
 
-**Not yet:** Little Arc's menu of the other spaces (Open in Margin goes to the chosen space; the sidebar moves it after);
-Windows (above).
+**Not yet:** Windows (above).
+
+## Margin's bar over the quick window: built (2026-12-05, after the research below)
+
+Tirth asked for more research before giving up on the bar; the follower (below, "Following the spring") was proven in
+the lab and on real Safari, and built. Measured on this Mac (macOS 27.2.1, Safari 27.2, Stage Manager on), the bar's
+box against where it should be (the top 52 pt of the window's drawn box, at its scale), every 4 ms:
+
+| | samples | median | 90th | worst | over 5 pt |
+|---|---|---|---|---|---|
+| Spring into the strip (3 runs) | 390 each | 0.4 pt | 1.0 pt | 66-82 pt | 26-27 (7%) |
+| Spring out of the strip (3 runs) | 372-389 | 0.0 pt | 0.9-2.0 pt | 49-84 pt | 19-31 (5-8%) |
+| A drag of the bar (60 steps) | 332 | 0.0 pt | 0.0 pt | 2 pt | 0 |
+
+The misses are the spring's first frames, when the window moves most between two of the window server's frames (the
+bar a frame behind); at rest, in the strip and after each spring it's exact. Two quick windows at once: each bar just
+above its own window. Mission Control: the window alone (the bar is `transient`), the bar back after. The lab's
+recordings (stand-in windows) put the bar within 1-3 px of the window's top in most frames, a few frames 10-17 pt off
+at a spring's start.
 
 ## Margin's bar over the quick window: what was measured (2026-12-05)
 
@@ -178,6 +212,6 @@ covered by other apps, in Stage Manager, Mission Control and ⌘-Tab as one. Not
 | One window: Safari's window in its own full screen (no toolbar), sized by its Space's reserved edges and made a member of the desktop Space (memory "floating-pane-windowed") | one window under Stage Manager, but: a full-screen entry per quick window (the screen left for its Space once, seen 2026-11-14), moved and sized only through its reserved edges (each change crossfades: no drag), its own full-screen Space listed in Mission Control while it can move, and Margin's bar would have to be drawn inside the page, over its top (the page box is gone) | not built |
 | Both windows in a private Space of Margin's | the Space is drawn as one layer above every app's windows: never covered by another app (not an ordinary window); the 2026-11-12 input repairs | ruled out |
 
-So the quick window keeps Safari's toolbar and Margin's toolbar button. Reopen with a way to group two processes'
-windows, or Safari hiding its toolbar in a normal window.
+First verdict (superseded the same day by the follower, "built" above): keep Safari's toolbar. The table's second row
+missed what the follower does: a frame change can't keep up, but the window server's own transform can.
 
