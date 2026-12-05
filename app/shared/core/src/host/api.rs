@@ -143,6 +143,9 @@ pub enum Request {
     /// The routes as saved (read at launch).
     LoadRoutes {
         routes: Routes,
+        /// The build of Margin loading them (none: holds kept as saved, the tests' and an older shell's).
+        #[serde(default)]
+        margin: Option<String>,
     },
     /// The routes to save.
     SaveRoutes,
@@ -941,8 +944,11 @@ impl HostCore {
                 let next = self.driver.routes.step_down(&bundle, &version, from, &available, &why, now);
                 json!({ "route": next })
             }
-            Request::LoadRoutes { routes } => {
+            Request::LoadRoutes { routes, margin } => {
                 self.driver.routes = routes;
+                if let Some(margin) = margin {
+                    self.driver.routes.loaded_by(&margin);
+                }
                 json!({})
             }
             Request::SaveRoutes => json!({ "routes": self.driver.routes }),
@@ -1848,6 +1854,27 @@ mod tests {
         let r = call(&mut fresh, json!({ "type": "route", "bundle": "b", "version": "1", "available": all }));
         assert_eq!(r["route"], "members");
         assert_eq!(r["held"]["why"], "loop");
+        // Loaded by a build of Margin: the hold names it, and another build's load tries the best route again.
+        let mut built = HostCore::new();
+        call(&mut built, json!({ "type": "loadRoutes", "routes": {"held": {}}, "margin": "m1" }));
+        call(
+            &mut built,
+            json!({ "type": "stepDown", "now": 1.0, "bundle": "b", "version": "1", "from": "tiles", "available": all, "why": "loop" }),
+        );
+        let saved = call(&mut built, json!({ "type": "saveRoutes" }));
+        assert_eq!(saved["routes"]["held"]["b"]["margin"], "m1");
+        let mut same = HostCore::new();
+        call(&mut same, json!({ "type": "loadRoutes", "routes": saved["routes"], "margin": "m1" }));
+        assert_eq!(
+            call(&mut same, json!({ "type": "route", "bundle": "b", "version": "1", "available": all }))["route"],
+            "members"
+        );
+        let mut next = HostCore::new();
+        call(&mut next, json!({ "type": "loadRoutes", "routes": saved["routes"], "margin": "m2" }));
+        assert_eq!(
+            call(&mut next, json!({ "type": "route", "bundle": "b", "version": "1", "available": all }))["route"],
+            "tiles"
+        );
     }
 
     #[test]
