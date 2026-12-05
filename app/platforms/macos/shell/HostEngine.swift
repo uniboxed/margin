@@ -663,7 +663,7 @@ final class HostEngine {
         observer = HostObserver(system: system, source: observation, core: core)
         observer.onHeard = { [weak self] in self?.heardSomething() }
         sys.onAppQuit = { [weak self] pid in self?.appQuit(pid) }
-        if let routesURL { core.loadRoutes(from: routesURL) }
+        if let routesURL { core.loadRoutes(from: routesURL, margin: HostCore.marginBuild) }
         loadMinimums()
         if let dockedURL { core.loadDocked(from: dockedURL) }
         // (Margin ending without its quit's steps: every app kept active let go before it does.)
