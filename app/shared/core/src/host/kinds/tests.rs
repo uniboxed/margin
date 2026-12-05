@@ -397,6 +397,18 @@ fn rows() -> Vec<Row> {
             why: vec![(5, "closed")],
         },
         Row {
+            // (The real Mac, 2026-12-05 14:56: the quick window made Safari's main to bring it in front was read as the
+            // hosted window's replacement and adopted into Margin's page area.)
+            name: "a quick window of Margin's, Safari's main now: the person's own, never hosted nor a replacement",
+            windows: vec![
+                std(147874, PAGE, Margin, Some(false), Some(true)),
+                std(147914, r(103.0, 52.0, 1185.0, 763.0), Desktop, Some(true), Some(true)),
+            ],
+            app: AppFacts { quick: [147914].into(), previous_mains: [147874].into(), ..app(false, &[147874]) },
+            want: vec![(147874, Main), (147914, Own)],
+            why: vec![(147914, "quick window")],
+        },
+        Row {
             name: "Safari's window opened only to wake a profile: leftover",
             windows: vec![s(69700, PAGE, Margin), s(69750, DESK, Parked)],
             app: AppFacts { woken: [69750].into(), ..app(false, &[69700]) },

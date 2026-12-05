@@ -582,6 +582,9 @@ final class HostEngine {
     // Windows of a hosted app's the reconciler parked out of sight (leftovers, strips), each app's in one private Space
     // of its own, given back to its Desktop as its app is given back.
     private var parkedOthers: [pid_t: (space: UInt64, windows: Set<Int>)] = [:]
+    // Margin's quick windows (QuickBar.swift), by their window number: the person's, never hosted (margin-core
+    // kinds.rs). Set by the shell before one is brought in front.
+    var quickWindows: Set<Int> = []
     private var reconcileQueued = false
     // A person's operation (open, show, close, a page area's change, a park, the quit) runs: the tile changes it makes
     // are Margin's plan, not reactions the loop guard counts (the hosting core's guard.rs).
@@ -2648,6 +2651,8 @@ final class HostEngine {
             if let r = host.rect, !t.hostRects.contains(r) { t.hostRects.append(r) }
             out[host.pid] = t
         }
+        // (Margin's quick windows: the person's, never hosted nor a hosted window's replacement: margin-core kinds.rs.)
+        for pid in out.keys { out[pid]?.quick = quickWindows }
         for (pid, app) in launched where out[pid] == nil {
             out[pid] = HostObserver.Tracked(pid: pid, bundleId: app.bundleId, launchedByMargin: true)
         }

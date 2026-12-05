@@ -48,6 +48,7 @@ final class HostObserver {
         var woken: Set<Int> = [] // windows it opened only so Margin could wake it
         var launchWindows: Set<Int> = [] // its windows when the first show of a window of it ended (an app Margin started)
         var hostRects: [CGRect] = [] // its hosts' own rects (a card's, a split pane's: docs/PEEK-SPLIT.md §1)
+        var quick: Set<Int> = [] // its windows that are Margin's quick windows (QuickBar.swift): never hosted
     }
 
     // What it costs (the tests and the dev hook say it).
@@ -130,6 +131,7 @@ final class HostObserver {
             app.woken = t.woken
             app.launchWindows = t.launchWindows
             app.hostRects = t.hostRects
+            app.quick = t.quick
             app.running = sys.processRuns(pid: t.pid)
             app.policy = sys.policy(pid: t.pid)
             app.hidden = sys.isHidden(pid: t.pid)
