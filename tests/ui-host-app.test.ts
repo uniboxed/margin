@@ -1186,3 +1186,38 @@ test("the app host in Margin's own window: the covered strip over a split's pane
   host.reportLayout(g);
   assert.deepEqual(Object.keys(host.hostChrome), ['m-page'], 'no split: the page area\'s');
 });
+test("the app host in Margin's own window: the quiet loader's fills (`pageQuiet`, issue #43), each an item and a `#rrggbb` colour or none; drawn again only while loading; none over a browser", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.equal(host.pageQuiet, null, 'none at first (never in the hello)');
+  host.receive({ type: 'pageQuiet', after: 1, fills: [{ item: 't-a', color: '#1a2b3c' }] });
+  assert.deepEqual(host.pageQuiet, { after: 1, fills: [{ item: 't-a', color: '#1a2b3c' }] });
+  assert.equal(emits, 0, 'told before its loader: nothing drawn again for it (the state\'s push draws it)');
+  host.receive({ type: 'pageState', state: 'loading', label: 'A page' });
+  const before = emits;
+  host.receive({ type: 'pageQuiet', after: 1, fills: [{ item: 't-a', color: '#1a2b3c' }] });
+  assert.equal(emits, before, 'the same: nothing');
+  host.receive({ type: 'pageQuiet', fills: null });
+  assert.equal(host.pageQuiet, null, 'over');
+  assert.equal(emits, before + 1, 'while loading: drawn again (the loader through at once)');
+  // Each fill checked: a colour that isn't one is none; a fill with no item left out; at most 8; `after` kept within 0.2–5 s.
+  host.receive({ type: 'pageQuiet', after: 99, fills: [
+    { item: 't-a', color: '#FFFFFF' }, { item: 't-b', color: 'red' }, { item: 't-c', color: '#12345' }, { item: '', color: '#000000' },
+    { color: '#000000' }, null, { item: 't-d', color: '#00ff7f' },
+  ] });
+  assert.deepEqual(host.pageQuiet, { after: 5, fills: [{ item: 't-a', color: null }, { item: 't-b', color: null }, { item: 't-c', color: null }, { item: 't-d', color: '#00ff7f' }] });
+  host.receive({ type: 'pageQuiet', after: 'x', fills: Array.from({ length: 12 }, (_, i) => ({ item: `t-${i}`, color: '#000000' })) });
+  const now = () => host.pageQuiet; // (read again: not narrowed by the asserts before)
+  assert.equal(now()!.after, 1);
+  assert.equal(now()!.fills.length, 8);
+  host.receive({ type: 'pageQuiet', after: 0, fills: 'x' });
+  assert.equal(host.pageQuiet, null, 'not a list: none');
+  host.receive({ type: 'pageQuiet', after: 0.01, fills: [] });
+  assert.deepEqual(host.pageQuiet, { after: 0.2, fills: [] });
+  // Over a browser: never.
+  const over = createAppHost({ hello: hello(), post: b.post });
+  over.receive({ type: 'pageQuiet', after: 1, fills: [{ item: 't-a', color: '#1a2b3c' }] });
+  assert.equal(over.pageQuiet, null);
+});

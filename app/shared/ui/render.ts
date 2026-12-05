@@ -186,6 +186,12 @@ m-page-picture>[m-picture-label]{position:absolute;left:50%;bottom:28px;transfor
 m-page-picture>[m-picture-label]:empty{display:none}
 m-page-slow{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;align-items:flex-end;justify-content:center;padding-bottom:28px;pointer-events:none;background:none}
 m-page-slow>[m-slow-label]{display:block;max-width:min(80%,420px);box-sizing:border-box;padding:7px 14px;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+m-page-quiet{position:fixed;z-index:2147483000;box-sizing:border-box;display:block;overflow:hidden;pointer-events:none;opacity:1;animation:m-quiet-over .2s linear var(--m-quiet-after,1s) forwards}
+m-page-quiet>[m-quiet-pane]{position:absolute;display:block;box-sizing:border-box}
+m-page-quiet[m-leaving]{opacity:0;transition:opacity .12s linear}
+@keyframes m-quiet-over{to{opacity:0}}
+[m-page-quiet]:not([m-page-state="loading"]) m-page-loader,[m-page-quiet]:not([m-page-state="loading"]) m-page-loader *{transition:none!important}
+@media (prefers-reduced-motion:reduce){m-page-quiet{animation-duration:0s}m-page-quiet[m-leaving]{transition:none}}
 m-page-loader[m-default]>[m-loader-icon]{display:block;width:32px;height:32px;margin-bottom:4px;object-fit:contain}
 m-page-loader[m-default]>[m-loader-icon]:not([src]){display:none}
 m-page-loader[m-default]>[m-loader-spin]{display:block;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 18%,transparent);border-top-color:color-mix(in srgb,currentColor 70%,transparent);animation:m-loader-spin .9s linear infinite}
@@ -225,6 +231,9 @@ template{display:none!important}
 // slides the page past it, its width kept, rather than making room (a window placed otherwise can't follow).
 // `m-startup` (Margin.app's own window, its default browser getting ready): the start screen, Margin's
 // `<m-startup>` over the whole window, the theme's loader marks in it (`> m-startup::before`, `::after`).
+// `m-page-quiet` (Margin.app's own window, ui/runtime.ts followQuiet): Margin's `<m-page-quiet>` over the page's place,
+// the page's own colour over the loader while a browser brings an open tab in front (issue #43); the loader under it
+// never fades out while it's there.
 // The others: the pointer over the page's slot
 // goes to the page under it, past the root's own background (the in-page
 // host sets it while the pointer is there; what the theme draws over the

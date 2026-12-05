@@ -58,6 +58,9 @@ const CLOSED_PALETTE = Object.freeze({ open: false, query: '', selected: 0, newT
 const TOAST_MS = 1800;
 // What the page card says while the browser's copy asked to show its item is slow (followSlow).
 const SLOW_WORDS = 'Safari is slow\u2026';
+// How long the quiet loader's fill takes to fade out over the page shown (BASE_CSS's .12 s and a little): gone by then
+// even with no frame to end its fade.
+const QUIET_LEAVE_MS = 300;
 // The minimized card's Show it here (followRestore).
 const RESTORE_WORDS = 'Show it here';
 // What's shown ahead of the state lasts this long at most (sidebar.js SHOWN_SPACE_MS).
@@ -621,6 +624,104 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!root.hasAttribute('m-page-restore')) root.setAttribute('m-page-restore', '');
     if (restoreNote.parentNode !== root) root.appendChild(restoreNote);
   }
+  // The quiet loader (host.pageQuiet: margin-core session/quiet_loader.rs, issue #43): while it's `loading` only for a
+  // browser bringing an open tab in front, `<m-page-quiet>`, Margin's own, over the page's place and above whatever
+  // loader the theme draws, in the page's own colour (a split's: each pane's colour in its pane's box, the rest the
+  // theme's loader's colour; a colour not known: that too), so a short wait looks like the page coming in, not a
+  // loader's flash. After `after` seconds it fades and lets the loader through (BASE_CSS: its animation), then goes.
+  // Shown meanwhile: it fades out over the page, and the theme's loader under it goes at once (`m-page-quiet` on the
+  // root: no fade of the loader's own while it's there), then it goes. A new wait: a new one, its time from then.
+  // (`quietFor`: the fills it was made for, the host's own; `quietSpent`: the ones whose time ran out while loading, not
+  // drawn again until the page is shown or new fills come: a wait's fill comes once.)
+  let quiet: HTMLElement | null = null;
+  let quietFor: object | null = null;
+  let quietSpent: object | null = null;
+  let quietGone: Timer | null = null;
+  function dropQuiet(root: HTMLElement) {
+    clearTimeout(quietGone);
+    quietGone = null;
+    if (quiet) { quiet.remove(); quiet = null; }
+    quietFor = null;
+    if (root.hasAttribute('m-page-quiet')) root.removeAttribute('m-page-quiet');
+  }
+  function followQuiet(root: HTMLElement, state: string) {
+    const q = host.pageQuiet ?? null;
+    if (state === 'loading') {
+      // (A loader not quiet, its time over, or Margin's start: as it is.)
+      if (!q?.fills.length || q === quietSpent || host.pageStarting === true) { dropQuiet(root); return; }
+      if (quiet && (quiet.hasAttribute('m-leaving') || quietFor !== q)) dropQuiet(root);
+      if (!quiet) {
+        const el = doc.createElement('m-page-quiet');
+        el.setAttribute('aria-hidden', 'true');
+        el.style.setProperty('--m-quiet-after', `${q.after}s`);
+        // (Its time over: faded, the loader through; gone, the root's attribute with it.)
+        el.addEventListener('animationend', (e) => {
+          if (e.target !== el || quiet !== el || el.hasAttribute('m-leaving')) return;
+          quietSpent = quietFor;
+          dropQuiet(root);
+        });
+        quiet = el;
+        quietFor = q;
+      }
+      if (!root.hasAttribute('m-page-quiet')) root.setAttribute('m-page-quiet', '');
+      // (Put in once, never moved: a move starts its animation, its time, again. Its z-index keeps it on top.)
+      if (quiet.parentNode !== root) root.appendChild(quiet);
+      return;
+    }
+    quietSpent = null;
+    if (!quiet || quiet.hasAttribute('m-leaving')) return;
+    const el = quiet;
+    el.setAttribute('m-leaving', '');
+    const done = () => { if (quiet === el) dropQuiet(root); };
+    el.addEventListener('transitionend', done, { once: true });
+    // (No frames while the window is off screen, so no transitionend: gone after the fade's time all the same.)
+    quietGone = setTimeout(done, QUIET_LEAVE_MS);
+  }
+  // Its fills, after it's placed: its own colour the one item's (none matched to a pane), else the theme's loader's;
+  // each pane of the split laid out its item's colour in its box (its corners).
+  function paintQuiet(root: HTMLElement) {
+    const el = quiet;
+    const q = host.pageQuiet ?? null;
+    if (!el?.isConnected || el.hasAttribute('m-leaving') || !q) return;
+    const box = el.getBoundingClientRect();
+    const panes = [...root.querySelectorAll('m-pane[m-pane-id]')] as HTMLElement[];
+    const fills: { color: string | null, rect: DOMRect, radius: string }[] = [];
+    for (const f of q.fills) {
+      const pane = panes.find((p) => p.getAttribute('m-pane-id') === f.item);
+      if (pane) fills.push({ color: f.color, rect: pane.getBoundingClientRect(), radius: win.getComputedStyle(pane).borderRadius });
+    }
+    const ground = loaderColor(root);
+    const own = fills.length ? ground : (q.fills[0]?.color ?? ground);
+    if (el.style.backgroundColor !== own) el.style.backgroundColor = own;
+    const kids = [...el.children] as HTMLElement[];
+    for (const k of kids.slice(fills.length)) k.remove();
+    fills.forEach((f, i) => {
+      let k = el.children[i] as HTMLElement | undefined;
+      if (!k) { k = doc.createElement('i'); k.setAttribute('m-quiet-pane', ''); el.append(k); }
+      const set = (name: string, value: string) => { if (k!.style.getPropertyValue(name) !== value) k!.style.setProperty(name, value); };
+      set('left', `${f.rect.left - box.left}px`);
+      set('top', `${f.rect.top - box.top}px`);
+      set('width', `${f.rect.width}px`);
+      set('height', `${f.rect.height}px`);
+      set('border-radius', f.radius);
+      set('background-color', f.color ?? ground);
+    });
+  }
+  // The theme's loader's colour (its <m-page-loader>, else its first part's), opaque enough to stand for it; else the
+  // window's canvas.
+  function loaderColor(root: HTMLElement) {
+    const loader = (root.querySelector('m-page-loader:not([m-default])') ?? defaultLoader) as HTMLElement | null;
+    for (const el of [loader, loader?.firstElementChild ?? null]) {
+      if (!el) continue;
+      const c = win.getComputedStyle(el).backgroundColor;
+      const m = /^rgba?\(([^)]*)\)$/.exec(c.trim());
+      if (!m) continue;
+      const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+      const alpha = parts.length > 3 ? parseFloat(parts[3]) / (parts[3].endsWith('%') ? 100 : 1) : 1;
+      if (alpha >= 0.9) return c;
+    }
+    return 'Canvas';
+  }
   // `m-startup` (Margin.app's own window, host.pageStarting: its default browser getting ready, HostedSession.swift
   // resumeLast): the start screen. `<m-startup>`, Margin's, over the whole window and everything in it, takes the
   // pointer (nothing under it can be pressed); a theme draws its loader's own marks in it, with no app's icon and no
@@ -709,6 +810,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!state) return;
     if (root.getAttribute('m-page-state') !== state) root.setAttribute('m-page-state', state);
     followPicture(root, state);
+    followQuiet(root, state);
     followSlow(root, state);
     followRestore(root, state);
     followStartup(root);
@@ -745,9 +847,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
   // Margin's default loader over the page's place: `<m-page>`'s content box and its corners, as the view measures them.
   function placeLoader() {
-    const els = [defaultLoader, picture, slowNote, restoreNote].filter((el): el is HTMLElement => !!el?.isConnected);
+    const els = [defaultLoader, picture, slowNote, restoreNote, quiet].filter((el): el is HTMLElement => !!el?.isConnected);
     const g = els.length ? view.measure() : null;
     if (g) for (const el of els) place(el, g);
+    const root = quiet?.isConnected ? (view.rootElement() as HTMLElement | null) : null;
+    if (root) paintQuiet(root);
   }
   function place(el: HTMLElement, g: NonNullable<ReturnType<typeof view.measure>>) {
     const s = el.style;

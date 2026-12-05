@@ -371,3 +371,107 @@ for (const [engineName, engine] of ENGINES) {
     }
   });
 }
+
+// The quiet loader (issue #43; margin-core session/quiet_loader.rs, ui/runtime.ts followQuiet, ui/host-app.ts
+// pageQuiet): while a browser brings an open tab in front, Margin's own `<m-page-quiet>` covers the page's place in the
+// page's colour, over whatever loader the theme draws, the same in every theme; its loader through after `after`
+// seconds; gone at once when the loader isn't quiet any more; shown, it fades out and the theme's loader under it
+// never fades; a split's panes each their own colour in their boxes.
+for (const [engineName, engine] of ENGINES) {
+  test(`the quiet loader over the theme's loader, in ${engineName}`, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [id, dir] of THEMES) {
+        await t.test(`${id}: the page's colour over the page's place, on top; the loader through after its time; gone with the page shown`, async () => {
+          const context = await browser.newContext({ viewport: { width: W, height: H } });
+          const page = await context.newPage();
+          const errors: string[] = [];
+          page.on('pageerror', (e) => errors.push(e.message));
+          await context.route('**/*', (route) => route.abort());
+          await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+          await page.addScriptTag({ content: script });
+          const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
+          assert.equal((await ev(([p, i]) => T.loadBuiltin(p, i, []), [themeForPage(dir), id] as const)).ok, true);
+          await ev(() => T.mountRuntime({ width: 1440, height: 900, container: 'document', platform: { browser: 'safari', os: 'mac' }, hosted: true }));
+          await page.waitForFunction(() => T.rtLayouts().length > 0);
+          const l = (await ev(() => T.rtLayouts())).at(-1)!;
+          const one = { after: 1, fills: [{ item: 't-x', color: '#123456' }] };
+
+          const loud = await ev(() => T.rtPageQuiet('loading', null));
+          assert.equal(loud.el, null, `${id}: a loader not quiet: none`);
+          const q = await ev((v) => T.rtPageQuiet('loading', v), one);
+          assert.ok(q.el, `${id}: drawn`);
+          const box = q.el!;
+          assert.ok(Math.abs(box.left - l.left) <= 1 && Math.abs(box.top - l.top) <= 1 && Math.abs(box.left + box.width - (W - l.right)) <= 1 && Math.abs(box.top + box.height - (H - l.bottom)) <= 1,
+            `${id}: over the page's place (${JSON.stringify(box)} vs ${JSON.stringify(l)})`);
+          assert.equal(q.color, 'rgb(18, 52, 86)', `${id}: the page's colour`);
+          assert.deepEqual(q.onTop, [true, true, true, true, true], `${id}: on top of the theme's loader across the place`);
+          assert.equal(q.pointer, 'none', `${id}: it never takes the pointer`);
+          assert.equal(q.attr, true, `${id}: the root says m-page-quiet`);
+          assert.equal(q.delay, 1000, `${id}: the loader let through after its time`);
+          const unknown = await ev(() => T.rtPageQuiet('loading', { after: 1, fills: [{ item: 't-x', color: null }] }));
+          assert.ok(unknown.el && unknown.color !== 'rgb(18, 52, 86)' && !/rgba\(.*, 0\)$/.test(unknown.color!), `${id}: a colour not known: the theme's loader's, opaque (${unknown.color})`);
+          const off = await ev(() => T.rtPageQuiet('loading', null));
+          assert.equal(off.el, null, `${id}: not quiet any more while loading: gone at once`);
+          assert.equal(off.attr, false, `${id}: the root's attribute too`);
+
+          // Shown meanwhile: it fades out over the page, the theme's loader under it never fading; then gone.
+          await ev((v) => T.rtPageQuiet('loading', v), one);
+          const shown = await ev(() => T.rtPageQuiet('shown', null));
+          assert.ok(shown.el && shown.leaving, `${id}: fading out`);
+          assert.equal(shown.loaderFade, 0, `${id}: the theme's loader gone at once under it`);
+          await page.waitForFunction(() => T.rtPageQuiet('shown', null).el === null); // (its fade over: gone)
+          const gone = await ev(() => T.rtPageQuiet('shown', null));
+          assert.equal(gone.el, null, `${id}: gone after its fade`);
+          assert.equal(gone.attr, false, `${id}: the root's attribute too`);
+          assert.ok(gone.loaderFade >= 0, `${id}: the theme's own fades back`);
+
+          // Its time over while still loading: faded, gone, the loader through; drawn again (anything else changing), never
+          // again for that wait; a new wait's fills (new ones from the app): a new one.
+          await ev((v) => T.rtPageQuiet('loading', v), { after: 0.2, fills: one.fills });
+          await page.waitForFunction(() => T.rtPageQuiet('loading', 'same').el === null); // (its time over: faded, gone)
+          const over = await ev(() => T.rtPageQuiet('loading', 'same'));
+          assert.equal(over.el, null, `${id}: its time over: gone, the loader through`);
+          assert.equal(over.attr, false, `${id}: the root's attribute too`);
+          const again = await ev(() => T.rtPageQuiet('loading', 'same'));
+          assert.equal(again.el, null, `${id}: drawn again: never again for that wait`);
+          const next = await ev((v) => T.rtPageQuiet('loading', v), one);
+          assert.ok(next.el, `${id}: a new wait's fills: drawn`);
+
+          // A split's panes: each its item's colour in its pane's box (the page's own pane ids), the rest the theme's.
+          await ev(() => T.rtPageQuiet('shown', null));
+          await page.waitForFunction(() => T.rtPageQuiet('shown', null).el === null); // (its fade over: gone)
+          const tabs = (await ev(() => T.rtTodayIds(2))) as number[];
+          await ev((tb) => T.rtSplit(tb), tabs);
+          await page.waitForFunction(() => T.rtSplitTree().panes.length === 2); // (the split laid out)
+          const tree = await ev(() => T.rtSplitTree());
+          if (tree.panes.length === 2) {
+            const two: { after: number, fills: { item: string, color: string | null }[] } = { after: 1, fills: [{ item: String(tabs[0]), color: '#ff0000' }, { item: String(tabs[1]), color: '#0000ff' }] };
+            const split = await ev((v) => T.rtPageQuiet('loading', v), two);
+            assert.equal(split.fills?.length, 2, `${id}: a fill for each pane`);
+            const byId = new Map(tree.panes.map((p) => [p.id, p]));
+            for (const [i, color] of [[0, 'rgb(255, 0, 0)'], [1, 'rgb(0, 0, 255)']] as const) {
+              const f: { left: number, top: number, width: number, height: number, color: string } = split.fills![i];
+              const p = byId.get(String(tabs[i]))!;
+              assert.ok(Math.abs(f.left - p.left) <= 1 && Math.abs(f.top - p.top) <= 1 && Math.abs(f.width - p.width) <= 1 && Math.abs(f.height - p.height) <= 1,
+                `${id}: pane ${i}'s fill in its box (${JSON.stringify(f)} vs ${JSON.stringify(p)})`);
+              assert.equal(f.color, color, `${id}: pane ${i}'s colour`);
+            }
+          } else {
+            assert.fail(`${id}: the split's two panes laid out (${tree.panes.length})`);
+          }
+
+          // Margin's start: never.
+          await ev(() => T.rtPageQuiet('shown', null));
+          await page.waitForFunction(() => T.rtPageQuiet('shown', null).el === null); // (its fade over: gone)
+          const start = await ev((v) => T.rtPageQuiet('loading', v, true), one);
+          assert.equal(start.el, null, `${id}: Margin's start: its own screen, never the fill`);
+          assert.deepEqual(errors, [], `${id}: no page errors`);
+          await context.close();
+        });
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+}

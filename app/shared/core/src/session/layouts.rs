@@ -511,7 +511,7 @@ impl Core {
                 // (A pick holding the screen: the tab before the windows move, or the page area's loader once it's
                 // slow: screen.rs.)
                 let label = self.title_of(&part.item).unwrap_or_else(|| "Safari".into());
-                if self.tab_under_hold(w, &label, self.show_tab(&part, w, &items)).await {
+                if self.tab_under_hold(w, &label, &items, self.show_tab(&part, w, &items)).await {
                     tabbed.insert(part.item.clone());
                 }
             }
@@ -905,6 +905,8 @@ impl Core {
             self.note(format!("layout: {}: its tab wasn't shown ({why})", part.item));
             return false;
         };
+        // (Its page's colour, for its next quiet loader: quiet_loader.rs.)
+        self.page_color_said(&part.item, &result);
         let o = OpenItem { host: part.target.id(), profile: Some(p.clone()) };
         self.edit(Field::Open, |s| s.open.insert(part.item.clone(), o));
         if let Some(tab) = swift_int(result.get("tabId")) {
@@ -934,6 +936,7 @@ impl Core {
                 self.note(format!("layout: {}: its page wasn't shown in its window ({why})", part.item));
                 return false;
             };
+            self.page_color_said(&part.item, &result);
             if let Some(tab) = swift_int(result.get("tabId")) {
                 self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(part.item.clone(), tab));
             }
@@ -1031,7 +1034,7 @@ impl Core {
             self.edit(Field::Shown, |s| s.shown.remove(&other));
             self.set_hosting(None);
             self.ports.set_hosted(was, None);
-            self.ports.set_showing(was, None, None, Pace::Usual);
+            self.showing(was, None, None, Pace::Usual);
             self.ports.window_set_hosting(was, false);
             if let Some(item) = item {
                 self.show_elsewhere(&item, was, picture.as_deref());

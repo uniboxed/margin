@@ -10,7 +10,7 @@ use super::*;
 
 /// Split B (Reminders | Music) shown in window 1; split C (a Safari page | an app) and an app item x1 in the library.
 /// Every window there already but C's app's (`c_hosted`).
-fn two_splits(c_hosted: bool) -> (Session, Rc<World>, Rc<TestLibrary>) {
+pub(super) fn two_splits(c_hosted: bool) -> (Session, Rc<World>, Rc<TestLibrary>) {
     let (s, world, lib) = session();
     world.profiles.borrow_mut().push("s-default".into());
     item(&lib, "r1", json!({ "target": { "kind": "app", "bundleId": "com.r", "name": "Reminders" } }));
@@ -55,7 +55,7 @@ fn two_splits(c_hosted: bool) -> (Session, Rc<World>, Rc<TestLibrary>) {
     (s, world, lib)
 }
 
-fn pick_c(s: &Session) -> Out {
+pub(super) fn pick_c(s: &Session) -> Out {
     s.input(
         &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sc", "item": "w1", "windowId": 1 } }),
     )

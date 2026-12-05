@@ -472,6 +472,13 @@ export const handlers = {
     if (sender?.app || win == null || (key !== 'close' && key !== 'expand') || !hostedTabs.isCard(win)) return false;
     return appLink.push(win, { type: 'cardKey', key });
   },
+  // A page's background colour (content/page-color.ts), kept for its tab when it's one of Margin.app's items' and given
+  // to the app with the tab's next show (background/hosted.ts `pageColor`, `hostShow`'s `color`). True: kept.
+  async pageColor({ color }: { color?: string }, sender: BrowserMessageSender) {
+    const tab = sender?.tab;
+    if (sender?.app || !tab || !Number.isInteger(tab.id)) return false;
+    return hostedTabs.pageColor(tab.id as number, color);
+  },
   // What a page plays (content/media.ts): the mini player's sources (background/media.ts).
   async mediaState(report: MediaReportInput, sender: BrowserMessageSender) {
     const tab = sender?.tab;

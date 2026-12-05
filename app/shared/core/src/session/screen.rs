@@ -369,7 +369,7 @@ impl Core {
             }
             PickHold::Cover => {
                 let (label, app) = self.pick_label(item);
-                self.cover(w, &label, app.as_deref());
+                self.cover(w, &label, app.as_deref(), &[]);
                 Some(PickHold::Cover)
             }
             PickHold::Panes => {
@@ -419,10 +419,15 @@ impl Core {
         true
     }
 
-    /// The page area's loader at once (no grace), kept until a show in that window that's still the pick ends.
-    fn cover(&self, w: i64, label: &str, app: Option<&str>) {
+    /// The page area's loader at once (no grace), kept until a show in that window that's still the pick ends. `quiet`:
+    /// the items whose open tabs it waits for, its loader quiet (quiet_loader.rs); none: the loader as it is.
+    fn cover(&self, w: i64, label: &str, app: Option<&str>, quiet: &[String]) {
         self.holds.borrow_mut().covered.insert(w);
-        self.ports.set_showing(w, Some(label), app, Pace::Slow);
+        if quiet.is_empty() {
+            self.showing(w, Some(label), app, Pace::Slow);
+        } else {
+            self.showing_quiet(w, Some(label), app, Pace::Slow, quiet);
+        }
     }
 
     /// Whether a pick's hold of the screen is held for Margin window `w`.
@@ -440,7 +445,7 @@ impl Core {
         let covered = self.holds.borrow().covered.contains(&w);
         if covered && !self.superseded(w, item) {
             self.holds.borrow_mut().covered.remove(&w);
-            self.ports.set_showing(w, None, None, Pace::Usual);
+            self.showing(w, None, None, Pace::Usual);
         }
         if !self.superseded(w, item) {
             self.uncover_panes(w);
@@ -458,9 +463,16 @@ impl Core {
     }
 
     /// A Safari tab's show (`fut`: its copy's `hostShow`) while a pick holds the screen for Margin window `w`: waited
-    /// for under the hold at most `TAB_UNDER_HOLD`; not answered by then, the page area's loader at once (its `label`),
-    /// every hold of that window let go, the tab still waited for. No hold: as it is.
-    pub(crate) async fn tab_under_hold<T>(&self, w: i64, label: &str, fut: impl Future<Output = T>) -> T {
+    /// for under the hold at most `TAB_UNDER_HOLD`; not answered by then, the page area's loader at once (its `label`;
+    /// quiet, filled with the colours of `quiet`'s items' pages: quiet_loader.rs), every hold of that window let go, the
+    /// tab still waited for. No hold: as it is.
+    pub(crate) async fn tab_under_hold<T>(
+        &self,
+        w: i64,
+        label: &str,
+        quiet: &[String],
+        fut: impl Future<Output = T>,
+    ) -> T {
         if !self.holding(w) {
             return fut.await;
         }
@@ -484,9 +496,11 @@ impl Core {
         }
         let secs = TAB_UNDER_HOLD * 1000.0;
         self.note(format!(
-            "{label}: its tab not shown within {secs:.0} ms under the pick's hold: the page area's loader, the screen let go"
+            "{label}: its tab not shown within {secs:.0} ms under the pick's hold: the page area covered{}, the screen let go",
+            if quiet.is_empty() { " by its loader" } else { " by its pages' colours (quiet)" }
         ));
-        self.cover(w, label, Some(SAFARI_BUNDLE));
+        // (Its loader quiet: the wait is only its copy bringing an open tab in front, quiet_loader.rs.)
+        self.cover(w, label, Some(SAFARI_BUNDLE), quiet);
         for t in self.take_holds(|hw, _| hw == w) {
             self.engine("releaseScreen", json!({ "token": t })).await;
         }

@@ -537,7 +537,7 @@ impl Core {
                 // asked for meanwhile, whose show may be under way while this one waited outside the queue: its loader
                 // and its host's marker are that show's, left as they are.)
                 if !self.superseded(w, item) {
-                    self.ports.set_showing(w, None, None, Pace::Usual);
+                    self.showing(w, None, None, Pace::Usual);
                 }
                 if self.read(|s| s.showing.get(&id).map(String::as_str) == Some(item)) {
                     self.set_showing_item(&id, None);
@@ -581,12 +581,12 @@ impl Core {
     async fn show_app(&self, w: i64, item: &str, bundle: &str, id: &str) -> Go {
         if self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) {
             let pace = if self.ports.is_hosted(id) { Pace::Quick } else { Pace::Usual };
-            self.ports.set_showing(w, self.label(id).as_deref(), Some(bundle), pace);
+            self.showing(w, self.label(id).as_deref(), Some(bundle), pace);
         }
         let go = self.show_app_in(w, item, bundle, id).await;
         // (Another item asked for meanwhile: the loader stays for it, never a frame without it in between.)
         if !self.superseded(w, item) {
-            self.ports.set_showing(w, None, None, Pace::Usual);
+            self.showing(w, None, None, Pace::Usual);
         }
         go
     }
@@ -639,8 +639,14 @@ impl Core {
                 self.ports.window_set_hosting(w, false);
             }
         };
+        // (Its window there already: a quiet loader, the wait only its copy bringing the tab in front: quiet_loader.rs.)
+        let quiet = [item.to_string()];
         if comes {
-            self.ports.set_showing(w, Some(&label), app, pace);
+            if pace == Pace::Quick {
+                self.showing_quiet(w, Some(&label), app, pace, &quiet);
+            } else {
+                self.showing(w, Some(&label), app, pace);
+            }
             if !there && !self.host(&target, w, item).await {
                 return Go::Stop;
             }
@@ -655,10 +661,13 @@ impl Core {
         let payload = object(json!({ "windowId": window_id, "itemId": item, "url": url, "pinned": pinned }));
         // (A tab switch alone: its loader from the ask too, the page's switch grace keeping a quick one unseen.)
         if !comes {
-            self.ports.set_showing(w, Some(&label), app, pace);
+            self.showing_quiet(w, Some(&label), app, pace, &quiet);
         }
         // (A pick holding the screen: its tab shown before the windows move, or its loader once it's slow: screen.rs.)
-        let result = match self.tab_under_hold(w, &label, self.ask_show(w, item, p, payload, &label, pace)).await {
+        let result = match self
+            .tab_under_hold(w, &label, &quiet, self.ask_show(w, item, p, payload, &label, pace))
+            .await
+        {
             Asked::Tab(result) => result,
             Asked::Not => {
                 let_go();
@@ -703,7 +712,12 @@ impl Core {
         let comes = self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) || self.has_layout(w);
         let pace = if there { Pace::Quick } else { Pace::Usual };
         if comes {
-            self.ports.set_showing(w, Some(&label), None, pace);
+            // (Its own window there already: moved in alone, a quiet loader meanwhile: quiet_loader.rs.)
+            if there {
+                self.showing_quiet(w, Some(&label), None, pace, &[item.to_string()]);
+            } else {
+                self.showing(w, Some(&label), None, pace);
+            }
             if !self.host(&target, w, item).await {
                 return Go::Stop;
             }
@@ -817,6 +831,8 @@ impl Core {
             self.exec.rejoin().await;
         }
         let Some(result) = shown else { return Asked::Not };
+        // (Its page's colour, for its next quiet loader: quiet_loader.rs.)
+        self.page_color_said(item, &result);
         if let Some(why) = self.show_gone(w, item) {
             self.note(format!("{item}: its copy showed its tab, but it's overtaken ({why}): nothing more"));
             return Asked::Not;
@@ -878,12 +894,7 @@ impl Core {
                             return;
                         }
                         // (Slow: its loader at once, no grace, saying the copy is slow; no longer: its own pace.)
-                        self.ports.set_showing(
-                            w,
-                            Some(label),
-                            self.browser_app_of(p),
-                            if slow { Pace::Slow } else { pace },
-                        );
+                        self.showing(w, Some(label), self.browser_app_of(p), if slow { Pace::Slow } else { pace });
                         self.ports.set_copy_slow(w, slow);
                         slowed.set(slow);
                     },
@@ -986,7 +997,7 @@ impl Core {
             .await;
             if looked {
                 look = None;
-                self.ports.set_showing(w, Some(label), self.browser_app_of(p), Pace::Slow);
+                self.showing(w, Some(label), self.browser_app_of(p), Pace::Slow);
                 self.ports.set_copy_slow(w, true);
                 slowed.set(true);
             }
