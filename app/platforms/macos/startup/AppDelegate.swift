@@ -285,9 +285,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             shell.openLinks(web.map(\.absoluteString), facts: facts.front == "margin" ? facts : Shell.LinkFacts())
             return
         }
-        shell.openLinks(web.map(\.absoluteString), facts: facts) { [weak self] way, frame in
+        shell.openLinks(web.map(\.absoluteString), facts: facts) { [weak self] way, frame, quickId in
             guard way == "quick" else { self?.showMarginWindow(); return }
-            if let frame { self?.shell.frontQuickWindow(frame) }
+            if let frame { self?.shell.frontQuickWindow(frame, quickId: quickId) }
         }
     }
 

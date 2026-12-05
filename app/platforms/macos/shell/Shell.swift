@@ -106,10 +106,10 @@ final class Shell: ExtensionLinkDelegate {
     /// (margin-core session/links.rs). The links that come before the session (one that started Margin) wait for it.
     /// With where the person was (`front`: margin, elsewhere, or empty: not said) and the display area they're on, and
     /// what to do with the core's answer (its way: `quick` leaves Margin's window as it is).
-    var openLink: ((String, LinkFacts, @escaping @MainActor (String, CGRect?) -> Void) -> Void)? { didSet { takeLinks() } }
+    var openLink: ((String, LinkFacts, @escaping @MainActor (String, CGRect?, String?) -> Void) -> Void)? { didSet { takeLinks() } }
     struct LinkFacts { var front = ""; var area: CGRect? }
-    private var linksWaiting: [(String, LinkFacts, @MainActor (String, CGRect?) -> Void)] = []
-    func openLinks(_ urls: [String], facts: LinkFacts = LinkFacts(), then: @escaping @MainActor (String, CGRect?) -> Void = { _, _ in }) {
+    private var linksWaiting: [(String, LinkFacts, @MainActor (String, CGRect?, String?) -> Void)] = []
+    func openLinks(_ urls: [String], facts: LinkFacts = LinkFacts(), then: @escaping @MainActor (String, CGRect?, String?) -> Void = { _, _, _ in }) {
         linksWaiting.append(contentsOf: urls.prefix(20).map { ($0, facts, then) })
         takeLinks()
     }
@@ -163,6 +163,7 @@ final class Shell: ExtensionLinkDelegate {
         shortcuts.onCommand = { [weak self] command, isRepeat in self?.run(command, isRepeat: isRepeat) }
         shortcuts.onQuit = { [weak self] _ in self?.quitKey() }
         shortcuts.onAppKey = { [weak self] key in self?.runAppKey(key) }
+        shortcuts.onQuickOpen = { [weak self] in self?.quickOpenKey() }
         StartTrace.mark("its shell made")
     }
 

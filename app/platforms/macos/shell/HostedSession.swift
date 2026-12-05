@@ -1765,7 +1765,7 @@ final class HostedSession {
     // the window's; only http(s)).
     // With where the person was (`front`) and the display area they're on (a quick window's: links.rs, quick.rs); the
     // core's way said back (`then`: `quick`, `card`, `item`, `kept`, `refused`).
-    func openLink(_ url: String, windowId: Int?, front: String = "", area: CGRect? = nil, then: @escaping @MainActor (String, CGRect?) -> Void = { _, _ in }) {
+    func openLink(_ url: String, windowId: Int?, front: String = "", area: CGRect? = nil, then: @escaping @MainActor (String, CGRect?, String?) -> Void = { _, _, _ in }) {
         var args: JSONObject = ["url": url, "window": windowId ?? NSNull()]
         if !front.isEmpty { args["front"] = front }
         if let area { args["area"] = ["x": area.minX, "y": area.minY, "width": area.width, "height": area.height] }
@@ -1775,7 +1775,7 @@ final class HostedSession {
             let b = answer?["bounds"] as? JSONObject
             let n = { (k: String) in (b?[k] as? NSNumber).map { CGFloat(truncating: $0) } }
             let frame = n("x").flatMap { x in n("y").flatMap { y in n("width").flatMap { w in n("height").map { h in CGRect(x: x, y: y, width: w, height: h) } } } }
-            then((answer?["way"] as? String) ?? "", frame)
+            then((answer?["way"] as? String) ?? "", frame, answer?["quickId"] as? String)
         }
     }
 

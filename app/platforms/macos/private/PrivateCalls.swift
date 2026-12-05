@@ -71,7 +71,10 @@ enum PrivateCalls {
     nonisolated static let parkFunctions = ["SLSSpaceCreate", "SLSSpaceDestroy"] // and the Space reads, to verify
     // The slot: a full-screen Space's reserved edges set, and its values read back to verify.
     nonisolated static let slotFunctions = ["SLSMainConnectionID", "SLSSpaceSetEdgeReservation", "SLSSpaceCopyValues"]
-    nonisolated static var functions: [String] { var seen = Set<String>(); return (freezeFunctions + spaceFunctions + parkFunctions + geometryFunctions + slotFunctions).filter { seen.insert($0).inserted } }
+    // The quick window's bar kept on its window through Stage Manager's springs (QuickBar.swift): the window's transform
+    // as the window server composes it (read of another app's window) and a transform set on Margin's own bar.
+    nonisolated static let followFunctions = ["SLSMainConnectionID", "SLSGetCatenatedWindowTransform", "SLSSetWindowTransform"]
+    nonisolated static var functions: [String] { var seen = Set<String>(); return (freezeFunctions + spaceFunctions + parkFunctions + geometryFunctions + slotFunctions + followFunctions).filter { seen.insert($0).inserted } }
 
     // The bridge's one operation the host uses: a window into a Space, out of every other.
     nonisolated static let addRemoveClass = "SLSBridgedSpaceAddWindowsAndRemoveFromSpacesOperation"
@@ -98,6 +101,7 @@ enum PrivateCalls {
         var geometry = false // untransformed window geometry, independent of Mission Control presentation
         var park = false // the private Spaces and the bridge (needs spaces)
         var slot = false // a full-screen Space's reserved edges (needs spaces, to know a window's Space, and geometry, to verify)
+        var follow = false // a quick window's bar following its window's springs (its transform read, the bar's set)
         var missing: [String] = [] // frameworks, functions, classes and "Class -selector"
         var mismatched: [String] = [] // "Class -selector" whose type encoding changed
         var reasons: [String: String] = [:] // "freeze", "spaces", "park": why it's off
@@ -111,7 +115,7 @@ enum PrivateCalls {
             func part(_ name: String, _ on: Bool) -> String { on ? "\(name) ok" : "\(name) off: \(reasons[name] ?? "not checked")" }
             let encodings = mismatched.isEmpty ? "encodings ok" : "\(mismatched.count) encoding\(mismatched.count == 1 ? "" : "s") changed"
             return "private calls on macOS \(version) (\(build ?? "build unknown")): \(part("freeze", freeze)), \(part("spaces", spaces)), \(part("park", park)), \(part("geometry", geometry)) "
-                + "(\(functionsFound)/\(functionsTotal) functions, \(classesFound)/\(classesTotal) classes, \(selectorsFound)/\(selectorsTotal) selectors, \(encodings)); \(part("slot", slot))"
+                + "(\(functionsFound)/\(functionsTotal) functions, \(classesFound)/\(classesTotal) classes, \(selectorsFound)/\(selectorsTotal) selectors, \(encodings)); \(part("slot", slot)), \(part("follow", follow))"
         }
     }
 
@@ -182,6 +186,9 @@ enum PrivateCalls {
         a.reasons["park"] = why(parkProblems)
         a.slot = slotProblems.isEmpty
         a.reasons["slot"] = why(slotProblems)
+        let followProblems = skyProblem + followFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
+        a.follow = followProblems.isEmpty
+        a.reasons["follow"] = why(followProblems)
         return a
     }
 
@@ -291,6 +298,10 @@ nonisolated struct SkyLight: @unchecked Sendable {
     // 8 bottom. Returns nothing; the Space's values and the window's bounds are the check.
     typealias SpaceSetEdgeReservation = @convention(c) (UInt32, UInt64, UInt64, Double, Double, Double, Double) -> Void
     typealias SpaceCopyValues = @convention(c) (UInt32, UInt64) -> Unmanaged<CFDictionary>?
+    // A window's transform as the window server composes it (its own and what's applied over it: Stage Manager's springs
+    // and strip), screen to window; and a transform set on one of Margin's own windows (screen to window).
+    typealias GetCatenatedWindowTransform = @convention(c) (UInt32, UInt32, UnsafeMutablePointer<CGAffineTransform>) -> Int32
+    typealias SetWindowTransform = @convention(c) (UInt32, UInt32, CGAffineTransform) -> Int32
     // The receiver goes in as a raw pointer: init consumes the object alloc made and may return
     // another, so Swift must never retain or release it. The result is +1 (an init's).
     typealias InitAddRemove = @convention(c) (UnsafeMutableRawPointer, ObjectiveC.Selector, UInt64, NSArray, UInt32) -> Unmanaged<AnyObject>?
@@ -309,6 +320,9 @@ nonisolated struct SkyLight: @unchecked Sendable {
     private var spaceDestroy: SpaceDestroy?
     private var spaceSetEdgeReservation: SpaceSetEdgeReservation?
     private var spaceCopyValues: SpaceCopyValues?
+    private var getCatenatedWindowTransform: GetCatenatedWindowTransform?
+    private var setWindowTransform: SetWindowTransform?
+    let canFollow: Bool
     private var addRemoveClass: AnyClass?
     private var initAddRemove: InitAddRemove?
     private var performAddRemove: Perform?
@@ -322,9 +336,14 @@ nonisolated struct SkyLight: @unchecked Sendable {
     init(resolver: PrivateResolver, availability: PrivateCalls.Availability, refusing: Bool = PrivateCalls.inTests) {
         refuses = refusing
         canPark = availability.park
+        canFollow = availability.follow
         func fn<T>(_ name: String, _: T.Type) -> T? { resolver.function(name, in: .skyLight).map { unsafeBitCast($0, to: T.self) } }
         func imp<T>(_ cls: String, _ sel: String, _: T.Type) -> T? { resolver.implementation(cls, sel).map { unsafeBitCast($0, to: T.self) } }
-        if availability.freeze || availability.spaces || availability.geometry || availability.slot { mainConnectionID = fn("SLSMainConnectionID", MainConnectionID.self) }
+        if availability.freeze || availability.spaces || availability.geometry || availability.slot || availability.follow { mainConnectionID = fn("SLSMainConnectionID", MainConnectionID.self) }
+        if availability.follow {
+            getCatenatedWindowTransform = fn("SLSGetCatenatedWindowTransform", GetCatenatedWindowTransform.self)
+            setWindowTransform = fn("SLSSetWindowTransform", SetWindowTransform.self)
+        }
         if availability.geometry { getWindowBounds = fn("SLSGetWindowBounds", GetWindowBounds.self) }
         if availability.freeze {
             newTransition = fn("SLSNewTransition", NewTransition.self)
@@ -364,6 +383,23 @@ nonisolated struct SkyLight: @unchecked Sendable {
               [bounds.minX, bounds.minY, bounds.width, bounds.height].allSatisfy(\.isFinite),
               bounds.width > 0, bounds.height > 0 else { return nil }
         return bounds
+    }
+
+    // ---- a quick window's bar (QuickBar.swift) ----
+
+    // Another app's window's transform as composed (nil: unknown). Read only; nothing is asked of its app.
+    func composedTransform(of window: Int) -> CGAffineTransform? {
+        guard let cid = connection(), cid != 0, let getCatenatedWindowTransform, let id = UInt32(exactly: window), id > 0 else { return nil }
+        var t = CGAffineTransform.identity
+        guard getCatenatedWindowTransform(cid, id, &t) == 0, [t.a, t.b, t.c, t.d, t.tx, t.ty].allSatisfy(\.isFinite) else { return nil }
+        return t
+    }
+
+    // A transform (screen to window) on one of Margin's own windows: where it's drawn and at what scale. True: taken.
+    func setTransform(_ t: CGAffineTransform, ofOwn window: Int) -> Bool {
+        guard [t.a, t.b, t.c, t.d, t.tx, t.ty].allSatisfy(\.isFinite), t.a != 0, t.d != 0,
+              let cid = connection(), cid != 0, let setWindowTransform, let id = UInt32(exactly: window), id > 0 else { return false }
+        return setWindowTransform(cid, id, t) == 0
     }
 
     // ---- the freeze ----

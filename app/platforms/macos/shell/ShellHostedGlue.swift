@@ -345,6 +345,10 @@ extension Shell {
                                                       marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here, frontSafari: frontSafari)
         if safariKeys != shortcuts.guardsSafariKeys { Diagnostics.note("a hosted Safari window's ⌘P, ⌘S \(safariKeys ? "are Margin's while it's in front (passed on to it)" : "let go")") }
         shortcuts.setSafariKeyGuard(active: safariKeys)
+        // (⌘O while a quick window has the keys: Open in ⟨space⟩, its bar's; Safari's own everywhere else.)
+        let quickKeys = ShortcutSet.guardsQuickKeys(frontQuick: marginWindows?.quickBars.front(appPid: apps.frontPid) != nil, quitting: hostQuitting || quitsAsked > 0)
+        if quickKeys != shortcuts.guardsQuickKeys { Diagnostics.note("⌘O \(quickKeys ? "is a quick window's Open in while it has the keys" : "let go: the front window's own")") }
+        shortcuts.setQuickKeyGuard(active: quickKeys)
         // (Its prompt up and neither Margin nor an app it hosts in front any more: never left up.)
         if !active, quitPrompt != nil { quitPrompt?.choose(.left) }
     }

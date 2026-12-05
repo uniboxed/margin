@@ -1,0 +1,63 @@
+// The quick window's bar (QuickBar.swift), part of tests.swift's run: the follower's math (a window's box, as the window
+// server draws it through Stage Manager's spring and strip, to the bar's transform; at rest its place alone), what one
+// look at the window does (placed, laid out again, hidden: gone, off screen, full screen; without the calls to follow,
+// hidden while its box isn't its size, laid out again once a new size holds), and the bars' pushes: a bar made only
+// over a window the browser made, its pushes kept until then, taken down with its window's number given back.
+import AppKit
+import Foundation
+
+func quickBarTests() {
+    typealias M = QuickBarMath
+    let base = CGRect(x: 300, y: 200, width: 700, height: 450)
+    let display = CGRect(x: 0, y: 0, width: 1512, height: 982)
+
+    // ---- the math ----
+    check("quick bar: its frame the window's top, its toolbar's height (or its menu's room)",
+          M.barFrame(window: base, chrome: 52) == CGRect(x: 300, y: 200, width: 700, height: 52)
+          && M.barFrame(window: base, chrome: 52, room: 200).height == 200 && M.barFrame(window: base, chrome: 52, room: 30).height == 52)
+    check("quick bar: at rest a place alone", M.placement(CGPoint(x: 300, y: 200)) == CGAffineTransform(a: 1, b: 0, c: 0, d: 1, tx: -300, ty: -200))
+    // (The lab's spring, its strip end: the 700×450 window drawn 100×97 at 16, 459.)
+    let strip = CGRect(x: 16, y: 459, width: 100, height: 97)
+    let t = M.transform(drawn: strip, real: base.size)!
+    let bar = CGRect(x: 0, y: 0, width: 700, height: 52)
+    let drawnBar = bar.applying(t.inverted())
+    check("quick bar: in the strip, drawn over its window's thumbnail's top, at its scale",
+          abs(drawnBar.minX - 16) < 0.01 && abs(drawnBar.minY - 459) < 0.01 && abs(drawnBar.width - 100) < 0.01 && abs(drawnBar.height - 52 * 97 / 450) < 0.01, "\(drawnBar)")
+    let mid = M.transform(drawn: CGRect(x: 263, y: 267, width: 515, height: 361), real: base.size)!.inverted()
+    let midBar = bar.applying(mid)
+    check("quick bar: mid-spring, over its window's top as drawn", abs(midBar.minX - 263) < 0.01 && abs(midBar.minY - 267) < 0.01 && abs(midBar.width - 515) < 0.01, "\(midBar)")
+    check("quick bar: no transform for a box of nothing", M.transform(drawn: .zero, real: base.size) == nil && M.transform(drawn: strip, real: .zero) == nil)
+    check("quick bar: a spring told by its composed transform's scale; a move isn't one",
+          M.springing(CGAffineTransform(a: 1.355, b: 0, c: 0, d: 2.26, tx: -170, ty: -867)) && !M.springing(M.placement(CGPoint(x: 40, y: 90))))
+    check("quick bar: a window over a whole display is in its full screen", M.fullScreen(display, displays: [display]) && !M.fullScreen(base, displays: [display]))
+
+    // ---- one look ----
+    let spring = CGAffineTransform(a: 1.2, b: 0, c: 0, d: 1.25, tx: -40, ty: -80)
+    let rest = M.placement(base.origin)
+    func step(_ follow: Bool, _ composed: CGAffineTransform?, _ drawn: CGRect?, onScreen: Bool = true, stable: Bool = false) -> M.Step {
+        M.step(canFollow: follow, composed: composed, drawn: drawn, onScreen: onScreen, base: base, displays: [display], stable: stable)
+    }
+    check("quick bar: at rest, placed where its window is", step(true, rest, base) == .transform(rest, springing: false))
+    let moved = base.offsetBy(dx: 40, dy: 10)
+    check("quick bar: its window moved (a drag): placed there, never laid out again", step(true, M.placement(moved.origin), moved) == .transform(M.placement(moved.origin), springing: false))
+    check("quick bar: mid-spring: scaled with it, no press of its own", step(true, spring, strip) == .transform(t, springing: true))
+    let wider = CGRect(x: 300, y: 200, width: 800, height: 450)
+    check("quick bar: its window resized: laid out again at its new frame", step(true, M.placement(wider.origin), wider) == .rebase(wider))
+    check("quick bar: its window gone: hidden", step(true, rest, nil) == .hide("its window is gone"))
+    check("quick bar: its window off screen (minimized, hidden, another Space): hidden", step(true, rest, base, onScreen: false) == .hide("its window isn't on screen (minimized, hidden, another Space)"))
+    check("quick bar: its window in full screen: hidden, left as Safari's", step(true, rest, display) == .hide("its window is in full screen"))
+    // (Without the two calls: no transform read, none set.)
+    if case .hide = step(false, nil, strip) {} else { check("quick bar: without the calls, a box not its size hides it (a spring can't be followed)", false, "\(step(false, nil, strip))") }
+    check("quick bar: without the calls, a new size that holds: laid out again (a resize over)", step(false, nil, wider, stable: true) == .rebase(wider))
+    check("quick bar: without the calls, at rest: placed", step(false, nil, base) == .transform(rest, springing: false))
+
+    // ---- the bars ----
+    let bars = QuickBars(pages: OverlayPages(root: OverlayPages.appRoot, sharesProcess: false), harness: true)
+    var windows: [Set<Int>] = []
+    bars.onWindows = { windows.append($0) }
+    bars.push(#"{"type":"quickBar","quickId":"quick-1","bar":{"quickId":"quick-1","host":"news.example"}}"#)
+    check("quick bar: a bar for a window not made yet: kept, nothing made", bars.bars.isEmpty && windows.isEmpty)
+    check("quick bar: a window the browser didn't make (no such app): no bar, Safari's toolbar left", bars.made("quick-1", frame: base, bundle: "test.margin.no-such-app") == nil && bars.bars.isEmpty)
+    bars.push(#"{"type":"quickBar","quickId":"quick-1","bar":null}"#)
+    check("quick bar: gone before its window: nothing kept", bars.bars.isEmpty && bars.windows.isEmpty)
+}
