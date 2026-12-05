@@ -49,12 +49,15 @@ pub struct Pip {
     pub state: Map<String, Value>,
 }
 
+/// The video items a copy's window plays (their tabs), by profile and that window.
+pub type Videos = BTreeMap<(String, i64), Vec<(String, Option<i64>)>>;
+
 /// Picture in picture's own state (the core's `pip`).
 #[derive(Default)]
 pub struct PipState {
     pub current: Option<Pip>,
     /// The items each copy's window plays a video in now (its last `media` push), and their tabs.
-    pub videos: BTreeMap<(String, i64), Vec<(String, Option<i64>)>>,
+    pub videos: Videos,
     /// The items on screen at the last look, and the Margin window each is in.
     pub on_screen: BTreeMap<String, i64>,
     /// What left the screen (with the Margin window it was in) and came on it since the last look, and whether a look
