@@ -307,3 +307,37 @@ fn a_quick_window_closed_by_the_person_is_forgotten_and_another_copys_word_is_le
     assert!(s.core().quick_windows().is_empty());
     assert!(lib.lib.live("tabs").is_empty());
 }
+
+#[test]
+fn the_platform_is_told_where_the_browser_put_the_quick_window() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    let args = json!({ "url": "https://news.example/story", "window": null, "front": "elsewhere",
+                       "area": { "x": 0, "y": 33, "width": 1512, "height": 949 } });
+    let reply = |answer: Value| {
+        let out = s.input(&json!({ "type": "call", "id": 7, "flow": "openLink", "args": args.clone() }));
+        let seen = pump(&s, &world, out, &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "hostQuickWindow" => answer.clone(),
+            c => usual(c),
+        });
+        seen.into_iter()
+            .find_map(|c| match c {
+                Command::Reply { to: 7, value } => Some(value),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let placed = json!({ "result": { "windowId": 300, "tabId": 900,
+                                     "bounds": { "left": 221, "top": 52, "width": 1185, "height": 763 } } });
+    assert_eq!(
+        reply(placed),
+        json!({ "way": "quick", "bounds": { "x": 221.0, "y": 52.0, "width": 1185.0, "height": 763.0 } }),
+        "where Safari put it (Stage Manager moves it right of its strip)"
+    );
+    assert_eq!(
+        reply(json!({ "result": { "windowId": 301, "tabId": 901 } }))["bounds"],
+        json!({ "x": 133.0, "y": 78.0, "width": 1185.0, "height": 819.0 }),
+        "not said: the rect asked (the second one, a step on)"
+    );
+    assert_eq!(reply(json!({ "error": "refused" })), json!({ "way": "item", "bounds": null }));
+}
