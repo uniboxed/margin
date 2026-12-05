@@ -52,7 +52,9 @@ const ASK = { quickId: 'quick-1', url: 'https://news.example/story', left: 103, 
 test('a quick window is a normal focused window at the rect asked, its page and button told', async () => {
   const f = fake();
   assert.deepEqual(await f.q.open(ASK), { windowId: 300, tabId: 500 });
-  assert.deepEqual(f.stored.list, [{ quickId: 'quick-1', url: ASK.url, title: 'Open in Work' }], 'kept for a background started again');
+  assert.deepEqual(f.stored.list, [{ quickId: 'quick-1', url: ASK.url, title: 'Open in Work', asked: ASK.url }], 'kept for a background started again');
+  assert.deepEqual(await f.q.open(ASK), { windowId: 300, tabId: 500 }, 'asked again (the link went down under the first): the same window');
+  assert.equal(f.calls.length, 1, 'never a second window');
   assert.deepEqual(f.calls, [`window ${JSON.stringify({ url: ASK.url, focused: true, type: 'normal', left: 103, top: 53, width: 1185, height: 819 })}`]);
   assert.deepEqual(f.told, [[500, 'quick-1']]);
   assert.deepEqual(f.buttons, [[500, 'Open in Work']]);
@@ -179,4 +181,12 @@ test('a page that was told it is a quick window\'s claims it once this copy has 
   assert.equal(await f.q.claim('quick-3', { id: 42, windowId: 43, url: 'https://news.example/y' }), null, 'another tab: not its page');
   assert.equal(await f.q.claim('quick-9', { id: 44, windowId: 90, url: 'https://news.example/z' }), null, 'never a window Margin hosts');
   assert.equal(await f.q.claim('peek-card', { id: 45, windowId: 46 }), null);
+});
+
+test('asked again after the background started under the first ask: the window it made found again, never a second', async () => {
+  const kept = [{ quickId: 'quick-1', url: ASK.url, title: 'Open in Work', asked: ASK.url }];
+  const f = fake({ kept, tabsBefore: [{ id: 7, windowId: 70, url: ASK.url }] });
+  assert.deepEqual(await f.q.open(ASK), { windowId: 70, tabId: 7 });
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(await f.q.open({ ...ASK, url: 'https://news.example/other' }), { windowId: 300, tabId: 500 }, 'the id for another page: a new one');
 });

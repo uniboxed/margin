@@ -36,6 +36,8 @@ pub const QUICK_SHARE: (f64, f64) = (1185.0 / 1512.0, 819.0 / 949.0);
 pub const QUICK_PLACE: (f64, f64) = (103.0 / 327.0, 20.0 / 130.0);
 pub const QUICK_STEP: (f64, f64) = (30.0, 25.0);
 pub const QUICK_LEAST: (f64, f64) = (420.0, 320.0);
+/// How long a copy whose link went down under the ask is waited for to link again (a cap: its link is the event).
+pub const QUICK_RELINK_WAIT: f64 = 3.0;
 
 /// One quick window: its id (`quick-<n>`), its profile, the space Open in Margin puts it in, its page now, and the
 /// copy's window id once made.
@@ -111,7 +113,20 @@ impl Core {
         let payload = object(json!({
             "quickId": id, "url": url, "left": r.x, "top": r.y, "width": r.width, "height": r.height, "title": title,
         }));
-        let made = self.ask_aside(profile, "hostQuickWindow", payload).await;
+        let epoch = self.ports.link_epoch(profile);
+        let mut made = self.ask_aside(profile, "hostQuickWindow", payload.clone()).await;
+        // (The copy's background started again under the ask (Safari 27.2 does as Margin becomes the active app, as a
+        // link's open makes it: the real Mac, 2026-12-05, three times in four): asked once more of the copy linked
+        // again, the same id, which it answers with the window it made already if it did.)
+        if made.result.is_none() && self.ports.link_epoch(profile) != epoch {
+            let again = self
+                .wait(QUICK_RELINK_WAIT, || self.ports.link_epoch(profile).is_some_and(|e| Some(&e) != epoch.as_ref()))
+                .await;
+            if again {
+                self.note(format!("link: its copy linked again: the quick window {id} asked once more"));
+                made = self.ask_aside(profile, "hostQuickWindow", payload).await;
+            }
+        }
         let window = made.result.as_ref().and_then(|r| json::num(r.get("windowId"))).map(|w| w as i64);
         let Some(window) = window else {
             let why = made.error.as_deref().unwrap_or("no window");

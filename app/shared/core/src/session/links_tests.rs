@@ -341,3 +341,36 @@ fn the_platform_is_told_where_the_browser_put_the_quick_window() {
     );
     assert_eq!(reply(json!({ "error": "refused" })), json!({ "way": "item", "bounds": null }));
 }
+
+#[test]
+fn a_copy_that_starts_again_under_the_ask_is_asked_once_more_when_it_links_again() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    let mut asked = 0;
+    let (seen, way) = from_elsewhere(&s, &world, "https://news.example/story", &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostQuickWindow" => {
+            asked += 1;
+            if asked == 1 {
+                // (Its background started again: a new link's epoch, the ask lost.)
+                world.epochs.borrow_mut().insert("s-default".into(), "e2".into());
+                return json!({ "error": "down" });
+            }
+            json!({ "result": { "windowId": 300, "tabId": 900 } })
+        }
+        c => usual(c),
+    });
+    assert_eq!(way, json!("quick"));
+    let made = asked_payloads(&seen);
+    assert_eq!(made.len(), 2);
+    assert_eq!(made[0], made[1], "the same id: the copy answers with the window it made already");
+    assert!(lib.lib.live("tabs").is_empty());
+    assert!(
+        s.done().iter().any(|l| l == "link: its copy linked again: the quick window quick-1 asked once more"),
+        "{:?}",
+        s.done()
+    );
+}
+
+fn asked_payloads(seen: &[Command]) -> Vec<Value> {
+    asked(seen, "hostQuickWindow").into_iter().map(|p| Value::Object(p.clone())).collect()
+}

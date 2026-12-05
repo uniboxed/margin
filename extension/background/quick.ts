@@ -38,7 +38,7 @@ export type QuickDeps = {
   store?: { load(): Promise<Kept[] | null>, save(list: Kept[]): Promise<void> },
 };
 /** What's kept of a quick window through the background's start. */
-export type Kept = { quickId: string, url: string, title: string };
+export type Kept = { quickId: string, url: string, title: string, asked?: string };
 
 export const QUICK_ID = /^quick-[0-9]{1,12}$/;
 const ITEM = /^[A-Za-z0-9_.:-]{1,256}$/;
@@ -50,8 +50,8 @@ const KEPT = 16;
 
 export function createQuickWindows(deps: QuickDeps) {
   // quick id → its window and its page's tab.
-  const quick = new Map<string, { windowId: number, tabId: number, title: string, url: string }>();
-  const keep = () => { void deps.store?.save([...quick.entries()].map(([quickId, q]) => ({ quickId, url: q.url, title: q.title })))?.catch?.(() => {}); };
+  const quick = new Map<string, { windowId: number, tabId: number, title: string, url: string, asked: string }>();
+  const keep = () => { void deps.store?.save([...quick.entries()].map(([quickId, q]) => ({ quickId, url: q.url, title: q.title, asked: q.asked })))?.catch?.(() => {}); };
   // The ones kept before this start, found again once (by their page: the one tab at that address alone in a window
   // Margin doesn't host); those not found forgotten.
   let relearned: Promise<void> | null = null;
@@ -66,7 +66,7 @@ export function createQuickWindows(deps: QuickDeps) {
       const found = tabs.filter((t) => t.id != null && t.windowId != null && (t.url || t.pendingUrl) === k.url
         && perWindow.get(t.windowId) === 1 && !deps.isHosted?.(t.windowId) && !byTab(t.id));
       if (found.length !== 1) continue;
-      quick.set(k.quickId, { windowId: found[0].windowId!, tabId: found[0].id!, title: k.title, url: k.url });
+      quick.set(k.quickId, { windowId: found[0].windowId!, tabId: found[0].id!, title: k.title, url: k.url, asked: k.asked ?? k.url });
       mark(found[0].id!, k.quickId);
     }
     keep();
@@ -92,9 +92,14 @@ export function createQuickWindows(deps: QuickDeps) {
      * window as before). */
     async open({ quickId, url, left, top, width, height, title }: { quickId?: unknown, url?: unknown, left?: unknown, top?: unknown, width?: unknown, height?: unknown, title?: unknown }) {
       if (typeof quickId !== 'string' || !QUICK_ID.test(quickId)) return null;
-      // (An id given again, a Margin started again since: the one before forgotten, its window the person's now.)
-      quick.delete(quickId);
       if (typeof url !== 'string' || !WEB.test(url) || url.length > 8192) return null;
+      // (Asked again after this copy's background started under the first ask: the window it made then, found again,
+      // never a second one. An id given again for another page, a Margin started again since: the one before
+      // forgotten, its window the person's now.)
+      await relearn();
+      const had = quick.get(quickId);
+      if (had && had.asked === url) return { windowId: had.windowId, tabId: had.tabId };
+      quick.delete(quickId);
       const rect = { left: num(left), top: num(top), width: num(width), height: num(height) };
       const sized = rect.width! > 0 && rect.height! > 0 && rect.left !== undefined && rect.top !== undefined ? rect : {};
       // (A browser that won't take the rect: made where it puts a new window, rather than none.)
@@ -104,7 +109,7 @@ export function createQuickWindows(deps: QuickDeps) {
       const tabId = win.tabs?.[0]?.id ?? (await deps.queryTabs({ windowId: win.id }).catch(() => [] as Tab[]))[0]?.id;
       if (tabId == null) return null;
       const words = typeof title === 'string' && title.trim() ? title.trim().slice(0, 80) : 'Open in Margin';
-      quick.set(quickId, { windowId: win.id, tabId, title: words, url });
+      quick.set(quickId, { windowId: win.id, tabId, title: words, url, asked: url });
       if (quick.size > KEPT) quick.delete(quick.keys().next().value!);
       mark(tabId, quickId);
       keep();
@@ -192,7 +197,7 @@ export function createQuickWindows(deps: QuickDeps) {
       const had = quick.get(quickId);
       if (had) return had.tabId === tab.id ? quickId : null;
       if (byTab(tab.id) || deps.isHosted?.(tab.windowId)) return null;
-      quick.set(quickId, { windowId: tab.windowId, tabId: tab.id, title: 'Open in Margin', url: String(tab.url ?? '') });
+      quick.set(quickId, { windowId: tab.windowId, tabId: tab.id, title: 'Open in Margin', url: String(tab.url ?? ''), asked: '' });
       keep();
       return quickId;
     },

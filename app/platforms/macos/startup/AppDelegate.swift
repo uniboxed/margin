@@ -281,7 +281,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Diagnostics.note("\(web.count) link(s) from another app (the person \(facts.front == "margin" ? "in Margin" : "elsewhere")): opened by Margin")
         guard facts.front == "elsewhere", shell.linksDecided, setup?.window?.isVisible != true else {
             if setup?.window?.isVisible != true { showMarginWindow() }
-            shell.openLinks(web.map(\.absoluteString), facts: facts)
+            // (Margin's window shown for it: never a quick window then; in Margin, the card.)
+            shell.openLinks(web.map(\.absoluteString), facts: facts.front == "margin" ? facts : Shell.LinkFacts())
             return
         }
         shell.openLinks(web.map(\.absoluteString), facts: facts) { [weak self] way, frame in
