@@ -4,7 +4,9 @@ Tirth (2026-11-06, again 2026-12-05): "we would need all the features of picture
 to move its position, make it bigger using gesture, etc." Margin's own picture in picture, not Safari's: Safari's needs a
 click or a key in the page and can't be restyled. It starts by itself when he leaves a playing video; it moves with a
 drag or two fingers (glides, rests in a corner), a pinch resizes it, it tucks to an edge, its buttons show under the
-pointer. Never Arc's names in the product: it's **Picture in Picture**, its buttons Back to Tab, Close, Play, Pause.
+pointer. Since Tirth's hand test (decisions/2026-12-05-picture-in-picture-anywhere.md): it rests wherever two fingers or
+a slow drag leave it (a throw still goes to a corner), a pinch resizes it from any app in front, and it starts as he
+leaves Margin with the video showing. Never Arc's names in the product: it's **Picture in Picture**, its buttons Back to Tab, Close, Play, Pause.
 
 ## Arc's picture in picture (Arc 1.174.3, read 2026-12-05)
 
@@ -15,7 +17,7 @@ parsed for every type; strings; `otool -tv`), and its saved state. Numbers only 
 |---|---|
 | Where it lives | Its own module (`PictureInPicture`): `PIPWindowController` with a `MovableWindow` (ARCUI): `windowFrame`, `contentFrame`, `isStashed`, `interactionState` |
 | Moving it | `MovableWindowContentView`: a pan gesture (`MinimumPanGestureRecognizer`: a drag past a few points), `onScroll` (two fingers move it), `onPinch` (`NSMagnificationGestureRecognizer`), `onCommandScroll`, `onClick`; a `VelocityTracker` for the throw |
-| Where it rests | `WindowPosition.Corner`: top left, top right, bottom left, bottom right; its last place kept (`LastPiPPosition`, his: `{"screen":{"_0":{"bottomRight":{}},"_1":[442,249],"_2":0}}`: the bottom right corner, 442×249, the first screen) |
+| Where it rests | `WindowPosition`: `screen` (a `Corner`: top left, top right, bottom left, bottom right; a size; a display), `offscreen` (stashed) or `absolute` (a free place); its last place kept (`LastPiPPosition`, his: `{"screen":{"_0":{"bottomRight":{}},"_1":[442,249],"_2":0}}`: the bottom right corner, 442×249, the first screen) |
 | Tucked | `isStashed`, `wasStashedAtGestureBegin` (the option `stashable`; `swipeToDismissAtEdge` is the other, "Only one of stashable or swipeToDismissAtEdge can be present") |
 | Its motion | three springs (`Motion.SpringAnimation`): `contentFrameAnimation` (the glide), `dragAngleAnimation` (a tilt while it's dragged), `engageAnimation`; Arc's house springs are its seven presets (docs/ARC-MOTION.md). The host layer's own constants weren't identified in the stripped code (near its file's assertion: 80, 0.35, 60, 300, π/4, 0.15, ±14, unlabelled) |
 | Its sizes | `PIPSizeClass`: tiny, small, normal, large (its buttons laid out for each) |
@@ -32,11 +34,15 @@ gave its sidebar's mini player instead), its window's frames read from the windo
 - **Its glide:** a throw to the top left (released moving at about 2,500 pt/s) is a spring of **0.42 s response,
   0.92 damping** carrying the throw's speed (fitted to 60 frames, 0.007 RMS of the way), about 20 ms after the
   release; within 1.5 pt of rest 0.42 s after it, a 2 pt overshoot. Margin's spring is now that one.
-- **Two fingers** move it 1:1 with the scroll, then it glides back to its corner.
+- **Two fingers** (synthetic, no momentum phases) move it 1:1 with the scroll, then it glided back to its corner. Tirth
+  wants it to stay where two fingers leave it, and Arc's `absolute` place says it can: Margin's stays (a real
+  two-finger move with momentum, a drag let go still and a tuck couldn't be measured in the evening's session: Arc's
+  picture in picture couldn't be brought up, decisions/2026-12-05-picture-in-picture-anywhere.md).
 - **No tuck** from a drag held 39% past the left edge, from a fast throw there, nor from two fingers: Arc's `stashable`
   wasn't seen; Margin keeps its tuck (Tirth's ask), at 25% past an edge.
-- **Not readable by synthetic input:** its hover controls (they didn't show for synthetic moves) and its pinch (the
-  window server delivers no synthetic magnify: checked with a panel of our own, which got none).
+- **Not readable by synthetic input:** its hover controls (they didn't show for synthetic moves). Its pinch wasn't
+  either then: a synthetic magnify does reach a session tap and the active app, but never a panel that isn't key (why
+  a panel of our own got none, and why his real pinch did nothing: decisions/2026-12-05-picture-in-picture-anywhere.md).
 
 ## The route: frames, not Safari's window
 
@@ -81,7 +87,7 @@ isn't seen, as the mini player doesn't see it). Then the box shows the page's ti
 | The page's source | `extension/content/pip.ts` | the video picked, its frames read and encoded, its state, the buttons done on it |
 | The copy | `background/hosted.ts` `pip`, `handlers.ts` `hostPip`, `pipChunk`, `pipState` | the item's tab asked; only that tab's frames passed on |
 | The look and motion | `app/shared/ui/pip.ts` (`<m-pip>`), `app/shared/ui/pip-motion.ts` (geometry, spring, size classes), its page `app/shared/host/pip.ts` + `pip.html` | where it rests, how big, how it moves, its buttons, its glass |
-| The Mac | `app/platforms/macos/shell/PipPanel.swift` | the floating panel only (decisions/2026-12-05-picture-in-picture-panel.md): the core's `pip` pushes routed to it from Margin's windows (`MarginWindowController.push`); its web view passes the pinch, the drag, the scroll's phases and the pointer to its page |
+| The Mac | `app/platforms/macos/shell/PipPanel.swift`, `PipGestureTap.swift`, `ShellHostedGlue.swift` `reportPresence` | the floating panel only (decisions/2026-12-05-picture-in-picture-panel.md): the core's `pip` pushes routed to it from Margin's windows (`MarginWindowController.push`); its web view passes the drag, the scroll's phases and the pointer to its page; its own event tap takes a pinch over it from the app in front; its place kept in Margin's defaults; the facts of whether Margin's windows are seen said to the core (`presence`) |
 
 **The protocol** (docs/PROTOCOL.md): the app's request `hostPip { itemId, tabId?, command, arg?, fps? }` (`start`,
 `stop`, `toggle`, `play`, `pause`, `seek`, `skip`, `mute`, `keyframe`, `size`), answered `{ ok, why? }`; the copy's pushes
@@ -95,29 +101,38 @@ height }`, `pip.keyframe`, `pip.back`, `pip.close` and `pip.open`.
 ## What it does
 
 - **Starts** when a web item playing a video with sound leaves the screen in a Margin window: another item picked,
-  another space, a split left (an item in a split's pane is on screen). Settings › Browsing "Picture in picture when you
+  another space, a split left (an item in a split's pane is on screen); or stops being seen as the person leaves Margin
+  with it showing (the core's `Presence::seen`): another Dock app brought in front (⌘-Tab, a click), Margin's Space left
+  (a three-finger swipe, Mission Control), Margin hidden. A hosted app in front in Margin's Space, a launcher's panel
+  over it, the preview card or a split's pane still showing it: not a leave. Settings › Browsing "Picture in picture when you
   leave a playing video" (on). By hand: the command bar's **Picture in Picture** for the page in front (it shows it there
   while the page stays; again: it's closed); nothing plays: a toast says so.
 - **One at a time.** Another video left replaces it; the first goes on playing (the mini player has it).
-- **Ends** when its item is on screen again (picked anywhere, a pane too), closed, its page has no video any more,
-  at Close (its video paused), at Back to Tab (its item shown in that window, which ends it), and with its Margin window.
+- **Ends** when its item is on screen again (picked anywhere, a pane too; seen again as the person comes back to
+  Margin: one asked for with the command bar stays then), closed, its page has no video any more, at Close (its video
+  paused), at Back to Tab (its item shown in that window, which ends it; Margin brought in front if the person had
+  left it), and with its Margin window.
   **A video that ends** stays, at its last frame, paused: Play starts it again.
 - **A space switch** leaves it where it is (it's the window's, not the space's); the item leaving the screen by the
   switch is what starts one.
 - **Its panel**: a floating panel of its own over every app, in every Space and over other apps' full-screen windows
   (a three-finger swipe to another desktop or app takes it along), never activating Margin, never taking the keys
   (decisions/2026-12-05-picture-in-picture-panel.md).
-- **Its place**: it opens in the bottom right corner of the visible frame (below the menu bar, clear of the Dock) of
-  the display Margin's window is on, 10 pt in (Arc's), 30% of the display's width (320–640), the video's shape. **A drag**
-  (from anywhere on it, its buttons too: past 3 pt it's a drag) moves it with the pointer, onto another display too;
-  let go, it glides on the spring to the corner of its display nearest where the throw would coast (its speed over the
-  last 100 ms, 0.2 s of it). **Two fingers** move it the same way, the trackpad's own phases saying when they lift (or
-  the wheel quiet for 10 frames); the momentum after is the spring's. **Tucked**: thrown so more than a quarter of it
-  would end past its display's left or right edge, it rests there with 28 pt showing and a chevron; a click (or a drag)
-  brings it out. **A pinch** (the trackpad's magnify, passed by its panel as a scale) resizes it about the fingers,
-  between 200 pt wide and 90% of its display's visible frame, then it rests at the nearest corner (never tucked). Its
-  width is kept while it lives; on another display it opens at that display's default. **A double-click**: Back to Tab.
-  The displays changed: at its corner again, its size within bounds. Reduce Motion: placed at once, a fade.
+- **Its place**: the first one opens in the bottom right corner of the visible frame (below the menu bar, clear of the
+  Dock) of the display Margin's window is on, 10 pt in (Arc's), 30% of the display's width (320–640), the video's
+  shape; after that, where the last one rested (Arc's `LastPiPPosition`): that display while it's there (else Margin's
+  window's), that corner or free place, the person's width. **A drag** (from anywhere on it, its buttons too: past 3 pt
+  it's a drag) moves it with the pointer, onto another display too; let go slowly (under 500 pt/s), it stays where it's
+  left; thrown, it glides on the spring to the corner of its display nearest where the throw would coast (its speed over
+  the last 100 ms, 0.2 s of it). **Two fingers** move it the same way and it stays exactly where they lift (the
+  trackpad's own phases saying when, or the wheel quiet for 10 frames); the momentum after moves nothing. Wherever it's
+  left it's kept inside its display's visible frame. **Tucked**: left or thrown so more than a quarter of it would end
+  past its display's left or right edge, it rests there with 28 pt showing and a chevron; a click (or a drag) brings it
+  out. **A pinch** (the trackpad's magnify over it, taken by its tap from whichever app is in front, as a scale)
+  resizes it live between 200 pt wide and 90% of its display's visible frame: resting in a corner, it grows out of that
+  corner and stays there; left somewhere, about the fingers, and it stays there (kept inside; never tucked). ⌃ with two
+  fingers does the same. **A double-click**: Back to Tab. The displays changed: at its place again, its size within
+  bounds. Reduce Motion: placed at once, a fade.
 - **Its size classes** (Arc's four, by its width): tiny under 260 (play and close), small under 380 (no skips, no
   time, no words on Back to Tab), normal, large from 640 (bigger buttons).
 - **Its buttons** (while the pointer is over it, or while it's paused): Back to Tab, Close, 10 s back, Play/Pause, 10 s
@@ -193,26 +208,40 @@ window's page, which draws nothing for them); to build and check on a real PC.
   closed), ends as it comes back (a pane too), frames passed only from its own tab and checked, its page's word,
   `gone` ends it, its buttons, close pauses, back shows its item, a second video replaces it, the window closed, the
   command bar's word, a page that didn't start it.
-- `tests/pip.test.ts`: the geometry and spring, the throw's rest and tuck, the velocity, the page's source on stand-in
+- `session/pip_tests.rs` also: leaving Margin (another app in front, its Space left) starts it once and coming back
+  ends it; a hosted app or a panel in front doesn't; a split's pane; one asked for stays; Back to Tab brings Margin in
+  front.
+- `tests/pip.test.ts`: the geometry and spring, the throw's rest and tuck, a place left anywhere (kept inside, tucked
+  past a side), a throw against a slow release, the pinch's anchor (its corner, or the fingers), the kept place, the velocity, the page's source on stand-in
   WebCodecs (a key frame first and every 2 s, nothing for an unchanged picture, a protected video, stopped), the copy's
   `hostPip`, the media report's `video`.
 - `tests/theme/pip.test.ts` (WebKit and Chromium): its page in a stand-in panel: where it opens on its display, a
-  throw to a corner (glided, the panel put at each frame), onto a second display, tucked at that display's edge and
-  brought back, two fingers and their lift (and a quiet wheel), the app's pinch (bigger about the fingers, its shape
-  kept, as large as 90% of the display, never below 200), its size classes, the pointer as the app says it, its
+  throw to a corner (glided, the panel put at each frame), a drag let go anywhere staying there (and kept inside the
+  frame), onto a second display, tucked at that display's edge and brought back, two fingers staying where they lift
+  (and a quiet wheel), the app's pinch (about the fingers where it was left, out of its corner when it rests in one,
+  its shape kept, as large as 90% of the display, never below 200), the next one opening at the kept place, its size classes, the pointer as the app says it, its
   buttons, paused, its close (the panel taken away); real H.264 frames decoded into its canvas (WebKit).
-- `app/platforms/macos/shell/tests/pip-panel-tests.swift` (off screen, its real page): the panel's kind; a web view
+- `app/platforms/macos/shell/tests/pip-panel-tests.swift` (off screen, its real page): the pinch tap's decision (a
+  magnify begun over it is its own until it ends, its rotate too, nothing else) and a record it took told to its page;
+  its kept place given back in `hello`; the `presence` front's kind; the panel's kind; a web view
   with its magnification off gives its page no gesture events (why it passes the pinch); made at the first `pip`,
   nothing for a frame or a close before; its page loaded, shown and put at its box; a magnify on it told to its page
   as a scale since it began and the panel resized, WebKit's own zoom untouched; its buttons to the session; let go of
   when it's gone.
 
+## Checked on the real Mac: anywhere, the pinch, leaving Margin (2026-12-05 evening)
+
+See decisions/2026-12-05-picture-in-picture-anywhere.md for the pinch's cause, measured with a panel of the same kind
+(another app in front: no magnify reaches the panel's app at all; its own app active: AppKit gives it to the key window
+only). What was checked on screen with this branch installed is in that file's "Left" and the pull request.
+
 ## Left
 
-- A real pinch and a three-finger Space swipe, by his hands (synthetic input can't do either here).
+- A real pinch over it with another app in front, a real three-finger swipe away from Margin and back with a video
+  playing, and a two-finger move with real momentum, by his hands.
 - Arc's drag tilt (`dragAngleAnimation`) and its size classes' layouts; a minimize; Google Meet's meeting buttons.
-- Starting it by itself when the person switches from Margin to another app with a video playing (Arc's app-switch
-  start): the panel follows them now, but leaving Margin isn't a leave the core hears yet.
+- Arc's two-finger and slow-drag rest and its tuck, measured on screen (not readable this time).
+- Windows: its shell doesn't say the `presence` facts yet (every window counts as seen there).
 - A site turned off after its picture in picture is closed (Arc's per-host deadlines).
 - Hosted Mac apps' video (MediaRemote is closed to other apps since macOS 15.4).
 - Chrome and Edge (Mac and Windows) as above.
