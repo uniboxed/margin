@@ -496,7 +496,8 @@ impl Core {
         }
         let secs = TAB_UNDER_HOLD * 1000.0;
         self.note(format!(
-            "{label}: its tab not shown within {secs:.0} ms under the pick's hold: the page area's loader, the screen let go"
+            "{label}: its tab not shown within {secs:.0} ms under the pick's hold: the page area covered{}, the screen let go",
+            if quiet.is_empty() { " by its loader" } else { " by its pages' colours (quiet)" }
         ));
         // (Its loader quiet: the wait is only its copy bringing an open tab in front, quiet_loader.rs.)
         self.cover(w, label, Some(SAFARI_BUNDLE), quiet);
