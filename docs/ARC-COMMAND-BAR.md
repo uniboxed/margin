@@ -810,6 +810,12 @@ into, next to `CommandBarSelectionFlags`): the screen's tab in front, tab behind
 - ⌘L's bar in Margin opens a new tab with ⏎ alone (it never replaced the page), so its ⇧⏎ and ⌥⏎ follow ⌘T's: open
   for Tirth (below).
 
+**Checked in Margin.app on the real screen** (this branch installed, 2026-12-05, a test page in front, the items removed
+after): ⌥⏎ on an address: the split of the page in front and the new page, the new pane on the right, focused, shown as
+the split at once; ⌘⏎: a kept row for the page in the sidebar (titled by its address until it's opened), the bar open
+with the text and the go row still selected; ⇧⌘⏎: nothing; ⌥⌘⏎: the preview card at the page (its Copy URL, Open in
+Space, close); ⌥⏎ on that kept tab's "Switch to Tab" row (reached with ↓): the tab moved into the split, three panes.
+
 **Also seen that day**: Escape in a site search leaves it with the field emptied and the bar open (the second Escape
 closes it); Backspace in the empty field leaves it with what was typed before back ("youtu", its plain search
 selected, no completion). Margin's Escape now empties the field as Arc's (it brought back what was typed before). The
