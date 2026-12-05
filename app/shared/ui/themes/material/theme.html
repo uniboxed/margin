@@ -590,10 +590,10 @@
   </template>
 
   <template m-part="preview">
-    <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:quick-tab="{{preview.isQuickTab}}">
+    <div class="preview-backdrop" m-class:loading="{{preview.loading}}" m-class:ready="{{preview.ready}}" m-class:closing="{{preview.closing}}" m-class:morphing="{{preview.morphing}}" m-class:quick-tab="{{preview.isQuickTab}}">
       <button class="preview-scrim" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"></button>
       <div class="preview-dim" aria-hidden="true"></div>
-      <div class="preview-card" role="dialog" m-attr:aria-label="{{preview.title}}">
+      <div class="preview-card" m-preview-card role="dialog" m-attr:aria-label="{{preview.title}}">
         <div class="preview-bar">
           <m-if test="preview.isQuickTab">
             <input class="preview-field" type="text" m-input="preview" m-attr:placeholder="{{preview.labels.search}}" m-attr:aria-label="{{preview.labels.search}}" spellcheck="false" autocomplete="off">

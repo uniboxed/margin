@@ -32,3 +32,20 @@ export function createPeekAnswers({ now = () => Date.now(), later = (fn: () => v
     pending: () => waiting.size,
   };
 }
+
+/** The largest number a link's box may hold, each way (margin-core card.rs LINK_LIMIT). */
+const LINK_LIMIT = 100_000;
+/**
+ * A page's word on where its clicked link is (content/peek.ts PeekFrom), as it goes on to the app: `rect` four numbers
+ * and `view` two, each finite and within LINK_LIMIT, the sizes not negative and the view at least a pixel; anything
+ * else (a page's own message is the page's to make up) is no box: the card opens as before.
+ */
+export function peekFrom(v: unknown): { rect: [number, number, number, number], view: [number, number] } | null {
+  if (!v || typeof v !== 'object') return null;
+  const { rect, view } = v as { rect?: unknown, view?: unknown };
+  const nums = (a: unknown, n: number) => Array.isArray(a) && a.length === n && a.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= LINK_LIMIT);
+  if (!nums(rect, 4) || !nums(view, 2)) return null;
+  const r = rect as [number, number, number, number], w = view as [number, number];
+  if (r[2] < 0 || r[3] < 0 || w[0] < 1 || w[1] < 1) return null;
+  return { rect: [r[0], r[1], r[2], r[3]], view: [w[0], w[1]] };
+}

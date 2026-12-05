@@ -287,6 +287,10 @@ impl Core {
                 self.expand_card(window, json::string(payload.get("spaceId")));
                 return ok();
             }
+            "peek.grown" => {
+                self.card_grown(window);
+                return ok();
+            }
             "peek.back" | "peek.forward" => {
                 self.card_history(window, kind == "peek.back");
                 return ok();

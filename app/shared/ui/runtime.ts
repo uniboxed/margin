@@ -1474,7 +1474,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       move: (dir: 'left' | 'right' | 'top' | 'bottom') => !!behaviors.split?.moveToward?.(dir),
     },
     card: {
-      show: (peek: unknown) => behaviors.card.show(peek),
+      show: (peek: unknown, opts?: { into?: boolean, gone?: boolean }) => behaviors.card.show(peek, opts),
       openLittleArc: () => behaviors.card.openLittleArc(),
       get open() { return !!ui.peek && !ui.peek.closing; },
     },

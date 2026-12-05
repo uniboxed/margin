@@ -4,8 +4,8 @@
 // until the click's time only. And the card window's keys (Esc, ⌘↩) only where the page didn't handle them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PEEK_ANSWER_MS, startCardKeys, startPeek, type PeekLink } from '../extension/content/peek.ts';
-import { createPeekAnswers } from '../extension/background/peek.ts';
+import { PEEK_ANSWER_MS, linkBox, startCardKeys, startPeek, type PeekFrom, type PeekLink } from '../extension/content/peek.ts';
+import { createPeekAnswers, peekFrom } from '../extension/background/peek.ts';
 import { elapse } from './support/wait.ts';
 
 const PAGE = 'https://mail.example.com/inbox';
@@ -176,3 +176,52 @@ test('Preview card keys: only in the card\'s window, only what the page didn\'t 
   keys.set(false);
   assert.equal(s.listeners.length, 0);
 });
+
+// ---- where the link is: the card grows out of it (docs/PEEK-SPLIT.md §2 "Open") ----
+
+const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height });
+function placedAnchor(href: string, rect: ReturnType<typeof box>, lines: ReturnType<typeof box>[] = [rect]) {
+  return { ...anchor(href), getBoundingClientRect: () => rect, getClientRects: () => lines };
+}
+
+test('Preview click: the link\'s box goes with the ask, in the visible part of the page (a pinch zoom\'s offset and scale applied)', async () => {
+  const s = stand();
+  const froms: (PeekFrom | null)[] = [];
+  const win = { ...s.win, innerWidth: 1200, innerHeight: 800, visualViewport: { scale: 1, offsetLeft: 0, offsetTop: 0, width: 1200, height: 800 } };
+  startPeek({ win, currentUrl: () => PAGE, isDrawn: () => true, isPinnedOrFav: () => false, autoPeekEnabled: () => true,
+    ask: async (_u, _s, _n, from) => { froms.push(from); return true; }, fallback: () => {} });
+  s.fire('click', click(placedAnchor('https://docs.example.org/', box(300.4, 420, 160, 24)), { shiftKey: true }));
+  assert.deepEqual(froms[0], { rect: [300.4, 420, 160, 24], view: [1200, 800] });
+  // (Pinch zoomed in twice, scrolled 100 × 50 within it: the box as seen.)
+  win.visualViewport = { scale: 2, offsetLeft: 100, offsetTop: 50, width: 600, height: 400 };
+  s.fire('click', click(placedAnchor('https://docs.example.org/', box(300, 420, 160, 24)), { shiftKey: true }));
+  assert.deepEqual(froms[1], { rect: [400, 740, 320, 48], view: [1200, 800] });
+});
+
+test('Preview click: a link over two lines grows out of the line clicked; no box known is none, never a guess', () => {
+  const lines = [box(500, 100, 200, 20), box(0, 120, 80, 20)];
+  const link = placedAnchor('https://docs.example.org/', box(0, 100, 700, 40), lines);
+  const win = { innerWidth: 1000, innerHeight: 700 };
+  assert.deepEqual(linkBox(link, { clientX: 40, clientY: 130 }, win), { rect: [0, 120, 80, 20], view: [1000, 700] });
+  assert.deepEqual(linkBox(link, { clientX: 600, clientY: 110 }, win), { rect: [500, 100, 200, 20], view: [1000, 700] });
+  assert.deepEqual(linkBox(link, {}, win), { rect: [0, 100, 700, 40], view: [1000, 700] }, 'no click point: its whole box');
+  assert.equal(linkBox(anchor('https://x.example/'), {}, win), null, 'no box');
+  assert.equal(linkBox(link, {}, {}), null, 'no viewport');
+  assert.equal(linkBox({ getBoundingClientRect: () => box(Number.NaN, 0, 1, 1) }, {}, win), null);
+  assert.equal(linkBox({ getBoundingClientRect: () => { throw new Error('gone'); } }, {}, win), null);
+  // (A stand-in window without a viewport: the click still asks, with no box.)
+  const s = setup();
+  s.fire('click', click(anchor('https://docs.example.org/'), { shiftKey: true }));
+  assert.deepEqual(s.asked, ['shift-click https://docs.example.org/']);
+});
+
+test('Preview click: the copy passes a page\'s box on only as numbers in bounds', () => {
+  assert.deepEqual(peekFrom({ rect: [1, 2, 3, 4], view: [100, 50] }), { rect: [1, 2, 3, 4], view: [100, 50] });
+  assert.deepEqual(peekFrom({ rect: [-5, 2, 0, 0], view: [1, 1], extra: 'x' }), { rect: [-5, 2, 0, 0], view: [1, 1] }, 'only its numbers');
+  for (const bad of [null, 'x', [], { rect: [1, 2, 3], view: [1, 1] }, { rect: [1, 2, 3, '4'], view: [1, 1] }, { rect: [1, 2, 3, 4], view: [0, 1] },
+    { rect: [1, 2, -3, 4], view: [1, 1] }, { rect: [1, 2, 3, Number.NaN], view: [1, 1] }, { rect: [1, 2, 3, 4], view: [1, Infinity] },
+    { rect: [1e6, 2, 3, 4], view: [1, 1] }, { rect: [1, 2, 3, 4] }, { view: [1, 1] }]) {
+    assert.equal(peekFrom(bad), null, JSON.stringify(bad));
+  }
+});
+

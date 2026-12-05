@@ -487,8 +487,8 @@ export function startCore() {
       return (s.favorites ?? []).some((f: any) => V.normalizeUrl(f.url) === key);
     },
     autoPeekEnabled: () => state?.settings?.autoPeekPins !== false,
-    ask: async (url, source, newTab) => {
-      const res = await send('openPeek', { url, source, newTab, notAfter: Date.now() + PEEK_ANSWER_MS - 50 }, false);
+    ask: async (url, source, newTab, from) => {
+      const res = await send('openPeek', { url, source, newTab, notAfter: Date.now() + PEEK_ANSWER_MS - 50, ...(from ? { from } : {}) }, false);
       // (Refused, but the background opened the new tab already: done as the page would have had it.)
       return res?.hosted === true || res?.opened === true;
     },

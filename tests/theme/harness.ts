@@ -1007,9 +1007,11 @@ const withRuntime = Object.assign(T, {
   rtFolderRename(folderId: string, name: string) { rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map((f) => (f.id === folderId ? { ...f, name } : f)) }; rt.host.setState(rt.mock.state); },
   // The tab in front, the space's tabs, and the mini player the view model has (mini-player.test.ts).
   // The preview card (ui/behaviors/card.ts): the app's word on it, as the overlay passes it on; where its page is measured.
-  rtCard(peek: unknown) { return rt.runtime!.card.show(peek); },
+  rtCard(peek: unknown, opts?: { into?: boolean, gone?: boolean }) { return rt.runtime!.card.show(peek, opts); },
   rtPeekPage() { return rt.runtime!.measurePeekPage(); },
   rtPeekVm() { const p = rt.runtime!.vm!.preview; return p ? { loading: p.loading, ready: p.ready, closing: p.closing, quickTab: p.quickTab, host: p.host, url: p.url } : null; },
+  // (Out of the clicked link and back, ui/card-motion.ts: on its way, and the app's `peek.grown` words so far.)
+  rtPeekMorph() { const p = rt.runtime!.vm!.preview; return { morphing: !!p?.morphing, grown: rt.host.performed.filter((x) => x.name === 'peek.grown').length }; },
   rtMedia() { const vm = rt.runtime!.vm!; return { front: vm.tab?.id ?? null, today: vm.space.today.map((t) => t.id), media: vm.media ? { tabId: vm.media.tabId, title: vm.media.title, paused: vm.media.paused } : null }; },
   // No tab audible (as Margin.app's state has none: its mini player is the copies' `media` push only).
   rtSilence() {

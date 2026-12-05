@@ -60,8 +60,9 @@ export type UiState = {
   media?: MediaSource[] | MediaSource | null,
   // The preview card and Quick Tab (docs/PEEK-SPLIT.md §2, §3; Margin.app's `peek` push, ui/behaviors/card.ts; the
   // runtime's own names, `peek` and `littleArc`, kept): `loading` until its window is in place, `closing` as it goes,
-  // `query` Quick Tab's field. Themes see it as `preview` (PreviewView).
-  peek?: { url: string, title?: string, spaceId?: string | null, littleArc?: boolean, loading?: boolean, closing?: boolean, canGoBack?: boolean | null, canGoForward?: boolean | null, query?: string } | null,
+  // `query` Quick Tab's field; `from` the clicked link's box in the page area (ui/card-motion.ts), `growing` while it
+  // grows out of it, `intoLink` while it closes back into it. Themes see it as `preview` (PreviewView).
+  peek?: { url: string, title?: string, spaceId?: string | null, littleArc?: boolean, loading?: boolean, closing?: boolean, canGoBack?: boolean | null, canGoForward?: boolean | null, query?: string, from?: { x: number, y: number, width: number, height: number } | null, growing?: boolean, intoLink?: boolean } | null,
   menu?: { kind: MenuTarget['kind'], id?: string | number | null, x?: number, y?: number, above?: boolean, confirming?: string | null, look?: string | null } | null,
   // Edit Theme Color drawn by the theme (its `background-picker` part, M2.9 step 5b: ui/picker/part.ts); null with
   // Margin's own panel or none open. Themes see it as `picker` (ui/picker/view.ts PickerVm).
@@ -298,6 +299,8 @@ export type PreviewView = {
   loading: boolean, ready: boolean,
   /** Going away (the reverse of its open, then gone). */
   closing: boolean,
+  /** On its way out of the clicked link or back into it (its window not in place: the whole page area dimmed). */
+  morphing: boolean,
   canGoBack: boolean, canGoForward: boolean,
   query: string,
   labels: { expand: string, copyUrl: string, close: string, back: string, forward: string, search: string },
@@ -1007,8 +1010,9 @@ function fresh(input: ViewModelInput): ViewModel {
       quickTab,
       isQuickTab: quickTab,
       loading,
-      ready: !quickTab && !loading && !ui.peek.closing,
+      ready: !quickTab && !loading && !ui.peek.closing && !ui.peek.growing,
       closing: !!ui.peek.closing,
+      morphing: !quickTab && (!!ui.peek.growing || (!!ui.peek.closing && !!ui.peek.intoLink)),
       canGoBack: ui.peek.canGoBack !== false,
       canGoForward: ui.peek.canGoForward !== false,
       query: String(ui.peek.query ?? '').slice(0, 2048),

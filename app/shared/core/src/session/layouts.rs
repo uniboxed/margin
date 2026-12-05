@@ -622,6 +622,15 @@ impl Core {
                 return Laid::Other;
             }
         }
+        // (The preview card still growing out of its link in the page: its window put in place once that's over, its tab
+        // shown in it out of sight meanwhile (above); closed or hidden meanwhile: nothing of it laid out.)
+        for part in parts.iter().filter(|p| p.role == HostRole::Card) {
+            let Some(p) = &part.profile else { continue };
+            if self.card(p).is_some_and(|c| c.open && c.growing) && !self.card_grow_over(p).await {
+                self.note(format!("layout: {}: the card closed while it grew: not laid out", part.item));
+                return Laid::Other;
+            }
+        }
         let first = parts[0].clone();
         let wanted: Vec<Value> = parts[1..]
             .iter()

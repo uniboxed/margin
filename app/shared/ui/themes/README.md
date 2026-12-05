@@ -182,6 +182,17 @@ it in mind:
 - **Motion.** Open: the dim fades in and the card comes from `scale(0.96)` and `opacity: 0` in about 150 ms; close
   (`preview.closing`, then the part is gone 150 ms later): the reverse. Transform and opacity only; with
   `prefers-reduced-motion`, opacity only.
+- **Out of the clicked link.** Put `m-preview-card` (no value) on the card's box, the element holding the bar and
+  `<m-preview-page>`. A card a page's click opens then grows out of that link and closes back into it: Margin plays that
+  box itself (one scale and a move from the link's box to its own, its bottom cropped while the link is wider than the
+  card's shape, a fade in; your own open and close are overridden meanwhile), and the card's window is put in place only
+  once it's there. While it's on its way `preview.morphing` is true: its window isn't there, so dim the **whole** page
+  area then (no hole: the built-ins turn their dim element into a full cover with `inset: 0`, no `box-shadow`, the dim
+  as its background), and keep `<m-preview-page>` painted (`preview.ready` stays false). Closing back into the link,
+  `preview.closing` and `preview.morphing` are both true while Margin holds the card over its window, then plays it. Once it's `ready`, a short
+  `transition` of `<m-preview-page>`'s background makes its cover fade out over the window (never when it goes: put the
+  `transition` on the `ready` state only). Without `m-preview-card`, or with `prefers-reduced-motion`, your own motion
+  plays as before.
 
 A theme with no `preview` part (or no `<m-preview>` with anything in it) gets Margin's default card (`m-preview[m-default]`,
 drawn in `Canvas` and `CanvasText`, restyled with rules on `m-preview[m-default]`; its own pieces are `[m-preview-card]`, `[m-preview-bar]`,
@@ -466,7 +477,7 @@ host. Immutable: rows that didn't change are the same objects.
 - `favorites`: `items[]` (web tabs & hosted apps, up to 12, sticky `open`/`active`/`drifted`/`rootUrl`/`audible`/`muted`), `hasItems`, `columns` (1–4).
 - `media` (the background mini player: null unless a tab not in front of this window is playing, or paused within the last 30 s; hosted Mac apps later): `title`, `subtitle`, `artwork` (a data URL, or null), `icon`, `letter`, `color`, `playing`, `paused`, `muted`, `canPrev`, `canNext`.
 - `toast` (null unless showing; guarded): `id`, `text`.
-- `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `copyUrl`, `close`, `back`, `forward`, `search`).
+- `preview` (null unless open; guarded): `url`, `host`, `title`, `isQuickTab` (and `quickTab`), `loading` (its window not in place yet), `ready` (in place: `<m-preview-page>` clear), `closing`, `morphing` (on its way out of the clicked link or back into it: no window in place, the whole page area dimmed), `query` (Quick Tab's field), `canGoBack`, `canGoForward` (true unless the page said otherwise), `spaceId`, `spaceName`, `spaceEmoji`, `labels` (`expand`, `copyUrl`, `close`, `back`, `forward`, `search`).
 - `split` (null unless the active tab is inside a Split View): `id`, `axis`, `isHorizontal`, `isVertical`, `panes[]`, `dividers[]`, `canAddPane`, `labels`.
 - Each tab or pin row: `id`, `title`, `url`, `host`, `icon` (or `letter` on
   `color`; an app item's, in Margin.app: the installed app's icon, its name's
