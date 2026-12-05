@@ -21,6 +21,7 @@ import { engine } from '#engine';
 import { appLink } from './app-link.ts';
 import { createHostedTabs, type HostedTabsApi } from './hosted.ts';
 import { createQuickWindows, type Kept } from './quick.ts';
+import { appLog } from './switch-log.ts';
 // Where the quick windows are kept through this copy's background starting again (background/quick.ts).
 const QUICK_KEY = 'marginQuickWindows';
 import { createMediaHub, type MediaReportInput } from './media.ts';
@@ -163,6 +164,7 @@ export const quickWindows = createQuickWindows({
   adopt: (tabId, itemId) => hostedTabs.adopt({ tabId, itemId }),
   push: (windowId, msg) => appLink.push(windowId, msg),
   allTabs: () => api.tabs.query({}),
+  log: (line) => appLog(line),
   isHosted: (windowId) => hostedTabs.isHosted(windowId),
   store: {
     load: async () => ((await api.storage.session.get(QUICK_KEY))?.[QUICK_KEY] as Kept[] | undefined) ?? null,
@@ -173,9 +175,10 @@ export const quickWindows = createQuickWindows({
   button: (tabId, title) => {
     const action = api.action;
     if (!action) return;
-    if (title == null) { void Promise.resolve(action.disable(tabId)).catch(() => {}); return; }
-    void Promise.resolve(action.setTitle({ tabId, title: `${title} (⌘↩)` })).catch(() => {});
-    void Promise.resolve(action.enable(tabId)).catch(() => {});
+    const said = (what: string) => (e: unknown) => appLog(`quick: the toolbar button not ${what} (${String((e as Error)?.message ?? e).slice(0, 120)})`);
+    if (title == null) { void Promise.resolve(action.disable(tabId)).catch(said('turned off')); return; }
+    void Promise.resolve(action.setTitle({ tabId, title: `${title} (⌘↩)` })).catch(said('named'));
+    void Promise.resolve(action.enable(tabId)).catch(said('turned on'));
   },
 });
 // The toolbar button's press in a quick window's page: Open in Margin, as its ⌘↩ (background/quick.ts).
@@ -184,6 +187,7 @@ export async function quickButtonPressed(tab: { id?: number, windowId?: number, 
   // (Its page asked too: one told it's a quick window's before this background started.)
   const said = await api.tabs.sendMessage(tab.id, { type: 'quickWhich' }).catch(() => null);
   const quickId = await quickWindows.quickOfTab(tab.id) ?? await quickWindows.claim(said?.quickId, tab);
+  appLog(`quick: the toolbar button pressed in tab ${tab.id}: ${quickId ?? 'not a quick window\'s'}`);
   if (!quickId) return false;
   return appLink.push(tab.windowId, { type: 'quickKey', quickId, key: 'expand' });
 }
@@ -497,8 +501,9 @@ export const handlers = {
     if (sender?.app || tab?.id == null || tab.windowId == null || key !== 'expand') return false;
     // (The page's own word when this background started after it was told: background/quick.ts `claim`.)
     const quickId = await quickWindows.quickOfTab(tab.id) ?? await quickWindows.claim(said, tab);
-    if (!quickId) return false;
-    return appLink.push(tab.windowId, { type: 'quickKey', quickId, key });
+    const pushed = !!quickId && appLink.push(tab.windowId, { type: 'quickKey', quickId, key });
+    appLog(`quick: ⌘↩ in tab ${tab.id} (its page says ${said ?? 'none'}): ${quickId ?? 'not a quick window\'s'}${quickId ? (pushed ? ', told' : ', not told (no link)') : ''}`);
+    return pushed;
   },
   // The preview card closed in Margin.app: its page's tab closed, its window kept (parked) with a blank tab.
   async hostCardClose(_message: object, sender: BrowserMessageSender) {

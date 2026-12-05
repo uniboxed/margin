@@ -238,6 +238,7 @@ api.windows?.onRemoved?.addListener((windowId) => hostedTabs.windowRemoved(windo
 api.windows?.onRemoved?.addListener((windowId) => { void quickWindows.windowRemoved(windowId); });
 // Safari's toolbar button: off but in a quick window's page, where it's Open in Margin (background/quick.ts).
 void Promise.resolve(api.action?.disable()).catch(() => {});
+if (!api.action) console.info('[margin] no toolbar button API (action): quick windows\' Open in Margin by ⌘↩ only');
 api.action?.onClicked.addListener((tab) => { void quickButtonPressed(tab); });
 api.windows?.onFocusChanged?.addListener((windowId) => appLink.windowFocused(windowId));
 api.windows?.onBoundsChanged?.addListener(() => appLink.windowsChanged());

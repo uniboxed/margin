@@ -190,3 +190,20 @@ test('asked again after the background started under the first ask: the window i
   assert.deepEqual(f.calls, []);
   assert.deepEqual(await f.q.open({ ...ASK, url: 'https://news.example/other' }), { windowId: 300, tabId: 500 }, 'the id for another page: a new one');
 });
+
+test('its page asking as it starts, before the browser answers the make, is told it is the quick window\'s', async () => {
+  const f = fake();
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  const q = createQuickWindows({
+    createWindow: async (p) => { await gate; return { id: 300, tabs: [{ id: 500, windowId: 300, url: String(p.url) }] }; },
+    removeWindow: async () => {}, getTab: async () => null, queryTabs: async () => [], activateTab: async () => {}, removeTab: async () => {},
+    adopt: async () => true, push: () => true, tellPage: () => {}, button: () => {},
+  });
+  const made = q.open(ASK);
+  const asked = q.quickOfTab(500);
+  release();
+  assert.equal(await asked, 'quick-1');
+  assert.deepEqual(await made, { windowId: 300, tabId: 500 });
+  void f;
+});

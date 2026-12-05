@@ -36,6 +36,8 @@ export type QuickDeps = {
   isHosted?(windowId: number): boolean,
   /** The session's storage for the quick windows (survives the background's start, not Safari's quit). */
   store?: { load(): Promise<Kept[] | null>, save(list: Kept[]): Promise<void> },
+  /** A line for Margin.app's log (never an address). */
+  log?(line: string): void,
 };
 /** What's kept of a quick window through the background's start. */
 export type Kept = { quickId: string, url: string, title: string, asked?: string };
@@ -67,7 +69,8 @@ export function createQuickWindows(deps: QuickDeps) {
       if (quick.has(k.quickId) || !QUICK_ID.test(k.quickId)) continue;
       const found = tabs.filter((t) => t.id != null && t.windowId != null && (t.url || t.pendingUrl) === k.url
         && perWindow.get(t.windowId) === 1 && !deps.isHosted?.(t.windowId) && !byTab(t.id));
-      if (found.length !== 1) continue;
+      if (found.length !== 1) { deps.log?.(`quick: ${k.quickId} not found again after a start (${found.length} pages at its address alone in a window)`); continue; }
+      deps.log?.(`quick: ${k.quickId} found again after a start: window ${found[0].windowId}, tab ${found[0].id}`);
       quick.set(k.quickId, { windowId: found[0].windowId!, tabId: found[0].id!, title: k.title, url: k.url, asked: k.asked ?? k.url });
       mark(found[0].id!, k.quickId);
     }
@@ -120,6 +123,7 @@ export function createQuickWindows(deps: QuickDeps) {
       if (quick.size > KEPT) quick.delete(quick.keys().next().value!);
       mark(tabId, quickId);
       keep();
+      deps.log?.(`quick: ${quickId} made: window ${win.id}, tab ${tabId}`);
       // (Where the browser put it: the app finds the window by it to bring it in front.)
       const b = win as { left?: number, top?: number, width?: number, height?: number };
       const bounds = [b.left, b.top, b.width, b.height].every(Number.isFinite) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
@@ -205,6 +209,7 @@ export function createQuickWindows(deps: QuickDeps) {
       if (had) return had.tabId === tab.id ? quickId : null;
       if (byTab(tab.id) || deps.isHosted?.(tab.windowId)) return null;
       quick.set(quickId, { windowId: tab.windowId, tabId: tab.id, title: 'Open in Margin', url: String(tab.url ?? ''), asked: '' });
+      deps.log?.(`quick: ${quickId} taken as its page said: window ${tab.windowId}, tab ${tab.id}`);
       keep();
       return quickId;
     },
