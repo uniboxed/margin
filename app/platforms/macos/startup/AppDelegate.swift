@@ -93,6 +93,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         StartTrace.mark("AppKit's launch: did finish")
+        shell.linkFront.start() // (where the person is as a link from another app comes)
         bundle = BundleWatch(quit: { RunLoop.main.perform { NSApp.terminate(nil) } })
         registration.heal("launch")
         // How it started goes in the log, and is kept: only a start in the background may end in a quit by itself
@@ -273,9 +274,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Diagnostics.note("\(others.count) file(s) handed to Margin: opened in Safari")
         }
         guard !web.isEmpty else { return }
-        Diagnostics.note("\(web.count) link(s) from another app: opened in Margin")
-        if setup?.window?.isVisible != true { showMarginWindow() }
-        shell.openLinks(web.map(\.absoluteString))
+        // Where the person was (docs/LINK-ROUTING.md "Where an outside link opens"): in Margin, the core shows the card
+        // or a new item there; elsewhere, it may open a quick window where they are, and Margin's window is shown only
+        // when it didn't.
+        let facts = shell.linkFacts()
+        Diagnostics.note("\(web.count) link(s) from another app (the person \(facts.front == "margin" ? "in Margin" : "elsewhere")): opened by Margin")
+        guard facts.front == "elsewhere", shell.linksDecided, setup?.window?.isVisible != true else {
+            if setup?.window?.isVisible != true { showMarginWindow() }
+            shell.openLinks(web.map(\.absoluteString), facts: facts)
+            return
+        }
+        shell.openLinks(web.map(\.absoluteString), facts: facts) { [weak self] way in
+            guard way != "quick" else { return }
+            self?.showMarginWindow()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

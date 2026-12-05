@@ -236,7 +236,7 @@ extension Shell {
         session.activateMargin = { NSApp.activate() }
         if let host { wire(host, to: session); prepareBrowserOnce() }
         openApp = { [weak session] id in session?.openApp(id, windowId: nil) }
-        openLink = { [weak session] url in session?.openLink(url, windowId: nil) }
+        openLink = { [weak session] url, facts, then in session?.openLink(url, windowId: nil, front: facts.front, area: facts.area, then: then) }
         // The first run, nothing imported: a space to start in, named by the person in the UI's editor (the core's:
         // core/session/first_run.rs).
         session.firstRun()

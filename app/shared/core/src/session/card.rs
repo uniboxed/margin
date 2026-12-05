@@ -523,7 +523,15 @@ impl Core {
 
     // ---- open, hide, show again ----
 
-    fn show_card(&self, w: i64, profile: &str, url: &str, opener: &str, space: Option<String>, click: Option<String>) {
+    pub(crate) fn show_card(
+        &self,
+        w: i64,
+        profile: &str,
+        url: &str,
+        opener: &str,
+        space: Option<String>,
+        click: Option<String>,
+    ) {
         // (One card in a window: another profile's there goes, its page kept for its own next preview.)
         let others: Vec<String> = self.read(|s| {
             s.cards.iter().filter(|(p, c)| *p != profile && c.window == w && c.open).map(|(p, _)| p.clone()).collect()

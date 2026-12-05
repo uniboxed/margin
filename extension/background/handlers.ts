@@ -20,6 +20,7 @@ import { THEMES } from '../../app/shared/ui/themes/index.ts';
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
 import { createHostedTabs, type HostedTabsApi } from './hosted.ts';
+import { createQuickWindows } from './quick.ts';
 import { createMediaHub, type MediaReportInput } from './media.ts';
 import { createPeekAnswers } from './peek.ts';
 import { shrinkPicture } from './picture.ts';
@@ -148,6 +149,33 @@ const WINDOW_MARK = /^[A-Za-z0-9]{8,40}$/;
 export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTabsApi, shrinkPicture, (windowId, msg) => appLink.push(windowId, msg), (origin, href, windowId) => {
   if (!capabilities?.fetchFavicons && iconUrlAllowed(href, origin)) void sayIcon(origin, href, windowId, (w, m) => appLink.push(w, m));
 });
+// The quick windows of links from other apps (background/quick.ts, margin-core session/quick.rs).
+export const quickWindows = createQuickWindows({
+  createWindow: (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]) as Promise<{ id?: number, tabs?: { id?: number }[] } | null>,
+  removeWindow: (id) => api.windows.remove(id),
+  getTab: (id) => api.tabs.get(id),
+  queryTabs: (q) => api.tabs.query(q),
+  moveTab: api.tabs.move ? (id, p) => api.tabs.move(id, p) as Promise<{ id?: number } | null> : undefined,
+  activateTab: (id) => api.tabs.update(id, { active: true }),
+  removeTab: (id) => api.tabs.remove(id),
+  adopt: (tabId, itemId) => hostedTabs.adopt({ tabId, itemId }),
+  push: (windowId, msg) => appLink.push(windowId, msg),
+  tellPage: (tabId, quickId) => { void api.tabs.sendMessage(tabId, { type: 'quickWindow', quickId })?.catch?.(() => {}); },
+  // (Safari's toolbar button, its build's only: off everywhere but a quick window's page.)
+  button: (tabId, title) => {
+    const action = api.action;
+    if (!action) return;
+    if (title == null) { void Promise.resolve(action.disable(tabId)).catch(() => {}); return; }
+    void Promise.resolve(action.setTitle({ tabId, title: `${title} (⌘↩)` })).catch(() => {});
+    void Promise.resolve(action.enable(tabId)).catch(() => {});
+  },
+});
+// The toolbar button's press in a quick window's page: Open in Margin, as its ⌘↩ (background/quick.ts).
+export function quickButtonPressed(tab: { id?: number, windowId?: number } | undefined) {
+  const quickId = tab?.id != null ? quickWindows.quickOfTab(tab.id) : null;
+  if (!quickId || tab?.windowId == null) return false;
+  return appLink.push(tab.windowId, { type: 'quickKey', quickId, key: 'expand' });
+}
 // A page's preview clicks waiting for Margin.app's word (background/peek.ts).
 const peekAnswers = createPeekAnswers();
 // The background mini player's sources (background/media.ts): each tab's, told to Margin.app for its window.
@@ -163,8 +191,9 @@ export const handlers = {
     // `since`: with the page's own address, which copy's tab ids it may trust (shared/stored.ts).
     // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and âŒ˜â†© are the card's.
     // `pinned`: Margin.app shows a pin's or favorite's item in it (auto-preview).
+    // `quick`: its tab is a quick window's page (background/quick.ts): its ⌘↩ is Open in Margin.
     const tabId = sender.tab?.id;
-    return { tabId: tabId ?? null, windowId, instanceId, fullscreen, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}) };
+    return { tabId: tabId ?? null, windowId, instanceId, fullscreen, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}), ...(tabId != null && quickWindows.quickOfTab(tabId) ? { quick: true } : {}) };
   },
   // Whether this copy owns the state: only an owner answers this (the others
   // say `stale`, background.ts), after checking the stored owner again.
@@ -433,6 +462,30 @@ export const handlers = {
   async hostPromotePeek(message: { fromItemId?: string, toWindowId?: number, toItemId?: string, inPlace?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.promotePeek(message);
+  },
+  // A link from another app in a quick window of this profile (background/quick.ts): made, its tab moved into the
+  // profile's main window as a new item's (Open in Margin), closed. The app's only.
+  async hostQuickWindow(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    markMarginOpening();
+    return quickWindows.open(message);
+  },
+  async hostPromoteQuick(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return quickWindows.promote(message);
+  },
+  async hostQuickClose(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return quickWindows.close(message);
+  },
+  // ⌘↩ in a quick window's page (content/peek.ts startQuickKeys): Open in Margin, told to Margin.app as `quickKey`,
+  // only from that quick window's own tab.
+  async quickKey({ key }: { key?: string }, sender: BrowserMessageSender) {
+    const tab = sender?.tab;
+    if (sender?.app || tab?.id == null || tab.windowId == null || key !== 'expand') return false;
+    const quickId = quickWindows.quickOfTab(tab.id);
+    if (!quickId) return false;
+    return appLink.push(tab.windowId, { type: 'quickKey', quickId, key });
   },
   // The preview card closed in Margin.app: its page's tab closed, its window kept (parked) with a blank tab.
   async hostCardClose(_message: object, sender: BrowserMessageSender) {

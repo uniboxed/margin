@@ -258,6 +258,14 @@ extension Shell {
     }
 
     // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).
+    // Where the person is as a link from another app comes (LinkFront.swift): in Margin when one of its windows is on
+    // the active Space and they were in Margin or an app it shows there; and the display area they're on.
+    func linkFacts() -> LinkFacts {
+        let onScreen = marginWindows?.controllers.contains { $0.window.isVisible && $0.window.isOnActiveSpace } ?? false
+        let shown = Set((host?.visible.keys).map { keys in keys.compactMap { host?.hosts[$0]?.pid } } ?? [])
+        return LinkFacts(front: linkFront.front(marginOnScreen: onScreen, shownApps: shown), area: LinkFront.area())
+    }
+
     func showMarginWindow() {
         let windows = makeMarginWindows()
         windows.installMenu()

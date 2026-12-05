@@ -1763,9 +1763,16 @@ final class HostedSession {
 
     // A link another app opened, in a Margin window (nil: the front one): the core's (links.rs: its rule's space, else
     // the window's; only http(s)).
-    func openLink(_ url: String, windowId: Int?) {
-        let args: JSONObject = ["url": url, "window": windowId ?? NSNull()]
-        drive(core.input(["type": "call", "flow": "openLink", "args": args]))
+    // With where the person was (`front`) and the display area they're on (a quick window's: links.rs, quick.rs); the
+    // core's way said back (`then`: `quick`, `card`, `item`, `kept`, `refused`).
+    func openLink(_ url: String, windowId: Int?, front: String = "", area: CGRect? = nil, then: @escaping @MainActor (String) -> Void = { _ in }) {
+        var args: JSONObject = ["url": url, "window": windowId ?? NSNull()]
+        if !front.isEmpty { args["front"] = front }
+        if let area { args["area"] = ["x": area.minX, "y": area.minY, "width": area.width, "height": area.height] }
+        Task { @MainActor in
+            let answer = await call("openLink", args)
+            then(((answer as? JSONObject)?["way"] as? String) ?? "")
+        }
     }
 
     // The official upload, played in Safari: nothing bundled (the core's OWN_APP_SURPRISE; the tests read it here).

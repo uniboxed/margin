@@ -68,7 +68,75 @@ its own pages load only `overlay.html` (MarginWindowController's navigation poli
 browser, which is Margin. The one way round on Windows, a Start menu entry that is an internet shortcut (a `.url`)
 picked in Margin's palette, reaches Margin once through Windows and opens as a web item: one hop, no loop.
 
-## Later
+## Where an outside link opens: the card or a quick window (2026-12-05)
 
-The quick window (a small preview window for an outside link, docs: memory "peek-quick-window") takes this same entry
-point.
+Tirth (2026-12-05): "quick window should work when someone clicks on a link from outside of Margin, but let's say if an
+app is open inside Margin, we should just show peek instead." Studied against Arc's Little Arc (Arc 1.174.3, on this
+Mac; Arc's names never in the product).
+
+**The rule (margin-core session/links.rs `link_way`, one copy):** the platform says, with each link, where the person
+was (`front`: `margin` or `elsewhere`; nothing said: as before) and the display area they're on (`area`: only a
+platform that makes quick windows gives one). The space is chosen as before (a link rule's, else the front window's,
+else that of the item it shows), and with it the profile (that space's).
+
+| Where the person was | Margin's window shows | The link opens |
+|---|---|---|
+| In Margin (its window in front, the app or page it shows active) | an item | **the preview card** over it (PEEK-SPLIT.md §2), its Expand into the chosen space; Esc, ⌘W, a press around it close it |
+| In Margin | its launcher (nothing hosted) | a new item there, as before |
+| Elsewhere (another app; Margin running with no window on screen) | anything | **a quick window** where they are, when the chosen space's browser can make one and its copy is linked |
+| Elsewhere, no quick window possible (the copy refused or isn't linked; Windows) | anything | a new item in Margin's window, shown, as before |
+| Margin not running (the link starts it) | | as before: Margin's window opens with the link (Safari isn't started by then; see "Not yet") |
+
+A rule's space, where the card or quick window opens, says nothing more (no `link-routed` notice): the card's Expand
+and the quick window's button name where it goes.
+
+**Little Arc, measured (2026-12-05, a 1512×982 display, the menu bar 33 pt):** an ordinary window (window layer 0:
+never above other apps' windows; it goes behind them like any window), on the Space the person is on, made focused,
+1185×819 at (103, 53) of the 949-pt visible area (78.4% of its width, 86.3% of its height, a third of the spare width
+to its left, 20 pt under the menu bar), the next one 30 right and 25 down, every one the same size (none remembered in
+Arc's defaults). Its one bar, 47 pt: the traffic lights, a field with the profile and the page's host, then the
+extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of the other spaces. Several can be open.
+
+**The quick window on the Mac (mechanism: background/quick.ts, the Shell's LinkFront.swift):**
+- **Where the person is:** Margin is "in front" when one of its windows is visible on the active Space and the app the
+  person was in is Margin or an app Margin shows there (its visible hosts' processes). LaunchServices makes Margin the
+  active app before it hands the link over (measured: Margin activated 33 ms before `application(_:open:)`), so the app
+  the person was in is the one active before that activation, as long as nothing was pressed or typed in Margin since
+  (`LinkFront`). The display is the one under the pointer (a link is clicked where the person is): its visible area,
+  top-left origin, as the browsers' window bounds are.
+- **Made:** margin-core's `quick_rect` (Little Arc's share and place of the visible area, at least 420×320, never past
+  it; each further one a step right and down, back to the first place when a step would leave the area) asked of the
+  profile's copy (`hostQuickWindow { quickId, url, left, top, width, height, title }`): `windows.create({ url, focused:
+  true, type: 'normal', left, top, width, height })`, so Safari makes a normal window on the current Space, in front,
+  with the keys. Margin's window isn't shown, nor Margin's Space.
+- **Kept on top:** not kept above other apps: as Little Arc, an ordinary window, behind whatever the person brings in
+  front after it.
+- **Told apart from the person's own Safari windows:** only the copy knows it, by its window and its tagged tab
+  (`quick:<id>`, never a library item's tag). It's never one of Margin's hosted windows (not `madeForApp`, not in the
+  core's `safari_windows`), so the engine never places, parks, covers or closes it, Margin's page features never run in
+  it (the copy's `hostedWindow` is false), and the restored-window sweep (session/restored.rs) only runs at a profile's
+  first link of a Safari run, before any quick window. A copy started again forgets it: from then it's the person's.
+- **Its chrome:** Safari's own toolbar (address and title, back, forward) and its close button: a normal Safari window
+  can't hide its toolbar outside Margin's Space (memory "windowed-safari-under-margin": no Hide Toolbar in windowed
+  mode, no title-bar-less ordinary window), and covering it with a window of Margin's would come apart from it on every
+  raise and move. Margin's part is Safari's own toolbar button of Margin's extension (Safari's build only: `action`),
+  enabled only in a quick window's page: **Open in ⟨space⟩ (⌘↩)**; and ⌘↩ in its page (not in a field, not taken by the
+  page: content/peek.ts `startQuickKeys`). Little Arc's ⌘O is Safari's Open File… there, so ⌘↩, the card's Expand, is
+  kept.
+- **One page:** a link its page opens in a new tab becomes its page, the one before closed (as the card's).
+- **Open in Margin** (core `quick_expand`): a new item of its space at its page now, its tab moved into the profile's
+  main window as that item's (`hostPromoteQuick`: `tabs.move`, no reload; the quick window closes with its last tab),
+  shown in Margin's front window, Margin made the active app. No main window of that profile yet: the item opens at its
+  address there (a load) and the quick window is closed (`hostQuickClose`).
+- **Closed:** Safari's close button or ⌘W; its copy says so (`quickClosed`) and the core forgets it.
+- **Never broken:** a copy that can't make it (refused, not linked) leaves the link to Margin's window, as before; the
+  core says the way back to the platform (`openLink`'s reply `way`), which shows Margin's window for anything but
+  `quick`.
+
+**Windows (Chrome, Edge):** the rule is the core's, but the platform passes neither `front` nor `area` yet, so a link
+opens as before. Its items are popups already (a quick window there would be a popup at `quick_rect`, its Open in
+Margin the same `hostPromoteQuick`, made `inPlace` as the card's Expand is): later, with the Windows session.
+
+**Not yet:** a link that starts Margin (not running) opens in Margin's window, as before (Safari isn't started and
+linked by then); Little Arc's menu of the other spaces (Open in Margin goes to the chosen space; the sidebar moves it
+after); a setting to turn quick windows off (Arc has one: "Links from other apps open in Little Arc").

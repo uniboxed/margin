@@ -128,3 +128,28 @@ export function startCardKeys({ win = globalThis as unknown as Listening, active
     get on() { return on; },
   };
 }
+
+// ---- a quick window's page (docs/LINK-ROUTING.md; background/quick.ts) ------------------------------------------
+// Only in the page of a quick window (`quickWindow` from the copy, hello's `quick`): ⌘↩ the page didn't handle, not in
+// a field, is Open in Margin. Esc stays the page's (a quick window is a window of its own: Safari's ⌘W closes it).
+export function startQuickKeys({ win = globalThis as unknown as Listening, active = () => (globalThis as any).document?.activeElement, send }: {
+  win?: Listening,
+  active?: () => unknown,
+  send: () => void,
+}) {
+  let on = false;
+  const onKey = (e: any) => {
+    if (!on || !e || e.defaultPrevented || e.isTrusted !== true || e.repeat || e.isComposing) return;
+    if (editable(e.target) || editable(active())) return;
+    if (e.key === 'Enter' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); send(); }
+  };
+  return {
+    set(next: boolean) {
+      if (next === on) return;
+      on = next;
+      if (on) win.addEventListener('keydown', onKey, false);
+      else win.removeEventListener('keydown', onKey, false);
+    },
+    get on() { return on; },
+  };
+}
