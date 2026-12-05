@@ -390,3 +390,97 @@ fn a_copy_that_starts_again_under_the_ask_is_asked_once_more_when_it_links_again
 fn asked_payloads(seen: &[Command]) -> Vec<Value> {
     asked(seen, "hostQuickWindow").into_iter().map(|p| Value::Object(p.clone())).collect()
 }
+
+// ---- Margin's own bar over a quick window (quick.rs `quick_bar`; Tirth, 2026-12-05) ----
+
+fn quick_bars(world: &World) -> Vec<Value> {
+    named(&acts(world), "push")
+        .into_iter()
+        .filter_map(|p| p[2].as_str().and_then(|t| serde_json::from_str::<Value>(t).ok()))
+        .filter(|v| v["type"] == json!("quickBar"))
+        .collect()
+}
+
+fn ui_call(s: &Session, world: &World, kind: &str, payload: Value) -> Value {
+    let out = s.input(&json!({ "type": "ui", "kind": kind, "payload": payload }));
+    let reply = out.reply.clone().unwrap_or_default();
+    pump(s, world, out, &mut quick_made);
+    reply
+}
+
+#[test]
+fn a_quick_windows_bar_says_its_profile_host_space_and_the_other_spaces_and_follows_its_page() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    lib.put(
+        "spaces",
+        "work",
+        json!({ "name": "Work", "emoji": "💼", "color": "#08f", "order": 2, "browser": "safari", "profile": null }),
+    );
+    from_elsewhere(&s, &world, "https://news.example/story", &mut quick_made);
+    let bars = quick_bars(&world);
+    let bar = &bars.last().expect("its bar told")["bar"];
+    assert_eq!(bars.last().unwrap()["quickId"], json!("quick-1"));
+    assert_eq!(
+        (
+            bar["profile"].clone(),
+            bar["browser"].clone(),
+            bar["url"].clone(),
+            bar["space"].clone(),
+            bar["spaceName"].clone()
+        ),
+        (json!("s-default"), json!("safari"), json!("https://news.example/story"), json!("home"), json!("home"))
+    );
+    assert!(bar["host"].as_str().is_some_and(|h| !h.is_empty()), "its page's host: {bar}");
+    assert_eq!(bar["key"], json!("⌘O"));
+    assert_eq!(bar["actions"], json!(["close", "minimize", "zoom", "copy", "open"]));
+    let others: Vec<&str> = bar["spaces"].as_array().unwrap().iter().filter_map(|v| v["id"].as_str()).collect();
+    assert_eq!(others, vec!["work"], "Open in's menu: the other spaces, never its own");
+    assert_eq!(bar["spaces"][0]["name"], json!("Work"));
+    // Its page navigates: its bar told again with the new address.
+    let page =
+        json!({ "type": "quickPage", "quickId": "quick-1", "url": "https://docs.example.org/next", "title": "Next" });
+    let out = s.copy_message("safari", "s-default", Some(300), page.to_string().as_bytes());
+    pump(&s, &world, out, &mut quick_made);
+    let last = quick_bars(&world).last().cloned().unwrap();
+    assert_eq!(
+        (last["bar"]["url"].clone(), last["bar"]["title"].clone()),
+        (json!("https://docs.example.org/next"), json!("Next"))
+    );
+    // Closed by the person (Safari's ⌘W): its bar gone.
+    let closed = json!({ "type": "quickClosed", "quickId": "quick-1" });
+    let out = s.copy_message("safari", "s-default", Some(300), closed.to_string().as_bytes());
+    pump(&s, &world, out, &mut quick_made);
+    assert_eq!(quick_bars(&world).last().unwrap()["bar"], Value::Null, "its bar taken away");
+}
+
+#[test]
+fn a_quick_windows_bar_copies_its_link_closes_it_and_opens_it_in_another_space() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    lib.put(
+        "spaces",
+        "work",
+        json!({ "name": "Work", "emoji": "", "color": "", "order": 2, "browser": "safari", "profile": null }),
+    );
+    from_elsewhere(&s, &world, "https://news.example/story", &mut quick_made);
+    // Its field: the link for the pasteboard.
+    let copied = ui_call(&s, &world, "quick.copy", json!({ "quickId": "quick-1" }));
+    assert_eq!(copied["pasteboard"], json!("https://news.example/story"), "{copied}");
+    // Not a quick window's: refused, nothing done.
+    let none = ui_call(&s, &world, "quick.copy", json!({ "quickId": "quick-9" }));
+    assert_eq!(none["value"]["ok"], json!(false));
+    // Open in Work, from its menu: an item of Work at its page, its tab moved there.
+    set(&s, json!({ "safariWindows": { "put": [["s-default", "main", 90]] } }));
+    ui_call(&s, &world, "quick.open", json!({ "quickId": "quick-1", "spaceId": "work" }));
+    assert_eq!(space_of(&lib, "https://news.example/story").as_deref(), Some("work"));
+    assert!(s.core().quick_windows().is_empty());
+    assert_eq!(quick_bars(&world).last().unwrap()["bar"], Value::Null, "its bar gone with it");
+    // Another one, closed by its bar's close: its copy asked to close it, forgotten at once.
+    from_elsewhere(&s, &world, "https://news.example/two", &mut quick_made);
+    let out = s.input(&json!({ "type": "ui", "kind": "quick.close", "payload": { "quickId": "quick-2" } }));
+    let seen = pump(&s, &world, out, &mut quick_made);
+    assert_eq!(asked(&seen, "hostQuickClose").len(), 1, "its copy asked to close it");
+    assert!(s.core().quick_windows().is_empty());
+    assert_eq!(quick_bars(&world).last().unwrap()["bar"], Value::Null);
+}

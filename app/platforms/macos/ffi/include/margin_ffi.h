@@ -365,6 +365,8 @@ uint8_t *margin_keys_bindings(const uint8_t *keys_json, size_t len, size_t *out_
 uint8_t *margin_keys_settings_bindings(const uint8_t *settings_json, size_t len, size_t *out_len);
 uint8_t *margin_keys_held(const uint8_t *bindings_json, size_t len, bool margin_in_front, bool browser, int32_t spaces, int32_t items, size_t *out_len);
 uint8_t margin_keys_gate(int64_t front_pid, int64_t own_pid, bool front_hosted, bool window_open, bool on_current_space, bool asks, bool quitting, bool front_safari);
+// Whether Open in ⟨space⟩'s key (⌘O) is Margin's: a quick window of Margin's has the keys.
+bool margin_keys_quick_gate(bool front_quick, bool quitting);
 bool margin_keys_is_browser_app(const uint8_t *bundle, size_t len, const uint8_t *linked_json, size_t linked_len);
 bool margin_keys_is_chromium(const uint8_t *bundle, size_t len);
 uint8_t *margin_keys_constants(size_t *out_len);
@@ -375,6 +377,8 @@ uint8_t *margin_keys_set_active(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_quit_guard(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_app_key_guard(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_safari_key_guard(MarginKeys *keys, bool active, size_t *out_len);
+// Open in ⟨space⟩'s key in a quick window held or let go: { taken }.
+uint8_t *margin_keys_set_quick_key_guard(MarginKeys *keys, bool active, size_t *out_len);
 MarginKeyHit margin_keys_press(MarginKeys *keys, uint32_t id, double now, double delay, double interval);
 void margin_keys_release(MarginKeys *keys, uint32_t id);
 double margin_keys_next_tick(MarginKeys *keys);

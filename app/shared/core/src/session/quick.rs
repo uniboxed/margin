@@ -15,10 +15,16 @@
 //! - `quick_page` (the copy's `quickPage`): its address and title as they change; `quick_gone` (`quickClosed`): its
 //!   window closed by the person (Safari's ⌘W, its close button), forgotten.
 //!
+//! - `quick_bar`: what Margin's own bar over it shows and does (Little Arc's one bar: its window buttons, a field with
+//!   the profile and the page's host that copies its link, Open in ⟨space⟩ ⌘O with a menu of the other spaces), pushed
+//!   to the platform as it changes (`quickBar { quickId, bar }`; `bar` null: gone); its buttons come back as `quick.*`
+//!   (ui.rs: `quick.open`, `quick.close`, `quick.copy`; the window's own buttons, minimize and zoom, are the platform's).
+//!
 //! The platform makes the window (the Mac: Safari's own `windows.create` through Margin's extension, a normal window
-//! on the person's current Space) and says where the person is; nothing of these rules is its own.
+//! on the person's current Space), lays the bar over its toolbar and says where the person is; nothing of these rules
+//! is its own.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{Core, object};
 use crate::geometry::Rect;
@@ -36,6 +42,12 @@ pub const QUICK_SHARE: (f64, f64) = (1185.0 / 1512.0, 819.0 / 949.0);
 pub const QUICK_PLACE: (f64, f64) = (103.0 / 327.0, 20.0 / 130.0);
 pub const QUICK_STEP: (f64, f64) = (30.0, 25.0);
 pub const QUICK_LEAST: (f64, f64) = (420.0, 320.0);
+/// Open in ⟨space⟩'s key while a quick window has the keys (Little Arc's ⌘O; shortcuts.rs `QUICK_KEY`), as its bar
+/// shows it.
+pub const QUICK_OPEN_KEY: &str = "⌘O";
+/// What a quick window's bar does: its window's own buttons (close, minimize, zoom), a press on its field (copy the
+/// link) and Open in ⟨space⟩ with its menu.
+pub const QUICK_BAR_ACTIONS: [&str; 5] = ["close", "minimize", "zoom", "copy", "open"];
 /// How long a copy whose link went down under the ask is waited for to link again (a cap: its link is the event).
 pub const QUICK_RELINK_WAIT: f64 = 3.0;
 
@@ -82,22 +94,104 @@ impl Core {
     }
 
     fn set_quick(&self, q: Quick) {
-        let mut all = self.quick_windows.borrow_mut();
-        match all.iter_mut().find(|o| o.id == q.id) {
-            Some(o) => *o = q,
-            None => {
-                all.push(q);
-                if all.len() > QUICK_KEPT {
-                    all.remove(0);
+        let id = q.id.clone();
+        let dropped = {
+            let mut all = self.quick_windows.borrow_mut();
+            match all.iter_mut().find(|o| o.id == q.id) {
+                Some(o) => {
+                    *o = q;
+                    None
+                }
+                None => {
+                    all.push(q);
+                    (all.len() > QUICK_KEPT).then(|| all.remove(0).id)
                 }
             }
+        };
+        if let Some(old) = dropped {
+            self.tell_quick_bar(&old, None);
         }
+        let bar = self.quick(&id).map(|q| self.quick_bar(&q));
+        self.tell_quick_bar(&id, bar);
     }
 
     fn forget_quick(&self, id: &str) -> Option<Quick> {
-        let mut all = self.quick_windows.borrow_mut();
-        let at = all.iter().position(|q| q.id == id)?;
-        Some(all.remove(at))
+        let q = {
+            let mut all = self.quick_windows.borrow_mut();
+            let at = all.iter().position(|q| q.id == id)?;
+            all.remove(at)
+        };
+        self.tell_quick_bar(id, None);
+        Some(q)
+    }
+
+    /// What Margin's bar over a quick window shows and does (Little Arc's bar, measured 2026-12-05): its window's
+    /// buttons (close, minimize, zoom), a field with its profile and its page's host (a press copies its link), and
+    /// Open in ⟨space⟩ (⌘O) with a menu of the other spaces. `profile` is the browser profile's id (the platform's
+    /// page names it, as Margin's own pages do: `profileNames`).
+    pub(crate) fn quick_bar(&self, q: &Quick) -> Value {
+        let host = self.ports.url_host(&q.url).unwrap_or_default();
+        let space = q.space.clone().or_else(|| self.ports.window(None).and_then(|w| self.space_of_window(w)));
+        let spaces: Vec<Value> = self
+            .spaces()
+            .into_iter()
+            .filter(|(id, _)| Some(id) != space.as_ref())
+            .map(|(id, v)| {
+                let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").chars().take(80).collect::<String>();
+                json!({ "id": id, "name": if text("name").is_empty() { id.clone() } else { text("name") }, "emoji": text("emoji"), "color": text("color") })
+            })
+            .collect();
+        json!({
+            "quickId": q.id,
+            "browser": self.browser_of(&q.profile),
+            "profile": q.profile,
+            "host": host,
+            "url": q.url,
+            "title": q.title,
+            "space": space,
+            "spaceName": space.as_deref().map(|s| self.space_name(s)),
+            "spaces": spaces,
+            "key": QUICK_OPEN_KEY,
+            "actions": QUICK_BAR_ACTIONS,
+        })
+    }
+
+    /// The platform told a quick window's bar (`quickBar { quickId, bar }`; `bar` null: gone), through a Margin window
+    /// (the platform's bars are its own, whichever window carries it).
+    fn tell_quick_bar(&self, id: &str, bar: Option<Value>) {
+        let Some(w) = self.ports.window(None) else { return };
+        let body = json!({ "type": "quickBar", "quickId": id, "bar": bar.unwrap_or(Value::Null) });
+        self.ports.push(w, &body.to_string());
+    }
+
+    /// A press on a quick window's bar (`quick.open { quickId, spaceId? }`, `quick.close`, `quick.copy`): what it does,
+    /// the UI request's answer (`quick.copy`'s with the link for the platform's pasteboard). None: not a quick window's.
+    pub(crate) fn quick_press(&self, kind: &str, payload: &Map<String, Value>) -> Option<Value> {
+        let id = payload.get("quickId").and_then(Value::as_str)?;
+        let q = self.quick(id)?;
+        let ok = json!({ "route": "answer", "value": { "ok": true, "result": true } });
+        match kind {
+            "quick.open" => {
+                self.quick_expand(id, payload.get("spaceId").and_then(Value::as_str));
+                Some(ok)
+            }
+            "quick.close" => {
+                self.forget_quick(id);
+                self.note(format!("link: quick window {id} closed by its bar"));
+                let Some(core) = self.rc() else { return Some(ok) };
+                let (p, qid) = (q.profile.clone(), q.id.clone());
+                self.exec.enqueue(async move {
+                    core.tell(&p, "hostQuickClose", object(json!({ "quickId": qid }))).await;
+                });
+                Some(ok)
+            }
+            "quick.copy" if self.web_address(&q.url) => {
+                let mut out = ok;
+                out["pasteboard"] = Value::String(q.url.clone());
+                Some(out)
+            }
+            _ => None,
+        }
     }
 
     /// The quick windows open now (the tests').

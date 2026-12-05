@@ -120,6 +120,7 @@ fn hit(h: Option<Hit>) -> MarginKeyHit {
         Some(Hit::AppKey(key)) => {
             MarginKeyHit { kind: 3, index: index(AppKey::ALL.iter().position(|k| *k == key)), repeat: false }
         }
+        Some(Hit::QuickOpen) => MarginKeyHit { kind: 4, index: 0, repeat: false },
     }
 }
 
@@ -247,6 +248,12 @@ pub extern "C" fn margin_keys_gate(
         | (u8::from(shortcuts::guards_quit(f, asks, quitting)) << 1)
         | (u8::from(shortcuts::guards_app_keys(f, quitting)) << 2)
         | (u8::from(shortcuts::guards_safari_keys(f, quitting, front_safari)) << 3)
+}
+
+/// Whether Open in ⟨space⟩'s key is Margin's: a quick window of Margin's has the keys ([`shortcuts::guards_quick_keys`]).
+#[unsafe(no_mangle)]
+pub extern "C" fn margin_keys_quick_gate(front_quick: bool, quitting: bool) -> bool {
+    shortcuts::guards_quick_keys(front_quick, quitting)
 }
 
 /// A hosted app that is a browser: `linked` the browsers' bundle ids Margin links with, as a JSON array.
@@ -427,6 +434,25 @@ pub unsafe extern "C" fn margin_keys_set_safari_key_guard(
     }
 }
 
+/// Open in ⟨space⟩'s key in a quick window held or let go: `{ taken: [[keyCode, modifiers], …] }`.
+///
+/// # Safety
+/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `out_len` null (no
+/// answer) or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_keys_set_quick_key_guard(
+    keys: *mut MarginKeys,
+    active: bool,
+    out_len: *mut usize,
+) -> *mut u8 {
+    // SAFETY: the pointers as this function's contract above.
+    unsafe {
+        let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
+        let taken = k.shortcuts.set_quick_key_guard(&mut k.registrar, active);
+        answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
+    }
+}
+
 /// A hot key pressed (`now` seconds; `delay`, `interval`: the Mac's key repeat now, for a key that repeats).
 ///
 /// # Safety
@@ -581,6 +607,7 @@ mod tests {
                 "Margin in front, asking off"
             );
             assert_eq!(margin_keys_gate(-1, 1, false, true, true, true, false, true), 0);
+            assert!(margin_keys_quick_gate(true, false) && !margin_keys_quick_gate(false, false));
             let (chrome, linked) = ("com.google.Chrome.canary", r#"["com.apple.Safari"]"#);
             assert!(margin_keys_is_browser_app(chrome.as_ptr(), chrome.len(), linked.as_ptr(), linked.len()));
             let notes = "com.apple.Notes";
