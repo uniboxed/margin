@@ -53,8 +53,8 @@ Measured in Safari 27.2 on the real Mac (2026-12-05, a local test page: 1280×72
   the page's timers run about once a second. So the frames are read on the video's own callback.
 - **A muted video pauses** as its tab is hidden (WebKit's rule for video without sound). So leaving a muted video
   leaves nothing to show: picture in picture starts only for video with sound, as Arc's does by default.
-- Its cost: the hidden tab's web process at about 2% of a core while it read, encoded and decoded 480×270 (on a Mac at
-  load 125).
+- Its cost there: the hidden tab's web process at about 2% of a core while it read, encoded and decoded 480×270 (on a
+  Mac at load 125); the whole of it in Margin is measured below.
 - WebKit's decoder holds its last frame until the next comes (Playwright's WebKit held every frame until `flush()`
   in a burst test): so a paused video's last frame is flushed out (`ui/pip.ts`), and the codec is constrained baseline
   (`avc1.42e028`: no frames reordered).
@@ -110,6 +110,39 @@ height }`, `pip.keyframe`, `pip.back`, `pip.close` and `pip.open`.
 - **Its frames** are its box's pixels (`pip.size` once a move or a pinch settles), never more than the video's own nor
   1920, at the video's rate; a key frame every 2 s and when the window asks (a new decoder, a frame missed: at most once
   a second). Nothing while it's paused.
+
+## Checked on the real Mac (2026-12-05, this branch installed, Safari 27.2)
+
+A local test page (the 1280×720 video above, played with sound by a click), shown in Margin, then another item picked:
+
+- **It starts**: "Picture in picture: … in Margin's window 1" in Margin's log, the box in the bottom right corner of the
+  page area with the video live (its frame counter advancing about 33 a second between two recorded frames).
+- **A throw** (a 300 ms drag up and left, let go moving): it glided to the top left corner, about 150–200 ms from the
+  release to rest in the recording (60 fps), the video playing throughout. Dragged back and held: the bottom right.
+- **Its buttons** under the pointer (a crop at 2×: Back to Tab, Close, 10 s back and on, Pause, the scrubber with
+  0:22 / 2:00, mute); Pause, +10 s and Play pressed on screen did each in the page (its own log: paused at 29.16, 39.16,
+  playing again). **Back to Tab** showed the item, and the picture in picture ended ("its item is on screen again").
+- **Two fingers** (a synthetic phased scroll) moved it, but no lift came through and it stayed where the fingers left
+  it, partly off the page area: since then it also settles once the wheel is quiet for 10 display frames (not checked
+  on screen again).
+- **Not checked on screen**: a real pinch (the engines' tests do it with ⌃ and the wheel), a tuck, a space switch, two
+  videos, a video's end, the item closed (the core's tests do each).
+
+**What it costs** (`top`, three 3 s samples, the machine at a load of about 18 from other work): with the picture in
+picture playing at 371×209 pt (742×418 pixels encoded and drawn, 30 fps), against the same video shown in its tab:
+
+| Process | PiP on | The video shown in its tab |
+|---|---|---|
+| Safari's GPU process (the frame read, the canvas, the encoder) | 23.7% | 3.9% |
+| Margin's web view's GPU process (the decoder, the canvas) | 17.2% | ~0 |
+| Margin's web view's page | 5.7% | — |
+| Safari's page with the video | 4.9% | 0.3% |
+| Margin | 4.0% | 0.8% |
+| Memory | Margin's page 122 MB, its GPU process 46 MB | |
+
+About half a core in all while it plays, nothing while there's none (no timer, no frames) and little while it's paused
+(a state word a second). The levers, not taken yet: frames at the box's points rather than its pixels (a quarter of
+the work, softer on a Retina display), 24 or 20 frames a second, and the copy and decode done without a canvas each side.
 
 ## Mac only, for now
 

@@ -98,6 +98,9 @@ const ICON: Record<string, string> = {
 };
 const svg = (name: string) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICON[name] ?? ''}</svg>`;
 
+/** The wheel quiet this many display frames: the fingers lifted (when no phase says so). */
+const WHEEL_QUIET_FRAMES = 10;
+
 const clock = (s: number) => {
   const t = Math.max(0, Math.floor(Number.isFinite(s) ? s : 0));
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
@@ -333,19 +336,29 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
       wheel.dy -= ev.deltaY;
       velocity.add(now(), wheel.dx, wheel.dy);
       place({ ...wheel.start, left: wheel.start.left + wheel.dx, top: wheel.start.top + wheel.dy });
+      watchWheel();
     }, { passive: false });
+    // The fingers' lift, when the app's phase never says it (a mouse's wheel, a phase lost): the wheel quiet for
+    // WHEEL_QUIET_FRAMES of the display's frames.
+    let quietFrames = 0;
+    let quietWatch: unknown = null;
+    const watchWheel = () => {
+      quietFrames = 0;
+      if (quietWatch != null) return;
+      const step = () => {
+        quietWatch = null;
+        if (!wheel) return;
+        if (++quietFrames >= WHEEL_QUIET_FRAMES) { wheelEnded(); return; }
+        quietWatch = raf(step);
+      };
+      quietWatch = raf(step);
+    };
     doc.addEventListener('m-wheel-phase', (ev: Event) => {
       const phase = (ev as CustomEvent).detail?.phase;
       if (phase === 'began' || phase === 'mayBegin' || phase === 'momentumEnd') wheelLifted = false;
       if (!wheel || (phase !== 'ended' && phase !== 'cancelled')) return;
       wheelLifted = true;
-      // (A throw: the fingers' last moves; the momentum after them is the spring's, not the wheel's.)
-      const v = velocity.get(now());
-      wheel = null;
-      const a = area();
-      if (!a) return;
-      rest = restFor(a, box, { x: box.left, y: box.top }, v);
-      settle(v);
+      wheelEnded();
     });
 
     // The trackpad's pinch (WebKit's gesture events).
@@ -369,11 +382,24 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
     });
   }
 
+  // The fingers lifted (or the wheel went quiet): a throw from their last moves (the momentum after them is the
+  // spring's, not the wheel's).
+  function wheelEnded() {
+    if (!wheel) return;
+    const v = velocity.get(now());
+    wheel = null;
+    const a = area();
+    if (!a) return;
+    rest = restFor(a, box, { x: box.left, y: box.top }, v);
+    settle(v);
+  }
+
   // A pinch over: it rests at the corner nearest it now (the size kept).
   function pinchEnded() {
     const a = area();
     if (!a) return;
-    rest = restFor(a, box, { x: box.left, y: box.top }, { x: 0, y: 0 });
+    // (Never tucked by a pinch: the corner nearest its middle.)
+    rest = { corner: restFor(a, box, { x: box.left, y: box.top }, { x: 0, y: 0 }).corner, tucked: null };
     settle();
   }
 

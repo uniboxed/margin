@@ -104,6 +104,13 @@ for (const [name, engine] of ENGINES) {
       await page.evaluate(() => document.querySelector('m-pip')!.dispatchEvent(new WheelEvent('wheel', { deltaX: 30, deltaY: 30, bubbles: true, cancelable: true })));
       await settled((b) => b.x === 1200 - 16 - b.w && b.y === 780 - 16 - b.h);
       assert.deepEqual((await state()).rest, { corner: 'br', tucked: null });
+      // A wheel whose lift no phase says (a mouse's, a phase lost): it rests once the wheel is quiet.
+      await page.evaluate(() => {
+        const el = document.querySelector('m-pip')!;
+        document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase: 'began' } }));
+        for (let i = 0; i < 10; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaX: 40, deltaY: 30, bubbles: true, cancelable: true }));
+      });
+      await settled((b) => b.x === 116 && b.y === 36);
 
       // A pinch (⌃ and two fingers, as the wheel says it): bigger about the fingers, then at rest in its corner.
       await page.evaluate(() => {
@@ -111,12 +118,13 @@ for (const [name, engine] of ENGINES) {
         const r = el.getBoundingClientRect();
         for (let i = 0; i < 5; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, ctrlKey: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true }));
       });
-      await settled((b) => b.w > 360 && b.x === 1200 - 16 - b.w);
+      await settled((b) => b.w > 360 && b.x === 116 && b.y === 36);
       const grown = await box();
       assert.ok(Math.abs(grown.w / grown.h - 16 / 9) < 0.02, 'its shape kept');
       assert.ok((await state()).width === grown.w, 'its width kept for the next');
       await page.evaluate(() => { const el = document.querySelector('m-pip')!; for (let i = 0; i < 200; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, ctrlKey: true, bubbles: true, cancelable: true })); });
-      await settled((b) => b.w === 200);
+      await settled((b) => b.w === 200 && b.x === 116);
+      assert.equal((await state()).rest.tucked, null, 'a pinch never tucks it');
 
       // Its buttons, said to the app; paused, its controls show and its play button says Play.
       await page.evaluate(() => (window as any).performed.splice(0));
