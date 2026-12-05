@@ -47,7 +47,8 @@ type Env = {
   reducedMotion?: () => boolean,
 };
 
-// Its look: Arc's (a black video with a 20% white hairline, rounded; its buttons on glass), with macOS's own glass
+// Its look: Arc's (a black video with a 20% white hairline, rounded; its buttons on glass), its buttons shown where the
+// app says the pointer is (`m-hover`: never WebKit's :hover, which sticks in a panel that's never key), with macOS's own glass
 // where the web view has the system's materials (`-apple-visual-effect`, Margin.app turns its system appearance on for
 // this page), a plain dark fill where not.
 const STYLE = `
@@ -63,14 +64,14 @@ m-pip[m-unavailable] [m-pip-poster],m-pip[m-waiting] [m-pip-poster]{display:flex
 m-pip [m-pip-poster] b{font-weight:600;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 m-pip [m-pip-poster] span{opacity:.7}
 m-pip [m-pip-controls]{position:absolute;inset:0;opacity:0;transition:opacity .16s ease;background:linear-gradient(rgba(0,0,0,.35),transparent 30%,transparent 66%,rgba(0,0,0,.45))}
-m-pip:is(:hover,[m-hover],[m-paused],[m-dragging]) [m-pip-controls]{opacity:1}
+m-pip:is([m-hover],[m-paused],[m-dragging]) [m-pip-controls]{opacity:1}
 m-pip[m-dragging] [m-pip-controls] button{pointer-events:none}
 m-pip button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;color:#fff;border-radius:999px;cursor:default;transition:transform .18s cubic-bezier(.2,.8,.2,1),background-color .12s}
 m-pip [m-pip-glass]{background:rgba(28,28,30,.55);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2)}
 @supports (-apple-visual-effect: -apple-system-glass-material) {
   m-pip [m-pip-glass]{-apple-visual-effect:-apple-system-glass-material;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
-m-pip button:is(:hover,[m-hover]){transform:scale(1.08)}
+m-pip button[m-hover]{transform:scale(1.08)}
 m-pip button:active{transform:scale(.94)}
 m-pip button svg{width:16px;height:16px;fill:currentColor;display:block}
 m-pip [m-pip-top]{position:absolute;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:6px}

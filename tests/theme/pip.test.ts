@@ -84,13 +84,13 @@ for (const [name, engine] of ENGINES) {
       // Thrown up and left: glides on its spring (the panel put at each frame of it) to the top left corner.
       const before = await page.evaluate(() => (window as any).frames.length);
       await drag({ x: 1200, y: 800 }, { x: -900, y: -500 });
-      await settled((b) => b.x === 16 && b.y === 41);
+      await settled((b) => b.x === PIP.inset && b.y === MAIN.top + PIP.inset);
       assert.ok((await page.evaluate(() => (window as any).frames.length)) - before > 12, 'dragged and glided: the panel moved each frame');
       assert.deepEqual((await state()).rest, { corner: 'tl', tucked: null });
 
       // Dragged onto the second display: it rests in that display's corner nearest.
       await drag({ x: 300, y: 200 }, { x: 1900, y: 700 });
-      await settled((b) => b.x === SECOND.left + SECOND.width - 16 - b.w && b.y === SECOND.top + SECOND.height - 16 - b.h || (b.x === SECOND.left + 16));
+      await settled((b) => b.x === SECOND.left + SECOND.width - PIP.inset - b.w && b.y === SECOND.top + SECOND.height - PIP.inset - b.h || (b.x === SECOND.left + PIP.inset));
       const onSecond = await box();
       assert.ok(onSecond.x >= SECOND.left, `on the second display: ${JSON.stringify(onSecond)}`);
       assert.equal(onSecond.w, Math.round(Math.min(PIP.defaultMax, SECOND.width * PIP.defaultShare)), 'not resized by the person: the default for that display');
@@ -102,7 +102,7 @@ for (const [name, engine] of ENGINES) {
       assert.equal((await state()).rest.tucked, 'right');
       assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.getAttribute('m-tucked')), 'right');
       await page.evaluate(() => { const pip = (window as any).pip; pip.drag('began', { x: 3400, y: 300 }, { x: 10, y: 100 }); pip.drag('ended', { x: 3400, y: 300 }); });
-      await settled((b) => b.x === SECOND.left + SECOND.width - 16 - b.w);
+      await settled((b) => b.x === SECOND.left + SECOND.width - PIP.inset - b.w);
       assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.hasAttribute('m-tucked')), false);
 
       // Two fingers on it (wheel), let go (the app's phase): moved with them, then to the corner nearest.
@@ -117,20 +117,20 @@ for (const [name, engine] of ENGINES) {
       await page.evaluate(() => (window as any).pip.wheelPhase('ended'));
       // (The momentum's wheel after the lift moves nothing: the spring has it.)
       await page.evaluate(() => document.querySelector('m-pip')!.dispatchEvent(new WheelEvent('wheel', { deltaX: 30, deltaY: 30, bubbles: true, cancelable: true })));
-      await settled((b) => b.x === SECOND.left + SECOND.width - 16 - b.w && b.y === SECOND.top + 16);
+      await settled((b) => b.x === SECOND.left + SECOND.width - PIP.inset - b.w && b.y === SECOND.top + PIP.inset);
       // A wheel whose lift no phase says (a mouse's, a phase lost): it rests once the wheel is quiet.
       await page.evaluate(() => {
         const el = document.querySelector('m-pip')!;
         (window as any).pip.wheelPhase('began');
         for (let i = 0; i < 10; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaX: 120, deltaY: -60, bubbles: true, cancelable: true }));
       });
-      await settled((b) => b.x === SECOND.left + 16 && b.y === SECOND.top + SECOND.height - 16 - b.h);
+      await settled((b) => b.x === SECOND.left + PIP.inset && b.y === SECOND.top + SECOND.height - PIP.inset - b.h);
 
       // The trackpad's pinch (the app's magnify, as a scale since it began): bigger about the fingers, its shape kept,
       // then at rest in its corner; its size class follows; as large as 90% of the display, never below 200.
       const p0 = await box();
       await page.evaluate((b) => { const pip = (window as any).pip; pip.pinch('began', 1, { x: b.x + b.w / 2, y: b.y + b.h / 2 }); pip.pinch('changed', 1.4, null); pip.pinch('changed', 1.8, null); pip.pinch('ended', 1.8, null); }, p0);
-      await settled((b) => b.w > 1000 && b.x === SECOND.left + 16 && b.y === SECOND.top + SECOND.height - 16 - b.h);
+      await settled((b) => b.w > 1000 && b.x === SECOND.left + PIP.inset && b.y === SECOND.top + SECOND.height - PIP.inset - b.h);
       const grown = await box();
       assert.equal(grown.w, Math.round(p0.w * 1.8), 'grown by the scale');
       assert.ok(Math.abs(grown.w / grown.h - 16 / 9) < 0.02, 'its shape kept');

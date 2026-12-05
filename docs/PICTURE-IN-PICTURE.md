@@ -23,11 +23,20 @@ parsed for every type; strings; `otool -tv`), and its saved state. Numbers only 
 | When it starts | Leaving a video tab, its setting "Enable Picture in Picture when you leave a video tab"; also on switching to another app (`autoPIPOnAppSwitchDisabled`); per site turned off after a close (`autoPipDisabledForHosts`, `autoPipDisabledDeadlines`); a site's own config can let a silent video start it (`activatesWhenInaudible`) or hide a button |
 | Its states | pending active, active, pending hidden, hidden, removed, user requested close or minimize, closed, failed |
 
-**Not done tonight: Arc on screen.** The shared Mac was at a load average of 125–176 (CI and three other agents) and
-Arc's main window was on another Space; opening a page in Arc from outside opened its small window, which doesn't
-start one. So Arc's glide wasn't measured frame by frame; Margin takes Arc's `firmSlow` spring (0.35 s, 0.90) for the
-glide and `firm` (0.25 s, 0.90) for a resize's settle, to be measured against Arc's own with the frame tracker
-(scratchpad `track.swift`: the test video's red and green corner marks give the box each frame).
+**Arc on screen** (2026-12-05 afternoon, his Arc's empty "test" space, a local test video with a near-silent tone:
+Arc starts its picture in picture only for a tab that's really audible, as Chromium measures sound; a silent track
+gave its sidebar's mini player instead), its window's frames read from the window server every 2 ms:
+
+- **Its window:** at the floating level (3), like Margin's panel; 442×249 (his saved size), resting **10 pt** from
+  the visible frame's edges; corners about 10 pt; a dark hairline and the system's window shadow.
+- **Its glide:** a throw to the top left (released moving at about 2,500 pt/s) is a spring of **0.42 s response,
+  0.92 damping** carrying the throw's speed (fitted to 60 frames, 0.007 RMS of the way), about 20 ms after the
+  release; within 1.5 pt of rest 0.42 s after it, a 2 pt overshoot. Margin's spring is now that one.
+- **Two fingers** move it 1:1 with the scroll, then it glides back to its corner.
+- **No tuck** from a drag held 39% past the left edge, from a fast throw there, nor from two fingers: Arc's `stashable`
+  wasn't seen; Margin keeps its tuck (Tirth's ask), at 25% past an edge.
+- **Not readable by synthetic input:** its hover controls (they didn't show for synthetic moves) and its pinch (the
+  window server delivers no synthetic magnify: checked with a panel of our own, which got none).
 
 ## The route: frames, not Safari's window
 
@@ -99,7 +108,7 @@ height }`, `pip.keyframe`, `pip.back`, `pip.close` and `pip.open`.
   (a three-finger swipe to another desktop or app takes it along), never activating Margin, never taking the keys
   (decisions/2026-12-05-picture-in-picture-panel.md).
 - **Its place**: it opens in the bottom right corner of the visible frame (below the menu bar, clear of the Dock) of
-  the display Margin's window is on, 16 pt in, 30% of the display's width (320–640), the video's shape. **A drag**
+  the display Margin's window is on, 10 pt in (Arc's), 30% of the display's width (320–640), the video's shape. **A drag**
   (from anywhere on it, its buttons too: past 3 pt it's a drag) moves it with the pointer, onto another display too;
   let go, it glides on the spring to the corner of its display nearest where the throw would coast (its speed over the
   last 100 ms, 0.2 s of it). **Two fingers** move it the same way, the trackpad's own phases saying when they lift (or
@@ -116,6 +125,27 @@ height }`, `pip.keyframe`, `pip.back`, `pip.close` and `pip.open`.
 - **Its frames** are its box's pixels (`pip.size` once a move or a pinch settles), never more than the video's own nor
   1920, at the video's rate; a key frame every 2 s and when the window asks (a new decoder, a frame missed: at most once
   a second). Nothing while it's paused.
+
+## Checked on the real Mac: the panel (2026-12-05 afternoon, this branch installed, Safari 27.2)
+
+- **It starts and floats**: leaving the playing test video, the panel came at the floating level, 454×255 in the
+  bottom right corner of the display, the video live (about 30 fps from two captures a second apart).
+- **It follows across Spaces and over a full-screen app**: Arc brought in front on its own full-screen Space (`open -a
+  Arc`), the panel was there over Arc, the video playing. (⌃→ and ⌃←, synthetic, didn't change Spaces on this Mac; a
+  three-finger swipe needs his hands.)
+- **Never activating**: every press on it (a drag, a click on the tucked strip, its Close) left Arc the front app.
+- **Tucked and back**: dragged past the right edge, it rested with 28 pt and its chevron showing; a click brought it
+  back to its corner.
+- **Its glass**: Back to Tab, Close and Play/Pause on macOS's own glass (the lens and refraction showed over the
+  video), its buttons shown where the panel said the pointer was.
+- **Close**: its video paused, the panel and its page let go of ("its panel let go of" in the log).
+- **The pinch**: not checkable with synthetic input (above); the off-screen check sends real magnify events to its
+  web view and its page resizes it. Needs his fingers.
+- **What the panel costs** (`footprint`, `top`: three 3 s samples at a load of about 28 from other work): with it
+  playing, Margin's page process 115 MB against 103 MB with none (the panel's page shares that process: +12 MB), its
+  GPU process 44 MB against 20 MB (+24 MB), Margin itself unchanged (100 MB); CPU: Margin's page process 0.9%, its GPU
+  process 1.2%, Margin 0.9%; Safari's GPU process 5.2% and the video's page 2.0% (the frames read and encoded).
+  Nothing while there's no picture in picture (the panel and its page let go of).
 
 ## Checked on the real Mac: the first version, in Margin's window (2026-12-05, Safari 27.2)
 
@@ -179,7 +209,7 @@ window's page, which draws nothing for them); to build and check on a real PC.
 
 ## Left
 
-- Arc's glide and pinch measured on screen and Margin's spring matched to them (see above).
+- A real pinch and a three-finger Space swipe, by his hands (synthetic input can't do either here).
 - Arc's drag tilt (`dragAngleAnimation`) and its size classes' layouts; a minimize; Google Meet's meeting buttons.
 - Starting it by itself when the person switches from Margin to another app with a video playing (Arc's app-switch
   start): the panel follows them now, but leaving Margin isn't a leave the core hears yet.

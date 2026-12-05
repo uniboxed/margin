@@ -14,8 +14,8 @@ export type Corner = 'tl' | 'tr' | 'bl' | 'br';
 export type Rest = { corner: Corner, tucked: null | 'left' | 'right' };
 
 export const PIP = Object.freeze({
-  /** Its distance from the display's edges at rest. */
-  inset: 16,
+  /** Its distance from the display's edges at rest (Arc's: 10, measured on screen 2026-12-05). */
+  inset: 10,
   /** Its default width as a share of its display's width (Arc's: 442 on a 1512-wide display), and its bounds. */
   defaultShare: 0.3,
   defaultMin: 320,
@@ -24,8 +24,8 @@ export const PIP = Object.freeze({
    * (its height within 90% of the frame's height): Arc's goes up to its `large` size class and past it. */
   minWidth: 200,
   maxShare: 0.9,
-  /** Its corners' radius. */
-  radius: 12,
+  /** Its corners' radius (Arc's: about 10 on screen). */
+  radius: 10,
   /** What shows of it when tucked. */
   tuckedStrip: 28,
   /** A throw's end: where it would coast to (its velocity, px/s, times this, s), as a flick on a trackpad does. */
@@ -33,10 +33,10 @@ export const PIP = Object.freeze({
   /** Tucked when its middle would end past the edge of the display by this share of its width. */
   tuckShare: 0.25,
   /** The glide to rest: a spring, `response` s (its period undamped) and `damping` ratio (1: no overshoot). Arc's
-   * `firmSlow` (docs/ARC-MOTION.md: its house springs), the closest of them to a thrown window's settle; its PiP's own
-   * wasn't read (docs/PICTURE-IN-PICTURE.md). */
-  response: 0.35,
-  damping: 0.9,
+   * picture in picture's own, fitted to its window's frames on screen (2026-12-05: a throw to a corner, 0.007 RMS of
+   * the way): 0.42 s, 0.92, carrying the throw's speed; at rest about 0.42 s after the release. */
+  response: 0.42,
+  damping: 0.92,
   /** A pinch's or a resize's settle (no velocity of its own): Arc's `firm`. */
   resizeResponse: 0.25,
   resizeDamping: 0.9,

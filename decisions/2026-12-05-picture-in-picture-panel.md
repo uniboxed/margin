@@ -30,3 +30,7 @@ docs/PICTURE-IN-PICTURE.md; follows decisions/2026-12-05-picture-in-picture-fram
   limit) isn't touched.
 - **Its size classes** (Arc's four): tiny under 260 (play and close only), small under 380 (no skips, no time),
   normal, large from 640 (bigger buttons).
+- **Arc on screen** (2026-12-05 afternoon): its window at the floating level, 10 pt in, its glide a 0.42 s, 0.92
+  spring carrying the throw's speed (fitted to its window's frames): Margin's now (it was Arc's `firmSlow` preset,
+  0.35 s, 0.90, before it could be measured). The panel checked on screen: over Arc's full-screen Space, never
+  activating, tucked and back, its glass; the pinch and a real Space swipe need his hands.
