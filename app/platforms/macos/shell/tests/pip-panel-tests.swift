@@ -2,7 +2,10 @@
 // (dist/app/pip.html): the panel's kind (non-activating, never key, floating, every Space and other apps' full-screen
 // Spaces), made at the core's first `pip` push and let go of when its page says it's gone, frames before its page is
 // ready dropped and its state kept for it, and the trackpad's magnify on it given to its page as a scale (WebKit gives a
-// page no gesture events while the view's own magnification is off: checked here first).
+// page no gesture events while the view's own magnification is off: checked here first); its pinch tap's decision (a
+// magnify that began over it is its own, whichever app is in front: PipGestureTap.swift) and a record it took told to
+// its page; its place kept for the next one; the facts said to the core for whether Margin's windows are seen
+// (ShellHostedGlue `presenceFront`).
 
 import AppKit
 import WebKit
@@ -26,7 +29,44 @@ private func magnifyEvent(_ magnification: Double, phase: Int64) -> NSEvent? {
 
 @MainActor func pipPanelTests() {
     pipPanelKind()
+    pipGestureDecision()
+    pipPresenceFront()
     pipPanelPage()
+}
+
+/// A gesture record as the window server makes one (`kind` 8 magnify, 5 rotate; `phase` 1 began, 2 changed, 4 ended).
+private func gestureRecord(kind: Int64, step: Double, phase: Int64) -> CGEvent? {
+    guard let e = CGEvent(source: nil), let type = CGEventType(rawValue: PipGesture.gestureType) else { return nil }
+    e.type = type
+    e.setIntegerValueField(PipGesture.kindField, value: kind)
+    e.setDoubleValueField(PipGesture.magnifyField, value: step)
+    e.setIntegerValueField(PipGesture.phaseField, value: phase)
+    return e
+}
+
+private func pipGestureDecision() {
+    let m = PipGesture.magnify, r = PipGesture.rotate
+    check("pip pinch tap: a magnify that begins over it is its own", PipGesture.take(kind: m, phase: 1, over: true, pinching: false) == (true, true))
+    check("pip pinch tap: one that begins elsewhere goes on to the app in front", PipGesture.take(kind: m, phase: 1, over: false, pinching: false) == (false, false))
+    check("pip pinch tap: its own until it ends, the fingers off it or not", PipGesture.take(kind: m, phase: 2, over: false, pinching: true) == (true, true)
+          && PipGesture.take(kind: m, phase: 4, over: false, pinching: true) == (true, false) && PipGesture.take(kind: m, phase: 8, over: false, pinching: true) == (true, false))
+    check("pip pinch tap: one going on with no beginning seen: its own over it", PipGesture.take(kind: m, phase: 2, over: true, pinching: false) == (true, true)
+          && PipGesture.take(kind: m, phase: 2, over: false, pinching: false) == (false, false))
+    check("pip pinch tap: the rotate that comes with its fingers taken too, never another's",
+          PipGesture.take(kind: r, phase: 2, over: true, pinching: true) == (true, true) && PipGesture.take(kind: r, phase: 2, over: true, pinching: false) == (false, false))
+    check("pip pinch tap: any other gesture record goes on", PipGesture.take(kind: 61, phase: 0, over: true, pinching: true) == (false, true)
+          && PipGesture.take(kind: 6, phase: 2, over: true, pinching: false) == (false, false))
+}
+
+private func pipPresenceFront() {
+    let hosted: Set<pid_t> = [200]
+    let f = { (pid: pid_t, bundle: String?, regular: Bool) in
+        Shell.presenceFront(frontPid: pid, ownPid: 100, hostedPids: hosted, hostedBundles: ["com.apple.Notes"], bundle: bundle, regular: regular)
+    }
+    check("pip presence: Margin in front", f(100, "com.unibox.margin", true) == "margin")
+    check("pip presence: an app Margin hosts, or one it's opening, in front: in Margin still", f(200, "com.apple.Safari", false) == "hosted" && f(300, "com.apple.Notes", true) == "hosted")
+    check("pip presence: another Dock app in front: the person left Margin", f(400, "com.apple.finder", true) == "app")
+    check("pip presence: a panel app's (no Dock icon) over Margin: not left", f(500, "com.raycast.macos", false) == "panel")
 }
 
 @MainActor private func pipPanelKind() {
@@ -95,6 +135,30 @@ private func magnifyEvent(_ magnification: Double, phase: Int64) -> NSEvent? {
     } else {
         check("pip panel: a magnify event made for the pinch", false)
     }
+
+    // A magnify its pinch tap took (the window server's record, copied off its thread): told to its page as a scale.
+    if let began = gestureRecord(kind: 8, step: 0.5, phase: 1), let ended = gestureRecord(kind: 8, step: 0, phase: 4) {
+        let before = pip.pushed.filter { $0.hasPrefix(#"{"type":"pipPinch""#) }.count
+        pip.tapped(began)
+        pip.tapped(ended)
+        let pinches = pip.pushed.filter { $0.hasPrefix(#"{"type":"pipPinch""#) }.dropFirst(before)
+        check("pip panel: a pinch its tap took told to its page, as a scale", pinches.count == 2 && pinches.first?.contains(#""phase":"began""#) == true
+              && pinches.first?.contains(#""scale":1.5"#) == true && pinches.last?.contains(#""phase":"ended""#) == true, "\(pinches)")
+        check("pip panel: said as its tap's", pip.pinchedBy?.hasPrefix("its tap") == true, pip.pinchedBy ?? "none")
+    } else {
+        check("pip panel: a gesture record made for the tap", false)
+    }
+
+    // Its place kept for the next one: its page's word kept as said, and given back in its `hello`.
+    let suite = "margin.tests.pip.\(UUID().uuidString)"
+    pip.defaults = UserDefaults(suiteName: suite)
+    pip.pageSaid("place", ["place": ["area": [0, 25, 1512, 870], "corner": "tl", "at": ["x": 300, "y": 40], "width": 520]])
+    let hello = pip.pageHello()
+    check("pip panel: its place kept and given back to its page", hello.contains(#""place""#) && hello.contains(#""corner":"tl""#) && hello.contains(#""width":520"#), hello)
+    pip.pageSaid("place", ["place": "x"])
+    check("pip panel: a place that isn't one: the last kept", pip.pageHello().contains(#""corner":"tl""#))
+    UserDefaults.standard.removePersistentDomain(forName: suite)
+    pip.defaults = nil
 
     // Its buttons go to the session; its close: its page says it's gone, and the panel and its page are let go of.
     pip.webView?.evaluateJavaScript("document.querySelector('[m-pip-skip=\"10\"]').click()") { _, _ in }

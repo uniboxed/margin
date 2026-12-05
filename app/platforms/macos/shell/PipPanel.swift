@@ -15,10 +15,14 @@
 //   the session), `ready`, `log`.
 // - **What it's told**, besides the core's pushes: the displays changed (`pipScreens`); the trackpad's magnify on it as
 //   a scale since it began (`pipPinch`: WebKit gives a web view's page no gesture events while its own magnification is
-//   off, and it is: OverlayPages), the trackpad's scroll phases (`wheelPhase`), and where the pointer is on it
+//   off, and it is: OverlayPages; and the magnify never reaches the panel itself, which isn't key, nor Margin when
+//   another app is in front: its own tap takes it, PipGestureTap.swift), the trackpad's scroll phases (`wheelPhase`),
+//   and where the pointer is on it
 //   (`pipHover`: WebKit's :hover follows no move in a window that isn't key, and this one never is), and a press on
 //   it, its drags and its release with the pointer's place on screen (`pipDrag`: the panel moves under the pointer, and
 //   WebKit's screen coordinates aren't the window server's).
+// - **Its place kept**: where it rested last (its page's `place`), in Margin's own defaults (`pipPlace`), given to its
+//   page in `hello` for the next one (Arc keeps its own: `LastPiPPosition`).
 
 import AppKit
 import WebKit
@@ -67,10 +71,20 @@ final class PipPanelController: NSObject, OverlayPageOwner {
     private(set) var framesSet = 0
     private(set) var isShown = false
     private var pinchScale: Double = 1
+    // The pinch's way in (PipGestureTap.swift): its tap while Accessibility is granted, Margin's own events while it's
+    // the active app; how the last pinch came (the tests read it).
+    private var gestureTap: PipGestureTap?
+    private var magnifyMonitor: Any?
+    private(set) var pinchedBy: String?
+    private var pinchSaid = false
+    /// Where its place is kept (nil: nowhere, a test's).
+    var defaults: UserDefaults? = .standard
+    static let placeKey = "pipPlace"
 
     init(pages: OverlayPages, harness: Bool = false) {
         self.pages = pages
         self.harness = harness
+        if harness { defaults = nil }
     }
 
     // ---- the core's word ----
@@ -108,7 +122,7 @@ final class PipPanelController: NSObject, OverlayPageOwner {
         webView.autoresizingMask = [.width, .height]
         // (A press on it is the page's, never the panel's key: it never takes the keys from the app in front.)
         webView.needsKeyForPress = { false }
-        webView.onMagnify = { [weak self] event in self?.magnified(event) ?? false }
+        webView.onMagnify = { [weak self] event in self?.magnified(event, by: "its panel's own view") ?? false }
         webView.onScrollPhase = { [weak self] name in self?.tell(#"{"type":"wheelPhase","phase":"\#(name)"}"#) }
         webView.onPointer = { [weak self, weak webView] event in
             guard let self, let webView else { return }
@@ -136,11 +150,57 @@ final class PipPanelController: NSObject, OverlayPageOwner {
         screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.screensChanged() }
         }
+        startPinch()
         Diagnostics.note("picture in picture: its panel made")
+    }
+
+    // Its pinch's ways in (PipGestureTap.swift): its tap (Accessibility), and Margin's own events while it's the active
+    // app (a magnify AppKit gives Margin's key window only: taken here when the pointer is over the panel).
+    private func startPinch() {
+        if !harness {
+            if PipGestureTap.allowed {
+                let tap = PipGestureTap(said: { line in DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.note(line) } } }, heard: { [weak self] record in
+                    DispatchQueue.main.async { MainActor.assumeIsolated { self?.tapped(record) } }
+                })
+                gestureTap = tap
+                tap.start()
+            } else {
+                Diagnostics.note("picture in picture: no pinch tap (Accessibility isn't granted): a pinch on it works only while Margin is the active app")
+            }
+        }
+        magnifyMonitor = NSEvent.addLocalMonitorForEvents(matching: .magnify) { [weak self] event in
+            let phase = event.phase, step = Double(event.magnification)
+            let taken = MainActor.assumeIsolated { () -> Bool in
+                guard let self, let panel = self.panel, panel.isVisible, panel.frame.contains(NSEvent.mouseLocation) else { return false }
+                self.pinched(phase: Self.phaseName(phase), step: step, by: "Margin's own events")
+                return true
+            }
+            return taken ? nil : event
+        }
+    }
+
+    private func stopPinch() {
+        gestureTap?.stop()
+        gestureTap = nil
+        if let magnifyMonitor { NSEvent.removeMonitor(magnifyMonitor) }
+        magnifyMonitor = nil
+    }
+
+    /// A magnify its tap took (the window server's record's phase and step), on the main thread.
+    func tapped(_ record: PipGesture.Record) {
+        pinched(phase: PipGesture.began(record.phase) ? "began" : PipGesture.over(record.phase) ? "ended" : "changed", step: record.step, by: "its tap")
+    }
+    func tapped(_ event: CGEvent) { tapped(PipGesture.Record(event)) }
+
+    nonisolated static func phaseName(_ phase: NSEvent.Phase) -> String {
+        if phase.contains(.began) { return "began" }
+        if phase.contains(.ended) || phase.contains(.cancelled) { return "ended" }
+        return "changed"
     }
 
     /// Its panel and page let go of (its page said it's gone).
     private func takeDown() {
+        stopPinch()
         if let webView {
             pages.bridge.unregister(webView)
             pages.forget(webView)
@@ -178,21 +238,35 @@ final class PipPanelController: NSObject, OverlayPageOwner {
     }
 
     // The trackpad's magnify on it: a scale since it began, and where the fingers are on screen.
-    private func magnified(_ event: NSEvent) -> Bool {
-        guard ready else { return true }
-        let phase: String
-        if event.phase.contains(.began) { pinchScale = 1; phase = "began" }
-        else if event.phase.contains(.ended) || event.phase.contains(.cancelled) { phase = "ended" }
-        else { phase = "changed" }
-        pinchScale = max(0.05, min(20, pinchScale * (1 + Double(event.magnification))))
+    private func magnified(_ event: NSEvent, by: String) -> Bool {
+        pinched(phase: Self.phaseName(event.phase), step: Double(event.magnification), by: by)
+        return true
+    }
+
+    private func pinched(phase: String, step: Double, by: String) {
+        guard ready else { return }
+        if phase == "began" { pinchScale = 1; pinchSaid = false }
+        pinchedBy = by
+        // (Which way each pinch came, once a pinch: the window server gives a gesture to the app in front, AppKit to its
+        // key window only, PipGestureTap.swift.)
+        if !pinchSaid {
+            pinchSaid = true
+            let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
+            Diagnostics.note("picture in picture: a pinch on it, by \(by) (the app in front: \(front))")
+        }
+        pinchScale = max(0.05, min(20, pinchScale * (1 + step)))
         let at = ScreenGeometry.topLeftPoint(NSEvent.mouseLocation)
         tell(#"{"type":"pipPinch","phase":"\#(phase)","scale":\#(pinchScale),"x":\#(Double(at.x)),"y":\#(Double(at.y))}"#)
-        return true
+        if phase == "ended" { pinchSaid = false }
     }
 
     // ---- its page's word (OverlayPageOwner) ----
 
-    func pageHello() -> String { jsonString(["screens": screenRects()]) ?? #"{"screens":[]}"# }
+    func pageHello() -> String {
+        var hello: JSONObject = ["screens": screenRects()]
+        if let text = defaults?.string(forKey: Self.placeKey), let place = try? JSONSerialization.jsonObject(with: Data(text.utf8)) { hello["place"] = place }
+        return jsonString(hello) ?? #"{"screens":[]}"#
+    }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject { ["ok": false, "error": "not a request of this page"] }
 
@@ -205,6 +279,7 @@ final class PipPanelController: NSObject, OverlayPageOwner {
             guard let panel, let r = body["rect"] as? [Any], r.count == 4, let x = num(r[0]), let y = num(r[1]), let w = num(r[2]), let h = num(r[3]),
                   x.isFinite, y.isFinite, (40...20000).contains(w), (30...20000).contains(h) else { return }
             framesSet += 1
+            gestureTap?.publish(CGRect(x: x, y: y, width: w, height: h))
             guard !harness else { return }
             panel.setFrame(ScreenGeometry.appKitRect(CGRect(x: x, y: y, width: w, height: h)), display: true)
             panel.invalidateShadow()
@@ -212,6 +287,10 @@ final class PipPanelController: NSObject, OverlayPageOwner {
             let on = body["on"] as? Bool == true
             isShown = on
             if on { if !harness { panel?.orderFrontRegardless() } } else { takeDown() }
+        case "place":
+            // (Its page's word, kept as it said it: read back by its page, which checks it.)
+            guard let place = body["place"] as? JSONObject, let text = jsonString(place), text.utf8.count < 2000 else { return }
+            defaults?.set(text, forKey: Self.placeKey)
         case "perform":
             guard let name = body["name"] as? String, name.hasPrefix("pip."), name.count <= 32 else { return }
             perform?(name, body["arg"] as? JSONObject ?? [:])
