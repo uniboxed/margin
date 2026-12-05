@@ -20,7 +20,9 @@ import { THEMES } from '../../app/shared/ui/themes/index.ts';
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
 import { createHostedTabs, type HostedTabsApi } from './hosted.ts';
-import { createQuickWindows } from './quick.ts';
+import { createQuickWindows, type Kept } from './quick.ts';
+// Where the quick windows are kept through this copy's background starting again (background/quick.ts).
+const QUICK_KEY = 'marginQuickWindows';
 import { createMediaHub, type MediaReportInput } from './media.ts';
 import { createPeekAnswers } from './peek.ts';
 import { shrinkPicture } from './picture.ts';
@@ -160,6 +162,12 @@ export const quickWindows = createQuickWindows({
   removeTab: (id) => api.tabs.remove(id),
   adopt: (tabId, itemId) => hostedTabs.adopt({ tabId, itemId }),
   push: (windowId, msg) => appLink.push(windowId, msg),
+  allTabs: () => api.tabs.query({}),
+  isHosted: (windowId) => hostedTabs.isHosted(windowId),
+  store: {
+    load: async () => ((await api.storage.session.get(QUICK_KEY))?.[QUICK_KEY] as Kept[] | undefined) ?? null,
+    save: (list) => api.storage.session.set({ [QUICK_KEY]: list }),
+  },
   tellPage: (tabId, quickId) => { void api.tabs.sendMessage(tabId, { type: 'quickWindow', quickId })?.catch?.(() => {}); },
   // (Safari's toolbar button, its build's only: off everywhere but a quick window's page.)
   button: (tabId, title) => {
@@ -171,9 +179,12 @@ export const quickWindows = createQuickWindows({
   },
 });
 // The toolbar button's press in a quick window's page: Open in Margin, as its ⌘↩ (background/quick.ts).
-export function quickButtonPressed(tab: { id?: number, windowId?: number } | undefined) {
-  const quickId = tab?.id != null ? quickWindows.quickOfTab(tab.id) : null;
-  if (!quickId || tab?.windowId == null) return false;
+export async function quickButtonPressed(tab: { id?: number, windowId?: number, url?: string } | undefined) {
+  if (tab?.id == null || tab.windowId == null) return false;
+  // (Its page asked too: one told it's a quick window's before this background started.)
+  const said = await api.tabs.sendMessage(tab.id, { type: 'quickWhich' }).catch(() => null);
+  const quickId = await quickWindows.quickOfTab(tab.id) ?? await quickWindows.claim(said?.quickId, tab);
+  if (!quickId) return false;
   return appLink.push(tab.windowId, { type: 'quickKey', quickId, key: 'expand' });
 }
 // A page's preview clicks waiting for Margin.app's word (background/peek.ts).
@@ -191,9 +202,10 @@ export const handlers = {
     // `since`: with the page's own address, which copy's tab ids it may trust (shared/stored.ts).
     // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and âŒ˜â†© are the card's.
     // `pinned`: Margin.app shows a pin's or favorite's item in it (auto-preview).
-    // `quick`: its tab is a quick window's page (background/quick.ts): its ⌘↩ is Open in Margin.
+    // `quickId`: its tab is that quick window's page (background/quick.ts): its ⌘↩ is Open in Margin.
     const tabId = sender.tab?.id;
-    return { tabId: tabId ?? null, windowId, instanceId, fullscreen, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}), ...(tabId != null && quickWindows.quickOfTab(tabId) ? { quick: true } : {}) };
+    const quickId = tabId != null ? await quickWindows.quickOfTab(tabId) : null;
+    return { tabId: tabId ?? null, windowId, instanceId, fullscreen, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}), ...(quickId ? { quickId } : {}) };
   },
   // Whether this copy owns the state: only an owner answers this (the others
   // say `stale`, background.ts), after checking the stored owner again.
@@ -480,10 +492,11 @@ export const handlers = {
   },
   // ⌘↩ in a quick window's page (content/peek.ts startQuickKeys): Open in Margin, told to Margin.app as `quickKey`,
   // only from that quick window's own tab.
-  async quickKey({ key }: { key?: string }, sender: BrowserMessageSender) {
+  async quickKey({ key, quickId: said }: { key?: string, quickId?: string }, sender: BrowserMessageSender) {
     const tab = sender?.tab;
     if (sender?.app || tab?.id == null || tab.windowId == null || key !== 'expand') return false;
-    const quickId = quickWindows.quickOfTab(tab.id);
+    // (The page's own word when this background started after it was told: background/quick.ts `claim`.)
+    const quickId = await quickWindows.quickOfTab(tab.id) ?? await quickWindows.claim(said, tab);
     if (!quickId) return false;
     return appLink.push(tab.windowId, { type: 'quickKey', quickId, key });
   },

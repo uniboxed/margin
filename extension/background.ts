@@ -128,7 +128,7 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
   // The preview card page's address or title, for Margin.app's card bar; a page loaded in an item's tab, for Margin's
   // history (background/hosted.ts).
   hostedTabs.tabUpdated(tabId, change, tab);
-  quickWindows.tabUpdated(tabId, change, tab);
+  void quickWindows.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
   if (change.status) pageLoads.statusChanged(tab, change.status);
   if (change.url) void engine.newTabHint?.tabAddress(tabId, change.url);
@@ -235,10 +235,10 @@ api.storage.onChanged.addListener((changes, area) => { if (area === 'local' && i
 api.windows?.onCreated?.addListener((win) => appLink.windowCreated(win?.id));
 api.windows?.onRemoved?.addListener((windowId) => appLink.windowClosed(windowId));
 api.windows?.onRemoved?.addListener((windowId) => hostedTabs.windowRemoved(windowId));
-api.windows?.onRemoved?.addListener((windowId) => quickWindows.windowRemoved(windowId));
+api.windows?.onRemoved?.addListener((windowId) => { void quickWindows.windowRemoved(windowId); });
 // Safari's toolbar button: off but in a quick window's page, where it's Open in Margin (background/quick.ts).
 void Promise.resolve(api.action?.disable()).catch(() => {});
-api.action?.onClicked.addListener((tab) => { quickButtonPressed(tab); });
+api.action?.onClicked.addListener((tab) => { void quickButtonPressed(tab); });
 api.windows?.onFocusChanged?.addListener((windowId) => appLink.windowFocused(windowId));
 api.windows?.onBoundsChanged?.addListener(() => appLink.windowsChanged());
 api.tabs.onActivated.addListener(() => appLink.tabActivated());

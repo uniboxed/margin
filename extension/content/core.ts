@@ -408,7 +408,8 @@ export function startCore() {
     helloWindowId = ctx.windowId;
     fullscreen = ctx.fullscreen;
     cardKeys.set((ctx as { card?: boolean }).card === true);
-    quickKeys.set((ctx as { quick?: boolean }).quick === true);
+    quickId = typeof (ctx as { quickId?: unknown }).quickId === 'string' ? (ctx as { quickId: string }).quickId : null;
+    quickKeys.set(quickId != null);
     appPinned = (ctx as { pinned?: boolean }).pinned === true;
     // The background's word on the link (it may be newer than storage's).
     if (ctx.app !== undefined) {
@@ -504,7 +505,8 @@ export function startCore() {
   // Esc and ⌘↩ in a page of the card's window (the copy says which: hello's `card`, then `cardWindow`).
   const cardKeys = startCardKeys({ send: (key) => { if (!dormant) void send('cardKey', { key }, false); } });
   // ⌘↩ in a quick window's page: Open in Margin (the copy says which: hello's `quick`, then `quickWindow`).
-  const quickKeys = startQuickKeys({ send: () => { void send('quickKey', { key: 'expand' }, false); } });
+  let quickId: string | null = null;
+  const quickKeys = startQuickKeys({ send: () => { void send('quickKey', { key: 'expand', ...(quickId ? { quickId } : {}) }, false); } });
   // An Esc the page left alone never takes Safari's window out of full screen where Margin.app draws it
   // (content/keep-fullscreen.ts): decided after the page's listeners and the card's.
   startKeepFullscreen({ isDrawn: marginHere });
@@ -517,7 +519,9 @@ export function startCore() {
     // This page's tab in the card's window of Margin.app's Peek, or out of it (background/hosted.ts).
     if (message?.type === 'cardWindow' && typeof message.on === 'boolean') return cardKeys.set(message.on);
     // This page's tab a quick window's, or not any more (background/quick.ts).
-    if (message?.type === 'quickWindow') return quickKeys.set(typeof message.quickId === 'string');
+    if (message?.type === 'quickWindow') { quickId = typeof message.quickId === 'string' ? message.quickId : null; return quickKeys.set(quickId != null); }
+    // ...and which one, asked by the toolbar button's press after the copy's background started again.
+    if (message?.type === 'quickWhich') return sendResponse({ quickId });
     if (message?.type === 'peekPinned' && typeof message.on === 'boolean') { appPinned = message.on; return; }
     if (message?.type === 'mediaCommand' && typeof message.command === 'string') {
       return sendResponse({ ok: mediaWatcher.command(message.command) });

@@ -95,9 +95,10 @@ impl Core {
         self.quick_windows.borrow().clone()
     }
 
-    /// A quick window of profile `profile` at `url` on the display area `area`, for `space`: asked of its copy. True:
-    /// made; false: not (the link goes to Margin's window as before).
-    pub(crate) async fn open_quick(&self, url: &str, profile: &str, space: Option<String>, area: Rect) -> bool {
+    /// A quick window of profile `profile` at `url` on the display area `area`, for `space`: asked of its copy. Made:
+    /// where its browser put it (the platform brings it in front by it; the rect asked when the copy didn't say);
+    /// none: not made (the link goes to Margin's window as before).
+    pub(crate) async fn open_quick(&self, url: &str, profile: &str, space: Option<String>, area: Rect) -> Option<Rect> {
         let n = self.quick_made.get() + 1;
         self.quick_made.set(n);
         let id = format!("quick-{n}");
@@ -115,8 +116,12 @@ impl Core {
         let Some(window) = window else {
             let why = made.error.as_deref().unwrap_or("no window");
             self.note(format!("link: no quick window made ({why}): opened in Margin's window instead"));
-            return false;
+            return None;
         };
+        let placed = made.result.as_ref().and_then(|r| json::object(r.get("bounds"))).and_then(|b| {
+            let n = |k: &str| json::num(b.get(k)).filter(|v| v.is_finite());
+            Some(Rect::new(n("left")?, n("top")?, n("width")?, n("height")?))
+        });
         self.set_quick(Quick {
             id: id.clone(),
             profile: profile.to_string(),
@@ -129,7 +134,7 @@ impl Core {
             "link: opened in a quick window ({id}, {profile}'s window {window}) at {} {} {}×{}",
             r.x, r.y, r.width, r.height
         ));
-        true
+        Some(placed.unwrap_or(r))
     }
 
     /// The quick window's page now (the copy's `quickPage { quickId, url, title }`).

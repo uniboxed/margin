@@ -284,9 +284,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             shell.openLinks(web.map(\.absoluteString), facts: facts)
             return
         }
-        shell.openLinks(web.map(\.absoluteString), facts: facts) { [weak self] way in
-            guard way != "quick" else { return }
-            self?.showMarginWindow()
+        shell.openLinks(web.map(\.absoluteString), facts: facts) { [weak self] way, frame in
+            guard way == "quick" else { self?.showMarginWindow(); return }
+            if let frame { self?.shell.frontQuickWindow(frame) }
         }
     }
 

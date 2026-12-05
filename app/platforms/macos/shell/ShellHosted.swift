@@ -266,6 +266,19 @@ extension Shell {
         return LinkFacts(front: linkFront.front(marginOnScreen: onScreen, shownApps: shown), area: LinkFront.area())
     }
 
+    // A quick window its browser made (docs/LINK-ROUTING.md): in front with the keys where the person is (LinkFront).
+    func frontQuickWindow(_ frame: CGRect) {
+        let bundle = host?.options.safariBundle ?? LinkBrowser.safari
+        let before = linkFront.frontApp()
+        LinkFront.front(bundle: bundle, frame: frame) { said in
+            Diagnostics.note("link: the quick window \(said)")
+            // (Not brought in front: the app the person was in given back the front the link's open took from it, so
+            // nothing of theirs changes but the new window.)
+            guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier, NSApp.isActive else { return }
+            NSRunningApplication(processIdentifier: before)?.activate()
+        }
+    }
+
     func showMarginWindow() {
         let windows = makeMarginWindows()
         windows.installMenu()
