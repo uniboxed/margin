@@ -34,6 +34,9 @@ final class SafariWaker {
     private var run: pid_t?
     private var firstEpoch: [String: String] = [:]
     private var swept: Set<String> = []
+    // Each profile's restored windows asked closed in this run (by the poll's sweep or at its link), until they're seen
+    // gone from its copy's windows: Margin's own window is asked only after (`closeRestored`).
+    private var closingRestored: [String: Set<Int>] = [:]
 
     // Safari's profile names read (the folder grant): every profile may be pressed for again.
     func namesChanged() { unopenable = [] }
@@ -61,6 +64,7 @@ final class SafariWaker {
         for p in links.safariProfiles() where !session.requesting.contains(p) {
             guard let close = restoredToClose(p) else { continue }
             note("Safari started by Margin: \(close.count) window(s) it restored from its last session closed")
+            closingRestored[p, default: []].formUnion(close)
             Task { [weak self] in
                 guard let self else { return }
                 for id in close { _ = await self.links.request(profile: p, "closeWindow", ["windowId": id]) }
@@ -73,7 +77,7 @@ final class SafariWaker {
     // ...its pid, the run the sweep's notes are of (a new run: forgotten).
     private func startedRun() -> pid_t? {
         let pid = startedSafari().flatMap { engine.launchedPid(bundleId: $0) }
-        if pid != run { run = pid; firstEpoch = [:]; swept = [] }
+        if pid != run { run = pid; firstEpoch = [:]; swept = []; closingRestored = [:] }
         return pid
     }
     // Profile `p`'s first link in this run: its epoch, noted the first time it's seen linked (nil: not linked).
@@ -96,28 +100,32 @@ final class SafariWaker {
         let close = (answer["close"] as? [Any] ?? []).compactMap { int($0) }
         return close.isEmpty ? nil : close
     }
-    // A profile just linked (`linked`), in a Safari Margin started that has a full-screen Space of its own (a window it
-    // restored in full screen: a quit with the link down left Margin's windows in full screen, a split of two): its
-    // restored windows closed before it's said linked, and waited for, gone from its copy's windows and those Spaces gone
-    // from the window server's list, `restoredWait` at most. Closed by the poll's sweep instead, they were still closing as
-    // Margin asked the profile for its own window: Safari opened that window in their full-screen Space, and macOS gave
-    // it no full-screen Space of its own (2026-11-25 12:50:14-22: the open failed, Safari was quit and started again, the
-    // page stayed on Mail meanwhile). With no such Space nothing is waited for here: the sweep closes them as before.
-    // Each wait ends on its evidence.
+    // A profile just linked (`linked`), in a Safari Margin started: its restored windows closed before it's said linked,
+    // and waited for, gone from its copy's windows (and, when Safari had full-screen Spaces of its own at the link, those
+    // Spaces gone from the window server's list), `restoredWait` at most; the ones the poll's sweep is closing already
+    // waited for the same way. Margin's own window is asked of the profile only then. Left to close meanwhile, they raced
+    // its window: Safari opened Margin's window in their full-screen Space, which never got one of its own (2026-11-25
+    // 12:50:14-22: the open failed, Safari was quit and started again); and a window Safari was still restoring in full
+    // screen, closed by the sweep just after the ask, was taken for Margin's (2026-12-05 17:17:49: "its window 149429
+    // not listed by the window server (gone?)" at its place, the open failed, Safari quit). Each wait ends on its evidence.
     private func closeRestored(_ p: String) async {
-        guard options.closesRestoredSafariWindows, let bundle = startedSafari(),
-              let spaces = engine.ownFullScreenSpaces(bundleId: bundle), !spaces.isEmpty else { return }
+        guard options.closesRestoredSafariWindows, let bundle = startedSafari() else { return }
+        let spaces = engine.ownFullScreenSpaces(bundleId: bundle) ?? []
         let started = now()
         // (Its copy's first look since the link, which says the restored windows, comes a moment after the link.)
         _ = await session.wait(options.restoredWait) { self.links.restoredWindowIds(of: p) != nil }
-        guard let close = restoredToClose(p) else { return }
-        for id in close { _ = await links.request(profile: p, "closeWindow", ["windowId": id]) }
+        if let close = restoredToClose(p) {
+            closingRestored[p, default: []].formUnion(close)
+            for id in close { _ = await links.request(profile: p, "closeWindow", ["windowId": id]) }
+        }
+        guard let closing = closingRestored[p], !closing.isEmpty else { return }
         let left = { max(0, self.options.restoredWait - (self.now() - started)) }
-        let gone = await session.wait(left()) { Set(self.links.windowIds(of: p)).isDisjoint(with: close) }
-        let spacesGone = await session.wait(left()) { (self.engine.fullScreenSpacesListed(spaces) ?? []).isEmpty }
-        note("Safari started by Margin: \(close.count) window(s) it restored from its last session closed\(gone ? "" : " (not all gone)"), "
-             + "\(spaces.count) full-screen Space\(spaces.count == 1 ? "" : "s") of Safari's \(spacesGone ? "gone" : "still listed") in \(secs(since: started)) s, "
-             + "before Margin's own window is asked")
+        let gone = await session.wait(left()) { Set(self.links.windowIds(of: p)).isDisjoint(with: closing) }
+        closingRestored[p] = nil // (waited for once: a later link of the profile isn't held up by one that stayed)
+        let spacesGone = spaces.isEmpty ? true : await session.wait(left()) { (self.engine.fullScreenSpacesListed(spaces) ?? []).isEmpty }
+        note("Safari started by Margin: \(closing.count) window(s) it restored from its last session closed\(gone ? "" : " (not all gone)"), "
+             + (spaces.isEmpty ? "" : "\(spaces.count) full-screen Space\(spaces.count == 1 ? "" : "s") of Safari's \(spacesGone ? "gone" : "still listed"), ")
+             + "in \(secs(since: started)) s, before Margin's own window is asked")
     }
 
     // A profile's copy linked, waking it through Safari's menu if it has no window. Evidence decides, time only paces

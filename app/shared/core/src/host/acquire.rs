@@ -409,6 +409,29 @@ pub fn fresh_browser_windows<'a>(
         .collect()
 }
 
+/// Where a browser's window is when its copy asks the browser to put it in full screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyAskFrom {
+    /// Where it is (on a Desktop, or already full screen in a full-screen Space it fills).
+    Here,
+    /// On its display's Desktop first (the Mac: out of sight, Margin's Space stays current), then asked.
+    Desktop,
+}
+
+/// Where a browser's window is asked into full screen from, by its copy (the Mac's Safari). macOS gives a normal window
+/// standing in a full-screen Space no full-screen Space of its own: asked there, nothing comes ("no full-screen Space of
+/// its own within 6 s"). Safari opens Margin's window in a full-screen Space when its key window is there: one of its
+/// own (a woken window's, current a moment: 2026-11-20 19:11:29), or Margin's, where its other window is a member or
+/// where it restored one (2026-12-05 17:18:11, a profile on the members route: every open failed). Such a window is
+/// asked from its display's Desktop. `member`: a full-screen member of Margin's Space (never asked again); `in_margin`:
+/// it's in Margin's Space; `in_other`: it's in another full-screen Space, `fills` whether it fills it (`None`: unread).
+pub fn copy_ask_from(member: bool, in_margin: bool, in_other: bool, fills: Option<bool>) -> CopyAskFrom {
+    if member {
+        return CopyAskFrom::Here;
+    }
+    if in_margin || (in_other && fills == Some(false)) { CopyAskFrom::Desktop } else { CopyAskFrom::Here }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -652,6 +675,25 @@ mod tests {
         let hosted: BTreeSet<i64> = [5].into_iter().collect();
         assert_eq!(new_browser_window(&two, 9, &none, &hosted, None), (Some(2), 1), "a hosted one isn't new");
         assert_eq!(new_browser_window(&two, 8, &none, &none, None), (None, 0), "another process's");
+    }
+
+    #[test]
+    fn a_browser_window_standing_in_a_full_screen_space_is_asked_from_its_desktop() {
+        // (On a Desktop: asked where it is.)
+        assert_eq!(copy_ask_from(false, false, false, None), CopyAskFrom::Here);
+        // (In Margin's Space, a normal window there: Safari opened it beside its member, 2026-12-05 17:18:11.)
+        assert_eq!(copy_ask_from(false, true, false, None), CopyAskFrom::Desktop);
+        assert_eq!(
+            copy_ask_from(false, true, false, Some(true)),
+            CopyAskFrom::Desktop,
+            "Margin's Space is never its own"
+        );
+        // (A member of Margin's Space: full screen already, never moved for an ask.)
+        assert_eq!(copy_ask_from(true, true, false, None), CopyAskFrom::Here);
+        // (In another full-screen Space: one it doesn't fill isn't its full screen; one it fills, or unread, is taken.)
+        assert_eq!(copy_ask_from(false, false, true, Some(false)), CopyAskFrom::Desktop);
+        assert_eq!(copy_ask_from(false, false, true, Some(true)), CopyAskFrom::Here);
+        assert_eq!(copy_ask_from(false, false, true, None), CopyAskFrom::Here);
     }
 
     #[test]

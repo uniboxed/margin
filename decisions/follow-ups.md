@@ -10,3 +10,9 @@ Things to revisit. Remove an item once it's done.
   2026-12-05): the next rule added to it fails every theme check. Make room first (its long comments, repeated
   declarations), or decide whether a built-in's readable source should be measured against the limit at all (the
   shipped copy is minified: about 30% smaller).
+- **A Safari window ask given up right after its profile linked** (2026-12-05 17:18:50,
+  decisions/2026-12-05-safari-on-the-members-route.md): "not made (given up (no longer wanted))" 80 ms after the
+  link with no other pick, so the open failed ("no link") and the app before flashed back, a second before the
+  session's next try made the window. Find what turned `wanted` false (core session `ask_held`).
+- **A window adopted while it's still in full screen goes to window mode** (same decision): its next show asks a
+  full-screen window into full screen. Adopt it as a member instead, for apps too.
