@@ -9,6 +9,8 @@
 //   else a new tab. It comes to the front. Answers `{ tabId, created }` (`created`: a tab made or navigated for it).
 //   Its tagged tab in another window the app showed items in (this profile's main window, its card, a split's panes:
 //   docs/PEEK-SPLIT.md §1) is moved into this one first (`tabs.move`: its page kept), answered with `moved: true`.
+//   With `color` (`#rrggbb`) when its page said its background colour (`pageColor`, content/page-color.ts): the app's
+//   quiet loader for this item's next show (issue #43). Never the card's.
 //   (Not the new-tab page sent there: Safari opens an empty window with the keys in its address field, and a page
 //   loaded into that tab leaves them there; in full screen Safari keeps its toolbar down while they are, so it showed
 //   half covered over the page until a click in it (Tirth, 2026-11-20 17:34, 17:35, 18:33: each a profile's new
@@ -84,6 +86,9 @@ const plain = (url: unknown) => String(url ?? '').replace(/#.*$/, '').replace(/\
 // The page's address and title as they change go to the app (`cardPage`), and a page there is told it's in the card's
 // window (`cardWindow`: its Esc and ⌘↩ are the card's, content/peek.ts).
 export const CARD_ITEM = 'peek-card';
+/** A page's colour as `hostShow` gives it (content/page-color.ts), and how many tabs' are kept. */
+export const PAGE_COLOR = /^#[0-9a-f]{6}$/;
+const COLORS_KEPT = 500;
 
 export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false) {
   const byItem = new Map<string, number>();
@@ -98,6 +103,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // Tabs of items that are a pin's or a favorite's in Margin.app's library (`hostShow`'s `pinned`): their pages'
   // links to other sites open in the preview card (auto-preview). The copy's own state doesn't have the library's pins.
   const pinnedTabs = new Set<number>();
+  // Each item's tab's page colour, as its page said it (`pageColor`, content/page-color.ts): given to the app with the
+  // tab's next show (`hostShow`'s `color`), for its quiet loader. Memory only, the newest COLORS_KEPT tabs.
+  const colors = new Map<number, string>();
   const tellPinned = (tabId: number, on: boolean) => { void tabs().sendMessage?.(tabId, { type: 'peekPinned', on })?.catch?.(() => {}); };
   const tellPage = (tabId: number, on: boolean) => { void tabs().sendMessage?.(tabId, { type: 'cardWindow', on })?.catch?.(() => {}); };
   const sayCard = (tab: Tab & { title?: string }) => {
@@ -298,6 +306,17 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       shownIn.delete(windowId);
       return out;
     },
+    /** A page's colour (`pageColor`, content/page-color.ts: `#rrggbb`), kept for its tab when it's an item's (not the
+     * card's): false otherwise, nothing kept. */
+    pageColor(tabId: number, color: unknown) {
+      if (!Number.isInteger(tabId) || typeof color !== 'string' || !PAGE_COLOR.test(color)) return false;
+      const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
+      if (!item || item === CARD_ITEM) return false;
+      colors.delete(tabId);
+      colors.set(tabId, color);
+      if (colors.size > COLORS_KEPT) colors.delete(colors.keys().next().value!);
+      return true;
+    },
     /** For the tests: the item each tab is tagged with. */
     tags: () => new Map(byItem),
     /** The item a tab is tagged with (the mini player's sources name it: background/media.ts), null: none. */
@@ -356,7 +375,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         if (pinned) pinnedTabs.add(out.tabId); else pinnedTabs.delete(out.tabId);
         tellPinned(out.tabId, pinned);
       }
-      return out;
+      // (Its page's colour as its page last said it, for the app's quiet loader next time: none said yet, none.)
+      const color = colors.get(out.tabId);
+      return color ? { ...out, color } : out;
     },
     async showIn(win: number, itemId: string, url: string, tabsNow = tabs) {
       // The item's tab where this copy last showed it, in this window (a split's pane, main, switched back to): brought

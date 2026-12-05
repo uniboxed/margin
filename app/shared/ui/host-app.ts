@@ -164,6 +164,19 @@ export const sidebarFixed = (host: { pageOutside?: boolean } | null | undefined)
 export const modeOf = (w: any) => (w?.state === 'fullscreen' ? 'fullscreen' : 'windowed');
 // A page's picture for the card (`pagePicture`) at most this long: the copy's is ~0.2–0.6 MB (1600 px wide, JPEG).
 const PICTURE_MAX = 8 * 1024 * 1024;
+/** The quiet loader's fills (`pageQuiet`): margin-core session/quiet_loader.rs. */
+export type PageQuiet = { after: number, fills: { item: string, color: string | null }[] };
+const QUIET_FILLS_MAX = 8;
+/** A `pageQuiet` push read: its fills (at most QUIET_FILLS_MAX, an item each, a `#rrggbb` colour or null) and `after`
+ * (seconds, 0.2–5; else 1); null: none (`fills` null, or not a list of them). */
+export function pageQuietOf(msg: any): PageQuiet | null {
+  if (!Array.isArray(msg?.fills)) return null;
+  const fills = msg.fills.slice(0, QUIET_FILLS_MAX)
+    .filter((f: any) => f && typeof f.item === 'string' && f.item.length > 0 && f.item.length <= 256)
+    .map((f: any) => ({ item: f.item as string, color: typeof f.color === 'string' && /^#[0-9a-f]{6}$/.test(f.color) ? f.color as string : null }));
+  const after = typeof msg.after === 'number' && Number.isFinite(msg.after) ? Math.min(5, Math.max(0.2, msg.after)) : 1;
+  return { after, fills };
+}
 
 /** The computed style `hitRects` reads (only the first two are needed: a missing one is its initial value). */
 /** A hosted window on screen in Margin's own window: its role and its box (the content's coordinates, top left). */
@@ -552,6 +565,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // while the card shows (the app sends null as it goes), never stored.
   const pictureOf = (v: unknown) => (typeof v === 'string' && v.length <= PICTURE_MAX && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null);
   let pagePicture: string | null = pageState === 'elsewhere' ? pictureOf(hello?.pagePicture) : null;
+  // The quiet loader (margin-core session/quiet_loader.rs, issue #43): the wait only a browser bringing an open tab in
+  // front, its loader covered by its pages' colours for `after` seconds (ui/runtime.ts followQuiet); null: the loader as
+  // it is. Each fill an item (a split's pane's) and its page's colour (`#rrggbb`; null: not known). Never in the hello:
+  // a page drawn again meanwhile shows the loader.
+  let pageQuiet: PageQuiet | null = null;
   // Installed apps, as the app read them (null: none read yet).
   let apps = appsOf(hello?.apps);
   // The palette's search (core/session/suggest.rs): the engine macOS names and its suggestions for what was typed
@@ -836,6 +854,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get pageSlow() { return pageSlow; },
     get pageRestorable() { return pageRestorable; },
     get pagePicture() { return pageState === 'elsewhere' ? pagePicture : null; },
+    /** The quiet loader's fills (Margin's own window; null: none). */
+    get pageQuiet() { return appWindow ? pageQuiet : null; },
     /**
      * The sidebar kept docked whatever its setting: only beside another app's window (`pageOutside`: Margin's window is
      * the sidebar alone then). An app's window in the page area (`pageHosted`) leaves it as the person keeps it: hidden,
@@ -1164,6 +1184,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           pageOpeningBundleId = bundleId;
           pageStarting = starting;
           return emit();
+        }
+        case 'pageQuiet': {
+          if (!appWindow) return;
+          const next = pageQuietOf(msg);
+          if (JSON.stringify(next) === JSON.stringify(pageQuiet)) return;
+          pageQuiet = next;
+          // (Drawn only while it's loading: a fill told before its loader comes waits for the state's own push.)
+          return pageState === 'loading' ? emit() : undefined;
         }
         case 'pagePicture': {
           if (!appWindow) return;

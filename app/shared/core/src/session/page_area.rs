@@ -340,10 +340,10 @@ impl Core {
             return;
         }
         let label = self.label(&id).unwrap_or_else(|| host_id::logged(&id));
-        self.ports.set_showing(w, Some(&label), Some(super::loading::icon_app(&id)), Pace::Usual);
+        self.showing(w, Some(&label), Some(super::loading::icon_app(&id)), Pace::Usual);
         self.place_again_retry(w, &id).await;
         // (Its defer: the loader's words cleared, the hosting settled.)
-        self.ports.set_showing(w, None, None, Pace::Usual);
+        self.showing(w, None, None, Pace::Usual);
         self.settle_hosting();
     }
 

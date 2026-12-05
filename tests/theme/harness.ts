@@ -647,6 +647,51 @@ const withRuntime = Object.assign(T, {
       pointer: takes,
     };
   },
+  // The quiet loader (host.pageQuiet, ui/runtime.ts followQuiet; issue #43): the page in `state` with `quiet` (null:
+  // none), drawn again. Answers Margin's <m-page-quiet>: its box, its colour, its panes' fills (each box and colour),
+  // what's on top at a few points of the page's place (whether each is it or inside it), whether it's leaving, its
+  // running animation's delay (ms), the root's `m-page-quiet`, and the longest transition left on the theme's loader
+  // (its <m-page-loader> and everything in it; s); null for the element when there's none.
+  // (`quiet` 'same': the host's fills kept as they are, the same object; `starting`: Margin's start instead.)
+  rtPageQuiet(state: 'loading' | 'shown', quiet: { after: number, fills: { item: string, color: string | null }[] } | null | 'same', starting = false) {
+    const fills = quiet === 'same' ? (rt.host as { pageQuiet?: unknown }).pageQuiet ?? null : quiet;
+    Object.assign(rt.host, { pageState: state, pageOpening: state === 'loading' ? (starting ? 'Getting you started' : 'Docs') : null, pageOpeningBundleId: state === 'loading' ? 'com.apple.Safari' : null, pageStarting: starting, pageStuck: null, pageSlow: false, pageQuiet: fills, pageHosted: true, sidebarDocked: true, launcher: false });
+    rt.runtime!.render();
+    const root = rt.runtime!.view.rootElement() as HTMLElement | null;
+    const loader = root?.querySelector('m-page-loader') as HTMLElement | null;
+    const longest = (el: Element | null) => {
+      if (!el) return 0;
+      const secs = (v: string) => Math.max(0, ...v.split(',').map((x) => parseFloat(x) * (x.trim().endsWith('ms') ? 0.001 : 1)).filter(Number.isFinite));
+      return Math.max(0, ...[el, ...el.querySelectorAll('*')].map((e) => { const c = getComputedStyle(e); return secs(c.transitionDuration) + secs(c.transitionDelay); }));
+    };
+    const el = root?.querySelector(':scope > m-page-quiet') as HTMLElement | null;
+    if (!el) return { el: null, attr: root?.hasAttribute('m-page-quiet') ?? null, loaderFade: longest(loader) };
+    const r = el.getBoundingClientRect();
+    // (It never takes the pointer: hit-tested with it taken for the look, to see what's drawn on top there.)
+    const was = el.style.pointerEvents;
+    el.style.pointerEvents = 'auto';
+    const kids = [...el.children] as HTMLElement[];
+    for (const k of kids) k.style.pointerEvents = 'auto';
+    const onTop = [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]].map(([fx, fy]) => {
+      const top = el.ownerDocument.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+      return !!top && (top === el || el.contains(top));
+    });
+    el.style.pointerEvents = was;
+    for (const k of kids) k.style.pointerEvents = '';
+    const box = (n: Element) => { const b = n.getBoundingClientRect(); return { left: b.left, top: b.top, width: b.width, height: b.height }; };
+    const running = el.getAnimations().find((a) => a.playState === 'running' || a.playState === 'paused');
+    return {
+      el: box(el),
+      color: getComputedStyle(el).backgroundColor,
+      fills: kids.map((k) => ({ ...box(k), color: getComputedStyle(k).backgroundColor })),
+      onTop,
+      pointer: getComputedStyle(el).pointerEvents,
+      leaving: el.hasAttribute('m-leaving'),
+      delay: running ? Number((running.effect as KeyframeEffect | null)?.getTiming().delay ?? -1) : null,
+      attr: root?.hasAttribute('m-page-quiet') ?? null,
+      loaderFade: longest(loader),
+    };
+  },
   // `elsewhere` with a web item's picture (host.pagePicture, ui/host-app.ts): a solid red picture (made here, a PNG
   // data URL; null: none), drawn again. Answers Margin's <m-page-picture>: its box, how it's drawn, its image's and its
   // words', and whether the root says `m-page-picture`; null for the element when there's none.

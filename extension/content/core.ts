@@ -16,6 +16,7 @@ import { SWITCH_GRACE_MS } from '../shared/switching.ts';
 import { startLoads } from './loads.ts';
 import { startPageScale } from './page-scale.ts';
 import { startMedia } from './media.ts';
+import { readPageColor } from './page-color.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
 import { fromStorage, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
@@ -417,6 +418,7 @@ export function startCore() {
     sayApp();
     pageScale.check();
     render(); // its window is known now
+    reportColor(); // (and whether it's one Margin.app draws: below)
   });
 
   // Safari gives extensions no favicons: tell the background which icon this
@@ -439,6 +441,27 @@ export function startCore() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reportIcon, { once: true });
   else reportIcon();
   addEventListener('load', reportIcon, { once: true });
+
+  // This page's background colour (content/page-color.ts), for Margin.app's quiet loader: told to the background when
+  // it changes, read as the page's content is in, once it has loaded, and each time its tab is shown (a page's colour
+  // may come from its script). The background keeps it in memory for the tab and gives it to Margin.app with the tab's
+  // next show (background/hosted.ts). Top frame only (the manifest's), only in a window Margin.app draws, never in a
+  // copy that stood back. Not taken by the background (no answer, or not one of Margin's items' tabs yet): said again
+  // at the next read.
+  let reportedColor: string | null = null;
+  function reportColor() {
+    if (dormant || !marginHere() || document.visibilityState === 'hidden') return;
+    const color = readPageColor();
+    if (!color || color === reportedColor) return;
+    reportedColor = color;
+    void send('pageColor', { color }).then((taken) => {
+      if (taken !== true && reportedColor === color) reportedColor = null;
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reportColor, { once: true });
+  else reportColor();
+  addEventListener('load', reportColor, { once: true });
+  document.addEventListener('visibilitychange', reportColor);
 
   const mediaWatcher = startMedia({
     send: (report) => {

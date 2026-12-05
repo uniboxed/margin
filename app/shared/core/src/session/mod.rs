@@ -49,6 +49,7 @@ mod page_area;
 mod page_settings;
 mod presses;
 pub mod push;
+pub mod quiet_loader;
 pub mod quit;
 mod relearn;
 mod requests;
@@ -994,6 +995,10 @@ pub(crate) struct Core {
     window_renames: RefCell<std::collections::BTreeMap<(String, i64), i64>>,
     /// A pane-window check queued (events.rs `pane_check_soon`): the changes before it run, taken by that one.
     pane_check_due: Cell<bool>,
+    /// Each web item's page colour as its copy last said it, and the Margin windows whose page was told a quiet
+    /// loader's fill (quiet_loader.rs).
+    page_colors: RefCell<quiet_loader::Colors>,
+    quiet_loader_in: RefCell<std::collections::BTreeSet<i64>>,
     /// The first run's space, until a window's page opens its editor (first_run.rs).
     first_space: RefCell<Option<String>>,
     /// The pick holds of the screen held, and the windows a pick covered (screen.rs).
@@ -1056,6 +1061,8 @@ impl Session {
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),
             window_renames: RefCell::new(std::collections::BTreeMap::new()),
             pane_check_due: Cell::new(false),
+            page_colors: RefCell::default(),
+            quiet_loader_in: RefCell::default(),
             first_space: RefCell::new(None),
             holds: RefCell::default(),
             in_view: RefCell::default(),

@@ -41,7 +41,7 @@ impl Core {
                 if self.read(|s| s.showing.contains_key(host))
                     && let Some(w) = self.hosting()
                 {
-                    self.ports.set_showing(w, None, None, Pace::Usual);
+                    self.showing(w, None, None, Pace::Usual);
                 }
                 return;
             }
@@ -148,7 +148,7 @@ impl Core {
         self.ports.set_hosted(w, None);
         self.ports.clear_cover(w);
         self.ports.set_loading(w, None, None);
-        self.ports.set_showing(w, None, None, Pace::Usual);
+        self.showing(w, None, None, Pace::Usual);
         self.ports.window_set_hosting(w, false);
         self.edit(Field::Shown, |s| s.shown.remove(&w));
         self.refresh_loading();

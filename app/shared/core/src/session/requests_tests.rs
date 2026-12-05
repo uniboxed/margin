@@ -774,7 +774,7 @@ pub(super) fn host_show_held(c: &Command) -> Option<Value> {
 
 /// A web item `w1` of s-default whose Safari window (90) is the one window 1 shows: its show a tab switch alone; and
 /// an app item `a1`.
-fn tab_switch_world() -> (Session, Rc<World>, Rc<TestLibrary>) {
+pub(super) fn tab_switch_world() -> (Session, Rc<World>, Rc<TestLibrary>) {
     let (s, world, lib) = session();
     world.profiles.borrow_mut().push("s-default".into());
     item(
@@ -790,7 +790,7 @@ fn tab_switch_world() -> (Session, Rc<World>, Rc<TestLibrary>) {
     (s, world, lib)
 }
 
-fn pick(s: &Session, item: &str, window: i64) -> Out {
+pub(super) fn pick(s: &Session, item: &str, window: i64) -> Out {
     s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": item, "windowId": window } }))
 }
 

@@ -115,6 +115,8 @@ export type Host = {
   readonly pageRestorable?: boolean,
   /** Its item in another Margin window (`elsewhere`), a web page: that page as Safari last showed it (a JPEG or PNG data URL), drawn faded under the card's words. */
   readonly pagePicture?: string | null,
+  /** The quiet loader (`loading` only a browser bringing an open tab in front, margin-core session/quiet_loader.rs): each item's page's colour (`#rrggbb`, null: not known) drawn over the loader for `after` seconds. Null: the loader as it is. */
+  readonly pageQuiet?: { after: number, fills: { item: string, color: string | null }[] } | null,
   readonly focusLauncherAtMount?: boolean,
   /** The last layout reported (the page's place), where the host keeps it. */
   readonly layout?: Geometry | null,

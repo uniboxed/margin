@@ -651,3 +651,32 @@ test('history: never the person\'s own tab, a private window, a window Margin.ap
   c.tabUpdated(cardTab.id, { status: 'complete', url: 'https://c.example/' }, { ...cardTab, title: 'C', status: 'complete' });
   assert.ok(told.length > 0 && told.every((m) => m.type === 'cardPage'), JSON.stringify(told));
 });
+
+test('pageColor, issue #43: an item\'s page\'s colour kept for its tab and given with its next show (`color`), for the app\'s quiet loader; never the card\'s, a tab no item has, or what isn\'t a colour', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 5, windowId: 9, url: 'https://own.example/', active: false }]);
+  const h = createHostedTabs(() => f.api);
+  assert.deepEqual(await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 100, created: true }, 'nothing said yet: no colour');
+  assert.equal(h.pageColor(100, '#1a2b3c'), true, 'an item\'s tab: kept');
+  assert.equal(h.pageColor(5, '#ffffff'), false, 'a tab no item has (the person\'s own): not kept');
+  for (const odd of ['#FFF', 'red', '#12345', '#1234567', 'rgb(1, 2, 3)', '', null, 7]) assert.equal(h.pageColor(100, odd), false, `not a colour: ${String(odd)}`);
+  assert.deepEqual(await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 100, created: false, color: '#1a2b3c' }, 'its next show gives it');
+  assert.equal(h.pageColor(100, '#ffffff'), true);
+  assert.deepEqual(await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 100, created: false, color: '#ffffff' }, 'the newest one');
+  // The card's page: never.
+  const c = fakeTabs([{ id: 2, windowId: 7, url: NEW_TAB, active: true }]);
+  const k = createHostedTabs(() => c.api);
+  const card = await k.show({ windowId: 7, itemId: CARD_ITEM, url: 'https://c.example/', role: 'card' });
+  assert.equal(k.pageColor(card.tabId, '#000000'), false);
+  assert.equal('color' in (await k.show({ windowId: 7, itemId: CARD_ITEM, url: 'https://c.example/', role: 'card' })), false);
+});
+
+test('pageColor: at most 500 tabs\' kept, the oldest said first gone', async () => {
+  const list = Array.from({ length: 502 }, (_, i) => ({ id: i + 1, windowId: 9, url: `https://p${i}.example/`, active: i === 0 }));
+  const f = fakeTabs(list);
+  const h = createHostedTabs(() => f.api);
+  for (const t of list) await h.show({ windowId: 9, itemId: `t-${String(t.id).padStart(4, '0')}`, url: t.url });
+  for (const t of list) assert.equal(h.pageColor(t.id, '#010203'), true);
+  assert.equal('color' in (await h.show({ windowId: 9, itemId: 't-0001', url: list[0].url })), false, 'the first said: gone');
+  assert.equal('color' in (await h.show({ windowId: 9, itemId: 't-0002', url: list[1].url })), false);
+  assert.equal((await h.show({ windowId: 9, itemId: 't-0003', url: list[2].url }) as { color?: string }).color, '#010203');
+});
