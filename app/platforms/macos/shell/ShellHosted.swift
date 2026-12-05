@@ -292,22 +292,17 @@ extension Shell {
     func frontQuickWindow(_ frame: CGRect, quickId: String?, known: @escaping @MainActor () -> Void = {}) {
         let bundle = host?.options.safariBundle ?? LinkBrowser.safari
         let before = linkFront.frontApp()
-        // (Brought in front only once its bar has its window's number, the host told it's never its own: made its app's
-        // main window before, the host took it as the hosted window's replacement: the real Mac, 2026-12-05 15:46.)
-        let bringIn: @MainActor (Int?) -> Void = { [weak self] _ in
-            known()
-            guard let self else { return }
-            LinkFront.front(bundle: bundle, frame: frame) { said in
-                Diagnostics.note("link: the quick window \(said)")
-                // (Not brought in front: the app the person was in given back the front the link's open took from it, so
-                // nothing of theirs changes but the new window.)
-                guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier, NSApp.isActive else { return }
-                NSRunningApplication(processIdentifier: before)?.activate()
-            }
-            _ = self
+        // (Its bar made as its window is found by its number, the host told it's never its own: until then the host
+        // adopts no window (HostEngine.quickPending). A new window of an app that isn't active is ordered in only as it's
+        // brought in front, so it's brought in front at once and looked for meanwhile.)
+        if let quickId, let bars = marginWindows?.quickBars { bars.made(quickId, frame: frame, bundle: bundle) { _ in known() } } else { known() }
+        LinkFront.front(bundle: bundle, frame: frame) { said in
+            Diagnostics.note("link: the quick window \(said)")
+            // (Not brought in front: the app the person was in given back the front the link's open took from it, so
+            // nothing of theirs changes but the new window.)
+            guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier, NSApp.isActive else { return }
+            NSRunningApplication(processIdentifier: before)?.activate()
         }
-        guard let quickId, let bars = marginWindows?.quickBars else { return bringIn(nil) }
-        bars.made(quickId, frame: frame, bundle: bundle, then: bringIn)
     }
 
     // A press on a quick window's bar (QuickBar.swift): the core's (session/quick.rs `quick_press`: Open in, close, the

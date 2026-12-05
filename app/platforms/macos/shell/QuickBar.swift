@@ -148,8 +148,10 @@ nonisolated enum QuickBarAX {
 
 final class QuickBarPanel: NSPanel {
     // (`moveToActiveSpace`: ordered in, it goes to the Space shown, where its window is: a show while the screen passed
-    // through Margin's Space left it there, off the Desktop, on the real Mac.)
-    static let behavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle, .fullScreenDisallowsTiling, .moveToActiveSpace]
+    // through Margin's Space left it there, off the Desktop, on the real Mac. `canJoinAllApplications`: never one of
+    // Margin's own in Stage Manager, which otherwise swept it into the strip as a thumbnail of its own, apart from its
+    // window's (a regular app's panel, transient or not: the lab and the real Mac, 2026-12-05); the follower places it.)
+    static let behavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle, .fullScreenDisallowsTiling, .moveToActiveSpace, .canJoinAllApplications]
 
     init() {
         super.init(contentRect: NSRect(x: -30000, y: -30000, width: 600, height: QuickBarMath.defaultChrome), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -549,25 +551,25 @@ final class QuickBars {
     // else the newest such one no bar has (a window number grows). Not listed yet: looked for again each frame for up
     // to 1.5 s (its listing is the event). Never found: no bar (Safari's toolbar stays on it).
     func made(_ quickId: String, frame: CGRect, bundle: String, tries: Int = 90, then: @escaping @MainActor (Int?) -> Void = { _ in }) {
-        guard bars[quickId] == nil, let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return then(bars[quickId]?.window) }
+        guard bars[quickId] == nil else { return then(bars[quickId]?.window) }
+        guard let app = Self.running(bundle) else {
+            Diagnostics.note("quick bar \(quickId): its browser (\(bundle)) not found running: Safari's toolbar left on it")
+            return then(nil)
+        }
         let pid = app.processIdentifier
-        let list = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]) ?? []
+        // (The host's own read of the window server's list: every window of the app, on every Space.)
+        let list = CGWindowSource().read(of: [pid]) ?? []
         let taken = windows.union(excluded())
         let candidates: [(number: Int, rect: CGRect)] = list.compactMap { w in
-            guard (w[kCGWindowOwnerPID as String] as? pid_t) == pid, (w[kCGWindowLayer as String] as? Int) == 0,
-                  let n = w[kCGWindowNumber as String] as? Int, !taken.contains(n),
-                  let b = w[kCGWindowBounds as String] as? [String: CGFloat], let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"],
-                  [x, y, width, height].allSatisfy(\.isFinite) else { return nil }
-            return (n, CGRect(x: x, y: y, width: width, height: height))
+            guard w.pid == pid, w.layer == 0, !taken.contains(w.number),
+                  [w.bounds.minX, w.bounds.minY, w.bounds.width, w.bounds.height].allSatisfy(\.isFinite) else { return nil }
+            return (w.number, w.bounds)
         }
         let found = Self.pick(candidates, frame: frame)
         guard let (number, rect) = found else {
             guard tries > 0, !harness else {
                 let sizes = candidates.map { Self.said($0.rect) }.prefix(6).joined(separator: "; ")
-                let held = list.filter { w in
-                    guard let n = w[kCGWindowNumber as String] as? Int, taken.contains(n), let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
-                    return abs((b["Width"] ?? 0) - frame.width) <= 2 && abs((b["Height"] ?? 0) - frame.height) <= 2
-                }.compactMap { $0[kCGWindowNumber as String] as? Int }
+                let held = list.filter { taken.contains($0.number) && abs($0.bounds.width - frame.width) <= 2 && abs($0.bounds.height - frame.height) <= 2 }.map(\.number)
                 Diagnostics.note("quick bar \(quickId): its window not found in the window list (\(Self.said(frame)) said; pid \(pid), \(candidates.count) of its windows listed: \(sizes); of its size but held by the host or a bar: \(held)): Safari's toolbar left on it")
                 return then(nil)
             }
@@ -585,6 +587,13 @@ final class QuickBars {
         bar.show()
         Diagnostics.note("quick bar \(quickId): over window \(number) at \(Self.said(rect))\(bar.canFollow ? "" : " (its springs not followed: the calls are missing)")")
         then(number)
+    }
+
+    // A running app by its bundle id: LaunchServices' answer, else the workspace's list (the real Mac, 2026-12-05 16:01:
+    // the first came back empty for a Safari running all along).
+    static func running(_ bundle: String) -> NSRunningApplication? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first { !$0.isTerminated }
+            ?? NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == bundle && !$0.isTerminated }
     }
 
     // A rect for the log (never a crash on a value that isn't a number).
@@ -605,7 +614,7 @@ final class QuickBars {
     func front(appPid: pid_t?) -> String? {
         guard let appPid, !bars.isEmpty else { return nil }
         let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
-        guard let top = list.first(where: { ($0[kCGWindowOwnerPID as String] as? pid_t) == appPid && ($0[kCGWindowLayer as String] as? Int) == 0 }),
+        guard let top = list.first(where: { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == appPid && ($0[kCGWindowLayer as String] as? NSNumber)?.intValue == 0 }),
               let number = top[kCGWindowNumber as String] as? Int else { return nil }
         return bars.values.first { $0.window == number }?.quickId
     }

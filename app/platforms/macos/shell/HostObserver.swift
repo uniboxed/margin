@@ -49,6 +49,7 @@ final class HostObserver {
         var launchWindows: Set<Int> = [] // its windows when the first show of a window of it ended (an app Margin started)
         var hostRects: [CGRect] = [] // its hosts' own rects (a card's, a split pane's: docs/PEEK-SPLIT.md §1)
         var quick: Set<Int> = [] // its windows that are Margin's quick windows (QuickBar.swift): never hosted
+        var quickPending = false // a quick window on its way, its number not known yet: every window it doesn't host taken for one
     }
 
     // What it costs (the tests and the dev hook say it).
@@ -141,6 +142,8 @@ final class HostObserver {
             for w in screen { listed[w.number] = w } // (the on-screen list is the newer read)
             let shown = Set(screen.map(\.number))
             let numbers = Set(app.windows.keys).union(listed.keys).union(t.hosted.keys).union(t.woken).union(created.removeValue(forKey: t.pid) ?? [])
+            // (A quick window on its way: every window of the app Margin doesn't host is taken for one until it's known.)
+            if t.quickPending { app.quick.formUnion(numbers.filter { t.hosted[$0] == nil && !t.woken.contains($0) }) }
             var askAX: Set<Int> = []
             for n in numbers.sorted() {
                 let known = app.windows[n]

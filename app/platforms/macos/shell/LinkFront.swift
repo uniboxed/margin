@@ -75,7 +75,7 @@ final class LinkFront {
     /// Space), it would take the person there (the real Mac, 2026-12-05). So it's activated only once that window is its
     /// main one; not found or not raised: left where the browser put it, said.
     static func front(bundle: String, frame: CGRect, then done: @escaping @MainActor (String) -> Void) {
-        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first(where: { !$0.isTerminated }) else {
+        guard let app = QuickBars.running(bundle) else {
             return done("its browser isn't running")
         }
         guard AXIsProcessTrusted() else { return done("no Accessibility: left where the browser put it") }

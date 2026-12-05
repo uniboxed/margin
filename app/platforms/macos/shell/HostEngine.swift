@@ -2412,7 +2412,11 @@ final class HostEngine {
         case .reopen:
             await reopen(host)
         case .adopt(let n):
-            await adopt(host, n)
+            // (Never a quick window, nor any window while one is on its way and not yet known by its number: made its
+            // app's main to bring it in front, it was taken as the hosted window's replacement on the real Mac.)
+            if quickWindows.contains(n) || quickPending > 0 {
+                Diagnostics.note("host: \(host.id): window \(n) not adopted (\(quickWindows.contains(n) ? "a quick window" : "a quick window on its way"))")
+            } else { await adopt(host, n) }
         case .bringForward(let rung):
             await bringForward(host, rung)
         case .frameWindow:
@@ -2656,8 +2660,16 @@ final class HostEngine {
             if let r = host.rect, !t.hostRects.contains(r) { t.hostRects.append(r) }
             out[host.pid] = t
         }
-        // (Margin's quick windows: the person's, never hosted nor a hosted window's replacement: margin-core kinds.rs.)
-        for pid in out.keys { out[pid]?.quick = quickWindows }
+        // (Margin's quick windows: the person's, never hosted nor a hosted window's replacement: margin-core kinds.rs. While
+        // one is on its way and not yet known by its number, every window of the app Margin doesn't host is taken for
+        // one: brought in front as its app's main window, it was read as the hosted window's replacement, and the
+        // hosted item opened again (the real Mac, 2026-12-05 16:14).)
+        for pid in out.keys {
+            guard var t = out[pid] else { continue }
+            t.quick = quickWindows
+            t.quickPending = quickPending > 0
+            out[pid] = t
+        }
         for (pid, app) in launched where out[pid] == nil {
             out[pid] = HostObserver.Tracked(pid: pid, bundleId: app.bundleId, launchedByMargin: true)
         }
