@@ -734,6 +734,11 @@ function marginAttr(element: string, ns: string, name: string, value: string, ct
     case 'm-part':
       if (element !== 'template' || !PARTS.has(value)) { drop(name, 'unknown part'); return null; }
       return [name, value];
+    // The preview card's box (ui/behaviors/card.ts): what grows out of the clicked link and closes back into it. In the
+    // `preview` part only, with no value.
+    case 'm-preview-card':
+      if (ctx.part !== 'preview') { drop(name, 'only in the "preview" part'); return null; }
+      return [name, ''];
     // Edit Theme Color's controls (M2.9 step 5b): the field's variant, a slider's value and variant, each one of its
     // list (ui/picker/elements.ts PICKER_ATTRS); dropped otherwise, and Margin draws the default.
     case 'm-variant': case 'm-value': {

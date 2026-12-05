@@ -2,9 +2,9 @@
 //! windows, asks of the copies, the library and the engine's layout (layouts.rs's), in order. (The same flows are
 //! compared against the deleted Swift on generated vectors in the step's harness; these pin the shapes.)
 
-use super::requests_tests::{acts, kinds, named, pump};
+use super::requests_tests::{acts, kinds, named, pump, pump_holding};
 use super::*;
-use crate::session::card::{CARD_COVER_WAIT, card_item, web_host};
+use crate::session::card::{CARD_COVER_WAIT, CARD_GROW_WAIT, card_item, web_host};
 
 const RECT: Rect = Rect { x: 360.0, y: 150.0, width: 1044.0, height: 700.0 };
 
@@ -169,11 +169,17 @@ fn closed_the_page_told_first_then_the_rest_laid_out_again_and_its_tab_closed() 
     acts(&world);
     let out = peek(&s, "closeForKey", json!({ "window": 1 }));
     assert_eq!(out.reply, Some(json!(true)));
-    assert_eq!(pushes(&acts(&world)), [json!({ "type": "peek", "peek": null })]);
+    assert_eq!(
+        pushes(&acts(&world)),
+        [json!({ "type": "peek", "peek": null, "into": true })],
+        "into its link (if it has one)"
+    );
     assert!(s.core().card("s-default").is_none());
     let t0 = world.now.get();
     let seen = pump(&s, &world, out, &mut laid_out(&s));
     assert_eq!(kinds(&seen), ["ask hostShow", "engine setLayout", "ask hostCardClose"]);
+    // (Its window out of sight once the layout's over: the page told, its card held over it may close into its link.)
+    assert_eq!(pushes(&acts(&world)), [json!({ "type": "peek", "gone": true })]);
     assert!((world.now.get() - t0 - CARD_COVER_WAIT).abs() < 1e-9, "after the page had its moment to cover it");
     let Command::Engine { args, .. } = &seen[1] else { panic!() };
     assert_eq!((args["extras"].clone(), args["focused"].clone()), (json!([]), json!("safari:s-default")));
@@ -671,4 +677,126 @@ fn an_outside_link_from_elsewhere_with_no_quick_window_possible_is_an_item_as_be
     assert_eq!(way(&seen), json!("item"));
     assert!(s.core().card("s-default").is_none(), "no card");
     assert!(lib.lib.live("tabs").iter().any(|(_, v)| v["url"] == json!("https://docs.example.org/x")));
+}
+
+// ---- out of the clicked link (docs/PEEK-SPLIT.md §2 "Open") ----
+
+/// A click's push with where its link is: in main's window, its viewport the page area (1244 × 933 at 260, 41).
+fn click_from(id: &str) -> Value {
+    json!({ "id": id, "url": "https://docs.example.org/guide", "notAfter": later(),
+            "from": { "rect": [100, 200, 160, 24], "view": [1244, 933] } })
+}
+
+fn grown(s: &Session) -> Out {
+    s.input(&json!({ "type": "ui", "kind": "peek.grown", "payload": { "windowId": 1 } }))
+}
+
+fn engine_asked(seen: &[Command]) -> bool {
+    kinds(seen).iter().any(|k| k == "engine setLayout")
+}
+
+#[test]
+fn a_card_out_of_its_link_put_in_place_only_once_the_page_says_it_grew() {
+    let (s, world, _) = hosted();
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": click_from("g-1") }));
+    assert_eq!(
+        pushes(&acts(&world)),
+        [json!({ "type": "peek", "peek": { "url": "https://docs.example.org/guide", "title": "docs.example.org",
+                                            "loading": true, "spaceId": "home", "from": [100.0, 200.0, 160.0, 24.0],
+                                            "growing": true } })],
+        "where it grows from, in the page area's points, and that the app waits for its grow"
+    );
+    // (Its tab shown in its window out of sight meanwhile, the page loading; its window not put in place.)
+    let t0 = world.now.get();
+    let (seen, held) = pump_holding(&s, &world, out, 5, &mut |c| Some(laid_out(&s)(c)));
+    assert!(held.is_empty());
+    assert_eq!(kinds(&seen), ["ask peekAnswer", "ask hostShow", "ask hostShow"], "no layout while it grows");
+    assert!(world.now.get() - t0 < CARD_GROW_WAIT);
+    let c = s.core().card("s-default").expect("a card");
+    assert!(c.growing && !c.ready && c.from == Some(Rect::new(100.0, 200.0, 160.0, 24.0)));
+
+    let out = grown(&s);
+    let seen = pump(&s, &world, out, &mut laid_out(&s));
+    assert_eq!(kinds(&seen), ["engine setLayout"], "put in place once it grew");
+    let c = s.core().card("s-default").expect("a card");
+    assert!(!c.growing && c.ready && c.rect == Some(RECT));
+    let last = pushes(&acts(&world)).last().cloned().unwrap();
+    assert_eq!(last["peek"]["loading"], json!(false), "in place");
+    assert_eq!(last["peek"]["from"], json!([100.0, 200.0, 160.0, 24.0]), "kept for its close");
+    assert_eq!(last["peek"].get("growing"), None);
+    assert!(s.done().iter().any(|l| l == "Preview: the card grew out of its link in Margin's window 1"));
+}
+
+#[test]
+fn a_page_that_never_says_it_grew_has_its_card_put_in_place_after_the_wait() {
+    let (s, world, _) = hosted();
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": click_from("g-2") }));
+    let t0 = world.now.get();
+    let mut at = None;
+    let seen = pump(&s, &world, out, &mut |c| {
+        if matches!(c, Command::Engine { op, .. } if op == "setLayout") {
+            at = Some(world.now.get());
+        }
+        laid_out(&s)(c)
+    });
+    assert!(engine_asked(&seen));
+    assert!(at.is_some_and(|t| t - t0 >= CARD_GROW_WAIT - 1e-9), "{at:?} from {t0}");
+    assert!(s.core().card("s-default").is_some_and(|c| c.ready && !c.growing));
+    assert!(s.done().iter().any(|l| l.starts_with("Preview: the page didn't say the card grew within")));
+}
+
+#[test]
+fn a_card_closed_while_it_grows_is_never_put_in_place() {
+    let (s, world, _) = hosted();
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": click_from("g-3") }));
+    let (seen, _) = pump_holding(&s, &world, out, 5, &mut |c| Some(laid_out(&s)(c)));
+    assert!(!engine_asked(&seen));
+    let out = peek(&s, "close", json!({ "window": 1, "why": "Esc", "tellPage": true }));
+    let seen = pump(&s, &world, out, &mut laid_out(&s));
+    assert!(!engine_asked(&seen), "{:?}", kinds(&seen));
+    assert!(kinds(&seen).iter().any(|k| k == "ask hostCardClose"), "{:?}", kinds(&seen));
+    assert!(s.core().card("s-default").is_none());
+    assert!(s.done().iter().any(|l| l == "layout: card:s-default: the card closed while it grew: not laid out"));
+}
+
+#[test]
+fn no_grow_without_a_link_nor_over_a_card_shown_there() {
+    // (No box, or one that isn't: opened as before, nothing waited for.)
+    let (s, world, _) = hosted();
+    let msg = json!({ "id": "g-4", "url": "https://docs.example.org/", "notAfter": later(), "from": { "rect": [1, 2], "view": [3, 4] } });
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": msg }));
+    let first = pushes(&acts(&world))[0]["peek"].clone();
+    assert_eq!((first.get("from"), first.get("growing")), (None, None));
+    let seen = pump(&s, &world, out, &mut laid_out(&s));
+    assert!(engine_asked(&seen));
+
+    // (A click in the card's own page: its page replaced in place, no grow; it still closes into its first link.)
+    let (s, world, _) = hosted();
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": click_from("g-5") }));
+    let out = {
+        let (_, _) = pump_holding(&s, &world, out, 5, &mut |c| Some(laid_out(&s)(c)));
+        grown(&s)
+    };
+    pump(&s, &world, out, &mut laid_out(&s));
+    let inner = json!({ "id": "g-6", "url": "https://docs.example.org/next", "notAfter": later(),
+                        "from": { "rect": [5, 5, 50, 10], "view": [1044, 700] } });
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 91, "msg": inner }));
+    let last = pushes(&acts(&world)).last().cloned().unwrap();
+    assert_eq!(last["peek"]["url"], json!("https://docs.example.org/next"));
+    assert_eq!(last["peek"]["from"], json!([100.0, 200.0, 160.0, 24.0]), "its first link's box kept");
+    assert_eq!(last["peek"].get("growing"), None);
+    let seen = pump(&s, &world, out, &mut laid_out(&s));
+    assert!(engine_asked(&seen));
+}
+
+#[test]
+fn hidden_with_its_opener_it_comes_back_as_a_card_does_not_out_of_its_link() {
+    let (s, world, _) = hosted();
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": click_from("g-7") }));
+    let (_, _) = pump_holding(&s, &world, out, 5, &mut |c| Some(laid_out(&s)(c)));
+    let out = grown(&s);
+    pump(&s, &world, out, &mut laid_out(&s));
+    s.core().card_leaving(1, Some("b2"));
+    let c = s.core().card("s-default").expect("kept");
+    assert!(!c.open && c.from.is_none() && !c.growing);
 }

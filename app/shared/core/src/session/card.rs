@@ -229,6 +229,47 @@ pub const CARD_PREFIX: &str = "card:";
 pub const CARD_IDLE: f64 = 15.0 * 60.0;
 pub const CARD_RECT_WAIT: f64 = 0.3;
 pub const CARD_COVER_WAIT: f64 = 0.05;
+/// A card growing out of its link in the page (docs/PEEK-SPLIT.md §2 "Open"): its window put in place once the page says
+/// the grow is over (`peek.grown`), this long at most (a safety net: the grow itself is about 0.4 s).
+pub const CARD_GROW_WAIT: f64 = 1.2;
+
+/// The largest number a page's link box may hold (points or CSS pixels), each way.
+const LINK_LIMIT: f64 = 100_000.0;
+
+/// The clicked link's box as a page gave it with its click (the copy's `from { rect: [x, y, w, h], view: [w, h] }`:
+/// the link's box in the page's visible viewport and that viewport's size, both in the page's own CSS pixels, a pinch
+/// zoom's scale applied), placed in the window that showed the page (`host`, its rect on the screen) and given back in
+/// the page area's points from its top left (`page`, on the screen): where the card grows from and closes into. The
+/// viewport fills its window's width and lies at its bottom (Safari's toolbar, a find bar or a favourites bar above
+/// it); the part of the link outside the window is cut. None: not a box (a number not finite or out of bounds, an
+/// empty viewport, a scale no page has), or nothing of it left in the window.
+pub fn link_box(from: Option<&Value>, host: Rect, page: Rect) -> Option<Rect> {
+    let from = from?.as_object()?;
+    let nums = |k: &str, n: usize| -> Option<Vec<f64>> {
+        let a = from.get(k)?.as_array()?;
+        if a.len() != n {
+            return None;
+        }
+        let v: Vec<f64> = a.iter().map(Value::as_f64).collect::<Option<_>>()?;
+        v.iter().all(|x| x.is_finite() && x.abs() <= LINK_LIMIT).then_some(v)
+    };
+    let (r, view) = (nums("rect", 4)?, nums("view", 2)?);
+    if !(view[0] >= 1.0 && view[1] >= 1.0 && r[2] >= 0.0 && r[3] >= 0.0) {
+        return None;
+    }
+    let (host, page) = (cg::standard(&host), cg::standard(&page));
+    let scale = host.width / view[0];
+    if !(scale.is_finite() && (0.05..=20.0).contains(&scale)) {
+        return None;
+    }
+    let placed = Rect::new(host.x + r[0] * scale, host.max_y() - (view[1] - r[1]) * scale, r[2] * scale, r[3] * scale);
+    let cut = cg::intersection(&placed, &host)?;
+    if cut.width < 1.0 || cut.height < 1.0 {
+        return None;
+    }
+    let round = |v: f64| (v * 100.0).round() / 100.0;
+    Some(Rect::new(round(cut.x - page.x), round(cut.y - page.y), round(cut.width), round(cut.height)))
+}
 
 /// A profile's card in a layout (`card:<profile>`).
 pub fn card_item(profile: &str) -> String {
@@ -327,6 +368,12 @@ impl Core {
         self.ports.push(w, &body.to_string());
     }
 
+    /// The card closed by a person (close_card): gone from the page as it came, back into its link (`into`); every
+    /// other `peek: null` (hidden with its opener, not shown, its window gone, expanded) goes as the theme's close.
+    fn push_peek_closed(&self, w: i64) {
+        self.ports.push(w, r#"{"type":"peek","peek":null,"into":true}"#);
+    }
+
     fn tell_page(&self, c: &Card) {
         let Some(w) = self.ports.window(Some(c.window)) else { return };
         self.tell_page_in(w, c);
@@ -339,25 +386,44 @@ impl Core {
         } else {
             c.title.clone()
         };
-        self.push_peek(w, Some(json!({ "url": c.url, "title": title, "loading": !c.ready, "spaceId": c.space })));
+        let mut peek = object(json!({ "url": c.url, "title": title, "loading": !c.ready, "spaceId": c.space }));
+        // (Where it grows from and closes into; growing: the page says `peek.grown` once it's over, its window put in
+        // place only then.)
+        if let Some(r) = c.from {
+            peek.insert("from".into(), json!([r.x, r.y, r.width, r.height]));
+        }
+        if c.growing {
+            peek.insert("growing".into(), json!(true));
+        }
+        self.push_peek(w, Some(Value::Object(peek)));
     }
 
     // ---- the copy's word ----
 
-    /// A page's click (the copy's `peekOpen { id, url, source, tabId, notAfter }` for one of its windows): answered at
-    /// once. Taken only from a window Margin hosts for that profile (main's, a pane's, or the card's own: a preview
-    /// inside the card replaces its page) whose Margin window shows one of its items, by the click's time; anything
-    /// else is refused and the page opens the link as it would have.
+    /// A page's click (the copy's `peekOpen { id, url, source, tabId, notAfter, from }` for one of its windows):
+    /// answered at once. Taken only from a window Margin hosts for that profile (main's, a pane's, or the card's own: a
+    /// preview inside the card replaces its page) whose Margin window shows one of its items, by the click's time;
+    /// anything else is refused and the page opens the link as it would have. `from`: the clicked link's box in its
+    /// page, the card grown out of it (`link_box`).
     pub(crate) fn peek_open(&self, profile: &str, window_id: Option<i64>, msg: &Object) {
         let id = msg.get("id").and_then(Value::as_str).unwrap_or("");
         let url = msg.get("url").and_then(Value::as_str).unwrap_or("");
         let not_after = json::num(msg.get("notAfter")).unwrap_or(0.0);
-        self.peek_open_click(profile, window_id, id, url, not_after);
+        self.peek_open_click(profile, window_id, id, url, not_after, msg.get("from"));
     }
 
-    /// ...its parts read (the id and the address, empty when the push had none; its time, 0 when none): the Mac's
-    /// typed call (`margin_session_peek_open`), as the JSON input reads them.
-    pub(crate) fn peek_open_click(&self, profile: &str, window_id: Option<i64>, id: &str, url: &str, not_after: f64) {
+    /// ...its parts read (the id and the address, empty when the push had none; its time, 0 when none; the link's box
+    /// as the page gave it): the Mac's typed call (`margin_session_peek_open`, no box: a plain open), as the JSON input
+    /// reads them.
+    pub(crate) fn peek_open_click(
+        &self,
+        profile: &str,
+        window_id: Option<i64>,
+        id: &str,
+        url: &str,
+        not_after: f64,
+        from: Option<&Value>,
+    ) {
         let (id, url) = (id.to_string(), url.to_string());
         let answer = |ok: bool, why: &str| {
             // (Its 80 Characters counted as Unicode scalars, as step 1's caps.)
@@ -424,8 +490,26 @@ impl Core {
         };
         let Some(opener) = clicked else { return answer(false, "the page isn't one Margin shows") };
         answer(true, "");
+        // (The window the clicked page is in, on the screen: the card's own, a pane's or an item window's rect in the
+        // layout, else main's page area.)
+        let page = self.ports.hosted_page(wid);
+        let host = if from_card {
+            self.card(profile).filter(|c| c.window == w).and_then(|c| c.rect)
+        } else {
+            layout
+                .as_ref()
+                .and_then(|l| {
+                    if l.main == opener {
+                        l.main_rect
+                    } else {
+                        l.extras.iter().find(|e| e.item == opener).map(|e| e.rect)
+                    }
+                })
+                .or(page)
+        };
+        let link = page.zip(host).and_then(|(page, host)| link_box(from, host, page));
         let space = self.space_of_item(&opener).or_else(|| self.space_of_window(wid));
-        self.show_card(w, profile, &url, &opener, space, Some(id.clone()));
+        self.show_card(w, profile, &url, &opener, space, Some(id.clone()), link);
     }
 
     /// The copy gave up on a click before the app's word reached it (`peekCancel`): its card, if shown, closed again.
@@ -518,11 +602,12 @@ impl Core {
             .and_then(|v| v.get("profile")?.as_str().map(str::to_string))
             .filter(|p| !p.is_empty());
         let profile = self.resolve(of_space.as_deref());
-        self.show_card(w, &profile, url, &main, space, None);
+        self.show_card(w, &profile, url, &main, space, None, None);
     }
 
     // ---- open, hide, show again ----
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn show_card(
         &self,
         w: i64,
@@ -531,7 +616,12 @@ impl Core {
         opener: &str,
         space: Option<String>,
         click: Option<String>,
+        from: Option<Rect>,
     ) {
+        // (Grown out of its link only where nothing of the preview's is up: a card shown there already has its page
+        // replaced in place, Quick Tab's field turns into the card.)
+        let open_here = self.open_card_in(w);
+        let grows = from.is_some() && open_here.is_none() && !self.read(|s| s.little_arcs.contains_key(&w));
         // (One card in a window: another profile's there goes, its page kept for its own next preview.)
         let others: Vec<String> = self.read(|s| {
             s.cards.iter().filter(|(p, c)| *p != profile && c.window == w && c.open).map(|(p, _)| p.clone()).collect()
@@ -542,6 +632,12 @@ impl Core {
         let was = self.card(profile);
         let mut c = Card::new(profile, w, opener, space, url, click);
         c.rect = was.as_ref().filter(|was| was.window == w).and_then(|was| was.rect);
+        // (A page replaced in a card shown there: it closes into the link it grew from, not one in its own page.)
+        c.from = match open_here {
+            Some(o) => o.from,
+            None => from,
+        };
+        c.growing = grows;
         self.set_card(profile, Some(c.clone()));
         self.card_used(profile, Some(self.ports.now()));
         self.set_little_arc(w, None);
@@ -620,6 +716,31 @@ impl Core {
         self.tell_page(&c);
     }
 
+    /// The page's word that the card in window `window` grew out of its link (`peek.grown`, ui/behaviors/card.ts; also
+    /// when it didn't animate it: Reduce Motion, a theme with no card box): its window may be put in place now.
+    pub(crate) fn card_grown(&self, window: Option<i64>) {
+        let Some(w) = self.ports.window(window) else { return };
+        let Some(mut c) = self.open_card_in(w).filter(|c| c.growing) else { return };
+        c.growing = false;
+        let p = c.profile.clone();
+        self.set_card(&p, Some(c));
+        self.note(format!("Preview: the card grew out of its link in Margin's window {w}"));
+    }
+
+    /// Before a layout puts a growing card's window in place (layouts.rs, its tab shown in it out of sight already):
+    /// the card's grow waited out (`peek.grown`, CARD_GROW_WAIT at most), its window never seen beside a card still on
+    /// its way. False: the card closed or was hidden meanwhile (nothing to put in place).
+    pub(crate) async fn card_grow_over(&self, profile: &str) -> bool {
+        let growing = |c: &Card| c.open && c.growing;
+        let over = self.wait(CARD_GROW_WAIT, || !self.card(profile).is_some_and(|c| growing(&c))).await;
+        if !over && let Some(mut c) = self.card(profile).filter(growing) {
+            self.note(format!("Preview: the page didn't say the card grew within {CARD_GROW_WAIT} s: put in place"));
+            c.growing = false;
+            self.set_card(profile, Some(c));
+        }
+        self.card(profile).is_some_and(|c| c.open)
+    }
+
     /// A card that couldn't be shown: gone from the page, forgotten (its window, if any, stays parked).
     fn drop_card(&self, profile: &str, w: i64) {
         self.set_card(profile, None);
@@ -634,6 +755,9 @@ impl Core {
         if c.open {
             c.open = false;
             c.ready = false;
+            // (Shown again later with its opener, it comes in as a card does, not out of a link.)
+            c.from = None;
+            c.growing = false;
             c.hidden_by = item.map(str::to_string);
             let p = c.profile.clone();
             self.set_card(&p, Some(c));
@@ -674,8 +798,8 @@ impl Core {
     // ---- close, expand, history ----
 
     /// The card in window `window` closed (or Quick Tab's field): the page told first (it covers the card's page area
-    /// at once and animates it out; `tell_page` false: it closed it itself), then the card parked and its tab closed.
-    /// False: no card there.
+    /// at once and animates it out; `tell_page` false: it closed it itself), then the card parked, the page told its
+    /// window is gone (`gone`: a card held over it closes into its link now), and its tab closed. False: no card there.
     pub(crate) fn close_card(&self, window: Option<i64>, why: &str, tell_page: bool) -> bool {
         let Some(w) = self.ports.window(window) else { return false };
         let had_arc = self.read(|s| s.little_arcs.contains_key(&w));
@@ -684,7 +808,7 @@ impl Core {
         }
         if had_arc && self.open_card_in(w).is_none() {
             if tell_page {
-                self.push_peek(w, None);
+                self.push_peek_closed(w);
             }
             self.note(format!("Quick Tab closed ({why})"));
             return true;
@@ -694,7 +818,7 @@ impl Core {
         self.set_card(&p, None);
         self.card_used(&p, Some(self.ports.now()));
         if tell_page {
-            self.push_peek(w, None);
+            self.push_peek_closed(w);
         }
         self.note(format!("Preview: the card closed ({why})"));
         let Some(core) = self.rc() else { return true };
@@ -713,6 +837,8 @@ impl Core {
                 core.apply_layout(Some(w), &main, base.main_rect, extras, Some(&under), split.map(|s| (s.id, s.panes)))
                     .await;
             }
+            // (Its window out of sight now: the page's card, held over where it was, may close into its link.)
+            core.ports.push(w, r#"{"type":"peek","gone":true}"#);
             core.tell(&p, "hostCardClose", Object::new()).await;
         });
         true
@@ -941,6 +1067,65 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ---- the clicked link's box (link_box) ----
+
+    #[test]
+    fn a_links_box_placed_in_its_window_and_given_in_the_page_areas_points() {
+        let page = Rect::new(100.0, 50.0, 1000.0, 800.0);
+        let at = |from: Value, host: Rect| link_box(Some(&from), host, page);
+        let link = Some(Rect::new(300.0, 400.0, 160.0, 24.0));
+        // (Main's window: its viewport the page area.)
+        assert_eq!(at(json!({ "rect": [300, 400, 160, 24], "view": [1000, 800] }), page), link);
+        // (A page zoomed in: its CSS pixels twice the points.)
+        assert_eq!(at(json!({ "rect": [150, 200, 80, 12], "view": [500, 400] }), page), link);
+        // (A bar above the viewport in its window: the viewport at the window's bottom.)
+        assert_eq!(at(json!({ "rect": [300, 350, 160, 24], "view": [1000, 750] }), page), link);
+        // (A split's pane: its own window, the box given in the page area's points all the same.)
+        let pane = Rect::new(600.0, 50.0, 500.0, 800.0);
+        assert_eq!(
+            at(json!({ "rect": [10, 10, 100, 20], "view": [500, 800] }), pane),
+            Some(Rect::new(510.0, 10.0, 100.0, 20.0))
+        );
+        // (Partly scrolled out of its window: the part inside.)
+        assert_eq!(
+            at(json!({ "rect": [-50, 10, 100, 20], "view": [1000, 800] }), page),
+            Some(Rect::new(0.0, 10.0, 50.0, 20.0))
+        );
+        // (Rounded to a hundredth.)
+        assert_eq!(
+            at(json!({ "rect": [1.004, 2.006, 3.3333, 4], "view": [1000, 800] }), page),
+            Some(Rect::new(1.0, 2.01, 3.33, 4.0))
+        );
+    }
+
+    #[test]
+    fn a_page_s_box_that_isn_t_one_is_none() {
+        let page = Rect::new(100.0, 50.0, 1000.0, 800.0);
+        let at = |from: Value| link_box(Some(&from), page, page);
+        for bad in [
+            json!(null),
+            json!([300, 400, 160, 24]),
+            json!({ "rect": [300, 400, 160, 24] }),
+            json!({ "view": [1000, 800] }),
+            json!({ "rect": [300, 400, 160], "view": [1000, 800] }),
+            json!({ "rect": [300, 400, 160, 24, 1], "view": [1000, 800] }),
+            json!({ "rect": ["300", 400, 160, 24], "view": [1000, 800] }),
+            json!({ "rect": [300, 400, 160, 24], "view": [1000, "800"] }),
+            json!({ "rect": [300, 400, -1, 24], "view": [1000, 800] }),
+            json!({ "rect": [300, 400, 160, 24], "view": [0, 800] }),
+            json!({ "rect": [3e9, 400, 160, 24], "view": [1000, 800] }),
+            json!({ "rect": [300, 400, 160, 24], "view": [1e6, 800] }),
+            // (A scale no page has: a viewport of a pixel over a window 1000 wide.)
+            json!({ "rect": [0, 0, 1, 1], "view": [1, 1] }),
+            // (Nothing of it in its window, or less than a point.)
+            json!({ "rect": [2000, 400, 160, 24], "view": [1000, 800] }),
+            json!({ "rect": [300, 400, 0.5, 24], "view": [1000, 800] }),
+        ] {
+            assert_eq!(at(bad.clone()), None, "{bad}");
+        }
+        assert_eq!(link_box(None, page, page), None);
+    }
 
     // ---- T/peek-session-tests.swift 193-199 ----
 

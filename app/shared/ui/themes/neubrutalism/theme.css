@@ -744,6 +744,10 @@ img.fav.app, .tab.on img.fav.app { width: 22px; height: 22px; margin: -2px; bord
 .preview-host { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 700; }
 .preview-field { flex: 1 1 0; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 10px; font: inherit; outline: none; height: 34px; border: 3px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font-weight: 700; }
 .preview-page { position: relative; flex: 1 1 auto; min-height: 0; background: transparent; }
+/* Out of the link and back (ui/card-motion.ts): no window yet, the page area dimmed whole; its cover fades out. */
+.preview-backdrop.morphing .preview-dim { inset: 0; border-radius: 0; box-shadow: none; background: var(--preview-dim); }
+.preview-backdrop.morphing .preview-page::after { visibility: hidden; }
+.preview-backdrop.ready .preview-page { transition: background-color .1s ease-out; }
 .preview-backdrop:not(.ready) .preview-page { background: var(--paper); pointer-events: auto; }
 .preview-backdrop.quick-tab .preview-page { display: none; }
 .preview-backdrop.loading .preview-page::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box; border: 3px solid var(--ink); border-right-color: transparent; border-radius: 50%; animation: nb-spin 0.9s linear infinite; }

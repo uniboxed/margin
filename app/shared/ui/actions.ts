@@ -9,6 +9,7 @@
 import { MAX_SPLIT_PANES, pathOf } from '../../../extension/shared/split-tree.ts';
 import type { State } from '../../../types/margin';
 import { backgroundOf } from '../../../extension/shared/space-background.ts';
+import { rowPage, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
 
 // What each action's argument must be:
 //   none   — no argument (anything given is refused);
@@ -407,6 +408,14 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // |                    |                   |                               | actions, checked and run as Margin's    |
 // |                    |                   |                               | own; margin-core library/commands.rs);  |
 // |                    |                   |                               | a greyed command: none                  |
+// |                    |                   |                               | With a modifier (`way`, extension/shared/ |
+// |                    |                   |                               | palette-ways.ts): `split`, an item's row |
+// |                    |                   |                               | addToSplit { tabId }, a page's newTab or |
+// |                    |                   |                               | search { split: true }; `background`,   |
+// |                    |                   |                               | newTab or search { background: true };  |
+// |                    |                   |                               | `card`, local palette.card { url|query };|
+// |                    |                   |                               | `none`: none. A row of no page (an app, |
+// |                    |                   |                               | a command): as with no modifier         |
 // | palette.forget     | row id            | local: the host forgets it    | a history row's page (its ✕, ⇧⌫); any   |
 // |                    |                   |                               | other row: none                         |
 // | menu.open          | 'add', 'space',   | local: that menu, at the button (the space's: the one in front; |        |
@@ -450,6 +459,43 @@ const LOCAL = new Set(['split.new', 'space.edit', 'space.editBackground', 'space
 const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload' };
 
 /**
+ * A palette row's request for a way other than `plain` (extension/shared/palette-ways.ts), null: the row has none of
+ * its own for it (it runs as with ⏎ alone: an app, a command, a page of Margin's own, the tab in front for a split).
+ * - `split`: a tab's row (open or not), or a pin's with its tab, that item into the split of the item in front (Arc moves
+ *   an open tab in); any other page or search, a new item there (`newTab`/`search` with `split`: the core makes the
+ *   item and puts it in the split as one change, never shown alone first).
+ * - `background`: the page, or the search, in a new tab behind (`background`: the core keeps it, not shown).
+ * - `card`: the page or search in the preview card (Quick Tab's way to it: local `palette.card`).
+ */
+export function paletteWayRequest(way: PaletteWay, row: any, { state, windowId, front }: { state: Record<string, any> | null, windowId: number | null, front: number | string | null }): ActionRequest | null {
+  const action = row?.action;
+  if (!action || typeof action !== 'object' || way === 'plain' || way === 'none') return null;
+  const at = windowId ?? undefined;
+  const page = rowPage(row);
+  if (way === 'split') {
+    const item = splitItemOf(action, state, windowId);
+    if (item != null) return item === front ? null : { kind: 'send', type: 'addToSplit', payload: { tabId: item, windowId: at } };
+  }
+  if (!page) return null;
+  if (way === 'card') return { kind: 'local', name: 'palette.card', arg: page };
+  const flag = way === 'split' ? { split: true } : { background: true };
+  return 'url' in page
+    ? { kind: 'send', type: 'newTab', payload: { windowId: at, url: page.url, ...flag } }
+    : { kind: 'send', type: 'search', payload: { windowId: at, query: page.query, ...flag } };
+}
+
+// The library item a row names for a split (an open tab's row number, a kept tab's id; a pin's tab, open in this window
+// or kept), null: none (a new page then).
+function splitItemOf(action: any, state: Record<string, any> | null, windowId: number | null): number | string | null {
+  if (action.type === 'activateTab') return Number.isInteger(action.tabId) || (typeof action.tabId === 'string' && action.tabId) ? action.tabId : null;
+  if (action.type !== 'openPin' || typeof action.pinId !== 'string') return null;
+  const live = Object.values(state?.tabs ?? {}).find((t: any) => t?.pinnedBy === action.pinId && t.windowId === windowId) as any;
+  if (live && Number.isInteger(live.id)) return live.id;
+  const kept = Object.values(state?.keptTabs ?? {}).find((k: any) => k?.pinnedBy === action.pinId) as any;
+  return typeof kept?.id === 'string' && kept.id ? kept.id : null;
+}
+
+/**
  * What a checked action becomes (`checkAction` first: this trusts its
  * argument). `state`: the host's state (as read from storage, as the view model takes it: its settings may be only
  * some of them); `ui`: the UI's own (its window, the
@@ -457,7 +503,7 @@ const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'r
  * screen); `row`: for palette.run, the palette item its row id names
  * (ui/view-model.ts paletteItems), with its `action`.
  * */
-export function requestFor(name: string, arg: any, { state, ui, platform, row }: { state: (Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any>) | null, ui: { windowId?: number | null, sidebar?: string | null }, platform?: { marginFullscreen?: boolean }, row?: any }): ActionRequest {
+export function requestFor(name: string, arg: any, { state, ui, platform, row, way = 'plain' }: { state: (Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any>) | null, ui: { windowId?: number | null, sidebar?: string | null, tabId?: number | string | null }, platform?: { marginFullscreen?: boolean }, row?: any, way?: PaletteWay }): ActionRequest {
   const windowId = ui.windowId ?? undefined;
   const show = ui.sidebar === 'peek' ? { show: true } : {};
   const send = (type: string, payload: Record<string, any>): ActionRequest => ({ kind: 'send', type, payload });
@@ -526,6 +572,10 @@ export function requestFor(name: string, arg: any, { state, ui, platform, row }:
       // A command (the core's: shared/search.ts commandItems): its steps, each one of these actions (the runtime runs
       // each through its checks, as Margin's own); greyed, nothing.
       if (Array.isArray(action.run)) return action.disabled || !action.run.length ? { kind: 'none', reason: 'palette.run: not available now' } : { kind: 'local', name: 'palette.command', arg: action.run };
+      // Taken with a modifier (Arc's, extension/shared/palette-ways.ts): in a split, behind, or in the preview card.
+      if (way === 'none') return { kind: 'none', reason: 'palette.run: nothing for these keys' };
+      const other = way === 'plain' ? null : paletteWayRequest(way, row, { state, windowId: windowId ?? null, front: ui.tabId ?? null });
+      if (other) return other;
       if (action.local) return { kind: 'local', name: `palette.${action.local}`, arg: action };
       // What only the app does (an installed app opened in the page area: `app.open`).
       if (typeof action.perform === 'string') return { kind: 'host', name: action.perform, arg: action.arg };

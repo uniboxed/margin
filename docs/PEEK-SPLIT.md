@@ -9,6 +9,7 @@ M2.7) are kept where they fit; their missing native half is this.
 | Topic | Decision |
 |---|---|
 | Preview motion | Quick and light: the backdrop dims and the card fades and scales in, about 150 ms, compositor only; closing reverses it. Reduce Motion: a fade. |
+| Out of the link (2026-12-05) | "The same animation in peek as Arc has": a card a page's click opens grows out of the clicked link and closes back into it, on Arc's measured spring (docs/ARC-MOTION.md); the 150 ms fade and scale stays for the rest (Quick Tab, a card shown again, Expand). |
 | Quick Tab | A quick card from ⌥⌘N over the current space, on the preview's machinery: an address or search first, then the page; Expand into the space, or close. No default-browser change. |
 | Split view | 2–4 panes, any mix of Safari tabs and hosted Mac apps, side by side or stacked, dividers dragged live. Each Safari pane is a Safari window of its own in the space's profile. |
 | Mini player | Safari tabs now; hosted apps later (MediaRemote is closed to other apps since macOS 15.4). |
@@ -96,6 +97,27 @@ Expand.
   clear and its window is in the hole. Open: dim to its level and the card from 0.96 scale and 0 opacity, 150 ms,
   transform and opacity only; the window revealed at the end (it's under the card's loader until it's in place).
   Close: the reverse, then the window parked. Reduce Motion: opacity only.
+- **Out of the clicked link** (2026-12-05, Arc's Peek as measured: docs/ARC-MOTION.md): the page's click sends the
+  link's box in its visible viewport (content/peek.ts `linkBox`, checked by the copy and again by margin-core); the core
+  places it in the window that showed the page (main's page area, a pane's or the card's own rect; the viewport at its
+  window's bottom, the part outside cut: card.rs `link_box`) and pushes it with the card (`peek.from`, the page area's
+  points) and `growing`. The theme's card box (`m-preview-card`) is played from the link to its place (ui/card-motion.ts:
+  spring 0.245 s / 0.87, one scale from the widths, the bottom cropped while the link is wider than the card, an opacity
+  of 1 − (1 − p)³), the page area dimmed whole meanwhile (`preview.morphing`). The core shows the card's tab in its
+  parked window at once (the page loads meanwhile) but puts the window in place only once the page says `peek.grown`
+  (CARD_GROW_WAIT, 1.2 s, at most), so the window is never seen beside a card still on its way. The page says it once
+  the card is within 0.2% of its place for good (about 200 ms in: its overshoot after that is the card a little bigger,
+  still over the window); its cover fades out over the window (100 ms) once the motion is over and the window in place.
+  Close (a person's: the app's `peek: null` says `into`): the page covered at once, the card held where it is (a running
+  animation: WebKit plays the theme's own close on the compositor over a finished one's fill) until the app says the
+  window is gone (`{ type: peek, gone: true }`, pushed once the layout without the card is done; 400 ms at most), then
+  back into the link, gone at p = 0.1. Closed on its way out: back from where it got to, the window never placed. Not from
+  a link (Quick Tab, a card shown again with its opener), hidden with its opener, Expand, Reduce Motion, or a theme with
+  no `m-preview-card`: the 150 ms motion above.
+- **On the real screen** (2026-12-05, Liquid Glass, a 160 × 24 pt link, warm card window, recorded at 60 fps): the card
+  out of the link to its place in about 175 ms, its overshoot (8 px at 2x) settled by about 300 ms, as Arc's; the page
+  shown whole in one frame 350-470 ms after the click's card began (the window placed under the card's cover, never
+  beside it); the close held 4-5 frames over the window, the page never seen, then into the link in about 100 ms.
 - **Inside:** links stay in the card. A new tab in the card window becomes the card's page. Esc in the page (not
   handled by it, not in a field) closes the card; ⌘W closes the card, never the main item; a click on the dimmed area
   closes it.

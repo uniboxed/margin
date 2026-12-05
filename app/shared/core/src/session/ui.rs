@@ -185,7 +185,13 @@ impl Core {
                     return none();
                 }
                 let url = self.search_address(&query);
-                let p = json!({ "windowId": window, "url": url, "title": query });
+                let mut p = json!({ "windowId": window, "url": url, "title": query });
+                // (The command bar's ⌘⏎ and ⌥⏎, Arc's: the search behind, or in a split: the library's `newTab`.)
+                for flag in ["background", "split"] {
+                    if json::flag(payload.get(flag)) == Some(true) {
+                        p[flag] = true.into();
+                    }
+                }
                 return perform("newTab", p.as_object().cloned().unwrap_or_default());
             }
             // What's typed in the palette (each change): the engine's suggestions for it (suggest.rs), known at once
@@ -285,6 +291,10 @@ impl Core {
             }
             "peek.expand" => {
                 self.expand_card(window, json::string(payload.get("spaceId")));
+                return ok();
+            }
+            "peek.grown" => {
+                self.card_grown(window);
                 return ok();
             }
             "peek.back" | "peek.forward" => {

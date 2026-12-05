@@ -21,11 +21,17 @@ export type PeekSource = 'shift-click' | 'auto-peek';
 export type PeekLink = { url: string, newTab: boolean, source: PeekSource };
 /** How long a click waits for the app's word before its link opens as it would have. */
 export const PEEK_ANSWER_MS = 400;
+/**
+ * The clicked link's box, where the card grows from (docs/PEEK-SPLIT.md §2 "Open"): `rect` its box in the visible part
+ * of the page (x, y, width, height) and `view` that part's size (width, height), both in the page's CSS pixels with a
+ * pinch zoom's scale applied, so the app can place it in the window it knows (margin-core card.rs `link_box`).
+ */
+export type PeekFrom = { rect: [number, number, number, number], view: [number, number] };
 
 type Listening = { addEventListener(type: string, fn: (e: any) => void, capture?: boolean): void, removeEventListener(type: string, fn: (e: any) => void, capture?: boolean): void };
 
 // The link a click landed in: the innermost `<a>` with an address on the event's path (shadow roots included).
-function linkOf(e: { composedPath?: () => unknown[], target?: unknown }): { href: string, target: string, download: boolean } | null {
+function linkOf(e: { composedPath?: () => unknown[], target?: unknown }): { href: string, target: string, download: boolean, el: any } | null {
   const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
   for (const n of path as any[]) {
     if (!n || typeof n !== 'object' || n.nodeType !== 1) continue;
@@ -33,7 +39,7 @@ function linkOf(e: { composedPath?: () => unknown[], target?: unknown }): { href
     // (An SVG link's href is an animated string: its value.)
     const href = typeof n.href === 'string' ? n.href : typeof n.href?.baseVal === 'string' ? resolveHref(n.href.baseVal, n) : '';
     const target = String(n.getAttribute?.('target') ?? (typeof n.target === 'string' ? n.target : n.target?.baseVal) ?? '');
-    return { href, target, download: !!n.hasAttribute?.('download') };
+    return { href, target, download: !!n.hasAttribute?.('download'), el: n };
   }
   return null;
 }
@@ -43,6 +49,35 @@ function resolveHref(raw: string, n: any) {
 // A named target other than this frame's own (`_self`, `_top`, `_parent`, none) opens elsewhere: a new tab here.
 const opensNewTab = (target: string) => { const t = target.trim().toLowerCase(); return t !== '' && t !== '_self' && t !== '_top' && t !== '_parent'; };
 const withoutHash = (u: string) => { try { const x = new URL(u); x.hash = ''; return x.href; } catch { return u; } };
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/**
+ * Where a clicked link is (PeekFrom): of a link broken over lines, the line box the click landed in, else its whole
+ * box; in the visual viewport (a pinch zoom's offset and scale). Null when anything is missing or not a number: the
+ * card then opens as it did before, never from a wrong place.
+ */
+export function linkBox(el: any, click: { clientX?: number, clientY?: number }, win: any = globalThis): PeekFrom | null {
+  try {
+    if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+    let box = el.getBoundingClientRect();
+    const lines = typeof el.getClientRects === 'function' ? [...el.getClientRects()] : [];
+    const { clientX: cx, clientY: cy } = click;
+    if (lines.length > 1 && finite(cx) && finite(cy)) {
+      const hit = lines.find((r: any) => cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom);
+      if (hit) box = hit;
+    }
+    const vv = win?.visualViewport;
+    const scale = finite(vv?.scale) && vv.scale > 0 ? vv.scale : 1;
+    const ox = finite(vv?.offsetLeft) ? vv.offsetLeft : 0, oy = finite(vv?.offsetTop) ? vv.offsetTop : 0;
+    const vw = finite(vv?.width) ? vv.width * scale : win?.innerWidth, vh = finite(vv?.height) ? vv.height * scale : win?.innerHeight;
+    const rect = [(box.left - ox) * scale, (box.top - oy) * scale, box.width * scale, box.height * scale];
+    if (!rect.every(finite) || !finite(vw) || !finite(vh) || vw < 1 || vh < 1) return null;
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    return { rect: rect.map(r2) as PeekFrom['rect'], view: [r2(vw), r2(vh)] };
+  } catch {
+    return null;
+  }
+}
 
 export function startPeek({
   win = globalThis as unknown as Listening,
@@ -60,8 +95,9 @@ export function startPeek({
   isDrawn: () => boolean,
   isPinnedOrFav: () => boolean,
   autoPeekEnabled: () => boolean,
-  /** The card asked for: true once the app took it; false, undefined or a failure: it didn't. */
-  ask: (url: string, source: PeekSource, newTab: boolean) => Promise<unknown>,
+  /** The card asked for (`from`: where the link is, PeekFrom; null: not known): true once the app took it; false,
+   *  undefined or a failure: it didn't. */
+  ask: (url: string, source: PeekSource, newTab: boolean, from: PeekFrom | null) => Promise<unknown>,
   /** The link's own default, done here (the app refused it, or didn't answer in time). */
   fallback: (link: PeekLink) => void,
   timeoutMs?: number,
@@ -85,7 +121,8 @@ export function startPeek({
     const giveUp = () => { if (settled) return; settled = true; fallback(out); };
     const timer = setTimeout(giveUp, timeoutMs);
     let asked: Promise<unknown>;
-    try { asked = Promise.resolve(ask(out.url, source, out.newTab)); } catch { asked = Promise.resolve(false); }
+    const from = linkBox(link.el, e, win);
+    try { asked = Promise.resolve(ask(out.url, source, out.newTab, from)); } catch { asked = Promise.resolve(false); }
     asked.then((ok) => {
       if (settled) return;
       clearTimeout(timer);

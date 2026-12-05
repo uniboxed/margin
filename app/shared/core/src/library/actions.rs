@@ -701,6 +701,12 @@ fn order_spaces(s: &LibState, cx: &mut Cx) -> Done {
 
 /// LT:337 `newTab`: the page or app asked for opened in the window's space (or `spaceId`, or a link rule's): a new
 /// item, shown (the hosting opens it).
+///
+/// The command bar's modifiers (Arc's, docs/ARC-COMMAND-BAR.md step 8; not LT's): `background: true` (⌘⏎), the item
+/// kept behind, not shown and never picked (its last use none: no space's front, no split's partner; it opens when
+/// it's picked, as a tab not open does); `split: true` (⌥⏎), the item into the split of the item in front of its space,
+/// or a new split of the two, as `addToSplit` puts an item there, shown as that split (never alone first), refused as
+/// that refuses (nothing made then).
 fn new_tab(s: &LibState, cx: &mut Cx) -> Done {
     let w = cx.win();
     let given = given_space(s, cx.get("spaceId"));
@@ -735,6 +741,19 @@ fn new_tab(s: &LibState, cx: &mut Cx) -> Done {
             favorite_id: None,
         },
     );
+    if cx.get("background").and_then(Value::as_bool) == Some(true) {
+        let mut next = next;
+        if let Some(k) = next.kept.get(&id).cloned() {
+            Rc::make_mut(&mut next.kept).insert(k.id.clone(), Rc::new(Item { last_active: 0.0, ..(*k).clone() }));
+        }
+        return Ok((next, json!({ "tabId": id })));
+    }
+    if cx.get("split").and_then(Value::as_bool) == Some(true) {
+        let Some(k) = next.kept.get(&id).cloned() else { return refuse("not added") };
+        let (next, mut answer) = into_split(&next, &k, cx)?;
+        answer["tabId"] = json!(id);
+        return Ok((next, answer));
+    }
     let next = used(&next, &id, w.as_deref(), cx.now);
     cx.push(request);
     Ok((next, json!({ "tabId": id })))
@@ -1412,6 +1431,11 @@ fn split_of_items(s: &LibState, raw: &[&str], space_id: Option<&str>, focus: Opt
 /// split), or a new split of the two; a pane already: the split shown, it focused.
 fn add_to_split(s: &LibState, cx: &mut Cx) -> Done {
     let Some(k) = item_of(s, cx.get("tabId")) else { return refuse("no such item") };
+    into_split(s, k, cx)
+}
+
+/// `addToSplit`'s body for item `k` (also `newTab`'s `split`: its new item).
+fn into_split(s: &LibState, k: &Item, cx: &mut Cx) -> Done {
     let w = cx.win();
     let given = cx.str("nextTo").filter(|x| *x != &*k.id).and_then(|x| s.kept.get(x));
     let front = given.or_else(|| picks::split_partner(s, k, cx.compare));
@@ -1420,7 +1444,7 @@ fn add_to_split(s: &LibState, cx: &mut Cx) -> Done {
         .and_then(|id| s.splits.iter().find(|g| *g.id == *id))
         .or_else(|| front.and_then(|f| splits::split_for_item(s, &f.id)));
     if let Some(existing) = existing {
-        if existing.panes.iter().any(|x| *x == k.id) {
+        if existing.panes.contains(&k.id) {
             let request = split_shown(s, existing, Some(&k.id), cx);
             cx.push(request);
             return Ok((used(s, &k.id, w.as_deref(), cx.now), json!({ "splitId": &*existing.id })));
@@ -1451,7 +1475,7 @@ fn add_to_split(s: &LibState, cx: &mut Cx) -> Done {
             (None, None) => splits::add_to_split_at(s, &existing.id, &k.id, cx.get("at")),
         };
         let group = next.splits.iter().find(|g| *g.id == *existing.id).cloned();
-        let Some(group) = group.filter(|g| g.panes.iter().any(|x| *x == k.id)) else { return refuse("not added") };
+        let Some(group) = group.filter(|g| g.panes.contains(&k.id)) else { return refuse("not added") };
         let request = split_shown(&next, &group, Some(&k.id), cx);
         cx.push(request);
         return Ok((used(&next, &k.id, w.as_deref(), cx.now), json!({ "splitId": &*existing.id })));

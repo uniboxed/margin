@@ -3,7 +3,8 @@
 // focused as the palette opens and emptied as it closes (a theme's `m-if`
 // keeps its block, field and all, for the next time); typing re-ranks the
 // rows (the view model ranks them: shared/search.ts); ↓/↑ (and ⌃N/⌃P) move
-// the selection, wrapping; Enter runs the selected row (palette.run); Escape
+// the selection, wrapping; Enter runs the selected row (palette.run), ⌥⏎ in a split, ⌘⏎ in a tab behind (the palette
+// staying open), ⌥⌘⏎ in the preview card (Arc's: extension/shared/palette-ways.ts); Escape
 // closes. Tab: a site's search (on a site's name), or the Actions scope (with
 // nothing typed: Margin's commands only; Tab again leaves it). The pointer resting on a row selects it, and pressing one keeps
 // the focus in the field. A history row's ✕ (and ⇧⌫ on one reached with ↑/↓, ⇧⌦ on the selected one) deletes it.
@@ -69,15 +70,17 @@ export function installPalette(rt: Rt) {
       }
       return;
     }
-    const leaveSite = () => {
+    // (`restore`: what was typed before it back in the field; else the field emptied.)
+    const leaveSite = (restore = true) => {
       const p = rt.ui.palette;
-      rt.setUi({ palette: { ...p, site: null, query: p.before ?? '', before: undefined, selected: 0, noComplete: true } });
-      rt.host.suggest?.(p.before ?? '');
-      rt.host.searchHistory?.(p.before ?? '');
+      const text = restore ? p.before ?? '' : '';
+      rt.setUi({ palette: { ...p, site: null, query: text, before: undefined, selected: 0, noComplete: true } });
+      rt.host.suggest?.(text);
+      rt.host.searchHistory?.(text);
     };
     // Site search (Arc's): Tab on a site's name or domain searches that site (its pill in the field, what was typed
-    // kept to come back to); a Backspace in the empty field, or Escape, leaves it, what was typed back. Tab otherwise
-    // keeps the focus in the field.
+    // kept to come back to); a Backspace in the empty field leaves it, what was typed back; Escape leaves it with the
+    // field emptied, the palette open (seen on Arc 1.174.3, 2026-12-05). Tab otherwise keeps the focus in the field.
     // The Actions scope (Arc's, its "Actions" pill: Margin's commands only, shared/search.ts ACTIONS_SCOPE): Tab with
     // nothing typed, and Tab again with nothing typed back out (Arc's toggle between the two), or as a site's.
     if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -101,12 +104,14 @@ export function installPalette(rt: Rt) {
         return;
       }
     }
-    if (rt.ui.palette.site && e.key === 'Escape') { e.preventDefault(); leaveSite(); return; }
+    if (rt.ui.palette.site && e.key === 'Escape') { e.preventDefault(); leaveSite(false); return; }
     if (e.key === 'ArrowDown' || (e.key === 'n' && e.ctrlKey)) move(1);
     else if (e.key === 'ArrowUp' || (e.key === 'p' && e.ctrlKey)) move(-1);
     else if (e.key === 'Enter') {
+      // (With ⌥, ⌘ or both held: in a split, behind, in the preview card, Arc's: the runtime asks
+      // extension/shared/palette-ways.ts from the keys this event carries. Keys that open nothing: nothing.)
       const id = rt.vm?.palette.selected;
-      if (id != null) rt.dispatch('palette.run', id, 'behavior');
+      if (id != null) rt.dispatch('palette.run', id, 'behavior', { event: e });
     } else if (e.key === 'Escape') rt.dispatch('palette.close', undefined, 'behavior');
     else return;
     e.preventDefault();

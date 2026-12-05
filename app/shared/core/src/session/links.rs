@@ -142,7 +142,7 @@ impl Core {
             LinkWay::Card => {
                 let (Some(w), Some(main)) = (w, main) else { unreachable!("a card has its window and item") };
                 self.note(format!("link: Margin in front: shown in a card over {main}"));
-                self.show_card(w, &profile, &url, &main, space, None);
+                self.show_card(w, &profile, &url, &main, space, None, None);
                 ("card", None)
             }
             LinkWay::Quick => {

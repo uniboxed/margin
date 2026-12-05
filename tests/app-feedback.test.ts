@@ -604,3 +604,13 @@ test('Margin.app\'s own question: restart a Safari the person opened; its button
   timers.at(-1)!();
   assert.deepEqual(ran, []);
 });
+
+test('the app host: the preview card\'s words go to Margin.app in its own window only, its grow\'s end among them', async () => {
+  const posted: [string, unknown][] = [];
+  const host = createAppHost({ hello: { windowId: 1, host: 'app-window', windows: [] }, post: async (op, arg) => { posted.push([op, arg]); return null; }, warn: () => {} });
+  for (const name of ['peek.close', 'peek.back', 'peek.forward', 'peek.grown']) assert.equal(host.perform(name, { stray: 1 }), true, name);
+  await Promise.resolve();
+  assert.deepEqual(posted.filter(([op]) => op === 'perform'), ['peek.close', 'peek.back', 'peek.forward', 'peek.grown'].map((name) => ['perform', { name, arg: {} }]));
+  const browser = createAppHost({ hello: { windowId: 1, windows: [] }, post: async () => null, warn: () => {} });
+  assert.equal(browser.perform('peek.grown', {}), false, 'over a browser: no card to grow');
+});

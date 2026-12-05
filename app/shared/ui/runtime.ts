@@ -24,6 +24,7 @@ import { createBackground } from './background.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
 import { buildViewModel, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
+import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
 import { resolveSettings } from './theme-loader.ts';
 import { menuItems } from './behaviors/menu-items.ts';
 import * as V from '../../../extension/shared/view.ts';
@@ -957,6 +958,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
    * ('theme': a click on the theme; 'behavior', 'menu': Margin's own, which
    * alone may run BEHAVIOR_ONLY actions).
    */
+  // Whether a page is in front for a palette row to be split with (Arc's ⌥⏎): a tab shown that isn't one of Margin's
+  // own pages (its start page, Settings), as the sidebar's Add to Split View is never on those.
+  function splitsWithFront() {
+    const t = vm?.tab as { id?: unknown, url?: string } | null | undefined;
+    return t?.id != null && !/^margin:/i.test(t.url ?? '') && !V.isLauncherPage(t.url ?? '');
+  }
+
   // True or false (ran, or not), a request's answer to come (tab.move), or a behavior's own.
   function dispatch(name: string, arg: any, origin: 'theme' | 'behavior' | 'menu' = 'theme', info: any = null): unknown {
     if (destroyed) return false;
@@ -995,13 +1003,29 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (name === 'settings.open' && host.launcher && !host.appWindow) return local('settings.toggle', undefined, info);
     // Made from what's drawn (a fold or Keep open pressed again before the
     // state agrees asks for the other way, not the same again).
-    const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null }, platform: host.platform, row: name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null });
+    // (A palette row taken with a modifier held, its ⏎'s or its click's: in a split, behind, in the preview card, Arc's:
+    // extension/shared/palette-ways.ts. A split of a page needs a page in front to split with, else it opens as ⏎ does.)
+    let way: PaletteWay = name === 'palette.run' ? paletteWay(info?.event ?? null, host.platform?.os) : 'plain';
+    const row = name === 'palette.run' || name === 'palette.forget' ? items.find((i) => i.id === arg) : null;
+    if (way === 'split' && !splitsWithFront()) way = 'plain';
+    const request = requestFor(name, arg, { state: viewState(state), ui: { windowId: now.windowId, sidebar: vm?.window.sidebar ?? null, tabId: frontTab() }, platform: host.platform, row, way });
+    // (Into a split: refused with a toast, the palette kept open, where the pane can't fit beside the others: as an add.)
+    if (name === 'palette.run' && way === 'split' && request.kind === 'send') {
+      const why = request.type === 'addToSplit' ? behaviors.split?.refusesAdd?.(request.payload.tabId) : behaviors.split?.refusesNewPane?.(request.payload.url ?? '');
+      if (why) { showToast(why); return refuse(name, arg, why); }
+    }
     // Choosing a row closes the palette first (Arcadia's palette); one opened
     // for a new tab keeps "+ New Tab" lit while another tab comes to the front.
     // A row that opens a new tab (a search, an address) draws that tab's row at
     // once instead, highlighted (shared/view.ts `opening`), until its tab is in front.
     // (A row that can't run now, a greyed command: refused, the palette kept open.)
     if (name === 'palette.run' && request.kind === 'none') return refuse(name, arg, request.reason);
+    // (Behind, Arc's ⌘⏎: the palette stays open with what's typed, for the next.)
+    if (name === 'palette.run' && way === 'background' && request.kind === 'send' && request.payload.background === true) {
+      const picked = items.find((i) => i.id === arg);
+      if (picked?.key && ui.palette.query?.trim()) host.picked?.(ui.palette.query, picked.key);
+      return sent(name, arg, request.type, request.payload);
+    }
     if (name === 'palette.run') {
       // (What was typed and the row picked for it: the host's core learns it, shared/ranking.ts `learned`. A site's
       // search row has no key: nothing learned.)
@@ -1248,6 +1272,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         for (const step of Array.isArray(arg) ? arg : []) if (typeof step?.name === 'string') ran = dispatch(step.name, step.arg ?? undefined, 'behavior') !== false || ran;
         return ran;
       }
+      // A row taken with ⌥⌘ (Arc's Little Arc): its page or search in the preview card (behaviors/card.ts).
+      case 'palette.card': return behaviors.card.openAt(arg);
       case 'palette.navigate':
         if (host.perform?.('navigate', { url: arg.url })) return true;
         void send('newTab', { windowId: windowId() ?? undefined, url: arg.url });
@@ -1474,7 +1500,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       move: (dir: 'left' | 'right' | 'top' | 'bottom') => !!behaviors.split?.moveToward?.(dir),
     },
     card: {
-      show: (peek: unknown) => behaviors.card.show(peek),
+      show: (peek: unknown, opts?: { into?: boolean, gone?: boolean }) => behaviors.card.show(peek, opts),
       openLittleArc: () => behaviors.card.openLittleArc(),
       get open() { return !!ui.peek && !ui.peek.closing; },
     },
