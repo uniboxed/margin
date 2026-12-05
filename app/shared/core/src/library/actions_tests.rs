@@ -263,6 +263,73 @@ fn what_three_breaks_showed() {
 }
 
 #[test]
+fn a_new_tab_behind_or_into_a_split() {
+    // (The command bar's ⌘⏎ and ⌥⏎, Arc's, docs/ARC-COMMAND-BAR.md step 8: not library.ts's, so not in the vectors.)
+    let s = lib(json!({
+        "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } },
+        "tabs": {
+            "t-1": { "url": "https://a.com/", "spaceId": "a", "order": 0, "lastUsed": 100 },
+            "t-2": { "url": "https://b.com/", "spaceId": "a", "order": 1, "lastUsed": 50 },
+        },
+    }));
+    let made = |out: &Outcome, id: &str| {
+        out.changes
+            .iter()
+            .find(|c| c.collection() == "tabs" && c.to_json()["id"] == json!(id))
+            .map(|c| c.to_json()["value"].clone())
+    };
+    // Behind: kept, never shown (no request), never picked (no space's front, no split's partner), the window as it was.
+    let out = run(&s, "newTab", json!({ "windowId": 1, "url": "https://c.com/", "background": true }), &["abcd"]);
+    assert!(out.ok, "{:?}", out.error);
+    let id = out.result["tabId"].as_str().unwrap().to_owned();
+    assert!(out.requests.is_empty(), "{:?}", out.requests);
+    let v = made(&out, &id).unwrap();
+    assert_eq!((v["url"].clone(), v["spaceId"].clone()), (json!("https://c.com/"), json!("a")));
+    assert!(v["lastUsed"].as_f64().unwrap_or(0.0) == 0.0 && v["selected"] != json!(true), "{v}");
+    assert_eq!(
+        out.changes.len(),
+        1,
+        "only the item: {:?}",
+        out.changes.iter().map(|c| c.to_json()).collect::<Vec<_>>()
+    );
+    // (`true` only: anything else is a plain new tab.)
+    let plain = run(&s, "newTab", json!({ "windowId": 1, "url": "https://c.com/", "background": 1 }), &["abcd"]);
+    assert_eq!(plain.requests[0]["type"], "newTab");
+    // Into a split: the new item split with the item in front (used last), shown as that split, focused; one change.
+    let out = run(&s, "newTab", json!({ "windowId": 1, "url": "https://c.com/", "split": true }), &["abcd", "efgh"]);
+    assert!(out.ok, "{:?}", out.error);
+    let id = out.result["tabId"].as_str().unwrap().to_owned();
+    assert!(out.result["splitId"].is_string(), "{}", out.result);
+    assert_eq!(out.requests.len(), 1, "{:?}", out.requests);
+    let r = &out.requests[0];
+    assert_eq!((r["type"].clone(), r["item"].clone()), (json!("showSplit"), json!(id)));
+    let panes: Vec<&str> = r["panes"].as_array().unwrap().iter().map(|p| p["item"].as_str().unwrap()).collect();
+    assert_eq!(panes, ["t-1", id.as_str()]);
+    assert_eq!(r["panes"][1]["url"], json!("https://c.com/"));
+    // In a split already: a pane more, at its end.
+    let split =
+        json!({ "spv-x": { "panes": ["t-1", "t-2"], "spaceId": "a", "axis": "horizontal", "ratios": [0.5, 0.5] } });
+    let with = lib(json!({
+        "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } }, "splits": split,
+        "tabs": {
+            "t-1": { "url": "https://a.com/", "spaceId": "a", "order": 0, "lastUsed": 100 },
+            "t-2": { "url": "https://b.com/", "spaceId": "a", "order": 1, "lastUsed": 50 },
+        },
+    }));
+    let out = run(&with, "newTab", json!({ "windowId": 1, "url": "https://c.com/", "split": true }), &["abcd"]);
+    assert!(out.ok, "{:?}", out.error);
+    let id = out.result["tabId"].as_str().unwrap().to_owned();
+    assert_eq!(out.result["splitId"], json!("spv-x"));
+    let panes: Vec<&str> =
+        out.requests[0]["panes"].as_array().unwrap().iter().map(|p| p["item"].as_str().unwrap()).collect();
+    assert_eq!(panes, ["t-1", "t-2", id.as_str()]);
+    // Refused as addToSplit refuses (no second item to split with): nothing made, nothing asked.
+    let alone = lib(json!({ "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } }, "tabs": {} }));
+    let out = run(&alone, "newTab", json!({ "windowId": 1, "url": "https://c.com/", "split": true }), &["abcd"]);
+    assert!(!out.ok && out.changes.is_empty() && out.requests.is_empty(), "{:?}", out.to_json());
+}
+
+#[test]
 fn update_items_used_at_keeps_a_web_items_use_until_apart_from_its_last_pick() {
     // (The core's auto-archive, session/archive.rs: an item out of use counted as used until then, kept across a
     // restart, in its own field: `lastUsed` stays the last pick, which the library's own picks read.)

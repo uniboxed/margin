@@ -17,6 +17,8 @@
 // - Quick Tab (⌥⌘N, `quickTab.open`): the card with Margin's own field (`m-input="preview"`) and no page yet. Return
 //   takes what's typed as the palette does (shared/search.ts resolveInput: an address, else a search) and asks the app
 //   for the card at it (`peek.go`); Escape closes it. A host with no card (no Margin.app): a new tab at it.
+// - A palette row taken with ⌥⌘⏎ (`openAt`, Arc's Little Arc from its command bar): the card at its page or search, the
+//   same way, with no field first.
 // - Escape anywhere in Margin's UI while the card is open (no menu, palette or field of another kind in the way)
 //   closes it; ⌘↩ expands it.
 import type { Rt } from '../runtime.ts';
@@ -104,6 +106,27 @@ export function installCard(rt: Rt) {
     rt.setUi({ peek: null });
     if (target.kind === 'url') void rt.send('newTab', { windowId: rt.windowId() ?? undefined, url: target.url, spaceId: spaceId ?? undefined });
     else void rt.send('search', { windowId: rt.windowId() ?? undefined, query: target.query });
+    return true;
+  }
+
+  /**
+   * A page or a search opened straight in the card, as Quick Tab's Return opens one without its field first: a palette
+   * row taken with ⌥⌘⏎ (Arc's: its Little Arc at the row's page). A host with no card (no Margin.app): a new tab at it.
+   */
+  function openAt(target: { url?: unknown, query?: unknown } | null | undefined) {
+    const url = typeof target?.url === 'string' && /^https?:\/\//i.test(target.url) ? target.url : null;
+    const query = typeof target?.query === 'string' && target.query.trim() ? target.query.trim() : null;
+    if (!url && !query) return false;
+    rt.behaviors.menus?.close?.();
+    stopClosing();
+    const spaceId = spaceNow();
+    if (rt.host.perform?.('peek.go', url ? { url, spaceId } : { query, spaceId })) {
+      // (A search's address is the app's to make, from the engine Safari searches with: shown as its word comes.)
+      rt.setUi({ peek: { url: url ?? '', title: url ? '' : query ?? '', spaceId, littleArc: false, loading: true, closing: false, query: '' } });
+      return true;
+    }
+    if (url) void rt.send('newTab', { windowId: rt.windowId() ?? undefined, url, spaceId: spaceId ?? undefined });
+    else void rt.send('search', { windowId: rt.windowId() ?? undefined, query });
     return true;
   }
 
@@ -239,7 +262,7 @@ export function installCard(rt: Rt) {
   }
 
   return {
-    show, close, expand, openLittleArc, go,
+    show, close, expand, openLittleArc, go, openAt,
     onInput(name: string, value: string) {
       if (name !== 'preview' || !rt.ui.peek?.littleArc) return;
       // (Kept without drawing again: the field shows it already.)

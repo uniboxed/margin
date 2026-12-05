@@ -1204,6 +1204,33 @@ export function installSplit(rt: Rt) {
       return fits(tree, room, true) ? null : 'Not enough room for another pane';
     },
     /**
+     * Why a new page at `url` can't come in as a pane (a palette row taken with ⌥⏎, Arc's: the core makes its item and
+     * adds it as `refusesAdd`'s are added), null: it can, as far as the page can say. A new item is split with the item
+     * in front (the core's pair for an item used never: its space's item used last), in that one's split if it has one.
+     */
+    refusesNewPane(url: string): string | null {
+      const h = host();
+      const vm = rt.vm;
+      if (!h.appWindow || !vm?.tab || !h.layout) return null;
+      const st: any = rt.state;
+      const front = vm.tab.id;
+      const partner = typeof front === 'string' ? front : st?.tabs?.[front as number]?.mid;
+      if (typeof partner !== 'string' || !partner) return null;
+      const most = maxPanes(st);
+      const group = ((st?.splits ?? []) as { panes: string[], axis?: string, ratios?: number[], tree?: unknown }[]).find((x) => x.panes.includes(partner)) ?? null;
+      if (group && most != null && group.panes.length >= most) return `A split view has ${most} panes at most`;
+      const urls: Record<string, string> = {};
+      for (const k of Object.values(st?.keptTabs ?? {}) as any[]) if (k && typeof k.id === 'string') urls[k.id] = String(k.url ?? '');
+      for (const t of Object.values(st?.tabs ?? {}) as any[]) if (t && typeof t.mid === 'string' && !(t.mid in urls)) urls[t.mid] = String(t.url ?? '');
+      // (The new page's pane, by a name no item has.)
+      const fresh = '\u0000new';
+      const room: Record<string, string> = { [fresh]: String(url ?? '') };
+      for (const id of group ? group.panes : [partner]) room[String(id)] = urls[id] ?? '';
+      const base: SplitNode = group ? treeOf(group) : { axis: 'horizontal', kids: [partner], ratios: [1] };
+      const tree: SplitNode = { ...base, kids: [...base.kids, fresh], ratios: [...base.kids, fresh].map(() => 1) };
+      return fits(tree, room, true) ? null : 'Not enough room for another pane';
+    },
+    /**
      * Why the split shown can't be turned now (stacked, or put side by side), null: it can: its panes turned, each at
      * its least size, wouldn't fit the page area. Said as a toast.
      */

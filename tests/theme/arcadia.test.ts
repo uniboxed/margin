@@ -866,7 +866,7 @@ for (const [engineName, engine] of ENGINES) {
         await away();
       });
 
-      await t.test('site search as Arc\'s: what\'s typed naming a site offers it with Tab; Tab puts its pill in, the bar its colour; a Backspace on nothing and Escape leave it, Escape then closes', async () => {
+      await t.test('site search as Arc\'s: what\'s typed naming a site offers it with Tab; Tab puts its pill in, the bar its colour; a Backspace on nothing leaves it (what was typed back), Escape too (the field emptied), Escape then closes', async () => {
         await away();
         await ev(() => T.rtDispatch('palette.open'));
         await page.waitForFunction(() => document.activeElement?.classList.contains('query'), null, { timeout: scaled(2000) });
@@ -908,7 +908,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.querySelector('.palette .site-pill'), null, { timeout: scaled(2000) });
         f = await field();
-        assert.deepEqual([f.open, f.query], [true, 'youtu'], 'Escape: off the site first, the bar kept');
+        assert.deepEqual([f.open, f.query, f.value], [true, '', ''], 'Escape: off the site first, the bar kept, its field emptied (Arc 1.174.3\'s, seen 2026-12-05)');
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
         // ChatGPT asked, not searched ("Ask ChatGPT", "Ask…"); Ecosia's pill its dark green on its lime.
@@ -930,6 +930,59 @@ for (const [engineName, engine] of ENGINES) {
           await page.keyboard.press('Escape');
           await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
         }
+        await away();
+      });
+
+      // (Seen on Arc 1.174.3's command bar, 2026-12-05: docs/ARC-COMMAND-BAR.md "Step 8"; the rule
+      // extension/shared/palette-ways.ts, each way's request ui/actions.ts paletteWayRequest.)
+      await t.test('⏎ with modifiers, as Arc\'s: ⌥⏎ a split, ⌘⏎ a tab behind (the bar kept open, what\'s typed too), ⌥⌘⏎ the preview card, ⇧⌘⏎ nothing', async () => {
+        await away();
+        const typed = async (text: string) => {
+          if (!(await ev(() => (window as any).__rt.runtime.ui.palette.open))) await ev(() => T.rtDispatch('palette.open'));
+          await page.waitForFunction(() => document.activeElement?.classList.contains('query'), null, { timeout: scaled(2000) });
+          await page.keyboard.press('ControlOrMeta+A');
+          await page.keyboard.type(text);
+          await page.waitForFunction(() => (window as any).__rt.runtime.vm.palette.selected === 'go', null, { timeout: scaled(2000) });
+        };
+        const isOpen = () => ev(() => !!(window as any).__rt.runtime.ui.palette.open);
+        const since = async (n: number) => (await ev(() => T.rtSent())).slice(n);
+        // ⌥⏎: the address in a split with the page in front (the core makes the item and the split as one change).
+        let n = (await ev(() => T.rtSent())).length;
+        await typed('example.org');
+        await page.keyboard.press('Alt+Enter');
+        await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
+        assert.deepEqual((await since(n)).filter(([k]) => k === 'newTab'), [['newTab', { windowId: 1, url: 'https://example.org', split: true }]], '⌥⏎: into a split');
+        // ⌘⏎: behind, the bar open with what was typed; again: another.
+        n = (await ev(() => T.rtSent())).length;
+        await typed('example.org');
+        await page.keyboard.press('Meta+Enter');
+        await until(async () => (await since(n)).some(([k]) => k === 'newTab'), { timeout: 2000, what: '⌘⏎ asked' });
+        assert.deepEqual((await since(n)).filter(([k]) => k === 'newTab'), [['newTab', { windowId: 1, url: 'https://example.org', background: true }]], '⌘⏎: behind');
+        assert.equal(await isOpen(), true, '⌘⏎: the bar kept open');
+        assert.equal(await ev(() => (window as any).__rt.runtime.ui.palette.query), 'example.org', 'what was typed kept');
+        assert.equal(await ev(() => document.activeElement?.classList.contains('query')), true, 'the field kept the keys');
+        // ⇧⌘⏎: nothing at all (Arc's), the bar as it was.
+        n = (await ev(() => T.rtSent())).length;
+        const performed = (await ev(() => T.rtPerformedFull())).length;
+        await page.keyboard.press('Shift+Meta+Enter');
+        await page.keyboard.press('Control+Enter');
+        assert.equal(await isOpen(), true, '⇧⌘⏎, ⌃⏎: the bar kept');
+        assert.deepEqual((await since(n)).filter(([k]) => k === 'newTab' || k === 'search' || k === 'addToSplit'), [], '⇧⌘⏎, ⌃⏎: nothing asked');
+        // ⌥⌘⏎: the preview card at it (Arc's Little Arc: Margin.app's card, `peek.go`), the bar closed.
+        await page.keyboard.press('Alt+Meta+Enter');
+        await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
+        const asked = (await ev(() => T.rtPerformedFull())).slice(performed).filter(([k]) => k === 'peek.go');
+        assert.equal(asked.length, 1, `⌥⌘⏎: the card asked once (${JSON.stringify(asked)})`);
+        assert.equal(asked[0][1].url, 'https://example.org');
+        assert.equal(await ev(() => (window as any).__rt.runtime.ui.peek?.url), 'https://example.org', 'the card drawn at it');
+        await ev(() => T.rtDispatch('preview.close'));
+        await page.waitForFunction(() => !(window as any).__rt.runtime.ui.peek, null, { timeout: scaled(2000) });
+        // A search typed: ⌥⏎ the session's search into a split.
+        n = (await ev(() => T.rtSent())).length;
+        await typed('cats and dogs');
+        await page.keyboard.press('Alt+Enter');
+        await page.waitForFunction(() => !(window as any).__rt.runtime.ui.palette.open, null, { timeout: scaled(2000) });
+        assert.deepEqual((await since(n)).filter(([k]) => k === 'search'), [['search', { windowId: 1, query: 'cats and dogs', split: true }]], 'a search, into a split');
         await away();
       });
 
