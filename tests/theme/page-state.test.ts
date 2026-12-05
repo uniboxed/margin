@@ -420,7 +420,7 @@ for (const [engineName, engine] of ENGINES) {
           const shown = await ev(() => T.rtPageQuiet('shown', null));
           assert.ok(shown.el && shown.leaving, `${id}: fading out`);
           assert.equal(shown.loaderFade, 0, `${id}: the theme's loader gone at once under it`);
-          await page.waitForTimeout(400);
+          await page.waitForFunction(() => T.rtPageQuiet('shown', null).el === null); // (its fade over: gone)
           const gone = await ev(() => T.rtPageQuiet('shown', null));
           assert.equal(gone.el, null, `${id}: gone after its fade`);
           assert.equal(gone.attr, false, `${id}: the root's attribute too`);
@@ -429,7 +429,7 @@ for (const [engineName, engine] of ENGINES) {
           // Its time over while still loading: faded, gone, the loader through; drawn again (anything else changing), never
           // again for that wait; a new wait's fills (new ones from the app): a new one.
           await ev((v) => T.rtPageQuiet('loading', v), { after: 0.2, fills: one.fills });
-          await page.waitForTimeout(800);
+          await page.waitForFunction(() => T.rtPageQuiet('loading', 'same').el === null); // (its time over: faded, gone)
           const over = await ev(() => T.rtPageQuiet('loading', 'same'));
           assert.equal(over.el, null, `${id}: its time over: gone, the loader through`);
           assert.equal(over.attr, false, `${id}: the root's attribute too`);
@@ -440,10 +440,10 @@ for (const [engineName, engine] of ENGINES) {
 
           // A split's panes: each its item's colour in its pane's box (the page's own pane ids), the rest the theme's.
           await ev(() => T.rtPageQuiet('shown', null));
-          await page.waitForTimeout(400);
+          await page.waitForFunction(() => T.rtPageQuiet('shown', null).el === null); // (its fade over: gone)
           const tabs = (await ev(() => T.rtTodayIds(2))) as number[];
           await ev((tb) => T.rtSplit(tb), tabs);
-          await page.waitForTimeout(100);
+          await page.waitForFunction(() => T.rtSplitTree().panes.length === 2); // (the split laid out)
           const tree = await ev(() => T.rtSplitTree());
           if (tree.panes.length === 2) {
             const two: { after: number, fills: { item: string, color: string | null }[] } = { after: 1, fills: [{ item: String(tabs[0]), color: '#ff0000' }, { item: String(tabs[1]), color: '#0000ff' }] };
@@ -463,7 +463,7 @@ for (const [engineName, engine] of ENGINES) {
 
           // Margin's start: never.
           await ev(() => T.rtPageQuiet('shown', null));
-          await page.waitForTimeout(400);
+          await page.waitForFunction(() => T.rtPageQuiet('shown', null).el === null); // (its fade over: gone)
           const start = await ev((v) => T.rtPageQuiet('loading', v, true), one);
           assert.equal(start.el, null, `${id}: Margin's start: its own screen, never the fill`);
           assert.deepEqual(errors, [], `${id}: no page errors`);
