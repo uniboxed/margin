@@ -39,6 +39,15 @@ pub const QUICK_LEAST: (f64, f64) = (420.0, 320.0);
 /// How long a copy whose link went down under the ask is waited for to link again (a cap: its link is the event).
 pub const QUICK_RELINK_WAIT: f64 = 3.0;
 
+/// The setting that turns quick windows off (Settings › Browsing; on unless it's `false`): a link from another app while
+/// the person is elsewhere then opens in Margin's window, as before (Arc's "Links from other apps open in Little Arc").
+pub const QUICK_SETTING: &str = "quickWindows";
+
+/// Whether quick windows are on in these settings (on unless turned off).
+pub fn quick_windows_on(settings: &Value) -> bool {
+    settings.get(QUICK_SETTING).and_then(Value::as_bool) != Some(false)
+}
+
 /// One quick window: its id (`quick-<n>`), its profile, the space Open in Margin puts it in, its page now, and the
 /// copy's window id once made.
 #[derive(Clone, Debug, PartialEq)]

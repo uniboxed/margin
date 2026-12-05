@@ -259,6 +259,22 @@ fn a_link_from_elsewhere_with_its_browser_not_linked_is_an_item_as_before() {
 }
 
 #[test]
+fn with_quick_windows_turned_off_a_link_from_elsewhere_is_an_item_as_before() {
+    // (Settings › Browsing's switch, on unless turned off: Arc's "Links from other apps open in Little Arc".)
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    *world.settings.borrow_mut() = json!({ "quickWindows": false });
+    let (seen, way) = from_elsewhere(&s, &world, "https://news.example/story", &mut quick_made);
+    assert_eq!(way, json!("item"), "the platform shows Margin's window");
+    assert!(asked(&seen, "hostQuickWindow").is_empty(), "no quick window asked");
+    assert_eq!(space_of(&lib, "https://news.example/story").as_deref(), Some("home"));
+    // Turned on again (or never said): a quick window.
+    *world.settings.borrow_mut() = json!({ "quickWindows": true });
+    let (_, way) = from_elsewhere(&s, &world, "https://news.example/two", &mut quick_made);
+    assert_eq!(way, json!("quick"));
+}
+
+#[test]
 fn open_in_margin_moves_the_quick_windows_tab_into_its_space_and_shows_margin() {
     let (s, world, lib) = session();
     linked_home(&lib, &world);

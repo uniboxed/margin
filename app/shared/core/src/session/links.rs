@@ -137,7 +137,12 @@ impl Core {
             .filter(|p| !p.is_empty());
         let profile = self.resolve(of_space.as_deref());
         let browser = self.browser_of(&profile);
-        let quick = area.is_some() && browser == "safari" && self.ports.link_epoch(&profile).is_some();
+        // (A quick window: the platform makes them (it said the area), they're on (Settings), the space's browser is
+        // Safari and its copy is linked.)
+        let quick = area.is_some()
+            && super::quick::quick_windows_on(&self.ports.settings())
+            && browser == "safari"
+            && self.ports.link_epoch(&profile).is_some();
         match link_way(from, main.is_some(), quick) {
             LinkWay::Card => {
                 let (Some(w), Some(main)) = (w, main) else { unreachable!("a card has its window and item") };

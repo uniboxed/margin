@@ -272,6 +272,20 @@ test('Settings › Browsing (Margin.app on the Mac): open links from other apps 
   assert.doesNotMatch(win.help!, /macOS|Safari/);
 });
 
+test('Settings › Browsing (Margin.app on the Mac): links from other apps in a quick window, on unless turned off; nowhere else', () => {
+  const f = (settings: Record<string, unknown>) => settingsFields(settings, { ...SAFARI, defaultBrowser: true, quickWindows: true }).find((x) => x.id === 'quickWindows');
+  assert.equal(f({})!.kind, 'toggle');
+  assert.equal(f({})!.checked, true, 'not said: on');
+  assert.equal(f({ quickWindows: false })!.checked, false);
+  assert.match(f({})!.label, /Open links from other apps in a quick window/);
+  assert.match(f({})!.help!, /Turned off, they open in Margin’s window\./);
+  assert.deepEqual((saveField(f({})!, false, {}) as { payload: { patch: unknown } }).payload.patch, { quickWindows: false });
+  assert.equal(categoryOf('quickWindows'), 'browsing');
+  const ids = settingsFields({}, { ...SAFARI, defaultBrowser: true, quickWindows: true }).map((x) => x.id);
+  assert.equal(ids.indexOf('quickWindows'), ids.indexOf('defaultBrowser') + 1, 'right under the default browser\'s switch');
+  assert.ok(!settingsFields({}, { ...SAFARI, defaultBrowser: true }).some((x) => x.id === 'quickWindows'), 'a platform that makes none (Windows, a browser\'s Settings): never');
+});
+
 test('Settings › Browsing (Margin on Windows): open Margin at sign-in, as Windows has it; turned off in Windows\' Startup settings: said, never overridden', () => {
   const f = (settings: Record<string, unknown>) => settingsFields(settings, { ...SAFARI, openAtSignIn: true }).find((x) => x.id === 'openAtSignIn');
   assert.equal(f({})!.kind, 'toggle');
