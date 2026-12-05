@@ -1,15 +1,16 @@
 // Margin.app's picture in picture panel's page (docs/PICTURE-IN-PICTURE.md; the panel: app/platforms/macos/shell/
 // PipPanel.swift). The picture in picture itself is app/shared/ui/pip.ts; this is its line to the app:
 // - asked of the app (webkit.messageHandlers.margin, a promise of the reply): `appearance` (the system's materials on,
-//   before its style sheet is made: its glass), `hello` (each display's visible frame), and said: `frame` (the panel
-//   put at a box, every frame it moves), `shown` (the panel ordered in or out), `perform` (the person's buttons, `pip.*`,
-//   for the core), `log`;
+//   before its style sheet is made: its glass), `hello` (each display's visible frame, and the place the last one rested
+//   at: `place`), and said: `frame` (the panel put at a box, every frame it moves), `shown` (the panel ordered in or
+//   out), `place` (where it rests now, kept by the app for the next one), `perform` (the person's buttons, `pip.*`, for
+//   the core), `log`;
 // - told by the app (`marginPip.receive(json)`): `pip` (what it is; null: gone), `pipFrame` (a frame), `pipScreens` (the
 //   displays changed), `pipPinch` (the trackpad's magnify on it, as a scale since it began, `phase`, the fingers' place
 //   on screen), `pipDrag` (a press on it, its moves and its release: the pointer on screen and on the panel),
 //   `wheelPhase` (the trackpad's phases on it), `pipHover` (the pointer's place on it; none: it left).
 import { createPip, type PipFrame, type PipView } from '../ui/pip.ts';
-import { type Box, screensFrom } from '../ui/pip-motion.ts';
+import { type Box, type Place, placeFrom, screensFrom } from '../ui/pip-motion.ts';
 
 const bridge = (globalThis as any).webkit?.messageHandlers?.margin;
 const post = (op: string, body: Record<string, unknown> = {}): Promise<any> => {
@@ -19,12 +20,15 @@ const post = (op: string, body: Record<string, unknown> = {}): Promise<any> => {
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 let screens: Box[] = [];
+let place: Place | null = null;
 const pip = createPip({
   doc: document,
   perform: (name, arg) => { void post('perform', { name, arg: arg ?? {} }); },
   screens: () => screens,
   moveTo: (b) => { void post('frame', { rect: [b.left, b.top, b.width, b.height] }); },
   shown: (on) => { void post('shown', { on }); },
+  place: () => place,
+  keep: (p) => { place = p; void post('place', { place: p }); },
 });
 
 (globalThis as any).marginPip = {
@@ -62,5 +66,6 @@ void (async () => {
   let said: any = null;
   try { said = typeof hello === 'string' ? JSON.parse(hello) : hello; } catch {}
   screens = screensFrom(said?.screens);
+  place = placeFrom(said?.place);
   void post('ready');
 })();

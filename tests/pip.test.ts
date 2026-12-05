@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PIP, clampWidth, createVelocity, defaultWidth, glide, pinched, restFor, restPoint, screenOf, screensFrom, sizeAt, sizeClass, springAt, widthBounds,
+  PIP, clampWidth, createVelocity, defaultWidth, glide, inside, pinchAnchor, pinched, placeArea, placeFrom, placeOf, restAfterDrag, restAt, restFor,
+  restPoint, screenOf, screensFrom, sizeAt, sizeClass, springAt, widthBounds,
 } from '../app/shared/ui/pip-motion.ts';
 import { PIP_CODEC, createPipSource, encodeSize, pickVideo, playsVideo } from '../extension/content/pip.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
@@ -65,6 +66,55 @@ test('pip: a throw rests at the corner nearest where it would coast to; far enou
   assert.deepEqual(restFor(AREA, s, { x: AREA.left + 40, y: AREA.top + 20 }, { x: -2500, y: 0 }), { corner: 'tl', tucked: 'left' });
   assert.deepEqual(restFor(AREA, s, { x: AREA.left - 50, y: AREA.top + 20 }, { x: 0, y: 0 }), { corner: 'tl', tucked: null });
   assert.deepEqual(restFor(AREA, s, { x: AREA.left + AREA.width - 150, y: AREA.top + 20 }, { x: 0, y: 0 }), { corner: 'tr', tucked: 'right' });
+});
+
+test('pip: left anywhere it stays there, kept inside its display; past a side edge, tucked; a throw still goes to a corner', () => {
+  const s = { width: 400, height: 225 };
+  // Left in the middle: there (Tirth: "move it to anyplace i want"), as an offset from the display's top left.
+  const mid = { x: AREA.left + 500, y: AREA.top + 300 };
+  assert.deepEqual(restAt(AREA, s, mid), { corner: 'tr', tucked: null, at: { x: 500, y: 300 } }, 'its corner: the quarter its middle is in');
+  assert.deepEqual(restPoint(AREA, s, restAt(AREA, s, mid)), mid, 'rests exactly where it was left');
+  // Partly past the bottom or a side (less than the tuck's share): kept inside the visible frame, flush with it.
+  assert.deepEqual(restPoint(AREA, s, restAt(AREA, s, { x: AREA.left + 700, y: AREA.top + AREA.height - 100 })), { x: AREA.left + 700, y: AREA.top + AREA.height - 225 });
+  assert.deepEqual(restPoint(AREA, s, restAt(AREA, s, { x: AREA.left + AREA.width - 350, y: AREA.top + 50 })), { x: AREA.left + AREA.width - 400, y: AREA.top + 50 }, 'an eighth past the right edge: flush with it');
+  assert.deepEqual(restPoint(AREA, s, restAt(AREA, s, { x: AREA.left - 60, y: AREA.top - 40 })), { x: AREA.left, y: AREA.top });
+  // More than a quarter of it past the left or right edge: tucked there.
+  assert.deepEqual(restAt(AREA, s, { x: AREA.left - 150, y: AREA.top + 700 }), { corner: 'bl', tucked: 'left' });
+  assert.deepEqual(restAt(AREA, s, { x: AREA.left + AREA.width - 250, y: AREA.top + 20 }), { corner: 'tr', tucked: 'right' });
+  // A drag let go slowly stays; let go at a throw's speed goes to the corner it's thrown to (Arc's measured throw).
+  assert.deepEqual(restAfterDrag(AREA, s, mid, { x: -300, y: -200 }).at, { x: 500, y: 300 });
+  assert.deepEqual(restAfterDrag(AREA, s, mid, { x: -1500, y: -1000 }), { corner: 'tl', tucked: null });
+  assert.ok(Math.hypot(300, 200) < PIP.throwSpeed && Math.hypot(1500, 1000) > PIP.throwSpeed);
+  // Larger than the frame (a display made smaller): its top left edges in.
+  assert.deepEqual(inside({ left: 0, top: 0, width: 300, height: 200 }, s, { x: 50, y: 50 }), { x: 0, y: 0 });
+});
+
+test('pip: a pinch grows it out of its corner when it rests in one, about the fingers when it was left somewhere', () => {
+  const b = { left: 800, top: 600, width: 400, height: 225 };
+  assert.deepEqual(pinchAnchor(b, { corner: 'br', tucked: null }, { x: 900, y: 700 }), { x: 1200, y: 825 }, 'its bottom right corner');
+  assert.deepEqual(pinchAnchor(b, { corner: 'tl', tucked: null }, { x: 900, y: 700 }), { x: 800, y: 600 });
+  assert.deepEqual(pinchAnchor(b, { corner: 'tl', tucked: null, at: { x: 1, y: 2 } }, { x: 900, y: 700 }), { x: 900, y: 700 }, 'left somewhere: the fingers');
+  assert.deepEqual(pinchAnchor(b, { corner: 'tl', tucked: null, at: { x: 1, y: 2 } }, null), { x: 1000, y: 712.5 }, 'no fingers said: its middle');
+  // Grown out of the bottom right corner: that corner stays put.
+  const g = pinched(AREA, 16 / 9, b, pinchAnchor(b, { corner: 'br', tucked: null }), 1.5);
+  assert.deepEqual([g.left + g.width, g.top + g.height], [1200, 825]);
+});
+
+test('pip: its place kept for the next one: the display, a corner or where it was left (never tucked), the person\'s width', () => {
+  const second = { left: 1512, top: 0, width: 1920, height: 1050 };
+  const kept = placeOf(second, { corner: 'tr', tucked: null, at: { x: 300, y: 40 } }, 520);
+  assert.deepEqual(kept, { area: second, corner: 'tr', at: { x: 300, y: 40 }, width: 520 });
+  assert.deepEqual(placeOf(second, { corner: 'br', tucked: 'right' }, null), { area: second, corner: 'br', at: null, width: null }, 'tucked: its corner');
+  // Read back as the app keeps it (JSON), anything unsound: none.
+  assert.deepEqual(placeFrom(JSON.parse(JSON.stringify(kept))), kept);
+  assert.equal(placeFrom({ area: second, corner: 'middle' }), null);
+  assert.equal(placeFrom(null), null);
+  assert.deepEqual(placeFrom({ area: [1512, 0, 1920, 1050], corner: 'bl', at: { x: 'a' }, width: -3 }), { area: second, corner: 'bl', at: null, width: null });
+  // It opens on that display while it's there; else on the first (Margin's window's).
+  assert.equal(placeArea([AREA, second], kept), second);
+  assert.equal(placeArea([AREA], kept), AREA);
+  assert.equal(placeArea([AREA, second], null), AREA);
+  assert.equal(placeArea([], kept), null);
 });
 
 test('pip: the spring: ends where it\'s sent, overshoots a little under 1, never with 1; a glide ends exactly at its box', () => {

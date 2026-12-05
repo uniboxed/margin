@@ -10,18 +10,21 @@
 //
 // What the person can do with it (Arc's picture in picture as the model: the numbers in pip-motion.ts):
 // - **Move it**: drag it anywhere, to another display too (the app says the press, its moves and its release: `drag`;
-//   or two fingers on it, the trackpad's scroll); let go, it
-//   glides on the spring to the corner of its display nearest where the throw would end; thrown past the left or right
-//   edge, it tucks there (a strip shows, a click brings it back).
+//   or two fingers on it, the trackpad's scroll). Two fingers: it stays where they leave it. A drag let go: it stays
+//   where it's left; thrown (let go fast), it glides on the spring to the corner of its display nearest where the throw
+//   would end. Past the left or right edge, it tucks there (a strip shows, a click brings it back); else it's kept
+//   inside its display's visible frame.
 // - **Resize it**: pinch on it (the trackpad's magnify, which the app passes as a scale: `pinch`; or ⌃ with two
-//   fingers), between its least and largest width; then it rests at the corner nearest.
+//   fingers), between its least and largest width: resting in a corner, it grows out of that corner and stays there;
+//   left somewhere, about the fingers, and stays there.
+// - **Its place kept** (`place`, `keep`: the app keeps it): the next one opens where the last rested, at its width.
 // - **Its buttons** (shown while the pointer is over it, or while it's paused): Back to Tab, close, play or pause,
 //   10 s back and on, mute, and the scrubber with the time; laid out for its size (Arc's size classes).
 // - A double-click: back to the tab.
 // Reduce Motion: no glide (placed at once), no fade.
 import {
-  PIP, type Box, type Point, type Rest, clampWidth, createVelocity, defaultWidth, glide, keepWithin, pinched, restFor,
-  restPoint, screenOf, sizeAt, sizeClass,
+  PIP, type Box, type Place, type Point, type Rest, clampWidth, cornerOf, createVelocity, defaultWidth, glide, inside, keepWithin,
+  pinchAnchor, pinched, placeArea, placeOf, restAfterDrag, restAt, restPoint, screenOf, sizeAt, sizeClass,
 } from './pip-motion.ts';
 
 export type PipView = {
@@ -41,6 +44,9 @@ type Env = {
   moveTo: (box: Box) => void,
   /** The panel shown (true) or taken away (false: its close faded out). */
   shown?: (on: boolean) => void,
+  /** The place kept from the last one (null: none), and this one's kept as it comes to rest. */
+  place?: () => Place | null,
+  keep?: (place: Place) => void,
   now?: () => number,
   raf?: (fn: (t: number) => void) => unknown,
   caf?: (id: unknown) => void,
@@ -136,7 +142,7 @@ function bytesOf(b64: string): Uint8Array {
   return out;
 }
 
-export function createPip({ doc, perform, screens, moveTo, shown = () => {}, now = () => performance.now(), raf = (fn) => requestAnimationFrame(fn), caf = (id) => cancelAnimationFrame(id as number), reducedMotion = () => !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches }: Env) {
+export function createPip({ doc, perform, screens, moveTo, shown = () => {}, place: kept = () => null, keep = () => {}, now = () => performance.now(), raf = (fn) => requestAnimationFrame(fn), caf = (id) => cancelAnimationFrame(id as number), reducedMotion = () => !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches }: Env) {
   const win = doc.defaultView as (Window & typeof globalThis);
   let el: HTMLElement | null = null;
   let canvas: HTMLCanvasElement | null = null;
@@ -233,6 +239,10 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, now
   }
 
   function stopMotion() { if (motion != null) { caf(motion); motion = null; } }
+  /** Its place kept for the next one (where it rests now, on the display it rests on). */
+  function remember(a: Box | null) {
+    if (a) keep(placeOf(a, rest, width));
+  }
   /** To its rest, on the spring from where it is at `velocity`; at once with Reduce Motion. */
   function settle(velocity: Point = { x: 0, y: 0 }, a: Box | null = areaOf(box)) {
     stopMotion();
@@ -301,14 +311,16 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, now
     el.removeAttribute('m-dragging');
     if (!d.moved) {
       // A click on a tucked one brings it out to its side's corner.
-      if (rest.tucked) { rest = { corner: rest.corner, tucked: null }; settle(); }
+      if (rest.tucked) { rest = { corner: rest.corner, tucked: null }; settle(); remember(areaOf(box)); }
       return;
     }
     const a = areaOf(box);
     if (!a) return;
+    // (Let go still or slowly: where it's left; thrown: to a corner, carrying its speed.)
     const v = velocity.get(now());
-    rest = restFor(a, box, { x: box.left, y: box.top }, v);
-    settle(v, a);
+    rest = restAfterDrag(a, box, { x: box.left, y: box.top }, v);
+    settle(rest.at ? { x: 0, y: 0 } : v, a);
+    remember(a);
   }
 
   function listen(e: HTMLElement) {
@@ -338,7 +350,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, now
         if (!a) return;
         stopMotion();
         const scale = Math.exp(-ev.deltaY / 100);
-        place(pinched(a, aspect, box, { x: box.left + ev.clientX, y: box.top + ev.clientY }, scale));
+        place(pinched(a, aspect, box, pinchAnchor(box, rest, { x: box.left + ev.clientX, y: box.top + ev.clientY }), scale));
         width = box.width;
         pinchEnded();
         return;
@@ -379,16 +391,17 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, now
     wheelEnded();
   }
 
-  // The fingers lifted (or the wheel went quiet): a throw from their last moves (the momentum after them is the
-  // spring's, not the wheel's).
+  // The fingers lifted (or the wheel went quiet): it stays where they left it (kept inside its display, or tucked past
+  // a side edge); the momentum after them moves nothing.
   function wheelEnded() {
     if (!wheel) return;
-    const v = velocity.get(now());
     wheel = null;
+    velocity.reset();
     const a = areaOf(box);
     if (!a) return;
-    rest = restFor(a, box, { x: box.left, y: box.top }, v);
-    settle(v, a);
+    rest = restAt(a, box, { x: box.left, y: box.top });
+    settle({ x: 0, y: 0 }, a);
+    remember(a);
   }
 
   /**
@@ -399,7 +412,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, now
     if (!el || rest.tucked) return;
     if (phase === 'began' || !pinchStart) {
       stopMotion();
-      pinchStart = { start: { ...box }, anchor: at && Number.isFinite(at.x) && Number.isFinite(at.y) ? at : { x: box.left + box.width / 2, y: box.top + box.height / 2 } };
+      pinchStart = { start: { ...box }, anchor: pinchAnchor(box, rest, at) };
       el.setAttribute('m-dragging', '');
     }
     const a = areaOf(pinchStart.start);
@@ -411,12 +424,17 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, now
     pinchEnded();
   }
 
-  // A pinch over: it rests at the corner nearest it now (the size kept; never tucked by a pinch).
+  // A pinch over: in its corner still (it grew out of it), or where it is now, kept inside its display (never tucked
+  // by a pinch); the size kept.
   function pinchEnded() {
     const a = areaOf(box);
     if (!a) return;
-    rest = { corner: restFor(a, box, { x: box.left, y: box.top }, { x: 0, y: 0 }).corner, tucked: null };
+    if (rest.at || rest.tucked) {
+      const p = inside(a, box, { x: box.left, y: box.top });
+      rest = { corner: cornerOf(a, box), tucked: null, at: { x: p.x - a.left, y: p.y - a.top } };
+    }
     settle({ x: 0, y: 0 }, a);
+    remember(a);
   }
 
   function seekAt(x: number, scrub: HTMLElement) {
@@ -500,10 +518,13 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, now
     drawTime();
     if (next.playing) tickTime();
     if (fresh) {
-      // (It opens on the first display the app names: the one Margin's window is on.)
-      const a = screens()[0] ?? null;
+      // (It opens where the last one rested, on that display if it's still there, at its width; none kept: the bottom
+      // right corner of the first display the app names, the one Margin's window is on.)
+      const last = kept();
+      const a = placeArea(screens(), last);
       if (a) {
-        rest = { corner: rest.corner, tucked: null };
+        rest = last ? { corner: last.corner, tucked: null, at: last.at } : { corner: rest.corner, tucked: null };
+        if (last && width == null && last.width != null) width = clampWidth(a, aspect, last.width);
         const s = sizeNow(a);
         const p = restPoint(a, s, rest);
         place({ left: p.x, top: p.y, ...s });

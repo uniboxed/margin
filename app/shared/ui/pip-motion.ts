@@ -1,6 +1,7 @@
-// Picture in picture's geometry and motion (docs/PICTURE-IN-PICTURE.md): where the floating video rests (a corner of
-// its display's visible frame, or tucked at its left or right edge), where a throw ends, how big a pinch may make it,
-// its size class, and the spring that carries it there. Its `area` is a display's visible frame (points, from the top
+// Picture in picture's geometry and motion (docs/PICTURE-IN-PICTURE.md): where the floating video rests (where the
+// person left it, a corner of its display's visible frame a throw sent it to, or tucked at its left or right edge),
+// how big a pinch may make it and about which point, its size class, the place kept for the next one, and the spring
+// that carries it there. Its `area` is a display's visible frame (points, from the top
 // left of the main display: below the menu bar, clear of the Dock). Pure: no DOM, no clock of its own (the caller
 // steps it each frame), so the unit tests run it as its page does (tests/pip.test.ts).
 //
@@ -10,8 +11,12 @@
 export type Box = { left: number, top: number, width: number, height: number };
 export type Point = { x: number, y: number };
 export type Corner = 'tl' | 'tr' | 'bl' | 'br';
-/** Where it rests: a corner, or tucked at the left or right edge (only a strip of it showing), at a height. */
-export type Rest = { corner: Corner, tucked: null | 'left' | 'right' };
+/**
+ * Where it rests: where the person left it (`at`: its top left from the top left of its display's visible frame, kept
+ * inside that frame), else a corner; or tucked at the left or right edge (only a strip of it showing), at a corner's
+ * height.
+ */
+export type Rest = { corner: Corner, tucked: null | 'left' | 'right', at?: Point | null };
 
 export const PIP = Object.freeze({
   /** Its distance from the display's edges at rest (Arc's: 10, measured on screen 2026-12-05). */
@@ -32,6 +37,10 @@ export const PIP = Object.freeze({
   project: 0.2,
   /** Tucked when its middle would end past the edge of the display by this share of its width. */
   tuckShare: 0.25,
+  /** A drag let go faster than this (points a second) is a throw: it glides to the corner it's thrown to (Arc's, its
+   * throw measured at about 2,500); slower, it stays where it's left. Two fingers never throw it: it stays where they
+   * leave it (Tirth, 2026-12-05). Margin's own number. */
+  throwSpeed: 500,
   /** The glide to rest: a spring, `response` s (its period undamped) and `damping` ratio (1: no overshoot). Arc's
    * picture in picture's own, fitted to its window's frames on screen (2026-12-05: a throw to a corner, 0.007 RMS of
    * the way): 0.42 s, 0.92, carrying the throw's speed; at rest about 0.42 s after the release. */
@@ -70,6 +79,14 @@ export function defaultWidth(area: Box, aspect: number): number {
   return clampWidth(area, aspect, clamp(area.width * PIP.defaultShare, PIP.defaultMin, PIP.defaultMax));
 }
 
+/** A top left that keeps a box of that size inside the area (its top left edges first when it's larger). */
+export function inside(area: Box, size: { width: number, height: number }, at: Point): Point {
+  return {
+    x: Math.max(area.left, Math.min(at.x, area.left + area.width - size.width)),
+    y: Math.max(area.top, Math.min(at.y, area.top + area.height - size.height)),
+  };
+}
+
 /** Where its top left corner rests, at that size. */
 export function restPoint(area: Box, size: { width: number, height: number }, rest: Rest): Point {
   const right = rest.corner === 'tr' || rest.corner === 'br';
@@ -77,8 +94,80 @@ export function restPoint(area: Box, size: { width: number, height: number }, re
   const y = bottom ? area.top + area.height - PIP.inset - size.height : area.top + PIP.inset;
   if (rest.tucked === 'left') return { x: area.left - size.width + PIP.tuckedStrip, y };
   if (rest.tucked === 'right') return { x: area.left + area.width - PIP.tuckedStrip, y };
+  if (rest.at && Number.isFinite(rest.at.x) && Number.isFinite(rest.at.y)) return inside(area, size, { x: area.left + rest.at.x, y: area.top + rest.at.y });
   const x = right ? area.left + area.width - PIP.inset - size.width : area.left + PIP.inset;
   return { x, y };
+}
+
+/** The corner whose quarter of the area a box's middle is in. */
+export function cornerOf(area: Box, b: Box): Corner {
+  const bottom = b.top + b.height / 2 > area.top + area.height / 2;
+  const right = b.left + b.width / 2 > area.left + area.width / 2;
+  return bottom ? (right ? 'br' : 'bl') : (right ? 'tr' : 'tl');
+}
+
+/**
+ * Where it rests when it's left at a place (`at`, its top left), not thrown: there (to the point), kept inside the area
+ * (where it's left, Arc's free place: its `WindowPosition.absolute`). More than `PIP.tuckShare` of its width past the left or
+ * right edge: tucked at that edge.
+ */
+export function restAt(area: Box, size: { width: number, height: number }, at: Point): Rest {
+  const box = { left: at.x, top: at.y, ...size };
+  const past = size.width * PIP.tuckShare;
+  const corner = cornerOf(area, box);
+  const bottom = corner === 'bl' || corner === 'br';
+  if (at.x < area.left - past) return { corner: bottom ? 'bl' : 'tl', tucked: 'left' };
+  if (at.x + size.width > area.left + area.width + past) return { corner: bottom ? 'br' : 'tr', tucked: 'right' };
+  const p = inside(area, size, { x: Math.round(at.x), y: Math.round(at.y) });
+  return { corner, tucked: null, at: { x: p.x - area.left, y: p.y - area.top } };
+}
+
+/** A drag let go at `at` (its top left) moving at `velocity` (points a second): thrown (`restFor`), or left (`restAt`). */
+export function restAfterDrag(area: Box, size: { width: number, height: number }, at: Point, velocity: Point): Rest {
+  return Math.hypot(velocity.x, velocity.y) >= PIP.throwSpeed ? restFor(area, size, at, velocity) : restAt(area, size, at);
+}
+
+/**
+ * The point a pinch resizes it about: resting in a corner (not where it was left, not tucked), that corner of it, so
+ * it grows out of its corner and stays there; else the fingers (none: its middle).
+ */
+export function pinchAnchor(box: Box, rest: Rest, fingers?: Point | null): Point {
+  if (!rest.at && !rest.tucked) {
+    const right = rest.corner === 'tr' || rest.corner === 'br';
+    const bottom = rest.corner === 'bl' || rest.corner === 'br';
+    return { x: right ? box.left + box.width : box.left, y: bottom ? box.top + box.height : box.top };
+  }
+  return fingers && Number.isFinite(fingers.x) && Number.isFinite(fingers.y) ? fingers : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+/**
+ * Its place kept for the next picture in picture (Arc keeps its own: `LastPiPPosition`): the display it was on (its
+ * visible frame), where on it (a corner, or where it was left: never tucked), and the person's own width (null: the
+ * display's default).
+ */
+export type Place = { area: Box, corner: Corner, at: Point | null, width: number | null };
+
+export function placeOf(area: Box, rest: Rest, width: number | null): Place {
+  return { area: { ...area }, corner: rest.corner, at: rest.tucked || !rest.at ? null : { ...rest.at }, width };
+}
+
+/** A kept place read back (anything unsound: none). */
+export function placeFrom(v: unknown): Place | null {
+  const o = v as any;
+  if (!o || typeof o !== 'object') return null;
+  const area = screensFrom([o.area])[0];
+  const corner = ['tl', 'tr', 'bl', 'br'].includes(o.corner) ? o.corner as Corner : null;
+  if (!area || !corner) return null;
+  const at = o.at && Number.isFinite(o.at.x) && Number.isFinite(o.at.y) ? { x: o.at.x, y: o.at.y } : null;
+  const width = typeof o.width === 'number' && Number.isFinite(o.width) && o.width > 0 ? o.width : null;
+  return { area, corner, at, width };
+}
+
+/** The display a kept place opens on: the one with that visible frame, else the first (Margin's window's). */
+export function placeArea(screens: readonly Box[], place: Place | null): Box | null {
+  const same = (s: Box) => place && Math.abs(s.left - place.area.left) < 1 && Math.abs(s.top - place.area.top) < 1
+    && Math.abs(s.width - place.area.width) < 1 && Math.abs(s.height - place.area.height) < 1;
+  return screens.find(same) ?? screens[0] ?? null;
 }
 
 /**
@@ -104,8 +193,9 @@ export function keepWithin(area: Box, aspect: number, width: number): number {
 }
 
 /**
- * A pinch's new box: scaled by `scale` about `anchor` (the fingers' middle, in the same coordinates) from the box it
- * started at, its width kept within bounds (the anchor stays put as far as the bounds allow).
+ * A pinch's new box: scaled by `scale` about `anchor` (`pinchAnchor`: its corner, or the fingers, in the same
+ * coordinates) from the box it started at, its width kept within bounds (the anchor stays put as far as the bounds
+ * allow).
  */
 export function pinched(area: Box, aspect: number, start: Box, anchor: Point, scale: number): Box {
   const width = clampWidth(area, aspect, start.width * (Number.isFinite(scale) && scale > 0 ? scale : 1));
