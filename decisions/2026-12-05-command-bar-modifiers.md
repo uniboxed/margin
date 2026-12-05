@@ -28,3 +28,5 @@ again after) and each combination pressed on an address, a search and an open ta
   open nothing).
 - **Escape in a site search** now leaves it with the field emptied, the bar open (Arc's, seen the same day); Backspace in
   the empty field still leaves it with what was typed back.
+- **Checked on the real screen** in Margin.app (this branch installed): ⌥⏎ a split at once, ⌘⏎ a kept row with the bar
+  open, ⇧⌘⏎ nothing, ⌥⌘⏎ the preview card, ⌥⏎ on a kept tab's row the tab moved into the split.
