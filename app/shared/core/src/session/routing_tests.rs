@@ -425,6 +425,13 @@ fn the_uis_requests_routed() {
         json!({ "route": "perform", "action": "newTab", "payload": { "windowId": 1, "url": "https://www.google.com/search?client=safari&rls=en&q=a%20b&ie=UTF-8&oe=UTF-8", "title": "a b" } })
     );
     assert_eq!(ui(&s, "search", json!({ "query": " " })), json!({ "route": "none" }));
+    // The command bar's ⌘⏎ and ⌥⏎ (Arc's): the search behind, or into a split, as the library's newTab takes them;
+    // anything but true said nothing.
+    let r = ui(&s, "search", json!({ "windowId": 1, "query": "a", "background": true, "split": "yes" }));
+    assert_eq!(r["payload"]["background"], json!(true));
+    assert_eq!(r["payload"].get("split"), None);
+    let r = ui(&s, "search", json!({ "windowId": 1, "query": "a", "split": true }));
+    assert_eq!((r["payload"]["split"].clone(), r["payload"].get("background")), (json!(true), None));
     let r = ui(&s, "addFavorite", json!({ "windowId": 1, "tabId": n, "scope": "profile:evil", "favoritesScope": "x" }));
     assert_eq!(r["payload"], json!({ "windowId": 1, "tabId": "a", "favoritesScope": "profile" }));
     *world.settings.borrow_mut() = Value::Null;

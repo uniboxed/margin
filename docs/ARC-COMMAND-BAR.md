@@ -653,11 +653,11 @@ actions. Tirth, 2026-11-27: **Arc's position**, its look and **all its functiona
 | 1 | Place and look | Arc's position (top at 32.2% of the window, centred across it) and width; the header, divider, rows (46 + 4, 10 in, radius 4), row parts (title — subtitle, right-hand pill, arrow button), the edge lines, light and dark; no open/close motion |
 | 2 | Inline completion | the selected row's completion written after what's typed (selected), its icon in the field; ↑/↓ rewrite both; no completion after a Backspace |
 | 3 | Rows as Arc's | the site row (title — domain) from tabs, pins, favourites and the top sites; "Switch to Tab"; a favourite's space pill; the plain search; suggestions; deletable history rows (where there's history) |
-| 4 | Site search | Tab (and Space, a setting) on a site row; the pill in the site's colour, "Search …", the list emptied; Backspace at the start or Escape leaving it, what was typed restored; the built-in sites (Part 2's table) and the person's own |
+| 4 | Site search | Tab (and Space, a setting) on a site row; the pill in the site's colour, "Search …", the list emptied; Backspace at the start leaving it, what was typed restored; Escape leaving it, the field emptied (seen 2026-12-05); the built-in sites (Part 2's table) and the person's own |
 | 5 | Commands (done 2026-12-01, below) | Margin's actions as Arc's commands: titles, aliases, an Actions scope; "Focus on <space>", "Move to … in <space>", "Pin to <folder>", folders, split view, mute all, rename, duplicate, archive, Settings panes … (those Margin has) |
 | 6 | Ranking (done 2026-12-01, below) | one flat list ranked as Arc's: match (title, address, aliases), recency, frequency, exact-domain and exact-alias boosts, the current tab lowered, what was picked for a query learned |
 | 7 | History (done 2026-12-01, below) | Margin's own history (decided with Tirth 2026-12-01): the pages visited in the tabs Margin hosts, from the moment Margin is used, never Safari's (no Full Disk Access, no folder pick); its rows deletable (✕, "Delete Suggestion"). Bookmarks are Margin's pins and favorites. An import from Safari: not now |
-| 8 | ⏎ with modifiers | open in a split or a peek (which modifier: to check on screen) |
+| 8 | ⏎ with modifiers (done 2026-12-05, below) | ⌥⏎ a split, ⌘⏎ a tab behind (the bar kept open), ⌥⌘⏎ the preview card (Arc's Little Arc), ⇧⌘⏎ and ⌃⏎ nothing: as seen on Arc 1.174.3 |
 
 Each step its own branch, tests in both engines, the gate once before main.
 
@@ -772,9 +772,52 @@ Each step its own branch, tests in both engines, the gate once before main.
   shown (the core answers none; the store stays until cleared), and Margin's prompt offers to clear: The Last Hour, Today, All History, Keep It), "Clear history…" (the same ranges, Today since
   this computer's midnight). "Clear what the command bar learned" stays its own.
 
+### Step 8, ⏎ with modifiers: done (2026-12-05, `feat/command-bar-modifiers`)
+
+**Seen on screen** (Arc 1.174.3, 1512 × 949 pt window, dark mode; a test space with no tabs, driven by synthetic keys,
+emptied again after): ⌘T, an address typed (example.com, .org, .net, .edu, iana.org), a search ("About us") or an open
+tab's row ("Switch to Tab", reached with ↓), then each combination.
+
+| Keys | ⌘T's bar | ⌘L's bar (it replaces the current tab) |
+|---|---|---|
+| ⏎ | a new tab, in front | the current tab goes there |
+| ⇧⏎ | the same as ⏎ | a new tab in front, the page kept (back disabled in the new tab; in a split, the new tab took the pane's place, the old page a tab of its own) |
+| ⌥⏎, ⌥⇧⏎ | a split with the tab in front, the new pane on the right and focused; in a split, a pane more (three side by side); an open tab's row: that tab moved into the split; a search's row: the results in the split | a new tab in front |
+| ⌘⏎ | a new tab behind (at the top of the tabs), the bar staying open with its text; again: another; an open tab's row: its page again, behind | the same |
+| ⌥⌘⏎ | Little Arc (its own window, "Open in <space> ⌘O") at the page | (not tried) |
+| ⇧⌘⏎ | nothing, the bar as it was | (not tried) |
+| ⌃⏎ | the text field's context menu (AppKit's, nothing of Arc's) | (not tried) |
+
+**Read from Arc's code**: the open dispositions beside the selection flags are `currentTab`, `newForegroundTab`,
+`newBackgroundTab`, `newWindow`, `popup`, `splitView`, `littleWindow` (the strings of the enum the selection is turned
+into, next to `CommandBarSelectionFlags`): the screen's tab in front, tab behind, split and Little Arc; no Peek
+(`modalV2`) disposition came from any key tried. The flag bits themselves stay undecoded (stripped OptionSet).
+
+**Margin's** (decisions/2026-12-05-command-bar-modifiers.md): one copy of the rule, `extension/shared/palette-ways.ts`
+(⏎ and ⇧⏎ plain, ⌥ and ⌥⇧ a split, ⌘ behind, ⌥⌘ the preview card, ⇧⌘ / ⌥⇧⌘ / ⌃ nothing; Ctrl for ⌘ on Windows), for
+⏎ and for a click on a row; each way's request `app/shared/ui/actions.ts` `paletteWayRequest`:
+- **⌥⏎**: a tab's row (open or not; a pin's with its tab) `addToSplit`; an address, a past or archived page, a pin with no
+  tab, a search or a suggestion `newTab`/`search` with `split` (margin-core's newTab makes the item and puts it in the
+  split of the item in front as one change, shown as the split, never alone first). Needs a page in front (not Margin's
+  start page or Settings): with none, as ⏎. One that wouldn't fit: refused with Add to Split View's toast, the bar
+  open. The tab in front's own row: as ⏎.
+- **⌘⏎**: `newTab`/`search` with `background`: a kept item in the space (a row in the sidebar, loaded when it's picked:
+  Margin.app keeps one page at a time open, the rest closed-and-kept), never marked used (no space's front, no close's
+  next, no split's partner). The bar stays open with what's typed and the field keeps the keys.
+- **⌥⌘⏎**: the preview card at the page or search (`peek.go`, Quick Tab's own way to the card; behaviors/card.ts
+  `openAt`). Without Margin.app's card: a new tab.
+- A row of no page (an installed app, a command, Margin's own pages) runs as ⏎ alone (but for the keys that open nothing).
+- ⌘L's bar in Margin opens a new tab with ⏎ alone (it never replaced the page), so its ⇧⏎ and ⌥⏎ follow ⌘T's: open
+  for Tirth (below).
+
+**Also seen that day**: Escape in a site search leaves it with the field emptied and the bar open (the second Escape
+closes it); Backspace in the empty field leaves it with what was typed before back ("youtu", its plain search
+selected, no completion). Margin's Escape now empties the field as Arc's (it brought back what was typed before). The
+bar's corner: straight edges start 24 px (2×) from the corner, **12 pt** radius (Margin's already). Its width in that
+window: 764–766 pt again.
+
 ### Still to check on screen
-- The width at another window size (fixed 766, or a share?); the corner radius exactly; the shadow's numbers.
-- ⏎ with ⌘, ⇧, ⌥, ⌃: which opens a split, which a peek.
-- ⌘L: Arc drops it down from the sidebar's address field (`overCommandBarPlaceholder`), the current address selected (most likely).
-- Escape and Backspace in site search (the code: Backspace at the start leaves it; Escape most likely too).
+- The width at another window size (fixed 766, or a share?); the shadow's numbers (hard on a dark page).
+- ⌘L: Arc drops it down from the sidebar's address field (`overCommandBarPlaceholder`); in a split, over the panes (seen
+  2026-12-05, not measured). Whether Margin's ⌘L should replace the page as Arc's does (Tirth's call).
 - Text sizes and weights (from Arc's font setting).
