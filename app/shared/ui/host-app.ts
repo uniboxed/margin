@@ -622,6 +622,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Margin as the default browser, the Mac's and Windows' own window (Settings › Browsing; margin-core
   // session/links.rs; docs/LINK-ROUTING.md).
   (platform.features as any).defaultBrowser = appWindow && (platform.os === 'mac' || platform.os === 'win');
+  // Links from other apps in a quick window (Settings › Browsing; margin-core session/quick.rs): the Mac's own window
+  // (Windows makes none yet: docs/LINK-ROUTING.md).
+  (platform.features as any).quickWindows = appWindow && platform.os === 'mac';
   // Margin opening at sign-in (Settings › Browsing; margin-core session/sign_in.rs): Margin's own window on Windows (the
   // Mac's login item, through System Settings, until its side is added).
   (platform.features as any).openAtSignIn = appWindow && platform.os === 'win';

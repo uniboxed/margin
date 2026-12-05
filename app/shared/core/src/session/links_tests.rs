@@ -162,3 +162,231 @@ fn the_question_comes_once_the_start_is_over() {
     s.core().preparation_over();
     assert!(notes(&acts(&world)).is_empty(), "the start over once");
 }
+
+// ---- the quick window (quick.rs; Tirth, 2026-12-05) ----
+
+fn from_elsewhere(
+    s: &Session,
+    world: &World,
+    url: &str,
+    answer: &mut dyn FnMut(&Command) -> Value,
+) -> (Vec<Command>, Value) {
+    let args = json!({ "url": url, "window": null, "front": "elsewhere",
+                       "area": { "x": 0, "y": 33, "width": 1512, "height": 949 } });
+    let out = s.input(&json!({ "type": "call", "id": 7, "flow": "openLink", "args": args }));
+    let seen = pump(s, world, out, answer);
+    let way = seen
+        .iter()
+        .find_map(|c| match c {
+            Command::Reply { to: 7, value } => Some(value["way"].clone()),
+            _ => None,
+        })
+        .unwrap_or(Value::Null);
+    (seen, way)
+}
+
+fn quick_made(c: &Command) -> Value {
+    match c {
+        Command::Ask { kind, .. } if kind == "hostQuickWindow" => {
+            json!({ "result": { "windowId": 300, "tabId": 900 } })
+        }
+        Command::Ask { kind, .. } if kind == "hostPromoteQuick" => json!({ "result": { "ok": true } }),
+        c => usual(c),
+    }
+}
+
+fn asked<'a>(seen: &'a [Command], kind: &str) -> Vec<&'a Object> {
+    seen.iter()
+        .filter_map(|c| match c {
+            Command::Ask { kind: k, payload, .. } if k == kind => Some(payload),
+            _ => None,
+        })
+        .collect()
+}
+
+fn linked_home(lib: &TestLibrary, world: &World) {
+    space(lib, "home", 1);
+    world.profiles.borrow_mut().push("s-default".into());
+}
+
+#[test]
+fn a_link_from_elsewhere_opens_a_quick_window_where_the_person_is_no_item_made() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    let (seen, way) = from_elsewhere(&s, &world, "https://news.example/story", &mut quick_made);
+    assert_eq!(way, json!("quick"));
+    let made = asked(&seen, "hostQuickWindow");
+    assert_eq!(made.len(), 1);
+    assert_eq!(
+        Value::Object(made[0].clone()),
+        json!({ "quickId": "quick-1", "url": "https://news.example/story", "left": 103.0, "top": 53.0,
+                "width": 1185.0, "height": 819.0, "title": "Open in home" })
+    );
+    assert!(lib.lib.live("tabs").is_empty(), "nothing in Margin's library until it's opened there");
+    assert!(!acts(&world).iter().any(|a| a[0] == json!("activateMargin")), "Margin left where it is");
+    let q = s.core().quick_windows();
+    assert_eq!((q.len(), q[0].window, q[0].space.as_deref()), (1, Some(300), Some("home")));
+    // A second one while the first is open: a step right and down, as Little Arc's.
+    let (seen, _) = from_elsewhere(&s, &world, "https://news.example/two", &mut quick_made);
+    assert_eq!(
+        (asked(&seen, "hostQuickWindow")[0]["left"].clone(), asked(&seen, "hostQuickWindow")[0]["top"].clone()),
+        (json!(133.0), json!(78.0))
+    );
+    assert!(s.done().iter().all(|l| !l.contains("news.example")), "the address never logged");
+}
+
+#[test]
+fn a_quick_window_the_copy_cant_make_leaves_the_link_to_margins_window() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    let (_, way) = from_elsewhere(&s, &world, "https://news.example/story", &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostQuickWindow" => json!({ "error": "refused" }),
+        c => usual(c),
+    });
+    assert_eq!(way, json!("item"), "the platform shows Margin's window");
+    assert_eq!(space_of(&lib, "https://news.example/story").as_deref(), Some("home"));
+    assert!(s.core().quick_windows().is_empty());
+}
+
+#[test]
+fn a_link_from_elsewhere_with_its_browser_not_linked_is_an_item_as_before() {
+    let (s, world, lib) = session();
+    space(&lib, "home", 1);
+    let (seen, way) = from_elsewhere(&s, &world, "https://news.example/story", &mut quick_made);
+    assert_eq!(way, json!("item"));
+    assert!(asked(&seen, "hostQuickWindow").is_empty(), "no copy to ask");
+    assert_eq!(space_of(&lib, "https://news.example/story").as_deref(), Some("home"));
+}
+
+#[test]
+fn with_quick_windows_turned_off_a_link_from_elsewhere_is_an_item_as_before() {
+    // (Settings › Browsing's switch, on unless turned off: Arc's "Links from other apps open in Little Arc".)
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    *world.settings.borrow_mut() = json!({ "quickWindows": false });
+    let (seen, way) = from_elsewhere(&s, &world, "https://news.example/story", &mut quick_made);
+    assert_eq!(way, json!("item"), "the platform shows Margin's window");
+    assert!(asked(&seen, "hostQuickWindow").is_empty(), "no quick window asked");
+    assert_eq!(space_of(&lib, "https://news.example/story").as_deref(), Some("home"));
+    // Turned on again (or never said): a quick window.
+    *world.settings.borrow_mut() = json!({ "quickWindows": true });
+    let (_, way) = from_elsewhere(&s, &world, "https://news.example/two", &mut quick_made);
+    assert_eq!(way, json!("quick"));
+}
+
+#[test]
+fn open_in_margin_moves_the_quick_windows_tab_into_its_space_and_shows_margin() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    lib.put(
+        "spaces",
+        "work",
+        json!({ "name": "Work", "emoji": "", "color": "", "order": 1, "browser": "safari", "profile": null }),
+    );
+    lib.put("airTraffic", "atc-1", json!({ "pattern": "github.com", "spaceId": "work", "order": 0 }));
+    let (seen, way) = from_elsewhere(&s, &world, "https://github.com/uniboxed/margin", &mut quick_made);
+    assert_eq!(way, json!("quick"));
+    assert_eq!(asked(&seen, "hostQuickWindow")[0]["title"], json!("Open in Work"), "the rule's space");
+    assert!(notes(&acts(&world)).is_empty(), "no notice: the person sees where it'll open");
+    set(&s, json!({ "safariWindows": { "put": [["s-default", "main", 90]] } }));
+    // Its page moved on, then ⌘↩ in it (the copy's quickKey).
+    let page = json!({ "type": "quickPage", "quickId": "quick-1", "url": "https://github.com/uniboxed/margin/pulls", "title": "Pulls" });
+    let out = s.copy_message("safari", "s-default", Some(300), page.to_string().as_bytes());
+    pump(&s, &world, out, &mut quick_made);
+    let key = json!({ "type": "quickKey", "quickId": "quick-1", "key": "expand" });
+    let out = s.copy_message("safari", "s-default", Some(300), key.to_string().as_bytes());
+    let seen = pump(&s, &world, out, &mut quick_made);
+    let url = "https://github.com/uniboxed/margin/pulls";
+    assert_eq!(space_of(&lib, url).as_deref(), Some("work"), "an item of the rule's space at its page now");
+    let item = lib.lib.live("tabs").into_iter().find(|(_, v)| v["url"] == json!(url)).map(|(id, _)| id).unwrap();
+    let moved = asked(&seen, "hostPromoteQuick");
+    assert_eq!(
+        Value::Object(moved[0].clone()),
+        json!({ "fromItemId": "quick:quick-1", "toWindowId": 90, "toItemId": item }),
+        "its tab moved, never loaded again"
+    );
+    assert!(acts(&world).iter().any(|a| a[0] == json!("activateMargin")), "Margin in front");
+    assert!(s.core().quick_windows().is_empty(), "forgotten: it closed with its tab");
+}
+
+#[test]
+fn a_quick_window_closed_by_the_person_is_forgotten_and_another_copys_word_is_left() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    from_elsewhere(&s, &world, "https://news.example/story", &mut quick_made);
+    let closed = json!({ "type": "quickClosed", "quickId": "quick-1" });
+    let out = s.copy_message("safari", "s-other", Some(300), closed.to_string().as_bytes());
+    pump(&s, &world, out, &mut quick_made);
+    assert_eq!(s.core().quick_windows().len(), 1, "another profile's copy can't close it");
+    let out = s.copy_message("safari", "s-default", Some(300), closed.to_string().as_bytes());
+    pump(&s, &world, out, &mut quick_made);
+    assert!(s.core().quick_windows().is_empty());
+    assert!(lib.lib.live("tabs").is_empty());
+}
+
+#[test]
+fn the_platform_is_told_where_the_browser_put_the_quick_window() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    let args = json!({ "url": "https://news.example/story", "window": null, "front": "elsewhere",
+                       "area": { "x": 0, "y": 33, "width": 1512, "height": 949 } });
+    let reply = |answer: Value| {
+        let out = s.input(&json!({ "type": "call", "id": 7, "flow": "openLink", "args": args.clone() }));
+        let seen = pump(&s, &world, out, &mut |c| match c {
+            Command::Ask { kind, .. } if kind == "hostQuickWindow" => answer.clone(),
+            c => usual(c),
+        });
+        seen.into_iter()
+            .find_map(|c| match c {
+                Command::Reply { to: 7, value } => Some(value),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let placed = json!({ "result": { "windowId": 300, "tabId": 900,
+                                     "bounds": { "left": 221, "top": 52, "width": 1185, "height": 763 } } });
+    assert_eq!(
+        reply(placed),
+        json!({ "way": "quick", "bounds": { "x": 221.0, "y": 52.0, "width": 1185.0, "height": 763.0 } }),
+        "where Safari put it (Stage Manager moves it right of its strip)"
+    );
+    assert_eq!(
+        reply(json!({ "result": { "windowId": 301, "tabId": 901 } }))["bounds"],
+        json!({ "x": 133.0, "y": 78.0, "width": 1185.0, "height": 819.0 }),
+        "not said: the rect asked (the second one, a step on)"
+    );
+    assert_eq!(reply(json!({ "error": "refused" })), json!({ "way": "item", "bounds": null }));
+}
+
+#[test]
+fn a_copy_that_starts_again_under_the_ask_is_asked_once_more_when_it_links_again() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    let mut asked = 0;
+    let (seen, way) = from_elsewhere(&s, &world, "https://news.example/story", &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostQuickWindow" => {
+            asked += 1;
+            if asked == 1 {
+                // (Its background started again: a new link's epoch, the ask lost.)
+                world.epochs.borrow_mut().insert("s-default".into(), "e2".into());
+                return json!({ "error": "down" });
+            }
+            json!({ "result": { "windowId": 300, "tabId": 900 } })
+        }
+        c => usual(c),
+    });
+    assert_eq!(way, json!("quick"));
+    let made = asked_payloads(&seen);
+    assert_eq!(made.len(), 2);
+    assert_eq!(made[0], made[1], "the same id: the copy answers with the window it made already");
+    assert!(lib.lib.live("tabs").is_empty());
+    assert!(
+        s.done().iter().any(|l| l == "link: its copy linked again: the quick window quick-1 asked once more"),
+        "{:?}",
+        s.done()
+    );
+}
+
+fn asked_payloads(seen: &[Command]) -> Vec<Value> {
+    asked(seen, "hostQuickWindow").into_iter().map(|p| Value::Object(p.clone())).collect()
+}

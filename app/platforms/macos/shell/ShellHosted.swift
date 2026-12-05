@@ -258,6 +258,27 @@ extension Shell {
     }
 
     // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).
+    // Where the person is as a link from another app comes (LinkFront.swift): in Margin when one of its windows is on
+    // the active Space and they were in Margin or an app it shows there; and the display area they're on.
+    func linkFacts() -> LinkFacts {
+        let onScreen = marginWindows?.controllers.contains { $0.window.isVisible && $0.window.isOnActiveSpace } ?? false
+        let shown = Set((host?.visible.keys).map { keys in keys.compactMap { host?.hosts[$0]?.pid } } ?? [])
+        return LinkFacts(front: linkFront.front(marginOnScreen: onScreen, shownApps: shown), area: LinkFront.area())
+    }
+
+    // A quick window its browser made (docs/LINK-ROUTING.md): in front with the keys where the person is (LinkFront).
+    func frontQuickWindow(_ frame: CGRect) {
+        let bundle = host?.options.safariBundle ?? LinkBrowser.safari
+        let before = linkFront.frontApp()
+        LinkFront.front(bundle: bundle, frame: frame) { said in
+            Diagnostics.note("link: the quick window \(said)")
+            // (Not brought in front: the app the person was in given back the front the link's open took from it, so
+            // nothing of theirs changes but the new window.)
+            guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier, NSApp.isActive else { return }
+            NSRunningApplication(processIdentifier: before)?.activate()
+        }
+    }
+
     func showMarginWindow() {
         let windows = makeMarginWindows()
         windows.installMenu()
