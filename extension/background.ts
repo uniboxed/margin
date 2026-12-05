@@ -14,7 +14,7 @@ import * as V from './shared/view.ts';
 import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
 import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
-import { handlers, hostedTabs, mediaHub, newTabHandOff, quickButtonPressed, quickWindows } from './background/handlers.ts';
+import { handlers, hostedTabs, mediaHub, newTabHandOff, quickWindows } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
@@ -236,10 +236,6 @@ api.windows?.onCreated?.addListener((win) => appLink.windowCreated(win?.id));
 api.windows?.onRemoved?.addListener((windowId) => appLink.windowClosed(windowId));
 api.windows?.onRemoved?.addListener((windowId) => hostedTabs.windowRemoved(windowId));
 api.windows?.onRemoved?.addListener((windowId) => { void quickWindows.windowRemoved(windowId); });
-// Safari's toolbar button: off but in a quick window's page, where it's Open in Margin (background/quick.ts).
-void Promise.resolve(api.action?.disable()).catch(() => {});
-if (!api.action) console.info('[margin] no toolbar button API (action): quick windows\' Open in Margin by ⌘↩ only');
-api.action?.onClicked.addListener((tab) => { void quickButtonPressed(tab); });
 api.windows?.onFocusChanged?.addListener((windowId) => appLink.windowFocused(windowId));
 api.windows?.onBoundsChanged?.addListener(() => appLink.windowsChanged());
 api.tabs.onActivated.addListener(() => appLink.tabActivated());

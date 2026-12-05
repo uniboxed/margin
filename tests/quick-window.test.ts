@@ -1,6 +1,6 @@
 // The quick window in the copy (background/quick.ts, docs/LINK-ROUTING.md "Where an outside link opens"): a link from
 // another app while Margin isn't in front opens in a normal window of this browser's own at the rect Margin.app gives;
-// its page is told it's a quick window's (its ⌘↩) and its toolbar button is Open in Margin; a new tab its page opens
+// its page is told it's a quick window's (its ⌘↩: Margin's bar over it has Open in, Margin.app's); a new tab its page opens
 // becomes its page; Open in Margin moves its tab into the profile's main window as the new item's (no reload) and the
 // quick window goes; the person closing it is said to the app.
 import { test } from 'node:test';
@@ -18,7 +18,6 @@ function fake({ refuseRect = false, kept = [] as { quickId: string, url: string,
   const calls: string[] = [];
   const pushes: [number, Record<string, unknown>][] = [];
   const told: [number, string | null][] = [];
-  const buttons: [number, string | null][] = [];
   const adopted: [number, string][] = [];
   const q = createQuickWindows({
     async createWindow(p) {
@@ -39,17 +38,16 @@ function fake({ refuseRect = false, kept = [] as { quickId: string, url: string,
     async adopt(tabId, itemId) { adopted.push([tabId, itemId]); return true; },
     push: (w, m) => { pushes.push([w, m]); return true; },
     tellPage: (t, id) => { told.push([t, id]); },
-    button: (t, title) => { buttons.push([t, title]); },
     allTabs: async () => [...tabs.values()].map((t) => ({ ...t })),
     isHosted: (w) => w === 90,
     store: { load: async () => stored.list, save: async (list) => { stored.list = list; } },
   });
-  return { q, stored, tabs, windows, calls, pushes, told, buttons, adopted, addTab: (windowId: number, url: string) => { const t = { id: nextTab++, windowId, url }; tabs.set(t.id, t); return t; } };
+  return { q, stored, tabs, windows, calls, pushes, told, adopted, addTab: (windowId: number, url: string) => { const t = { id: nextTab++, windowId, url }; tabs.set(t.id, t); return t; } };
 }
 
 const ASK = { quickId: 'quick-1', url: 'https://news.example/story', left: 103, top: 53, width: 1185, height: 819, title: 'Open in Work' };
 
-test('a quick window is a normal focused window at the rect asked, its page and button told', async () => {
+test('a quick window is a normal focused window at the rect asked, its page told', async () => {
   const f = fake();
   assert.deepEqual(await f.q.open(ASK), { windowId: 300, tabId: 500 });
   assert.deepEqual(f.stored.list, [{ quickId: 'quick-1', url: ASK.url, title: 'Open in Work', asked: ASK.url }], 'kept for a background started again');
@@ -57,7 +55,6 @@ test('a quick window is a normal focused window at the rect asked, its page and 
   assert.equal(f.calls.length, 1, 'never a second window');
   assert.deepEqual(f.calls, [`window ${JSON.stringify({ url: ASK.url, focused: true, type: 'normal', left: 103, top: 53, width: 1185, height: 819 })}`]);
   assert.deepEqual(f.told, [[500, 'quick-1']]);
-  assert.deepEqual(f.buttons, [[500, 'Open in Work']]);
   assert.equal(await f.q.quickOfTab(500), 'quick-1');
   assert.equal(await f.q.quickOfWindow(300), 'quick-1');
 });
@@ -81,7 +78,6 @@ test('Open in Margin moves its tab into the main window as the item, tagged and 
   assert.deepEqual(f.calls, ['move 500 → 90', 'active 500'], 'moved, never loaded again; its window closed with its last tab');
   assert.deepEqual(f.adopted, [[500, 't-new']]);
   assert.deepEqual(f.told.at(-1), [500, null], 'not a quick window\'s page any more');
-  assert.deepEqual(f.buttons.at(-1), [500, null]);
   assert.equal(await f.q.quickOfTab(500), null);
   assert.deepEqual(await f.q.promote({ fromItemId: 'quick:quick-1', toWindowId: 90, toItemId: 't-new' }), { ok: false }, 'once');
   assert.deepEqual(await f.q.promote({ fromItemId: 'peek-card', toWindowId: 90, toItemId: 't-x' }), { ok: false });
@@ -103,7 +99,6 @@ test('a new tab its page opens is its page now, the one before closed and its ad
   assert.equal(await f.q.quickOfTab(t.id), 'quick-1');
   assert.ok(f.calls.includes('close tab 500'));
   assert.deepEqual(f.pushes.at(-1), [300, { type: 'quickPage', quickId: 'quick-1', url: 'https://news.example/next', title: 'Next' }]);
-  assert.deepEqual(f.buttons.at(-1), [t.id, 'Open in Work']);
   assert.equal(await f.q.tabCreated({ id: 999, windowId: 90, url: 'https://x.example/' }), false, 'another window\'s');
 });
 
@@ -161,7 +156,6 @@ test('after the background starts again (new ids), a kept quick window is found 
   assert.equal(await f.q.quickOfTab(7), 'quick-4');
   assert.equal(await f.q.quickOfTab(8), null);
   assert.deepEqual(f.told, [[7, 'quick-4']], 'its page told again');
-  assert.deepEqual(f.buttons, [[7, 'Open in Work']]);
   assert.deepEqual(await f.q.promote({ fromItemId: 'quick:quick-4', toWindowId: 90, toItemId: 't-new' }), { ok: true, tabId: 7, moved: true });
 });
 
@@ -198,7 +192,7 @@ test('its page asking as it starts, before the browser answers the make, is told
   const q = createQuickWindows({
     createWindow: async (p) => { await gate; return { id: 300, tabs: [{ id: 500, windowId: 300, url: String(p.url) }] }; },
     removeWindow: async () => {}, getTab: async () => null, queryTabs: async () => [], activateTab: async () => {}, removeTab: async () => {},
-    adopt: async () => true, push: () => true, tellPage: () => {}, button: () => {},
+    adopt: async () => true, push: () => true, tellPage: () => {}
   });
   const made = q.open(ASK);
   const asked = q.quickOfTab(500);

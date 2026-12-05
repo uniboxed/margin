@@ -29,8 +29,6 @@ export type QuickDeps = {
   adopt(tabId: number, itemId: string): Promise<boolean>,
   push(windowId: number, msg: Record<string, unknown>): unknown,
   tellPage(tabId: number, quickId: string | null): void,
-  /** The toolbar button for that tab: Open in Margin (its words), or off (null). */
-  button(tabId: number, title: string | null): void,
   /** Every tab (`relearn`'s one look after a start), and whether Margin hosts a window. */
   allTabs?(): Promise<Tab[]>,
   isHosted?(windowId: number): boolean,
@@ -76,11 +74,8 @@ export function createQuickWindows(deps: QuickDeps) {
     }
     keep();
   })();
-  // (Its page told it's a quick window's, and its toolbar button made Open in Margin; or both taken back.)
-  const mark = (tabId: number, id: string | null) => {
-    deps.tellPage(tabId, id);
-    deps.button(tabId, id ? quick.get(id)?.title ?? 'Open in Margin' : null);
-  };
+  // (Its page told it's a quick window's (its ⌘↩), or taken back.)
+  const mark = (tabId: number, id: string | null) => { deps.tellPage(tabId, id); };
   const byWindow = (windowId: number) => [...quick.entries()].find(([, q]) => q.windowId === windowId)?.[0] ?? null;
   const byTab = (tabId: number) => [...quick.entries()].find(([, q]) => q.tabId === tabId)?.[0] ?? null;
   const say = (id: string, tab: Tab) => {

@@ -171,26 +171,7 @@ export const quickWindows = createQuickWindows({
     save: (list) => api.storage.session.set({ [QUICK_KEY]: list }),
   },
   tellPage: (tabId, quickId) => { void api.tabs.sendMessage(tabId, { type: 'quickWindow', quickId })?.catch?.(() => {}); },
-  // (Safari's toolbar button, its build's only: off everywhere but a quick window's page.)
-  button: (tabId, title) => {
-    const action = api.action;
-    if (!action) return;
-    const said = (what: string) => (e: unknown) => appLog(`quick: the toolbar button not ${what} (${String((e as Error)?.message ?? e).slice(0, 120)})`);
-    if (title == null) { void Promise.resolve(action.disable(tabId)).catch(said('turned off')); return; }
-    void Promise.resolve(action.setTitle({ tabId, title: `${title} (⌘↩)` })).catch(said('named'));
-    void Promise.resolve(action.enable(tabId)).catch(said('turned on'));
-  },
 });
-// The toolbar button's press in a quick window's page: Open in Margin, as its ⌘↩ (background/quick.ts).
-export async function quickButtonPressed(tab: { id?: number, windowId?: number, url?: string } | undefined) {
-  if (tab?.id == null || tab.windowId == null) return false;
-  // (Its page asked too: one told it's a quick window's before this background started.)
-  const said = await api.tabs.sendMessage(tab.id, { type: 'quickWhich' }).catch(() => null);
-  const quickId = await quickWindows.quickOfTab(tab.id) ?? await quickWindows.claim(said?.quickId, tab);
-  appLog(`quick: the toolbar button pressed in tab ${tab.id}: ${quickId ?? 'not a quick window\'s'}`);
-  if (!quickId) return false;
-  return appLink.push(tab.windowId, { type: 'quickKey', quickId, key: 'expand' });
-}
 // A page's preview clicks waiting for Margin.app's word (background/peek.ts).
 const peekAnswers = createPeekAnswers();
 // The background mini player's sources (background/media.ts): each tab's, told to Margin.app for its window.

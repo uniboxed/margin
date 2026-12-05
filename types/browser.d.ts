@@ -184,13 +184,6 @@ interface MarginBrowserApi {
   commands?: {
     onCommand: BrowserEvent<(command: string, tab?: BrowserTab) => void>;
   };
-  /** The toolbar button (Safari's build only: its quick windows' Open in Margin, background/quick.ts). */
-  action?: {
-    enable(tabId?: number): Promise<void> | void;
-    disable(tabId?: number): Promise<void> | void;
-    setTitle(details: { title: string, tabId?: number }): Promise<void> | void;
-    onClicked: BrowserEvent<(tab: BrowserTab) => void>;
-  };
   /** Chrome's: a search with the browser's engine. */
   search?: {
     query(options: { text: string, tabId?: number, disposition?: 'CURRENT_TAB' | 'NEW_TAB' | 'NEW_WINDOW' }): Promise<void>;
