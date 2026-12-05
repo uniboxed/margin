@@ -146,7 +146,12 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     const second = await ask('hostShow', { windowId: win, itemId: 't-e2eitem2', url: 'about:blank' });
     assert.notEqual(second.tabId, shown.tabId);
     const again = await ask('hostShow', { windowId: win, itemId: 't-e2eitem', url: page.url });
-    assert.deepEqual(again, { tabId: shown.tabId, created: false });
+    assert.deepEqual({ tabId: again.tabId, created: again.created }, { tabId: shown.tabId, created: false });
+    assert.deepEqual(Object.keys(again).filter((k) => k !== 'color'), ['tabId', 'created'], 'nothing else');
+    // Its page's colour (content/page-color.ts: said by the page, in a window Margin.app draws, as it changes): given
+    // with its show, for the app's quiet loader (issue #43). The page says it on its own time: waited for.
+    await until(async () => (await ask('hostShow', { windowId: win, itemId: 't-e2eitem', url: page.url }))?.color === '#22aa66',
+      { timeout: 10_000, interval: 100, what: 'its page\'s colour given with its show' });
 
     // Closed from Margin's sidebar, then the window let go.
     assert.deepEqual(await ask('hostClose', { itemId: 't-e2eitem2' }), { closed: true });
