@@ -55,6 +55,8 @@ export function createQuickWindows(deps: QuickDeps) {
   // The ones kept before this start, found again once (by their page: the one tab at that address alone in a window
   // Margin doesn't host); those not found forgotten.
   let relearned: Promise<void> | null = null;
+  // (A window being made: its page can ask whether it's a quick window's before the browser answers the make.)
+  let making: Promise<unknown> = Promise.resolve();
   const relearn = () => relearned ??= (async () => {
     const kept = (await deps.store?.load().catch(() => null)) ?? [];
     if (!kept.length || !deps.allTabs) return;
@@ -90,7 +92,12 @@ export function createQuickWindows(deps: QuickDeps) {
     /** Margin.app's `hostQuickWindow { quickId, url, left, top, width, height }`: a normal window at that rect, focused,
      * at that page. Answers its `windowId` and its page's `tabId`, or null (refused: the app opens the link in its own
      * window as before). */
-    async open({ quickId, url, left, top, width, height, title }: { quickId?: unknown, url?: unknown, left?: unknown, top?: unknown, width?: unknown, height?: unknown, title?: unknown }) {
+    open(ask: { quickId?: unknown, url?: unknown, left?: unknown, top?: unknown, width?: unknown, height?: unknown, title?: unknown }) {
+      const made = this.make(ask);
+      making = made.catch(() => null);
+      return made;
+    },
+    async make({ quickId, url, left, top, width, height, title }: { quickId?: unknown, url?: unknown, left?: unknown, top?: unknown, width?: unknown, height?: unknown, title?: unknown }) {
       if (typeof quickId !== 'string' || !QUICK_ID.test(quickId)) return null;
       if (typeof url !== 'string' || !WEB.test(url) || url.length > 8192) return null;
       // (Asked again after this copy's background started under the first ask: the window it made then, found again,
@@ -188,7 +195,7 @@ export function createQuickWindows(deps: QuickDeps) {
     },
     /** The quick window a tab's page is in (its keys: `quickKey`), null: none; the ones kept before this start found
      * again first. */
-    quickOfTab: async (tabId: number) => { await relearn(); return byTab(tabId); },
+    quickOfTab: async (tabId: number) => { await relearn(); await making; return byTab(tabId); },
     /** A page that says it's quick window `quickId`'s (told so before this start: its ⌘↩): taken as its page when
      * this copy has none for that id (its id, not another tab's). The id, or null. */
     async claim(quickId: unknown, tab: Tab | undefined) {
