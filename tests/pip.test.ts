@@ -1,0 +1,254 @@
+// Picture in picture (docs/PICTURE-IN-PICTURE.md): its geometry and spring (app/shared/ui/pip-motion.ts), a page's
+// source on stand-in WebCodecs (extension/content/pip.ts), the copy's `hostPip` and the frames it passes on
+// (background/hosted.ts, handlers.ts), the media report's `video`. The window's element is drawn in both engines by
+// tests/theme/pip.test.ts; when it starts and ends is margin-core's (session/pip_tests.rs).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  PIP, clampWidth, createVelocity, defaultWidth, glide, pinched, restFor, restPoint, sizeAt, springAt, widthBounds,
+} from '../app/shared/ui/pip-motion.ts';
+import { PIP_CODEC, createPipSource, encodeSize, pickVideo, playsVideo } from '../extension/content/pip.ts';
+import { createHostedTabs } from '../extension/background/hosted.ts';
+import { createMediaRegistry } from '../extension/background/media.ts';
+
+const AREA = { left: 260, top: 8, width: 1244, height: 933 };
+
+test('pip: its size: a default share of the page area within bounds, a pinch kept between its least and largest width', () => {
+  assert.equal(defaultWidth(AREA, 16 / 9), Math.round(Math.min(PIP.defaultMax, Math.max(PIP.defaultMin, AREA.width * PIP.defaultShare))));
+  const { min, max } = widthBounds(AREA, 16 / 9);
+  assert.equal(min, PIP.minWidth);
+  assert.equal(max, Math.min(AREA.width * PIP.maxShare, AREA.height * PIP.maxShare * 16 / 9));
+  assert.equal(clampWidth(AREA, 16 / 9, 10), min);
+  assert.equal(clampWidth(AREA, 16 / 9, 99999), Math.round(max));
+  // A tall video: its largest width from the page area's height.
+  assert.ok(widthBounds(AREA, 9 / 16).max <= AREA.height * PIP.maxShare * 9 / 16 + 1e-9 || widthBounds(AREA, 9 / 16).max === PIP.minWidth);
+  assert.deepEqual(sizeAt(400, 16 / 9), { width: 400, height: 225 });
+  // A pinch about the fingers: the point under them stays.
+  const start = { left: 1000, top: 600, width: 400, height: 225 };
+  const anchor = { x: 1100, y: 650 };
+  const b = pinched(AREA, 16 / 9, start, anchor, 1.5);
+  assert.equal(b.width, 600);
+  assert.ok(Math.abs((anchor.x - b.left) / b.width - 0.25) < 1e-9 && Math.abs((anchor.y - b.top) / b.height - (50 / 225)) < 0.01);
+  assert.equal(pinched(AREA, 16 / 9, start, anchor, 0.01).width, PIP.minWidth, 'never below its least');
+  assert.equal(pinched(AREA, 16 / 9, start, anchor, 50).width, clampWidth(AREA, 16 / 9, 1e9), 'never above its largest');
+});
+
+test('pip: at rest in a corner of the page area, inset; tucked at an edge with a strip showing', () => {
+  const s = { width: 400, height: 225 };
+  assert.deepEqual(restPoint(AREA, s, { corner: 'tl', tucked: null }), { x: AREA.left + PIP.inset, y: AREA.top + PIP.inset });
+  assert.deepEqual(restPoint(AREA, s, { corner: 'br', tucked: null }), { x: AREA.left + AREA.width - PIP.inset - 400, y: AREA.top + AREA.height - PIP.inset - 225 });
+  assert.deepEqual(restPoint(AREA, s, { corner: 'bl', tucked: 'left' }).x, AREA.left - 400 + PIP.tuckedStrip);
+  assert.deepEqual(restPoint(AREA, s, { corner: 'tr', tucked: 'right' }).x, AREA.left + AREA.width - PIP.tuckedStrip);
+});
+
+test('pip: a throw rests at the corner nearest where it would coast to; far enough past a side edge, tucked there', () => {
+  const s = { width: 400, height: 225 };
+  const mid = { x: AREA.left + AREA.width / 2 - 200, y: AREA.top + AREA.height / 2 - 112 };
+  // Let go in the middle, still: the nearer quarter decides; thrown, its way does.
+  assert.deepEqual(restFor(AREA, s, { x: mid.x + 10, y: mid.y + 10 }, { x: 0, y: 0 }), { corner: 'br', tucked: null });
+  assert.deepEqual(restFor(AREA, s, { x: mid.x + 10, y: mid.y + 10 }, { x: -1500, y: -1000 }), { corner: 'tl', tucked: null });
+  assert.deepEqual(restFor(AREA, s, { x: mid.x - 10, y: mid.y + 10 }, { x: 2000, y: -1500 }), { corner: 'tr', tucked: null });
+  // Let go mostly past the left edge: tucked; a fast throw that way from inside too; a small overhang isn't.
+  assert.deepEqual(restFor(AREA, s, { x: AREA.left - 200, y: AREA.top + 700 }, { x: 0, y: 0 }), { corner: 'bl', tucked: 'left' });
+  assert.deepEqual(restFor(AREA, s, { x: AREA.left + 40, y: AREA.top + 20 }, { x: -2500, y: 0 }), { corner: 'tl', tucked: 'left' });
+  assert.deepEqual(restFor(AREA, s, { x: AREA.left - 50, y: AREA.top + 20 }, { x: 0, y: 0 }), { corner: 'tl', tucked: null });
+  assert.deepEqual(restFor(AREA, s, { x: AREA.left + AREA.width - 150, y: AREA.top + 20 }, { x: 0, y: 0 }), { corner: 'tr', tucked: 'right' });
+});
+
+test('pip: the spring: ends where it\'s sent, overshoots a little under 1, never with 1; a glide ends exactly at its box', () => {
+  const at = (t: number, d: number) => springAt(0, 100, 0, t, 0.4, d).value;
+  assert.ok(Math.abs(at(3, 0.78) - 100) < 0.01 && Math.abs(at(3, 1) - 100) < 0.01 && Math.abs(at(3, 1.4) - 100) < 0.01);
+  let peak = 0, peakCrit = 0;
+  for (let t = 0; t < 2; t += 0.004) { peak = Math.max(peak, at(t, PIP.damping)); peakCrit = Math.max(peakCrit, at(t, 1)); }
+  assert.ok(peak > 100 && peak < 106, `a small overshoot: ${peak}`);
+  assert.ok(peakCrit <= 100 + 1e-6, 'none critically damped');
+  // A throw's velocity carries it on first.
+  assert.ok(springAt(0, 100, 2000, 0.03, 0.4, 0.78).value > springAt(0, 100, 0, 0.03, 0.4, 0.78).value);
+  const g = glide({ left: 0, top: 0, width: 300, height: 169 }, { left: 900, top: 600, width: 400, height: 225 }, { x: 0, y: 0 });
+  let t = 0, last;
+  while (!(last = g.at(t)).done && t < 5) t += 1 / 60;
+  assert.ok(t < 2, `settled in ${t.toFixed(2)} s`);
+  assert.deepEqual(last.box, { left: 900, top: 600, width: 400, height: 225 });
+});
+
+test('pip: a throw\'s velocity from the pointer\'s last 100 ms; still when it stopped moving', () => {
+  const v = createVelocity(100);
+  v.add(0, 0, 0); v.add(50, 50, 10); v.add(100, 100, 20);
+  assert.deepEqual(v.get(100), { x: 1000, y: 200 });
+  assert.deepEqual(v.get(400), { x: 0, y: 0 }, 'held before the release: no throw');
+});
+
+// ---- the page's source, on stand-in WebCodecs ----
+
+function fakeVideo(over: Partial<Record<string, any>> = {}) {
+  return {
+    localName: 'video', videoWidth: 1280, videoHeight: 720, paused: false, ended: false, readyState: 4, muted: false, volume: 1,
+    currentTime: 1, duration: 120, isConnected: true,
+    getBoundingClientRect: () => ({ width: 640, height: 360 }),
+    play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; },
+    ...over,
+  };
+}
+
+function fakeWorld({ videos = [fakeVideo()], taint = false } = {}) {
+  const encoded: any[] = [];
+  const configs: any[] = [];
+  let closed = 0;
+  class VideoFrame {
+    src: any; opts: any;
+    constructor(src: any, opts: any) { if (taint && src?.localName === 'video') { const e = new Error('tainted'); e.name = 'SecurityError'; throw e; } this.src = src; this.opts = opts; }
+    close() {}
+  }
+  class VideoEncoder {
+    state = 'unconfigured';
+    encodeQueueSize = 0;
+    init: any;
+    constructor(init: any) { this.init = init; }
+    configure(c: any) { configs.push(c); this.state = 'configured'; }
+    encode(frame: any, opts: any) {
+      encoded.push(opts);
+      const bytes = new Uint8Array([0, 0, 0, 1, opts.keyFrame ? 0x65 : 0x41]);
+      this.init.output({ type: opts.keyFrame ? 'key' : 'delta', timestamp: frame.opts.timestamp, byteLength: bytes.length, copyTo: (d: Uint8Array) => d.set(bytes) });
+    }
+    close() { this.state = 'closed'; closed++; }
+  }
+  class OffscreenCanvas { width: number; height: number; constructor(width: number, height: number) { this.width = width; this.height = height; } getContext() { return { drawImage() {} }; } }
+  const listeners = new Map<string, Set<any>>();
+  const timers: (() => void)[] = [];
+  const doc: any = {
+    title: ' A film ',
+    visibilityState: 'hidden',
+    defaultView: { VideoEncoder, VideoFrame, OffscreenCanvas },
+    querySelectorAll: (sel: string) => (sel === 'video' ? videos : []),
+    addEventListener: (t: string, f: any) => { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t)!.add(f); },
+    removeEventListener: (t: string, f: any) => listeners.get(t)?.delete(f),
+    fire: (t: string, target: any) => { for (const f of listeners.get(t) ?? []) f({ type: t, target }); },
+    listeners,
+  };
+  const sent: [string, any][] = [];
+  let clock = 0;
+  const src = createPipSource({
+    doc, send: (type, payload) => sent.push([type, payload]), now: () => clock,
+    setTimer: (fn) => { timers.push(fn); return timers.length; }, clearTimer: () => {},
+  });
+  return { doc, src, sent, encoded, configs, get closed() { return closed; }, timers, advance(ms: number) { clock += ms; }, runTimers() { const t = timers.splice(0); t.forEach((f) => f()); } };
+}
+
+test('pip: the page\'s video: the largest playing one with a picture; worth one from 160×90 on the page', () => {
+  const small = fakeVideo({ getBoundingClientRect: () => ({ width: 300, height: 170 }) });
+  const big = fakeVideo({ getBoundingClientRect: () => ({ width: 900, height: 500 }) });
+  const paused = fakeVideo({ paused: true, getBoundingClientRect: () => ({ width: 2000, height: 1000 }) });
+  const noPicture = fakeVideo({ videoWidth: 0, videoHeight: 0, getBoundingClientRect: () => ({ width: 3000, height: 2000 }) });
+  const doc: any = { querySelectorAll: () => [small, paused, big, noPicture] };
+  assert.equal(pickVideo(doc), big);
+  assert.equal(playsVideo(doc), true);
+  assert.equal(pickVideo({ querySelectorAll: () => [paused] } as any), paused, 'none playing: the largest with a picture');
+  assert.equal(playsVideo({ querySelectorAll: () => [paused] } as any), false);
+  assert.equal(playsVideo({ querySelectorAll: () => [fakeVideo({ getBoundingClientRect: () => ({ width: 120, height: 80 }) })] } as any), false, 'a thumbnail');
+});
+
+test('pip: the frames\' size: about its pixels on screen, the video\'s shape, even, never more than the video', () => {
+  assert.deepEqual(encodeSize({ videoWidth: 1920, videoHeight: 1080 }, { width: 884 }), { width: 884, height: 498 });
+  assert.deepEqual(encodeSize({ videoWidth: 640, videoHeight: 360 }, { width: 1200 }), { width: 640, height: 360 });
+  assert.deepEqual(encodeSize({ videoWidth: 4096, videoHeight: 2160 }, { width: 9999 }), { width: 1920, height: 1012 });
+  assert.deepEqual(encodeSize({ videoWidth: 1080, videoHeight: 1920 }, { width: 1080 }), { width: 1080, height: 1920 });
+});
+
+test('pip: started, its frames encoded and sent (a key frame first, then every 2 s), its state said; stopped, nothing more', () => {
+  const w = fakeWorld();
+  assert.equal(w.src.start({ width: 960 }), true);
+  assert.equal(w.configs.length, 1);
+  assert.equal(w.configs[0].codec, PIP_CODEC);
+  assert.deepEqual([w.configs[0].width, w.configs[0].height], [960, 540]);
+  assert.equal(w.configs[0].latencyMode, 'realtime');
+  const chunks = w.sent.filter(([t]) => t === 'pipChunk').map(([, c]) => c);
+  assert.equal(chunks.length, 1);
+  assert.equal(chunks[0].key, true);
+  assert.equal(chunks[0].seq, 1);
+  assert.equal(chunks[0].data, Buffer.from([0, 0, 0, 1, 0x65]).toString('base64'));
+  const state = w.sent.find(([t]) => t === 'pipState')?.[1];
+  assert.deepEqual({ ...state }, { playing: true, ended: false, muted: false, time: 1, duration: 120, aspect: 1280 / 720, unavailable: null, title: 'A film' });
+  // Hidden: a timer at the frame rate reads the next frame, only once the video moved on.
+  w.runTimers();
+  assert.equal(w.sent.filter(([t]) => t === 'pipChunk').length, 1, 'the same picture: not sent again');
+  (w.doc.querySelectorAll('video')[0] as any).currentTime = 1.04;
+  w.advance(40);
+  w.runTimers();
+  const later = w.sent.filter(([t]) => t === 'pipChunk').map(([, c]) => c);
+  assert.equal(later.length, 2);
+  assert.equal(later[1].key, false);
+  (w.doc.querySelectorAll('video')[0] as any).currentTime = 3.1;
+  w.advance(2100);
+  w.runTimers();
+  assert.equal(w.sent.filter(([t]) => t === 'pipChunk').at(-1)?.[1].key, true, 'a key frame every 2 s');
+  w.src.stop();
+  assert.equal(w.closed, 1);
+  const n = w.sent.length;
+  w.runTimers();
+  w.doc.fire('play', w.doc.querySelectorAll('video')[0]);
+  assert.equal(w.sent.length, n, 'stopped: nothing');
+  assert.equal(w.doc.listeners.get('play')?.size ?? 0, 0);
+});
+
+test('pip: a video it may not read (another site\'s, protected): said once, no frames, its buttons still work', () => {
+  const w = fakeWorld({ taint: true });
+  assert.equal(w.src.start({ width: 640 }), true);
+  assert.equal(w.sent.filter(([t]) => t === 'pipChunk').length, 0);
+  const states = w.sent.filter(([t]) => t === 'pipState').map(([, s]) => s);
+  assert.equal(states.at(-1).unavailable, 'protected');
+  const v = w.doc.querySelectorAll('video')[0];
+  assert.equal(w.src.command('toggle'), true);
+  assert.equal(v.paused, true);
+  assert.equal(w.src.command('skip', 10), true);
+  assert.equal(v.currentTime, 11);
+  assert.equal(w.src.command('seek', 500), true);
+  assert.equal(v.currentTime, 120, 'never past its end');
+  assert.equal(w.src.command('seek'), false, 'a seek with no time');
+  assert.equal(w.src.command('eval'), false);
+  assert.equal(w.src.command('mute'), true);
+  assert.equal(v.muted, true);
+});
+
+test('pip: no video in the page: not started', () => {
+  const w = fakeWorld({ videos: [] });
+  assert.equal(w.src.start({}), false);
+  assert.equal(w.sent.length, 0);
+});
+
+// ---- the copy: Margin.app's hostPip, the frames passed on ----
+
+test('pip: hostPip: the item\'s tab\'s page told; only that tab is the one its frames come from; refused otherwise', async () => {
+  const tabs = new Map<number, any>([[700, { id: 700, windowId: 90, url: 'https://video.example/', active: false }]]);
+  const sent: any[] = [];
+  let answer: any = { ok: true };
+  const api: any = {
+    async get(id: number) { const t = tabs.get(id); if (!t) throw new Error('no tab'); return { ...t }; },
+    async query() { return [...tabs.values()]; },
+    async create() { throw new Error('no'); },
+    async update(id: number) { return { ...tabs.get(id) }; },
+    async remove() {},
+    async sendMessage(id: number, msg: any) { sent.push([id, msg]); return answer; },
+  };
+  const h = createHostedTabs(() => api);
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start' }), { ok: false, why: 'no tab' });
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start', tabId: 700, fps: 30 }), { ok: true });
+  assert.deepEqual(sent.at(-1), [700, { type: 'pip', command: 'start', arg: undefined, width: undefined, height: undefined, fps: 30 }]);
+  assert.equal(h.pipOf(700), 't-v');
+  assert.equal(h.pipOf(701), null);
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'size', arg: { width: 880, height: 'x' } }), { ok: true });
+  assert.deepEqual(sent.at(-1)[1].arg, { width: 880, height: undefined });
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'stop' }), { ok: true });
+  assert.equal(h.pipOf(700), null, 'stopped: its frames no longer passed on');
+  answer = { ok: false, why: 'no video' };
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start' }), { ok: false, why: 'no video' });
+  assert.equal(h.pipOf(700), null, 'not started: none');
+  await assert.rejects(h.pip({ itemId: 't-v', command: 'eval' }), /not a picture in picture command/);
+  await assert.rejects(h.pip({ itemId: 'peek-card', command: 'start' }), /no item/);
+});
+
+test('pip: a page\'s media report says a video plays only while it plays', () => {
+  const reg = createMediaRegistry({ now: () => 1000 });
+  assert.equal(reg.report({ id: 9, windowId: 1 }, { playing: true, video: true, title: 'V' })?.video, true);
+  assert.equal(reg.report({ id: 9, windowId: 1 }, { playing: false, video: true, title: 'V' })?.video, false);
+  assert.equal(reg.audible({ id: 10, windowId: 1, audible: true, title: 'S' })?.video, false, 'Safari\'s audible alone: no video');
+});

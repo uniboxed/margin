@@ -27,6 +27,7 @@ export const MAX_SOURCES = 8;
 /** What a page says (content/media.ts snapshotMedia), checked here: it comes from a page's process. */
 export type MediaReportInput = {
   playing: boolean,
+  video?: boolean,
   muted?: boolean,
   title?: string,
   artist?: string,
@@ -37,11 +38,11 @@ export type MediaReportInput = {
 /** The tab it's about (the sender's, or the tabs API's). */
 export type MediaTab = { id: number, windowId?: number | null, url?: string, title?: string, audible?: boolean, mutedInfo?: { muted?: boolean } };
 
-type Entry = MediaSource & { tabId: number, windowId: number | null, artworkUrl: string, from: 'page' | 'tab' };
+type Entry = MediaSource & { tabId: number, windowId: number | null, artworkUrl: string, from: 'page' | 'tab', video: boolean };
 /** One source as the `media` push carries it. */
 export type MediaPushSource = {
   tabId: number, itemId: string | null, url: string, title: string, subtitle: string, artwork: string | null,
-  playing: boolean, muted: boolean, canPrev: boolean, canNext: boolean, updatedAt: number, pausedAt: number | null,
+  playing: boolean, video: boolean, muted: boolean, canPrev: boolean, canNext: boolean, updatedAt: number, pausedAt: number | null,
 };
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -74,6 +75,8 @@ export function createMediaRegistry({ now = () => Date.now() }: { now?: () => nu
       artworkUrl,
       artwork: artworkUrl && prev?.artworkUrl === artworkUrl ? prev.artwork ?? null : null,
       playing,
+      // (A playing video worth a picture in picture: the page says so; Safari's `audible` alone never does.)
+      video: playing && input.video === true,
       muted: input.muted === true || tab.mutedInfo?.muted === true,
       canPrev: input.canPrev === true,
       canNext: input.canNext === true,
@@ -248,7 +251,7 @@ export function createMediaHub({
       .slice(0, MAX_SOURCES)
       .map((e) => ({
         tabId: e.tabId, itemId: itemOf(e.tabId), url: e.url ?? '', title: e.title, subtitle: e.subtitle, artwork: e.artwork ?? null,
-        playing: e.playing, muted: e.muted, canPrev: !!e.canPrev, canNext: !!e.canNext, updatedAt: e.updatedAt, pausedAt: e.pausedAt ?? null,
+        playing: e.playing, video: !!e.video, muted: e.muted, canPrev: !!e.canPrev, canNext: !!e.canNext, updatedAt: e.updatedAt, pausedAt: e.pausedAt ?? null,
       }));
   }
 

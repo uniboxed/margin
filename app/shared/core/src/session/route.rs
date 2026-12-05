@@ -128,6 +128,9 @@ impl Core {
             "peekCancel" => self.peek_cancel(profile, msg),
             "cardPage" => self.card_page(profile, window, msg),
             "cardKey" => self.card_key(profile, window, json::string(msg.get("key")).unwrap_or("")),
+            // (Picture in picture's frames and its video's state from the page it runs in: pip.rs.)
+            "pipFrame" => self.pip_frame(profile, msg),
+            "pipState" => self.pip_state(profile, msg),
             k if push::forwarded(k) => self.copy_push(profile, window, msg),
             _ => {}
         }
@@ -149,10 +152,14 @@ impl Core {
         }
         let mut items: Vec<String> = Vec::new();
         let mut playing: Vec<String> = Vec::new();
+        let mut videos: Vec<(String, Option<i64>)> = Vec::new();
         let Some(page) = push::page(msg, &mut |entry| {
             let (item, n) = self.ui_number(profile, entry)?;
             if json::flag(entry.get("playing")) == Some(true) {
                 playing.push(item.clone());
+                if json::flag(entry.get("video")) == Some(true) {
+                    videos.push((item.clone(), swift_int(entry.get("tabId"))));
+                }
             }
             items.push(item);
             Some(n)
@@ -162,6 +169,8 @@ impl Core {
         if kind == "media" {
             // (What plays in that window's mini player now: in use, never auto-archived: archive.rs.)
             self.playing_in(profile, window, playing);
+            // (What plays a video there: picture in picture's, pip.rs.)
+            self.pip_videos(profile, window, videos);
         }
         let ids = self.ports.window_ids();
         let showing: Vec<i64> = match items.first().and_then(|i| self.space_of_item(i)) {

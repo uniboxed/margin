@@ -32,6 +32,8 @@ import { appLog } from './switch-log.ts';
 type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, active?: boolean, mutedInfo?: { muted: boolean } };
 /** The mini player's buttons on a hosted item's page (`hostMedia`; content/media.ts). */
 const MEDIA_COMMANDS = new Set(['toggle', 'prev', 'next', 'mute']);
+/** Picture in picture's commands for an item's page (`hostPip`; content/pip.ts). */
+const PIP_COMMANDS = new Set(['start', 'stop', 'toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'keyframe', 'size']);
 /** What of the browser's tabs API this uses (the extension's `api.tabs`, a test's stand-in). */
 export type HostedTabsApi = {
   get(id: number): Promise<Tab>,
@@ -106,6 +108,8 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // Each item's tab's page colour, as its page said it (`pageColor`, content/page-color.ts): given to the app with the
   // tab's next show (`hostShow`'s `color`), for its quiet loader. Memory only, the newest COLORS_KEPT tabs.
   const colors = new Map<number, string>();
+  // The tab picture in picture runs in (`pip` start), and its item: only its frames and state are passed on.
+  let pipTab: { tabId: number, itemId: string } | null = null;
   const tellPinned = (tabId: number, on: boolean) => { void tabs().sendMessage?.(tabId, { type: 'peekPinned', on })?.catch?.(() => {}); };
   const tellPage = (tabId: number, on: boolean) => { void tabs().sendMessage?.(tabId, { type: 'cardWindow', on })?.catch?.(() => {}); };
   const sayCard = (tab: Tab & { title?: string }) => {
@@ -515,6 +519,33 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const answer = await tabs().sendMessage?.(tab.id, { type: 'mediaCommand', command }).catch(() => null);
       return { ok: answer?.ok === true };
     },
+    // Picture in picture for an item's page (Margin.app's `hostPip`, docs/PICTURE-IN-PICTURE.md): `start` (its frames
+    // and state sent as `pipFrame` and `pipState` pushes from then: content/pip.ts), `stop`, or one of the person's
+    // buttons (`toggle`, `play`, `pause`, `seek`, `skip`, `mute`, `keyframe`, `size`), done by its page. `tabId` as
+    // `hostMedia`'s. The tab it runs in is kept (`pipOf`): only that tab's frames are passed on. Answered `{ ok, why? }`.
+    async pip({ itemId, tabId, command, arg, width, height, fps }: { itemId?: unknown, tabId?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }) {
+      if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) throw new Error('no item');
+      if (typeof command !== 'string' || !PIP_COMMANDS.has(command)) throw new Error('not a picture in picture command');
+      let tab = await own(itemId, null);
+      if (!tab && Number.isInteger(tabId) && !tagged(tabId as number)) {
+        tab = await tabs().get(tabId as number).catch(() => null);
+        if (tab && tab.id === tabId) byItem.set(itemId, tabId as number); else tab = null;
+      }
+      if (tab?.id == null) {
+        if (command === 'stop' && pipTab?.itemId === itemId) pipTab = null;
+        return { ok: false, why: 'no tab' };
+      }
+      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+      const size = arg && typeof arg === 'object' ? { width: num((arg as any).width), height: num((arg as any).height) } : undefined;
+      const message = { type: 'pip', command, arg: num(arg) ?? size, width: num(width), height: num(height), fps: num(fps) };
+      if (command === 'start') pipTab = { tabId: tab.id, itemId };
+      const answer = await tabs().sendMessage?.(tab.id, message).catch(() => null);
+      const ok = answer?.ok === true;
+      if ((command === 'stop' || (command === 'start' && !ok)) && pipTab?.tabId === tab.id) pipTab = null;
+      return ok ? { ok: true } : { ok: false, why: typeof answer?.why === 'string' ? answer.why.slice(0, 40) : 'its page didn\'t' };
+    },
+    /** The item picture in picture runs for in this tab, if it does (its frames and state are passed on). */
+    pipOf(tabId: number): string | null { return pipTab?.tabId === tabId ? pipTab.itemId : null; },
     async navigate({ itemId, url }: { itemId?: unknown, url?: unknown }) {
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
       if (typeof url !== 'string' || !SHOWN.test(url)) throw new Error('not an address');

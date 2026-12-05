@@ -29,6 +29,7 @@ import { loadTheme, encodeStoredTheme } from '../ui/theme-loader.ts';
 import { wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
+import { createPip } from '../ui/pip.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
@@ -286,6 +287,9 @@ function reportHits() {
   if (bar && !all) rects.push(bar);
   const panel = runtime?.panelRect();
   if (panel && !all) rects.push(panel);
+  // (Picture in picture, Margin's own over everything in the window: ui/pip.ts.)
+  const pipBox = pip.rect();
+  if (pipBox && !all) rects.push(pipBox);
   reportChrome(root);
   reportPeekPage();
   const key = JSON.stringify([rects, all]);
@@ -341,7 +345,20 @@ function measureNow() {
   // (Said as none when the theme draws nothing there: a report that leaves them out keeps the last ones, host-app.ts.)
   host.reportLayout({ ...g, windowId: host.windowId, mode: host.mode, ...(host.appWindow ? { fills } : {}) });
   reportPeekPage();
+  pip.areaChanged();
 }
+
+// ---- picture in picture (docs/PICTURE-IN-PICTURE.md) -------------------------------------------------------------
+// Margin's own, over everything in the window: what it is and its frames from the app (`pip`, `pipFrame`), the
+// person's presses to it (`pip.*`, host-app.ts), placed in the page area (Margin's own window only).
+function pipArea() {
+  const g = host?.layout;
+  if (!g || !host?.appWindow || host.pageOutside) return null;
+  const { insets, container } = g;
+  const width = container.width - insets.left - insets.right, height = container.height - insets.top - insets.bottom;
+  return width > 0 && height > 0 ? { left: insets.left, top: insets.top, width, height } : null;
+}
+const pip = createPip({ doc: document, perform: (name, arg) => host?.perform(name, arg ?? {}), area: pipArea, moved: () => hitsSoon() });
 // Which pointer positions the app hands in (runtime.pointer: only peek uses
 // them): none while the sidebar is docked (nothing to bring out), those in
 // the reveal zone of the theme's peek edges while it's hidden, all of them
@@ -1079,6 +1096,9 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
     // Where the pointer is over Margin's UI while a hosted app has the keys (the app's, MarginWindowController.hover):
     // the page's own hover, before anything else (it's many a second, and nothing else needs it).
     if (msg?.type === 'hoverAt') { hoverAt(msg.x, msg.y); return; }
+    // Picture in picture's frames (many a second: nothing else reads them) and what it is (ui/pip.ts).
+    if (msg?.type === 'pipFrame') { pip.frame(msg); return; }
+    if (msg?.type === 'pip') { pip.show(msg.pip && typeof msg.pip === 'object' ? msg.pip : null); return; }
     // The hosted window's bounds in this page, as they change (MarginWindowController.readHosted): a theme with a bigger
     // page area waits for them (swapTheme).
     // (Their number, if they carry one, said back once drawn, as the host's own pushes are: host-app.ts `drawnAfter`.)

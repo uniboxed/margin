@@ -14,8 +14,12 @@
 // Previous otherwise starts the track again. Media in a frame, in a shadow root or never put in the page (an Audio()
 // object) isn't seen here: Safari's `audible` for the tab stands in (background/media.ts).
 
+import { playsVideo } from './pip.ts';
+
 export type PageMediaReport = {
   playing: boolean,
+  /** A video plays, with a picture of at least 160×90 on the page (picture in picture's: content/pip.ts). */
+  video: boolean,
   muted: boolean,
   title: string,
   artist: string,
@@ -79,7 +83,7 @@ export function snapshotMedia(doc: Document): PageMediaReport {
   // (Controls looked for only while there's media: a page with none never reads its buttons.)
   const canNext = !!active && !!control(doc, NEXT);
   const canPrev = !!active && (!!control(doc, PREV) || Number.isFinite(active.duration));
-  return { playing, muted, title, artist, artworkUrl, canPrev, canNext };
+  return { playing, video: playing && playsVideo(doc), muted, title, artist, artworkUrl, canPrev, canNext };
 }
 
 export function applyMediaCommand(doc: Document, command: MediaCommand): boolean {

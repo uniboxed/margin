@@ -1150,6 +1150,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'preview.close': return behaviors.card.close();
       case 'preview.expand': return behaviors.card.expand();
       case 'quickTab.open': return behaviors.card.openLittleArc();
+      // Picture in picture for the item in front: Margin.app's (its core starts it, or says nothing plays there).
+      case 'pip.open': return !!host.perform?.('pip.open', {});
       case 'preview.copyUrl': {
         const url = ui.peek?.url ?? '';
         if (!/^https?:\/\//i.test(url)) return false;

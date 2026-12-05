@@ -16,6 +16,7 @@ import { SWITCH_GRACE_MS } from '../shared/switching.ts';
 import { startLoads } from './loads.ts';
 import { startPageScale } from './page-scale.ts';
 import { startMedia } from './media.ts';
+import { createPipSource } from './pip.ts';
 import { readPageColor } from './page-color.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
@@ -463,6 +464,9 @@ export function startCore() {
   addEventListener('load', reportColor, { once: true });
   document.addEventListener('visibilitychange', reportColor);
 
+  // Picture in picture's source (content/pip.ts): idle until Margin.app starts it for this page.
+  const pip = createPipSource({ send: (type, payload) => { if (!dormant) void send(type, payload, false); } });
+  addEventListener('pagehide', () => pip.stop());
   const mediaWatcher = startMedia({
     send: (report) => {
       if (!dormant) void send('mediaState', report);
@@ -516,6 +520,16 @@ export function startCore() {
     if (message?.type === 'peekPinned' && typeof message.on === 'boolean') { appPinned = message.on; return; }
     if (message?.type === 'mediaCommand' && typeof message.command === 'string') {
       return sendResponse({ ok: mediaWatcher.command(message.command) });
+    }
+    // Picture in picture (content/pip.ts): Margin.app's start and stop, and the person's buttons in its window.
+    if (message?.type === 'pip' && typeof message.command === 'string') {
+      if (dormant) return sendResponse({ ok: false, why: 'stood back' });
+      if (message.command === 'start') {
+        const ok = pip.start({ width: message.width, height: message.height, fps: message.fps });
+        return sendResponse(ok ? { ok } : { ok, why: 'no video' });
+      }
+      if (message.command === 'stop') { pip.stop(); return sendResponse({ ok: true }); }
+      return sendResponse({ ok: pip.command(message.command, message.arg) });
     }
     // Margin.app's relay after a drag asking how Safari lays this page out (content/page-scale.ts `layout`).
     if (message?.type === 'pageLayout') {

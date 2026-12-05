@@ -486,6 +486,30 @@ export const handlers = {
     mediaHub.report({ id: tab.id, windowId: tab.windowId, url: tab.url, title: tab.title, mutedInfo: tab.mutedInfo }, report && typeof report === 'object' ? report : { playing: false });
     return true;
   },
+  // Picture in picture's frames and state from the page it runs in (content/pip.ts; docs/PICTURE-IN-PICTURE.md), passed
+  // to Margin.app for that tab's window as `pipFrame` and `pipState` pushes, with the item they're for. Only from the tab
+  // Margin.app asked (`hostPip` start, hosted.ts pipOf): any other page's are dropped.
+  async pipChunk(chunk: Record<string, unknown>, sender: BrowserMessageSender) {
+    const tab = sender?.tab;
+    if (sender?.app || !tab || !Number.isInteger(tab.id) || !chunk || typeof chunk !== 'object') return false;
+    const itemId = hostedTabs.pipOf(tab.id as number);
+    if (!itemId || typeof chunk.data !== 'string') return false;
+    const { seq, key, ts, data, width, height, codec } = chunk;
+    return appLink.push(tab.windowId, { type: 'pipFrame', itemId, tabId: tab.id, seq, key, ts, data, width, height, codec });
+  },
+  async pipState(state: Record<string, unknown>, sender: BrowserMessageSender) {
+    const tab = sender?.tab;
+    if (sender?.app || !tab || !Number.isInteger(tab.id) || !state || typeof state !== 'object') return false;
+    const itemId = hostedTabs.pipOf(tab.id as number);
+    if (!itemId) return false;
+    const { playing, ended, muted, time, duration, aspect, unavailable, title } = state;
+    return appLink.push(tab.windowId, { type: 'pipState', itemId, tabId: tab.id, playing, ended, muted, time, duration, aspect, unavailable, title });
+  },
+  // Margin.app's picture in picture for one of its items' pages (background/hosted.ts pip).
+  async hostPip(message: { itemId?: string, tabId?: number, command?: string, arg?: unknown, width?: number, height?: number, fps?: number }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.pip(message);
+  },
   // Margin.app's mini player's button for one of its items' pages (background/hosted.ts media).
   async hostMedia(message: { itemId?: string, command?: string, tabId?: number }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
