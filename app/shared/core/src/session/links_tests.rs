@@ -347,15 +347,15 @@ fn the_platform_is_told_where_the_browser_put_the_quick_window() {
                                      "bounds": { "left": 221, "top": 52, "width": 1185, "height": 763 } } });
     assert_eq!(
         reply(placed),
-        json!({ "way": "quick", "bounds": { "x": 221.0, "y": 52.0, "width": 1185.0, "height": 763.0 } }),
-        "where Safari put it (Stage Manager moves it right of its strip)"
+        json!({ "way": "quick", "bounds": { "x": 221.0, "y": 52.0, "width": 1185.0, "height": 763.0 }, "quickId": "quick-1" }),
+        "where Safari put it (Stage Manager moves it right of its strip), and its id (its bar's)"
     );
     assert_eq!(
         reply(json!({ "result": { "windowId": 301, "tabId": 901 } }))["bounds"],
         json!({ "x": 133.0, "y": 78.0, "width": 1185.0, "height": 819.0 }),
         "not said: the rect asked (the second one, a step on)"
     );
-    assert_eq!(reply(json!({ "error": "refused" })), json!({ "way": "item", "bounds": null }));
+    assert_eq!(reply(json!({ "error": "refused" })), json!({ "way": "item", "bounds": null, "quickId": null }));
 }
 
 #[test]

@@ -48,8 +48,9 @@ pub const QUICK_OPEN_KEY: &str = "⌘O";
 /// What a quick window's bar does: its window's own buttons (close, minimize, zoom), a press on its field (copy the
 /// link) and Open in ⟨space⟩ with its menu.
 pub const QUICK_BAR_ACTIONS: [&str; 5] = ["close", "minimize", "zoom", "copy", "open"];
-/// How long a copy whose link went down under the ask is waited for to link again (a cap: its link is the event).
-pub const QUICK_RELINK_WAIT: f64 = 3.0;
+/// How long a copy whose link went down under the ask is waited for to link again (a cap: its link is the event; one
+/// was seen taking 4.1 s on the real Mac, 2026-12-05).
+pub const QUICK_RELINK_WAIT: f64 = 6.0;
 
 /// The setting that turns quick windows off (Settings › Browsing; on unless it's `false`): a link from another app while
 /// the person is elsewhere then opens in Margin's window, as before (Arc's "Links from other apps open in Little Arc").
@@ -201,9 +202,15 @@ impl Core {
     }
 
     /// A quick window of profile `profile` at `url` on the display area `area`, for `space`: asked of its copy. Made:
-    /// where its browser put it (the platform brings it in front by it; the rect asked when the copy didn't say);
+    /// its id and where its browser put it (the platform brings it in front by it; the rect asked when the copy didn't say);
     /// none: not made (the link goes to Margin's window as before).
-    pub(crate) async fn open_quick(&self, url: &str, profile: &str, space: Option<String>, area: Rect) -> Option<Rect> {
+    pub(crate) async fn open_quick(
+        &self,
+        url: &str,
+        profile: &str,
+        space: Option<String>,
+        area: Rect,
+    ) -> Option<(String, Rect)> {
         let n = self.quick_made.get() + 1;
         self.quick_made.set(n);
         let id = format!("quick-{n}");
@@ -252,7 +259,7 @@ impl Core {
             "link: opened in a quick window ({id}, {profile}'s window {window}) at {} {} {}×{}",
             r.x, r.y, r.width, r.height
         ));
-        Some(placed.unwrap_or(r))
+        Some((id, placed.unwrap_or(r)))
     }
 
     /// The quick window's page now (the copy's `quickPage { quickId, url, title }`).
@@ -377,6 +384,14 @@ mod tests {
             let r = quick_rect(area, n);
             assert!(r.x + r.width <= area.x + area.width && r.y + r.height <= area.y + area.height, "{n}: {r:?}");
         }
+    }
+
+    #[test]
+    fn a_copy_starting_again_is_waited_for_as_long_as_one_was_seen_to_take() {
+        // (The real Mac, 2026-12-05 14:55: Safari 27.2 started the copy's background again as Margin became active, and
+        // it linked again 4.1 s later; under a 3 s cap the link went to Margin's window, which took the person there.)
+        let seen = 4.1;
+        assert!(QUICK_RELINK_WAIT > seen, "{QUICK_RELINK_WAIT} s");
     }
 
     #[test]

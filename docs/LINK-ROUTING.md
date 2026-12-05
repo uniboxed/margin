@@ -119,7 +119,7 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   front back that the link's open took from it.
 - **The copy starting again:** Safari 27.2 starts the extension's background again as Margin becomes the active app
   (as a link's open makes it), and every window and tab gets a new id then (issue #124). The core asks once more, with
-  the same id, once the copy links again (at most `QUICK_RELINK_WAIT`, 3 s, a cap: the link is the event); the copy
+  the same id, once the copy links again (at most `QUICK_RELINK_WAIT`, 6 s, a cap: the link is the event; one took 4.1 s on the real Mac); the copy
   keeps its quick windows in the session's storage and finds them again by their page (the one tab at that address
   alone in a window Margin doesn't host), so a second ask answers the window made already, never a second one.
 - **Kept on top:** not kept above other apps: as Little Arc, an ordinary window, behind whatever the person brings in

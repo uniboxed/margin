@@ -707,9 +707,9 @@ impl Core {
                             let n = |k: &str| json::num(a.get(k)).filter(|v| v.is_finite());
                             Some(crate::geometry::Rect::new(n("x")?, n("y")?, n("width")?, n("height")?))
                         });
-                        let (way, placed) = c.open_link_from(&url, window, from, area).await;
+                        let (way, placed, quick) = c.open_link_from(&url, window, from, area).await;
                         let bounds = placed.map(|r| json!({ "x": r.x, "y": r.y, "width": r.width, "height": r.height }));
-                        json!({ "way": way, "bounds": bounds })
+                        json!({ "way": way, "bounds": bounds, "quickId": quick })
                     }
                     None => Value::Null,
                 },

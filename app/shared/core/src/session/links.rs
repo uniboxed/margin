@@ -102,17 +102,17 @@ impl Core {
     /// platform makes quick windows; None: it doesn't): the card, a quick window, or an item in a Margin window (None:
     /// the front one). Its way, said back to the platform (`card`, `quick`, `item`; `kept` with no Margin window yet,
     /// `refused` for an address that isn't http(s)): with anything but `quick`, the platform shows Margin's window; with
-    /// `quick`, where the browser put its window (the platform brings it in front).
+    /// `quick`, where the browser put its window (the platform brings it in front) and its id (its bar's).
     pub(crate) async fn open_link_from(
         &self,
         raw: &str,
         window: Option<i64>,
         from: LinkFrom,
         area: Option<crate::geometry::Rect>,
-    ) -> (&'static str, Option<crate::geometry::Rect>) {
+    ) -> (&'static str, Option<crate::geometry::Rect>, Option<String>) {
         let Some(url) = link_address(raw) else {
             self.open_link(raw, window);
-            return ("refused", None);
+            return ("refused", None, None);
         };
         // (The space its rules choose, else the front window's, and that space's profile: the card's and the quick
         // window's, as an item there would have.)
@@ -148,19 +148,19 @@ impl Core {
                 let (Some(w), Some(main)) = (w, main) else { unreachable!("a card has its window and item") };
                 self.note(format!("link: Margin in front: shown in a card over {main}"));
                 self.show_card(w, &profile, &url, &main, space, None, None);
-                ("card", None)
+                ("card", None, None)
             }
             LinkWay::Quick => {
                 let area = area.unwrap_or(crate::geometry::Rect::ZERO);
-                if let Some(placed) = self.open_quick(&url, &profile, space, area).await {
-                    return ("quick", Some(placed));
+                if let Some((id, placed)) = self.open_quick(&url, &profile, space, area).await {
+                    return ("quick", Some(placed), Some(id));
                 }
                 self.open_link(&url, window);
-                (if self.ports.window(window).is_some() { "item" } else { "kept" }, None)
+                (if self.ports.window(window).is_some() { "item" } else { "kept" }, None, None)
             }
             LinkWay::Item => {
                 self.open_link(&url, window);
-                (if w.is_some() { "item" } else { "kept" }, None)
+                (if w.is_some() { "item" } else { "kept" }, None, None)
             }
         }
     }
