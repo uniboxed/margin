@@ -214,7 +214,9 @@ extension Shell {
         // The engine looked up at each call: Margin's window (and so this session) is made when Margin is opened by hand,
         // before the private calls are checked and the engine started (seen 2026-11-15: the session kept the stand-in).
         let engine = LateHostEngine { [weak self] in self?.host }
+        StartTrace.mark("its settings read")
         let session = HostedSession(library: library, engine: engine, links: ShellHostedLinks(shell: self), options: options.hostedOptions ?? HostedSession.Options())
+        StartTrace.mark("its session's core made")
         if let name = UserDefaults.standard.string(forKey: "MarginHostedSafari"), !options.harness { session.options.safariBundles.insert(name) }
         // (`defaults write com.unibox.margin MarginResumeLast -bool NO`: the launcher at every launch, the last item never shown by itself.)
         if !options.harness, !HostedSession.resumesLast(setting: UserDefaults.standard.object(forKey: HostedSession.resumeKey)) {
@@ -228,6 +230,7 @@ extension Shell {
             let record = SearchEngineRecord { [weak session] said in session?.searchEngine(identifier: said.identifier, name: said.name) }
             searchRecord = record
             record.start()
+            StartTrace.mark("the search engine read")
         }
         session.marginActive = { NSApp.isActive }
         session.activateMargin = { NSApp.activate() }
@@ -237,6 +240,7 @@ extension Shell {
         // The first run, nothing imported: a space to start in, named by the person in the UI's editor (the core's:
         // core/session/first_run.rs).
         session.firstRun()
+        StartTrace.mark("its first run checked")
         Diagnostics.note("Margin's window: the library's \(library.spaces().count) space(s), \(library.items().count) item(s); hosting \(host == nil ? "off (no host engine)" : "on")")
         let source = LibraryWindowSource(library: library, session: session, profileSource: profiles)
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }

@@ -236,12 +236,14 @@ extension Shell {
     @discardableResult
     func makeMarginWindows(options windowOptions: MarginWindows.Options? = nil) -> MarginWindows {
         if let marginWindows { return marginWindows }
+        StartTrace.mark("Margin's windows being made")
         var o = windowOptions ?? MarginWindows.Options()
         o.harness = o.harness || options.harness
         // (How Margin's window is kept in front of what it hosts: `defaults write com.unibox.margin MarginFront order`
         // for the ordering way; unset or anything else: its level, the ordering way if the window server doesn't hold it.)
         if !o.harness, windowOptions == nil, UserDefaults.standard.string(forKey: FrontMechanism.key) == FrontMechanism.order.rawValue { o.front = .order }
         let source = makeHostedSource()
+        StartTrace.mark("the library's session made")
         let windows = MarginWindows(pages: pages, source: source, options: o)
         windows.theme = { [weak self] _, own in self?.hostedTheme(spaceTheme: own) }
         windows.themes = { [weak self] in self?.themesListJSON ?? "[]" }

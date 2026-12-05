@@ -7,6 +7,18 @@ import Foundation
 
 func marginWindowTests() {
 
+    // Its first entry into full screen (issue #32): asked as its page's script starts, the window is shown only once
+    // its page is ready and has said it drew a push numbered after the entry (MarginWindowController.revealStep).
+    do {
+        let step = MarginWindowController.revealStep
+        check("first entry: shown only once its page is ready and has asked for its hello (pushes reach it)",
+              step(false, true, nil, { _ in true }) == .wait && step(true, false, nil, { _ in true }) == .wait && step(false, false, 3, { _ in true }) == .wait)
+        check("first entry: ready, nothing pushed yet: a push numbered after the entry", step(true, true, nil, { _ in false }) == .probe)
+        check("first entry: shown once its page said it drew that push, not before",
+              step(true, true, 4, { $0 <= 3 }) == .wait && step(true, true, 4, { $0 <= 4 }) == .show && step(true, true, 4, { $0 <= 9 }) == .show)
+        check("first entry: no numbered push to wait for: shown at once", step(true, true, 0, { _ in false }) == .show)
+    }
+
     // The page's plain pushes are the core's (page/push.rs): the bytes the Swift wrote before, numbers as Swift's
     // `\(Double)` writes them (whole ones with .0, the shortest digits, the exponent form from 1e16 and below 1e-4).
     do {
