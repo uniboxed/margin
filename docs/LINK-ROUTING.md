@@ -107,8 +107,20 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
 - **Made:** margin-core's `quick_rect` (Little Arc's share and place of the visible area, at least 420×320, never past
   it; each further one a step right and down, back to the first place when a step would leave the area) asked of the
   profile's copy (`hostQuickWindow { quickId, url, left, top, width, height, title }`): `windows.create({ url, focused:
-  true, type: 'normal', left, top, width, height })`, so Safari makes a normal window on the current Space, in front,
-  with the keys. Margin's window isn't shown, nor Margin's Space.
+  true, type: 'normal', left, top, width, height })`, so Safari makes a normal window on the current Space. Margin's
+  window isn't shown, nor Margin's Space. (With Stage Manager on, macOS puts it right of its strip: asked at x 103, it
+  was at 221 on the real Mac.)
+- **In front:** a Safari Margin started has no Dock icon, and its new window, focused or not, stays behind the app
+  that was in front (with Stage Manager, in its strip); Safari activated then would take the person to its main window,
+  in Margin's Space (both seen on the real Mac, 2026-12-05). So the core says back where Safari put it, and the shell
+  makes that window Safari's main one (Accessibility: raise, main) before activating Safari (`LinkFront.front`).
+  Without Accessibility, or the window not found: left where Safari put it, and the app the person was in given the
+  front back that the link's open took from it.
+- **The copy starting again:** Safari 27.2 starts the extension's background again as Margin becomes the active app
+  (as a link's open makes it), and every window and tab gets a new id then (issue #124). The core asks once more, with
+  the same id, once the copy links again (at most `QUICK_RELINK_WAIT`, 3 s, a cap: the link is the event); the copy
+  keeps its quick windows in the session's storage and finds them again by their page (the one tab at that address
+  alone in a window Margin doesn't host), so a second ask answers the window made already, never a second one.
 - **Kept on top:** not kept above other apps: as Little Arc, an ordinary window, behind whatever the person brings in
   front after it.
 - **Told apart from the person's own Safari windows:** only the copy knows it, by its window and its tagged tab
