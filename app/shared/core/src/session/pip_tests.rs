@@ -148,13 +148,13 @@ fn its_frames_go_to_its_windows_page_checked_only_its_own() {
     started(&s, &world);
     acts(&world);
     let frame = json!({ "type": "pipFrame", "itemId": "v", "tabId": 700, "seq": 3, "key": true, "ts": 1200.4, "data": "AAAB+/9=",
-                        "width": 960, "height": 540, "codec": "avc1.640028", "extra": "<b>" });
+                        "width": 960, "height": 540, "codec": "avc1.42e028", "extra": "<b>" });
     message(&s, frame.clone());
     let p = pushes(&acts(&world));
     assert_eq!(
         p,
         [
-            json!({ "type": "pipFrame", "key": true, "ts": 1200.0, "seq": 3, "width": 960, "height": 540, "codec": "avc1.640028", "data": "AAAB+/9=" })
+            json!({ "type": "pipFrame", "key": true, "ts": 1200.0, "seq": 3, "width": 960, "height": 540, "codec": "avc1.42e028", "data": "AAAB+/9=" })
         ]
     );
     // Another item's, another tab's, another profile's, not base64, another codec, too big a side: dropped.

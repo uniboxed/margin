@@ -3,8 +3,8 @@
 // it, and the spring that carries it there. Pure: no DOM, no clock of its own (the caller steps it each frame), so the
 // unit tests run it as the overlay does (tests/unit/pip-motion.test.ts).
 //
-// Numbers (read from Arc 1.174.3 and measured on the real screen, 2026-12-05; nothing of Arc's goes into Margin but
-// the numbers): see the doc's "Arc's picture in picture" table.
+// Numbers: Arc 1.174.3's where they could be read (its last size, 442×249 at a corner; its springs' presets), Margin's
+// own choices otherwise; nothing of Arc's goes into Margin but numbers. The doc's "Arc's picture in picture" says which.
 
 export type Box = { left: number, top: number, width: number, height: number };
 export type Point = { x: number, y: number };
@@ -29,12 +29,14 @@ export const PIP = Object.freeze({
   project: 0.2,
   /** Tucked when its middle would end past the edge of the page area by this share of its width. */
   tuckShare: 0.25,
-  /** The glide to rest: a spring, `response` s (its period undamped) and `damping` ratio (1: no overshoot). */
-  response: 0.4,
-  damping: 0.78,
-  /** A pinch's or a resize's settle (no velocity of its own). */
-  resizeResponse: 0.3,
-  resizeDamping: 1,
+  /** The glide to rest: a spring, `response` s (its period undamped) and `damping` ratio (1: no overshoot). Arc's
+   * `firmSlow` (docs/ARC-MOTION.md: its house springs), the closest of them to a thrown window's settle; its PiP's own
+   * wasn't read (docs/PICTURE-IN-PICTURE.md). */
+  response: 0.35,
+  damping: 0.9,
+  /** A pinch's or a resize's settle (no velocity of its own): Arc's `firm`. */
+  resizeResponse: 0.25,
+  resizeDamping: 0.9,
   /** The aspect when the video hasn't said its own. */
   aspect: 16 / 9,
 });

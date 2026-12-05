@@ -1964,12 +1964,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Whether its page said it drew every layout push up to `mark` (`layoutMark`'s).
     func drawnThrough(_ mark: Int) -> Bool { mark <= 0 || core.drawnThrough(UInt64(mark)) }
 
-    // `kept`: false for a page's picture: the tests' list of what was pushed keeps only that one was (no page content kept).
+    // `kept`: false for a page's picture and picture in picture's frames: the tests' list of what was pushed keeps only
+    // that one was (no page content kept).
     func push(_ json: String) { push(json, kept: true) }
     func push(_ json: String, kept: Bool) {
         guard asked else { return } // its hello, when it asks, has this already
         pushes += 1
-        pushed.append(kept ? json : #"{"type":"pagePicture"}"#)
+        pushed.append(kept ? json : json.hasPrefix(#"{"type":"pipFrame""#) ? #"{"type":"pipFrame"}"# : #"{"type":"pagePicture"}"#)
         if pushed.count > 50 { pushed.removeFirst(pushed.count - 50) }
         webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { result in
             if case .failure(let error) = result { Diagnostics.warn("push into Margin's window failed: \(error.localizedDescription)") }

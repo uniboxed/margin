@@ -30,7 +30,7 @@ use crate::json::{self, Object};
 pub const PIP_FPS: i64 = 30;
 /// The largest frame passed on (its base64 text), and the codecs the window decodes.
 pub const FRAME_MAX: usize = 4 * 1024 * 1024;
-pub const CODECS: &[&str] = &["avc1.640028"];
+pub const CODECS: &[&str] = &["avc1.42e028"];
 /// The commands the person's buttons send to its page (content/pip.ts), with the argument each takes.
 pub const COMMANDS: &[&str] = &["toggle", "play", "pause", "seek", "skip", "mute", "keyframe", "size"];
 

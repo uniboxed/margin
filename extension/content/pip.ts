@@ -26,8 +26,8 @@ export type PipState = {
   unavailable: null | 'protected' | 'unsupported' | 'gone', title: string,
 };
 
-/** The codec Margin's window decodes (H.264 High 4.0: up to 2048×1024, every Mac's hardware). */
-export const PIP_CODEC = 'avc1.640028';
+/** The codec Margin's window decodes: H.264 constrained baseline, level 4.0 (up to 2048×1024; no frames reordered, so a frame is out of the decoder as the next comes in). */
+export const PIP_CODEC = 'avc1.42e028';
 const KEY_EVERY_MS = 2000;
 const STATE_EVERY_MS = 1000;
 /** The backup clock's period (the video's own frames are the clock; this reads one when they don't come). */

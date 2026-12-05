@@ -51,10 +51,10 @@ m-pip[m-unavailable] [m-pip-poster],m-pip[m-waiting] [m-pip-poster]{display:flex
 m-pip [m-pip-poster] b{font-weight:600;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 m-pip [m-pip-poster] span{opacity:.7}
 m-pip [m-pip-controls]{position:absolute;inset:0;opacity:0;transition:opacity .16s ease;background:linear-gradient(rgba(0,0,0,.45),transparent 34%,transparent 62%,rgba(0,0,0,.55))}
-m-pip:is(:hover,[m-hover],[m-paused],[m-dragging]) [m-pip-controls]{opacity:1}
+m-pip:is(:hover:not([m-hover-off]),[m-hover],[m-paused],[m-dragging]) [m-pip-controls]{opacity:1}
 m-pip[m-dragging] [m-pip-controls] button{pointer-events:none}
 m-pip button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;color:#fff;border-radius:999px;cursor:default}
-m-pip button:hover,m-pip button[m-hover]{background:rgba(255,255,255,.18)}
+m-pip button:is(:hover:not([m-hover-off]),[m-hover]){background:rgba(255,255,255,.18)}
 m-pip button:active{transform:scale(.94)}
 m-pip button svg{width:16px;height:16px;fill:currentColor;display:block}
 m-pip [m-pip-top]{position:absolute;left:6px;right:6px;top:6px;display:flex;align-items:center;gap:4px}
@@ -223,6 +223,7 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
   const velocity = createVelocity();
   let pinch: null | { start: Box, anchor: Point } = null;
   let wheel: null | { start: Box, dx: number, dy: number } = null;
+  let wheelLifted = false;
 
   function buttonOf(t: EventTarget | null): HTMLElement | null {
     const b = (t as Element | null)?.closest?.('button, [m-pip-scrub]');
@@ -230,26 +231,41 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
   }
 
   function listen(e: HTMLElement) {
+    // (A press anywhere on it may be a drag, its buttons too: past 3 px it's a drag, and the button's click is never
+    // made; the scrubber drags its time instead. A press that stays put is the button's click.)
+    let dragged = false;
     e.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
-      if (buttonOf(ev.target)) return;
+      if ((ev.target as Element | null)?.closest?.('[m-pip-scrub]')) return;
       stopMotion();
+      dragged = false;
       drag = { id: ev.pointerId, from: { x: ev.clientX, y: ev.clientY }, start: { ...box }, moved: false };
       velocity.reset();
       velocity.add(now(), ev.clientX, ev.clientY);
-      try { e.setPointerCapture(ev.pointerId); } catch {}
-      ev.preventDefault();
+      if (!buttonOf(ev.target)) ev.preventDefault();
+      // (Its moves and release heard on the document: a quick throw leaves its box before it's a drag.)
+      doc.addEventListener('pointermove', onMove);
+      doc.addEventListener('pointerup', up);
+      doc.addEventListener('pointercancel', up);
     });
-    e.addEventListener('pointermove', (ev) => {
+    const onMove = (ev: PointerEvent) => {
       if (!drag || ev.pointerId !== drag.id) return;
       const dx = ev.clientX - drag.from.x, dy = ev.clientY - drag.from.y;
       if (!drag.moved && Math.hypot(dx, dy) < 3) return;
-      if (!drag.moved) { drag.moved = true; e.setAttribute('m-dragging', ''); e.removeAttribute('m-tucked'); }
+      if (!drag.moved) {
+        drag.moved = true;
+        dragged = true;
+        e.setAttribute('m-dragging', '');
+        e.removeAttribute('m-tucked');
+      }
       velocity.add(now(), ev.clientX, ev.clientY);
       place({ ...drag.start, left: drag.start.left + dx, top: drag.start.top + dy });
-    });
+    };
     const up = (ev: PointerEvent) => {
       if (!drag || ev.pointerId !== drag.id) return;
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerup', up);
+      doc.removeEventListener('pointercancel', up);
       const d = drag;
       drag = null;
       e.removeAttribute('m-dragging');
@@ -264,14 +280,14 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
       rest = restFor(a, box, { x: box.left, y: box.top }, v);
       settle(v);
     };
-    e.addEventListener('pointerup', up);
-    e.addEventListener('pointercancel', up);
     e.addEventListener('dblclick', (ev) => { if (!buttonOf(ev.target) && !rest.tucked) perform('pip.back'); });
 
     // Its buttons.
     e.addEventListener('click', (ev) => {
+      // (The click that ends a drag: no button's.)
+      if (dragged) { dragged = false; return; }
       const b = buttonOf(ev.target);
-      if (!b) return;
+      if (!b || rest.tucked) return;
       ev.stopPropagation();
       if (b.hasAttribute('m-pip-back')) perform('pip.back');
       else if (b.hasAttribute('m-pip-close')) close(true);
@@ -295,6 +311,8 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
         pinchEnded();
         return;
       }
+      // (After the fingers lift, the momentum's wheel: the spring has it.)
+      if (wheelLifted) return;
       if (rest.tucked && !wheel) e.removeAttribute('m-tucked');
       stopMotion();
       if (!wheel) { wheel = { start: { ...box }, dx: 0, dy: 0 }; velocity.reset(); }
@@ -305,7 +323,9 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
     }, { passive: false });
     doc.addEventListener('m-wheel-phase', (ev: Event) => {
       const phase = (ev as CustomEvent).detail?.phase;
-      if (!wheel || (phase !== 'ended' && phase !== 'cancelled' && phase !== 'momentumEnd')) return;
+      if (phase === 'began' || phase === 'mayBegin' || phase === 'momentumEnd') wheelLifted = false;
+      if (!wheel || (phase !== 'ended' && phase !== 'cancelled')) return;
+      wheelLifted = true;
       // (A throw: the fingers' last moves; the momentum after them is the spring's, not the wheel's.)
       const v = velocity.get(now());
       wheel = null;
@@ -427,6 +447,10 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
       settle();
     }
     if (!was || was.id !== next.id) { needKey = true; }
+    // Paused (or ended): the frames stop, so the decoder's last one is let out (WebKit's holds a frame until the next
+    // comes); a flushed decoder takes a key frame next, asked for as it plays again.
+    if (was?.playing && !next.playing) flushDecoder();
+    if (!was?.playing && next.playing && needKey) askKey();
   }
 
   /** Gone: faded out (`ask`: the person's close, told to the core). */
@@ -459,6 +483,12 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
     decoder = null;
     decoding = null;
     needKey = true;
+  }
+  function flushDecoder() {
+    if (!decoder || decoder.state !== 'configured') return;
+    const d = decoder;
+    needKey = true;
+    void Promise.resolve(d.flush()).catch(() => {});
   }
   function askKey() {
     const t = now();
