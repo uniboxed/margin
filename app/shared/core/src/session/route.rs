@@ -157,7 +157,8 @@ impl Core {
             let (item, n) = self.ui_number(profile, entry)?;
             if json::flag(entry.get("playing")) == Some(true) {
                 playing.push(item.clone());
-                if json::flag(entry.get("video")) == Some(true) {
+                // (With sound only: Safari pauses a muted video as its tab is hidden, docs/PICTURE-IN-PICTURE.md.)
+                if json::flag(entry.get("video")) == Some(true) && json::flag(entry.get("muted")) != Some(true) {
                     videos.push((item.clone(), swift_int(entry.get("tabId"))));
                 }
             }

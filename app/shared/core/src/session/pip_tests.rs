@@ -103,6 +103,15 @@ fn sound_alone_a_setting_off_or_an_item_closed_starts_none() {
     assert!(asked(&seen).is_empty() && s.core().pip_now().is_none(), "sound only: no picture");
 
     let (s, world, _) = hosted();
+    message(
+        &s,
+        json!({ "type": "media", "sources": [{ "tabId": 700, "itemId": "v", "playing": true, "video": true, "muted": true }] }),
+    );
+    let out = show(&s, "w");
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(asked(&seen).is_empty() && s.core().pip_now().is_none(), "muted: Safari pauses it as it's hidden");
+
+    let (s, world, _) = hosted();
     *world.settings.borrow_mut() = json!({ "autoPip": false });
     plays(&s, true);
     let out = show(&s, "w");

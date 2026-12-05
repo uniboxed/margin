@@ -41,6 +41,7 @@ type Env = {
 };
 
 const STYLE = `
+m-pip[hidden]{display:none}
 m-pip{position:fixed;left:0;top:0;z-index:2147483620;display:block;box-sizing:border-box;border-radius:10px;overflow:hidden;background:#000;color:#fff;
   box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 0 .5px rgba(255,255,255,.18);touch-action:none;user-select:none;-webkit-user-select:none;cursor:default;
   font:500 12px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;contain:strict;will-change:transform;animation:m-pip-in .18s cubic-bezier(.2,.8,.2,1) both}
@@ -167,13 +168,24 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
     el.style.width = `${b.width}px`;
     el.style.height = `${b.height}px`;
     el.toggleAttribute('m-small', b.width < 280);
-    sizeCanvas();
   }
+  // Its canvas's pixels: its box's, set once a size settles (a pinch stretches the last ones meanwhile). A canvas
+  // given a new size is cleared, so what it showed is drawn into it again (a paused video sends nothing new).
   function sizeCanvas() {
-    if (!canvas) return;
+    if (!canvas || !ctx) return;
     const dpr = win.devicePixelRatio || 1;
     const w = Math.max(2, Math.round(box.width * dpr)), h = Math.max(2, Math.round(box.height * dpr));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (canvas.width === w && canvas.height === h) return;
+    let copy: HTMLCanvasElement | null = null;
+    if (!el?.hasAttribute('m-waiting')) {
+      copy = doc.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext('2d')?.drawImage(canvas, 0, 0);
+    }
+    canvas.width = w;
+    canvas.height = h;
+    if (copy) ctx.drawImage(copy, 0, 0, w, h);
   }
   function sizeNow(): { width: number, height: number } {
     const a = area();
@@ -188,6 +200,7 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
   }
   /** Its pixels on screen, said to its page (the frames' size), once its size settles. */
   function saySize() {
+    sizeCanvas();
     const dpr = win.devicePixelRatio || 1;
     const w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
     const said = `${w}x${h}`;
@@ -436,6 +449,8 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
     if (next.playing) tickTime();
     if (fresh) {
       const a = area();
+      // (No page area of its own here, Margin's tile beside a hosted window: hidden until there is one.)
+      e.hidden = !a;
       if (a) {
         const s = sizeNow();
         const p = restPoint(a, s, rest);
@@ -534,6 +549,8 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
   function areaChanged() {
     if (!el || drag || pinch || wheel) return;
     const a = area();
+    const hide = !a;
+    if (el.hidden !== hide) { el.hidden = hide; moved(); }
     if (!a) return;
     if (width != null) width = keepWithin(a, aspect, width);
     stopMotion();
@@ -547,7 +564,7 @@ export function createPip({ doc, perform, area, moved, now = () => performance.n
     areaChanged,
     /** Its box (`[x, y, width, height]`, CSS pixels) while it's up: the pointer there is Margin's. */
     rect(): number[] | null {
-      if (!el || el.hasAttribute('m-closing')) return null;
+      if (!el || el.hidden || el.hasAttribute('m-closing')) return null;
       return [box.left, box.top, box.width, box.height].map((n) => Math.round(n));
     },
     get shown() { return !!view; },
