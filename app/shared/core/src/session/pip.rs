@@ -6,12 +6,16 @@
 //!
 //! - **Starts** when a web item playing a video (its copy's `media` push: a source `playing` and `video`) leaves the
 //!   screen in a Margin window (it was shown there, alone or in a split, and isn't now: another item picked, another
-//!   space, the split left), with Settings' "Picture in picture when you leave a playing video" on (`autoPip`, on when
-//!   unset); or at the person's word for the item shown (`pip.open`: the command bar, a key). It's that window's.
+//!   space, the split left), or stops being seen with it as the person leaves Margin (Arc's start on switching apps):
+//!   that window's Space no longer the one shown, Margin hidden, or another app (not one Margin hosts) brought in
+//!   front (`presence`, the platform's facts: [`Presence`]); with Settings' "Picture in picture when you leave a
+//!   playing video" on (`autoPip`, on when unset); or at the person's word for the item shown (`pip.open`: the command
+//!   bar, a key). It's that window's.
 //! - **One at a time**: a second video left replaces it (the first goes on playing, in the mini player).
-//! - **Ends** when its item is back on screen (picked again, anywhere: a split's pane too), when it's closed or no longer
-//!   open, when its page has no video any more (`pipState` `unavailable: 'gone'`), at its ✕ (`pip.close`: its video
-//!   paused, as a closed picture in picture leaves it) and at Back to Tab (`pip.back`: its item shown in that window).
+//! - **Ends** when its item is back on screen (picked again, anywhere: a split's pane too; seen again as the person comes
+//!   back to Margin, unless the person asked for it there: a `pip.open` one stays), when it's closed or no longer open, when its page has no video any more (`pipState` `unavailable: 'gone'`), at its ✕ (`pip.close`: its video
+//!   paused, as a closed picture in picture leaves it) and at Back to Tab (`pip.back`: its item shown in that window,
+//!   Margin brought in front when the person had left it).
 //!   Its Margin window closed: ended with it. A video that ends stays, paused at its end (play starts it again).
 //! - **Its page**: the window's page is told what it is (`{ type: 'pip', pip }`: `id` the UI's number for its item,
 //!   `title`, `host`, and from its page `playing`, `ended`, `muted`, `time`, `duration`, `aspect`, `unavailable`;
@@ -52,6 +56,51 @@ pub struct Pip {
 /// The video items a copy's window plays (their tabs), by profile and that window.
 pub type Videos = BTreeMap<(String, i64), Vec<(String, Option<i64>)>>;
 
+/// The app in front, as the platform reads it (`presence`'s `front`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrontApp {
+    /// Margin itself.
+    Margin,
+    /// An app Margin hosts (shown in a Margin window: the person is in Margin still).
+    Hosted,
+    /// Another app with windows of its own (a Dock app): the person left Margin for it.
+    App,
+    /// Another app with no Dock icon (a launcher's or a menu bar app's panel over the screen): Margin's window still shows.
+    Panel,
+}
+
+impl FrontApp {
+    pub fn read(s: &str) -> Option<FrontApp> {
+        Some(match s {
+            "margin" => FrontApp::Margin,
+            "hosted" => FrontApp::Hosted,
+            "app" => FrontApp::App,
+            "panel" => FrontApp::Panel,
+            _ => return None,
+        })
+    }
+}
+
+/// What the platform says of Margin's windows and the app in front (`presence` input, on each change): the person sees
+/// a Margin window's items while that window is on the Space shown on its display (and Margin isn't hidden: `shown`)
+/// and no other app has been brought in front of it ([`Presence::seen`]). None said yet (a platform that doesn't say
+/// it): every window seen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Presence {
+    pub front: FrontApp,
+    /// The Margin windows on a Space shown now, visible.
+    pub shown: BTreeSet<i64>,
+}
+
+impl Presence {
+    /// The rule: a Margin window is seen while it's shown and the app in front is Margin, an app it hosts, or a panel
+    /// over it; another app brought in front, its Space left (a swipe, Mission Control, an app's full screen) or Margin
+    /// hidden: not seen.
+    pub fn seen(&self, window: i64) -> bool {
+        self.front != FrontApp::App && self.shown.contains(&window)
+    }
+}
+
 /// Picture in picture's own state (the core's `pip`).
 #[derive(Default)]
 pub struct PipState {
@@ -65,6 +114,12 @@ pub struct PipState {
     pub left: Vec<(String, i64)>,
     pub came: BTreeSet<String>,
     pub look_due: bool,
+    /// The platform's facts (None: none said: every window seen), and the items shown in a window at the last look
+    /// whether it was seen or not (an item that comes back on screen as its window is seen again was there all along).
+    pub presence: Option<Presence>,
+    pub shown_all: BTreeSet<String>,
+    /// What came on screen since the last look only by its window being seen again.
+    pub back: BTreeSet<String>,
 }
 
 impl Core {
@@ -96,8 +151,8 @@ impl Core {
         }
     }
 
-    /// The items on screen now, each with its Margin window: shown in one, or a pane of its layout.
-    fn on_screen_now(&self) -> BTreeMap<String, i64> {
+    /// The items shown now, each with its Margin window: shown in one, or a pane of its layout.
+    fn shown_now(&self) -> BTreeMap<String, i64> {
         self.read(|s| {
             let mut out = BTreeMap::new();
             for (w, item) in &s.shown {
@@ -112,10 +167,48 @@ impl Core {
         })
     }
 
+    /// Whether the person sees a Margin window now (the platform's `presence`: [`Presence::seen`]; none said: yes).
+    pub(crate) fn window_seen(&self, window: i64) -> bool {
+        self.pip.borrow().presence.as_ref().is_none_or(|p| p.seen(window))
+    }
+
+    /// The platform's facts changed (`presence`): what's on screen looked at again, so a video's window no longer seen
+    /// starts it and seen again ends it, as an item picked does.
+    pub(crate) fn presence(&self, presence: Presence) {
+        let was = self.pip.borrow().presence.clone();
+        if was.as_ref() == Some(&presence) {
+            return;
+        }
+        let seen = |p: &Option<Presence>| {
+            let windows = self.ports.window_ids();
+            windows.into_iter().filter(|w| p.as_ref().is_none_or(|p| p.seen(*w))).collect::<Vec<_>>()
+        };
+        let before = seen(&was);
+        let new = Some(presence);
+        if seen(&new) != before {
+            self.note(format!(
+                "Picture in picture: Margin's windows seen {:?} (front: {:?}, shown: {:?})",
+                seen(&new),
+                new.as_ref().map(|p| p.front),
+                new.as_ref().map(|p| p.shown.iter().copied().collect::<Vec<_>>()).unwrap_or_default()
+            ));
+        }
+        self.pip.borrow_mut().presence = new;
+        self.pip_view_changed();
+    }
+
+    /// The items on screen now, each with its Margin window: shown in one the person sees, or a pane of its layout.
+    fn on_screen_now(&self) -> BTreeMap<String, i64> {
+        let mut out = self.shown_now();
+        out.retain(|_, w| self.window_seen(*w));
+        out
+    }
+
     /// What's on screen changed (the shown items, the layouts, the items open: mod.rs `bump`): what came and left kept,
     /// read only (no port is read inside a state change), and looked at once the change is over, one look for every
     /// change before it. Nothing changed on screen (an edit that left it as it was): no look.
     pub(crate) fn pip_view_changed(&self) {
+        let shown_all: BTreeSet<String> = self.shown_now().into_keys().collect();
         let now = self.on_screen_now();
         let gone = self
             .pip
@@ -126,12 +219,15 @@ impl Core {
             .filter(|i| self.read(|s| !s.open.contains_key(i)));
         {
             let mut p = self.pip.borrow_mut();
+            let shown_before = std::mem::replace(&mut p.shown_all, shown_all);
             if now == p.on_screen && gone.is_none() {
                 return;
             }
             let left: Vec<(String, i64)> =
                 p.on_screen.iter().filter(|(i, _)| !now.contains_key(*i)).map(|(i, w)| (i.clone(), *w)).collect();
             let came: Vec<String> = now.keys().filter(|i| !p.on_screen.contains_key(*i)).cloned().collect();
+            // (Came only as its window is seen again: shown there all along.)
+            let back: Vec<String> = came.iter().filter(|i| shown_before.contains(*i)).cloned().collect();
             p.on_screen = now;
             // (Only what may matter is kept and looked at: an item that left while it plays a video; its item come
             // back or gone. Anything else changes nothing: no look, no task.)
@@ -142,6 +238,7 @@ impl Core {
             if left.is_empty() && came.is_empty() && gone.is_none() {
                 return;
             }
+            p.back.extend(back.into_iter().filter(|i| came.contains(i)));
             p.left.extend(left);
             p.came.extend(came);
             if p.look_due {
@@ -151,23 +248,32 @@ impl Core {
         }
         let Some(c) = self.rc() else { return };
         self.exec.spawn(async move {
-            let (left, came) = {
+            let (left, came, back) = {
                 let mut p = c.pip.borrow_mut();
                 p.look_due = false;
-                (std::mem::take(&mut p.left), std::mem::take(&mut p.came))
+                (std::mem::take(&mut p.left), std::mem::take(&mut p.came), std::mem::take(&mut p.back))
             };
-            c.pip_look(left, came);
+            c.pip_look(left, came, back);
         });
     }
 
-    /// The look: its item back on screen or gone ends it; a video item that left the screen starts it.
-    fn pip_look(&self, left: Vec<(String, i64)>, came: BTreeSet<String>) {
+    /// The look: its item back on screen or gone ends it (one the person asked for where it was shown stays as they come
+    /// back to Margin: `back`); a video item that left the screen starts it.
+    fn pip_look(&self, left: Vec<(String, i64)>, came: BTreeSet<String>, back: BTreeSet<String>) {
         let on_screen = self.pip.borrow().on_screen.clone();
         if let Some(pip) = self.pip_now() {
             if self.open_item(&pip.item).is_none() {
                 self.end_pip("its item closed", false);
-            } else if came.contains(&pip.item) && on_screen.contains_key(&pip.item) {
-                self.end_pip("its item is on screen again", false);
+            } else if came.contains(&pip.item)
+                && on_screen.contains_key(&pip.item)
+                && !(pip.manual && back.contains(&pip.item))
+            {
+                let why = if back.contains(&pip.item) {
+                    "its item is seen again (back in Margin)"
+                } else {
+                    "its item is on screen again"
+                };
+                self.end_pip(why, false);
             }
         }
         if !self.auto_pip() {
@@ -184,6 +290,9 @@ impl Core {
             let Some((profile, tab)) = self.video_of(&item) else { continue };
             if self.ports.window(Some(w)).is_none() {
                 continue;
+            }
+            if !self.window_seen(w) && self.shown_now().contains_key(&item) {
+                self.note(format!("Picture in picture: {item} no longer seen: the person left Margin's window {w}"));
             }
             self.start_pip(w, &item, &profile, tab, false);
             break;
@@ -364,8 +473,12 @@ impl Core {
         match kind {
             "pip.close" => self.end_pip("its close", true),
             "pip.back" => {
-                // (Its item shown in that window: the look ends it as it comes on screen.)
+                // (Its item shown in that window: the look ends it as it comes on screen. The person away from Margin:
+                // Margin brought in front too, so its window is seen again.)
                 self.perform("activateTab", object(json!({ "windowId": pip.window, "tabId": pip.item })));
+                if !self.window_seen(pip.window) {
+                    self.ports.activate_margin();
+                }
             }
             _ => {
                 let Some(command) = kind.strip_prefix("pip.").filter(|c| COMMANDS.contains(c)) else { return false };

@@ -770,6 +770,9 @@ pub enum Input {
     /// Margin's own settings changed (a Settings change kept): its page-feature ones told to the copies linked when
     /// they changed (page_settings.rs).
     SettingsChanged,
+    /// The platform's facts for whether the person sees Margin's windows: the app in front and the Margin windows on a
+    /// Space shown now (pip.rs `Presence`).
+    Presence(pip::Presence),
 }
 
 impl Input {
@@ -909,6 +912,14 @@ impl Input {
             }),
             "quitting" => Ok(Input::Quitting),
             "settingsChanged" => Ok(Input::SettingsChanged),
+            "presence" => Ok(Input::Presence(pip::Presence {
+                front: s("front").and_then(pip::FrontApp::read).ok_or("no front")?,
+                shown: json::array(o.get("shown"))
+                    .ok_or("no shown")?
+                    .iter()
+                    .filter_map(|v| swift_int(Some(v)))
+                    .collect(),
+            })),
             other => Err(format!("{other:?} isn't an input")),
         }
     }
@@ -1463,6 +1474,7 @@ impl Core {
                 self.page_settings_changed();
                 self.archive_settings_changed();
             }
+            Input::Presence(presence) => self.presence(presence),
             Input::Quitting => {
                 // (Every wait's bound read again at once: `ask_held`'s `quitWait` from now.)
                 if self.quit_at.get().is_none() {

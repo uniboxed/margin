@@ -312,3 +312,146 @@ fn its_page_not_starting_it_ends_it() {
     assert!(s.core().pip_now().is_none());
     assert!(s.done().iter().any(|l| l.contains("didn't start it (no video)")), "{:?}", s.done());
 }
+
+/// The platform's facts: the app in front (`margin`, `hosted`, `app`, `panel`) and the Margin windows on a Space shown.
+fn presence(s: &Session, front: &str, shown: &[i64]) -> Out {
+    s.input(&json!({ "type": "presence", "front": front, "shown": shown }))
+}
+
+#[test]
+fn leaving_margin_with_the_video_shown_starts_it_once_and_coming_back_ends_it() {
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    let out = presence(&s, "hosted", &[1]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(
+        asked(&seen).is_empty() && s.core().pip_now().is_none(),
+        "Safari, hosted, in front in Margin: still in Margin"
+    );
+    acts(&world);
+
+    // Another app brought in front (⌘-Tab, a click on its window): started, in that window, once.
+    let out = presence(&s, "app", &[1]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(asked(&seen), [json!({ "itemId": "v", "command": "start", "fps": 30, "tabId": 700 })]);
+    assert_eq!(s.core().pip_now().map(|p| (p.window, p.item, p.manual)), Some((1, "v".to_string(), false)));
+    assert_eq!(pips(&acts(&world)).len(), 1);
+    assert!(s.done().iter().any(|l| l.contains("no longer seen")), "{:?}", s.done());
+    // Its Space left too (the swipe after it), then the other app's own Space: nothing more.
+    for (front, shown) in [("app", &[][..]), ("panel", &[][..]), ("hosted", &[][..])] {
+        let out = presence(&s, front, shown);
+        let seen = pump(&s, &world, out, &mut ok);
+        assert!(asked(&seen).is_empty(), "{front} {shown:?}: no second start");
+    }
+    assert!(pips(&acts(&world)).is_empty());
+
+    // Back: its Space shown again (the app in front still the other one until macOS activates Margin's): still away;
+    // then Margin's hosted app in front: ended, its page told once.
+    let out = presence(&s, "app", &[1]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(asked(&seen).is_empty() && s.core().pip_now().is_some(), "not seen until Margin's in front");
+    let out = presence(&s, "hosted", &[1]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(asked(&seen), [json!({ "itemId": "v", "command": "stop", "tabId": 700 })]);
+    assert_eq!(pips(&acts(&world)), [json!({ "type": "pip", "pip": null })]);
+    assert!(s.core().pip_now().is_none());
+    assert!(s.done().iter().any(|l| l.contains("seen again (back in Margin)")), "{:?}", s.done());
+}
+
+#[test]
+fn margins_space_left_or_margin_hidden_starts_it_a_panel_or_a_hosted_app_in_front_doesnt() {
+    // A three-finger swipe to another desktop: its Space no longer shown, Margin's hosted app still the front one.
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    presence(&s, "hosted", &[1]);
+    let out = presence(&s, "hosted", &[]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(asked(&seen)[0]["command"], json!("start"));
+
+    // Margin itself in front, a launcher's panel over it (no Dock icon): still seen.
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    for front in ["margin", "panel", "hosted"] {
+        let out = presence(&s, front, &[1]);
+        let seen = pump(&s, &world, out, &mut ok);
+        assert!(asked(&seen).is_empty() && s.core().pip_now().is_none(), "{front} in front: still seen");
+    }
+
+    // The setting off: never by leaving Margin either.
+    let (s, world, _) = hosted();
+    *world.settings.borrow_mut() = json!({ "autoPip": false });
+    plays(&s, true);
+    presence(&s, "hosted", &[1]);
+    let out = presence(&s, "app", &[1]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(asked(&seen).is_empty() && s.core().pip_now().is_none());
+
+    // Nothing playing: nothing.
+    let (s, world, _) = hosted();
+    let out = presence(&s, "app", &[]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(asked(&seen).is_empty());
+
+    // Facts it can't read: refused, nothing changed.
+    let (s, _, _) = hosted();
+    s.input(&json!({ "type": "presence", "front": "someone", "shown": [1] }));
+    assert!(s.core().pip.borrow().presence.is_none());
+}
+
+#[test]
+fn a_video_in_a_splits_pane_starts_it_as_margin_is_left_not_while_its_pane_shows() {
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    presence(&s, "hosted", &[1]);
+    // The split: `w` focused, `v` in a pane beside it.
+    let out = s.input(&json!({ "type": "state", "set": { "shown": { "put": [[1, "w"]] }, "layouts": { "put": [[1, "w", null, [["v", "pane", [0, 0, 10, 10]]], "w", null]] } } }));
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(asked(&seen).is_empty() && s.core().pip_now().is_none(), "its pane still shows it");
+    let out = presence(&s, "app", &[1]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(asked(&seen)[0]["command"], json!("start"));
+    assert_eq!(s.core().pip_now().map(|p| p.item), Some("v".to_string()));
+    let out = presence(&s, "hosted", &[1]);
+    pump(&s, &world, out, &mut ok);
+    assert!(s.core().pip_now().is_none(), "its pane seen again");
+}
+
+#[test]
+fn one_the_person_asked_for_stays_as_they_come_back_and_back_to_tab_brings_margin_in_front() {
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    presence(&s, "hosted", &[1]);
+    let out = ui(&s, "pip.open", json!({ "windowId": 1 }));
+    pump(&s, &world, out, &mut ok);
+    assert_eq!(s.core().pip_now().map(|p| p.manual), Some(true));
+    let out = presence(&s, "app", &[]);
+    pump(&s, &world, out, &mut ok);
+    let out = presence(&s, "hosted", &[1]);
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(asked(&seen).is_empty() && s.core().pip_now().is_some_and(|p| p.manual), "asked for there: it stays");
+
+    // Started by leaving Margin: Back to Tab while away shows its item and brings Margin in front; seen: ended.
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    presence(&s, "hosted", &[1]);
+    let out = presence(&s, "app", &[1]);
+    pump(&s, &world, out, &mut ok);
+    acts(&world);
+    let out = ui(&s, "pip.back", json!({ "windowId": 1 }));
+    pump(&s, &world, out, &mut |c| super::requests_tests::usual(c));
+    let a = acts(&world);
+    assert!(a.iter().any(|a| a[0] == json!("activateMargin")), "{a:?}");
+    assert!(a.iter().any(|a| a[0] == json!("perform") && a[1] == json!("activateTab") && a[2]["tabId"] == json!("v")));
+    let out = presence(&s, "margin", &[1]);
+    pump(&s, &world, out, &mut ok);
+    assert!(s.core().pip_now().is_none());
+
+    // In Margin: Back to Tab doesn't activate it again.
+    let (s, world, _) = hosted();
+    presence(&s, "hosted", &[1]);
+    started(&s, &world);
+    acts(&world);
+    let out = ui(&s, "pip.back", json!({ "windowId": 1 }));
+    pump(&s, &world, out, &mut |c| super::requests_tests::usual(c));
+    assert!(!acts(&world).iter().any(|a| a[0] == json!("activateMargin")));
+}

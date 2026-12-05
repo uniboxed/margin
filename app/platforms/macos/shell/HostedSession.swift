@@ -1487,6 +1487,19 @@ final class HostedSession {
         drive(core.input(["type": "windowClosed", "window": id, "quitting": quitting]))
     }
 
+    // Whether the person sees Margin's windows (ShellHostedGlue `reportPresence`: the app in front, the Margin windows on
+    // a Space shown), told on change only; what it means is the core's (pip.rs `Presence`).
+    private var presenceSaid: String?
+    private(set) var presenceTold = 0 // (the tests read it)
+    func presence(front: String, shown: [Int], app: String? = nil) {
+        let said = "\(front) \(shown.sorted())"
+        guard said != presenceSaid else { return }
+        presenceSaid = said
+        presenceTold += 1
+        Diagnostics.note("Margin's windows: \(shown.isEmpty ? "none on a Space shown" : "\(shown.sorted()) on a Space shown"), in front: \(front == "app" || front == "panel" ? "\(front == "app" ? "another app" : "a panel app") (\(app ?? "?"))" : front == "margin" ? "Margin" : "an app Margin hosts")")
+        drive(core.input(["type": "presence", "front": front, "shown": shown.sorted()]))
+    }
+
     // ---- the start (Tirth, 2026-11-18): the default browser first, behind "Getting you started" ----
 
     // The start screen (Tirth, 2026-11-19): while the default browser gets ready, Margin's window is the start screen
