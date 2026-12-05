@@ -465,7 +465,7 @@ export function startCore() {
   document.addEventListener('visibilitychange', reportColor);
 
   // Picture in picture's source (content/pip.ts): idle until Margin.app starts it for this page.
-  const pip = createPipSource({ send: (type, payload) => { if (!dormant) void send(type, payload, false); } });
+  const pip = createPipSource({ send: (type, payload) => (dormant ? undefined : send(type, payload, false)) });
   addEventListener('pagehide', () => pip.stop());
   const mediaWatcher = startMedia({
     send: (report) => {

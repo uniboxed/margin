@@ -90,7 +90,7 @@ function fakeVideo(over: Partial<Record<string, any>> = {}) {
   };
 }
 
-function fakeWorld({ videos = [fakeVideo()], taint = false } = {}) {
+function fakeWorld({ videos = [fakeVideo()], taint = false, answer = (_type: string): unknown => undefined } = {}) {
   const encoded: any[] = [];
   const configs: any[] = [];
   let closed = 0;
@@ -128,7 +128,7 @@ function fakeWorld({ videos = [fakeVideo()], taint = false } = {}) {
   const sent: [string, any][] = [];
   let clock = 0;
   const src = createPipSource({
-    doc, send: (type, payload) => sent.push([type, payload]), now: () => clock,
+    doc, send: (type, payload) => { sent.push([type, payload]); return answer(type); }, now: () => clock,
     setTimer: (fn) => { timers.push(fn); return timers.length; }, clearTimer: () => {},
   });
   return { doc, src, sent, encoded, configs, get closed() { return closed; }, timers, advance(ms: number) { clock += ms; }, runTimers() { const t = timers.splice(0); t.forEach((f) => f()); } };
@@ -188,6 +188,31 @@ test('pip: started, its frames encoded and sent (a key frame first, then every 2
   w.doc.fire('play', w.doc.querySelectorAll('video')[0]);
   assert.equal(w.sent.length, n, 'stopped: nothing');
   assert.equal(w.doc.listeners.get('play')?.size ?? 0, 0);
+});
+
+test('pip: no frame read while the last one is still on its way to the copy\'s background; read again once it\'s taken', async () => {
+  // (Frames never pile up in the background tab switches go through: one skipped is never encoded, so the decoder
+  // loses none it needs.)
+  let release: (() => void) | null = null;
+  const w = fakeWorld({ answer: (type) => (type === 'pipChunk' ? new Promise<void>((r) => { release = r; }) : undefined) });
+  assert.equal(w.src.start({ width: 960 }), true);
+  const chunks = () => w.sent.filter(([t]) => t === 'pipChunk').length;
+  assert.equal(chunks(), 1, 'the first frame sent');
+  const v = w.doc.querySelectorAll('video')[0] as any;
+  for (const t of [1.04, 1.08, 1.12]) {
+    v.currentTime = t;
+    w.advance(40);
+    w.runTimers();
+  }
+  assert.equal(chunks(), 1, 'still on its way: no frame read');
+  release!();
+  await Promise.resolve();
+  await Promise.resolve();
+  v.currentTime = 1.16;
+  w.advance(40);
+  w.runTimers();
+  assert.equal(chunks(), 2, 'taken: the next frame read and sent');
+  w.src.stop();
 });
 
 test('pip: a video it may not read (another site\'s, protected): said once, no frames, its buttons still work', () => {

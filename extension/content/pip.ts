@@ -73,7 +73,9 @@ function base64(bytes: Uint8Array): string {
 
 type Env = {
   doc?: Document,
-  send: (type: 'pipChunk' | 'pipState', payload: any) => void,
+  // (A chunk's send may answer a promise, settled once the copy's background took it: the next frame is read only
+  // then, so frames never pile up in a background Safari slows, the one tab switches go through.)
+  send: (type: 'pipChunk' | 'pipState', payload: any) => unknown,
   now?: () => number,
   setTimer?: (fn: () => void, ms: number) => unknown,
   clearTimer?: (t: any) => void,
@@ -98,6 +100,9 @@ export function createPipSource({ doc = document, send, now = () => performance.
   let stateTimer: unknown = null;
   let lastState = '';
   let unavailable: PipState['unavailable'] = null;
+  // Chunks sent and not taken yet by the copy's background: while one is, no frame is read (one skipped is never
+  // encoded, so none the decoder needs is lost; the rate follows what the background takes).
+  let inFlight = 0;
 
   const Encoder = (win as any)?.VideoEncoder as any;
   const Frame = (win as any)?.VideoFrame as any;
@@ -139,7 +144,12 @@ export function createPipSource({ doc = document, send, now = () => performance.
           if (!running) return;
           const bytes = new Uint8Array(chunk.byteLength);
           chunk.copyTo(bytes);
-          send('pipChunk', { seq: ++seq, key: chunk.type === 'key', ts: Math.round(chunk.timestamp), data: base64(bytes), width: size.width, height: size.height, codec: PIP_CODEC } satisfies PipChunk);
+          const sent: any = send('pipChunk', { seq: ++seq, key: chunk.type === 'key', ts: Math.round(chunk.timestamp), data: base64(bytes), width: size.width, height: size.height, codec: PIP_CODEC } satisfies PipChunk);
+          if (sent && typeof sent.then === 'function') {
+            inFlight++;
+            const done = () => { inFlight = Math.max(0, inFlight - 1); };
+            sent.then(done, done);
+          }
         },
         error: () => { closeEncoder(); unavailable = 'unsupported'; tellState(true); },
       });
@@ -164,6 +174,7 @@ export function createPipSource({ doc = document, send, now = () => performance.
     tellState();
     if (unavailable || video.readyState < 2) return;
     if (video.currentTime === lastTime && !keyWanted) return;
+    if (inFlight > 0) return; // (the last chunk not taken yet: this frame skipped, the next read once it is)
     if (!openEncoder() || !encoder || encoder.encodeQueueSize > 2) return;
     let frame: any = null;
     try {
