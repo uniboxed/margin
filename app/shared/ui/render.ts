@@ -132,8 +132,11 @@ m-preview[m-default] [m-preview-field]{display:none;flex:1 1 0;min-width:0;heigh
 m-preview[m-default][m-quick-tab] [m-preview-field]{display:block}
 m-preview[m-default][m-quick-tab] :is([m-preview-host],[m-preview-button="preview.back"],[m-preview-button="preview.forward"],[m-preview-button="preview.copyUrl"],[m-preview-button="preview.expand"]){display:none}
 m-preview[m-default][m-quick-tab] m-preview-page{display:none}
-m-preview[m-default] m-preview-page{flex:1 1 auto;min-height:0;background:transparent}
-m-preview[m-default]:is([m-loading],[m-closing]) m-preview-page{background:Canvas}
+m-preview[m-default] m-preview-page{flex:1 1 auto;min-height:0;background:transparent;transition:background-color .1s ease-out}
+m-preview[m-default]:is([m-loading],[m-closing]) m-preview-page{background:Canvas;transition:none}
+m-preview[m-default][m-morphing]::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.32);animation:m-preview-fade-in .15s ease-out both}
+m-preview[m-default][m-morphing][m-closing]::before{animation:m-preview-fade-out .15s ease-in both}
+m-preview[m-default][m-morphing]>[m-preview-card]{box-shadow:0 18px 48px rgba(0,0,0,.3)}
 @keyframes m-preview-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 @keyframes m-preview-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.96)}}
 @keyframes m-preview-fade-in{from{opacity:0}to{opacity:1}}

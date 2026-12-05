@@ -962,7 +962,8 @@ function onMessage(msg: any) {
     // The preview card as Margin.app has it (app/platforms/macos/shell/HostedPeek.swift): drawn, or (null) closed, animated
     // out (ui/behaviors/card.ts).
     case 'peek':
-      runtime?.card.show(msg.peek ?? null);
+      // (`into`: closed by a person, back into its link; `gone`: a closed card's window is out of sight now.)
+      runtime?.card.show(msg.peek ?? null, { into: msg.into === true, gone: msg.gone === true });
       queueMicrotask(reportPeekPage);
       return;
     case 'link':
