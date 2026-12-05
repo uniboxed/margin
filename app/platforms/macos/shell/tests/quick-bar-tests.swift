@@ -57,7 +57,17 @@ func quickBarTests() {
     bars.onWindows = { windows.append($0) }
     bars.push(#"{"type":"quickBar","quickId":"quick-1","bar":{"quickId":"quick-1","host":"news.example"}}"#)
     check("quick bar: a bar for a window not made yet: kept, nothing made", bars.bars.isEmpty && windows.isEmpty)
-    check("quick bar: a window the browser didn't make (no such app): no bar, Safari's toolbar left", bars.made("quick-1", frame: base, bundle: "test.margin.no-such-app") == nil && bars.bars.isEmpty)
+    bars.made("quick-1", frame: base, bundle: "test.margin.no-such-app")
+    check("quick bar: a window the browser didn't make (no such app): no bar, Safari's toolbar left", bars.bars.isEmpty)
+    // (Stage Manager moved it right of its strip: asked at 103, at 221; an older window of the same size kept apart.)
+    let asked = CGRect(x: 103, y: 52, width: 1185, height: 763)
+    let listed = [(number: 147914, rect: CGRect(x: 221, y: 52, width: 1185, height: 763)), (number: 148275, rect: CGRect(x: 221, y: 52, width: 1185, height: 763)), (number: 9, rect: CGRect(x: 103, y: 52, width: 600, height: 400))]
+    check("quick bar: its window found moved by Stage Manager: that size, the newest", QuickBars.pick(listed, frame: asked)?.0 == 148275)
+    check("quick bar: moved down too (a second one, asked a step on)", QuickBars.pick([(number: 7, rect: CGRect(x: 251, y: 90, width: 1185, height: 763))], frame: asked)?.0 == 7)
+    check("quick bar: at its very place first", QuickBars.pick(listed + [(number: 50, rect: asked)], frame: asked)?.0 == 50)
+    // (The real Mac, 2026-12-05 15:49: a listed window's box not a number crashed the log line that named it.)
+    check("quick bar: a box that isn't a number said, never a crash", QuickBars.said(CGRect(x: CGFloat.infinity, y: .nan, width: 3, height: 4)).hasSuffix("3×4"))
+    check("quick bar: no window of its size: none", QuickBars.pick([(number: 9, rect: CGRect(x: 103, y: 52, width: 600, height: 400))], frame: asked) == nil)
     bars.push(#"{"type":"quickBar","quickId":"quick-1","bar":null}"#)
     check("quick bar: gone before its window: nothing kept", bars.bars.isEmpty && bars.windows.isEmpty)
 }

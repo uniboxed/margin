@@ -5446,6 +5446,32 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               && w.wins[other] == nil && w.wins[n] != nil && e.shown == textEdit.id, "\(w.calls.suffix(3))")
     }
 
+    // ---- A quick window made while a wake's window is due: never taken for it (the real Mac, 2026-12-05 15:55) ----
+    do {
+        let (w, e, _) = world()
+        _ = open(e, calculator)
+        let sp = w.start("com.apple.Safari", policy: .accessory, windows: 1)
+        e.hideWoken(bundleId: "com.apple.Safari")
+        func newWindow() -> Int {
+            let n = w.nextWindow
+            w.nextWindow += 1
+            w.wins[n] = FakeHostWorld.Win(pid: sp, spaces: [w.current])
+            w.apps[sp]?.windows.append(n)
+            return n
+        }
+        e.quickPending = 1
+        let quick = newWindow()
+        e.poll()
+        check("woken: a link on its way to a quick window: no new window parked as the wake's meanwhile", w.wins[quick]?.priv == nil, "\(String(describing: w.wins[quick]))")
+        e.quickWindows = [quick]
+        e.quickPending = 0
+        let woken = newWindow()
+        e.poll()
+        check("woken: the quick window known by its number: never parked; the wake's window that comes after: parked",
+              w.wins[quick]?.priv == nil && w.wins[woken]?.priv != nil, "\(String(describing: w.wins[quick])) \(String(describing: w.wins[woken]))")
+        e.releaseWoken(bundleId: "com.apple.Safari")
+    }
+
     // ---- A: a window opened only to wake a profile, parked out of sight as it comes ----
     do {
         let (w, e, _) = world()

@@ -147,7 +147,9 @@ nonisolated enum QuickBarAX {
 // ---- the panel ----
 
 final class QuickBarPanel: NSPanel {
-    static let behavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle, .fullScreenDisallowsTiling]
+    // (`moveToActiveSpace`: ordered in, it goes to the Space shown, where its window is: a show while the screen passed
+    // through Margin's Space left it there, off the Desktop, on the real Mac.)
+    static let behavior: NSWindow.CollectionBehavior = [.transient, .ignoresCycle, .fullScreenDisallowsTiling, .moveToActiveSpace]
 
     init() {
         super.init(contentRect: NSRect(x: -30000, y: -30000, width: 600, height: QuickBarMath.defaultChrome), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -409,8 +411,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         let sky = self.sky, window = self.window, follow = self.follow
         let panelNumber = panel?.windowNumber ?? 0
         let canFollow = self.canFollow
-        var ptr = UnsafeRawPointer(bitPattern: UInt(window))
-        let one = CFArrayCreate(nil, &ptr, 1, nil)
+        var ptrs: [UnsafeRawPointer?] = [UnsafeRawPointer(bitPattern: UInt(window)), UnsafeRawPointer(bitPattern: UInt(max(0, panelNumber)))]
+        let one = CFArrayCreate(nil, &ptrs, 2, nil)
         let displays = NSScreen.screens.map { ScreenGeometry.appKitRect($0.frame) } // (top left: the same flip both ways)
         var slow = 0
         t.schedule(deadline: .now(), repeating: canFollow ? .milliseconds(1) : .milliseconds(33), leeway: .microseconds(200))
@@ -428,7 +430,9 @@ final class QuickBarController: NSObject, OverlayPageOwner {
                 return slow % 250 == 0
             }
             guard look, let one else { return }
-            let d = (CGWindowListCreateDescriptionFromArray(one) as? [[String: Any]])?.first
+            let both = (CGWindowListCreateDescriptionFromArray(one) as? [[String: Any]]) ?? []
+            let d = both.first { ($0[kCGWindowNumber as String] as? Int) == window }
+            let barOnScreen = both.first { ($0[kCGWindowNumber as String] as? Int) == panelNumber }?[kCGWindowIsOnscreen as String] as? Bool ?? false
             let drawn: CGRect? = (d?[kCGWindowBounds as String] as? [String: CGFloat]).flatMap { b in
                 guard let x = b["X"], let y = b["Y"], let w = b["Width"], let h = b["Height"] else { return nil }
                 return CGRect(x: x, y: y, width: w, height: h)
@@ -447,8 +451,10 @@ final class QuickBarController: NSObject, OverlayPageOwner {
                 return
             case .transform(let t, _):
                 if wasVisible, let sky, panelNumber > 0 { _ = sky.setTransform(t, ofOwn: panelNumber) }
-                if !wasVisible || springChanged != nil {
-                    DispatchQueue.main.async { MainActor.assumeIsolated { self?.followed(visible: true, springing: springChanged) } }
+                // (Shown, its window on screen, but the bar not: it was ordered in on another Space. In again, here.)
+                let lost = wasVisible && onScreen && !barOnScreen
+                if !wasVisible || springChanged != nil || lost {
+                    DispatchQueue.main.async { MainActor.assumeIsolated { self?.followed(visible: true, springing: springChanged, lost: lost) } }
                 }
             case .rebase(let r):
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.rebase(r) } }
@@ -460,8 +466,12 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         timer = t
     }
 
-    private func followed(visible: Bool, springing: Bool?) {
-        if hiddenWhy != nil { show() }
+    private func followed(visible: Bool, springing: Bool?, lost: Bool = false) {
+        if hiddenWhy != nil { show() } else if lost, let panel, !harness {
+            panel.orderFrontRegardless()
+            orderAbove()
+            Diagnostics.note("quick bar \(quickId): ordered in again where its window is (it was on another Space)")
+        }
         if let springing {
             // (Mid-spring or in the strip: no press of its own; its menu closed.)
             panel?.ignoresMouseEvents = springing
@@ -533,30 +543,62 @@ final class QuickBars {
     }
 
     // A quick window the browser made (its id and its frame as the browser said it, top left): its window found in the
-    // window server's list (its app's, at that frame) and its bar made over it. The window's number before it's brought
-    // in front, so the host never takes it (margin-core kinds.rs). Nil: not found (no bar: Safari's toolbar stays).
-    @discardableResult
-    func made(_ quickId: String, frame: CGRect, bundle: String) -> Int? {
-        guard bars[quickId] == nil, let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return bars[quickId]?.window }
+    // window server's list and its bar made over it; its number known before it's brought in front, so the host never
+    // takes it (margin-core kinds.rs). Stage Manager moves a new window right of its strip as it comes (the real Mac:
+    // asked at x 103, at 221), so it's its app's window of that size, at that place if there's one,
+    // else the newest such one no bar has (a window number grows). Not listed yet: looked for again each frame for up
+    // to 1.5 s (its listing is the event). Never found: no bar (Safari's toolbar stays on it).
+    func made(_ quickId: String, frame: CGRect, bundle: String, tries: Int = 90, then: @escaping @MainActor (Int?) -> Void = { _ in }) {
+        guard bars[quickId] == nil, let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return then(bars[quickId]?.window) }
         let pid = app.processIdentifier
         let list = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]) ?? []
-        let found = list.first { w in
+        let taken = windows.union(excluded())
+        let candidates: [(number: Int, rect: CGRect)] = list.compactMap { w in
             guard (w[kCGWindowOwnerPID as String] as? pid_t) == pid, (w[kCGWindowLayer as String] as? Int) == 0,
-                  let b = w[kCGWindowBounds as String] as? [String: CGFloat], let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"] else { return false }
-            return abs(x - frame.minX) <= 2 && abs(y - frame.minY) <= 2 && abs(width - frame.width) <= 2 && abs(height - frame.height) <= 2
+                  let n = w[kCGWindowNumber as String] as? Int, !taken.contains(n),
+                  let b = w[kCGWindowBounds as String] as? [String: CGFloat], let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"],
+                  [x, y, width, height].allSatisfy(\.isFinite) else { return nil }
+            return (n, CGRect(x: x, y: y, width: width, height: height))
         }
-        guard let number = found?[kCGWindowNumber as String] as? Int else {
-            Diagnostics.note("quick bar \(quickId): its window not found in the window list: Safari's toolbar left on it")
-            return nil
+        let found = Self.pick(candidates, frame: frame)
+        guard let (number, rect) = found else {
+            guard tries > 0, !harness else {
+                let sizes = candidates.map { Self.said($0.rect) }.prefix(6).joined(separator: "; ")
+                let held = list.filter { w in
+                    guard let n = w[kCGWindowNumber as String] as? Int, taken.contains(n), let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { return false }
+                    return abs((b["Width"] ?? 0) - frame.width) <= 2 && abs((b["Height"] ?? 0) - frame.height) <= 2
+                }.compactMap { $0[kCGWindowNumber as String] as? Int }
+                Diagnostics.note("quick bar \(quickId): its window not found in the window list (\(Self.said(frame)) said; pid \(pid), \(candidates.count) of its windows listed: \(sizes); of its size but held by the host or a bar: \(held)): Safari's toolbar left on it")
+                return then(nil)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) { [weak self] in
+                guard let self else { return then(nil) }
+                self.made(quickId, frame: frame, bundle: bundle, tries: tries - 1, then: then)
+            }
+            return
         }
-        let bar = QuickBarController(quickId: quickId, window: number, pid: pid, frame: frame, pages: pages, sky: sky(), owner: self, harness: harness)
+        let bar = QuickBarController(quickId: quickId, window: number, pid: pid, frame: rect, pages: pages, sky: sky(), owner: self, harness: harness)
         bars[quickId] = bar
         if let json = pending.removeValue(forKey: quickId) { bar.push(json) }
         onWindows?(windows)
         watch()
         bar.show()
-        Diagnostics.note("quick bar \(quickId): over window \(number)\(bar.canFollow ? "" : " (its springs not followed: the calls are missing)")")
-        return number
+        Diagnostics.note("quick bar \(quickId): over window \(number) at \(Self.said(rect))\(bar.canFollow ? "" : " (its springs not followed: the calls are missing)")")
+        then(number)
+    }
+
+    // A rect for the log (never a crash on a value that isn't a number).
+    nonisolated static func said(_ r: CGRect) -> String { String(format: "%.0f,%.0f %.0f×%.0f", r.minX, r.minY, r.width, r.height) }
+
+    // Windows that can never be a quick window (the host's own).
+    var excluded: () -> Set<Int> = { [] }
+
+    // Which listed window is the one made: that size (2 points), at that place first, else the newest (Stage Manager
+    // places a new window as it likes).
+    nonisolated static func pick(_ candidates: [(number: Int, rect: CGRect)], frame: CGRect) -> (Int, CGRect)? {
+        let sized = candidates.filter { abs($0.rect.width - frame.width) <= 2 && abs($0.rect.height - frame.height) <= 2 }
+        if let exact = sized.first(where: { abs($0.rect.minX - frame.minX) <= 2 }) { return (exact.number, exact.rect) }
+        return sized.max { $0.number < $1.number }.map { ($0.number, $0.rect) }
     }
 
     // The pid whose window is a quick window's in front with the keys: its id (⌘O's), nil: none.

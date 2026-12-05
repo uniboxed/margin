@@ -285,9 +285,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             shell.openLinks(web.map(\.absoluteString), facts: facts.front == "margin" ? facts : Shell.LinkFacts())
             return
         }
+        // (A quick window on its way: no new Safari window taken for a waking profile's meanwhile: HostEngine.quickPending.)
+        shell.quickLinks(+web.count)
         shell.openLinks(web.map(\.absoluteString), facts: facts) { [weak self] way, frame, quickId in
-            guard way == "quick" else { self?.showMarginWindow(); return }
-            if let frame { self?.shell.frontQuickWindow(frame, quickId: quickId) }
+            guard way == "quick", let frame else { self?.shell.quickLinks(-1); if way != "quick" { self?.showMarginWindow() }; return }
+            self?.shell.frontQuickWindow(frame, quickId: quickId) { self?.shell.quickLinks(-1) }
         }
     }
 

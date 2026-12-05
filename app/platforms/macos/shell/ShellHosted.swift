@@ -254,6 +254,7 @@ extension Shell {
         // buttons for the core (margin-core session/quick.rs), their windows never the host's.)
         let bars = windows.quickBars
         bars.sky = { [weak self] in self?.skyLight }
+        bars.excluded = { [weak self] in Set(self?.host?.hosts.values.map(\.window) ?? []) }
         bars.theme = { [weak windows] in
             guard let windows, let c = windows.front ?? windows.controllers.first else { return nil }
             return windows.theme(c.id, windows.source.spaceTheme(window: c.id))
@@ -282,17 +283,31 @@ extension Shell {
 
     // A quick window its browser made (docs/LINK-ROUTING.md): its bar made over it (QuickBar.swift; its window never the
     // host's from now), then in front with the keys where the person is (LinkFront).
-    func frontQuickWindow(_ frame: CGRect, quickId: String?) {
+    // Links on their way to quick windows (+n as they're handed over, -1 as each is known or not one).
+    func quickLinks(_ n: Int) {
+        guard let host else { return }
+        host.quickPending = max(0, host.quickPending + n)
+    }
+
+    func frontQuickWindow(_ frame: CGRect, quickId: String?, known: @escaping @MainActor () -> Void = {}) {
         let bundle = host?.options.safariBundle ?? LinkBrowser.safari
-        if let quickId { marginWindows?.quickBars.made(quickId, frame: frame, bundle: bundle) }
         let before = linkFront.frontApp()
-        LinkFront.front(bundle: bundle, frame: frame) { said in
-            Diagnostics.note("link: the quick window \(said)")
-            // (Not brought in front: the app the person was in given back the front the link's open took from it, so
-            // nothing of theirs changes but the new window.)
-            guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier, NSApp.isActive else { return }
-            NSRunningApplication(processIdentifier: before)?.activate()
+        // (Brought in front only once its bar has its window's number, the host told it's never its own: made its app's
+        // main window before, the host took it as the hosted window's replacement: the real Mac, 2026-12-05 15:46.)
+        let bringIn: @MainActor (Int?) -> Void = { [weak self] _ in
+            known()
+            guard let self else { return }
+            LinkFront.front(bundle: bundle, frame: frame) { said in
+                Diagnostics.note("link: the quick window \(said)")
+                // (Not brought in front: the app the person was in given back the front the link's open took from it, so
+                // nothing of theirs changes but the new window.)
+                guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier, NSApp.isActive else { return }
+                NSRunningApplication(processIdentifier: before)?.activate()
+            }
+            _ = self
         }
+        guard let quickId, let bars = marginWindows?.quickBars else { return bringIn(nil) }
+        bars.made(quickId, frame: frame, bundle: bundle, then: bringIn)
     }
 
     // A press on a quick window's bar (QuickBar.swift): the core's (session/quick.rs `quick_press`: Open in, close, the

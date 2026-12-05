@@ -585,6 +585,10 @@ final class HostEngine {
     // Margin's quick windows (QuickBar.swift), by their window number: the person's, never hosted (margin-core
     // kinds.rs). Set by the shell before one is brought in front.
     var quickWindows: Set<Int> = []
+    // A link from another app on its way to a quick window (asked of the copy, not yet known by its number): no new
+    // window of its app is taken for one Margin opened to wake a profile meanwhile (the real Mac, 2026-12-05 15:55: the
+    // quick window, made as a wake's window was due, was parked out of sight as that one).
+    var quickPending = 0
     private var reconcileQueued = false
     // A person's operation (open, show, close, a page area's change, a park, the quit) runs: the tile changes it makes
     // are Margin's plan, not reactions the loop guard counts (the hosting core's guard.rs).
@@ -1341,12 +1345,13 @@ final class HostEngine {
         return spaces.intersection(listed)
     }
     private func parkWoken() {
-        guard !woken.isEmpty, !quitting else { return }
+        guard !woken.isEmpty, !quitting, quickPending == 0 else { return }
         for bundle in woken.keys.sorted() {
             guard var w = woken[bundle] else { continue }
             if sys.now() > w.until { w.budget = 0 }
             guard w.budget > 0, sys.processRuns(pid: w.pid) else { woken[bundle] = w; continue }
-            for win in serverList(pid: w.pid) ?? [] where w.budget > 0 && !w.known.contains(win.number) && win.layer == 0 && win.bounds.width >= 100 && win.bounds.height >= 100 && !isHosted(window: win.number) {
+            for win in serverList(pid: w.pid) ?? [] where w.budget > 0 && !w.known.contains(win.number) && win.layer == 0 && win.bounds.width >= 100 && win.bounds.height >= 100 && !isHosted(window: win.number)
+                && !quickWindows.contains(win.number) {
                 let was = sys.spaces(window: win.number) ?? []
                 guard !was.isEmpty else { continue } // (not ordered in yet: looked at again)
                 w.known.insert(win.number)
