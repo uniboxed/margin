@@ -74,6 +74,21 @@ count() { grep -Ec "$1" "$PROJECT" || true; }
 APP_DIR=$(dirname "$PROJECT")/..
 cp app/platforms/macos/startup/AppDelegate.swift "$APP_DIR/Margin/AppDelegate.swift"
 cp app/platforms/macos/startup/ViewController.swift "$APP_DIR/Margin/ViewController.swift"
+# The set-up window made only when it's shown (with Option held), never at launch (issue #32): the converter's
+# storyboard has it as its initial controller, which AppKit makes and shows as the app starts (about 300 ms of every
+# launch, a web view of its own made and thrown away, the window ordered in and out again). Named instead
+# (`MarginSetup`), for AppDelegate.swift's showSetup.
+SB="$APP_DIR/Margin/Base.lproj/Main.storyboard"
+[ -f "$SB" ] || { echo "make-xcode.sh: the converter made no Main.storyboard (has its project changed?)" >&2; exit 1; }
+INITIAL=$(perl -ne 'print $1 if /<document [^>]*\binitialViewController="([^"]+)"/' "$SB")
+[ -n "$INITIAL" ] || { echo "make-xcode.sh: Main.storyboard has no initial controller (has the converter's storyboard changed?)" >&2; exit 1; }
+INITIAL="$INITIAL" perl -pi -e '
+  s/(<document [^>]*?) initialViewController="[^"]+"/$1/;
+  s/(<windowController )([^>]*\bid="\Q$ENV{INITIAL}\E")/$1storyboardIdentifier="MarginSetup" $2/;
+' "$SB"
+[ "$(grep -c 'initialViewController=' "$SB" || true)" = 0 ] && [ "$(grep -c '<windowController storyboardIdentifier="MarginSetup" ' "$SB" || true)" = 1 ] \
+  && grep -q 'customClass="ViewController"' "$SB" \
+  || { echo "make-xcode.sh: Main.storyboard's set-up window didn't come out as expected (has the converter's storyboard changed?)" >&2; exit 1; }
 cp app/engines/webkit/safari/handler/SafariWebExtensionHandler.swift "$APP_DIR/Margin Extension/SafariWebExtensionHandler.swift"
 perl -pi -e 's/(MACOSX_DEPLOYMENT_TARGET"?(?: = |: "))(?:1[0-3]|[0-9])(?:\.\d+)?\b/${1}14.0/' "$PROJECT"
 # Margin's icon (brand/margin-logo/macos/AppIcon.appiconset: every size Finder and the Dock ask for, the flat drawing at

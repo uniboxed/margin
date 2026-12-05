@@ -171,9 +171,12 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
               let webView = message.webView, let owner = owners[ObjectIdentifier(webView)]?() else { return replyHandler(nil, "no overlay") }
         switch op {
         case "hello":
+            StartTrace.mark("its page's script asks for its hello")
             replyHandler(owner.pageHello(), nil)
+            StartTrace.mark("its page's hello answered")
         case "send":
             guard let type = body["type"] as? String, (1...64).contains(type.count) else { return replyHandler(nil, "no type") }
+            StartTrace.mark("its page's first request")
             let payload = body["payload"] as? JSONObject ?? [:]
             Task {
                 do {
@@ -235,7 +238,10 @@ final class OverlayPages {
             configuration.userContentController.addUserScript(WKUserScript(source: OverlayFrameRate.probe, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .page))
         }
         self.configuration = configuration
-        WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "margin-app-no-network", encodedContentRuleList: Self.rulesJSON) { [weak self] list, error in
+        // (The list WebKit keeps from a launch before, looked up first: compiled only when there's none for these rules,
+        // its name the rules' own hash. Compiled at every launch before, the page waited 120-160 ms for it: issue #32.)
+        let store = WKContentRuleListStore.default()
+        let done: (WKContentRuleList?, Error?, String) -> Void = { [weak self] list, error, how in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if let list {
@@ -245,11 +251,34 @@ final class OverlayPages {
                     Diagnostics.warn("the overlay's content rules didn't compile: \(error?.localizedDescription ?? "?") (the policy alone blocks loads)")
                 }
                 self.compiled = true
+                StartTrace.mark("the pages' content rules \(how)")
                 for fn in self.waiting { fn() }
                 self.waiting = []
             }
         }
+        let id = Self.rulesIdentifier
+        store?.lookUpContentRuleList(forIdentifier: id) { found, _ in
+            if let found { return done(found, nil, "found as compiled before") }
+            guard let store else { return done(nil, nil, "not compiled (no store)") }
+            store.compileContentRuleList(forIdentifier: id, encodedContentRuleList: Self.rulesJSON) { list, error in
+                done(list, error, "compiled")
+                // (The list compiled under the one name of before, gone.)
+                if list != nil { store.removeContentRuleList(forIdentifier: Self.formerRulesIdentifier) { _ in } }
+            }
+        }
     }
+
+    // The rules' name in WebKit's store: theirs, with a hash of their text (FNV-1a, 64 bits), so changed rules are
+    // compiled under a new name, never an old list found.
+    static let rulesIdentifier: String = {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in rulesJSON.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100_0000_01b3
+        }
+        return "margin-app-no-network-" + String(hash, radix: 16)
+    }()
+    static let formerRulesIdentifier = "margin-app-no-network"
 
     // Once the content rules are in place (or failed: the Content Security Policy still holds).
     func ready(_ then: @escaping () -> Void) {

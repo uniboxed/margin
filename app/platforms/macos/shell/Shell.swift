@@ -144,22 +144,28 @@ final class Shell: ExtensionLinkDelegate {
         let dataRoot = options.dataRoot
             ?? (options.harness ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-harness-\(UUID().uuidString)", isDirectory: true) : DataSets.appRoot)
         data = DataSets(root: dataRoot)
+        StartTrace.mark("its data sets opened")
         library = Shell.openLibrary(dataRoot: dataRoot, data: data, harness: options.harness)
+        StartTrace.mark("its library opened")
         backgrounds = Shell.openBackgrounds(dataRoot: dataRoot, library: library)
+        StartTrace.mark("its backgrounds opened")
         link.delegate = self
         if let system = options.hostSystem { host = HostEngine(system: system, marker: nil, options: options.hostOptions ?? HostEngine.Options()) }
         apps.onChange = { [weak self] _ in self?.soon() }
         shortcuts.onCommand = { [weak self] command, isRepeat in self?.run(command, isRepeat: isRepeat) }
         shortcuts.onQuit = { [weak self] _ in self?.quitKey() }
         shortcuts.onAppKey = { [weak self] key in self?.runAppKey(key) }
+        StartTrace.mark("its shell made")
     }
 
     // The app's own: the window server and NSWorkspace, Carbon's hot keys.
     static func forApp() -> Shell {
+        StartTrace.mark("its shell's options")
         var options = Options()
         options.safariData = SafariProfiles.safariFolder
         options.privateResolver = RealPrivateResolver()
         options.privateCallsDefaults = .standard
+        StartTrace.mark("its shell being made")
         Diagnostics.note("Margin's own window, the library, installed apps in the palette, the host engine")
         options.lastBrowser = { UserDefaults.standard.string(forKey: "MarginLastBrowser") ?? "safari" }
         options.sawBrowser = { browser in
@@ -172,10 +178,12 @@ final class Shell: ExtensionLinkDelegate {
         options.safariAX = true
         SafariAX.askOnce()
         Diagnostics.note(SafariAX.trusted ? "Accessibility: on" : "Accessibility: not granted")
+        StartTrace.mark("Accessibility asked")
         // Chrome's and Edge's copies find the app through its connector (RelayLink.swift): their host files, then its socket.
         let link = SocketLink()
         link.relay = RelayHub()
         Connector.installHostFiles()
+        StartTrace.mark("Chrome's and Edge's host files checked")
         return Shell(link: link, apps: WorkspaceApps(), hotKeys: CarbonHotKeys(), options: options)
     }
 

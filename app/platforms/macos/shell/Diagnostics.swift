@@ -58,3 +58,35 @@ enum Diagnostics {
         String(format: "%.1f ms", (now() - start) * 1000)
     }
 }
+
+// Margin's start, step by step (issue #32): each step's line says how long after macOS started the process it came
+// (`start +412 ms: …`), so a launch by hand reads in the log from the click to its window's first full-screen entry.
+// Only the first window's start: `done` stops it (its window in full screen, or the start given up), and a step said
+// once is never said again. Only Margin.app's own (never a test's harness, which makes shells and windows too).
+enum StartTrace {
+    // When macOS started this process (its kernel's start time), on the wall clock; nil: unread.
+    static let processStart: Date? = {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return nil }
+        let t = info.kp_proc.p_starttime
+        return Date(timeIntervalSince1970: TimeInterval(t.tv_sec) + TimeInterval(t.tv_usec) / 1_000_000)
+    }()
+    private(set) static var on = Bundle.main.bundleIdentifier == "com.unibox.margin"
+    private static var said: Set<String> = []
+
+    // `step`: what happened, in Margin's words (never an address or a title).
+    static func mark(_ step: String) {
+        guard on, said.insert(step).inserted else { return }
+        let ms = processStart.map { Int((Date().timeIntervalSince($0) * 1000).rounded()) }
+        Diagnostics.note("start +\(ms.map(String.init) ?? "?") ms: \(step)")
+    }
+
+    // The start is over (`why`): said once, nothing more after it.
+    static func done(_ why: String) {
+        guard on else { return }
+        mark(why)
+        on = false
+    }
+}

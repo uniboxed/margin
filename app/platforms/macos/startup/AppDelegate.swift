@@ -22,9 +22,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // The app, as AppKit's own main would start it (the storyboard makes this delegate).
     static func main() {
+        StartTrace.mark("Margin's own code runs")
         _ = NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv)
     }
 
+    private let made: Void = StartTrace.mark("its app delegate being made (the storyboard's)")
     private let shell = Shell.forApp()
     private var setup: NSWindowController?
     private var closing: NSObjectProtocol?
@@ -37,6 +39,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // the open event is current.
     private var atLogin = false
     func applicationWillFinishLaunching(_ notification: Notification) {
+        StartTrace.mark("AppKit's launch: will finish")
         // (Safari's full-screen page scaling turned off before Margin starts any browser: SafariScaling.swift.)
         _ = SafariScaling.offSince
         if let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication,
@@ -89,37 +92,31 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        StartTrace.mark("AppKit's launch: did finish")
         bundle = BundleWatch(quit: { RunLoop.main.perform { NSApp.terminate(nil) } })
         registration.heal("launch")
-        // The storyboard's window, shown at launch (but opened with --background).
         // How it started goes in the log, and is kept: only a start in the background may end in a quit by itself
-        // (IdleQuit.swift), and only while the person hasn't opened Margin since.
-        if let window = NSApp.windows.first(where: { $0.contentViewController is ViewController }) {
-            keep(window)
-            watching = atLogin || CommandLine.arguments.contains("--watch")
-            let background = CommandLine.arguments.contains("--background") || atLogin
-            if background || Self.startedForLink() {
-                startedInBackground = true
-                window.orderOut(nil)
-                NSApp.setActivationPolicy(.accessory)
-                Diagnostics.note(atLogin ? "Margin.app opened at login: no set-up window" : background ? "Margin.app started with --background: no set-up window" : "Margin.app started for a link (the extension's note): no set-up window")
-            } else if !optionHeld {
-                // Opened by the person: Margin's own window (MarginWindow.swift), a regular app with its menu bar.
-                window.orderOut(nil)
-                showMarginWindow()
-                Diagnostics.note("Margin.app opened by hand: Margin's own window (no set-up window)")
-            } else {
-                // An agent app (LSUIElement, scripts/make-xcode.sh): opened by
-                // the person holding Option, it gets its Dock icon and comes forward with its set-up window.
-                shown = true
-                NSApp.setActivationPolicy(.regular)
-                NSApp.activate()
-                Diagnostics.note("Margin.app opened by hand with Option: set-up window shown")
-            }
-        } else {
+        // (IdleQuit.swift), and only while the person hasn't opened Margin since. The set-up window isn't made at
+        // launch (issue #32: about 300 ms of every start, the storyboard's initial window made, ordered in and out
+        // again): only with Option held (`showSetup`; scripts/make-xcode.sh names it in the storyboard).
+        watching = atLogin || CommandLine.arguments.contains("--watch")
+        let background = CommandLine.arguments.contains("--background") || atLogin
+        if background || Self.startedForLink() {
             startedInBackground = true
             NSApp.setActivationPolicy(.accessory)
-            Diagnostics.note("Margin.app started: no set-up window in its storyboard")
+            Diagnostics.note(atLogin ? "Margin.app opened at login: no set-up window" : background ? "Margin.app started with --background: no set-up window" : "Margin.app started for a link (the extension's note): no set-up window")
+            StartTrace.done("started in the background: no window to time")
+        } else if !optionHeld {
+            // Opened by the person: Margin's own window (MarginWindow.swift), a regular app with its menu bar.
+            StartTrace.mark("opened by hand: its window asked for")
+            showMarginWindow()
+            Diagnostics.note("Margin.app opened by hand: Margin's own window (no set-up window)")
+        } else {
+            // An agent app (LSUIElement, scripts/make-xcode.sh): opened by the person holding Option, it gets its Dock
+            // icon and comes forward with its set-up window.
+            StartTrace.done("opened with Option: the set-up window, not timed")
+            showSetup()
+            Diagnostics.note("Margin.app opened by hand with Option: set-up window shown")
         }
         signal(SIGTERM, SIG_IGN)
         terminating = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
@@ -209,7 +206,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // macOS's private calls for the freeze and the host, checked before the shell starts: anything
         // missing or changed turns that part off, with one log line (PrivateCalls.swift).
         shell.checkPrivateCalls()
+        StartTrace.mark("its shell starts (links, host engine, apps)")
         shell.start()
+        StartTrace.mark("its shell started")
         idleCheck = Timer.scheduledTimer(withTimeInterval: Self.idleCheckEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkIdle() }
         }
@@ -305,7 +304,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSetup() {
-        if setup == nil, let controller = NSStoryboard.main?.instantiateInitialController() as? NSWindowController, let window = controller.window {
+        // (Made the first time it's shown: the storyboard names it, scripts/make-xcode.sh.)
+        if setup == nil, let controller = NSStoryboard.main?.instantiateController(withIdentifier: Self.setupIdentifier) as? NSWindowController,
+           let window = controller.window {
             keep(window)
         }
         shown = true
@@ -314,6 +315,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setup?.showWindow(nil)
         NSApp.activate()
     }
+
+    static let setupIdentifier = "MarginSetup" // (its window controller's in Main.storyboard: scripts/make-xcode.sh)
 
     // The set-up window, kept for showing again; while it's closed, no Dock icon.
     private func keep(_ window: NSWindow) {
