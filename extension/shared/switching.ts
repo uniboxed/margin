@@ -19,9 +19,10 @@ export type TabKey = number | string;
 // 'switching', which takes over.
 export const NEW_TAB = -1;
 // Whether a palette request opens such a tab: an address in a new tab, or a
-// search not in this tab.
+// search not in this tab. Not one opened behind (`background`) or into a split
+// (`split`: the split is shown, no new tab comes to the front alone).
 export const opensNewTab = (type: string, payload: any) =>
-  (type === 'newTab' && !!payload?.url) || (type === 'search' && payload?.tabId == null);
+  ((type === 'newTab' && !!payload?.url) || (type === 'search' && payload?.tabId == null)) && payload?.background !== true && payload?.split !== true;
 const SLOW_MS = 150;
 const GRACE_MS = 300;
 // How long past its deadline a page waits for a switch's answer (content/core.ts
