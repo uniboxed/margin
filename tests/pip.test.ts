@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PIP, clampWidth, createVelocity, defaultWidth, glide, pinched, restFor, restPoint, sizeAt, springAt, widthBounds,
+  PIP, clampWidth, createVelocity, defaultWidth, glide, pinched, restFor, restPoint, screenOf, screensFrom, sizeAt, sizeClass, springAt, widthBounds,
 } from '../app/shared/ui/pip-motion.ts';
 import { PIP_CODEC, createPipSource, encodeSize, pickVideo, playsVideo } from '../extension/content/pip.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
@@ -31,6 +31,18 @@ test('pip: its size: a default share of the page area within bounds, a pinch kep
   assert.ok(Math.abs((anchor.x - b.left) / b.width - 0.25) < 1e-9 && Math.abs((anchor.y - b.top) / b.height - (50 / 225)) < 0.01);
   assert.equal(pinched(AREA, 16 / 9, start, anchor, 0.01).width, PIP.minWidth, 'never below its least');
   assert.equal(pinched(AREA, 16 / 9, start, anchor, 50).width, clampWidth(AREA, 16 / 9, 1e9), 'never above its largest');
+});
+
+test('pip: its display: the visible frame its middle is in, else the nearest; its size class by its width (Arc\'s four)', () => {
+  const main = { left: 0, top: 25, width: 1512, height: 870 }, second = { left: 1512, top: 0, width: 1920, height: 1050 };
+  assert.equal(screenOf([main, second], { left: 1350, top: 500, width: 400, height: 225 }), second, 'its middle past the edge: the second');
+  assert.equal(screenOf([main, second], { left: 1000, top: 500, width: 400, height: 225 }), main);
+  assert.equal(screenOf([main, second], { left: -900, top: 500, width: 400, height: 225 }), main, 'off every display: the nearest');
+  assert.equal(screenOf([], { left: 0, top: 0, width: 1, height: 1 }), null);
+  assert.deepEqual([200, 259, 260, 379, 380, 639, 640, 1200].map(sizeClass), ['tiny', 'tiny', 'small', 'small', 'normal', 'normal', 'large', 'large']);
+  // The displays as the app says them: only sound ones.
+  assert.deepEqual(screensFrom([[0, 25, 1512, 870], [1512, 0, 'x', 1050], { x: 1512, y: 0, width: 1920, height: 1050 }, [0, 0, 50, 50]]), [main, second]);
+  assert.deepEqual(screensFrom('no'), []);
 });
 
 test('pip: at rest in a corner of the page area, inset; tucked at an edge with a strip showing', () => {

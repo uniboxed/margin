@@ -250,6 +250,8 @@ extension Shell {
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()
+        // (Picture in picture's buttons: the core's, as a window's page's `pip.*` are: margin-core session/pip.rs.)
+        windows.pip.perform = { [weak self] name, arg in _ = self?.hosted?.uiRequest(name, arg) }
         marginWindows = windows
         joinHosted(windows)
         followLinkedFolders() // (the themes loaded unpacked: their folders followed again)

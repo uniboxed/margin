@@ -954,30 +954,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!appWindow) return false;
           void post('perform', { name, arg: { spaceId: typeof arg?.spaceId === 'string' ? arg.spaceId : null } }).catch(() => {});
           return true;
-        // Picture in picture (ui/pip.ts; margin-core session/pip.rs): Margin's own window only. Its buttons, its page's
-        // frame size, and the word to open one for the item shown (`pip.open`: the command bar's).
+        // Picture in picture for the item shown (the command bar's; margin-core session/pip.rs): Margin's own window only.
+        // Its own buttons are its panel's page's (app/shared/host/pip.ts), never this one's.
         case 'pip.open':
-        case 'pip.toggle':
-        case 'pip.mute':
-        case 'pip.back':
-        case 'pip.close':
-        case 'pip.keyframe':
           if (!appWindow) return false;
           void post('perform', { name, arg: {} }).catch(() => {});
           return true;
-        case 'pip.seek':
-        case 'pip.skip': {
-          if (!appWindow || typeof arg?.arg !== 'number' || !Number.isFinite(arg.arg)) return false;
-          void post('perform', { name, arg: { arg: arg.arg } }).catch(() => {});
-          return true;
-        }
-        case 'pip.size': {
-          const side = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 16 && v <= 4096 ? Math.round(v) : null);
-          const width = side(arg?.width), height = side(arg?.height);
-          if (!appWindow || width == null || height == null) return false;
-          void post('perform', { name, arg: { width, height } }).catch(() => {});
-          return true;
-        }
         case 'peek.go': {
           if (!appWindow) return false;
           const url = typeof arg?.url === 'string' && /^https?:\/\//i.test(arg.url) && arg.url.length <= 2048 ? arg.url : null;

@@ -1964,14 +1964,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Whether its page said it drew every layout push up to `mark` (`layoutMark`'s).
     func drawnThrough(_ mark: Int) -> Bool { mark <= 0 || core.drawnThrough(UInt64(mark)) }
 
-    // `kept`: false for a page's picture and picture in picture's frames: the tests' list of what was pushed keeps only
-    // that one was (no page content kept).
-    // (Picture in picture's frames, many a second: never kept in the tests' list, as a page's picture isn't.)
-    func push(_ json: String) { push(json, kept: !json.hasPrefix(#"{"type":"pipFrame""#)) }
+    // `kept`: false for a page's picture: the tests' list of what was pushed keeps only that one was (no page content kept).
+    // Picture in picture's (`pip` and its frames, `pipFrame`: margin-core session/pip.rs writes their type first) go to
+    // its own floating panel (PipPanel.swift), never to this window's page.
+    func push(_ json: String) {
+        if json.hasPrefix(#"{"type":"pip"#), let pip = owner?.pip { return pip.push(json) }
+        push(json, kept: true)
+    }
     func push(_ json: String, kept: Bool) {
         guard asked else { return } // its hello, when it asks, has this already
         pushes += 1
-        pushed.append(kept ? json : json.hasPrefix(#"{"type":"pipFrame""#) ? #"{"type":"pipFrame"}"# : #"{"type":"pagePicture"}"#)
+        pushed.append(kept ? json : #"{"type":"pagePicture"}"#)
         if pushed.count > 50 { pushed.removeFirst(pushed.count - 50) }
         webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { result in
             if case .failure(let error) = result { Diagnostics.warn("push into Margin's window failed: \(error.localizedDescription)") }
@@ -2254,6 +2257,12 @@ final class MarginWindows {
     let pages: OverlayPages
     let source: MarginWindowSource
     let options: Options
+    // Picture in picture's floating panel (PipPanel.swift): the core's pushes for it from any window go there.
+    private(set) lazy var pip: PipPanelController = {
+        let p = PipPanelController(pages: pages, harness: options.harness)
+        p.homeScreen = { [weak self] in (self?.front ?? self?.controllers.first)?.window.screen }
+        return p
+    }()
     // The theme package a window draws (JSON; its id and the theme of the space it shows given: the source's
     // `spaceTheme`, nil: none of its own), nil for Arcadia; the imported themes' index (JSON).
     var theme: (Int, String?) -> String? = { _, _ in nil }

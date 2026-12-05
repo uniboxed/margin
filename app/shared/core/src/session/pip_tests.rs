@@ -84,6 +84,8 @@ fn a_video_left_on_screen_starts_it_in_that_window_its_page_told_the_copy_asked(
     let p = pips(&a);
     assert_eq!(p.len(), 1, "{a:?}");
     assert_eq!(named(&a, "push")[0][1], json!(1), "window 1's page");
+    // (Its type first in the text: the Mac routes its pushes to its own panel by that, MarginWindowController.push.)
+    assert!(named(&a, "push")[0][2].as_str().is_some_and(|t| t.starts_with(r#"{"type":"pip","#)));
     assert_eq!(
         p[0]["pip"],
         json!({ "id": s.number("v"), "title": "A film", "host": "video.example", "manual": false }),
@@ -159,7 +161,12 @@ fn its_frames_go_to_its_windows_page_checked_only_its_own() {
     let frame = json!({ "type": "pipFrame", "itemId": "v", "tabId": 700, "seq": 3, "key": true, "ts": 1200.4, "data": "AAAB+/9=",
                         "width": 960, "height": 540, "codec": "avc1.42e028", "extra": "<b>" });
     message(&s, frame.clone());
-    let p = pushes(&acts(&world));
+    let raw = acts(&world);
+    assert!(
+        named(&raw, "push")[0][2].as_str().is_some_and(|t| t.starts_with(r#"{"type":"pipFrame","#)),
+        "its type first"
+    );
+    let p = pushes(&raw);
     assert_eq!(
         p,
         [

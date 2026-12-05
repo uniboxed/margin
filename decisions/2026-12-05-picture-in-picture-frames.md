@@ -19,3 +19,6 @@ it bigger using gesture, etc." Design and status: docs/PICTURE-IN-PICTURE.md.
   can't be shown here", its buttons still working.
 - **Its spring:** Arc's `firmSlow` (0.35 s, 0.90) for the glide, `firm` for a resize; Arc's own picture in picture
   wasn't measured on screen (the shared Mac at a load of 125–176, Arc's window on another Space): a follow-up.
+- **Tirth, after trying it (2026-12-05):** it keeps starting by itself by default (Settings › Browsing's "Picture in
+  picture when you leave a playing video" stays on), and its picture is sharp enough for now: the CPU levers
+  (frames at points rather than pixels, 24 or 20 a second) are not taken in this pass.

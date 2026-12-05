@@ -1,8 +1,9 @@
-// Picture in picture's element in Margin's window (app/shared/ui/pip.ts; docs/PICTURE-IN-PICTURE.md), in real engines
-// (Playwright's WebKit and Chromium, headless, nothing loaded): where it opens, a drag thrown to a corner on its spring,
-// tucked past an edge and brought back, two fingers moving it, a pinch resizing it, its buttons said to the app, its
-// close, and real H.264 frames decoded into its canvas where the engine encodes them (WebKit; Playwright's Chromium has
-// no H.264). Its motion's numbers are pip-motion.ts's (tests/pip.test.ts).
+// Picture in picture's page (app/shared/ui/pip.ts, its floating panel's: docs/PICTURE-IN-PICTURE.md), in real engines
+// (Playwright's WebKit and Chromium, headless, nothing loaded), its panel a stand-in that records where it's put: where
+// it opens, a drag thrown to a corner on its spring, onto another display, tucked past an edge and brought back, two
+// fingers moving it, a pinch resizing it (the app's magnify as a scale), its size classes, the pointer's place as the
+// app says it, its buttons said to the app, its close, and real H.264 frames decoded into its canvas where the engine
+// encodes them (WebKit; Playwright's Chromium has no H.264). Its motion's numbers are pip-motion.ts's (tests/pip.test.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -18,113 +19,137 @@ const bundle = buildSync({
   bundle: true, format: 'iife', write: false, target: 'es2022',
 }).outputFiles[0].text;
 
-const AREA = { left: 100, top: 20, width: 1100, height: 760 };
-const W = Math.round(Math.min(PIP.defaultMax, Math.max(PIP.defaultMin, AREA.width * PIP.defaultShare)));
+// Two displays' visible frames (points from the top left of the main display): the main one under its menu bar and
+// above its Dock, and a second to its right.
+const MAIN = { left: 0, top: 25, width: 1512, height: 870 };
+const SECOND = { left: 1512, top: 0, width: 1920, height: 1050 };
+const W = Math.round(Math.min(PIP.defaultMax, Math.max(PIP.defaultMin, MAIN.width * PIP.defaultShare)));
 const H = Math.round(W / (16 / 9));
 
 for (const [name, engine] of ENGINES) {
-  test(`picture in picture in ${name}: opens in the bottom right corner, thrown to a corner, tucked, moved by two fingers, pinched, its buttons and close`, { skip: absent(engine) }, async () => {
+  test(`picture in picture in ${name}: its panel opens in its display's bottom right corner, thrown to a corner, onto another display, tucked, two fingers, pinched, its size classes, its buttons and close`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
-      const context = await browser.newContext({ viewport: { width: 1300, height: 800 } });
+      // (Wide enough for a drag's every move to stay in the page: only the pointer's moves matter, the panel being a stand-in.)
+      const context = await browser.newContext({ viewport: { width: 3600, height: 1200 } });
       await context.route('**/*', (route) => route.abort());
       const page = await context.newPage();
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
       await page.addScriptTag({ content: bundle });
-      await page.evaluate((area) => {
+      await page.evaluate((screens) => {
         const w = window as any;
         w.performed = [];
-        w.moves = 0;
-        w.pip = w.createPip({ doc: document, perform: (n: string, a: unknown) => w.performed.push([n, a ?? null]), area: () => area, moved: () => { w.moves++; } });
+        w.frames = [];
+        w.shownSaid = [];
+        w.pip = w.createPip({ doc: document, perform: (n: string, a: unknown) => w.performed.push([n, a ?? null]), screens: () => screens,
+          moveTo: (b: any) => w.frames.push(b), shown: (on: boolean) => w.shownSaid.push(on) });
         w.pip.show({ id: 3, title: 'A film', host: 'video.example', manual: false, playing: true, time: 12, duration: 300, aspect: 16 / 9 });
-      }, AREA);
-      // (Its box as placed: its own open animation scales it a moment, which a client rect would read.)
+      }, [MAIN, SECOND]);
       const box = () => page.evaluate(() => { const b = (window as any).pip.state().box; return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }; });
       const state = () => page.evaluate(() => (window as any).pip.state());
       const frames = (n: number) => page.evaluate((k) => new Promise<void>((done) => { const step = (i: number) => (i <= 0 ? done() : requestAnimationFrame(() => step(i - 1))); step(k); }), n);
-      const settled = (want: (b: { x: number, y: number, w: number, h: number }) => boolean) => page.waitForFunction((src) => {
+      // (The test's predicate read in the page, with the displays and the motion's numbers it names.)
+      const settled = (want: (b: { x: number, y: number, w: number, h: number }) => boolean) => page.waitForFunction(({ src, MAIN, SECOND, PIP }) => {
         const b = (window as any).pip.state().box;
         // eslint-disable-next-line no-new-func
-        return new Function('b', `return ${src}`)({ x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) });
-      }, want.toString().replace(/^\(?b\)?\s*=>\s*/, ''), { timeout: scaled(3000) }).catch(async (e) => {
+        return new Function('b', 'MAIN', 'SECOND', 'PIP', `return ${src}`)({ x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }, MAIN, SECOND, PIP);
+      }, { src: want.toString().replace(/^\(?b\)?\s*=>\s*/, ''), MAIN, SECOND, PIP: { ...PIP } }, { timeout: scaled(3000) }).catch(async (e) => {
         throw new Error(`not settled as ${want}: ${JSON.stringify(await state())} (${e.message.split('\n')[0]})`);
       });
+      // A drag as the app says it (the pointer's place on screen: the panel moves under it), held still a moment before
+      // the release (a throw's speed is the pointer's last 100 ms, and these moves come all at once).
+      const drag = async (from: { x: number, y: number }, by: { x: number, y: number }, steps = 10) => {
+        await page.evaluate(({ from, by, steps }) => {
+          const pip = (window as any).pip;
+          pip.drag('began', from, { x: 30, y: 30 });
+          for (let i = 1; i <= steps; i++) pip.drag('moved', { x: from.x + (by.x * i) / steps, y: from.y + (by.y * i) / steps });
+        }, { from, by, steps });
+        await frames(10);
+        await page.evaluate(({ from, by }) => (window as any).pip.drag('ended', { x: from.x + by.x, y: from.y + by.y }), { from, by });
+      };
 
-      // Opens at the bottom right, inset; its frames' size said once (its pixels).
+      // Opens in the bottom right corner of the first display's visible frame, inset; the panel put there and shown; its
+      // frames' size said once (its pixels).
       await page.waitForFunction(() => !!document.querySelector('m-pip'));
-      const right = AREA.left + AREA.width - PIP.inset, bottom = AREA.top + AREA.height - PIP.inset;
+      const right = MAIN.left + MAIN.width - PIP.inset, bottom = MAIN.top + MAIN.height - PIP.inset;
       assert.deepEqual(await box(), { x: right - W, y: bottom - H, w: W, h: H });
+      assert.deepEqual(await page.evaluate(() => { const f = (window as any).frames.at(-1); return [f.left, f.top, f.width, f.height].map(Math.round); }), [right - W, bottom - H, W, H], 'the panel put at its box');
+      assert.deepEqual(await page.evaluate(() => (window as any).shownSaid), [true]);
       const said = await page.evaluate(() => (window as any).performed.splice(0));
       assert.equal(said[0][0], 'pip.size');
       assert.ok(said[0][1].width >= W && said[0][1].height >= H, JSON.stringify(said));
-      assert.deepEqual((await page.evaluate(() => (window as any).pip.rect())), [right - W, bottom - H, W, H], 'its box: the overlay\'s hits');
+      assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.getAttribute('m-size')), 'normal');
       assert.equal(await page.evaluate(() => document.querySelector('[m-pip-time]')!.textContent), '0:12 / 5:00');
 
-      // Thrown up and left from the middle: glides on its spring to the top left corner (frames between, not a jump).
-      const start = await box();
-      await page.mouse.move(start.x + W / 2, start.y + H / 2);
-      await page.mouse.down();
-      const steps = 12;
-      for (let i = 1; i <= steps; i++) await page.mouse.move(start.x + W / 2 - i * 45, start.y + H / 2 - i * 30);
-      // (Held still a moment before the release: a throw's speed is the pointer's last 100 ms, and synthetic moves
-      // come all at once. Thrown, it's pip-motion's projection: tests/pip.test.ts.)
-      await frames(10);
-      const moves = await page.evaluate(() => (window as any).moves);
-      await page.mouse.up();
-      await settled((b) => b.x === 116 && b.y === 36);
-      assert.ok((await page.evaluate(() => (window as any).moves)) - moves > 3, 'glided: its box said along the way');
+      // Thrown up and left: glides on its spring (the panel put at each frame of it) to the top left corner.
+      const before = await page.evaluate(() => (window as any).frames.length);
+      await drag({ x: 1200, y: 800 }, { x: -900, y: -500 });
+      await settled((b) => b.x === 16 && b.y === 41);
+      assert.ok((await page.evaluate(() => (window as any).frames.length)) - before > 12, 'dragged and glided: the panel moved each frame');
       assert.deepEqual((await state()).rest, { corner: 'tl', tucked: null });
 
-      // Dragged mostly past the left edge: tucked there, a strip showing; a click brings it out.
+      // Dragged onto the second display: it rests in that display's corner nearest.
+      await drag({ x: 300, y: 200 }, { x: 1900, y: 700 });
+      await settled((b) => b.x === SECOND.left + SECOND.width - 16 - b.w && b.y === SECOND.top + SECOND.height - 16 - b.h || (b.x === SECOND.left + 16));
+      const onSecond = await box();
+      assert.ok(onSecond.x >= SECOND.left, `on the second display: ${JSON.stringify(onSecond)}`);
+      assert.equal(onSecond.w, Math.round(Math.min(PIP.defaultMax, SECOND.width * PIP.defaultShare)), 'not resized by the person: the default for that display');
+
+      // Dragged mostly past that display's right edge: tucked there, a strip showing; a click brings it out.
       const at = await box();
-      await page.mouse.move(at.x + 20, at.y + 20);
-      await page.mouse.down();
-      for (let i = 1; i <= 8; i++) await page.mouse.move(at.x + 20 - i * 40, at.y + 20);
-      await frames(10);
-      await page.mouse.up();
-      await settled((b) => b.x === 100 - b.w + 28);
-      assert.deepEqual((await state()).rest, { corner: 'tl', tucked: 'left' });
-      assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.getAttribute('m-tucked')), 'left');
-      const strip = await box();
-      await page.mouse.click(strip.x + strip.w - 10, strip.y + 20);
-      await settled((b) => b.x === 116);
+      await drag({ x: 300, y: 200 }, { x: SECOND.left + SECOND.width - at.x - 60, y: 0 }, 8);
+      await settled((b) => b.x === SECOND.left + SECOND.width - 28);
+      assert.equal((await state()).rest.tucked, 'right');
+      assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.getAttribute('m-tucked')), 'right');
+      await page.evaluate(() => { const pip = (window as any).pip; pip.drag('began', { x: 3400, y: 300 }, { x: 10, y: 100 }); pip.drag('ended', { x: 3400, y: 300 }); });
+      await settled((b) => b.x === SECOND.left + SECOND.width - 16 - b.w);
       assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.hasAttribute('m-tucked')), false);
 
       // Two fingers on it (wheel), let go (the app's phase): moved with them, then to the corner nearest.
-      const before = await box();
+      const was = await box();
       await page.evaluate(() => {
         const el = document.querySelector('m-pip')!;
-        for (let i = 0; i < 10; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaX: -60, deltaY: -40, bubbles: true, cancelable: true }));
+        for (let i = 0; i < 10; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaX: 60, deltaY: 40, bubbles: true, cancelable: true }));
       });
       const during = await box();
-      assert.deepEqual([during.x - before.x, during.y - before.y], [600, 400], 'with the fingers');
+      assert.deepEqual([during.x - was.x, during.y - was.y], [-600, -400], 'with the fingers');
       await frames(10); // (resting before they lift: no throw)
-      await page.evaluate(() => document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase: 'ended' } })));
+      await page.evaluate(() => (window as any).pip.wheelPhase('ended'));
       // (The momentum's wheel after the lift moves nothing: the spring has it.)
       await page.evaluate(() => document.querySelector('m-pip')!.dispatchEvent(new WheelEvent('wheel', { deltaX: 30, deltaY: 30, bubbles: true, cancelable: true })));
-      await settled((b) => b.x === 1200 - 16 - b.w && b.y === 780 - 16 - b.h);
-      assert.deepEqual((await state()).rest, { corner: 'br', tucked: null });
+      await settled((b) => b.x === SECOND.left + SECOND.width - 16 - b.w && b.y === SECOND.top + 16);
       // A wheel whose lift no phase says (a mouse's, a phase lost): it rests once the wheel is quiet.
       await page.evaluate(() => {
         const el = document.querySelector('m-pip')!;
-        document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase: 'began' } }));
-        for (let i = 0; i < 10; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaX: 40, deltaY: 30, bubbles: true, cancelable: true }));
+        (window as any).pip.wheelPhase('began');
+        for (let i = 0; i < 10; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaX: 120, deltaY: -60, bubbles: true, cancelable: true }));
       });
-      await settled((b) => b.x === 116 && b.y === 36);
+      await settled((b) => b.x === SECOND.left + 16 && b.y === SECOND.top + SECOND.height - 16 - b.h);
 
-      // A pinch (⌃ and two fingers, as the wheel says it): bigger about the fingers, then at rest in its corner.
-      await page.evaluate(() => {
-        const el = document.querySelector('m-pip')!;
-        const r = el.getBoundingClientRect();
-        for (let i = 0; i < 5; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaY: -10, ctrlKey: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true }));
-      });
-      await settled((b) => b.w > 360 && b.x === 116 && b.y === 36);
+      // The trackpad's pinch (the app's magnify, as a scale since it began): bigger about the fingers, its shape kept,
+      // then at rest in its corner; its size class follows; as large as 90% of the display, never below 200.
+      const p0 = await box();
+      await page.evaluate((b) => { const pip = (window as any).pip; pip.pinch('began', 1, { x: b.x + b.w / 2, y: b.y + b.h / 2 }); pip.pinch('changed', 1.4, null); pip.pinch('changed', 1.8, null); pip.pinch('ended', 1.8, null); }, p0);
+      await settled((b) => b.w > 1000 && b.x === SECOND.left + 16 && b.y === SECOND.top + SECOND.height - 16 - b.h);
       const grown = await box();
+      assert.equal(grown.w, Math.round(p0.w * 1.8), 'grown by the scale');
       assert.ok(Math.abs(grown.w / grown.h - 16 / 9) < 0.02, 'its shape kept');
-      assert.ok((await state()).width === grown.w, 'its width kept for the next');
-      await page.evaluate(() => { const el = document.querySelector('m-pip')!; for (let i = 0; i < 200; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, ctrlKey: true, bubbles: true, cancelable: true })); });
-      await settled((b) => b.w === 200 && b.x === 116);
+      assert.equal((await state()).width, grown.w, 'its width kept for the next');
+      assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.getAttribute('m-size')), 'large');
+      await page.evaluate(() => { const pip = (window as any).pip; pip.pinch('began', 1, null); pip.pinch('changed', 20, null); pip.pinch('ended', 20, null); });
+      await settled((b) => b.h === Math.round(SECOND.height * PIP.maxShare) || b.w === Math.round(SECOND.width * PIP.maxShare));
+      await page.evaluate(() => { const pip = (window as any).pip; pip.pinch('began', 1, null); pip.pinch('ended', 0.05, null); });
+      await settled((b) => b.w === 200);
+      assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.getAttribute('m-size')), 'tiny');
       assert.equal((await state()).rest.tucked, null, 'a pinch never tucks it');
+      await page.evaluate(() => { const pip = (window as any).pip; pip.pinch('began', 1, null); pip.pinch('ended', 2, null); });
+      await settled((b) => b.w === 400);
+
+      // The pointer over it, as the app says (WebKit's :hover follows nothing in a panel that isn't key): its buttons show.
+      await page.evaluate(() => (window as any).pip.hoverAt(20, 20));
+      assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.hasAttribute('m-hover')), true);
+      await page.evaluate(() => (window as any).pip.hoverAt(null, null));
+      assert.equal(await page.evaluate(() => document.querySelector('m-pip')!.hasAttribute('m-hover')), false);
 
       // Its buttons, said to the app; paused, its controls show and its play button says Play.
       await page.evaluate(() => (window as any).performed.splice(0));
@@ -136,11 +161,10 @@ for (const [name, engine] of ENGINES) {
       await page.waitForFunction(() => getComputedStyle(document.querySelector('[m-pip-controls]')!).opacity === '1', null, { timeout: scaled(2000) });
       assert.equal(await page.evaluate(() => document.querySelector('[m-pip-play]')!.getAttribute('title')), 'Play');
 
-      // Its close: said, faded out, gone; the box no longer the pointer's.
+      // Its close: said, faded out, gone, the panel taken away.
       await page.evaluate(() => (document.querySelector('[m-pip-close]') as HTMLElement).click());
       assert.deepEqual((await page.evaluate(() => (window as any).performed.splice(0))).map((p: any) => p[0]), ['pip.close']);
-      assert.equal(await page.evaluate(() => (window as any).pip.rect()), null);
-      await page.waitForFunction(() => !document.querySelector('m-pip'), null, { timeout: scaled(2000) });
+      await page.waitForFunction(() => !document.querySelector('m-pip') && (window as any).shownSaid.at(-1) === false, null, { timeout: scaled(2000) });
     } finally {
       await browser.close();
     }
@@ -163,7 +187,7 @@ for (const [name, engine] of ENGINES) {
       const drawn = await page.evaluate(async () => {
         const w = window as any;
         const performed: string[] = [];
-        const pip = w.createPip({ doc: document, perform: (n: string) => performed.push(n), area: () => ({ left: 0, top: 0, width: 1200, height: 760 }), moved: () => {} });
+        const pip = w.createPip({ doc: document, perform: (n: string) => performed.push(n), screens: () => [{ left: 0, top: 25, width: 1512, height: 870 }], moveTo: () => {} });
         pip.show({ id: 1, title: 'A film', host: 'video.example', manual: false, playing: true, aspect: 16 / 9 });
         // A delta frame before any key frame: a key frame asked, nothing drawn.
         pip.frame({ key: false, ts: 1, seq: 1, width: 320, height: 180, codec: 'avc1.42e028', data: 'AAAAAQ==' });

@@ -1,7 +1,8 @@
-// Picture in picture's geometry and motion in Margin's window (docs/PICTURE-IN-PICTURE.md): where the floating video
-// rests (a corner of the page area, or tucked at its left or right edge), where a throw ends, how big a pinch may make
-// it, and the spring that carries it there. Pure: no DOM, no clock of its own (the caller steps it each frame), so the
-// unit tests run it as the overlay does (tests/unit/pip-motion.test.ts).
+// Picture in picture's geometry and motion (docs/PICTURE-IN-PICTURE.md): where the floating video rests (a corner of
+// its display's visible frame, or tucked at its left or right edge), where a throw ends, how big a pinch may make it,
+// its size class, and the spring that carries it there. Its `area` is a display's visible frame (points, from the top
+// left of the main display: below the menu bar, clear of the Dock). Pure: no DOM, no clock of its own (the caller
+// steps it each frame), so the unit tests run it as its page does (tests/pip.test.ts).
 //
 // Numbers: Arc 1.174.3's where they could be read (its last size, 442×249 at a corner; its springs' presets), Margin's
 // own choices otherwise; nothing of Arc's goes into Margin but numbers. The doc's "Arc's picture in picture" says which.
@@ -13,21 +14,23 @@ export type Corner = 'tl' | 'tr' | 'bl' | 'br';
 export type Rest = { corner: Corner, tucked: null | 'left' | 'right' };
 
 export const PIP = Object.freeze({
-  /** Its distance from the page area's edges at rest. */
+  /** Its distance from the display's edges at rest. */
   inset: 16,
-  /** Its default width as a share of the page area's width, and the bounds of that default. */
+  /** Its default width as a share of its display's width (Arc's: 442 on a 1512-wide display), and its bounds. */
   defaultShare: 0.3,
   defaultMin: 320,
-  defaultMax: 480,
-  /** Its least and largest width (a pinch stops there): at least 200, at most 70% of the page area's width (and its
-   * height within 70% of the page area's height). */
+  defaultMax: 640,
+  /** Its least and largest width (a pinch stops there): at least 200, as large as 90% of the display's visible frame
+   * (its height within 90% of the frame's height): Arc's goes up to its `large` size class and past it. */
   minWidth: 200,
-  maxShare: 0.7,
+  maxShare: 0.9,
+  /** Its corners' radius. */
+  radius: 12,
   /** What shows of it when tucked. */
   tuckedStrip: 28,
   /** A throw's end: where it would coast to (its velocity, px/s, times this, s), as a flick on a trackpad does. */
   project: 0.2,
-  /** Tucked when its middle would end past the edge of the page area by this share of its width. */
+  /** Tucked when its middle would end past the edge of the display by this share of its width. */
   tuckShare: 0.25,
   /** The glide to rest: a spring, `response` s (its period undamped) and `damping` ratio (1: no overshoot). Arc's
    * `firmSlow` (docs/ARC-MOTION.md: its house springs), the closest of them to a thrown window's settle; its PiP's own
@@ -43,7 +46,7 @@ export const PIP = Object.freeze({
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** Its least and largest width in a page area, for a video of this aspect (width / height). */
+/** Its least and largest width in a display, for a video of this aspect (width / height). */
 export function widthBounds(area: Box, aspect: number): { min: number, max: number } {
   const a = aspect > 0 && Number.isFinite(aspect) ? aspect : PIP.aspect;
   const max = Math.max(PIP.minWidth, Math.min(area.width * PIP.maxShare, area.height * PIP.maxShare * a));
@@ -62,7 +65,7 @@ export function sizeAt(width: number, aspect: number): { width: number, height: 
   return { width: Math.round(width), height: Math.round(width / a) };
 }
 
-/** The width it opens at in a page area (no width of the person's own yet). */
+/** The width it opens at in a display (no width of the person's own yet). */
 export function defaultWidth(area: Box, aspect: number): number {
   return clampWidth(area, aspect, clamp(area.width * PIP.defaultShare, PIP.defaultMin, PIP.defaultMax));
 }
@@ -95,7 +98,7 @@ export function restFor(area: Box, size: { width: number, height: number }, at: 
   return { corner, tucked: null };
 }
 
-/** The same rest kept in a page area that changed (a resize, the sidebar), its size kept within bounds. */
+/** Its width kept within bounds on a display that changed (another resolution, the Dock moved). */
 export function keepWithin(area: Box, aspect: number, width: number): number {
   return clampWidth(area, aspect, width);
 }
@@ -182,3 +185,37 @@ export function createVelocity(windowMs = 100) {
     },
   };
 }
+
+/** The display a box is on: the visible frame its middle is in, else the nearest one (null: none). */
+export function screenOf(screens: readonly Box[], b: Box): Box | null {
+  if (!screens.length) return null;
+  const x = b.left + b.width / 2, y = b.top + b.height / 2;
+  const inside = screens.find((s) => x >= s.left && x < s.left + s.width && y >= s.top && y < s.top + s.height);
+  if (inside) return inside;
+  const away = (s: Box) => Math.hypot(Math.max(s.left - x, 0, x - (s.left + s.width)), Math.max(s.top - y, 0, y - (s.top + s.height)));
+  return screens.reduce((best, s) => (away(s) < away(best) ? s : best));
+}
+
+/** Its size class at a width (Arc's four: its buttons laid out for each). */
+export type SizeClass = 'tiny' | 'small' | 'normal' | 'large';
+export const SIZE_CLASSES: readonly [SizeClass, number][] = [['tiny', 0], ['small', 260], ['normal', 380], ['large', 640]];
+export function sizeClass(width: number): SizeClass {
+  let out: SizeClass = 'tiny';
+  for (const [name, from] of SIZE_CLASSES) if (width >= from) out = name;
+  return out;
+}
+
+const finite = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** A list of `[x, y, width, height]` (or boxes) as boxes, the sound ones only. */
+export function screensFrom(list: unknown): Box[] {
+  if (!Array.isArray(list)) return [];
+  const out: Box[] = [];
+  for (const s of list.slice(0, 16)) {
+    const r = Array.isArray(s) ? s : [s?.x ?? s?.left, s?.y ?? s?.top, s?.width, s?.height];
+    const [left, top, width, height] = r.map(finite);
+    if (left == null || top == null || width == null || height == null || width < 100 || height < 100) continue;
+    out.push({ left, top, width, height });
+  }
+  return out;
+}
+
