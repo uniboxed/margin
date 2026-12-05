@@ -944,6 +944,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'peek.close':
         case 'peek.back':
         case 'peek.forward':
+        // (The card grew out of its link: its window may be put in place now.)
+        case 'peek.grown':
           if (!appWindow) return false;
           void post('perform', { name, arg: {} }).catch(() => {});
           return true;

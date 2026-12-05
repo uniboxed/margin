@@ -1096,7 +1096,7 @@ impl Session {
     /// the address (empty: none), its time (0: none). As the `peek` input's `open`.
     pub fn peek_open(&self, profile: &str, window: Option<i64>, id: &str, url: &str, not_after: f64) -> Out {
         self.0.call(false, |c| {
-            c.peek_open_click(profile, window, id, url, not_after);
+            c.peek_open_click(profile, window, id, url, not_after, None);
             (None, None)
         })
     }

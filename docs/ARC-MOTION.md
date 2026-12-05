@@ -57,6 +57,41 @@ its house springs everywhere.
 The space's ••• menu in Arc: Change Space Icon…, Rename Space…, Edit Theme Color…, Set Profile ▸, New Folder, Live
 Folders ▸, Share Space…, Export "Work" into Folder ▸, Manage Spaces…, Delete Space.
 
+## The preview card (Arc's Peek), measured 2026-12-05
+
+Arc 1.174.3 full screen at 2x on the real screen, a page served from 127.0.0.1 (green, with magenta links 160 × 24 pt
+and 120 × 120 pt) linking to a plain blue page on another origin; Shift+click by CGEvent, Esc to close; recorded at
+60 fps (`screencapture -v`) and read frame by frame (AVAssetReader: the blue page's box, the card's colour, the
+backdrop's at a fixed point). Three opens, three closes.
+
+- **Static (the code):** the Peek is a `ModalV2` window (`ModalV2TransitionConfiguration`, `ModalSourceInfo`,
+  `presentationSourceRect`). `ARCUI/WindowExpansionAnimator.swift` (at 0x100b22a68 in the arm64 slice) is the window
+  transform Arc plays from a source rect: each frame `scale = s0 + (1 - s0)·p` with `s0 = width(source) / width(window)`
+  (one scale, from the widths), `tx = (1 - p)·(midX(source) - midX(window))`, `ty` the same for Y, set through AppKit's
+  private `-[NSWindow _setTransformForAnimation:anchorPoint:]` (inverted, anchored at the window's centre); without that
+  API it logs "Skipping window expansion animation…" and opens at once. `p` is a spring's progress (its init takes the
+  source rect, a response and a damping ratio).
+- **The open, on screen:** the card's width and its centre (both axes) follow one progress `p` exactly (the width's
+  and the centre's progress agree to 0.003 every frame). Fitted: **a spring of response 0.245 s, damping 0.87**
+  (0.0016 RMS over 30 frames of three opens; `firm` (0.25, 0.90) fits at 0.011, `springy` and `springyFast` at 0.055);
+  overshoot 0.5% (the card 8 px wider than at rest at 2x, frames 75-76), at rest by about 340 ms.
+- **Its shape:** with a link as tall as the card's shape (120 × 120 pt) the card stays the card's own shape all the way
+  (uniformly scaled: height and width progress within 0.01). With a wide link (160 × 24 pt) the card is as wide as the
+  uniform scale says but **cropped from the bottom**: its bar and the top of its page shown at the scaled size, not
+  squashed; the shown height is `scale · lerp(link height / s0, card height, p)` (within 15 px at 2x), so the first frame
+  is the link's own box.
+- **The content:** the link's picture crossfades into the page as it grows: the card's colour went from the link's
+  (magenta) to the page's (blue) by p ≈ 0.7 (about 80 ms), the page's share ≈ `1 - (1 - p)³`.
+- **The backdrop:** a light tint and blur over the page, in over about 200 ms (12 frames).
+- **The close (Esc):** the same motion back into the link, the page crossfading back to the link's picture, the card
+  gone at p ≈ 0.12 (about 115 ms after it began moving), the backdrop out over about 180 ms. Close frames fit the same
+  spring at 0.03 RMS (the recording's frame times are uneven there).
+- **What Margin does with it** (ui/card-motion.ts): the same spring both ways, one scale from the widths, the centre
+  carried, the bottom cropped as measured, an opacity of `1 - (1 - p)³` in place of the link's picture (the link itself
+  is under the card), the close gone at p = 0.1. Margin's card window can't be scaled per frame, so the card's
+  placeholder (the theme's card box, its page covered) is what grows; the window is put in place under it once it's
+  there, and the cover fades out over it in 100 ms.
+
 ## Read from the code (not yet checked on screen)
 
 Labelled by the code's neighbourhood (see "How it was read").

@@ -50,6 +50,11 @@ pub struct Card {
     pub hidden_by: Option<String>,
     /// The page's click it came from (`peekOpen`'s id).
     pub click: Option<String>,
+    /// The clicked link's box in the page area (points from its top left, card.rs `link_box`): where it grew from and
+    /// closes into; None: a card opened some other way (Quick Tab, shown again with its opener).
+    pub from: Option<Rect>,
+    /// Growing out of `from` in the page: its window not put in place until the page says it's over (`peek.grown`).
+    pub growing: bool,
 }
 
 impl Card {
@@ -74,6 +79,8 @@ impl Card {
             rect: None,
             hidden_by: None,
             click,
+            from: None,
+            growing: false,
         }
     }
 }
@@ -97,6 +104,12 @@ impl PartialEq for Card {
             && self.fresh == o.fresh
             && self.hidden_by == o.hidden_by
             && self.click == o.click
+            && match (&self.from, &o.from) {
+                (Some(a), Some(b)) => cg::same(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+            && self.growing == o.growing
     }
 }
 
@@ -441,6 +454,9 @@ impl Rest for Card {
             rect,
             hidden_by: opt(9)?,
             click: opt(10)?,
+            // (Not in its row: the Mac reads the row's 11 cells; both last for a moment of the card's open.)
+            from: None,
+            growing: false,
         })
     }
     fn cells(&self) -> Vec<Value> {

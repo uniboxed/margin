@@ -21,7 +21,7 @@ import { engine } from '#engine';
 import { appLink } from './app-link.ts';
 import { createHostedTabs, type HostedTabsApi } from './hosted.ts';
 import { createMediaHub, type MediaReportInput } from './media.ts';
-import { createPeekAnswers } from './peek.ts';
+import { createPeekAnswers, peekFrom } from './peek.ts';
 import { shrinkPicture } from './picture.ts';
 import { noticeAnswered } from './notices.ts';
 import { isNoticeAction } from '../shared/notices.ts';
@@ -442,7 +442,7 @@ export const handlers = {
   // A page's preview click (content/peek.ts), asked of Margin.app for the page's window (background/peek.ts): `hosted`
   // once the app answered yes by `notAfter`; else no (and the app told to drop it), with the link's new tab opened
   // here (`opened`) when the page's link opens one (`target=_blank`): the page opens a same-tab link itself.
-  async openPeek({ url, source = 'shift-click', newTab = false, notAfter }: { url: string, source?: string, newTab?: boolean, notAfter?: number }, sender: BrowserMessageSender) {
+  async openPeek({ url, source = 'shift-click', newTab = false, notAfter, from }: { url: string, source?: string, newTab?: boolean, notAfter?: number, from?: unknown }, sender: BrowserMessageSender) {
     if (sender?.app || typeof url !== 'string' || url.length > 4096 || !/^https?:\/\//i.test(url)) return null;
     const win = sender?.tab?.windowId ?? null;
     const by = Number.isFinite(notAfter) ? Math.min(notAfter as number, Date.now() + 1000) : Date.now() + 300;
@@ -450,7 +450,9 @@ export const handlers = {
     if (appLink.linked() && win != null) {
       const id = peekAnswers.id();
       const answer = peekAnswers.wait(id, by);
-      if (appLink.push(win, { type: 'peekOpen', id, url, source: source === 'auto-peek' ? 'auto-peek' : 'shift-click', tabId: sender.tab?.id ?? null, notAfter: by })) ok = await answer;
+      // (Where the link is, as the page said: passed on only as numbers in bounds, peek.ts peekFrom; the app checks it again.)
+      const box = peekFrom(from);
+      if (appLink.push(win, { type: 'peekOpen', id, url, source: source === 'auto-peek' ? 'auto-peek' : 'shift-click', tabId: sender.tab?.id ?? null, notAfter: by, ...(box ? { from: box } : {}) })) ok = await answer;
       else { peekAnswers.answer(id, false); ok = false; }
       if (ok === null) appLink.push(win, { type: 'peekCancel', id });
     }

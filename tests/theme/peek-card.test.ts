@@ -4,7 +4,10 @@
 // dimmed around the card, its `<m-preview-page>` where the card's window goes (measured as laid out, centred with 8% and
 // 7% margins at least 420×320 under a bar), covered while it loads and clear once it's in place, never the pointer's
 // then; the bar's buttons sending their requests; the open and close in 150 ms (transform and opacity; a fade with
-// Reduce Motion); Quick Tab's field taking an address or a search; light and dark. `npm run test:theme`.
+// Reduce Motion); Quick Tab's field taking an address or a search; light and dark. And out of the clicked link and
+// back into it (ui/card-motion.ts, Arc's Peek): the card's box played from the link's to its place, the whole page area
+// dimmed meanwhile, the app told once it's over; its close held until the app took the window away, then into the
+// link. `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
@@ -12,6 +15,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import type { Harness } from './harness.ts';
 import { scaled } from '../support/wait.ts';
+import { motion } from '../support/motion.ts';
 
 declare const T: Harness;
 
@@ -101,6 +105,9 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', title: 'The Guide', loading: false }));
         await ev(() => T.rtFrames(2));
         assert.equal((await ev(() => T.rtPeekVm()))!.ready, true);
+        // (Its cover clears in a short crossfade once the window's there: 100 ms, declared; then clear.)
+        assert.match(String(await ev(() => T.rtComputed('m-preview-page', 'transition-duration'))), /^0\.1s/);
+        await page.waitForFunction(() => T.rtComputed('m-preview-page', 'background-color') === 'rgba(0, 0, 0, 0)', undefined, { timeout: scaled(2000) }).catch(() => {});
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'clear: the card\'s window shows through');
         assert.equal(await ev(() => T.rtComputed('m-preview-page', 'pointer-events')), 'none', 'never the theme\'s: a click there is the page\'s');
         assert.equal(await ev((s) => T.rtComputed(s, 'pointer-events'), bar), 'auto', 'the bar takes the pointer');
@@ -205,3 +212,157 @@ for (const [name, engine] of ENGINES) {
     });
   }
 }
+
+for (const [name, engine] of ENGINES) {
+  for (const [id, dir] of themesInScope(THEMES)) {
+    test(`${id === 'default' ? 'Margin\'s default card' : id}: the preview card grows out of the clicked link and closes back into it in ${name}`, { skip: absent(engine) }, async (t) => {
+      const browser = await engine.launch({ headless: true });
+      try {
+        const context = await browser.newContext({ viewport: { width: W, height: H } });
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await context.route('**/*', (route) => route.abort());
+        await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+        await page.addScriptTag({ content: script });
+        const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
+        const pkg = themeForPage(dir);
+        if (id === 'default') pkg.html = pkg.html.replace(/<template m-part="preview">[\s\S]*?<\/template>/, '');
+        assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: pkg, i: id === 'default' ? 'arcadia' : id })).ok, true);
+        await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
+        await page.waitForFunction(() => T.rtLayouts().length > 0);
+        const L = (await ev(() => T.rtLayouts())).at(-1)!;
+        const area = { x: L.left, y: L.top, width: W - L.left - L.right, height: H - L.top - L.bottom };
+        const slot = id === 'default' ? 'm-preview[m-default]' : '.preview-backdrop';
+        const card = '[m-preview-card]';
+        const mainFrame = { role: 'main', box: { left: area.x, top: area.y, right: area.x + area.width, bottom: area.y + area.height } };
+        await ev((f) => T.rtHostedFrames([f]), mainFrame);
+        // (A link 160 × 24 at 140, 520 in the page area: wider than the card's shape, so its first frame is cropped.)
+        const from = [140, 520, 160, 24];
+        const link = { x: area.x + from[0], y: area.y + from[1], width: from[2], height: from[3] };
+        const URL_ = 'https://docs.example.org/guide';
+
+        // Out of the link: the app's word with where the link is and that it waits; each frame's box read as drawn.
+        const trace = await ev(async ({ f, c }) => {
+          T.rtCard({ url: 'https://docs.example.org/guide', title: 'The Guide', loading: true, from: f, growing: true });
+          const out: { box: { x: number, y: number, width: number, height: number } | null, opacity: number, morph: ReturnType<typeof T.rtPeekMorph>, ready: boolean, frames: string[] }[] = [];
+          for (let i = 0; i < 90; i++) {
+            await new Promise((r) => requestAnimationFrame(r));
+            const el = document.querySelector(c) as HTMLElement | null;
+            const b = el?.getBoundingClientRect();
+            const anim = el?.getAnimations().find((a) => { const k = (a.effect as KeyframeEffect).getKeyframes(); return k.length > 5 && k.some((f) => String(f.transform).includes('scale(')); });
+            out.push({ box: b ? { x: b.x, y: b.y, width: b.width, height: b.height } : null, opacity: el ? Number(getComputedStyle(el).opacity) : -1, morph: T.rtPeekMorph(), ready: !!T.rtPeekVm()?.ready,
+              frames: anim ? (anim.effect as KeyframeEffect).getKeyframes().filter((_, k, all) => k === 0 || k === all.length - 1).map((k) => String(k.transform)) : [] });
+            if (out.at(-1)!.morph.grown > 0) break;
+          }
+          return out;
+        }, { f: from, c: card });
+        assert.ok(trace.length > 0 && trace[0].morph.morphing, 'on its way at once');
+        assert.ok(trace.every((s) => !s.ready), 'never ready while it grows: its window isn\'t in place');
+        // (Its declared motion: from the link's box, uniformly scaled by the widths, to its place.)
+        const declared = trace.find((s) => s.frames.length === 2)?.frames;
+        assert.ok(declared, 'its animation, Margin\'s: ' + JSON.stringify(trace.slice(0, 3)));
+        // (The app told once it's near its place for good, the motion's last pixel after.)
+        await page.waitForFunction(() => T.rtPeekMorph().grown > 0 && !T.rtPeekMorph().morphing, undefined, { timeout: scaled(3000) });
+        const rest = (await ev((c) => T.rtRect(c), card))!;
+        const scale0 = link.width / rest.width;
+        // (Each engine says a transform its own way: `translate(0px)` is WebKit's `translate(0px, 0px)`.)
+        const parse = (v: string) => { const x = /^translate\(([-\d.]+)px(?:, ([-\d.]+)px)?\) scale\(([\d.]+)\)$/.exec(v); return x ? [Number(x[1]), Number(x[2] ?? 0), Number(x[3])] : null; };
+        const m = parse(declared![0]);
+        assert.ok(m, declared![0]);
+        assert.ok(Math.abs(m![2] - scale0) < 0.002, `first scale ${m![2]} = ${scale0}`);
+        assert.ok(Math.abs(rest.left + m![0] - link.x) < 1 && Math.abs(rest.top + m![1] - link.y) < 1, `first frame at the link: ${declared![0]} ${JSON.stringify(rest)}`);
+        assert.deepEqual(parse(declared![1]), [0, 0, 1]);
+        // Over: the app told once, nothing of the motion left on the card, its page still covered until the app says.
+        assert.deepEqual(await ev(() => T.rtPeekMorph()), { morphing: false, grown: 1 });
+        assert.equal(await ev((c) => T.rtComputed(c, 'clip-path'), card), 'none');
+        assert.equal((await ev(() => T.rtPeekVm()))!.ready, false);
+        await motion(t, 'the card grows out of the link frame by frame, its box from the link\'s to its own', () => {
+          const boxes = trace.map((s) => s.box).filter((b): b is NonNullable<typeof b> => !!b);
+          assert.ok(boxes.length >= 5, `${boxes.length} frames`);
+          const first = boxes[0];
+          assert.ok(first.width < rest.width * 0.6, `small at first: ${first.width} of ${rest.width}`);
+          assert.ok(Math.abs(first.x + first.width / 2 - (link.x + link.width / 2)) < rest.width * 0.3, 'near the link at first');
+          for (let i = 1; i < boxes.length; i++) assert.ok(boxes[i].width >= boxes[i - 1].width - 2, `growing: ${boxes[i - 1].width} → ${boxes[i].width}`);
+          assert.ok(trace[0].opacity < 0.9, `fading in: ${trace[0].opacity}`);
+        });
+        // In place (the app's word): ready, its page clear.
+        await ev((u) => T.rtCard({ url: u, title: 'The Guide', loading: false, from: [140, 520, 160, 24] }), URL_);
+        await ev(() => T.rtFrames(2));
+        assert.equal((await ev(() => T.rtPeekVm()))!.ready, true);
+        await page.waitForFunction(() => T.rtComputed('m-preview-page', 'background-color') === 'rgba(0, 0, 0, 0)', undefined, { timeout: scaled(2000) });
+
+        // The close: its page covered at once, the card held where it is while its window is still on screen, the whole
+        // page area dimmed (no hole: nothing of the window to show)...
+        await ev((c) => { (window as any).__card = document.querySelector(c); }, card);
+        await ev(() => T.rtDispatch('preview.close'));
+        await ev(() => T.rtFrames(3));
+        assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
+        // (The same box held, not a new one drawn in its place: what's held is what's seen.)
+        assert.equal(await ev((c) => document.querySelector(c) === (window as any).__card, card), true, 'the same card box');
+        assert.equal(await ev(() => Number(getComputedStyle((window as any).__card).opacity)), 1, 'held: not fading');
+        assert.deepEqual([(await ev(() => T.rtPeekVm()))!.closing, (await ev(() => T.rtPeekMorph())).morphing], [true, true]);
+        assert.notEqual(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'covered as it goes');
+        const held = (await ev((c) => T.rtRect(c), card))!;
+        assert.deepEqual([held.left, held.top, held.width, held.height], [rest.left, rest.top, rest.width, rest.height], 'held in its place while its window is there');
+        if (id === 'default') {
+          assert.notEqual(await ev(() => getComputedStyle(document.querySelector('m-preview[m-default]')!, '::before').content), 'none', 'the page area dimmed whole');
+        } else {
+          assert.deepEqual(await ev(() => [T.rtComputed('.preview-dim', 'left'), T.rtComputed('.preview-dim', 'box-shadow')]), ['0px', 'none'], 'the page area dimmed whole');
+        }
+        // ...then, the app's word that its window is gone, into the link and gone.
+        await ev(() => T.rtFrames(3));
+        assert.equal(await ev((s) => T.rtCount(s), slot), 1, 'still held: its window may be on screen');
+        await ev(() => T.rtCard(null, { gone: true }));
+        await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
+        assert.equal(await ev(() => T.rtPeekVm()), null);
+
+        // The app's close (Esc in its page: `into`) whose window's word never comes: into the link all the same once the
+        // wait's over. A `gone` with no card closing changes nothing.
+        await ev((u) => T.rtCard({ url: u, loading: true, from: [140, 520, 160, 24], growing: true }), URL_);
+        await page.waitForFunction(() => T.rtPeekMorph().grown > 1 && !T.rtPeekMorph().morphing, undefined, { timeout: scaled(3000) });
+        await ev((u) => T.rtCard({ url: u, loading: false, from: [140, 520, 160, 24] }), URL_);
+        await ev(() => T.rtCard(null, { gone: true }));
+        assert.equal((await ev(() => T.rtPeekVm()))!.closing, false, 'a stray `gone`: nothing');
+        await ev(() => T.rtCard(null, { into: true }));
+        assert.equal((await ev(() => T.rtPeekMorph())).morphing, true, 'into its link');
+        await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
+
+        // Hidden with its opener (the app's plain null): the theme's own close, not into the link.
+        await ev((u) => T.rtCard({ url: u, loading: false, from: [140, 520, 160, 24] }), URL_);
+        await ev(() => T.rtFrames(2));
+        await ev(() => T.rtCard(null));
+        assert.deepEqual([(await ev(() => T.rtPeekVm()))!.closing, (await ev(() => T.rtPeekMorph())).morphing], [true, false]);
+        await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
+
+        // Closed on its way out: back from where it got to, the app never waited on again.
+        await ev((u) => T.rtCard({ url: u, loading: true, from: [140, 520, 160, 24], growing: true }), URL_);
+        await ev(() => T.rtFrames(3));
+        await ev(() => T.rtDispatch('preview.close'));
+        await ev(() => T.rtCard(null, { gone: true }));
+        await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
+        assert.equal((await ev(() => T.rtPeekMorph())).grown, 2, 'no grown word for a card that closed on its way');
+
+        // Expand: not into the link (the theme's own close).
+        await ev((u) => T.rtCard({ url: u, loading: false, from: [140, 520, 160, 24] }), URL_);
+        await ev(() => T.rtFrames(2));
+        await ev(() => T.rtDispatch('preview.expand'));
+        assert.equal((await ev(() => T.rtPeekMorph())).morphing, false);
+        await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
+
+        // Reduce Motion: the theme's fade, the app told at once that there's nothing to wait for.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await ev((u) => T.rtCard({ url: u, loading: true, from: [140, 520, 160, 24], growing: true }), URL_);
+        assert.deepEqual(await ev(() => T.rtPeekMorph()), { morphing: false, grown: 3 });
+        await ev(() => T.rtFrames(2));
+        assert.ok(await ev((c) => document.querySelector(c)!.getAnimations().every((a) => (a.effect as KeyframeEffect).getKeyframes().length <= 5), card), 'no grow');
+        assert.match(String(await ev((c) => T.rtComputed(c, 'animation-name'), card)), /preview-fade-in$/);
+        assert.deepEqual(errors, []);
+        assert.deepEqual(await ev(() => T.rtWarnings()), []);
+      } finally {
+        await browser.close();
+      }
+    });
+  }
+}
+
