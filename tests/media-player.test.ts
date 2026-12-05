@@ -77,7 +77,7 @@ test('mini player: the copy\'s sources: a report pushed for its tab\'s window wi
   hub.report({ id: 7, windowId: 90, url: 'https://music.example/', title: 'Tab title' }, { playing: true, title: 'Song', artist: 'Band' });
   assert.equal(pushed.length, 1);
   assert.equal(pushed[0].windowId, 90);
-  assert.deepEqual({ ...pushed[0].sources[0], updatedAt: 0 }, { tabId: 7, itemId: 't-item7', url: 'https://music.example/', title: 'Song', subtitle: 'Band', artwork: null, playing: true, muted: false, canPrev: false, canNext: false, updatedAt: 0, pausedAt: null });
+  assert.deepEqual({ ...pushed[0].sources[0], updatedAt: 0 }, { tabId: 7, itemId: 't-item7', url: 'https://music.example/', title: 'Song', subtitle: 'Band', artwork: null, playing: true, video: false, muted: false, canPrev: false, canNext: false, updatedAt: 0, pausedAt: null });
   assert.equal(hub.timerSet, false, 'playing: no timer');
   hub.report({ id: 7, windowId: 90 }, { playing: true, title: 'Song', artist: 'Band' });
   assert.equal(pushed.length, 1, 'the same again: not pushed again');
@@ -209,7 +209,7 @@ const element = (playing: boolean) => ({ localName: 'video', paused: !playing, e
 test('mini player: a page\'s report: its element and Media Session (title, artist, the largest https artwork), its own Next button; nothing while nothing played', () => {
   const v = element(true);
   const doc = fakeDoc({ media: [v], buttons: [{ label: 'Next page' }, { label: 'Next (SHIFT+n)' }, { label: 'Skip ad' }], metadata: { title: 'Song', artist: 'Band', artwork: [{ src: 'https://i.example/96.jpg', sizes: '96x96' }, { src: 'https://i.example/512.jpg', sizes: '512x512' }, { src: 'http://i.example/1024.jpg', sizes: '1024x1024' }] } });
-  assert.deepEqual(snapshotMedia(doc), { playing: true, muted: false, title: 'Song', artist: 'Band', artworkUrl: 'https://i.example/512.jpg', canPrev: true, canNext: true });
+  assert.deepEqual(snapshotMedia(doc), { playing: true, video: false, muted: false, title: 'Song', artist: 'Band', artworkUrl: 'https://i.example/512.jpg', canPrev: true, canNext: true });
   assert.equal(applyMediaCommand(doc, 'next'), true);
   assert.deepEqual(doc.clicks, ['Next (SHIFT+n)'], 'only a button labelled Next: never "Next page" or "Skip ad"');
   assert.equal(applyMediaCommand(doc, 'prev'), true);

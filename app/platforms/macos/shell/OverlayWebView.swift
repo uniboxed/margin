@@ -69,6 +69,47 @@ final class OverlayWebView: WKWebView {
     var needsKeyForPress: () -> Bool = { true }
     override var needsPanelToBecomeKey: Bool { needsKeyForPress() }
 
+    // Picture in picture's panel (PipPanel.swift): the trackpad's magnify given to its owner (true: taken; WebKit gives
+    // the page nothing of it while magnification is off), its scroll's phases (MarginWindowController.wheelPhaseName),
+    // and the pointer's moves over it and its leaving (nil).
+    var onMagnify: ((NSEvent) -> Bool)?
+    var onScrollPhase: ((String) -> Void)?
+    var onPointer: ((NSEvent?) -> Void)?
+    // ...and the left button's press, its drags and its release ("began", "moved", "ended"), before WebKit has them.
+    var onPress: ((String, NSEvent) -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        onPress?("began", event)
+        super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        onPress?("moved", event)
+        super.mouseDragged(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        onPress?("ended", event)
+        super.mouseUp(with: event)
+    }
+
+    override func magnify(with event: NSEvent) {
+        if onMagnify?(event) == true { return }
+        super.magnify(with: event)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if let onScrollPhase, event.hasPreciseScrollingDeltas, let name = MarginWindowController.wheelPhaseName(phase: event.phase, momentum: event.momentumPhase) {
+            onScrollPhase(name)
+        }
+        super.scrollWheel(with: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        onPointer?(nil)
+        super.mouseExited(with: event)
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func shouldDelayWindowOrdering(for event: NSEvent) -> Bool { true }
 
@@ -84,6 +125,7 @@ final class OverlayWebView: WKWebView {
     override func mouseMoved(with event: NSEvent) {
         guard event.timestamp != lastMove else { return }
         lastMove = event.timestamp
+        onPointer?(event)
         super.mouseMoved(with: event)
     }
 }
@@ -92,6 +134,7 @@ final class OverlayWebView: WKWebView {
 final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "margin-app"
     static let page = URL(string: "margin-app://app/overlay.html")!
+    static let pipPage = URL(string: "margin-app://app/pip.html")!
     // PLAN.md §4: scripts only Margin's own (this folder), styles adopted or
     // inline, images and fonts from data and blobs (a theme's bundled files),
     // no connections, no frames, nothing posted anywhere.

@@ -593,6 +593,7 @@ else is ignored and logged.
   `folder.newWithPin` (pin), `folder.rename`, `folder.delete` (its pins stay).
 - Media Mini Player: `media.toggle`, `media.prev`, `media.next`, `media.mute`, `media.focus`.
 - The preview card and Quick Tab: `preview.close`, `preview.expand`, `preview.back`, `preview.forward`, `preview.copyUrl`, `preview.setSpace` (space), `quickTab.open`.
+- Picture in picture for the page in front (Margin.app, docs/PICTURE-IN-PICTURE.md): `pip.open`. The floating video itself is Margin's own element, `<m-pip>`, over everything in the window (never in a theme's tree); a theme may restyle it with rules on `m-pip` and its pieces (`[m-pip-controls]`, `[m-pip-top]`, `[m-pip-middle]`, `[m-pip-bottom]`, `[m-pip-poster]`, `[m-pip-tab]`; `m-pip[m-paused]`, `[m-tucked]`, `[m-dragging]`, `[m-small]`, `[m-unavailable]`).
 - Link Rules: `linkRules.addHost` (a tab: always open its site in this space), `linkRules.remove` (rule), `linkRules.toggle` (rule).
 - Split View: `split.focus` (a pane's tab: the split shown with it focused), `split.add` (also `split.addPane`: a tab into the
   split of the item in front, or split with it), `split.open` (a split's id: shown), `split.remove` (a pane out, the rest

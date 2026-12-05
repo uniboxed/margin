@@ -166,6 +166,8 @@ export const APP_REQUESTS = new Set([
   'peekAnswer', 'hostCardClose',
   // The mini player's buttons for an item's page (M2.4, background/hosted.ts media).
   'hostMedia',
+  // Picture in picture for an item's page (docs/PICTURE-IN-PICTURE.md, background/hosted.ts pip).
+  'hostPip',
   // Margin.app's import of this profile's stored set, asked once (shared/data-set.ts importSetFrom, read only).
   'importSet',
   // Margin's own page-feature settings, kept where this copy's pages read them (margin-core session/page_settings.rs).

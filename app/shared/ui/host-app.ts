@@ -617,6 +617,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Margin's own history (margin-core library/history.rs): kept by Margin.app, searched from its own window's palette,
   // cleared from its Settings › Browsing.
   (platform.features as any).history = appWindow;
+  // Picture in picture (Settings › Browsing; margin-core session/pip.rs, ui/pip.ts): Margin's own window, on the Mac (Windows
+  // unchecked yet).
+  (platform.features as any).pip = appWindow && platform.os === 'mac';
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
   // Margin as the default browser, the Mac's and Windows' own window (Settings › Browsing; margin-core
@@ -950,6 +953,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'peek.littleArc':
           if (!appWindow) return false;
           void post('perform', { name, arg: { spaceId: typeof arg?.spaceId === 'string' ? arg.spaceId : null } }).catch(() => {});
+          return true;
+        // Picture in picture for the item shown (the command bar's; margin-core session/pip.rs): Margin's own window only.
+        // Its own buttons are its panel's page's (app/shared/host/pip.ts), never this one's.
+        case 'pip.open':
+          if (!appWindow) return false;
+          void post('perform', { name, arg: {} }).catch(() => {});
           return true;
         case 'peek.go': {
           if (!appWindow) return false;

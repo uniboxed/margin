@@ -488,8 +488,9 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
   if (ctx.site === ACTIONS_SCOPE) {
     const all = commandItems(state, ctx);
     const found = byKey(all);
+    // (All of them with nothing typed, however many the core has: the scope is their list.)
     return rankCandidates({ query: q, now, scope: 'actions', learned, candidates: all.map((i) => i.rank) })
-      .slice(0, limit).map((r) => asArc(found.get(r.key)!));
+      .slice(0, q ? limit : all.length).map((r) => asArc(found.get(r.key)!));
   }
   // Searching a site (Arc's site search, shared/site-search.ts): one row, what's typed searched there; none before.
   const site = siteById(ctx.site);

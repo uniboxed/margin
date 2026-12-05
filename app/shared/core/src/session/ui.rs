@@ -317,6 +317,11 @@ impl Core {
                 self.little_arc_go(window, &url, json::string(payload.get("spaceId")));
                 return ok();
             }
+            // (Picture in picture, app/shared/ui/pip.ts: the person's buttons on it, and its word to open one: pip.rs.)
+            k if k.starts_with("pip.") => {
+                let ok = self.pip_press(window, k, &payload);
+                return json!({ "route": "answer", "value": { "ok": ok, "result": ok } });
+            }
             "closeTab" if !payload.contains_key("tabId") => {
                 // (⌘W: the card in that window (or Quick Tab's field), never the item under it; else the item shown.)
                 if self.close_card_for_key(window) {
