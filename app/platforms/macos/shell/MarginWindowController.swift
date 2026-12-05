@@ -1966,7 +1966,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // `kept`: false for a page's picture and picture in picture's frames: the tests' list of what was pushed keeps only
     // that one was (no page content kept).
-    func push(_ json: String) { push(json, kept: true) }
+    // (Picture in picture's frames, many a second: never kept in the tests' list, as a page's picture isn't.)
+    func push(_ json: String) { push(json, kept: !json.hasPrefix(#"{"type":"pipFrame""#)) }
     func push(_ json: String, kept: Bool) {
         guard asked else { return } // its hello, when it asks, has this already
         pushes += 1

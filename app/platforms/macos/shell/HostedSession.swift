@@ -999,8 +999,7 @@ final class HostedSession {
         case .windowIdsOf?: for id in links.windowIds(of: text() ?? "") { SessionCore.give(id, out) }
         case .setShowing?: held(w)?.setShowing(text(), app: SessionCore.text(a.b), pace: a.flag ? .slow : SessionCore.text(a.c) == "quick" ? .quick : .usual)
         case .setMarginPage?: held(w)?.setMarginPage(text())
-        // (Picture in picture's frames, many a second: never kept in the tests' list of pushes, as a page's picture isn't.)
-        case .push?: if let json = text() { held(w)?.push(json, kept: !json.hasPrefix(#"{"type":"pipFrame""#)) }
+        case .push?: if let json = text() { held(w)?.push(json) }
         case .changed?: onChange?()
         case .wokenByMenu?: return wokenByMenu[text() ?? ""] != nil ? 1 : 0
         case .unopenable?: return unopenable.contains(text() ?? "") ? 1 : 0
