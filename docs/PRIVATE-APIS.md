@@ -149,6 +149,7 @@ Notes on the rows:
 - `SLSSpaceTileMoveToSpaceAtIndex`, `SLSSpaceSetInterTileSpacing` (rows 24-25, the direct functions): the first build's tiles, retired 2026-11-15; the tiles came back on 2026-11-17 through the bridge (rows 36-39), with `SLSSpaceCopyTileSpaces` (row 23).
 - `SLSSetWindowHasKeyAppearance`, `SLSSetWindowActive` (a window's key look and active state set from another process): no effect on the other app's window (the panes-active research, allfocus e3f and e4c, 2026-11-21). The records (rows 40-45) are what AppKit listens to.
 - `SLSSpaceSetValues` (direct): ignored for another process's tiles (the live-resize kit, l3b a, 2026-11-17). `SLSTileSpaceMoveSpacersForSize`: no effect on a custom tile rect (same run).
+- `SLSAddWindowToWindowOrderingGroup`, `SLSAddWindowToWindowMovementGroup`, `SLSMoveWindowWithGroup`, `SLSOrderWindowWithGroup` with another process's window (a bar of Margin's joined to a quick window's Safari window): every call returns 0 and nothing follows, either way round; within one process they move and order both (the quick-window bar lab, 2026-12-05; docs/LINK-ROUTING.md "Margin's bar over the quick window"). The public `NSWindow.CollectionBehavior` `canJoinAllApplications` and `auxiliary` don't make Stage Manager move a window with another app's either.
 - Minimizing, Desktop parking, AppleScript, and screen recording in the mechanism: ruled out.
 
 ## On a macOS beta

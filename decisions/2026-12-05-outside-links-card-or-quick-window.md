@@ -27,7 +27,27 @@ opens"; the rule is margin-core's (session/links.rs `link_way`, session/quick.rs
   profile yet, the item opened at its address (a load) and the quick window closed. Margin in front showing an item, a
   link: the preview card over it. Safari 27.2 started the extension's background again as Margin became the active app
   (three asks in four before the fix): asked once more, and the copy keeps its quick windows in the session's storage.
-- **Open for Tirth:** Margin's own bar over the quick window instead of Safari's toolbar (needs a window of Margin's
-  kept in step with Safari's, or the full-screen-member window of memory "floating-pane-windowed"); the other spaces'
-  menu beside Open in Margin; a setting to turn quick windows off; the quick window when Margin isn't running (start
-  Safari hidden first).
+- **Margin's own bar (Tirth's choice, later on 2026-12-05): not reached, so not shipped.** Little Arc's one bar needs
+  the quick window to be one ordinary window. A Safari window outside Margin's Space can't hide its toolbar, so the bar
+  would be a window of Margin's on top of Safari's, and measured on this Mac (macOS 27.2, Stage Manager on, stand-in
+  windows of two processes): the window server's ordering and movement groups take no window of another process
+  (every call returns 0, nothing follows; in one process they work); kept in step by Margin, a drag holds together
+  (AX moves, at most 4 pt apart for one sample in 35) but Stage Manager sends the window to its strip on every switch
+  to another app and grows it back on every return (a 0.6–0.7 s spring that never takes the bar along, whatever its
+  collection behaviour), so the bar either hides for it (Safari's toolbar shown, then the bar) or trails it by about
+  20 pt a frame; Mission Control and the strip show the window without it. A toolbar-less Safari window (its own full
+  screen, made a desktop member) is one window, but needs a full-screen entry each time, moves only by its reserved
+  edges (a crossfade, no drag), and Margin's bar would cover the page's top. All in docs/LINK-ROUTING.md "Margin's bar
+  over the quick window". The quick window keeps Safari's toolbar and Margin's button.
+- **Turned off in Settings › Browsing** ("Open links from other apps in a quick window", on unless turned off; the
+  Mac's own window): then a link from elsewhere opens in Margin's window, as before. The core reads it with each link
+  (session/quick.rs `QUICK_SETTING`).
+- **A link that starts Margin, or reaches one started at sign-in and never opened: Margin's window, as before
+  (decided).** A quick window there needs the session started without Margin's window and a cold Safari's copy linked
+  first (about 12 s on the real Mac, 2026-11-15): seconds after the click, by a start path nothing else uses.
+- **Windows' CI (test 59, a link from another app with Margin running):** the platform passes neither `front` nor
+  `area`, so its links open as before; the check read the item's popup once as its title came, before it was placed
+  (passed at 707 ms on main, failed at about 370 ms here): it now waits for it at its place, as the other links' checks do.
+- **Open for Tirth:** whether to keep Margin's toolbar button (greyed in every other Safari window: Safari draws an
+  extension's disabled button) as the quick window's one clickable Open in Margin, or drop it for ⌘↩ alone; the other
+  spaces' menu beside Open in Margin (with Safari's toolbar, only as a popover from that button).

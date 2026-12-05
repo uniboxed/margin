@@ -85,7 +85,8 @@ else that of the item it shows), and with it the profile (that space's).
 | In Margin | its launcher (nothing hosted) | a new item there, as before |
 | Elsewhere (another app; Margin running with no window on screen) | anything | **a quick window** where they are, when the chosen space's browser can make one and its copy is linked |
 | Elsewhere, no quick window possible (the copy refused or isn't linked; Windows) | anything | a new item in Margin's window, shown, as before |
-| Margin not running (the link starts it) | | as before: Margin's window opens with the link (Safari isn't started by then; see "Not yet") |
+| Margin not running (the link starts it) | | as before: Margin's window opens with the link (decided: "A link that starts Margin" below) |
+| Quick windows turned off (Settings › Browsing) | anything | a new item in Margin's window, shown, as before |
 
 A rule's space, where the card or quick window opens, says nothing more (no `link-routed` notice): the card's Expand
 and the quick window's button name where it goes.
@@ -128,13 +129,14 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   core's `safari_windows`), so the engine never places, parks, covers or closes it, Margin's page features never run in
   it (the copy's `hostedWindow` is false), and the restored-window sweep (session/restored.rs) only runs at a profile's
   first link of a Safari run, before any quick window. A copy started again forgets it: from then it's the person's.
-- **Its chrome:** Safari's own toolbar (address and title, back, forward) and its close button: a normal Safari window
-  can't hide its toolbar outside Margin's Space (memory "windowed-safari-under-margin": no Hide Toolbar in windowed
-  mode, no title-bar-less ordinary window), and covering it with a window of Margin's would come apart from it on every
-  raise and move. Margin's part is Safari's own toolbar button of Margin's extension (Safari's build only: `action`),
-  enabled only in a quick window's page: **Open in ⟨space⟩ (⌘↩)**; and ⌘↩ in its page (not in a field, not taken by the
-  page: content/peek.ts `startQuickKeys`). Little Arc's ⌘O is Safari's Open File… there, so ⌘↩, the card's Expand, is
-  kept.
+- **Its chrome:** Safari's own toolbar (address and title, back, forward) and its close button, with Margin's toolbar
+  button of its extension (Safari's build only: `action`), enabled only in a quick window's page: **Open in ⟨space⟩
+  (⌘↩)**; and ⌘↩ in its page (not in a field, not taken by the page: content/peek.ts `startQuickKeys`). Little Arc's ⌘O
+  is Safari's Open File… there, so ⌘↩, the card's Expand, is kept.
+- **Margin's own bar instead (Tirth's choice, 2026-12-05): not reached.** A Safari window outside Margin's Space can't
+  hide its toolbar, so Margin's bar would be a window of Margin's kept on Safari's, and that pair comes apart. Measured
+  on this Mac (macOS 27.2, Stage Manager on; stand-in windows of two processes, the labs in "Margin's bar over the quick
+  window" below): see there. Until one mechanism reaches it, the quick window keeps Safari's toolbar.
 - **One page:** a link its page opens in a new tab becomes its page, the one before closed (as the card's).
 - **Open in Margin** (core `quick_expand`): a new item of its space at its page now, its tab moved into the profile's
   main window as that item's (`hostPromoteQuick`: `tabs.move`, no reload; the quick window closes with its last tab),
@@ -149,6 +151,33 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
 opens as before. Its items are popups already (a quick window there would be a popup at `quick_rect`, its Open in
 Margin the same `hostPromoteQuick`, made `inPlace` as the card's Expand is): later, with the Windows session.
 
-**Not yet:** a link that starts Margin (not running) opens in Margin's window, as before (Safari isn't started and
-linked by then); Little Arc's menu of the other spaces (Open in Margin goes to the chosen space; the sidebar moves it
-after); a setting to turn quick windows off (Arc has one: "Links from other apps open in Little Arc").
+**Turned off:** Settings › Browsing › "Open links from other apps in a quick window" (on unless turned off; Margin.app
+on the Mac only: `features.quickWindows`): off, a link from elsewhere opens in Margin's window, as before (core
+session/quick.rs `QUICK_SETTING`, read with each link).
+
+**A link that starts Margin (not running), or reaches a Margin started at sign-in and never opened: Margin's window, as
+before, decided (2026-12-05).** A quick window there would need Margin's session (where the rule runs, made today with
+Margin's window) started without its window, Safari started with no Dock icon and hidden, and its copy linked before the
+ask: a cold Safari's copies linked in about 12 s on the real Mac (MARGIN-APP.md, 2026-11-15), so the window would
+come seconds after the click, by a start path nothing else uses. Margin's window opening with the link shows the person
+something at once; revisit with a windowless start of the session.
+
+**Not yet:** Little Arc's menu of the other spaces (Open in Margin goes to the chosen space; the sidebar moves it after);
+Windows (above).
+
+## Margin's bar over the quick window: what was measured (2026-12-05)
+
+Tirth chose Margin's own compact bar (Little Arc's: close, the profile and host, Open in ⟨space⟩ ⌘O with the other
+spaces) over Safari's toolbar. It needs the quick window to feel like one ordinary window: moving and raising together,
+covered by other apps, in Stage Manager, Mission Control and ⌘-Tab as one. Nothing reached it:
+
+| Mechanism | What happened | Verdict |
+|---|---|---|
+| Margin's bar joined to Safari's window by the window server (`SLSAddWindowToWindowOrderingGroup`, `SLSAddWindowToWindowMovementGroup`, then `SLSMoveWindowWithGroup`, `SLSOrderWindowWithGroup`) | across two processes every call returns 0 and nothing follows: the other process's window moved 40 pt and raised, the bar stayed (both ways round: bar as parent, bar as child); in one process the same calls move both | dead: windows of two processes can't be grouped |
+| Margin's bar window kept on Safari's toolbar by Margin (AX moves, the app's activation, a press, AX main/focused window) | a drag of the bar moving the other window by AX: 12 of 418 samples (4 ms) a step apart, at most 4 pt (AX move 0.4 ms on the stand-in). **Stage Manager (on here, used daily):** every switch to another app sends the window to the strip and every switch back grows it out again, a 0.6–0.7 s spring (its top moving about 20 pt a frame at the start); the bar isn't moved with it, whatever its collection behaviour (`canJoinAllApplications`, `auxiliary`, `transient`); kept in step it either hides for the spring (Safari's toolbar shown, then the bar over it) or chases it a frame or more behind (about 20 pt). Mission Control and the strip show the window without the bar (a `transient` bar) | fragile: comes apart on every app switch with Stage Manager; not shipped |
+| One window: Safari's window in its own full screen (no toolbar), sized by its Space's reserved edges and made a member of the desktop Space (memory "floating-pane-windowed") | one window under Stage Manager, but: a full-screen entry per quick window (the screen left for its Space once, seen 2026-11-14), moved and sized only through its reserved edges (each change crossfades: no drag), its own full-screen Space listed in Mission Control while it can move, and Margin's bar would have to be drawn inside the page, over its top (the page box is gone) | not built |
+| Both windows in a private Space of Margin's | the Space is drawn as one layer above every app's windows: never covered by another app (not an ordinary window); the 2026-11-12 input repairs | ruled out |
+
+So the quick window keeps Safari's toolbar and Margin's toolbar button. Reopen with a way to group two processes'
+windows, or Safari hiding its toolbar in a normal window.
+
