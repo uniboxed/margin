@@ -1805,9 +1805,9 @@ async function linksFromOtherApps(profile: string) {
     const item = await until('its item', () => itemAt(url), 20);
     must(item.spaceId === undefined || item.spaceId === edgeSpace.id, `in another space: ${JSON.stringify(item)}`);
     await waitLog(/link: \S+ opened in Margin's window \d+, in the space it was opened from/, 10);
-    // (Its own window, by its page's own title: no other window has it.)
-    const w = await until('its popup', () => windows('--title', 'E2E Link another-app')[0], 20);
-    hostedUnder(w);
+    // (Its own window, by its page's own title: no other window has it. Its title comes with its page, before it's
+    // placed: waited for at its place, as the other links' are.)
+    await until('its popup hosted', () => { try { hostedUnder(windows('--title', 'E2E Link another-app')[0]); return true; } catch { return undefined; } }, 20);
     must(!linkLinesSaid('another-app'), `the address logged: ${since().slice(-600)}`);
     await send('closeTab', { tabId: item.id });
   });
