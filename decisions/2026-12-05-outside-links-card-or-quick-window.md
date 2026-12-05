@@ -21,6 +21,12 @@ opens"; the rule is margin-core's (session/links.rs `link_way`, session/quick.rs
   address (a load) and the quick window closes.
 - **Where a part can't work, as before:** the copy not linked or refusing, Windows (it passes neither where the person
   was nor a display area yet), a link that starts Margin: a new item in Margin's window, shown.
+- **Seen on the real Mac (2026-12-05, Stage Manager on):** Finder in front, a link: a quick window in front on the
+  desktop (Safari at x 221, right of Stage Manager's strip, 1185×764), its keys the page's; ⌘↩ in it: an item of its
+  space shown in Margin, its page loaded once (the same "loaded at" before and after); with no main window of its
+  profile yet, the item opened at its address (a load) and the quick window closed. Margin in front showing an item, a
+  link: the preview card over it. Safari 27.2 started the extension's background again as Margin became the active app
+  (three asks in four before the fix): asked once more, and the copy keeps its quick windows in the session's storage.
 - **Open for Tirth:** Margin's own bar over the quick window instead of Safari's toolbar (needs a window of Margin's
   kept in step with Safari's, or the full-screen-member window of memory "floating-pane-windowed"); the other spaces'
   menu beside Open in Margin; a setting to turn quick windows off; the quick window when Margin isn't running (start
