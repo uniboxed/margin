@@ -150,8 +150,10 @@ nonisolated final class PipGestureTap: @unchecked Sendable {
     fileprivate func heard(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             lock.lock()
-            let port = self.port
+            let port = self.port, stopped = self.stopped
             lock.unlock()
+            // (Turned off by its own stop: left off.)
+            guard !stopped else { return false }
             if let port { CGEvent.tapEnable(tap: port, enable: true) }
             said("picture in picture: its pinch tap turned off by macOS (\(type == .tapDisabledByTimeout ? "too slow" : "by input")): on again")
             return false

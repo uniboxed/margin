@@ -1,8 +1,8 @@
 // Picture in picture's floating panel (PipPanel.swift; docs/PICTURE-IN-PICTURE.md), off screen with its real page
 // (dist/app/pip.html): the panel's kind (non-activating, never key, floating, every Space and other apps' full-screen
 // Spaces), made at the core's first `pip` push and let go of when its page says it's gone, frames before its page is
-// ready dropped and its state kept for it, and the trackpad's magnify on it given to its page as a scale (WebKit gives a
-// page no gesture events while the view's own magnification is off: checked here first); its pinch tap's decision (a
+// ready dropped and its state kept for it, and the trackpad's magnify on it given to its page as a scale (what WebKit
+// gives a page while the view's own magnification is off: said here first); its pinch tap's decision (a
 // magnify that began over it is its own, whichever app is in front: PipGestureTap.swift) and a record it took told to
 // its page; its place kept for the next one; the facts said to the core for whether Margin's windows are seen
 // (ShellHostedGlue `presenceFront`).
@@ -101,7 +101,10 @@ private func pipPresenceFront() {
     if let began = magnifyEvent(0.1, phase: 1), let changed = magnifyEvent(0.2, phase: 2), let ended = magnifyEvent(0, phase: 4) {
         for e in [began, changed, ended] { plain.magnify(with: e) }
         spin(0.5)
-        check("pip panel: a web view's page gets no gesture events while its magnification is off (why the panel passes the pinch)", heard.said.isEmpty, "\(heard.said)")
+        // (Said, not checked: WebKit gave the page none on 2026-12-05's first runs and all three in the evening's, on the
+        // same Mac. The panel passes its pinch itself either way, and in use the magnify never reaches the view at all:
+        // PipGestureTap.swift.)
+        print("  (pip panel: a web view with its magnification off gave its page \(heard.said.isEmpty ? "no gesture events" : "\(heard.said)") for a magnify sent to it)")
     } else {
         check("pip panel: a magnify event made for the check", false)
     }
