@@ -334,13 +334,18 @@ impl Core {
                 }
                 self.edit(Field::SafariMuted, |s| s.safari_muted.remove(item));
                 self.forget_audio(item);
-                self.close(item, r.target()).await;
+                // (A web item's tab closed by its copy only once what comes next is shown: closed first, Safari made
+                // its neighbour the window's tab for a moment, and the copy's close went ahead of the next tab's show.)
+                let tab = self.close_but_its_tab(item, r.target()).await;
                 if let (Some(next), Some(&window)) = (next, windows.first()) {
                     self.show(next, None, self.target_of(next), Some(window)).await;
                 }
                 for window in around {
                     let Some(focus) = self.shown_in(window) else { continue };
                     self.show(&focus, None, self.target_of(&focus), Some(window)).await;
+                }
+                if let Some(p) = tab {
+                    self.tell(&p, "hostClose", object(json!({ "itemId": item }))).await;
                 }
             }
             "muteTab" => {
@@ -1067,6 +1072,14 @@ impl Core {
     // ---- closing ----
 
     pub(crate) async fn close(&self, item: &str, target: Option<Target>) {
+        if let Some(p) = self.close_but_its_tab(item, target).await {
+            self.tell(&p, "hostClose", object(json!({ "itemId": item }))).await;
+        }
+    }
+
+    /// `close`, all but a web item's tab: the profile whose copy is to close it (`hostClose`), the caller's to tell
+    /// when it suits (a row's close: once the next item is shown).
+    async fn close_but_its_tab(&self, item: &str, target: Option<Target>) -> Option<String> {
         self.forget_elsewhere(None, Some(item));
         let target = target.or_else(|| self.target_of(item));
         let had = self.open_item(item);
@@ -1077,6 +1090,7 @@ impl Core {
         for w in &showing {
             self.set_shown(*w, None);
         }
+        let mut tab = None;
         match target {
             Some(Target::App { bundle, .. }) => {
                 let id = HostTarget::App(bundle).id();
@@ -1092,7 +1106,7 @@ impl Core {
                 let p =
                     had.as_ref().and_then(|o| o.profile.clone()).unwrap_or_else(|| self.resolve(profile.as_deref()));
                 if had.is_some() {
-                    self.tell(&p, "hostClose", object(json!({ "itemId": item }))).await;
+                    tab = Some(p);
                 }
             }
             Some(Target::Margin { .. }) => {
@@ -1112,6 +1126,7 @@ impl Core {
         self.note(format!("{item}: closed"));
         self.ports.changed();
         self.refresh_loading();
+        tab
     }
 
     // ---- the palette ----

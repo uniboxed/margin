@@ -84,8 +84,9 @@ pub(crate) struct Exec {
     fired: RefCell<BTreeMap<u64, u64>>,
     /// The latest tick's `due`.
     time: Cell<f64>,
-    /// Tasks waiting for the state they read to change (`changed`), and whether each was told since it looked.
-    watchers: RefCell<BTreeMap<u64, (TaskId, bool)>>,
+    /// Tasks waiting for the state they read to change (`changed`), and when each was told since it looked (its stamp:
+    /// `first_of` orders it against a sleep).
+    watchers: RefCell<BTreeMap<u64, (TaskId, Option<u64>)>>,
 }
 
 impl Exec {
@@ -293,13 +294,14 @@ impl Exec {
         if self.watchers.borrow().is_empty() {
             return;
         }
+        let stamp = self.stamp();
         let woken: Vec<TaskId> = self
             .watchers
             .borrow_mut()
             .values_mut()
-            .filter(|(_, told)| !*told)
+            .filter(|(_, told)| told.is_none())
             .map(|(task, told)| {
-                *told = true;
+                *told = Some(stamp);
                 *task
             })
             .collect();
@@ -397,16 +399,22 @@ impl Future for Changed<'_> {
             let key = exec.id();
             this.key = Some(key);
             let task = exec.current.get().unwrap_or(0);
-            exec.watchers.borrow_mut().insert(key, (task, false));
+            exec.watchers.borrow_mut().insert(key, (task, None));
             return Poll::Pending;
         };
-        let told = exec.watchers.borrow().get(&key).is_some_and(|(_, told)| *told);
+        let told = exec.watchers.borrow().get(&key).is_some_and(|(_, told)| told.is_some());
         if told {
             exec.watchers.borrow_mut().remove(&key);
             this.key = None;
             return Poll::Ready(());
         }
         Poll::Pending
+    }
+}
+
+impl Event for Changed<'_> {
+    fn happened(&self) -> Option<u64> {
+        self.exec.watchers.borrow().get(&self.key?).and_then(|(_, told)| *told)
     }
 }
 

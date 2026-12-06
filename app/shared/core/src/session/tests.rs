@@ -849,6 +849,39 @@ fn wait_looks_as_many_times_as_the_swift() {
 }
 
 #[test]
+fn a_wait_looks_again_as_soon_as_what_it_reads_changes() {
+    // (2026-12-06: a split's panes laid out by the page 10 ms after a close were seen 50 ms on, at the next step.)
+    let (s, world, _) = session();
+    let ready = Rc::new(Cell::new(false));
+    let said: Rc<Cell<Option<bool>>> = Rc::default();
+    let (c, r, out) = (s.core().clone(), ready.clone(), said.clone());
+    s.core().exec.spawn(async move { out.set(Some(c.wait(1.0, || r.get()).await)) });
+    s.tick(0.0);
+    world.now.set(0.01);
+    ready.set(true);
+    s.input(&json!({ "type": "pageRect", "window": 1 }));
+    s.tick(0.01);
+    assert_eq!(said.get(), Some(true), "seen at the page's word, not at the step's end (0.05)");
+    // Changes every 10 ms never stretch its bound: over at 0.1 s as with none.
+    let (s, world, _) = session();
+    let over: Rc<Cell<Option<f64>>> = Rc::default();
+    let (c, out, now) = (s.core().clone(), over.clone(), world.clone());
+    s.core().exec.spawn(async move {
+        assert!(!c.wait(0.1, || false).await);
+        out.set(Some(now.now.get()));
+    });
+    s.tick(0.0);
+    for i in 1..40 {
+        let t = f64::from(i) * 0.01;
+        world.now.set(t);
+        s.input(&json!({ "type": "pageRect", "window": 1 }));
+        s.tick(t);
+    }
+    let at = over.get().expect("over");
+    assert!((at - 0.1).abs() < 0.011, "over at {at}");
+}
+
+#[test]
 fn notes_kept_the_last_two_hundred_and_logged_bad_inputs_said_once() {
     let (s, world, _) = session();
     for i in 0..205 {

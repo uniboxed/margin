@@ -250,6 +250,8 @@ impl Core {
     /// sidebar's edge is dragged (one placing when it's over). A drag the one shown follows live: each page area of it
     /// to the engine at once, with a split's panes and the preview card at their rects in this frame.
     pub(crate) fn page_rect_changed(&self, w: i64, frame: &Frame<'_>) -> PageRect {
+        // (A show waiting for this page's layout (a split's panes, the page area) looks again at once: `wait`.)
+        self.exec.notify();
         let hosting = self.hosting();
         if self.following.get()
             && self.resizing.get() == Some(w)

@@ -401,8 +401,10 @@ fn closing_its_page_closed_the_next_one_shown_and_the_split_around_it_again() {
         &json!({ "type": "library", "request": { "type": "closeTab", "item": "w1", "next": "a2", "windowId": 1 } }),
     );
     let seen = pump(&s, &world, out, &mut usual);
-    // (The next item shown in window 1, then the split around it in window 2: window 1's parked first, pictured.)
-    assert_eq!(kinds(&seen), ["ask hostClose", "engine open", "engine parkShown", "engine open"]);
+    // (The next item shown in window 1, then the split around it in window 2: window 1's parked first, pictured. Its
+    // tab closed by its copy after: closed first, Safari showed its neighbour a moment and the copy's close went ahead
+    // of the next show.)
+    assert_eq!(kinds(&seen), ["engine open", "engine parkShown", "engine open", "ask hostClose"]);
     assert_eq!(s.done()[0], "w1: closed");
     assert_eq!(s.core().open_item("w1"), None);
     // Clear today: each closed, a list of strings only.
