@@ -1124,6 +1124,8 @@ const withRuntime = Object.assign(T, {
     rt.host.setState(rt.mock.state);
   },
   rtPaneMin(items: Record<string, readonly [number, number]>) { Object.assign(rt.host, { paneMinimums: items }); rt.host.setState(rt.mock.state); },
+  // A split's panes' floors as Margin.app says them (`paneMin`'s `[w,h,1]`: a window-mode window's own size, docs/PEEK-SPLIT.md §4c).
+  rtPaneFloors(items: Record<string, readonly [number, number]>) { Object.assign(rt.host, { paneFloors: items }); rt.host.setState(rt.mock.state); },
   // Every app's windows' known minimum as Margin.app says them (`appMin`: `web` for the web pages Safari hosts), whether
   // a window of it is open or not.
   rtAppMin(apps: Record<string, readonly [number, number]>) { Object.assign(rt.host, { appMinimums: apps }); rt.host.setState(rt.mock.state); },

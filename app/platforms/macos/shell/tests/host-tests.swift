@@ -3927,6 +3927,24 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         hostRun { await w.sleep(0.3) }
         e.poll()
         check("window mode: where it is now and told so: nothing told again, nothing placed again", h.above.count == told && w.bounds(window: n) == centred, "\(h.above)")
+        // Its floor in a split's pane (docs/PEEK-SPLIT.md §4c): a fixed size's own, as it is now (it grew: the new size).
+        check("window mode: a fixed-size window's floor in a pane: its size now", e.floor(of: calculator.id) == CGSize(width: 260, height: 420), "\(String(describing: e.floor(of: calculator.id)))")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        // A resizable one: its own minimum as learnt when asked for less (FaceTime at 900×600 at least, a page area of 700×500).
+        let (w, e, _) = world()
+        _ = wired(e)
+        w.minSize["com.apple.FaceTime"] = CGSize(width: 900, height: 600)
+        _ = open(e, faceTime)
+        check("window mode: a resizable window's floor: none until it's asked for less than its own minimum", e.floor(of: faceTime.id) == nil, "\(String(describing: e.floor(of: faceTime.id)))")
+        let small = CGRect(x: 276, y: 41, width: 700, height: 500)
+        _ = hostRun { await e.pageRectChanged(windowed(small)) }
+        check("window mode: a resizable window asked for less than its own minimum: that minimum is its floor", e.floor(of: faceTime.id) == CGSize(width: 900, height: 600), "\(String(describing: e.floor(of: faceTime.id)))")
+        _ = hostRun { await e.pageRectChanged(windowed(page)) }
+        check("window mode: a resizable window's floor kept as it takes a bigger page area", e.floor(of: faceTime.id) == CGSize(width: 900, height: 600))
+        let t = open(e, textEdit)
+        check("window mode: a full-screen window has no floor (its pane cuts it, §4b)", t == .shown(textEdit.id, placed: true) && e.floor(of: textEdit.id) == nil)
         hostRun { await e.quitAll() }
     }
 

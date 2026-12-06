@@ -321,18 +321,24 @@ impl Core {
         }
     }
 
-    /// Each pane's window's minimum told to `w`'s page (its divider stops there): the engine's, as learnt.
+    /// Each pane's window's minimum told to `w`'s page (the arrow that opens a pane to fit its app): the engine's, as
+    /// learnt; and each pane's floor (a window-mode window's own size: its pane never laid out below it, its divider
+    /// stopping there), told first so the page lays out once with both.
     pub(crate) fn refresh_pane_minimums(&self, w: i64) {
         let mut out: BTreeMap<String, Size> = BTreeMap::new();
+        let mut floors: BTreeMap<String, Size> = BTreeMap::new();
         if let Some(l) = self.layout_of(w).filter(|l| l.split.is_some()) {
             for item in l.items() {
-                if let Some(h) = self.host_of(item)
-                    && let Some(m) = self.ports.minimum(&h)
-                {
+                let Some(h) = self.host_of(item) else { continue };
+                if let Some(m) = self.ports.minimum(&h) {
                     out.insert(item.to_string(), m);
+                }
+                if let Some(f) = self.ports.floor(&h) {
+                    floors.insert(item.to_string(), f);
                 }
             }
         }
+        self.ports.set_pane_floors(w, &floors.into_iter().collect::<Vec<_>>());
         self.ports.set_pane_minimums(w, &out.into_iter().collect::<Vec<_>>());
     }
 
@@ -823,6 +829,7 @@ impl Core {
         let none_left = others.is_empty();
         self.set_layout_of(w, layout);
         if split.is_some() && none_left {
+            self.ports.set_pane_floors(w, &[]);
             self.ports.set_pane_minimums(w, &[]);
         }
         if self.read(|s| s.margin_pages.contains_key(&w)) {

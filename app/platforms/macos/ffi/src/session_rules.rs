@@ -61,22 +61,30 @@ fn rule(req: &Object) -> Value {
         // (One of Margin's own pages it has, and a window's known minimums kept and written: core/page/push.rs.)
         "marginPage" => json!({ "page": margin_core::page::push::known_margin_page(json::string(req.get("page"))) }),
         "minimums" => {
-            use margin_core::page::push::{minimums_json, round_minimum};
-            let m: std::collections::BTreeMap<String, (f64, f64)> = json::object(req.get("minimums"))
-                .map(|o| {
-                    o.iter()
-                        .filter_map(|(k, v)| {
-                            let a = json::array(Some(v))?;
-                            let (w, h) = (json::num(a.first())?, json::num(a.get(1))?);
-                            Some((k.clone(), round_minimum(w, h)))
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            json!({
-                "rounded": m.iter().map(|(k, (w, h))| (k.clone(), json!([w, h]))).collect::<serde_json::Map<_, _>>(),
-                "json": minimums_json(&m),
-            })
+            use margin_core::page::push::{minimums_json, pane_minimums_json, round_minimum};
+            let read = |key: &str| -> std::collections::BTreeMap<String, (f64, f64)> {
+                json::object(req.get(key))
+                    .map(|o| {
+                        o.iter()
+                            .filter_map(|(k, v)| {
+                                let a = json::array(Some(v))?;
+                                let (w, h) = (json::num(a.first())?, json::num(a.get(1))?);
+                                Some((k.clone(), round_minimum(w, h)))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            let m = read("minimums");
+            let sized = |m: &std::collections::BTreeMap<String, (f64, f64)>| {
+                m.iter().map(|(k, (w, h))| (k.clone(), json!([w, h]))).collect::<serde_json::Map<_, _>>()
+            };
+            // (A split's panes': their floors too, `[w,h,1]` in the page's JSON.)
+            if req.get("floors").is_some() {
+                let f = read("floors");
+                return json!({ "rounded": sized(&m), "floors": sized(&f), "json": pane_minimums_json(&m, &f) });
+            }
+            json!({ "rounded": sized(&m), "json": minimums_json(&m) })
         }
         // (A Margin window's page while its window is hidden: core/page/hidden.rs.)
         "pageHidden" => {
@@ -574,6 +582,14 @@ mod tests {
         let m = call(json!({"rule":"minimums","minimums":{"b":[220.2,300],"a":[1,2]}}));
         assert_eq!(m["json"], json!(r#"{"a":[1,2],"b":[221,300]}"#));
         assert_eq!(m["rounded"]["b"], json!([221.0, 300.0]));
+        // (A split's panes': a floor `[w,h,1]`, over a minimum of the same pane.)
+        let p = call(json!({"rule":"minimums","minimums":{"a":[300,200],"b":[574,220]},"floors":{"b":[856.4,553]}}));
+        assert_eq!(p["json"], json!(r#"{"a":[300,200],"b":[857,553,1]}"#));
+        assert_eq!(
+            (p["rounded"]["b"].clone(), p["floors"]["b"].clone()),
+            (json!([574.0, 220.0]), json!([857.0, 553.0]))
+        );
+        assert_eq!(call(json!({"rule":"minimums","minimums":{},"floors":{}}))["json"], json!("{}"));
         assert_eq!(
             call(json!({"rule":"pageHidden","visible":false,"out":false,"closed":false,"after":30})),
             json!({"step":"later","after":30.0})

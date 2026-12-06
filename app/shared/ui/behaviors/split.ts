@@ -270,13 +270,20 @@ export function nodeDividers(n: SplitNode, safari: (id: string) => boolean, gap 
   return n.kids.slice(1).map((k) => (n.axis === 'vertical' && topPanes(k).some(safari) ? Math.max(gap, band) : gap));
 }
 
+/** A pane's own floor (docs/PEEK-SPLIT.md §4c: a window-mode window's size, by its id), null: none. */
+export type PaneFloor = (id: string) => readonly [number, number] | null | undefined;
 /**
- * The least size of `k` along `axis` (px): a pane's `least` (the core's, ui/picks.ts paneLeast); a node running that
- * way its kids' and its dividers' together, one across it its largest kid's.
+ * The least size of `k` along `axis` (px): a pane's `least` (the core's, ui/picks.ts paneLeast), or its own floor
+ * (`own`) where that's more; a node running that way its kids' and its dividers' together, one across it its largest
+ * kid's.
  */
-export function treeMin(k: SplitKid, axis: Axis, least: PaneLeast, safari: (id: string) => boolean = () => false, gap = SPLIT_GAP, band = SAFARI_TOOLBAR): number {
-  if (typeof k === 'string') return axis === 'horizontal' ? least.width : least.height;
-  const kids = k.kids.map((c) => treeMin(c, axis, least, safari, gap, band));
+export function treeMin(k: SplitKid, axis: Axis, least: PaneLeast, safari: (id: string) => boolean = () => false, gap = SPLIT_GAP, band = SAFARI_TOOLBAR, own?: PaneFloor): number {
+  if (typeof k === 'string') {
+    const f = own?.(k);
+    const l = axis === 'horizontal' ? least.width : least.height;
+    return f ? Math.max(l, axis === 'horizontal' ? f[0] : f[1]) : l;
+  }
+  const kids = k.kids.map((c) => treeMin(c, axis, least, safari, gap, band, own));
   if (k.axis !== axis) return Math.max(...kids);
   return kids.reduce((a, b) => a + b, 0) + nodeDividers(k, safari, gap, band).reduce((a, b) => a + b, 0);
 }
@@ -363,7 +370,7 @@ export function installSplit(rt: Rt) {
   let placedKey = '';
   let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneBand?: number, paneMinimums?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneBand?: number, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -426,8 +433,32 @@ export function installSplit(rt: Rt) {
   };
   // A pane's least size, as Margin's core says it (none said: none).
   const least = () => paneLeast(rt.state) ?? NO_LEAST;
-  // A kid's least size along its node's axis (px).
-  const floorOf = (split: Split, kid: SplitKid, axis: Axis, gap: number) => treeMin(kid, axis, least(), safariOf(split), gap, bandOf());
+  // Each pane's own floor (docs/PEEK-SPLIT.md §4c: a window-mode window's size, Margin.app's `paneMin` `[w,h,1]`, by
+  // its item): its pane never laid out below it, its divider stopping there. Undefined: none.
+  const floorsOf = (): PaneFloor | undefined => {
+    const f = host().paneFloors;
+    return f && Object.keys(f).length ? (id: string) => f[id] ?? null : undefined;
+  };
+  // The page area's room for the split (px), null: no layout from Margin.app yet.
+  const roomOf = () => {
+    const g = host().layout;
+    return g ? { width: g.container.width - g.insets.left - g.insets.right, height: g.container.height - g.insets.top - g.insets.bottom } : null;
+  };
+  // The floors a split is laid out with: each pane's own while they all fit the page area with the rest at their least;
+  // else none (a window that came bigger than what's left is shown cut, as before, never the panes past the page card).
+  function ownOf(split: Split, gap: number): PaneFloor | undefined {
+    const own = floorsOf();
+    const room = roomOf();
+    if (!own || !room) return own;
+    const tree = treeOfSplit(split), safari = safariOf(split), band = bandOf();
+    const fit = treeMin(tree, 'horizontal', least(), safari, gap, band, own) <= room.width + 0.5
+      && treeMin(tree, 'vertical', least(), safari, gap, band, own) <= room.height + 0.5;
+    return fit ? own : undefined;
+  }
+  // What of the floors a layout depends on: each pane's, and whether they're kept (they fit the room now).
+  const floorsKey = (split: Split, el: HTMLElement) => { const f = host().paneFloors; return f && Object.keys(f).length ? [f, !!ownOf(split, gapOf(el))] : null; };
+  // A kid's least size along its node's axis (px): its panes' floors in it.
+  const floorOf = (split: Split, kid: SplitKid, axis: Axis, gap: number) => treeMin(kid, axis, least(), safariOf(split), gap, bandOf(), ownOf(split, gap));
   // Each kid's size along a node's axis now (px), in order.
   const sizesOf = (key: string, axis: Axis) => { const g = groupEl(key); return g ? kidsOf(g).map((k) => { const b = k.getBoundingClientRect(); return axis === 'horizontal' ? b.width : b.height; }) : []; };
 
@@ -761,7 +792,7 @@ export function installSplit(rt: Rt) {
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
     const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, cover, host().keysHeld ?? null,
-      kept, open ? [...open.sizes] : null, appsKey(), bandOf()]);
+      kept, open ? [...open.sizes] : null, appsKey(), bandOf(), floorsKey(split, el)]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);
@@ -1152,7 +1183,8 @@ export function installSplit(rt: Rt) {
       const split = shown();
       const el = page();
       if (!split || !el) return 0;
-      return treeMin(treeOfSplit(split), 'horizontal', least(), safariOf(split), gapOf(el), bandOf());
+      const gap = gapOf(el);
+      return treeMin(treeOfSplit(split), 'horizontal', least(), safariOf(split), gap, bandOf(), ownOf(split, gap));
     },
     /**
      * Why `tabId` can't be added to a split, null: it can (as far as the page can say). Said as a toast. Only in
@@ -1258,20 +1290,21 @@ export function installSplit(rt: Rt) {
   // `said`: the check told to Margin.app's log (an add: each pane's app, the room, the answer), to read the real
   // screen's inputs back (2026-11-21 19:32: Notes let in beside a Safari tab where they couldn't fit).
   function fits(tree: SplitNode, urls: Record<string, string>, said = false) {
-    const g = host().layout;
+    const room = roomOf();
     const panes = leavesIn(tree);
-    if (!g) { if (said) host().note?.(`split add: no layout from Margin.app yet: let through (${panes.length} panes)`); return true; }
+    if (!room) { if (said) host().note?.(`split add: no layout from Margin.app yet: let through (${panes.length} panes)`); return true; }
     const at = paneLeast(rt.state);
     if (!at) { if (said) host().note?.(`split add: no pane's least from Margin's core yet: let through (${panes.length} panes)`); return true; }
-    const width = g.container.width - g.insets.left - g.insets.right;
-    const height = g.container.height - g.insets.top - g.insets.bottom;
+    const { width, height } = room;
     const el = page();
     const gap = el ? gapOf(el) : SPLIT_GAP;
     const safari = (id: string) => inSafari({ url: urls[id] ?? '' });
-    const needW = treeMin(tree, 'horizontal', at, safari, gap, bandOf());
-    const needH = treeMin(tree, 'vertical', at, safari, gap, bandOf());
+    // (Each pane's own floor too: a window-mode window that can't be made smaller, §4c.)
+    const own = floorsOf();
+    const needW = treeMin(tree, 'horizontal', at, safari, gap, bandOf(), own);
+    const needH = treeMin(tree, 'vertical', at, safari, gap, bandOf(), own);
     const ok = needW <= width + 0.5 && needH <= height + 0.5;
-    if (said) host().note?.(`split add: ${panes.map((id) => `${appKeyOf(urls[id])}${urls[id] ? '' : ' (no address)'}`).join(' + ')} need ${Math.round(needW)}×${Math.round(needH)} in ${Math.round(width)}×${Math.round(height)} (${tree.axis}): ${ok ? 'fits' : 'refused'}; apps known: ${Object.keys(host().appMinimums ?? {}).join(', ') || 'none'}`);
+    if (said) host().note?.(`split add: ${panes.map((id) => `${appKeyOf(urls[id])}${urls[id] ? '' : ' (no address)'}`).join(' + ')} need ${Math.round(needW)}×${Math.round(needH)} in ${Math.round(width)}×${Math.round(height)} (${tree.axis}): ${ok ? 'fits' : 'refused'}; ${own ? `floors: ${Object.entries(host().paneFloors ?? {}).map(([k, f]) => `${k} ${f[0]}×${f[1]}`).join(', ')}; ` : ''}apps known: ${Object.keys(host().appMinimums ?? {}).join(', ') || 'none'}`);
     return ok;
   }
 }

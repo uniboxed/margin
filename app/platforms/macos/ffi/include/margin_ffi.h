@@ -188,6 +188,10 @@ uint8_t margin_model_bring_in(MarginHostCore *core, uint32_t handle, uint8_t poi
 MarginRect margin_layout_inside(MarginRect page, double width, double height);
 bool margin_layout_window_frame(MarginRect page, MarginRect now, bool resizable, bool placed_before, double tolerance, MarginRect *out);
 bool margin_layout_at_page_area(MarginRect bounds, MarginRect area, double tolerance);
+// A window-mode window's floor in a split's pane (host/layout.rs `window_floor`: a fixed size's own, a resizable one's
+// learnt minimum; false: none), and a resizable one's minimum learnt from a placing (`learn_window_min`; false: none).
+bool margin_layout_window_floor(bool resizable, MarginSize size, bool has_learnt, MarginSize learnt, MarginSize *out);
+bool margin_layout_learn_window_min(bool has_learnt, MarginSize learnt, MarginSize want, MarginSize got, double tolerance, MarginSize *out);
 
 // Where each visible host's window goes and cut panes (host/model/panes.rs, ffi panes.rs): typed (`frame` per follower
 // per frame of a drag). A placement NULL: the host's own. Each reading call notes the hosts whose minimum it read as

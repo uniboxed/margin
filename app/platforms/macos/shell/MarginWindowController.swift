@@ -743,10 +743,16 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Each pane's window's own minimum (its item's id: width, height; the engine's, as learnt): its page lays no pane
     // below it and its divider stops there. Said when it changes, and in each hello.
     private(set) var paneMinimums: [String: CGSize] = [:]
-    func setPaneMinimums(_ minimums: [String: CGSize]) {
-        let (m, text) = Self.minimums(minimums)
-        guard m != paneMinimums else { return }
+    func setPaneMinimums(_ minimums: [String: CGSize]) { sayPaneMinimums(minimums, floors: paneFloors) }
+    // Each pane's floor (docs/PEEK-SPLIT.md §4c: a window-mode window's own size, its item's id): its page never lays
+    // that pane out below it and its divider stops there (behaviors/split.ts). Said with the minimums (`[w,h,1]`).
+    private(set) var paneFloors: [String: CGSize] = [:]
+    func setPaneFloors(_ floors: [String: CGSize]) { sayPaneMinimums(paneMinimums, floors: floors) }
+    private func sayPaneMinimums(_ minimums: [String: CGSize], floors: [String: CGSize]) {
+        let (m, f, text) = Self.paneMinimums(minimums, floors: floors)
+        guard m != paneMinimums || f != paneFloors else { return }
         paneMinimums = m
+        paneFloors = f
         paneMinimumsJSON = text
         pushLayout(#"{"type":"paneMin","items":"# + text + "}")
     }
@@ -823,6 +829,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return #"{"type":"hostChrome","items":{"# + items.joined(separator: ",") + "}}"
     }
     // A window's known minimums rounded up to whole points, and as its page reads them (the core's, core/page/push.rs).
+    static func paneMinimums(_ minimums: [String: CGSize], floors: [String: CGSize]) -> (rounded: [String: CGSize], floors: [String: CGSize], json: String) {
+        let sizes = { (m: [String: CGSize]) in m.mapValues { [Double($0.width), Double($0.height)] } }
+        let out = SessionRules.call(["rule": "minimums", "minimums": sizes(minimums), "floors": sizes(floors)])
+        let read = { (key: String) in (out[key] as? [String: [NSNumber]] ?? [:]).compactMapValues { v -> CGSize? in
+            v.count == 2 ? CGSize(width: v[0].doubleValue, height: v[1].doubleValue) : nil
+        } }
+        return (read("rounded"), read("floors"), out["json"] as? String ?? "{}")
+    }
     static func minimums(_ minimums: [String: CGSize]) -> (rounded: [String: CGSize], json: String) {
         let out = SessionRules.call(["rule": "minimums", "minimums": minimums.mapValues { [Double($0.width), Double($0.height)] }])
         let rounded = (out["rounded"] as? [String: [NSNumber]] ?? [:]).compactMapValues { v -> CGSize? in

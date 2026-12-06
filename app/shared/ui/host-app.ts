@@ -433,7 +433,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneBand: number, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -462,17 +462,21 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let pageMinWidth = minOf(hello?.pageMinWidth);
   // A split's panes' windows' own minimums (item id: [width, height], Margin's points): its page never lays a pane below
   // its own and its divider stops there (behaviors/split.ts). At most 4, each a sane size.
-  const paneMinOf = (v: unknown, most = 8): Record<string, [number, number]> => {
+  // A pane's `[w, h, 1]` is its floor instead (docs/PEEK-SPLIT.md §4c: a window-mode window's own size, which its pane is
+  // never laid out below): `floors` true reads those alone, else the rest.
+  const paneMinOf = (v: unknown, most = 8, floors = false): Record<string, [number, number]> => {
     if (!appWindow || !v || typeof v !== 'object' || Array.isArray(v)) return {};
     const out: Record<string, [number, number]> = {};
     for (const [k, m] of Object.entries(v as Record<string, unknown>).slice(0, most)) {
-      if (!/^[A-Za-z0-9_.:-]{1,256}$/.test(k) || !Array.isArray(m) || m.length !== 2) continue;
-      const [w, h] = m.map((x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 20000 ? Math.ceil(x) : 0));
+      if (!/^[A-Za-z0-9_.:-]{1,256}$/.test(k) || !Array.isArray(m) || (m.length !== 2 && m.length !== 3)) continue;
+      if ((m.length === 3 && m[2] !== 1) || (m.length === 3) !== floors) continue;
+      const [w, h] = m.slice(0, 2).map((x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 20000 ? Math.ceil(x) : 0));
       out[k] = [w, h];
     }
     return out;
   };
   let paneMinimums = paneMinOf(hello?.paneMin);
+  let paneFloors = paneMinOf(hello?.paneMin, 8, true);
   // Every app's windows' known minimum (its bundle id; `web`: the web pages Safari hosts), whether a window of it is open
   // or not (docs/PEEK-SPLIT.md §4): no pane laid out below its app's, a pane that can't fit refused before anything is
   // opened (behaviors/split.ts `refusesAdd`). At most 64, each a sane size.
@@ -748,6 +752,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     /** The hosted window's own minimum width (0: none): the page area is never dragged narrower (behaviors/resize.ts). */
     get pageMinWidth() { return pageMinWidth; },
     get paneMinimums() { return paneMinimums; },
+    get paneFloors() { return paneFloors; },
     /** The band above a stacked pane's window (Chrome's and Edge's, Windows), points; 0: Safari's own. */
     get paneBand() { return hostBand; },
     get appMinimums() { return appMinimums; },
@@ -1124,10 +1129,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           pageMinWidth = minOf(msg.width);
           return;
         case 'paneMin': {
-          // A split's panes' windows' minimums (docs/PEEK-SPLIT.md §4): no pane laid out below its own.
-          const next = paneMinOf(msg.items);
-          if (JSON.stringify(next) === JSON.stringify(paneMinimums)) return;
+          // A split's panes' windows' minimums (docs/PEEK-SPLIT.md §4: the arrow that opens a pane to fit its app) and
+          // floors (§4c: no pane laid out below its own).
+          const next = paneMinOf(msg.items), floors = paneMinOf(msg.items, 8, true);
+          if (JSON.stringify(next) === JSON.stringify(paneMinimums) && JSON.stringify(floors) === JSON.stringify(paneFloors)) return;
           paneMinimums = next;
+          paneFloors = floors;
           return emit();
         }
         case 'appMin': {

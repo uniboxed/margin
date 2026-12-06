@@ -426,6 +426,30 @@ test("the app host in Margin's own window: every app's known minimum (`appMin`, 
   assert.deepEqual(over.appMinimums, {}, 'over a browser: none');
 });
 
+test("the app host in Margin's own window: a split's panes' minimums and floors (`paneMin`, a floor `[w,h,1]`), each apart; in its hello; none over a browser", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  let emits = 0;
+  host.onState(() => { emits++; });
+  assert.deepEqual([host.paneMinimums, host.paneFloors], [{}, {}]);
+  host.receive({ type: 'paneMin', items: { 't-1': [574, 220], 'app-2': [856.4, 553, 1] } });
+  assert.deepEqual(host.paneMinimums, { 't-1': [574, 220] }, 'a tile\'s minimum: the arrow that opens its pane');
+  assert.deepEqual(host.paneFloors, { 'app-2': [857, 553] }, 'a window-mode window\'s floor (docs/PEEK-SPLIT.md §4c)');
+  assert.equal(emits, 1);
+  host.receive({ type: 'paneMin', items: { 't-1': [574, 220], 'app-2': [857, 553, 1] } });
+  assert.equal(emits, 1, 'said again as it is: nothing drawn again');
+  host.receive({ type: 'paneMin', items: { 't-1': [574, 220] } });
+  assert.deepEqual(host.paneFloors, {}, 'its floor gone');
+  assert.equal(emits, 2);
+  host.receive({ type: 'paneMin', items: { a: [1, 2, 3], b: [1, 2, 3, 4], c: [5, 6, 1] } });
+  assert.deepEqual([host.paneMinimums, host.paneFloors], [{}, { c: [5, 6] }], 'a third number but 1, or a fourth: dropped');
+  const again = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', paneMin: { 'app-2': [857, 553, 1] } }), post: b.post });
+  assert.deepEqual([again.paneMinimums, again.paneFloors], [{}, { 'app-2': [857, 553] }], 'a page loaded again: its hello has them');
+  const over = createAppHost({ hello: hello(), post: b.post });
+  over.receive({ type: 'paneMin', items: { 'app-2': [857, 553, 1] } });
+  assert.deepEqual(over.paneFloors, {}, 'over a browser: none');
+});
+
 test("the app host in Margin's own window: a web item's picture for its card (`pagePicture`), only a picture's data URL, only while `elsewhere`; none over a browser", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });

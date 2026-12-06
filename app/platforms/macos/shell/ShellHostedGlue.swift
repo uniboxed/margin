@@ -134,6 +134,7 @@ final class LateHostEngine: HostedEngine {
     func follow(_ placement: HostPlacement, rects: [HostID: CGRect]) { resolve()?.follow(placement, rects: rects) }
     func pageRectChanged(_ placement: HostPlacement, rects: [HostID: CGRect]) async -> Bool { await resolve()?.pageRectChanged(placement, rects: rects) ?? false }
     func minimum(of id: HostID) -> CGSize? { resolve()?.minimum(of: id) }
+    func floor(of id: HostID) -> CGSize? { resolve()?.floor(of: id) }
     // (Every one the protocol's extension answers for a stand-in, forwarded: missed, the real app took the stand-in's
     // answer. 2026-11-21: `showsAlone` true with a split up (an item of main's profile only a tab switch), and
     // `liveFollowers` one window for a divider's drag of two.)
