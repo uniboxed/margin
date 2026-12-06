@@ -1340,8 +1340,11 @@ func hostedTests() {
     // ---- closing ----
     let mark4 = links.asked.count
     run { _ = library.perform("closeTab", ["windowId": 1, "tabId": aItem]) }
-    check("hosted: a web item closed: its tab closed by its copy, archived", links.types(since: mark4).first == "hostClose" && session.open[aItem] == nil
-          && library.items().allSatisfy { $0.id != aItem } && (library.values["archive"] as? JSONObject ?? [:]).count >= 1, "\(links.types(since: mark4))")
+    // (Its tab closed by its copy once what comes next is shown: the next tab's show asked first.)
+    let closeAsks = links.types(since: mark4)
+    check("hosted: a web item closed: its tab closed by its copy after the next one's show, archived", closeAsks.filter { $0 == "hostClose" }.count == 1
+          && closeAsks.lastIndex(of: "hostShow").map { $0 < closeAsks.firstIndex(of: "hostClose")! } != false && session.open[aItem] == nil
+          && library.items().allSatisfy { $0.id != aItem } && (library.values["archive"] as? JSONObject ?? [:]).count >= 1, "\(closeAsks)")
     run { _ = library.perform("closeTab", ["windowId": 1, "tabId": editItem]) }
     check("hosted: an app item closed: out of the engine's hosts at once (the rest of its close in the background)", !engine.isHosted(HostTarget.app("com.apple.TextEdit").id))
     hostRun { await engine.closesOver() }

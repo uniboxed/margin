@@ -1759,10 +1759,14 @@ impl Core {
     }
 
     /// HostedSession `wait`: `done` read at each step of `every` until true (true) or `seconds` are used up (false),
-    /// the steps counted, not the clock read: the same number of looks as the Swift.
+    /// the steps counted, not the clock read: the same number of looks as the Swift. Read again too as soon as what the
+    /// session reads changes (`Exec::notify`: a page's new layout, a host's event), the step's rest still waited out
+    /// after: a split's panes laid out 10 ms after a close were seen at the next step, 50 ms on (2026-12-06, ⌘W back to
+    /// a split: 65 ms before a window moved).
     pub(crate) async fn wait(&self, seconds: f64, mut done: impl FnMut() -> bool) -> bool {
         let every = self.options.borrow().every;
         let mut left = seconds;
+        let mut step = every;
         loop {
             if done() {
                 return true;
@@ -1770,8 +1774,17 @@ impl Core {
             if left <= 0.0 {
                 return false;
             }
-            self.sleep(every).await;
+            let from = self.ports.now();
+            // (Woken by a change with some of the step left: looked again, the rest waited; its time used up, whatever
+            // woke it, the step counted, so changes never stretch the bound.)
+            if let exec::Either::A(()) = exec::first_of(self.exec.changed(), self.sleep(step)).await {
+                step -= self.ports.now() - from;
+                if step > 0.0 {
+                    continue;
+                }
+            }
             left -= every;
+            step = every;
         }
     }
 }
