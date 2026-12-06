@@ -69,6 +69,22 @@ let fakePerform: SkyLight.Perform = { _, sel in fakeSkyCalls.append("perform \(N
 nonisolated(unsafe) var fakeComposed = CGAffineTransform(a: 1.2, b: 0, c: 0, d: 1.25, tx: -40, ty: -80)
 let fakeCatenated: SkyLight.GetCatenatedWindowTransform = { cid, window, out in fakeSkyCalls.append("composed \(cid) \(window)"); out.pointee = fakeComposed; return 0 }
 let fakeSetTransform: SkyLight.SetWindowTransform = { cid, window, t in fakeSkyCalls.append("transform \(cid) \(window) \(t.a) \(t.d) \(t.tx) \(t.ty)"); return 0 }
+// A window query's: the iterator steps once onto the window (`fakeWindowsLeft`), whose radii are `fakeCorners`.
+nonisolated(unsafe) var fakeWindowsLeft = 1
+nonisolated(unsafe) var fakeCorners = CGSize(width: 16, height: 11)
+nonisolated(unsafe) var fakeQueryNil = false
+let fakeQueryWindows: SkyLight.WindowQueryWindows = { cid, windows, count in
+    fakeSkyCalls.append("query \(cid) \((windows as NSArray).map { "\($0)" }.joined(separator: ",")) \(count)")
+    return fakeQueryNil ? nil : Unmanaged.passRetained("query" as NSString)
+}
+let fakeQueryResult: SkyLight.WindowQueryResultCopyWindows = { _ in fakeSkyCalls.append("windows"); return Unmanaged.passRetained("iterator" as NSString) }
+let fakeIteratorAdvance: SkyLight.WindowIteratorAdvance = { _ in
+    fakeSkyCalls.append("advance")
+    guard fakeWindowsLeft > 0 else { return false }
+    fakeWindowsLeft -= 1
+    return true
+}
+let fakeCornerRadii: SkyLight.WindowIteratorGetCornerRadii = { _ in fakeSkyCalls.append("corners"); return fakeCorners }
 
 // Everything macOS 27.2 has, unless a test takes something away.
 final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
@@ -98,6 +114,10 @@ final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
         case "SLSSpaceCopyValues": return p(fakeSpaceValues)
         case "SLSGetCatenatedWindowTransform": return p(fakeCatenated)
         case "SLSSetWindowTransform": return p(fakeSetTransform)
+        case "SLSWindowQueryWindows": return p(fakeQueryWindows)
+        case "SLSWindowQueryResultCopyWindows": return p(fakeQueryResult)
+        case "SLSWindowIteratorAdvance": return p(fakeIteratorAdvance)
+        case "SLSWindowIteratorGetCornerRadii": return p(fakeCornerRadii)
         default: return nil
         }
     }
@@ -128,8 +148,8 @@ func privateCallsTests() {
     let all = PrivateCalls.evaluate(FakePrivateResolver())
     check("private calls: all there: freeze, spaces and park on, nothing missing or changed",
           all.freeze && all.spaces && all.park && all.missing.isEmpty && all.mismatched.isEmpty && all.reasons.isEmpty, "\(all)")
-    check("private calls: the counts (13 functions, 1 class, 2 selectors)",
-          all.functionsFound == 13 && all.functionsTotal == 13 && all.classesFound == 1 && all.classesTotal == 1 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
+    check("private calls: the counts (17 functions, 1 class, 2 selectors)",
+          all.functionsFound == 17 && all.functionsTotal == 17 && all.classesFound == 1 && all.classesTotal == 1 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
     check("private calls: nothing checked that nothing calls (the live cover's, the active Space, the bridge's remove, the enumerator's candidate)",
           Set(PrivateCalls.functions).isDisjoint(with: ["SLSGetActiveSpace", "SLSSpaceSetAbsoluteLevel", "SLSSpaceGetAbsoluteLevel", "SLSShowSpaces", "SLSHideSpaces",
                                                          "SLSSpaceAddWindowsAndRemoveFromSpaces", "SLSSetWindowAlpha", "SLSCopyWindowsWithOptionsAndTags"])
@@ -152,7 +172,7 @@ func privateCallsTests() {
     }
     for name in ["SLSSpaceCreate", "SLSSpaceDestroy"] {
         let a = without(function: name)
-        check("private calls: no \(name): parking off", a.freeze && a.spaces && !a.park && a.missing == [name] && a.functionsFound == 12, "\(a)")
+        check("private calls: no \(name): parking off", a.freeze && a.spaces && !a.park && a.missing == [name] && a.functionsFound == 16, "\(a)")
     }
     for name in PrivateCalls.classes {
         let r = FakePrivateResolver()
@@ -219,12 +239,12 @@ func privateCallsTests() {
         let line = said.last ?? ""
         check("private calls: the launch line",
               line.hasPrefix("private calls on macOS 27.2 (26B123): freeze ok, spaces ok, park off: -initWithSpaceID:windows:options: encoding changed (@40@0:8, expected @36@0:8Q16@24I32)")
-              && line.contains("(13/13 functions, 1/1 classes, 2/2 selectors, 1 encoding changed); slot ok, follow ok in "), line)
+              && line.contains("(17/17 functions, 1/1 classes, 2/2 selectors, 1 encoding changed); slot ok, follow ok, corners ok in "), line)
         said = []
         Diagnostics.echo = { said.append($0) }
         _ = PrivateCalls.check(resolver: FakePrivateResolver(), defaults: nil)
         Diagnostics.echo = echo
-        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, park ok, geometry ok (13/13 functions, 1/1 classes, 2/2 selectors, encodings ok); slot ok, follow ok in "), "\(said)")
+        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, park ok, geometry ok (17/17 functions, 1/1 classes, 2/2 selectors, encodings ok); slot ok, follow ok, corners ok in "), "\(said)")
     } else { check("private calls: a test's defaults", false) }
 
     do {
@@ -250,6 +270,42 @@ func privateCallsTests() {
         check("follow: a degenerate transform is never set", !sky.setTransform(CGAffineTransform(a: 0, b: 0, c: 0, d: 1, tx: 0, ty: 0), ofOwn: 8))
         let refusing = SkyLight(resolver: FakePrivateResolver(), availability: all)
         check("follow: under the tests the wrappers refuse", refusing.composedTransform(of: 7) == nil && !refusing.setTransform(.identity, ofOwn: 8))
+    }
+    // ---- a window's own corners (MarginWindowController `hostedCorners`) ----
+    check("corners: all there: on, with no reason", all.corners && all.reasons["corners"] == nil, "\(all)")
+    for name in ["SLSWindowQueryWindows", "SLSWindowQueryResultCopyWindows", "SLSWindowIteratorAdvance", "SLSWindowIteratorGetCornerRadii"] {
+        let a = without(function: name)
+        check("corners: no \(name): the corners' part off (square holes), everything else on",
+              !a.corners && a.freeze && a.spaces && a.park && a.geometry && a.slot && a.follow && a.missing == [name] && a.reasons["corners"] == "\(name) missing", "\(a)")
+        let sky = SkyLight(resolver: FakePrivateResolver(), availability: a, refusing: false)
+        fakeSkyCalls = []
+        check("corners: no \(name): nothing read, nothing called", sky.cornerRadii(of: 7) == nil && !fakeSkyCalls.contains { $0.hasPrefix("query") }, "\(fakeSkyCalls)")
+    }
+    do {
+        let sky = SkyLight(resolver: FakePrivateResolver(), availability: all, refusing: false)
+        fakeSkyCalls = []
+        fakeWindowsLeft = 1
+        fakeCorners = CGSize(width: 16, height: 11)
+        check("corners: the window's top corners, then its bottom ones, from one query of it",
+              sky.cornerRadii(of: 7) == [16, 16, 11, 11] && fakeSkyCalls == ["cid", "query 42 7 1", "windows", "advance", "corners"], "\(fakeSkyCalls)")
+        fakeWindowsLeft = 0
+        check("corners: the query found no window: unknown", sky.cornerRadii(of: 7) == nil)
+        fakeWindowsLeft = 1
+        fakeQueryNil = true
+        check("corners: no query: unknown", sky.cornerRadii(of: 7) == nil)
+        fakeQueryNil = false
+        for bad in [CGSize(width: CGFloat.nan, height: 0), CGSize(width: -1, height: 0), CGSize(width: 16, height: CGFloat.infinity), CGSize(width: 500, height: 0)] {
+            fakeWindowsLeft = 1
+            fakeCorners = bad
+            check("corners: \(bad) isn't a radius: unknown", sky.cornerRadii(of: 7) == nil)
+        }
+        fakeSkyCalls = []
+        check("corners: invalid IDs are never queried", sky.cornerRadii(of: 0) == nil && sky.cornerRadii(of: -3) == nil && fakeSkyCalls.isEmpty, "\(fakeSkyCalls)")
+        let refusing = SkyLight(resolver: FakePrivateResolver(), availability: all)
+        fakeSkyCalls = []
+        check("corners: under the tests the wrapper refuses", refusing.cornerRadii(of: 7) == nil && fakeSkyCalls.isEmpty)
+        fakeCorners = CGSize(width: 16, height: 11)
+        fakeWindowsLeft = 1
     }
     // ---- the slot's part ----
     check("slot: all there: on, with no reason", all.slot && all.reasons["slot"] == nil, "\(all)")

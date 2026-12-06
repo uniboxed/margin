@@ -332,6 +332,22 @@ final class PageCore {
         defer { margin_buffer_free(p, len) }
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
+    // The hosted window's own corners as the window server draws them (top-left, top-right, bottom-right, bottom-left;
+    // nil: unread, square).
+    func setHostedCorners(_ corners: [CGFloat]?) {
+        guard let corners, corners.count == 4 else { return margin_page_set_hosted_corners(page, nil) }
+        let raw = corners.map(Double.init)
+        raw.withUnsafeBufferPointer { margin_page_set_hosted_corners(page, $0.baseAddress) }
+    }
+    // The one hosted window's hole short of the page area: what's behind it in the ground colour (a window-mode app's).
+    var backdropGround: Bool { margin_page_backdrop_ground(page) }
+    // The holes the last placing cut in the ground, as its page is told them (`{"type":"groundHoles","holes":[…]}`).
+    var groundHolesMessage: String {
+        var len = 0
+        guard let p = margin_page_ground_holes_message(page, &len) else { return #"{"type":"groundHoles","holes":[]}"# }
+        defer { margin_buffer_free(p, len) }
+        return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
+    }
     func setHostedFrame(_ frame: CGRect?) {
         guard var f = frame?.raw else { return margin_page_set_hosted_frame(page, nil) }
         margin_page_set_hosted_frame(page, &f)

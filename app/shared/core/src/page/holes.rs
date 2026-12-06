@@ -20,6 +20,20 @@ pub fn hole_radii(r: &Rect, page: &Rect, radii: &[f64]) -> [f64; 4] {
     out
 }
 
+/// A hosted window's own rounded corners on its hole (`window_corners`): each corner still square in `out` (not one of the
+/// page card's) takes the window's radius where the hole's corner is the window's own (within half a point: the hole
+/// is the window's bounds there, not cut by the page area's edge). A corner a full-screen window has none (0).
+pub fn window_corners(out: &mut [f64; 4], hole: &Rect, window: &Rect, corners: &[f64; 4]) {
+    let (h, w) = (Cg::standard(hole), Cg::standard(window));
+    let mine = [(h.min_x(), h.min_y()), (h.max_x(), h.min_y()), (h.max_x(), h.max_y()), (h.min_x(), h.max_y())];
+    let its = [(w.min_x(), w.min_y()), (w.max_x(), w.min_y()), (w.max_x(), w.max_y()), (w.min_x(), w.max_y())];
+    for i in 0..4 {
+        if out[i] == 0.0 && (mine[i].0 - its[i].0).abs() <= 0.5 && (mine[i].1 - its[i].1).abs() <= 0.5 {
+            out[i] = corners[i];
+        }
+    }
+}
+
 /// `r` less `cut` (`subtract`): the parts above, below, left and right of what they share, each kept only if it's more
 /// than half a point both ways; `r` itself when they share nothing with a size. Added to `out`.
 pub fn subtract(r: &Rect, cut: &Rect, out: &mut Vec<Rect>) {
@@ -122,6 +136,22 @@ mod tests {
         cut_buttons(&hole, buttons.as_ref(), &page, radii, &mut out);
         assert!(out.iter().all(|g: &GroundHole| g.has_radii));
         out.iter().map(|g| (g.rect, g.radii)).collect()
+    }
+
+    #[test]
+    fn a_windows_own_corners_where_the_holes_are_its() {
+        let window = Rect::new(459.0, 231.0, 857.0, 553.0);
+        let mut out = [0.0; 4];
+        window_corners(&mut out, &window, &window, &[16.0, 16.0, 11.0, 11.0]);
+        assert_eq!(out, [16.0, 16.0, 11.0, 11.0]);
+        // Cut by the page area's right edge: those corners aren't the window's.
+        let mut out = [0.0; 4];
+        window_corners(&mut out, &Rect::new(459.0, 231.0, 700.0, 553.0), &window, &[16.0; 4]);
+        assert_eq!(out, [16.0, 0.0, 0.0, 16.0]);
+        // The card's corner already there stays.
+        let mut out = [10.0, 0.0, 0.0, 0.0];
+        window_corners(&mut out, &window, &window, &[16.0; 4]);
+        assert_eq!(out, [10.0, 16.0, 16.0, 16.0]);
     }
 
     #[test]

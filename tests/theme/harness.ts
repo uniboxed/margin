@@ -551,6 +551,8 @@ const withRuntime = Object.assign(T, {
   // A space's background (M2.9): what Margin's layer has drawn, the page's corners as Margin.app is told them (with
   // its ground), the variables as the theme's root computes them.
   rtBackground() { return rt.runtime!.backgroundDrawn(); },
+  // Margin.app's holes (its `groundHoles` push): the layer cut there in place of the page card; null: the page card again.
+  rtGroundHoles(list: { left: number, top: number, width: number, height: number, radii: number[] }[] | null) { rt.runtime!.groundHoles(list); },
   rtCornerFillGround() { return cornerFill(rt.target.querySelector('m-page'), { ground: rt.runtime!.backgroundAt }); },
   rtBackgroundAt(x: number, y: number) { return rt.runtime!.backgroundAt(x, y); },
   // Edit Theme Color (M2.9 step 4): its parts (boxes and states: its content is closed), whether it's open and where.

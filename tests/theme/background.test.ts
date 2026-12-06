@@ -114,6 +114,29 @@ for (const [engineName, engine] of ENGINES) {
             assert.ok(ground && close(px(at[0], at[1]), (ground.match(/\d+/g) ?? []).map(Number)), `the ground at ${at}: ${px(at[0], at[1])} vs ${ground}`);
           });
 
+          await tt.test('Margin.app\'s holes: the ground drawn in the page card everywhere but there (a window-mode app\'s window, an empty card)', async () => {
+            const l = await layout();
+            // A window smaller than the page area, centred, its corners rounded 16 (VoiceOver Utility's, 2026-12-06).
+            const pw = W - l.left - l.right, ph = H - l.top - l.bottom;
+            const hole = { left: l.left + Math.round(pw / 4), top: l.top + Math.round(ph / 4), width: 2 * Math.round(pw / 4), height: 2 * Math.round(ph / 4), radii: [16, 16, 16, 16] };
+            await ev((list) => T.rtGroundHoles(list), [hole]);
+            let px = await shot();
+            const inside = (x: number, y: number) => close(px(x, y), PAGE, 0);
+            assert.ok(inside(hole.left + hole.width / 2, hole.top + hole.height / 2), 'the window shows through its hole');
+            assert.ok(inside(hole.left + 17, hole.top + 3) && inside(hole.left + 3, hole.top + 17), 'up to its edges');
+            assert.ok(!inside(hole.left + 1, hole.top + 1), 'not in its rounded corner: the ground there');
+            const around = [[l.left + 12, l.top + 12], [W - l.right - 12, H - l.bottom - 12], [hole.left - 4, hole.top + hole.height / 2]];
+            for (const [x, y] of around) assert.ok(!inside(x, y), `the ground in the page card around it at ${x},${y}: ${px(x, y)}`);
+            // None: the whole card the ground (an empty card, a loader's), nothing of the page.
+            await ev(() => T.rtGroundHoles([]));
+            px = await shot();
+            assert.ok(!inside(hole.left + hole.width / 2, hole.top + hole.height / 2), 'no hole: the ground over the page card too');
+            // Not said (a browser's page): the page card cut out again, the page through its whole box.
+            await ev(() => T.rtGroundHoles(null));
+            px = await shot();
+            assert.ok(inside(hole.left + hole.width / 2, hole.top + hole.height / 2) && inside(l.left + 12, l.top + 12), 'the page card cut out again');
+          });
+
           await tt.test('the text on the ground is Margin\'s', async () => {
             for (const sel of onGround) {
               const color = await ev((s) => { const el = __rt.target.querySelector(s); return el ? getComputedStyle(el).color : null; }, sel);

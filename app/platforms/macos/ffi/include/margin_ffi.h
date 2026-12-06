@@ -738,6 +738,9 @@ bool margin_page_hosted_closed(MarginPage *page, int64_t number); // its row's c
 bool margin_page_set_panes_cover(MarginPage *page, const uint8_t *json, size_t len); // a split's panes covered by their own loaders ([{ item, label, app, hold }]; []: over); true: changed
 uint8_t *margin_page_panes_cover_message(const MarginPage *page, size_t *out_len); // {"type":"panesCover","panes":[…]}: the panes still loading; freed with margin_buffer_free
 void margin_page_set_hosted_frame(MarginPage *page, const MarginRect *frame); // NULL: unread
+void margin_page_set_hosted_corners(MarginPage *page, const double *corners); // four: top-left, top-right, bottom-right, bottom-left; NULL: unread (square)
+bool margin_page_backdrop_ground(const MarginPage *page); // the one hole short of the page area: the backdrop in the ground colour
+uint8_t *margin_page_ground_holes_message(const MarginPage *page, size_t *out_len); // {"type":"groundHoles","holes":[{rect, radii}…]}: the holes the last placing cut; freed with margin_buffer_free
 bool margin_page_set_visible(MarginPage *page, const MarginShown *list, size_t len); // true: more than their rects changed
 void margin_page_set_frames(MarginPage *page, const MarginFrame *list, size_t len);
 bool margin_page_set_following(MarginPage *page, bool on);
