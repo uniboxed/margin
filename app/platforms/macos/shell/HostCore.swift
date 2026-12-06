@@ -998,7 +998,7 @@ nonisolated enum HostClose {
         static let viaCopy = Facts(rawValue: 1 << 9), ownSpace = Facts(rawValue: 1 << 10), person = Facts(rawValue: 1 << 11)
         static let privateSpace = Facts(rawValue: 1 << 12), madeByMargin = Facts(rawValue: 1 << 13), safari = Facts(rawValue: 1 << 14)
         static let axRefused = Facts(rawValue: 1 << 15), exitUnconfirmed = Facts(rawValue: 1 << 16)
-        static let covered = Facts(rawValue: 1 << 17)
+        static let covered = Facts(rawValue: 1 << 17), othersOpen = Facts(rawValue: 1 << 18)
     }
     // How the close waits: a failed open (waited), a row closed (watched), Margin's quit.
     enum Exit: UInt8 { case waited = 0, watched, atQuit }
@@ -1130,6 +1130,12 @@ nonisolated extension HostCore {
     func showRules(superseded: Bool, previousReady: Bool, isApp: Bool, preparing: Bool, minimized: Bool = false) -> (showPrevious: Bool, fallsBack: Bool) {
         let a = call(["type": "showRules", "superseded": superseded, "previousReady": previousReady, "isApp": isApp, "preparing": preparing, "minimized": minimized])
         return (a["showPrevious"] as? Bool ?? false, a["fallsBack"] as? Bool ?? false)
+    }
+    // Whether a Safari window is asked into full screen by its copy from its display's Desktop (core host/acquire.rs
+    // `copy_ask_from`): a normal window standing in a full-screen Space, Margin's or one it doesn't fill. `fills`: whether
+    // it fills the other full-screen Space it's in (nil: unread).
+    func copyAsksFromDesktop(member: Bool, inMargin: Bool, inOther: Bool, fills: Bool?) -> Bool {
+        call(["type": "copyAskFrom", "member": member, "inMargin": inMargin, "inOther": inOther, "fills": fills.map { $0 as Any } ?? NSNull()])["from"] as? String == "desktop"
     }
     // An open's window found (core host/acquire.rs): its run begun with the engine's waits, then a read's next step.
     func acquireBegin(isApp: Bool, personal: Bool, checksWanted: Bool, waits o: HostEngine.Options, now: Double) -> UInt64 {

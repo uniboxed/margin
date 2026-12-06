@@ -358,7 +358,9 @@ func restoredSweepTests(_ library: Library) {
         check("hosted restored: the poll's sweep after it closes nothing again (once per link)", !links.asked.contains { $0.type == "closeWindow" })
     }
     do {
-        // None such (the usual case): nothing closed or waited for before it's said linked; the poll's sweep closes them.
+        // None such: its restored windows closed and gone all the same before it's said linked (a window Safari was still
+        // restoring in full screen, its Space not listed yet at the link, closed by the poll's sweep just after Margin's
+        // window was asked, was taken for that window: 2026-12-05 17:17:49, the open failed and Safari was quit).
         let stub = StubLaunchEngine()
         stub.safariPid = 4242
         stub.fullScreen = []
@@ -366,14 +368,48 @@ func restoredSweepTests(_ library: Library) {
         links.profiles = ["s-default"]
         links.restored = ["s-default": [96]]
         links.windowsOf = ["s-default": [96]]
+        var order: [String] = []
+        links.onCloseWindow = { id in
+            order.append("close \(id)")
+            links.windowsOf["s-default"]?.removeAll { $0 == id }
+        }
         let s = HostedSession(library: library, engine: stub, links: links)
         s.sleep = { _ in await Task.yield() }
         let linked = hostRun { await s.safariLinked("s-default") }
-        let before = links.asked.filter { $0.type == "closeWindow" }.count
+        order.append("linked")
+        check("hosted restored: no full-screen Space of Safari's at the link: its restored windows closed and gone all the same before it's said linked",
+              linked == true && order == ["close 96", "linked"] && stub.listedReads == 0, "\(order) \(links.asked.map(\.type))")
+        links.asked = []
         s.sweepRestoredSafariWindows()
         hostRun { for _ in 0..<5 { await Task.yield() } }
-        check("hosted restored: no full-screen Space of Safari's: said linked with nothing closed; the poll's sweep closes its restored windows as before",
-              linked == true && before == 0 && links.asked.filter { $0.type == "closeWindow" }.map { int($0.payload["windowId"]) } == [96], "\(links.asked.map(\.type))")
+        check("hosted restored: …the poll's sweep after it closes nothing again (once per run)", !links.asked.contains { $0.type == "closeWindow" })
+    }
+    do {
+        // The poll's sweep closing them already as the profile links (it came first): waited for, gone from its copy's
+        // windows, before it's said linked; never closed twice.
+        let stub = StubLaunchEngine()
+        stub.safariPid = 4242
+        stub.fullScreen = []
+        let links = FakeHostedLinks()
+        links.profiles = ["s-default"]
+        links.restored = ["s-default": [96, 97]]
+        links.windowsOf = ["s-default": [96, 97]]
+        var order: [String] = []
+        let s = HostedSession(library: library, engine: stub, links: links)
+        var looks = 0
+        s.sleep = { _ in
+            looks += 1
+            // (Safari takes the sweep's windows down a few looks later.)
+            if looks == 3 { links.windowsOf["s-default"] = []; order.append("gone") }
+            await Task.yield()
+        }
+        links.onCloseWindow = { id in order.append("close \(id)") }
+        s.sweepRestoredSafariWindows()
+        let linked = hostRun { await s.safariLinked("s-default") }
+        order.append("linked")
+        let closes = links.asked.filter { $0.type == "closeWindow" }.count
+        check("hosted restored: the sweep's closes under way at the link: waited for, gone from its copy's windows, before it's said linked (each closed once)",
+              linked == true && order.last == "linked" && order.dropLast().contains("gone") && closes == 2, "\(order) closes \(closes)")
     }
 }
 

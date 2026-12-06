@@ -176,6 +176,12 @@ fn a_stray_in_its_turn_read_again() {
     }
     assert_eq!(m.stray(h, 3.0, Place::Nowhere, true, true), Stray::ParkOnly { count: 4 }, "its returns spent");
     assert_eq!(m.stray(h, 4.0, Place::Unread, true, true), Stray::PutBack, "a fresh budget after");
+    // Marked gone since the poll's read (closed while it was placed again, its grace running): never brought back.
+    let (mut m, h) = model(Phase::Shown);
+    m.set_int(h, Field::Phase, Phase::Preparing as i64);
+    assert!(m.gone_while_placed(h, 5.0, Read::Unread, true));
+    assert_eq!(m.stray(h, 5.1, Place::Unread, true, true), Stray::Nothing);
+    assert_eq!(m.stray(h, 5.1, Place::Nowhere, true, true), Stray::Nothing);
 }
 
 #[test]
