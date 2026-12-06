@@ -1098,8 +1098,8 @@ nonisolated extension HostCore {
         if let mark { q["mark"] = max(0, mark) }
         return call(q)["hold"] as? Bool ?? false
     }
-    func layoutRunBegin(order: [String], staying: [String], held: [String], wasCount: Int) -> UInt64 {
-        (call(["type": "layoutRunBegin", "order": order, "staying": staying.sorted(), "held": held.sorted(), "wasCount": wasCount])["run"] as? NSNumber)?.uint64Value ?? 0
+    func layoutRunBegin(order: [String], staying: [String], held: [String], wasCount: Int, keysAway: Bool = false) -> UInt64 {
+        (call(["type": "layoutRunBegin", "order": order, "staying": staying.sorted(), "held": held.sorted(), "wasCount": wasCount, "keysAway": keysAway])["run"] as? NSNumber)?.uint64Value ?? 0
     }
     func layoutRunNext(_ run: UInt64, shown: Bool?, count: Int?) -> [String: Any] {
         call(["type": "layoutRunNext", "run": run, "shown": shown.map { $0 as Any } ?? NSNull(), "count": count.map { $0 as Any } ?? NSNull()])
