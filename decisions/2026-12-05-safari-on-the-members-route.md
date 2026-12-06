@@ -48,6 +48,13 @@ log, and what was wrong:
   in that Safari, which it restored as it started and which are Margin's to close; parked ones; its toolbar. Margin's
   own quit quits it as before.
 
+**A flake found on the way (main's too)** — `closed while placed again (in no Space, not put back)`, both variants, failed
+the merge queue (run 47587201736) and feat/quick-window's CI (47587701987). The poll read the shown window as strayed
+and queued a bring-back; the placing then failed, found the window gone (closed by the person while it was placed
+again) and started the reconciler's grace; the bring-back ran after it, placed the gone window again, and fell back to
+window mode. **Fix** (core `host/model/watch.rs` `stray`): a host marked gone is never brought back. Stressed under load,
+the suite alone: main failed 10 times (both variants, CI's message among them), the fix none, over about as many runs.
+
 **Tests:** `app/platforms/macos/shell/tests/safari-members-tests.swift` (the profile held at members, and on tiles: its
 window opened in Margin's Space; window mode with its toolbar; a failed open, and a row's close with and without the
 person's window). `hosted-tests.swift` covers restored windows closed before the link with no full-screen Space, and
