@@ -404,7 +404,19 @@ impl Core {
         payload.insert("fps".into(), json!(PIP_FPS));
         let (p, it) = (profile.to_string(), item.to_string());
         self.exec.spawn(async move {
-            let answer = c.ask(&p, "hostPip", payload).await;
+            let mut answer = c.ask(&p, "hostPip", payload.clone()).await;
+            // (Its copy not linked (its background starting again, slow under load: 40 s at a load of 49, 2026-12-05):
+            // asked again once it links again, while it's still the one shown; its panel shows its title meanwhile.)
+            if answer.error.as_deref().is_some_and(super::requests::link_went_down) && c.pip_wanted(&it) {
+                let was = c.ports.link_epoch(&p);
+                c.note(format!("Picture in picture of {it}: its copy not linked: asked again once it is"));
+                while c.pip_wanted(&it) && !c.ports.link_epoch(&p).is_some_and(|e| Some(&e) != was.as_ref()) {
+                    c.exec.changed().await;
+                }
+                if c.pip_wanted(&it) {
+                    answer = c.ask(&p, "hostPip", c.pip_payload_again(&it, payload)).await;
+                }
+            }
             let ok = answer.result.as_ref().and_then(|r| json::flag(r.get("ok"))) == Some(true);
             // (The tab its copy started it in: known from now, in this link's epoch.)
             if ok && let Some(t) = answer.result.as_ref().and_then(|r| swift_int(r.get("tabId"))) {
@@ -421,6 +433,20 @@ impl Core {
                 c.end_pip(&format!("its page didn't start it ({why})"), false);
             }
         });
+    }
+
+    /// Whether the picture in picture for `item` is still the one shown (a start's wait for its copy).
+    fn pip_wanted(&self, item: &str) -> bool {
+        self.pip_now().is_some_and(|p| p.item == item)
+    }
+
+    /// A start asked again after its copy linked again: its tab as known now (a frame may have named it).
+    fn pip_payload_again(&self, item: &str, mut payload: Object) -> Object {
+        if let Some(tab) = self.pip_now().and_then(|p| p.tab) {
+            payload.insert("tabId".into(), json!(tab));
+        }
+        payload.insert("itemId".into(), json!(item));
+        payload
     }
 
     /// The window's page told what it is.

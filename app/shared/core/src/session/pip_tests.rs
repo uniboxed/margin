@@ -594,3 +594,34 @@ fn a_copy_window_found_again_its_word_from_before_replaced() {
     let seen = pump(&s, &world, out, &mut ok);
     assert!(asked(&seen).is_empty() && s.core().pip_now().is_none(), "no video plays: none started");
 }
+
+#[test]
+fn a_start_while_its_copy_isnt_linked_is_asked_again_once_it_links_again() {
+    // (Its background starting again, slow under load: "its page didn't start it (not linked)", 2026-12-05.)
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    let out = show(&s, "w");
+    let seen = pump(&s, &world, out, &mut |_| json!({ "result": null, "error": "not linked" }));
+    assert_eq!(asked(&seen).len(), 1);
+    assert_eq!(s.core().pip_now().map(|p| p.item), Some("v".to_string()), "kept: its title shown meanwhile");
+    assert!(s.done().iter().any(|l| l.contains("asked again once it is")), "{:?}", s.done());
+    world.epochs.borrow_mut().insert("s-default".into(), "e2".into());
+    let out = s.input(&json!({ "type": "linked", "profile": "s-default", "browser": "safari" }));
+    let seen = pump(&s, &world, out, &mut ok);
+    let again: Vec<Value> = asked(&seen).into_iter().filter(|a| a["command"] == json!("start")).collect();
+    assert_eq!(again.len(), 1, "{seen:?}");
+    assert_eq!(again[0]["url"], json!("https://www.video.example/watch?v=1"));
+    assert!(s.core().pip_now().is_some());
+
+    // Back on screen before it links: not asked again.
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    let out = show(&s, "w");
+    pump(&s, &world, out, &mut |_| json!({ "result": null, "error": "not linked" }));
+    let out = show(&s, "v");
+    pump(&s, &world, out, &mut ok);
+    world.epochs.borrow_mut().insert("s-default".into(), "e2".into());
+    let out = s.input(&json!({ "type": "linked", "profile": "s-default", "browser": "safari" }));
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(asked(&seen).iter().all(|a| a["command"] != json!("start")), "{seen:?}");
+}
