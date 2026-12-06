@@ -42,6 +42,15 @@ fn quit_closed_first_home_and_where_before_the_quit() {
     assert!(quits(&app()));
     assert!(!quits(&Facts { shares_app: true, ..app() }));
     assert!(!quits(&Facts { launched_by_margin: false, ..app() }));
+    // A Safari Margin started: quit only when nothing else of it is open (the person's other profile, their window).
+    let safari =
+        Facts { launched_by_margin: true, safari: true, copy_window: true, via_copy: true, ..Facts::default() };
+    assert!(quits(&safari));
+    assert!(!quits(&Facts { others_open: true, ..safari }), "another of its windows open");
+    assert!(
+        quits(&Facts { others_open: true, ..app() }),
+        "an app's other windows: quit as before (read for Safari only)"
+    );
     assert!(close_first_asks(true, &app()));
     assert!(!close_first_asks(false, &app()));
     assert!(!close_first_asks(true, &Facts { ax_refused: true, ..app() }), "its button wouldn't be pressed");

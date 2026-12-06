@@ -57,6 +57,9 @@ pub struct Facts {
     /// Margin's page area. The Mac: Margin's Space current; a window brought in from a private Space comes in front
     /// of the others there, so a parked one brought in while something is shown isn't covered.
     pub covered: bool,
+    /// Another window of its app's is open in a user Space, not hosted (the person's work in it: another profile's
+    /// window in Safari, one they opened in it). Read for a Safari window's host only.
+    pub others_open: bool,
 }
 
 impl Facts {
@@ -82,6 +85,7 @@ impl Facts {
             ax_refused: on(15),
             exit_unconfirmed: on(16),
             covered: on(17),
+            others_open: on(18),
         }
     }
 }
@@ -136,9 +140,11 @@ pub fn give_back(f: &Facts) -> GiveBack {
     }
 }
 
-/// Whether its app is quit: an app Margin started that no other host shares.
+/// Whether its app is quit: an app Margin started that no other host shares. A Safari Margin started is never quit while
+/// another of its windows is open (`others_open`): quitting Safari closes every profile's windows, the person's too
+/// (a failed open quit it on the real Mac, 2026-12-05 17:18:00, with Safari's other profile linked).
 pub fn quits(f: &Facts) -> bool {
-    f.launched_by_margin && !f.shares_app
+    f.launched_by_margin && !f.shares_app && !(f.safari && f.others_open)
 }
 
 /// Whether its window may be closed by its close button before its quit, asked of its app (does it keep its windows
