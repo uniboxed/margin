@@ -45,6 +45,17 @@ pub fn pane_rect(pane: &Rect, content: &Rect) -> Rect {
     Rect::new(x0, y0, r.max_x().round() - x0, r.max_y().round() - y0)
 }
 
+/// A pane's rect held with at least a point on the content: one wholly past its edge (the Library's slide moves the
+/// page area right, keeping its width, and a split's later panes with it) moved back until a point of it is on, its
+/// size kept. A full-screen window's tile in Margin's Space can't be wholly off the display (host/layout.rs `tile`):
+/// sent there, Music's pane fell out of full screen into window mode and its own Space's end showed the Desktop
+/// (2026-12-06 17:07:52). The point it keeps lies under Margin's window, outside the page area's hole.
+pub fn held_on(r: &Rect, content: &Rect) -> Rect {
+    let c = Cg::standard(content);
+    let along = |start: f64, size: f64, lo: f64, hi: f64| start.min(hi - 1.0).max(lo - size + 1.0);
+    Rect::new(along(r.x, r.width, c.min_x(), c.max_x()), along(r.y, r.height, c.min_y(), c.max_y()), r.width, r.height)
+}
+
 /// Where the hosted window goes while hosting (`hostedPlacement`): the page area from a layout its page measured
 /// hosting (or with the sidebar alone), in full screen at its size, and the display's frame its own Space lays it
 /// out in (`display`: none, the zero rect). None until then, and while the window is narrowed.
@@ -142,6 +153,16 @@ mod tests {
             pane_rect(&Rect::new(0.4, 0.5, 620.4, 965.5), &Rect::new(248.0, 8.0, 1.0, 1.0)),
             Rect::new(248.0, 9.0, 621.0, 965.0)
         );
+        // The Library's slide, 2026-12-06: Reminders' pane at 1456 (partly on: as it is), Music's at 1730 (wholly past
+        // the display's 1512: moved back to keep a point on, its size kept).
+        let screen = Rect::new(0.0, 0.0, 1512.0, 982.0);
+        let on = Rect::new(1456.0, 41.0, 266.0, 933.0);
+        assert_eq!(held_on(&on, &screen), on, "partly on: as it is");
+        assert_eq!(held_on(&Rect::new(1730.0, 41.0, 980.0, 933.0), &screen), Rect::new(1511.0, 41.0, 980.0, 933.0));
+        assert_eq!(held_on(&Rect::new(-1200.0, 41.0, 980.0, 933.0), &screen), Rect::new(-979.0, 41.0, 980.0, 933.0));
+        assert_eq!(held_on(&Rect::new(100.0, 1200.0, 500.0, 400.0), &screen), Rect::new(100.0, 981.0, 500.0, 400.0));
+        assert_eq!(held_on(&Rect::new(1512.0, 41.0, 980.0, 933.0), &screen).x, 1511.0, "at the edge: off, held");
+        assert_eq!(held_on(&Rect::new(1511.0, 41.0, 980.0, 933.0), &screen).x, 1511.0, "a point on: as it is");
     }
 
     #[test]

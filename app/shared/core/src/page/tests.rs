@@ -479,6 +479,15 @@ fn layout_reports() {
         ("s", vec![("a", Rect::new(0.0, 0.0, 620.0, 966.0)), ("b", Rect::new(628.0, 0.0, 628.0, 966.0))])
     );
     assert!(!p.set_layout_bytes(split).panes_changed);
+    // The Library's slide (the page area moved right, its width kept): a pane wholly past the display kept a point on
+    // it, so its full-screen window's tile can stay in Margin's Space (2026-12-06: Music fell out of full screen).
+    let slid = br#"{"insets":{"left":1456,"top":8,"right":-1198,"bottom":8},"container":{"width":1512,"height":982},"split":"s","panes":[{"id":"a","rect":[1456,8,266,966]},{"id":"b","rect":[1730,8,980,966]}],"pageHosted":true}"#;
+    p.set_layout_bytes(slid);
+    let (_, panes) = p.panes(Rect::new(0.0, 0.0, 1512.0, 982.0)).expect("a split");
+    assert_eq!(
+        panes.collect::<Vec<_>>(),
+        vec![("a", Rect::new(1456.0, 8.0, 266.0, 966.0)), ("b", Rect::new(1511.0, 8.0, 980.0, 966.0))]
+    );
 }
 
 #[test]
