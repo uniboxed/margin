@@ -544,6 +544,8 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false }
     // (Edit Theme Color's glass: the system's materials while its panel is open.)
     materials: (on) => materials.panel(on),
   });
+  // (Margin.app's holes as last said: the new runtime's background cut there too.)
+  if (groundHoles) runtime.groundHoles(groundHoles);
   // (The page's own hover: the theme's sheets and Margin's own, every :hover also [m-hover]; the marks start again.)
   for (const sheet of runtime.view.sheets ?? []) { try { withHoverAttr(sheet.cssRules); } catch { /* a sheet not readable: its :hover only */ } }
   hoverChain = [];
@@ -600,6 +602,19 @@ function hostedFrameSaid(rect: unknown) {
   hostedBox = Array.isArray(rect) && rect.length === 4 && rect.every((v) => Number.isFinite(v)) && rect[2] > 0 && rect[3] > 0
     ? { left: rect[0], top: rect[1], right: rect[0] + rect[2], bottom: rect[1] + rect[3] } : null;
   for (const wake of [...hostedWaiters]) wake();
+}
+/** The holes Margin.app cuts in its ground as it last said them (`groundHoles`: MarginWindowController.sayGroundHoles,
+ *  the core's page `ground_holes_message`), each a box with its corners; null: none said yet. A space's background is
+ *  cut there (ui/background.ts `holes`), kept here for the runtime a theme swap makes next. */
+let groundHoles: { left: number, top: number, width: number, height: number, radii: number[] }[] | null = null;
+function groundHolesSaid(list: unknown) {
+  groundHoles = (Array.isArray(list) ? list : []).flatMap((h) => {
+    const r = h?.rect, c = h?.radii;
+    if (!Array.isArray(r) || r.length !== 4 || !r.every((v) => Number.isFinite(v)) || r[2] <= 0 || r[3] <= 0) return [];
+    const radii = Array.isArray(c) && c.length === 4 && c.every((v) => Number.isFinite(v) && v >= 0) ? c.map(Number) : [0, 0, 0, 0];
+    return [{ left: r[0], top: r[1], width: r[2], height: r[3], radii }];
+  });
+  runtime?.groundHoles(groundHoles);
 }
 /** Every visible host's window in this page while more than one is (docs/PEEK-SPLIT.md §1: a card, a split's panes),
  *  as the app last said them (`hostedFrames`), back to front; empty: one host (its frame is `hostedBox`). */
@@ -1088,6 +1103,9 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
     // Every visible host's window while several are (MarginWindowController.sayHostedFrames): kept for the preview card and
     // split view's panes (docs/PEEK-SPLIT.md §2-§4).
     if (msg?.type === 'hostedFrames') { host.drawnAfter(msg.seq); hostedFramesSaid(msg.frames); tellHostedFrames(); return; }
+    // The holes it cuts in its ground (MarginWindowController.sayGroundHoles): a space's background drawn everywhere but
+    // there, its number said back once drawn.
+    if (msg?.type === 'groundHoles') { host.drawnAfter(msg.seq); groundHolesSaid(msg.holes); return; }
     // The trackpad's phases over Margin's UI (MarginWindowController.wheelPhase): for the space swipe (ui/behaviors/
     // swipe.ts), which web pages' wheel events don't tell.
     if (msg?.type === 'wheelPhase') {

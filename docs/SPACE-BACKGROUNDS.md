@@ -190,7 +190,11 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   - layers, bottom to top: the underlay (near-white or near-black, a touch of the key colour's hue), the colours at
     `0.14 + 0.86 × intensity`, the texture at the amount;
   - cut out of the page card's outer box (`<m-page>`'s border box and its four corner radii: `View.measurePageOuter`,
-    not part of the layout Margin.app is told) with `clip-path: path(evenodd, …)`, placed again at every layout.
+    not part of the layout Margin.app is told) with `clip-path: path(evenodd, …)`, placed again at every layout. In
+    Margin.app's own window it's cut at the holes Margin cuts in its ground instead (its `groundHoles` push, the core's
+    page `ground_holes_message`, each hole with its corners: a window-mode app's window its own rounded ones), so the
+    page card's empty parts (around a window smaller than the page area, an empty card) show the background, never
+    a flat colour, and it's never over a hosted window (2026-12-06, decisions/2026-12-06-window-mode-borders.md).
 - **The colours' layout** has one description (`layersOf`) for both the CSS and the colour at any point (`groundAt`):
   one colour flat; two a 135° gradient; three a 160° gradient with a soft radial wash of each at three corners.
 - **What the runtime sets** while the space shown has a background (none otherwise, so a theme's `var(--m-…, own)`

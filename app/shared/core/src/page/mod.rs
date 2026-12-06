@@ -207,6 +207,13 @@ pub struct Page {
     /// A field of Margin's wants the keys (the page's `focus`: press.rs).
     field_keys: bool,
     hosted_frame: Option<Rect>,
+    /// The hosted window's own corners as the window server draws it (top-left, top-right, bottom-right, bottom-left;
+    /// none: square, as a window in full screen is).
+    hosted_corners: [f64; 4],
+    /// The ground the last placing of the holes left (what `ground_holes_message` says).
+    ground_said: Ground,
+    /// The last placing left one hole short of the page area (`backdrop_ground`).
+    hole_inside: bool,
     /// The shown window's top band lying under Margin's window (the covered route: `set_band`), page points.
     band: Option<f64>,
     /// The band drawn above a Chrome or Edge pane stacked below another (set_pane_band), page points.
@@ -297,6 +304,9 @@ impl Page {
             slides_said: std::cell::Cell::new(true),
             field_keys: false,
             hosted_frame: None,
+            hosted_corners: [0.0; 4],
+            ground_said: Ground::None,
+            hole_inside: false,
             hosted_buttons: None,
             buttons: Vec::new(),
             loading: None,
@@ -410,6 +420,44 @@ impl Page {
     }
     pub fn ground_holes(&self) -> &[GroundHole] {
         &self.ground_holes
+    }
+
+    /// Whether what's behind the one hosted window shows Margin's ground colour (`backdrop_ground`): its hole is short of
+    /// the page area (a window-mode app's window, smaller and centred), so whatever its window leaves see-through inside
+    /// its own bounds (its rounded corners, a margin some apps draw nothing in: VoiceOver Utility's, 2026-12-06) is the
+    /// page's colour around it, not the plain grey behind a full-screen app's glass.
+    pub fn backdrop_ground(&self) -> bool {
+        self.hole_inside
+    }
+
+    /// The holes the last placing cut in the ground, as its page is told them (`{"type":"groundHoles","holes":[{"rect":
+    /// [x, y, w, h], "radii":[tl, tr, br, bl]}, …]}`, in the content's points from its top left; `[]`: none, the ground
+    /// whole): Margin's own page draws a space's background everywhere but there (ui/background.ts `holes`), so the
+    /// page card's empty parts (around a window-mode app's window, an empty card) show the space's background, not a
+    /// flat colour, and never over a hosted window.
+    pub fn ground_holes_message(&self) -> String {
+        let n = |v: f64| (v * 100.0).round() / 100.0;
+        let item = |g: &GroundHole| {
+            let r = cg::standard(&g.rect);
+            let radii = if g.has_radii { g.radii } else { [0.0; 4] };
+            format!(
+                "{{\"rect\":[{},{},{},{}],\"radii\":[{},{},{},{}]}}",
+                n(r.x),
+                n(r.y),
+                n(r.width),
+                n(r.height),
+                n(radii[0]),
+                n(radii[1]),
+                n(radii[2]),
+                n(radii[3])
+            )
+        };
+        let list: Vec<String> = match self.ground_said {
+            Ground::None => Vec::new(),
+            Ground::One => vec![item(&self.ground_hole)],
+            Ground::Several => self.ground_holes.iter().map(item).collect(),
+        };
+        push::envelope("groundHoles", "holes", &format!("[{}]", list.join(",")))
     }
     pub fn layout(&self) -> Option<&PageLayout> {
         self.layout.as_ref()
@@ -768,6 +816,14 @@ impl Page {
         })
     }
 
+    /// The hosted window's own corners (top-left, top-right, bottom-right, bottom-left), as the window server draws them:
+    /// its hole is rounded with them where its corners are the window's own (a window-mode app's, smaller than the page
+    /// area), so what's around the window's rounded corners is Margin's ground, not what's behind the window. None (or
+    /// unread): square. Anything not a finite positive radius reads as square.
+    pub fn set_hosted_corners(&mut self, corners: Option<[f64; 4]>) {
+        self.hosted_corners = corners.map_or([0.0; 4], |c| c.map(|r| if r.is_finite() && r > 0.0 { r } else { 0.0 }));
+    }
+
     /// The hosted window's bounds as the window server read them (None: unread, or nothing hosted).
     pub fn set_hosted_frame(&mut self, frame: Option<Rect>) {
         self.hosted_frame = frame;
@@ -909,6 +965,18 @@ impl Page {
     /// colour, the pointer's slot and catch region, the pane click tap's holes. `content` the window's content (top
     /// left).
     pub fn place_hole(&mut self, content: Rect) -> HolePlaced {
+        let placed = self.place_hole_now(content);
+        self.ground_said = placed.ground;
+        let page = self.page_rect.map(|p| layout::below_strip(&p, self.strip()));
+        self.hole_inside = placed.ground == Ground::One
+            && self.hole.zip(page).is_some_and(|(h, p)| {
+                let (h, p) = (cg::standard(&h), cg::standard(&p));
+                h.x > p.x + 1.0 || h.y > p.y + 1.0 || h.max_x() < p.max_x() - 1.0 || h.max_y() < p.max_y() - 1.0
+            });
+        placed
+    }
+
+    fn place_hole_now(&mut self, content: Rect) -> HolePlaced {
         self.ground = if self.hosting { self.layout_ground } else { None };
         if self.cover.is_some() {
             return self.place_cover_holes(content);
@@ -962,7 +1030,14 @@ impl Page {
         }
         let mut ground = Ground::None;
         if let (Some(next), Some(page)) = (next, self.page_rect) {
-            let radii = holes::hole_radii(&next, &page, self.layout.as_ref().map_or(&[][..], |l| &l.radii));
+            let mut radii = holes::hole_radii(&next, &page, self.layout.as_ref().map_or(&[][..], |l| &l.radii));
+            // (Its window's own rounded corners where the hole's are the window's: never while a drag is followed, the
+            // page area then, nor a hole kept through a switch's grace.)
+            if let Some(window) =
+                self.hosted_frame.filter(|_| self.hosted.is_some() && !self.following && self.hosted != self.closed)
+            {
+                holes::window_corners(&mut radii, &next, &window, &self.hosted_corners);
+            }
             let c = Cg::standard(&content);
             self.ground_hole = GroundHole { rect: Cg::offset(&next, -c.min_x(), -c.min_y()), radii, has_radii: true };
             ground = Ground::One;

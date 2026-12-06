@@ -297,6 +297,7 @@ extension Shell {
         windows.onPanes = { [weak session] controller in session?.pageRectChanged(controller) }
         windows.onFieldClosed = { [weak session] controller in session?.fieldClosed(controller) }
         windows.onOpen = { [weak session] controller in session?.resumeLast(controller) }
+        windows.hostedCorners = { [weak self] window in self?.skyLight?.cornerRadii(of: window) }
         windows.onSidebarResizing = { [weak session] controller, on, divider in session?.sidebarResizing(controller, on, divider: divider) }
         windows.onCounts = { [weak self] _ in self?.updateHostedKeys() }
         windows.onNarrowed = { [weak self] _ in self?.host?.marginNarrowed() }

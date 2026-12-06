@@ -21,6 +21,7 @@ import type { UiState, ViewModel } from './view-model.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import { View } from './render.ts';
 import { createBackground } from './background.ts';
+import type { PageBox } from './background.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
 import { buildViewModel, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
@@ -1513,6 +1514,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      * is told is around the page's corners (host-app.ts cornerFill's `ground`). Null while the theme's own ground shows.
      */
     backgroundAt: (x: number, y: number) => background.colorAt(x, y),
+    /** Margin.app's holes (its `groundHoles`): the space's background cut there in place of the page card (ui/background.ts `holes`). */
+    groundHoles: (list: readonly PageBox[] | null) => background.holes(list),
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),
     /** Edit Theme Color open (Margin's own panel: it takes the keys while it is), and where: [x, y, width, height] in the window's pixels (null: closed). */

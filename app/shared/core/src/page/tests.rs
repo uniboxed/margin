@@ -199,6 +199,52 @@ fn one_hosts_hole() {
     assert_eq!(p.place_hole(C).fill, None);
 }
 
+#[test]
+fn a_window_mode_windows_hole_has_its_own_rounded_corners_and_the_page_is_told_the_holes() {
+    let mut p = hosting();
+    p.set_hosted(Some(42));
+    // VoiceOver Utility on the real Mac (2026-12-06): 857 × 553 centred in the page area, 16 pt corners.
+    let window = Rect::new(459.0, 231.0, 857.0, 553.0);
+    p.set_hosted_frame(Some(window));
+    p.set_hosted_corners(Some([16.0; 4]));
+    p.settle(1.0);
+    assert_eq!(p.place_hole(C).ground, Ground::One);
+    assert_eq!((p.hole(), p.ground_hole().radii), (Some(window), [16.0; 4]), "the window's own corners");
+    assert!(p.backdrop_ground(), "short of the page area: the page's colour behind it");
+    assert_eq!(
+        p.ground_holes_message(),
+        r#"{"type":"groundHoles","holes":[{"rect":[459,231,857,553],"radii":[16,16,16,16]}]}"#
+    );
+    // Bigger than the page area on the right: the hole's right corners are the page area's edge, square; its left
+    // ones the window's.
+    p.set_hosted_frame(Some(Rect::new(400.0, 100.0, 1200.0, 500.0)));
+    p.place_hole(C);
+    assert_eq!(p.ground_hole().radii, [16.0, 0.0, 0.0, 16.0]);
+    // The page area exactly (a full-screen window, its corners 0): the card's corners, as before.
+    p.set_hosted_frame(Some(PAGE));
+    p.set_hosted_corners(Some([0.0; 4]));
+    p.place_hole(C);
+    assert_eq!(p.ground_hole().radii, [10.0; 4]);
+    assert!(!p.backdrop_ground(), "the page area: the plain grey behind a full-screen app's glass");
+    // A full-screen window's 0 never takes the card's away, and a radius that isn't one reads as square.
+    p.set_hosted_corners(Some([f64::NAN, -3.0, f64::INFINITY, 0.0]));
+    p.set_hosted_frame(Some(window));
+    p.place_hole(C);
+    assert_eq!(p.ground_hole().radii, [0.0; 4]);
+    // Followed live: the page area, the card's corners only.
+    p.set_hosted_corners(Some([16.0; 4]));
+    p.set_following(true);
+    p.place_hole(C);
+    assert_eq!((p.hole(), p.ground_hole().radii), (Some(PAGE), [10.0; 4]));
+    p.set_following(false);
+    // Not shown: no hole, the page told none.
+    p.set_loading(Some("x"), None);
+    p.settle(2.0);
+    assert_eq!(p.place_hole(C).ground, Ground::None);
+    assert_eq!(p.ground_holes_message(), r#"{"type":"groundHoles","holes":[]}"#);
+    assert!(!p.backdrop_ground());
+}
+
 /// Everything a placing of the holes leaves, to compare two pages' (the Mac's guard below).
 fn placing(p: &mut Page) -> String {
     let placed = p.place_hole(C);

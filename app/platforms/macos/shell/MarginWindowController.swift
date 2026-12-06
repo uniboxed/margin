@@ -152,6 +152,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     var hosted: Int? { let r = core.read; return r.has_hosted ? Int(r.hosted) : nil }
     // Its bounds by the window server (top left; nil: unread), read when it's shown or placed. A test's stand-in reads its own.
     var hostedBounds: (Int) -> CGRect? = { MarginWindowController.serverBounds($0) }
+    // Its own corners as the window server draws them (top-left, top-right, bottom-right, bottom-left; nil: unread,
+    // square): the hole is rounded with them where its corners are the window's (the core's, page `set_hosted_corners`).
+    // The shell's private call (PrivateCalls.swift `cornerRadii`); none in a test unless it gives its own.
+    var hostedCorners: (Int) -> [CGFloat]? = { _ in nil }
     private var hostedFrame: CGRect? { let r = core.read; return r.has_frame ? CGRect(r.frame) : nil }
     // The preview card page as its page draws it (the theme's <m-preview-page>, top-left screen points), nil: none drawn.
     private(set) var cardRect: CGRect?
@@ -1100,6 +1104,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The hosted window's bounds read from the window server (kept: a layout report, a pointer move never reads them).
     private func readHosted() {
         core.setHostedFrame(hosted.flatMap { hostedBounds($0) })
+        core.setHostedCorners(hosted.flatMap { hostedCorners($0) })
         sayHostedFrame()
     }
     // ...and said to the page as they change, in its coordinates (top left in the content; null: none hosted): a theme
@@ -1121,8 +1126,19 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // page says none); the corners rounded where the hole's meet the page card's. Nowhere else, and in no other state, is anything of this
     // window see-through. The pointer's slot and the catch fill follow it.
     // The pointer's way looked at again whenever the slot changes (`pointerAgain`).
+    // Its page told the holes as they change (`groundHoles`, the core's: page `ground_holes_message`): a space's background
+    // is drawn everywhere but there (ui/background.ts `holes`), never over a hosted window; a switch's freeze waits for
+    // the page to draw it, as for the holes' other pushes (a layout push, numbered).
+    private var groundHolesSent: String?
+    private func sayGroundHoles() {
+        let json = core.groundHolesMessage
+        guard asked, json != groundHolesSent else { return }
+        groundHolesSent = json
+        pushLayout(json)
+    }
     private func updateHole() {
         if placeHole() { pointerAgain() }
+        sayGroundHoles()
         sayPanesCover()
         owner?.paneSceneChanged()
     }
@@ -1141,6 +1157,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if panel.backgroundColor != fill { panel.backgroundColor = fill }
             ground.clear()
         }
+        // (Behind a window-mode app's window, smaller than the page area: the page's colour, so what its window leaves
+        // see-through in its own bounds, its rounded corners or a margin it draws nothing in, isn't a grey box around it.
+        // Else the system's window colour, behind a full-screen app's glass.)
+        let behind = core.backdropGround ? fill : NSColor.windowBackgroundColor
+        if let backdrop, backdrop.backgroundColor != behind { backdrop.backgroundColor = behind }
         // The pointer's slot: the hole, less what the theme draws over it that takes the pointer (`hits`: the palette, a
         // menu, a notice) and the page card's rounded corners where the hole's are its; several: each one's hole (a
         // card's content alone while one is open). The core's (`PagePointer`).
@@ -2041,6 +2062,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         themeSent = theme
         hostedFrameSent = hostedFrameJSON
         panesCoverSent = core.panesCoverMessage // (in the hello: the core's, `panesCover`)
+        // (Not in the hello: said once it's answered, the page up to take it.)
+        groundHolesSent = nil
+        DispatchQueue.main.async { [weak self] in self?.sayGroundHoles() }
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
@@ -2240,6 +2264,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
 // Every Margin window, and what the menu bar asks of them.
 final class MarginWindows {
+    // A hosted window's own corners (the shell's private call: PrivateCalls.swift `cornerRadii`), given to each window
+    // opened; nil: none read (square holes, as before).
+    var hostedCorners: ((Int) -> [CGFloat]?)?
     struct Options {
         var harness = false
         var installsMenu = true
@@ -2476,6 +2503,7 @@ final class MarginWindows {
         let controller = MarginWindowController(id: nextId, pages: pages, options: o)
         nextId += 1
         controller.owner = self
+        if let corners = hostedCorners { controller.hostedCorners = corners }
         controller.window.onPageRectChange = { [weak self, weak controller] rect in
             guard let self, let controller else { return }
             self.onPageRect?(controller, rect)

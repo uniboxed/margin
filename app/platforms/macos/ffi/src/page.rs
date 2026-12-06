@@ -1265,6 +1265,44 @@ pub unsafe extern "C" fn margin_page_set_hosted_frame(page: *mut MarginPage, fra
     p.page.set_hosted_frame(unsafe { frame.as_ref() }.map(|f| (*f).into()));
 }
 
+/// The hosted window's own corners (core page `set_hosted_corners`: top-left, top-right, bottom-right, bottom-left; null:
+/// unread, square).
+///
+/// # Safety
+/// `page` null or a live page; `corners` null or four readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_set_hosted_corners(page: *mut MarginPage, corners: *const f64) {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_mut() }) else { return };
+    // SAFETY: the contract above.
+    let corners =
+        (!corners.is_null()).then(|| unsafe { [*corners, *corners.add(1), *corners.add(2), *corners.add(3)] });
+    p.page.set_hosted_corners(corners);
+}
+
+/// Whether what's behind the one hosted window shows the ground colour (core page `backdrop_ground`: its hole short of
+/// the page area).
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_backdrop_ground(page: *const MarginPage) -> bool {
+    // SAFETY: the contract above.
+    unsafe { page.as_ref() }.is_some_and(|p| p.page.backdrop_ground())
+}
+
+/// The holes the last placing cut in the ground as its page is told them (core page `ground_holes_message`:
+/// `{"type":"groundHoles","holes":[…]}`), freed with `margin_buffer_free`.
+///
+/// # Safety
+/// `page` null or a live page; `out_len` writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_ground_holes_message(page: *const MarginPage, out_len: *mut usize) -> *mut u8 {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_ref() }) else { return std::ptr::null_mut() };
+    bytes_out(p.page.ground_holes_message(), out_len)
+}
+
 /// Every visible host's window while several are (none: one host). True: more than their rects changed.
 ///
 /// # Safety

@@ -6,7 +6,9 @@
 // document; after the theme's root in a shadow root, which stays its container's first element), fixed over the whole
 // window, lowest of everything (z-index −2147483647: under every layer of the theme's, whatever its order), never
 // taking the pointer, cut out of the page card's outer box (its rounded corners as drawn:
-// `clip-path: path(evenodd, …)`), so the page shows through as it does through the theme's ground. Its content is in
+// `clip-path: path(evenodd, …)`), so the page shows through as it does through the theme's ground. In Margin.app's own
+// window, cut at its holes instead (`holes`: where its hosted windows show through, each with its corners), so the page
+// card's empty parts show the background too. Its content is in
 // a closed shadow root and its host's style is pinned (`all: initial !important`, in its style attribute and from
 // inside, `:host`), as ui/theme-preview.ts's bar: the theme's style sheet reaches every element of the overlay's
 // document, never this. Whether it shows and its cut are set from inside too (a rule after the pin): an !important
@@ -147,15 +149,27 @@ export function pictureCss(url: string, image: { fit: 'cover' | 'contain' | 'til
 
 /** The page box's outside as an even-odd path over a w × h window: the whole window, and the box (its corners rounded) taken out. */
 export function cutOut(w: number, h: number, box: PageBox | null): string {
+  return cutOutAll(w, h, box ? [box] : []);
+}
+
+/**
+ * The window less each box (each its corners rounded), as an even-odd path over a w × h window: Margin.app's holes, which
+ * never overlap (the core's ground holes, `groundHoles`); a box with no size is left out.
+ */
+export function cutOutAll(w: number, h: number, boxes: readonly PageBox[]): string {
   const n = (v: number) => String(Math.round(v * 100) / 100);
-  const all = `M0 0H${n(w)}V${n(h)}H0Z`;
-  if (!box || box.width <= 0 || box.height <= 0) return all;
+  return `M0 0H${n(w)}V${n(h)}H0Z` + boxes.map(boxPath).join('');
+}
+
+function boxPath(box: PageBox): string {
+  const n = (v: number) => String(Math.round(v * 100) / 100);
+  if (!(box.width > 0 && box.height > 0)) return '';
   const { left: x, top: y, width: bw, height: bh } = box;
   // Each radius at most half the box's shorter side (as CSS draws a border that can't fit its radii).
   const most = Math.min(bw, bh) / 2;
   const [tl, tr, br, bl] = [0, 1, 2, 3].map((i) => Math.max(0, Math.min(most, box.radii?.[i] ?? 0)));
   const arc = (r: number, ex: number, ey: number) => (r > 0 ? `A${n(r)} ${n(r)} 0 0 1 ${n(ex)} ${n(ey)}` : `L${n(ex)} ${n(ey)}`);
-  return `${all}M${n(x + tl)} ${n(y)}H${n(x + bw - tr)}${arc(tr, x + bw, y + tr)}V${n(y + bh - br)}${arc(br, x + bw - br, y + bh)}H${n(x + bl)}${arc(bl, x, y + bh - bl)}V${n(y + tl)}${arc(tl, x + tl, y)}Z`;
+  return `M${n(x + tl)} ${n(y)}H${n(x + bw - tr)}${arc(tr, x + bw, y + tr)}V${n(y + bh - br)}${arc(br, x + bw - br, y + bh)}H${n(x + bl)}${arc(bl, x, y + bh - bl)}V${n(y + tl)}${arc(tl, x + tl, y)}Z`;
 }
 
 /** The variables' style sheet text: one rule on the container, each value checked again (as theme settings are). */
@@ -200,6 +214,9 @@ export function createBackground({ doc, container, onChange }: {
   let shownId: string | null = null;
   let css = '';
   let box: PageBox | null = null;
+  // Margin.app's holes (`holes`): where its hosted windows show through; the layer cut there only, so the page card's
+  // empty parts show the background too. Null: none said (a browser's page, or before the first): the page card cut out.
+  let holes: PageBox[] | null = null;
   let size = { width: 0, height: 0 };
   // Where the layer's sets are drawn: the window's (`main`), and the panel out over the page's copy (`float`).
   type Surface = { holder: ParentNode, current: HTMLElement | null };
@@ -353,7 +370,7 @@ export function createBackground({ doc, container, onChange }: {
 
   function clip() {
     size = { width: win.innerWidth, height: win.innerHeight };
-    cut = cutOut(size.width, size.height, box);
+    cut = holes ? cutOutAll(size.width, size.height, holes) : cutOut(size.width, size.height, box);
     writeState();
   }
 
@@ -468,6 +485,16 @@ export function createBackground({ doc, container, onChange }: {
       const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
       for (const set of preview.sets.values()) if (set.style.opacity !== String(p)) set.style.opacity = String(p);
       return true;
+    },
+    /**
+     * Margin.app's holes, as it cuts them in its own ground (its `groundHoles`, in the window's pixels; [] none: the
+     * whole window drawn), the layer cut there in place of the page card: around a window-mode app's window smaller than
+     * the page area, and in an empty card, the space's background shows rather than Margin's flat ground colour; never
+     * over a hosted window. Null: the page card cut out, as in a browser's page.
+     */
+    holes(list: readonly PageBox[] | null) {
+      holes = list ? list.map((b) => ({ ...b, radii: [...b.radii] })) : null;
+      if (look) clip();
     },
     /** Where the page card is (null: no page area: nothing cut out). */
     place(page: PageBox | null) {
