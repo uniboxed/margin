@@ -444,6 +444,21 @@ fn the_uis_requests_routed() {
     // ⌘W: the card's first (card.rs's: none here), else the item shown there.
     assert_eq!(ui(&s, "closeTab", json!({ "windowId": 1 }))["payload"]["tabId"], json!("a"));
     assert_eq!(ui(&s, "closeTab", json!({ "windowId": 2 })), json!({ "route": "none" }));
+    assert_eq!(ui(&s, "closeTab", json!({ "windowId": 1 }))["payload"].get("split"), None, "no split shown");
+    // A split shown: one row of the tab list, closed whole.
+    let split = Layout {
+        main: "a".into(),
+        main_rect: None,
+        extras: vec![state::Extra { item: "b".into(), role: "pane".into(), rect: Rect::ZERO }],
+        focused: "a".into(),
+        split: Some("sp".into()),
+    };
+    s.core().edit(Field::Layouts, |st| st.layouts.insert(1, split));
+    assert_eq!(
+        ui(&s, "closeTab", json!({ "windowId": 1 }))["payload"],
+        json!({ "windowId": 1, "tabId": "a", "split": true })
+    );
+    s.core().edit(Field::Layouts, |st| st.layouts.remove(&1));
     assert_eq!(ui(&s, "peek.close", json!({ "windowId": 1 }))["value"], json!({ "ok": true, "result": true }));
     assert_eq!(
         ui(&s, "peek.go", json!({ "windowId": 1, "query": " " }))["value"],

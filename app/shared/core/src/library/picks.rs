@@ -29,6 +29,14 @@ pub fn after_close<'s>(s: &'s LibState, k: &Item, compare: &dyn LocaleCompare) -
     split_next(s, &k.id).and_then(|id| s.kept.get(&id)).or_else(|| split_partner(s, k, compare))
 }
 
+/// The item shown once a whole split closes (its `panes`, the one in front first): its space's item used last but its
+/// panes (a pin's or Favorite's too, as after any close); none for a space with no other item.
+pub fn after_split_close<'s>(s: &'s LibState, panes: &[Rc<Item>], compare: &dyn LocaleCompare) -> Option<&'s Rc<Item>> {
+    let first = panes.first()?;
+    let pane = |o: &Item| panes.iter().any(|p| p.id == o.id);
+    kept::front_item_of(s.kept.values().filter(|o| !pane(o)), &first.space_id, None, compare)
+}
+
 /// LT:275 `splitNext(s, id)`: the item shown after `id` closes when it's a split's pane: the split's next pane (after
 /// it, else before it); none when it's no pane or none is left.
 pub fn split_next(s: &LibState, id: &str) -> Option<Str> {

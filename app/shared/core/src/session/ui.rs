@@ -334,6 +334,10 @@ impl Core {
                     return ok();
                 }
                 let Some(item) = window.and_then(|w| self.shown_in(w)) else { return none() };
+                // (A split shown is one row of the tab list: ⌘W closes the whole of it, Tirth 2026-12-06.)
+                if window.and_then(|w| self.layout_of(w)).is_some_and(|l| l.split.is_some()) {
+                    payload.insert("split".into(), true.into());
+                }
                 payload.insert("tabId".into(), item.into());
             }
             k if QUIET.contains(&k) => {

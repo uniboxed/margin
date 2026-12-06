@@ -202,7 +202,9 @@ impl Core {
             picked.push((w, item));
         }
         // (A row's close: the item shown after it, and a split shown again without it, decided as a pick's.)
+        // (A pane closed along with its split's pane in front (`along`: library `close_split`): that close holds.)
         if matches!(r.kind.as_str(), "closeTab" | "unloadTab")
+            && r.string("along").is_none()
             && let Some(item) = r.item()
         {
             picked.extend(self.screen_at_close(item, r.string("next")));
@@ -322,9 +324,13 @@ impl Core {
                 // (Rust's maps are in key order: of several windows showing it, the lowest; one does in practice.)
                 let windows: Vec<i64> =
                     self.read(|s| s.shown.iter().filter(|(_, i)| *i == item).map(|(w, _)| *w).collect());
-                // (A split's pane not focused: the window showing the split shows it again without it, its focus kept.)
+                // (A split's pane not focused: the window showing the split shows it again without it, its focus kept;
+                // none for a pane closed with its whole split, `along` the pane in front's close.)
                 let mut around: Vec<i64> = self.layouts_with(item);
                 around.retain(|w| self.shown_in(*w).as_deref() != Some(item));
+                if r.string("along").is_some() {
+                    around.clear();
+                }
                 around.sort_unstable();
                 let next = r.string("next");
                 if let (Some(next), Some(&window)) = (next, windows.first())
@@ -339,6 +345,13 @@ impl Core {
                 let tab = self.close_but_its_tab(item, r.target()).await;
                 if let (Some(next), Some(&window)) = (next, windows.first()) {
                     self.show(next, None, self.target_of(next), Some(window)).await;
+                } else if r.body.get("whole").and_then(Value::as_bool) == Some(true) {
+                    // (A whole split closed with nothing next: its windows' layout goes with it, so their page draws
+                    // the empty page, not its other panes, which close next (`along`) out of sight.)
+                    for &w in &windows {
+                        self.set_layout_of(w, None);
+                    }
+                    self.ports.changed();
                 }
                 for window in around {
                     let Some(focus) = self.shown_in(window) else { continue };

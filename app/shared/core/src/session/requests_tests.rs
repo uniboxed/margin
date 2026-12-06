@@ -416,6 +416,67 @@ fn closing_its_page_closed_the_next_one_shown_and_the_split_around_it_again() {
 }
 
 #[test]
+fn a_whole_split_closed_with_nothing_next_leaves_the_empty_page_and_shows_nothing_again() {
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().push("s-default".into());
+    item(&lib, "w1", json!({ "target": { "kind": "web", "browser": "safari", "profile": "s-default" } }));
+    item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
+    s.core().edit(Field::Open, |st| {
+        st.open.insert("w1".into(), OpenItem { host: "safari:s-default".into(), profile: Some("s-default".into()) })
+    });
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "w1".into()));
+    let split = Layout {
+        main: "w1".into(),
+        main_rect: None,
+        extras: vec![state::Extra { item: "a2".into(), role: "pane".into(), rect: Rect::ZERO }],
+        focused: "w1".into(),
+        split: Some("sp".into()),
+    };
+    s.core().edit(Field::Layouts, |st| st.layouts.insert(1, split));
+    // (As the library's `close_split` asks: the pane in front with what's next and `whole`, the other `along` it.)
+    let mut seen = Vec::new();
+    for request in [
+        json!({ "type": "closeTab", "item": "w1", "next": null, "whole": true, "windowId": 1 }),
+        json!({ "type": "closeTab", "item": "a2", "next": null, "along": "w1", "windowId": 1 }),
+    ] {
+        let out = s.input(&json!({ "type": "library", "request": request }));
+        seen.extend(pump(&s, &world, out, &mut usual));
+    }
+    assert_eq!(kinds(&seen), ["ask hostClose"], "nothing shown again, w1's tab closed by its copy");
+    assert_eq!(s.core().layout_of(1), None, "the split's layout gone: the page draws the empty page");
+    assert_eq!(s.core().shown_in(1), None);
+    assert!(s.done().iter().any(|d| d == "w1: closed") && s.done().iter().any(|d| d == "a2: closed"), "{:?}", s.done());
+}
+
+#[test]
+fn a_whole_split_closed_shows_what_comes_next_and_never_the_split_again() {
+    let (s, world, lib) = session();
+    item(&lib, "a1", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+    item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
+    item(&lib, "a3", json!({ "target": { "kind": "app", "bundleId": "com.c", "name": "C" } }));
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "a1".into()));
+    let split = Layout {
+        main: "a1".into(),
+        main_rect: None,
+        extras: vec![state::Extra { item: "a2".into(), role: "pane".into(), rect: Rect::ZERO }],
+        focused: "a1".into(),
+        split: Some("sp".into()),
+    };
+    s.core().edit(Field::Layouts, |st| st.layouts.insert(1, split));
+    let mut seen = Vec::new();
+    for request in [
+        json!({ "type": "closeTab", "item": "a1", "next": "a3", "whole": true, "windowId": 1 }),
+        json!({ "type": "closeTab", "item": "a2", "next": null, "along": "a1", "windowId": 1 }),
+    ] {
+        let out = s.input(&json!({ "type": "library", "request": request }));
+        seen.extend(pump(&s, &world, out, &mut usual));
+    }
+    assert_eq!(kinds(&seen).iter().filter(|k| *k == "engine open").count(), 1, "a3 alone: {:?}", kinds(&seen));
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a3"));
+    assert!(s.core().layout_of(1).is_none_or(|l| !l.has("a2")), "a2 in no layout");
+}
+
+#[test]
 fn the_profile_fallback_said_once_its_profile_cant_be_opened() {
     let (s, world, lib) = session();
     world.profiles.borrow_mut().push("s-default".into());
