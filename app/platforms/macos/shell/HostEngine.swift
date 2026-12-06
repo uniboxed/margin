@@ -594,6 +594,9 @@ final class HostEngine {
     private var quickPendingAt = 0.0
     static let quickPendingLimit = 15.0 // (the copy's own relink wait, 6 s, the bar's look for its window, 1.5 s, and room)
     var quickOnItsWay: Bool { quickPending > 0 && sys.now() - quickPendingAt < Self.quickPendingLimit }
+    // The first window Margin hosted in each Safari it started (the lowest number): what Safari had below it it restored
+    // as it started (Margin's to close, never the person's): `safariOthersOpen`.
+    private var safariFirstHosted: [pid_t: Int] = [:]
     private var reconcileQueued = false
     // A person's operation (open, show, close, a page area's change, a park, the quit) runs: the tile changes it makes
     // are Margin's plan, not reactions the loop guard counts (the hosting core's guard.rs).
@@ -2178,9 +2181,14 @@ final class HostEngine {
     // its window 74770 out of Margin's Space each time, until its show was given up; the person's Safari on 2026-11-07:
     // its full-screen toolbar window moved broke the full-screen window, a blank Space). A strip of another window of
     // its app's (left by a backed-out full screen, in another Space, not at its frame: Mail's 1512×88) is parked.
+    // In window mode too (its app's window adopted so while still full screen: Safari's, 2026-12-05 17:22:17, its toolbar
+    // 149558 parked as a strip took the window out of Margin's Space each time, 3 times within 5 s, again and again): one
+    // seen as its toolbar stays so, and a new one is when Accessibility reads its window full screen. Margin taking its
+    // window out of full screen forgets them (one left by a backed-out full screen is a strip).
     private func ownToolbar(_ w: HostModelWindow, of host: Host, mine: HostModelWindow?) -> Bool {
-        guard host.mode == .fullScreen, let mine, let spaces = mine.spaces, !spaces.isEmpty, w.spaces == spaces else { return false }
+        guard let mine, let spaces = mine.spaces, !spaces.isEmpty, w.spaces == spaces else { return false }
         if host.toolbars.contains(w.number) { return true }
+        guard host.mode == .fullScreen || mine.ax?.fullScreen == true else { return false }
         let f = mine.bounds, b = w.bounds, e: CGFloat = 2
         guard f.width > 0, abs(b.minX - f.minX) <= e, abs(b.width - f.width) <= e, b.minY <= f.minY + e, b.maxY >= f.minY - e else { return false }
         host.toolbars.insert(w.number)
@@ -3485,6 +3493,7 @@ final class HostEngine {
     private func opened(_ host: Host, started: Double, times: [String]) async -> HostResult {
         let id = host.id, pid = host.pid
         setHost(id, host)
+        if isSafari(host), host.launchedByMargin { safariFirstHosted[pid] = min(safariFirstHosted[pid] ?? host.window, host.window) }
         // (Made for a layout: its role and rect in it from the start, its first placing at its rect: the core's, as it's held.)
         applyHeldRoute(host)
         saveMarker()
@@ -4766,14 +4775,24 @@ final class HostEngine {
                 Diagnostics.note("host: \(host.id): its window was in a full-screen Space \(its ? "it isn't full screen in" : "of another app's") (\(s)): moved onto its Desktop first\(there ? "" : " (not seen there)"), then asked")
             }
         }
-        // Through the copy: in a full-screen Space it doesn't fill, it isn't full screen there (a normal window that opened in
-        // one: `fills`): onto its display's Desktop first, then asked, never taken for full screen in that Space.
-        if copy, let s = ownSpace(), fills(host.window, space: s) == false,
-           let desk = sys.desktop(onDisplayOf: marginSpace), sys.move(window: host.window, to: desk) {
-            let there = await wait(options.parkWait, every: options.memberEvery) { self.sys.spaces(window: host.window) == [desk] }
-            host.away = true
-            saveMarker()
-            Diagnostics.note("host: \(host.id): its window stood in a full-screen Space it doesn't fill (\(s), not full screen there): moved onto its Desktop first\(there ? "" : " (not seen there)"), then asked")
+        // Through the copy: a normal window standing in a full-screen Space (Margin's: Safari opened it beside its window
+        // that's a member there, or one it restored into it; another it doesn't fill: `fills`) gets no full-screen Space of
+        // its own when asked there. Onto its display's Desktop first, then asked, never taken for full screen in that
+        // Space (the core's, host/acquire.rs `copy_ask_from`).
+        if copy {
+            let other = ownSpace()
+            let inMargin = sys.spaces(window: host.window)?.contains(marginSpace) == true
+            // (In Margin's Space and full screen by Accessibility: a member there all the same, never moved onto a Desktop.)
+            var member = host.member
+            if !member, inMargin, other == nil { member = await sys.isFullScreen(pid: host.pid, window: host.window) == true }
+            if core.copyAsksFromDesktop(member: member, inMargin: inMargin, inOther: other != nil, fills: other.flatMap { fills(host.window, space: $0) }),
+               let desk = sys.desktop(onDisplayOf: marginSpace), sys.move(window: host.window, to: desk) {
+                let there = await wait(options.parkWait, every: options.memberEvery) { self.sys.spaces(window: host.window) == [desk] }
+                host.away = true
+                saveMarker()
+                let stood = other.map { "a full-screen Space it doesn't fill (\($0), not full screen there)" } ?? "Margin's Space, not full screen there"
+                Diagnostics.note("host: \(host.id): its window stood in \(stood): moved onto its Desktop first\(there ? "" : " (not seen there)"), then asked")
+            }
         }
         // The full-screen Spaces listed before the ask: the early path watches for a new one (nil: not tried, as when
         // its window already has a Space of its own, or the list doesn't read).
@@ -5272,6 +5291,7 @@ final class HostEngine {
         if out {
             host.member = false
             host.placedPage = nil
+            host.toolbars = []
             saveMarker()
         }
         return out
@@ -6668,6 +6688,7 @@ final class HostEngine {
     private func backOut(_ host: Host) async {
         let own = host.fullScreenSpace
         let copy = viaCopy(host)
+        host.toolbars = [] // (out of full screen: its toolbar window, if it stays, a strip)
         if host.member {
             _ = await leaveMember(host)
         } else if !copy, let own, sys.spaces(window: host.window)?.contains(own) == true, await isFullScreen(host) == nil {
@@ -7246,7 +7267,24 @@ final class HostEngine {
         if isSafari(host) { f.insert(.safari) }
         if host.axRefused { f.insert(.axRefused) }
         if host.exitUnconfirmed { f.insert(.exitUnconfirmed) }
+        if isSafari(host), !quitting, safariOthersOpen(host) { f.insert(.othersOpen) } // (Margin's quit quits the Safari it started, as before)
         return f
+    }
+
+    // Another window of Safari's open in a user Space, not hosted (another profile's window, one the person opened in
+    // it): a Safari Margin started isn't quit by a close (a failed open's, a row's) while one is (core host/close.rs
+    // `quits`); Margin's quit quits it as before. A layer-0 window of its process at least 100 pt on a side (not its
+    // full-screen toolbar), in a Space (not parked in a private one).
+    private func safariOthersOpen(_ host: Host) -> Bool {
+        let hosted = Set(hosts.values.map(\.window)).union([host.window])
+        let parked = parkedOthers[host.pid]?.windows ?? []
+        // (Made before the first window Margin hosted in it: restored as it started, Margin's to close. The Mac's window
+        // numbers rise as windows are made.)
+        let restoredBelow = safariFirstHosted[host.pid] ?? host.window
+        return (sys.serverWindows(pid: host.pid) ?? []).contains {
+            $0.pid == host.pid && !hosted.contains($0.number) && !parked.contains($0.number) && $0.number > restoredBelow
+                && $0.layer == 0 && $0.bounds.width >= 100 && $0.bounds.height >= 100 && !(sys.spaces(window: $0.number) ?? []).isEmpty
+        }
     }
 
     // Whether the app of `host` is asking something: a sheet or an alert of its own (the model's dialog kind) in Margin's
@@ -7484,7 +7522,7 @@ final class HostEngine {
     // still running: nothing changes (still hosted, still Margin's), said once. (The core's, host/gone.rs.)
     private func appQuit(_ pid: pid_t) {
         let runs = sys.processRuns(pid: pid)
-        if !runs { versions[pid] = nil } // (its version read again for whatever runs as that pid next)
+        if !runs { versions[pid] = nil; safariFirstHosted[pid] = nil } // (its version read again for whatever runs as that pid next)
         let ids = hosts.values.filter { $0.pid == pid }.map(\.id.description).sorted()
         let said = core.saidQuit(pid: pid, runs: runs, ours: !ids.isEmpty || launched[pid] != nil, busy: busy)
         if said.kept {

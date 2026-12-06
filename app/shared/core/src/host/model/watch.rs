@@ -207,8 +207,12 @@ impl HostModel {
 
     /// A stray (the one shown, visible) in its turn, read again: its window's place now, Margin's window in its Space
     /// as the poll read it (`margin_here`) and now (`margin_now`). Its returns' budget spent when it's brought back.
+    /// Marked gone since the poll's read (closed by the person while it was placed again: `gone_while_placed`, the
+    /// reconciler's grace running): nothing. Brought back, a window that's gone was placed again, refused, and its
+    /// placing fell back to window mode instead of its item being closed (the stand-in under load, 2026-12-06: the
+    /// poll's read queued before the placing's failure marked it gone, run after it).
     pub fn stray(&mut self, h: Handle, now: f64, place: Place, margin_here: bool, margin_now: bool) -> Stray {
-        if margin_now && place == Place::InPage {
+        if self.get(h).is_some_and(|s| s.gone) || (margin_now && place == Place::InPage) {
             return Stray::Nothing;
         }
         if !(margin_here && margin_now) {

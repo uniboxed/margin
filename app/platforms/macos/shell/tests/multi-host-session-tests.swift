@@ -104,14 +104,16 @@ func multiHostSessionTests() {
           w.bounds(window: cardWindow) == card && w.bounds(window: mainWindow) == page && w.spaces(window: editWindow) == [] && session.shown[1] == bItem && engine.shown == peek
           && session.open[bItem]?.host == peek && session.layout[1]?.extras.map(\.item) == [bItem], "\(String(describing: w.bounds(window: cardWindow))) \(String(describing: session.layout[1]))")
 
-    // Safari restored windows of its last session (Margin started it): every role's window spared.
+    // The restored-window sweep after the profile's first link: never main's or the card's window. Its restored windows
+    // were closed at that link, before Margin's own window was asked (SafariWaker `closeRestored`); a later link of the
+    // same run of Safari lists Margin's windows and the person's, never swept (core session/restored.rs).
     links.epochs["s-default"] = "e2"
     links.restored["s-default"] = [90, 91, 7]
     mark = links.asked.count
     session.sweepRestoredSafariWindows()
     run { await Task.yield() }
     let closed = links.asked.dropFirst(mark).filter { $0.type == "closeWindow" }.compactMap { int($0.payload["windowId"]) }
-    check("multi-host session: the restored-window sweep closes only what Safari restored, never main's or the card's window", closed == [7], "\(closed)")
+    check("multi-host session: the restored-window sweep after the profile's first link closes nothing, never main's or the card's window", closed.isEmpty, "\(closed)")
 
     // A pick in the sidebar after it: one item shown again, the layout gone.
     told = []

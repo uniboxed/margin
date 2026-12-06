@@ -587,6 +587,16 @@ pub enum Request {
         #[serde(default)]
         near: Option<Rect>,
     },
+    /// Where a browser's window is asked into full screen from by its copy (acquire.rs `copy_ask_from`): `fills`,
+    /// whether it fills the other full-screen Space it's in (null or absent: unread).
+    #[serde(rename_all = "camelCase")]
+    CopyAskFrom {
+        member: bool,
+        in_margin: bool,
+        in_other: bool,
+        #[serde(default)]
+        fills: Option<bool>,
+    },
     /// A host's other windows (leftovers.rs): the replacement for its window (`hostedMain`: its window still its app's
     /// main one; `gone`: closed) among its app's other `mains`, and its `leftovers` with whether each may be closed.
     /// `keeps` (its app keeps its windows at quit) null: unread, asked for (`askKeeps`) only when a close turns on it.
@@ -1305,6 +1315,14 @@ impl HostCore {
                     .collect();
                 json!({ "window": window, "fresh": fresh, "freshWindows": numbers })
             }
+            Request::CopyAskFrom { member, in_margin, in_other, fills } => {
+                use super::acquire::{CopyAskFrom, copy_ask_from};
+                let from = match copy_ask_from(member, in_margin, in_other, fills) {
+                    CopyAskFrom::Here => "here",
+                    CopyAskFrom::Desktop => "desktop",
+                };
+                json!({ "from": from })
+            }
             Request::CloseBegin { exit, waits } => {
                 use super::close::Exit;
                 let exit = match exit.as_str() {
@@ -1511,6 +1529,20 @@ mod tests {
                 json!({ "type": "pollPending", "busy": false, "finishing": false, "lateWatch": true, "toConfirm": false })
             )["pending"],
             json!(true)
+        );
+    }
+
+    #[test]
+    fn a_copy_s_full_screen_ask_from_through_the_json_door() {
+        let mut core = HostCore::new();
+        let ask = |m: bool, i: bool, o: bool, f: Value| json!({ "type": "copyAskFrom", "member": m, "inMargin": i, "inOther": o, "fills": f });
+        assert_eq!(call(&mut core, ask(false, true, false, Value::Null))["from"], json!("desktop"));
+        assert_eq!(call(&mut core, ask(true, true, false, Value::Null))["from"], json!("here"));
+        assert_eq!(call(&mut core, ask(false, false, true, json!(false)))["from"], json!("desktop"));
+        assert_eq!(call(&mut core, ask(false, false, true, Value::Null))["from"], json!("here"));
+        assert_eq!(
+            call(&mut core, json!({ "type": "copyAskFrom", "member": false, "inMargin": false, "inOther": false }))["from"],
+            json!("here")
         );
     }
 
