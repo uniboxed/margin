@@ -597,8 +597,9 @@
   font-size: 10px;
   font-weight: 600;
 }
-/* A tab loading keeps its icon, as Arc's does: no spinner in the sidebar. The
-   page's own load shows as the pill over the page (the tab in front's). */
+/* Loading, as Arc: no spinner; the icon stays, and with none yet a still
+   square in the space's colour, no letter. The page's pill is the load. */
+.margin-sidebar :is(.tab, .pin).busy .avatar.letter { width: 14px; height: 14px; margin: 1px; border-radius: 3.5px; background: color-mix(in srgb, var(--space-shown) 40%, transparent); color: transparent; }
 /* A tab asleep (it gave its memory back): its icon faded. One playing sound:
    a small speaker. */
 .margin-sidebar :is(.tab, .pin).asleep .avatar { opacity: 0.45; }

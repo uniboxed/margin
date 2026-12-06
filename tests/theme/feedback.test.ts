@@ -55,6 +55,10 @@ for (const [name, engine] of ENGINES) {
             // As Arc's sidebar: a loading row keeps its icon, no spinner in its place (the pill over the page is the load).
             assert.equal(await ev(() => T.rtCount('.margin-sidebar .spinner')), 0, 'no spinner in the sidebar');
             assert.equal(await ev(() => T.rtVisible('.busy .avatar')), true, "a loading row's icon still shown");
+            // One with no icon yet: Arc's placeholder, a still square in the space's colour, no letter.
+            assert.ok((await ev(() => T.rtCount('.busy .avatar.letter'))) > 0, 'a loading row with no icon in the fixture');
+            assert.deepEqual([await ev(() => T.rtComputed('.busy .avatar.letter', 'width')), await ev(() => T.rtComputed('.busy .avatar.letter', 'color')), await ev(() => T.rtComputed('.busy .avatar.letter', 'animation-name'))], ['14px', 'rgba(0, 0, 0, 0)', 'none']);
+            assert.notEqual(await ev(() => T.rtComputed('.busy .avatar.letter', 'background-color')), 'rgba(0, 0, 0, 0)', 'tinted');
           }
           assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), true, 'the indicator shows');
           await ev(() => T.rtSetUi({ sidebar: 'hidden' }));
