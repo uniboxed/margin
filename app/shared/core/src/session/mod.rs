@@ -47,6 +47,7 @@ mod minimized;
 mod navigate;
 mod page_area;
 mod page_settings;
+pub mod pip;
 mod presses;
 pub mod push;
 pub mod quick;
@@ -770,6 +771,9 @@ pub enum Input {
     /// Margin's own settings changed (a Settings change kept): its page-feature ones told to the copies linked when
     /// they changed (page_settings.rs).
     SettingsChanged,
+    /// The platform's facts for whether the person sees Margin's windows: the app in front and the Margin windows on a
+    /// Space shown now (pip.rs `Presence`).
+    Presence(pip::Presence),
 }
 
 impl Input {
@@ -909,6 +913,15 @@ impl Input {
             }),
             "quitting" => Ok(Input::Quitting),
             "settingsChanged" => Ok(Input::SettingsChanged),
+            "presence" => Ok(Input::Presence(pip::Presence {
+                front: s("front").and_then(pip::FrontApp::read).ok_or("no front")?,
+                shown: json::array(o.get("shown"))
+                    .ok_or("no shown")?
+                    .iter()
+                    .filter_map(|v| swift_int(Some(v)))
+                    .collect(),
+                preparing: json::flag(o.get("preparing")) == Some(true),
+            })),
             other => Err(format!("{other:?} isn't an input")),
         }
     }
@@ -1017,6 +1030,8 @@ pub(crate) struct Core {
     archive_run: Cell<u64>,
     /// Auto-archive's passes stopped while the start screen is held up (archive.rs: started again once it isn't).
     archive_held: Cell<bool>,
+    /// Picture in picture (pip.rs): the one shown, the items playing a video, what was on screen at its last look.
+    pip: RefCell<pip::PipState>,
 }
 
 /// The session: one per app. Every entry takes `&self` (re-entrant).
@@ -1077,6 +1092,7 @@ impl Session {
             playing: RefCell::default(),
             archive_run: Cell::new(0),
             archive_held: Cell::new(false),
+            pip: RefCell::default(),
         }));
         s.0.archive_with_nothing_to_prepare();
         s
@@ -1438,6 +1454,7 @@ impl Core {
                 self.suggest.borrow_mut().forget(window);
                 self.window_space_at_close(window, quitting);
                 self.window_closed(window);
+                self.pip_window_closed(window);
             }
             Input::StartupRetry => self.startup_retry(),
             Input::StartupSkip => self.startup_skip(),
@@ -1464,6 +1481,7 @@ impl Core {
                 self.page_settings_changed();
                 self.archive_settings_changed();
             }
+            Input::Presence(presence) => self.presence(presence),
             Input::Quitting => {
                 // (Every wait's bound read again at once: `ask_held`'s `quitWait` from now.)
                 if self.quit_at.get().is_none() {
@@ -1503,6 +1521,10 @@ impl Core {
         // (What's in use: each item that left it counted as used until then, auto-archive's: archive.rs.)
         if matches!(f, Field::Shown | Field::Layouts | Field::Requested | Field::SafariAudio) {
             self.view_changed();
+        }
+        // (What's on screen: picture in picture starts as a playing video leaves it, ends as its item comes back: pip.rs.)
+        if matches!(f, Field::Shown | Field::Layouts | Field::Open) {
+            self.pip_view_changed();
         }
         // (A window's layout changed: a pane window it left may be needed by no split now: events.rs.)
         if f == Field::Layouts {

@@ -435,10 +435,12 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   const commandBar = ['window.new'];
   // Margin's own history (docs/ARC-COMMAND-BAR.md step 7): a history row's ✕, "Delete Suggestion".
   const history = ['palette.forget'];
+  // Picture in picture (docs/PICTURE-IN-PICTURE.md): the command bar's, for the item in front.
+  const pip = ['pip.open'];
   // Margin's own bar over a quick window (ui/quick-bar.ts, docs/LINK-ROUTING.md): its window's buttons, its field, Open
   // in ⟨space⟩ and its menu.
   const quickBar = ['quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn'];
-  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...commandBar, ...history, ...quickBar].sort());
+  assert.deepEqual(Object.keys(ACTIONS).sort(), [...plan, 'palette.run', ...step2, ...step3, ...step4, ...settingsTab, ...spaceThemes, ...arcQol, ...arcM22, ...arcM23, ...arcM24, ...arcM25, ...arcM26, ...arcM27, ...arcM29, ...arcM210, ...flexSplit, ...arcEnds, ...commandBar, ...history, ...pip, ...quickBar].sort());
   assert.ok(isAction('tab.activate'));
   assert.equal(isAction('toString'), false);
   assert.equal(isAction('__proto__'), false);

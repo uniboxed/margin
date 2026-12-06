@@ -19,7 +19,7 @@ import { THEMES } from '../../app/shared/ui/themes/index.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
-import { createHostedTabs, type HostedTabsApi } from './hosted.ts';
+import { createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
 import { createQuickWindows, type Kept } from './quick.ts';
 import { appLog } from './switch-log.ts';
 // Where the quick windows are kept through this copy's background starting again (background/quick.ts).
@@ -151,6 +151,16 @@ const WINDOW_MARK = /^[A-Za-z0-9]{8,40}$/;
 // (A hosted item's page's icon as the browser has it, `favIconUrl`: Chrome's and Edge's; Safari's pages say theirs, `pageIcon`.)
 export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTabsApi, shrinkPicture, (windowId, msg) => appLink.push(windowId, msg), (origin, href, windowId) => {
   if (!capabilities?.fetchFavicons && iconUrlAllowed(href, origin)) void sayIcon(origin, href, windowId, (w, m) => appLink.push(w, m));
+}, async (tabId, message) => {
+  // (Picture in picture's word run in the page's content-script world: content/core.ts `Margin.content.pip`.)
+  if (!api.scripting?.executeScript) return null;
+  const rows: any = await api.scripting.executeScript({
+    target: { tabId },
+    func: (m: Record<string, unknown>) => (globalThis as any).Margin?.content?.pip?.(m) ?? null,
+    args: [message],
+  });
+  const result = Array.isArray(rows) && !rows[0]?.error ? rows[0]?.result : null;
+  return result && typeof result === 'object' ? result : null;
 });
 // The quick windows of links from other apps (background/quick.ts, margin-core session/quick.rs).
 export const quickWindows = createQuickWindows({
@@ -539,6 +549,37 @@ export const handlers = {
     if (sender?.app || !tab || !Number.isInteger(tab.id)) return null;
     mediaHub.report({ id: tab.id, windowId: tab.windowId, url: tab.url, title: tab.title, mutedInfo: tab.mutedInfo }, report && typeof report === 'object' ? report : { playing: false });
     return true;
+  },
+  // Picture in picture's frames and state from the page it runs in (content/pip.ts; docs/PICTURE-IN-PICTURE.md), passed
+  // to Margin.app for that tab's window as `pipFrame` and `pipState` pushes, with the item they're for. Only from the tab
+  // Margin.app asked (`hostPip` start, hosted.ts pipOf): any other page's are dropped.
+  // (Each frame's `flow`, its page's stamps, goes on with the time this copy took it: Margin's log says where frames
+  // stopped, hop by hop.)
+  async pipChunk(chunk: Record<string, unknown>, sender: BrowserMessageSender) {
+    const copyAt = Date.now();
+    const tab = sender?.tab;
+    if (sender?.app || !tab || !Number.isInteger(tab.id) || !chunk || typeof chunk !== 'object') return false;
+    const itemId = hostedTabs.pipOf(tab.id as number) ?? hostedTabs.pipAgain(tab.id as number, chunk.itemId);
+    if (!itemId || typeof chunk.data !== 'string') return hostedTabs.pipDropped(tab.id as number);
+    const { seq, key, ts, data, width, height, codec } = chunk;
+    const flow = pipFlow(chunk.flow, copyAt);
+    // (Safari kept from slowing its page while it plays: link.ts awake.)
+    appLink.awake();
+    return appLink.push(tab.windowId, { type: 'pipFrame', itemId, tabId: tab.id, seq, key, ts, data, width, height, codec, ...(flow ? { flow } : {}) });
+  },
+  async pipState(state: Record<string, unknown>, sender: BrowserMessageSender) {
+    const tab = sender?.tab;
+    if (sender?.app || !tab || !Number.isInteger(tab.id) || !state || typeof state !== 'object') return false;
+    const itemId = hostedTabs.pipOf(tab.id as number) ?? hostedTabs.pipAgain(tab.id as number, state.itemId);
+    if (!itemId) return false;
+    if (state.playing === true) appLink.awake();
+    const { playing, ended, muted, time, duration, aspect, unavailable, title } = state;
+    return appLink.push(tab.windowId, { type: 'pipState', itemId, tabId: tab.id, playing, ended, muted, time, duration, aspect, unavailable, title });
+  },
+  // Margin.app's picture in picture for one of its items' pages (background/hosted.ts pip).
+  async hostPip(message: { itemId?: string, tabId?: number, url?: string, command?: string, arg?: unknown, width?: number, height?: number, fps?: number }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.pip(message);
   },
   // Margin.app's mini player's button for one of its items' pages (background/hosted.ts media).
   async hostMedia(message: { itemId?: string, command?: string, tabId?: number }, sender: BrowserMessageSender) {

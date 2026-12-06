@@ -781,6 +781,30 @@
       ]
     },
     {
+      "id": "pip",
+      "command": "pip",
+      "title": [
+        {
+          "text": "Picture in Picture"
+        }
+      ],
+      "words": [
+        "picture in picture",
+        "floating video",
+        "pop out video",
+        "video in a corner"
+      ],
+      "icon": "pip",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "pip.open",
+          null
+        ]
+      ]
+    },
+    {
       "id": "new-space",
       "command": "new-space",
       "title": [

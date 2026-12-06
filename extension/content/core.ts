@@ -16,6 +16,7 @@ import { SWITCH_GRACE_MS } from '../shared/switching.ts';
 import { startLoads } from './loads.ts';
 import { startPageScale } from './page-scale.ts';
 import { startMedia } from './media.ts';
+import { createPipSource } from './pip.ts';
 import { readPageColor } from './page-color.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek, startQuickKeys } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
@@ -191,8 +192,16 @@ export function startCore() {
     if (said !== saidOfApp) console.debug(`[margin] ${said}`);
     saidOfApp = said;
   }
+  // (The copy linked with a new epoch: its background may have started again, remembering nothing of this page.)
+  let relinked: () => void = () => {};
+  let linkedEpoch: unknown = null; // the last epoch this page saw linked
   function setAppLink(next: any) { // (storage's appLink: shared/app-link.ts)
     const value = next && typeof next === 'object' ? next : { state: 'off' };
+    if (value.state === 'linked' && value.epoch != null && value.epoch !== linkedEpoch) {
+      const was = linkedEpoch;
+      linkedEpoch = value.epoch;
+      if (was != null) relinked();
+    }
     if (appLink !== undefined && appKey(value) === appKey(appLink)) return;
     appLink = value;
     mark(marks, 'app', String(appLink.state ?? 'off')); // test/debug hook
@@ -465,11 +474,31 @@ export function startCore() {
   addEventListener('load', reportColor, { once: true });
   document.addEventListener('visibilitychange', reportColor);
 
+  // Picture in picture's source (content/pip.ts): idle until Margin.app starts it for this page.
+  const pip = createPipSource({ send: (type, payload) => (dormant ? undefined : send(type, payload, false)) });
+  addEventListener('pagehide', () => pip.stop());
+  // Its copy's word (`{ type: 'pip', command, … }`), answered: by message, or run in this world by the copy
+  // (`Margin.content.pip`, background/handlers.ts) when its messages no longer reach this page: a background started
+  // again since this page's script began has its messages answered by no one here (WebKit keeps the listener with the
+  // background before), while scripts it runs reach this world (2026-12-05: "tab 187's page didn't answer its start").
+  function pipMessage(message: any): { ok: boolean, why?: string } {
+    if (!message || message.type !== 'pip' || typeof message.command !== 'string') return { ok: false, why: 'not one' };
+    if (dormant) return { ok: false, why: 'stood back' };
+    if (message.command === 'start') {
+      const ok = pip.start({ width: message.width, height: message.height, fps: message.fps, itemId: typeof message.itemId === 'string' ? message.itemId.slice(0, 256) : undefined });
+      return ok ? { ok } : { ok, why: 'no video' };
+    }
+    if (message.command === 'stop') { pip.stop(); return { ok: true }; }
+    return { ok: pip.command(message.command, message.arg) };
+  }
+  Margin.content.pip = pipMessage;
   const mediaWatcher = startMedia({
     send: (report) => {
       if (!dormant) void send('mediaState', report);
     },
   });
+  // (What it plays said again to a background that started again: the mini player's and picture in picture's.)
+  relinked = () => mediaWatcher.again();
   // The preview's link clicks (content/peek.ts): only in a window Margin.app draws, never in a copy that stood back; the
   // card asked of the background (which asks the app: background/peek.ts), the link opening as it would have when
   // the app doesn't take it in time.
@@ -526,6 +555,8 @@ export function startCore() {
     if (message?.type === 'mediaCommand' && typeof message.command === 'string') {
       return sendResponse({ ok: mediaWatcher.command(message.command) });
     }
+    // Picture in picture (content/pip.ts): Margin.app's start and stop, and the person's buttons in its window.
+    if (message?.type === 'pip' && typeof message.command === 'string') return sendResponse(pipMessage(message));
     // Margin.app's relay after a drag asking how Safari lays this page out (content/page-scale.ts `layout`).
     if (message?.type === 'pageLayout') {
       const below = typeof message.below === 'number' && Number.isFinite(message.below) ? message.below : null;
