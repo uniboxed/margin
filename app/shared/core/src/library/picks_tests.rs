@@ -112,6 +112,102 @@ fn the_state_says_them() {
     assert_eq!(empty["picks"], json!({ "spaces": {}, "afterClose": {}, "splitWith": {} }));
 }
 
+/// A space with a Favorite's item and a pin's item used last, an unbound item at another pin's address, a new-tab page,
+/// and its tab-list rows (`rows`, used before them all).
+fn bound_first(rows: Value) -> LibState {
+    let mut tabs = json!({
+        "t-fav": { "url": "https://f/", "spaceId": "a", "lastUsed": 90, "favoriteId": "fav-1" },
+        "t-pin": { "url": "https://p/", "spaceId": "a", "lastUsed": 80, "pinnedBy": "p-1" },
+        "t-url": { "url": "https://q/#top", "spaceId": "a", "lastUsed": 70 },
+        "t-new": { "url": "safari-web-extension://ABC/newtab/newtab.html", "spaceId": "a", "lastUsed": 60 },
+        "t-x": { "url": "https://x/", "spaceId": "b", "lastUsed": 99 },
+    });
+    for (k, v) in rows.as_object().unwrap() {
+        tabs[k] = v.clone();
+    }
+    lib(json!({
+        "spaces": { "a": { "name": "A", "order": 0 }, "b": { "name": "B", "order": 1 } },
+        "pins": {
+            "p-1": { "spaceId": "a", "url": "https://p/", "title": "P" },
+            "p-2": { "spaceId": "a", "url": "https://q", "title": "Q" },
+        },
+        "favorites": { "fav-1": { "url": "https://f/", "title": "F", "pos": 0 } },
+        "tabs": tabs,
+    }))
+}
+
+#[test]
+fn the_rows_of_the_tab_list() {
+    let s = bound_first(json!({
+        "t-row": { "url": "https://r/", "spaceId": "a", "lastUsed": 10 },
+        "t-stale": { "url": "https://p/", "spaceId": "a", "lastUsed": 5, "pinnedBy": "p-gone" },
+        "t-other": { "url": "https://o/", "spaceId": "a", "lastUsed": 4 },
+        "t-set": { "url": "safari-web-extension://ABC/newtab/newtab.html#settings", "spaceId": "a", "lastUsed": 3 },
+    }));
+    let row = |x: &str| is_tab_row(&s, s.kept.get(x).unwrap());
+    assert!(!row("t-fav"), "a favorite's");
+    assert!(!row("t-pin"), "a pin's");
+    assert!(!row("t-url"), "at a pin's address (the sidebar shows it as the pin)");
+    assert!(!row("t-new"), "a new-tab page");
+    assert!(row("t-row") && row("t-other") && row("t-x"));
+    assert!(row("t-stale"), "bound to a pin no longer there: a row, as the sidebar draws it");
+    assert!(row("t-set"), "the launcher's Settings");
+    for (url, placeholder) in [
+        ("chrome://newtab/", true),
+        ("CHROME://NEWTAB", true),
+        ("chrome-extension://abc/newtab/newtab.html?x=1#launcher", true),
+        ("safari-web-extension://ABC/newtab/newtab.html#settings", false),
+        ("safari-web-extension://ABC/newtab/newtab.html#other", false),
+        ("safari-web-extension://ABC/newtab/other.html", false),
+        ("-extension://ABC/newtab/newtab.html", false),
+        ("https://newtab/newtab.html", false),
+    ] {
+        assert_eq!(is_placeholder_page(url), placeholder, "{url}");
+    }
+}
+
+#[test]
+fn a_space_with_no_tab_left_shows_its_empty_page_not_a_pin_or_favorite() {
+    let c = &CodePointOrder;
+    // Two rows: the one closed first goes to the item used last, a Favorite's.
+    let s = bound_first(json!({
+        "t-one": { "url": "https://1/", "spaceId": "a", "lastUsed": 20 },
+        "t-two": { "url": "https://2/", "spaceId": "a", "lastUsed": 10 },
+    }));
+    let k = |x: &str| s.kept.get(x).unwrap().clone();
+    assert_eq!(id(after_close(&s, &k("t-one"), c)), Some("t-fav"), "a row left: the item used last");
+    assert_eq!(id(after_close(&s, &k("t-fav"), c)), Some("t-pin"), "a favorite closed with rows left");
+    // The last row: none, the space's empty page.
+    let s = bound_first(json!({ "t-one": { "url": "https://1/", "spaceId": "a", "lastUsed": 20 } }));
+    let k = |x: &str| s.kept.get(x).unwrap().clone();
+    assert_eq!(id(after_close(&s, &k("t-one"), c)), None, "the last tab");
+    assert_eq!(id(after_close(&s, &k("t-fav"), c)), Some("t-pin"), "a favorite closed, t-one still a row");
+    let env = || Env { now: 5000.0, ids: vec!["q".into()] };
+    let closed = perform(&s, "closeTab", &json!({ "windowId": 1, "tabId": "t-one" }), env(), c);
+    assert_eq!(closed.requests[0]["next"], Value::Null, "{closed:?}");
+    let unloaded = perform(&s, "unloadTab", &json!({ "windowId": 1, "tabId": "t-one" }), env(), c);
+    assert_eq!(unloaded.requests[0]["next"], Value::Null, "{unloaded:?}");
+    let v: Value = serde_json::from_str(&format!("{{{}}}", text(&s, c))).unwrap();
+    assert_eq!(v["picks"]["afterClose"].get("t-one"), None, "the page draws none ahead");
+    assert_eq!(v["picks"]["afterClose"]["t-fav"], "t-pin");
+    // No row at all: closing a pin's item shows the empty page too.
+    let s = bound_first(json!({}));
+    assert_eq!(id(after_close(&s, s.kept.get("t-pin").unwrap(), c)), None);
+    // A split's pane still goes to its split's next pane, rows or none.
+    let mut v = json!({
+        "spaces": { "a": { "name": "A", "order": 0 } },
+        "favorites": { "fav-1": { "url": "https://f/", "title": "F", "pos": 0 } },
+        "tabs": {
+            "t-fav": { "url": "https://f/", "spaceId": "a", "lastUsed": 90, "favoriteId": "fav-1" },
+            "t-l": { "url": "https://l/", "spaceId": "a", "lastUsed": 20 },
+            "t-r": { "url": "https://r/", "spaceId": "a", "lastUsed": 10 },
+        },
+    });
+    v["splits"] = json!({ "sp": { "spaceId": "a", "panes": ["t-l", "t-r"] } });
+    let s = lib(v);
+    assert_eq!(id(after_close(&s, s.kept.get("t-l").unwrap(), c)), Some("t-r"));
+}
+
 /// Every item's picks as the state says them are what the actions' own functions answer (the state's are made a space
 /// at a time), over states with ties of times and of the selected one.
 #[test]
@@ -128,8 +224,13 @@ fn the_state_agrees_with_the_functions() {
         for i in 0..count {
             let space = ["a", "b"][next(2) as usize];
             let (used, selected) = (next(3), next(3) == 0);
-            let item =
-                json!({ "url": format!("https://{i}/"), "spaceId": space, "lastUsed": used, "selected": selected });
+            let mut item =
+                json!({ "url": format!("https://{}/", next(6)), "spaceId": space, "lastUsed": used, "selected": selected });
+            match next(5) {
+                0 => item["pinnedBy"] = json!("p-1"),
+                1 => item["favoriteId"] = json!("fav-1"),
+                _ => {}
+            }
             tabs.insert(format!("t-{}{i}", next(20)), item);
         }
         let ids: Vec<String> = tabs.keys().cloned().collect();
@@ -139,7 +240,9 @@ fn the_state_agrees_with_the_functions() {
             json!({})
         };
         let s = lib(
-            json!({ "spaces": { "a": { "name": "A", "order": 0 }, "b": { "name": "B", "order": 1 } }, "tabs": tabs, "splits": splits }),
+            json!({ "spaces": { "a": { "name": "A", "order": 0 }, "b": { "name": "B", "order": 1 } }, "tabs": tabs, "splits": splits,
+                "pins": { "p-1": { "spaceId": "a", "url": "https://0/", "title": "P" } },
+                "favorites": { "fav-1": { "url": "https://1/", "title": "F", "pos": 0 } } }),
         );
         let v: Value = serde_json::from_str(&format!("{{{}}}", text(&s, c))).unwrap();
         for sp in ["a", "b"] {

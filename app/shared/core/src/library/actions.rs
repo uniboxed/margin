@@ -345,11 +345,6 @@ fn item_of<'s>(s: &'s LibState, v: Option<&Value>) -> Option<&'s Rc<Item>> {
     s.kept.get(&js::property_key(v))
 }
 
-/// LT:199 `frontOf(s, spaceId, except)`: front-item.ts's `frontItemOf` over the items.
-fn front_of<'s>(s: &'s LibState, space_id: &str, except: Option<&str>, cx: &Cx) -> Option<&'s Rc<Item>> {
-    kept::front_item_of(s.kept.values(), space_id, except, cx.compare)
-}
-
 /// LT:203 `spaceTarget(s, spaceId)`: a new web item's of the space: its browser and profile (Safari's default for none).
 fn space_target(s: &LibState, space_id: &str) -> LibTarget {
     match space_of(s, space_id) {
@@ -920,7 +915,7 @@ fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
 /// LT:429 `unloadTab`: the live page closed or the app asked to quit, the item kept; the space's next front item named.
 fn unload_tab(s: &LibState, cx: &mut Cx) -> Done {
     let Some(k) = item_of(s, cx.get("tabId")) else { return refuse("no such item") };
-    let after = front_of(s, &k.space_id, Some(&k.id), cx);
+    let after = picks::after_leave(s, k, cx.compare);
     let mut request = item_request("unloadTab", cx.window_id(), k);
     if let Value::Object(o) = &mut request {
         o.insert("next".into(), after.map_or(Value::Null, |a| Value::from(&*a.id)));
