@@ -64,9 +64,11 @@ for (const [name, engine] of ENGINES) {
       await t.test('updates are keyed and minimal', async () => {
         const id = await page.evaluate(() => T.firstTodayId());
         assert.deepEqual(await page.evaluate((i) => T.mutate('retitle', i, 'A new title'), id), { text: 1, attributes: ['title'], added: 0, removed: 0, moved: 0 }, 'one title: its text and its title attribute');
-        assert.deepEqual(await page.evaluate(() => T.mutate('addTabs', 10)), { text: 1, attributes: [], added: 10, removed: 0, moved: 0 }, '10 rows and the tab count');
-        assert.deepEqual(await page.evaluate(() => T.mutate('removeTabs', 10)), { text: 1, attributes: [], added: 0, removed: 10, moved: 0 });
-        assert.deepEqual(await page.evaluate(() => T.mutate('moveTab', 0, 120)), { text: 0, attributes: [], added: 0, removed: 0, moved: 1 }, 'a reorder moves one node');
+        // (A row of the tab list is three nodes, as a row of the pinned area is: its marker, its condition's anchor (a
+        // tab or a split: `space.rows`) and its element; the two comments draw nothing. Only those rows' nodes change.)
+        assert.deepEqual(await page.evaluate(() => T.mutate('addTabs', 10)), { text: 1, attributes: [], added: 30, removed: 0, moved: 0 }, '10 rows and the tab count');
+        assert.deepEqual(await page.evaluate(() => T.mutate('removeTabs', 10)), { text: 1, attributes: [], added: 0, removed: 30, moved: 0 });
+        assert.deepEqual(await page.evaluate(() => T.mutate('moveTab', 0, 120)), { text: 0, attributes: [], added: 0, removed: 0, moved: 3 }, 'a reorder moves one row (its three nodes)');
         const ids = await page.evaluate(() => T.vmIds());
         // The window's active tab changes: old and new rows, and the address (its host, its label).
         assert.deepEqual(await page.evaluate((i) => T.mutate('activate', i), ids.today[1]), { text: 1, attributes: ['aria-label', 'class', 'class'], added: 0, removed: 0, moved: 0 }, 'old and new active rows, and the address');
