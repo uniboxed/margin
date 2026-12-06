@@ -224,8 +224,7 @@ fn the_state_agrees_with_the_functions() {
         for i in 0..count {
             let space = ["a", "b"][next(2) as usize];
             let (used, selected) = (next(3), next(3) == 0);
-            let mut item =
-                json!({ "url": format!("https://{}/", next(6)), "spaceId": space, "lastUsed": used, "selected": selected });
+            let mut item = json!({ "url": format!("https://{}/", next(6)), "spaceId": space, "lastUsed": used, "selected": selected });
             match next(5) {
                 0 => item["pinnedBy"] = json!("p-1"),
                 1 => item["favoriteId"] = json!("fav-1"),
