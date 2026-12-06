@@ -224,7 +224,7 @@ window's page, which draws nothing for them); to build and check on a real PC.
 - `app/platforms/macos/shell/tests/pip-panel-tests.swift` (off screen, its real page): the pinch tap's decision (a
   magnify begun over it is its own until it ends, its rotate too, nothing else) and a record it took told to its page;
   its kept place given back in `hello`; the `presence` front's kind; the panel's kind; a web view
-  with its magnification off gives its page no gesture events (why it passes the pinch); made at the first `pip`,
+  with its magnification off: what WebKit gives its page of a magnify (none in the first runs, all three in the evening's: said, not checked); made at the first `pip`,
   nothing for a frame or a close before; its page loaded, shown and put at its box; a magnify on it told to its page
   as a scale since it began and the panel resized, WebKit's own zoom untouched; its buttons to the session; let go of
   when it's gone.
