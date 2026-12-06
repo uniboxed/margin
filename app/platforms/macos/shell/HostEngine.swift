@@ -1489,6 +1489,7 @@ final class HostEngine {
         lookForOthers()
         lookFront()
         lookAtTiles()
+        lookAtShownBounds()
         if !retired.isEmpty { Task { await serial { await self.destroyRetired() } } }
         if !leftSpaces.isEmpty, marginSpace > 0, sys.currentSpace(onDisplayOf: marginSpace) == marginSpace {
             Task { await serial { await self.destroyLeftSpaces() } }
@@ -2433,7 +2434,11 @@ final class HostEngine {
         case .bringForward(let rung):
             await bringForward(host, rung)
         case .frameWindow:
-            if host.mode == .window, host.phase == .shown { _ = await placeWindow(host) }
+            // (Its hole read again with its new place: never the place it had before, the window cut by Margin's.)
+            if host.mode == .window, host.phase == .shown {
+                _ = await placeWindow(host)
+                if isVisible(host.id), visibleHosts.count <= 1 { hostedSaid = nil; announceHosted() }
+            }
         case .fallback(let why):
             await fallBackNow(host, why)
         case .closeItem:
@@ -3023,7 +3028,7 @@ final class HostEngine {
         if applyingLayout, loadingHeld { return }
         // (The window told first, then the loader off: the other way, the page card is a wordless loader for a frame.)
         hostedSaid = host.window
-        hostedWindow?(host.window)
+        tellHosted(host.window)
         emit(.revealed(host.id))
         say(loading: nil)
     }
@@ -3035,7 +3040,31 @@ final class HostEngine {
         let now = shownWindow
         guard now != hostedSaid else { return }
         hostedSaid = now
-        hostedWindow?(now)
+        tellHosted(now)
+    }
+
+    // Margin's window told the hosted window (it reads its bounds then, its hole with them), the bounds it had noted
+    // (`lookAtShownBounds`).
+    private func tellHosted(_ number: Int?) {
+        hostedBoundsSaid = number.flatMap { n in sys.bounds(window: n).map { (n, $0) } }
+        hostedWindow?(number)
+    }
+
+    // The one shown in window mode, its window sized or moved since Margin's window last read it, by its app (VoiceOver
+    // Utility, the real Mac 2026-12-06: placed at 819×540, it made itself 857×553 a moment after, its top left kept; the
+    // reconciler centred it again, but its hole stayed the old one, the window cut by Margin's window until the next
+    // switch to it) or by anything else: Margin's window told again, its hole read again. The reconciler centres it
+    // (`frameWindow`). Only one host shown (a split's panes are their own layout's); not in a drag's frames, nor mid-way
+    // through a layout.
+    private var hostedBoundsSaid: (window: Int, bounds: CGRect)?
+    private func lookAtShownBounds() {
+        guard !liveOn, !applyingLayout, visibleHosts.count <= 1, let id = shown, let host = hosts[id], host.phase == .shown, host.mode == .window,
+              hostedSaid == host.window, let said = hostedBoundsSaid, said.window == host.window,
+              let now = sys.bounds(window: host.window), !HostLayout.near(now, said.bounds, within: options.tolerance) else { return }
+        func r(_ c: CGRect) -> String { "\(Int(c.minX)),\(Int(c.minY)) \(Int(c.width))×\(Int(c.height))" }
+        Diagnostics.note("host: \(host.id): its window \(r(said.bounds)) → \(r(now)) since Margin's window read it: told again")
+        hostedSaid = nil
+        announceHosted()
     }
 
     // Every visible host's window, back to front, while more than one is visible (Margin's window's holes), and once
@@ -6370,7 +6399,7 @@ final class HostEngine {
                     if sentNow.count > 1 { liveStats.together += 1 }
                     if t.owedEmpty { liveStats.frames += 1 }
                     // (A window-mode window's hole is its bounds: Margin's window reads them again now it's moved.)
-                    if host.mode == .window, sentNow.contains(where: { $0 === host }) { hostedWindow?(host.window) }
+                    if host.mode == .window, sentNow.contains(where: { $0 === host }) { tellHosted(host.window) }
                     if sentNow.contains(where: { $0 !== host && $0.mode == .window }) { hostedWindowsSaid = []; sayHostedWindows(live: liveOn ? t.frame : nil) }
                 }
             }

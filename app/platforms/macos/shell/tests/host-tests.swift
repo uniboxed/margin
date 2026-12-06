@@ -3900,6 +3900,35 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               "\(String(describing: w.bounds(window: n)))")
         hostRun { await e.quitAll() }
     }
+    do {
+        let (w, e, _) = world()
+        let h = wired(e)
+        _ = open(e, calculator)
+        let n = window(w, "com.apple.calculator")
+        let want = CGRect(x: 775, y: 304, width: 230, height: 408)
+        // Its app makes it bigger after it's shown, its top left kept (VoiceOver Utility, the real Mac 2026-12-06: 819×540
+        // → 857×553 a moment after its show, cut by Margin's window until the next switch to it): Margin's window told
+        // again at the poll's look (its hole read again), centred again by the reconciler and told again then.
+        let grown = CGRect(x: want.minX, y: want.minY, width: 260, height: 420)
+        w.wins[n]?.frame = grown
+        let toldBefore = h.above.count
+        e.poll()
+        check("window mode: its app sized its window after its show: Margin's window told again at the next poll (its hole read again)",
+              h.above.count == toldBefore + 1 && h.above.last == .some(n), "\(h.above)")
+        hostRun { await w.sleep(0.3) }
+        e.poll()
+        hostRun { await w.sleep(0.3) }
+        let centred = HostLayout.inside(page, grown.size)
+        check("window mode: its app sized its window after its show: centred again at its new size, Margin's window told again after (its hole where it is now)",
+              w.bounds(window: n) == centred && w.calls.contains(frameCall(n, centred, moved: true)) && h.above.count >= toldBefore + 2 && h.above.last == .some(n),
+              "\(String(describing: w.bounds(window: n))) \(h.above) \(w.calls)")
+        let told = h.above.count
+        e.poll()
+        hostRun { await w.sleep(0.3) }
+        e.poll()
+        check("window mode: where it is now and told so: nothing told again, nothing placed again", h.above.count == told && w.bounds(window: n) == centred, "\(h.above)")
+        hostRun { await e.quitAll() }
+    }
 
     // ---- a window Accessibility lists late, or not as a standard window, or only with its Desktop current (Calculator,
     // 2026-11-15: started while Margin's Space was current, its window opened on the Desktop) ----
