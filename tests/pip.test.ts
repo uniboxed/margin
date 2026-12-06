@@ -367,6 +367,32 @@ test('pip: hostPip after the copy started again: a tab from before taken only at
   assert.deepEqual(await h4.pip({ itemId: 't-v', command: 'start', tabId: 700 }), { ok: true, tabId: 700 });
 });
 
+test('pip: hostPip to a page its messages no longer reach (its script began before the copy\'s background): run in its world', async () => {
+  // (2026-12-05: after a restart, "tab 187's page didn't answer its start: null"; WebKit keeps a page's listener with
+  // the background before, while the scripts the copy runs reach its world.)
+  const api: any = {
+    async get(id: number) { return { id, windowId: 95, url: 'https://video.example/' }; },
+    async query() { return []; },
+    async create() { throw new Error('no'); },
+    async update(id: number) { return { id }; },
+    async remove() {},
+    async sendMessage() { return undefined; },
+  };
+  const ran: any[] = [];
+  const h = createHostedTabs(() => api, undefined, undefined, undefined, async (tabId, m) => { ran.push([tabId, m.command]); return { ok: true }; });
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start', tabId: 9001 }), { ok: true, tabId: 9001 });
+  assert.deepEqual(ran, [[9001, 'start']]);
+  assert.equal(h.pipOf(9001), 't-v');
+  // A page that answers by message: nothing run; one that answers why not: that answer.
+  api.sendMessage = async () => ({ ok: false, why: 'no video' });
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'toggle' }), { ok: false, why: 'no video' });
+  assert.equal(ran.length, 1);
+  // Neither reached: its page didn't.
+  api.sendMessage = async () => undefined;
+  const h2 = createHostedTabs(() => api);
+  assert.deepEqual(await h2.pip({ itemId: 't-v', command: 'start', tabId: 9001 }), { ok: false, why: 'its page didn\'t' });
+});
+
 test('pip: a page still running after the copy started again: its frames taken for the item it names; another page told to stop', async () => {
   const told: any[] = [];
   const api: any = {

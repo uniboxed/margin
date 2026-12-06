@@ -103,7 +103,12 @@ export const CARD_ITEM = 'peek-card';
 export const PAGE_COLOR = /^#[0-9a-f]{6}$/;
 const COLORS_KEPT = 500;
 
-export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false) {
+/** A picture in picture word run in a tab's content-script world (`Margin.content.pip`, content/core.ts), for a page
+ * its messages no longer reach (this copy's background started again since its script began): its answer, null when
+ * it couldn't run. */
+export type PipInPage = (tabId: number, message: Record<string, unknown>) => Promise<{ ok?: boolean, why?: string } | null>;
+
+export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false, pipInPage: PipInPage = async () => null) {
   const byItem = new Map<string, number>();
   const cards = new Set<number>(); // the card windows (one per copy: its profile's)
   // The popups made for the app (Windows' item windows and the card's): Chromium puts a tab made in a popup into a normal
@@ -578,7 +583,16 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const message = { type: 'pip', command, arg: num(arg) ?? size, width: num(width), height: num(height), fps: num(fps), itemId };
       if (command === 'start') { pipTab = { tabId: tab.id, itemId }; pipDrops.delete(tab.id); }
       let failed = '';
-      const answer = await tabsNow().sendMessage?.(tab.id, message).catch((e: unknown) => { failed = String((e as Error)?.message ?? e).slice(0, 80); return null; });
+      let answer = await tabsNow().sendMessage?.(tab.id, message).catch((e: unknown) => { failed = String((e as Error)?.message ?? e).slice(0, 80); return null; });
+      // (No one answered: its page's script began before this copy's background did. Run in its world instead.)
+      if (answer?.ok !== true && typeof answer?.why !== 'string') {
+        const ran = await pipInPage(tab.id, message).catch(() => null);
+        if (ran && typeof ran === 'object') {
+          appLog(`picture in picture: tab ${tab.id}'s page took its ${command} run in its world (its messages answered by no one: ${failed || 'no answer'})`);
+          answer = ran;
+          failed = '';
+        }
+      }
       const ok = answer?.ok === true;
       if ((command === 'stop' || (command === 'start' && !ok)) && pipTab?.tabId === tab.id) pipTab = null;
       if (!ok && typeof answer?.why !== 'string') appLog(`picture in picture: tab ${tab.id}'s page didn't answer its ${command}: ${failed || JSON.stringify(answer ?? null).slice(0, 80)}`);
@@ -597,7 +611,8 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (pipTab) {
         if (!pipDrops.has(tabId)) {
           pipDrops.add(tabId);
-          void tabs().sendMessage?.(tabId, { type: 'pip', command: 'stop' })?.catch?.(() => {});
+          const stop = { type: 'pip', command: 'stop' };
+          void Promise.resolve(tabs().sendMessage?.(tabId, stop)).catch(() => null).then((a) => (a?.ok === true ? a : pipInPage(tabId, stop))).catch(() => {});
           appLog(`picture in picture: tab ${tabId}'s page told to stop: this copy runs it in tab ${pipTab.tabId}`);
         }
         return null;

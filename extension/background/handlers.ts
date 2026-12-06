@@ -147,6 +147,16 @@ const WINDOW_MARK = /^[A-Za-z0-9]{8,40}$/;
 // (A hosted item's page's icon as the browser has it, `favIconUrl`: Chrome's and Edge's; Safari's pages say theirs, `pageIcon`.)
 export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTabsApi, shrinkPicture, (windowId, msg) => appLink.push(windowId, msg), (origin, href, windowId) => {
   if (!capabilities?.fetchFavicons && iconUrlAllowed(href, origin)) void sayIcon(origin, href, windowId, (w, m) => appLink.push(w, m));
+}, async (tabId, message) => {
+  // (Picture in picture's word run in the page's content-script world: content/core.ts `Margin.content.pip`.)
+  if (!api.scripting?.executeScript) return null;
+  const rows: any = await api.scripting.executeScript({
+    target: { tabId },
+    func: (m: Record<string, unknown>) => (globalThis as any).Margin?.content?.pip?.(m) ?? null,
+    args: [message],
+  });
+  const result = Array.isArray(rows) && !rows[0]?.error ? rows[0]?.result : null;
+  return result && typeof result === 'object' ? result : null;
 });
 // A page's preview clicks waiting for Margin.app's word (background/peek.ts).
 const peekAnswers = createPeekAnswers();
