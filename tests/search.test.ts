@@ -40,6 +40,22 @@ test('which engine\'s site a URL is on, Safari\'s parameters or not (for diagnos
   assert.equal(searchEngineOf('nope'), null);
 });
 
+test('what a page of search results was searched for: the query, as Arc names such a tab; none on any other page', () => {
+  const { searchQueryOf } = search;
+  assert.equal(searchQueryOf('https://www.google.com/search?client=safari&rls=en&q=hello+world&ie=UTF-8&oe=UTF-8'), 'hello world');
+  assert.equal(searchQueryOf('https://www.google.co.uk/search?q=c%2B%2B%20%26%20more'), 'c++ & more');
+  assert.equal(searchQueryOf('https://www.bing.com/search?q=margin&form=APMCS1&PC=APMC'), 'margin');
+  assert.equal(searchQueryOf('https://duckduckgo.com/?q=%20spaced%20%20out%20&t=osx&ia=web'), 'spaced out', 'trimmed, one space between words');
+  assert.equal(searchQueryOf('https://www.ecosia.org/search?q=trees&tts=st_asaf_macos'), 'trees');
+  assert.equal(searchQueryOf('https://search.yahoo.com/search;_ylt=x?ei=utf-8&fr=aaplw&p=monkey'), 'monkey', "Yahoo's `p`");
+  assert.equal(searchQueryOf('https://www.google.com/search?q=%20'), null, 'no words: none');
+  assert.equal(searchQueryOf('https://www.google.com/maps?q=paris'), null, 'not a results page');
+  assert.equal(searchQueryOf('https://duckduckgo.com/about?q=x'), null);
+  assert.equal(searchQueryOf('https://example.com/search?q=x'), null);
+  assert.equal(searchQueryOf('nope'), null);
+  assert.equal(searchQueryOf(undefined), null);
+});
+
 test('a search the extension makes itself in Safari: Safari\'s default (Google); in Chrome, Chrome\'s engine', () => {
   assert.equal(searchUrl('hello world'), 'https://www.google.com/search?client=safari&rls=en&q=hello%20world&ie=UTF-8&oe=UTF-8');
   assert.equal(searchUrl('c++ & more'), 'https://www.google.com/search?client=safari&rls=en&q=c%2B%2B%20%26%20more&ie=UTF-8&oe=UTF-8');

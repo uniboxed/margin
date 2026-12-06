@@ -61,6 +61,22 @@ function searchEngineOf(url: string) {
   }
 }
 
+// What a page of an engine's search results was searched for (as Arc's sidebar names such a tab: "margin", not
+// "margin - Google Search"): its query's words, trimmed (Yahoo's `p`, the others' `q`); null on any other page, and
+// on a results page with no words.
+function searchQueryOf(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const engine = Object.entries(SAFARI_ENGINES).find(([, e]) => e.host.test(u.hostname) && e.path.test(u.pathname));
+    if (!engine) return null;
+    const words = (u.searchParams.get(engine[0] === 'yahoo' ? 'p' : 'q') ?? '').replace(/\s+/g, ' ').trim();
+    return words || null;
+  } catch {
+    return null;
+  }
+}
+
 // A search the extension makes itself in Safari (its own pages, Margin.app not linked: no engine is known there):
 // Safari's default's address. Margin.app's searches go to the engine macOS names (core/session/suggest.rs).
 const searchUrl = (query: string) => SAFARI_DEFAULT.template.replace('%s', encodeURIComponent(query));
@@ -561,6 +577,6 @@ function held(input: Parameters<typeof rankCandidates>[0], late: Set<string>) {
 
 export type { PaletteCtx };
 export {
-  SAFARI_ENGINES, SAFARI_DEFAULT, searchEngineOf, searchUrl, engineLabel,
+  SAFARI_ENGINES, SAFARI_DEFAULT, searchEngineOf, searchQueryOf, searchUrl, engineLabel,
   resolveInput, fuzzyScore, paletteItems, rankPalette, isSearchPage, commandMatch,
 };
