@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
 import { readTheme } from '../theme/package.ts';
+import { builtinThemeCss } from '../../scripts/build.ts';
 import { packageFromFiles, packageFromZip, type ReadResult } from '../../app/shared/ui/theme-import.ts';
 import { folderFiles } from '../../scripts/pack-theme.ts';
 
@@ -19,7 +20,8 @@ export type SuitePackage = { label: string, builtin: boolean, id: string | null,
 export function suitePackages(env = process.env.MARGIN_THEMES) {
   const out: SuitePackage[] = PACKAGE_THEMES.map((id) => ({
     label: `built-in ${id}`, builtin: true, id, dir: join(THEMES, id),
-    read: () => { const t = readTheme(join(THEMES, id)); return { ...t, files: Object.fromEntries(Object.entries(t.files).map(([k, v]) => [k, new Uint8Array(v)])) }; },
+    // (Its theme.css as Margin ships it and packs it: minified, scripts/build.ts builtinThemeCss.)
+    read: () => { const t = readTheme(join(THEMES, id)); return { ...t, css: builtinThemeCss(id), files: Object.fromEntries(Object.entries(t.files).map(([k, v]) => [k, new Uint8Array(v)])) }; },
   }));
   for (const raw of (env ?? '').split(':').map((s) => s.trim()).filter(Boolean)) {
     const path = resolve(raw.replace(/^~(?=\/|$)/, process.env.HOME ?? '~'));

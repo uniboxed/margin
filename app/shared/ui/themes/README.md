@@ -83,7 +83,10 @@ my-theme/
 8. **Share it** as one file: zip the folder and name it
    `my-theme.margintheme`. Finder's Compress works (rename the `.zip`), and
    so does `npm run theme:pack ~/my-theme` (it also checks it, and says what
-   it left out).
+   it left out). It packs `theme.css` minified (comments and spaces no rule
+   needs left out; your folder keeps its copy as written), so comments don't
+   count against the 256 KB a style sheet may be. A zip you make yourself, or
+   a folder imported as it is, is measured as written.
 9. **Import it:** in Margin, Settings › Theme › Import Theme…, pick the
    folder or the `.margintheme` file, look at the preview, and choose Use
    Theme. Importing the same `id` again replaces it. Remove it from the
