@@ -45,6 +45,17 @@ export type HostedTabsApi = {
   sendMessage?(id: number, message: unknown): Promise<any>,
   captureVisibleTab?(windowId: number, options: { format: 'jpeg', quality: number }): Promise<string>,
 };
+/** A frame's `flow` (content/pip.ts PipFlow) as the copy passes it on: its page's stamps, checked, with `copyAt`, the
+ * time this copy took it (Margin's log says where frames stopped, hop by hop: the core's pip.rs). Null: none. */
+export function pipFlow(flow: unknown, copyAt: number): Record<string, unknown> | null {
+  if (!flow || typeof flow !== 'object') return null;
+  const f = flow as Record<string, unknown>;
+  const ms = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e13 ? Math.round(v) : null);
+  const at = ms(f.at), gap = ms(f.gap), waited = ms(f.waited);
+  if (at == null || gap == null || waited == null) return null;
+  const by = ['video', 'timer', 'event', 'ask'].includes(f.by as string) ? f.by : 'ask';
+  return { at, gap, by, hidden: f.hidden === true, waited, copyAt };
+}
 /** A picture made smaller (background/picture.ts; a test's stand-in), or as it was when it can't be. */
 export type Shrink = (data: string, width: number, quality: number) => Promise<string>;
 
@@ -110,6 +121,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   const colors = new Map<number, string>();
   // The tab picture in picture runs in (`pip` start), and its item: only its frames and state are passed on.
   let pipTab: { tabId: number, itemId: string } | null = null;
+  const pipDrops = new Set<number>(); // the tabs whose dropped frames were said
   const tellPinned = (tabId: number, on: boolean) => { void tabs().sendMessage?.(tabId, { type: 'peekPinned', on })?.catch?.(() => {}); };
   const tellPage = (tabId: number, on: boolean) => { void tabs().sendMessage?.(tabId, { type: 'cardWindow', on })?.catch?.(() => {}); };
   const sayCard = (tab: Tab & { title?: string }) => {
@@ -523,12 +535,23 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     // and state sent as `pipFrame` and `pipState` pushes from then: content/pip.ts), `stop`, or one of the person's
     // buttons (`toggle`, `play`, `pause`, `seek`, `skip`, `mute`, `keyframe`, `size`), done by its page. `tabId` as
     // `hostMedia`'s. The tab it runs in is kept (`pipOf`): only that tab's frames are passed on. Answered `{ ok, why? }`.
-    async pip({ itemId, tabId, command, arg, width, height, fps }: { itemId?: unknown, tabId?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }) {
+    // (One over SLOW_SHOW_MS says where its time went in Margin.app's log, as a show does.)
+    async pip(args: { itemId?: unknown, tabId?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }) {
+      const steps: string[] = [];
+      const started = Date.now();
+      try {
+        return await this.pipTimed(args, () => timedTabs(tabs(), steps));
+      } finally {
+        const ms = Date.now() - started;
+        if (ms >= SLOW_SHOW_MS) appLog(`hostPip ${String(args.command).slice(0, 12)} took ${ms} ms: ${steps.join(', ') || 'no Safari call'}`);
+      }
+    },
+    async pipTimed({ itemId, tabId, command, arg, width, height, fps }: { itemId?: unknown, tabId?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }, tabsNow = tabs) {
       if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) throw new Error('no item');
       if (typeof command !== 'string' || !PIP_COMMANDS.has(command)) throw new Error('not a picture in picture command');
-      let tab = await own(itemId, null);
+      let tab = await own(itemId, null, tabsNow);
       if (!tab && Number.isInteger(tabId) && !tagged(tabId as number)) {
-        tab = await tabs().get(tabId as number).catch(() => null);
+        tab = await tabsNow().get(tabId as number).catch(() => null);
         if (tab && tab.id === tabId) byItem.set(itemId, tabId as number); else tab = null;
       }
       if (tab?.id == null) {
@@ -538,14 +561,23 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
       const size = arg && typeof arg === 'object' ? { width: num((arg as any).width), height: num((arg as any).height) } : undefined;
       const message = { type: 'pip', command, arg: num(arg) ?? size, width: num(width), height: num(height), fps: num(fps) };
-      if (command === 'start') pipTab = { tabId: tab.id, itemId };
-      const answer = await tabs().sendMessage?.(tab.id, message).catch(() => null);
+      if (command === 'start') { pipTab = { tabId: tab.id, itemId }; pipDrops.delete(tab.id); }
+      const answer = await tabsNow().sendMessage?.(tab.id, message).catch(() => null);
       const ok = answer?.ok === true;
       if ((command === 'stop' || (command === 'start' && !ok)) && pipTab?.tabId === tab.id) pipTab = null;
       return ok ? { ok: true } : { ok: false, why: typeof answer?.why === 'string' ? answer.why.slice(0, 40) : 'its page didn\'t' };
     },
     /** The item picture in picture runs for in this tab, if it does (its frames and state are passed on). */
     pipOf(tabId: number): string | null { return pipTab?.tabId === tabId ? pipTab.itemId : null; },
+    /** A frame from a tab picture in picture doesn't run for in this copy: dropped, said once a tab in Margin.app's log
+     * (a copy started again since its page was started: its page goes on sending). Always false (not taken). */
+    pipDropped(tabId: number): false {
+      if (!pipDrops.has(tabId)) {
+        pipDrops.add(tabId);
+        appLog(`picture in picture: frames from tab ${tabId} dropped: not started by this copy (its background started again since?)`);
+      }
+      return false;
+    },
     async navigate({ itemId, url }: { itemId?: unknown, url?: unknown }) {
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
       if (typeof url !== 'string' || !SHOWN.test(url)) throw new Error('not an address');

@@ -19,7 +19,7 @@ import { THEMES } from '../../app/shared/ui/themes/index.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
-import { createHostedTabs, type HostedTabsApi } from './hosted.ts';
+import { createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
 import { createMediaHub, type MediaReportInput } from './media.ts';
 import { createPeekAnswers, peekFrom } from './peek.ts';
 import { shrinkPicture } from './picture.ts';
@@ -491,13 +491,17 @@ export const handlers = {
   // Picture in picture's frames and state from the page it runs in (content/pip.ts; docs/PICTURE-IN-PICTURE.md), passed
   // to Margin.app for that tab's window as `pipFrame` and `pipState` pushes, with the item they're for. Only from the tab
   // Margin.app asked (`hostPip` start, hosted.ts pipOf): any other page's are dropped.
+  // (Each frame's `flow`, its page's stamps, goes on with the time this copy took it: Margin's log says where frames
+  // stopped, hop by hop.)
   async pipChunk(chunk: Record<string, unknown>, sender: BrowserMessageSender) {
+    const copyAt = Date.now();
     const tab = sender?.tab;
     if (sender?.app || !tab || !Number.isInteger(tab.id) || !chunk || typeof chunk !== 'object') return false;
     const itemId = hostedTabs.pipOf(tab.id as number);
-    if (!itemId || typeof chunk.data !== 'string') return false;
+    if (!itemId || typeof chunk.data !== 'string') return hostedTabs.pipDropped(tab.id as number);
     const { seq, key, ts, data, width, height, codec } = chunk;
-    return appLink.push(tab.windowId, { type: 'pipFrame', itemId, tabId: tab.id, seq, key, ts, data, width, height, codec });
+    const flow = pipFlow(chunk.flow, copyAt);
+    return appLink.push(tab.windowId, { type: 'pipFrame', itemId, tabId: tab.id, seq, key, ts, data, width, height, codec, ...(flow ? { flow } : {}) });
   },
   async pipState(state: Record<string, unknown>, sender: BrowserMessageSender) {
     const tab = sender?.tab;

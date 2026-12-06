@@ -20,7 +20,12 @@
 export type PipStart = { width?: number, height?: number, fps?: number };
 export type PipCommand = 'toggle' | 'play' | 'pause' | 'seek' | 'skip' | 'mute' | 'keyframe' | 'size';
 export const PIP_COMMANDS: readonly PipCommand[] = ['toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'keyframe', 'size'];
-export type PipChunk = { seq: number, key: boolean, ts: number, data: string, width: number, height: number, codec: string };
+/** How a frame came (Margin's log, the core's pip.rs: where frames stopped, hop by hop): `at` when its page sent it
+ * (the wall clock, shared with the copy and Margin.app), `gap` ms since the frame read before it, `by` what read it (the
+ * video's own frames, the backup timer, a media event, Margin.app's ask), `hidden` its tab hidden, `waited` how long
+ * the chunk before it waited for the copy's background to take it. */
+export type PipFlow = { at: number, gap: number, by: 'video' | 'timer' | 'event' | 'ask', hidden: boolean, waited: number };
+export type PipChunk = { seq: number, key: boolean, ts: number, data: string, width: number, height: number, codec: string, flow: PipFlow };
 export type PipState = {
   playing: boolean, ended: boolean, muted: boolean, time: number, duration: number | null, aspect: number,
   unavailable: null | 'protected' | 'unsupported' | 'gone', title: string,
@@ -103,6 +108,10 @@ export function createPipSource({ doc = document, send, now = () => performance.
   // Chunks sent and not taken yet by the copy's background: while one is, no frame is read (one skipped is never
   // encoded, so none the decoder needs is lost; the rate follows what the background takes).
   let inFlight = 0;
+  // (How each frame came, for its chunk's `flow`: the encoder's outputs come in the order frames went in.)
+  const reads: Omit<PipFlow, 'at' | 'waited'>[] = [];
+  let lastRead = -1;
+  let waited = 0;
 
   const Encoder = (win as any)?.VideoEncoder as any;
   const Frame = (win as any)?.VideoFrame as any;
@@ -129,6 +138,7 @@ export function createPipSource({ doc = document, send, now = () => performance.
   function closeEncoder() {
     try { if (encoder && encoder.state !== 'closed') encoder.close(); } catch {}
     encoder = null;
+    reads.length = 0;
   }
   function openEncoder(): boolean {
     if (!video || !Encoder || !Frame) { unavailable = 'unsupported'; return false; }
@@ -144,10 +154,13 @@ export function createPipSource({ doc = document, send, now = () => performance.
           if (!running) return;
           const bytes = new Uint8Array(chunk.byteLength);
           chunk.copyTo(bytes);
-          const sent: any = send('pipChunk', { seq: ++seq, key: chunk.type === 'key', ts: Math.round(chunk.timestamp), data: base64(bytes), width: size.width, height: size.height, codec: PIP_CODEC } satisfies PipChunk);
+          const read = reads.shift() ?? { gap: 0, by: 'video' as const, hidden: doc.visibilityState === 'hidden' };
+          const flow: PipFlow = { ...read, at: Date.now(), waited };
+          const sentAt = now();
+          const sent: any = send('pipChunk', { seq: ++seq, key: chunk.type === 'key', ts: Math.round(chunk.timestamp), data: base64(bytes), width: size.width, height: size.height, codec: PIP_CODEC, flow } satisfies PipChunk);
           if (sent && typeof sent.then === 'function') {
             inFlight++;
-            const done = () => { inFlight = Math.max(0, inFlight - 1); };
+            const done = () => { inFlight = Math.max(0, inFlight - 1); waited = Math.round(now() - sentAt); };
             sent.then(done, done);
           }
         },
@@ -163,8 +176,8 @@ export function createPipSource({ doc = document, send, now = () => performance.
     }
   }
 
-  /** One frame, if the video moved on since the last. */
-  function capture() {
+  /** One frame, if the video moved on since the last (`by`: what asked, for its chunk's `flow`). */
+  function capture(by: PipFlow['by'] = 'ask') {
     if (!running) return;
     if (!video || !video.isConnected) {
       video = pickVideo(doc);
@@ -195,6 +208,9 @@ export function createPipSource({ doc = document, send, now = () => performance.
     try {
       out = new Frame(canvas, { timestamp: Math.round(t * 1000) });
       encoder.encode(out, { keyFrame: key });
+      reads.push({ gap: lastRead < 0 ? 0 : Math.round(t - lastRead), by, hidden: doc.visibilityState === 'hidden' });
+      if (reads.length > 8) reads.shift();
+      lastRead = t;
       if (key) { lastKeyAt = t; keyWanted = false; }
     } catch {
       unavailable = 'unsupported';
@@ -212,9 +228,9 @@ export function createPipSource({ doc = document, send, now = () => performance.
     if (!running) return;
     const v = video;
     if (v && rvfc == null && typeof (v as any).requestVideoFrameCallback === 'function' && playingNow(v)) {
-      rvfc = (v as any).requestVideoFrameCallback(() => { rvfc = null; capture(); schedule(); });
+      rvfc = (v as any).requestVideoFrameCallback(() => { rvfc = null; capture('video'); schedule(); });
     }
-    if (tick == null) tick = setTimer(() => { tick = null; if (rvfc == null || keyWanted) capture(); schedule(); }, BACKUP_MS);
+    if (tick == null) tick = setTimer(() => { tick = null; if (rvfc == null || keyWanted) capture('timer'); schedule(); }, BACKUP_MS);
   }
   function unschedule() {
     if (tick != null) { clearTimer(tick); tick = null; }
@@ -224,7 +240,7 @@ export function createPipSource({ doc = document, send, now = () => performance.
   const onMedia = (e: Event) => {
     if (!running || e.target !== video) return;
     tellState();
-    if (e.type === 'play' || e.type === 'playing' || e.type === 'seeked') { keyWanted = e.type === 'seeked' || keyWanted; capture(); schedule(); }
+    if (e.type === 'play' || e.type === 'playing' || e.type === 'seeked') { keyWanted = e.type === 'seeked' || keyWanted; capture('event'); schedule(); }
   };
   const onVisibility = () => { if (running) { unschedule(); schedule(); } };
   const EVENTS = ['play', 'playing', 'pause', 'ended', 'seeked', 'volumechange', 'loadedmetadata', 'emptied', 'resize'];
@@ -242,6 +258,8 @@ export function createPipSource({ doc = document, send, now = () => performance.
       unavailable = null;
       seq = 0;
       lastTime = -1;
+      lastRead = -1;
+      waited = 0;
       keyWanted = true;
       for (const type of EVENTS) doc.addEventListener(type, onMedia, true);
       doc.addEventListener('visibilitychange', onVisibility);

@@ -38,6 +38,21 @@ pub const CODECS: &[&str] = &["avc1.42e028"];
 /// The commands the person's buttons send to its page (content/pip.ts), with the argument each takes.
 pub const COMMANDS: &[&str] = &["toggle", "play", "pause", "seek", "skip", "mute", "keyframe", "size"];
 
+/// A gap between its frames this long (seconds), while its video plays, is said in Margin's log with how the frame
+/// that ended it came, hop by hop ([`Flow`]).
+pub const GAP_SAID: f64 = 1.0;
+
+/// How its frames came (Margin's log only: where they stopped, hop by hop; nothing is decided by it): its start, the
+/// frames come, the last one's arrival, the gaps over [`GAP_SAID`] and the longest.
+#[derive(Clone, Debug, Default)]
+pub struct Flow {
+    pub started: f64,
+    pub frames: u64,
+    pub last: Option<f64>,
+    pub gaps: u32,
+    pub longest: f64,
+}
+
 /// The picture in picture shown now.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pip {
@@ -120,6 +135,8 @@ pub struct PipState {
     pub shown_all: BTreeSet<String>,
     /// What came on screen since the last look only by its window being seen again.
     pub back: BTreeSet<String>,
+    /// How the current one's frames came (the log's).
+    pub flow: Flow,
 }
 
 impl Core {
@@ -329,11 +346,13 @@ impl Core {
         }
         let pip =
             Pip { window: w, item: item.to_string(), profile: profile.to_string(), tab, manual, state: Map::new() };
+        let started = self.ports.wall();
         {
             // (Its item coming on screen before it started isn't a coming back: a look still queued leaves it.)
             let mut p = self.pip.borrow_mut();
             p.came.remove(item);
             p.current = Some(pip.clone());
+            p.flow = Flow { started, ..Flow::default() };
         }
         self.note(format!("Picture in picture: {item} in Margin's window {w}{}", if manual { " (asked)" } else { "" }));
         self.tell_pip(&pip);
@@ -390,7 +409,18 @@ impl Core {
     /// Ended (`why` for the log): its page stopped (`pause`: its video paused), its window's page told.
     pub(crate) fn end_pip(&self, why: &str, pause: bool) {
         let Some(pip) = self.pip.borrow_mut().current.take() else { return };
-        self.note(format!("Picture in picture of {} ended: {why}", pip.item));
+        let flow = std::mem::take(&mut self.pip.borrow_mut().flow);
+        let now = self.ports.wall();
+        let frames = if flow.frames == 0 {
+            "no frame came".to_string()
+        } else {
+            let gaps = match flow.gaps {
+                0 => String::new(),
+                n => format!(", {n} gap(s) over {GAP_SAID} s, the longest {:.1} s", flow.longest),
+            };
+            format!("{} frame(s) in {:.1} s{gaps}", flow.frames, (now - flow.started).max(0.0))
+        };
+        self.note(format!("Picture in picture of {} ended: {why} ({frames})", pip.item));
         self.stop_page(&pip, pause);
         if let Some(w) = self.ports.window(Some(pip.window)) {
             self.ports.push(w, r#"{"type":"pip","pip":null}"#);
@@ -433,6 +463,57 @@ impl Core {
         let seq = swift_int(msg.get("seq")).unwrap_or(0);
         let body = json!({ "type": "pipFrame", "key": key, "ts": ts, "seq": seq, "width": width, "height": height, "codec": codec, "data": data });
         self.ports.push(w, &body.to_string());
+        self.pip_flow(&pip, msg);
+    }
+
+    /// A frame passed on: its first, or the one after a gap over [`GAP_SAID`] while its video plays, said in the log with
+    /// how it came (its page's `flow` stamps and the copy's: content/pip.ts PipFlow), so a stall says which hop held it.
+    fn pip_flow(&self, pip: &Pip, msg: &Object) {
+        let now = self.ports.wall();
+        let (first, gap, started) = {
+            let mut p = self.pip.borrow_mut();
+            let f = &mut p.flow;
+            f.frames += 1;
+            let gap = f.last.replace(now).map(|l| now - l);
+            let playing = json::flag(pip.state.get("playing")) != Some(false);
+            let gap = gap.filter(|g| *g >= GAP_SAID && playing);
+            if let Some(g) = gap {
+                f.gaps += 1;
+                f.longest = f.longest.max(g);
+            }
+            (f.frames == 1, gap, f.started)
+        };
+        if !first && gap.is_none() {
+            return;
+        }
+        let hops = json::object(msg.get("flow")).map(|f| {
+            let ms = |k: &str| json::num(f.get(k)).filter(|n| n.is_finite());
+            let (at, copy_at) = (ms("at"), ms("copyAt"));
+            let hop = |a: Option<f64>, b: Option<f64>| match (a, b) {
+                (Some(a), Some(b)) => format!("{} ms", (b - a).round() as i64),
+                _ => "?".into(),
+            };
+            format!(
+                " (its page read it {} ms after the one before, by {}, its tab {}; the chunk before waited {} ms for its \
+                 copy; page to copy {}, copy to Margin {})",
+                ms("gap").unwrap_or(0.0).round() as i64,
+                json::string(f.get("by")).unwrap_or("?"),
+                if json::flag(f.get("hidden")) == Some(true) { "hidden" } else { "shown" },
+                ms("waited").unwrap_or(0.0).round() as i64,
+                hop(at, copy_at),
+                hop(copy_at, Some(now * 1000.0)),
+            )
+        });
+        let hops = hops.unwrap_or_default();
+        if first {
+            self.note(format!(
+                "Picture in picture of {}: its first frame {} ms after its start{hops}",
+                pip.item,
+                ((now - started) * 1000.0).round() as i64
+            ));
+        } else if let Some(g) = gap {
+            self.note(format!("Picture in picture of {}: no frame for {g:.1} s{hops}", pip.item));
+        }
     }
 
     /// What its page says of its video (the copy's `pipState`): its window's page told; no video there any more: ended.
@@ -453,6 +534,14 @@ impl Core {
         }));
         if state == pip.state {
             return;
+        }
+        // (Played again: its frames' gap counted from now, not from before it paused.)
+        if json::flag(state.get("playing")) == Some(true) && json::flag(pip.state.get("playing")) == Some(false) {
+            let now = self.ports.wall();
+            let mut p = self.pip.borrow_mut();
+            if p.flow.last.is_some() {
+                p.flow.last = Some(now);
+            }
         }
         pip.state = state;
         if let Some(cur) = self.pip.borrow_mut().current.as_mut() {
