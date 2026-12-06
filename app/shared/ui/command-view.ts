@@ -37,6 +37,7 @@ const ICONS: Record<string, string> = {
   unmute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
   sidebar: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.5 5v14"/>',
   window: '<rect x="3.5" y="7.5" width="13" height="12" rx="2"/><path d="M3.5 11h13M7.5 7.5V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2"/>',
+  pip: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="11.5" y="11.5" width="6.5" height="5" rx="1"/>',
   'quick-tab': '<rect x="8" y="8" width="12.5" height="11" rx="2"/><path d="M4 15.5V6a2 2 0 0 1 2-2h9.5"/>',
   'space-new': '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M12 9v6M9 12h6"/>',
   library: '<path d="M4.5 4.5h4v15h-4zM10.5 4.5h4v15h-4zM16 5.5l3.5.9-3 13.2-3.5-.9"/>',

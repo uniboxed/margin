@@ -239,20 +239,11 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         let webView = pages.makeWebView(size: panel.frame.size)
         webView.autoresizingMask = [.width, .height]
         webView.needsKeyForPress = { false } // (a press on it never takes the keys from the page)
-        webView.onPointer = { [weak self, weak webView] event in
-            guard let self, let webView else { return }
-            guard let event else { return self.tell(#"{"type":"quickBarHover"}"#) }
-            let p = webView.convert(event.locationInWindow, from: nil)
-            let y = webView.isFlipped ? p.y : webView.bounds.height - p.y
-            self.tell(#"{"type":"quickBarHover","x":\#(Double(p.x)),"y":\#(Double(y))}"#)
+        webView.onPointer = { [weak self] p in
+            guard let p else { self?.tell(#"{"type":"quickBarHover"}"#); return }
+            self?.tell(#"{"type":"quickBarHover","x":\#(Double(p.x)),"y":\#(Double(p.y))}"#)
         }
-        webView.onPress = { [weak self, weak webView] phase, event in
-            guard let self, let webView else { return }
-            let at = event.cgEvent?.location ?? ScreenGeometry.topLeftPoint(NSEvent.mouseLocation)
-            let p = webView.convert(event.locationInWindow, from: nil)
-            let local = CGPoint(x: p.x, y: webView.isFlipped ? p.y : webView.bounds.height - p.y)
-            self.pressed(phase, at: at, local: local)
-        }
+        webView.onPress = { [weak self] phase, at, local in self?.pressed(phase, at: at, local: local) }
         pages.bridge.register(webView, self)
         panel.contentView = webView
         self.panel = panel

@@ -11,9 +11,10 @@
 // - **Its buttons** (`m-action`): `quickBar.close`, `quickBar.minimize`, `quickBar.zoom` (its window's own buttons,
 //   Little Arc's traffic lights), `quickBar.copy` (its field: the link copied, "Copied" for a moment, as Arc's),
 //   `quickBar.open` (Open in ⟨space⟩, ⌘O), `quickBar.menu` (the other spaces) and `quickBar.openIn` (one of them).
-// - **Hover**: `[m-hover]` on the button under the pointer as the app says it (`hover`): the bar's panel is never key,
-//   and WebKit's own :hover sticks in a window that isn't (picture in picture's finding, PipPanel.swift).
+// - **Hover**: `[m-hover]` on what's under the pointer as the app says it (`hover`; ui/hover-marks.ts): the bar's panel
+//   is never key, and WebKit's own :hover sticks in a window that isn't (picture in picture's finding, PipPanel.swift).
 import { View } from './render.ts';
+import { hoverMarks } from './hover-marks.ts';
 
 export type QuickBarSpace = { id: string, name: string, emoji?: string, color?: string };
 export type QuickBar = {
@@ -189,7 +190,7 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     perform(name);
     draw();
   }
-  let hovered: Element | null = null;
+  const hover = hoverMarks(doc);
   return {
     /** The core's bar for it (null: gone). */
     show(next: QuickBar | null) {
@@ -206,15 +207,9 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     focus(on: boolean) { focused = on; draw(); },
     /** A press outside the bar (its menu closes). */
     pressOutside() { if (menuOpen) { menuOpen = false; room(); draw(); } },
-    /** The pointer at that place on the bar (points, top left), none: it left. `[m-hover]` on the button under it. */
-    hoverAt(x?: unknown, y?: unknown) {
-      const at = typeof x === 'number' && typeof y === 'number' ? doc.elementFromPoint(x, y) : null;
-      const button = at?.closest?.('button') ?? null;
-      if (button === hovered) return;
-      hovered?.removeAttribute('m-hover');
-      hovered = button;
-      hovered?.setAttribute('m-hover', '');
-    },
+    /** The pointer at that place on the bar (points, top left), none: it left. `[m-hover]` on what's under it and its
+     *  ancestors (ui/hover-marks.ts). */
+    hoverAt(x?: unknown, y?: unknown) { hover.at(x, y); },
     /** Whether a point of the bar is one of its buttons (a press there is the page's; elsewhere it drags the window). */
     buttonAt(x: number, y: number) { return !!doc.elementFromPoint(x, y)?.closest?.('button'); },
     press,

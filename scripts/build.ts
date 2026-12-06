@@ -148,9 +148,11 @@ export const BUILTIN_THEMES = ['arcadia', 'neubrutalism', 'pixel', 'liquid-glass
 export const builtinThemeFile = (id: string) => `theme.${id}.json`;
 // Margin's quit prompt's page (app/shared/ui/quit-prompt.ts), for the window of its own the app shows it in.
 export const QUIT_PROMPT_FILES = ['quit-prompt.html', 'quit-prompt.js'];
+// Picture in picture's page (app/shared/host/pip.ts), for its floating panel (docs/PICTURE-IN-PICTURE.md).
+export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
-export const APP_FILES = ['overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES, ...QUICK_BAR_FILES];
+export const APP_FILES = ['overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
@@ -161,6 +163,9 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   // Margin's quit prompt's page, for the window of its own the app shows it in.
   bundleScript(out, 'quit-prompt', 'ui', profile);
   cpSync(fileURLToPath(new URL('app/shared/ui/quit-prompt.html', root)), `${out}/quit-prompt.html`);
+  // Picture in picture's page, for its floating panel.
+  bundleScript(out, 'pip', 'host', profile);
+  cpSync(fileURLToPath(new URL('app/shared/host/pip.html', root)), `${out}/pip.html`);
   // Margin's own bar over a quick window, for its panel.
   bundleScript(out, 'quick-bar', 'host', profile);
   cpSync(fileURLToPath(new URL('app/shared/host/quick-bar.html', root)), `${out}/quick-bar.html`);

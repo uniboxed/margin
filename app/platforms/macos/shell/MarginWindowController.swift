@@ -1965,9 +1965,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func drawnThrough(_ mark: Int) -> Bool { mark <= 0 || core.drawnThrough(UInt64(mark)) }
 
     // `kept`: false for a page's picture: the tests' list of what was pushed keeps only that one was (no page content kept).
-    // A quick window's bar's (`quickBar`: margin-core session/quick.rs) goes to its own panel (QuickBar.swift), never to
-    // this window's page.
+    // Picture in picture's (`pip` and its frames, `pipFrame`: margin-core session/pip.rs writes their type first) and a
+    // quick window's bar's (`quickBar`: margin-core session/quick.rs) go to their own panels (PipPanel.swift,
+    // QuickBar.swift), never to this window's page.
     func push(_ json: String) {
+        if json.hasPrefix(#"{"type":"pip"#), let pip = owner?.pip { return pip.push(json) }
         if json.hasPrefix(#"{"type":"quickBar""#), let bars = owner?.quickBars { return bars.push(json) }
         push(json, kept: true)
     }
@@ -2257,6 +2259,12 @@ final class MarginWindows {
     let pages: OverlayPages
     let source: MarginWindowSource
     let options: Options
+    // Picture in picture's floating panel (PipPanel.swift): the core's pushes for it from any window go there.
+    private(set) lazy var pip: PipPanelController = {
+        let p = PipPanelController(pages: pages, harness: options.harness)
+        p.homeScreen = { [weak self] in (self?.front ?? self?.controllers.first)?.window.screen }
+        return p
+    }()
     // The theme package a window draws (JSON; its id and the theme of the space it shows given: the source's
     // `spaceTheme`, nil: none of its own), nil for Arcadia; the imported themes' index (JSON).
     var theme: (Int, String?) -> String? = { _, _ in nil }

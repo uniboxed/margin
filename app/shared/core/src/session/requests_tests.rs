@@ -1982,3 +1982,36 @@ fn an_items_window_asked_in_the_background_is_made_without_the_keys() {
     });
     assert_eq!(asked.borrow()[0]["background"], json!(true));
 }
+
+#[test]
+fn the_mini_players_button_names_the_items_address_and_keeps_the_tab_its_copy_used() {
+    // (A copy started again since has new tab ids; the one the `media` push named may be another tab's now: the copy
+    // takes it only at the item's address, else finds the tab there (background/hosted.ts `itemTab`), and says which.)
+    let (s, world, _) = tab_switch_world();
+    s.core().edit(Field::Open, |st| {
+        st.open.insert("w1".into(), OpenItem { host: "safari:s-default".into(), profile: Some("s-default".into()) })
+    });
+    s.core().edit(Field::SafariTabs, |st| st.safari_tabs.insert("w1".into(), 5));
+    let held = |c: &Command| match c {
+        Command::Ask { .. } => None,
+        c => Some(usual(c)),
+    };
+    let out = s
+        .input(&json!({ "type": "library", "request": { "type": "mediaControl", "item": "w1", "command": "toggle" } }));
+    let (seen, asked) = pump_holding(&s, &world, out, 0, &mut held.clone());
+    assert_eq!(kinds(&seen), ["ask hostMedia"]);
+    let Command::Ask { payload, .. } = &asked[0].1 else { panic!("an ask") };
+    assert_eq!(payload.get("tabId"), Some(&json!(5)));
+    assert_eq!(payload.get("url"), Some(&json!("https://a/")));
+    let out = s.answer(asked[0].0, json!({ "result": { "ok": true, "tabId": 9 } }));
+    pump(&s, &world, out, &mut usual);
+    assert_eq!(s.core().read(|st| st.safari_tabs.get("w1").copied()), Some(9));
+    assert!(s.done().last().is_some_and(|l| l == "w1: the mini player's toggle: done"), "{:?}", s.done().last());
+    // Not done (no tab found): the tab known is left as it was.
+    let out =
+        s.input(&json!({ "type": "library", "request": { "type": "mediaControl", "item": "w1", "command": "next" } }));
+    let (_, asked) = pump_holding(&s, &world, out, 0, &mut held.clone());
+    let out = s.answer(asked[0].0, json!({ "result": { "ok": false } }));
+    pump(&s, &world, out, &mut usual);
+    assert_eq!(s.core().read(|st| st.safari_tabs.get("w1").copied()), Some(9));
+}

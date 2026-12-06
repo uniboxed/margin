@@ -69,25 +69,53 @@ final class OverlayWebView: WKWebView {
     var needsKeyForPress: () -> Bool = { true }
     override var needsPanelToBecomeKey: Bool { needsKeyForPress() }
 
-    // A panel's page that's never key (the quick window's bar, QuickBar.swift): the pointer's moves over it and its
-    // leaving (nil), and the left button's press, its drags and its release ("began", "moved", "ended"), before WebKit
-    // has them. (Picture in picture's panel has the same: feat/picture-in-picture.)
-    var onPointer: ((NSEvent?) -> Void)?
-    var onPress: ((String, NSEvent) -> Void)?
+    // Picture in picture's panel (PipPanel.swift): the trackpad's magnify given to its owner (true: taken; WebKit gives
+    // the page nothing of it while magnification is off) and its scroll's phases (MarginWindowController.wheelPhaseName).
+    var onMagnify: ((NSEvent) -> Bool)?
+    var onScrollPhase: ((String) -> Void)?
+    // A panel's page that's never key (picture in picture's, the quick window's bar; WebKit's own :hover follows no move
+    // there, ui/hover-marks.ts): the pointer's moves over it (the page's points, top left) and its leaving (nil)...
+    var onPointer: ((CGPoint?) -> Void)?
+    // ...and the left button's press, its drags and its release ("began", "moved", "ended"), before WebKit has them: where
+    // on screen (top left: the event's own, the window server's, whatever the panel did since) and in the page.
+    var onPress: ((_ phase: String, _ screen: CGPoint, _ page: CGPoint) -> Void)?
+
+    /// An event's place in the page: points from its top left.
+    func pagePoint(_ event: NSEvent) -> CGPoint {
+        let p = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y)
+    }
+
+    private func press(_ phase: String, _ event: NSEvent) {
+        guard let onPress else { return }
+        onPress(phase, event.cgEvent?.location ?? ScreenGeometry.topLeftPoint(NSEvent.mouseLocation), pagePoint(event))
+    }
 
     override func mouseDown(with event: NSEvent) {
-        onPress?("began", event)
+        press("began", event)
         super.mouseDown(with: event)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        onPress?("moved", event)
+        press("moved", event)
         super.mouseDragged(with: event)
     }
 
     override func mouseUp(with event: NSEvent) {
-        onPress?("ended", event)
+        press("ended", event)
         super.mouseUp(with: event)
+    }
+
+    override func magnify(with event: NSEvent) {
+        if onMagnify?(event) == true { return }
+        super.magnify(with: event)
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if let onScrollPhase, event.hasPreciseScrollingDeltas, let name = MarginWindowController.wheelPhaseName(phase: event.phase, momentum: event.momentumPhase) {
+            onScrollPhase(name)
+        }
+        super.scrollWheel(with: event)
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -110,7 +138,7 @@ final class OverlayWebView: WKWebView {
     override func mouseMoved(with event: NSEvent) {
         guard event.timestamp != lastMove else { return }
         lastMove = event.timestamp
-        onPointer?(event)
+        onPointer?(pagePoint(event))
         super.mouseMoved(with: event)
     }
 }
@@ -119,6 +147,7 @@ final class OverlayWebView: WKWebView {
 final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "margin-app"
     static let page = URL(string: "margin-app://app/overlay.html")!
+    static let pipPage = URL(string: "margin-app://app/pip.html")!
     static let quickBarPage = URL(string: "margin-app://app/quick-bar.html")!
     // PLAN.md §4: scripts only Margin's own (this folder), styles adopted or
     // inline, images and fonts from data and blobs (a theme's bundled files),

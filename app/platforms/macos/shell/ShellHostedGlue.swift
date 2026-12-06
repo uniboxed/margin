@@ -351,6 +351,39 @@ extension Shell {
         shortcuts.setQuickKeyGuard(active: quickKeys)
         // (Its prompt up and neither Margin nor an app it hosts in front any more: never left up.)
         if !active, quitPrompt != nil { quitPrompt?.choose(.left) }
+        reportPresence(windows: windows, hostedPids: hostedPids)
+    }
+
+    // ---- whether the person sees Margin's windows (picture in picture's start as they leave: the core's pip.rs) ----
+
+    // The facts only, said to the core on each change (the rule, a window seen or not, is the core's `Presence::seen`):
+    // the app in front (Margin; an app Margin hosts, by its process or, while it's being opened, its bundle; another
+    // app with a Dock icon; or one with none, a launcher's or a menu bar app's panel over the screen), and the Margin
+    // windows on a Space shown now (visible, not minimized, Margin not hidden), and whether Margin is placing a window
+    // of an app it hosts (a host preparing). Not in a test harness, whose windows aren't on a real Space: the core takes
+    // every window as seen then.
+    nonisolated static func presenceFront(frontPid: pid_t, ownPid: pid_t, hostedPids: Set<pid_t>, hostedBundles: Set<String>, bundle: String?, regular: Bool) -> String {
+        if frontPid == ownPid { return "margin" }
+        if hostedPids.contains(frontPid) || bundle.map(hostedBundles.contains) == true { return "hosted" }
+        return regular ? "app" : "panel"
+    }
+
+    private func reportPresence(windows: [MarginWindowController], hostedPids: Set<pid_t>) {
+        guard !options.harness, let pid = apps.frontPid, let hosted else { return }
+        let app = NSRunningApplication(processIdentifier: pid)
+        var bundles = Set<String>()
+        for h in host.map({ Array($0.hosts.values) }) ?? [] {
+            switch h.target {
+            case .app(let bundle): bundles.insert(bundle)
+            case .safariWindow: bundles.insert(host?.options.safariBundle ?? safariIdentifier)
+            }
+        }
+        let front = Self.presenceFront(frontPid: pid, ownPid: ProcessInfo.processInfo.processIdentifier, hostedPids: hostedPids, hostedBundles: bundles,
+                                       bundle: app?.bundleIdentifier, regular: app?.activationPolicy == .regular)
+        let shown = NSApp.isHidden ? [] : windows.filter { $0.window.isVisible && !$0.window.isMiniaturized && $0.window.isOnActiveSpace }.map(\.id)
+        // (Margin placing a hosted window: its own Space can leave the screen for a moment then, its doing.)
+        let preparing = host?.hosts.values.contains { $0.phase == .preparing } ?? false
+        hosted.presence(front: front, shown: shown, app: app?.bundleIdentifier, preparing: preparing)
     }
 
     // The keys Margin holds, from its own settings (DataSetWindowSource `keyBindings`, the core's `settings_bindings`; no

@@ -359,7 +359,9 @@ impl Core {
             }
             "mediaControl" => {
                 // (The mini player's play or pause, previous or next for a web item's page: its copy's `hostMedia`,
-                // with the tab its `media` push named.)
+                // with the tab its `media` push named and the item's address: a copy started again since has new tab
+                // ids, and the one named may be another tab's now (background/hosted.ts `itemTab`). The tab it was done
+                // in kept as the item's.)
                 let Some(item) = r.item() else { return };
                 let Some(p) = self.open_item(item).and_then(|o| o.profile) else { return };
                 let Some(command) = r.string("command") else { return };
@@ -367,8 +369,17 @@ impl Core {
                 if let Some(tab) = self.read(|s| s.safari_tabs.get(item).copied()) {
                     payload.insert("tabId".into(), json!(tab));
                 }
+                if let Some(url) = self.item_url(item).filter(|u| u.len() <= 8192) {
+                    payload.insert("url".into(), json!(url));
+                }
                 let answer = self.ask_aside(&p, "hostMedia", payload).await;
                 let done = answer.result.as_ref().and_then(|r| json::flag(r.get("ok"))) == Some(true);
+                if done
+                    && let Some(tab) = answer.result.as_ref().and_then(|r| swift_int(r.get("tabId")))
+                    && self.open_item(item).is_some()
+                {
+                    self.set_safari_tab(item, Some(tab));
+                }
                 let how = if done {
                     "done".to_string()
                 } else {

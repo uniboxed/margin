@@ -80,6 +80,12 @@ import { switchLog } from './switch-log.ts';
 const APP = 'com.unibox.margin';
 const VERSION = 2;
 export const PING_MS = 20_000; // the native port, used at least this often (Spike 3)
+// While something must not be slowed (picture in picture's page reading its video's frames: `awake`), the native port is
+// used at least this often. Each native message has Safari take a foreground-priority assertion on the extension
+// handler for about 5.3 s (runningboardd, 2026-12-05, Safari 27.2), and while one is held the copy's pages run at full
+// speed: a hidden tab's video frames (requestVideoFrameCallback) came 26–30 a second, against 3 a second from about a
+// minute after Safari was left with only the 20 s pings, those 5 s after each ping excepted (docs/PICTURE-IN-PICTURE.md).
+export const AWAKE_MS = 2000;
 export const DEAD_MS = 40_000; // no tick for this long: the link is gone (docs/PROTOCOL.md Liveness; 40 s, not 12, since 2026-11-07: Safari slows a background page while it isn't in front)
 const CHECK_MS = 2000;
 const LINK_WAIT_MS = 2000; // the app's `link` after wantLink
@@ -168,6 +174,8 @@ export const APP_REQUESTS = new Set([
   'hostQuickWindow', 'hostPromoteQuick', 'hostQuickClose',
   // The mini player's buttons for an item's page (M2.4, background/hosted.ts media).
   'hostMedia',
+  // Picture in picture for an item's page (docs/PICTURE-IN-PICTURE.md, background/hosted.ts pip).
+  'hostPip',
   // Margin.app's import of this profile's stored set, asked once (shared/data-set.ts importSetFrom, read only).
   'importSet',
   // Margin's own page-feature settings, kept where this copy's pages read them (margin-core session/page_settings.rs).
@@ -299,11 +307,14 @@ export function createLink({
   const sentLines: Map<string, number> = new Map();
   let held: { line: string, at: number }[] = [];
   let heldLost = 0;
+  // When the native port was last used (`now()`), for `awake`.
+  let portUsedAt = -Infinity;
   const post = (line: string) => {
     const p = port;
     if (!p) return false;
     try {
       p.postMessage({ type: 'log', line: line.slice(0, 300) });
+      portUsedAt = now();
       return true;
     } catch {
       if (port === p) port = null; // gone: the next ping makes another
@@ -573,6 +584,7 @@ export function createLink({
     const p = ensurePort();
     try {
       p?.postMessage({ type: 'ping', at: Date.now() });
+      if (p) portUsedAt = now();
     } catch {
       if (port === p) {
         port = null;
@@ -1521,6 +1533,15 @@ export function createLink({
     // below call it too): the link's waits past their time run now (§2 rule 5), as Safari's events come on time while a
     // slowed background's timers don't.
     due,
+    // Something that mustn't be slowed is under way (picture in picture's frames coming from its page: handlers.ts):
+    // the native port used now unless it was within AWAKE_MS, so Safari keeps the copy's pages at full speed. Called
+    // on that work's own events (each frame, each word of its page), never by a timer: nothing runs once it stops.
+    // Whether the port was used now.
+    awake() {
+      if (!on || now() - portUsedAt < AWAKE_MS) return false;
+      ping();
+      return true;
+    },
     // Windows opened, closed, focused, moved, a tab shown: looked at now.
     windowsChanged() { due(); void windowsNow(); },
     // windows.onFocusChanged and onCreated, with their time. WINDOW_ID_NONE (none of this copy's
