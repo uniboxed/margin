@@ -252,9 +252,18 @@ test('mini player: a page\'s reports: on media events only (one capturing listen
   // Put in a page that plays already (Margin updated): said at once.
   const playing = fakeDoc({ media: [element(true)] });
   const sent2: any[] = [];
-  startMedia({ doc: playing, send: (r) => sent2.push(r), setTimer, clearTimer: () => {} });
+  const w2 = startMedia({ doc: playing, send: (r) => sent2.push(r), setTimer, clearTimer: () => {} });
   run();
   assert.equal(sent2[0]?.playing, true);
+  // Its copy's background started again (it remembers nothing): the same said again, once.
+  w2.again();
+  run();
+  assert.equal(sent2.length, 2);
+  assert.deepEqual(sent2[1], sent2[0]);
+  w2.again();
+  w2.again();
+  run();
+  assert.equal(sent2.length, 3, 'coalesced');
 });
 
 // ---- Margin.app's side: the copy's hostMedia ----

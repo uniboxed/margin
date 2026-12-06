@@ -1491,13 +1491,13 @@ final class HostedSession {
     // a Space shown), told on change only; what it means is the core's (pip.rs `Presence`).
     private var presenceSaid: String?
     private(set) var presenceTold = 0 // (the tests read it)
-    func presence(front: String, shown: [Int], app: String? = nil) {
-        let said = "\(front) \(shown.sorted())"
+    func presence(front: String, shown: [Int], app: String? = nil, preparing: Bool = false) {
+        let said = "\(front) \(shown.sorted()) \(preparing)"
         guard said != presenceSaid else { return }
         presenceSaid = said
         presenceTold += 1
-        Diagnostics.note("Margin's windows: \(shown.isEmpty ? "none on a Space shown" : "\(shown.sorted()) on a Space shown"), in front: \(front == "app" || front == "panel" ? "\(front == "app" ? "another app" : "a panel app") (\(app ?? "?"))" : front == "margin" ? "Margin" : "an app Margin hosts")")
-        drive(core.input(["type": "presence", "front": front, "shown": shown.sorted()]))
+        Diagnostics.note("Margin's windows: \(shown.isEmpty ? "none on a Space shown" : "\(shown.sorted()) on a Space shown"), in front: \(front == "app" || front == "panel" ? "\(front == "app" ? "another app" : "a panel app") (\(app ?? "?"))" : front == "margin" ? "Margin" : "an app Margin hosts")\(preparing ? " (Margin placing a hosted window)" : "")")
+        drive(core.input(["type": "presence", "front": front, "shown": shown.sorted(), "preparing": preparing]))
     }
 
     // ---- the start (Tirth, 2026-11-18): the default browser first, behind "Getting you started" ----

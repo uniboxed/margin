@@ -9,7 +9,7 @@ import {
   restPoint, screenOf, screensFrom, sizeAt, sizeClass, springAt, widthBounds,
 } from '../app/shared/ui/pip-motion.ts';
 import { PIP_CODEC, createPipSource, encodeSize, pickVideo, playsVideo } from '../extension/content/pip.ts';
-import { createHostedTabs } from '../extension/background/hosted.ts';
+import { createHostedTabs, pipFlow } from '../extension/background/hosted.ts';
 import { createMediaRegistry } from '../extension/background/media.ts';
 
 const AREA = { left: 260, top: 8, width: 1244, height: 933 };
@@ -318,19 +318,111 @@ test('pip: hostPip: the item\'s tab\'s page told; only that tab is the one its f
   };
   const h = createHostedTabs(() => api);
   assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start' }), { ok: false, why: 'no tab' });
-  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start', tabId: 700, fps: 30 }), { ok: true });
-  assert.deepEqual(sent.at(-1), [700, { type: 'pip', command: 'start', arg: undefined, width: undefined, height: undefined, fps: 30 }]);
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start', tabId: 700, fps: 30 }), { ok: true, tabId: 700 });
+  assert.deepEqual(sent.at(-1), [700, { type: 'pip', command: 'start', arg: undefined, width: undefined, height: undefined, fps: 30, itemId: 't-v' }]);
   assert.equal(h.pipOf(700), 't-v');
   assert.equal(h.pipOf(701), null);
-  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'size', arg: { width: 880, height: 'x' } }), { ok: true });
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'size', arg: { width: 880, height: 'x' } }), { ok: true, tabId: 700 });
   assert.deepEqual(sent.at(-1)[1].arg, { width: 880, height: undefined });
-  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'stop' }), { ok: true });
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'stop' }), { ok: true, tabId: 700 });
   assert.equal(h.pipOf(700), null, 'stopped: its frames no longer passed on');
   answer = { ok: false, why: 'no video' };
   assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start' }), { ok: false, why: 'no video' });
   assert.equal(h.pipOf(700), null, 'not started: none');
   await assert.rejects(h.pip({ itemId: 't-v', command: 'eval' }), /not a picture in picture command/);
   await assert.rejects(h.pip({ itemId: 'peek-card', command: 'start' }), /no item/);
+});
+
+test('pip: hostPip after the copy started again: a tab from before taken only at the item\'s address, else found by it, never a guess', async () => {
+  // (Safari gives every tab a new id when a copy's background starts again, and an id from before may be another tab's
+  // now: 2026-12-05, "its page didn't start it (no tab)" and "(its page didn't)" after Margin came back.)
+  const tabs = new Map<number, any>([
+    [700, { id: 700, windowId: 90, url: 'https://other.example/', audible: false }],
+    [9001, { id: 9001, windowId: 95, url: 'https://video.example/watch?v=1#t=3', audible: true }],
+  ]);
+  const sent: any[] = [];
+  const api: any = {
+    async get(id: number) { const t = tabs.get(id); if (!t) throw new Error('no tab'); return { ...t }; },
+    async query() { return [...tabs.values()].map((t) => ({ ...t })); },
+    async create() { throw new Error('no'); },
+    async update(id: number) { return { ...tabs.get(id) }; },
+    async remove() {},
+    async sendMessage(id: number, msg: any) { sent.push([id, msg]); return { ok: true }; },
+  };
+  const url = 'https://video.example/watch?v=1';
+  const h = createHostedTabs(() => api);
+  assert.deepEqual(await h.pip({ itemId: 't-v', command: 'start', tabId: 700, url }), { ok: true, tabId: 9001 }, 'not at its address: found by it');
+  assert.equal(sent.at(-1)[0], 9001);
+  assert.equal(h.pipOf(9001), 't-v');
+  assert.equal(h.itemOf(9001), 't-v', 'tagged again');
+  // Two untagged tabs at its address: the audible one; two audible: none.
+  const h2 = createHostedTabs(() => api);
+  tabs.set(9002, { id: 9002, windowId: 96, url, audible: false });
+  assert.deepEqual(await h2.pip({ itemId: 't-v', command: 'start', url }), { ok: true, tabId: 9001 });
+  tabs.set(9002, { id: 9002, windowId: 96, url, audible: true });
+  const h3 = createHostedTabs(() => api);
+  assert.deepEqual(await h3.pip({ itemId: 't-v', command: 'stop', url }), { ok: false, why: 'no tab' }, 'never a guess');
+  // Without an address (an older app): the tab named, as before.
+  const h4 = createHostedTabs(() => api);
+  assert.deepEqual(await h4.pip({ itemId: 't-v', command: 'start', tabId: 700 }), { ok: true, tabId: 700 });
+});
+
+test('pip: a page still running after the copy started again: its frames taken for the item it names; another page told to stop', async () => {
+  const told: any[] = [];
+  const api: any = {
+    async get(id: number) { return { id, windowId: 95, url: 'https://video.example/' }; },
+    async query() { return []; },
+    async create() { throw new Error('no'); },
+    async update(id: number) { return { id }; },
+    async remove() {},
+    async sendMessage(id: number, msg: any) { told.push([id, msg]); return { ok: true }; },
+  };
+  const h = createHostedTabs(() => api);
+  assert.equal(h.pipOf(9001), null, 'this copy remembers nothing');
+  assert.equal(h.pipAgain(9001, 'bad item id!'), null);
+  assert.equal(h.pipAgain(9001, 't-v'), 't-v', 'its page names its item: taken again');
+  assert.equal(h.pipOf(9001), 't-v');
+  assert.equal(h.itemOf(9001), 't-v');
+  assert.equal(h.pipAgain(9002, 't-x'), null, 'one runs at a time');
+  assert.deepEqual(told, [[9002, { type: 'pip', command: 'stop' }]]);
+  h.pipAgain(9002, 't-x');
+  assert.equal(told.length, 1, 'told once');
+  // A tab that's another item's, or an item whose tab is another: never taken.
+  const h2 = createHostedTabs(() => api);
+  await h2.adopt({ tabId: 9003, itemId: 't-w' });
+  assert.equal(h2.pipAgain(9003, 't-v'), null);
+  assert.equal(h2.pipAgain(9004, 't-w'), null);
+});
+
+test('pip: each frame says how it came (its read, its wait, its tab hidden) and the item it was started for; its state too', async () => {
+  let release: (() => void) | null = null;
+  const w = fakeWorld({ answer: (type) => (type === 'pipChunk' ? new Promise<void>((r) => { release = r; }) : undefined) });
+  assert.equal(w.src.start({ width: 960, itemId: 't-v' }), true);
+  const first = w.sent.find(([t]) => t === 'pipChunk')?.[1];
+  assert.equal(first.itemId, 't-v');
+  assert.deepEqual(Object.keys(first.flow).sort(), ['at', 'by', 'gap', 'hidden', 'waited']);
+  assert.equal(first.flow.by, 'ask');
+  assert.equal(first.flow.gap, 0);
+  assert.equal(w.sent.find(([t]) => t === 'pipState')?.[1].itemId, 't-v');
+  w.advance(30);
+  release!();
+  await Promise.resolve();
+  await Promise.resolve();
+  (w.doc.querySelectorAll('video')[0] as any).currentTime = 1.04;
+  w.advance(10);
+  w.runTimers();
+  const next = w.sent.filter(([t]) => t === 'pipChunk').at(-1)?.[1];
+  assert.equal(next.flow.by, 'timer');
+  assert.equal(next.flow.gap, 40, 'read 40 ms after the one before');
+  assert.equal(next.flow.waited, 30, 'the one before waited 30 ms for the copy');
+  w.src.stop();
+});
+
+test('pip: a frame\'s flow passed on checked, with the time its copy took it', () => {
+  assert.deepEqual(pipFlow({ at: 1000.4, gap: 33, by: 'video', hidden: true, waited: 2, extra: 'x' }, 1040), { at: 1000, gap: 33, by: 'video', hidden: true, waited: 2, copyAt: 1040 });
+  assert.equal(pipFlow({ at: 'x', gap: 1, waited: 1 }, 5), null);
+  assert.equal(pipFlow(null, 5), null);
+  assert.equal(pipFlow({ at: 1, gap: 1, waited: 1, by: '<b>' }, 5)?.by, 'ask');
 });
 
 test('pip: a page\'s media report says a video plays only while it plays', () => {

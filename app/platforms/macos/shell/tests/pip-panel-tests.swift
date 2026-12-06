@@ -31,6 +31,7 @@ private func magnifyEvent(_ magnification: Double, phase: Int64) -> NSEvent? {
     pipPanelKind()
     pipGestureDecision()
     pipPresenceFront()
+    pipPresencePreparing()
     pipPanelPage()
 }
 
@@ -67,6 +68,20 @@ private func pipPresenceFront() {
     check("pip presence: an app Margin hosts, or one it's opening, in front: in Margin still", f(200, "com.apple.Safari", false) == "hosted" && f(300, "com.apple.Notes", true) == "hosted")
     check("pip presence: another Dock app in front: the person left Margin", f(400, "com.apple.finder", true) == "app")
     check("pip presence: a panel app's (no Dock icon) over Margin: not left", f(500, "com.raycast.macos", false) == "panel")
+}
+
+// Whether Margin is placing a hosted window (ShellHostedGlue: a host preparing) said with the facts, and said again
+// when only it changes: the core holds a Space left for a moment then as Margin's own doing (pip.rs `Presence`).
+@MainActor private func pipPresencePreparing() {
+    let library = Library.open(dataRoot: tempFolder("pip-presence"), background: false)
+    let session = HostedSession(library: library, engine: StubLaunchEngine(), links: FakeHostedLinks())
+    session.presence(front: "hosted", shown: [1])
+    let told = session.presenceTold
+    session.presence(front: "hosted", shown: [], preparing: true)
+    session.presence(front: "hosted", shown: [], preparing: true)
+    check("pip presence: Margin placing a hosted window said, once", session.presenceTold == told + 1, "\(session.presenceTold - told)")
+    session.presence(front: "hosted", shown: [], preparing: false)
+    check("pip presence: the placing over said again, the rest the same", session.presenceTold == told + 2, "\(session.presenceTold - told)")
 }
 
 @MainActor private func pipPanelKind() {

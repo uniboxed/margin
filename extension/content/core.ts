@@ -192,8 +192,16 @@ export function startCore() {
     if (said !== saidOfApp) console.debug(`[margin] ${said}`);
     saidOfApp = said;
   }
+  // (The copy linked with a new epoch: its background may have started again, remembering nothing of this page.)
+  let relinked: () => void = () => {};
+  let linkedEpoch: unknown = null; // the last epoch this page saw linked
   function setAppLink(next: any) { // (storage's appLink: shared/app-link.ts)
     const value = next && typeof next === 'object' ? next : { state: 'off' };
+    if (value.state === 'linked' && value.epoch != null && value.epoch !== linkedEpoch) {
+      const was = linkedEpoch;
+      linkedEpoch = value.epoch;
+      if (was != null) relinked();
+    }
     if (appLink !== undefined && appKey(value) === appKey(appLink)) return;
     appLink = value;
     mark(marks, 'app', String(appLink.state ?? 'off')); // test/debug hook
@@ -472,6 +480,8 @@ export function startCore() {
       if (!dormant) void send('mediaState', report);
     },
   });
+  // (What it plays said again to a background that started again: the mini player's and picture in picture's.)
+  relinked = () => mediaWatcher.again();
   // The preview's link clicks (content/peek.ts): only in a window Margin.app draws, never in a copy that stood back; the
   // card asked of the background (which asks the app: background/peek.ts), the link opening as it would have when
   // the app doesn't take it in time.
@@ -525,7 +535,7 @@ export function startCore() {
     if (message?.type === 'pip' && typeof message.command === 'string') {
       if (dormant) return sendResponse({ ok: false, why: 'stood back' });
       if (message.command === 'start') {
-        const ok = pip.start({ width: message.width, height: message.height, fps: message.fps });
+        const ok = pip.start({ width: message.width, height: message.height, fps: message.fps, itemId: typeof message.itemId === 'string' ? message.itemId.slice(0, 256) : undefined });
         return sendResponse(ok ? { ok } : { ok, why: 'no video' });
       }
       if (message.command === 'stop') { pip.stop(); return sendResponse({ ok: true }); }

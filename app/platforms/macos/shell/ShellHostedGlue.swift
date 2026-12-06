@@ -355,8 +355,9 @@ extension Shell {
     // The facts only, said to the core on each change (the rule, a window seen or not, is the core's `Presence::seen`):
     // the app in front (Margin; an app Margin hosts, by its process or, while it's being opened, its bundle; another
     // app with a Dock icon; or one with none, a launcher's or a menu bar app's panel over the screen), and the Margin
-    // windows on a Space shown now (visible, not minimized, Margin not hidden). Not in a test harness, whose windows
-    // aren't on a real Space: the core takes every window as seen then.
+    // windows on a Space shown now (visible, not minimized, Margin not hidden), and whether Margin is placing a window
+    // of an app it hosts (a host preparing). Not in a test harness, whose windows aren't on a real Space: the core takes
+    // every window as seen then.
     nonisolated static func presenceFront(frontPid: pid_t, ownPid: pid_t, hostedPids: Set<pid_t>, hostedBundles: Set<String>, bundle: String?, regular: Bool) -> String {
         if frontPid == ownPid { return "margin" }
         if hostedPids.contains(frontPid) || bundle.map(hostedBundles.contains) == true { return "hosted" }
@@ -376,7 +377,9 @@ extension Shell {
         let front = Self.presenceFront(frontPid: pid, ownPid: ProcessInfo.processInfo.processIdentifier, hostedPids: hostedPids, hostedBundles: bundles,
                                        bundle: app?.bundleIdentifier, regular: app?.activationPolicy == .regular)
         let shown = NSApp.isHidden ? [] : windows.filter { $0.window.isVisible && !$0.window.isMiniaturized && $0.window.isOnActiveSpace }.map(\.id)
-        hosted.presence(front: front, shown: shown, app: app?.bundleIdentifier)
+        // (Margin placing a hosted window: its own Space can leave the screen for a moment then, its doing.)
+        let preparing = host?.hosts.values.contains { $0.phase == .preparing } ?? false
+        hosted.presence(front: front, shown: shown, app: app?.bundleIdentifier, preparing: preparing)
     }
 
     // The keys Margin holds, from its own settings (DataSetWindowSource `keyBindings`, the core's `settings_bindings`; no

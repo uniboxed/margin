@@ -60,8 +60,13 @@ pub struct Pip {
     pub window: i64,
     pub item: String,
     pub profile: String,
-    /// The copy's tab its page is in, as its `media` push named it.
+    /// The copy's tab its page is in: as its `media` push named it (a hint), then as its copy answered its start or its
+    /// page's frames came from it.
     pub tab: Option<i64>,
+    /// The copy's link epoch `tab` was known in (its answer, its frames); None: a hint only. A copy whose background
+    /// started again gives every tab a new id (and an old id may be another tab's): learnt again from its page's frames
+    /// then ([`Core::pip_for`]).
+    pub tab_epoch: Option<String>,
     /// Asked for by the person (`pip.open`), not by leaving the item.
     pub manual: bool,
     /// What its page said last (`pipState`'s fields), for the window's page.
@@ -105,14 +110,26 @@ pub struct Presence {
     pub front: FrontApp,
     /// The Margin windows on a Space shown now, visible.
     pub shown: BTreeSet<i64>,
+    /// Margin is placing a window of an app it hosts (opening it, putting it in full screen, taking it into its Space:
+    /// the engine's host preparing). Its window's Space can leave the screen for a moment then (53 ms at a launch,
+    /// 2026-12-05, as a Safari profile was woken and its new window put in full screen): Margin's own doing.
+    pub preparing: bool,
 }
 
 impl Presence {
     /// The rule: a Margin window is seen while it's shown and the app in front is Margin, an app it hosts, or a panel
     /// over it; another app brought in front, its Space left (a swipe, Mission Control, an app's full screen) or Margin
     /// hidden: not seen.
+    /// While Margin places a hosted window (`preparing`), its own Space leaving the screen with Margin or that app in
+    /// front is its own doing, not the person leaving: seen still (a playing video's picture in picture flashed at
+    /// it). Another app brought in front is the person's, whatever Margin is doing; and a Space left while nothing is
+    /// placed is theirs too: judged as the placing ends (the facts said again then).
     pub fn seen(&self, window: i64) -> bool {
-        self.front != FrontApp::App && self.shown.contains(&window)
+        self.front != FrontApp::App && (self.shown.contains(&window) || self.own_doing())
+    }
+
+    fn own_doing(&self) -> bool {
+        self.preparing && matches!(self.front, FrontApp::Hosted | FrontApp::Margin)
     }
 }
 
@@ -137,6 +154,9 @@ pub struct PipState {
     pub back: BTreeSet<String>,
     /// How the current one's frames came (the log's).
     pub flow: Flow,
+    /// The pages whose frames came for no picture in picture running (a copy started again while its page was being
+    /// stopped), each told to stop once, by profile and tab.
+    pub strays: BTreeSet<(String, i64)>,
 }
 
 impl Core {
@@ -158,8 +178,21 @@ impl Core {
     }
 
     /// What a Safari copy's window plays a video in now (its `media` push: route.rs).
+    /// (The copy's window under an id from before its background started again, found again as this one: relearn.rs,
+    /// its word replaced by this one.)
     pub(crate) fn pip_videos(&self, profile: &str, window: i64, items: Vec<(String, Option<i64>)>) {
+        let old: Vec<(String, i64)> = self
+            .pip
+            .borrow()
+            .videos
+            .keys()
+            .filter(|(p, w)| p == profile && *w != window && self.window_now(profile, *w) == window)
+            .cloned()
+            .collect();
         let mut p = self.pip.borrow_mut();
+        for k in old {
+            p.videos.remove(&k);
+        }
         let key = (profile.to_string(), window);
         if items.is_empty() {
             p.videos.remove(&key);
@@ -204,10 +237,11 @@ impl Core {
         let new = Some(presence);
         if seen(&new) != before {
             self.note(format!(
-                "Picture in picture: Margin's windows seen {:?} (front: {:?}, shown: {:?})",
+                "Picture in picture: Margin's windows seen {:?} (front: {:?}, shown: {:?}{})",
                 seen(&new),
                 new.as_ref().map(|p| p.front),
-                new.as_ref().map(|p| p.shown.iter().copied().collect::<Vec<_>>()).unwrap_or_default()
+                new.as_ref().map(|p| p.shown.iter().copied().collect::<Vec<_>>()).unwrap_or_default(),
+                if new.as_ref().is_some_and(|p| p.preparing) { ", Margin placing a hosted window" } else { "" }
             ));
         }
         self.pip.borrow_mut().presence = new;
@@ -344,8 +378,15 @@ impl Core {
                 self.ports.push(ow, r#"{"type":"pip","pip":null}"#);
             }
         }
-        let pip =
-            Pip { window: w, item: item.to_string(), profile: profile.to_string(), tab, manual, state: Map::new() };
+        let pip = Pip {
+            window: w,
+            item: item.to_string(),
+            profile: profile.to_string(),
+            tab,
+            tab_epoch: None,
+            manual,
+            state: Map::new(),
+        };
         let started = self.ports.wall();
         {
             // (Its item coming on screen before it started isn't a coming back: a look still queued leaves it.)
@@ -353,18 +394,27 @@ impl Core {
             p.came.remove(item);
             p.current = Some(pip.clone());
             p.flow = Flow { started, ..Flow::default() };
+            p.strays.clear();
         }
         self.note(format!("Picture in picture: {item} in Margin's window {w}{}", if manual { " (asked)" } else { "" }));
         self.tell_pip(&pip);
         let Some(c) = self.rc() else { return };
-        let mut payload = object(json!({ "itemId": item, "command": "start", "fps": PIP_FPS }));
-        if let Some(tab) = tab {
-            payload.insert("tabId".into(), json!(tab));
-        }
+        let payload = self.pip_payload(item, "start", tab);
+        let mut payload = payload;
+        payload.insert("fps".into(), json!(PIP_FPS));
         let (p, it) = (profile.to_string(), item.to_string());
         self.exec.spawn(async move {
             let answer = c.ask(&p, "hostPip", payload).await;
             let ok = answer.result.as_ref().and_then(|r| json::flag(r.get("ok"))) == Some(true);
+            // (The tab its copy started it in: known from now, in this link's epoch.)
+            if ok && let Some(t) = answer.result.as_ref().and_then(|r| swift_int(r.get("tabId"))) {
+                let epoch = c.ports.link_epoch(&p);
+                if let Some(cur) = c.pip.borrow_mut().current.as_mut().filter(|cur| cur.item == it && cur.profile == p)
+                {
+                    cur.tab = Some(t);
+                    cur.tab_epoch = epoch;
+                }
+            }
             if !ok && c.pip_now().is_some_and(|p| p.item == it) {
                 let why = answer.result.as_ref().and_then(|r| json::string(r.get("why"))).map(str::to_string);
                 let why = why.or(answer.error).unwrap_or_else(|| "no answer".into());
@@ -397,10 +447,7 @@ impl Core {
         let (p, item, tab) = (pip.profile.clone(), pip.item.clone(), pip.tab);
         self.exec.spawn(async move {
             for command in if pause { &["pause", "stop"][..] } else { &["stop"][..] } {
-                let mut payload = object(json!({ "itemId": item, "command": command }));
-                if let Some(tab) = tab {
-                    payload.insert("tabId".into(), json!(tab));
-                }
+                let payload = c.pip_payload(&item, command, tab);
                 c.ask(&p, "hostPip", payload).await;
             }
         });
@@ -410,6 +457,10 @@ impl Core {
     pub(crate) fn end_pip(&self, why: &str, pause: bool) {
         let Some(pip) = self.pip.borrow_mut().current.take() else { return };
         let flow = std::mem::take(&mut self.pip.borrow_mut().flow);
+        // (Its page is told to stop now: its frames still on their way aren't a stray's.)
+        if let Some(tab) = pip.tab {
+            self.pip.borrow_mut().strays.insert((pip.profile.clone(), tab));
+        }
         let now = self.ports.wall();
         let frames = if flow.frames == 0 {
             "no frame came".to_string()
@@ -434,13 +485,70 @@ impl Core {
         }
     }
 
-    /// Whether a copy's push is the one picture in picture runs for: its profile, and its item (its tab, when known).
+    /// A `hostPip` request's payload: the item, the command, the tab known (a hint the copy takes only when it shows
+    /// the item's address) and the item's address (the copy finds the tab by it when its own tags are gone: its
+    /// background started again, every tab with a new id: background/hosted.ts `pip`).
+    fn pip_payload(&self, item: &str, command: &str, tab: Option<i64>) -> Object {
+        let mut payload = object(json!({ "itemId": item, "command": command }));
+        if let Some(tab) = tab {
+            payload.insert("tabId".into(), json!(tab));
+        }
+        if let Some(url) = self.item_url(item).filter(|u| u.len() <= 8192) {
+            payload.insert("url".into(), json!(url));
+        }
+        payload
+    }
+
+    /// Whether a copy's push is the one picture in picture runs for: its profile, and its item; its tab the one known,
+    /// or learnt from it while the tab is only a hint or was known in an earlier epoch of that copy's link (its
+    /// background started again: its page goes on sending, from a tab with a new id). Pushes for no picture in picture
+    /// running (its page not stopped: a copy started again meanwhile): that page told to stop, once.
     fn pip_for(&self, profile: &str, msg: &Object) -> Option<Pip> {
-        let pip = self.pip_now()?;
         let item = json::string(msg.get("itemId"))?;
         let tab = swift_int(msg.get("tabId"));
-        (pip.profile == profile && pip.item == item && (pip.tab.is_none() || tab.is_none() || pip.tab == tab))
-            .then_some(pip)
+        let Some(mut pip) = self.pip_now().filter(|p| p.profile == profile && p.item == item) else {
+            self.pip_stray(profile, item, tab);
+            return None;
+        };
+        if tab.is_none() || pip.tab == tab {
+            return Some(pip);
+        }
+        let epoch = self.ports.link_epoch(profile);
+        if pip.tab_epoch.is_some() && pip.tab_epoch == epoch {
+            return None;
+        }
+        if pip.tab_epoch.is_some() {
+            self.note(format!(
+                "Picture in picture of {item}: its page's tab now {} (its copy started again since: {:?} before)",
+                tab.unwrap_or(0),
+                pip.tab
+            ));
+        }
+        pip.tab = tab;
+        pip.tab_epoch = epoch;
+        if let Some(cur) = self.pip.borrow_mut().current.as_mut() {
+            cur.tab = pip.tab;
+            cur.tab_epoch = pip.tab_epoch.clone();
+        }
+        Some(pip)
+    }
+
+    /// A page sending for no picture in picture running: told to stop, once a tab (each start clears the list).
+    fn pip_stray(&self, profile: &str, item: &str, tab: Option<i64>) {
+        let Some(tab) = tab else { return };
+        if !self.pip.borrow_mut().strays.insert((profile.to_string(), tab)) {
+            return;
+        }
+        self.note(format!("Picture in picture: {item}'s page in tab {tab} sends for none running: told to stop"));
+        let Some(c) = self.rc() else { return };
+        let mut payload = object(json!({ "itemId": item, "command": "stop", "tabId": tab }));
+        if let Some(url) = self.item_url(item).filter(|u| u.len() <= 8192) {
+            payload.insert("url".into(), json!(url));
+        }
+        let p = profile.to_string();
+        self.exec.spawn(async move {
+            c.ask(&p, "hostPip", payload).await;
+        });
     }
 
     /// A frame from its page (the copy's `pipFrame`): checked and passed to its window's page as it is (never kept).
@@ -571,10 +679,7 @@ impl Core {
             }
             _ => {
                 let Some(command) = kind.strip_prefix("pip.").filter(|c| COMMANDS.contains(c)) else { return false };
-                let mut payload_out = object(json!({ "itemId": pip.item, "command": command }));
-                if let Some(tab) = pip.tab {
-                    payload_out.insert("tabId".into(), json!(tab));
-                }
+                let mut payload_out = self.pip_payload(&pip.item, command, pip.tab);
                 match command {
                     "seek" | "skip" => {
                         let Some(n) = json::num(payload.get("arg")).filter(|n| n.is_finite() && n.abs() < 1e9) else {

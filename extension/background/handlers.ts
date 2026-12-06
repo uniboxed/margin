@@ -497,22 +497,25 @@ export const handlers = {
     const copyAt = Date.now();
     const tab = sender?.tab;
     if (sender?.app || !tab || !Number.isInteger(tab.id) || !chunk || typeof chunk !== 'object') return false;
-    const itemId = hostedTabs.pipOf(tab.id as number);
+    const itemId = hostedTabs.pipOf(tab.id as number) ?? hostedTabs.pipAgain(tab.id as number, chunk.itemId);
     if (!itemId || typeof chunk.data !== 'string') return hostedTabs.pipDropped(tab.id as number);
     const { seq, key, ts, data, width, height, codec } = chunk;
     const flow = pipFlow(chunk.flow, copyAt);
+    // (Safari kept from slowing its page while it plays: link.ts awake.)
+    appLink.awake();
     return appLink.push(tab.windowId, { type: 'pipFrame', itemId, tabId: tab.id, seq, key, ts, data, width, height, codec, ...(flow ? { flow } : {}) });
   },
   async pipState(state: Record<string, unknown>, sender: BrowserMessageSender) {
     const tab = sender?.tab;
     if (sender?.app || !tab || !Number.isInteger(tab.id) || !state || typeof state !== 'object') return false;
-    const itemId = hostedTabs.pipOf(tab.id as number);
+    const itemId = hostedTabs.pipOf(tab.id as number) ?? hostedTabs.pipAgain(tab.id as number, state.itemId);
     if (!itemId) return false;
+    if (state.playing === true) appLink.awake();
     const { playing, ended, muted, time, duration, aspect, unavailable, title } = state;
     return appLink.push(tab.windowId, { type: 'pipState', itemId, tabId: tab.id, playing, ended, muted, time, duration, aspect, unavailable, title });
   },
   // Margin.app's picture in picture for one of its items' pages (background/hosted.ts pip).
-  async hostPip(message: { itemId?: string, tabId?: number, command?: string, arg?: unknown, width?: number, height?: number, fps?: number }, sender: BrowserMessageSender) {
+  async hostPip(message: { itemId?: string, tabId?: number, url?: string, command?: string, arg?: unknown, width?: number, height?: number, fps?: number }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.pip(message);
   },

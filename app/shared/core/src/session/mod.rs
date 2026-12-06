@@ -919,6 +919,7 @@ impl Input {
                     .iter()
                     .filter_map(|v| swift_int(Some(v)))
                     .collect(),
+                preparing: json::flag(o.get("preparing")) == Some(true),
             })),
             other => Err(format!("{other:?} isn't an input")),
         }

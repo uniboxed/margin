@@ -5,7 +5,8 @@
 // per media event (`play`, `playing`, `pause`, `ended`, `volumechange`, `loadedmetadata`, `emptied`: media events
 // don't bubble, a capturing one on the document hears every <audio> and <video> in it), a report at most every
 // 120 ms after one, the page's elements and controls read only then; and once as the script starts (Margin
-// updated or Safari restarted while it played: that page says so again).
+// updated or Safari restarted while it played: that page says so again), and as its copy links with a new epoch (its
+// background started again, remembering nothing: content/core.ts).
 //
 // What it reads: the page's <audio> and <video> elements, and its Media Session's metadata (title, artist, album,
 // artwork), which this isolated world sees. The page's Media Session action handlers it can't call (they're the
@@ -148,6 +149,11 @@ export function startMedia({ doc = document, send, setTimer = setTimeout, clearT
   // (Started while something plays already: Margin updated, its script put in this page again.)
   if (mediaElements(doc).some(playingNow)) schedule();
   return {
+    /** Said again (its copy's background started again since: it remembers nothing of this page), if it plays. */
+    again() {
+      lastKey = '';
+      schedule();
+    },
     command(cmd: unknown) {
       if (!MEDIA_COMMANDS.includes(cmd as MediaCommand)) return false;
       const ok = applyMediaCommand(doc, cmd as MediaCommand);

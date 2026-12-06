@@ -1339,3 +1339,32 @@ test('link: the copy\'s answers to the shared link vectors (tests/fixtures/link-
     await app.close();
   }
 });
+
+test('link: awake — while picture in picture\'s frames come, the native port used at most every AWAKE_MS, on their events only', async () => {
+  // (Each native message has Safari hold a foreground-priority assertion on the extension handler for about 5.3 s, its
+  // pages at full speed meanwhile: a hidden tab's video frames 26–30 a second, against 3 with the 20 s pings alone.)
+  const { AWAKE_MS } = await import('../extension/background/link.ts');
+  const app = await startFakeApp();
+  const api = browser({ app, local: STATE });
+  let clock = 1000;
+  const { link } = makeLink(api, { timing: { ...FAST, ping: 3_600_000 }, now: () => clock });
+  try {
+    assert.equal(link.awake(), false, 'not started: nothing');
+    await link.start({ route: async () => ({ ok: true }) });
+    assert.ok(link.linked());
+    const pings = () => api.ports.flatMap((p) => p.posted).filter((m) => m.type === 'ping').length;
+    const before = pings();
+    assert.equal(link.awake(), false, 'the port just used (its start\'s ping)');
+    clock += AWAKE_MS - 1;
+    assert.equal(link.awake(), false);
+    clock += 1;
+    assert.equal(link.awake(), true, 'AWAKE_MS since: used now');
+    assert.equal(pings(), before + 1);
+    assert.equal(link.awake(), false, 'not again at once');
+    assert.ok(AWAKE_MS * 2 < 5300, 'well inside the assertion Safari holds after each message');
+  } finally {
+    link.stop();
+    await app.close();
+  }
+  assert.equal(link.awake(), false, 'stopped: nothing');
+});

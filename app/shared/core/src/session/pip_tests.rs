@@ -60,8 +60,9 @@ fn asked(seen: &[Command]) -> Vec<Value> {
         .collect()
 }
 
+/// Every request done; a start in the copy's tab 700 (its answer names the tab it ran it in).
 fn ok(_: &Command) -> Value {
-    json!({ "result": { "ok": true } })
+    json!({ "result": { "ok": true, "tabId": 700 } })
 }
 
 fn ui(s: &Session, kind: &str, payload: Value) -> Out {
@@ -92,7 +93,12 @@ fn a_video_left_on_screen_starts_it_in_that_window_its_page_told_the_copy_asked(
         "the UI's number for its item, never its id or address"
     );
     assert_eq!(kinds(&seen), ["ask hostPip"]);
-    assert_eq!(asked(&seen), [json!({ "itemId": "v", "command": "start", "fps": 30, "tabId": 700 })]);
+    assert_eq!(
+        asked(&seen),
+        [
+            json!({ "itemId": "v", "command": "start", "fps": 30, "tabId": 700, "url": "https://www.video.example/watch?v=1" })
+        ]
+    );
     assert_eq!(s.core().pip_now().map(|p| (p.window, p.item)), Some((1, "v".to_string())));
 }
 
@@ -137,7 +143,7 @@ fn its_item_back_on_screen_ends_it_the_page_told_the_copy_stopped() {
     assert_eq!(pips(&acts(&world)), [json!({ "type": "pip", "pip": null })]);
     assert_eq!(
         asked(&seen),
-        [json!({ "itemId": "v", "command": "stop", "tabId": 700 })],
+        [json!({ "itemId": "v", "command": "stop", "tabId": 700, "url": "https://www.video.example/watch?v=1" })],
         "stopped, its video left playing"
     );
     assert!(s.core().pip_now().is_none());
@@ -229,7 +235,12 @@ fn its_buttons_its_close_pauses_and_back_to_tab_shows_its_item() {
     acts(&world);
     let out = ui(&s, "pip.skip", json!({ "windowId": 1, "arg": -10 }));
     let seen = pump(&s, &world, out, &mut ok);
-    assert_eq!(asked(&seen), [json!({ "itemId": "v", "command": "skip", "tabId": 700, "arg": -10.0 })]);
+    assert_eq!(
+        asked(&seen),
+        [
+            json!({ "itemId": "v", "command": "skip", "tabId": 700, "arg": -10.0, "url": "https://www.video.example/watch?v=1" })
+        ]
+    );
     let out = ui(&s, "pip.size", json!({ "windowId": 1, "width": 880.4, "height": 495 }));
     let seen = pump(&s, &world, out, &mut ok);
     assert_eq!(asked(&seen)[0]["arg"], json!({ "width": 880.0, "height": 495.0 }));
@@ -333,7 +344,12 @@ fn leaving_margin_with_the_video_shown_starts_it_once_and_coming_back_ends_it() 
     // Another app brought in front (⌘-Tab, a click on its window): started, in that window, once.
     let out = presence(&s, "app", &[1]);
     let seen = pump(&s, &world, out, &mut ok);
-    assert_eq!(asked(&seen), [json!({ "itemId": "v", "command": "start", "fps": 30, "tabId": 700 })]);
+    assert_eq!(
+        asked(&seen),
+        [
+            json!({ "itemId": "v", "command": "start", "fps": 30, "tabId": 700, "url": "https://www.video.example/watch?v=1" })
+        ]
+    );
     assert_eq!(s.core().pip_now().map(|p| (p.window, p.item, p.manual)), Some((1, "v".to_string(), false)));
     assert_eq!(pips(&acts(&world)).len(), 1);
     assert!(s.done().iter().any(|l| l.contains("no longer seen")), "{:?}", s.done());
@@ -352,7 +368,10 @@ fn leaving_margin_with_the_video_shown_starts_it_once_and_coming_back_ends_it() 
     assert!(asked(&seen).is_empty() && s.core().pip_now().is_some(), "not seen until Margin's in front");
     let out = presence(&s, "hosted", &[1]);
     let seen = pump(&s, &world, out, &mut ok);
-    assert_eq!(asked(&seen), [json!({ "itemId": "v", "command": "stop", "tabId": 700 })]);
+    assert_eq!(
+        asked(&seen),
+        [json!({ "itemId": "v", "command": "stop", "tabId": 700, "url": "https://www.video.example/watch?v=1" })]
+    );
     assert_eq!(pips(&acts(&world)), [json!({ "type": "pip", "pip": null })]);
     assert!(s.core().pip_now().is_none());
     assert!(s.done().iter().any(|l| l.contains("seen again (back in Margin)")), "{:?}", s.done());
@@ -454,4 +473,124 @@ fn one_the_person_asked_for_stays_as_they_come_back_and_back_to_tab_brings_margi
     let out = ui(&s, "pip.back", json!({ "windowId": 1 }));
     pump(&s, &world, out, &mut |c| super::requests_tests::usual(c));
     assert!(!acts(&world).iter().any(|a| a[0] == json!("activateMargin")));
+}
+
+/// Its frame from the copy's tab `tab`.
+fn frame(tab: i64) -> Value {
+    json!({ "type": "pipFrame", "itemId": "v", "tabId": tab, "seq": 1, "key": true, "ts": 0, "data": "AAAB",
+            "width": 960, "height": 540, "codec": "avc1.42e028" })
+}
+
+fn frames_passed(acts: &[Value]) -> usize {
+    pushes(acts).iter().filter(|p| p["type"] == json!("pipFrame")).count()
+}
+
+#[test]
+fn the_start_asks_with_the_items_address_and_learns_the_tab_its_copy_answers() {
+    // (The copy's tags gone since its `media` push named 700: it found the item's tab by its address, 812.)
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    let out = show(&s, "w");
+    let seen = pump(&s, &world, out, &mut |_| json!({ "result": { "ok": true, "tabId": 812 } }));
+    assert_eq!(asked(&seen)[0]["url"], json!("https://www.video.example/watch?v=1"), "its address, to find it by");
+    acts(&world);
+    message(&s, frame(812));
+    assert_eq!(frames_passed(&acts(&world)), 1, "its frames from the tab its copy answered");
+    message(&s, frame(700));
+    assert_eq!(frames_passed(&acts(&world)), 0, "the hint's tab, not the one it runs in: dropped");
+    let out = ui(&s, "pip.toggle", json!({ "windowId": 1 }));
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(asked(&seen)[0]["tabId"], json!(812));
+}
+
+#[test]
+fn a_copy_started_again_its_pages_frames_from_a_new_tab_taken_and_its_buttons_go_there() {
+    let (s, world, _) = hosted();
+    started(&s, &world);
+    acts(&world);
+    message(&s, frame(700));
+    assert_eq!(frames_passed(&acts(&world)), 1);
+    // The same link: another tab's frames are another page's.
+    message(&s, frame(9001));
+    assert_eq!(frames_passed(&acts(&world)), 0);
+    // Its copy's background started again (a new epoch): every tab has a new id; its page goes on sending.
+    world.epochs.borrow_mut().insert("s-default".into(), "e2".into());
+    message(&s, frame(9001));
+    assert_eq!(frames_passed(&acts(&world)), 1, "its page's frames, from its tab's new id");
+    assert!(s.done().iter().any(|l| l.contains("its page's tab now 9001")), "{:?}", s.done());
+    message(&s, frame(700));
+    assert_eq!(frames_passed(&acts(&world)), 0, "the old id: another tab now");
+    let out = ui(&s, "pip.pause", json!({ "windowId": 1 }));
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(asked(&seen)[0]["tabId"], json!(9001));
+    let out = show(&s, "v");
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(
+        asked(&seen),
+        [json!({ "itemId": "v", "command": "stop", "tabId": 9001, "url": "https://www.video.example/watch?v=1" })]
+    );
+}
+
+#[test]
+fn frames_for_none_running_tell_that_page_to_stop_once() {
+    let (s, world, _) = hosted();
+    let out = message(&s, frame(700));
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(
+        asked(&seen),
+        [json!({ "itemId": "v", "command": "stop", "tabId": 700, "url": "https://www.video.example/watch?v=1" })]
+    );
+    assert_eq!(frames_passed(&acts(&world)), 0);
+    let out = message(&s, frame(700));
+    assert!(asked(&pump(&s, &world, out, &mut ok)).is_empty(), "once");
+    // Ended: its page told to stop with it; its frames still on their way aren't a stray's.
+    let (s, world, _) = hosted();
+    started(&s, &world);
+    let out = show(&s, "v");
+    assert_eq!(asked(&pump(&s, &world, out, &mut ok)).len(), 1);
+    let out = message(&s, frame(700));
+    assert!(asked(&pump(&s, &world, out, &mut ok)).is_empty());
+}
+
+#[test]
+fn margin_placing_a_hosted_window_its_space_leaving_for_a_moment_starts_none() {
+    let placing = |s: &Session, front: &str, shown: &[i64], preparing: bool| {
+        s.input(&json!({ "type": "presence", "front": front, "shown": shown, "preparing": preparing }))
+    };
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    placing(&s, "hosted", &[1], false);
+    // (2026-12-05, a launch: a Safari profile woken, its new window put in full screen: Margin's Space off screen
+    // 53 ms, Safari in front.)
+    for (front, shown, preparing) in [("hosted", &[][..], true), ("margin", &[][..], true), ("hosted", &[1][..], false)]
+    {
+        let out = placing(&s, front, shown, preparing);
+        let seen = pump(&s, &world, out, &mut ok);
+        assert!(asked(&seen).is_empty() && s.core().pip_now().is_none(), "{front} {shown:?} {preparing}: Margin's own");
+    }
+    // The person leaving while Margin places one: another app in front is theirs at once; a Space left, as it ends.
+    let out = placing(&s, "app", &[], true);
+    assert_eq!(asked(&pump(&s, &world, out, &mut ok))[0]["command"], json!("start"));
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    placing(&s, "hosted", &[1], false);
+    let out = placing(&s, "hosted", &[], true);
+    assert!(asked(&pump(&s, &world, out, &mut ok)).is_empty());
+    let out = placing(&s, "hosted", &[], false);
+    assert_eq!(asked(&pump(&s, &world, out, &mut ok))[0]["command"], json!("start"), "still away once it's placed");
+}
+
+#[test]
+fn a_copy_window_found_again_its_word_from_before_replaced() {
+    // Its copy started again: its window 90 found again as 95 (relearn.rs); the word on 90's videos from before is
+    // replaced by 95's (here: nothing plays now), never kept beside it.
+    let (s, world, _) = hosted();
+    plays(&s, true);
+    set(&s, json!({ "safariWindows": { "put": [["s-default", "main", 95]] } }));
+    s.core().window_renames.borrow_mut().insert(("s-default".into(), 90), 95);
+    s.copy_message("safari", "s-default", Some(95), json!({ "type": "media", "sources": [] }).to_string().as_bytes());
+    acts(&world);
+    let out = show(&s, "w");
+    let seen = pump(&s, &world, out, &mut ok);
+    assert!(asked(&seen).is_empty() && s.core().pip_now().is_none(), "no video plays: none started");
 }

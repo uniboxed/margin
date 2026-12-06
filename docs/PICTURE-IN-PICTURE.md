@@ -85,13 +85,13 @@ isn't seen, as the mini player doesn't see it). Then the box shows the page's ti
 |---|---|---|
 | The rule | margin-core `session/pip.rs` (one copy, both OSes) | when it starts and ends, which window, what the page and the copy are told |
 | The page's source | `extension/content/pip.ts` | the video picked, its frames read and encoded, its state, the buttons done on it |
-| The copy | `background/hosted.ts` `pip`, `handlers.ts` `hostPip`, `pipChunk`, `pipState` | the item's tab asked; only that tab's frames passed on |
+| The copy | `background/hosted.ts` `pip`, `pipAgain`, `handlers.ts` `hostPip`, `pipChunk`, `pipState`, `link.ts` `awake` | the item's tab asked (found again by its address after the copy restarts); only that tab's frames passed on; Safari kept from slowing its page while they come |
 | The look and motion | `app/shared/ui/pip.ts` (`<m-pip>`), `app/shared/ui/pip-motion.ts` (geometry, spring, size classes), its page `app/shared/host/pip.ts` + `pip.html` | where it rests, how big, how it moves, its buttons, its glass |
 | The Mac | `app/platforms/macos/shell/PipPanel.swift`, `PipGestureTap.swift`, `ShellHostedGlue.swift` `reportPresence` | the floating panel only (decisions/2026-12-05-picture-in-picture-panel.md): the core's `pip` pushes routed to it from Margin's windows (`MarginWindowController.push`); its web view passes the drag, the scroll's phases and the pointer to its page; its own event tap takes a pinch over it from the app in front; its place kept in Margin's defaults; the facts of whether Margin's windows are seen said to the core (`presence`) |
 
-**The protocol** (docs/PROTOCOL.md): the app's request `hostPip { itemId, tabId?, command, arg?, fps? }` (`start`,
-`stop`, `toggle`, `play`, `pause`, `seek`, `skip`, `mute`, `keyframe`, `size`), answered `{ ok, why? }`; the copy's pushes
-`pipFrame { itemId, tabId, seq, key, ts, data, width, height, codec }` (`data`: one encoded frame, base64) and
+**The protocol** (docs/PROTOCOL.md): the app's request `hostPip { itemId, tabId?, url?, command, arg?, fps? }` (`start`,
+`stop`, `toggle`, `play`, `pause`, `seek`, `skip`, `mute`, `keyframe`, `size`), answered `{ ok, tabId?, why? }`; the copy's pushes
+`pipFrame { itemId, tabId, seq, key, ts, data, width, height, codec, flow? }` (`data`: one encoded frame, base64; `flow`: how it came, for the log) and
 `pipState { itemId, tabId, playing, ended, muted, time, duration, aspect, unavailable, title }`; the media push's
 sources say `video` (a video with a picture of at least 160×90 plays). Margin's window's page gets `{ type: 'pip', pip }`
 (`id` the UI's number for the item, `title`, `host`, `manual` and the state; `null`: gone) and `{ type: 'pipFrame', … }`,
@@ -211,10 +211,20 @@ window's page, which draws nothing for them); to build and check on a real PC.
 - `session/pip_tests.rs` also: leaving Margin (another app in front, its Space left) starts it once and coming back
   ends it; a hosted app or a panel in front doesn't; a split's pane; one asked for stays; Back to Tab brings Margin in
   front.
+- `session/pip_tests.rs`, while away: every request carries the item's address and the tab its copy answers is the one
+  kept; a copy started again (a new link epoch): its page's frames from a new tab taken and its buttons sent there, the
+  old id's dropped, the same epoch's other tab dropped; frames for none running have that page told to stop, once, never
+  for an ended one's frames still on their way; Margin placing a hosted window: its Space off screen with Margin or a
+  hosted app in front starts none, another app does, a Space still left once the placing ends does; a window's word
+  from before its copy restarted replaced by its new id's (each of these failed before the fix).
 - `tests/pip.test.ts`: the geometry and spring, the throw's rest and tuck, a place left anywhere (kept inside, tucked
   past a side), a throw against a slow release, the pinch's anchor (its corner, or the fingers), the kept place, the velocity, the page's source on stand-in
   WebCodecs (a key frame first and every 2 s, nothing for an unchanged picture, a protected video, stopped), the copy's
-  `hostPip`, the media report's `video`.
+  `hostPip`, the media report's `video`; each frame's `flow` and item, the copy's check of a flow; after a copy
+  restarted: a tab from before taken only at the item's address, else found by it (the audible one of several, two:
+  none), a page still running taken again for the item it names, another told to stop once.
+- `tests/link.test.ts`: `awake` uses the native port at most every 2 s, only on its calls, nothing before the start or
+  after the stop. `tests/media-player.test.ts`: a page's media said again (once, coalesced) for a copy that restarted.
 - `tests/theme/pip.test.ts` (WebKit and Chromium): its page in a stand-in panel: where it opens on its display, a
   throw to a corner (glided, the panel put at each frame), a drag let go anywhere staying there (and kept inside the
   frame), onto a second display, tucked at that display's edge and brought back, two fingers staying where they lift
@@ -223,7 +233,8 @@ window's page, which draws nothing for them); to build and check on a real PC.
   buttons, paused, its close (the panel taken away); real H.264 frames decoded into its canvas (WebKit).
 - `app/platforms/macos/shell/tests/pip-panel-tests.swift` (off screen, its real page): the pinch tap's decision (a
   magnify begun over it is its own until it ends, its rotate too, nothing else) and a record it took told to its page;
-  its kept place given back in `hello`; the `presence` front's kind; the panel's kind; a web view
+  its kept place given back in `hello`; the `presence` front's kind, and Margin placing a hosted window said (and said
+  again when only it changes); the panel's kind; a web view
   with its magnification off: what WebKit gives its page of a magnify (none in the first runs, all three in the evening's: said, not checked); made at the first `pip`,
   nothing for a frame or a close before; its page loaded, shown and put at its box; a magnify on it told to its page
   as a scale since it began and the panel resized, WebKit's own zoom untouched; its buttons to the session; let go of

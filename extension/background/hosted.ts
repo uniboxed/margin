@@ -536,7 +536,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     // buttons (`toggle`, `play`, `pause`, `seek`, `skip`, `mute`, `keyframe`, `size`), done by its page. `tabId` as
     // `hostMedia`'s. The tab it runs in is kept (`pipOf`): only that tab's frames are passed on. Answered `{ ok, why? }`.
     // (One over SLOW_SHOW_MS says where its time went in Margin.app's log, as a show does.)
-    async pip(args: { itemId?: unknown, tabId?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }) {
+    async pip(args: { itemId?: unknown, tabId?: unknown, url?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }) {
       const steps: string[] = [];
       const started = Date.now();
       try {
@@ -546,13 +546,28 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         if (ms >= SLOW_SHOW_MS) appLog(`hostPip ${String(args.command).slice(0, 12)} took ${ms} ms: ${steps.join(', ') || 'no Safari call'}`);
       }
     },
-    async pipTimed({ itemId, tabId, command, arg, width, height, fps }: { itemId?: unknown, tabId?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }, tabsNow = tabs) {
+    // The item's tab: its tag; else (this copy started again since: its tags gone, every tab with a new id, and an id
+    // from before may be another tab's now) the tab `tabId` names only when it shows the item's address `url`; else
+    // the one untagged tab at that address (the audible one when several are). More than one: none, never a guess.
+    // Answered with the tab it's done in (`tabId`): the app learns it.
+    async pipTimed({ itemId, tabId, url, command, arg, width, height, fps }: { itemId?: unknown, tabId?: unknown, url?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }, tabsNow = tabs) {
       if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) throw new Error('no item');
       if (typeof command !== 'string' || !PIP_COMMANDS.has(command)) throw new Error('not a picture in picture command');
+      const address = typeof url === 'string' && SHOWN.test(url) && url.length <= 8192 ? plain(url) : null;
+      const at = (t: Tab | null) => address == null || (t != null && plain(t.url || t.pendingUrl) === address);
       let tab = await own(itemId, null, tabsNow);
       if (!tab && Number.isInteger(tabId) && !tagged(tabId as number)) {
         tab = await tabsNow().get(tabId as number).catch(() => null);
-        if (tab && tab.id === tabId) byItem.set(itemId, tabId as number); else tab = null;
+        if (tab && tab.id === tabId && at(tab)) byItem.set(itemId, tabId as number); else tab = null;
+      }
+      if (!tab && address != null) {
+        const list = (await tabsNow().query({}).catch(() => [] as Tab[])).filter((t) => t.id != null && !tagged(t.id) && at(t));
+        const audible = list.filter((t) => (t as Tab & { audible?: boolean }).audible === true);
+        tab = list.length === 1 ? list[0] : audible.length === 1 ? audible[0] : null;
+        if (tab?.id != null) {
+          byItem.set(itemId, tab.id);
+          appLog(`picture in picture: its item's tab found again at its address (${list.length} there): tab ${tab.id}`);
+        }
       }
       if (tab?.id == null) {
         if (command === 'stop' && pipTab?.itemId === itemId) pipTab = null;
@@ -560,15 +575,40 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
       const size = arg && typeof arg === 'object' ? { width: num((arg as any).width), height: num((arg as any).height) } : undefined;
-      const message = { type: 'pip', command, arg: num(arg) ?? size, width: num(width), height: num(height), fps: num(fps) };
+      const message = { type: 'pip', command, arg: num(arg) ?? size, width: num(width), height: num(height), fps: num(fps), itemId };
       if (command === 'start') { pipTab = { tabId: tab.id, itemId }; pipDrops.delete(tab.id); }
       const answer = await tabsNow().sendMessage?.(tab.id, message).catch(() => null);
       const ok = answer?.ok === true;
       if ((command === 'stop' || (command === 'start' && !ok)) && pipTab?.tabId === tab.id) pipTab = null;
-      return ok ? { ok: true } : { ok: false, why: typeof answer?.why === 'string' ? answer.why.slice(0, 40) : 'its page didn\'t' };
+      return ok ? { ok: true, tabId: tab.id } : { ok: false, why: typeof answer?.why === 'string' ? answer.why.slice(0, 40) : 'its page didn\'t' };
     },
     /** The item picture in picture runs for in this tab, if it does (its frames and state are passed on). */
     pipOf(tabId: number): string | null { return pipTab?.tabId === tabId ? pipTab.itemId : null; },
+    /** A frame or word from a page running picture in picture this copy didn't start (its background started again
+     * since: every tab with a new id, nothing remembered), naming the item it was started for (content/pip.ts): taken
+     * as that item's again when this copy runs none and that item is the tab's or no tab's (the app checks it's the
+     * one it runs: the core's pip.rs). Another page while this copy runs one: told to stop, once (one runs at a time).
+     * The item, or null (not taken). */
+    pipAgain(tabId: number, itemId: unknown): string | null {
+      if (pipTab?.tabId === tabId) return pipTab.itemId;
+      if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) return null;
+      if (pipTab) {
+        if (!pipDrops.has(tabId)) {
+          pipDrops.add(tabId);
+          void tabs().sendMessage?.(tabId, { type: 'pip', command: 'stop' })?.catch?.(() => {});
+          appLog(`picture in picture: tab ${tabId}'s page told to stop: this copy runs it in tab ${pipTab.tabId}`);
+        }
+        return null;
+      }
+      const its = byItem.get(itemId);
+      const other = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
+      if ((its != null && its !== tabId) || (other != null && other !== itemId)) return null;
+      byItem.set(itemId, tabId);
+      pipTab = { tabId, itemId };
+      pipDrops.delete(tabId);
+      appLog(`picture in picture: tab ${tabId}'s page taken again for its item (this copy started again since it was started)`);
+      return itemId;
+    },
     /** A frame from a tab picture in picture doesn't run for in this copy: dropped, said once a tab in Margin.app's log
      * (a copy started again since its page was started: its page goes on sending). Always false (not taken). */
     pipDropped(tabId: number): false {

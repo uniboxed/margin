@@ -17,7 +17,9 @@
 //   state and buttons still work (Margin.app shows its title over its artwork).
 // - Cost: one VideoFrame, one canvas draw and one encode per frame shown; nothing while paused (no frame changes).
 
-export type PipStart = { width?: number, height?: number, fps?: number };
+/** `itemId`: the Margin.app item it was started for, said with each frame and word so a copy whose background started
+ * again since (every tab with a new id, nothing remembered) still knows whose they are (background/hosted.ts pipAgain). */
+export type PipStart = { width?: number, height?: number, fps?: number, itemId?: string };
 export type PipCommand = 'toggle' | 'play' | 'pause' | 'seek' | 'skip' | 'mute' | 'keyframe' | 'size';
 export const PIP_COMMANDS: readonly PipCommand[] = ['toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'keyframe', 'size'];
 /** How a frame came (Margin's log, the core's pip.rs: where frames stopped, hop by hop): `at` when its page sent it
@@ -25,10 +27,10 @@ export const PIP_COMMANDS: readonly PipCommand[] = ['toggle', 'play', 'pause', '
  * video's own frames, the backup timer, a media event, Margin.app's ask), `hidden` its tab hidden, `waited` how long
  * the chunk before it waited for the copy's background to take it. */
 export type PipFlow = { at: number, gap: number, by: 'video' | 'timer' | 'event' | 'ask', hidden: boolean, waited: number };
-export type PipChunk = { seq: number, key: boolean, ts: number, data: string, width: number, height: number, codec: string, flow: PipFlow };
+export type PipChunk = { seq: number, key: boolean, ts: number, data: string, width: number, height: number, codec: string, flow: PipFlow, itemId?: string };
 export type PipState = {
   playing: boolean, ended: boolean, muted: boolean, time: number, duration: number | null, aspect: number,
-  unavailable: null | 'protected' | 'unsupported' | 'gone', title: string,
+  unavailable: null | 'protected' | 'unsupported' | 'gone', title: string, itemId?: string,
 };
 
 /** The codec Margin's window decodes: H.264 constrained baseline, level 4.0 (up to 2048×1024; no frames reordered, so a frame is out of the decoder as the next comes in). */
@@ -123,7 +125,7 @@ export function createPipSource({ doc = document, send, now = () => performance.
     return {
       playing: !!v && !v.paused && !v.ended, ended: !!v?.ended, muted: !!v && (v.muted || v.volume === 0),
       time: v ? Math.max(0, v.currentTime || 0) : 0, duration, aspect, unavailable: v ? unavailable : 'gone',
-      title: (doc.title || '').trim().slice(0, 140),
+      title: (doc.title || '').trim().slice(0, 140), ...(want.itemId ? { itemId: want.itemId } : {}),
     };
   }
   function tellState(force = false) {
@@ -157,7 +159,7 @@ export function createPipSource({ doc = document, send, now = () => performance.
           const read = reads.shift() ?? { gap: 0, by: 'video' as const, hidden: doc.visibilityState === 'hidden' };
           const flow: PipFlow = { ...read, at: Date.now(), waited };
           const sentAt = now();
-          const sent: any = send('pipChunk', { seq: ++seq, key: chunk.type === 'key', ts: Math.round(chunk.timestamp), data: base64(bytes), width: size.width, height: size.height, codec: PIP_CODEC, flow } satisfies PipChunk);
+          const sent: any = send('pipChunk', { seq: ++seq, key: chunk.type === 'key', ts: Math.round(chunk.timestamp), data: base64(bytes), width: size.width, height: size.height, codec: PIP_CODEC, flow, ...(want.itemId ? { itemId: want.itemId } : {}) } satisfies PipChunk);
           if (sent && typeof sent.then === 'function') {
             inFlight++;
             const done = () => { inFlight = Math.max(0, inFlight - 1); waited = Math.round(now() - sentAt); };
@@ -205,14 +207,18 @@ export function createPipSource({ doc = document, send, now = () => performance.
     const t = now();
     const key = keyWanted || t - lastKeyAt >= KEY_EVERY_MS;
     let out: any = null;
+    let read = false;
     try {
       out = new Frame(canvas, { timestamp: Math.round(t * 1000) });
-      encoder.encode(out, { keyFrame: key });
+      // (Its read said before it goes in: an encoder may give it out at once.)
       reads.push({ gap: lastRead < 0 ? 0 : Math.round(t - lastRead), by, hidden: doc.visibilityState === 'hidden' });
       if (reads.length > 8) reads.shift();
+      read = true;
+      encoder.encode(out, { keyFrame: key });
       lastRead = t;
       if (key) { lastKeyAt = t; keyWanted = false; }
     } catch {
+      if (read) reads.pop();
       unavailable = 'unsupported';
       tellState(true);
     } finally {
@@ -222,7 +228,8 @@ export function createPipSource({ doc = document, send, now = () => performance.
 
   // The clock: the video's own frames (requestVideoFrameCallback), which Safari goes on calling while the tab is
   // hidden and its video plays with sound (measured 2026-12-05: about 28 a second in a hidden tab, while its timers ran
-  // once a second); a timer four times a second besides, for a key frame asked while it's paused and an engine without it
+  // once a second; with Safari left, 3 a second from about a minute on unless the copy keeps Safari from slowing its
+  // pages, which it does while frames come: background/link.ts `awake`); a timer four times a second besides, for a key frame asked while it's paused and an engine without it
   // (WebKit throttles it to about once a second in a hidden tab: a frame read then only if the video moved on).
   function schedule() {
     if (!running) return;
