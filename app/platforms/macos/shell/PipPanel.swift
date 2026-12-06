@@ -124,20 +124,12 @@ final class PipPanelController: NSObject, OverlayPageOwner {
         webView.needsKeyForPress = { false }
         webView.onMagnify = { [weak self] event in self?.magnified(event, by: "its panel's own view") ?? false }
         webView.onScrollPhase = { [weak self] name in self?.tell(#"{"type":"wheelPhase","phase":"\#(name)"}"#) }
-        webView.onPointer = { [weak self, weak webView] event in
-            guard let self, let webView else { return }
-            guard let event else { return self.tell(#"{"type":"pipHover"}"#) }
-            let p = webView.convert(event.locationInWindow, from: nil)
-            let y = webView.isFlipped ? p.y : webView.bounds.height - p.y
-            self.tell(#"{"type":"pipHover","x":\#(Double(p.x)),"y":\#(Double(y))}"#)
+        webView.onPointer = { [weak self] p in
+            guard let p else { self?.tell(#"{"type":"pipHover"}"#); return }
+            self?.tell(#"{"type":"pipHover","x":\#(Double(p.x)),"y":\#(Double(p.y))}"#)
         }
-        webView.onPress = { [weak self, weak webView] phase, event in
-            guard let self, let webView else { return }
-            // (The event's own place on screen, top left: the window server's, whatever the panel did since.)
-            let at = event.cgEvent?.location ?? ScreenGeometry.topLeftPoint(NSEvent.mouseLocation)
-            let p = webView.convert(event.locationInWindow, from: nil)
-            let ly = webView.isFlipped ? p.y : webView.bounds.height - p.y
-            self.tell(#"{"type":"pipDrag","phase":"\#(phase)","x":\#(Double(at.x)),"y":\#(Double(at.y)),"lx":\#(Double(p.x)),"ly":\#(Double(ly))}"#)
+        webView.onPress = { [weak self] phase, at, p in
+            self?.tell(#"{"type":"pipDrag","phase":"\#(phase)","x":\#(Double(at.x)),"y":\#(Double(at.y)),"lx":\#(Double(p.x)),"ly":\#(Double(p.y))}"#)
         }
         pages.bridge.register(webView, self)
         let said = OverlaySystemAppearance.set(true, for: webView)

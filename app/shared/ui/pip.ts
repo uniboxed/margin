@@ -26,6 +26,7 @@ import {
   PIP, type Box, type Place, type Point, type Rest, clampWidth, cornerOf, createVelocity, defaultWidth, glide, inside, keepWithin,
   pinchAnchor, pinched, placeArea, placeOf, restAfterDrag, restAt, restPoint, screenOf, sizeAt, sizeClass,
 } from './pip-motion.ts';
+import { hoverMarks } from './hover-marks.ts';
 
 export type PipView = {
   id: number, title: string, host: string, manual: boolean,
@@ -447,18 +448,10 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
     drawTime();
   }
 
-  // The pointer over it while it isn't key (it never is: WebKit's own :hover follows no move then): where it is, said
-  // by the app (`pipHover`, the panel's points; none: it left), the element there and its ancestors marked `m-hover`.
-  let hoverChain: Element[] = [];
-  function hoverAt(x: unknown, y: unknown) {
-    const at = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? doc.elementFromPoint(x, y) : null;
-    const chain: Element[] = [];
-    for (let n: Element | null = at; n; n = n.parentElement) chain.push(n);
-    const next = new Set(chain);
-    for (const n of hoverChain) if (!next.has(n)) n.removeAttribute('m-hover');
-    for (const n of chain) if (!n.hasAttribute('m-hover')) n.setAttribute('m-hover', '');
-    hoverChain = chain;
-  }
+  // The pointer over it while it isn't key (it never is): where it is, said by the app (`pipHover`), marked `m-hover`
+  // (ui/hover-marks.ts).
+  const hover = hoverMarks(doc);
+  const hoverAt = (x: unknown, y: unknown) => hover.at(x, y);
 
   // ---- what it shows ----------------------------------------------------------------------------------------------
 

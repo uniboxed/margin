@@ -11,6 +11,7 @@ import {
 import { PIP_CODEC, createPipSource, encodeSize, pickVideo, playsVideo } from '../extension/content/pip.ts';
 import { createHostedTabs, pipFlow } from '../extension/background/hosted.ts';
 import { createMediaRegistry } from '../extension/background/media.ts';
+import { hoverMarks } from '../app/shared/ui/hover-marks.ts';
 
 const AREA = { left: 260, top: 8, width: 1244, height: 933 };
 
@@ -456,4 +457,29 @@ test('pip: a page\'s media report says a video plays only while it plays', () =>
   assert.equal(reg.report({ id: 9, windowId: 1 }, { playing: true, video: true, title: 'V' })?.video, true);
   assert.equal(reg.report({ id: 9, windowId: 1 }, { playing: false, video: true, title: 'V' })?.video, false);
   assert.equal(reg.audible({ id: 10, windowId: 1, audible: true, title: 'S' })?.video, false, 'Safari\'s audible alone: no video');
+});
+
+test('a never-key panel\'s hover marks (ui/hover-marks.ts): the element under the pointer and its ancestors, moved as it moves, cleared as it leaves', () => {
+  type El = { name: string, parentElement: El | null, attrs: Set<string>, setAttribute(n: string, v: string): void, removeAttribute(n: string): void, hasAttribute(n: string): boolean };
+  const el = (name: string, parentElement: El | null): El => ({
+    name, parentElement, attrs: new Set(),
+    setAttribute(n) { this.attrs.add(n); }, removeAttribute(n) { this.attrs.delete(n); }, hasAttribute(n) { return this.attrs.has(n); },
+  });
+  const root = el('root', null);
+  const bar = el('bar', root);
+  const a = el('a', bar);
+  const b = el('b', root);
+  const at: Record<string, El> = { '1,1': a, '2,2': b };
+  const doc = { elementFromPoint: (x: number, y: number) => at[`${x},${y}`] ?? null } as unknown as Document;
+  const hover = hoverMarks(doc);
+  const marked = () => [root, bar, a, b].filter((e) => e.attrs.has('m-hover')).map((e) => e.name);
+  hover.at(1, 1);
+  assert.deepEqual(marked(), ['root', 'bar', 'a']);
+  hover.at(2, 2);
+  assert.deepEqual(marked(), ['root', 'b']);
+  hover.at(Number.NaN, 2);
+  assert.deepEqual(marked(), []);
+  hover.at(2, 2);
+  hover.at(null, null);
+  assert.deepEqual(marked(), []);
 });

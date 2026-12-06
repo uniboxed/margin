@@ -70,26 +70,39 @@ final class OverlayWebView: WKWebView {
     override var needsPanelToBecomeKey: Bool { needsKeyForPress() }
 
     // Picture in picture's panel (PipPanel.swift): the trackpad's magnify given to its owner (true: taken; WebKit gives
-    // the page nothing of it while magnification is off), its scroll's phases (MarginWindowController.wheelPhaseName),
-    // and the pointer's moves over it and its leaving (nil).
+    // the page nothing of it while magnification is off) and its scroll's phases (MarginWindowController.wheelPhaseName).
     var onMagnify: ((NSEvent) -> Bool)?
     var onScrollPhase: ((String) -> Void)?
-    var onPointer: ((NSEvent?) -> Void)?
-    // ...and the left button's press, its drags and its release ("began", "moved", "ended"), before WebKit has them.
-    var onPress: ((String, NSEvent) -> Void)?
+    // A panel's page that's never key (picture in picture's, the quick window's bar; WebKit's own :hover follows no move
+    // there, ui/hover-marks.ts): the pointer's moves over it (the page's points, top left) and its leaving (nil)...
+    var onPointer: ((CGPoint?) -> Void)?
+    // ...and the left button's press, its drags and its release ("began", "moved", "ended"), before WebKit has them: where
+    // on screen (top left: the event's own, the window server's, whatever the panel did since) and in the page.
+    var onPress: ((_ phase: String, _ screen: CGPoint, _ page: CGPoint) -> Void)?
+
+    /// An event's place in the page: points from its top left.
+    func pagePoint(_ event: NSEvent) -> CGPoint {
+        let p = convert(event.locationInWindow, from: nil)
+        return CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y)
+    }
+
+    private func press(_ phase: String, _ event: NSEvent) {
+        guard let onPress else { return }
+        onPress(phase, event.cgEvent?.location ?? ScreenGeometry.topLeftPoint(NSEvent.mouseLocation), pagePoint(event))
+    }
 
     override func mouseDown(with event: NSEvent) {
-        onPress?("began", event)
+        press("began", event)
         super.mouseDown(with: event)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        onPress?("moved", event)
+        press("moved", event)
         super.mouseDragged(with: event)
     }
 
     override func mouseUp(with event: NSEvent) {
-        onPress?("ended", event)
+        press("ended", event)
         super.mouseUp(with: event)
     }
 
@@ -125,7 +138,7 @@ final class OverlayWebView: WKWebView {
     override func mouseMoved(with event: NSEvent) {
         guard event.timestamp != lastMove else { return }
         lastMove = event.timestamp
-        onPointer?(event)
+        onPointer?(pagePoint(event))
         super.mouseMoved(with: event)
     }
 }
