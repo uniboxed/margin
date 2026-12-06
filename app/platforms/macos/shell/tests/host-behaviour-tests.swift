@@ -380,8 +380,9 @@ func hostBehaviourTests() {
               "\(r.events) \(r.lines.filter { $0.contains("→") })")
         finish(r)
     }
-    // ---- a switch's time: its app in front within it, before the one before leaves (2026-11-20: never seen inactive;
-    // 2026-11-17 real-apps, Messages: front 79 of 142 ms, the old one covering the new one meanwhile) ----
+    // ---- a switch's time: its window in and the one before out, its app brought in front alongside, never waited for
+    // (Tirth, 2026-12-06: "show the next tab instantly"; the real screen: its app's answer 54-242 ms of every app switch),
+    // the next operation after that activation ----
     do {
         let (r, _) = scenario([:])
         let done = listen(r)
@@ -389,11 +390,28 @@ func hostBehaviourTests() {
         let t0 = r.w.clock
         let back = show(r, plain)
         let took = r.w.clock - t0
-        done()
         let line = r.lines.last { $0.contains("host: app:\(plain) switched in") }
         let ms = line.flatMap { l in l.range(of: #"switched in (\d+) ms"#, options: .regularExpression).map { Int(l[$0].split(separator: " ")[2]) ?? 9999 } } ?? 9999
-        check("host: a switch is said done once its window is in, its app in front and the one before out (\(ms) ms said, \(Int(took * 1000)) ms with its app's slow raise)",
-              shown(back) && ms >= 80 && ms < 150 && took >= 0.08 && (line?.contains("its app in front first") ?? false), "\(String(describing: line))")
+        let pid = r.w.running(bundleId: plain).first?.pid ?? 0
+        check("host: a switch is said done once its window is in and the one before out, without its app's slow raise (\(ms) ms said, \(Int(took * 1000)) ms)",
+              shown(back) && ms < 80 && took < 0.08 && (line?.contains("its app brought in front alongside") ?? false), "\(String(describing: line))")
+        run(r, 0.5)
+        let fronted = r.lines.contains { $0.contains("host: app:\(plain): its app in front") && $0.contains("alongside its switch") }
+        check("host: … its app in front after, alongside (asked once, said)", fronted && r.w.calls.contains("frontmost \(pid)") && r.w.front == pid,
+              "\(r.lines.filter { $0.contains("in front") }) \(String(describing: r.w.front))")
+        // The next operation waits for that activation: a switch back never has its app overtaken by the one before's.
+        r.w.activateLag = 0.3
+        _ = show(r, chameleon)
+        let other = r.w.running(bundleId: chameleon).first?.pid ?? 0
+        let mark = r.w.calls.count
+        _ = show(r, plain)
+        run(r, 0.5)
+        done()
+        let otherDone = r.w.activatedAt.last { $0.pid == other }?.at ?? Int.max
+        let plainDone = r.w.activatedAt.last { $0.pid == pid }?.at ?? -1
+        check("host: … a switch right after another: nothing of it done before the one before's activation is over, its own after (never overtaken)",
+              otherDone <= mark && plainDone > mark && r.w.front == pid,
+              "\(otherDone) \(mark) \(plainDone) \(r.w.activatedAt) \(String(describing: r.w.front))")
         finish(r)
     }
     // ---- restore-code replayed (2026-11-17 real screen; the shared restore-code scenario asks it of its app): its second window asked into full screen by its app lands in a Space of its

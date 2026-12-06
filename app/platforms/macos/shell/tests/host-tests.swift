@@ -231,6 +231,8 @@ final class FakeHostWorld: HostSystem {
     func unwatchChrome(pid: pid_t) { chromeWatched[pid] = nil }
     // How long an app takes to answer the raise (Accessibility's, at each activation: Messages 79 ms, 2026-11-17).
     var activateLag = 0.0
+    // Each activation's end (its app's pid, `calls.count` then): when it took, against what was asked after.
+    var activatedAt: [(pid: pid_t, at: Int)] = []
     func hiddenInFullScreen(_ n: Int) -> Bool {
         if let h = toolbarHost(n) { return hiddenInFullScreen(h) }
         guard windowedHiddenInFullScreen, let w = wins[n], !w.canFullScreen, !w.fullScreen, w.priv == nil, !(reopenShows && reopenedApps.contains(w.pid)),
@@ -909,6 +911,7 @@ final class FakeHostWorld: HostSystem {
     func activate(pid: pid_t, window: Int) async -> Bool {
         calls.append("activate \(pid) \(window)")
         if activateLag > 0 { await sleep(activateLag) }
+        activatedAt.append((pid, calls.count))
         activated.insert(pid)
         if !unraisable.contains(window) {
             raised.removeAll { $0 == window }
