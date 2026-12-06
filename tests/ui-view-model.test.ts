@@ -186,6 +186,23 @@ test('a page of search results: its row named by what was searched for (as Arc),
   assert.equal(row(14).title, 'Google Maps');
 });
 
+test('the tab list as drawn: each split one row in its newest pane\'s place, so a tab opened after a split is above it (Arc)', () => {
+  // Tabs 1–6 (6 the newest); 2 and 3 a split, 4 and 1 another (Tirth's, 2026-12-06: new tabs drawn under his splits).
+  const state = plainState({
+    tabs: [1, 2, 3, 4, 5, 6].map((id) => ({ id, url: `https://t${id}.com`, title: `t${id}`, index: id, order: id - 1, active: id === 6 })),
+    splits: [
+      { id: 'sp-a', spaceId: 'personal', axis: 'horizontal', panes: ['t-2', 't-3'], ratios: [0.5, 0.5] },
+      { id: 'sp-b', spaceId: 'personal', axis: 'horizontal', panes: ['t-4', 't-1'], ratios: [0.5, 0.5] },
+    ],
+  });
+  const vm = build(state);
+  assert.deepEqual(vm.space.rows.map((r) => (r.kind === 'split' ? r.id : r.id)), [6, 5, 'sp-b', 'sp-a']);
+  assert.deepEqual(vm.space.today.map((t) => t.id), [6, 5], 'today: the tabs in no split, as before');
+  assert.deepEqual(vm.space.splits.map((sp) => sp.id), ['sp-a', 'sp-b'], 'splits: as stored, as before');
+  assert.equal(vm.space.rows[2], vm.space.splits[1], 'the same objects as in its lists');
+  assert.equal(vm.space.hasRows, true);
+});
+
 test('sharing: one tab retitled changes its row and what holds it, nothing else', () => {
   const state = smallState();
   const a = build(state);

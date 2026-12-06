@@ -188,10 +188,11 @@
             <span class="plus" aria-hidden="true"><svg class="line-icon plus-icon" viewBox="0 0 11.813 11.813" aria-hidden="true"><path d="M5.907 0.781V11.032M0.781 5.907H11.032"></path></svg></span>
             <span class="title">New Tab</span>
           </a>
-          <m-if test="space.hasSplits">
-            <m-for each="space.splits" as="sp">
-              <div class="split-row" data-split-id="{{sp.id}}" m-class:active="{{sp.active}}">
-                <m-for each="sp.panes" as="pane">
+          <!-- The tab list as drawn: today's tabs newest first, each split one row in its newest tab's place. -->
+          <m-for each="space.rows" as="t">
+            <m-if test="t.isSplit">
+              <div class="split-row" data-split-id="{{t.id}}" m-class:active="{{t.active}}">
+                <m-for each="t.panes" as="pane">
                   <button class="split-pane-btn" m-class:active="{{pane.active}}" title="{{pane.title}}" m-action="split.focus" m-arg="{{pane.tabId}}">
                     <m-if test="pane.icon">
                       <img class="avatar" alt="" m-class:app="{{pane.isApp}}" m-icon="{{pane.icon}}">
@@ -200,13 +201,11 @@
                     <span class="title">{{pane.title}}</span>
                   </button>
                 </m-for>
-                <button class="icon split-swap" title="Swap split panes" aria-label="Swap split panes" m-action="split.swap" m-arg="{{sp.id}}">
+                <button class="icon split-swap" title="Swap split panes" aria-label="Swap split panes" m-action="split.swap" m-arg="{{t.id}}">
                   <svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5h10M9 2l3 3-3 3M12 9H2M5 12L2 9l3-3"></path></svg>
                 </button>
               </div>
-            </m-for>
-          </m-if>
-          <m-for each="space.today" as="t">
+            <m-else>
             <a class="tab" data-tab-id="{{t.id}}" m-class:active="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" aria-label="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab">
                 <m-if test="t.icon">
                   <img class="avatar" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}">
@@ -220,6 +219,8 @@
                 <svg class="line-icon close-icon" viewBox="0 0 10.522 10.522" aria-hidden="true"><path d="M1.008 1.008L9.514 9.514M9.514 1.008L1.008 9.514"></path></svg>
               </button>
             </a>
+            </m-else>
+            </m-if>
           </m-for>
         </div>
       </section>

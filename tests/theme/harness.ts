@@ -1356,6 +1356,28 @@ const withRuntime = Object.assign(T, {
   },
   rtText(selector: string) { return [...rt.target.querySelectorAll(selector)].map((e) => e.textContent!.trim()); },
   rtTodayIds(n = 3) { return rt.runtime!.vm!.space.today.slice(0, n).map((t) => t.id); },
+  // The sidebar's tab list as drawn, top to bottom: each tab row by its id (the row a click activates), each split row
+  // as `split:<id>` (its swap control's), by where each is on the screen.
+  // Whether the first split row's swap control is drawn inside the row's box.
+  rtSwapInRow() {
+    const row = rt.target.querySelector('[data-split-id]');
+    const swap = row?.querySelector('.split-swap');
+    if (!row || !swap) return null;
+    const r = row.getBoundingClientRect(), b = swap.getBoundingClientRect();
+    return b.top >= r.top - 1 && b.bottom <= r.bottom + 1 && b.left >= r.left - 1 && b.right <= r.right + 1;
+  },
+  rtListOrder() {
+    const view = rt.runtime!.view;
+    const rows: { key: string, top: number }[] = [];
+    for (const el of rt.target.querySelectorAll<HTMLElement>('[m-drag], a, button')) {
+      if (el.closest('.launcher, .tile, m-palette') != null) continue;
+      const a = view.actionOf(el);
+      const top = el.getBoundingClientRect().top;
+      if (a?.name === 'tab.activate') rows.push({ key: String(a.arg), top });
+      else if (a?.name === 'split.swap') rows.push({ key: `split:${a.arg}`, top: (el.closest('[data-split-id]') ?? el).getBoundingClientRect().top });
+    }
+    return rows.sort((x, y) => x.top - y.top).map((r) => r.key);
+  },
   rtDispatch(name: string, arg?: unknown) { return rt.runtime!.dispatch(name, arg); },
   // --- The sidebar's empty part (ui/empty.ts, ui/behaviors/empty.ts: a double-click there opens the palette) ---
   // An empty point of the sidebar, by the rule; what's at a point as the dev hook's old selector saw it (an independent

@@ -229,27 +229,39 @@ test('view.cycleTab: sidebar order (open pins, then tabs), wrapping', () => {
   assert.equal(view.cycleTab(lone, 1, 2, 1), null, 'only one tab: stay');
 });
 
-test('view.cycleTab: a split is one row (its panes are never stops of their own), landing on its pane used last', () => {
-  // Tabs 1–4 of window 1, 2 and 3 a split; `active` in front, each tab's last use as given.
+test('view.cycleTab: a split is one row in its newest pane\'s place (its panes are never stops of their own), landing on its pane used last', () => {
+  // Tabs 1–4 of window 1 (4 the newest), 2 and 3 a split; `active` in front, each tab's last use as given.
   const split = (active: number, lastActive: Record<number, number>, ids = [1, 2, 3, 4]) => plainState({
     tabs: ids.map((id) => tab(id, `https://t${id}.com`, { index: id, order: id - 1, active: id === active, lastActive: lastActive[id] ?? 0 })),
     splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-2', 't-3'], ratios: [0.5, 0.5] }],
   });
   const s = split(2, { 2: 20, 3: 20 }); // (2 used last, in front)
-  // (The sidebar draws the split's row before today's tabs, its panes out of them.)
-  const rest = view.sidebar(s, 1, 2).tabs.map((t) => t.id).filter((id): id is number => typeof id === 'number' && id !== 2 && id !== 3);
-  assert.equal(rest.length, 2);
-  assert.equal(view.cycleTab(split(rest[0], { 2: 30, 3: 20, [rest[0]]: 30 }), 1, rest[0], -1), 2, 'left for another row: back onto its pane used last');
-  assert.equal(view.cycleTab(s, 1, 2, 1), rest[0], 'from a pane: the row after the split, never its other pane');
-  assert.equal(view.cycleTab(s, 1, 3, 1), rest[0], 'from its other pane: the same');
-  assert.equal(view.cycleTab(s, 1, 2, -1), rest[1], 'back from it: the row before (wrapping)');
-  assert.equal(view.cycleTab(s, 1, rest[0], -1), 2, 'onto the split: its pane used last');
-  assert.equal(view.cycleTab(s, 1, rest[1], 1), 2, 'onto it from the last row (wrapping)');
-  const other = split(rest[0], { 2: 40, 3: 50, [rest[0]]: 50 });
-  assert.equal(view.cycleTab(other, 1, rest[0], -1), 3, 'its other pane used last: that one');
+  // (The sidebar's rows, newest first: 4, the split (in 3's place, its newest pane), 1.)
+  assert.deepEqual(view.sidebar(s, 1, 2).tabs.map((t) => t.id), [4, 3, 2, 1]);
+  assert.equal(view.cycleTab(split(4, { 2: 30, 3: 20, 4: 30 }), 1, 4, 1), 2, 'from the row above it: onto its pane used last');
+  assert.equal(view.cycleTab(s, 1, 2, 1), 1, 'from a pane: the row after the split, never its other pane');
+  assert.equal(view.cycleTab(s, 1, 3, 1), 1, 'from its other pane: the same');
+  assert.equal(view.cycleTab(s, 1, 2, -1), 4, 'back from it: the row before it, the tab opened after it');
+  assert.equal(view.cycleTab(s, 1, 1, -1), 2, 'onto the split from below: its pane used last');
+  assert.equal(view.cycleTab(s, 1, 1, 1), 4, 'from the last row: the first (wrapping)');
+  const other = split(4, { 2: 40, 3: 50, 4: 50 });
+  assert.equal(view.cycleTab(other, 1, 4, 1), 3, 'its other pane used last: that one');
+  // A split of the two newest: first.
+  const newest = plainState({
+    tabs: [1, 2, 3, 4].map((id) => tab(id, `https://t${id}.com`, { index: id, order: id - 1, active: id === 1 })),
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-3', 't-4'], ratios: [0.5, 0.5] }],
+  });
+  assert.equal(view.cycleTab(newest, 1, 1, 1), 3, 'from the last row onto the split, first (wrapping): its first pane, neither used');
+  assert.equal(view.cycleTab(newest, 1, 4, 1), 2, 'from it: the row after it');
   // Only the split in the space: nowhere else to go.
   const alone = split(2, { 2: 20, 3: 20 }, [2, 3]);
   assert.equal(view.cycleTab(alone, 1, 2, 1), null, 'the split alone: stay');
+});
+
+test('view.withSplits: each split one row in its newest member\'s place; one with no member in the list first', () => {
+  const rows = view.withSplits(['a', 'b', 'c', 'd', 'e'], (t) => t, [{ id: 'x', m: ['d', 'b'] }, { id: 'y', m: ['zz'] }, { id: 'w', m: ['e', 'a'] }], (sp) => sp.m);
+  assert.deepEqual(rows.map((r) => (typeof r === 'string' ? r : r.id)), ['y', 'w', 'x', 'c']);
+  assert.deepEqual(view.withSplits(['a', 'b'], (t) => t, [], () => []), ['a', 'b']);
 });
 
 test('view.cycleSpace: next/previous space per window, wrapping', () => {
