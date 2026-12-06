@@ -359,8 +359,37 @@ function revealZone({ outerWidth, outerHeight, screenWidth, screenHeight }: { ou
   return fullScreen ? FULLSCREEN_EDGE_PX : EDGE_PX;
 }
 
+// The tab list with the space's splits in it (Arc's): each split one row, in the place of its newest pane in the list
+// (tabs newest first: a tab opened after a split is above it), its panes no rows of their own. A split none of whose
+// panes is in the list (each bound to a pin, say) comes first, in its own order, as all of them did before.
+function withSplits<T, S>(tabs: readonly T[], keyOf: (t: T) => string, splits: readonly S[], membersOf: (s: S) => readonly string[]): (T | S)[] {
+  const at = new Map<string, number>();
+  tabs.forEach((t, i) => { const k = keyOf(t); if (!at.has(k)) at.set(k, i); });
+  const member = new Set<string>();
+  const first: S[] = [];
+  const placed = new Map<number, S[]>();
+  for (const s of splits) {
+    let place = -1;
+    for (const m of membersOf(s)) {
+      member.add(m);
+      const i = at.get(m);
+      if (i != null && (place < 0 || i < place)) place = i;
+    }
+    if (place < 0) first.push(s);
+    else placed.set(place, [...(placed.get(place) ?? []), s]);
+  }
+  const rows: (T | S)[] = [...first];
+  tabs.forEach((t, i) => {
+    const here = placed.get(i);
+    if (here) rows.push(...here);
+    if (!member.has(keyOf(t))) rows.push(t);
+  });
+  return rows;
+}
+
 // ⌘⌥↓ / ⌘⌥↑: the next/previous row in the order the sidebar shows them (open/saved pinned tabs in the rows shown,
-// then the space's splits, each one row, then its other open and saved tabs), wrapping around. A split is one stop:
+// then the space's other open and saved tabs with its splits among them, each split one row: withSplits), wrapping
+// around. A split is one stop:
 // from any of its panes the next row is the one after the split, and landing on it goes to its pane used last (Arc's).
 // From a tab that isn't in the list, ↓ goes to the first and ↑ to the last. null if there's nowhere to go.
 function cycleTab(state: State, windowId: number, currentTabId: number | string | null, dir: number) {
@@ -383,12 +412,11 @@ function cycleTab(state: State, windowId: number, currentTabId: number | string 
   const splits = (state.splits ?? []).filter((g) => g.spaceId === v.spaceId && Array.isArray(g.panes)).map((g) => g.panes
     .map((key) => (/^\d+$/.test(String(key)) && state.tabs[Number(key)] ? Number(key) : liveTabId(state, key) ?? (state.keptTabs?.[key] ? key : null)))
     .filter((id): id is number | string => id != null)).filter((panes) => panes.length >= 2);
-  const inSplit = new Set(splits.flat().map(String));
   // Each row: the ids it stands for, and where a press lands (a split: its pane used last).
   const order: { ids: (number | string)[], to: number | string }[] = [
     ...pins.map((id) => ({ ids: [id], to: id })),
-    ...splits.map((panes) => ({ ids: panes, to: panes.reduce((a, b) => (used(b) > used(a) ? b : a)) })),
-    ...v.tabs.filter((t) => !inSplit.has(String(t.id))).map((t) => ({ ids: [t.id], to: t.id })),
+    ...withSplits(v.tabs, (t) => String(t.id), splits, (panes) => panes.map(String))
+      .map((r) => (Array.isArray(r) ? { ids: r, to: r.reduce((a, b) => (used(b) > used(a) ? b : a)) } : { ids: [r.id], to: r.id })),
   ];
   if (!order.length) return null;
   const at = order.findIndex((r) => r.ids.includes(currentTabId as number | string)); // (no tab: -1)
@@ -487,4 +515,4 @@ function letterAvatar(label: string): { letter: string, color: string } {
 }
 
 
-export { normalizeUrl, activeSpaceId, sidebar, pinTabId, favoriteTabId, isNewTabPage, isLauncherPage, isPlaceholderPage, liveTabId, guessWindow, revealZone, cycleTab, cycleSpace, originOf, pickIconHref, iconFor, hue, letterAvatar };
+export { normalizeUrl, activeSpaceId, sidebar, withSplits, pinTabId, favoriteTabId, isNewTabPage, isLauncherPage, isPlaceholderPage, liveTabId, guessWindow, revealZone, cycleTab, cycleSpace, originOf, pickIconHref, iconFor, hue, letterAvatar };

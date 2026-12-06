@@ -1554,6 +1554,7 @@
 .split-pane-btn .avatar { width: 15px; height: 15px; flex: none; }
 .split-pane-btn .title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .split-row .split-swap {
+  position: static; /* (in the row: not the row × buttons' absolute place) */
   flex: none;
   display: grid;
   place-items: center;

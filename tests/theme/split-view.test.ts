@@ -50,6 +50,14 @@ for (const [name, engine] of ENGINES) {
 
         // Hosting: the split's panes.
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
+        // In the list, the split is one row in its newest pane's place: a tab opened after it is above it, an older
+        // one below (Tirth, 2026-12-06: new tabs were drawn under his splits).
+        await ev((t) => T.rtSplit(t), tabs.slice(1, 3));
+        await frames(page);
+        const listed = (await ev(() => T.rtListOrder())).filter((k) => k === String(tabs[0]) || k.startsWith('split:') || tabs.slice(1).map(String).includes(k));
+        assert.deepEqual(listed, [String(tabs[0]), 'split:spv-1'], `the newer tab above the split, its panes no rows of their own: ${listed}`);
+        // Its swap control in its row (Material's sat at the sidebar's top, 2026-12-06: the row ×'s absolute place).
+        assert.equal(await ev(() => T.rtSwapInRow()), true, 'the swap control inside its split row');
         const split = await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
         assert.ok(split, 'the front tab is a pane: the view model has the split');
         await frames(page);

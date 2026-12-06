@@ -139,10 +139,11 @@
           </button>
 
           <div class="today">
-            <m-if test="space.hasSplits">
-              <m-for each="space.splits" as="sp">
-                <div class="split-row" data-split-id="{{sp.id}}" m-class:on="{{sp.active}}">
-                  <m-for each="sp.panes" as="pane">
+            <!-- The tab list as drawn: today's tabs newest first, each split one row in its newest tab's place. -->
+            <m-for each="space.rows" as="t">
+              <m-if test="t.isSplit">
+                <div class="split-row" data-split-id="{{t.id}}" m-class:on="{{t.active}}">
+                  <m-for each="t.panes" as="pane">
                     <button class="btn split-pane-btn" m-class:on="{{pane.active}}" title="{{pane.title}}" m-action="split.focus" m-arg="{{pane.tabId}}">
                       <m-if test="pane.icon">
                         <img class="fav" alt="" m-class:app="{{pane.isApp}}" m-icon="{{pane.icon}}">
@@ -151,13 +152,11 @@
                       <span class="title">{{pane.title}}</span>
                     </button>
                   </m-for>
-                  <button class="btn split-swap" title="Swap split panes" aria-label="Swap split panes" m-action="split.swap" m-arg="{{sp.id}}">
+                  <button class="btn split-swap" title="Swap split panes" aria-label="Swap split panes" m-action="split.swap" m-arg="{{t.id}}">
                     <svg class="pix" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3h6V1l3 3-3 3V5H2zM10 9H4v2L1 8l3-3v2h6z"></path></svg>
                   </button>
                 </div>
-              </m-for>
-            </m-if>
-            <m-for each="space.today" as="t">
+              <m-else>
               <a class="row tab" data-tab-id="{{t.id}}" title="{{t.title}}" m-class:on="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab">
                 <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 7 9"><path d="M0 0h2v9H0zM2 1h2v7H2zM4 2h2v5H4zM6 3h1v3H6z"></path></svg><svg class="pix was" viewBox="0 0 7 9"><path d="M0 0h1v9H0zM1 0h1v1H1zM1 8h1v1H1zM2 1h2v1H2zM2 7h2v1H2zM4 2h2v1H4zM4 6h2v1H4zM6 3h1v3H6z"></path></svg></span>
                 <m-if test="t.icon">
@@ -169,6 +168,8 @@
                 <m-if test="t.audible"><span class="eq" role="img" aria-label="Playing audio"><i></i><i></i><i></i></span></m-if>
                 <button class="btn x" aria-label="Close tab" m-action="tab.close" m-arg="{{t.id}}"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 0h2v1H0zM1 1h2v1H1zM2 2h3v1H2zM3 3h1v1H3zM2 4h3v1H2zM1 5h2v1H1zM0 6h2v1H0zM5 0h2v1H5zM4 1h2v1H4zM4 5h2v1H4zM5 6h2v1H5z"></path></svg></button>
               </a>
+              </m-else>
+              </m-if>
             </m-for>
           </div>
           <m-if test="!space.hasToday">

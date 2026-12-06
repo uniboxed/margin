@@ -193,6 +193,8 @@ export type SpaceView = SpaceChip & {
   pinned: (FolderRow | PinRow)[], pinnedFlat: (FolderRow | PinRow)[], folders: FolderRow[], pins: PinRow[],
   splits: SplitRow[], hasSplits: boolean,
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
+  /** The tab list as drawn: `today` with each of `splits` one row in its newest pane's place (shared/view.ts withSplits). */
+  rows: (TabRow | SplitRow)[], hasRows: boolean,
   newTab: { active: boolean },
   /** Its background as stored (extension/state/model.ts backgroundOf), null for none: Margin draws it under the theme (ui/background.ts). */
   background: SpaceBackground | null,
@@ -576,7 +578,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, site: null, siteHint: null, noMatches: false },
       menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
@@ -644,6 +646,8 @@ function fresh(input: ViewModelInput): ViewModel {
   // Combined Split View rows (Arc's single capsule row in the sidebar for 2–4 panes):
   const splitMemberIds = new Set<string>();
   const splits: SplitRow[] = [];
+  // Each split's panes by both their ids (the pane's, its tab's), for its place in the list (`rows`).
+  const membersOf = new Map<string, string[]>();
   // Open tabs by their Margin tab's id (a pane named so), indexed once a split asks (the first with an id, as find).
   let byMid: Map<string, any> | null = null;
   const liveByMid = (mid: string) => {
@@ -676,7 +680,9 @@ function fresh(input: ViewModelInput): ViewModel {
       });
     });
     if (panes.length < 2) continue;
-    for (const p of panes) { splitMemberIds.add(String(p.id)); splitMemberIds.add(String(p.tabId)); }
+    const members = panes.flatMap((p) => [String(p.id), String(p.tabId)]);
+    for (const m of members) splitMemberIds.add(m);
+    membersOf.set(g.id, members);
     // (Its tree with the panes drawn only: one whose item is gone out of it, as out of `panes`.)
     const drawn = new Set(panes.map((p) => String(p.id)));
     const nested = storedTree((g as { tree?: unknown }).tree, g.panes);
@@ -697,6 +703,9 @@ function fresh(input: ViewModelInput): ViewModel {
     });
   }
   const today = rawToday.filter((t) => !splitMemberIds.has(String(t.id)));
+  // The list as drawn (Arc's): today's tabs newest first with each split one row in its newest pane's place, so a tab
+  // opened after a split is above it (shared/view.ts withSplits: the order ⌘⌥↓ goes in too).
+  const listRows: (TabRow | SplitRow)[] = V.withSplits(rawToday, (t) => String(t.id), splits, (sp) => membersOf.get(sp.id) ?? []);
   const favItems = (view.favorites ?? []).map((f: any) => favoriteRow(state, f));
   const favorites: FavoritesView = { items: favItems, hasItems: favItems.length > 0, columns: favoriteColumns(favItems.length) };
 
@@ -748,6 +757,8 @@ function fresh(input: ViewModelInput): ViewModel {
     hasSplits: splits.length > 0,
     today,
     hasToday: today.length > 0,
+    rows: listRows,
+    hasRows: listRows.length > 0,
     hasPinned: pinned.length > 0,
     newTab: { active: !!view.newTab.active },
     background: (chip ? state.spaces[chip.index]?.background : null) ?? null,
