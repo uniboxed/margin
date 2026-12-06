@@ -619,7 +619,7 @@ impl Page {
     }
 
     /// A split's panes as its page laid them out, on the screen at whole points (`paneLayout`): hosting, a split with
-    /// panes; its id and each pane, in the split's order.
+    /// panes; its id and each pane, in the split's order, each with a point on the content (`area::held_on`).
     pub fn panes(&self, content: Rect) -> Option<(&str, impl Iterator<Item = (&str, Rect)> + '_)> {
         let l = self.layout.as_ref().filter(|_| self.hosting)?;
         let split = l.split.as_deref().filter(|_| !l.panes.is_empty())?;
@@ -634,7 +634,7 @@ impl Page {
                     Some(b) if r.y < b => layout::below_strip(&r, b - r.y),
                     _ => r,
                 };
-                (p.item.as_str(), r)
+                (p.item.as_str(), area::held_on(&r, &content))
             }),
         ))
     }
