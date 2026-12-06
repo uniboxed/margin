@@ -397,6 +397,32 @@ fn rows() -> Vec<Row> {
             why: vec![(5, "closed")],
         },
         Row {
+            // (The real Mac, 2026-12-05 14:56: the quick window made Safari's main to bring it in front was read as the
+            // hosted window's replacement and adopted into Margin's page area.)
+            name: "a quick window of Margin's, Safari's main now: the person's own, never hosted nor a replacement",
+            windows: vec![
+                std(147874, PAGE, Margin, Some(false), Some(true)),
+                std(147914, r(103.0, 52.0, 1185.0, 763.0), Desktop, Some(true), Some(true)),
+            ],
+            app: AppFacts { quick: [147914].into(), previous_mains: [147874].into(), ..app(false, &[147874]) },
+            want: vec![(147874, Main), (147914, Own)],
+            why: vec![(147914, "quick window")],
+        },
+        Row {
+            // (Tirth's Mac, 2026-12-05 17:20: the platform's quick set held the hosted full-screen Safari window's
+            // toolbar window; read as the person's own, it was put away to the Desktop again and again, and the hosted
+            // window kept being found out of Margin's Space.)
+            name: "the platform's quick set naming a hosted window's toolbar or the hosted window itself: never the person's",
+            windows: vec![
+                std(149480, PAGE, Margin, Some(true), Some(true)),
+                w(149486, r(260.0, -11.0, 1244.0, 52.0)),
+                std(149490, r(103.0, 52.0, 1185.0, 763.0), Desktop, Some(true), Some(true)),
+            ],
+            app: AppFacts { quick: [149480, 149486, 149490].into(), ..app(false, &[149480]) },
+            want: vec![(149480, Main), (149486, Strip), (149490, Own)],
+            why: vec![(149490, "quick window")],
+        },
+        Row {
             name: "Safari's window opened only to wake a profile: leftover",
             windows: vec![s(69700, PAGE, Margin), s(69750, DESK, Parked)],
             app: AppFacts { woken: [69750].into(), ..app(false, &[69700]) },

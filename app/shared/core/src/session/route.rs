@@ -98,6 +98,13 @@ impl Core {
         if json::string(msg.get("type")) == Some("hostIcon") {
             return self.site_icon(profile, window, msg);
         }
+        // (Any browser's: a quick window's page, a key in it, its window closed: quick.rs.)
+        match json::string(msg.get("type")) {
+            Some("quickPage") => return self.quick_page(profile, msg),
+            Some("quickKey") => return self.quick_key(profile, msg),
+            Some("quickClosed") => return self.quick_gone(profile, msg),
+            _ => {}
+        }
         // (Any browser's: a key the person assigned to the copy's navigation command, in a window Margin hosts.)
         if json::string(msg.get("type")) == Some("appCommand") {
             return self.app_command(profile, window, msg);

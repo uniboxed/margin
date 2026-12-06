@@ -727,12 +727,20 @@ impl Core {
                 }
                 // (A link another app handed over, and the question whether Margin should be the default browser:
                 // links.rs.)
-                "openLink" => {
-                    if let Some(url) = s("url") {
-                        c.open_link(&url, window);
+                "openLink" => match s("url") {
+                    // (Where the person was and the display area they're on, the platform's word: links.rs.)
+                    Some(url) => {
+                        let from = super::links::LinkFrom::named(s("front").as_deref());
+                        let area = json::object(args.get("area")).and_then(|a| {
+                            let n = |k: &str| json::num(a.get(k)).filter(|v| v.is_finite());
+                            Some(crate::geometry::Rect::new(n("x")?, n("y")?, n("width")?, n("height")?))
+                        });
+                        let (way, placed, quick) = c.open_link_from(&url, window, from, area).await;
+                        let bounds = placed.map(|r| json!({ "x": r.x, "y": r.y, "width": r.width, "height": r.height }));
+                        json!({ "way": way, "bounds": bounds, "quickId": quick })
                     }
-                    Value::Null
-                }
+                    None => Value::Null,
+                },
                 "askDefaultBrowser" => {
                     c.ask_default_browser(window);
                     Value::Null

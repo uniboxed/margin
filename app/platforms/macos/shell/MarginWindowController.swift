@@ -1965,7 +1965,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func drawnThrough(_ mark: Int) -> Bool { mark <= 0 || core.drawnThrough(UInt64(mark)) }
 
     // `kept`: false for a page's picture: the tests' list of what was pushed keeps only that one was (no page content kept).
-    func push(_ json: String) { push(json, kept: true) }
+    // A quick window's bar's (`quickBar`: margin-core session/quick.rs) goes to its own panel (QuickBar.swift), never to
+    // this window's page.
+    func push(_ json: String) {
+        if json.hasPrefix(#"{"type":"quickBar""#), let bars = owner?.quickBars { return bars.push(json) }
+        push(json, kept: true)
+    }
     func push(_ json: String, kept: Bool) {
         guard asked else { return } // its hello, when it asks, has this already
         pushes += 1
@@ -2287,6 +2292,8 @@ final class MarginWindows {
     var onDisplay: ((MarginWindowController, CGRect) -> Void)? // its window on another display now (its frame, top left)
     var onNarrowed: ((MarginWindowController) -> Void)? // in full screen while hosting and narrower than its screen (a tile change in its Space)
     var browser = "safari" // the engine hosted pages are in (Settings offers its features)
+    // The quick windows' bars (QuickBar.swift): the core's pushes for them from any window go there.
+    private(set) lazy var quickBars = QuickBars(pages: pages, harness: options.harness)
     /// The profiles' names told again to every window's page (they changed: MarginWindows.profiles).
     func tellProfiles() { for c in controllers { c.tellProfiles() } }
     /// The imported themes' index told again to every window's page (one stored, linked, unlinked or removed: Settings

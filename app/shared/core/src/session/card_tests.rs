@@ -621,6 +621,64 @@ fn a_web_addresss_host_as_foundation_says_it() {
     assert_eq!(card_item("p"), "card:p");
 }
 
+// ---- a link from another app while Margin is in front (links.rs `open_link_from`; Tirth, 2026-12-05) ----
+
+fn outside_link(s: &Session, world: &World, url: &str, front: &str) -> Vec<Command> {
+    let args = json!({ "url": url, "window": null, "front": front, "area": { "x": 0, "y": 33, "width": 1512, "height": 949 } });
+    let out = s.input(&json!({ "type": "call", "id": 7, "flow": "openLink", "args": args }));
+    pump(s, world, out, &mut laid_out(s))
+}
+
+fn way(seen: &[Command]) -> Value {
+    seen.iter()
+        .find_map(|c| match c {
+            Command::Reply { to: 7, value } => Some(value["way"].clone()),
+            _ => None,
+        })
+        .unwrap_or(Value::Null)
+}
+
+#[test]
+fn an_outside_link_with_margin_in_front_opens_in_the_card_over_what_it_shows() {
+    let (s, world, lib) = hosted();
+    let seen = outside_link(&s, &world, "https://docs.example.org/from-mail", "margin");
+    assert_eq!(way(&seen), json!("card"));
+    let c = s.core().card("s-default").expect("a card");
+    assert!(c.open && c.ready, "laid out over its opener");
+    assert_eq!(
+        (c.opener.as_str(), c.space.as_deref(), c.url.as_str()),
+        ("b1", Some("home"), "https://docs.example.org/from-mail")
+    );
+    assert!(
+        lib.lib.live("tabs").iter().all(|(_, v)| v["url"] != json!("https://docs.example.org/from-mail")),
+        "no item made"
+    );
+    assert!(!kinds(&seen).contains(&"ask hostQuickWindow".to_string()), "no quick window");
+    assert!(s.done().iter().any(|l| l == "link: Margin in front: shown in a card over b1"), "{:?}", s.done());
+}
+
+#[test]
+fn an_outside_link_a_rule_sends_elsewhere_opens_in_the_card_its_expand_into_the_rules_space() {
+    let (s, world, lib) = hosted();
+    lib.put("spaces", "work", json!({ "name": "Work", "profile": "" }));
+    lib.put("airTraffic", "atc-1", json!({ "pattern": "github.com", "spaceId": "work", "order": 0 }));
+    let seen = outside_link(&s, &world, "https://github.com/uniboxed/margin", "margin");
+    assert_eq!(way(&seen), json!("card"));
+    assert_eq!(s.core().card("s-default").and_then(|c| c.space).as_deref(), Some("work"));
+}
+
+#[test]
+fn an_outside_link_from_elsewhere_with_no_quick_window_possible_is_an_item_as_before() {
+    let (s, world, lib) = hosted();
+    // (No area: a platform that makes no quick windows.)
+    let out = s.input(&json!({ "type": "call", "id": 7, "flow": "openLink",
+        "args": { "url": "https://docs.example.org/x", "window": null, "front": "elsewhere" } }));
+    let seen = pump(&s, &world, out, &mut laid_out(&s));
+    assert_eq!(way(&seen), json!("item"));
+    assert!(s.core().card("s-default").is_none(), "no card");
+    assert!(lib.lib.live("tabs").iter().any(|(_, v)| v["url"] == json!("https://docs.example.org/x")));
+}
+
 // ---- out of the clicked link (docs/PEEK-SPLIT.md §2 "Open") ----
 
 /// A click's push with where its link is: in main's window, its viewport the page area (1244 × 933 at 260, 41).

@@ -164,6 +164,8 @@ export const APP_REQUESTS = new Set([
   'hostWindows',
   // The preview card (background/peek.ts, hosted.ts): the app's answer to a page's click, the card's page closed.
   'peekAnswer', 'hostCardClose',
+  // A link from another app in a quick window (background/quick.ts, margin-core session/quick.rs).
+  'hostQuickWindow', 'hostPromoteQuick', 'hostQuickClose',
   // The mini player's buttons for an item's page (M2.4, background/hosted.ts media).
   'hostMedia',
   // Margin.app's import of this profile's stored set, asked once (shared/data-set.ts importSetFrom, read only).

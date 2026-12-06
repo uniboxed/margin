@@ -2248,7 +2248,8 @@ impl Runner {
             Some(Hit::Command(run)) => run,
             Some(Hit::Quit { .. }) => return self.quit_key(),
             Some(Hit::AppKey(key)) => return self.app_key(key),
-            None => return,
+            // (No quick windows on Windows yet: its key is never held there.)
+            Some(Hit::QuickOpen) | None => return,
         };
         let out = self.input(super::keys::run_key(run));
         match super::keys::reply(out.reply.as_ref().unwrap_or(&Value::Null)) {
