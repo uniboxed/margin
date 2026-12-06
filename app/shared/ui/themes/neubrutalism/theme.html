@@ -407,6 +407,34 @@
     </div>
   </template>
 
+  <!-- Margin's own bar over a quick window (a link from another app: ui/quick-bar.ts), Little Arc's one bar in this
+       theme's preview card bar's look: its window's buttons, the field (whose page it is and its host; a press copies the link),
+       Open in its space with its key, and the other spaces. Margin.app draws it in a panel of its own over the quick
+       window's toolbar, this part's root carrying the theme's root class for its variables. -->
+  <template m-part="quick-bar">
+    <div class="nb quick-bar-root" m-class:menu-open="{{quickBar.menuOpen}}" m-class:blurred="{{quickBar.blurred}}">
+      <div class="preview-bar quick-bar">
+        <span class="quick-lights">
+          <button class="quick-light quick-close" m-attr:aria-label="{{quickBar.labels.close}}" m-action="quickBar.close"></button>
+          <button class="quick-light quick-minimize" m-attr:aria-label="{{quickBar.labels.minimize}}" m-action="quickBar.minimize"></button>
+          <button class="quick-light quick-zoom" m-attr:aria-label="{{quickBar.labels.zoom}}" m-action="quickBar.zoom"></button>
+        </span>
+        <button class="btn push small preview-btn quick-field" m-class:copied="{{quickBar.copied}}" m-attr:title="{{quickBar.labels.copy}}" m-action="quickBar.copy"><span class="preview-host">{{quickBar.field}}</span></button>
+        <button class="btn push small primary preview-btn quick-open" m-action="quickBar.open">{{quickBar.openIn}} <kbd>{{quickBar.key}}</kbd></button>
+        <m-if test="quickBar.hasSpaces">
+          <button class="btn push sq preview-btn quick-more" m-attr:aria-label="{{quickBar.labels.menu}}" m-action="quickBar.menu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg></button>
+        </m-if>
+      </div>
+      <m-if test="quickBar.menuOpen">
+        <div class="quick-bar-menu" role="menu">
+          <m-for each="quickBar.spaces" as="sp">
+            <button class="btn push small preview-btn quick-menu-item" role="menuitem" m-action="quickBar.openIn" m-arg="{{sp.id}}">{{sp.emoji}} {{sp.name}}</button>
+          </m-for>
+        </div>
+      </m-if>
+    </div>
+  </template>
+
   <!-- The page card's loader: the opening app's icon in a bordered square
        (Safari's for a web item) beside Margin's words in the heavy type
        ("OPENING SAFARI…"), over a chunky bar, a striped block running along it. -->

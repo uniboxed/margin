@@ -322,6 +322,12 @@ impl Core {
                 let ok = self.pip_press(window, k, &payload);
                 return json!({ "route": "answer", "value": { "ok": ok, "result": ok } });
             }
+            // (A quick window's bar, Margin's own over its Safari window: quick.rs `quick_press`; one that's gone: nothing.)
+            k if k.starts_with("quick.") => {
+                return self.quick_press(k, &payload).unwrap_or_else(
+                    || json!({ "route": "answer", "value": { "ok": false, "error": "no such quick window" } }),
+                );
+            }
             "closeTab" if !payload.contains_key("tabId") => {
                 // (⌘W: the card in that window (or Quick Tab's field), never the item under it; else the item shown.)
                 if self.close_card_for_key(window) {

@@ -298,6 +298,35 @@ func hostObserverTests() {
               && lines.all.last == "host: model: com.apple.MobileSMS (pid \(pid)): given back, no longer followed", "\(lines.all)")
     }
 
+    // ---- Margin's quick windows: exactly the bars' windows, whatever is on its way (Tirth's Mac, 2026-12-05 17:20: a
+    // link on its way took every window of Safari Margin doesn't host for one, its full-screen toolbar among them, then
+    // put away to the Desktop again and again, safari:p646 brought back each time) ----
+    do {
+        let (w, _, o, _) = rig()
+        w.autoOnScreen = true
+        let pid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let main = w.apps[pid]!.windows[0]
+        w.wins[main]?.spaces = [margin]
+        w.wins[main]?.frame = page
+        let toolbar = window(w, pid, CGRect(x: page.minX, y: page.minY - 52, width: page.width, height: 52), in: [margin])
+        let theirs = window(w, pid, CGRect(x: 103, y: 52, width: 1185, height: 763), in: [FakeHostWorld.desktop])
+        var t = HostObserver.Tracked(pid: pid, bundleId: "com.apple.Safari", launchedByMargin: true, hosted: [main: "safari:p646"])
+        let seen = [pid: w.serverWindows(pid: pid) ?? []]
+        o.update([t], onScreen: w.onScreenWindows(), seen: seen, placement: placement, marginSpace: margin)
+        let kinds = o.model.apps[pid]?.windows.mapValues(\.kind) ?? [:]
+        check("observer: no quick window known (one on its way): no window taken for one (its toolbar a strip, never the person's)",
+              o.model.apps[pid]?.quick == [] && kinds[toolbar] != .own && kinds[main] == .main, "\(String(describing: o.model.apps[pid]?.quick)) \(kinds)")
+        t.quick = [theirs]
+        o.update([t], onScreen: w.onScreenWindows(), seen: seen, placement: placement, marginSpace: margin)
+        check("observer: the quick window known by its number: that one only, the person's",
+              o.model.apps[pid]?.quick == [theirs] && o.model.apps[pid]?.windows[theirs]?.kind == .own && o.model.apps[pid]?.windows[toolbar]?.kind != .own,
+              "\(String(describing: o.model.apps[pid]?.quick)) \(String(describing: o.model.apps[pid]?.windows.mapValues(\.kind)))")
+        t.quick = []
+        o.update([t], onScreen: w.onScreenWindows(), seen: seen, placement: placement, marginSpace: margin)
+        check("observer: its bar gone (the window closed): no longer one", o.model.apps[pid]?.quick == [] && o.model.apps[pid]?.windows[theirs]?.kind != .own,
+              "\(String(describing: o.model.apps[pid]?.windows.mapValues(\.kind)))")
+    }
+
     // ---- a window replaced, and a window leaving every Space (Messages, 15:20) ----
     do {
         let (w, _, o, lines) = rig()

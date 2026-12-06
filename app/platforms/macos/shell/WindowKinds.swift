@@ -90,6 +90,8 @@ nonisolated enum WindowKinds {
         var resized: Resized? = nil
         // Its hosts laid out at rects of their own (a card's, a split pane's): each one's toolbar a strip of its rect.
         var hostRects: [CGRect] = []
+        // Its windows that are Margin's quick windows (QuickBar.swift): the person's, never hosted (margin-core kinds.rs).
+        var quick: Set<Int> = []
     }
 
     // Margin's last sizing of an app's window: when, and the rects it set (a tile's, the window's frame).
@@ -156,6 +158,7 @@ nonisolated extension WindowKinds.App {
                                 "previousHelpers": previousHelpers.sorted(), "launchWindows": launchWindows.sorted(), "closed": closed.sorted()]
         if let r = resized { d["resized"] = ["at": r.at, "rects": r.rects.map(\.coreJSON)] }
         if !hostRects.isEmpty { d["hostRects"] = hostRects.map(\.coreJSON) }
+        if !quick.isEmpty { d["quick"] = quick.sorted() }
         return d
     }
 }

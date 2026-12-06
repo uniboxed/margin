@@ -798,6 +798,16 @@ pub fn guards_safari_keys(f: Front, quitting: bool, safari: bool) -> bool {
     safari && guards_app_keys(f, quitting)
 }
 
+/// Open in ⟨space⟩'s key in a quick window (Little Arc's ⌘O; session/quick.rs): held only while a quick window of
+/// Margin's is the front app's window ([`guards_quick_keys`]), so Safari's own ⌘O (Open File…) is its own everywhere else.
+pub const QUICK_KEY: &str = "Meta+KeyO";
+
+/// Whether Open in ⟨space⟩'s key ([`QUICK_KEY`]) is Margin's: a quick window of Margin's has the keys (`front_quick`:
+/// the platform's word, its browser the active app and that window its focused one) and Margin isn't quitting.
+pub fn guards_quick_keys(front_quick: bool, quitting: bool) -> bool {
+    front_quick && !quitting
+}
+
 /// A Chrome or Edge app, any channel (bundle ids `com.google.Chrome…`, `com.microsoft.edgemac…`).
 pub fn is_chromium_bundle(bundle: &str) -> bool {
     bundle.starts_with("com.google.Chrome") || bundle.starts_with("com.microsoft.edgemac")
@@ -1050,8 +1060,12 @@ pub struct Run {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hit {
     Command(Run),
-    Quit { keep_windows: bool },
+    Quit {
+        keep_windows: bool,
+    },
     AppKey(AppKey),
+    /// Open in ⟨space⟩ in the quick window in front ([`QUICK_KEY`]).
+    QuickOpen,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1082,6 +1096,8 @@ pub struct AppShortcuts {
     guards_app_keys: bool,
     /// A hosted Safari window's print and save keys ([`AppKey::safari_only`]), by their own rule.
     guards_safari_keys: bool,
+    /// Open in ⟨space⟩'s key while a quick window has the keys ([`guards_quick_keys`]).
+    guards_quick_keys: bool,
     /// The ones another app holds (tried again each time they're taken).
     unavailable: Vec<Combo>,
     key_repeat: KeyRepeat,
@@ -1099,6 +1115,8 @@ impl AppShortcuts {
     /// The ids of the quit guard's two keys, and of the hosted app's keys ([`AppKey::ALL`]'s order).
     pub const QUIT_ID_BASE: u32 = 900;
     pub const APP_KEY_ID_BASE: u32 = 920;
+    /// The id of Open in ⟨space⟩'s key in a quick window ([`QUICK_KEY`]).
+    pub const QUICK_KEY_ID: u32 = 940;
 
     pub fn new(bindings: Bindings, key_repeat: KeyRepeat) -> Self {
         let bindings = Self::ordered(bindings);
@@ -1109,6 +1127,7 @@ impl AppShortcuts {
             guards_quit: false,
             guards_app_keys: false,
             guards_safari_keys: false,
+            guards_quick_keys: false,
             unavailable: Vec::new(),
             key_repeat,
             repeating: None,
@@ -1139,6 +1158,20 @@ impl AppShortcuts {
     }
     pub fn guards_safari_keys(&self) -> bool {
         self.guards_safari_keys
+    }
+    pub fn guards_quick_keys(&self) -> bool {
+        self.guards_quick_keys
+    }
+
+    /// Open in ⟨space⟩'s key in a quick window held or let go ([`guards_quick_keys`] says when). Returns the
+    /// combinations another app holds.
+    pub fn set_quick_key_guard(&mut self, registrar: &mut dyn HotKeyRegistrar, active: bool) -> Vec<Combo> {
+        if active == self.guards_quick_keys {
+            return Vec::new();
+        }
+        self.guards_quick_keys = active;
+        let keys: Vec<(u32, Combo)> = Combo::parse(QUICK_KEY).map(|c| (Self::QUICK_KEY_ID, c)).into_iter().collect();
+        Self::guard(registrar, active, &keys)
     }
 
     /// The quit guard held or let go (⌘Q, ⌥⌘Q: [`guards_quit`] says when). Returns the combinations another app
@@ -1208,6 +1241,9 @@ impl AppShortcuts {
     /// A hot key pressed, whatever its id: a hosted app's key while that guard holds, the quit guard's while it
     /// holds, else one of Margin's keys ([`AppShortcuts::hit`]).
     pub fn press(&mut self, id: u32, now: Secs) -> Option<Hit> {
+        if id == Self::QUICK_KEY_ID {
+            return self.guards_quick_keys.then_some(Hit::QuickOpen);
+        }
         if id >= Self::APP_KEY_ID_BASE {
             let key = AppKey::ALL.get(usize::try_from(id - Self::APP_KEY_ID_BASE).ok()?)?;
             let held = if key.safari_only() { self.guards_safari_keys } else { self.guards_app_keys };
@@ -1902,6 +1938,25 @@ mod tests {
         keys_.set_app_key_guard(&mut fake, false);
         assert_eq!(fake.held.len(), 2);
         assert_eq!((keys_.press(w, 0.0), keys_.press(p, 0.0)), (None, Some(Hit::AppKey(AppKey::Print))));
+    }
+
+    #[test]
+    fn open_in_is_margins_only_while_a_quick_window_has_the_keys() {
+        // (Little Arc's ⌘O, Open in ⟨space⟩: Margin's only while a quick window of its is the front app's window;
+        // anywhere else ⌘O is the app's own, Safari's Open File… included. Tirth, 2026-12-05.)
+        assert!(guards_quick_keys(true, false));
+        assert!(!guards_quick_keys(false, false), "another window or app in front: the app's own");
+        assert!(!guards_quick_keys(true, true), "Margin quitting: let go");
+        let mut fake = FakeRegistrar::default();
+        let mut keys_ = AppShortcuts::new(default_bindings(Os::MacOs), KeyRepeat::default());
+        assert!(keys_.set_quick_key_guard(&mut fake, true).is_empty());
+        assert_eq!(fake.held.values().copied().collect::<Vec<_>>(), [c("Meta+KeyO")]);
+        let o = fake.id("Meta+KeyO");
+        assert_eq!(o, AppShortcuts::QUICK_KEY_ID);
+        assert_eq!(keys_.press(o, 0.0), Some(Hit::QuickOpen));
+        keys_.set_quick_key_guard(&mut fake, false);
+        assert!(fake.held.is_empty());
+        assert_eq!(keys_.press(o, 0.0), None, "let go: the front app's again");
     }
 
     #[test]

@@ -148,6 +148,7 @@ final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "margin-app"
     static let page = URL(string: "margin-app://app/overlay.html")!
     static let pipPage = URL(string: "margin-app://app/pip.html")!
+    static let quickBarPage = URL(string: "margin-app://app/quick-bar.html")!
     // PLAN.md §4: scripts only Margin's own (this folder), styles adopted or
     // inline, images and fonts from data and blobs (a theme's bundled files),
     // no connections, no frames, nothing posted anywhere.

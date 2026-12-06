@@ -149,7 +149,9 @@ export const builtinThemeFile = (id: string) => `theme.${id}.json`;
 export const QUIT_PROMPT_FILES = ['quit-prompt.html', 'quit-prompt.js'];
 // Picture in picture's page (app/shared/host/pip.ts), for its floating panel (docs/PICTURE-IN-PICTURE.md).
 export const PIP_FILES = ['pip.html', 'pip.js'];
-export const APP_FILES = ['overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES, ...PIP_FILES];
+// Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
+export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
+export const APP_FILES = ['overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
@@ -163,6 +165,9 @@ export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile
   // Picture in picture's page, for its floating panel.
   bundleScript(out, 'pip', 'host', profile);
   cpSync(fileURLToPath(new URL('app/shared/host/pip.html', root)), `${out}/pip.html`);
+  // Margin's own bar over a quick window, for its panel.
+  bundleScript(out, 'quick-bar', 'host', profile);
+  cpSync(fileURLToPath(new URL('app/shared/host/quick-bar.html', root)), `${out}/quick-bar.html`);
   writeFileSync(`${out}/${FALLBACK_FILE}`, fallbackScript());
   for (const id of BUILTIN_THEMES) writeFileSync(`${out}/${builtinThemeFile(id)}`, JSON.stringify(themePackage(id)));
   return out;

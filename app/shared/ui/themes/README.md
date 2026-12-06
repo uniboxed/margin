@@ -135,12 +135,13 @@ Margin's slots:
 | `<m-launcher>` | the `launcher` part (Margin's new-tab page) | `launcher` |
 | `<m-page-loader>` | the `page-loader` part (Margin.app: the page card while an item opens) | `pageLoader` (the page card is `loading`) |
 | `<m-settings>` | the `settings` part (put it in your launcher) | `settingsForm` (Settings open) |
+| `<m-quick-bar>` | the `quick-bar` part (guarded: Margin's own bar over a quick window, below); Margin's own when a theme has none | `quickBar` |
 | `<m-picker>` | the `background-picker` part (guarded: Edit Theme Color drawn by your theme, below); placed by Margin at `--m-picker-x`, `--m-picker-y` | `picker` |
 | `<m-window-controls>`, `<m-drag-region>` | the window's buttons and where a drag moves it (windowed mode) | always |
 
 Parts are `<template m-part="name">` anywhere in the template: `menu`,
 `menu-item`, `space-editor`, `palette`, `palette-row`, `notice`, `prompt`,
-`toast`, `preview`, `launcher`, `settings`, `window-controls`, `page-loader`, `background-picker`. What a theme puts
+`toast`, `preview`, `quick-bar`, `launcher`, `settings`, `window-controls`, `page-loader`, `background-picker`. What a theme puts
 inside a slot is used when it has no part for it.
 
 A slot's way out: when its "While" stops holding, Margin marks the slot `m-closing` (inert, taking no pointer). A
@@ -149,6 +150,19 @@ theme that gives it a way out says so on the slot, `--m-exit: 1` while it's clos
 the slot or in its part once it's marked, as with Reduce Motion's `animation: none`: at once). Without `--m-exit`, it goes at once, as before. Arcadia's menus fade out
 so: `m-menu[m-closing] { --m-exit: 1 }` and `m-menu[m-closing] .tab-menu { animation: … }`. Shown again before then,
 the slot drops the mark and keeps the part.
+
+### A quick window's bar (the `quick-bar` part)
+
+A link from another app while you're elsewhere opens in a quick window (Little Arc's): a Safari window with Margin's own
+bar laid over its toolbar, in a panel of its own (docs/LINK-ROUTING.md). The theme draws that bar in its guarded
+`quick-bar` part, alone in the panel's page: give the part's root your theme's root class (its variables), and draw the
+bar as tall as `--qb-height` (the toolbar it covers) with its top corners at `--qb-radius`. `quickBar` has `field` (the
+profile and the host, or "Copied"), `openIn` ("Open in ⟨space⟩"), `key` (⌘O), `spaces` (the other spaces: `id`,
+`name`, `emoji`, `color`), `hasSpaces`, `menuOpen`, `blurred` (its window hasn't the keys) and `labels`. Its buttons:
+`quickBar.close`, `quickBar.minimize`, `quickBar.zoom` (the window's own buttons; give them the class `quick-light` and
+`quick-close`, `quick-minimize`, `quick-zoom` for macOS's look), `quickBar.copy` (the field), `quickBar.open`,
+`quickBar.menu` and `quickBar.openIn` (a space's id). Its panel is never key, so hover is `[m-hover]`, never `:hover`.
+The built-in themes draw it in their preview card bar's look (`.preview-bar`, `.preview-btn`, `.preview-host`).
 
 ### The preview card and Quick Tab (the `preview` part)
 

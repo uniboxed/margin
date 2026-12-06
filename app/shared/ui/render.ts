@@ -258,6 +258,8 @@ const SLOTS: Record<string, { part: string, test: string[] }> = {
   'm-settings': { part: 'settings', test: ['settingsForm'] },
   'm-toast': { part: 'toast', test: ['toast'] },
   'm-preview': { part: 'preview', test: ['preview'] },
+  // Margin's own bar over a quick window (ui/quick-bar.ts, in Margin.app's panel over its Safari window).
+  'm-quick-bar': { part: 'quick-bar', test: ['quickBar'] },
   // Edit Theme Color drawn by the theme (M2.9 step 5b: ui/picker/part.ts; without the part, Margin's own panel).
   'm-picker': { part: 'background-picker', test: ['picker'] },
 };

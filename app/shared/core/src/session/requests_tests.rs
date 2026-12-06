@@ -529,7 +529,9 @@ fn a_window_asked_of_a_stale_copy_asked_again_once_its_link_is_back() {
     assert_eq!(kinds(&seen), ["reply"]);
     assert_eq!(
         s.done().last().map(String::as_str),
-        Some("Safari window for a profile: not made (given up (no longer wanted))")
+        Some(
+            "Safari window for a profile: not made (given up (no longer wanted)): mine shown for safari:p8010; asked for since: other in Margin's window 1"
+        )
     );
 }
 
@@ -656,10 +658,14 @@ fn link_wanted_and_open_wanted() {
     s.core().edit(Field::Showing, |st| st.showing.insert("safari:p".into(), "t1".into()));
     s.core().edit(Field::Requested, |st| st.requested.insert(1, "t1".into()));
     assert!(s.link_wanted("p"));
+    assert_eq!(s.core().link_unwanted_why("p"), None);
     s.core().edit(Field::Requested, |st| st.requested.insert(2, "t2".into()));
     assert!(!s.link_wanted("p"), "another asked for since");
+    let why = s.core().link_unwanted_why("p").expect("a reason");
+    assert!(why.contains("t1 shown for") && why.contains("asked for since: t2 in Margin's window 2"), "{why}");
     s.core().edit(Field::PreparingProfile, |st| st.preparing_profile = Some("p".into()));
     assert!(!s.link_wanted("p"), "the launch's preparation: until something's asked for");
+    assert!(s.core().link_unwanted_why("p").expect("a reason").starts_with("the launch's preparation of it"));
     s.core().edit(Field::Requested, |st| st.requested.clear());
     assert!(s.link_wanted("p"));
     assert!(s.open_wanted(1, "t1"));
@@ -1211,7 +1217,9 @@ fn no_request_to_a_copy_that_never_answers_holds_the_queue() {
     assert_eq!(seen[0], Command::Cancel { profile: "s-default".into(), id: asked[0].0 });
     assert_eq!(
         s.done().last().map(String::as_str),
-        Some("Safari window for a profile: not made (given up (no longer wanted))")
+        Some(
+            "Safari window for a profile: not made (given up (no longer wanted)): mine shown for safari:p8010; asked for since: other in Margin's window 1"
+        )
     );
     // A window closed at Margin's quit (the engine's): judged when Margin quits and at each of its link's events after
     // (an ack, a tock: `linked`), never on a timer: its copy reading it waited for.

@@ -249,6 +249,16 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
       checked: s.defaultBrowser === true,
     }));
   }
+  // Links from other apps in a quick window while the person is elsewhere (`features.quickWindows`, the Mac's own
+  // window: margin-core session/quick.rs `QUICK_SETTING`; docs/LINK-ROUTING.md): on unless turned off, as Arc's
+  // "Links from other apps open in Little Arc".
+  if (f.quickWindows) {
+    list.push(field({
+      id: 'quickWindows', kind: 'toggle', label: 'Open links from other apps in a quick window',
+      help: 'A link from Mail, Messages or another app opens in a small window of its space’s browser with Margin’s bar, over the app you’re in; Open in (⌘O) moves it into its space. While you’re in Margin, a link opens in a preview instead. Turned off, they open in Margin’s window.',
+      checked: s.quickWindows !== false,
+    }));
+  }
   // Margin opening at sign-in (`features.openAtSignIn`; margin-core session/sign_in.rs): the OS's own registration, as
   // Margin reads it at each draw; one turned off in Windows' own Startup settings is said there, never overridden.
   if (f.openAtSignIn) {
@@ -320,7 +330,7 @@ export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
 const TABS_FIELDS = new Set(['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
-const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
+const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);
 
