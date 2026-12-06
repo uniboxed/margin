@@ -650,6 +650,9 @@ impl Ports for SwiftPorts {
     fn set_pane_minimums(&self, window: i64, minimums: &[(String, Size)]) {
         self.ask(json!({ "port": "setPaneMinimums", "window": window, "minimums": Self::sizes(minimums) }));
     }
+    fn set_pane_floors(&self, window: i64, floors: &[(String, Size)]) {
+        self.ask(json!({ "port": "setPaneFloors", "window": window, "minimums": Self::sizes(floors) }));
+    }
     fn set_panes_unopened(&self, window: i64, items: &[String]) {
         self.ask(json!({ "port": "setPanesUnopened", "window": window, "items": items }));
     }
@@ -697,6 +700,13 @@ impl Ports for SwiftPorts {
     }
     fn minimum(&self, host: &str) -> Option<Size> {
         let v = self.ask(json!({ "port": "minimum", "host": host }));
+        match json::array(v.get("size"))?.as_slice() {
+            [w, h] => Some(Size::new(json::num(Some(w))?, json::num(Some(h))?)),
+            _ => None,
+        }
+    }
+    fn floor(&self, host: &str) -> Option<Size> {
+        let v = self.ask(json!({ "port": "floor", "host": host }));
         match json::array(v.get("size"))?.as_slice() {
             [w, h] => Some(Size::new(json::num(Some(w))?, json::num(Some(h))?)),
             _ => None,

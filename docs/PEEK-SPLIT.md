@@ -224,6 +224,28 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
 - Not seen yet: a second display beside this one (a tile past the edge should stay clipped to its own display: tiles
   are drawn per display, `TileLimitedClipping` on every tile; check before saying so).
 
+## 4c. A window-mode pane's floor (2026-12-06, Tirth: "split doesn't work in windowed mode properly")
+
+A window-mode app (one that can't go full screen: VoiceOver Utility, Calculator, System Information) is centred in its
+pane as it's centred in the page area. It can't be cut as a tile is (§4b): a window-mode window lies over full-screen
+tiles, never under them, so a rest before its pane draws over the pane beside it, and a rest past the display's edge
+was ruled out above. The real screen, 2026-12-06: VoiceOver Utility's fixed 857×553 in a pane of 665, pinned to the
+pane's left with its right cut off; the reconciler's `frameWindow` tried twice to fit it, and the split's drawing waited
+out its 1.5 s for windows that couldn't be in place.
+
+- **Its floor:** what its pane is never laid out below. A fixed-size window: its size now (an app that makes it bigger
+  after its show raises it). A resizable one: its own minimum, learnt when it's asked for less and takes more
+  (`learn_window_min`); none learnt: none (it takes any pane's size). margin-core's `layout::window_floor`; the
+  engine's `floor(of:)`. A tile has none: its pane cuts it (§4b) and its minimum is the arrow's (FLEX-SPLIT.md step 1).
+- **Told** with the panes' minimums (the session's `refresh_pane_minimums`, ports `floor` and `set_pane_floors`,
+  defaults none for a platform whose splits don't host window mode): the page's `paneMin` gives a floor as `[w,h,1]`
+  (host-app.ts `paneFloors`). Asked again whenever Margin's window is told the hosted window (`announceHosted`'s
+  `sayMinimum`), and so when a visible window-mode window's bounds change (the poll's `lookAtShownBounds`).
+- **Laid out:** split.ts's `treeMin` takes each pane's floor where it's more than the least, so the pane's CSS minimum,
+  a divider's drag and keys, the sidebar's edge (`floor()`) and the room check of an add, a drop or a turn all keep it.
+  Only while every floor fits the page area with the rest at their least: else none (a window that came bigger than
+  what's left, its floor unknown when it was added, is shown as before rather than the panes past the page card).
+
 ## 5. Order of work
 
 1. Foundation (§1), with tests proving one-host behaviour unchanged and two visible hosts held at their rects.

@@ -122,7 +122,9 @@ final class FakeHostedWindow: HostedWindow {
     var onPaneLoading: (() -> Void)? // (as each is said)
     func setPaneLoading(_ item: String?, label: String?, app: String?) { paneLoadingsSaid.append((item, label, app)); onPaneLoading?() }
     var paneMinimumsSaid: [[String: CGSize]] = [] // each setPaneMinimums, in order
+    var paneFloorsSaid: [[String: CGSize]] = [] // each setPaneFloors, in order
     func setPaneMinimums(_ minimums: [String: CGSize]) { paneMinimumsSaid.append(minimums) }
+    func setPaneFloors(_ floors: [String: CGSize]) { paneFloorsSaid.append(floors) }
     var panesUnopenedSaid: [[String]] = [] // each setPanesUnopened, in order
     func setPanesUnopened(_ items: [String]) { panesUnopenedSaid.append(items) }
     var panesCoverSaid: [String] = [] // each setPanesCover (the session's list as JSON; "[]": over), in order

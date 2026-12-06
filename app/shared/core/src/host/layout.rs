@@ -242,6 +242,29 @@ pub fn window_frame(page: &Rect, now: &Rect, resizable: bool, placed_before: boo
     Some(want)
 }
 
+/// A window-mode window's floor in a split's pane (docs/PEEK-SPLIT.md §4c): the least its pane is laid out at. Its
+/// window can't be made smaller than this, so a narrower pane would cut it, and a window-mode window doesn't lie under
+/// the next pane as a full-screen one does (it's drawn over it, or past the display's edge). A fixed-size window: its
+/// size now (`size`). A resizable one: its own minimum as learnt (`learnt`, `learn_window_min`); none learnt: none
+/// (it takes any pane's size). Whole points, rounded up; a size not read (zero, not finite): none.
+pub fn window_floor(resizable: bool, size: Size, learnt: Option<Size>) -> Option<Size> {
+    let m = if resizable { learnt? } else { size };
+    let ok = |v: f64| v.is_finite() && v > 0.0;
+    (ok(m.width) || ok(m.height)).then(|| {
+        Size::new(if ok(m.width) { m.width.ceil() } else { 0.0 }, if ok(m.height) { m.height.ceil() } else { 0.0 })
+    })
+}
+
+/// A resizable window-mode window's own minimum as learnt from one placing: asked for `want`, it took `got`. Along each
+/// axis it took more than asked (past `tolerance`): that's its minimum there; else what was learnt before is kept (a
+/// size it took as asked says nothing of its minimum). None: nothing learnt yet.
+pub fn learn_window_min(learnt: Option<Size>, want: Size, got: Size, tolerance: f64) -> Option<Size> {
+    let before = learnt.unwrap_or_default();
+    let width = if got.width > want.width + tolerance { got.width.ceil() } else { before.width };
+    let height = if got.height > want.height + tolerance { got.height.ceil() } else { before.height };
+    (width > 0.0 || height > 0.0).then(|| Size::new(width, height))
+}
+
 /// Whether a window-mode window (its bounds `b`) is where `window_frame` puts it: within its page area, at it or
 /// its own size centred in it.
 pub fn at_page_area(b: &Rect, area: &Rect, tolerance: f64) -> bool {
@@ -285,6 +308,43 @@ mod tests {
         assert_eq!(below_strip(&page, 72.0), Rect::new(248.0, 80.0, 1256.0, 894.0));
         assert_eq!(below_strip(&page, 0.0), page);
         assert_eq!(below_strip(&page, 2000.0).height, 0.0, "never past the page area");
+    }
+
+    #[test]
+    fn a_window_mode_windows_floor_in_a_pane() {
+        // A fixed size: its size now, whole points (VoiceOver Utility, 2026-12-06: 857×553 in a pane of 665).
+        assert_eq!(window_floor(false, Size::new(857.0, 552.4), None), Some(Size::new(857.0, 553.0)));
+        assert_eq!(
+            window_floor(false, Size::new(857.0, 553.0), Some(Size::new(1.0, 1.0))),
+            Some(Size::new(857.0, 553.0)),
+            "its size, never a learnt one"
+        );
+        assert_eq!(window_floor(false, Size::new(0.0, 0.0), None), None, "not read");
+        assert_eq!(window_floor(false, Size::new(f64::NAN, 400.0), None), Some(Size::new(0.0, 400.0)));
+        // Resizable: its own minimum as learnt; none learnt: none.
+        assert_eq!(window_floor(true, Size::new(900.0, 700.0), None), None);
+        assert_eq!(
+            window_floor(true, Size::new(900.0, 700.0), Some(Size::new(640.0, 0.0))),
+            Some(Size::new(640.0, 0.0))
+        );
+        // Learnt: an axis it took more of than asked; the rest kept.
+        let want = Size::new(500.0, 900.0);
+        assert_eq!(
+            learn_window_min(None, want, Size::new(500.0, 900.0), 1.0),
+            None,
+            "took what was asked: nothing learnt"
+        );
+        assert_eq!(learn_window_min(None, want, Size::new(640.4, 900.0), 1.0), Some(Size::new(641.0, 0.0)));
+        assert_eq!(
+            learn_window_min(Some(Size::new(641.0, 0.0)), Size::new(800.0, 300.0), Size::new(800.0, 420.0), 1.0),
+            Some(Size::new(641.0, 420.0)),
+            "the width kept, the height learnt"
+        );
+        assert_eq!(
+            learn_window_min(Some(Size::new(641.0, 420.0)), want, Size::new(500.5, 900.0), 1.0),
+            Some(Size::new(641.0, 420.0)),
+            "within the tolerance: kept"
+        );
     }
 
     #[test]

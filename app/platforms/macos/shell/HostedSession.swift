@@ -125,6 +125,8 @@ protocol HostedEngine: AnyObject {
     func follow(_ placement: HostPlacement, rects: [HostID: CGRect])
     func pageRectChanged(_ placement: HostPlacement, rects: [HostID: CGRect]) async -> Bool
     func minimum(of id: HostID) -> CGSize?
+    // A window-mode host's window's floor in a split's pane (docs/PEEK-SPLIT.md §4c), nil: none.
+    func floor(of id: HostID) -> CGSize?
     // `id` would be shown today's one-host way: no other host visible, it (if visible) main at the page area (HostEngine
     // `alone`). False: a layout of several is up (a split, a card), or it's at a rect of its own: a show of it is a
     // layout of it alone, never only a tab switch in its window.
@@ -275,6 +277,7 @@ extension HostedEngine {
     func follow(_ placement: HostPlacement, rects: [HostID: CGRect]) { follow(placement) }
     func pageRectChanged(_ placement: HostPlacement, rects: [HostID: CGRect]) async -> Bool { await pageRectChanged(placement) }
     func minimum(of id: HostID) -> CGSize? { nil }
+    func floor(of id: HostID) -> CGSize? { nil }
     func showsAlone(_ id: HostID) -> Bool { true }
     func liveFollowers() -> (follow: Int, visible: Int) { (shownFillsPage ? 1 : 0, shown == nil ? 0 : 1) }
     var knownAppMinimums: [String: CGSize] { [:] }
@@ -371,6 +374,9 @@ protocol HostedWindow: AnyObject {
     // the screen (top left), in the split's order (nil: none); each pane's window's minimum told to it (its item's id).
     var paneLayout: (split: String, panes: [PagePane])? { get }
     func setPaneMinimums(_ minimums: [String: CGSize])
+    // Each pane's floor (docs/PEEK-SPLIT.md §4c: a window-mode window's own size, its item's id): its page never lays
+    // that pane out below it and its divider stops there.
+    func setPaneFloors(_ floors: [String: CGSize])
     // Every app's windows' known minimum (its bundle id, `web` for the web pages Safari hosts), whether a window of it is
     // open or not: its page lays no pane below its app's and refuses a pane that can't fit before anything is opened.
     func setAppMinimums(_ minimums: [String: CGSize])
@@ -421,6 +427,7 @@ extension HostedWindow {
     var cardRect: CGRect? { nil }
     var paneLayout: (split: String, panes: [PagePane])? { nil }
     func setPaneMinimums(_ minimums: [String: CGSize]) {}
+    func setPaneFloors(_ floors: [String: CGSize]) {}
     func setAppMinimums(_ minimums: [String: CGSize]) {}
     func setPaneLoading(_ item: String?, label: String?, app: String?) {}
     func setPanesUnopened(_ items: [String]) {}
@@ -955,11 +962,13 @@ final class HostedSession {
         case "toFullScreen": held(int(ask["window"]))?.toFullScreen(); return [:]
         case "setHosted": held(int(ask["window"]))?.setHosted(int(ask["number"])); return [:]
         case "setPaneMinimums": held(int(ask["window"]))?.setPaneMinimums(Self.sizes(ask["minimums"])); return [:]
+        case "setPaneFloors": held(int(ask["window"]))?.setPaneFloors(Self.sizes(ask["minimums"])); return [:]
         case "setPanesUnopened": held(int(ask["window"]))?.setPanesUnopened((ask["items"] as? [Any] ?? []).compactMap { $0 as? String }); return [:]
         case "setPanesCover": held(int(ask["window"]))?.setPanesCover(ask["panes"] as? String ?? "[]"); return [:]
         case "followsPage": held(int(ask["window"]))?.followsPage(ask["on"] as? Bool == true); return [:]
         case "hostedMoved": held(int(ask["window"]))?.hostedMoved(); return [:]
         case "minimum": return engine.minimum(of: HostID(raw: ask["host"] as? String ?? "")).map { ["size": [Double($0.width), Double($0.height)]] } ?? [:]
+        case "floor": return engine.floor(of: HostID(raw: ask["host"] as? String ?? "")).map { ["size": [Double($0.width), Double($0.height)]] } ?? [:]
         case "dragging": return ["follows": engine.dragging(ask["on"] as? Bool == true)]
         case "shownFillsPage": return ["fills": engine.shownFillsPage]
         case "liveFollowers": let n = engine.liveFollowers(); return ["follow": n.follow, "visible": n.visible]

@@ -125,6 +125,29 @@ for (const [name, engine] of ENGINES) {
         await ev((m) => T.rtPaneMin(m), {});
         await ev((m) => T.rtAppMin(m), {});
         await frames(page);
+        // A window-mode pane's floor (docs/PEEK-SPLIT.md §4c: VoiceOver Utility's window can't be made smaller, nor cut):
+        // its pane laid out at it at once, the divider stopping there; gone, Arc's least again.
+        await ev((m) => T.rtPaneFloors(m), { [String(tabs[0])]: [400, 300] });
+        await frames(page);
+        p = await ev(() => T.rtPanes());
+        assert.ok(p.panes[0].width >= 400 - 1, `laid out at its floor at once: ${p.panes.map((x) => x.width)}`);
+        await page.mouse.move(p.dividers[0].x, p.dividers[0].y);
+        await page.mouse.down();
+        for (let i = 1; i <= 4; i++) { await page.mouse.move(p.dividers[0].x - 150 * i, p.dividers[0].y); await frames(page); }
+        await page.mouse.up();
+        await frames(page);
+        p = await ev(() => T.rtPanes());
+        assert.ok(near(p.panes[0].width, 400, 1.5), `the divider stopped at its floor (away from the even split's snap): ${p.panes.map((x) => x.width)}`);
+        await ev((m) => T.rtPaneFloors(m), {});
+        await frames(page);
+        p = await ev(() => T.rtPanes());
+        await page.mouse.move(p.dividers[0].x, p.dividers[0].y);
+        await page.mouse.down();
+        for (let i = 1; i <= 4; i++) { await page.mouse.move(p.dividers[0].x - 150 * i, p.dividers[0].y); await frames(page); }
+        await page.mouse.up();
+        await frames(page);
+        p = await ev(() => T.rtPanes());
+        assert.ok(near(p.panes[0].width, 220, 1.5), `no floor: Arc's 220 again: ${p.panes.map((x) => x.width)}`);
         // The snap (Arc's 14 pt): dragged slowly to within it of an even split, even, with one haptic (a slow drag:
         // 120 pt/s at most); dragged fast through it, even too, no haptic.
         p = await ev(() => T.rtPanes());

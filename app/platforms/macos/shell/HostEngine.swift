@@ -325,6 +325,7 @@ final class HostEngine {
         var originalSpace: UInt64? // the Space it was in (a Desktop)
         var away = false // Margin took it out of its Space: put back when it's given back
         var frameChanged = false // Margin set its frame (window mode) and hasn't put it back yet
+        var windowMin: CGSize? // window mode, resizable: its own minimum as learnt from a placing (margin-core's `learn_window_min`)
         var exitUnconfirmed = false // its last exit from full screen wasn't confirmed (Accessibility neither took nor read it)
         var axRefused = false // Accessibility didn't take its frame as it was given back: its close button isn't pressed either
         // In window mode only because its full screen failed (it can go full screen): tried again the next time it's
@@ -2437,7 +2438,7 @@ final class HostEngine {
             // (Its hole read again with its new place: never the place it had before, the window cut by Margin's.)
             if host.mode == .window, host.phase == .shown {
                 _ = await placeWindow(host)
-                if isVisible(host.id), visibleHosts.count <= 1 { hostedSaid = nil; announceHosted() }
+                if isVisible(host.id) { hostedSaid = nil; announceHosted() }
             }
         case .fallback(let why):
             await fallBackNow(host, why)
@@ -2942,6 +2943,14 @@ final class HostEngine {
 
     // A host's window's own minimum as learnt (its tile's), nil: none known (a split's page never lays its pane below it).
     func minimum(of id: HostID) -> CGSize? { hosts[id]?.minSize }
+    // A window-mode host's window's floor in a split's pane (docs/PEEK-SPLIT.md §4c, margin-core's `window_floor`): its
+    // window can't be made smaller, and a window-mode window doesn't lie under the next pane as a tile does (it's drawn
+    // over it, or past the display's edge), so its pane is never laid out below it. A fixed size: its size now; a
+    // resizable one: its own minimum as learnt. Nil: none (another mode's window is cut at its pane, §4b).
+    func floor(of id: HostID) -> CGSize? {
+        guard let h = hosts[id], h.mode == .window, let b = sys.bounds(window: h.window) else { return nil }
+        return HostLayout.windowFloor(resizable: h.resizable, size: b.size, learnt: h.windowMin)
+    }
 
     // The visible host whose window (else whose rect) is under a point (top left), the frontmost first: a press's.
     func visibleHost(at point: CGPoint) -> HostID? {
@@ -3043,26 +3052,38 @@ final class HostEngine {
         tellHosted(now)
     }
 
-    // Margin's window told the hosted window (it reads its bounds then, its hole with them), the bounds it had noted
-    // (`lookAtShownBounds`).
+    // Margin's window told the hosted window (it reads its bounds then, its holes with them), the bounds each visible
+    // window-mode host's window had noted (`lookAtShownBounds`).
     private func tellHosted(_ number: Int?) {
-        hostedBoundsSaid = number.flatMap { n in sys.bounds(window: n).map { (n, $0) } }
+        var seen: [Int: CGRect] = [:]
+        for h in watchedForBounds { if let b = sys.bounds(window: h.window) { seen[h.window] = b } }
+        boundsSaid = seen
         hostedWindow?(number)
     }
 
-    // The one shown in window mode, its window sized or moved since Margin's window last read it, by its app (VoiceOver
+    // A visible window-mode host's window sized or moved since Margin's window last read it, by its app (VoiceOver
     // Utility, the real Mac 2026-12-06: placed at 819×540, it made itself 857×553 a moment after, its top left kept; the
     // reconciler centred it again, but its hole stayed the old one, the window cut by Margin's window until the next
-    // switch to it) or by anything else: Margin's window told again, its hole read again. The reconciler centres it
-    // (`frameWindow`). Only one host shown (a split's panes are their own layout's); not in a drag's frames, nor mid-way
-    // through a layout.
-    private var hostedBoundsSaid: (window: Int, bounds: CGRect)?
+    // switch to it) or by anything else: Margin's window told again, its holes read again; in a split its pane's floor
+    // asked again with it (`announceHosted`'s `sayMinimum`: its page lays its pane out at the window's new size). The
+    // reconciler centres it (`frameWindow`). Not in a drag's frames, nor mid-way through a layout.
+    private var boundsSaid: [Int: CGRect] = [:]
+    private var watchedForBounds: [Host] {
+        let visible = visibleHosts
+        return (visible.isEmpty ? shown.flatMap { hosts[$0] }.map { [$0] } ?? [] : visible).filter { $0.mode == .window && $0.phase == .shown }
+    }
     private func lookAtShownBounds() {
-        guard !liveOn, !applyingLayout, visibleHosts.count <= 1, let id = shown, let host = hosts[id], host.phase == .shown, host.mode == .window,
-              hostedSaid == host.window, let said = hostedBoundsSaid, said.window == host.window,
-              let now = sys.bounds(window: host.window), !HostLayout.near(now, said.bounds, within: options.tolerance) else { return }
+        guard !liveOn, !applyingLayout, hostedSaid != nil, hostedSaid == shownWindow else { return }
         func r(_ c: CGRect) -> String { "\(Int(c.minX)),\(Int(c.minY)) \(Int(c.width))×\(Int(c.height))" }
-        Diagnostics.note("host: \(host.id): its window \(r(said.bounds)) → \(r(now)) since Margin's window read it: told again")
+        var changed: [String] = []
+        for h in watchedForBounds {
+            guard let now = sys.bounds(window: h.window) else { continue }
+            let said = boundsSaid[h.window]
+            if let said, HostLayout.near(now, said, within: options.tolerance) { continue }
+            changed.append("\(h.id): its window \(said.map(r) ?? "unread") → \(r(now))")
+        }
+        guard !changed.isEmpty else { return }
+        Diagnostics.note("host: \(changed.joined(separator: "; ")) since Margin's window read it: told again")
         hostedSaid = nil
         announceHosted()
     }
@@ -3896,6 +3917,15 @@ final class HostEngine {
         for attempt in 1...2 {
             _ = await setFrame(host, want, size: host.resizable && attempt == 1, refresh: &refresh)
             got = await settled(host, at: want, from: got)
+            // (Resizable, asked for its page area: a size it took past it is its own minimum there, its pane's floor in a
+            // split, `floor`; a new one told to its page at once.)
+            if attempt == 1, host.resizable {
+                let learnt = HostLayout.learnWindowMin(host.windowMin, want: want.size, got: got.size, within: options.tolerance)
+                if learnt != host.windowMin {
+                    host.windowMin = learnt
+                    if visibleHosts.count > 1 { sayMinimum() }
+                }
+            }
             if HostLayout.near(got, want, within: options.tolerance) { return true }
             // Its own size limits (or a position it adjusted): the size it took, centred, set once more (position only).
             want = centred(got.size)

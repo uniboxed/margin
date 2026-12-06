@@ -121,6 +121,32 @@ pub fn minimums_json(minimums: &std::collections::BTreeMap<String, (f64, f64)>) 
     o
 }
 
+/// A split's panes' minimums and floors as its page reads them (`paneMin`'s `items`, the hello's `paneMin`): a pane's
+/// window's minimum `[w,h]` (the arrow that opens its pane to fit), its floor `[w,h,1]` (docs/PEEK-SPLIT.md §4c: a
+/// window-mode window's own size, its pane never laid out below it), a floor over a minimum of the same pane. In key
+/// order, whole points.
+pub fn pane_minimums_json(
+    minimums: &std::collections::BTreeMap<String, (f64, f64)>,
+    floors: &std::collections::BTreeMap<String, (f64, f64)>,
+) -> String {
+    let mut all: std::collections::BTreeMap<&String, ((f64, f64), bool)> =
+        minimums.iter().map(|(k, m)| (k, (*m, false))).collect();
+    for (k, f) in floors {
+        all.insert(k, (*f, true));
+    }
+    let mut o = String::with_capacity(2 + all.len() * 26);
+    o.push('{');
+    for (i, (k, ((w, h), floor))) in all.iter().enumerate() {
+        if i > 0 {
+            o.push(',');
+        }
+        ns_string(&mut o, k);
+        o.push_str(&format!(":[{},{}{}]", *w as i64, *h as i64, if *floor { ",1" } else { "" }));
+    }
+    o.push('}');
+    o
+}
+
 /// A `Double` as Swift's string interpolation writes it (its `description`): the shortest text that reads back as it,
 /// with `.0` on a whole number, in exponent form (`1e-05`, `1e+16`) below 1e-4 and from 1e16, `nan`, `inf`.
 pub fn swift_double(x: f64) -> String {
@@ -401,5 +427,12 @@ mod minimums_tests {
             [("b".to_string(), (221.0, 300.0)), ("a/\"x".to_string(), (500.0, 400.0))].into_iter().collect();
         assert_eq!(minimums_json(&m), r#"{"a\/\"x":[500,400],"b":[221,300]}"#);
         assert_eq!(minimums_json(&BTreeMap::new()), "{}");
+        let f = BTreeMap::from([("b".to_string(), (857.0, 553.0)), ("c".to_string(), (640.0, 0.0))]);
+        assert_eq!(
+            pane_minimums_json(&m, &f),
+            r#"{"a\/\"x":[500,400],"b":[857,553,1],"c":[640,0,1]}"#,
+            "a floor over a minimum of the same pane"
+        );
+        assert_eq!(pane_minimums_json(&m, &BTreeMap::new()), minimums_json(&m));
     }
 }

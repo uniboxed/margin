@@ -361,6 +361,21 @@ nonisolated enum HostLayout {
         return margin_layout_window_frame(page.marginRect, now.marginRect, resizable, placedBefore, Double(within), &out) ? CGRect(out) : nil
     }
     static func atPageArea(_ bounds: CGRect, _ area: CGRect, within: CGFloat) -> Bool { margin_layout_at_page_area(bounds.marginRect, area.marginRect, Double(within)) }
+    // A window-mode window's floor in a split's pane (margin-core's `window_floor`): a fixed size's own, a resizable
+    // one's learnt minimum (nil: none); and a resizable one's minimum learnt from a placing (`learn_window_min`).
+    static func windowFloor(resizable: Bool, size: CGSize, learnt: CGSize?) -> CGSize? {
+        var out = MarginSize()
+        let l = MarginSize(width: Double(learnt?.width ?? 0), height: Double(learnt?.height ?? 0))
+        guard margin_layout_window_floor(resizable, MarginSize(width: Double(size.width), height: Double(size.height)), learnt != nil, l, &out) else { return nil }
+        return CGSize(width: out.width, height: out.height)
+    }
+    static func learnWindowMin(_ learnt: CGSize?, want: CGSize, got: CGSize, within: CGFloat) -> CGSize? {
+        var out = MarginSize()
+        let l = MarginSize(width: Double(learnt?.width ?? 0), height: Double(learnt?.height ?? 0))
+        guard margin_layout_learn_window_min(learnt != nil, l, MarginSize(width: Double(want.width), height: Double(want.height)),
+                                             MarginSize(width: Double(got.width), height: Double(got.height)), Double(within), &out) else { return nil }
+        return CGSize(width: out.width, height: out.height)
+    }
 
     // A full-screen window's room above it for its own toolbar window (margin-core's `TOOLBAR_ROOM`: 52 pt).
     static var toolbarRoom: CGFloat { CGFloat(margin_layout_toolbar_room()) }

@@ -217,6 +217,7 @@ struct World {
     pane_band: Cell<Option<f64>>,
     relayout: RefCell<Option<PaneLayout>>,
     minimums: RefCell<BTreeMap<String, Size>>,
+    floors: RefCell<BTreeMap<String, Size>>,
     follows: Cell<bool>,
     // (Margin's windows not in full screen, with no page area while hosting or at their launcher; the engine's
     // full-screen read out of sight and its Space; Margin the active app.)
@@ -519,6 +520,11 @@ impl Ports for Reentrant {
         let m: Vec<Value> = m.iter().map(|(i, s)| json!([i, s.width, s.height])).collect();
         self.0.act(json!(["setPaneMinimums", window, m]));
     }
+    fn set_pane_floors(&self, window: i64, f: &[(String, Size)]) {
+        self.reenter("setPaneFloors");
+        let f: Vec<Value> = f.iter().map(|(i, s)| json!([i, s.width, s.height])).collect();
+        self.0.act(json!(["setPaneFloors", window, f]));
+    }
     fn set_panes_unopened(&self, window: i64, items: &[String]) {
         self.reenter("setPanesUnopened");
         self.0.act(json!(["setPanesUnopened", window, items]));
@@ -547,6 +553,10 @@ impl Ports for Reentrant {
     fn minimum(&self, host: &str) -> Option<Size> {
         self.reenter("minimum");
         self.0.minimums.borrow().get(host).copied()
+    }
+    fn floor(&self, host: &str) -> Option<Size> {
+        self.reenter("floor");
+        self.0.floors.borrow().get(host).copied()
     }
     fn dragging(&self, on: bool) -> bool {
         self.reenter("dragging");

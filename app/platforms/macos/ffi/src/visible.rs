@@ -523,6 +523,54 @@ pub extern "C" fn margin_layout_at_page_area(bounds: MarginRect, area: MarginRec
     layout::at_page_area(&bounds.into(), &area.into(), tolerance)
 }
 
+/// A window-mode window's floor in a split's pane into `out` (layout.rs `window_floor`); false: none. `has_learnt`
+/// false: nothing learnt.
+///
+/// # Safety
+/// `out` null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_layout_window_floor(
+    resizable: bool,
+    size: crate::MarginSize,
+    has_learnt: bool,
+    learnt: crate::MarginSize,
+    out: *mut crate::MarginSize,
+) -> bool {
+    let Some(f) = layout::window_floor(resizable, size.into(), has_learnt.then(|| learnt.into())) else {
+        return false;
+    };
+    if !out.is_null() {
+        // SAFETY: out writable.
+        unsafe { *out = f.into() };
+    }
+    true
+}
+
+/// A resizable window-mode window's own minimum learnt from one placing into `out` (layout.rs `learn_window_min`);
+/// false: none learnt.
+///
+/// # Safety
+/// `out` null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_layout_learn_window_min(
+    has_learnt: bool,
+    learnt: crate::MarginSize,
+    want: crate::MarginSize,
+    got: crate::MarginSize,
+    tolerance: f64,
+    out: *mut crate::MarginSize,
+) -> bool {
+    let Some(m) = layout::learn_window_min(has_learnt.then(|| learnt.into()), want.into(), got.into(), tolerance)
+    else {
+        return false;
+    };
+    if !out.is_null() {
+        // SAFETY: out writable.
+        unsafe { *out = m.into() };
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

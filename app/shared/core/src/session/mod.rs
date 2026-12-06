@@ -240,6 +240,9 @@ pub trait Ports {
     fn set_hosted(&self, window: i64, number: Option<i64>);
     fn set_app_minimums(&self, window: i64, minimums: &[(String, Size)]);
     fn set_pane_minimums(&self, window: i64, minimums: &[(String, Size)]);
+    /// A split's panes' floors (docs/PEEK-SPLIT.md §4c: a window-mode window's own size, which its pane is never laid
+    /// out below), by item, told with the minimums; none: `[]`. None on a platform whose splits don't host window mode.
+    fn set_pane_floors(&self, _window: i64, _floors: &[(String, Size)]) {}
     /// A split's panes kept in it whose window didn't open (`HostedWindow.setPanesUnopened`): their boxes say so, with a
     /// way to try again; none: `[]`.
     fn set_panes_unopened(&self, window: i64, items: &[String]);
@@ -267,6 +270,10 @@ pub trait Ports {
     fn full_screen_space(&self, number: i64) -> Option<u64>;
     fn known_app_minimums(&self) -> Vec<(String, Size)>;
     fn minimum(&self, host: &str) -> Option<Size>;
+    /// A host's window's floor in a split's pane (the engine's `floor`: window mode only); None: none.
+    fn floor(&self, _host: &str) -> Option<Size> {
+        None
+    }
     fn dragging(&self, on: bool) -> bool;
     fn shown_fills_page(&self) -> bool;
     fn live_followers(&self) -> (i64, i64);

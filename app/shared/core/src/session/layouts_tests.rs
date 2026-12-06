@@ -63,6 +63,25 @@ pub(super) fn laid_out<'a>(failing: &'a [(&'a str, &'a str)]) -> impl FnMut(&Com
 }
 
 #[test]
+fn a_window_mode_panes_floor_told_to_its_page_with_the_minimums() {
+    // (VoiceOver Utility, 2026-12-06: a fixed 857×553 in a pane of 665, cut and pinned to the pane's left.)
+    let (s, world, lib) = session();
+    split_world(&s, &world, &lib);
+    world.floors.borrow_mut().insert("app:com.b".into(), Size::new(857.0, 553.0));
+    let out = s.input(
+        &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "a2", "windowId": 1 } }),
+    );
+    pump(&s, &world, out, &mut laid_out(&[]));
+    let a = acts(&world);
+    assert_eq!(named(&a, "setPaneFloors"), [json!(["setPaneFloors", 1, [["a2", 857.0, 553.0]]])]);
+    assert_eq!(
+        named(&a, "setPaneMinimums"),
+        [json!(["setPaneMinimums", 1, []])],
+        "a window-mode pane: no minimum of a tile's"
+    );
+}
+
+#[test]
 fn a_split_shown_at_its_pages_rects_an_app_once_room_checked_first() {
     let (s, world, lib) = session();
     split_world(&s, &world, &lib);
@@ -99,6 +118,10 @@ fn a_split_shown_at_its_pages_rects_an_app_once_room_checked_first() {
     );
     let a = acts(&world);
     assert_eq!(named(&a, "setPaneMinimums"), [json!(["setPaneMinimums", 1, [["a2", 300.0, 200.0]]])]);
+    // (No window-mode pane: no floor, told all the same, before the minimums.)
+    assert_eq!(named(&a, "setPaneFloors"), [json!(["setPaneFloors", 1, []])]);
+    let at = |n: &str| a.iter().position(|v| v[0] == json!(n));
+    assert!(at("setPaneFloors") < at("setPaneMinimums"), "the floors first: one layout with both");
     assert_eq!(named(&a, "setHosting"), [json!(["setHosting", 1, true])]);
     // (Its defers: the reveal let go, the panes laying cleared.)
     assert!(s.core().read(|st| st.panes_laying.is_empty() && st.reveal_held.is_empty()));
