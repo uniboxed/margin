@@ -577,9 +577,11 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const size = arg && typeof arg === 'object' ? { width: num((arg as any).width), height: num((arg as any).height) } : undefined;
       const message = { type: 'pip', command, arg: num(arg) ?? size, width: num(width), height: num(height), fps: num(fps), itemId };
       if (command === 'start') { pipTab = { tabId: tab.id, itemId }; pipDrops.delete(tab.id); }
-      const answer = await tabsNow().sendMessage?.(tab.id, message).catch(() => null);
+      let failed = '';
+      const answer = await tabsNow().sendMessage?.(tab.id, message).catch((e: unknown) => { failed = String((e as Error)?.message ?? e).slice(0, 80); return null; });
       const ok = answer?.ok === true;
       if ((command === 'stop' || (command === 'start' && !ok)) && pipTab?.tabId === tab.id) pipTab = null;
+      if (!ok && typeof answer?.why !== 'string') appLog(`picture in picture: tab ${tab.id}'s page didn't answer its ${command}: ${failed || JSON.stringify(answer ?? null).slice(0, 80)}`);
       return ok ? { ok: true, tabId: tab.id } : { ok: false, why: typeof answer?.why === 'string' ? answer.why.slice(0, 40) : 'its page didn\'t' };
     },
     /** The item picture in picture runs for in this tab, if it does (its frames and state are passed on). */
