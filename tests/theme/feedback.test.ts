@@ -51,6 +51,11 @@ for (const [name, engine] of ENGINES) {
           await page.waitForFunction((s) => T.rtVisible(s), sel.indicator, { timeout: scaled(3000) }).catch(() => {});
           assert.ok((await ev(() => T.rtCount('.busy'))) > 0, 'rows marked');
           if (sel.loadingRoot) assert.ok((await ev((r) => T.rtClasses(r), sel.root))!.includes('loading'));
+          if (id === 'arcadia') {
+            // As Arc's sidebar: a loading row keeps its icon, no spinner in its place (the pill over the page is the load).
+            assert.equal(await ev(() => T.rtCount('.margin-sidebar .spinner')), 0, 'no spinner in the sidebar');
+            assert.equal(await ev(() => T.rtVisible('.busy .avatar')), true, "a loading row's icon still shown");
+          }
           assert.equal(await ev((s) => T.rtVisible(s), sel.indicator), true, 'the indicator shows');
           await ev(() => T.rtSetUi({ sidebar: 'hidden' }));
           await page.waitForTimeout(350);

@@ -323,7 +323,6 @@
 .gesture.leaving { transition: opacity 160ms var(--ease); }
 @media (prefers-reduced-motion: reduce) {
   .gesture, .gesture .line-icon { animation: none !important; transition: none; translate: none; }
-  .margin-sidebar .spinner { animation: none; }
   .loader { transition: opacity 150ms linear, visibility 0s linear 150ms; }
   .arcadia.loading .loader { transition: opacity 150ms linear; }
   .arcadia.loading .loader-bar { animation: none; }
@@ -598,10 +597,8 @@
   font-size: 10px;
   font-weight: 600;
 }
-/* A tab loading: a small spinner in its icon's place (the tab in front also
-   has the pill), no hover needed. */
-.margin-sidebar .spinner { flex: none; width: 14px; height: 14px; margin: 1px; border: 1.75px solid var(--border); border-top-color: var(--fg); border-radius: 50%; animation: arcadia-spin 800ms linear infinite; }
-.margin-sidebar :is(.tab, .pin).busy .avatar { display: none; }
+/* A tab loading keeps its icon, as Arc's does: no spinner in the sidebar. The
+   page's own load shows as the pill over the page (the tab in front's). */
 /* A tab asleep (it gave its memory back): its icon faded. One playing sound:
    a small speaker. */
 .margin-sidebar :is(.tab, .pin).asleep .avatar { opacity: 0.45; }

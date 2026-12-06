@@ -23,7 +23,7 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
 import { NEW_TAB } from '../../../extension/shared/switching.ts';
 import { hostOf } from '../../../extension/shared/dom.ts';
-import { ACTIONS_SCOPE, rankPalette, type CommandPart, type PaletteCtx } from '../../../extension/shared/search.ts';
+import { ACTIONS_SCOPE, rankPalette, searchQueryOf, type CommandPart, type PaletteCtx } from '../../../extension/shared/search.ts';
 import { commandIcon, commandKeys } from './command-view.ts';
 import { contrast, hexToRgb } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
@@ -438,7 +438,8 @@ function tabRow(state: State, t: any): TabRow {
   return {
     kind: 'tab',
     id: t.id,
-    ...face(state, t, custom || t.title || t.url || 'New Tab'),
+    // (A page of search results: named by what was searched for, as Arc names it, not by its page's title.)
+    ...face(state, t, custom || searchQueryOf(t.url) || t.title || t.url || 'New Tab'),
     active: !!t.active,
     behind: open && !!t.behind,
     // Chosen here, but live in another window of the profile (docs/BROWSER-WINDOWS.md §9): drawn faded.
@@ -463,7 +464,7 @@ function pinRow(state: State, p: any, nested: boolean, depth: number = nested ? 
     kind: 'pin',
     isFolder: false,
     id: p.id,
-    ...face(state, tab ?? p, custom || (p.drifted && liveTitle ? liveTitle : p.title) || p.url || ''),
+    ...face(state, tab ?? p, custom || searchQueryOf((tab ?? p).url) || (p.drifted && liveTitle ? liveTitle : p.title) || p.url || ''),
     folderId: p.folderId ?? null,
     nested,
     depth,
@@ -490,7 +491,7 @@ function favoriteRow(state: State, f: any): FavoriteRow {
     kind: 'favorite',
     id: f.id,
     scope: f.scope ?? 'global',
-    ...face(state, live ?? f, custom || f.title || live?.title || f.rootUrl || f.url),
+    ...face(state, live ?? f, custom || searchQueryOf((live ?? f).url) || f.title || live?.title || f.rootUrl || f.url),
     tabId: f.tabId ?? null,
     open: f.tabId != null,
     active: !!f.active,

@@ -508,7 +508,7 @@ host. Immutable: rows that didn't change are the same objects.
   page is loading, its page is being left (a link, ⌘R: before the next page
   arrives), or the site is running a navigation of its own. Draw it where it
   shows without a hover, the sidebar hidden too: Arcadia has a pill in the
-  frame's top strip and a small spinner in a loading row's icon's place; Neubrutalism spins the
+  frame's top strip, and its loading rows keep their icons, as Arc's sidebar does; Neubrutalism spins the
   reload button, marches a stripe along the gutter above the page and blinks
   a loading row's icon box.
 - Tab rows also have `open` and `notOpen`. Margin's sidebar is the real list

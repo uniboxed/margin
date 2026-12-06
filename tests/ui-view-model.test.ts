@@ -169,6 +169,23 @@ test('sharing: the same state builds the same model, and a pin is one object whe
   assert.equal(a.space.folders[0].shown, a.space.folders[0].pins, 'open: shown is its list');
 });
 
+test('a page of search results: its row named by what was searched for (as Arc), a name of its own still first', () => {
+  const state = smallState();
+  const google = 'https://www.google.com/search?client=safari&rls=en&q=margin+browser&ie=UTF-8&oe=UTF-8';
+  state.tabs[14] = { ...state.tabs[14], url: google, title: 'margin browser - Google Search' };
+  state.tabs[12] = { ...state.tabs[12], url: google, title: 'margin browser - Google Search', customTitle: 'Research' };
+  const row = (id: number) => build(state).space.today.find((t) => t.id === id)!;
+  assert.equal(row(14).title, 'margin browser');
+  assert.equal(row(14).url, google, 'its address as it is');
+  assert.equal(row(12).title, 'Research', 'renamed: its own name');
+  // Loading, no title yet: the words at once.
+  state.tabs[14] = { ...state.tabs[14], title: '' };
+  assert.equal(row(14).title, 'margin browser');
+  // Another page: its title.
+  state.tabs[14] = { ...state.tabs[14], url: 'https://www.google.com/maps?q=paris', title: 'Google Maps' };
+  assert.equal(row(14).title, 'Google Maps');
+});
+
 test('sharing: one tab retitled changes its row and what holds it, nothing else', () => {
   const state = smallState();
   const a = build(state);
