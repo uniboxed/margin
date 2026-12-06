@@ -5467,6 +5467,32 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               && w.wins[other] == nil && w.wins[n] != nil && e.shown == textEdit.id, "\(w.calls.suffix(3))")
     }
 
+    // ---- A link on its way to a quick window: no window of any app taken for it (Tirth's Mac, 2026-12-05 17:20: the
+    // hosted window's full-screen toolbar read as the person's, put away to the Desktop, the hosted window dragged along
+    // and out of full screen) ----
+    do {
+        let (w, e, _) = world()
+        w.stripOnFullScreen = ["com.apple.TextEdit"]
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        let strip = w.strips[n] ?? 0
+        let spaces = w.wins[strip]?.spaces
+        e.quickPending = 1
+        e.poll()
+        w.current = FakeHostWorld.desktop // (the quick window brought in front on the person's Desktop)
+        e.poll()
+        let model = e.observer.model.apps[pid(w, "com.apple.TextEdit")]
+        check("quick on its way: no window taken for one, the hosted window's toolbar strip left where it is, never put away",
+              strip != 0 && model?.quick.isEmpty == true && model?.windows[strip]?.kind == .strip && w.wins[strip]?.spaces == spaces && member(w, n),
+              "\(String(describing: model?.quick)) \(String(describing: model?.windows[strip])) \(String(describing: w.wins[strip])) \(String(describing: spaces))")
+        check("quick on its way: held while its answer may come", e.quickOnItsWay)
+        w.clock += HostEngine.quickPendingLimit + 1
+        check("quick on its way: an answer that never came (its session gone): no longer held, adoption not stopped for good", !e.quickOnItsWay)
+        e.quickPending = 0
+        w.current = FakeHostWorld.marginSpace
+        hostRun { await e.quitAll() }
+    }
+
     // ---- A quick window made while a wake's window is due: never taken for it (the real Mac, 2026-12-05 15:55) ----
     do {
         let (w, e, _) = world()

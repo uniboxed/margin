@@ -376,13 +376,6 @@ pub fn classify(windows: &[Window], app: &AppFacts, placement: &Placement) -> BT
             );
             continue;
         }
-        // (A quick window: the person's, made by Margin's link and left on their Desktop with Margin's bar on it. Made
-        // its app's main to bring it in front, it was read as the hosted window's replacement and adopted into the
-        // page area: the real Mac, 2026-12-05.)
-        if app.quick.contains(&w.number) {
-            out.insert(w.number, verdict(WindowKind::Own, "a quick window of Margin's (never hosted)"));
-            continue;
-        }
         if is_strip_of_any(&w.bounds, placement, &app.host_rects) {
             out.insert(
                 w.number,
@@ -402,6 +395,15 @@ pub fn classify(windows: &[Window], app: &AppFacts, placement: &Placement) -> BT
         }
         if app.woken.contains(&w.number) {
             out.insert(w.number, verdict(WindowKind::Leftover, "opened by Margin only to wake its app"));
+            continue;
+        }
+        // (A quick window: the person's, made by Margin's link and left on their Desktop with Margin's bar on it. Made
+        // its app's main to bring it in front, it was read as the hosted window's replacement and adopted into the
+        // page area: the real Mac, 2026-12-05. Only a window that could be one: never one Margin hosts, a toolbar strip,
+        // a tiny or a woken one, whatever the platform's set says (Tirth's Mac, 17:20: it held a hosted window's
+        // toolbar, put away to the Desktop again and again).)
+        if app.quick.contains(&w.number) && !app.hosted.contains(&w.number) {
+            out.insert(w.number, verdict(WindowKind::Own, "a quick window of Margin's (never hosted)"));
             continue;
         }
         rest.push(w);

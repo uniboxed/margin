@@ -70,4 +70,12 @@ func quickBarTests() {
     check("quick bar: no window of its size: none", QuickBars.pick([(number: 9, rect: CGRect(x: 103, y: 52, width: 600, height: 400))], frame: asked) == nil)
     bars.push(#"{"type":"quickBar","quickId":"quick-1","bar":null}"#)
     check("quick bar: gone before its window: nothing kept", bars.bars.isEmpty && bars.windows.isEmpty)
+    // (Its window closed with no word from the browser (its copy gone, no Margin window to tell it to): the bar dropped as
+    // its window is read gone, its number out of the host's quick set (Tirth's Mac, 2026-12-05 17:20).)
+    let placed = bars.place("quick-2", window: 4242, pid: getpid(), frame: asked)
+    check("quick bar: over its window: that number the quick set, told", bars.windows == [4242] && windows.last == [4242], "\(windows)")
+    placed.windowGone()
+    check("quick bar: its window closed: the bar dropped, its number out of the quick set, told", bars.bars.isEmpty && bars.windows.isEmpty && windows.last == [], "\(windows)")
+    placed.windowGone()
+    check("quick bar: told twice (the follower's next look before it stopped): nothing more", windows.last == [] && windows.count == 2, "\(windows)")
 }

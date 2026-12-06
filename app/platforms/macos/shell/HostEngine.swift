@@ -587,8 +587,13 @@ final class HostEngine {
     var quickWindows: Set<Int> = []
     // A link from another app on its way to a quick window (asked of the copy, not yet known by its number): no new
     // window of its app is taken for one Margin opened to wake a profile meanwhile (the real Mac, 2026-12-05 15:55: the
-    // quick window, made as a wake's window was due, was parked out of sight as that one).
-    var quickPending = 0
+    // quick window, made as a wake's window was due, was parked out of sight as that one), none adopted. No window is
+    // classified by it (HostObserver.update). Counted by the shell; held at most `quickPendingLimit` from the last one
+    // handed over, so an answer that never comes (its session gone) never stops adoption for good.
+    var quickPending = 0 { didSet { if quickPending > oldValue { quickPendingAt = sys.now() } } }
+    private var quickPendingAt = 0.0
+    static let quickPendingLimit = 15.0 // (the copy's own relink wait, 6 s, the bar's look for its window, 1.5 s, and room)
+    var quickOnItsWay: Bool { quickPending > 0 && sys.now() - quickPendingAt < Self.quickPendingLimit }
     private var reconcileQueued = false
     // A person's operation (open, show, close, a page area's change, a park, the quit) runs: the tile changes it makes
     // are Margin's plan, not reactions the loop guard counts (the hosting core's guard.rs).
@@ -1345,7 +1350,7 @@ final class HostEngine {
         return spaces.intersection(listed)
     }
     private func parkWoken() {
-        guard !woken.isEmpty, !quitting, quickPending == 0 else { return }
+        guard !woken.isEmpty, !quitting, !quickOnItsWay else { return }
         for bundle in woken.keys.sorted() {
             guard var w = woken[bundle] else { continue }
             if sys.now() > w.until { w.budget = 0 }
@@ -2414,7 +2419,7 @@ final class HostEngine {
         case .adopt(let n):
             // (Never a quick window, nor any window while one is on its way and not yet known by its number: made its
             // app's main to bring it in front, it was taken as the hosted window's replacement on the real Mac.)
-            if quickWindows.contains(n) || quickPending > 0 {
+            if quickWindows.contains(n) || quickOnItsWay {
                 Diagnostics.note("host: \(host.id): window \(n) not adopted (\(quickWindows.contains(n) ? "a quick window" : "a quick window on its way"))")
             } else { await adopt(host, n) }
         case .bringForward(let rung):
@@ -2660,14 +2665,13 @@ final class HostEngine {
             if let r = host.rect, !t.hostRects.contains(r) { t.hostRects.append(r) }
             out[host.pid] = t
         }
-        // (Margin's quick windows: the person's, never hosted nor a hosted window's replacement: margin-core kinds.rs. While
-        // one is on its way and not yet known by its number, every window of the app Margin doesn't host is taken for
-        // one: brought in front as its app's main window, it was read as the hosted window's replacement, and the
-        // hosted item opened again (the real Mac, 2026-12-05 16:14).)
+        // (Margin's quick windows: the person's, never hosted nor a hosted window's replacement: margin-core kinds.rs. Exactly
+        // the bars' windows: one on its way, not yet known by its number, is no window's; meanwhile the engine adopts
+        // none (`.adopt`, the real Mac, 2026-12-05 16:14: brought in front as its app's main window, it was read as the
+        // hosted window's replacement and the hosted item opened again).)
         for pid in out.keys {
             guard var t = out[pid] else { continue }
             t.quick = quickWindows
-            t.quickPending = quickPending > 0
             out[pid] = t
         }
         for (pid, app) in launched where out[pid] == nil {

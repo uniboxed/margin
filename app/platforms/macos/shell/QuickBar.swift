@@ -64,6 +64,8 @@ nonisolated enum QuickBarMath {
         displays.contains { abs($0.minX - drawn.minX) < 1 && abs($0.minY - drawn.minY) < 1 && abs($0.width - drawn.width) < 1 && abs($0.height - drawn.height) < 1 }
     }
 
+    static let goneWhy = "its window is gone"
+
     // One look at the window: what the bar does.
     enum Step: Equatable {
         case keep
@@ -76,7 +78,7 @@ nonisolated enum QuickBarMath {
     // `drawn`, `onScreen`: the window list's box and flag (nil: the window's gone); `base`: the window's frame the bar was
     // laid out at; `stable`: the same box was read the look before (the fallback's "it's settled").
     static func step(canFollow: Bool, composed: CGAffineTransform?, drawn: CGRect?, onScreen: Bool, base: CGRect, displays: [CGRect], stable: Bool) -> Step {
-        guard let drawn else { return .hide("its window is gone") }
+        guard let drawn else { return .hide(goneWhy) }
         guard onScreen else { return .hide("its window isn't on screen (minimized, hidden, another Space)") }
         if fullScreen(drawn, displays: displays) { return .hide("its window is in full screen") }
         if canFollow, let composed, springing(composed) {
@@ -386,6 +388,12 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         startFollowing()
     }
 
+    // Its window gone (the follower read it so): the bar dropped by its owner.
+    func windowGone() {
+        hide(QuickBarMath.goneWhy)
+        owner?.gone(self)
+    }
+
     func hide(_ why: String) {
         guard hiddenWhy != why else { return }
         hiddenWhy = why
@@ -460,6 +468,9 @@ final class QuickBarController: NSObject, OverlayPageOwner {
                 }
             case .rebase(let r):
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.rebase(r) } }
+            case .hide(let why) where why == QuickBarMath.goneWhy:
+                // (Gone, shown or not: dropped, its number out of the quick set.)
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.windowGone() } }
             case .hide(let why):
                 if wasVisible { DispatchQueue.main.async { MainActor.assumeIsolated { self?.hide(why) } } }
             }
@@ -579,14 +590,32 @@ final class QuickBars {
             }
             return
         }
+        let bar = place(quickId, window: number, pid: pid, frame: rect)
+        Diagnostics.note("quick bar \(quickId): over window \(number) at \(Self.said(rect))\(bar.canFollow ? "" : " (its springs not followed: the calls are missing)")")
+        then(number)
+    }
+
+    // Its bar made over its window, found: its number told as a quick window's (exactly the bars' windows, nothing else).
+    @discardableResult
+    func place(_ quickId: String, window number: Int, pid: pid_t, frame rect: CGRect) -> QuickBarController {
         let bar = QuickBarController(quickId: quickId, window: number, pid: pid, frame: rect, pages: pages, sky: sky(), owner: self, harness: harness)
         bars[quickId] = bar
         if let json = pending.removeValue(forKey: quickId) { bar.push(json) }
         onWindows?(windows)
         watch()
         bar.show()
-        Diagnostics.note("quick bar \(quickId): over window \(number) at \(Self.said(rect))\(bar.canFollow ? "" : " (its springs not followed: the calls are missing)")")
-        then(number)
+        return bar
+    }
+
+    // Its window read gone (closed, with no word from the browser: its copy gone, or no Margin window to tell it): the bar
+    // dropped, its number out of the quick set at once (a window number held there would be taken for the person's).
+    func gone(_ bar: QuickBarController) {
+        guard bars[bar.quickId] === bar else { return }
+        bars[bar.quickId] = nil
+        bar.stop()
+        onWindows?(windows)
+        if bars.isEmpty { unwatch() }
+        Diagnostics.note("quick bar \(bar.quickId): its window \(bar.window) closed: dropped")
     }
 
     // A running app by its bundle id: LaunchServices' answer, else the workspace's list (the real Mac, 2026-12-05 16:01:

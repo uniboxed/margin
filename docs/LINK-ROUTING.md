@@ -150,10 +150,14 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   with its own toolbar. Without the two calls: the bar hides while the window's box isn't its size (Safari's toolbar
   shows through a spring) and comes back once it is.
 - **Never the host's:** its window's number is told to the host engine as it's found (Stage Manager may have moved it:
-  the app's window of that size, the newest), and until then, from the link's handing over, the engine adopts no
-  window and takes every window of the app it doesn't host for a quick one, and no new window is parked as a waking
-  profile's (the real Mac: made Safari's main window, the quick window was taken as the hosted item's replacement, and
-  once parked as a wake's window).
+  the app's window of that size, the newest), and until then, from the link's handing over (15 s at most), the engine
+  adopts no window and parks no new window as a waking profile's (the real Mac: made Safari's main window, the quick
+  window was taken as the hosted item's replacement, and once parked as a wake's window). The core's quick set is
+  exactly the bars' windows: a number joins it as its bar is made and leaves it as the core drops the bar or the bar
+  reads its window gone; no window is taken for one on its way, and the core never takes a hosted window, a strip, a
+  tiny or a woken window for one, whatever the set says (the real Mac, 2026-12-05 17:20: taking every window Margin
+  didn't host for one on its way made the hosted window's full-screen toolbar, and other apps' strips, the person's;
+  put away to the Desktop, the hosted window went with it and out of full screen).
 - **One page:** a link its page opens in a new tab becomes its page, the one before closed (as the card's).
 - **Open in Margin** (core `quick_expand`): a new item of its space at its page now, its tab moved into the profile's
   main window as that item's (`hostPromoteQuick`: `tabs.move`, no reload; the quick window closes with its last tab),
