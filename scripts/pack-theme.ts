@@ -12,6 +12,7 @@ import { packageFromFiles, crc32, IMPORT_LIMITS } from '../app/shared/ui/theme-i
 import { folderFiles } from './theme-folder.ts';
 import { checkPackage, sanitizeTheme } from '../app/shared/ui/theme-loader.ts';
 import { motionAdvice, motionNotes } from './theme-motion.ts';
+import { minifyThemeCss, sameStyleSheet } from './build.ts';
 
 export { folderFiles };
 
@@ -48,9 +49,26 @@ export function zipFiles(files: Record<string, Uint8Array>) {
   return new Uint8Array(Buffer.concat([...locals, cdBytes, end]));
 }
 
-/** Packs a folder: { bytes, id, left, removed }, or throws with what's wrong. */
+/**
+ * Packs a folder: { bytes, id, left, removed, minified }, or throws with what's wrong. Its theme.css goes in minified, as
+ * Margin ships its own themes (scripts/build.ts minifyThemeCss): comments and whitespace no token needs left out, so
+ * they don't count against the sanitizer's 256 KB (Arcadia's readable source is over it, 2026-12-06). The folder stays
+ * as written. As written instead when minifying would change a token (`minified`: why not; never seen).
+ */
 export function packTheme(dir: string) {
   const { files, left } = folderFiles(dir);
+  const source = files['theme.css'] ? new TextDecoder().decode(files['theme.css']) : null;
+  let minified: { from: number, to: number } | { kept: string } | null = null;
+  if (source != null) {
+    let css: string | null = null;
+    let why: string | null;
+    try { css = minifyThemeCss(source); why = sameStyleSheet(source, css); } catch (err) { why = `esbuild: ${String((err as Error)?.message ?? err).slice(0, 80)}`; }
+    if (why || css == null) minified = { kept: why ?? 'no output' };
+    else {
+      files['theme.css'] = new TextEncoder().encode(css);
+      minified = { from: Buffer.byteLength(source), to: Buffer.byteLength(css) };
+    }
+  }
   const read = packageFromFiles(files);
   if (!read.ok) throw new Error(read.errors.join('\n'));
   const caps = checkPackage(read.pkg);
@@ -59,7 +77,7 @@ export function packTheme(dir: string) {
   if (!report.ok) throw new Error(report.errors.join('\n'));
   const bytes = zipFiles(files);
   if (bytes.length > IMPORT_LIMITS.zipBytes) throw new Error(`the file would be ${bytes.length} bytes, over ${IMPORT_LIMITS.zipBytes}`);
-  return { bytes, id: report.manifest.id, version: report.manifest.version, left, removed: report.removed, motion: motionNotes(read.pkg.css) };
+  return { bytes, id: report.manifest.id, version: report.manifest.version, left, removed: report.removed, motion: motionNotes(source ?? read.pkg.css), minified };
 }
 
 /** Whether this module is the command Node was given (its real path: macOS's temporary folders are behind a link). */
@@ -72,10 +90,12 @@ if (isCommand(import.meta.url)) {
   if (!dirArg) { console.error('npm run theme:pack <theme folder> [out.margintheme]'); process.exit(2); }
   try {
     const dir = resolve(dirArg);
-    const { bytes, id, version, left, removed, motion } = packTheme(dir);
+    const { bytes, id, version, left, removed, motion, minified } = packTheme(dir);
     const out = resolve(outArg ?? `${basename(dir)}.margintheme`);
     writeFileSync(out, bytes);
     console.log(`${out}: ${id} ${version}, ${bytes.length} bytes`);
+    if (minified && 'to' in minified) console.log(`theme.css packed minified: ${minified.from} → ${minified.to} bytes (your folder's copy unchanged)`);
+    if (minified && 'kept' in minified) console.log(`theme.css packed as written (minifying it would change it: ${minified.kept})`);
     if (left.length) console.log(`left out (not part of a theme package): ${left.join(', ')}`);
     if (motion.length) console.log(`Motion that may not be smooth (packed anyway):\n${motionAdvice(motion).join('\n')}`);
     if (removed.length) console.log(`Margin will remove ${removed.length} thing${removed.length === 1 ? '' : 's'} when it loads it:\n${removed.slice(0, 20).map((r) => `  ${r.file}: ${r.kind} ${r.name}: ${r.reason}`).join('\n')}`);

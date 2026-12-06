@@ -9,6 +9,7 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 import { join } from 'node:path';
 import { buildSync, transformSync } from 'esbuild';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tokenizeCss, type Token } from '../app/shared/ui/sanitize.ts';
 
 const root = new URL('../', import.meta.url);
 const SOURCE = new URL('extension/', root);
@@ -223,6 +224,38 @@ export function builtinThemeCss(id: string) {
 // the browser would drop as it is (a stray `}`, which takes the next rule with it, stays in).
 export function minifyThemeCss(css: string) {
   return transformSync(css, { loader: 'css', minifyWhitespace: true, legalComments: 'none', charset: 'utf8', target: 'esnext', logLevel: 'silent' }).code;
+}
+// Whether `minified` is `source` with only comments, a block's last `;`, the whitespace no token needs (beside `,` `:`
+// `;` `{` `}`, around a combinator, before `!`, a media query's `and`/`or` after a `)`, an at-rule's name before its
+// `(`) and an attribute selector's quotes around a plain name ([a="b"] as [a=b]) taken out: the same tokens in the same
+// order. Why not, when not (null: the same). For a theme's own style sheet minified as it's packed
+// (scripts/pack-theme.ts), whatever it holds: Margin's built-ins are checked rule for rule by tests/theme-minify.test.ts.
+export function sameStyleSheet(source: string, minified: string): string | null {
+  const PUNCT = new Set([',', ':', ';', '{', '}']);
+  const needless = (p: Token, q: Token) => PUNCT.has(p.t) || PUNCT.has(q.t) || (p.t === 'delim' && /^[>+~]$/.test(p.v)) || (q.t === 'delim' && /^[>+~!]$/.test(q.v))
+    || (p.t === ')' && q.t === 'ident' && /^(and|or)$/.test(q.v)) || (p.t === 'at' && q.t === '(');
+  const solid = (css: string) => {
+    const out: { t: Token, ws: boolean }[] = [];
+    let ws = false;
+    for (const t of tokenizeCss(css.replace(/\r\n?|\f/g, '\n'))) {
+      if (t.t === 'ws') { ws = true; continue; }
+      out.push({ t, ws });
+      ws = false;
+    }
+    // (A `;` with nothing after it in its block, before `}` or another `;`, says nothing: esbuild drops it.)
+    return out.filter((x, i) => !(x.t.t === ';' && (out[i + 1]?.t.t === '}' || out[i + 1]?.t.t === ';')));
+  };
+  const name = (t: Token) => `${t.t}:${JSON.stringify(t.v)}${t.unit ?? ''}${t.type ?? ''}`;
+  const a = solid(source);
+  const b = solid(minified);
+  if (a.length !== b.length) return `${a.length} tokens became ${b.length}`;
+  for (let i = 0; i < a.length; i++) {
+    const [x, y] = [a[i].t, b[i].t];
+    const quoteless = x.t === 'str' && y.t === 'ident' && x.v === y.v && a[i - 1]?.t.t === 'delim' && a[i - 1].t.v === '=' && a[i + 1]?.t.t === ']';
+    if (!quoteless && name(x) !== name(y)) return `token ${i}: ${name(x)} became ${name(y)}`;
+    if (i > 0 && a[i].ws !== b[i].ws && (!a[i].ws || !needless(a[i - 1].t, x))) return `token ${i}: its space ${a[i].ws ? "taken out" : "added"} where it may matter: ${JSON.stringify(source.slice(a[i - 1].t.s - 30, x.e + 20))}`;
+  }
+  return null;
 }
 function fallbackScript() {
   return `// Arcadia for Margin.app's overlay to fall back on (scripts/build.ts fallbackPackage).\nglobalThis.marginFallbackTheme = ${JSON.stringify(fallbackPackage())};\n`;
