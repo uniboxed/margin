@@ -228,6 +228,31 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     byItem.delete(itemId);
     return null;
   }
+  // An item's tab for a request that names its item (the mini player's `hostMedia`, picture in picture's `hostPip`): its
+  // tag; else (this copy started again since: its tags gone, every tab with a new id, and an id from before may be
+  // another tab's now) the tab `tabId` names, only when it shows the item's address `url` (none sent: as before); else
+  // the one untagged tab at that address (the audible one when several are). More than one: none, never a guess. The
+  // tab found is kept as the item's; `found` is told when it was found by its address.
+  async function itemTab(itemId: string, tabId: unknown, url: unknown, t = tabs, found?: (tab: number, there: number) => void) {
+    const address = typeof url === 'string' && SHOWN.test(url) && url.length <= 8192 ? plain(url) : null;
+    const at = (tab: Tab | null) => address == null || (tab != null && plain(tab.url || tab.pendingUrl) === address);
+    let tab = await own(itemId, null, t);
+    if (!tab && Number.isInteger(tabId) && !tagged(tabId as number)) {
+      tab = await t().get(tabId as number).catch(() => null);
+      if (tab && tab.id === tabId && at(tab)) byItem.set(itemId, tabId as number); else tab = null;
+    }
+    if (!tab && address != null) {
+      const list = (await t().query({}).catch(() => [] as Tab[])).filter((x) => x.id != null && !tagged(x.id) && at(x));
+      const audible = list.filter((x) => (x as Tab & { audible?: boolean }).audible === true);
+      tab = list.length === 1 ? list[0] : audible.length === 1 ? audible[0] : null;
+      if (tab?.id != null) {
+        byItem.set(itemId, tab.id);
+        found?.(tab.id, list.length);
+      }
+    }
+    return tab?.id == null ? null : tab;
+  }
+
   return {
     /** A new window made around an item's tab open in another of Margin's windows (a split's pane window, docs/
      * PEEK-SPLIT.md §4): the tab moved in as the window is made (keeps its page), so no blank page is ever its first —
@@ -517,24 +542,19 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       return { muted: updated?.mutedInfo?.muted ?? next, ok: true };
     },
     // The mini player's button for an item's page (Margin.app's `hostMedia`): play or pause, the previous or next
-    // track, done by its page (content/media.ts `mediaCommand`); mute as `hostMute`. `tabId`: the tab the copy's
-    // `media` push named for it, used when the item's tag is gone (this copy started again since it was shown) and
-    // that tab is no other item's.
-    async media({ itemId, command, tabId }: { itemId?: unknown, command?: unknown, tabId?: unknown }) {
+    // track, done by its page (content/media.ts `mediaCommand`); mute as `hostMute`. Its tab as `itemTab` finds it
+    // (`tabId`: the tab the copy's `media` push named for it; `url`: the item's address). Answered with that tab.
+    async media({ itemId, command, tabId, url }: { itemId?: unknown, command?: unknown, tabId?: unknown, url?: unknown }) {
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
       if (typeof command !== 'string' || !MEDIA_COMMANDS.has(command)) throw new Error('not a media command');
-      let tab = await own(itemId, null);
-      if (!tab && Number.isInteger(tabId) && !tagged(tabId as number)) {
-        tab = await tabs().get(tabId as number).catch(() => null);
-        if (tab && tab.id === tabId) byItem.set(itemId, tabId as number); else tab = null;
-      }
+      const tab = await itemTab(itemId, tabId, url, tabs, (id, there) => appLog(`the mini player: its item's tab found again at its address (${there} there): tab ${id}`));
       if (tab?.id == null) return { ok: false };
       if (command === 'mute') {
         const updated = await tabs().update(tab.id, { muted: !tab.mutedInfo?.muted });
-        return { ok: true, muted: updated?.mutedInfo?.muted ?? !tab.mutedInfo?.muted };
+        return { ok: true, muted: updated?.mutedInfo?.muted ?? !tab.mutedInfo?.muted, tabId: tab.id };
       }
       const answer = await tabs().sendMessage?.(tab.id, { type: 'mediaCommand', command }).catch(() => null);
-      return { ok: answer?.ok === true };
+      return answer?.ok === true ? { ok: true, tabId: tab.id } : { ok: false };
     },
     // Picture in picture for an item's page (Margin.app's `hostPip`, docs/PICTURE-IN-PICTURE.md): `start` (its frames
     // and state sent as `pipFrame` and `pipState` pushes from then: content/pip.ts), `stop`, or one of the person's
@@ -551,29 +571,11 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         if (ms >= SLOW_SHOW_MS) appLog(`hostPip ${String(args.command).slice(0, 12)} took ${ms} ms: ${steps.join(', ') || 'no Safari call'}`);
       }
     },
-    // The item's tab: its tag; else (this copy started again since: its tags gone, every tab with a new id, and an id
-    // from before may be another tab's now) the tab `tabId` names only when it shows the item's address `url`; else
-    // the one untagged tab at that address (the audible one when several are). More than one: none, never a guess.
-    // Answered with the tab it's done in (`tabId`): the app learns it.
+    // Its tab as `itemTab` finds it. Answered with the tab it's done in (`tabId`): the app learns it.
     async pipTimed({ itemId, tabId, url, command, arg, width, height, fps }: { itemId?: unknown, tabId?: unknown, url?: unknown, command?: unknown, arg?: unknown, width?: unknown, height?: unknown, fps?: unknown }, tabsNow = tabs) {
       if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) throw new Error('no item');
       if (typeof command !== 'string' || !PIP_COMMANDS.has(command)) throw new Error('not a picture in picture command');
-      const address = typeof url === 'string' && SHOWN.test(url) && url.length <= 8192 ? plain(url) : null;
-      const at = (t: Tab | null) => address == null || (t != null && plain(t.url || t.pendingUrl) === address);
-      let tab = await own(itemId, null, tabsNow);
-      if (!tab && Number.isInteger(tabId) && !tagged(tabId as number)) {
-        tab = await tabsNow().get(tabId as number).catch(() => null);
-        if (tab && tab.id === tabId && at(tab)) byItem.set(itemId, tabId as number); else tab = null;
-      }
-      if (!tab && address != null) {
-        const list = (await tabsNow().query({}).catch(() => [] as Tab[])).filter((t) => t.id != null && !tagged(t.id) && at(t));
-        const audible = list.filter((t) => (t as Tab & { audible?: boolean }).audible === true);
-        tab = list.length === 1 ? list[0] : audible.length === 1 ? audible[0] : null;
-        if (tab?.id != null) {
-          byItem.set(itemId, tab.id);
-          appLog(`picture in picture: its item's tab found again at its address (${list.length} there): tab ${tab.id}`);
-        }
-      }
+      const tab = await itemTab(itemId, tabId, url, tabsNow, (id, there) => appLog(`picture in picture: its item's tab found again at its address (${there} there): tab ${id}`));
       if (tab?.id == null) {
         if (command === 'stop' && pipTab?.itemId === itemId) pipTab = null;
         return { ok: false, why: 'no tab' };
