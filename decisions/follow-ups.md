@@ -13,6 +13,9 @@ Things to revisit. Remove an item once it's done.
 - **A Safari window ask given up right after its profile linked** (2026-12-05 17:18:50,
   decisions/2026-12-05-safari-on-the-members-route.md): "not made (given up (no longer wanted))" 80 ms after the
   link with no other pick, so the open failed ("no link") and the app before flashed back, a second before the
-  session's next try made the window. Find what turned `wanted` false (core session `ask_held`).
+  session's next try made the window. Find what turned `wanted` false (core session `ask_held`). Not found from that
+  log (one sidebar pick, no preparation noted; it ran the try build with the quick window and picture in picture): the
+  note now says why (`link_unwanted_why`: the launch's preparation, or the item asked for since and where). Read the
+  next one's reason before changing the rule.
 - **A window adopted while it's still in full screen goes to window mode** (same decision): its next show asks a
   full-screen window into full screen. Adopt it as a member instead, for apps too.
