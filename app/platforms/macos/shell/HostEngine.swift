@@ -582,6 +582,18 @@ final class HostEngine {
     // Windows of a hosted app's the reconciler parked out of sight (leftovers, strips), each app's in one private Space
     // of its own, given back to its Desktop as its app is given back.
     private var parkedOthers: [pid_t: (space: UInt64, windows: Set<Int>)] = [:]
+    // Margin's quick windows (QuickBar.swift), by their window number: the person's, never hosted (margin-core
+    // kinds.rs). Set by the shell before one is brought in front.
+    var quickWindows: Set<Int> = []
+    // A link from another app on its way to a quick window (asked of the copy, not yet known by its number): no new
+    // window of its app is taken for one Margin opened to wake a profile meanwhile (the real Mac, 2026-12-05 15:55: the
+    // quick window, made as a wake's window was due, was parked out of sight as that one), none adopted. No window is
+    // classified by it (HostObserver.update). Counted by the shell; held at most `quickPendingLimit` from the last one
+    // handed over, so an answer that never comes (its session gone) never stops adoption for good.
+    var quickPending = 0 { didSet { if quickPending > oldValue { quickPendingAt = sys.now() } } }
+    private var quickPendingAt = 0.0
+    static let quickPendingLimit = 15.0 // (the copy's own relink wait, 6 s, the bar's look for its window, 1.5 s, and room)
+    var quickOnItsWay: Bool { quickPending > 0 && sys.now() - quickPendingAt < Self.quickPendingLimit }
     // The first window Margin hosted in each Safari it started (the lowest number): what Safari had below it it restored
     // as it started (Margin's to close, never the person's): `safariOthersOpen`.
     private var safariFirstHosted: [pid_t: Int] = [:]
@@ -1341,12 +1353,13 @@ final class HostEngine {
         return spaces.intersection(listed)
     }
     private func parkWoken() {
-        guard !woken.isEmpty, !quitting else { return }
+        guard !woken.isEmpty, !quitting, !quickOnItsWay else { return }
         for bundle in woken.keys.sorted() {
             guard var w = woken[bundle] else { continue }
             if sys.now() > w.until { w.budget = 0 }
             guard w.budget > 0, sys.processRuns(pid: w.pid) else { woken[bundle] = w; continue }
-            for win in serverList(pid: w.pid) ?? [] where w.budget > 0 && !w.known.contains(win.number) && win.layer == 0 && win.bounds.width >= 100 && win.bounds.height >= 100 && !isHosted(window: win.number) {
+            for win in serverList(pid: w.pid) ?? [] where w.budget > 0 && !w.known.contains(win.number) && win.layer == 0 && win.bounds.width >= 100 && win.bounds.height >= 100 && !isHosted(window: win.number)
+                && !quickWindows.contains(win.number) {
                 let was = sys.spaces(window: win.number) ?? []
                 guard !was.isEmpty else { continue } // (not ordered in yet: looked at again)
                 w.known.insert(win.number)
@@ -2412,7 +2425,11 @@ final class HostEngine {
         case .reopen:
             await reopen(host)
         case .adopt(let n):
-            await adopt(host, n)
+            // (Never a quick window, nor any window while one is on its way and not yet known by its number: made its
+            // app's main to bring it in front, it was taken as the hosted window's replacement on the real Mac.)
+            if quickWindows.contains(n) || quickOnItsWay {
+                Diagnostics.note("host: \(host.id): window \(n) not adopted (\(quickWindows.contains(n) ? "a quick window" : "a quick window on its way"))")
+            } else { await adopt(host, n) }
         case .bringForward(let rung):
             await bringForward(host, rung)
         case .frameWindow:
@@ -2655,6 +2672,15 @@ final class HostEngine {
             // (A card's or a pane's own rect: its full-screen toolbar is a strip of that width, never a small window.)
             if let r = host.rect, !t.hostRects.contains(r) { t.hostRects.append(r) }
             out[host.pid] = t
+        }
+        // (Margin's quick windows: the person's, never hosted nor a hosted window's replacement: margin-core kinds.rs. Exactly
+        // the bars' windows: one on its way, not yet known by its number, is no window's; meanwhile the engine adopts
+        // none (`.adopt`, the real Mac, 2026-12-05 16:14: brought in front as its app's main window, it was read as the
+        // hosted window's replacement and the hosted item opened again).)
+        for pid in out.keys {
+            guard var t = out[pid] else { continue }
+            t.quick = quickWindows
+            out[pid] = t
         }
         for (pid, app) in launched where out[pid] == nil {
             out[pid] = HostObserver.Tracked(pid: pid, bundleId: app.bundleId, launchedByMargin: true)

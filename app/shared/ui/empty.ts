@@ -19,7 +19,7 @@
 import type { View } from './render.ts';
 
 // Margin's slots and parts: never empty, whatever's in them.
-const SLOTS = new Set(['m-page', 'm-page-loader', 'm-palette', 'm-menu', 'm-editor', 'm-notice', 'm-prompt', 'm-toast', 'm-preview',
+const SLOTS = new Set(['m-page', 'm-page-loader', 'm-palette', 'm-menu', 'm-editor', 'm-notice', 'm-prompt', 'm-toast', 'm-preview', 'm-quick-bar',
   'm-preview-page', 'm-launcher', 'm-settings', 'm-window-controls', 'm-drag-region', 'm-pane', 'm-divider']);
 // Margin's handles (behaviours that are something to press), kept on the element as the theme wrote them.
 const HANDLES = ['m-drag', 'm-resize', 'm-rename', 'm-input', 'm-peek'];

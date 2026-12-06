@@ -48,6 +48,7 @@ final class HostObserver {
         var woken: Set<Int> = [] // windows it opened only so Margin could wake it
         var launchWindows: Set<Int> = [] // its windows when the first show of a window of it ended (an app Margin started)
         var hostRects: [CGRect] = [] // its hosts' own rects (a card's, a split pane's: docs/PEEK-SPLIT.md §1)
+        var quick: Set<Int> = [] // its windows that are Margin's quick windows (QuickBar.swift's bars' windows, exactly): never hosted
     }
 
     // What it costs (the tests and the dev hook say it).
@@ -130,6 +131,7 @@ final class HostObserver {
             app.woken = t.woken
             app.launchWindows = t.launchWindows
             app.hostRects = t.hostRects
+            app.quick = t.quick
             app.running = sys.processRuns(pid: t.pid)
             app.policy = sys.policy(pid: t.pid)
             app.hidden = sys.isHidden(pid: t.pid)
@@ -139,6 +141,9 @@ final class HostObserver {
             for w in screen { listed[w.number] = w } // (the on-screen list is the newer read)
             let shown = Set(screen.map(\.number))
             let numbers = Set(app.windows.keys).union(listed.keys).union(t.hosted.keys).union(t.woken).union(created.removeValue(forKey: t.pid) ?? [])
+            // (A quick window on its way, its number not known yet: no window taken for one. Every window Margin didn't host
+            // was, a hosted window's full-screen toolbar and other apps' strips among them, put away to the Desktop with
+            // the hosted window dragged along (Tirth's Mac, 2026-12-05 17:20). The engine adopts none meanwhile instead.)
             var askAX: Set<Int> = []
             for n in numbers.sorted() {
                 let known = app.windows[n]

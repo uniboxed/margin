@@ -250,6 +250,21 @@ extension Shell {
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()
+        // (The quick windows' bars, QuickBar.swift: the theme and the profiles' names their page draws with, their
+        // buttons for the core (margin-core session/quick.rs), their windows never the host's.)
+        let bars = windows.quickBars
+        bars.sky = { [weak self] in self?.skyLight }
+        bars.excluded = { [weak self] in Set(self?.host?.hosts.values.map(\.window) ?? []) }
+        bars.theme = { [weak windows] in
+            guard let windows, let c = windows.front ?? windows.controllers.first else { return nil }
+            return windows.theme(c.id, windows.source.spaceTheme(window: c.id))
+        }
+        bars.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
+        bars.perform = { [weak self] id, name, arg in self?.quickBarPressed(id, name, arg) }
+        bars.onWindows = { [weak self] numbers in
+            self?.host?.quickWindows = numbers
+            self?.updateHostedKeys()
+        }
         marginWindows = windows
         joinHosted(windows)
         followLinkedFolders() // (the themes loaded unpacked: their folders followed again)
@@ -258,6 +273,64 @@ extension Shell {
     }
 
     // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).
+    // Where the person is as a link from another app comes (LinkFront.swift): in Margin when one of its windows is on
+    // the active Space and they were in Margin or an app it shows there; and the display area they're on.
+    func linkFacts() -> LinkFacts {
+        let onScreen = marginWindows?.controllers.contains { $0.window.isVisible && $0.window.isOnActiveSpace } ?? false
+        let shown = Set((host?.visible.keys).map { keys in keys.compactMap { host?.hosts[$0]?.pid } } ?? [])
+        return LinkFacts(front: linkFront.front(marginOnScreen: onScreen, shownApps: shown), area: LinkFront.area())
+    }
+
+    // A quick window its browser made (docs/LINK-ROUTING.md): its bar made over it (QuickBar.swift; its window never the
+    // host's from now), then in front with the keys where the person is (LinkFront).
+    // Links on their way to quick windows (+n as they're handed over, -1 as each is known or not one).
+    func quickLinks(_ n: Int) {
+        guard let host else { return }
+        host.quickPending = max(0, host.quickPending + n)
+    }
+
+    func frontQuickWindow(_ frame: CGRect, quickId: String?, known: @escaping @MainActor () -> Void = {}) {
+        let bundle = host?.options.safariBundle ?? LinkBrowser.safari
+        let before = linkFront.frontApp()
+        // (Its bar made as its window is found by its number, the host told it's never its own: until then the host
+        // adopts no window (HostEngine.quickPending). A new window of an app that isn't active is ordered in only as it's
+        // brought in front, so it's brought in front at once and looked for meanwhile.)
+        if let quickId, let bars = marginWindows?.quickBars { bars.made(quickId, frame: frame, bundle: bundle) { _ in known() } } else { known() }
+        LinkFront.front(bundle: bundle, frame: frame) { said in
+            Diagnostics.note("link: the quick window \(said)")
+            // (Not brought in front: the app the person was in given back the front the link's open took from it, so
+            // nothing of theirs changes but the new window.)
+            guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier, NSApp.isActive else { return }
+            NSRunningApplication(processIdentifier: before)?.activate()
+        }
+    }
+
+    // A press on a quick window's bar (QuickBar.swift): the core's (session/quick.rs `quick_press`: Open in, close, the
+    // link copied: the pasteboard written as the UI's requests' are).
+    func quickBarPressed(_ quickId: String, _ name: String, _ arg: JSONObject) {
+        let kind: String
+        switch name {
+        case "quickBar.close": kind = "quick.close"
+        case "quickBar.copy": kind = "quick.copy"
+        case "quickBar.open": kind = "quick.open"
+        default: return
+        }
+        var payload: JSONObject = ["quickId": quickId]
+        if let space = arg["spaceId"] as? String, space.count <= 128 { payload["spaceId"] = space }
+        let reply = hosted?.uiRequest(kind, payload) ?? [:]
+        if let url = reply["pasteboard"] as? String {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(url, forType: .string)
+        }
+        Diagnostics.note("quick bar \(quickId): \(name) (\((reply["value"] as? JSONObject)?["ok"] as? Bool == false ? "refused" : "done"))")
+    }
+
+    // ⌘O in a quick window (its key held only while one has the keys): Open in ⟨space⟩, as its bar's button.
+    func quickOpenKey() {
+        guard let id = marginWindows?.quickBars.front(appPid: apps.frontPid) else { return Diagnostics.note("⌘O: no quick window in front: nothing") }
+        quickBarPressed(id, "quickBar.open", [:])
+    }
+
     func showMarginWindow() {
         let windows = makeMarginWindows()
         windows.installMenu()

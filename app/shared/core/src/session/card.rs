@@ -608,7 +608,7 @@ impl Core {
     // ---- open, hide, show again ----
 
     #[allow(clippy::too_many_arguments)]
-    fn show_card(
+    pub(crate) fn show_card(
         &self,
         w: i64,
         profile: &str,

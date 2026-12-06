@@ -201,6 +201,9 @@ extension ShortcutSet {
 
     /// Whether a hosted Safari window's ⌘P and ⌘S are Margin's (the core's rule: the hosted app's keys are, and the host
     /// in front is a Safari window, `frontSafari`); each passed on to Safari as pressed (HostEngine `sheetKey`).
+    /// Whether Open in ⟨space⟩'s key (⌘O) is Margin's: a quick window of Margin's has the keys (the core's rule).
+    static func guardsQuickKeys(frontQuick: Bool, quitting: Bool) -> Bool { margin_keys_quick_gate(frontQuick, quitting) }
+
     static func guardsSafariKeys(quitting: Bool, frontPid: pid_t?, ownPid: pid_t, hostedPids: Set<pid_t>, marginWindowOpen: Bool, marginOnCurrentSpace: Bool, frontSafari: Bool) -> Bool {
         gate(quitting: quitting, frontPid: frontPid, ownPid: ownPid, hostedPids: hostedPids, marginWindowOpen: marginWindowOpen, marginOnCurrentSpace: marginOnCurrentSpace,
              frontSafari: frontSafari) & 8 != 0
@@ -285,10 +288,12 @@ final class AppShortcuts {
     var onCommand: ((AppCommand, Bool) -> Void)?
     var onQuit: ((Bool) -> Void)? // which of the two (⌥⌘Q: true)
     var onAppKey: ((AppKey) -> Void)?
+    var onQuickOpen: (() -> Void)? // ⌘O in a quick window (Open in ⟨space⟩)
     private(set) var isActive = false
     private(set) var guardsQuit = false
     private(set) var guardsAppKeys = false
     private(set) var guardsSafariKeys = false
+    private(set) var guardsQuickKeys = false
     // The ones another app holds (tried again each time they're taken).
     private(set) var unavailable: [Combo] = []
 
@@ -388,6 +393,16 @@ final class AppShortcuts {
         for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: a hosted Safari window keeps it") }
     }
 
+    // ---- Open in ⟨space⟩ in a quick window (Little Arc's ⌘O, 2026-12-05) ----
+    // Taken only while a quick window of Margin's has the keys (ShortcutSet.guardsQuickKeys): Safari's own ⌘O (Open
+    // File…) everywhere else. Run by Shell.quickOpenKey.
+    func setQuickKeyGuard(active: Bool) {
+        guard active != guardsQuickKeys else { return }
+        guardsQuickKeys = active
+        let answer = KeysCore.answer { margin_keys_set_quick_key_guard(core, active, $0) } as? [String: Any]
+        for (combo, _) in KeysCore.combos(answer?["taken"]) { Diagnostics.warn("\(combo) is another app's: a quick window's Open in by its key can't be had") }
+    }
+
     // New combinations (Margin's settings changed, or the app in front): held at once if the keys are held now, the
     // ones dropped let go; the same ones again: nothing.
     func rebind(_ next: [Combo: AppCommand]) {
@@ -436,6 +451,8 @@ final class AppShortcuts {
             onQuit?(h.index == 1)
         case 3:
             if let key = AppKey(rawValue: Int(h.index)) { onAppKey?(key) }
+        case 4:
+            onQuickOpen?()
         default:
             break
         }

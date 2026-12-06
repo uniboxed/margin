@@ -69,6 +69,32 @@ final class OverlayWebView: WKWebView {
     var needsKeyForPress: () -> Bool = { true }
     override var needsPanelToBecomeKey: Bool { needsKeyForPress() }
 
+    // A panel's page that's never key (the quick window's bar, QuickBar.swift): the pointer's moves over it and its
+    // leaving (nil), and the left button's press, its drags and its release ("began", "moved", "ended"), before WebKit
+    // has them. (Picture in picture's panel has the same: feat/picture-in-picture.)
+    var onPointer: ((NSEvent?) -> Void)?
+    var onPress: ((String, NSEvent) -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        onPress?("began", event)
+        super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        onPress?("moved", event)
+        super.mouseDragged(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        onPress?("ended", event)
+        super.mouseUp(with: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        onPointer?(nil)
+        super.mouseExited(with: event)
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func shouldDelayWindowOrdering(for event: NSEvent) -> Bool { true }
 
@@ -84,6 +110,7 @@ final class OverlayWebView: WKWebView {
     override func mouseMoved(with event: NSEvent) {
         guard event.timestamp != lastMove else { return }
         lastMove = event.timestamp
+        onPointer?(event)
         super.mouseMoved(with: event)
     }
 }
@@ -92,6 +119,7 @@ final class OverlayWebView: WKWebView {
 final class OverlaySchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "margin-app"
     static let page = URL(string: "margin-app://app/overlay.html")!
+    static let quickBarPage = URL(string: "margin-app://app/quick-bar.html")!
     // PLAN.md §4: scripts only Margin's own (this folder), styles adopted or
     // inline, images and fonts from data and blobs (a theme's bundled files),
     // no connections, no frames, nothing posted anywhere.

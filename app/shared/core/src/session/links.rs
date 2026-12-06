@@ -54,7 +54,117 @@ pub(crate) struct Routed {
     pub from: String,
 }
 
+/// Where the person was as a link came from another app: the platform's word with each link.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkFrom {
+    /// Margin's window was the active one in front (its own UI, or the app or page it shows).
+    Margin,
+    /// Another app was in front, or Margin wasn't running.
+    Elsewhere,
+    /// The platform doesn't say (today's way).
+    Unknown,
+}
+
+impl LinkFrom {
+    pub fn named(s: Option<&str>) -> LinkFrom {
+        match s {
+            Some("margin") => LinkFrom::Margin,
+            Some("elsewhere") => LinkFrom::Elsewhere,
+            _ => LinkFrom::Unknown,
+        }
+    }
+}
+
+/// How a link from another app opens (Tirth, 2026-12-05: "quick window should work when someone clicks on a link from
+/// outside of Margin, but if an app is open inside Margin, we should just show peek instead").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkWay {
+    /// The preview card over what Margin's window shows: the person is in Margin.
+    Card,
+    /// A quick window where the person is: they're elsewhere.
+    Quick,
+    /// A new item shown in Margin's window (as before; whatever can't be a card or a quick window).
+    Item,
+}
+
+/// The way for a link: in Margin with something shown under a card, the card; elsewhere with a quick window possible
+/// (the platform makes them, the space's browser's copy is there), a quick window; else an item in Margin's window.
+pub fn link_way(from: LinkFrom, card: bool, quick: bool) -> LinkWay {
+    match from {
+        LinkFrom::Margin if card => LinkWay::Card,
+        LinkFrom::Elsewhere if quick => LinkWay::Quick,
+        _ => LinkWay::Item,
+    }
+}
+
 impl Core {
+    /// A link another app handed over, where the person was (`from`) and the display area they're on (`area`: the
+    /// platform makes quick windows; None: it doesn't): the card, a quick window, or an item in a Margin window (None:
+    /// the front one). Its way, said back to the platform (`card`, `quick`, `item`; `kept` with no Margin window yet,
+    /// `refused` for an address that isn't http(s)): with anything but `quick`, the platform shows Margin's window; with
+    /// `quick`, where the browser put its window (the platform brings it in front) and its id (its bar's).
+    pub(crate) async fn open_link_from(
+        &self,
+        raw: &str,
+        window: Option<i64>,
+        from: LinkFrom,
+        area: Option<crate::geometry::Rect>,
+    ) -> (&'static str, Option<crate::geometry::Rect>, Option<String>) {
+        let Some(url) = link_address(raw) else {
+            self.open_link(raw, window);
+            return ("refused", None, None);
+        };
+        // (The space its rules choose, else the front window's, and that space's profile: the card's and the quick
+        // window's, as an item there would have.)
+        let w = self.ports.window(window);
+        let route = self.perform("routeUrl", object(json!({ "url": url })));
+        let ruled = route.ok.then(|| json::string(route.result.get("spaceId")).map(str::to_string)).flatten();
+        // (A card: over the item Margin's hosting window shows, never the launcher, another card or Quick Tab's field.)
+        let main = w.filter(|w| Some(*w) == self.hosting()).and_then(|w| {
+            self.layout_of(w)
+                .map(|l| l.main)
+                .or_else(|| self.shown_in(w))
+                .filter(|m| !super::card::is_card_item(m) && self.open_item(m).is_some())
+        });
+        // (The space: the rule's, else the window's, else that of the item it shows.)
+        let space = ruled
+            .or_else(|| w.and_then(|w| self.space_of_window(w)))
+            .or_else(|| main.as_deref().and_then(|m| self.space_of_item(m)));
+        let of_space = space
+            .as_deref()
+            .and_then(|s| self.library.item("spaces", s))
+            .and_then(|v| v.get("profile")?.as_str().map(str::to_string))
+            .filter(|p| !p.is_empty());
+        let profile = self.resolve(of_space.as_deref());
+        let browser = self.browser_of(&profile);
+        // (A quick window: the platform makes them (it said the area), they're on (Settings), the space's browser is
+        // Safari and its copy is linked.)
+        let quick = area.is_some()
+            && super::quick::quick_windows_on(&self.ports.settings())
+            && browser == "safari"
+            && self.ports.link_epoch(&profile).is_some();
+        match link_way(from, main.is_some(), quick) {
+            LinkWay::Card => {
+                let (Some(w), Some(main)) = (w, main) else { unreachable!("a card has its window and item") };
+                self.note(format!("link: Margin in front: shown in a card over {main}"));
+                self.show_card(w, &profile, &url, &main, space, None, None);
+                ("card", None, None)
+            }
+            LinkWay::Quick => {
+                let area = area.unwrap_or(crate::geometry::Rect::ZERO);
+                if let Some((id, placed)) = self.open_quick(&url, &profile, space, area).await {
+                    return ("quick", Some(placed), Some(id));
+                }
+                self.open_link(&url, window);
+                (if self.ports.window(window).is_some() { "item" } else { "kept" }, None, None)
+            }
+            LinkWay::Item => {
+                self.open_link(&url, window);
+                (if w.is_some() { "item" } else { "kept" }, None, None)
+            }
+        }
+    }
+
     /// A link another app handed over, opened in a Margin window (None: the front one).
     pub(crate) fn open_link(&self, raw: &str, window: Option<i64>) {
         let Some(url) = link_address(raw) else {
@@ -151,7 +261,7 @@ impl Core {
     }
 
     /// A space's name (its id when it has none).
-    fn space_name(&self, space: &str) -> String {
+    pub(crate) fn space_name(&self, space: &str) -> String {
         self.spaces()
             .into_iter()
             .find(|(id, _)| id == space)
@@ -174,6 +284,20 @@ mod tests {
             assert_eq!(link_address(refused), None, "{refused}");
         }
         assert_eq!(link_address(&format!("https://a.example/{}", "x".repeat(LINK_MAX))), None, "too long");
+    }
+
+    #[test]
+    fn in_margin_a_card_elsewhere_a_quick_window_else_an_item() {
+        use LinkFrom::*;
+        assert_eq!(link_way(Margin, true, true), LinkWay::Card);
+        assert_eq!(link_way(Margin, false, true), LinkWay::Item, "nothing shown to put a card over: its launcher");
+        assert_eq!(link_way(Elsewhere, true, true), LinkWay::Quick);
+        assert_eq!(link_way(Elsewhere, true, false), LinkWay::Item, "no quick window possible");
+        assert_eq!(link_way(Unknown, true, true), LinkWay::Item, "a platform that doesn't say: as before");
+        assert_eq!(LinkFrom::named(Some("margin")), Margin);
+        assert_eq!(LinkFrom::named(Some("elsewhere")), Elsewhere);
+        assert_eq!(LinkFrom::named(Some("x")), Unknown);
+        assert_eq!(LinkFrom::named(None), Unknown);
     }
 
     #[test]

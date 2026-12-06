@@ -177,6 +177,33 @@ impl Core {
 
     /// Whether a show waiting on profile `p`'s link is still wanted: no other item asked for in a Margin window since.
     /// Nothing being shown for it: wanted. (Nothing allocated: the waker reads it at each look.)
+    /// Why a show waiting on profile `p`'s link isn't wanted any more (`link_wanted` false): said as a window ask for it
+    /// is given up, so the log tells which rule let it go (a window ask given up 80 ms after a link with no other pick
+    /// seen: decisions/follow-ups.md, 2026-12-05). None: it's wanted.
+    pub(crate) fn link_unwanted_why(&self, p: &str) -> Option<String> {
+        if self.link_wanted(p) {
+            return None;
+        }
+        if self.read(|s| s.preparing_profile.as_deref() == Some(p)) {
+            let (waiting, resuming, asked) = self
+                .read(|s| (s.start.waiting, s.resuming.is_some(), s.requested.values().cloned().collect::<Vec<_>>()));
+            return Some(format!(
+                "the launch's preparation of it, not wanted (start waiting: {waiting}, resuming: {resuming}, asked for: [{}], the engine shows: {})",
+                asked.join(", "),
+                self.ports.engine_shows()
+            ));
+        }
+        self.read(|s| {
+            let (host, item) = s.showing.iter().find(|(h, _)| {
+                h.strip_prefix("safari:") == Some(p)
+                    || matches!(crate::hosted_browser::parse_host_id(h), Some((b, q, Role::Main)) if b != "safari" && q == p)
+            })?;
+            let others: Vec<String> =
+                s.requested.iter().filter(|(_, r)| *r != item).map(|(w, r)| format!("{r} in Margin's window {w}")).collect();
+            Some(format!("{} shown for {}; asked for since: {}", item, host_id::logged(host), others.join(", ")))
+        })
+    }
+
     pub(crate) fn link_wanted(&self, p: &str) -> bool {
         // (The launch's preparation: by the preparation's own rule, `prepare_wanted`, the one the waker reads for it. The
         // start screen's last item is asked for (`requested`) from the first frame, and by `requested` alone the
@@ -483,8 +510,9 @@ impl Core {
             }
         }
         let Some(m) = made(&answer) else {
+            let why = self.link_unwanted_why(p).map(|w| format!(": {w}")).unwrap_or_default();
             self.note(format!(
-                "{name} window for a profile: not made ({})",
+                "{name} window for a profile: not made ({}){why}",
                 answer.error.as_deref().unwrap_or("no answer")
             ));
             return None;
@@ -699,12 +727,20 @@ impl Core {
                 }
                 // (A link another app handed over, and the question whether Margin should be the default browser:
                 // links.rs.)
-                "openLink" => {
-                    if let Some(url) = s("url") {
-                        c.open_link(&url, window);
+                "openLink" => match s("url") {
+                    // (Where the person was and the display area they're on, the platform's word: links.rs.)
+                    Some(url) => {
+                        let from = super::links::LinkFrom::named(s("front").as_deref());
+                        let area = json::object(args.get("area")).and_then(|a| {
+                            let n = |k: &str| json::num(a.get(k)).filter(|v| v.is_finite());
+                            Some(crate::geometry::Rect::new(n("x")?, n("y")?, n("width")?, n("height")?))
+                        });
+                        let (way, placed, quick) = c.open_link_from(&url, window, from, area).await;
+                        let bounds = placed.map(|r| json!({ "x": r.x, "y": r.y, "width": r.width, "height": r.height }));
+                        json!({ "way": way, "bounds": bounds, "quickId": quick })
                     }
-                    Value::Null
-                }
+                    None => Value::Null,
+                },
                 "askDefaultBrowser" => {
                     c.ask_default_browser(window);
                     Value::Null

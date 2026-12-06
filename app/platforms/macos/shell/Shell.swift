@@ -104,18 +104,26 @@ final class Shell: ExtensionLinkDelegate {
     var openApp: ((String) -> Void)?
     /// A link another app opened, with Margin the default browser (docs/LINK-ROUTING.md): the session opens it
     /// (margin-core session/links.rs). The links that come before the session (one that started Margin) wait for it.
-    var openLink: ((String) -> Void)? { didSet { takeLinks() } }
-    private var linksWaiting: [String] = []
-    func openLinks(_ urls: [String]) {
-        linksWaiting.append(contentsOf: urls.prefix(20))
+    /// With where the person was (`front`: margin, elsewhere, or empty: not said) and the display area they're on, and
+    /// what to do with the core's answer (its way: `quick` leaves Margin's window as it is).
+    var openLink: ((String, LinkFacts, @escaping @MainActor (String, CGRect?, String?) -> Void) -> Void)? { didSet { takeLinks() } }
+    struct LinkFacts { var front = ""; var area: CGRect? }
+    private var linksWaiting: [(String, LinkFacts, @MainActor (String, CGRect?, String?) -> Void)] = []
+    func openLinks(_ urls: [String], facts: LinkFacts = LinkFacts(), then: @escaping @MainActor (String, CGRect?, String?) -> Void = { _, _, _ in }) {
+        linksWaiting.append(contentsOf: urls.prefix(20).map { ($0, facts, then) })
         takeLinks()
     }
     private func takeLinks() {
         guard let openLink, !linksWaiting.isEmpty else { return }
         let links = linksWaiting
         linksWaiting = []
-        links.forEach(openLink)
+        for (url, facts, then) in links { openLink(url, facts, then) }
     }
+    /// Whether a link could open somewhere but Margin's window now: a session to ask (the quick window is the core's
+    /// to decide), its links not waiting for one.
+    var linksDecided: Bool { openLink != nil }
+    /// Where the person was as a link came (LinkFront.swift), watched from the start.
+    let linkFront = LinkFront()
 
     // ---- private calls (PrivateCalls.swift) ----
     var privateCalls = PrivateCalls.Availability.off // what the launch check found
@@ -155,6 +163,7 @@ final class Shell: ExtensionLinkDelegate {
         shortcuts.onCommand = { [weak self] command, isRepeat in self?.run(command, isRepeat: isRepeat) }
         shortcuts.onQuit = { [weak self] _ in self?.quitKey() }
         shortcuts.onAppKey = { [weak self] key in self?.runAppKey(key) }
+        shortcuts.onQuickOpen = { [weak self] in self?.quickOpenKey() }
         StartTrace.mark("its shell made")
     }
 

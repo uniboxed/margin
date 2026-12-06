@@ -65,6 +65,10 @@ let fakeInitAddRemove: SkyLight.InitAddRemove = { raw, _, space, windows, option
     return Unmanaged.passRetained(NSObject())
 }
 let fakePerform: SkyLight.Perform = { _, sel in fakeSkyCalls.append("perform \(NSStringFromSelector(sel))") }
+// The quick window's bar's: a window's composed transform read, a transform set on Margin's own window.
+nonisolated(unsafe) var fakeComposed = CGAffineTransform(a: 1.2, b: 0, c: 0, d: 1.25, tx: -40, ty: -80)
+let fakeCatenated: SkyLight.GetCatenatedWindowTransform = { cid, window, out in fakeSkyCalls.append("composed \(cid) \(window)"); out.pointee = fakeComposed; return 0 }
+let fakeSetTransform: SkyLight.SetWindowTransform = { cid, window, t in fakeSkyCalls.append("transform \(cid) \(window) \(t.a) \(t.d) \(t.tx) \(t.ty)"); return 0 }
 
 // Everything macOS 27.2 has, unless a test takes something away.
 final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
@@ -92,6 +96,8 @@ final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
         case "SLSSpaceDestroy": return p(fakeSpaceDestroy)
         case "SLSSpaceSetEdgeReservation": return p(fakeReserveEdges)
         case "SLSSpaceCopyValues": return p(fakeSpaceValues)
+        case "SLSGetCatenatedWindowTransform": return p(fakeCatenated)
+        case "SLSSetWindowTransform": return p(fakeSetTransform)
         default: return nil
         }
     }
@@ -122,8 +128,8 @@ func privateCallsTests() {
     let all = PrivateCalls.evaluate(FakePrivateResolver())
     check("private calls: all there: freeze, spaces and park on, nothing missing or changed",
           all.freeze && all.spaces && all.park && all.missing.isEmpty && all.mismatched.isEmpty && all.reasons.isEmpty, "\(all)")
-    check("private calls: the counts (11 functions, 1 class, 2 selectors)",
-          all.functionsFound == 11 && all.functionsTotal == 11 && all.classesFound == 1 && all.classesTotal == 1 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
+    check("private calls: the counts (13 functions, 1 class, 2 selectors)",
+          all.functionsFound == 13 && all.functionsTotal == 13 && all.classesFound == 1 && all.classesTotal == 1 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
     check("private calls: nothing checked that nothing calls (the live cover's, the active Space, the bridge's remove, the enumerator's candidate)",
           Set(PrivateCalls.functions).isDisjoint(with: ["SLSGetActiveSpace", "SLSSpaceSetAbsoluteLevel", "SLSSpaceGetAbsoluteLevel", "SLSShowSpaces", "SLSHideSpaces",
                                                          "SLSSpaceAddWindowsAndRemoveFromSpaces", "SLSSetWindowAlpha", "SLSCopyWindowsWithOptionsAndTags"])
@@ -146,7 +152,7 @@ func privateCallsTests() {
     }
     for name in ["SLSSpaceCreate", "SLSSpaceDestroy"] {
         let a = without(function: name)
-        check("private calls: no \(name): parking off", a.freeze && a.spaces && !a.park && a.missing == [name] && a.functionsFound == 10, "\(a)")
+        check("private calls: no \(name): parking off", a.freeze && a.spaces && !a.park && a.missing == [name] && a.functionsFound == 12, "\(a)")
     }
     for name in PrivateCalls.classes {
         let r = FakePrivateResolver()
@@ -213,17 +219,37 @@ func privateCallsTests() {
         let line = said.last ?? ""
         check("private calls: the launch line",
               line.hasPrefix("private calls on macOS 27.2 (26B123): freeze ok, spaces ok, park off: -initWithSpaceID:windows:options: encoding changed (@40@0:8, expected @36@0:8Q16@24I32)")
-              && line.contains("(11/11 functions, 1/1 classes, 2/2 selectors, 1 encoding changed); slot ok in "), line)
+              && line.contains("(13/13 functions, 1/1 classes, 2/2 selectors, 1 encoding changed); slot ok, follow ok in "), line)
         said = []
         Diagnostics.echo = { said.append($0) }
         _ = PrivateCalls.check(resolver: FakePrivateResolver(), defaults: nil)
         Diagnostics.echo = echo
-        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, park ok, geometry ok (11/11 functions, 1/1 classes, 2/2 selectors, encodings ok); slot ok in "), "\(said)")
+        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, park ok, geometry ok (13/13 functions, 1/1 classes, 2/2 selectors, encodings ok); slot ok, follow ok in "), "\(said)")
     } else { check("private calls: a test's defaults", false) }
 
     do {
         let a = without(function: "SLSGetWindowBounds")
         check("private calls: missing model geometry disables only native preview geometry", !a.geometry && a.freeze && a.spaces && a.park && a.reasons["geometry"] == "SLSGetWindowBounds missing")
+    }
+    // ---- the quick window's bar following its window (QuickBar.swift) ----
+    check("follow: all there: on, with no reason", all.follow && all.reasons["follow"] == nil, "\(all)")
+    for name in ["SLSGetCatenatedWindowTransform", "SLSSetWindowTransform"] {
+        let a = without(function: name)
+        check("follow: no \(name): the bar's following off (it hides through a spring), everything else on",
+              !a.follow && a.freeze && a.spaces && a.park && a.geometry && a.slot && a.missing == [name] && a.reasons["follow"] == "\(name) missing", "\(a)")
+        let sky = SkyLight(resolver: FakePrivateResolver(), availability: a, refusing: false)
+        check("follow: no \(name): the wrappers say nothing and set nothing", !sky.canFollow && sky.composedTransform(of: 7) == nil && !sky.setTransform(.identity, ofOwn: 8))
+    }
+    do {
+        fakeSkyCalls = []
+        let sky = SkyLight(resolver: FakePrivateResolver(), availability: all, refusing: false)
+        let t = sky.composedTransform(of: 7)
+        let set = sky.setTransform(CGAffineTransform(a: 2, b: 0, c: 0, d: 4, tx: -10, ty: -20), ofOwn: 8)
+        check("follow: another window's composed transform read, a transform set on Margin's own",
+              sky.canFollow && t == fakeComposed && set && fakeSkyCalls == ["cid", "composed 42 7", "cid", "transform 42 8 2.0 4.0 -10.0 -20.0"], "\(fakeSkyCalls)")
+        check("follow: a degenerate transform is never set", !sky.setTransform(CGAffineTransform(a: 0, b: 0, c: 0, d: 1, tx: 0, ty: 0), ofOwn: 8))
+        let refusing = SkyLight(resolver: FakePrivateResolver(), availability: all)
+        check("follow: under the tests the wrappers refuse", refusing.composedTransform(of: 7) == nil && !refusing.setTransform(.identity, ofOwn: 8))
     }
     // ---- the slot's part ----
     check("slot: all there: on, with no reason", all.slot && all.reasons["slot"] == nil, "\(all)")

@@ -49,6 +49,7 @@ mod page_area;
 mod page_settings;
 mod presses;
 pub mod push;
+pub mod quick;
 pub mod quiet_loader;
 pub mod quit;
 mod relearn;
@@ -983,6 +984,9 @@ pub(crate) struct Core {
     browser_asked: Cell<bool>,
     /// Links from other apps kept while there's no Margin window, opened once one opens (links.rs).
     links_waiting: RefCell<Vec<String>>,
+    /// The quick windows open now, and how many were ever made (quick.rs).
+    quick_windows: RefCell<Vec<quick::Quick>>,
+    quick_made: Cell<u64>,
     /// The Margin window each host's open or layout under way is for (events.rs `keys_held`), and the window last told
     /// of keys held.
     opening_in: RefCell<std::collections::BTreeMap<String, i64>>,
@@ -1056,6 +1060,8 @@ impl Session {
             last_closed: Cell::new(None),
             browser_asked: Cell::new(false),
             links_waiting: RefCell::new(Vec::new()),
+            quick_windows: RefCell::new(Vec::new()),
+            quick_made: Cell::new(0),
             opening_in: RefCell::new(std::collections::BTreeMap::new()),
             keys_told: Cell::new(None),
             pane_idle_since: RefCell::new(std::collections::BTreeMap::new()),

@@ -14,7 +14,7 @@ import * as V from './shared/view.ts';
 import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
 import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
-import { handlers, hostedTabs, mediaHub, newTabHandOff } from './background/handlers.ts';
+import { handlers, hostedTabs, mediaHub, newTabHandOff, quickWindows } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
@@ -103,6 +103,8 @@ api.permissions?.onRemoved?.addListener(owned(() => void engine.onboarding?.repo
 api.tabs.onCreated.addListener(owned(async (tab) => {
   // A new tab in Margin.app's preview card window: the card's page now (background/hosted.ts).
   void hostedTabs.tabCreated(tab);
+  // ...or in a quick window: its page now (background/quick.ts).
+  void quickWindows.tabCreated(tab);
   // ⌘T (a new tab showing the new-tab page, in front): handed back to the
   // page the user was on at once (handlers.ts newTabHandOff).
   if (tab.active && V.isNewTabPage(tab.pendingUrl || tab.url)) {
@@ -126,6 +128,7 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
   // The preview card page's address or title, for Margin.app's card bar; a page loaded in an item's tab, for Margin's
   // history (background/hosted.ts).
   hostedTabs.tabUpdated(tabId, change, tab);
+  void quickWindows.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
   if (change.status) pageLoads.statusChanged(tab, change.status);
   if (change.url) void engine.newTabHint?.tabAddress(tabId, change.url);
@@ -232,6 +235,7 @@ api.storage.onChanged.addListener((changes, area) => { if (area === 'local' && i
 api.windows?.onCreated?.addListener((win) => appLink.windowCreated(win?.id));
 api.windows?.onRemoved?.addListener((windowId) => appLink.windowClosed(windowId));
 api.windows?.onRemoved?.addListener((windowId) => hostedTabs.windowRemoved(windowId));
+api.windows?.onRemoved?.addListener((windowId) => { void quickWindows.windowRemoved(windowId); });
 api.windows?.onFocusChanged?.addListener((windowId) => appLink.windowFocused(windowId));
 api.windows?.onBoundsChanged?.addListener(() => appLink.windowsChanged());
 api.tabs.onActivated.addListener(() => appLink.tabActivated());
