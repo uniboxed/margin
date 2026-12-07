@@ -85,6 +85,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     pointerKindTests() // pointer-kind-tests.swift: which device a gesture comes from (Edit Theme Color's ticks)
     passThrough()
     shortcuts()
+    pushedNotes()
     geometry()
     pointerWant()
     dataSets() // data-tests.swift (the files themselves: margin-core's tests)
@@ -294,6 +295,18 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("caught, drawn: one box over the page, two, three, and over the frame: the same alpha", [alpha(90, 15), alpha(70, 35), alpha(65, 35), alpha(47, 25), alpha(120, 45)].allSatisfy { $0 == once },
           "\([alpha(90, 15), alpha(70, 35), alpha(65, 35), alpha(47, 25), alpha(120, 45)])")
     check("caught, drawn: the page left clear", alpha(170, 80) == 0 && alpha(120, 80) == 0)
+  }
+
+  // The tests' list of what was pushed keeps a large push's head only (2026-12-06, the memory pass: 27 whole states of
+  // 168 kB each, 4.9 MB of Margin's own memory, were kept for the tests): a small one whole, as the tests read it.
+  static func pushedNotes() {
+    let toast = #"{"type":"toast","text":"Not enough room"}"#
+    check("pushed: a small push kept whole", MarginWindowController.pushedNote(toast) == toast)
+    let state = #"{"seq":"712","type":"state","state":{"spaces":["# + String(repeating: #"{"id":"s","name":"a space"},"#, count: 6000) + "{}]}}"
+    let note = MarginWindowController.pushedNote(state)
+    check("pushed: a large push kept as its head, its type and size said (\(note.utf8.count) bytes of \(state.utf8.count))",
+          note.utf8.count <= 400 && note.contains(#""type":"state""#) && note.contains("\(state.utf8.count) bytes"), note)
+    check("pushed: a push at the limit kept whole", MarginWindowController.pushedNote(String(repeating: "a", count: 4096)).count == 4096)
   }
 
   static func shortcuts() {

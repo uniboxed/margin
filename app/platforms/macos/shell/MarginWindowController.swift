@@ -139,7 +139,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // as the core keeps it (core/page/press.rs).
     var pageWantsKeyboard: Bool { core.fieldKeys }
     private var themeSent: String?
-    // What was pushed into the page, the last 50 (the tests read it), and how many in all.
+    // What was pushed into the page, the last 50 (the tests read it), and how many in all: a large push only as its
+    // head (`pushedNote`).
     private(set) var pushed: [String] = []
     private(set) var pushes = 0
     // The source's requests from this window (the tests read it).
@@ -2008,10 +2009,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if json.hasPrefix(#"{"type":"quickBar""#), let bars = owner?.quickBars { return bars.push(json) }
         push(json, kept: true)
     }
+    // What the tests' list keeps of a push: a small one whole, as they read it (a toast, a peek, a note); a large one (a
+    // state, a theme: 168 kB and 298 kB on Tirth's library) as its head, its type in it, and its size. 2026-12-06, the
+    // memory pass: the list held 27 whole states, 4.9 MB of Margin's own memory, for nothing the tests read.
+    nonisolated static func pushedNote(_ json: String) -> String {
+        let size = json.utf8.count
+        guard size > 4096 else { return json }
+        return String(json.prefix(200)) + "… (\(size) bytes)"
+    }
     func push(_ json: String, kept: Bool) {
         guard asked else { return } // its hello, when it asks, has this already
         pushes += 1
-        pushed.append(kept ? json : #"{"type":"pagePicture"}"#)
+        pushed.append(kept ? Self.pushedNote(json) : #"{"type":"pagePicture"}"#)
         if pushed.count > 50 { pushed.removeFirst(pushed.count - 50) }
         webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { result in
             if case .failure(let error) = result { Diagnostics.warn("push into Margin's window failed: \(error.localizedDescription)") }
