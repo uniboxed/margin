@@ -7835,6 +7835,14 @@ final class HostEngine {
         }
     }
 
+    // Margin's window `window` on the current Space of its display: its Space made current when another is (an app it
+    // hosts opened by the person on another Space, a Desktop: they're taken to it). True: current now.
+    func showSpace(of window: Int) -> Bool {
+        guard let space = sys.spaces(window: window)?.first else { return false }
+        if sys.currentSpace(onDisplayOf: space) == space { return true }
+        return sys.setCurrentSpace(space)
+    }
+
     private func promote(_ host: Host, why: String) {
         host.promoted = true
         Diagnostics.note("host: \(host.id): now a normal app with a Dock icon (\(why)): kept hosted")

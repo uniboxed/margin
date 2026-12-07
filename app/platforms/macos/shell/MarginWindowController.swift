@@ -220,6 +220,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func bringToFront() {
         let why = "an app it hosts opened by the person"
         guard !options.harness, !isClosed else { return }
+        // (Opened on another Space, a Desktop: taken to Margin's, where its item is shown. Margin made the front app
+        // alone leaves the display where it is: the real screen, 2026-12-07, from the Desktop.)
+        if !window.isOnActiveSpace, owner?.showSpace(window.windowNumber) == true { Diagnostics.note("Margin's window \(id): its Space made the current one: \(why)") }
         if owner?.takeFront(window.windowNumber) == true {
             activations.append(why)
             if activations.count > 50 { activations.removeFirst(activations.count - 50) }
@@ -2586,6 +2589,8 @@ final class MarginWindows {
     // Margin made the window server's front process, `window` its window, as a click would (the shell's: the host
     // engine's private call); false: not taken (AppKit's activation tried then).
     var takeFront: (Int) -> Bool = { _ in false }
+    // A window's Space made the current one of its display (the host engine's); false: not (or no engine).
+    var showSpace: (Int) -> Bool = { _ in false }
     func perform(_ action: MarginMenuAction) {
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
         if action == .newWindow { open(); return }

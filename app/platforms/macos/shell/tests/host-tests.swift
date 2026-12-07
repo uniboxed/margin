@@ -4914,6 +4914,13 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         e.frontChanged(p)
         settle()
         check("a window of it outside Margin: left to macOS", forward() == 1, "\(events)")
+        // (Brought in front from another Space, a Desktop: Margin's Space made the current one, its item shown there. The
+        // real screen, 2026-12-07: Margin made the front app alone left the display on the Desktop.)
+        w.current = FakeHostWorld.desktop
+        w.calls = []
+        check("Margin brought in front from the Desktop: its Space made the current one", e.showSpace(of: FakeHostWorld.marginWindow) && w.current == FakeHostWorld.marginSpace, "\(w.calls)")
+        w.calls = []
+        check("already on Margin's Space: nothing changed", e.showSpace(of: FakeHostWorld.marginWindow) && w.calls.isEmpty, "\(w.calls)")
         hostRun { await e.quitAll() }
     }
     do {
