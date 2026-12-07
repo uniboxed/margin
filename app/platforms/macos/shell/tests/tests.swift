@@ -287,14 +287,26 @@ final class FakeRegistrar: HotKeyRegistrar {
     let view = CatchView(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
     view.region = CatchRegion(all: false, hole: CGRect(x: 50, y: 0, width: 150, height: 100), radius: 0,
                               hits: [CGRect(x: 40, y: 10, width: 60, height: 60), CGRect(x: 45, y: 20, width: 40, height: 20), CGRect(x: 60, y: 30, width: 80, height: 30)])
-    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
-    view.cacheDisplay(in: view.bounds, to: rep)
-    let alpha = { (x: Int, y: Int) in Int((rep.colorAt(x: x * rep.pixelsWide / 200, y: y * rep.pixelsHigh / 100)?.alphaComponent ?? -1) * 255 + 0.5) }
-    let once = alpha(20, 50)
-    check("caught, drawn: the frame at alpha 0.01 (\(once)/255)", once >= 2 && once <= 3)
-    check("caught, drawn: one box over the page, two, three, and over the frame: the same alpha", [alpha(90, 15), alpha(70, 35), alpha(65, 35), alpha(47, 25), alpha(120, 45)].allSatisfy { $0 == once },
-          "\([alpha(90, 15), alpha(70, 35), alpha(65, 35), alpha(47, 25), alpha(120, 45)])")
-    check("caught, drawn: the page left clear", alpha(170, 80) == 0 && alpha(120, 80) == 0)
+    // (Its own shape layer's path, never a bitmap of Margin's: perf/catch-layer.)
+    view.display()
+    let shape = view.layer as? CAShapeLayer
+    let filled = { (x: CGFloat, y: CGFloat) -> Bool in
+      guard let shape, let path = shape.path else { return false }
+      let p = shape.isGeometryFlipped ? CGPoint(x: x, y: y) : CGPoint(x: x, y: view.bounds.height - y)
+      return path.contains(p, using: shape.fillRule == .evenOdd ? .evenOdd : .winding)
+    }
+    check("caught, drawn: a shape layer with no bitmap (\(type(of: view.layer)), contents \(view.layer?.contents == nil ? "none" : "a bitmap"))", shape != nil && shape?.contents == nil)
+    check("caught, drawn: the frame filled at alpha 0.01, once (one fill, nothing laid over)", filled(20, 50) && abs((shape?.fillColor?.alpha ?? 0) - 0.01) < 0.0001 && (shape?.sublayers ?? []).isEmpty)
+    check("caught, drawn: one box over the page, two, three, and over the frame: filled", [(90, 15), (70, 35), (65, 35), (47, 25), (120, 45)].allSatisfy { filled(CGFloat($0.0), CGFloat($0.1)) })
+    check("caught, drawn: the page left clear", !filled(170, 80) && !filled(120, 80))
+    view.region = CatchRegion(all: false, hole: CGRect(x: 50, y: 10, width: 140, height: 80), radius: 12)
+    check("caught, drawn: a rounded hole's corner caught, its inside clear", filled(52, 12) && !filled(60, 20) && !filled(120, 50) && filled(20, 50))
+    view.region = CatchRegion(all: false, hole: CGRect(x: 50, y: 0, width: 150, height: 100), holes: [CGRect(x: 50, y: 0, width: 70, height: 100), CGRect(x: 125, y: 0, width: 75, height: 100)])
+    check("caught, drawn: several holes cut out, the gap between them caught", !filled(80, 50) && !filled(160, 50) && filled(122, 50))
+    view.region = CatchRegion(all: true, hole: nil)
+    check("caught, drawn: all of it", filled(120, 80) && filled(1, 1))
+    view.setFrameSize(NSSize(width: 400, height: 100))
+    check("caught, drawn: its path follows its size", filled(350, 50))
   }
 
   // The tests' list of what was pushed keeps a large push's head only (2026-12-06, the memory pass: 27 whole states of

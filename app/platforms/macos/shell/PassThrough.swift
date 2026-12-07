@@ -223,29 +223,69 @@ final class PointerWatch {
 
 // The region that isn't the page's (PassThrough.swift CatchRegion), filled at alpha 0.01 so the window
 // server never passes the pointer through it; the rest left fully transparent. Top-left coordinates.
-// Each point once, at 0.01 however many boxes cover it (copied, not laid over: before 2026-11-20 each `hits` box
+// Each point once, at 0.01 however many boxes cover it (one path, the boxes joined: before 2026-11-20 each `hits` box
 // was drawn over the others, and a space swipe's overlapping boxes showed over the page as a grey band).
+// Its own layer's shape, never a drawing (perf/catch-layer, decisions/2026-12-06-catch-layer.md): drawn in `draw(_:)`,
+// AppKit kept a window-sized bitmap for it (44.5 MB at 3040 × 1920 in half-float colour on Tirth's Mac); a shape layer
+// is filled by the window server from its path, no bitmap of Margin's.
 final class CatchView: NSView {
-    var region = CatchRegion(all: true, hole: nil) { didSet { if region != oldValue { needsDisplay = true } } }
+    var region = CatchRegion(all: true, hole: nil) { didSet { if region != oldValue { reshape() } } }
+    private let shape = CAShapeLayer()
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        shape.fillColor = CGColor(gray: 0, alpha: 0.01)
+        shape.fillRule = .nonZero
+        shape.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+        reshape()
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
+    override var wantsUpdateLayer: Bool { true }
+    override func makeBackingLayer() -> CALayer { shape }
     override func hitTest(_ point: NSPoint) -> NSView? { nil } // (under the web view: never the one that takes an event)
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.clear.setFill()
-        bounds.fill(using: .copy)
-        let fill = NSColor(calibratedWhite: 0, alpha: 0.01)
-        fill.setFill()
-        NSGraphicsContext.current?.compositingOperation = .copy
-        let path = NSBezierPath(rect: bounds)
-        if !region.all, let holes = region.holes {
-            // (Several visible hosts: each one's hole cut out, never overlapping; the rest of the slot filled.)
-            for h in holes { path.append(NSBezierPath(rect: h)) }
-            path.windingRule = .evenOdd
-        } else if !region.all, let hole = region.hole {
-            path.append(NSBezierPath(roundedRect: hole, xRadius: region.radius, yRadius: region.radius))
-            path.windingRule = .evenOdd
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        reshape()
+    }
+    override func updateLayer() { reshape() }
+    // (AppKit may flip the layer's geometry as the view joins a window: its path read again then.)
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        reshape()
+    }
+
+    // The fill's path for its bounds now, in the layer's own coordinates (bottom left unless AppKit flipped them).
+    private func reshape() {
+        var path = Self.path(region, in: bounds)
+        if !shape.isGeometryFlipped, bounds.height > 0 {
+            var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: bounds.height)
+            path = path.copy(using: &flip) ?? path
         }
-        path.fill()
-        for r in region.hits { NSBezierPath(rect: r).fill() }
+        shape.path = path
+    }
+
+    // What's filled for `region` in `bounds` (top left): all of it, or all but the hole (its rounded rect) or the holes,
+    // and the page's own boxes (`hits`) filled again wherever they are.
+    static func path(_ region: CatchRegion, in bounds: CGRect) -> CGPath {
+        let whole = CGPath(rect: bounds, transform: nil)
+        guard !region.all else { return whole }
+        let cut = CGMutablePath()
+        if let holes = region.holes {
+            // (Several visible hosts: each one's hole cut out; the rest of the slot filled.)
+            for h in holes { cut.addRect(h) }
+        } else if let hole = region.hole {
+            let r = min(region.radius, hole.width / 2, hole.height / 2)
+            if r > 0 { cut.addRoundedRect(in: hole, cornerWidth: r, cornerHeight: r) } else { cut.addRect(hole) }
+        }
+        var filled = cut.isEmpty ? whole : whole.subtracting(cut)
+        if !region.hits.isEmpty {
+            let hits = CGMutablePath()
+            for r in region.hits { hits.addRect(r) }
+            filled = filled.union(hits)
+        }
+        return filled
     }
 }
