@@ -2067,10 +2067,11 @@ func hostTests() {
               && w.bounds(window: aw) == page && w.wins[bw]?.priv != nil && w.wins[bw]?.fullScreen == true && e.hosts[notes.id]?.phase == .parked, "\(String(describing: back))")
         check("host: the switch: well under 100 ms (\(Int(took * 1000)) ms on the stand-in's clock, a move each way), no freeze, no full-screen exit or entry, no loading animation",
               took < 0.1 && w.freezes == freezes && !w.calls.contains { $0.hasPrefix("fullScreen") || $0.hasPrefix("reserve") } && said.loading.isEmpty, "\(took) \(w.calls)")
-        // (Its app in front while the one before still covers it, Tirth 2026-11-20: never seen drawn as inactive.)
+        // (Its app brought in front alongside, never waited for: Tirth, 2026-12-06, decisions/2026-12-06-switch-front-alongside.md.)
         let activated = w.calls.firstIndex(of: "activate \(pid(w, "com.apple.TextEdit")) \(aw)") ?? -1
-        check("host: the new one in, its app in front, then the old one out (Margin's page area never seen between; the new one never seen inactive)",
-              at(w, "move \(aw) \(FakeHostWorld.marginSpace)") < activated && activated < (w.calls.firstIndex { $0.hasPrefix("move \(bw) ") } ?? -1), "\(w.calls)")
+        let inAt = at(w, "move \(aw) \(FakeHostWorld.marginSpace)")
+        check("host: the new one in, then the old one out (Margin's page area never seen between); its app brought in front after its window came in",
+              inAt >= 0 && inAt < (w.calls.firstIndex { $0.hasPrefix("move \(bw) ") } ?? -1) && activated > inAt, "\(w.calls)")
         check("host: its private Space given back once shown; one left (the second's)", w.privates.count == 1 && w.privates.first == w.wins[bw]?.priv && clean(w))
         var times: [Double] = []
         for i in 0..<6 {

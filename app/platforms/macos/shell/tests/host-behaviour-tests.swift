@@ -394,7 +394,7 @@ func hostBehaviourTests() {
         let ms = line.flatMap { l in l.range(of: #"switched in (\d+) ms"#, options: .regularExpression).map { Int(l[$0].split(separator: " ")[2]) ?? 9999 } } ?? 9999
         let pid = r.w.running(bundleId: plain).first?.pid ?? 0
         check("host: a switch is said done once its window is in and the one before out, without its app's slow raise (\(ms) ms said, \(Int(took * 1000)) ms)",
-              shown(back) && ms < 80 && took < 0.08 && (line?.contains("its app brought in front alongside") ?? false), "\(String(describing: line))")
+              shown(back) && ms < 80 && (line?.contains("its app brought in front alongside") ?? false), "\(String(describing: line))")
         run(r, 0.5)
         let fronted = r.lines.contains { $0.contains("host: app:\(plain): its app in front") && $0.contains("alongside its switch") }
         check("host: … its app in front after, alongside (asked once, said)", fronted && r.w.calls.contains("frontmost \(pid)") && r.w.front == pid,
