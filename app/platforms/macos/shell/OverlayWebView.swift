@@ -373,6 +373,88 @@ final class OverlayPages {
 
     // A web view let go of (its window closed): never the one a new web view is related to.
     func forget(_ webView: WKWebView) { live.remove(webView) }
+
+    // The page's garbage collected at a quiet moment (PageGarbage). `MarginPageCollects` NO (`defaults write
+    // com.unibox.margin MarginPageCollects -bool NO`, then Margin restarted): never, JavaScriptCore's own timing only.
+    private var garbage = PageGarbage()
+    private let collects = UserDefaults.standard.object(forKey: "MarginPageCollects") as? Bool ?? true
+    private var cannotCollect = false
+    private var collectedAt: UInt64? // the footprint a collection was asked at, until the next reading
+
+    // A push to `webView`'s page drawn (its `drawn` word): its process measured, its garbage collected if it's worth it.
+    func drawn(_ webView: WKWebView) {
+        guard collects, !cannotCollect else { return }
+        guard let pid = PageProcess.pid(webView), let footprint = PageProcess.footprint(pid) else { return }
+        if let at = collectedAt {
+            collectedAt = nil
+            Diagnostics.note("Margin's page: its process \(footprint >> 20) MB after its garbage was collected (\(at >> 20) MB before)")
+        }
+        guard let over = garbage.drawn(pid: pid, footprint: footprint, still: PageProcess.stillFor()) else { return }
+        // (The process pool: deprecated as API since macOS 12, one for every web view now, and where WebKit keeps the call.)
+        let pool = webView.configuration.value(forKey: "processPool") as? NSObject
+        let collect = NSSelectorFromString("_garbageCollectJavaScriptObjectsForTesting")
+        guard let pool, pool.responds(to: collect) else {
+            cannotCollect = true
+            return Diagnostics.warn("Margin's page: WebKit has no garbage collection call: left to JavaScriptCore")
+        }
+        _ = pool.perform(collect)
+        collectedAt = footprint
+        Diagnostics.note("Margin's page: its process \(footprint >> 20) MB, \(over >> 20) MB over its low, still: its garbage collected")
+    }
+}
+
+// When to collect the page's garbage (perf/page-collects, decisions/2026-12-06-page-collects.md). A push of a changed
+// state leaves about 1.2 MB of JavaScript behind in the page (the library parsed and the view built from it, current
+// until the next one), which outlives JavaScriptCore's young collections and waits for a full one that, while the page
+// is idle, doesn't come (measured 2026-12-06: 200 changed pushes, the page's WebKit Malloc 55 → 290 MB and held there
+// 2+ minutes; one full collection, 56 MB). A full collection pauses the page's main thread for longer the more garbage
+// there is (about 6 ms at 26 MB, 57 ms at 235 MB), so it's asked for early and only at a quiet moment: once a push is
+// drawn, with the page's process `worth` over the lowest it's been since the last collection, and no input anywhere
+// for `quiet` seconds (no switch, slide or gesture under way: each comes from a key or a press). Mac only: the call is
+// WebKit's (WebView2 collects on its own).
+struct PageGarbage {
+    static let worth: UInt64 = 40 << 20
+    static let quiet: TimeInterval = 2
+
+    // The page process measured, and its lowest footprint since the last collection (nil: none read since).
+    private(set) var pid: Int32 = 0
+    private(set) var low: UInt64?
+
+    // The page's process `pid` measured at `footprint` bytes after a push was drawn, the user still for `still`
+    // seconds: how far it's over its low if it's time to collect (and the low forgotten, read again after), else nil.
+    mutating func drawn(pid: Int32, footprint: UInt64, still: TimeInterval) -> UInt64? {
+        if pid != self.pid {
+            self.pid = pid
+            low = nil
+        }
+        let low = min(self.low ?? footprint, footprint)
+        self.low = low
+        guard footprint - low >= Self.worth, still >= Self.quiet else { return nil }
+        self.low = nil
+        return footprint - low
+    }
+}
+
+// Margin's page's process, read: its id (WebKit's, private: looked for first) and its footprint (what Activity
+// Monitor's Memory column shows), and how long since the last key, press or move anywhere.
+enum PageProcess {
+    static func pid(_ webView: WKWebView) -> Int32? {
+        guard webView.responds(to: NSSelectorFromString("_webProcessIdentifier")),
+              let pid = (webView.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value, pid > 0 else { return nil }
+        return pid
+    }
+
+    static func footprint(_ pid: Int32) -> UInt64? {
+        var info = rusage_info_v4()
+        let read = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
+        }
+        return read == 0 ? info.ri_phys_footprint : nil
+    }
+
+    static func stillFor() -> TimeInterval {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
 }
 
 // Every Margin window's page in one web content process (DECISIONS.md "One page process for Margin's windows"). WebKit

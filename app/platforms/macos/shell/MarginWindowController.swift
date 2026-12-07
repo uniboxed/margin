@@ -2240,8 +2240,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let line = "Margin's window \(id): \(text)"
             if warn { Diagnostics.warn(line) } else { Diagnostics.note(line) }
         case .drawn:
-            // (Kept by the core: a switch's freeze reads it, HostEngine `untilDrawn`.)
-            break
+            // (Kept by the core: a switch's freeze reads it, HostEngine `untilDrawn`.) A quiet moment to collect the
+            // page's garbage, if there's enough of it (OverlayPages `drawn`).
+            pages.drawn(webView)
         }
     }
 

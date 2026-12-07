@@ -79,6 +79,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     frameRate()
     systemAppearance()
     sharedPageProcess()
+    pageGarbage()
     spaceAppearanceTests() // space-appearance-tests.swift: a space's light or dark, its web view's appearance
     pipPanelTests() // pip-panel-tests.swift: picture in picture's floating panel and its page
     backgroundStoreTests() // background-store-tests.swift: spaces' pictures made, kept, found, pruned and served
@@ -778,4 +779,26 @@ final class FakeRegistrar: HotKeyRegistrar {
     let e = apart.makeWebView(size: NSSize(width: 100, height: 100))
     let f = apart.makeWebView(size: NSSize(width: 100, height: 100))
     check("shared process: MarginSharedPageProcess NO: a process each", load(e) && load(f) && pid(e) != pid(f), "\(pid(e)) \(pid(f))")
+}
+
+// The page's garbage collected at a quiet moment (PageGarbage, perf/page-collects): only once the page's process is
+// `worth` over its lowest since the last collection and nobody has touched anything for `quiet` seconds; the low read
+// again after a collection and for a new process. The footprint read (PageProcess) reads a real process.
+@MainActor func pageGarbage() {
+    let mb: UInt64 = 1 << 20
+    var g = PageGarbage()
+    check("page garbage: the first reading only sets the low", g.drawn(pid: 7, footprint: 200 * mb, still: 60) == nil && g.low == 200 * mb)
+    check("page garbage: lower, the low follows", g.drawn(pid: 7, footprint: 180 * mb, still: 60) == nil && g.low == 180 * mb)
+    check("page garbage: under `worth` over the low, nothing", g.drawn(pid: 7, footprint: 180 * mb + PageGarbage.worth - 1, still: 60) == nil)
+    check("page garbage: worth it but the user isn't still, nothing (a switch or a slide may be under way)",
+          g.drawn(pid: 7, footprint: 260 * mb, still: PageGarbage.quiet - 0.1) == nil && g.low == 180 * mb)
+    check("page garbage: worth it and still: collect, how far over the low said",
+          g.drawn(pid: 7, footprint: 260 * mb, still: PageGarbage.quiet) == 80 * mb)
+    check("page garbage: after a collection the low is read again", g.low == nil && g.drawn(pid: 7, footprint: 190 * mb, still: 60) == nil && g.low == 190 * mb)
+    check("page garbage: not again until it's grown again", g.drawn(pid: 7, footprint: 200 * mb, still: 60) == nil)
+    check("page garbage: a new process: its own low, nothing collected", g.drawn(pid: 8, footprint: 400 * mb, still: 60) == nil && g.low == 400 * mb && g.pid == 8)
+    let mine = PageProcess.footprint(getpid())
+    check("page garbage: a process's footprint read", (mine ?? 0) > mb, "\(mine.map { "\($0 >> 20) MB" } ?? "nil")")
+    check("page garbage: no process, no footprint", PageProcess.footprint(-1) == nil)
+    check("page garbage: the time since the last input read", PageProcess.stillFor() >= 0)
 }
