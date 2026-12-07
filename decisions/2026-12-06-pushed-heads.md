@@ -11,4 +11,11 @@ and more as a library grows. The tests only ever read small pushes from it (toas
   the limit whole). The tests that read `pushed` look only for small messages, so they read the same.
 - **Before (measured):** `heap` on the installed Margin: 27 `Swift.StringStorage` of 180,224 bytes, each a whole state,
   4.9 MB live. `footprint`: Margin 107 MB at rest, 46 MB of it Malloc Small.
-- **After:** to measure on the installed build, the same way (`heap` counts no state's whole text; `footprint`'s total).
+- **After (measured):** the installed build was main 561d7027 with this change and `perf/page-collects`, measured 66 min after
+  launch.
+  - `heap`: 8 strings of 100 kB or more (2.2 MB), down from 37 (6.7 MB). Of them, 4 are state-sized (168 kB), down from 27
+    or more; those are the current state's own copies, and `pushed` holds no whole state by construction.
+  - `footprint`: Margin 87 MB (Malloc Small 26 MB), down from 112 MB (51 MB).
+  - Not all of that footprint drop is this change: the build before was an earlier main (#148 to #150 came between), and
+    Margin was idle in the hour after. The saving that is this change's is the states `pushed` no longer keeps: 4.5 MB as
+    measured, up to 8.4 MB (50 states) with this library in use.
