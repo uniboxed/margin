@@ -561,7 +561,9 @@ final class HostEngine {
     private var freezeHolds = 0 // steps holding the freeze now (Margin's quit gives every host back at once)
     private var preparing = false // a window made ready out of sight (`prepare`): parked once it's placed, never shown
     private var openWanted: (@MainActor () -> Bool)? // the open under way still wanted (`open`'s `wanted`; nil: always)
-    private var orderChecks = 0 // switches whose windows' order was read (switchIn): a run's first few only
+    // A switch's activation of its app (switchIn), started alongside and not waited for there: the next operation waits for
+    // it first (`serial`), so two activations never overtake each other.
+    private var fronting: Task<Void, Never>?
 
     private var tail: Task<Void, Never>?
     // The operations under way, by their turn: the caller's name (`serial`'s `what`) and since when.
@@ -3228,6 +3230,9 @@ final class HostEngine {
                     _ = await previous.value
                 }
             }
+            // (A switch's activation still under way: over before anything else is done, so a later one is never
+            // overtaken by it.)
+            if let fronting = self.fronting { await fronting.value }
             self.turns += 1
             let turn = self.turns
             self.underWay[turn] = (what, self.sys.now())
@@ -4276,12 +4281,11 @@ final class HostEngine {
     }
 
     // A member shown again (the fast path, no full-screen exit or entry): into Margin's Space out of its private Space,
-    // its app in front, then the one shown before out of it (a member parked as it is; a window its frame given back
-    // first, under the freeze). The new one comes in before the old one leaves: Margin's page area isn't seen between the
-    // two. Its app is made active while the old one still covers it (Tirth, 2026-11-20: "a focus flicker", the window
-    // seen drawn as inactive, then active, ~30 ms later): a window keeps its place in the window server's order as it
-    // moves between Spaces, and the one coming back was last raised before the one leaving, so it's behind it until its
-    // app's activation raises it, active from its first frame seen.
+    // then the one shown before out of it (a member parked as it is; a window its frame given back first, under the
+    // freeze). The new one comes in before the old one leaves: Margin's page area isn't seen between the two. Its app is
+    // brought in front alongside, never waited for (Tirth, 2026-12-06: "show the next tab instantly"; the app's answer
+    // took 54-242 ms of every app switch): its window is seen drawn as inactive until its app's activation takes, the
+    // trade he chose over 2026-11-20's "focus flicker" wait. The next operation waits for that activation (`fronting`).
     private func switchIn(_ host: Host) async -> HostResult {
         let started = sys.now()
         var times: [String] = []
@@ -4303,18 +4307,18 @@ final class HostEngine {
             }
         }
         step("in", t0)
-        // (Its app in front before the one before leaves: never seen drawn as inactive. Said with the switch.)
-        t0 = sys.now()
-        let fronted = await front(host)
-        let frontMs = ms(since: t0)
-        // (Its order against the one leaving read for a run's first switches only: a check on the real screen, never a cost
-        // every switch pays.)
-        var behind: Bool??
-        if let previous, orderChecks < 5 { orderChecks += 1; behind = windowBehind(host.window, previous.window) }
+        // (Its app brought in front alongside: the switch goes on without its answer, said once it came.)
+        let frontFrom = sys.now()
+        fronting = Task { [self] in
+            let fronted = await front(host)
+            Diagnostics.note("host: \(host.id): \(fronted ? "its app in front \(ms(since: frontFrom)) ms after its window came in (alongside its switch, not waited for)" : "its app not brought in front")")
+        }
         if let previous {
             t0 = sys.now()
             guard await retire(previous) else {
-                // (The one before stays shown: this one back out of sight, in the private Space it came from.)
+                // (The one before stays shown: this one back out of sight, in the private Space it came from, once its
+                // app's activation is over: never moved away while macOS raises it.)
+                await fronting?.value
                 if let priv = host.privateSpace, sys.move(window: host.window, to: priv) {
                     _ = await wait(options.parkWait, every: options.memberEvery) { self.sys.spaces(window: host.window) == [] }
                 } else { host.privateSpace = nil; _ = await parkMember(host, emitting: false) }
@@ -4345,14 +4349,10 @@ final class HostEngine {
         host.phase = .shown
         shown = host.id // (Margin's window in front of it from now: hostedWindow)
         saveMarker()
-        // (Switched once it's in and the one before is out: its app in front after, not counted in the switch (2026-11-17,
-        // Messages: front 79 of 142 ms, Accessibility's raise answered late by the app).)
+        // (Switched once it's in and the one before is out; its app's activation goes on alongside, never counted in it.)
         let total = ms(since: started)
         emit(.shown(host.id, ms: total))
-        // (`behind`: whether it came in behind the one leaving, as the window server's order read just before that left:
-        // its app's activation in front then never showed it inactive. Said, to check on the real screen.)
-        let order = behind.map { $0 == true ? ", it came in behind the one before" : $0 == false ? ", it came in IN FRONT of the one before (seen inactive until its app's activation)" : ", their order unread" } ?? ""
-        Diagnostics.note("host: \(host.id) switched in \(total) ms (\(times.joined(separator: ", ")))\(fronted ? "; its app in front first, \(frontMs) ms, before the one before left" : "; its app not brought in front")\(order)")
+        Diagnostics.note("host: \(host.id) switched in \(total) ms (\(times.joined(separator: ", "))); its app brought in front alongside")
         return .shown(host.id, placed: true)
     }
 
