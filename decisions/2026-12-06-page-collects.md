@@ -44,5 +44,10 @@ the app's policy, answered like Margin.app, with a library of real size.
 
   JavaScriptCore's own full collections come or don't; the rule bounds what's held between them.
 - **Before (measured on Tirth's Mac):** the page's process at rest, 237 MB (WebKit Malloc 168 MB), and 738 MB at its peak.
-- **After:** to be measured on the installed build, the same way (`footprint` of the page's process at rest and its
-  peak). Each collection also logs its footprint before and at the next reading (`Margin's page: … collected`).
+- **After, first look:** measured on the installed build (main 561d7027 with this change and `perf/pushed-heads`), sampled
+  every minute for 65 min after launch. Margin sat idle the whole time: its log shows only the launch. The page's process
+  stayed at 78–81 MB (WebKit Malloc 44–46 MB), and no collection was asked for. That's right, since no garbage was made,
+  but it measures no saving. The saving can only be read after real use. Each collection logs its footprint when asked
+  and at the next reading (`/usr/bin/log show --predicate 'subsystem == "com.unibox.margin" AND eventMessage CONTAINS
+  "garbage"'`). Compare that with the page's footprint at the same uptime before: 237 MB at 52 min, 245 MB at about
+  100 min.
