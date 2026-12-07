@@ -347,6 +347,29 @@ final class Shell: ExtensionLinkDelegate {
         pollTimer?.invalidate()
         pollTimer = nil
         guard !stopped else { return }
+        // (The host's window-server reads taken off the main thread first, where its system can (HostSystem `prefetch`):
+        // read on it, they held Margin's page's frames back, issue #14. One at a time; a read asked meanwhile comes
+        // right after it.)
+        if let host, host.prefetches {
+            guard !prefetching else { trackAgain = true; return }
+            prefetching = true
+            Task {
+                await host.prefetchPoll()
+                prefetching = false
+                trackNow()
+                if trackAgain { trackAgain = false; soon() }
+            }
+            return
+        }
+        trackNow()
+    }
+    private var prefetching = false
+    private var trackAgain = false
+
+    private func trackNow() {
+        pollTimer?.invalidate()
+        pollTimer = nil
+        guard !stopped else { return }
         updateHostedKeys()
         host?.poll()
         hosted?.sweepRestoredSafariWindows()

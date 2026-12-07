@@ -1414,6 +1414,11 @@ final class HostEngine {
     // operation runs (it reads the same things); held off that way for over a second, it's said once.
     // (One poll's reads in one batch: the Space list read once for all of them.)
     func poll() { sys.batch { pollNow() } }
+    // The poll's window-server reads taken off the main thread first, where the system can (HostSystem `prefetch`): every
+    // host's window's Spaces and Margin's own window's, the window lists, the managed Spaces. The shell's, just before
+    // each `poll`.
+    var prefetches: Bool { sys.prefetches }
+    func prefetchPoll() async { await sys.prefetch(windows: hosts.values.map(\.window) + (marginWindow > 0 ? [marginWindow] : [])) }
 
     private func pollNow() {
         if !picks.isEmpty { dropStalePicks() }
@@ -1519,10 +1524,12 @@ final class HostEngine {
         traceToolbars()
         keepChromeWatch()
         keepChromeTick()
-        // (Every poll while a Safari window is shown, not only when a toolbar's out or a cover's up: an event of Safari's
-        // missed (the real screen, 2026-11-29 20:42: its address field's popover up over a pane, its toolbar resting, no
-        // look since) is made good at the next poll; a read at rest costs a few ms of Accessibility, 1.5 s apart.)
-        if chromeWanted() || !chromeHosts.isEmpty { lookAtChrome(early: true) }
+        // (While a Safari window is shown, not only when a toolbar's out or a cover's up: an event of Safari's missed (the
+        // real screen, 2026-11-29 20:42: its address field's popover up over a pane, its toolbar resting, no look since)
+        // is made good by a poll. Within 2 s of Margin's page moving, at rest's pace unless a toolbar's out or a cover's up:
+        // read every 0.1 s after a motion it cost Margin's page frames, issue #14. The core's: schedule.rs `chrome_look_due`.)
+        let chromeUp = chromeWanted()
+        if chromeUp || !chromeHosts.isEmpty, margin_schedule_chrome_look_due(sys.now(), chromeLookAt, chromeUp, liveMovedAt) { lookAtChrome(early: true) }
         reconcile()
     }
 
@@ -1564,7 +1571,10 @@ final class HostEngine {
     private var chromeLooking = false
     private var chromeAgain = false
     var chromeBusy: Bool { chromeLooking } // (a look under way: the tests wait for it)
-    private var chromeLookAt = 0.0
+    private var chromeLookAt = -Double.infinity
+    // (When Margin's page last moved under a live follow (a frame asked, its start or end): the poll's chrome look slows
+    // just after, `pollNow`.)
+    private var liveMovedAt = -Double.infinity
     private var chromeSlowSaid = false
 
     private var chromeHosts: [Host] { visibleHosts.filter { $0.safariWindow != nil && $0.phase == .shown && $0.mode == .fullScreen } }
@@ -6246,39 +6256,47 @@ final class HostEngine {
     // A drag of the sidebar's edge began (true) or is over (false). True back: the one shown follows it live (a tile's
     // window, or a window-mode window by Accessibility); false: it doesn't (the session holds the page area's changes
     // until the drag is over, as before). Margin's Space is told a live resize is under way (`LiveResizing`, set false
-    // after: the hosted app gets one live-resize start and end, not one per frame: the kit's lead 4).
+    // after: the hosted app gets one live-resize start and end, not one per frame: the kit's lead 4), once a frame
+    // resizes a tile: a slide that only moves them never tells it.
     @discardableResult func dragging(_ on: Bool) -> Bool {
         if on {
             // (Several visible, docs/PEEK-SPLIT.md §1: every visible tile or window-mode window follows, each its own rect.
             // The core's: none under way, not quitting, the one shown shown, and it or another visible one follows.)
             guard let others = core.liveStart(now: sys.now(), quitting: quitting), let host = shown.flatMap({ hosts[$0] }) else { return false }
             liveStats = LiveStats(since: sys.now())
+            liveMovedAt = sys.now()
             liveRects = [:]
             // (Its minimum read once more as the drag begins (one read, none per frame): the page's edge stops there.)
             liveSpace = nil
             liveWidest = [:]
-            if host.tile != nil { learnMinimum(host); liveBegin() }
-            for o in others.compactMap({ byHandle[$0] }) where o.tile != nil {
+            // (Each tile's rect as the drag begins: Margin's Space is told a live resize only once a frame resizes one,
+            // `sendLive`; a slide that only moves them (the Library's) tells it nothing.)
+            liveBegan = [:]
+            if let tile = host.tile { learnMinimum(host); liveBegan[host.id] = sys.tileRect(tile) }
+            for o in others.compactMap({ byHandle[$0] }) {
+                guard let tile = o.tile else { continue }
                 learnMinimum(o)
-                liveBegin()
+                liveBegan[o.id] = sys.tileRect(tile)
             }
             // (Safari's tiles' widths as the drag begins, those of a Safari that may still scale its pages: `relayNarrowed`
             // at its end.)
             for h in [host] + others.compactMap({ byHandle[$0] }) where h.safariWindow != nil && safariMayScale(h.pid) {
                 if let tile = h.tile, let r = sys.tileRect(tile) { liveWidest[h.id] = r.width }
             }
-            Diagnostics.note("host: live resize: began, \(host.id) at \(Int(sys.bounds(window: host.window)?.width ?? 0)) pt: " + (liveSpace.map { "Margin's Space \($0.space) told\($0.taken ? "" : " (NOT taken)")" } ?? "no tile follows, Margin's Space not told"))
+            Diagnostics.note("host: live resize: began, \(host.id) at \(Int(sys.bounds(window: host.window)?.width ?? 0)) pt: " + (liveBegan.isEmpty ? "no tile follows, Margin's Space not told" : "Margin's Space told once a frame resizes a tile"))
             return true
         }
         guard core.liveEnd() else { return false }
         liveRects = [:]
+        liveBegan = [:]
         // (Told it's over whenever it was told it began, tiles on or not now: a Space left in its live resize keeps its
         // windows' own (a web view in one lays out at the width it began at and shrinks to fit any narrower).)
         let told = liveSpace
         liveSpace = nil
         let over = told.map { sys.setLiveResizing($0.space, false) }
-        Diagnostics.note("host: live resize: in \(ms(since: liveStats.since)) ms: \(liveStats.line) (wait \(Int(options.liveWait * 1000)) ms)" + (over.map { $0 ? "; its Space told it's over" : "; its Space told it's over (NOT taken)" } ?? ""))
+        Diagnostics.note("host: live resize: in \(ms(since: liveStats.since)) ms: \(liveStats.line) (wait \(Int(options.liveWait * 1000)) ms)" + (over.map { $0 ? "; its Space told it's over" : "; its Space told it's over (NOT taken)" } ?? "; nothing resized, its Space never told"))
         lastLive = liveStats
+        liveMovedAt = sys.now()
         // (A Safari tile the drag left narrower than it was in it: laid out again at its width, `relayNarrowed`.)
         let widest = liveWidest
         liveWidest = [:]
@@ -6378,8 +6396,10 @@ final class HostEngine {
         }
     }
 
-    // Margin's Space told a live resize began, once a drag (`dragging`): the Space, and whether the window server took it.
+    // Margin's Space told a live resize began, once a drag, at its first frame that resizes a tile (`sendLive`): the
+    // Space, and whether the window server took it. Each tile's rect as the drag began (`dragging`), nil: unread.
     private var liveSpace: (space: UInt64, taken: Bool)?
+    private var liveBegan: [HostID: CGRect?] = [:]
     private func liveBegin() {
         guard liveSpace == nil else { return }
         liveSpace = (marginSpace, sys.setLiveResizing(marginSpace, true))
@@ -6398,6 +6418,7 @@ final class HostEngine {
         let now = sys.now()
         guard core.liveFollow(now: now, p) else { return }
         liveStats.asked += 1
+        liveMovedAt = now
         if let last = liveStats.lastAsk { liveStats.gaps.append(now - last) }
         liveStats.lastAsk = now
         if !rects.isEmpty, rects != liveRects {
@@ -6422,6 +6443,13 @@ final class HostEngine {
         case .none: return nil
         case .tile(let rect, let page):
             guard let tile = host.tile else { return nil }
+            // (Margin's Space told a live resize is under way before the first frame that resizes a tile: the core's,
+            // host/model/live.rs `live_resizes`.)
+            if liveSpace == nil {
+                let began = liveBegan[host.id] ?? nil
+                let resizes = withUnsafePointer(to: began?.raw ?? MarginRect()) { margin_live_resizes(began == nil ? nil : $0, rect.raw) }
+                if resizes { liveBegin() }
+            }
             observer.sized(pid: host.pid, rects: [rect, page]) // (no cause noted a frame: a drag is the person's)
             guard sys.setTileRect(tile, rect) else { return nil }
             if let w = liveWidest[host.id], rect.width > w { liveWidest[host.id] = rect.width }

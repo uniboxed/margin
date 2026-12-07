@@ -49,6 +49,13 @@ protocol HostSystem: AnyObject {
     // One poll's reads (synchronous, nothing moved in between): the Space list read once for all of them. Outside one,
     // every read is fresh (an operation reads before and after its own moves).
     func batch(_ body: () -> Void)
+    // The next poll's window-server reads taken off the main thread first, for its `batch`: the window lists, the
+    // managed Spaces, `windows`' Spaces. Each is a round trip to a window server that's busy drawing, and taken on the
+    // main thread they held it 8-26 ms a poll, every 0.1 s after any activity: Margin's own page, whose frames that
+    // thread commits, missed one or two each time (2026-12-07, issue #14). `prefetches` false: none here (the
+    // stand-in's), the poll reads as it goes.
+    var prefetches: Bool { get }
+    func prefetch(windows: [Int]) async
     var onAppQuit: ((pid_t) -> Void)? { get set }
     // Whether it's hidden (nil: not running). An app started with no Dock icon is started hidden (LaunchServices' hide
     // option): a hidden app's windows aren't in Accessibility's list, and some apps make or expose their window only
@@ -246,6 +253,8 @@ extension HostSystem {
         return { [self] in await sleep(at - now()) }
     }
     func batch(_ body: () -> Void) { body() }
+    var prefetches: Bool { false }
+    func prefetch(windows: [Int]) async {}
     // (A stand-in that doesn't play it: unread.)
     func launchArguments(pid: pid_t) -> [String]? { nil }
     func appVersion(pid: pid_t) -> String? { nil }
@@ -900,12 +909,24 @@ final class RealHostSystem: HostSystem {
     // (One poll's: a running app read once (each a LaunchServices request), the session's state once.)
     private var appMemo: [pid_t: NSRunningApplication?] = [:]
     private var awayMemo: Bool?
+    // (One poll's window-server reads, taken off the main thread just before it: `prefetch`. Only a poll's own batch
+    // uses them, and only one taken just now; any read they don't hold is made as it comes.)
+    private var prefetched: PollReads?
+    private var pollReads: PollReads?
+    private var allWindowsMemo: [ServerWindow]?
     func batch(_ body: () -> Void) {
         if batching { return body() }
         batching = true
         displaysMemo = nil
-        defer { batching = false; displaysMemo = nil; appMemo = [:]; awayMemo = nil }
+        if let p = prefetched, ProcessInfo.processInfo.systemUptime - p.at < PollReads.fresh { pollReads = p }
+        prefetched = nil
+        defer { batching = false; displaysMemo = nil; appMemo = [:]; awayMemo = nil; pollReads = nil; allWindowsMemo = nil }
         body()
+    }
+    var prefetches: Bool { !PrivateCalls.inTests }
+    func prefetch(windows: [Int]) async {
+        let sky = self.sky, refuses = spacesRW.refuses
+        prefetched = await Task.detached(priority: .userInitiated) { PollReads.read(sky: sky, refuses: refuses, windows: windows) }.value
     }
     private func runningApp(_ pid: pid_t) -> NSRunningApplication? {
         guard batching else { return NSRunningApplication(processIdentifier: pid).flatMap { $0.isTerminated ? nil : $0 } }
@@ -918,7 +939,7 @@ final class RealHostSystem: HostSystem {
     private func readDisplays() -> [DisplaySpaces]? {
         guard batching else { return spacesRW.displays() }
         if let memo = displaysMemo { return memo }
-        let read = spacesRW.displays()
+        let read = pollReads?.displays.flatMap(DisplaySpaces.parse) ?? spacesRW.displays()
         displaysMemo = .some(read)
         return read
     }
@@ -1138,8 +1159,17 @@ final class RealHostSystem: HostSystem {
         return nil
     }
 
-    func serverWindows(pid: pid_t) -> [ServerWindow]? { CGWindowSource().read(of: [pid])?.filter { $0.pid == pid } }
-    func onScreenWindows() -> [ServerWindow]? { CGWindowSource().onScreen() }
+    func serverWindows(pid: pid_t) -> [ServerWindow]? {
+        if batching, let all = pollReads?.all {
+            if allWindowsMemo == nil { allWindowsMemo = CGWindowSource().parse(all, of: nil) }
+            return allWindowsMemo?.filter { $0.pid == pid }
+        }
+        return CGWindowSource().read(of: [pid])?.filter { $0.pid == pid }
+    }
+    func onScreenWindows() -> [ServerWindow]? {
+        if batching, let list = pollReads?.onScreen { return CGWindowSource().parse(list, of: []) }
+        return CGWindowSource().onScreen()
+    }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? {
         guard number > 0, let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]],
               let w = list.first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number }) else { return nil }
@@ -1161,7 +1191,10 @@ final class RealHostSystem: HostSystem {
         readDisplays()?.map { d in "\(d.current.map { "\($0)" } ?? "none")\(d.current.map { c in d.spaces.contains { $0.id == c } } == false ? " (not listed)" : "")" }
     }
     func bounds(window: Int) -> CGRect? { sky.modelBounds(of: window) }
-    func spaces(window: Int) -> [UInt64]? { spacesRW.spaces(of: window) }
+    func spaces(window: Int) -> [UInt64]? {
+        if batching, let read = pollReads?.spaces[window] ?? nil { return read }
+        return spacesRW.spaces(of: window)
+    }
     func orderedIn(window: Int) -> Bool? { sky.orderedIn(window) }
     func spaceType(_ space: UInt64) -> Int? { calls.spaceType(space) }
 
@@ -1299,4 +1332,28 @@ final class RealHostSystem: HostSystem {
     }
     // (Set false at the end, never removed: a key taken away doesn't end the live resize, the kit's lead 4.)
     func setLiveResizing(_ space: UInt64, _ on: Bool) -> Bool { calls.setValues(space, ["LiveResizing": on]) }
+}
+
+// One poll's window-server reads, taken off the main thread (RealHostSystem `prefetch`): every window (`.optionAll`, as
+// `serverWindows` reads them), the ones on screen (as `onScreenWindows`), the managed Spaces (raw, as `readDisplays`
+// parses them) and some windows' Spaces (as `spaces(window:)`, mask 7). Nil: that read gave nothing (read again as it
+// comes). Used by the poll only within `fresh` of being taken.
+nonisolated struct PollReads: @unchecked Sendable {
+    static let fresh = 0.25
+    let at: Double
+    let all: [[String: Any]]?
+    let onScreen: [[String: Any]]?
+    let displays: [[String: Any]]?
+    let spaces: [Int: [UInt64]?]
+
+    static func read(sky: SkyLight, refuses: Bool, windows: [Int]) -> PollReads {
+        let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        let onScreen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        var spaces: [Int: [UInt64]?] = [:]
+        if !refuses {
+            for w in Set(windows) { if let n = UInt32(exactly: w), n > 0 { spaces[w] = .some(sky.spaces(forWindows: [n], mask: 7)) } }
+        }
+        return PollReads(at: ProcessInfo.processInfo.systemUptime, all: all, onScreen: onScreen,
+                         displays: refuses ? nil : sky.managedDisplaySpaces(), spaces: spaces)
+    }
 }

@@ -324,6 +324,13 @@ pub extern "C" fn margin_schedule_wake_due(now: f64, last: f64, live_on: bool) -
     margin_core::host::schedule::wake_due(now, last, live_on)
 }
 
+/// Whether the poll reads Safari's own chrome by Accessibility now (host/schedule.rs `chrome_look_due`); `last` and
+/// `moved` minus infinity: none yet.
+#[unsafe(no_mangle)]
+pub extern "C" fn margin_schedule_chrome_look_due(now: f64, last: f64, wanted: bool, moved: f64) -> bool {
+    margin_core::host::schedule::chrome_look_due(now, last, wanted, moved)
+}
+
 /// Seconds until the engine's next look (host/schedule.rs `next_poll`); `active_for` NaN: no activity yet. Less than
 /// zero: none until an event.
 #[unsafe(no_mangle)]
