@@ -178,6 +178,7 @@ final class HostObserver {
                 w.misses = 0
                 cost.spacesReads += 1
                 w.spaces = sys.spaces(window: n)
+                w.orderedIn = sys.orderedIn(window: n)
                 w.privateSpace = w.spaces == [] ? t.parked[n] : nil
                 w.place = HostModelWindow.place(spaces: w.spaces, parkedIn: w.privateSpace, marginSpace: marginSpace, type: spaceType)
                 if w.place == .desktop, let s = w.spaces?.first { w.home = s }
@@ -274,6 +275,7 @@ final class HostObserver {
                 w.bounds = b
                 cost.spacesReads += 1
                 w.spaces = sys.spaces(window: n)
+                w.orderedIn = sys.orderedIn(window: n)
                 w.place = HostModelWindow.place(spaces: w.spaces, parkedIn: nil, marginSpace: marginSpace, type: spaceType)
                 if w.place == .desktop, let s = w.spaces?.first { w.home = s }
                 w.everPlaced = w.place.placed

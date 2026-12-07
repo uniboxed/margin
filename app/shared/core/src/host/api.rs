@@ -221,11 +221,20 @@ pub enum Request {
     /// The earliest time the core has something to do on its own (none: wake it with the next event).
     NextWake,
     /// The windows of `pid` Margin could host, front first (choice.rs `candidates`).
+    #[serde(rename_all = "camelCase")]
     Candidates {
         server: Vec<ServerWin>,
         pid: u32,
         #[serde(default)]
         excluded: Vec<i64>,
+        /// The windows read as ordered out, those in a user Space, and whether the app is hidden: a window drawn nowhere
+        /// is never a candidate (choice.rs `drawn_nowhere`). Absent: none read.
+        #[serde(default)]
+        ordered_out: Vec<i64>,
+        #[serde(default)]
+        in_space: Vec<i64>,
+        #[serde(default)]
+        hidden: Option<bool>,
     },
     /// Every correction's budget by its key family, and the reconciler's and the kinds' constants: read once.
     Constants,
@@ -1024,11 +1033,17 @@ impl HostCore {
                 json!({ "entries": entries, "shown": self.model.shown(), "focus": self.model.focus_wanted() })
             }
             Request::NextWake => json!({ "at": self.driver.guard.next_wake() }),
-            Request::Candidates { server, pid, excluded } => {
+            Request::Candidates { server, pid, excluded, ordered_out, in_space, hidden } => {
                 let list: Vec<ServerWindow> = server.iter().map(ServerWindow::from).collect();
                 let excluded: BTreeSet<i64> = excluded.into_iter().collect();
-                let numbers: Vec<i64> =
-                    choice::candidates(&list, pid, |n| excluded.contains(&n)).iter().map(|w| w.number).collect();
+                let out: BTreeSet<i64> = ordered_out.into_iter().collect();
+                let spaced: BTreeSet<i64> = in_space.into_iter().collect();
+                let drawn_nowhere =
+                    |n: i64| choice::drawn_nowhere(Some(!out.contains(&n)), spaced.contains(&n), hidden);
+                let numbers: Vec<i64> = choice::candidates(&list, pid, |n| excluded.contains(&n) || drawn_nowhere(n))
+                    .iter()
+                    .map(|w| w.number)
+                    .collect();
                 json!({ "candidates": numbers })
             }
             Request::NextPoll { facts } => json!({ "after": super::schedule::next_poll(&facts) }),
@@ -1982,6 +1997,19 @@ mod tests {
             json!({ "type": "candidates", "server": [w(3, 7, 800.0), w(1, 7, 800.0), w(2, 8, 800.0), w(4, 7, 50.0)], "pid": 7, "excluded": [3] }),
         );
         assert_eq!(got["candidates"], json!([1]));
+        // FaceTime's closed windows (ordered out in their Desktop, its app not hidden): never candidates. Ordered out in
+        // no Space (the Phone's window until it's activated, a spare): kept, as a hidden app's.
+        let got = call(
+            &mut core,
+            json!({ "type": "candidates", "server": [w(1, 7, 800.0), w(5, 7, 800.0), w(6, 7, 800.0), w(8, 7, 800.0)], "pid": 7,
+                    "orderedOut": [5, 6, 8], "inSpace": [1, 5, 6], "hidden": false }),
+        );
+        assert_eq!(got["candidates"], json!([1, 8]));
+        let got = call(
+            &mut core,
+            json!({ "type": "candidates", "server": [w(5, 7, 800.0), w(6, 7, 800.0)], "pid": 7, "orderedOut": [5, 6], "inSpace": [5, 6], "hidden": true }),
+        );
+        assert_eq!(got["candidates"], json!([5, 6]));
     }
 
     #[test]

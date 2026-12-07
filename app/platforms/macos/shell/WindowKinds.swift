@@ -72,6 +72,7 @@ nonisolated enum WindowKinds {
         var axMain = false // its app's main window, by Accessibility
         var axFocused = false
         var firstSeen: Double? = nil // when Margin first saw it (the engine's clock)
+        var orderedIn: Bool? = nil // drawn on some Space by the window server (false: ordered out; nil: unread)
     }
 
     // What Margin knows of the app: whether it started it, the windows it hosts, the ones it opened only to wake it, and
@@ -92,6 +93,8 @@ nonisolated enum WindowKinds {
         var hostRects: [CGRect] = []
         // Its windows that are Margin's quick windows (QuickBar.swift): the person's, never hosted (margin-core kinds.rs).
         var quick: Set<Int> = []
+        // Its app hidden (nil: unread): a hidden app's windows are all ordered out, so none is drawn nowhere then.
+        var hidden: Bool? = nil
     }
 
     // Margin's last sizing of an app's window: when, and the rects it set (a tile's, the window's frame).
@@ -148,6 +151,7 @@ nonisolated extension WindowKinds.Window {
         if let canFullScreen { d["canFullScreen"] = canFullScreen }
         if let minimized { d["minimized"] = minimized }
         if let firstSeen { d["firstSeen"] = firstSeen }
+        if let orderedIn { d["orderedIn"] = orderedIn }
         return d
     }
 }
@@ -159,6 +163,7 @@ nonisolated extension WindowKinds.App {
         if let r = resized { d["resized"] = ["at": r.at, "rects": r.rects.map(\.coreJSON)] }
         if !hostRects.isEmpty { d["hostRects"] = hostRects.map(\.coreJSON) }
         if !quick.isEmpty { d["quick"] = quick.sorted() }
+        if let hidden { d["hidden"] = hidden }
         return d
     }
 }

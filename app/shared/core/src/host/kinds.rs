@@ -184,6 +184,10 @@ pub struct Window {
     /// When Margin first saw it (seconds, the caller's clock; None: not known).
     #[serde(default)]
     pub first_seen: Option<f64>,
+    /// Ordered in (drawn on some Space) by the window server; Some(false): ordered out, whatever Spaces it's listed in.
+    /// None: unread.
+    #[serde(default)]
+    pub ordered_in: Option<bool>,
 }
 
 fn one() -> f64 {
@@ -214,6 +218,7 @@ impl Window {
             ax_main: false,
             ax_focused: false,
             first_seen: None,
+            ordered_in: None,
         }
     }
     fn placed_now(&self) -> bool {
@@ -252,6 +257,8 @@ pub struct AppFacts {
     /// Its windows that are Margin's quick windows (session/quick.rs: a link from another app, a Safari window of the
     /// person's on their Desktop with Margin's bar on it): never hosted, never a hosted window's replacement.
     pub quick: BTreeSet<i64>,
+    /// The app hidden (None: unread): a hidden app's windows are all ordered out.
+    pub hidden: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -373,6 +380,23 @@ pub fn classify(windows: &[Window], app: &AppFacts, placement: &Placement) -> BT
             out.insert(
                 w.number,
                 verdict(WindowKind::Transient, "closed (Accessibility: destroyed), still listed by the window server"),
+            );
+            continue;
+        }
+        // (Drawn nowhere: in a Space, ordered out while its app isn't hidden, not minimized, not hosted. FaceTime's closed windows, the
+        // real Mac 2026-12-07: still listed by the window server in their Desktop, ordered out, Accessibility's word of
+        // their close lost with Margin's restart; read as "own" windows, one became its app's main ("the newer") when
+        // the hosted one closed, and was adopted into the page area, where Accessibility never found it again.)
+        if !app.hosted.contains(&w.number)
+            && w.minimized != Some(true)
+            && super::choice::drawn_nowhere(w.ordered_in, w.place.in_user_space(), app.hidden)
+        {
+            out.insert(
+                w.number,
+                verdict(
+                    WindowKind::Transient,
+                    "ordered out with its app not hidden: drawn nowhere (a window its app closed and keeps listed, or a spare)",
+                ),
             );
             continue;
         }

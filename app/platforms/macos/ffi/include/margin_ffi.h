@@ -186,8 +186,11 @@ uint8_t margin_model_bring_in(MarginHostCore *core, uint32_t handle, uint8_t poi
 // A window-mode window's frame (host/layout.rs): centred at whole points; its frame from where it is (false: there
 // already); where it should be.
 MarginRect margin_layout_inside(MarginRect page, double width, double height);
-bool margin_layout_window_frame(MarginRect page, MarginRect now, bool resizable, bool placed_before, double tolerance, MarginRect *out);
-bool margin_layout_at_page_area(MarginRect bounds, MarginRect area, double tolerance);
+// `has_own`/`own_for`: the page area the window keeps a frame of its own in (`learn_own_frame`: FaceTime's aspect
+// ratio), centred there within OWN_FRAME_SLACK, never sized again there.
+bool margin_layout_window_frame(MarginRect page, MarginRect now, bool resizable, bool has_own, MarginRect own_for, bool placed_before, double tolerance, MarginRect *out);
+bool margin_layout_at_page_area(MarginRect bounds, MarginRect area, bool has_own, MarginRect own_for, double tolerance);
+bool margin_layout_learn_own_frame(bool has_before, MarginRect before, MarginRect page, MarginSize want, MarginSize got, double tolerance, MarginRect *out);
 // A window-mode window's floor in a split's pane (host/layout.rs `window_floor`: a fixed size's own, a resizable one's
 // learnt minimum; false: none), and a resizable one's minimum learnt from a placing (`learn_window_min`; false: none).
 bool margin_layout_window_floor(bool resizable, MarginSize size, bool has_learnt, MarginSize learnt, MarginSize *out);

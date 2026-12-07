@@ -223,11 +223,59 @@ pub fn inside(page: &Rect, size: Size) -> Rect {
     )
 }
 
+/// How far off its page area's centre (pt, along each axis) a window that keeps a frame of its own may sit and still be
+/// in its place. FaceTime (a UIKit app keeping its video's aspect ratio, the real Mac 2026-12-07): asked for its page
+/// area 1254×933 it took 1253×783 centred, then nudged itself to 1250×781 two points off; at 1 pt that was "not at its
+/// page area", the page area was asked again, it fitted itself again (animated), and the two went on for seconds.
+pub const OWN_FRAME_SLACK: f64 = 6.0;
+
+/// Whether a resizable window keeps a frame of its own in `page`: learnt there (`own_for`, `learn_own_frame`; another
+/// page area since: asked again), within it and centred within `OWN_FRAME_SLACK`.
+fn own_frame_holds(b: &Rect, page: &Rect, own_for: Option<&Rect>, tolerance: f64) -> bool {
+    own_for.is_some_and(|o| near(o, page, tolerance))
+        && b.width <= page.width + tolerance
+        && b.height <= page.height + tolerance
+        && (b.mid_x() - page.mid_x()).abs() <= OWN_FRAME_SLACK
+        && (b.mid_y() - page.mid_y()).abs() <= OWN_FRAME_SLACK
+}
+
+/// A resizable window asked for its page area (`page`, `want` its size) that settled at `got`: it keeps a frame of its
+/// own there (Some(page)) when it took less than asked along an axis (past `tolerance`) and more along none (an aspect
+/// ratio, a maximum: its own size, never asked of it again in that page area); took it as asked: none. Anything else
+/// (a minimum along an axis, `learn_window_min`'s; another ask than the page area's): what was learnt before.
+pub fn learn_own_frame(before: Option<Rect>, page: &Rect, want: Size, got: Size, tolerance: f64) -> Option<Rect> {
+    if (want.width - page.width).abs() > tolerance || (want.height - page.height).abs() > tolerance {
+        return before;
+    }
+    let less = got.width < want.width - tolerance || got.height < want.height - tolerance;
+    let more = got.width > want.width + tolerance || got.height > want.height + tolerance;
+    match (less, more) {
+        (true, false) => Some(*page),
+        (false, false) => None,
+        _ => before,
+    }
+}
+
 /// A window-mode window's frame in its page area, from where it is now (`now`): resizable, the page area; a fixed
 /// size, its own centred. None: it's there already, or (placed by Margin before, `placed_before`) at its own limits
-/// centred within it (a switch to it sets nothing).
-pub fn window_frame(page: &Rect, now: &Rect, resizable: bool, placed_before: bool, tolerance: f64) -> Option<Rect> {
+/// centred within it (a switch to it sets nothing). A resizable one that keeps a frame of its own there (`own_for`):
+/// within the page area and centred within `OWN_FRAME_SLACK`, nothing; else its own size centred (moved, never sized).
+pub fn window_frame(
+    page: &Rect,
+    now: &Rect,
+    resizable: bool,
+    own_for: Option<&Rect>,
+    placed_before: bool,
+    tolerance: f64,
+) -> Option<Rect> {
     let size = Size::new(now.width, now.height);
+    if resizable
+        && own_for.is_some_and(|o| near(o, page, tolerance))
+        && now.width <= page.width + tolerance
+        && now.height <= page.height + tolerance
+    {
+        return (!own_frame_holds(now, page, own_for, tolerance)).then(|| inside(page, size));
+    }
     let want = if resizable { *page } else { inside(page, size) };
     if near(now, &want, tolerance) {
         return None;
@@ -266,11 +314,13 @@ pub fn learn_window_min(learnt: Option<Size>, want: Size, got: Size, tolerance: 
 }
 
 /// Whether a window-mode window (its bounds `b`) is where `window_frame` puts it: within its page area, at it or
-/// its own size centred in it.
-pub fn at_page_area(b: &Rect, area: &Rect, tolerance: f64) -> bool {
+/// its own size centred in it; one that keeps a frame of its own there (`own_for`), centred within `OWN_FRAME_SLACK`.
+pub fn at_page_area(b: &Rect, area: &Rect, own_for: Option<&Rect>, tolerance: f64) -> bool {
     b.width <= area.width + tolerance
         && b.height <= area.height + tolerance
-        && (near(b, area, tolerance) || near(b, &inside(area, Size::new(b.width, b.height)), tolerance))
+        && (near(b, area, tolerance)
+            || near(b, &inside(area, Size::new(b.width, b.height)), tolerance)
+            || own_frame_holds(b, area, own_for, tolerance))
 }
 
 /// The covered route (docs/HOSTED-WINDOWS-CHROMIUM.md §4.4, Windows' Chrome and Edge): a window whose own top band (its
@@ -357,22 +407,92 @@ mod tests {
         assert_eq!(inside(&Rect::ZERO, Size::new(0.0, 0.0)), Rect::ZERO);
         // Resizable: the page area; a fixed size: its own, centred; there already: nothing to set.
         let off = Rect::new(10.0, 10.0, 800.0, 600.0);
-        assert_eq!(window_frame(&page, &off, true, false, 1.0), Some(page));
-        assert_eq!(window_frame(&page, &off, false, false, 1.0), Some(inside(&page, Size::new(800.0, 600.0))));
-        assert_eq!(window_frame(&page, &Rect::new(241.0, 40.0, 1263.0, 934.0), true, false, 1.0), None, "within 1");
-        assert!(window_frame(&page, &Rect::new(241.5, 41.0, 1264.0, 933.0), true, false, 1.0).is_some());
+        assert_eq!(window_frame(&page, &off, true, None, false, 1.0), Some(page));
+        assert_eq!(window_frame(&page, &off, false, None, false, 1.0), Some(inside(&page, Size::new(800.0, 600.0))));
+        assert_eq!(
+            window_frame(&page, &Rect::new(241.0, 40.0, 1263.0, 934.0), true, None, false, 1.0),
+            None,
+            "within 1"
+        );
+        assert!(window_frame(&page, &Rect::new(241.5, 41.0, 1264.0, 933.0), true, None, false, 1.0).is_some());
         // At its own limits centred, placed before: left so; never placed: the page area asked.
         let limits = inside(&page, Size::new(1000.0, 700.0));
-        assert_eq!(window_frame(&page, &limits, true, true, 1.0), None);
-        assert_eq!(window_frame(&page, &limits, true, false, 1.0), Some(page));
+        assert_eq!(window_frame(&page, &limits, true, None, true, 1.0), None);
+        assert_eq!(window_frame(&page, &limits, true, None, false, 1.0), Some(page));
         let big = inside(&page, Size::new(1266.0, 700.0));
-        assert_eq!(window_frame(&page, &big, true, true, 1.0), Some(page), "wider than the page: not at its limits");
-        assert!(at_page_area(&page, &page, 1.0) && at_page_area(&limits, &page, 1.0));
-        assert!(!at_page_area(&big, &page, 1.0) && !at_page_area(&off, &page, 1.0));
-        assert!(at_page_area(&Rect::new(240.0, 41.0, 1265.0, 934.0), &page, 1.0), "the edge itself");
+        assert_eq!(
+            window_frame(&page, &big, true, None, true, 1.0),
+            Some(page),
+            "wider than the page: not at its limits"
+        );
+        assert!(at_page_area(&page, &page, None, 1.0) && at_page_area(&limits, &page, None, 1.0));
+        assert!(!at_page_area(&big, &page, None, 1.0) && !at_page_area(&off, &page, None, 1.0));
+        assert!(at_page_area(&Rect::new(240.0, 41.0, 1265.0, 934.0), &page, None, 1.0), "the edge itself");
         assert!(below(&Rect::new(0.0, 0.0, 698.9, 400.0), Size::new(700.0, 400.0), 1.0));
         assert!(!below(&Rect::new(0.0, 0.0, 699.0, 399.0), Size::new(700.0, 400.0), 1.0), "within 1");
         assert!(!below(&Rect::ZERO, Size::new(0.0, 0.0), 1.0));
+    }
+
+    #[test]
+    fn a_window_that_keeps_a_frame_of_its_own_is_never_asked_its_page_area_again_there() {
+        // FaceTime, the real Mac 2026-12-07 01:14:43: its page area 250,41 1254×933; asked for it, it took 1253×783
+        // (its video's aspect ratio) centred at 251,116, then nudged itself to 254,118 1250×781.
+        let page = Rect::new(250.0, 41.0, 1254.0, 933.0);
+        let want = Size::new(page.width, page.height);
+        let own = learn_own_frame(None, &page, want, Size::new(1253.0, 783.0), 1.0);
+        assert_eq!(own, Some(page), "less than asked along an axis, more along none: a frame of its own");
+        let nudged = Rect::new(254.0, 118.0, 1250.0, 781.0);
+        // Before: not at its page area at 1 pt, the page area asked again (the fight).
+        assert!(!at_page_area(&nudged, &page, None, 1.0));
+        assert_eq!(window_frame(&page, &nudged, true, None, true, 1.0), Some(page));
+        // Learnt: in its place, nothing asked.
+        assert!(at_page_area(&nudged, &page, own.as_ref(), 1.0));
+        assert_eq!(window_frame(&page, &nudged, true, own.as_ref(), true, 1.0), None);
+        // Moved off its centre past the slack (a drag): centred again at its own size, never sized.
+        let dragged = Rect::new(150.0, 60.0, 1100.0, 688.0);
+        assert!(!at_page_area(&dragged, &page, own.as_ref(), 1.0));
+        assert_eq!(
+            window_frame(&page, &dragged, true, own.as_ref(), true, 1.0),
+            Some(inside(&page, Size::new(1100.0, 688.0)))
+        );
+        // Bigger than its page area: the page area asked again.
+        let big = Rect::new(240.0, 30.0, 1300.0, 813.0);
+        assert_eq!(window_frame(&page, &big, true, own.as_ref(), true, 1.0), Some(page));
+        // Another page area (the sidebar hidden, a split): asked again there.
+        let wider = Rect::new(8.0, 41.0, 1496.0, 933.0);
+        assert_eq!(window_frame(&wider, &nudged, true, own.as_ref(), true, 1.0), Some(wider));
+        // A fixed-size window: as before.
+        assert_eq!(
+            window_frame(&page, &nudged, false, own.as_ref(), true, 1.0),
+            Some(inside(&page, Size::new(1250.0, 781.0)))
+        );
+    }
+
+    #[test]
+    fn a_frame_of_its_own_learnt_only_from_a_page_area_ask() {
+        let page = Rect::new(250.0, 41.0, 1254.0, 933.0);
+        let want = Size::new(page.width, page.height);
+        assert_eq!(
+            learn_own_frame(Some(page), &page, want, Size::new(1254.0, 933.0), 1.0),
+            None,
+            "took it as asked: none"
+        );
+        assert_eq!(learn_own_frame(None, &page, want, Size::new(1253.5, 932.5), 1.0), None, "within the tolerance");
+        assert_eq!(
+            learn_own_frame(None, &page, want, Size::new(1300.0, 700.0), 1.0),
+            None,
+            "a minimum along one axis: not learnt"
+        );
+        assert_eq!(
+            learn_own_frame(Some(page), &page, want, Size::new(1300.0, 700.0), 1.0),
+            Some(page),
+            "...what was learnt kept"
+        );
+        assert_eq!(
+            learn_own_frame(None, &page, Size::new(1000.0, 700.0), Size::new(900.0, 700.0), 1.0),
+            None,
+            "a position-only placing (its own size asked) teaches nothing"
+        );
     }
 
     fn kit() -> Placement {

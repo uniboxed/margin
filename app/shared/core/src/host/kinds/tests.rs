@@ -397,6 +397,57 @@ fn rows() -> Vec<Row> {
             why: vec![(5, "closed")],
         },
         Row {
+            // (The real Mac, 2026-12-07 01:14:30: FaceTime's hosted window closed; its windows closed before Margin's
+            // restart, still listed in their Desktop but ordered out, and its 500×500 spare: 15423 was made its main
+            // ("the newer") and adopted, Accessibility never finding it. Drawn nowhere: none of them is a main.)
+            name: "a UIKit app's closed windows, ordered out in a Desktop, its app not hidden: drawn nowhere, no main",
+            windows: vec![
+                Window {
+                    ordered_in: Some(false),
+                    ..unread(15412, r(244.0, 63.0, 1024.0, 640.0), Desktop, Some(false))
+                },
+                Window { ordered_in: Some(false), ..unread(15413, r(244.0, 63.0, 500.0, 500.0), Desktop, Some(false)) },
+                Window {
+                    ordered_in: Some(false),
+                    ..unread(15423, r(244.0, 63.0, 1024.0, 640.0), Desktop, Some(false))
+                },
+                Window { ordered_in: Some(false), ..std(17268, PAGE, Nowhere, Some(false), Some(false)) },
+            ],
+            app: AppFacts { closed: [17268].into(), hidden: Some(false), ..app(false, &[17268]) },
+            want: vec![(15412, Transient), (15413, Transient), (15423, Transient), (17268, Transient)],
+            why: vec![(15412, "drawn nowhere"), (15413, "drawn nowhere"), (15423, "drawn nowhere"), (17268, "closed")],
+        },
+        Row {
+            name: "ordered out in no Space (the Phone's window until it's activated): not drawn nowhere, its app's main",
+            windows: vec![Window {
+                ordered_in: Some(false),
+                ..std(15423, r(244.0, 63.0, 1024.0, 640.0), Nowhere, Some(false), Some(false))
+            }],
+            app: AppFacts { hidden: Some(false), ..app(false, &[]) },
+            want: vec![(15423, Main)],
+            why: vec![],
+        },
+        Row {
+            name: "a hidden app's windows are all ordered out: its real one still its main",
+            windows: vec![Window {
+                ordered_in: Some(false),
+                ..std(15423, r(244.0, 63.0, 1024.0, 640.0), Desktop, Some(false), Some(false))
+            }],
+            app: AppFacts { hidden: Some(true), ..app(false, &[]) },
+            want: vec![(15423, Main)],
+            why: vec![],
+        },
+        Row {
+            name: "an ordered-in window on another Space: as before, its app's main",
+            windows: vec![Window {
+                ordered_in: Some(true),
+                ..std(15423, r(244.0, 63.0, 1024.0, 640.0), Desktop, Some(false), Some(false))
+            }],
+            app: AppFacts { hidden: Some(false), ..app(false, &[]) },
+            want: vec![(15423, Main)],
+            why: vec![],
+        },
+        Row {
             // (The real Mac, 2026-12-05 14:56: the quick window made Safari's main to bring it in front was read as the
             // hosted window's replacement and adopted into Margin's page area.)
             name: "a quick window of Margin's, Safari's main now: the person's own, never hosted nor a replacement",
