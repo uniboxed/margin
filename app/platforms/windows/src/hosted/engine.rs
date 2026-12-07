@@ -614,6 +614,14 @@ impl<O: WinOs, A: Apps> Parts<O, A> {
         if self.shown.as_deref() == Some(id) {
             self.shown = None;
         }
+        // (Its pane in a layout goes with it: the same app hosted again under its id is never placed at that pane, and a
+        // layout with no pane left is none. A pane left keeps its rect until the core lays it out again.)
+        if let Some(l) = &mut self.layout {
+            l.rects.retain(|(r, _)| r != id);
+            if l.rects.is_empty() {
+                self.layout = None;
+            }
+        }
     }
 
     /// A window-mode show of a host already hosted (the core's `ShowRun`, its steps done at once).

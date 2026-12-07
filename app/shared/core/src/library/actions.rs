@@ -896,6 +896,11 @@ fn activate_tab(s: &LibState, cx: &mut Cx) -> Done {
 /// front item) shown after it.
 fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
     let Some(k) = item_of(s, cx.get("tabId")) else { return refuse("no such item") };
+    if js::truthy(cx.get("split"))
+        && let Some(group) = splits::split_for_item(s, &k.id)
+    {
+        return close_split(s, k, &group.clone(), cx);
+    }
     let sticky = bound_elsewhere(s, k, &k.space_id, None, None);
     let existing = splits::split_for_item(s, &k.id);
     // (Picked before it leaves: its split's next pane, else its space's item used last but it.)
@@ -914,6 +919,41 @@ fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
         "type": "closeTab", "item": &*k.id, "url": &*k.url, "target": target_json(&target_of_item(k)),
         "spaceId": &*k.space_id, "next": after.as_deref(),
     }));
+    done(next)
+}
+
+/// ⌘W on a split (`closeTab` with `split: true`, Tirth 2026-12-06: "it only close one of the app of the split view and
+/// not the entire tab"): the split is one row of the tab list, so the whole row closes: every pane to the archive (or
+/// forgotten, a pin's or favorite's), the split gone. Asked of the hosting as one close per pane, the one in front
+/// (`k`) first with what comes next ([`picks::after_split_close`]) and `whole` (no window shows the split again), then
+/// each other pane with `along` (closed with it: no window shows anything again for it).
+fn close_split(s: &LibState, k: &Rc<Item>, group: &Rc<Split>, cx: &mut Cx) -> Done {
+    let split_id = &*group.id;
+    let mut panes: Vec<Rc<Item>> = vec![k.clone()];
+    panes.extend(group.panes.iter().filter(|p| ***p != *k.id).filter_map(|p| s.kept.get(p)).cloned());
+    let after = picks::after_split_close(s, &panes, cx.compare).map(|a| a.id.clone());
+    let mut next = s.clone();
+    for (i, p) in panes.iter().enumerate() {
+        next = splits::remove_from_split(&next, split_id, &p.id);
+        next = if bound_elsewhere(s, p, &p.space_id, None, None) {
+            kept::forget_kept(&next, Arg::Str(&p.id))
+        } else {
+            let archive_id = cx.ids.other("a");
+            archive_item(&next, Arg::Str(&p.id), &archive_id, cx.now)?
+        };
+        let mut request = json!({
+            "type": "closeTab", "item": &*p.id, "url": &*p.url, "target": target_json(&target_of_item(p)),
+            "spaceId": &*p.space_id,
+        });
+        if i == 0 {
+            request["next"] = after.as_deref().map_or(Value::Null, Value::from);
+            request["whole"] = Value::Bool(true);
+        } else {
+            request["next"] = Value::Null;
+            request["along"] = Value::from(&*k.id);
+        }
+        cx.push(request);
+    }
     done(next)
 }
 

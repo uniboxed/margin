@@ -112,6 +112,65 @@ fn the_state_says_them() {
     assert_eq!(empty["picks"], json!({ "spaces": {}, "afterClose": {}, "splitWith": {} }));
 }
 
+#[test]
+fn a_whole_split_closes_every_pane_and_shows_the_space_s_item_used_last_but_them() {
+    let c = &CodePointOrder;
+    let env = || Env { now: 5000.0, ids: vec!["q1".into(), "q2".into(), "q3".into(), "q4".into()] };
+    let values = |rows: Value| {
+        let mut tabs = json!({
+            "t-l": { "url": "https://l/", "spaceId": "a", "lastUsed": 30 },
+            "t-r": { "url": "https://r/", "spaceId": "a", "lastUsed": 20 },
+            "t-fav": { "url": "https://f/", "spaceId": "a", "lastUsed": 90, "favoriteId": "fav-1" },
+        });
+        for (k, v) in rows.as_object().unwrap() {
+            tabs[k] = v.clone();
+        }
+        lib(json!({
+            "spaces": { "a": { "name": "A", "order": 0 } },
+            "favorites": { "fav-1": { "url": "https://f/", "title": "F", "pos": 0 } },
+            "tabs": tabs,
+            "splits": { "sp": { "spaceId": "a", "panes": ["t-l", "t-r"] } },
+        }))
+    };
+    // Another tab left: the item used last but the panes (a Favorite's, as after any close).
+    let s = values(json!({ "t-o": { "url": "https://o/", "spaceId": "a", "lastUsed": 10 } }));
+    let out = perform(&s, "closeTab", &json!({ "windowId": 1, "tabId": "t-r", "split": true }), env(), c);
+    assert!(out.ok, "{out:?}");
+    let asked: Vec<(&str, &Value, Option<&Value>, Option<&Value>)> = out
+        .requests
+        .iter()
+        .map(|r| (r["item"].as_str().unwrap(), &r["next"], r.get("whole"), r.get("along")))
+        .collect();
+    assert_eq!(
+        asked,
+        [("t-r", &json!("t-fav"), Some(&json!(true)), None), ("t-l", &Value::Null, None, Some(&json!("t-r"))),],
+        "the pane in front first"
+    );
+    let deleted = |id: &str| out.changes.iter().any(|ch| ch.id() == id && ch.to_json().get("deleted").is_some());
+    assert!(deleted("t-l") && deleted("t-r") && deleted("sp"), "both panes and the split gone: {:?}", out.changes);
+    // The split the space's last tab: its Favorite (or pin) used last, as after any close.
+    let s = values(json!({}));
+    let out = perform(&s, "closeTab", &json!({ "windowId": 1, "tabId": "t-l", "split": true }), env(), c);
+    assert_eq!((out.requests.len(), &out.requests[0]["next"]), (2, &json!("t-fav")), "{out:?}");
+    // Nothing else in the space: none, its empty page.
+    let alone = lib(json!({
+        "spaces": { "a": { "name": "A", "order": 0 } },
+        "tabs": {
+            "t-l": { "url": "https://l/", "spaceId": "a", "lastUsed": 30 },
+            "t-r": { "url": "https://r/", "spaceId": "a", "lastUsed": 20 },
+        },
+        "splits": { "sp": { "spaceId": "a", "panes": ["t-l", "t-r"] } },
+    }));
+    let out = perform(&alone, "closeTab", &json!({ "windowId": 1, "tabId": "t-l", "split": true }), env(), c);
+    assert_eq!((out.requests.len(), &out.requests[0]["next"]), (2, &Value::Null), "{out:?}");
+    // Without `split`: the pane alone, its split's next pane shown (the sidebar's pane close, closeSplitPane).
+    let out = perform(&s, "closeTab", &json!({ "windowId": 1, "tabId": "t-l" }), env(), c);
+    assert_eq!((out.requests.len(), &out.requests[0]["next"]), (1, &json!("t-r")));
+    // Not a pane: as any close.
+    let out = perform(&s, "closeTab", &json!({ "windowId": 1, "tabId": "t-fav", "split": true }), env(), c);
+    assert_eq!(out.requests.len(), 1);
+}
+
 /// Every item's picks as the state says them are what the actions' own functions answer (the state's are made a space
 /// at a time), over states with ties of times and of the selected one.
 #[test]
