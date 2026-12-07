@@ -14,12 +14,17 @@
 // exactly Next or Previous, as YouTube, YouTube Music, Spotify, SoundCloud and Apple Music label theirs), and
 // Previous otherwise starts the track again. Media in a frame, in a shadow root or never put in the page (an Audio()
 // object) isn't seen here: Safari's `audible` for the tab stands in (background/media.ts).
+//
+// Which media count: only an element that has played with sound (`heard`: playing, data enough to go on, not muted, its
+// volume above 0), from then on, also once paused or muted, until its source changes (`emptied`). A video playing
+// muted on its own (a page's background video, a preview on hover, a feed's or an ad's) or a play() that never started
+// is never said: no mini player, no picture in picture for it. Unmuted while it plays, it counts from then.
 
-import { playsVideo } from './pip.ts';
+import { showsVideo } from './pip.ts';
 
 export type PageMediaReport = {
   playing: boolean,
-  /** A video plays, with a picture of at least 160×90 on the page (picture in picture's: content/pip.ts). */
+  /** A video it counts plays, with a picture of at least 160×90 on the page (picture in picture's: content/pip.ts). */
   video: boolean,
   muted: boolean,
   title: string,
@@ -42,6 +47,14 @@ const ARTWORK = /^(https:\/\/\S{1,2040}$|data:image\/(png|jpeg|webp|gif);base64,
 const ARTWORK_DATA_MAX = 400_000;
 
 const playingNow = (m: HTMLMediaElement) => !m.paused && !m.ended;
+/** Playing with sound, with data enough to go on (HAVE_FUTURE_DATA; not a play() still waiting for its first data).
+ * `started`: its `playing` event, which says so itself (its readyState may have dropped again by then, on a slow
+ * stream). */
+export const heardNow = (m: HTMLMediaElement, started = false) =>
+  playingNow(m) && !m.muted && m.volume !== 0 && (started || m.readyState >= 3);
+/** Which of a page's elements a report is about (startMedia's: the ones heard). */
+export type Counts = (m: HTMLMediaElement) => boolean;
+const all: Counts = () => true;
 
 function mediaElements(doc: Document): HTMLMediaElement[] {
   return [...doc.querySelectorAll('audio, video')] as HTMLMediaElement[];
@@ -75,8 +88,8 @@ function readMetadata(doc: Document): { title: string, artist: string, artworkUr
   return { title, artist, artworkUrl };
 }
 
-export function snapshotMedia(doc: Document): PageMediaReport {
-  const list = mediaElements(doc);
+export function snapshotMedia(doc: Document, counts: Counts = all): PageMediaReport {
+  const list = mediaElements(doc).filter(counts);
   const active = list.find(playingNow) ?? list[0] ?? null;
   const playing = list.some(playingNow);
   const muted = active ? (active.muted || active.volume === 0) : false;
@@ -84,11 +97,12 @@ export function snapshotMedia(doc: Document): PageMediaReport {
   // (Controls looked for only while there's media: a page with none never reads its buttons.)
   const canNext = !!active && !!control(doc, NEXT);
   const canPrev = !!active && (!!control(doc, PREV) || Number.isFinite(active.duration));
-  return { playing, video: playing && playsVideo(doc), muted, title, artist, artworkUrl, canPrev, canNext };
+  const video = playing && list.some((m) => m.localName === 'video' && showsVideo(m as HTMLVideoElement));
+  return { playing, video, muted, title, artist, artworkUrl, canPrev, canNext };
 }
 
-export function applyMediaCommand(doc: Document, command: MediaCommand): boolean {
-  const list = mediaElements(doc);
+export function applyMediaCommand(doc: Document, command: MediaCommand, counts: Counts = all): boolean {
+  const list = mediaElements(doc).filter(counts);
   const target = list.find(playingNow) ?? list[0] ?? null;
   switch (command) {
     case 'toggle':
@@ -126,9 +140,17 @@ export function startMedia({ doc = document, send, setTimer = setTimeout, clearT
 }) {
   let lastKey = '';
   let timer: unknown = null;
+  // (The elements heard: kept by the element, gone with it.)
+  const heard = new WeakSet<HTMLMediaElement>();
+  const counts: Counts = (m) => heard.has(m);
+  const hear = (m: HTMLMediaElement, started = false) => {
+    if (heard.has(m) || !heardNow(m, started)) return false;
+    heard.add(m);
+    return true;
+  };
   const report = () => {
     timer = null;
-    const snap = snapshotMedia(doc);
+    const snap = snapshotMedia(doc, counts);
     const key = JSON.stringify(snap);
     if (key === lastKey) return;
     // (Nothing ever played here: nothing to say.)
@@ -143,11 +165,22 @@ export function startMedia({ doc = document, send, setTimer = setTimeout, clearT
   const onEvent = (e: Event) => {
     const el = e.target as Element | null;
     if (el?.localName !== 'audio' && el?.localName !== 'video') return;
-    schedule();
+    const m = el as HTMLMediaElement;
+    // (Its source gone or another loaded, as a page's player does for its next video: heard again before it counts.)
+    if (e.type === 'emptied' && heard.has(m)) {
+      heard.delete(m);
+      schedule();
+      return;
+    }
+    hear(m, e.type === 'playing');
+    // (One never heard changes nothing said: not even looked at.)
+    if (heard.has(m)) schedule();
   };
   for (const type of EVENTS) doc.addEventListener(type, onEvent, true);
-  // (Started while something plays already: Margin updated, its script put in this page again.)
-  if (mediaElements(doc).some(playingNow)) schedule();
+  // (Started while something plays with sound already: Margin updated, its script put in this page again.)
+  let any = false;
+  for (const m of mediaElements(doc)) any = hear(m) || any;
+  if (any) schedule();
   return {
     /** Said again (its copy's background started again since: it remembers nothing of this page), if it plays. */
     again() {
@@ -156,7 +189,7 @@ export function startMedia({ doc = document, send, setTimer = setTimeout, clearT
     },
     command(cmd: unknown) {
       if (!MEDIA_COMMANDS.includes(cmd as MediaCommand)) return false;
-      const ok = applyMediaCommand(doc, cmd as MediaCommand);
+      const ok = applyMediaCommand(doc, cmd as MediaCommand, counts);
       schedule();
       return ok;
     },

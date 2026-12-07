@@ -5,9 +5,9 @@
 // once a second while it plays (the scrubber's time). The person's buttons come back as `pip` messages (`command`).
 //
 // - Started and stopped only by the background (Margin.app's `hostPip`); nothing runs before, nothing after.
-// - The video: the one playing with the largest box, else the largest with a picture (a page's own player keeps one
-//   <video>; an ad's is smaller). Gone from the page (a player that swaps its element): the largest one again, at the
-//   next frame.
+// - The video: the one playing with sound with the largest box, else the largest playing, else the largest with a
+//   picture (a page's own player keeps one <video>; an ad's is smaller, or muted). Gone from the page (a player that
+//   swaps its element): the largest one again, at the next frame.
 // - Its frames: each read only when the video has moved on since the last (`currentTime`), drawn into a canvas of the
 //   size Margin.app asked for (its pixels on screen, at most the video's own) and encoded there; a key frame every 2 s
 //   and whenever Margin.app asks (a new window, a resize). The clock that reads them is the video's own
@@ -45,20 +45,29 @@ export const PIP_MAX_SIDE = 1920;
 const playingNow = (v: HTMLVideoElement) => !v.paused && !v.ended && v.readyState >= 2;
 const area = (v: HTMLVideoElement) => { const r = v.getBoundingClientRect(); return Math.max(0, r.width) * Math.max(0, r.height); };
 
-/** The video picture in picture shows from a page: the largest playing one, else the largest with a picture. */
+const withSound = (v: HTMLVideoElement) => !v.muted && v.volume !== 0;
+
+/** The video picture in picture shows from a page: the largest playing with sound, else the largest playing (a page's
+ * muted one, as a muted ad or preview may be larger), else the largest with a picture. */
 export function pickVideo(doc: Document): HTMLVideoElement | null {
   const all = [...doc.querySelectorAll('video')] as HTMLVideoElement[];
   const pictured = all.filter((v) => v.videoWidth > 0 && v.videoHeight > 0);
   const best = (list: HTMLVideoElement[]) => list.reduce<HTMLVideoElement | null>((a, v) => (!a || area(v) > area(a) ? v : a), null);
-  return best(pictured.filter(playingNow)) ?? best(pictured);
+  const playing = pictured.filter(playingNow);
+  return best(playing.filter(withSound)) ?? best(playing) ?? best(pictured);
 }
 
-/** Whether a page plays a video worth a picture in picture (its own picture, at least 160×90 on the page). */
-export function playsVideo(doc: Document): boolean {
-  const v = pickVideo(doc);
-  if (!v || !playingNow(v)) return false;
+/** Whether a video plays worth a picture in picture: its own picture, at least 160×90 on the page. */
+export function showsVideo(v: HTMLVideoElement): boolean {
+  if (!playingNow(v) || !(v.videoWidth > 0 && v.videoHeight > 0)) return false;
   const r = v.getBoundingClientRect();
   return r.width >= 160 && r.height >= 90;
+}
+
+/** Whether a page plays a video worth a picture in picture (the one `pickVideo` takes). */
+export function playsVideo(doc: Document): boolean {
+  const v = pickVideo(doc);
+  return !!v && showsVideo(v);
 }
 
 /** An even size within the video's own and `PIP_MAX_SIDE`, of the video's shape, about `want` (Margin's pixels). */
