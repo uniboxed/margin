@@ -28,3 +28,13 @@ so the window server sends the pointer to Margin there and through to the hosted
   real-screen suite's `core` (b1 a click in the page area reaches the hosted app, b2 a click on Margin's frame reaches
   Margin, k1 a click on the sidebar) and `pane-clicks` (a split's several holes).
 - **Before (measured):** the installed Margin, IOSurface 44.5 MB, footprint 105–112 MB.
+- **After (measured 2026-12-07, the installed build of this branch, 2542c678):** Margin's window was on screen
+  (1512 × 949), sampled every 10 s for 2 min with `footprint` and `vmmap`. IOSurface was 0 MB dirty (the bitmap is gone),
+  and the footprint 45–46 MB. Of the drop from 105–112 MB, 44.5 MB is this change. The rest is the earlier
+  `perf/pushed-heads` and less uptime (Malloc Small 33 MB, against 46–51 MB).
+- **On the real screen (the installed build, clicks posted for real):**
+  - `core`: 36 passed, 0 failed, 1 skipped (w: the case didn't happen). That includes b1 (a click in the page area
+    reaches the hosted app), b2 (a click on Margin's frame reaches Margin) and k1 (a click on the sidebar).
+  - `pane-clicks`: 23 passed, 0 failed.
+- The window server now fills the shape itself. Its own memory for that can't be told apart per app, so it isn't
+  counted here.
