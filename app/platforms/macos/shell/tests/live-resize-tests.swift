@@ -165,7 +165,7 @@ func liveResizeTests() {
               w.bounds(window: n) == page(370) && w.bounds(window: edit) == page(370) && count(w, "fullScreen", since: m5) == 0 && e.pageRect == page(370) && clean(w) && marginWhole(w))
 
         // ---- a slide that only moves the page area (the Library's): followed, Margin's Space never told a live resize ----
-        let m6 = w.calls.count
+        let mSlide = w.calls.count
         let slides = e.dragging(true)
         for dx in stride(from: 0.0, through: 60.0, by: 12) {
             e.follow(HostPlacement(page: page(370).offsetBy(dx: -CGFloat(dx), dy: 0), area: FakeHostWorld.display))
@@ -174,7 +174,7 @@ func liveResizeTests() {
         let slidTo = w.bounds(window: n)
         _ = e.dragging(false)
         check("live resize: a slide that only moves the page area: followed at its size, Margin's Space never told a live resize (nor one over)",
-              slides && slidTo == page(370).offsetBy(dx: -60, dy: 0) && count(w, "liveResizing", since: m6) == 0, "\(String(describing: slidTo)) \(w.calls.dropFirst(m6).prefix(8))")
+              slides && slidTo == page(370).offsetBy(dx: -60, dy: 0) && count(w, "liveResizing", since: mSlide) == 0, "\(String(describing: slidTo)) \(w.calls.dropFirst(mSlide).prefix(8))")
         _ = hostRun { await e.pageRectChanged(placed(370)) }
         settle(e, 370)
 

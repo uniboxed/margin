@@ -1526,10 +1526,10 @@ final class HostEngine {
         keepChromeTick()
         // (While a Safari window is shown, not only when a toolbar's out or a cover's up: an event of Safari's missed (the
         // real screen, 2026-11-29 20:42: its address field's popover up over a pane, its toolbar resting, no look since)
-        // is made good by a poll. At rest's pace, never the fast poll's, unless a toolbar's out or a cover's up: read every
-        // 0.1 s after a motion it cost Margin's page frames, issue #14. The core's: schedule.rs `chrome_look_due`.)
+        // is made good by a poll. Within 2 s of Margin's page moving, at rest's pace unless a toolbar's out or a cover's up:
+        // read every 0.1 s after a motion it cost Margin's page frames, issue #14. The core's: schedule.rs `chrome_look_due`.)
         let chromeUp = chromeWanted()
-        if chromeUp || !chromeHosts.isEmpty, margin_schedule_chrome_look_due(sys.now(), chromeLookAt, chromeUp) { lookAtChrome(early: true) }
+        if chromeUp || !chromeHosts.isEmpty, margin_schedule_chrome_look_due(sys.now(), chromeLookAt, chromeUp, liveMovedAt) { lookAtChrome(early: true) }
         reconcile()
     }
 
@@ -1572,6 +1572,9 @@ final class HostEngine {
     private var chromeAgain = false
     var chromeBusy: Bool { chromeLooking } // (a look under way: the tests wait for it)
     private var chromeLookAt = -Double.infinity
+    // (When Margin's page last moved under a live follow (a frame asked, its start or end): the poll's chrome look slows
+    // just after, `pollNow`.)
+    private var liveMovedAt = -Double.infinity
     private var chromeSlowSaid = false
 
     private var chromeHosts: [Host] { visibleHosts.filter { $0.safariWindow != nil && $0.phase == .shown && $0.mode == .fullScreen } }
@@ -6261,6 +6264,7 @@ final class HostEngine {
             // The core's: none under way, not quitting, the one shown shown, and it or another visible one follows.)
             guard let others = core.liveStart(now: sys.now(), quitting: quitting), let host = shown.flatMap({ hosts[$0] }) else { return false }
             liveStats = LiveStats(since: sys.now())
+            liveMovedAt = sys.now()
             liveRects = [:]
             // (Its minimum read once more as the drag begins (one read, none per frame): the page's edge stops there.)
             liveSpace = nil
@@ -6292,6 +6296,7 @@ final class HostEngine {
         let over = told.map { sys.setLiveResizing($0.space, false) }
         Diagnostics.note("host: live resize: in \(ms(since: liveStats.since)) ms: \(liveStats.line) (wait \(Int(options.liveWait * 1000)) ms)" + (over.map { $0 ? "; its Space told it's over" : "; its Space told it's over (NOT taken)" } ?? "; nothing resized, its Space never told"))
         lastLive = liveStats
+        liveMovedAt = sys.now()
         // (A Safari tile the drag left narrower than it was in it: laid out again at its width, `relayNarrowed`.)
         let widest = liveWidest
         liveWidest = [:]
@@ -6413,6 +6418,7 @@ final class HostEngine {
         let now = sys.now()
         guard core.liveFollow(now: now, p) else { return }
         liveStats.asked += 1
+        liveMovedAt = now
         if let last = liveStats.lastAsk { liveStats.gaps.append(now - last) }
         liveStats.lastAsk = now
         if !rects.isEmpty, rects != liveRects {

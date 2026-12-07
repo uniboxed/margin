@@ -65,10 +65,10 @@ bool margin_kinds_toolbar_of(MarginRect bounds, MarginRect window);
 bool margin_front_covers_sidebar(MarginRect bounds, const MarginPlacement *placement, double share);
 
 // When the engine looks again (host/schedule.rs): a wake for something heard (`last` -infinity: none yet); the poll's
-// Accessibility read of Safari's chrome (the same); seconds until the next look (`active_for` NaN: no activity yet; less
+// Accessibility read of Safari's chrome (the same, `moved` Margin's page's last motion); seconds until the next look (`active_for` NaN: no activity yet; less
 // than zero: none until an event).
 bool margin_schedule_wake_due(double now, double last, bool live_on);
-bool margin_schedule_chrome_look_due(double now, double last, bool wanted);
+bool margin_schedule_chrome_look_due(double now, double last, bool wanted, double moved);
 double margin_schedule_next_poll(bool hosting, bool links, bool pending, double active_for);
 
 // Whether a running app is the launch known (host/exits.rs): launch times in seconds, NaN not known.

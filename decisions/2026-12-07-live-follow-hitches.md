@@ -7,8 +7,10 @@ edge is dragged with a hosted window following (issue #14):
    in `HostSystem.swift`; `Shell.track`): both window lists, the managed Spaces and the hosted windows' Spaces. The
    poll's `batch` uses them if under 0.25 s old; any read they don't hold is made as before. One prefetch at a time; a
    poll asked for meanwhile runs once it's done.
-2. **Safari's chrome look runs at rest pace** (1.5 s) unless something of Safari's chrome is up (margin-core
-   `schedule::chrome_look_due`), instead of on every 0.1 s poll.
+2. **Safari's chrome look runs at rest pace (1.5 s) within 2 s of Margin's page moving** under a live follow, unless
+   something of Safari's chrome is up (margin-core `schedule::chrome_look_due`), instead of on every 0.1 s poll. Outside
+   that it stays on every poll: it's the net under an event of Safari's missed (the keys left in the address field,
+   `chrome-tests.swift` G).
 3. **Margin's Space is told it's live resizing only once a frame resizes a tile** (margin-core
    `live_resizes`, `HostEngine.sendLive`), not at the drag's start. A Library slide moves the page and never resizes
    it, so its Space is never told, and the end that cost a frame never comes.
@@ -28,7 +30,7 @@ past each motion's first frame went from about 4 per motion to 0.1 (Library) and
 idle in it (about 1 ms of style and layout), and skipping the live-resize signal doesn't change it: likely the window
 server or WebKit's GPU process. Left open on issue #14.
 
-**Tests.** margin-core `safaris_chrome_read_at_rests_pace_unless_something_of_it_is_up` and
+**Tests.** margin-core `safaris_chrome_read_at_rests_pace_only_just_after_a_motion` and
 `a_live_resize_told_only_once_a_frame_resizes_a_tile`; `live-resize-tests.swift` (a drag tells the Space at its first
 resize, a slide never). Prefetch is off under tests (`PrivateCalls.inTests`), so the stand-in polls read as before.
 The frame probe now lists each long frame with Margin's script time and the page clock (TESTING.md).
