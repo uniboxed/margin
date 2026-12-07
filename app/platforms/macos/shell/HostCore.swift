@@ -745,10 +745,11 @@ nonisolated final class HostCore: @unchecked Sendable {
         defer { lock.unlock() }
         return margin_model_full_screen_failed(core, h)
     }
-    func adopted(_ h: UInt32, canFullScreen: Bool) {
+    // True: hosted in full screen from then on (it is already), else in window mode.
+    func adopted(_ h: UInt32, canFullScreen: Bool, fullScreen: Bool) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        margin_model_adopted(core, h, canFullScreen)
+        return margin_model_adopted(core, h, canFullScreen, fullScreen)
     }
     func movedToWindow(_ h: UInt32) {
         lock.lock()

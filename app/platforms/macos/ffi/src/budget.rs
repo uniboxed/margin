@@ -3,7 +3,7 @@
 //! handle without harm.
 
 use margin_core::host::api::HostCore;
-use margin_core::host::model::{BudgetKind, Handle, Spend};
+use margin_core::host::model::{Adopted, BudgetKind, Handle, Spend};
 
 /// A budget asked before its action (`kind`: 0 a stray's returns, 1 a re-entry into full screen, 2 off screen in
 /// place, 3 off screen elsewhere, 4 a cut pane's repair) at `now`: 0 go, 1 spent and to be said, 2 spent (said
@@ -76,16 +76,20 @@ pub unsafe extern "C" fn margin_model_full_screen_failed(core: *mut HostCore, h:
     unsafe { core.as_mut() }.is_some_and(|c| c.model.full_screen_failed(h))
 }
 
-/// Another window of its app's adopted in its place (asked before its fields change).
+/// Another window of its app's adopted in its place (asked before its fields change); `full_screen` whether it's in
+/// full screen already. True: hosted in full screen from then on (host/model/budget.rs `Adopted::FullScreen`).
 ///
 /// # Safety
 /// `core` null or a live core (one thread at a time).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_model_adopted(core: *mut HostCore, h: Handle, can_full_screen: bool) {
+pub unsafe extern "C" fn margin_model_adopted(
+    core: *mut HostCore,
+    h: Handle,
+    can_full_screen: bool,
+    full_screen: bool,
+) -> bool {
     // SAFETY: the contract above.
-    if let Some(c) = unsafe { core.as_mut() } {
-        c.model.adopted(h, can_full_screen);
-    }
+    unsafe { core.as_mut() }.is_some_and(|c| c.model.adopted(h, can_full_screen, full_screen) == Adopted::FullScreen)
 }
 
 /// The loop guard moved it to window mode: never in full screen again this run.

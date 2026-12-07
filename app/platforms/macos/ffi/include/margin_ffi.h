@@ -107,7 +107,7 @@ uint8_t margin_budget_spend(MarginHostCore *core, uint32_t handle, uint8_t kind,
 uint32_t margin_budget_repair_took(MarginHostCore *core, uint32_t handle, bool took); // the ones in a row that didn't take
 void margin_budget_cut_order_right(MarginHostCore *core, uint32_t handle);
 bool margin_model_full_screen_failed(MarginHostCore *core, uint32_t handle); // true: tried again at its next show
-void margin_model_adopted(MarginHostCore *core, uint32_t handle, bool can_full_screen);
+bool margin_model_adopted(MarginHostCore *core, uint32_t handle, bool can_full_screen, bool full_screen); // true: hosted in full screen
 void margin_model_moved_to_window(MarginHostCore *core, uint32_t handle);
 double margin_guard_held_until(MarginHostCore *core, double now); // the loop guard's hold in force ends then; NaN: none
 // The poll and its looks (host/model/watch.rs), per host: a place is 0 unread, 1 in no Space, 2 in Margin's Space

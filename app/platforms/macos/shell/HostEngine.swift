@@ -2584,7 +2584,11 @@ final class HostEngine {
 
     // A new window of its app's hosted in place of the one it replaced (or that went): as a window in the page area
     // (fast: no full-screen change), its full screen tried again the next time it's shown from parked (if it can go
-    // full screen). Shown: into Margin's Space, framed, its app in front; parked: into its private Space.
+    // full screen). Shown: into Margin's Space, framed, its app in front; parked: into its private Space. One already
+    // in full screen stays so (the core's, host/model/budget.rs `adopted`; 2026-12-05, Safari's transient window made its
+    // main while still full screen was taken for a window and later asked into full screen again): a member where it
+    // stands in Margin's Space, kept as it is at the page area, else placed again; one in a full-screen Space of its own
+    // placed from there; parked, a member in its private Space, placed again at its next show.
     private func adopt(_ host: Host, _ n: Int) async {
         let old = host.window
         let t0 = sys.now()
@@ -2600,9 +2604,16 @@ final class HostEngine {
             releaseFreeze(frozen)
         }
         let info = await sys.window(pid: host.pid, number: n)
+        // (In full screen: Accessibility's word (read on the current Space only), else the window server's: in a
+        // full-screen Space of its own app's, or no one's, that isn't Margin's.)
+        let spaces = sys.spaces(window: n) ?? []
+        let inMargin = spaces.contains(marginSpace)
+        let owners = sys.fullScreenSpaceOwners()
+        let ownFull = spaces.first { s in s != marginSpace && sys.spaceType(s) == ManagedSpace.fullScreenType && (owners.map { [host.pid, 0].contains($0[s] ?? host.pid) } ?? true) }
+        let isFull = info?.fullScreen == true || ownFull != nil
         // (A shown member's failures forgotten: not a failure, its app's own doing. Full screen tried again at its next
-        // show when its window can and it never failed: the core's ladder, per host and per run.)
-        core.adopted(host.handle, canFullScreen: info?.canFullScreen ?? true)
+        // show when its window can and it never failed. Its mode: the core's, per host and per run.)
+        let asFull = core.adopted(host.handle, canFullScreen: info?.canFullScreen ?? true, fullScreen: isFull)
         host.window = n
         host.unread = 0
         host.gone = false
@@ -2614,12 +2625,30 @@ final class HostEngine {
         host.taken = true
         host.away = true
         host.frameChanged = false
-        host.original = info?.fullScreen == true ? nil : sys.bounds(window: n)
-        host.originalSpace = (sys.spaces(window: n) ?? []).first { sys.spaceType($0) == ManagedSpace.desktopType } ?? sys.desktop(onDisplayOf: marginSpace)
+        host.original = isFull ? nil : sys.bounds(window: n)
+        host.originalSpace = spaces.first { sys.spaceType($0) == ManagedSpace.desktopType } ?? sys.desktop(onDisplayOf: marginSpace)
         host.resizable = info?.resizable ?? true
-        host.mode = .window
+        host.mode = asFull ? .fullScreen : .window
+        if asFull, inMargin {
+            // (A member already: its place kept if it's the page area's.)
+            host.member = true
+            if sys.bounds(window: n).map({ HostLayout.near($0, frame(host), within: options.tolerance) }) == true { host.placedPage = pageOf(host) }
+        }
         saveMarker()
         switch host.phase {
+        case .shown where asFull:
+            if host.member, host.placedPage != nil {
+                hostedSaid = nil
+                announceHosted()
+                _ = await front(host)
+                Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) in \(ms(since: t0)) ms (in full screen, a member at the page area already: kept as it is)")
+            } else {
+                if !inMargin, let own = ownFull { host.fullScreenSpace = own; ownSpaces.insert(own) }
+                saveMarker()
+                var placedNow = false
+                if case .shown = await placeFullScreen(host, isNew: false, retrying: false) { placedNow = true }
+                Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) in \(ms(since: t0)) ms (in full screen \(inMargin ? "in Margin's Space" : ownFull != nil ? "in a Space of its own" : "unread where"): placed in full screen\(placedNow ? "" : ", NOT shown"))")
+            }
         case .shown:
             if sys.spaces(window: n) != [marginSpace] {
                 _ = sys.move(window: n, to: marginSpace)
@@ -2633,7 +2662,14 @@ final class HostEngine {
         case .parked:
             if host.privateSpace == nil { host.privateSpace = sys.createPrivateSpace() }
             if let priv = host.privateSpace { _ = sys.move(window: n, to: priv) }
-            Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) (parked)")
+            if asFull {
+                // (Still full screen in its private Space: a parked member, placed again at its next show; a Space of its
+                // own it left, emptied, destroyed with the others left.)
+                host.member = true
+                if !inMargin, let own = ownFull { leftSpaces.insert(own) }
+            }
+            saveMarker()
+            Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) (parked\(asFull ? ", in full screen: a member, placed again at its next show" : ""))")
         case .preparing:
             break
         }
