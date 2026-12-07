@@ -1,4 +1,4 @@
-# The Library's list drawn windowed
+# The Library's list drawn windowed (`perf/library-visible-rows`, 2026-12-07)
 
 **Decision (2026-12-07).** The renderer's `<m-for>` takes a `window` flag: only the rows near the view are drawn, and
 two empty `<m-spacer>` elements stand for the rows that aren't, as tall as those rows would be. Arcadia's Library draws
