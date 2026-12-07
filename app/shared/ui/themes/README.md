@@ -114,6 +114,7 @@ What Margin does with it:
 |---|---|
 | `{{space.name}}` | text from the view model; dotted paths only, never expressions |
 | `<m-for each="space.today" as="t" key="id">…</m-for>` | a keyed list (`key` defaults to `id`) |
+| `<m-for each="library.items" as="r" window>…</m-for>` | a long list drawn windowed: only the rows near the view (below, "Long lists") |
 | `<m-if test="space.hasToday">…<m-else>…</m-else></m-if>` | a condition; `test="!path"` negates |
 | `title="{{t.title}}"` | a bound attribute: `aria-*`, `data-*`, `title`, `alt`, `hidden`, `disabled`, `lang`, `dir`, an input's `placeholder` |
 | `m-attr:aria-pressed="{{s.active}}"` | the same, one value (`false`/null removes it) |
@@ -153,6 +154,22 @@ theme that gives it a way out says so on the slot, `--m-exit: 1` while it's clos
 the slot or in its part once it's marked, as with Reduce Motion's `animation: none`: at once). Without `--m-exit`, it goes at once, as before. Arcadia's menus fade out
 so: `m-menu[m-closing] { --m-exit: 1 }` and `m-menu[m-closing] .tab-menu { animation: … }`. Shown again before then,
 the slot drops the mark and keeps the part.
+
+### Long lists (`window`)
+
+A list of hundreds of rows (the Library's archived tabs) costs memory for every row drawn, seen or not. Mark its
+`<m-for>` `window` and Margin draws only the rows near the view: those in it and two of its heights before and after,
+drawn again as it scrolls (before the frame is painted), its size changes or its items do. The rows not drawn are stood
+for by two empty `<m-spacer>` elements, one before the rows and one after, as tall as those rows would be, so the
+list's height, its scrollbar and every drawn row's place are what they'd be with all of it drawn. For that:
+
+- The list's parent element is the one that scrolls (`overflow-y: auto`), and holds nothing else; its rows go down it
+  in one column (block, or a flex column), never a grid or side by side.
+- A drawn row is measured: from its first element's top to the next row's. A row never drawn is taken as tall as the
+  drawn rows of its kind (its item's `kind`: the Library's `day` headings and `archived` rows), so rows of one kind
+  should be one height (a fixed `height`), as Arcadia's are; no vertical margins on them.
+- Never style a row by its place among its siblings (`:nth-child`, `:first-child`, `+`): the spacers and the rows not
+  drawn change those.
 
 ### A quick window's bar (the `quick-bar` part)
 
@@ -559,8 +576,9 @@ host. Immutable: rows that didn't change are the same objects.
   Spaces, Boosts, Archived Tabs, Arc's order without its Easels), `search` (whether the section has a search field) with
   `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (Arc's Filter beside it: Downloads and
   Archived Tabs; not in Margin yet), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
-  "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it) and
-  `hasGroups`, `empty` (Arc's own words for a section with nothing to list: `title` ('' for none), `text`, and `x` with
+  "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it),
+  `items[]` (the same as one list, for a windowed `<m-for>`: a day's heading, `day` true, `kind` 'day', `label`, before
+  its rows, `day` false, `kind` 'archived', each as in `rows[]`) and `hasGroups`, `empty` (Arc's own words for a section with nothing to list: `title` ('' for none), `text`, and `x` with
   `after`: Arc's archive button drawn between them, "press the ✕ to archive it"), else null, and `wide` with `spaces[]`
   (Spaces: Arc's space manager across the window, a card per space: `id`, `name`, `emoji`, `iconless`, `color`,
   `active`, `profile`, `hasProfile`, `ground` (a gradient of its background's colours, or ''), `pinned` (its folders

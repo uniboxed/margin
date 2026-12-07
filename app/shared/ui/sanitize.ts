@@ -647,6 +647,11 @@ function cleanAttrs(node: ParsedElement, element: string, ns: string, ctx: Ctx):
       drop(rawName, LOADER_ICON_WHY);
       continue;
     }
+    // (m-for's `window`: drawn windowed, only the rows near the view (ui/render.ts ListWindow); a flag, its value ''.)
+    if (element === 'm-for' && lower === 'window') {
+      if (value === '' || value === 'window') out.push([lower, '']); else drop(rawName, 'a flag: no value');
+      continue;
+    }
     if ((element === 'm-for' && (lower === 'each' || lower === 'as' || lower === 'key')) || (element === 'm-if' && lower === 'test')) {
       const kept = controlAttr(lower, value);
       if (kept === null) drop(rawName, lower === 'as' || lower === 'key' ? 'not a name' : 'not a dotted path'); else out.push([lower, kept]);
