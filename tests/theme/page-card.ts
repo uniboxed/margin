@@ -347,6 +347,30 @@ export async function pageLoaderChecks(t: TestContext, browser: Browser, o: Load
     assert.equal(stuck.loader?.text.trim(), 'TextEdit is minimized and can\'t be shown here.');
     assert.equal(await ev(() => !!document.querySelector('m-page-restore')), false, "can't be brought back: no Show it here");
 
+    // ---- outside: its item's app is open outside Margin (Tirth, 2026-12-07): the theme's card seen, still, with
+    // Margin's words; Margin's own Open in Margin under them, its click asked of the app ----
+    const out = await ev(() => T.rtPageState('outside', 'TextEdit', 'com.apple.TextEdit'));
+    assert.equal(out.attr, 'outside');
+    assert.equal(out.loader?.text.trim(), 'TextEdit is open outside Margin.', 'outside: Margin\'s words for the card');
+    const ocard = (await ev(() => T.rtLoader()))!;
+    assert.ok(ocard.visibility === 'visible' && ocard.opacity > 0.3, `outside: the card seen (${JSON.stringify([ocard.visibility, ocard.opacity])})`);
+    const take = await ev(() => {
+      const b = document.querySelector('m-page-restore [m-restore-action]') as HTMLElement | null;
+      if (!b) return null;
+      const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      return { text: b.textContent, box: [r.left, r.top, r.width, r.height], visible: cs.visibility === 'visible' && cs.display !== 'none' && r.width > 0, pointer: cs.pointerEvents, under: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b };
+    });
+    assert.ok(take && take.text === 'Open in Margin' && take.visible && take.pointer === 'auto' && take.under, `outside: Open in Margin drawn, on top, taking its click (${JSON.stringify(take)})`);
+    const owords = await ev(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue?.trim() === 'TextEdit is open outside Margin.') return n.parentElement!.getBoundingClientRect().bottom;
+      return null;
+    });
+    assert.ok(owords !== null && take!.box[1] >= owords + 8, `outside: Open in Margin under the words (its top ${take!.box[1]}, their bottom ${owords})`);
+    const obefore = (await ev(() => T.rtPerformed())).length;
+    await page.mouse.click(take!.box[0] + take!.box[2] / 2, take!.box[1] + take!.box[3] / 2);
+    assert.deepEqual((await ev(() => T.rtPerformed())).slice(obefore), ['outside.take'], 'outside: its click asked of the app');
+
     // ---- empty: the launcher; the loader gone, nothing of it running ----
     const empty = await ev(() => T.rtPageState('empty'));
     assert.deepEqual([empty.attr, empty.loader], ['empty', { own: true, text: '' }]);

@@ -150,6 +150,8 @@ impl Core {
         self.note(format!("Margin's window {window} closed: its items stay open (parked){card}"));
         self.forget_elsewhere(Some(window), None);
         self.minimized.borrow_mut().remove(&window);
+        self.outside.borrow_mut().remove(&window);
+        self.outside_taken.borrow_mut().retain(|(w, _)| *w != window);
         self.set_requested(window, None);
         self.edit(Field::Shown, |s| s.shown.remove(&window));
         self.edit(Field::MarginPages, |s| s.margin_pages.remove(&window));

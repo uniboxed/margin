@@ -64,9 +64,15 @@ bool margin_kinds_toolbar_of(MarginRect bounds, MarginRect window);
 // Whether a window covers at least `share` of Margin's sidebar (host/front.rs).
 bool margin_front_covers_sidebar(MarginRect bounds, const MarginPlacement *placement, double share);
 
+// Whether an open asks the person before taking the window it found (host/acquire.rs `asks_first`).
+bool margin_acquire_asks_first(bool asks, bool personal, uint32_t reopened);
+
+// Whether the person's own open of an app Margin hosts takes them to Margin, to its item (host/gone.rs `to_margin`).
+bool margin_host_to_margin(bool is_app, bool was_parked, bool parked, bool front, bool visible, bool outside);
+
 // When the engine looks again (host/schedule.rs): a wake for something heard (`last` -infinity: none yet); the poll's
-// Accessibility read of Safari's chrome (the same, `moved` Margin's page's last motion); seconds until the next look (`active_for` NaN: no activity yet; less
-// than zero: none until an event).
+// Accessibility read of Safari's chrome (the same, `moved` Margin's page's last motion); seconds until the next look
+// (`active_for` NaN: no activity yet; less than zero: none until an event).
 bool margin_schedule_wake_due(double now, double last, bool live_on);
 bool margin_schedule_chrome_look_due(double now, double last, bool wanted, double moved);
 double margin_schedule_next_poll(bool hosting, bool links, bool pending, double active_for);
@@ -636,11 +642,12 @@ uint8_t *margin_push_page(const uint8_t *msg, size_t len, void *ctx, MarginPushT
 // The layout report read: the bytes its texts take (more than cap: nothing written), -1: not one.
 ptrdiff_t margin_page_layout_read(const uint8_t *geometry, size_t len, MarginPageLayout *out, uint8_t *text, size_t cap);
 
-// The page (core/page/): its page card's state (0 empty, 1 loading, 2 shown, 3 elsewhere) and the loader's grace (a
-// deadline: the caller's timer calls margin_page_grace_over then), the holes and the ground, in front of what it hosts,
-// the page area from its layout report, the placements. The window server's reads are the caller's, made where it
-// made them and handed in first; the outs carried out by the caller in their order. Typed; nothing allocated but a
-// layout report's parse (its one JSON). Texts: has false is none; a text's length back (more than cap: not written).
+// The page (core/page/): its page card's state (0 empty, 1 loading, 2 shown, 3 elsewhere, 4 minimized, 5 outside)
+// and the loader's grace (a deadline: the caller's timer calls margin_page_grace_over then), the holes and the
+// ground, in front of what it hosts, the page area from its layout report, the placements. The window server's reads
+// are the caller's, made where it made them and handed in first; the outs carried out by the caller in their order.
+// Typed; nothing allocated but a layout report's parse (its one JSON). Texts: has false is none; a text's length
+// back (more than cap: not written).
 typedef struct MarginRgba {
     double r, g, b, a; // sRGB, 0…1
 } MarginRgba;
@@ -742,6 +749,7 @@ bool margin_page_set_loading(MarginPage *page, const uint8_t *label, size_t labe
 bool margin_page_set_showing(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, uint8_t pace); // pace: 0 usual, 1 a quick switch, 2 slow
 bool margin_page_set_elsewhere(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app);
 bool margin_page_set_minimized(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, bool restorable);
+bool margin_page_set_outside(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app);
 bool margin_page_set_stuck(MarginPage *page, const uint8_t *why, size_t len, bool has);
 bool margin_page_set_copy_slow(MarginPage *page, bool on); // the browser's copy slow for the item shown, or no longer
 bool margin_page_copy_slow(const MarginPage *page); // the loader says so

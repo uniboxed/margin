@@ -826,3 +826,34 @@ fn an_app_with_only_minimized_windows_has_its_card_with_a_way_back_when_it_can_b
     assert!(matches!(p.settle(3.1), Settled::Applied(_)));
     assert_eq!(p.state(), PageState::Loading);
 }
+
+#[test]
+fn an_app_open_outside_margin_has_its_card_with_open_in_margin() {
+    // (Tirth, 2026-12-07: an app the person has open with a window of theirs: the page area says so, with Open in
+    // Margin; nothing taken until then.)
+    let mut p = Page::new(0.12, "x");
+    assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes")));
+    assert!(!p.set_outside(Some("Notes"), Some("com.apple.Notes")), "nothing new");
+    assert!(matches!(p.settle(1.0), Settled::Applied(Applied { changed: true, shown: false })));
+    assert_eq!((p.state(), p.loader(), p.loader_app()), (PageState::Outside, Some("Notes"), Some("com.apple.Notes")));
+    assert!(p.hello(&hello::HelloFacts::default()).contains("\"pageState\":\"outside\""));
+    assert!(p.state_message().contains("\"state\":\"outside\""));
+    assert!(!p.state_message().contains("restorable"), "its button always there: no way back to say");
+    // Another item in another window's card (elsewhere) and a minimized card come first; dropped, the launcher.
+    p.set_minimized(Some("TextEdit"), None, true);
+    p.settle(1.5);
+    assert_eq!(p.state(), PageState::Minimized);
+    p.set_minimized(None, None, false);
+    p.settle(2.0);
+    assert_eq!(p.state(), PageState::Outside);
+    assert!(p.set_outside(None, None));
+    p.settle(2.5);
+    assert_eq!(p.state(), PageState::Empty);
+    // Its Open in Margin clicked (the item shown again): the loader at once, no grace, as from the other cards.
+    p.set_outside(Some("Notes"), None);
+    p.settle(3.0);
+    p.set_hosting(true);
+    p.set_showing(Some("Notes"), None, Pace::Usual);
+    assert!(matches!(p.settle(3.1), Settled::Applied(_)));
+    assert_eq!(p.state(), PageState::Loading);
+}

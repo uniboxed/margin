@@ -255,9 +255,9 @@ img.fav.app, .tab.on img.fav.app { width: 22px; height: 22px; margin: -2px; bord
 .nb > m-startup > [m-startup-spin] { display: none; }
 .nb > m-startup [m-startup-action] { border: 3px solid var(--ink); border-radius: 10px; background: var(--paper); box-shadow: 4px 4px 0 var(--ink); font-weight: 700; }
 /* Its item in another Margin window (m-page-state="elsewhere"): the card, faded and still. */
-.nb:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
-.nb:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .opening-run { animation: none; opacity: 0; }
-.nb:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .opening-label { white-space: normal; } /* (its words whole: two lines at most, above the bar) */
+.nb:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
+.nb:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-run { animation: none; opacity: 0; }
+.nb:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-label { white-space: normal; } /* (its words whole: two lines at most, above the bar) */
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into paper, the words on a yellow block. */
 .nb > m-page-picture { background: var(--paper); }
 .nb > m-page-picture > [m-picture-label] { background: var(--yellow); color: var(--ink); border: 3px solid var(--ink); border-radius: 0; box-shadow: 4px 4px 0 var(--ink); font-family: 'Archivo Black', sans-serif; text-transform: uppercase; letter-spacing: -.2px; }

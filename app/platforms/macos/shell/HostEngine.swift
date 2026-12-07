@@ -298,7 +298,13 @@ final class HostEngine {
         let launchedByMargin: Bool // its app was started by Margin (with no Dock icon)
         let madeByMargin: Bool // a Safari window Margin's extension made in a Safari Margin didn't start
         let safariWindow: Int? // a Safari window a copy made for Margin: the copy's id for it (full screen and close go through it)
-        var phase: Phase { get { Phase(model: model.int(handle, .phase)) } set { model.setInt(handle, .phase, newValue.model) } }
+        var phase: Phase {
+            get { Phase(model: model.int(handle, .phase)) }
+            set { model.setInt(handle, .phase, newValue.model); if newValue == .shown { everShown = true } }
+        }
+        // Shown in Margin at least once (never only made ready out of sight, or kept out): its app opened by the person
+        // while it's parked brings Margin in front with it (`lookBroughtForward`).
+        private(set) var everShown = false
         var fullScreenSpace: UInt64? // its own full-screen Space while it has one (a first open, a re-placing)
         var privateSpace: UInt64? // while parked
         // Its full-screen window is a member of Margin's Space (its own Space destroyed), shown or parked.
@@ -562,6 +568,7 @@ final class HostEngine {
     private var freezeHolds = 0 // steps holding the freeze now (Margin's quit gives every host back at once)
     private var preparing = false // a window made ready out of sight (`prepare`): parked once it's placed, never shown
     private var openWanted: (@MainActor () -> Bool)? // the open under way still wanted (`open`'s `wanted`; nil: always)
+    private var openAsksFirst: HostID? // the open under way asks before taking a window of the person's (`open`'s `asksFirst`)
     // A switch's activation of its app (switchIn), started alongside and not waited for there: the next operation waits for
     // it first (`serial`), so two activations never overtake each other.
     private var fronting: Task<Void, Never>?
@@ -705,15 +712,18 @@ final class HostEngine {
     // Opens `target` (shows it again if it's hosted already) under Margin's window, at `placement`. `wanted`: whether it's
     // still the item asked for (Tirth, 2026-11-20: picking another while an app's first open waits for its window starts
     // that one at once): asked while a new app's window is awaited; false there, the open is given up (`superseded`), an
-    // app it started asked to quit, not waited for.
-    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)? = nil) async -> HostResult {
+    // app it started asked to quit, not waited for. `asksFirst`: an app the person opened whose window would be taken
+    // (not one a reopen of Margin's made) isn't: the open fails `.outside`, nothing touched (Tirth, 2026-12-07: Margin's
+    // window says so, with Open in Margin; host/acquire.rs `asks_first`).
+    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool = false, wanted: (@MainActor () -> Bool)? = nil) async -> HostResult {
         await serial(planned: true) {
             self.placement = placement
             self.marginWindow = marginWindow
             self.marginSpace = marginSpace
             await self.followDisplay()
             self.openWanted = wanted
-            defer { self.openWanted = nil }
+            self.openAsksFirst = asksFirst ? target.id : nil
+            defer { self.openWanted = nil; self.openAsksFirst = nil }
             // (Several visible, or it was in another role: a layout of it alone, the others parked.)
             let r = self.alone(target.id) ? await self.openNow(target) : await self.applyLayout(main: target, mainRect: nil, extras: [], focused: nil)[target.id] ?? .failed(.window, "not laid out")
             self.checkListed("after \(target.id)'s open")
@@ -3340,7 +3350,7 @@ final class HostEngine {
         // (Given up for another item: that one's open is next, so the one before isn't shown again in between.)
         if case .failed(let step, _) = result, let previous,
            core.showRules(superseded: step == .superseded, previousReady: previousReady(previous), isApp: true, preparing: false,
-                          minimized: step == .minimized || step == .minimizedFixed).showPrevious {
+                          minimized: step == .minimized || step == .minimizedFixed || step == .outside).showPrevious {
             Diagnostics.note("host: \(previous.id) shown again after \(id)'s open failed")
             _ = await bringIn(previous, isNew: false, retrying: true)
         }
@@ -3484,6 +3494,7 @@ final class HostEngine {
         var serverSeenAt: Double?, axSeenAt: Double?
         // (Given up for another item picked meanwhile: an app's own open only, never while made ready out of sight.)
         var givenUp = false
+        var reopensSent: UInt32 = 0 // (a window found after one may be the reopen's, not the person's: `asks_first`)
         let wanted = isApp && !preparing ? openWanted : nil
         // (Its reads wait 0.2 s at most while its first window is waited for: Mail's window, listed by the window server
         // at 1.0 s, was chosen at 2.0 s, Accessibility's reads of the still-launching app each waiting their 1 s.)
@@ -3536,6 +3547,7 @@ final class HostEngine {
                 case "reopen":
                     let sent = sys.reopen(pid: pid)
                     facts["reopened"] = sent
+                    if sent { reopensSent += 1 }
                     let left = HostReconciler.budget(of: .reopen) - 1 - ((step["reopened"] as? NSNumber)?.intValue ?? 0)
                     if step["ladder"] as? Bool == true {
                         Diagnostics.note("host: \(id): no window it can host → reopen\(sent ? "" : " (not sent)") (\(left) left)")
@@ -3584,6 +3596,11 @@ final class HostEngine {
             if startedNow || (launchedByMargin && isApp && !hosts.values.contains(where: { $0.pid == app.pid })) { await quitApp(app.pid, bundle: bundle) }
             if personal { return fail(id, .window, minimizedOnly ? "\(bundle) has only minimized windows: left as they are" : "\(bundle) is open with no window Margin can host") }
             return fail(id, .window, "no window within \(Int(options.windowWait)) s")
+        }
+        // (An app the person opened, the window found theirs, this open asking first: nothing taken; Margin's window says
+        // it's open outside Margin, with Open in Margin, whose open takes it as before (host/acquire.rs `asks_first`).)
+        if openAsksFirst == id, margin_acquire_asks_first(true, personal, reopensSent) {
+            return fail(id, .outside, "\(bundle) is open outside Margin (its window \(window)): asked first, nothing taken")
         }
         let seen = [serverSeenAt.map { "the window server listed one at \(Int((($0 - windowStarted) * 1000).rounded()))" }, axSeenAt.map { "Accessibility at \(Int((($0 - windowStarted) * 1000).rounded()))" }].compactMap { $0 }
         times.append("window \(ms(since: windowStarted))\(info == nil ? " (by the window server: on another Space)" : "")\(personal ? ", an app the person opened" : "")\(seen.isEmpty ? "" : " (\(seen.joined(separator: ", ")))")")
@@ -7768,6 +7785,7 @@ final class HostEngine {
                 host.outsideOpens += 1
                 Diagnostics.note("host: \(host.id): opened from outside (LaunchServices \(code)): kept hosted")
                 emit(.outsideOpen(host.id))
+                lookBroughtForward(pid, "LaunchServices \(code)")
             case "readType":
                 // (LaunchServices' 561 says its type changed, not to what: an iPad app quitting makes itself a background
                 // app first, seen 2026-11-15 with FaceTime, the Dock saying "App background type did not change". A
@@ -7777,6 +7795,42 @@ final class HostEngine {
                 case let p: Diagnostics.note("host: \(host.id): its type changed (LaunchServices \(code)), now \(p == .prohibited ? "a background app" : p == .accessory ? "still no Dock icon" : "unread")\(quitAsked.contains(pid) ? ", as it quits" : ""): not a Dock app")
                 }
             default: break
+            }
+        }
+    }
+
+    // ---- the person's own open of an app it hosts (Tirth, 2026-12-07) ----
+
+    // Its app opened by the person (LaunchServices' open request, or its app made the front one: the Dock, Spotlight,
+    // ⌘-Tab, a notification) while its window is parked, shown before: looked at once what's under way is over (a show
+    // of Margin's own has it shown by then), and Margin brought in front with its item (`broughtForward`) when the core
+    // says so (host/gone.rs `to_margin`): its app still the front one, nothing of it in sight, no window of it outside
+    // Margin (the same windows an open would find: macOS goes there). One look per app at a time; any other app: nothing.
+    private var forwardLooks: Set<pid_t> = []
+    private func lookBroughtForward(_ pid: pid_t, _ why: String) {
+        // (An app's window only: a browser's activations, many, never queue a look.)
+        func parkedApp(_ h: Host) -> Bool {
+            guard h.pid == pid, h.phase == .parked, h.everShown, case .app = h.target else { return false }
+            return true
+        }
+        guard !forwardLooks.contains(pid), let parked = hosts.values.first(where: parkedApp) else { return }
+        forwardLooks.insert(pid)
+        let id = parked.id
+        Task {
+            await self.serial {
+                defer { self.forwardLooks.remove(pid) }
+                guard let host = self.hosts[id] else { return }
+                var isApp = false
+                if case .app = host.target { isApp = true }
+                let front = (self.sys.frontProcess() ?? self.sys.frontApp()) == pid
+                let visible = self.hosts.values.contains { $0.pid == pid && $0.phase == .shown }
+                let outside = isApp && front && !visible && !self.hostable(pid: pid) { self.isHosted(window: $0) }.isEmpty
+                guard margin_host_to_margin(isApp, true, host.phase == .parked && host.everShown, front, visible, outside) else {
+                    if outside { Diagnostics.note("host: \(id): its app opened by the person (\(why)) with a window of it outside Margin: left to macOS") }
+                    return
+                }
+                Diagnostics.note("host: \(id): its app opened by the person (\(why)), its window parked: Margin brought in front with it")
+                self.emit(.broughtForward(id))
             }
         }
     }
@@ -7861,6 +7915,7 @@ final class HostEngine {
     // An app made the front one (NSWorkspace's activation, the tap's focus): counted only if it is the window server's
     // front process now (a record's activation is never the window server's).
     func frontChanged(_ pid: pid_t?) {
+        if let pid { lookBroughtForward(pid, "its app made the front one") }
         // (A cut pane's app made the front one some other way (⌘-Tab, the app itself): macOS raised its window over a pane
         // it lies under: the order put right again, its keys kept without a raise. Only then: one read of the window list,
         // nothing for any other app or a cut pane still behind (Margin's own focus without a raise).)

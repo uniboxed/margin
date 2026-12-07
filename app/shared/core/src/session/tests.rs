@@ -381,6 +381,14 @@ impl Ports for Reentrant {
         self.reenter("setMinimized");
         self.0.act(json!(["setMinimized", window, label, app, restorable]));
     }
+    fn front_window(&self, window: i64) {
+        self.reenter("frontWindow");
+        self.0.act(json!(["frontWindow", window]));
+    }
+    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+        self.reenter("setOutside");
+        self.0.act(json!(["setOutside", window, label, app]));
+    }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         self.reenter("setStartupStuck");
         self.0.act(json!(["setStartupStuck", window, why]));

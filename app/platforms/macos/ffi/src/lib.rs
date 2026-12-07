@@ -324,6 +324,26 @@ pub extern "C" fn margin_schedule_wake_due(now: f64, last: f64, live_on: bool) -
     margin_core::host::schedule::wake_due(now, last, live_on)
 }
 
+/// Whether an open asks the person before taking the window it found: their own app's, no reopen of Margin's made it
+/// (host/acquire.rs `asks_first`).
+#[unsafe(no_mangle)]
+pub extern "C" fn margin_acquire_asks_first(asks: bool, personal: bool, reopened: u32) -> bool {
+    margin_core::host::acquire::asks_first(asks, personal, reopened)
+}
+
+/// Whether the person's own open of an app Margin hosts takes them to Margin, to its item (host/gone.rs `to_margin`).
+#[unsafe(no_mangle)]
+pub extern "C" fn margin_host_to_margin(
+    is_app: bool,
+    was_parked: bool,
+    parked: bool,
+    front: bool,
+    visible: bool,
+    outside: bool,
+) -> bool {
+    margin_core::host::gone::to_margin(is_app, was_parked, parked, front, visible, outside)
+}
+
 /// Whether the poll reads Safari's own chrome by Accessibility now (host/schedule.rs `chrome_look_due`); `last` and
 /// `moved` minus infinity: none yet.
 #[unsafe(no_mangle)]

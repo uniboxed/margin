@@ -20,7 +20,7 @@ use crate::page::Pace;
 
 /// The engine's events the session acts on, by the names the platform gives them; the others (opened, shown, failed,
 /// promoted…) are the engine's own business.
-pub const KINDS: &[&str] = &["unshown", "revealed", "quitByUser", "windowClosed", "closed"];
+pub const KINDS: &[&str] = &["unshown", "revealed", "quitByUser", "windowClosed", "closed", "broughtForward"];
 
 impl Core {
     /// An event of the hosting engine's about `host` (its id).
@@ -46,6 +46,9 @@ impl Core {
                 return;
             }
             "quitByUser" | "windowClosed" | "closed" => self.host_gone(host),
+            // The person's own open of an app it hosts, its window parked (host/gone.rs `to_margin`): Margin in front,
+            // showing its item (outside.rs).
+            "broughtForward" => return self.bring_forward(host),
             _ => return,
         }
         self.ports.changed();

@@ -266,7 +266,7 @@ final class StubLaunchEngine: HostedEngine {
         if listedLooks > 0 { listedLooks -= 1; return spaces }
         return []
     }
-    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> HostResult { .failed(.margin, "stub") }
+    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult { .failed(.margin, "stub") }
     func show(_ id: HostID) async -> HostResult { .failed(.margin, "stub") }
     func close(_ id: HostID) async {}
     func pageRectChanged(_ placement: HostPlacement) async -> Bool { false }

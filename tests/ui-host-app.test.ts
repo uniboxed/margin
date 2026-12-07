@@ -222,6 +222,8 @@ test("the app host in Margin's own window: a card's state (minimized, elsewhere)
   assert.deepEqual([host.pageHosted, host.pageState, host.launcher], [false, 'minimized', false], 'minimized: its card, no launcher over it');
   host.receive({ type: 'pageState', state: 'elsewhere', label: 'Notes' });
   assert.deepEqual([host.pageState, host.launcher], ['elsewhere', false], 'elsewhere: its card too');
+  host.receive({ type: 'pageState', state: 'outside', label: 'Notes', bundleId: 'com.apple.Notes' });
+  assert.deepEqual([host.pageState, host.launcher], ['outside', false], 'outside: its card too');
   host.receive({ type: 'pageState', state: 'empty' });
   assert.equal(host.launcher, true, 'its card gone: the launcher again');
   const started = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'minimized', pageOpening: 'Notes', pageRestorable: true }), post: bridge().post });
@@ -1087,6 +1089,24 @@ test("the app host in Margin's own window: the minimized card, whether it can be
   assert.equal(host.perform('minimized.restore'), false, 'not minimized: refused');
   const browserPage = createAppHost({ hello: hello({ pageState: 'minimized', pageOpening: 'TextEdit', pageRestorable: true }), post: bridge().post });
   assert.equal(browserPage.perform('minimized.restore'), false, "over a browser (not Margin's own window): never");
+});
+
+// An app open outside Margin, a window of the person's that its open would have taken (Tirth, 2026-12-07; margin-core
+// session/outside.rs): `outside`, its name and app; its Open in Margin asked of the app only while the card is up.
+test("the app host in Margin's own window: the outside card and its Open in Margin", async () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'outside', pageOpening: 'Notes', pageOpeningBundleId: 'com.apple.Notes' }), post: b.post });
+  assert.deepEqual([host.pageState, host.pageOpening, host.pageOpeningBundleId, host.pageRestorable, host.launcher], ['outside', 'Notes', 'com.apple.Notes', false, false], 'its hello has the card');
+  assert.equal(host.perform('outside.take'), true, 'Open in Margin: asked of the app');
+  assert.equal(host.perform('minimized.restore'), false, 'not the minimized card: no Show it here');
+  await Promise.resolve();
+  assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => p.name), ['outside.take']);
+  host.receive({ type: 'pageState', state: 'outside', label: 'Notes', bundleId: 'com.apple.Notes', restorable: true });
+  assert.equal(host.pageRestorable, false, 'never restorable');
+  host.receive({ type: 'pageState', state: 'loading', label: 'Notes' });
+  assert.equal(host.perform('outside.take'), false, 'the card gone: refused');
+  const browserPage = createAppHost({ hello: hello({ pageState: 'outside', pageOpening: 'Notes' }), post: bridge().post });
+  assert.equal(browserPage.perform('outside.take'), false, "over a browser (not Margin's own window): never");
 });
 
 // The profiles' names Margin.app tells (M2.10: a space's tooltip shows its profile): kept as the platform's

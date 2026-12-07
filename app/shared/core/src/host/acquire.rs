@@ -358,6 +358,15 @@ impl AcquireRun {
     }
 }
 
+/// Whether an open asks the person before taking the window it found (Tirth, 2026-12-07): an app the person opened
+/// (`personal`), the window found theirs (no reopen of Margin's made it: `reopened`, the reopens sent, 0; an unhide
+/// only shows their own windows), this open asking first
+/// (`asks`: the session's own open of an item, until its card's Open in Margin is clicked; never a layout's pane).
+/// Then nothing of it is moved or changed, and Margin's window says the app is open outside Margin (session/outside.rs).
+pub fn asks_first(asks: bool, personal: bool, reopened: u32) -> bool {
+    asks && personal && reopened == 0
+}
+
 /// An open given up for another item: its app asked to quit (not waited for) when Margin started it and nothing of it
 /// is hosted (Tirth, 2026-11-20: an app only passed over holds no memory). The person's own is left as it is.
 pub fn quits_given_up(launched_by_margin: bool, pid_hosted: bool) -> bool {
@@ -455,6 +464,14 @@ mod tests {
         AcquireFor { is_app: true, personal: false, checks_wanted: true, reopen_starts_again: false };
     fn facts(now: f64) -> AcquireFacts {
         AcquireFacts { now, wanted: true, runs: true, ..AcquireFacts::default() }
+    }
+
+    #[test]
+    fn the_persons_own_window_asked_for_first_unless_a_reopen_of_margins_made_it() {
+        assert!(asks_first(true, true, 0), "the person's window found by an item's own open: asked first");
+        assert!(!asks_first(false, true, 0), "Open in Margin clicked, or a layout's pane: taken");
+        assert!(!asks_first(true, false, 0), "an app Margin started: its window is Margin's");
+        assert!(!asks_first(true, true, 1), "running with none, the window a reopen of Margin's made: taken");
     }
 
     #[test]

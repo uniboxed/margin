@@ -287,6 +287,15 @@ mod tests {
             p.state_message(),
             r#"{"type":"pageState","state":"loading","label":"Notes","bundleId":"com.apple.Notes","slow":true}"#
         );
+
+        // (Its app open outside Margin: `outside`, its name and app, never `restorable`.)
+        let mut p = Page::new(0.12, START);
+        assert!(p.set_outside(Some("Notes"), Some("com.apple.Notes")));
+        p.settle(1.0);
+        assert_eq!(
+            p.state_message(),
+            r#"{"type":"pageState","state":"outside","label":"Notes","bundleId":"com.apple.Notes"}"#
+        );
     }
 
     #[test]

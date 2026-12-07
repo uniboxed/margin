@@ -1137,7 +1137,7 @@ impl HostCore {
                     }
                     AcquireStep::Wait { until, every } => json!({ "step": "wait", "until": until, "every": every }),
                     AcquireStep::Found { number, how } => {
-                        json!({ "step": "found", "window": number, "rule": match how {
+                        json!({ "step": "found", "window": number, "reopened": reopened, "rule": match how {
                         Found::FullScreen => "fullScreen".to_string(),
                         Found::Choice(r) => serde_json::to_value(r).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
                     } })

@@ -176,6 +176,8 @@ enum PortKind {
     ActivateMargin = 67,
     EngineShows = 68,
     SetMinimized = 69,
+    SetOutside = 70,
+    FrontWindow = 71,
 }
 
 const NONE: i64 = i64::MIN;
@@ -469,6 +471,13 @@ impl Ports for SwiftPorts {
             json!({ "port": "setMinimized", "window": window, "label": label, "app": app, "restorable": restorable }),
         );
     }
+    fn set_outside(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+        if let Some(c) = self.call {
+            self.number(c, PortKind::SetOutside, Some(window), false, [label, app, None]);
+            return;
+        }
+        self.ask(json!({ "port": "setOutside", "window": window, "label": label, "app": app }));
+    }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         if let Some(c) = self.call {
             self.number(c, PortKind::SetStartupStuck, Some(window), false, [why, None, None]);
@@ -490,6 +499,9 @@ impl Ports for SwiftPorts {
     }
     fn margin_active(&self) -> bool {
         self.act(PortKind::MarginActive, "marginActive", 0, false) == 1
+    }
+    fn front_window(&self, window: i64) {
+        self.act(PortKind::FrontWindow, "frontWindow", window, false);
     }
     fn activate_margin(&self) {
         self.act(PortKind::ActivateMargin, "activateMargin", 0, false);

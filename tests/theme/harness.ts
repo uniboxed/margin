@@ -571,10 +571,11 @@ const withRuntime = Object.assign(T, {
   // `empty`: nothing hosted (the launcher); `loading`: an item opening (`name`; `bundleId`: the app whose icon the
   // loader shows, looked up in the state's `apps`: rtApps); `shown`: a hosted window shows through.
   // (`held`: the keys an app reads as it starts still held, Margin.app's `keysHeld`: the loader says to let go of them.)
-  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false) {
-    const named = state === 'loading' || state === 'elsewhere' || state === 'minimized';
+  rtPageState(state: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside', name: string | null = null, bundleId: string | null = null, held: { keys: string[], app: string | null } | null = null, restorable = false) {
+    const named = state === 'loading' || state === 'elsewhere' || state === 'minimized' || state === 'outside';
     // (`elsewhere`: not hosting, its item in another Margin window: its card, the sidebar still docked, no launcher.
-    // `minimized`: its item's app has only minimized windows: its card, with Show it here when `restorable`.)
+    // `minimized`: its item's app has only minimized windows: its card, with Show it here when `restorable`.
+    // `outside`: its item's app is open outside Margin: its card, with Open in Margin.)
     Object.assign(rt.host, { pageState: state, pageOpening: named ? name : null, pageOpeningBundleId: named ? bundleId : null, pageHosted: state !== 'empty', sidebarDocked: state !== 'empty', launcher: state === 'empty', keysHeld: held, pageRestorable: state === 'minimized' && restorable });
     rt.runtime!.render();
     const root = rt.runtime!.view.rootElement();

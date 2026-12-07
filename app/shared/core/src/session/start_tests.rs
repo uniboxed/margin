@@ -1164,6 +1164,70 @@ fn an_app_with_only_minimized_windows_gets_its_card_and_its_click_brings_it_back
     assert!(s.core().minimized.borrow().is_empty(), "a closed window's card forgotten");
 }
 
+// ---- an app the person has open outside Margin (outside.rs; Tirth, 2026-12-07) ----
+
+#[test]
+fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
+    let (s, world, lib) = session();
+    world.names.borrow_mut().insert("com.apple.Notes".into(), "Notes".into());
+    put(&lib, "tabs", "n", json!({ "target": { "kind": "app", "bundleId": "com.apple.Notes", "name": "Notes" } }));
+    let asked = RefCell::new(Vec::<bool>::new());
+    let mut answers = |c: &Command| match c {
+        Command::Engine { op, args } if op == "open" => {
+            let asks = json::flag(args.get("asksFirst")) == Some(true);
+            asked.borrow_mut().push(asks);
+            if asks {
+                json!({ "failed": "outside", "why": "com.apple.Notes is open outside Margin: asked first" })
+            } else {
+                shows(&world)(c)
+            }
+        }
+        c => shows(&world)(c),
+    };
+    // Picked: its app open outside Margin with a window of the person's: nothing taken, the card with Open in Margin.
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "n", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(asked.borrow().as_slice(), [true], "an item's own open asks first");
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, "Notes", "com.apple.Notes"])]);
+    assert!(
+        s.done().iter().any(|l| l == "Margin's window 1: n's app is open outside Margin: its card (Open in Margin)")
+    );
+    assert_eq!(world.shown.borrow().as_deref(), None, "nothing shown");
+    // Open in Margin: the item shown again, its open taking the window in (the card gone as that show begins).
+    let out = input(&s, json!({ "type": "ui", "kind": "outside.take", "payload": { "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(asked.borrow().as_slice(), [true, false], "that open doesn't ask");
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null])]);
+    assert_eq!(world.shown.borrow().as_deref(), Some("app:com.apple.Notes"));
+    assert!(s.core().outside_taken.borrow().is_empty(), "its yes used up by that open");
+    // Its next first open asks again; the card's window closed: its card forgotten.
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "n", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    input(&s, json!({ "type": "windowClosed", "window": 1 }));
+    assert!(s.core().outside.borrow().is_empty(), "a closed window's card forgotten");
+}
+
+#[test]
+fn a_web_item_never_asks_first() {
+    // (A browser window is Margin's own, made in the person's browser: nothing of theirs taken.)
+    let (s, world, lib) = session();
+    selected(&lib, "w", docs(), "Docs");
+    set(&s, json!({ "safariWindows": { "put": [["s-default", "main", 90]] } }));
+    input(&s, json!({ "type": "options", "options": { "preparesBrowser": false } }));
+    let asked = RefCell::new(Vec::<bool>::new());
+    let mut answers = |c: &Command| {
+        if let Command::Engine { op, args } = c
+            && op == "open"
+        {
+            asked.borrow_mut().push(args.get("asksFirst").is_some());
+        }
+        shows(&world)(c)
+    };
+    let out = input(&s, json!({ "type": "windowOpened", "window": 1 }));
+    pump(&s, &world, out, 100, &mut answers);
+    assert!(!asked.borrow().is_empty() && asked.borrow().iter().all(|a| !a), "{:?}", asked.borrow());
+}
+
 #[test]
 fn a_minimized_app_picked_over_another_shown_leaves_that_one_parked_and_draws_its_card() {
     // (The Windows session, 2026-12-03: another app still shown in the window, the common case: the open never reached

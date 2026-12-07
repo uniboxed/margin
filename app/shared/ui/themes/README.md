@@ -258,6 +258,7 @@ your root element, `m-page-state`:
 | `empty` | nothing to show | your launcher, as before. |
 | `elsewhere` | its item is shown in another Margin window | your card, still (no loader running), with Margin's words ("Notes is in another window. Click to show it here."); the pointer goes through to the window. |
 | `minimized` | its item's app has only minimized windows | your card, still, with Margin's words ("TextEdit is minimized.", or "… and can't be shown here."); Margin draws its own **Show it here** over it when the window can be brought back (below). |
+| `outside` | its item's app is open outside Margin, in a window of the person's own | your card, still, with Margin's words ("TextEdit is open outside Margin."); Margin draws its own **Open in Margin** over it (below). |
 
 ```css
 .root[m-page-state="loading"] .page { box-shadow: 0 0 0 1px var(--line), var(--frame); }
@@ -307,9 +308,12 @@ built-in theme's do. Its click asks Margin.app to bring the window back and
 show it. Restyle it with a rule on `m-page-restore > [m-restore-action]` if you
 want, or move it with `m-page-restore`'s `padding-top` (twice the offset)
 if your words sit lower; the theme tests check it's at least 8 px under them.
-Show your card in this state as you do for `elsewhere`
-(`:is([m-page-state="elsewhere"], [m-page-state="minimized"])`), so the words
-above it are seen; the launcher is never drawn in either state.
+While the state is `outside`, the same `<m-page-restore>` holds **Open in
+Margin** instead, where Show it here would be; its click asks Margin.app to
+take the app's window in. Show your card in these states as you do for
+`elsewhere` (`:is([m-page-state="elsewhere"], [m-page-state="minimized"],
+[m-page-state="outside"])`), so the words above the button are seen; the
+launcher is never drawn in any of them.
 
 A theme with no `page-loader` part gets Margin's default: the opening app's
 icon (32 px, when there is one), a quiet spinner and the label, centred on an opaque card laid exactly over the page's place
