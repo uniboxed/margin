@@ -15,3 +15,16 @@ Things to revisit. Remove an item once it's done.
   log (one sidebar pick, no preparation noted; it ran the try build with the quick window and picture in picture): the
   note now says why (`link_unwanted_why`: the launch's preparation, or the item asked for since and where). Read the
   next one's reason before changing the rule.
+- **A window-mode app with a Dock icon slides the display to the Desktop each time it's shown** (2026-12-07, real
+  screen). Calculator hosted Dock-less, then opened by the person (Dock, Spotlight, `open -a`): LaunchServices gives it
+  its Dock icon, and from then on each activation in Margin (Margin's switch, the keys handed back, the person's own
+  open) slides to the Desktop 0.3-0.5 s on, Margin's window out of sight. The Dock logs "app ordered front with no
+  windows" and follows the app to the Space it last had it in front on: a window-mode window in Margin's full-screen
+  Space isn't one of that Space's tiles (its Space data lists Chess's tile, never Calculator), so it finds none. Tiles
+  never do it (promoted Chess, three tries from a Desktop memory: stayed). An app with no Dock icon never does (the Dock
+  keeps nothing for it). Tried and dropped: undoing the switch (`setCurrentSpace` at once) loops, the Dock following
+  again at each hand-back (2 to 7 bounces for an older process, 28+ with no end for a freshly promoted one, every
+  0.5 s); `SLSManagedDisplayIsAnimating` never reads true during its slide; the Dock binary is stripped Swift. Leads:
+  the 11-28 remedy for Dock-icon window-mode apps (quit quietly, opened again Dock-less: `HostStep.redock`) applied when
+  an outside open promotes one Margin started (costs the app's state); the person's own window-mode apps with a Dock
+  icon have it too (pre-existing, Margin never quits them).

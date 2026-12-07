@@ -291,6 +291,7 @@ extension Shell {
         // All panes active (PanesActive.swift): the split and the front app to the engine, its front process to the tap.
         windows.onPanesActive = { [weak self] scene in self?.host?.panesShown(scene) }
         windows.onFrontApp = { [weak self] pid in self?.host?.frontChanged(pid) }
+        windows.showSpace = { [weak self] window in self?.host?.showSpace(of: window) ?? false }
         windows.paneFronting = { [weak self] in self?.host?.paneFronting }
         windows.paneDelivery = { [weak self] in self?.host?.paneDelivery }
         windows.onCaughtPress = { [weak session] controller, at in session?.caughtPress(controller, at: at) }
