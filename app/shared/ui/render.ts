@@ -37,6 +37,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 // never takes clicks: the browser's page is there.
 const BASE_CSS = `
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
+/* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
+m-spacer{display:block!important;box-sizing:content-box!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important;flex:none!important;background:none!important;visibility:hidden!important;pointer-events:none!important;overflow-anchor:none!important}
 m-page[m-split]{display:flex!important;flex-direction:row;align-items:stretch}
 m-page[m-split="column"]{flex-direction:column}
 m-split-group{display:flex;box-sizing:border-box;flex:1 1 0px;min-width:0;min-height:0;flex-direction:row;align-items:stretch;background:none!important;pointer-events:none!important}
@@ -355,7 +357,7 @@ type Own =
 type BindingPlan =
   | { kind: 'text', path: number[], parts: Parts }
   | { kind: 'element', path: number[], own: Own[] }
-  | { kind: 'for', path: number[], each: Path, as: string, key: string, body: Plan, pure: boolean }
+  | { kind: 'for', path: number[], each: Path, as: string, key: string, body: Plan, pure: boolean, window: boolean }
   | { kind: 'if', path: number[], test: Path, neg: boolean, yes: Plan, no: Plan | null }
   | { kind: 'slot', path: number[], slot: string, part: string, test: Path, fallback: Plan | null };
 type ForPlan = Extract<BindingPlan, { kind: 'for' }>;
@@ -403,7 +405,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
         // inside it): then the same item object means nothing to do.
         const pure = [...body.heads].every((h) => h === as);
         parent.appendChild(ctx.doc.createComment(''));
-        bindings.push({ kind: 'for', path, each, as, key, body, pure });
+        bindings.push({ kind: 'for', path, each, as, key, body, pure, window: el.hasAttribute('window') });
         continue;
       }
       if (el.namespaceURI !== SVG_NS && name === 'm-if') {
@@ -805,6 +807,9 @@ class ForBinding {
   declare byKey: Map<string | number, Block>;
   declare pool: Map<string | number, Block>;
   declare items: unknown[] | null;
+  declare keys: (string | number)[]; // each item's key, a repeated one made its own (`items`' order)
+  declare scope: Scope | null; // the scope its rows were last drawn in
+  declare win: ListWindow | null; // `window`: only the rows near its scroller's view drawn
   constructor(anchor: ChildNode, b: ForPlan, view: View) {
     this.anchor = anchor;
     this.b = b;
@@ -813,6 +818,9 @@ class ForBinding {
     this.byKey = new Map();
     this.pool = new Map(); // rows that left, kept for when their key comes back
     this.items = null;
+    this.keys = [];
+    this.scope = null;
+    this.win = null;
   }
   key(item: unknown, i: number) {
     const k = item != null && typeof item === 'object' && own.call(item, this.b.key) ? (item as Record<string, unknown>)[this.b.key] : undefined;
@@ -821,19 +829,38 @@ class ForBinding {
   update(scope: Scope) {
     const list = lookup(scope, this.b.each);
     const items = Array.isArray(list) ? list : [];
-    const { pure, as } = this.b;
-    if (pure && items === this.items) return;
+    if (this.b.pure && items === this.items) return;
     this.items = items;
+    this.scope = scope;
+    const keys: (string | number)[] = new Array(items.length);
+    const seen = new Set<string | number>();
+    for (let i = 0; i < items.length; i++) {
+      let k = this.key(items[i], i);
+      if (seen.has(k)) { k = `${k}\u0000${i}`; this.view.warn?.(`m-for ${this.b.each.join('.')}: repeated key`); }
+      seen.add(k);
+      keys[i] = k;
+    }
+    this.keys = keys;
+    if (this.b.window && !this.win) this.win = ListWindow.make(this);
+    if (this.win) this.win.place(); else this.draw(0, items.length);
+  }
+  // Draws items[from, to) as its rows (all of them unless it's windowed), in order, before its anchor (a windowed
+  // list's: before its bottom spacer). Rows are kept by key: one whose item is the same object is left as it is.
+  draw(from: number, to: number) {
+    const items = this.items!;
+    const keys = this.keys;
+    const scope = this.scope!;
+    const { pure, as } = this.b;
     const view = this.view;
     const old = this.rows;
-    const next: Block[] = new Array(items.length);
-    const seen = new Map<string | number, number>();
+    const n = to - from;
+    const next: Block[] = new Array(n);
+    const at = new Map<string | number, number>();
     let fresh = 0;
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      let k = this.key(item, i);
-      if (seen.has(k)) { k = `${k}\u0000${i}`; view.warn?.(`m-for ${this.b.each.join('.')}: repeated key`); }
-      seen.set(k, i);
+    for (let j = 0; j < n; j++) {
+      const item = items[from + j];
+      const k = keys[from + j];
+      at.set(k, j);
       let row = this.byKey.get(k);
       if (!row) {
         row = this.pool.get(k);
@@ -848,17 +875,18 @@ class ForBinding {
       }
       row.scope.parent = scope;
       if (!pure || row.item !== item) { row.item = item; row.scope.value = item; row.update(); }
-      next[i] = row;
+      next[j] = row;
     }
     // Rows that left: out of the DOM, into the pool.
-    if (old.length + fresh !== items.length || fresh) {
+    if (old.length + fresh !== n || fresh) {
       for (const row of old) {
-        if (seen.has(row.key) && next[seen.get(row.key)!] === row) continue;
+        if (at.has(row.key) && next[at.get(row.key)!] === row) continue;
         row.remove();
         this.byKey.delete(row.key);
         this.pool.set(row.key, row);
       }
-      const cap = view.options.rowPool ?? Math.max(256, items.length);
+      // (A windowed list keeps as many as it draws: the rows a scroll back brings again, never the whole list's.)
+      const cap = this.win ? Math.max(WINDOW_POOL, n) : view.options.rowPool ?? Math.max(256, items.length);
       // (`first`: the pool has one, it's over its cap.)
       while (this.pool.size > cap) { const first = this.pool.keys().next().value!; this.pool.delete(first); }
     }
@@ -871,7 +899,7 @@ class ForBinding {
       const seq = next.map((r) => (this.byKey.get(r.key) === r ? r.at : -1));
       const stay = lis(seq);
       const parent = this.anchor.parentNode!; // (in its block: IfBinding's anchor)
-      let ref: ChildNode = this.anchor;
+      let ref: ChildNode = this.win ? this.win.bottom : this.anchor;
       for (let i = next.length - 1; i >= 0; i--) {
         const row = next[i];
         if (!stay.has(i)) row.insertBefore(parent, ref);
@@ -882,6 +910,167 @@ class ForBinding {
     }
     this.rows = next;
   }
+}
+
+// A windowed list (`<m-for … window>`, themes README "Long lists"): only the rows near its scroller's view are drawn, the
+// rows before and after them stood for by two empty spacers (<m-spacer>) as tall as they'd be, so the scroller's
+// height, its scrollbar and every drawn row's place are what they'd be with all of them drawn. Its scroller is the
+// list's parent element. A drawn row's height is measured (from its first element to the next row's); one never drawn
+// is taken as tall as the drawn ones of its kind (its item's `kind`), else as all drawn ones are on average. The rows
+// drawn reach two of the scroller's heights past its view on each side, and are drawn again when a scroll comes within
+// one of their edge (on the scroll event, before its frame is painted), when its size changes, and when its items do.
+const WINDOW_FIRST = 40; // rows drawn while the scroller has no size yet (not laid out, or not shown)
+const WINDOW_POOL = 32; // rows kept out of the DOM for a scroll back, at least
+const WINDOW_GUESS = 24; // a row's height (px) before any is measured
+class ListWindow {
+  // Its fields (set in its constructor and methods; declared only: nothing at run time).
+  declare list: ForBinding;
+  declare scroller: HTMLElement;
+  declare top: HTMLElement;
+  declare bottom: HTMLElement;
+  declare heights: Map<string | number, { h: number, kind: string }>; // measured, by key
+  declare kinds: Map<string, { sum: number, n: number }>; // the measured heights by kind, for the rows never drawn
+  declare from: number; // the rows drawn: items[from, to)
+  declare to: number;
+  static make(list: ForBinding): ListWindow | null {
+    const parent = list.anchor.parentNode;
+    if (!parent || parent.nodeType !== 1) {
+      list.view.warn?.(`m-for ${list.b.each.join('.')} window: its parent isn't an element (its scroller), drawn whole`);
+      return null;
+    }
+    return new ListWindow(list, parent as HTMLElement);
+  }
+  constructor(list: ForBinding, scroller: HTMLElement) {
+    this.list = list;
+    this.scroller = scroller;
+    this.heights = new Map();
+    this.kinds = new Map();
+    this.from = 0;
+    this.to = 0;
+    const doc = list.view.doc;
+    this.top = doc.createElement('m-spacer');
+    this.bottom = doc.createElement('m-spacer');
+    // (Before any row is drawn: made on the list's first update. The rows go between them.)
+    scroller.insertBefore(this.top, list.anchor);
+    scroller.insertBefore(this.bottom, list.anchor);
+    scroller.addEventListener('scroll', () => this.scrolled(), { passive: true });
+    const win = doc.defaultView;
+    if (win && typeof win.ResizeObserver === 'function') new win.ResizeObserver(() => this.place()).observe(scroller);
+  }
+  // Its scroller's size now, or null while it has none to measure (not in the document, not laid out, not shown).
+  frame(): { h: number, k: number, viewTop: number } | null {
+    const sc = this.scroller;
+    const h = sc.clientHeight;
+    if (!sc.isConnected || !(h > 0) || !sc.getClientRects().length) return null;
+    // (`k`: CSS px per screen px, a transform's scale undone; 1 unless the scroller is scaled.)
+    const box = sc.getBoundingClientRect();
+    const k = box.height > 0 && Math.abs(sc.offsetHeight / box.height - 1) > 0.01 ? sc.offsetHeight / box.height : 1;
+    // (The view's top in the list's own terms: from its top spacer's top.)
+    const viewTop = (box.top + sc.clientTop / k - this.top.getBoundingClientRect().top) * k;
+    return { h, k, viewTop };
+  }
+  kindOf(item: unknown): string {
+    const kind = item != null && typeof item === 'object' ? (item as { kind?: unknown }).kind : undefined;
+    return typeof kind === 'string' ? kind : '';
+  }
+  // A row's height: measured, else its kind's (the mean of those measured), else every measured row's mean.
+  heightOf(i: number, all: number): number {
+    const m = this.heights.get(this.list.keys[i]);
+    if (m) return m.h;
+    const kind = this.kinds.get(this.kindOf(this.list.items![i]));
+    return kind && kind.n ? kind.sum / kind.n : all;
+  }
+  // Where each row starts in the list (offs[i]; offs[n]: the whole list's height).
+  offsets(): number[] {
+    let sum = 0;
+    let n = 0;
+    for (const k of this.kinds.values()) { sum += k.sum; n += k.n; }
+    const all = n ? sum / n : WINDOW_GUESS;
+    const count = this.list.items!.length;
+    const offs = new Array(count + 1);
+    offs[0] = 0;
+    for (let i = 0; i < count; i++) offs[i + 1] = offs[i] + this.heightOf(i, all);
+    return offs;
+  }
+  // The rows drawn now, measured (each from its first element's top to the next one's, the last to the bottom
+  // spacer's). Whether any came out other than `offs` had it.
+  measure(k: number, offs: number[] | null): boolean {
+    const rows = this.list.rows;
+    if (!rows.length) return false;
+    let next = this.bottom.getBoundingClientRect().top;
+    let changed = false;
+    for (let j = rows.length - 1; j >= 0; j--) {
+      const el = firstElement(rows[j]);
+      // (A row with no box, nothing of it drawn or `display: none`: no height, its top the next one's.)
+      const top = el && el.getClientRects().length ? el.getBoundingClientRect().top : next;
+      const h = Math.max(0, (next - top) * k);
+      next = top;
+      // (Each row's own key and item: before a redraw, what's drawn may be from items that have since changed.)
+      const i = this.from + j;
+      const key = rows[j].key;
+      const kind = this.kindOf(rows[j].item);
+      const was = this.heights.get(key);
+      if (!was || Math.abs(was.h - h) > 0.01 || was.kind !== kind) {
+        if (was) { const s = this.kinds.get(was.kind)!; s.sum -= was.h; s.n--; }
+        const s = this.kinds.get(kind) ?? { sum: 0, n: 0 };
+        s.sum += h; s.n++;
+        this.kinds.set(kind, s);
+        this.heights.set(key, { h, kind });
+      }
+      if (!offs || Math.abs(offs[i + 1] - offs[i] - h) > 0.5) changed = true;
+    }
+    return changed;
+  }
+  // The rows for the view drawn, the spacers as tall as the rest.
+  place() {
+    const list = this.list;
+    const count = list.items?.length ?? 0;
+    const v = this.frame();
+    if (!v) {
+      // (Nothing to measure: the first rows, until the scroller has a size (its ResizeObserver says so).)
+      this.drawn(0, Math.min(count, WINDOW_FIRST), null);
+      return;
+    }
+    this.measure(v.k, null); // (what's drawn, before it's moved: the heights the window is worked out from)
+    for (let pass = 0; pass < 3; pass++) {
+      const offs = this.offsets();
+      const reach = 2 * v.h;
+      const from = Math.max(0, upper(offs, v.viewTop - reach) - 1);
+      const to = Math.min(count, upper(offs, v.viewTop + v.h + reach));
+      this.drawn(from, to, offs);
+      // (Rows drawn for the first time measured: worked out again when one wasn't as tall as taken.)
+      if (!this.measure(v.k, offs)) return;
+    }
+    this.drawn(this.from, this.to, this.offsets());
+  }
+  drawn(from: number, to: number, offs: number[] | null) {
+    this.list.draw(from, to);
+    this.from = from;
+    this.to = to;
+    const o = offs ?? this.offsets();
+    this.top.style.height = `${o[from]}px`;
+    this.bottom.style.height = `${o[o.length - 1] - o[to]}px`;
+  }
+  // A scroll: the rows drawn again only when the view comes within one of its heights of the drawn rows' edge.
+  scrolled() {
+    const v = this.frame();
+    if (!v) return;
+    const count = this.list.items?.length ?? 0;
+    const start = parseFloat(this.top.style.height) || 0;
+    const end = start + (this.bottom.getBoundingClientRect().top - this.top.getBoundingClientRect().bottom) * v.k;
+    const total = end + (parseFloat(this.bottom.style.height) || 0);
+    const wantTop = Math.max(0, v.viewTop - v.h);
+    const wantEnd = Math.min(total, v.viewTop + 2 * v.h);
+    if ((this.from === 0 || start <= wantTop) && (this.to === count || end >= wantEnd)) return;
+    this.place();
+  }
+}
+// The first index whose value is over `y` (offs ascending).
+function upper(offs: number[], y: number): number {
+  let lo = 0;
+  let hi = offs.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (offs[mid] <= y) lo = mid + 1; else hi = mid; }
+  return lo;
 }
 
 // ---------------------------------------------------------------------------

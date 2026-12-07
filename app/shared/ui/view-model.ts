@@ -205,6 +205,11 @@ export type ActiveTab = Face & {
 export type ArchiveRow = Face & { id: string, spaceId: string, closedAt: number, ago: string };
 /** An archived tab as the Library lists it: its address as Arc writes it (no scheme, no www). */
 export type LibraryRow = ArchiveRow & { address: string };
+/**
+ * The Library's list as one run (LibraryView.items): each day's heading, then that day's rows, as `groups` holds them.
+ * A theme draws it with one windowed `<m-for … window>` (themes README), so only the rows near the view are made.
+ */
+export type LibraryItem = { kind: 'day', id: string, day: true, label: string } | (LibraryRow & { kind: 'archived', day: false });
 /** The Library's rail (Arc's, in its order) and the shown section (LibraryView). */
 // (Arc's Easels left out: Margin won't have them, Tirth 2026-11-27.)
 export const LIBRARY_SECTIONS = Object.freeze(['media', 'downloads', 'spaces', 'boosts', 'archive'] as const);
@@ -220,6 +225,8 @@ export type LibraryView = {
   filter: boolean,
   /** Archived Tabs: the rows found, by day as Arc heads them ("Today", "Yesterday", "3 days ago"…). */
   archive: boolean, groups: { label: string, rows: LibraryRow[] }[], hasGroups: boolean,
+  /** The same, as one list: a day's heading (`day`, `label`) before its rows (`kind` 'archived'). */
+  items: LibraryItem[],
   /**
    * Nothing to list: the section's words, Arc's own (its title, if it has one, and its line; `x`: Arc's archive button
    * drawn between `text` and `after`, as its "press the ✕ to archive it").
@@ -1133,7 +1140,8 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
   const section = typeof ui?.section === 'string' && (LIBRARY_SECTIONS as readonly string[]).includes(ui.section) ? ui.section : 'archive';
   const query = typeof ui?.query === 'string' ? ui.query.slice(0, 200) : '';
   const isArchive = section === 'archive';
-  let groups: { label: string, rows: LibraryRow[] }[] = [];
+  const groups: { label: string, rows: LibraryRow[] }[] = [];
+  const items: LibraryItem[] = [];
   if (isArchive && (ui?.open || ui?.peek)) {
     const q = query.trim().toLowerCase();
     const found = archive.filter((a) => !q || a.title.toLowerCase().includes(q) || a.url.toLowerCase().includes(q))
@@ -1142,7 +1150,8 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
       const label = dayLabel(a.closedAt, now);
       const row = { ...a, address: addressOf(a.url) };
       if (groups.at(-1)?.label === label) groups.at(-1)!.rows.push(row);
-      else groups.push({ label, rows: [row] });
+      else { groups.push({ label, rows: [row] }); items.push({ kind: 'day', id: `\u0000day:${label}`, day: true, label }); }
+      items.push({ ...row, kind: 'archived', day: false });
     }
   }
   const words = (w: { title: string, text: string, x?: boolean, after?: string }) => ({ title: w.title, text: w.text, x: !!w.x, after: w.after ?? '' });
@@ -1157,7 +1166,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     sections: LIBRARY_SECTIONS.map((id) => ({ id, label: LIBRARY_LABELS[id], active: id === section })),
     search: section !== 'spaces', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
     filter: section === 'downloads' || isArchive,
-    archive: isArchive, groups, hasGroups: groups.length > 0,
+    archive: isArchive, groups, hasGroups: groups.length > 0, items,
     empty,
     wide: section === 'spaces',
     spaces: cards,

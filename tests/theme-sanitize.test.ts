@@ -174,6 +174,16 @@ test('bindings are dotted paths only: no expressions, no prototype walks', () =>
   assert.ok(!JSON.stringify(r.tree).includes('m-if'));
 });
 
+test('m-for\'s window: a flag kept (no value), any value refused', () => {
+  const kept = JSON.stringify(sanitizeTemplate(wrap('<div><m-for each="library.items" as="r" window><i>{{r.title}}</i></m-for></div>')).tree);
+  assert.ok(kept.includes('"window",""'), kept);
+  const named = sanitizeTemplate(wrap('<div><m-for each="library.items" as="r" window="window"><i></i></m-for></div>'));
+  assert.ok(JSON.stringify(named.tree).includes('"window",""'), 'its own name as its value: the flag');
+  const bad = sanitizeTemplate(wrap('<div><m-for each="library.items" as="r" window="200"><i></i></m-for><div window=""></div></div>'));
+  assert.ok(!JSON.stringify(bad.tree).includes('"window"'), 'a value, or on another element: dropped');
+  assert.ok(bad.removed.some((r: { name?: string, where?: string }) => JSON.stringify(r).includes('window')), JSON.stringify(bad.removed));
+});
+
 test('m-action only on buttons and links, only listed actions', () => {
   const r = sanitizeTemplate(wrap('<button m-action="tab.activate" m-arg="{{t.id}}">a</button><a href="#" m-action="space.new">b</a><div m-action="tab.close">c</div><button m-action="eval">d</button><button m-arg="{{x}}">e</button>'));
   const kept = JSON.stringify(r.tree);

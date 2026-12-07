@@ -465,3 +465,15 @@ test('view model: each space\'s profile named, as Margin.app tells them', () => 
   assert.deepEqual(named({}), [['', false], ['', false], ['', false]], 'none told: none');
 });
 
+
+test('the Library\'s archived tabs as one list (items): each day\'s heading before its rows, as its groups hold them', async () => {
+  const { libraryView } = await import('../app/shared/ui/view-model.ts');
+  const now = new Date(2026, 11, 6, 18).getTime();
+  const row = (id: string, closedAt: number) => ({ id, spaceId: 's1', closedAt, ago: '', title: id, url: `https://${id}.example/`, host: `${id}.example`, icon: null, letter: id[0], color: '', isApp: false });
+  const lib = libraryView({ open: true, section: 'archive' } as never, [row('b', now - 26 * 3_600_000), row('a', now - 60_000), row('c', now - 27 * 3_600_000)], now);
+  assert.deepEqual(lib.groups.map((g) => [g.label, g.rows.map((r) => r.id)]), [['Today', ['a']], ['Yesterday', ['b', 'c']]]);
+  assert.deepEqual(lib.items.map((i) => (i.day ? `# ${i.label}` : i.id)), ['# Today', 'a', '# Yesterday', 'b', 'c'], 'the same order, flat');
+  assert.deepEqual(lib.items.map((i) => i.kind), ['day', 'archived', 'day', 'archived', 'archived'], 'their kinds: a windowed list\'s estimates');
+  assert.equal(new Set(lib.items.map((i) => i.id)).size, 5, 'every key its own: a heading\'s never an archived tab\'s');
+  assert.deepEqual(libraryView({ open: false, section: 'archive' } as never, [row('a', now)], now).items, [], 'nothing while it isn\'t shown');
+});
