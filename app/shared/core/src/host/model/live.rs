@@ -666,9 +666,15 @@ mod tests {
         let began = Rect::new(250.0, 41.0, 1254.0, 933.0);
         assert!(!live_resizes(Some(began), Rect::new(400.0, 41.0, 1254.0, 933.0)), "moved only: the Library's slide");
         assert!(!live_resizes(Some(began), Rect::new(250.4, 41.0, 1254.4, 933.0)), "under a point: the same size");
-        assert!(live_resizes(Some(began), Rect::new(400.0, 41.0, 1104.0, 933.0)), "narrower: the sidebar's edge dragged");
+        assert!(
+            live_resizes(Some(began), Rect::new(400.0, 41.0, 1104.0, 933.0)),
+            "narrower: the sidebar's edge dragged"
+        );
         assert!(live_resizes(Some(began), Rect::new(250.0, 41.0, 1254.0, 900.0)), "shorter");
-        assert!(live_resizes(None, Rect::new(400.0, 41.0, 1254.0, 933.0)), "its size as it began unread: told, as before");
+        assert!(
+            live_resizes(None, Rect::new(400.0, 41.0, 1254.0, 933.0)),
+            "its size as it began unread: told, as before"
+        );
     }
 
     #[test]
