@@ -11,7 +11,7 @@ import AppKit
 import Foundation
 
 final class FakeHostWorld: HostSystem {
-    struct App { var pid: pid_t; var bundle: String; var launchedAt: Double?; var policy: HostPolicy; var windows: [Int]; var refusesQuit = false; var sidebarOpen = false }
+    struct App { var pid: pid_t; var bundle: String; var launchedAt: Double?; var policy: HostPolicy; var windows: [Int]; var refusesQuit = false; var sidebarOpen = false; var hidesOnClose = false }
     // frame: a normal window's (none: 100,100 800×600). canFullScreen: AXFullScreen settable; resizable: AXSize settable;
     // minSize/maxSize: the app's own limits, kept when Accessibility sizes it. member: a full-screen window moved into
     // another full-screen Space (Margin's) by the bridge, at `memberFrame` (its frame then) wherever it is.
@@ -672,6 +672,7 @@ final class FakeHostWorld: HostSystem {
         pressErrors[window] = nil
         onClose?(window)
         if apps[pid]?.refusesQuit == true { return true } // (pressed: it asks about its unsaved work, its window stays)
+        if apps[pid]?.hidesOnClose == true { orderedOut.insert(window); return true } // (pressed: hidden, kept for its next show: Music)
         if let bundle = apps[pid]?.bundle { saved[bundle] = w.frame ?? Self.defaultFrame; frameAtQuit[bundle] = w.frame ?? Self.defaultFrame; fullScreenAtQuit[bundle] = w.fullScreen }
         closeWindow(window)
         return true
@@ -2403,6 +2404,25 @@ func hostTests() {
         hostRun { await w.sleep(0.5) }
         check("host: … closed by the person once it's left: forgotten, its tile destroyed", e.revealedWindows.isEmpty && (tile.map { w.tiles[FakeHostWorld.marginSpace]?.contains($0) != true } ?? false),
               "\(String(describing: w.tiles[FakeHostWorld.marginSpace]))")
+        hostRun { await e.quitAll() }
+    }
+
+    // ---- a hidden row's close whose app only hides its window at its press (Music's main window, 2026-12-06: still listed,
+    // off screen): closed, its app asked to quit; never revealed as if a prompt held it ----
+    do {
+        let (w, e, _) = world()
+        w.autoOnScreen = true
+        w.byRaise = true
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), aw = window(w, "com.apple.TextEdit")
+        w.apps[p]?.hidesOnClose = true
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        hostRun { await e.closesOver() }
+        let calls = Array(w.calls.dropFirst(before))
+        check("host: a hidden close whose app hides its window at its press: closed, pressed once, never revealed (its app never made the front one), its app asked to quit",
+              calls.filter { $0 == "close \(aw)" }.count == 1 && !calls.contains("frontmost \(p)") && e.revealedWindows.isEmpty && calls.contains("terminate \(p)"),
+              "\(e.revealedWindows) \(calls)")
         hostRun { await e.quitAll() }
     }
 

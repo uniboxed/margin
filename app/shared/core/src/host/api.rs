@@ -569,6 +569,9 @@ pub enum Request {
         staying: BTreeSet<String>,
         held: BTreeSet<String>,
         was_count: usize,
+        /// The keys with an app neither Margin's nor one of the layout's (layout_run.rs `keys_away`).
+        #[serde(default)]
+        keys_away: bool,
     },
     /// Its next step: `shown`, a Place's or Open's answer; `count`, the layout's count after EndAndFocus.
     LayoutRunNext {
@@ -1281,10 +1284,10 @@ impl HostCore {
             Request::HoldForDrawn { mine, holds, mark, drawn } => {
                 json!({ "hold": super::layout_run::hold_for_drawn(mine, holds, mark, drawn) })
             }
-            Request::LayoutRunBegin { order, staying, held, was_count } => {
+            Request::LayoutRunBegin { order, staying, held, was_count, keys_away } => {
                 self.next_run += 1;
-                self.layout_runs
-                    .insert(self.next_run, super::layout_run::LayoutRun::new(order, staying, held, was_count));
+                let run = super::layout_run::LayoutRun::new(order, staying, held, was_count).keys_away(keys_away);
+                self.layout_runs.insert(self.next_run, run);
                 json!({ "run": self.next_run })
             }
             Request::LayoutRunNext { run, shown, count } => {

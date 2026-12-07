@@ -816,7 +816,13 @@ final class HostEngine {
         // The order of its steps: the core's run (host/layout_run.rs); each step done here.
         let byId = Dictionary(order.map { ($0.id.raw, $0) }, uniquingKeysWith: { a, _ in a })
         let staying = order.filter { t in hosts[t.id].map { $0.phase == .shown } == true && was.contains(t.id) }.map(\.id.raw)
-        let run = core.layoutRunBegin(order: order.map(\.id.raw), staying: staying, held: held.map(\.raw), wasCount: was.count)
+        // (The keys with the app of a host whose row's close goes on (a pane's app closed in front, hidden by that close
+        // before this layout came), none of the layout's: fronted, the keys back to the one shown (the core's
+        // `keys_away`). The person's own app in front is never taken from them.)
+        let layoutPids = Set(order.compactMap { hosts[$0.id]?.pid })
+        let closingPids = Set(closingHosts.values.map(\.pid))
+        let keysAway = sys.frontApp().map { closingPids.contains($0) && !layoutPids.contains($0) } ?? false
+        let run = core.layoutRunBegin(order: order.map(\.id.raw), staying: staying, held: held.map(\.raw), wasCount: was.count, keysAway: keysAway)
         var fresh: Set<HostID> = []
         var drawnSaid: String?
         var shownAnswer: Bool?
@@ -6833,6 +6839,9 @@ final class HostEngine {
         var pressFrozen = false
         defer { releaseFreeze(pressFrozen) }
         var pressFrom = started
+        // (Whether its window was on screen as its close button was pressed: one its app only hides at that press, still
+        // listed but off screen after, is closed (`open`).)
+        var pressedOnScreen = false
         var current: UInt64?
         var answer: Bool?
         let bundle = { self.sys.app(pid: host.pid)?.bundleId ?? id.raw }
@@ -6903,7 +6912,12 @@ final class HostEngine {
                     // (Accessibility presses its close button on the current Space, where it reads windows.)
                     current = sys.currentSpace(onDisplayOf: host.originalSpace ?? marginSpace)
                     answer = current.map { sys.spaces(window: host.window)?.contains($0) == true } ?? false
-                case "open": answer = sys.bounds(window: host.window) != nil
+                case "open":
+                    // (Still listed but off screen after a press it was on screen for: its app hid it, keeping it for its next
+                    // show (Music's main window, 2026-12-06), closed by its own word as `closedByItsApp` reads a window-mode
+                    // one. Read open, it was revealed as if a prompt held it: Music in front with no window, a ⌘W's beep.)
+                    let hiddenByItsApp = pressedOnScreen && sys.windowOnScreen(host.window)?.onScreen == false
+                    answer = sys.bounds(window: host.window) != nil && !hiddenByItsApp
                 default: answer = sys.processRuns(pid: host.pid) // ("runs")
                 }
             case "wait":
@@ -6981,6 +6995,7 @@ final class HostEngine {
                     answer = true
                     Diagnostics.note("host: \(id): its first press's prompt is up: that press stands, not pressed again")
                 } else {
+                    pressedOnScreen = sys.windowOnScreen(host.window)?.onScreen == true
                     answer = await sys.close(pid: host.pid, window: host.window)
                 }
             case "closedFirst":

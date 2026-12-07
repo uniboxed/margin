@@ -90,6 +90,8 @@ pub struct LayoutRun {
     staying: BTreeSet<String>,
     held: BTreeSet<String>,
     was_count: usize,
+    /// The keys with an app neither Margin's nor one of the layout's as it began (`keys_away`).
+    keys_away: bool,
     at: usize,
     asked: Option<String>,
     main_failed: bool,
@@ -108,12 +110,21 @@ impl LayoutRun {
             staying,
             held,
             was_count,
+            keys_away: false,
             at: 0,
             asked: None,
             main_failed: false,
             failed: BTreeSet::new(),
             phase: Phase::Hosts,
         }
+    }
+
+    /// The keys with an app neither Margin's nor one of the layout's as it began (a pane's app closed in front, its row's
+    /// close hiding it first: the split already down to one before this layout, Tirth's ⌘W beep, 2026-12-06): fronted
+    /// as a split down to one is, so the keys come back to the one shown.
+    pub fn keys_away(mut self, away: bool) -> Self {
+        self.keys_away = away;
+        self
     }
 
     pub fn is_done(&self) -> bool {
@@ -179,7 +190,7 @@ impl LayoutRun {
                 }
                 Phase::Front => {
                     self.phase = Phase::Announce;
-                    if count.unwrap_or(0) > 1 || self.was_count > 1 {
+                    if count.unwrap_or(0) > 1 || self.was_count > 1 || self.keys_away {
                         return LayoutStep::Front;
                     }
                 }
@@ -272,5 +283,10 @@ mod tests {
         r.next(Some(true), None);
         r.next(None, None);
         assert_eq!(r.next(None, Some(1)), LayoutStep::Front, "a split down to one: fronted");
+        let mut r = LayoutRun::new(ids(&["a"]), set(&["a"]), set(&[]), 1).keys_away(true);
+        r.next(None, None);
+        r.next(Some(true), None);
+        r.next(None, None);
+        assert_eq!(r.next(None, Some(1)), LayoutStep::Front, "one, and one before, the keys with another app: fronted");
     }
 }
