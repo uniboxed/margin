@@ -38,6 +38,7 @@ nonisolated struct HostModelWindow: Equatable, Sendable {
     var privateSpace: UInt64? = nil // the private Space Margin parked it in, by Margin's own record (mask 7 lists none)
     var place = WindowPlace.unread
     var everPlaced = false
+    var orderedIn: Bool? = nil // drawn on some Space (false: ordered out, whatever Spaces it's listed in; nil: unread)
     var home: UInt64? = nil // the Desktop it was last read in (the person's own window goes back there: `putAway`)
     var ax: HostAXWindow? = nil // nil: Accessibility hasn't read it (on another Space, or not asked yet)
     var axMain = false
@@ -57,7 +58,7 @@ nonisolated struct HostModelWindow: Equatable, Sendable {
     var classified: WindowKinds.Window {
         WindowKinds.Window(number: number, layer: layer, bounds: bounds, alpha: alpha, onScreen: onScreen, place: place, everPlaced: everPlaced,
                            role: ax?.role, subrole: ax?.subrole, fullScreen: ax?.fullScreen, canFullScreen: ax?.canFullScreen,
-                           minimized: ax?.minimized, axMain: axMain, axFocused: axFocused, firstSeen: firstSeen)
+                           minimized: ax?.minimized, axMain: axMain, axFocused: axFocused, firstSeen: firstSeen, orderedIn: orderedIn)
     }
 
     // Where it is, from its Spaces (mask 7), the private Space Margin parked it in, Margin's Space and each Space's type.
@@ -133,7 +134,7 @@ nonisolated struct HostModelApp: Equatable, Sendable {
     mutating func classify(in placement: HostPlacement, at now: Double) {
         let helpers = Set(windows.values.filter { $0.kind == .helper }.map(\.number))
         let app = WindowKinds.App(launchedByMargin: launchedByMargin, hosted: Set(hosted.keys), woken: woken, previousMains: Set(mains), previousHelpers: helpers,
-                                  launchWindows: launchWindows, closed: closed, resized: resized, hostRects: hostRects, quick: quick)
+                                  launchWindows: launchWindows, closed: closed, resized: resized, hostRects: hostRects, quick: quick, hidden: hidden)
         let input = ClassifyInput(windows: windows.values.map(\.classified).sorted { $0.number < $1.number }, app: app, placement: placement)
         if input == classifiedFrom { return }
         classifiedFrom = input

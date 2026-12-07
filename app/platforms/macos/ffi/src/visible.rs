@@ -503,11 +503,15 @@ pub unsafe extern "C" fn margin_layout_window_frame(
     page: MarginRect,
     now: MarginRect,
     resizable: bool,
+    has_own: bool,
+    own_for: MarginRect,
     placed_before: bool,
     tolerance: f64,
     out: *mut MarginRect,
 ) -> bool {
-    let Some(r) = layout::window_frame(&page.into(), &now.into(), resizable, placed_before, tolerance) else {
+    let own: Option<margin_core::geometry::Rect> = has_own.then(|| own_for.into());
+    let Some(r) = layout::window_frame(&page.into(), &now.into(), resizable, own.as_ref(), placed_before, tolerance)
+    else {
         return false;
     };
     if !out.is_null() {
@@ -519,8 +523,42 @@ pub unsafe extern "C" fn margin_layout_window_frame(
 
 /// Whether a window-mode window's bounds are where `margin_layout_window_frame` puts it.
 #[unsafe(no_mangle)]
-pub extern "C" fn margin_layout_at_page_area(bounds: MarginRect, area: MarginRect, tolerance: f64) -> bool {
-    layout::at_page_area(&bounds.into(), &area.into(), tolerance)
+pub extern "C" fn margin_layout_at_page_area(
+    bounds: MarginRect,
+    area: MarginRect,
+    has_own: bool,
+    own_for: MarginRect,
+    tolerance: f64,
+) -> bool {
+    let own: Option<margin_core::geometry::Rect> = has_own.then(|| own_for.into());
+    layout::at_page_area(&bounds.into(), &area.into(), own.as_ref(), tolerance)
+}
+
+/// The page area a resizable window keeps a frame of its own in, learnt from one placing into `out` (layout.rs
+/// `learn_own_frame`); false: none. `has_before` false: nothing learnt before.
+///
+/// # Safety
+/// `out` null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_layout_learn_own_frame(
+    has_before: bool,
+    before: MarginRect,
+    page: MarginRect,
+    want: crate::MarginSize,
+    got: crate::MarginSize,
+    tolerance: f64,
+    out: *mut MarginRect,
+) -> bool {
+    let Some(r) =
+        layout::learn_own_frame(has_before.then(|| before.into()), &page.into(), want.into(), got.into(), tolerance)
+    else {
+        return false;
+    };
+    if !out.is_null() {
+        // SAFETY: out writable.
+        unsafe { *out = r.into() };
+    }
+    true
 }
 
 /// A window-mode window's floor in a split's pane into `out` (layout.rs `window_floor`); false: none. `has_learnt`
@@ -649,8 +687,19 @@ mod tests {
         );
         let mut out = MarginRect::default();
         // SAFETY: out writable.
-        assert!(unsafe { margin_layout_window_frame(page, MarginRect::default(), true, false, 1.0, &mut out) });
+        assert!(unsafe {
+            margin_layout_window_frame(
+                page,
+                MarginRect::default(),
+                true,
+                false,
+                MarginRect::default(),
+                false,
+                1.0,
+                &mut out,
+            )
+        });
         assert_eq!(out, page);
-        assert!(margin_layout_at_page_area(page, page, 1.0));
+        assert!(margin_layout_at_page_area(page, page, false, MarginRect::default(), 1.0));
     }
 }

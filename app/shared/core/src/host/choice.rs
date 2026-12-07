@@ -9,6 +9,13 @@
 //!
 //! Never an off-screen window while an on-screen one of the same size is there. Rules 2, 4 and 5 (the window
 //! server's alone) only when `server_allowed` (an app Margin started may still be making its window).
+//!
+//! Never a window drawn nowhere (`drawn_nowhere`): in a Space but ordered out while its app isn't hidden. Seen
+//! 2026-12-07 (FaceTime, a UIKit app): the windows it closed stay listed by the window server, still in their Desktop
+//! but ordered out; chosen as "the front one", Accessibility never listed them and the open failed. Its live window on
+//! another Space is ordered in. One ordered out in no Space is kept (a spare, or the Phone's window until its app is
+//! activated: rule 4 and the bring-forward take it), as a hidden app's are (all ordered out until it's unhidden), and
+//! one whose order is unread.
 
 use std::collections::BTreeSet;
 
@@ -59,6 +66,13 @@ pub fn candidates(server: &[ServerWindow], pid: u32, excluded: impl Fn(i64) -> b
         .collect();
     out.sort_by_key(|w| w.order);
     out
+}
+
+/// A window listed in a Space (`in_space`) but ordered out (`ordered_in`: Some(false)) whose app isn't hidden
+/// (`app_hidden`: Some(false)): drawn nowhere, a window its app closed and keeps listed, never one to host or take for
+/// its app's main window. Unread (None) either way: not said to be.
+pub fn drawn_nowhere(ordered_in: Option<bool>, in_space: bool, app_hidden: Option<bool>) -> bool {
+    ordered_in == Some(false) && in_space && app_hidden == Some(false)
 }
 
 /// `candidates` (front first; empty: the window server's list didn't read), which are in a Space, Accessibility's
@@ -168,6 +182,20 @@ mod tests {
         // The server's list unread: Accessibility's word alone.
         assert_eq!(choose(&[], &BTreeSet::new(), Some(5), None, &[5], false), Some((5, ChoiceRule::Main)));
         assert_eq!(choose(&[], &BTreeSet::new(), Some(5), None, &[], false), None);
+    }
+
+    #[test]
+    fn drawn_nowhere_only_when_both_read() {
+        // FaceTime's closed windows, in their Desktop, its app not hidden: drawn nowhere.
+        assert!(drawn_nowhere(Some(false), true, Some(false)));
+        // In no Space (a spare, the Phone's window until it's activated): not said to be.
+        assert!(!drawn_nowhere(Some(false), false, Some(false)));
+        // A hidden app's windows are all ordered out: its real one isn't drawn nowhere.
+        assert!(!drawn_nowhere(Some(false), true, Some(true)));
+        // Ordered in, or either unread: not said to be.
+        assert!(!drawn_nowhere(Some(true), true, Some(false)));
+        assert!(!drawn_nowhere(None, true, Some(false)));
+        assert!(!drawn_nowhere(Some(false), true, None));
     }
 
     #[test]

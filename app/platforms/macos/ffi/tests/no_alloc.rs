@@ -189,8 +189,8 @@ fn the_hot_paths_allocate_nothing() {
             std::hint::black_box(margin_model_settle_begin(core));
             std::hint::black_box(margin_model_settle_focus(core));
             std::hint::black_box(margin_layout_inside(page, 600.0, 400.0));
-            std::hint::black_box(margin_layout_window_frame(page, area, true, true, 1.0, &mut r));
-            std::hint::black_box(margin_layout_at_page_area(page, page, 1.0));
+            std::hint::black_box(margin_layout_window_frame(page, area, true, true, page, true, 1.0, &mut r));
+            std::hint::black_box(margin_layout_at_page_area(page, page, true, page, 1.0));
             // Cut panes (part 3): a drag's frame per follower (its page area followed), a placing's wait, a poll's
             // look.
             margin_model_set_live_page(core, &page);

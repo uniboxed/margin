@@ -42,6 +42,9 @@ final class FakeHostWorld: HostSystem {
     // app is an accessory one, allowed once it's a regular one (started so, or made so by an open: `launchDocked`).
     var dockFullScreen: Set<String> = []
     var fixedSize: [String: CGSize] = ["com.apple.calculator": CGSize(width: 230, height: 408)]
+    // Apps whose window keeps an aspect ratio (width / height): a size asked of it is fitted inside what was asked at
+    // that ratio (FaceTime, its video's: asked 1254×933, it took 1253×783, the real Mac 2026-12-07).
+    var aspect: [String: CGFloat] = [:]
     var maxSize: [String: CGSize] = [:]
     var minSize: [String: CGSize] = [:]
     var axRoles: [String: String] = [:] // an app's windows' Accessibility role/subrole when it isn't a standard window's
@@ -707,6 +710,12 @@ final class FakeHostWorld: HostSystem {
     // their process still there (`processRuns`). `attemptTermination` posts the termination notice too.
     var lsGone: Set<pid_t> = []
     func attemptTermination(_ pid: pid_t) { lsGone.insert(pid); onAppQuit?(pid) }
+    // A UIKit app with its Dock icon whose last window closes (FaceTime, the real Mac 2026-12-06 22:29:05): it starts its
+    // termination at once and its process ends this long after (0.6-0.9 s: the stand-alone runs of 2026-12-07).
+    // Meanwhile it's `terminating`: no app by its pid (`app(pid:)`: NSRunningApplication's for a pid, terminated), still
+    // in its bundle's list (`running(bundleId:)`, which an open 18 ms later found it in, its process running).
+    var quitsAfterLastClose: [String: Double] = [:]
+    var terminating: Set<pid_t> = []
     // ...and the other way: apps whose process has ended that NSWorkspace still lists a moment (its notice not handled
     // yet: 2026-11-19, Journal quit 5 s after its row's close, reopened meanwhile, taken for the person's as it ended).
     // Their quit leaves them in `stale` (in `running` and `app(pid:)`, their process gone) until `clearStale`.
@@ -719,7 +728,7 @@ final class FakeHostWorld: HostSystem {
         (apps.values.filter { $0.bundle == bundleId && !lsGone.contains($0.pid) }.map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) }
             + stale.values.filter { $0.bundleId == bundleId }).sorted { $0.pid < $1.pid }
     }
-    func app(pid: pid_t) -> HostApp? { lsGone.contains(pid) ? nil : apps[pid].map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) } ?? stale[pid] }
+    func app(pid: pid_t) -> HostApp? { lsGone.contains(pid) || terminating.contains(pid) ? nil : apps[pid].map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) } ?? stale[pid] }
     func policy(pid: pid_t) -> HostPolicy? { apps[pid]?.policy }
     @discardableResult func start(_ bundle: String, policy: HostPolicy, windows: Int) -> pid_t {
         let pid = nextPid
@@ -817,6 +826,7 @@ final class FakeHostWorld: HostSystem {
         guard let a = apps[pid] else { return false }
         if let n = a.windows.first, let win = wins[n] { frameAtQuit[a.bundle] = win.frame ?? Self.defaultFrame; fullScreenAtQuit[a.bundle] = win.fullScreen }
         if a.refusesQuit { return true }
+        if terminating.contains(pid), uikitQuits[pid] != nil { return true } // (quitting already: ends when it does)
         if uikit.contains(a.bundle), a.windows.contains(where: { wins[$0] != nil }) {
             apps[pid]?.policy = .prohibited
             listeners[pid]?(HostCalls.promotedCode)
@@ -828,6 +838,7 @@ final class FakeHostWorld: HostSystem {
         return true
     }
     func quitNow(_ pid: pid_t) {
+        terminating.remove(pid)
         guard let a = apps.removeValue(forKey: pid) else { return }
         if listedAfterExit.contains(a.bundle) { stale[pid] = HostApp(pid: pid, bundleId: a.bundle, launchedAt: a.launchedAt) }
         if let n = a.windows.first, let w = wins[n] { saved[a.bundle] = w.frame ?? Self.defaultFrame } // (its frame at quit)
@@ -882,6 +893,10 @@ final class FakeHostWorld: HostSystem {
             extent = frame.size
             if let m = w.minSize { extent = CGSize(width: max(extent.width, m.width), height: max(extent.height, m.height)) }
             if let m = w.maxSize { extent = CGSize(width: min(extent.width, m.width), height: min(extent.height, m.height)) }
+            if let r = apps[pid].flatMap({ aspect[$0.bundle] }), r > 0 {
+                let width = min(extent.width, (extent.height * r).rounded(.down))
+                extent = CGSize(width: width, height: (width / r).rounded(.down))
+            }
         }
         if frameLag > 0 { lagging[window] = (w.frame ?? Self.defaultFrame, clock + frameLag) }
         w.frame = CGRect(origin: frame.origin, size: extent)
@@ -1092,6 +1107,12 @@ final class FakeHostWorld: HostSystem {
         let rank = { (n: Int) in self.byRaise ? self.raised.firstIndex(of: n) ?? Int.max : 0 }
         return wins.keys.sorted { (rank($0), $0) < (rank($1), $1) }.filter { n in shows(n) && !dropped.contains(n) }
             .compactMap { n in bounds(window: n).map { ServerWindow(number: n, pid: wins[n]?.pid ?? 0, layer: n == Self.marginWindow ? 1 : 0, bounds: $0) } }
+    }
+    // Ordered in, as the window server says it: never one ordered out (closed and kept, a question's own NSWindow), one
+    // minimized, or a launch's spare (never ordered in: Dictionary's, 2026-11-15).
+    func orderedIn(window: Int) -> Bool? {
+        guard wins[window] != nil else { return nil }
+        return !orderedOut.contains(window) && !minimized.contains(window) && spareOf[window] == nil
     }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? {
         ownReads += 1
@@ -1520,6 +1541,10 @@ final class FakeHostWorld: HostSystem {
         }
         w.tiled = false
         apps[w.pid]?.windows.removeAll { $0 == n }
+        if let a = apps[w.pid], let after = quitsAfterLastClose[a.bundle], a.policy == .regular, !a.windows.contains(where: { wins[$0] != nil && !closedWins.contains($0) && $0 != n }) {
+            uikitQuits[w.pid] = clock + after
+            terminating.insert(w.pid)
+        }
         if let bundle = apps[w.pid]?.bundle, keepsClosed.contains(bundle) {
             if w.fullScreen || w.member { w.spaces = [] }
             w.priv = nil
@@ -3810,6 +3835,26 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         check("dock for full screen, still unable: its next start with no Dock icon, never given it again", w.calls.contains("launch com.apple.Notes") && !w.calls.contains("dock com.apple.Notes") && e.mode(of: notes.id) == .window, "\(w.calls)")
         hostRun { await e.close(notes.id) }
     }
+    // ...a UIKit app (FaceTime, the real Mac 2026-12-06 22:29:05): its trial with its Dock icon closes its window, and with
+    // its last window closed it starts its termination at once (no app by its pid, still in its bundle's list, its
+    // process ending 0.6 s later). Its quit was taken as done ("quit 4" ms), its open went on 18 ms later and found the
+    // dying process: taken for "an app the person opened", its closed window chosen, never listed by Accessibility.
+    do {
+        let (w, e, _) = world()
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        w.dockFullScreen = ["com.apple.FaceTime"]
+        w.appVersions["com.apple.FaceTime"] = "36 (3020.200.31.1)"
+        w.quitsAfterLastClose["com.apple.FaceTime"] = 0.6
+        let r = open(e, faceTime)
+        let p = pid(w, "com.apple.FaceTime")
+        check("dock for full screen, a UIKit app still unable: its exit waited for, then started again with no Dock icon (a new process), shown in window mode",
+              r == .shown(faceTime.id, placed: true) && e.mode(of: faceTime.id) == .window && w.apps[p]?.policy == .accessory
+              && w.calls.filter { $0 == "launch com.apple.FaceTime" }.count == 2 && w.calls.filter { $0 == "dock com.apple.FaceTime" }.count == 1
+              && w.apps.values.filter { $0.bundle == "com.apple.FaceTime" }.count == 1, "\(String(describing: r)) \(w.calls)")
+        check("dock for full screen, a UIKit app still unable: never a failure said", !events.contains { if case .failed = $0 { return true }; return false }, "\(events)")
+        hostRun { await e.close(faceTime.id) }
+    }
     // Settings › Apps, "Hide apps from the Dock when Margin opens them" off: every app Margin starts has its Dock icon.
     do {
         let (w, e, _) = world()
@@ -3953,6 +3998,117 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         check("window mode: where it is now and told so: nothing told again, nothing placed again", h.above.count == told && w.bounds(window: n) == centred, "\(h.above)")
         // Its floor in a split's pane (docs/PEEK-SPLIT.md §4c): a fixed size's own, as it is now (it grew: the new size).
         check("window mode: a fixed-size window's floor in a pane: its size now", e.floor(of: calculator.id) == CGSize(width: 260, height: 420), "\(String(describing: e.floor(of: calculator.id)))")
+        hostRun { await e.quitAll() }
+    }
+    // The person's FaceTime with only windows it closed (the real Mac 2026-12-07 01:14:20): a UIKit app keeps them
+    // listed by the window server, still in their Desktop but ordered out. One was chosen as "the window server's front
+    // one", Accessibility never listed it, and the open failed. Drawn nowhere: never chosen; its reopen makes it a new
+    // window, which is hosted.
+    do {
+        let (w, e, _) = world()
+        w.keepsClosed = ["com.apple.FaceTime"]
+        let p = w.start("com.apple.FaceTime", policy: .regular, windows: 2)
+        let closed = w.apps[p]?.windows ?? []
+        for n in closed { w.closeWindow(n) }
+        var made: Int?
+        w.onReopen = { pid in
+            let n = w.nextWindow
+            w.nextWindow += 1
+            var win = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
+            win.canFullScreen = false
+            w.wins[n] = win
+            w.apps[pid]?.windows.append(n)
+            made = n
+            return n
+        }
+        let r = open(e, faceTime)
+        check("the person's UIKit app with only windows it closed (ordered out in their Desktop): none chosen, its reopen's new window hosted",
+              r == .shown(faceTime.id, placed: true) && made != nil && e.hosts[faceTime.id]?.window == made && w.calls.contains("reopen \(p)")
+              && !w.calls.contains { c in closed.contains { c.hasPrefix("move \($0) ") } }, "\(String(describing: r)) \(String(describing: made)) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    // The person's FaceTime with only its 500×500 spare (in no Space, ordered out: never listed by Accessibility), chosen
+    // as "its only window" (the real Mac 2026-12-06 22:29:23). Brought forward, its reopen made it a new main window,
+    // but only the spare was looked for, and the open failed. After each rung: its app's window by Accessibility's word
+    // hosted instead, the spare put back.
+    do {
+        let (w, e, _) = world()
+        let p = w.start("com.apple.FaceTime", policy: .regular, windows: 1)
+        let spare = w.apps[p]?.windows.first ?? 0
+        w.wins[spare]?.spaces = []
+        w.wins[spare]?.frame = CGRect(x: 110, y: 60, width: 500, height: 500)
+        w.orderedOut.insert(spare)
+        w.main[p] = 0 // (Accessibility names no main window of it yet)
+        var made: Int?
+        w.onReopen = { pid in
+            let n = w.nextWindow
+            w.nextWindow += 1
+            var win = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
+            win.canFullScreen = false
+            w.wins[n] = win
+            w.apps[pid]?.windows.append(n)
+            w.main[pid] = n
+            made = n
+            return n
+        }
+        var lines: [String] = []
+        let echo = Diagnostics.echo
+        Diagnostics.echo = { lines.append($0) }
+        let r = open(e, faceTime)
+        Diagnostics.echo = echo
+        check("the person's UIKit app, its never-listed spare chosen: brought forward, the main window its reopen made hosted instead",
+              r == .shown(faceTime.id, placed: true) && made != nil && e.hosts[faceTime.id]?.window == made && w.calls.contains("reopen \(p)")
+              && lines.contains { $0.contains("hosted instead") }, "\(String(describing: r)) \(String(describing: made)) \(w.calls) \(lines.filter { $0.contains("FaceTime") })")
+        check("the person's UIKit app, its never-listed spare chosen: the spare out of Margin's Space again", w.wins[spare]?.spaces.contains(FakeHostWorld.marginSpace) == false && clean(w),
+              "\(String(describing: w.wins[spare]))")
+        hostRun { await e.quitAll() }
+    }
+    // A window that keeps its own aspect ratio (FaceTime, the real Mac 2026-12-07 01:14:43): asked for its page area it
+    // fitted itself inside it, then nudged itself a few points off its centre; at 1 pt Margin asked the page area again,
+    // it fitted itself again (animated), and the two fought for seconds ("told again" 147 times). Learnt: a frame of
+    // its own, never sized again in that page area, its few points' nudges left alone.
+    do {
+        let (w, e, _) = world()
+        let h = wired(e)
+        w.aspect["com.apple.FaceTime"] = 1.6
+        var lines: [String] = []
+        let echo = Diagnostics.echo
+        Diagnostics.echo = { lines.append($0) }
+        let r = open(e, faceTime)
+        let n = window(w, "com.apple.FaceTime")
+        let fitted = HostLayout.inside(page, CGSize(width: 1228, height: 767))
+        check("window mode, its own aspect ratio: asked for the page area once, fitted inside it at its ratio, centred (moved only)",
+              r == .shown(faceTime.id, placed: true) && w.bounds(window: n) == fitted && w.calls.filter { $0.hasPrefix("frame \(n) ") && !$0.hasSuffix("(moved)") }.count == 1
+              && lines.contains { $0.contains("keeps a frame of its own") }, "\(String(describing: w.bounds(window: n))) \(w.calls)")
+        // Its own nudge: three points smaller, two off its centre.
+        w.calls = []
+        let nudged = CGRect(x: fitted.minX + 3, y: fitted.minY + 2, width: fitted.width - 3, height: fitted.height - 2)
+        w.wins[n]?.frame = nudged
+        let toldBefore = h.above.count
+        for _ in 0..<4 {
+            e.poll()
+            hostRun { await w.sleep(0.3) }
+        }
+        Diagnostics.echo = echo
+        check("window mode, its own aspect ratio: its own nudge of a few points left alone (Margin's window told, never a size asked again)",
+              w.bounds(window: n) == nudged && !w.calls.contains { $0.hasPrefix("frame \(n) ") } && h.above.count == toldBefore + 1, "\(w.calls) \(h.above)")
+        // Dragged well off its centre: centred again at its own size, only moved.
+        w.calls = []
+        let dragged = CGRect(x: nudged.minX - 60, y: nudged.minY + 40, width: nudged.width, height: nudged.height)
+        w.wins[n]?.frame = dragged
+        for _ in 0..<3 {
+            e.poll()
+            hostRun { await w.sleep(0.3) }
+        }
+        let again = HostLayout.inside(page, dragged.size)
+        check("window mode, its own aspect ratio: moved off its centre: centred again at its own size, never sized",
+              w.bounds(window: n) == again && w.calls.filter { $0.hasPrefix("frame \(n) ") } == [frameCall(n, again, moved: true)], "\(w.calls)")
+        // Another page area: asked there once more.
+        let page2 = CGRect(x: 320, y: 41, width: 1184, height: 933)
+        w.calls = []
+        _ = hostRun { await e.pageRectChanged(windowed(page2)) }
+        check("window mode, its own aspect ratio: a new page area: its size asked there once more, fitted inside it",
+              w.calls.filter { $0.hasPrefix("frame \(n) ") && !$0.hasSuffix("(moved)") }.count == 1 && w.bounds(window: n).map { page2.contains($0) } == true, "\(w.calls)")
         hostRun { await e.quitAll() }
     }
     do {

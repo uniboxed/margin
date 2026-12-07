@@ -356,11 +356,21 @@ nonisolated enum HostLayout {
     // area at whole points; its frame from where it is now (nil: there already, or placed before and at its own limits
     // centred); whether its bounds are where that puts it.
     static func inside(_ page: CGRect, _ size: CGSize) -> CGRect { CGRect(margin_layout_inside(page.marginRect, Double(size.width), Double(size.height))) }
-    static func windowFrame(_ page: CGRect, now: CGRect, resizable: Bool, placedBefore: Bool, within: CGFloat) -> CGRect? {
+    // `ownFor`: the page area it keeps a frame of its own in (margin-core's `learn_own_frame`, `learnOwnFrame` here):
+    // centred within a few points there, never sized again there.
+    static func windowFrame(_ page: CGRect, now: CGRect, resizable: Bool, ownFor: CGRect? = nil, placedBefore: Bool, within: CGFloat) -> CGRect? {
         var out = MarginRect()
-        return margin_layout_window_frame(page.marginRect, now.marginRect, resizable, placedBefore, Double(within), &out) ? CGRect(out) : nil
+        return margin_layout_window_frame(page.marginRect, now.marginRect, resizable, ownFor != nil, (ownFor ?? .zero).marginRect, placedBefore, Double(within), &out) ? CGRect(out) : nil
     }
-    static func atPageArea(_ bounds: CGRect, _ area: CGRect, within: CGFloat) -> Bool { margin_layout_at_page_area(bounds.marginRect, area.marginRect, Double(within)) }
+    static func atPageArea(_ bounds: CGRect, _ area: CGRect, ownFor: CGRect? = nil, within: CGFloat) -> Bool {
+        margin_layout_at_page_area(bounds.marginRect, area.marginRect, ownFor != nil, (ownFor ?? .zero).marginRect, Double(within))
+    }
+    static func learnOwnFrame(_ before: CGRect?, page: CGRect, want: CGSize, got: CGSize, within: CGFloat) -> CGRect? {
+        var out = MarginRect()
+        guard margin_layout_learn_own_frame(before != nil, (before ?? .zero).marginRect, page.marginRect, MarginSize(width: Double(want.width), height: Double(want.height)),
+                                            MarginSize(width: Double(got.width), height: Double(got.height)), Double(within), &out) else { return nil }
+        return CGRect(out)
+    }
     // A window-mode window's floor in a split's pane (margin-core's `window_floor`): a fixed size's own, a resizable
     // one's learnt minimum (nil: none); and a resizable one's minimum learnt from a placing (`learn_window_min`).
     static func windowFloor(resizable: Bool, size: CGSize, learnt: CGSize?) -> CGSize? {
@@ -419,11 +429,18 @@ nonisolated enum HostWindowChoice {
     }
 
     // An app's windows Margin could host, by the window server: layer 0, drawn, at least 100×100, not `excluded`
-    // (hosted already, or minimized), front first (the core's rule).
-    static func candidates(_ server: [ServerWindow], pid: pid_t, excluded: (Int) -> Bool = { _ in false }) -> [ServerWindow] {
+    // (hosted already, or minimized), front first, never one drawn nowhere (in a Space by `inSpace`, ordered out by
+    // `orderedIn`, while its app isn't `hidden`: a window its app closed and keeps listed; the core's rules, choice.rs).
+    static func candidates(_ server: [ServerWindow], pid: pid_t, excluded: (Int) -> Bool = { _ in false }, orderedIn: (Int) -> Bool? = { _ in nil },
+                           inSpace: (Int) -> Bool = { _ in false }, hidden: Bool? = nil) -> [ServerWindow] {
         let mine = server.filter { $0.pid == pid }
         guard !mine.isEmpty else { return [] }
-        let answer = HostCore.shared.call(["type": "candidates", "server": mine.map(\.coreJSON), "pid": Int(pid), "excluded": mine.map(\.number).filter(excluded)])
+        // (Read only when it can count: a hidden app's windows are all ordered out.)
+        let out = hidden == false ? mine.map(\.number).filter { orderedIn($0) == false } : []
+        var request: [String: Any] = ["type": "candidates", "server": mine.map(\.coreJSON), "pid": Int(pid), "excluded": mine.map(\.number).filter(excluded),
+                                      "orderedOut": out, "inSpace": out.filter(inSpace)]
+        if let hidden { request["hidden"] = hidden }
+        let answer = HostCore.shared.call(request)
         let numbers = (answer["candidates"] as? [NSNumber] ?? []).map(\.intValue)
         let byNumber = Dictionary(mine.map { ($0.number, $0) }, uniquingKeysWith: { a, _ in a })
         return numbers.compactMap { byNumber[$0] }

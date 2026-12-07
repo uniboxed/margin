@@ -85,6 +85,14 @@ let fakeIteratorAdvance: SkyLight.WindowIteratorAdvance = { _ in
     return true
 }
 let fakeCornerRadii: SkyLight.WindowIteratorGetCornerRadii = { _ in fakeSkyCalls.append("corners"); return fakeCorners }
+// Whether a window is ordered in: `fakeOrderedIn` (nil: the call's error).
+nonisolated(unsafe) var fakeOrderedIn: Bool? = true
+let fakeIsOrderedIn: SkyLight.WindowIsOrderedIn = { cid, window, out in
+    fakeSkyCalls.append("ordered \(cid) \(window)")
+    guard let on = fakeOrderedIn else { return 1000 }
+    out.pointee = on
+    return 0
+}
 
 // Everything macOS 27.2 has, unless a test takes something away.
 final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
@@ -118,6 +126,7 @@ final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
         case "SLSWindowQueryResultCopyWindows": return p(fakeQueryResult)
         case "SLSWindowIteratorAdvance": return p(fakeIteratorAdvance)
         case "SLSWindowIteratorGetCornerRadii": return p(fakeCornerRadii)
+        case "SLSWindowIsOrderedIn": return p(fakeIsOrderedIn)
         default: return nil
         }
     }
@@ -148,8 +157,8 @@ func privateCallsTests() {
     let all = PrivateCalls.evaluate(FakePrivateResolver())
     check("private calls: all there: freeze, spaces and park on, nothing missing or changed",
           all.freeze && all.spaces && all.park && all.missing.isEmpty && all.mismatched.isEmpty && all.reasons.isEmpty, "\(all)")
-    check("private calls: the counts (17 functions, 1 class, 2 selectors)",
-          all.functionsFound == 17 && all.functionsTotal == 17 && all.classesFound == 1 && all.classesTotal == 1 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
+    check("private calls: the counts (18 functions, 1 class, 2 selectors)",
+          all.functionsFound == 18 && all.functionsTotal == 18 && all.classesFound == 1 && all.classesTotal == 1 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
     check("private calls: nothing checked that nothing calls (the live cover's, the active Space, the bridge's remove, the enumerator's candidate)",
           Set(PrivateCalls.functions).isDisjoint(with: ["SLSGetActiveSpace", "SLSSpaceSetAbsoluteLevel", "SLSSpaceGetAbsoluteLevel", "SLSShowSpaces", "SLSHideSpaces",
                                                          "SLSSpaceAddWindowsAndRemoveFromSpaces", "SLSSetWindowAlpha", "SLSCopyWindowsWithOptionsAndTags"])
@@ -172,7 +181,7 @@ func privateCallsTests() {
     }
     for name in ["SLSSpaceCreate", "SLSSpaceDestroy"] {
         let a = without(function: name)
-        check("private calls: no \(name): parking off", a.freeze && a.spaces && !a.park && a.missing == [name] && a.functionsFound == 16, "\(a)")
+        check("private calls: no \(name): parking off", a.freeze && a.spaces && !a.park && a.missing == [name] && a.functionsFound == 17, "\(a)")
     }
     for name in PrivateCalls.classes {
         let r = FakePrivateResolver()
@@ -239,12 +248,12 @@ func privateCallsTests() {
         let line = said.last ?? ""
         check("private calls: the launch line",
               line.hasPrefix("private calls on macOS 27.2 (26B123): freeze ok, spaces ok, park off: -initWithSpaceID:windows:options: encoding changed (@40@0:8, expected @36@0:8Q16@24I32)")
-              && line.contains("(17/17 functions, 1/1 classes, 2/2 selectors, 1 encoding changed); slot ok, follow ok, corners ok in "), line)
+              && line.contains("(18/18 functions, 1/1 classes, 2/2 selectors, 1 encoding changed); slot ok, follow ok, corners ok, order ok in "), line)
         said = []
         Diagnostics.echo = { said.append($0) }
         _ = PrivateCalls.check(resolver: FakePrivateResolver(), defaults: nil)
         Diagnostics.echo = echo
-        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, park ok, geometry ok (17/17 functions, 1/1 classes, 2/2 selectors, encodings ok); slot ok, follow ok, corners ok in "), "\(said)")
+        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, park ok, geometry ok (18/18 functions, 1/1 classes, 2/2 selectors, encodings ok); slot ok, follow ok, corners ok, order ok in "), "\(said)")
     } else { check("private calls: a test's defaults", false) }
 
     do {
@@ -270,6 +279,28 @@ func privateCallsTests() {
         check("follow: a degenerate transform is never set", !sky.setTransform(CGAffineTransform(a: 0, b: 0, c: 0, d: 1, tx: 0, ty: 0), ofOwn: 8))
         let refusing = SkyLight(resolver: FakePrivateResolver(), availability: all)
         check("follow: under the tests the wrappers refuse", refusing.composedTransform(of: 7) == nil && !refusing.setTransform(.identity, ofOwn: 8))
+    }
+    // ---- whether a window is ordered in (HostSystem `orderedIn`: a closed window its app keeps listed) ----
+    check("order: all there: on, with no reason", all.order && all.reasons["order"] == nil, "\(all)")
+    do {
+        let a = without(function: "SLSWindowIsOrderedIn")
+        check("order: no SLSWindowIsOrderedIn: the order's part off, everything else on",
+              !a.order && a.freeze && a.spaces && a.park && a.geometry && a.slot && a.follow && a.corners && a.missing == ["SLSWindowIsOrderedIn"] && a.reasons["order"] == "SLSWindowIsOrderedIn missing", "\(a)")
+        let sky = SkyLight(resolver: FakePrivateResolver(), availability: a, refusing: false)
+        fakeSkyCalls = []
+        check("order: no SLSWindowIsOrderedIn: unknown, nothing called", sky.orderedIn(7) == nil && !fakeSkyCalls.contains { $0.hasPrefix("ordered") }, "\(fakeSkyCalls)")
+    }
+    do {
+        let sky = SkyLight(resolver: FakePrivateResolver(), availability: all, refusing: false)
+        fakeSkyCalls = []
+        fakeOrderedIn = false
+        check("order: an ordered-out window read as out, on the main connection", sky.orderedIn(7) == false && fakeSkyCalls == ["cid", "ordered 42 7"], "\(fakeSkyCalls)")
+        fakeOrderedIn = true
+        check("order: an ordered-in window read as in", sky.orderedIn(7) == true)
+        fakeOrderedIn = nil
+        check("order: the call's error: unknown", sky.orderedIn(7) == nil)
+        fakeOrderedIn = true
+        check("order: no window number: unknown, nothing called", sky.orderedIn(0) == nil && sky.orderedIn(-3) == nil)
     }
     // ---- a window's own corners (MarginWindowController `hostedCorners`) ----
     check("corners: all there: on, with no reason", all.corners && all.reasons["corners"] == nil, "\(all)")

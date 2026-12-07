@@ -23,6 +23,9 @@ let realApps: [RealApp] = [
   RealApp(name: "Safari", bundle: "com.apple.Safari", framedOnly: false),
   RealApp(name: "Notes", bundle: "com.apple.Notes", framedOnly: false),
   RealApp(name: "Calculator", bundle: "com.apple.calculator", framedOnly: true),
+  // (A UIKit app that can't go full screen even with its Dock icon, keeps its video's aspect ratio and keeps the
+  // windows it closed listed: 2026-12-07. Framed: its ratio never fills the page area.)
+  RealApp(name: "FaceTime", bundle: "com.apple.FaceTime", framedOnly: true),
 ]
 func isInstalled(_ bundle: String) -> Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil }
 // Safari only while it already runs (the person's session, its own windows left as they are: Margin asks its own

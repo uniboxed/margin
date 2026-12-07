@@ -343,6 +343,20 @@ func realLoopScenario(_ first: RealApp, _ second: RealApp) -> Scenario {
   ], estimate: 160)
 }
 let maps = RealApp(name: "Maps", bundle: "com.apple.Maps", framedOnly: false)
+// The person's FaceTime alone (2026-12-07: its trial with its Dock icon, its aspect ratio's fight with the page area, its
+// closed windows chosen): hosted, held, shown again, left alone, hosted again after Margin's quit. Through Margin's dev
+// hook only: no click or key ever posted into it, no call.
+let faceTime = RealApp(name: "FaceTime", bundle: "com.apple.FaceTime", framedOnly: true)
+func realFaceTimeScenario(_ a: RealApp) -> Scenario {
+  let t = Target.app(a.bundle)
+  return Scenario(name: "real-apps-facetime", title: "\(a.name), the person's own, hosted twice across Margin's quit and left alone: in the page area at its own aspect ratio, no fight; through Margin's dev hook only", copies: [], steps: [
+    .openMargin, .host(t), .hold(.desired(Desired(target: t, framed: true)), seconds: hold), .show(t, maxMs: nil), .hold(.desired(Desired(target: t, framed: true)), seconds: 10),
+    .listedOnly("\(a.name) hosted"),
+    .quitMargin, .expect(.givenBack([a.bundle])),
+    .openMargin, .host(t), .hold(.desired(Desired(target: t, framed: true)), seconds: hold),
+    .quitMargin, .expect(.givenBack([a.bundle])),
+  ], estimate: 150)
+}
 // The soak (docs/ARCHITECTURE-PLAN.md "Testing"): the person's own apps hosted together, then switched through three
 // times, each left alone a moment and watched for a loop, with sidebar drags between rounds; every check the read-only
 // steps' own (Margin's dev hook only: nothing clicked or typed into the apps). Safari never: the suite doesn't launch it.
@@ -517,6 +531,7 @@ func parts(realApps withReal: Bool) -> [Part] {
   if withReal { out.append(Part(name: "real-apps", scenarios: [realAppsScenario(installedRealApps())], realApps: true)) }
   if withReal, isInstalled(weather.bundle) { out.append(Part(name: "real-apps-min", scenarios: [realMinScenario(weather)], realApps: true, apps: [weather])) }
   if withReal, isInstalled(weather.bundle), isInstalled(maps.bundle) { out.append(Part(name: "real-apps-loop", scenarios: [realLoopScenario(weather, maps)], realApps: true, apps: [weather, maps])) }
+  if withReal, isInstalled(faceTime.bundle) { out.append(Part(name: "real-apps-facetime", scenarios: [realFaceTimeScenario(faceTime)], realApps: true, apps: [faceTime])) }
   if withReal {
     let soak = installedRealApps().filter { $0.bundle != "com.apple.Safari" } + (isInstalled(weather.bundle) ? [weather] : [])
     out.append(Part(name: "real-apps-soak", scenarios: [realSoakScenario(soak)], realApps: true, apps: soak))

@@ -77,7 +77,11 @@ enum PrivateCalls {
     // A window's own corners as the window server draws them (its rounded hole in Margin's page area: a window-mode app's
     // window, MarginWindowController `hostedCorners`): read through a window query's iterator. Read only.
     nonisolated static let cornerFunctions = ["SLSMainConnectionID", "SLSWindowQueryWindows", "SLSWindowQueryResultCopyWindows", "SLSWindowIteratorAdvance", "SLSWindowIteratorGetCornerRadii"]
-    nonisolated static var functions: [String] { var seen = Set<String>(); return (freezeFunctions + spaceFunctions + parkFunctions + geometryFunctions + slotFunctions + followFunctions + cornerFunctions).filter { seen.insert($0).inserted } }
+    // Whether a window is ordered in (drawn on some Space) or ordered out (drawn nowhere, whatever Spaces it's listed in):
+    // a window its app closed but keeps listed (FaceTime's, a UIKit app's, 2026-12-07: ordered out, still in its
+    // Desktop), a spare never shown. Read only.
+    nonisolated static let orderFunctions = ["SLSMainConnectionID", "SLSWindowIsOrderedIn"]
+    nonisolated static var functions: [String] { var seen = Set<String>(); return (freezeFunctions + spaceFunctions + parkFunctions + geometryFunctions + slotFunctions + followFunctions + cornerFunctions + orderFunctions).filter { seen.insert($0).inserted } }
 
     // The bridge's one operation the host uses: a window into a Space, out of every other.
     nonisolated static let addRemoveClass = "SLSBridgedSpaceAddWindowsAndRemoveFromSpacesOperation"
@@ -106,6 +110,7 @@ enum PrivateCalls {
         var slot = false // a full-screen Space's reserved edges (needs spaces, to know a window's Space, and geometry, to verify)
         var follow = false // a quick window's bar following its window's springs (its transform read, the bar's set)
         var corners = false // a window's own corners read (a window-mode app's hole rounded as its window is)
+        var order = false // whether a window is ordered in, read (a closed window its app keeps listed told from a live one)
         var missing: [String] = [] // frameworks, functions, classes and "Class -selector"
         var mismatched: [String] = [] // "Class -selector" whose type encoding changed
         var reasons: [String: String] = [:] // "freeze", "spaces", "park": why it's off
@@ -119,7 +124,7 @@ enum PrivateCalls {
             func part(_ name: String, _ on: Bool) -> String { on ? "\(name) ok" : "\(name) off: \(reasons[name] ?? "not checked")" }
             let encodings = mismatched.isEmpty ? "encodings ok" : "\(mismatched.count) encoding\(mismatched.count == 1 ? "" : "s") changed"
             return "private calls on macOS \(version) (\(build ?? "build unknown")): \(part("freeze", freeze)), \(part("spaces", spaces)), \(part("park", park)), \(part("geometry", geometry)) "
-                + "(\(functionsFound)/\(functionsTotal) functions, \(classesFound)/\(classesTotal) classes, \(selectorsFound)/\(selectorsTotal) selectors, \(encodings)); \(part("slot", slot)), \(part("follow", follow)), \(part("corners", corners))"
+                + "(\(functionsFound)/\(functionsTotal) functions, \(classesFound)/\(classesTotal) classes, \(selectorsFound)/\(selectorsTotal) selectors, \(encodings)); \(part("slot", slot)), \(part("follow", follow)), \(part("corners", corners)), \(part("order", order))"
         }
     }
 
@@ -196,6 +201,9 @@ enum PrivateCalls {
         let cornerProblems = skyProblem + cornerFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
         a.corners = cornerProblems.isEmpty
         a.reasons["corners"] = why(cornerProblems)
+        let orderProblems = skyProblem + orderFunctions.filter { sky && !found.contains($0) }.map { "\($0) missing" }
+        a.order = orderProblems.isEmpty
+        a.reasons["order"] = why(orderProblems)
         return a
     }
 
@@ -316,6 +324,8 @@ nonisolated struct SkyLight: @unchecked Sendable {
     typealias WindowQueryResultCopyWindows = @convention(c) (CFTypeRef) -> Unmanaged<CFTypeRef>?
     typealias WindowIteratorAdvance = @convention(c) (CFTypeRef) -> Bool
     typealias WindowIteratorGetCornerRadii = @convention(c) (CFTypeRef) -> CGSize
+    // (connection, window, out: whether it's ordered in) -> its error (0: read).
+    typealias WindowIsOrderedIn = @convention(c) (UInt32, UInt32, UnsafeMutablePointer<Bool>) -> Int32
     // The receiver goes in as a raw pointer: init consumes the object alloc made and may return
     // another, so Swift must never retain or release it. The result is +1 (an init's).
     typealias InitAddRemove = @convention(c) (UnsafeMutableRawPointer, ObjectiveC.Selector, UInt64, NSArray, UInt32) -> Unmanaged<AnyObject>?
@@ -340,6 +350,7 @@ nonisolated struct SkyLight: @unchecked Sendable {
     private var windowQueryResultCopyWindows: WindowQueryResultCopyWindows?
     private var windowIteratorAdvance: WindowIteratorAdvance?
     private var windowIteratorGetCornerRadii: WindowIteratorGetCornerRadii?
+    private var windowIsOrderedIn: WindowIsOrderedIn?
     let canFollow: Bool
     private var addRemoveClass: AnyClass?
     private var initAddRemove: InitAddRemove?
@@ -357,12 +368,13 @@ nonisolated struct SkyLight: @unchecked Sendable {
         canFollow = availability.follow
         func fn<T>(_ name: String, _: T.Type) -> T? { resolver.function(name, in: .skyLight).map { unsafeBitCast($0, to: T.self) } }
         func imp<T>(_ cls: String, _ sel: String, _: T.Type) -> T? { resolver.implementation(cls, sel).map { unsafeBitCast($0, to: T.self) } }
-        if availability.freeze || availability.spaces || availability.geometry || availability.slot || availability.follow || availability.corners { mainConnectionID = fn("SLSMainConnectionID", MainConnectionID.self) }
+        if availability.freeze || availability.spaces || availability.geometry || availability.slot || availability.follow || availability.corners || availability.order { mainConnectionID = fn("SLSMainConnectionID", MainConnectionID.self) }
         if availability.follow {
             getCatenatedWindowTransform = fn("SLSGetCatenatedWindowTransform", GetCatenatedWindowTransform.self)
             setWindowTransform = fn("SLSSetWindowTransform", SetWindowTransform.self)
         }
         if availability.geometry { getWindowBounds = fn("SLSGetWindowBounds", GetWindowBounds.self) }
+        if availability.order { windowIsOrderedIn = fn("SLSWindowIsOrderedIn", WindowIsOrderedIn.self) }
         if availability.corners {
             windowQueryWindows = fn("SLSWindowQueryWindows", WindowQueryWindows.self)
             windowQueryResultCopyWindows = fn("SLSWindowQueryResultCopyWindows", WindowQueryResultCopyWindows.self)
@@ -407,6 +419,14 @@ nonisolated struct SkyLight: @unchecked Sendable {
               [bounds.minX, bounds.minY, bounds.width, bounds.height].allSatisfy(\.isFinite),
               bounds.width > 0, bounds.height > 0 else { return nil }
         return bounds
+    }
+
+    // Whether a window is ordered in (drawn on some Space; false: ordered out, drawn nowhere whatever Spaces it's listed
+    // in; nil: unread, or gone). Read only; nothing is asked of its app.
+    func orderedIn(_ window: Int) -> Bool? {
+        guard let id = UInt32(exactly: window), id > 0, let cid = connection(), cid != 0, let windowIsOrderedIn else { return nil }
+        var on = false
+        return windowIsOrderedIn(cid, id, &on) == 0 ? on : nil
     }
 
     // A window's own corners as the window server draws them (top-left, top-right, bottom-right, bottom-left; nil:
