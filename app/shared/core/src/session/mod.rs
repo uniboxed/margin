@@ -45,6 +45,7 @@ pub mod links;
 mod loading;
 mod minimized;
 mod navigate;
+mod outside;
 mod page_area;
 mod page_settings;
 pub mod pip;
@@ -167,6 +168,9 @@ pub trait Ports {
     /// A Margin window's card for its item whose app has only minimized windows (`HostedWindow.setMinimized`; None: no
     /// card), and whether its window can be brought back (its click shown).
     fn set_minimized(&self, window: i64, label: Option<&str>, app: Option<&str>, restorable: bool);
+    /// A Margin window's card for its item whose app is open outside Margin (`HostedWindow.setOutside`; None: no card),
+    /// with Open in Margin. (An OS whose engine never asks first draws none.)
+    fn set_outside(&self, _window: i64, _label: Option<&str>, _app: Option<&str>) {}
     /// What the start screen says is wrong now (`HostedWindow.setStartupStuck`; None: nothing).
     fn set_startup_stuck(&self, window: i64, why: Option<&str>);
     /// None of the engine's windows under a Margin window (`cover(nil)`); its page area measured while hosting and at
@@ -179,6 +183,11 @@ pub trait Ports {
     /// Margin the active app (`marginActive`), and made so again (`activateMargin`).
     fn margin_active(&self) -> bool;
     fn activate_margin(&self);
+    /// Margin's `window` brought in front, Margin the front app (the person's own open of an app it hosts: outside.rs
+    /// `bring_forward`); a platform with no way to front one window: Margin made active.
+    fn front_window(&self, _window: i64) {
+        self.activate_margin();
+    }
     /// The Safari waker's: a profile woken through Safari's menu (`wokenByMenu[p] != nil`), and one its menu has no
     /// item for (`unopenable`).
     fn woken_by_menu(&self, profile: &str) -> bool;
@@ -986,6 +995,10 @@ pub(crate) struct Core {
     /// By Margin window: its card's item whose app has only minimized windows, and the host target its click restores
     /// (minimized.rs).
     minimized: RefCell<std::collections::BTreeMap<i64, (String, Value)>>,
+    /// By Margin window: its card's item whose app is open outside Margin (outside.rs); and the opens its Open in
+    /// Margin asked for (Margin window, item), each used up by that open.
+    outside: RefCell<std::collections::BTreeMap<i64, String>>,
+    outside_taken: RefCell<std::collections::BTreeSet<(i64, String)>>,
     /// When Margin began to quit (`Input::Quitting`), on the caller's clock.
     quit_at: Cell<Option<f64>>,
     /// The question about a Safari the person opened (restart.rs): the process it was asked for, how far it went.
@@ -1073,6 +1086,8 @@ impl Session {
             placing: Cell::new(false),
             hosts_asked: Cell::new(0),
             minimized: RefCell::new(std::collections::BTreeMap::new()),
+            outside: RefCell::new(std::collections::BTreeMap::new()),
+            outside_taken: RefCell::new(std::collections::BTreeSet::new()),
             quit_at: Cell::new(None),
             restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),

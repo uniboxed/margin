@@ -4842,6 +4842,80 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               && at(w, frameCall(n, original)) >= 0 && at(w, frameCall(n, original)) < at(w, "move \(n) \(FakeHostWorld.desktop)") && w.saved["com.apple.mobilephone"] == original, "\(w.calls)")
         check("person's app: nothing left: no private Space, the marker gone, Margin's window kept below nothing", w.privates.isEmpty && clean(w) && !FileManager.default.fileExists(atPath: marker.path) && h.above.last == .some(nil))
     }
+    // ---- the person's app open with a window of theirs, its open asking first (Tirth, 2026-12-07; host/acquire.rs
+    // `asks_first`): nothing of it moved or changed, `.outside`; the card's Open in Margin (no asking): taken as before ----
+    do {
+        let (w, e, _) = world()
+        _ = wired(e)
+        let p = w.start("com.apple.mobilephone", policy: .regular, windows: 1)
+        let n = w.apps[p]!.windows[0]
+        w.axCurrentOnly = true
+        let r = hostRun { await e.open(app: phone, in: tiled(), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, asksFirst: true) }
+        guard case .failed(.outside, _)? = r else { return check("asked first: its open fails outside", false, "\(String(describing: r))") }
+        check("asked first: nothing of it touched (not moved, framed, hosted or quit), Margin's Space as it was",
+              w.calls.isEmpty && w.wins[n]?.frame == nil && w.spaces(window: n) == [FakeHostWorld.desktop] && !e.isHosted(phone.id) && e.shown == nil
+              && w.inMargin.isEmpty && clean(w) && w.apps[p] != nil, "\(w.calls)")
+        let again = open(e, phone)
+        check("Open in Margin (not asking): taken in as before", again == .shown(phone.id, placed: true) && w.bounds(window: n) == page, "\(String(describing: again)) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        // Its only window one its reopen made (the person's app running with none): Margin's own, taken though it asks.
+        let (w, e, _) = world()
+        w.keepsClosed = ["com.apple.FaceTime"]
+        let p = w.start("com.apple.FaceTime", policy: .regular, windows: 1)
+        for n in w.apps[p]?.windows ?? [] { w.closeWindow(n) }
+        var made: Int?
+        w.onReopen = { pid in
+            let n = w.nextWindow
+            w.nextWindow += 1
+            var win = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
+            win.canFullScreen = false
+            w.wins[n] = win
+            w.apps[pid]?.windows.append(n)
+            made = n
+            return n
+        }
+        let r = hostRun { await e.open(app: faceTime, in: tiled(), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, asksFirst: true) }
+        check("asked first, its only window made by Margin's reopen: hosted, never asked", r == .shown(faceTime.id, placed: true) && made != nil && e.hosts[faceTime.id]?.window == made,
+              "\(String(describing: r)) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    // ---- the person's own open of an app it hosts, its window parked (Tirth, 2026-12-07; host/gone.rs `to_margin`):
+    // Margin brought in front with it, unless it's shown, another app's in front by then, or a window of it is outside ----
+    do {
+        let (w, e, _) = world()
+        _ = wired(e)
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit")
+        e.frontChanged(p) // (Margin's own show of it: it's shown, nothing)
+        _ = open(e, notes) // (parked behind another)
+        let other = pid(w, "com.apple.Notes")
+        // (What's queued run: the look's turn, then the barrier's, twice over.)
+        func settle() { for _ in 0..<2 { _ = hostRun { await e.repairCutOrder(0) } } }
+        settle()
+        let forward = { events.filter { $0 == .broughtForward(textEdit.id) }.count }
+        check("Margin's own show of an app: never taken for the person's open", forward() == 0, "\(events)")
+        w.front = p
+        e.frontChanged(p)
+        settle()
+        check("its parked app made the front one by the person: Margin brought in front with it, once", forward() == 1, "\(events)")
+        e.frontChanged(p)
+        w.front = other
+        settle()
+        check("another app in front by the time it's looked at: nothing", forward() == 1, "\(events)")
+        let n = w.nextWindow
+        w.nextWindow += 1
+        w.wins[n] = FakeHostWorld.Win(pid: p, spaces: [FakeHostWorld.desktop])
+        w.apps[p]?.windows.append(n)
+        w.front = p
+        e.frontChanged(p)
+        settle()
+        check("a window of it outside Margin: left to macOS", forward() == 1, "\(events)")
+        hostRun { await e.quitAll() }
+    }
     do {
         // Phone parked behind a full-screen app, then Margin quits: back on its Desktop as it was, running.
         let (w, e, _) = world()

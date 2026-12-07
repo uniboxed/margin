@@ -546,12 +546,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // browser, or not yet). A split drawn waits for them before its own drawing shows (behaviors/split.ts).
   let hostedFrames: HostedWindowFrame[] | undefined;
   // The page card's state (Margin's own window only), and the name of what's opening while it's `loading`.
-  const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' || v === 'minimized' ? v : 'empty');
-  // (Its item's name and app said while it opens, while it's in another Margin window, and while its app has only
-  // minimized windows: their cards.)
-  const named = (s: string) => s === 'loading' || s === 'elsewhere' || s === 'minimized';
+  const pageStateOf = (v: unknown) => (v === 'shown' || v === 'loading' || v === 'elsewhere' || v === 'minimized' || v === 'outside' ? v : 'empty');
+  // (Its item's name and app said while it opens, while it's in another Margin window, while its app has only
+  // minimized windows, and while its app is open outside Margin: their cards.)
+  const named = (s: string) => s === 'loading' || s === 'elsewhere' || s === 'minimized' || s === 'outside';
   const nameOf = (v: unknown) => (typeof v === 'string' && v ? v.slice(0, 120) : null);
-  let pageState: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' = pageStateOf(hello?.pageState);
+  let pageState: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside' = pageStateOf(hello?.pageState);
   // ...the minimized card's window can be brought back (its Show it here: margin-core page `minimized_restorable`).
   let pageRestorable = pageState === 'minimized' && hello?.pageRestorable === true;
   let pageOpening: string | null = named(pageState) ? nameOf(hello?.pageOpening) : null;
@@ -883,9 +883,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     // Margin's start page (#launcher, #settings) chooses a new tab; a new-tab page opens it there.
     get inNewTab() { const p = frontPage(); return !!p && !/#(launcher|settings)\b/.test(p.url); },
     // Margin's own window with nothing hosted beside it: its page area is the launcher (never a see-through hole). Not
-    // while it draws a card for an item (`minimized`, `elsewhere`), which comes with nothing hosted: the launcher drew
-    // over that card in every theme (found on the PC, 2026-12-03).
-    get launcher() { return appWindow ? !pageOutside && !pageHosted && pageState !== 'minimized' && pageState !== 'elsewhere' : !!frontPage(); },
+    // while it draws a card for an item (`minimized`, `elsewhere`, `outside`), which comes with nothing hosted: the
+    // launcher drew over that card in every theme (found on the PC, 2026-12-03).
+    get launcher() { return appWindow ? !pageOutside && !pageHosted && pageState !== 'minimized' && pageState !== 'elsewhere' && pageState !== 'outside' : !!frontPage(); },
     // Its Settings asked for: Margin's window's Settings tab (margin://settings) in its page area; over a browser, the
     // new-tab page's #settings (a Settings button elsewhere).
     get settingsAsked() { return appWindow ? marginPage === 'settings' && !pageOutside && !pageHosted : !!frontPage()?.url.includes('#settings'); },
@@ -1016,6 +1016,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         // brought back.
         case 'minimized.restore':
           if (!appWindow || pageState !== 'minimized' || !pageRestorable) return false;
+          void post('perform', { name }).catch(() => {});
+          return true;
+        // The outside card's Open in Margin (margin-core session/outside.rs): only while it's up.
+        case 'outside.take':
+          if (!appWindow || pageState !== 'outside') return false;
           void post('perform', { name }).catch(() => {});
           return true;
         // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.

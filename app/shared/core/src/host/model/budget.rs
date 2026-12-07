@@ -64,6 +64,16 @@ pub enum Spend {
     Spent { say: bool, count: usize, streak: bool },
 }
 
+/// How a window adopted in a host's place is hosted (`HostModel::adopted`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Adopted {
+    /// In window mode (full screen maybe tried again at its next show).
+    Window,
+    /// In full screen, as it already is: a member where it stands in Margin's Space (placed again only for another
+    /// page area), else placed in full screen from where it is.
+    FullScreen,
+}
+
 /// A cut pane's repairs, by its id (kept across its host made again, as the engine's were).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CutRepair {
@@ -211,15 +221,22 @@ impl HostModel {
         s.retry_full_screen
     }
 
-    /// Another window of its app's adopted in its place, in window mode: a full-screen member shown has its failures
-    /// forgotten (its app's own doing, not a failure); full screen tried again at its next show when its window can
-    /// go full screen and it never failed. Asked before the host's fields change (it reads its phase and member).
-    pub fn adopted(&mut self, h: Handle, can_full_screen: bool) {
-        let Some(s) = self.get_mut(h) else { return };
+    /// Another window of its app's adopted in its place: a full-screen member shown has its failures forgotten (its
+    /// app's own doing, not a failure). One already in full screen (`full_screen`: a transient window of Safari's made
+    /// its main while still full screen, 2026-12-05) is hosted in full screen from then on, never asked into it again
+    /// (`Adopted::FullScreen`); else in window mode, full screen tried again at its next show when its window can go
+    /// full screen and it never failed. Asked before the host's fields change (it reads its phase and member).
+    pub fn adopted(&mut self, h: Handle, can_full_screen: bool, full_screen: bool) -> Adopted {
+        let Some(s) = self.get_mut(h) else { return Adopted::Window };
         if s.phase == Phase::Shown && s.member {
             s.full_screen_failures = 0;
         }
+        if full_screen {
+            s.retry_full_screen = false;
+            return Adopted::FullScreen;
+        }
         s.retry_full_screen = can_full_screen && s.full_screen_failures == 0;
+        Adopted::Window
     }
 
     /// The loop guard moved it to window mode: never tried in full screen again this run.

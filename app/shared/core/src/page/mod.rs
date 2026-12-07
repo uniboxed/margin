@@ -3,7 +3,7 @@
 //! page object). What its page card shows and when, where the hosted windows show through and what's around them, how
 //! it's kept in front of them, and the page area its page's layout makes:
 //!
-//! - **The page card's state** (`empty`, `loading`, `shown`, `elsewhere`, `minimized`): hosting, with a window hosted and ready
+//! - **The page card's state** (`empty`, `loading`, `shown`, `elsewhere`, `minimized`, `outside`): hosting, with a window hosted and ready
 //!   (no slow step, no show under way) `shown`, else `loading`; not hosting, its card when its item is in another
 //!   window, else the launcher (`empty`). Into `loading` from neither `loading` nor `elsewhere`, for a show not known to
 //!   be slow, what's drawn stays for the loader's grace (a deadline: the caller's one timer calls `grace_over` then);
@@ -73,6 +73,9 @@ pub enum PageState {
     /// Its item's app has only minimized windows (Tirth, 2026-12-03): the card says so, with a way to bring it back
     /// when its window can be restored (`minimized_restorable`).
     Minimized,
+    /// Its item's app is open outside Margin with a window of the person's (Tirth, 2026-12-07): the card says so, with
+    /// Open in Margin, which takes that window in (session/outside.rs).
+    Outside,
 }
 
 impl PageState {
@@ -83,6 +86,7 @@ impl PageState {
             PageState::Shown => "shown",
             PageState::Elsewhere => "elsewhere",
             PageState::Minimized => "minimized",
+            PageState::Outside => "outside",
         }
     }
 }
@@ -235,6 +239,9 @@ pub struct Page {
     minimized: Option<String>,
     minimized_app: Option<String>,
     minimized_restorable: bool,
+    /// `setOutside`'s card: the item whose app is open outside Margin, and its app.
+    outside: Option<String>,
+    outside_app: Option<String>,
     stuck: Option<String>,
     state: PageState,
     loader: Option<String>,
@@ -320,6 +327,8 @@ impl Page {
             minimized: None,
             minimized_app: None,
             minimized_restorable: false,
+            outside: None,
+            outside_app: None,
             stuck: None,
             state: PageState::Empty,
             loader: None,
@@ -748,6 +757,16 @@ impl Page {
         true
     }
 
+    /// `setOutside`'s card (its item's app is open outside Margin; None: none). False: nothing new.
+    pub fn set_outside(&mut self, label: Option<&str>, app: Option<&str>) -> bool {
+        if label == self.outside.as_deref() && app == self.outside_app.as_deref() {
+            return false;
+        }
+        self.outside = label.map(str::to_owned);
+        self.outside_app = label.and(app).map(str::to_owned);
+        true
+    }
+
     /// The minimized card's window can be brought back (its click shown): only while the card is up.
     pub fn minimized_restorable(&self) -> bool {
         self.state == PageState::Minimized && self.minimized_restorable
@@ -896,6 +915,8 @@ impl Page {
                 PageState::Elsewhere
             } else if self.minimized.is_some() {
                 PageState::Minimized
+            } else if self.outside.is_some() {
+                PageState::Outside
             } else {
                 PageState::Empty
             }
@@ -918,6 +939,7 @@ impl Page {
             && self.state != PageState::Loading
             && self.state != PageState::Elsewhere
             && self.state != PageState::Minimized
+            && self.state != PageState::Outside
             && self.loading.is_none()
             && self.showing_pace != Pace::Slow
             && !self.copy_slow
@@ -942,6 +964,7 @@ impl Page {
             PageState::Loading => (self.showing.as_deref(), self.showing_app.as_deref()),
             PageState::Elsewhere => (self.elsewhere.as_deref(), self.elsewhere_app.as_deref()),
             PageState::Minimized => (self.minimized.as_deref(), self.minimized_app.as_deref()),
+            PageState::Outside => (self.outside.as_deref(), self.outside_app.as_deref()),
             _ => (None, None),
         };
         let restorable = state == PageState::Minimized && self.minimized_restorable;

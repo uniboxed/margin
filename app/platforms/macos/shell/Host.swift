@@ -121,6 +121,9 @@ nonisolated enum HostStep: String, Sendable, Codable {
     // session/minimized.rs), with Show it here when Accessibility can bring the window back (`minimized`), else not.
     case minimized
     case minimizedFixed = "minimized, can't be restored"
+    // Its app open outside Margin with a window of the person's own that the open would take (Tirth, 2026-12-07): asked
+    // first, nothing taken; Margin's window says so, with Open in Margin (margin-core session/outside.rs).
+    case outside
 }
 
 // How a host is shown, Margin's window its whole width below it either way. `fullScreen`: its window full screen in a
@@ -143,6 +146,9 @@ nonisolated enum HostEvent: Equatable, Sendable {
     case parked(HostID)
     case failed(HostID, HostStep, String)
     case outsideOpen(HostID) // LaunchServices heard someone open the app from outside (659)
+    // The person's own open of its app (the Dock, Spotlight, ⌘-Tab…), its window parked: Margin in front with its item
+    // (host/gone.rs `to_margin`; margin-core session/outside.rs `bring_forward`).
+    case broughtForward(HostID)
     case promoted(HostID) // the no-Dock instance became a normal app with a Dock icon (561, or its policy read)
     case quitByUser(HostID) // the app quit, not by Margin
     case windowClosed(HostID) // its window went, its app still running

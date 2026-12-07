@@ -243,15 +243,20 @@ impl Core {
         }
         self.hosts_asked.set(self.hosts_asked.get() + 1);
         self.clear_minimized(w);
+        self.clear_outside(w);
         let Some((placement, token, space)) = self.prepare(w, target).await else {
             self.settle_hosting();
             return false;
         };
         let placement = super::page_area::placement_json(&placement, token);
         // (A new app's open that's waiting for its window is given up as soon as another item is picked in this
-        // window, or its window closed: the engine asks `open_wanted`.)
-        let args =
+        // window, or its window closed: the engine asks `open_wanted`. An app's: the person's own window it finds is
+        // left where it is, asked first by its card, unless that card's Open in Margin asked for this open: outside.rs.)
+        let mut args =
             json!({ "target": target.json(), "placement": placement, "space": space, "window": w, "item": item });
+        if matches!(target, HostTarget::App(..)) && self.open_asks_first(w, item) {
+            args["asksFirst"] = json!(true);
+        }
         let hosts = [target.id()];
         self.opening(&hosts, Some(w));
         let result = self.engine("open", args).await;
@@ -294,6 +299,11 @@ impl Core {
             // (The one shown before stays parked, host/show.rs `show_previous_after_open`: nothing shown now, so
             // `settle_hosting` below takes the window off hosting and its page draws the card.)
             self.show_minimized(item, w, &target.json(), json::flag(result.get("restorable")) == Some(true));
+        }
+        // (Its app open outside Margin with a window of the person's: nothing taken; the card says so, with Open in
+        // Margin: outside.rs. The one shown before stays parked, as for the minimized card.)
+        if step == "outside" {
+            self.show_outside(item, w);
         }
         self.settle_hosting();
         false

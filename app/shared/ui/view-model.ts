@@ -98,7 +98,7 @@ export type UiState = {
    * Margin.app's own window: an item is being opened in the page area (its name, as the app says it): the page card's
    * loader; `bundleId`: the app whose icon it shows (the app's own, the browser's for a web item), from the state's `apps`.
    * */
-  pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean, minimized?: boolean, restorable?: boolean } | null,
+  pageOpening?: { name: string, bundleId?: string | null, starting?: boolean, elsewhere?: boolean, minimized?: boolean, restorable?: boolean, outside?: boolean } | null,
   /**
    * Margin.app's own window: the keys an app reads as it starts still held as it's to be started (their symbols, the
    * app's name): the loader says to let go of them (`letGoWords`).
@@ -573,14 +573,17 @@ function fresh(input: ViewModelInput): ViewModel {
   // takes it back.)
   // (Its app has only minimized windows (Tirth, 2026-12-03): saying so, with Show it here when its window can be brought
   // back, else that it can't be shown here.)
+  // (Its app open outside Margin, a window of the person's (Tirth, 2026-12-07): saying so, with Open in Margin.)
   const minimized = ui.pageOpening?.minimized === true;
   const restorable = minimized && ui.pageOpening?.restorable === true;
+  const outside = ui.pageOpening?.outside === true;
   const loadingLabel = minimized ? (restorable ? `${loadingName || 'This app'} is minimized.` : `${loadingName || 'This app'} is minimized and can't be shown here.`)
+    : outside ? `${loadingName || 'This app'} is open outside Margin.`
     : ui.pageOpening?.elsewhere === true ? `${loadingName || 'This tab'} is in another window. Click to show it here.`
     : ui.pageOpening?.starting === true ? 'Getting you started…' : loadingName ? `Opening ${loadingName}…` : 'Opening…';
   // (The keys an app reads as it starts held: its loader says to let go of them, its start waits for them.)
   // (Margin's start too: its default browser waits for them as any app; its name, never "Getting you started".)
-  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true && !minimized ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
+  const held = ui.pageOpening && ui.pageOpening.elsewhere !== true && !minimized && !outside ? letGoWords(ui.keysHeld, ui.pageOpening.starting === true ? '' : loadingName) : null;
   const pageLoader = ui.pageOpening ? { name: loadingName, label: held ?? loadingLabel, icon: checkIconUrl(loadingIcon) ? loadingIcon : null, ...(minimized ? { minimized, restorable } : {}) } : null;
   if (!state) {
     return {

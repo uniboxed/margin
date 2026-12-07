@@ -135,8 +135,9 @@ impl ShowRun {
 }
 
 /// A first open that failed: the one shown before (parked for it) shown again, unless it was given up for another
-/// item (that one's open is next), its app has only minimized windows (its card takes the page area: Tirth,
-/// 2026-12-03, session/minimized.rs), or the one before can't be now.
+/// item (that one's open is next), a card takes the page area in its place (`minimized`: its app has only minimized
+/// windows, Tirth, 2026-12-03, session/minimized.rs, or is open outside Margin, 2026-12-07, session/outside.rs), or
+/// the one before can't be now.
 pub fn show_previous_after_open(superseded: bool, previous_ready: bool, minimized: bool) -> bool {
     !superseded && !minimized && previous_ready
 }

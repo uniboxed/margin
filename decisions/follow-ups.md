@@ -15,5 +15,3 @@ Things to revisit. Remove an item once it's done.
   log (one sidebar pick, no preparation noted; it ran the try build with the quick window and picture in picture): the
   note now says why (`link_unwanted_why`: the launch's preparation, or the item asked for since and where). Read the
   next one's reason before changing the rule.
-- **A window adopted while it's still in full screen goes to window mode** (same decision): its next show asks a
-  full-screen window into full screen. Adopt it as a member instead, for apps too.

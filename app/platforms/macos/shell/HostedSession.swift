@@ -61,8 +61,9 @@ import MarginCore
 protocol HostedEngine: AnyObject {
     // Opens it, or shows it again if it's hosted (always with Margin's window's placement and Space as they are now).
     // `wanted`: still the item asked for (asked while a new app's window is awaited; false: the open is given up,
-    // `.failed(.superseded, …)`, for the item picked since).
-    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> HostResult
+    // `.failed(.superseded, …)`, for the item picked since). `asksFirst`: a window of the person's own isn't taken, the
+    // open fails `.outside` instead (margin-core host/acquire.rs `asks_first`; the card's Open in Margin opens without).
+    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult
     func show(_ id: HostID) async -> HostResult
     func close(_ id: HostID) async
     // A row's close: answered once the host is out of sight and the engine's queue let go (an app's: the rest of its
@@ -267,7 +268,7 @@ extension HostedEngine {
     var preparesOutOfSight: Bool { false }
     // (A stand-in with one host at a time: main alone, the others not laid out.)
     func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> [HostID: HostResult] {
-        var out = [main.id: await open(app: main, in: placement, marginWindow: marginWindow, marginSpace: marginSpace, wanted: nil)]
+        var out = [main.id: await open(app: main, in: placement, marginWindow: marginWindow, marginSpace: marginSpace, asksFirst: false, wanted: nil)]
         for x in extras { out[x.target.id] = .failed(.place, "one host at a time") }
         return out
     }
@@ -354,6 +355,12 @@ protocol HostedWindow: AnyObject {
     // Its item's app has only minimized windows (Tirth, 2026-12-03): the page card says so, with a click to bring it
     // back when `restorable`; nil: no card.
     func setMinimized(_ label: String?, app: String?, restorable: Bool)
+    // Its item's app is open outside Margin, a window of the person's own that its open would have taken (Tirth,
+    // 2026-12-07): the page card says so, with Open in Margin; nil: no card.
+    func setOutside(_ label: String?, app: String?)
+    // Brought in front, Margin the front app (the person's own open of an app it hosts: margin-core session/outside.rs
+    // `bring_forward`). Mechanism.
+    func bringToFront()
     // Margin's start held up (its default browser not ready within `startupWait`, or its extension didn't connect):
     // what's wrong, in Margin's words, drawn on the start screen with Try again and Continue without Safari; nil: not.
     func setStartupStuck(_ why: String?)
@@ -421,6 +428,8 @@ extension HostedWindow {
     func setElsewhere(_ label: String?, app: String?, picture: String?) {}
     func setElsewhere(_ label: String?, app: String?) { setElsewhere(label, app: app, picture: nil) }
     func setMinimized(_ label: String?, app: String?, restorable: Bool) {}
+    func setOutside(_ label: String?, app: String?) {}
+    func bringToFront() {}
     func setStartupStuck(_ why: String?) {}
     func setMarginPage(_ page: String?) {}
     func setVisibleHosts(_ list: [HostShownWindow]) {}
@@ -761,9 +770,9 @@ final class HostedSession {
                     return
                 }
                 let space = (args["space"] as? NSNumber)?.uint64Value ?? 0, item = args["item"] as? String ?? ""
-                let number = held(wid)?.number ?? -1
+                let number = held(wid)?.number ?? -1, asksFirst = args["asksFirst"] as? Bool == true
                 startNow {
-                    let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, wanted: {
+                    let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, asksFirst: asksFirst, wanted: {
                         self.core.openWanted(window: wid, item: item)
                     })
                     self.drive(self.core.answer(id, Self.json(result)))
@@ -1046,6 +1055,8 @@ final class HostedSession {
         case .setLoadingTabs?: held(w)?.setLoadingTabs((text() ?? "").split(separator: ",").compactMap { Int($0) })
         case .setElsewhere?: held(w)?.setElsewhere(text(), app: SessionCore.text(a.b), picture: SessionCore.text(a.c))
         case .setMinimized?: held(w)?.setMinimized(text(), app: SessionCore.text(a.b), restorable: a.flag)
+        case .setOutside?: held(w)?.setOutside(text(), app: SessionCore.text(a.b))
+        case .frontWindow?: held(w)?.bringToFront()
         case .setStartupStuck?: held(w)?.setStartupStuck(text())
         case .clearCover?: held(w)?.cover(nil)
         case .hasHostedPlacement?: return held(w)?.hostedPlacement != nil ? 1 : 0
@@ -1712,6 +1723,7 @@ final class HostedSession {
         case .quitByUser(let h): (kind, id) = ("quitByUser", h)
         case .windowClosed(let h): (kind, id) = ("windowClosed", h)
         case .closed(let h): (kind, id) = ("closed", h)
+        case .broughtForward(let h): (kind, id) = ("broughtForward", h)
         default: return
         }
         drive(core.input(["type": "hostEvent", "kind": kind, "host": id.raw]))

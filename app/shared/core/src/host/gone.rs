@@ -82,9 +82,30 @@ pub fn heard(what: Heard, docked: bool, launched_by_margin: bool, promoted: bool
     }
 }
 
+/// Whether the person's own open of an app Margin hosts takes them to Margin, to its item (Tirth, 2026-12-07: from
+/// the Dock, Spotlight, Finder, ⌘-Tab, a notification): an app's window (`is_app`: a browser's windows come and go
+/// with its copies), parked (`parked`: out of sight, and shown in Margin before, so never one made ready out of sight
+/// or kept out), when it's heard (`was_parked`: one Margin itself is bringing in is shown by then), its app still the
+/// front one (`front`), nothing of it in sight in Margin (`visible`), and no window of it outside Margin (`outside`:
+/// macOS goes there, as it would).
+pub fn to_margin(is_app: bool, was_parked: bool, parked: bool, front: bool, visible: bool, outside: bool) -> bool {
+    is_app && was_parked && parked && front && !visible && !outside
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_persons_own_open_of_a_parked_app_goes_to_margin_unless_its_seen_or_has_a_window_outside() {
+        assert!(to_margin(true, true, true, true, false, false), "parked, front, nothing of it elsewhere: to Margin");
+        assert!(!to_margin(false, true, true, true, false, false), "a browser's window: never");
+        assert!(!to_margin(true, false, true, true, false, false), "shown when it came forward (Margin's own show)");
+        assert!(!to_margin(true, true, false, true, false, false), "shown meanwhile");
+        assert!(!to_margin(true, true, true, false, false, false), "another app in front since");
+        assert!(!to_margin(true, true, true, true, true, false), "something of it in sight in Margin");
+        assert!(!to_margin(true, true, true, true, false, true), "a window of it outside Margin: macOS goes there");
+    }
 
     #[test]
     fn an_app_said_quit_whose_process_runs_is_kept_said_once_while_ours() {

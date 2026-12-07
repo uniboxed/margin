@@ -264,8 +264,8 @@
 .m3 > m-startup [m-startup-action] { padding: 7px 16px; border: 0; border-radius: 10px; background: var(--load-tile); box-shadow: inset var(--load-edge); color: var(--load-ring); font-weight: 600; }
 /* Its item in another Margin window (m-page-state="elsewhere"): the card, faded and still, its words ("… is in
    another window. Click to show it here."); in front again, or clicked, the window takes the item back. */
-.m3:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
-.m3:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .opening-mark::after { animation: none; opacity: 0; }
+.m3:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .page-loader { opacity: .55; visibility: visible; pointer-events: none; transition: none; }
+.m3:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-mark::after { animation: none; opacity: 0; }
 /* A web item's picture over it (m-page-picture, Margin's): the page faded into the frame, the words on a chip. */
 .m3 > m-page-picture { background: var(--frame); }
 .m3 > m-page-picture > [m-picture-label] { background: var(--active); color: var(--fg); }
@@ -1202,7 +1202,7 @@
   50% { transform: rotate(180deg) scale(0.84); }
   100% { transform: rotate(360deg) scale(1); }
 }
-.m3:is([m-page-state="elsewhere"],[m-page-state="minimized"]) .opening-mark::after { animation: none; }
+.m3:is([m-page-state="elsewhere"],[m-page-state="minimized"],[m-page-state="outside"]) .opening-mark::after { animation: none; }
 .m3 > m-page-picture > [m-picture-label] { background: var(--inverse-surface); color: var(--inverse-on-surface); }
 /* The page's loading bar: Material's linear indicator, in the primary colour. */
 .loader { width: 64px; }

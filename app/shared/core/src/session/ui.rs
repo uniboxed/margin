@@ -252,6 +252,13 @@ impl Core {
                 }
                 return none();
             }
+            // (The outside card's Open in Margin: its item shown again, its app's window taken in: outside.rs.)
+            "outside.take" => {
+                if let Some(w) = self.ports.window(window) {
+                    self.take_outside(w);
+                }
+                return none();
+            }
             // (The link-routed notice's Open Here Instead: links.rs.)
             "linkHere" => {
                 self.link_here();

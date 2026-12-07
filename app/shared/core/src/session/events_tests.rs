@@ -63,6 +63,46 @@ fn a_host_revealed_mid_show_takes_its_name_off_the_page_card_and_nothing_else() 
     assert!(named(&acts(&world), "setShowing").is_empty());
 }
 
+// The person's own open of an app Margin hosts, its window parked (Tirth, 2026-12-07; outside.rs `bring_forward`).
+#[test]
+fn the_persons_own_open_of_a_parked_app_shows_its_item_in_the_window_of_its_space_and_brings_that_window_in_front() {
+    let (s, world, lib) = session();
+    world.windows.borrow_mut().push(2);
+    lib.put("windows", "1", json!({ "spaceId": "s1" }));
+    lib.put("windows", "2", json!({ "spaceId": "s2" }));
+    let x = json!({ "kind": "app", "bundleId": "com.x", "name": "X" });
+    lib.put("tabs", "a", json!({ "spaceId": "s2", "lastUsed": 5, "title": "X", "target": x }));
+    lib.put("tabs", "old", json!({ "spaceId": "s1", "lastUsed": 1, "title": "X", "target": x }));
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "shown": { "put": [[1, "b"]] },
+                "open": { "put": [["a", "app:com.x", null], ["old", "app:com.x", null], ["b", "app:com.y", null]] } }),
+    );
+    acts(&world);
+    assert!(events::KINDS.contains(&"broughtForward"));
+    event(&s, &world, "broughtForward", "app:com.x");
+    // (Its item used last, `a`, shown in the window showing its space, 2, not the hosting one; that window in front.)
+    let a = acts(&world);
+    assert_eq!(
+        a.iter().filter(|a| a[0] == json!("perform")).cloned().collect::<Vec<_>>(),
+        [json!(["perform", "activateTab", { "windowId": 2, "tabId": "a" }])],
+        "{a:?}"
+    );
+    assert_eq!(named(&a, "frontWindow"), [json!(["frontWindow", 2])]);
+    assert!(
+        s.done()
+            .iter()
+            .any(|l| l
+                == "Margin's window 2: a's app opened by the person, its window parked: Margin in front, showing it"),
+        "{:?}",
+        s.done()
+    );
+    // An app with no item open: nothing shown, nothing in front.
+    event(&s, &world, "broughtForward", "app:com.z");
+    let a = acts(&world);
+    assert!(named(&a, "frontWindow").is_empty() && !a.iter().any(|a| a[0] == json!("perform")), "{a:?}");
+}
+
 #[test]
 fn the_engines_other_events_are_its_own() {
     let (s, world, _lib) = session();

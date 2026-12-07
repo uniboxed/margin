@@ -171,8 +171,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // `elsewhere`: not hosting, its item in another Margin window or parked (one window hosts at a time): its card, faded
     // ("… is in another window. Click to show it here."); focused, the item comes back here (HostedSession `focused`).
     enum PageState: String {
-        case empty, loading, shown, elsewhere, minimized
-        init(code: UInt8) { self = code == 1 ? .loading : code == 2 ? .shown : code == 3 ? .elsewhere : code == 4 ? .minimized : .empty }
+        case empty, loading, shown, elsewhere, minimized, outside
+        init(code: UInt8) {
+            switch code {
+            case 1: self = .loading
+            case 2: self = .shown
+            case 3: self = .elsewhere
+            case 4: self = .minimized
+            case 5: self = .outside
+            default: self = .empty
+            }
+        }
     }
     // One of Margin's own pages in the page area while nothing's hosted there (HostedSession: ItemTarget.margin), nil:
     // the launcher. The page draws it (ui/host-app.ts `marginPage`); hosting covers it as it covers the launcher.
@@ -199,6 +208,26 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func setMinimized(_ label: String?, app: String?, restorable: Bool) {
         guard core.setMinimized(label, app: app, restorable: restorable) else { return }
         settlePage()
+    }
+    func setOutside(_ label: String?, app: String?) {
+        guard core.setOutside(label, app: app) else { return }
+        settlePage()
+    }
+    // Brought in front by the person's own open of an app it hosts (margin-core session/outside.rs `bring_forward`): the
+    // window server's front process with this window its key one, as a click on it would make it (AppKit's own
+    // activation is refused while another app is the active one, the person having acted elsewhere: seen 2026-11-28),
+    // so macOS shows its Space; AppKit's as the fallback.
+    func bringToFront() {
+        let why = "an app it hosts opened by the person"
+        guard !options.harness, !isClosed else { return }
+        if owner?.takeFront(window.windowNumber) == true {
+            activations.append(why)
+            if activations.count > 50 { activations.removeFirst(activations.count - 50) }
+            Diagnostics.note("Margin's window \(id): Margin made the front app: \(why)")
+        } else {
+            window.makeKeyAndOrderFront(nil)
+            activate(why + " (AppKit's activation: the window server's not taken)")
+        }
     }
     private var pagePictureJSON: String {
         #"{"type":"pagePicture","data":"# + (elsewherePicture.flatMap { jsonString($0) } ?? "null") + "}"

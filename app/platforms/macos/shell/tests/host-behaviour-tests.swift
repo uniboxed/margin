@@ -329,6 +329,38 @@ func hostBehaviourTests() {
         finish(r)
     }
 
+    // ---- a full-screen member's window replaced by its app with one already in full screen in Margin's Space (2026-12-05,
+    // Safari's transient window made its main while still full screen): hosted in full screen, a member, never window
+    // mode nor asked into full screen again; at the page area kept as it is, at another frame placed again ----
+    for atPage in [true, false] {
+        let (r, _) = scenario(["windowless": "YES"])
+        let done = listen(r)
+        let id = HostTarget.app(chameleon).id
+        let old = r.e.hosts[id]?.window ?? 0
+        let pid = r.w.wins[old]?.pid ?? 0
+        let frame = r.w.bounds(window: old) ?? .zero
+        r.w.closeWindow(old)
+        let n = r.w.nextWindow
+        r.w.nextWindow += 1
+        var win = FakeHostWorld.Win(pid: pid, fullScreen: true, spaces: [margin], frame: atPage ? frame : FakeHostWorld.display)
+        win.member = true
+        win.memberFrame = atPage ? frame : FakeHostWorld.display
+        r.w.wins[n] = win
+        r.w.apps[pid]?.windows.append(n)
+        r.w.main[pid] = n
+        r.w.calls = []
+        run(r, 3)
+        done()
+        let h = r.e.hosts[id]
+        let asks = r.w.calls.filter { $0 == "fullScreen true \(n)" }.count, exits = r.w.calls.filter { $0 == "fullScreen false \(n)" }.count
+        let placedRight = r.w.bounds(window: n).map { HostLayout.near($0, frame, within: 1) } == true
+        check("host: a full-screen member replaced by a window already in full screen \(atPage ? "at the page area: adopted as a member as it is, nothing asked of it" : "at the display's frame: adopted in full screen, placed again at the page area (out of full screen and in, once)")",
+              h?.window == n && h?.mode == .fullScreen && h?.member == true && h?.phase == .shown && placedRight && said(r, "window mode") == 0 && h?.retryFullScreen == false
+                && (atPage ? asks == 0 && exits == 0 : asks == 1 && exits == 1),
+              "\(String(describing: h?.window)) \(String(describing: h?.mode)) member \(String(describing: h?.member)) \(String(describing: r.w.bounds(window: n))) asks \(asks) exits \(exits) \(r.lines.filter { $0.contains("adopted") || $0.contains("→") })")
+        finish(r)
+    }
+
     // ---- a full-screen window's own toolbar window resting above its frame (Safari, the real-apps run of 2026-11-17 19:17:
     // its toolbar window 74772 at the page's width above 74770, in the same Space, moved by the window server with it;
     // parked as a strip, it took the hosted window out of Margin's Space each time, brought back, parked again, until

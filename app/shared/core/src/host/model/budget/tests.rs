@@ -141,14 +141,18 @@ fn the_full_screen_ladder_once_per_host_per_run() {
     // Adopted: a shown member's failures forgotten (its app's own doing), tried again if it can go full screen.
     m.set_int(h, Field::Phase, Phase::Shown as i64);
     m.set_int(h, Field::Member, 1);
-    m.adopted(h, true);
+    assert_eq!(m.adopted(h, true, false), Adopted::Window);
     assert_eq!((m.int(h, Field::FullScreenFailures), m.int(h, Field::RetryFullScreen)), (0, 1));
-    m.adopted(h, false);
+    m.adopted(h, false, false);
     assert_eq!(m.int(h, Field::RetryFullScreen), 0, "it can't go full screen");
+    // Already in full screen (Safari's transient window made its main, 2026-12-05): hosted in full screen, never asked
+    // into it again.
+    assert_eq!(m.adopted(h, true, true), Adopted::FullScreen);
+    assert_eq!(m.int(h, Field::RetryFullScreen), 0, "not tried again: it is in full screen");
     // Not a shown member: its failures kept, not tried again.
     let (mut m, h) = model();
     m.full_screen_failed(h);
-    m.adopted(h, true);
+    m.adopted(h, true, false);
     assert_eq!((m.int(h, Field::FullScreenFailures), m.int(h, Field::RetryFullScreen)), (1, 0));
     // The loop guard's move to window mode: never again; a failure after it stays window mode.
     let (mut m, h) = model();

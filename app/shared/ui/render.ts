@@ -178,8 +178,8 @@ m-page-loader[m-default]{position:fixed;box-sizing:border-box;display:flex;flex-
 [m-page-state="loading"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
 [m-page-state="elsewhere"]>m-page-loader[m-default]{opacity:.55;visibility:visible;pointer-events:none;transition:none}
 [m-page-state="elsewhere"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
-[m-page-state="minimized"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
-[m-page-state="minimized"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
+[m-page-state="minimized"]>m-page-loader[m-default],[m-page-state="outside"]>m-page-loader[m-default]{opacity:1;visibility:visible;pointer-events:auto;transition:none}
+[m-page-state="minimized"]>m-page-loader[m-default]>[m-loader-spin],[m-page-state="outside"]>m-page-loader[m-default]>[m-loader-spin]{display:none}
 m-page-restore{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-top:200px;pointer-events:none;background:none}
 m-page-restore>[m-restore-action]{display:block;flex:none;pointer-events:auto;padding:6px 16px;border:0;border-radius:999px;background:Canvas;color:CanvasText;color-scheme:light dark;box-shadow:0 1px 6px color-mix(in srgb,CanvasText 18%,transparent);font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;cursor:default}
 m-page-restore>[m-restore-action]:hover{background:color-mix(in srgb,CanvasText 8%,Canvas)}

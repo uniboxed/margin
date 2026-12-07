@@ -63,8 +63,9 @@ const SLOW_WORDS = 'Safari is slow\u2026';
 // How long the quiet loader's fill takes to fade out over the page shown (BASE_CSS's .12 s and a little): gone by then
 // even with no frame to end its fade.
 const QUIET_LEAVE_MS = 300;
-// The minimized card's Show it here (followRestore).
+// The minimized card's Show it here, and the outside card's Open in Margin (followRestore).
 const RESTORE_WORDS = 'Show it here';
+const OUTSIDE_WORDS = 'Open in Margin';
 // What's shown ahead of the state lasts this long at most (sidebar.js SHOWN_SPACE_MS).
 const PENDING_MS = 3000;
 // The page was shown this recently: its own tab's space until the state
@@ -302,9 +303,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     inNewTab: !!host.inNewTab,
     launcherPage: !!host.launcher,
     // Margin.app's own window, an item opening in the page area: the page card's loader, with its name.
-    pageOpening: host.pageState === 'loading' || host.pageState === 'elsewhere' || host.pageState === 'minimized'
+    pageOpening: host.pageState === 'loading' || host.pageState === 'elsewhere' || host.pageState === 'minimized' || host.pageState === 'outside'
       ? { name: host.pageOpening ?? '', bundleId: host.pageOpeningBundleId ?? null, starting: host.pageStarting === true, elsewhere: host.pageState === 'elsewhere',
-          minimized: host.pageState === 'minimized', restorable: host.pageState === 'minimized' && host.pageRestorable === true } : null,
+          minimized: host.pageState === 'minimized', restorable: host.pageState === 'minimized' && host.pageRestorable === true, outside: host.pageState === 'outside' } : null,
     // ...the keys an app reads as it starts held meanwhile: the loader says to let go of them.
     keysHeld: (host as { keysHeld?: { keys: string[], app: string | null } | null }).keysHeld ?? null,
     // Margin.app's own window hosting another app's window beside it: no page area here (ui/host-app.ts).
@@ -605,10 +606,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // Its item's app has only minimized windows and its window can be brought back (host.pageRestorable: margin-core
   // session/minimized.rs; Tirth, 2026-12-03): `<m-page-restore>`, Margin's own, over the page's place, holds Show it here
   // under whatever card the theme draws (its words say it's minimized), the same in every theme (BASE_CSS; a theme may
-  // restyle it); `m-page-restore` on the root meanwhile. Its click asks the app to bring the window back.
+  // restyle it); `m-page-restore` on the root meanwhile. Its click asks the app to bring the window back. Its app open
+  // outside Margin (host.pageState `outside`: margin-core session/outside.rs; Tirth, 2026-12-07): the same button,
+  // Open in Margin, whose click asks the app to take that window in.
   let restoreNote: HTMLElement | null = null;
   function followRestore(root: HTMLElement, state: string) {
-    const on = state === 'minimized' && host.pageRestorable === true;
+    const outside = state === 'outside';
+    const on = outside || (state === 'minimized' && host.pageRestorable === true);
     if (!on) {
       if (restoreNote) { restoreNote.remove(); restoreNote = null; }
       if (root.hasAttribute('m-page-restore')) root.removeAttribute('m-page-restore');
@@ -619,10 +623,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       const button = doc.createElement('button');
       button.setAttribute('type', 'button');
       button.setAttribute('m-restore-action', '');
-      button.textContent = RESTORE_WORDS;
-      button.addEventListener('click', () => { host.perform?.('minimized.restore'); });
+      // (What it asks: the state's as it is at the click, the button kept from one card to the other.)
+      button.addEventListener('click', () => { host.perform?.(host.pageState === 'outside' ? 'outside.take' : 'minimized.restore'); });
       restoreNote.append(button);
     }
+    const button = restoreNote.firstChild as HTMLElement;
+    const words = outside ? OUTSIDE_WORDS : RESTORE_WORDS;
+    if (button.textContent !== words) button.textContent = words;
     if (!root.hasAttribute('m-page-restore')) root.setAttribute('m-page-restore', '');
     if (restoreNote.parentNode !== root) root.appendChild(restoreNote);
   }
@@ -819,7 +826,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const own = view.parts.has('page-loader') && !!root.querySelector('m-page-loader:not([m-default])');
     if (own) { defaultLoader?.remove(); defaultLoader = null; placeLoader(); return; }
     if (!defaultLoader) {
-      if (state !== 'loading' && state !== 'elsewhere' && state !== 'minimized') return; // (made the first time it's needed)
+      if (state !== 'loading' && state !== 'elsewhere' && state !== 'minimized' && state !== 'outside') return; // (made the first time it's needed)
       defaultLoader = doc.createElement('m-page-loader');
       defaultLoader.setAttribute('m-default', '');
       defaultLoader.setAttribute('role', 'status');
@@ -836,7 +843,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       defaultLoader.append(icon, spin, label);
     }
     if (defaultLoader.parentNode !== root) root.appendChild(defaultLoader);
-    if (state === 'loading' || state === 'elsewhere' || state === 'minimized') {
+    if (state === 'loading' || state === 'elsewhere' || state === 'minimized' || state === 'outside') {
       const label = (defaultLoader.lastChild as HTMLElement);
       const text = vm?.pageLoader?.label ?? '';
       if (label.textContent !== text) label.textContent = text;
