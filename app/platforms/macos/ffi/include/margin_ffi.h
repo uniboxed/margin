@@ -64,9 +64,11 @@ bool margin_kinds_toolbar_of(MarginRect bounds, MarginRect window);
 // Whether a window covers at least `share` of Margin's sidebar (host/front.rs).
 bool margin_front_covers_sidebar(MarginRect bounds, const MarginPlacement *placement, double share);
 
-// When the engine looks again (host/schedule.rs): a wake for something heard (`last` -infinity: none yet); seconds
-// until the next look (`active_for` NaN: no activity yet; less than zero: none until an event).
+// When the engine looks again (host/schedule.rs): a wake for something heard (`last` -infinity: none yet); the poll's
+// Accessibility read of Safari's chrome (the same); seconds until the next look (`active_for` NaN: no activity yet; less
+// than zero: none until an event).
 bool margin_schedule_wake_due(double now, double last, bool live_on);
+bool margin_schedule_chrome_look_due(double now, double last, bool wanted);
 double margin_schedule_next_poll(bool hosting, bool links, bool pending, double active_for);
 
 // Whether a running app is the launch known (host/exits.rs): launch times in seconds, NaN not known.
@@ -345,6 +347,9 @@ void margin_live_pump_begin(MarginHostCore *core);
 size_t margin_live_reads(MarginHostCore *core, MarginLiveRead *out, size_t cap);
 void margin_live_tick(MarginHostCore *core, double now, const MarginLiveTiming *timing, const MarginLiveBounds *reads, size_t n, bool busy, bool quitting, MarginLiveEvent *events, size_t events_cap, uint32_t *sends, size_t sends_cap, MarginLiveTick *out);
 void margin_live_send(MarginHostCore *core, uint32_t handle, const MarginPlacement *p, const MarginRect *given, const MarginRect *home, MarginLiveSend *out);
+// Whether that tile rect resizes its window from its size as the drag began (`began` null: unread): Margin's Space
+// told a live resize only then (host/model/live.rs `live_resizes`).
+bool margin_live_resizes(const MarginRect *began, MarginRect rect);
 void margin_live_sent(MarginHostCore *core, uint32_t handle, double at, MarginRect want);
 bool margin_live_done(MarginHostCore *core);
 

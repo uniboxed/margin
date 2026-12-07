@@ -151,7 +151,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private var hostingLayoutSaid: String? // the last layout logged while hosting (numbers only)
     // The hosted window shown in the page area (the engine's host in this window's Space), this window in front of it.
     var hosted: Int? { let r = core.read; return r.has_hosted ? Int(r.hosted) : nil }
-    // Its bounds by the window server (top left; nil: unread), read when it's shown or placed. A test's stand-in reads its own.
+    // Its bounds by the window server (top left; nil: unread), read when it's shown or placed: the shell's private call
+    // where it has one (MarginWindows `hostedBounds`), else CGWindowList. A test's stand-in reads its own.
     var hostedBounds: (Int) -> CGRect? = { MarginWindowController.serverBounds($0) }
     // Its own corners as the window server draws them (top-left, top-right, bottom-right, bottom-left; nil: unread,
     // square): the hole is rounded with them where its corners are the window's (the core's, page `set_hosted_corners`).
@@ -1206,7 +1207,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // measured. (The core's.)
     var idlePlacement: HostPlacement? { core.idlePlacement(content: contentFrame) }
 
-    // A window's bounds by the window server (CGWindowListCopyWindowInfo: no permission needed for bounds).
+    // A window's bounds by the window server (CGWindowListCopyWindowInfo: no permission needed for bounds). Each such read
+    // waits for this process's Core Animation transaction to reach the window server (SLSConnectionSynchronizeSLSCATransaction),
+    // which held Margin's page's frames back on the main thread (issue #14): the shell's private read is used where there's one.
     nonisolated static func serverBounds(_ number: Int) -> CGRect? {
         guard let n = CGWindowID(exactly: number), let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, n) as? [[String: Any]],
               let raw = list.first?[kCGWindowBounds as String] else { return nil }
@@ -2290,6 +2293,9 @@ final class MarginWindows {
     // A hosted window's own corners (the shell's private call: PrivateCalls.swift `cornerRadii`), given to each window
     // opened; nil: none read (square holes, as before).
     var hostedCorners: ((Int) -> [CGFloat]?)?
+    // A hosted window's bounds (the shell's private call: PrivateCalls.swift `modelBounds`, the window server's own read
+    // that waits for nothing of Margin's drawing), given to each window opened; nil: CGWindowList's (`serverBounds`).
+    var hostedBounds: ((Int) -> CGRect?)?
     struct Options {
         var harness = false
         var installsMenu = true
@@ -2527,6 +2533,7 @@ final class MarginWindows {
         nextId += 1
         controller.owner = self
         if let corners = hostedCorners { controller.hostedCorners = corners }
+        if let bounds = hostedBounds { controller.hostedBounds = bounds }
         controller.window.onPageRectChange = { [weak self, weak controller] rect in
             guard let self, let controller else { return }
             self.onPageRect?(controller, rect)

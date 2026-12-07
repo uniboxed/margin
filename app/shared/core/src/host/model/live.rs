@@ -21,6 +21,15 @@ use crate::host::layout::{self, Placement};
 pub const LIVE_ROOM: usize = 2 * crate::protocol::MAX_PANES;
 const ROOM: usize = LIVE_ROOM;
 
+/// Whether a drag's frame sends a tile at `rect` that resizes its window from the size its tile had as the drag began
+/// (`began`; None: unread): only then is Margin's Space told a live resize is under way, once, at the drag's first such
+/// frame (the hosted app gets one live-resize start and end). A slide that only moves the page area (the Library's, into
+/// Spaces and out) never resizes it, so nothing is told: told anyway, its end at the slide's end cost Margin's own page
+/// a frame or two (2026-12-07, issue #14). Unread: told, as before.
+pub fn live_resizes(began: Option<Rect>, rect: Rect) -> bool {
+    began.is_none_or(|b| (b.width - rect.width).abs() >= 1.0 || (b.height - rect.height).abs() >= 1.0)
+}
+
 /// A change sent and not landed yet: where its window should land, when it was sent, and whether its landing is read
 /// (a fixed-size window-mode window's is taken as landed: it's centred at its own size).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -650,6 +659,16 @@ mod tests {
         m.set_int(b3, Field::Tiled, 1);
         m.list("b", Some(b3));
         assert_eq!(tick(&mut m, 0.03, &[], false).sends, vec![a, b3]);
+    }
+
+    #[test]
+    fn a_live_resize_told_only_once_a_frame_resizes_a_tile() {
+        let began = Rect::new(250.0, 41.0, 1254.0, 933.0);
+        assert!(!live_resizes(Some(began), Rect::new(400.0, 41.0, 1254.0, 933.0)), "moved only: the Library's slide");
+        assert!(!live_resizes(Some(began), Rect::new(250.4, 41.0, 1254.4, 933.0)), "under a point: the same size");
+        assert!(live_resizes(Some(began), Rect::new(400.0, 41.0, 1104.0, 933.0)), "narrower: the sidebar's edge dragged");
+        assert!(live_resizes(Some(began), Rect::new(250.0, 41.0, 1254.0, 900.0)), "shorter");
+        assert!(live_resizes(None, Rect::new(400.0, 41.0, 1254.0, 933.0)), "its size as it began unread: told, as before");
     }
 
     #[test]

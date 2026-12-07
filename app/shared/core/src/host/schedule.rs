@@ -58,6 +58,16 @@ pub fn wake_due(now: f64, last: f64, live_on: bool) -> bool {
     !live_on && now - last >= FAST
 }
 
+/// Whether the poll reads Safari's own chrome by Accessibility (its toolbar's focus, a dialog, the find bar) this time:
+/// every poll while something of it is up or out (`wanted`: a cover of Margin's up, a toolbar out), else at most once every
+/// `REST` since the last read of any cause (`last`; minus infinity: none yet; a clock that went back: now). At rest that
+/// read is the net under Safari's own events, and the poll's fast cadence isn't a reason for more: read every 0.1 s for
+/// the 2 s after any activity (a Library slide, a drag of the sidebar's edge), each read cost Margin's own page a frame or
+/// two, 3-4 frames over 2.5 frames long in a motion, 0.3-1 with it read at rest's pace (2026-12-07, issue #14).
+pub fn chrome_look_due(now: f64, last: f64, wanted: bool) -> bool {
+    wanted || !(0.0..REST).contains(&(now - last))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,6 +85,17 @@ mod tests {
         assert!(wake_due(0.1, 0.0, false), "FAST after, exactly");
         assert!(!wake_due(0.099_999, 0.0, false));
         assert!(!wake_due(4.0, 5.0, false), "a clock that went back");
+    }
+
+    #[test]
+    fn safaris_chrome_read_at_rests_pace_unless_something_of_it_is_up() {
+        assert!(chrome_look_due(5.0, f64::NEG_INFINITY, false), "the first");
+        assert!(!chrome_look_due(5.1, 5.0, false), "the fast poll's next: not again");
+        assert!(!chrome_look_due(6.49, 5.0, false));
+        assert!(chrome_look_due(6.5, 5.0, false), "REST after, exactly");
+        assert!(chrome_look_due(5.1, 5.0, true), "a cover up or a toolbar out: every poll");
+        assert!(chrome_look_due(4.0, 5.0, false), "a clock that went back: now, the net never lost");
+        assert!(chrome_look_due(5.0, f64::NAN, false));
     }
 
     fn facts(hosting: bool, links: bool, pending: bool, active_for: Option<f64>) -> PollFacts {

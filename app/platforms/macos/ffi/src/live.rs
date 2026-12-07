@@ -286,6 +286,18 @@ pub unsafe extern "C" fn margin_live_tick(
     }
 }
 
+/// Whether a drag's frame sending a tile at `rect` resizes its window from its tile's size as the drag began (`began`
+/// null: unread): host/model/live.rs `live_resizes`, Margin's Space told a live resize only then.
+///
+/// # Safety
+/// `began` null or readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_live_resizes(began: *const MarginRect, rect: MarginRect) -> bool {
+    // SAFETY: the contract above.
+    let began = unsafe { self::rect(began) };
+    margin_core::host::model::live_resizes(began, rect.into())
+}
+
 /// What `h` is sent of the frame `p` (`given` null: no rect of its own in this frame; `home` null: no tile of
 /// Margin's), into `out`. Notes the hosts whose version it wanted (margin_model_versions_wanted): read only, so asked
 /// again after.

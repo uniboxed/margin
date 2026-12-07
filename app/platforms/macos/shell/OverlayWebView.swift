@@ -287,7 +287,7 @@ final class OverlayPages {
         // Issue #14: Margin's own web views draw at the display's rate (WebKit holds an app's web view near 60 fps;
         // Safari and other apps keep their own setting). On by default since 2026-11-16; `defaults write
         // com.unibox.margin MarginOverlayFullFrameRate -bool NO` (then Margin restarted) keeps WebKit's 60 fps.
-        // MarginFrameProbe (off unless set) logs how often the page really draws while something moves.
+        // MarginFrameProbe (off unless set) logs how often the page really draws while something moves (TESTING.md).
         if UserDefaults.standard.object(forKey: "MarginOverlayFullFrameRate") as? Bool ?? true {
             Diagnostics.note("overlay frame rate: \(OverlayFrameRate.uncap(configuration.preferences))")
         }
@@ -424,7 +424,9 @@ enum OverlaySharedProcess {
 // overlay's motion can look less smooth than the native animations around it. `uncap` turns that feature off
 // through WKPreferences' private feature list (docs/PRIVATE-APIS.md); each step is checked, and anything missing
 // leaves the cap as it is. `probe` is a page script that logs the gaps between the overlay's frames for 1.5 s
-// after each press, wheel, key or animation: 8.3 ms is 120 Hz, 16.7 ms is 60.
+// after each press, wheel, key or animation: 8.3 ms is 120 Hz, 16.7 ms is 60. Each frame over 2.5 frames long is listed
+// with when it ended (+ms since the first frame, and @ the clock's ms mod 100 000, to set beside the app's own log) and
+// how long Margin's own script ran in it (`marginApp.stats()`): a long frame with none of it was made long elsewhere.
 enum OverlayFrameRate {
     static let feature = "PreferPageRenderingUpdatesNear60FPSEnabled"
 
@@ -458,19 +460,30 @@ enum OverlayFrameRate {
         if (busy) return;
         busy = true;
         const gaps = [];
+        // (Margin's own work in the page between frames, from its counts (overlay.ts `stats`): measuring the page
+        // slot and what's over it, and handling the app's word. Beside each long frame: whether the page's own
+        // script made it long, or something outside it did.)
+        const ours = () => { try { const s = window.marginApp?.stats?.(); return s ? s.hitsMs + s.measureMs + s.receivedMs : 0; } catch { return 0; } };
+        const work = [];
         requestAnimationFrame((first) => {
           let last = first;
+          let was = ours();
           const end = first + 1500;
           const tick = (t) => {
+            const now = ours();
             gaps.push(t - last);
+            work.push([t - first, now - was]);
             last = t;
+            was = now;
             if (t < end) { requestAnimationFrame(tick); return; }
             busy = false;
             const sorted = [...gaps].sort((a, b) => a - b);
             const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
             const median = at(0.5);
-            const hitches = gaps.filter((g) => g > median * 2.5).length;
-            post(`frame probe (${why}): ${gaps.length} frames, median ${median.toFixed(1)} ms (${Math.round(1000 / median)} fps), 95th ${at(0.95).toFixed(1)} ms, longest ${sorted[sorted.length - 1].toFixed(1)} ms, ${hitches} longer than 2.5 frames`);
+            const long = gaps.map((g, i) => [g, work[i]]).filter(([g]) => g > median * 2.5);
+            const script = work.reduce((n, [, ms]) => n + ms, 0);
+            const which = long.slice(0, 10).map(([g, [at, ms]]) => `${Math.round(g)} at +${Math.round(at)} (ours ${ms.toFixed(1)}) @${Math.round(performance.timeOrigin + first + at) % 100000}`).join(', ');
+            post(`frame probe (${why}): ${gaps.length} frames, median ${median.toFixed(1)} ms (${Math.round(1000 / median)} fps), 95th ${at(0.95).toFixed(1)} ms, longest ${sorted[sorted.length - 1].toFixed(1)} ms, ${long.length} longer than 2.5 frames${long.length ? `: ${which}` : ''}; Margin's script ${script.toFixed(1)} ms in all`);
           };
           requestAnimationFrame(tick);
         });

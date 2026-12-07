@@ -38,6 +38,12 @@ struct CGWindowSource {
 
     private func list(_ options: CGWindowListOption, of pids: Set<pid_t>) -> [ServerWindow]? {
         guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return nil }
+        return parse(list, of: pids)
+    }
+
+    // A list read already (a poll's, read off the main thread: HostSystem.swift `PollReads`): these processes' windows
+    // and any on screen, as `read` and `onScreen` give them; `pids` nil: every window in it.
+    func parse(_ list: [[String: Any]], of pids: Set<pid_t>?) -> [ServerWindow] {
         var out: [ServerWindow] = []
         out.reserveCapacity(64)
         for (i, w) in list.enumerated() {
@@ -45,7 +51,7 @@ struct CGWindowSource {
                   let number = (w[kCGWindowNumber as String] as? NSNumber)?.intValue,
                   let raw = w[kCGWindowBounds as String], let bounds = CGRect(dictionaryRepresentation: raw as! CFDictionary) else { continue }
             let onScreen = (w[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false
-            guard pids.contains(pid) || onScreen else { continue }
+            guard pids?.contains(pid) ?? true || onScreen else { continue }
             out.append(ServerWindow(number: number, pid: pid, layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0, bounds: bounds,
                                     onScreen: onScreen, alpha: (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1, order: i))
         }

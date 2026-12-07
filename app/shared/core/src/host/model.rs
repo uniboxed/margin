@@ -23,7 +23,7 @@ mod panes;
 mod visible;
 mod watch;
 pub use budget::{CUT_LIMIT, CUT_WITHIN, CutRepair, CutRepairs, Kind as BudgetKind, Limits, Spend};
-pub use live::{LIVE_ROOM, LiveEvent, LiveSend, LiveTick, LiveTiming};
+pub use live::{LIVE_ROOM, LiveEvent, LiveSend, LiveTick, LiveTiming, live_resizes};
 pub use order::{Confirm, FrontPlan, server_order, top_behind};
 pub use visible::{
     BringIn, BringInFacts, BringInPoint, Hold, HoldKind, LayoutBegun, LayoutExtra, ModelOptions, Refusal, ShownSet,
