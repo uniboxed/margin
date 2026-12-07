@@ -204,7 +204,7 @@ function fakeDoc({ media = [] as any[], buttons = [] as { label: string, disable
   };
   return doc;
 }
-const element = (playing: boolean) => ({ localName: 'video', paused: !playing, ended: false, muted: false, volume: 1, duration: 200, currentTime: 50, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } });
+const element = (playing: boolean) => ({ localName: 'video', paused: !playing, ended: false, muted: false, volume: 1, readyState: 4, duration: 200, currentTime: 50, play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } });
 
 test('mini player: a page\'s report: its element and Media Session (title, artist, the largest https artwork), its own Next button; nothing while nothing played', () => {
   const v = element(true);
@@ -264,6 +264,74 @@ test('mini player: a page\'s reports: on media events only (one capturing listen
   w2.again();
   run();
   assert.equal(sent2.length, 3, 'coalesced');
+});
+
+test('mini player: only media heard counts: a video playing muted on its own or a play() still without data says nothing; one heard from then on, paused or muted; its source changed, heard again', () => {
+  const timers: (() => void)[] = [];
+  const setTimer = (fn: () => void) => { timers.push(fn); return timers.length; };
+  const run = () => { while (timers.length) timers.shift()!(); };
+  const pictured = { videoWidth: 1280, videoHeight: 720, getBoundingClientRect: () => ({ width: 1280, height: 720 }) };
+  // A page's own background video, playing muted as the page opens (as a preview on hover or a feed's does).
+  const hero = { ...element(true), ...pictured, muted: true };
+  const song = { ...element(false), localName: 'audio' };
+  const doc = fakeDoc({ media: [hero, song] });
+  const sent: any[] = [];
+  const w = startMedia({ doc, send: (r) => sent.push(r), setTimer, clearTimer: () => {} });
+  run();
+  doc.fire('playing', hero); doc.fire('volumechange', hero);
+  run();
+  assert.equal(sent.length, 0, 'a muted video playing on its own: nothing said');
+  // A play() still waiting for its first data (or one the page never got going): nothing yet.
+  song.paused = false; song.readyState = 0;
+  doc.fire('play', song);
+  run();
+  assert.equal(sent.length, 0, 'no data yet: nothing said');
+  song.readyState = 4;
+  doc.fire('playing', song);
+  run();
+  assert.equal(sent.length, 1, 'playing with sound: said');
+  assert.equal(sent[0].playing, true);
+  assert.equal(sent[0].video, false, 'the muted video beside it is no picture in picture');
+  // Paused: said paused, though the muted video still plays.
+  song.paused = true;
+  doc.fire('pause', song);
+  run();
+  assert.equal(sent.at(-1).playing, false, 'the heard one paused: paused, whatever else plays muted');
+  // The mini player's buttons: the heard one, never the muted video.
+  assert.equal(w.command('toggle'), true);
+  assert.equal(song.paused, false, 'the heard one played again');
+  assert.equal(hero.paused, false, 'the muted video untouched');
+  doc.fire('playing', song);
+  run();
+  assert.equal(sent.at(-1).playing, true);
+  assert.equal(w.command('mute'), true);
+  assert.equal(song.muted, true, 'muted: the heard one');
+  assert.equal(hero.muted, true);
+  doc.fire('volumechange', song);
+  run();
+  assert.deepEqual([sent.at(-1).playing, sent.at(-1).muted], [true, true], 'muted by the person: still counted');
+  // The video unmuted as it plays: heard from then (a picture in picture's).
+  hero.muted = false;
+  doc.fire('volumechange', hero);
+  run();
+  assert.equal(sent.at(-1).video, true, 'unmuted while playing: counted, a video');
+  // The song's element given another source (its player's next track): heard again before it counts.
+  song.paused = true; song.muted = true;
+  doc.fire('emptied', song);
+  run();
+  const before = sent.length;
+  song.paused = false;
+  doc.fire('playing', song);
+  run();
+  assert.equal(sent.length, before, 'its new source playing muted: nothing said for it');
+  w.destroy();
+  // Put in a page that plays already (Margin updated): one with sound said, one muted not.
+  const quiet = fakeDoc({ media: [{ ...element(true), ...pictured, muted: true }] });
+  const sent2: any[] = [];
+  startMedia({ doc: quiet, send: (r) => sent2.push(r), setTimer, clearTimer: () => {} });
+  run();
+  assert.equal(timers.length, 0);
+  assert.equal(sent2.length, 0, 'playing muted as it starts: nothing said');
 });
 
 // ---- Margin.app's side: the copy's hostMedia ----

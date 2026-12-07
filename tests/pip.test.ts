@@ -208,6 +208,12 @@ test('pip: the page\'s video: the largest playing one with a picture; worth one 
   assert.equal(pickVideo({ querySelectorAll: () => [paused] } as any), paused, 'none playing: the largest with a picture');
   assert.equal(playsVideo({ querySelectorAll: () => [paused] } as any), false);
   assert.equal(playsVideo({ querySelectorAll: () => [fakeVideo({ getBoundingClientRect: () => ({ width: 120, height: 80 }) })] } as any), false, 'a thumbnail');
+  // A muted one larger than the one with sound (an ad's, a preview's): the one with sound.
+  const film = fakeVideo({ getBoundingClientRect: () => ({ width: 640, height: 360 }) });
+  const mutedAd = fakeVideo({ muted: true, getBoundingClientRect: () => ({ width: 1280, height: 720 }) });
+  const silent = fakeVideo({ volume: 0, getBoundingClientRect: () => ({ width: 1280, height: 720 }) });
+  assert.equal(pickVideo({ querySelectorAll: () => [mutedAd, film, silent] } as any), film, 'the one playing with sound');
+  assert.equal(pickVideo({ querySelectorAll: () => [mutedAd] } as any), mutedAd, 'none with sound: the largest playing');
 });
 
 test('pip: the frames\' size: about its pixels on screen, the video\'s shape, even, never more than the video', () => {
