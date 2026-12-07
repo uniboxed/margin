@@ -217,6 +217,32 @@ fn parked_then_closed_gives_the_window_back_as_it_was_found() {
     assert!(e.parts.apps.calls.is_empty(), "the person's app: never closed or asked to quit");
 }
 
+// A split's panes closed with it (⌘W on a split, 2026-12-06): no pane of the engine's layout is kept for a host gone, so
+// the same app opened again as an item of its own is at the page area, never at its old pane (the Windows e2e "a window
+// that can't be resized": A opened again at its pane of the split closed before).
+#[test]
+fn a_hosts_pane_goes_with_it_and_the_same_app_opened_again_is_at_the_page_area() {
+    let mut e = engine();
+    e.op(0.0, 1, "open", &open_args("calc", "i1"));
+    e.pump(0.0, &always);
+    e.op(0.1, 2, "open", &open_args("map", "i2"));
+    e.pump(0.1, &always);
+    let half = |y: f64| Rect::new(280.0, y, 800.0, 300.0);
+    e.parts.layout = Some(WinLayout {
+        rects: vec![("app:calc".into(), half(48.0)), ("app:map".into(), half(348.0))],
+        focused: "app:calc".into(),
+    });
+    for (n, host) in [(3, "app:calc"), (4, "app:map")] {
+        e.op(1.0, n, "close", &json!({ "host": host }).as_object().cloned().unwrap());
+        e.pump(1.0, &always);
+    }
+    assert!(e.parts.layout.is_none(), "{:?}", e.parts.layout.as_ref().map(|l| &l.rects));
+    e.op(2.0, 5, "open", &open_args("calc", "i3"));
+    assert_eq!(e.pump(2.0, &always).answers, vec![(5, json!({ "shown": "app:calc", "placed": true }))]);
+    let w = &e.parts.hosting.os.windows[&0x10];
+    assert_eq!(w.bounds, Rect::new(100.0 + 280.0 * 1.5, 50.0 + 48.0 * 1.5, 1200.0, 900.0), "at the page area");
+}
+
 /// A command's answer, its pumps driven at each wait's end with no event at all.
 fn answered(e: &mut Engine<Sim, Apps2>, command: u64, mut now: f64) -> Value {
     // (A restore is read at the engine's pace: a few hundred pumps over the window's wait.)

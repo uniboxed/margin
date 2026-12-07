@@ -925,15 +925,17 @@ async function apps() {
     }, 20);
     hostedUnder(wa); hostedUnder(wb);
   });
-  await check('Ctrl+W in Margin\'s page: its Close Tab closes the pane it has in front, its app gone, the other left', async () => {
+  // (Tirth, 2026-12-06: Ctrl+W on a split closes all of it, decisions/2026-12-06-close-whole-split.md; a pane alone is
+  // closed from its row.)
+  await check('Ctrl+W in Margin\'s page with a split in front: its Close Tab closes the whole split, both its apps gone', async () => {
     const a = await appItem('a');
     must(a, 'no item of A');
     await send('activateTab', { tabId: a.id });
     markLog();
     await keysInto(margin().hwnd, 'ctrl+w');
     await waitLog(/Close Tab/, 10);
-    await until('A closed (its process ended)', () => !running('a'), 20);
-    must(running('b'), 'B closed too');
+    await until('A and B closed (their processes ended)', () => !running('a') && !running('b'), 20);
+    await until('neither of its items left in the tab list', async () => (!(await appItem('a')) && !(await appItem('b')) ? true : undefined), 10);
   });
   await check('a close that asks: the app shown to the person with its question, closed once answered', async () => {
     await openApp('ask');
