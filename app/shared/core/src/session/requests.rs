@@ -321,9 +321,25 @@ impl Core {
             }
             "closeTab" | "unloadTab" => {
                 let Some(item) = r.item() else { return };
+                let next = r.string("next");
                 // (Rust's maps are in key order: of several windows showing it, the lowest; one does in practice.)
-                let windows: Vec<i64> =
+                let mut windows: Vec<i64> =
                     self.read(|s| s.shown.iter().filter(|(_, i)| *i == item).map(|(w, _)| *w).collect());
+                // (A window whose card is its (its app open outside Margin, or only minimized: outside.rs): nothing
+                // shown there, but the item's in front, so what comes next is shown there; nothing next: the card goes.)
+                let carded = self.card_windows(item);
+                for &w in &carded {
+                    if !windows.contains(&w) {
+                        windows.push(w);
+                    }
+                }
+                windows.sort_unstable();
+                if next.is_none() {
+                    for &w in &carded {
+                        self.clear_outside(w);
+                        self.clear_minimized(w);
+                    }
+                }
                 // (A split's pane not focused: the window showing the split shows it again without it, its focus kept;
                 // none for a pane closed with its whole split, `along` the pane in front's close.)
                 let mut around: Vec<i64> = self.layouts_with(item);
@@ -332,7 +348,6 @@ impl Core {
                     around.clear();
                 }
                 around.sort_unstable();
-                let next = r.string("next");
                 if let (Some(next), Some(&window)) = (next, windows.first())
                     && self.requested_in(window).is_none()
                 {
@@ -590,6 +605,9 @@ impl Core {
                 self.note(format!("{item}: Margin's {page} page shown in Margin's window {w}"));
             }
         }
+        // (Shown: a card the window drew goes (an app's show took it off as it began, `host`; Margin's own page's here).)
+        self.clear_outside(w);
+        self.clear_minimized(w);
         // (Another item shown: Margin's own page this window showed goes. Only now: a show that failed leaves it.)
         if !margin && self.margin_page(w).is_some() {
             self.set_margin_page_of(w, None);

@@ -22,6 +22,23 @@ impl Core {
         self.note(format!("Margin's window {w}: {item}'s app is open outside Margin: its card (Open in Margin)"));
     }
 
+    /// The item `w`'s card is for: its app open outside Margin (this module's card) or with only minimized windows
+    /// (minimized.rs). Nothing is shown there, but the card is that item's: its row is the one in front (Tirth,
+    /// 2026-12-08: Music's card up, its tab not highlighted).
+    pub(crate) fn card_item(&self, w: i64) -> Option<String> {
+        self.outside.borrow().get(&w).cloned().or_else(|| self.minimized.borrow().get(&w).map(|(i, _)| i.clone()))
+    }
+
+    /// The Margin windows whose card is `item`'s.
+    pub(crate) fn card_windows(&self, item: &str) -> Vec<i64> {
+        let mut windows: Vec<i64> =
+            self.outside.borrow().iter().filter(|(_, i)| i.as_str() == item).map(|(w, _)| *w).collect();
+        windows.extend(self.minimized.borrow().iter().filter(|(_, (i, _))| i == item).map(|(w, _)| *w));
+        windows.sort_unstable();
+        windows.dedup();
+        windows
+    }
+
     /// Its card off `w` (the window shows something, or closed).
     pub(crate) fn clear_outside(&self, w: i64) {
         if self.outside.borrow_mut().remove(&w).is_some() && self.ports.window(Some(w)).is_some() {

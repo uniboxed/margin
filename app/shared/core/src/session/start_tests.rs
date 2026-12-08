@@ -1207,6 +1207,91 @@ fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
     assert!(s.core().outside.borrow().is_empty(), "a closed window's card forgotten");
 }
 
+// Tirth, 2026-12-08: Music open outside Margin, its tab picked: the card came, its tab not the one in front.
+#[test]
+fn an_items_card_makes_it_the_tab_in_front_and_its_close_shows_what_comes_next() {
+    let (s, world, lib) = session();
+    world.names.borrow_mut().insert("com.apple.Music".into(), "Music".into());
+    put(&lib, "tabs", "m", json!({ "target": { "kind": "app", "bundleId": "com.apple.Music", "name": "Music" } }));
+    put(
+        &lib,
+        "tabs",
+        "te",
+        json!({ "lastUsed": 1, "target": { "kind": "app", "bundleId": "com.apple.TextEdit", "name": "TextEdit" } }),
+    );
+    let mut answers = |c: &Command| match c {
+        Command::Engine { op, args } if op == "open" && json::string(args.get("item")) == Some("m") => {
+            json!({ "failed": "outside", "why": "com.apple.Music is open outside Margin: asked first" })
+        }
+        c => shows(&world)(c),
+    };
+    let front = |s: &Session| {
+        s.live_plan(&mut |_| true)
+            .map(|(w, rows)| (w, rows.into_iter().filter(|r| r.active).map(|r| r.item).collect::<Vec<_>>()))
+    };
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "m", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(s.core().card_item(1).as_deref(), Some("m"), "its card");
+    assert_eq!(world.shown.borrow().as_deref(), None, "nothing shown");
+    assert_eq!(front(&s), Some((1, vec!["m".to_string()])), "its tab the one in front");
+    // Another picked: that one in front, the card gone.
+    let out =
+        input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "te", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!((s.core().card_item(1), front(&s)), (None, Some((1, vec!["te".to_string()]))));
+    // Its card again, then its tab closed: what comes next shown in that window, the card gone.
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "m", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(front(&s), Some((1, vec!["m".to_string()])));
+    let out = input(
+        &s,
+        json!({ "type": "library", "request": { "type": "closeTab", "item": "m", "next": "te", "windowId": 1 } }),
+    );
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(s.core().card_item(1), None, "the card gone");
+    assert_eq!(world.shown.borrow().as_deref(), Some("app:com.apple.TextEdit"), "what comes next shown there");
+    assert_eq!(front(&s), Some((1, vec!["te".to_string()])));
+}
+
+#[test]
+fn an_items_card_goes_when_its_tab_is_closed_with_nothing_next() {
+    let (s, world, lib) = session();
+    world.names.borrow_mut().insert("com.apple.Music".into(), "Music".into());
+    put(&lib, "tabs", "m", json!({ "target": { "kind": "app", "bundleId": "com.apple.Music", "name": "Music" } }));
+    let mut answers = |c: &Command| match c {
+        Command::Engine { op, .. } if op == "open" => {
+            json!({ "failed": "outside", "why": "com.apple.Music is open outside Margin: asked first" })
+        }
+        c => shows(&world)(c),
+    };
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "m", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(s.core().card_item(1).as_deref(), Some("m"));
+    acts(&world);
+    let out = input(
+        &s,
+        json!({ "type": "library", "request": { "type": "closeTab", "item": "m", "next": null, "windowId": 1 } }),
+    );
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(s.core().card_item(1), None, "the card gone");
+    assert_eq!(named(&acts(&world), "setOutside"), [json!(["setOutside", 1, null, null])]);
+    assert!(s.live_plan(&mut |_| true).is_none_or(|(_, rows)| rows.iter().all(|r| !r.active)), "nothing in front");
+    // Its card again, then Margin's own page shown there: the card gone, that page in front.
+    put(&lib, "tabs", "m", json!({ "target": { "kind": "app", "bundleId": "com.apple.Music", "name": "Music" } }));
+    put(&lib, "tabs", "set", json!({ "target": { "kind": "margin", "page": "settings" } }));
+    let out = input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "m", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(s.core().card_item(1).as_deref(), Some("m"));
+    let out =
+        input(&s, json!({ "type": "library", "request": { "type": "activateTab", "item": "set", "windowId": 1 } }));
+    pump(&s, &world, out, 4, &mut answers);
+    assert_eq!(s.core().card_item(1), None, "the card gone");
+    let front = s
+        .live_plan(&mut |_| true)
+        .map(|(_, rows)| rows.into_iter().filter(|r| r.active).map(|r| r.item).collect::<Vec<_>>());
+    assert_eq!(front, Some(vec!["set".to_string()]));
+}
+
 #[test]
 fn a_web_item_never_asks_first() {
     // (A browser window is Margin's own, made in the person's browser: nothing of theirs taken.)
