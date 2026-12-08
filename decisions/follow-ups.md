@@ -36,10 +36,3 @@ Things to revisit. Remove an item once it's done.
   WebKit (Feedback Assistant or bugs.webkit.org) with the measuring page, about 46 MB kept per transition at 1512 × 982
   that nothing a page does frees. When a fixed WebKit ships, the cover could go back to a view transition (its frame over
   the picture again). Also measure Chromium's own (Margin for Windows still uses view transitions for the switch).
-- **Each theme drawn anew keeps a little of the page's memory** (`decisions/2026-12-08-theme-switch-speed-swipes.md`).
-  Measured on the real Mac 2026-12-08, 120 switches between two spaces with different themes, the page's WebKit Malloc:
-  44 MB at the start, then +112, +121, +46, +57, +55 and +44 MB per 20 switches, 479 MB at the end and the same after
-  a minute idle. Of that, 225 MB was already freed (reclaimable, taken back by the system when it needs it). The build
-  before (`d798cab4`) grew the same, 44 → 294 MB after 60 switches, so it's older than the cover; graphics stayed at
-  23 MB. To find out: whether a theme's runtime (`mount`: `runtime.destroy()`, `createRuntime`) leaves something
-  holding the old one, with a heap snapshot after a forced collection, before and after many swaps.

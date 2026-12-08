@@ -8,10 +8,16 @@ import { motion } from './support/motion.ts';
 
 function fakeDocument() {
   const listeners: Record<string, (() => void)[]> = { visibilitychange: [], pagehide: [] };
+  // (A listener added with a signal goes when it's aborted, as the DOM's does.)
+  const add = (type: string, fn: () => void, options?: { signal?: AbortSignal }) => {
+    listeners[type]?.push(fn);
+    options?.signal?.addEventListener('abort', () => { const list = listeners[type]; if (list?.includes(fn)) list.splice(list.indexOf(fn), 1); });
+  };
   const doc = {
     hidden: false,
-    addEventListener: (type: string, fn: () => void) => listeners[type]?.push(fn),
-    defaultView: { addEventListener: (type: string, fn: () => void) => listeners[type]?.push(fn) },
+    listeners,
+    addEventListener: add,
+    defaultView: { addEventListener: add },
     hide() {
       doc.hidden = true;
       listeners.visibilitychange.forEach((fn) => fn());
@@ -402,4 +408,17 @@ test('a saved row stays highlighted through the browser creation event and ident
   front = 't-saved'; // runtime maps the browser tab's stable mid to the saved target
   switching.settle();
   assert.deepEqual(changes, ['t-saved', null]);
+});
+
+// Margin.app's page makes a runtime, and a switching with it, for every theme drawn, in one document: a switching's
+// listeners left on it kept each runtime, its theme and its whole drawing for good (2026-12-08: Margin's page at 1 GB).
+test('a switching destroyed: its switch over, its listeners gone from the document and its window', () => {
+  const doc = fakeDocument();
+  const changes: (number | string | null)[] = [];
+  const switching = createSwitching({ doc: doc as unknown as Document, onChange: (id) => changes.push(id), onSlow() {} });
+  assert.deepEqual([doc.listeners.visibilitychange.length, doc.listeners.pagehide.length], [1, 1]);
+  switching.start(7, null);
+  switching.destroy();
+  assert.deepEqual(changes, [7, null], 'the switch under way ended');
+  assert.deepEqual([doc.listeners.visibilitychange.length, doc.listeners.pagehide.length], [0, 0], 'nothing of it left listening');
 });
