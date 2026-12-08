@@ -5,7 +5,7 @@ renders it from a view model, runs its buttons as checked actions, and
 gives it behaviors (drag and drop, resizing, menus…) through attributes.
 The built-in themes are packages like any other: `arcadia/` (Margin's
 default: the window in the space's colour), `neubrutalism/` (uses every binding, behavior
-and part), `pixel/` (an 8-bit game, dark only; every part, with pixel
+and part), `pixel/` (an 8-bit game, light and dark; every part, with pixel
 svg icons where Margin's words are guarded) and `liquid-glass/` (macOS's
 own glass where Margin.app has it, plain fills elsewhere: "The system's
 materials" below) and `material/` (Material 3 on Arcadia's template: every
@@ -504,7 +504,7 @@ host. Immutable: rows that didn't change are the same objects.
   too (the launcher, Settings: give them your sidebar's button and lay them out hidden as any page); only before the
   first data does the launcher keep the sidebar `open` (your start skeleton).
 - `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color`, `abbr`, `index` (from 0),
-  `number` (its place counted from 1: Pixel's "WORLD 2-1"), `tabCount`,
+  `number` (its place counted from 1: Pixel's "2-1"), `tabCount`,
   `pinned` (top-level folders and loose pins in order; `isFolder` tells them apart),
   `pinnedFlat` (pre-order flattened list of all visible folders up to depth 4 and pins, each with `depth`),
   `folders[]` (`name`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,

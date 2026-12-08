@@ -1,13 +1,13 @@
 <div class="pixel" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-class:framed="{{window.frameWhenHidden}}" m-class:newtab="{{launcher}}" m-style:--space="{{space.color}}">
 
-  <!-- Pixel: the "Sidebar · Pixel / 8-bit" board (Pixel.dc.html). The
-       PICO-8 palette on a dotted night ground, notched pixel borders (four
-       hard box-shadows), Press Start 2P for labels, Pixelify Sans for the
-       rest, a ▶ cursor. Icons are pixel svgs (crisp edges). -->
+  <!-- Pixel: an 8-bit game, calm, light ("Paper arcade") and dark ("Quiet
+       night"). A dotted ground with the sidebar straight on it, notched
+       corners, Pixelify Sans for what's read, Press Start 2P for the tiny
+       labels, a ▶ cursor. Icons are pixel svgs (crisp edges). -->
 
   <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
 
-  <nav class="sidebar pxb" aria-label="Sidebar">
+  <nav class="sidebar" aria-label="Sidebar">
     <div class="column" m-swipe="spaces">
 
       <!-- Windowed (Margin covers the toolbar): the window's buttons, after
@@ -23,17 +23,17 @@
 
       <div class="toolbar">
         <button class="btn hl press tool" aria-label="Toggle sidebar" m-attr:aria-pressed="{{window.sidebarOpen}}" m-action="sidebar.toggle">
-          <svg class="pix big" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 2h10v1H1zM1 10h10v1H1zM1 3h1v7H1zM10 3h1v7h-1zM4 3h1v7H4z"></path></svg>
+          <svg class="pix wide" viewBox="0 0 8 7" aria-hidden="true"><path d="M0 0h8v1H0zM0 6h8v1H0zM0 1h1v5H0zM7 1h1v5H7zM3 1h1v5H3z"></path></svg>
         </button>
         <div class="grow"></div>
         <button class="btn hl press tool" aria-label="Back" m-action="nav.back">
-          <svg class="pix" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h1V5h1V4h1V3h1v2h4v2H7v2H6V8H5V7H4V6z"></path></svg>
+          <svg class="pix wide" viewBox="0 0 8 7" aria-hidden="true"><path d="M3 1h1v1H3zM2 2h1v1H2zM1 3h6v1H1zM2 4h1v1H2zM3 5h1v1H3z"></path></svg>
         </button>
         <button class="btn hl press tool" aria-label="Forward" m-action="nav.forward">
-          <svg class="pix" viewBox="0 0 12 12" aria-hidden="true"><path d="M9 6H8V5H7V4H6V3H5v2H1v2h4v2h1V8h1V7h1V6z"></path></svg>
+          <svg class="pix wide" viewBox="0 0 8 7" aria-hidden="true"><path d="M4 1h1v1H4zM5 2h1v1H5zM1 3h6v1H1zM5 4h1v1H5zM4 5h1v1H4z"></path></svg>
         </button>
         <button class="btn hl press tool reload" aria-label="Reload" m-class:loading="{{tab.loading}}" m-action="nav.reload">
-          <svg class="pix" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h5v1H3zM2 3h1v6H2zM3 9h6v1H3zM9 6h1v3H9zM8 1h1v1H8zM9 2h1v2H8V3h1zM7 3h1v1H7z"></path></svg>
+          <svg class="pix wide" viewBox="0 0 8 7" aria-hidden="true"><path d="M2 1h3v1H2zM1 2h1v3H1zM2 5h4v1H2zM6 3h1v2H6zM5 0h1v3H5zM6 2h1v1H6z"></path></svg>
         </button>
       </div>
 
@@ -61,7 +61,7 @@
       </m-if>
 
       <div class="space-head swipes">
-        <span class="world" aria-hidden="true">WORLD {{space.number}}-1</span>
+        <span class="world" aria-hidden="true">{{space.number}}-1</span>
         <h2 class="space-name" m-rename="space">{{space.name}}</h2>
         <span class="count" title="{{space.tabCount}} tabs">×{{space.tabCount}}</span>
       </div>
@@ -85,7 +85,7 @@
                     </button>
                     <m-else>
                       <a class="row tab pin" data-pin-id="{{t.id}}" title="{{t.title}}" m-class:on="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:drifted="{{t.drifted}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:open="{{t.open}}" m-style:--depth="{{t.depth}}" m-action="pin.open" m-arg="{{t.id}}" m-drag="pin">
-                        <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 7 9"><path d="M0 0h2v9H0zM2 1h2v7H2zM4 2h2v5H4zM6 3h1v3H6z"></path></svg><svg class="pix was" viewBox="0 0 7 9"><path d="M0 0h1v9H0zM1 0h1v1H1zM1 8h1v1H1zM2 1h2v1H2zM2 7h2v1H2zM4 2h2v1H4zM4 6h2v1H4zM6 3h1v3H6z"></path></svg></span>
+                        <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 4 7"><path d="M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z"></path></svg><svg class="pix was" viewBox="0 0 4 7"><path d="M0 0h1v7H0zM1 1h1v1H1zM1 5h1v1H1zM2 2h1v1H2zM2 4h1v1H2zM3 3h1v1H3z"></path></svg></span>
                         <m-if test="t.icon">
                           <img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}">
                           <m-else><span class="fav letter" aria-hidden="true" m-style:--fav="{{t.color}}">{{t.letter}}</span></m-else>
@@ -104,7 +104,7 @@
               </div>
               <m-else>
                 <a class="row tab pin loose" data-pin-id="{{g.id}}" title="{{g.title}}" m-class:on="{{g.active}}" m-class:behind="{{g.behind}}" m-class:away="{{g.away}}" m-class:drifted="{{g.drifted}}" m-class:muted="{{g.muted}}" m-class:asleep="{{g.asleep}}" m-class:busy="{{g.loading}}" m-class:open="{{g.open}}" m-action="pin.open" m-arg="{{g.id}}" m-drag="pin">
-                  <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 7 9"><path d="M0 0h2v9H0zM2 1h2v7H2zM4 2h2v5H4zM6 3h1v3H6z"></path></svg><svg class="pix was" viewBox="0 0 7 9"><path d="M0 0h1v9H0zM1 0h1v1H1zM1 8h1v1H1zM2 1h2v1H2zM2 7h2v1H2zM4 2h2v1H4zM4 6h2v1H4zM6 3h1v3H6z"></path></svg></span>
+                  <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 4 7"><path d="M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z"></path></svg><svg class="pix was" viewBox="0 0 4 7"><path d="M0 0h1v7H0zM1 1h1v1H1zM1 5h1v1H1zM2 2h1v1H2zM2 4h1v1H2zM3 3h1v1H3z"></path></svg></span>
                   <m-if test="g.icon">
                     <img class="fav" alt="" m-class:app="{{g.isApp}}" m-icon="{{g.icon}}">
                     <m-else><span class="fav letter" aria-hidden="true" m-style:--fav="{{g.color}}">{{g.letter}}</span></m-else>
@@ -132,7 +132,7 @@
           </div>
 
           <button class="btn row new-tab" m-class:on="{{space.newTab.active}}" m-action="tab.new">
-            <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 7 9"><path d="M0 0h2v9H0zM2 1h2v7H2zM4 2h2v5H4zM6 3h1v3H6z"></path></svg></span>
+            <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 4 7"><path d="M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z"></path></svg></span>
             <span class="plus" aria-hidden="true">+</span>
             <span class="grow left">New tab</span>
             <kbd class="kbd">⌘T</kbd>
@@ -158,7 +158,7 @@
                 </div>
               <m-else>
               <a class="row tab" data-tab-id="{{t.id}}" title="{{t.title}}" m-class:on="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab">
-                <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 7 9"><path d="M0 0h2v9H0zM2 1h2v7H2zM4 2h2v5H4zM6 3h1v3H6z"></path></svg><svg class="pix was" viewBox="0 0 7 9"><path d="M0 0h1v9H0zM1 0h1v1H1zM1 8h1v1H1zM2 1h2v1H2zM2 7h2v1H2zM4 2h2v1H4zM4 6h2v1H4zM6 3h1v3H6z"></path></svg></span>
+                <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 4 7"><path d="M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z"></path></svg><svg class="pix was" viewBox="0 0 4 7"><path d="M0 0h1v7H0zM1 1h1v1H1zM1 5h1v1H1zM2 2h1v1H2zM2 4h1v1H2zM3 3h1v1H3z"></path></svg></span>
                 <m-if test="t.icon">
                   <img class="fav" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}">
                   <m-else><span class="fav letter" aria-hidden="true" m-style:--fav="{{t.color}}">{{t.letter}}</span></m-else>
@@ -213,10 +213,10 @@
         </div>
       </m-if>
 
-      <!-- The worlds: the archive chest, the spaces as numbered chips, "+". -->
+      <!-- The worlds: the library, the spaces as numbered chips, "+". -->
       <div class="spaces">
         <button class="btn hl press tool chest" aria-label="Archive and library" m-action="archive.open">
-          <svg class="pix chest-ico" viewBox="0 0 12 12" aria-hidden="true"><path class="wood" d="M1 4h10v7H1z"></path><path class="lid" d="M1 3h10v2H1zM5 5h2v2H5z"></path><path class="lock" d="M5 6h2v1H5z"></path></svg>
+          <svg class="pix wide" viewBox="0 0 8 7" aria-hidden="true"><path d="M0 1h8v2H0zM1 3h1v4H1zM6 3h1v4H6zM2 6h4v1H2zM3 4h2v1H3z"></path></svg>
         </button>
         <div class="chips" role="group" aria-label="Spaces">
           <m-for each="spaces" as="s">
@@ -279,7 +279,7 @@
             <!-- A run of rows from one place (iCloud Tabs: "On Nora's iPhone"): its heading. -->
             <m-if test="r.sectionStart"><div class="palette-section" aria-hidden="true">{{r.section}}</div></m-if>
             <button class="btn row palette-row" data-id="{{r.id}}" title="{{r.title}}" m-class:on="{{r.selected}}" m-class:command="{{r.isCommand}}" m-class:disabled="{{r.disabled}}" m-attr:aria-selected="{{r.selected}}" m-attr:aria-disabled="{{r.disabled}}" m-attr:aria-description="{{r.section}}" m-action="palette.run" m-arg="{{r.id}}">
-              <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 7 9"><path d="M0 0h2v9H0zM2 1h2v7H2zM4 2h2v5H4zM6 3h1v3H6z"></path></svg></span>
+              <span class="cursor" aria-hidden="true"><svg class="pix now" viewBox="0 0 4 7"><path d="M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z"></path></svg></span>
               <!-- One of Margin's commands, as Arc's: its icon in a rounded box, its title's words and capsules (a space's
                    name with its icon or colour, a folder's), its keys on the right; greyed when it can't run now. -->
               <m-if test="r.isCommand">
@@ -636,7 +636,7 @@
         <m-if test="i.separator">
           <div class="menu-sep" role="separator"></div>
           <m-else>
-            <button class="btn menu-item" role="menuitem" m-class:danger="{{i.danger}}" m-class:confirming="{{i.confirming}}" m-action="menu.run" m-arg="{{i.id}}"><svg class="pix now" viewBox="0 0 7 9" aria-hidden="true"><path d="M0 0h2v9H0zM2 1h2v7H2zM4 2h2v5H4zM6 3h1v3H6z"></path></svg><span class="label">{{i.label}}</span></button>
+            <button class="btn menu-item" role="menuitem" m-class:danger="{{i.danger}}" m-class:confirming="{{i.confirming}}" m-action="menu.run" m-arg="{{i.id}}"><svg class="pix now" viewBox="0 0 4 7" aria-hidden="true"><path d="M0 0h1v7H0zM1 1h1v5H1zM2 2h1v3H2zM3 3h1v1H3z"></path></svg><span class="label">{{i.label}}</span></button>
           </m-else>
         </m-if>
       </m-for>
