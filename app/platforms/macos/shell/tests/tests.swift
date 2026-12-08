@@ -101,6 +101,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     hostModelTests() // host-model-tests.swift: the hosting core's window kinds, its observed model and its observer
     hostedTests() // hosted-tests.swift: the library, the host engine and the Safari copies joined 
     marginWindowTests() // margin-window-tests.swift: Margin's own window
+    themeCoverTests() // theme-cover-tests.swift: the old theme's picture over the page while a switch draws another
     sessionRulesTests() // session-rules-tests.swift: the session's rules step 3 moves into the core, pinned against the Swift
     devHooksTests() // devhooks-tests.swift (DEV-HOOK: removed with the hook)
     themeTests() // theme-tests.swift

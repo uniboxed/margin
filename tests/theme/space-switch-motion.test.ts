@@ -168,3 +168,125 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     }
   });
 }
+
+// With Margin.app's cover (the Mac's, ThemeCover.swift: WebKit keeps every view transition's pictures for good, so the
+// page asks the app for its own picture first): no view transition at all; the cover up before the new theme is drawn,
+// cut out at the card as it moves (from the old card to the new), its circle from the new card's centre (at first the
+// biggest inside the old card) once the card is drawn, and ended every way the switch can end (its motion over, finished
+// at once, the circle alone). A cover that isn't given (Margin for Windows): the view transition, as before.
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`a switch with the app's cover, in ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 600 } });
+      await page.setContent(PAGE);
+      await page.addScriptTag({ content: SCRIPT });
+      const styleBefore = await page.evaluate(() => [...document.querySelectorAll('.page,.card-edge')].map((e) => e.getAttribute('style') || null));
+      await page.evaluate(() => {
+        const w = globalThis as any;
+        w.transitions = 0;
+        const start = (document as any).startViewTransition?.bind(document);
+        (document as any).startViewTransition = (cb: any) => { w.transitions++; return start(cb); };
+        w.draw = async () => {
+          w.log.push(['draw', w.up]);
+          document.querySelector('main')!.innerHTML = '<div class="page"></div><div class="card-edge"></div>';
+          document.body.className = document.body.className === 'new' ? '' : 'new';
+          return document.querySelector('.page');
+        };
+        // The app's cover, as the page sees it: its steps logged; the circle grown when the test says (`grow`).
+        w.fake = (give: boolean) => ({
+          show: async () => { w.log.push(['show']); w.up = give; return give; },
+          cut: (box: any) => { w.log.push(['cut', box && [box.left, box.top, box.width, box.height, ...box.radii]]); },
+          reveal: (c: any, ms: number) => { w.log.push(['reveal', c, ms]); return new Promise<boolean>((r) => { w.grow = r; }); },
+          end: () => { w.log.push(['end']); w.up = false; },
+        });
+        w.begin = (give: boolean, hooks: any = {}) => {
+          w.log = []; w.frames = []; w.grow = null;
+          w.run = w.motion.moveCard(window, document.querySelector('.page'), {
+            draw: async () => w.draw(),
+            frame: (look: any, p: number) => w.frames.push([p, look.box.left, look.box.width]),
+            ...hooks,
+          }, w.fake(give));
+          return !!w.run;
+        };
+      });
+
+      // ---- its motion to its end ----
+      assert.equal(await page.evaluate(() => (globalThis as any).begin(true)), true);
+      await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1) && (globalThis as any).grow, null, { timeout: 5000 });
+      const mid = await page.evaluate(() => {
+        const w = globalThis as any;
+        const frame = document.querySelector('#m-theme-card > div')?.getBoundingClientRect();
+        return { log: w.log, frame: frame ? [frame.left, frame.top, frame.width, frame.height] : null, motion: document.documentElement.hasAttribute('m-theme-motion'), transitions: w.transitions };
+      });
+      const steps = mid.log.map((s: any[]) => s[0]);
+      assert.deepEqual(steps.slice(0, 3), ['show', 'cut', 'draw'], JSON.stringify(mid.log));
+      assert.equal(mid.log[2][1], true, 'the new theme drawn once the cover is up');
+      assert.deepEqual(mid.log[1][1], [300, 120, 500, 300, 10, 10, 10, 10], 'cut at the old card first');
+      const cuts = mid.log.filter((s: any[]) => s[0] === 'cut').map((s: any[]) => s[1]);
+      assert.deepEqual(cuts.at(-1), [240, 80, 620, 400, 4, 4, 4, 4], 'cut at the new card last');
+      const lefts = cuts.map((c: number[]) => c[0]);
+      assert.ok(lefts.every((l: number, i: number) => i === 0 || l <= lefts[i - 1] + 1e-6), `the cut only toward the new card: ${lefts}`);
+      assert.ok(cuts.length >= 4, `cuts ${cuts.length}`);
+      const reveal = mid.log.find((s: any[]) => s[0] === 'reveal');
+      assert.deepEqual(reveal?.[1], { x: 550, y: 280, r0: 140, r1: Math.ceil(Math.hypot(550, 320) + 2) }, JSON.stringify(reveal));
+      assert.equal(reveal?.[2], await page.evaluate(() => (globalThis as any).motion.REVEAL_MS));
+      assert.ok(steps.indexOf('reveal') > steps.indexOf('draw'), 'the circle once the new theme is drawn');
+      assert.deepEqual(mid.frame, [240, 80, 620, 400], 'our frame at the new card');
+      assert.equal(mid.motion, false, 'no view transition rules marked');
+      assert.equal(mid.transitions, 0, 'no view transition');
+      assert.ok(!steps.includes('end'), 'the cover up until its circle has grown');
+      const out = await page.evaluate(async () => { const w = globalThis as any; w.grow(true); return w.run.done; });
+      assert.deepEqual({ moved: out.moved, picture: out.picture }, { moved: true, picture: 'cover' });
+      const after = await page.evaluate(() => {
+        const w = globalThis as any;
+        return { ends: w.log.filter((s: any[]) => s[0] === 'end').length, frame: !!document.getElementById('m-theme-card'), vars: document.documentElement.getAttribute('style') || '', transitions: w.transitions };
+      });
+      assert.deepEqual(after, { ends: 1, frame: false, vars: '', transitions: 0 });
+
+      // ---- finished at once while it moves (another switch, the window resized): the cover ended at once ----
+      await page.evaluate(() => (globalThis as any).begin(true));
+      await page.waitForFunction(() => (globalThis as any).log.some((s: any[]) => s[0] === 'reveal'), null, { timeout: 5000 });
+      const finished = await page.evaluate(async () => {
+        const w = globalThis as any;
+        w.run.finish();
+        const ended = w.log.some((s: any[]) => s[0] === 'end');
+        // (The app answers a circle the cover went before as not grown.)
+        w.grow(false);
+        const out = await w.run.done;
+        return { ended, out: { moved: out.moved, picture: out.picture }, frame: !!document.getElementById('m-theme-card'), last: w.frames.at(-1)[0] };
+      });
+      assert.deepEqual(finished, { ended: true, out: { moved: true, picture: 'cover' }, frame: false, last: 1 });
+
+      // ---- no card to move to: the circle alone, the cover not cut, from the window's centre ----
+      await page.evaluate(() => (globalThis as any).begin(true, { drawn: () => false }));
+      await page.waitForFunction(() => (globalThis as any).grow, null, { timeout: 5000 });
+      const alone = await page.evaluate(async () => {
+        const w = globalThis as any;
+        const cutNone = w.log.some((s: any[]) => s[0] === 'cut' && s[1] === null);
+        const frame = !!document.getElementById('m-theme-card');
+        w.grow(true);
+        const out = await w.run.done;
+        return { cutNone, frame, out: { moved: out.moved, picture: out.picture }, ends: w.log.filter((s: any[]) => s[0] === 'end').length };
+      });
+      assert.deepEqual(alone, { cutNone: true, frame: false, out: { moved: false, picture: 'cover' }, ends: 1 });
+
+      // ---- no cover given: the view transition, as before ----
+      await page.evaluate(() => (globalThis as any).begin(false));
+      const fallback = await page.evaluate(async () => {
+        const w = globalThis as any;
+        w.run.finish();
+        const out = await w.run.done;
+        return { out: { moved: out.moved, picture: out.picture }, transitions: w.transitions, ends: w.log.filter((s: any[]) => s[0] === 'end').length };
+      });
+      assert.equal(fallback.out.picture, 'transition');
+      assert.equal(fallback.transitions, 1);
+      assert.equal(fallback.ends, 0, 'nothing of the app\'s to end');
+      const clean = await page.evaluate(() => ({ frame: !!document.getElementById('m-theme-card'), motion: document.documentElement.hasAttribute('m-theme-motion') }));
+      assert.deepEqual(clean, { frame: false, motion: false });
+      assert.ok(styleBefore.every((s) => s === null));
+    } finally {
+      await browser.close();
+    }
+  });
+}

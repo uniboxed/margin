@@ -451,14 +451,17 @@ func hostedScenario() async {
       _ = await js(c.webView, "marginApp.setMotion('always'); return true")
       await send(["type": "theme", "theme": arcadia])
       _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
+      // (That switch over, its own motion's record said, before the one checked here is counted.)
+      _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.at(-1)?.id === 'arcadia'")
       let wide = await slot()
       await send(["type": "hostedFrame", "rect": wide])
       _ = await until(2, { c.window.pageRect != nil })
       let areaBefore = c.window.pageRect
       let from = published.count
       let m2 = (await swaps()).count
+      let coversBefore = c.cover.shows
       await send(["type": "theme", "theme": neo])
-      _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(m2)")
+      _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(m2) && marginApp.stats().themeSwaps.at(-1).id === 'neubrutalism'")
       let moved = (await swaps()).last
       let clean = await js(c.webView, """
         const page = document.querySelector('m-page');
@@ -479,6 +482,11 @@ func hostedScenario() async {
             && (areaAfter?.width ?? .infinity) < (areaBefore?.width ?? 0) && narrow.count == 4 && wide.count == 4 && narrow[2] < wide[2],
             "before \(String(describing: areaBefore)) after \(String(describing: areaAfter)) said \(areas.map { "\(Int($0.minX)),\(Int($0.width))" }) \(wide) \(narrow)")
       check("… and the page as Neubrutalism draws it: no frame, mark, variable, card style or transition of the motion's left", clean == [true, true, true, true, true, true], "\(clean)")
+      // (The theme before pictured by the app, ThemeCover.swift, not a view transition, whose pictures WebKit keeps for
+      // good: 2026-12-08, Margin's page at 2.5 GB after a few minutes of switches. Its cover gone once it's over.)
+      let coverGone = await until(2, { !c.cover.isUp })
+      check("… the theme before pictured by the app's cover, gone once it's over", moved?["picture"] as? String == "cover" && c.cover.shows == coversBefore + 1 && coverGone,
+            "\(String(describing: moved?["picture"])) shows \(c.cover.shows - coversBefore) up \(c.cover.isUp)")
       _ = await js(c.webView, "marginApp.setMotion(true); return true")
       await send(["type": "theme", "theme": arcadia])
       _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")

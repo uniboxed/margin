@@ -204,8 +204,15 @@ protocol OverlayPageOwner: AnyObject {
     func pageHello() -> String
     // { op: 'send' }: a request for the extension (the reply's body).
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject
+    // { op: 'cover' }: the old theme's picture over the page while a switch draws another (ThemeCover.swift).
+    func pageCover(_ body: JSONObject, reply: @escaping (Bool) -> Void)
     // Everything else ({ op: 'layout' | 'hits' | 'ready' | 'focus' | 'perform' | 'log' }).
     func pageSaid(_ op: String, _ body: JSONObject)
+}
+
+// (A page of Margin's with no theme switch of its own, the quick bar's or picture in picture's: no cover.)
+extension OverlayPageOwner {
+    func pageCover(_ body: JSONObject, reply: @escaping (Bool) -> Void) { reply(false) }
 }
 
 // The pages' messages, for every overlay's page (one configuration), each to its own overlay.
@@ -251,6 +258,8 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
             let said = OverlaySystemAppearance.set(body["system"] as? Bool == true, for: webView)
             OverlaySystemAppearance.note(said)
             replyHandler(said.hasPrefix("on"), nil)
+        case "cover":
+            owner.pageCover(body) { done in replyHandler(done, nil) }
         default:
             owner.pageSaid(op, body)
             replyHandler(nil, nil)

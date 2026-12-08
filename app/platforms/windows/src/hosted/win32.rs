@@ -2536,6 +2536,9 @@ impl Runner {
             }
             // (Its system appearance, Liquid Glass's materials: the Mac's WebKit only.)
             "appearance" => reply.ok(Value::Bool(false)),
+            // (The old theme's picture while a switch draws another: Margin.app's on the Mac, ThemeCover.swift. None
+            // here: the page pictures it with a view transition, Chromium's.)
+            "cover" => reply.ok(Value::Bool(false)),
             _ => {
                 // (Its body's JSON as the page sent it: its hello's `saidText`, a layout's `layoutText`.)
                 let bytes = match body.get("json").and_then(Value::as_str) {

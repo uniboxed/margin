@@ -38,7 +38,7 @@ import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
-import { circleAt, mixLayout, motionBegins, motionOver, moveCard } from '../ui/space-switch-motion.ts';
+import { circleAt, mixLayout, motionBegins, motionOver, moveCard, revealCircle, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
 const bridge = pickBridge(globalThis);
@@ -46,7 +46,7 @@ const bridge = pickBridge(globalThis);
 // as it comes, no object made of it first): each op's body as its text then, but the hello's, a request's (`send`,
 // answered), the appearance's and a layout report's (its own text already: `layoutText`).
 let saidText = false;
-const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout']);
+const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'cover']);
 const post = (op: string, body: Record<string, any> = {}): Promise<any> => {
   if (!bridge) return Promise.reject(new Error('no app'));
   return bridge(saidText && !OWN_BODY.has(op) ? { op, json: JSON.stringify(body) } : { op, ...body });
@@ -584,11 +584,12 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false }
 //   new theme drawn whole in it.
 // Without the motion (reduced motion, the page not on screen, no view transitions; `marginApp.setMotion(false)`) and
 // with the circle alone: a page area bigger than the one before (Arcadia's 1264×933 after Neubrutalism's 1190×911), the
-// theme before stays on screen (the document's view transition, overlay.html) until the hosted window has taken the new
+// theme before stays on screen (its picture: the app's cover, `appCover`, or else the document's view transition,
+// overlay.html) until the hosted window has taken the new
 // page area (the app's `hostedFrame`), at most HOSTED_WAIT_MS; then the new theme, the hosted window under it already its
 // size (before: drawn first, the window was smaller than its card ~50-100 ms, 2026-11-20 20:18:23). A smaller one: drawn
-// at once, the window bigger than it a moment, under the theme's frame. The first theme, the same theme again, or a WebKit
-// without view transitions: drawn as before, at once.
+// at once, the window bigger than it a moment, under the theme's frame. The first theme, the same theme again, or no
+// picture to hold it with (no cover, no view transitions): drawn as before, at once.
 const SWIPE_WAIT_MS = 4000;
 const HOSTED_WAIT_MS = 300;
 function swipeLanded(): Promise<void> {
@@ -665,8 +666,19 @@ let motionOn: boolean | 'always' = true;
 /** The motion under way (`finish`: to its end at once: another theme, the window resized); null: none. */
 let moving: { finish(): void } | null = null;
 const transitions = () => typeof (document as any).startViewTransition === 'function';
+/** The old theme's picture while the new one is drawn: Margin.app's (ThemeCover.swift; the Mac's, 2026-12-08), asked
+ *  first. A view transition's is the way only where the app gives none (Margin for Windows answers false): WebKit keeps
+ *  every view transition's pictures for good (~46 MB each at 1512 × 982, nothing the page does frees them), which took
+ *  Margin's page to 2.5 GB after a few minutes of switches between spaces with other themes. */
+const appCover: Cover = {
+  show: () => post('cover', { step: 'show' }).then((up) => up === true, () => false),
+  cut: (box) => { void post('cover', { step: 'cut', box }).catch(() => {}); },
+  reveal: (c, ms) => post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms }).then((grown) => grown === true, () => false),
+  end: () => { void post('cover', { step: 'end' }).catch(() => {}); },
+};
+const coverAsked = () => !!host?.appWindow;
 function motionWanted(): boolean {
-  return !!motionOn && !!host?.appWindow && transitions() && (motionOn === 'always' || (document.visibilityState === 'visible'
+  return !!motionOn && !!host?.appWindow && (coverAsked() || transitions()) && (motionOn === 'always' || (document.visibilityState === 'visible'
     && !matchMedia('(prefers-reduced-motion: reduce)').matches));
 }
 async function swapTheme(pkg: any) {
@@ -679,16 +691,46 @@ async function swapTheme(pkg: any) {
   const card = hostedBox != null && !hostedBoxes.length && !host?.layout?.panes && page instanceof HTMLElement;
   return card ? movingSwap(pkg, page) : heldSwap(pkg, true);
 }
-function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: boolean, motion: 'card' | 'circle' | 'none', frames?: number, motionMs?: number }, waited: string | null) {
+function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: boolean, motion: 'card' | 'circle' | 'none', frames?: number, motionMs?: number, picture: 'cover' | 'transition' | 'none' }, waited: string | null) {
   stats.themeSwaps.push(entry);
   if (stats.themeSwaps.length > 20) stats.themeSwaps.shift();
   const how = entry.motion === 'card' ? `, its card moved in ${entry.frames} frame(s) over ${entry.motionMs} ms` : entry.motion === 'circle' ? ', shown in its circle' : '';
-  log('note', `theme ${JSON.stringify(entry.id.slice(0, 64))} drawn in ${entry.ms} ms${waited ? ` (${waited})` : ''}${how}`);
+  const pictured = entry.picture === 'cover' ? ', the theme before pictured by the app' : entry.picture === 'transition' ? ', the theme before pictured by a view transition' : '';
+  log('note', `theme ${JSON.stringify(entry.id.slice(0, 64))} drawn in ${entry.ms} ms${waited ? ` (${waited})` : ''}${how}${pictured}`);
 }
-/** The swap held for the hosted window (above), the new theme shown at once or (`circle`) in its circle. */
+/** The swap held for the hosted window (above), the new theme shown at once or (`circle`) in its circle. The theme before
+ *  pictured by the app (`appCover`) or, where it gives none, by a view transition. */
 async function heldSwap(pkg: any, circle: boolean) {
-  const hold = !!host?.appWindow && hostedBox != null && transitions();
+  const hold = !!host?.appWindow && hostedBox != null;
   if (!hold && !circle) return mount(pkg);
+  if (coverAsked()) {
+    const from = performance.now();
+    const before = circle ? runtime?.view.measurePageOuter() ?? null : null;
+    let cancelled = false;
+    // (Finished meanwhile, another theme: the cover gone at once, no circle.)
+    if (circle) moving = { finish: () => { cancelled = true; appCover.end(); } };
+    try {
+      if (await appCover.show()) {
+        try {
+          const { result, waitMs, covered, waited } = await drawHeld(pkg);
+          recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'cover' }, waited);
+          if (circle && !cancelled) {
+            const to = runtime?.view.measurePageOuter() ?? null;
+            const viewport = { width: innerWidth, height: innerHeight };
+            const centre = { left: viewport.width / 2, top: viewport.height / 2, width: 0, height: 0 };
+            await appCover.reveal(revealCircle(before ?? to ?? centre, to ?? centre, viewport), REVEAL_MS);
+          }
+          return result;
+        } finally {
+          appCover.end();
+        }
+      }
+    } finally {
+      if (circle) moving = null;
+    }
+    if (!transitions()) return mount(pkg);
+  }
+  if (!transitions()) return mount(pkg);
   let result: unknown = false;
   const from = performance.now();
   let waited: string | null = null;
@@ -699,27 +741,33 @@ async function heldSwap(pkg: any, circle: boolean) {
   let transition: any;
   try {
     transition = (document as any).startViewTransition(async () => {
-      result = await mount(pkg);
+      const drawn = await drawHeld(pkg);
+      ({ result, waitMs, covered, waited } = drawn);
       if (circle) circleAt(document.documentElement, before, runtime?.view.measurePageOuter() ?? null, { width: innerWidth, height: innerHeight });
-      // (The window covers the new slot already, a smaller one: shown at once.)
-      const slot = slotBox();
-      if (!slot || !hostedBox || covers(hostedBox, slot)) return;
-      const t = performance.now();
-      // (The theme held for the hosted window: its id while it waits, '' again after. The app's tests wait for it.)
-      stats.themeHolding = String(pkg?.id ?? '');
-      covered = await hostedCovering(slot, HOSTED_WAIT_MS);
-      stats.themeHolding = '';
-      waitMs = Math.round(performance.now() - t);
-      waited = covered ? `the hosted window took its page area in ${waitMs} ms first` : `the hosted window not at its page area within ${HOSTED_WAIT_MS} ms: shown anyway`;
     });
     if (circle) moving = { finish: () => transition.skipTransition?.() };
     await transition.updateCallbackDone.catch(() => {});
-    recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none' }, waited);
+    recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'transition' }, waited);
     if (circle) await transition.finished.catch(() => {});
   } finally {
     if (circle) { moving = null; motionOver(document.documentElement); }
   }
   return result;
+}
+/** The new theme drawn under the theme before's picture, held for the hosted window: a bigger page area shown once the
+ *  window has taken it, at most HOSTED_WAIT_MS. */
+async function drawHeld(pkg: any): Promise<{ result: unknown, waitMs: number, covered: boolean, waited: string | null }> {
+  const result = await mount(pkg);
+  // (The window covers the new slot already, a smaller one: shown at once.)
+  const slot = slotBox();
+  if (!slot || !hostedBox || covers(hostedBox, slot)) return { result, waitMs: 0, covered: true, waited: null };
+  const t = performance.now();
+  // (The theme held for the hosted window: its id while it waits, '' again after. The app's tests wait for it.)
+  stats.themeHolding = String(pkg?.id ?? '');
+  const covered = await hostedCovering(slot, HOSTED_WAIT_MS);
+  stats.themeHolding = '';
+  const waitMs = Math.round(performance.now() - t);
+  return { result, waitMs, covered, waited: covered ? `the hosted window took its page area in ${waitMs} ms first` : `the hosted window not at its page area within ${HOSTED_WAIT_MS} ms: shown anyway` };
 }
 /**
  * The swap with its card's motion (ui/space-switch-motion.ts `moveCard`). The page's own reports held meanwhile (the new
@@ -767,7 +815,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
     frame(_look, p) {
       if (to) app.reportLayout({ ...mixLayout(before, to, p), windowId: app.windowId, mode: app.mode, fills }, { motion: true });
     },
-  });
+  }, coverAsked() ? appCover : null);
   if (!run) return heldSwap(pkg, true);
   app.holdLayout(true);
   moving = run;
@@ -776,7 +824,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
   const from = performance.now();
   try {
     const out = await run.done;
-    recordSwap({ id: String(pkg?.id ?? ''), ms: out.drawnMs, waitedMs: 0, covered: true, motion: out.moved ? 'card' : 'circle', frames: out.frames, motionMs: Math.round(performance.now() - from) }, null);
+    recordSwap({ id: String(pkg?.id ?? ''), ms: out.drawnMs, waitedMs: 0, covered: true, motion: out.moved ? 'card' : out.picture === 'none' ? 'none' : 'circle', frames: out.frames, motionMs: Math.round(performance.now() - from), picture: out.picture }, null);
   } finally {
     removeEventListener('resize', onResize);
     if (moving === run) moving = null;

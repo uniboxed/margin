@@ -32,3 +32,7 @@ Things to revisit. Remove an item once it's done.
   failure is unparked onto its Desktop, which isn't current, so its first ask is always refused there
   (`placeFullScreenNow`): asking it from Margin's Space, as a first open does, would save that 1.5 s (Safari's, through
   its copy, goes full screen from its Desktop: never changed for it).
+- **WebKit's view transitions keep their pictures** (`decisions/2026-12-08-theme-switch-memory.md`): report it to
+  WebKit (Feedback Assistant or bugs.webkit.org) with the measuring page, about 46 MB kept per transition at 1512 × 982
+  that nothing a page does frees. When a fixed WebKit ships, the cover could go back to a view transition (its frame over
+  the picture again). Also measure Chromium's own (Margin for Windows still uses view transitions for the switch).
