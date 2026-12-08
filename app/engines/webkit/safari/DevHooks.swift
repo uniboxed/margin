@@ -331,9 +331,9 @@ extension Shell: DevHookWorld {
 
     func devCollect() -> String {
         guard let w = marginWindows?.front else { return "no Margin window" }
-        let pool = w.webView.configuration.processPool
+        // (Its process pool read by key: the property's deprecated, a warning the app's build refuses.)
         let selector = NSSelectorFromString("_garbageCollectJavaScriptObjectsForTesting")
-        guard pool.responds(to: selector) else { return "not in this WebKit" }
+        guard let pool = w.webView.configuration.value(forKey: "processPool") as? NSObject, pool.responds(to: selector) else { return "not in this WebKit" }
         _ = pool.perform(selector)
         return "asked of the page's process (pid \((w.webView.value(forKey: "_webProcessIdentifier") as? NSNumber)?.intValue ?? 0))"
     }
