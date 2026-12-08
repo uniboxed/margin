@@ -4378,11 +4378,11 @@ final class HostEngine {
         // (Made a Dock app by the person's open: quit and opened again with none by the caller, never on a show again of
         // the one before (`retrying`): nothing would open it again.)
         if isApp, !retrying, redocks(host) {
-            await closeNow(host.id, why: "made a Dock app by an open of the person's: opened again with no Dock icon", quiet: true)
+            await redockClose(host, why: "made a Dock app by an open of the person's: opened again with no Dock icon")
             return .failed(.redock, "made a Dock app by an open of the person's")
         }
         if isApp, host.mode == .window, await dockForFullScreen(host) == .useless {
-            await closeNow(host.id, why: "given its Dock icon, its window still couldn't go full screen: opened again with none", quiet: true)
+            await redockClose(host, why: "given its Dock icon, its window still couldn't go full screen: opened again with none")
             return .failed(.redock, "its Dock icon didn't let it go full screen")
         }
         switch core.bringIn(host.handle, .route, isNew: isNew, retrying: retrying, preparing: preparing) {
@@ -7887,6 +7887,18 @@ final class HostEngine {
                                    promoted: host.promoted, openedFromOutside: host.outsideOpens > 0)
     }
 
+    // Closed to be opened again at once with no Dock icon (the caller's open next), unsaid to the session. Margin made
+    // the front app first when its app is: macOS gives the activation to another app as the front one quits, and the
+    // display goes where that one's windows are (the real screen, 2026-12-07 20:36:59: Finder, the Desktop, 0.8 s
+    // there until the new instance was shown).
+    private func redockClose(_ host: Host, why: String) async {
+        if marginWindow != 0, (sys.frontProcess() ?? sys.frontApp()) == host.pid {
+            let taken = makeMarginFront(window: marginWindow)
+            Diagnostics.note("host: \(host.id): its app in front as it's quit to be opened again: Margin made the front app first\(taken ? "" : " (not taken)")")
+        }
+        await closeNow(host.id, why: why, quiet: true)
+    }
+
     // The one shown alone made a Dock app by the person's open (no show of it follows: it's in sight): quit and opened
     // again with none now, in the queue, its item shown again behind the loader. A parked one's is at its show (`bringIn`).
     private func redockShown(_ host: Host) {
@@ -7896,7 +7908,7 @@ final class HostEngine {
         Task {
             await self.serial {
                 guard let host = self.hosts[id], self.shown == id, self.alone(id), self.redocks(host) else { return }
-                await self.closeNow(id, why: "made a Dock app by an open of the person's while shown: opened again with no Dock icon", quiet: true)
+                await self.redockClose(host, why: "made a Dock app by an open of the person's while shown: opened again with no Dock icon")
                 let r = await self.openNow(host.target)
                 Diagnostics.note("host: \(id): opened again with no Dock icon: \(r)")
             }

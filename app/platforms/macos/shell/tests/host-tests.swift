@@ -4002,11 +4002,15 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               && e.hosts[calculator.id]?.pid == p2 && at(w, "terminate \(p)") >= 0 && at(w, "terminate \(p)") < at(w, "launch com.apple.calculator")
               && e.hosts[notes.id]?.phase == .parked && clean(w), "\(String(describing: r)) \(w.calls)")
         check("redock: unsaid to the session (no close, no quit, no failure)", !events.contains { if case .closed = $0 { return true }; if case .quitByUser = $0 { return true }; if case .failed = $0 { return true }; return false }, "\(events)")
-        // (Shown, made a Dock app by the person's open: no show follows, opened again now.)
+        // (Shown, made a Dock app by the person's open: no show follows, opened again now; its app in front, Margin made
+        // the front app before it's quit (else macOS gives the activation to another app, the display to its windows).)
         events = []
+        w.front = p2
+        w.activeCalls = []
         w.openFromOutside(p2)
         settle()
         let p3 = pid(w, "com.apple.calculator")
+        check("redock: its app in front: Margin made the front app before its quit", w.activeCalls.contains("makeFront \(ProcessInfo.processInfo.processIdentifier) \(FakeHostWorld.marginWindow)"), "\(w.activeCalls)")
         check("redock: the one shown made a Dock app: opened again with none at once, shown", p3 != p2 && p3 != 0 && w.apps[p2] == nil && w.apps[p3]?.policy == .accessory
               && e.hosts[calculator.id]?.pid == p3 && e.hosts[calculator.id]?.phase == .shown && clean(w), "\(events) \(w.calls)")
         // (A Dock app with no open of the person's heard: kept as it is, a loop's guard.)
