@@ -2,6 +2,8 @@
 // hold no element of Margin's own (Margin 2: Margin.app draws its UI); what's
 // left here is test marks and addresses.
 
+import { perText } from './per-text.ts';
+
 // State kept for tests and nothing else: only under a test harness, which
 // sets this in Margin's world. `target`: anything with a `dataset`
 // (content/core.ts keeps one of its own, `Margin.content.marks()`).
@@ -12,12 +14,13 @@ function mark(target: { dataset: Record<string, string | undefined> }, key: stri
   else target.dataset[key] = value;
 }
 
-function hostOf(url: string | null | undefined) {
+// (Each address's host worked out once: shared/per-text.ts.)
+const hostOf = perText((url: string | null | undefined) => {
   try {
     return new URL(url as string).hostname.replace(/^www\./, ''); // (none: it throws, and that's caught)
   } catch {
     return '';
   }
-}
+});
 
 export { mark, hostOf };

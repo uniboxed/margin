@@ -939,6 +939,14 @@ test('hitRects: a box counts only as far as the ancestors that clip it show it, 
   assert.deepEqual(hits([el('aside', [0, 0, 300, 800], { overflowX: 'clip', overflowY: 'clip', willChange: 'transform', ...through }, [pop])]), { rects: [[200, 100, 100, 200]], all: false });
   // An in-flow child of an escaped menu: clipped as the menu is (not at all), and inside it, so left out.
   assert.deepEqual(hits([el('aside', [0, 0, 260, 800], { overflowX: 'clip', overflowY: 'clip' }, [el('div', [200, 100, 300, 200], { position: 'absolute' }, [el('a', [210, 110, 280, 30])])])]), { rects: [[200, 100, 300, 200]], all: false });
+  // Deep in a long list that scrolls (every clip around its rows shut to the slot, none holding `fixed`), a row's
+  // `fixed` box still escapes to the page: the walk never skips such a list for its clips alone (2026-12-08).
+  const listed = (style: Partial<HitStyle>) => [el('aside', [0, 0, 260, 800], {}, [el('div', [0, 40, 260, 700], { overflowX: 'hidden', overflowY: 'auto', ...style }, [
+    ...Array.from({ length: 300 }, (_, i) => el('div', [8, 40 + i * 30 - 4000, 244, 28], {}, [el('span', [12, 44 + i * 30 - 4000, 200, 20])])),
+    el('div', [8, 400, 244, 28], {}, [el('div', [8, 400, 244, 28], {}, [el('div', [240, 380, 320, 160], { position: 'fixed' })])]),
+  ])])];
+  assert.deepEqual(hits(listed({})), { rects: [[240, 380, 320, 160]], all: false });
+  assert.deepEqual(hits(listed({ transform: 'matrix(1, 0, 0, 1, 0, 0)' })), { rects: [], all: false }, 'held by the list: cut at its edge, off the slot');
 });
 
 test('dist/app is up to date with app/shared/host and extension/ (run `npm run build`)', () => {

@@ -5,6 +5,7 @@ import * as V from './view.ts';
 import type { InstalledApp } from './apps.ts';
 import { siteById, siteUrl } from './site-search.ts';
 import { GO_KEY, learnedOf, matchOf, rankCandidates, typedText, type Candidate } from './ranking.ts';
+import { perText } from './per-text.ts';
 
 
 // ---- the browser's search engine ------------------------------------------
@@ -64,7 +65,8 @@ function searchEngineOf(url: string) {
 // What a page of an engine's search results was searched for (as Arc's sidebar names such a tab: "margin", not
 // "margin - Google Search"): its query's words, trimmed (Yahoo's `p`, the others' `q`); null on any other page, and
 // on a results page with no words.
-function searchQueryOf(url: string | null | undefined): string | null {
+// (Each address's query worked out once: shared/per-text.ts.)
+const searchQueryOf = perText((url: string | null | undefined): string | null => {
   if (!url) return null;
   try {
     const u = new URL(url);
@@ -75,7 +77,7 @@ function searchQueryOf(url: string | null | undefined): string | null {
   } catch {
     return null;
   }
-}
+});
 
 // A search the extension makes itself in Safari (its own pages, Margin.app not linked: no engine is known there):
 // Safari's default's address. Margin.app's searches go to the engine macOS names (core/session/suggest.rs).

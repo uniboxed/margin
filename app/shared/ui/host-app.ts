@@ -216,7 +216,6 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
   type Clips = { flow: () => Clip, abs: () => Clip, fixed: () => Clip };
   const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) });
   const meet = (a: Clip, b: Clip): Clip => !a ? b : !b ? a : box(Math.max(a.left, b.left), Math.max(a.top, b.top), Math.min(a.right, b.right), Math.min(a.bottom, b.bottom));
-  const once = <T,>(f: () => T): (() => T) => { let done = false, v: T; return () => (done ? v : (done = true, v = f())); };
   const clipsAxis = (v?: string) => v === 'hidden' || v === 'clip' || v === 'scroll' || v === 'auto';
   const set = (v?: string) => !!v && v !== 'none' && v !== 'normal' && v !== 'auto';
   // A containing block for fixed (and absolute) descendants: a transform, filter, perspective, layout or paint containment.
@@ -230,26 +229,42 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
     const r = el.getBoundingClientRect();
     return box(x ? r.left : -Infinity, y ? r.top : -Infinity, x ? r.right : Infinity, y ? r.bottom : Infinity);
   };
+  // What's worked out of one element, each read once and only when needed (a box that overlaps the slot): its style,
+  // the clip it gets (`mine`), and those its children get (`flow`, `abs`, `fixed`). Plain fields, no closures: one of
+  // these per element with children (2026-12-08: thousands of rows, each allocating six closures, a fifth of the
+  // walk's time with the JIT off).
+  const unset = undefined;
+  class At implements Clips {
+    private readonly el: Element; private readonly up: Clips;
+    private s?: HitStyle; private m?: Clip; private f?: Clip; private a?: Clip; private x?: Clip; private h?: boolean;
+    constructor(el: Element, up: Clips) { this.el = el; this.up = up; }
+    st(): HitStyle { return this.s ??= getStyle(this.el); }
+    mine(): Clip {
+      if (this.m !== unset) return this.m;
+      const p = this.st().position;
+      return this.m = p === 'absolute' ? this.up.abs() : p === 'fixed' ? this.up.fixed() : this.up.flow();
+    }
+    private holds(): boolean { return this.h ??= holdsFixed(this.st()); }
+    flow(): Clip { return this.f !== unset ? this.f : (this.f = meet(this.mine(), ownClip(this.el, this.st()))); }
+    abs(): Clip {
+      if (this.a !== unset) return this.a;
+      const p = this.st().position;
+      return this.a = this.holds() || (!!p && p !== 'static') ? this.flow() : this.up.abs();
+    }
+    fixed(): Clip { return this.x !== unset ? this.x : (this.x = this.holds() ? this.flow() : this.up.fixed()); }
+  }
   const none: Clips = { flow: () => null, abs: () => null, fixed: () => null };
-  // Everything worked out only when a box overlaps the slot, each element's style read once.
-  const clipsOf = (el: Element, st: () => HitStyle, up: Clips): { mine: () => Clip, inner: Clips } => {
-    const mine = once(() => { const p = st().position; return p === 'absolute' ? up.abs() : p === 'fixed' ? up.fixed() : up.flow(); });
-    const flow = once(() => meet(mine(), ownClip(el, st())));
-    const fixedHere = once(() => holdsFixed(st()));
-    return {
-      mine,
-      inner: {
-        flow,
-        abs: once(() => (fixedHere() || (!!st().position && st().position !== 'static') ? flow() : up.abs())),
-        fixed: once(() => (fixedHere() ? flow() : up.fixed())),
-      },
-    };
-  };
   const found: Box[] = [];
+  // (An indexed loop, the slot's edges in locals and its test written out: the walk visits every element the theme
+  // draws, thousands with a long tab list, and with the JIT off each iterator step or call there counts.)
+  const { left: x0, top: y0, right: x1, bottom: y1 } = slot;
   const walk = (el: Element, up: Clips) => {
-    for (const child of (el.children as any) as Element[]) {
-      if (child.localName === 'template') continue;
-      if (child.localName === 'm-page') {
+    const kids = el.children;
+    for (let i = 0, n = kids.length; i < n; i++) {
+      const child = kids[i];
+      const name = child.localName;
+      if (name === 'template') continue;
+      if (name === 'm-page') {
         // (Nothing of the page's place takes the pointer but a split's dividers, a pane's arrow and a kept pane's word
         // (its window didn't open: its Try Again), Margin's own: docs/PEEK-SPLIT.md §4, docs/FLEX-SPLIT.md step 1; none while the preview card is up over it, `m-card-clip`: its
         // page is the card's, the dim around it Margin's.)
@@ -290,18 +305,19 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
         inSplit(child);
         continue;
       }
-      const st = once(() => getStyle(child));
-      const c = clipsOf(child, st, up);
+      // (Its record made only when it's needed: its box over the slot, or children to walk.)
+      let c: At | null = null;
       const b = child.getBoundingClientRect();
-      if (b.width > 0 && b.height > 0 && b.left < slot.right && b.right > slot.left && b.top < slot.bottom && b.bottom > slot.top) {
+      if (b.width > 0 && b.height > 0 && b.left < x1 && b.right > x0 && b.top < y1 && b.bottom > y0) {
+        c = new At(child, up);
         const cut = c.mine();
         const r = cut ? meet(b, cut)! : b;
-        if (r.width > 0 && r.height > 0 && r.left < slot.right && r.right > slot.left && r.top < slot.bottom && r.bottom > slot.top) {
-          const style = st();
+        if (r.width > 0 && r.height > 0 && r.left < x1 && r.right > x0 && r.top < y1 && r.bottom > y0) {
+          const style = c.st();
           if (style.pointerEvents !== 'none' && style.visibility !== 'hidden') found.push(r);
         }
       }
-      walk(child, c.inner);
+      if (child.children.length > 0) walk(child, c ?? new At(child, up));
     }
   };
   walk(root, none);
