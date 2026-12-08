@@ -143,6 +143,26 @@ test('the app host: layout reports go to the app once per change; what only the 
   assert.equal(host.perform('notice', { id: 'n', action: 'ok' }), true);
 });
 
+test("the app host: the page's own layout reports held while a theme switch moves its card, the motion's said, then as before", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  const g = { insets: { left: 260, top: 8, right: 8, bottom: 8 }, radius: 6, radii: [6, 6, 6, 6], outer: { left: 260, top: 8, right: 8, bottom: 8, radius: 6 }, container: { width: 1512, height: 982 }, mode: 'fullscreen' };
+  const at = (left: number) => ({ ...g, insets: { ...g.insets, left } });
+  host.reportLayout(at(260));
+  host.holdLayout(true);
+  assert.equal(host.layoutHeld, true);
+  host.reportLayout(at(300)); // (the new theme's measure as it's drawn: held)
+  host.reportLayout(at(270), { motion: true });
+  host.reportLayout(at(285), { motion: true });
+  host.reportLayout(at(300), { motion: true });
+  host.reportLayout(at(300)); // (the same: once)
+  host.holdLayout(false);
+  host.reportLayout(at(300));
+  host.reportLayout(at(310));
+  assert.deepEqual(b.posts.filter((p) => p.op === 'layout').map((p) => p.geometry.insets.left), [260, 270, 285, 300, 310]);
+  assert.equal(host.layout!.insets.left, 310);
+});
+
 test("the app host in Margin.app's window: a layout report sent as its JSON text when the app asks for that (`layoutText`), the same report", () => {
   const g = { insets: { left: 260, top: 8, right: 8, bottom: 8 }, radius: 6, radii: [6, 6, 6, 6], outer: { left: 260, top: 8, right: 8, bottom: 8, radius: 6 }, container: { width: 1512, height: 982 }, mode: 'fullscreen', fills: Array(4).fill('rgb(17, 17, 17)') };
   const asObject = bridge(), asText = bridge(), overBrowser = bridge();

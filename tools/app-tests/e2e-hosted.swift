@@ -371,8 +371,10 @@ func hostedScenario() async {
           await waitJS(c.webView, "const p = document.querySelector('.lg .panel'); if (!p) return false; const cs = getComputedStyle(p); return !CSS.supports('-apple-visual-effect', 'none') && cs.getPropertyValue('-apple-visual-effect') === '' && cs.boxShadow !== 'none';"))
     check("nothing warned drawing either", warned.isEmpty, "\(warned.prefix(5))")
 
-    // ---- another theme, no animation (2026-11-20): at once when the hosted window covers its page area already; a bigger
-    // page area (Arcadia's after Neubrutalism's): the theme before held until the hosted window has taken it, at most 300 ms ----
+    // ---- another theme without its motion (2026-11-20's way, still Margin's with reduced motion or the page hidden,
+    // `marginApp.setMotion(false)` here): at once when the hosted window covers its page area already; a bigger page area
+    // (Arcadia's after Neubrutalism's): the theme before held until the hosted window has taken it, at most 300 ms ----
+    _ = await js(c.webView, "marginApp.setMotion(false); return true")
     let themes = glassDir.deletingLastPathComponent()
     func pkg(_ id: String) -> JSONObject? {
       let d = themes.appendingPathComponent(id)
@@ -431,6 +433,55 @@ func hostedScenario() async {
       check("the hosted window not at the bigger page area in 300 ms: the new theme drawn anyway, never stuck", late?["covered"] as? Bool == false && lateMs >= 290
             && lateDrawn, "\(String(describing: late))")
       motion("the hosted window not at the bigger page area: the theme drawn anyway within 600 ms (\(lateMs) ms)", lateMs < 600, "\(lateMs) ms")
+
+      // ---- with its motion (2026-12-08, ui/space-switch-motion.ts) ----
+      // A hidden page (this one: off every display, WebKit draws it no frames) switches without it, as before.
+      _ = await js(c.webView, "marginApp.setMotion(true); return true")
+      await send(["type": "hostedFrame", "rect": big])
+      _ = await until(2, { c.window.pageRect != nil })
+      let k = (await swaps()).count
+      await send(["type": "theme", "theme": neo])
+      _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(k)")
+      let hidden = await js(c.webView, "return document.visibilityState") as? String
+      let unmoved = (await swaps()).last
+      check("with its motion on, a hidden page: the theme switched without it", hidden == "hidden" && unmoved?["motion"] as? String == "none", "\(String(describing: hidden)) \(String(describing: unmoved))")
+      // Its way through Margin's own window, the motion asked for even so (`always`; its frames, a display's, are the
+      // browser tests', tests/theme/space-switch-motion.test.ts): the page's own reports held, the motion's said (its
+      // first and its last here), the page area the app takes the new theme's at the end, nothing of the motion left.
+      _ = await js(c.webView, "marginApp.setMotion('always'); return true")
+      await send(["type": "theme", "theme": arcadia])
+      _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
+      let wide = await slot()
+      await send(["type": "hostedFrame", "rect": wide])
+      _ = await until(2, { c.window.pageRect != nil })
+      let areaBefore = c.window.pageRect
+      let from = published.count
+      let m2 = (await swaps()).count
+      await send(["type": "theme", "theme": neo])
+      _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(m2)")
+      let moved = (await swaps()).last
+      let clean = await js(c.webView, """
+        const page = document.querySelector('m-page');
+        return [!!document.querySelector('.nb') && !document.querySelector('.arcadia'), !document.getElementById('m-theme-card'),
+          !document.documentElement.hasAttribute('m-theme-motion'), !(document.documentElement.getAttribute('style') ?? '').includes('--m-theme'),
+          !(page?.getAttribute('style') ?? '').includes('!important'), document.getAnimations().length === 0];
+        """) as? [Bool] ?? []
+      let narrow = await slot()
+      _ = await until(2, { c.window.pageRect != areaBefore })
+      let areas = published[from...].compactMap { $0 }
+      let areaAfter = c.window.pageRect
+      // (Each side's way one way only: the card's spring never passes the new card.)
+      func oneWay(_ v: [CGFloat]) -> Bool { zip(v, v.dropFirst()).allSatisfy { $1 >= $0 - 0.01 } || zip(v, v.dropFirst()).allSatisfy { $1 <= $0 + 0.01 } }
+      let toward = [areas.map(\.minX), areas.map(\.minY), areas.map(\.maxX), areas.map(\.maxY)].allSatisfy(oneWay)
+      check("with its motion: the card moved (its first frame and its last at least)", moved?["id"] as? String == "neubrutalism" && moved?["motion"] as? String == "card"
+            && ((moved?["frames"] as? NSNumber)?.intValue ?? 0) >= 2, "\(String(describing: moved))")
+      check("… the page areas the app took each toward the new one, the last the new theme's (its page area narrower)", !areas.isEmpty && toward && areas.last == areaAfter
+            && (areaAfter?.width ?? .infinity) < (areaBefore?.width ?? 0) && narrow.count == 4 && wide.count == 4 && narrow[2] < wide[2],
+            "before \(String(describing: areaBefore)) after \(String(describing: areaAfter)) said \(areas.map { "\(Int($0.minX)),\(Int($0.width))" }) \(wide) \(narrow)")
+      check("… and the page as Neubrutalism draws it: no frame, mark, variable, card style or transition of the motion's left", clean == [true, true, true, true, true, true], "\(clean)")
+      _ = await js(c.webView, "marginApp.setMotion(true); return true")
+      await send(["type": "theme", "theme": arcadia])
+      _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
       await send(["type": "hostedFrame", "rect": NSNull()])
     } else {
       check("Arcadia's and Neubrutalism's packages beside the app's page (dist/webkit/themes)", false, themes.path)
