@@ -18,6 +18,7 @@ final class FakeDevWorld: DevHookWorld {
     func devUI(_ action: String, arg: String?, done: @escaping (String) -> Void) { done("dispatched: true") }
     func devState(done: @escaping (String) -> Void) { done("{}") }
     func devLayout() -> String { "one item" }
+    func devCollect() -> String { "asked" }
     func devPicture(watch seconds: Double?, done: @escaping (String) -> Void) { done(seconds.map { "watched \($0) s" } ?? "page shown, page area painted 0 of 81") }
 }
 
