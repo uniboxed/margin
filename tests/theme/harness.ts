@@ -5,6 +5,7 @@ import { sanitizeCss } from '../../app/shared/ui/sanitize.ts';
 import { buildTemplate, View } from '../../app/shared/ui/render.ts';
 import { loadTheme, sanitizeTheme, BUILTIN_THEMES } from '../../app/shared/ui/theme-loader.ts';
 import { createRuntime } from '../../app/shared/ui/runtime.ts';
+import { wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts';
 import { createMockHost } from './mock-host.ts';
 import { cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, type ActionContext } from '../../app/shared/ui/actions.ts';
@@ -387,7 +388,7 @@ const withRuntime = Object.assign(T, {
 
   // `replies`: what the host answers a request of each type with (values);
   // `settings`: the stored settings changed first.
-  mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, materials = null, pictures = false }: {
+  mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, materials = null, pictures = false, keepPhases = false }: {
     width?: number, height?: number, container?: 'shadow' | 'document', closed?: boolean,
     platform?: { browser: string, os: string, app?: boolean, marginFullscreen?: boolean, features?: Record<string, unknown> }, replies?: Record<string, unknown>,
     settings?: Record<string, unknown> | null, mode?: 'fullscreen' | 'windowed' | 'inpage', inNewTab?: boolean,
@@ -407,8 +408,12 @@ const withRuntime = Object.assign(T, {
     // `backgroundAdd` with the page's `__pictureReply` (a value, or a function of the type and payload: a promise
     // waits), and says why one failed with `__pictureFailure` (taken once, as Margin.app's `takeFailure`).
     pictures?: boolean,
+    // The trackpad's phases told before kept (the document's: ui/behaviors/swipe.ts `wheelPhases`), as a theme drawn
+    // anew in Margin.app's page keeps them; else forgotten (each test starts with none told).
+    keepPhases?: boolean,
   } = {}) {
     (T as typeof T & { unmountRuntime(): void }).unmountRuntime(); // (added with these steps)
+    if (!keepPhases) Object.assign(wheelPhases(document), { known: false, fingers: false, momentum: false });
     const mock = new MockState();
     if (settings) mock.state = { ...mock.state, settings: { ...mock.state.settings, ...settings } };
     const answers = { createSpace: () => ({ spaceId: 'studio' }), ...Object.fromEntries(Object.entries(replies).map(([k, v]) => [k, () => v])) };

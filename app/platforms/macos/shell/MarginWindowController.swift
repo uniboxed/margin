@@ -2209,12 +2209,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // `layoutText` and `saidText`), to the core as it comes; a body as an object (a test's, an older page) made JSON
     // first (a layout's report as `geometry`). Each op read and routed by the core (core/page/said.rs), carried out here.
     // { op: 'cover' }: the old theme's picture over its page, step by step (ThemeCover.swift); the reply: whether it
-    // was done (`show`: up; `reveal`: grown; the others: true).
-    func pageCover(_ body: JSONObject, reply: @escaping (Bool) -> Void) {
-        guard !isClosed, !pageOut else { cover.endNow(); return reply(false) }
+    // was done (`show`: true, up, or "none", no picture now; `reveal`: grown; the others: true).
+    func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void) {
+        guard !isClosed, !pageOut else { cover.endNow(); return reply(body["step"] as? String == "show" ? "none" : false) }
         switch body["step"] as? String {
         case "show":
-            cover.show(over: webView, done: reply)
+            cover.show(over: webView) { up in reply(up ? true : "none") }
         case "cut":
             cover.cut(ThemeCover.box(body["box"]))
             reply(true)

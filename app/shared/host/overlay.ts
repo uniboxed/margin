@@ -134,7 +134,9 @@ function flushNav() {
 // drawing took. `marginApp.stats()` has the counts (the app's tests read it).
 const SLOW_MS = 50;
 const SAY_EVERY_MS = 10_000;
-const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]), themeHolding: '' };
+const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]), themeHolding: '',
+  // Themes the app sent that weren't drawn (`swapTheme`): another came after it first, or it's the one drawn already.
+  themesSkipped: { superseded: 0, drawn: 0 } };
 const saidAt = new Map();
 const unsaid = new Map();
 function slow(what: string, ms: number, cause: string) {
@@ -518,7 +520,8 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false }
   }
   if (!fallback && !previewing) themeFailure = null;
   // What a preview puts back: this, Arcadia standing in included.
-  if (!previewing) drawn = { pkg, fallback };
+  // (A preview on screen: never the package drawn, whatever it is.)
+  if (!previewing) { drawn = { pkg, fallback }; drawnSettings = settingsKey(pkg.id); } else drawnSettings = null;
   const keep = { ...(runtime ? { palette: runtime.ui.palette, settingsOpen: runtime.ui.settingsOpen, settingsStatus: runtime.ui.settingsStatus } : {}), notice: notices.view(), gesture: gestures.shown };
   watcher.disconnect();
   runtime?.destroy();
@@ -671,7 +674,8 @@ const transitions = () => typeof (document as any).startViewTransition === 'func
  *  every view transition's pictures for good (~46 MB each at 1512 × 982, nothing the page does frees them), which took
  *  Margin's page to 2.5 GB after a few minutes of switches between spaces with other themes. */
 const appCover: Cover = {
-  show: () => post('cover', { step: 'show' }).then((up) => up === true, () => false),
+  // (The Mac's answer: true, up; "none", no picture now (never a view transition then). Margin for Windows': false.)
+  show: () => post('cover', { step: 'show' }).then((up) => (up === true ? true : up === 'none' ? 'none' : false), () => 'none' as const),
   cut: (box) => { void post('cover', { step: 'cut', box }).catch(() => {}); },
   reveal: (c, ms) => post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms }).then((grown) => grown === true, () => false),
   end: () => { void post('cover', { step: 'end' }).catch(() => {}); },
@@ -682,15 +686,37 @@ function motionWanted(): boolean {
     && !matchMedia('(prefers-reduced-motion: reduce)').matches));
 }
 async function swapTheme(pkg: any) {
+  // Only the last theme the app sent is drawn, from the one on screen: swiped on through several spaces before the
+  // first's landed, each one's theme came meanwhile (2026-12-08, Tirth: from the first space's theme to the one stopped
+  // at, never through each between). Already drawn, the very same package (back to a space with the theme on screen):
+  // nothing to draw, nothing moves.
+  if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
+  if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
   const other = !!runtime && !!drawn && drawn.pkg?.id !== pkg?.id;
   if (!other) return mount(pkg);
   await swipeLanded();
+  if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
+  if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
   if (!motionWanted()) return heldSwap(pkg, false);
   const page = runtime?.view.pageEl;
   // (One hosted window, the page drawn whole: the card moves. A split's panes, or a card's window too: the circle alone.)
   const card = hostedBox != null && !hostedBoxes.length && !host?.layout?.panes && page instanceof HTMLElement;
   return card ? movingSwap(pkg, page) : heldSwap(pkg, true);
 }
+function skipped(pkg: any, why: 'superseded' | 'drawn') {
+  stats.themesSkipped[why]++;
+  log('note', `theme ${JSON.stringify(String(pkg?.id ?? '').slice(0, 64))} not drawn: ${why === 'superseded' ? 'another came after it first' : 'it\'s the one drawn'}`);
+}
+/** The package drawn now, exactly (its files and settings too; not Arcadia standing in for it, nor a runtime gone). */
+function sameAsDrawn(pkg: any): boolean {
+  if (!runtime || !drawn || drawn.fallback || !pkg || drawn.pkg?.id !== pkg.id) return false;
+  if (drawnSettings === null || drawnSettings !== settingsKey(pkg.id)) return false;
+  try { return drawn.pkg === pkg || JSON.stringify(drawn.pkg) === JSON.stringify(pkg); } catch { return false; }
+}
+/** The theme's settings as its package was drawn with them (`mount`), to say whether drawing it again would differ;
+ *  null while a preview is on screen. */
+let drawnSettings: string | null = null;
+const settingsKey = (id: string) => { try { return JSON.stringify(host?.getState()?.settings?.themes?.[id] ?? null); } catch { return null; } };
 function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: boolean, motion: 'card' | 'circle' | 'none', frames?: number, motionMs?: number, picture: 'cover' | 'transition' | 'none' }, waited: string | null) {
   stats.themeSwaps.push(entry);
   if (stats.themeSwaps.length > 20) stats.themeSwaps.shift();
@@ -709,8 +735,10 @@ async function heldSwap(pkg: any, circle: boolean) {
     let cancelled = false;
     // (Finished meanwhile, another theme: the cover gone at once, no circle.)
     if (circle) moving = { finish: () => { cancelled = true; appCover.end(); } };
+    let shown: boolean | 'none' = false;
     try {
-      if (await appCover.show()) {
+      shown = await appCover.show();
+      if (shown === true) {
         try {
           const { result, waitMs, covered, waited } = await drawHeld(pkg);
           recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'cover' }, waited);
@@ -728,7 +756,8 @@ async function heldSwap(pkg: any, circle: boolean) {
     } finally {
       if (circle) moving = null;
     }
-    if (!transitions()) return mount(pkg);
+    // (No picture now: drawn as it is, never with a view transition, which keeps its pictures for good.)
+    if (shown === 'none' || !transitions()) return mount(pkg);
   }
   if (!transitions()) return mount(pkg);
   let result: unknown = false;

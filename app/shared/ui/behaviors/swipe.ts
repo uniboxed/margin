@@ -62,6 +62,30 @@ const ends = (id: string | null | undefined) => id === LIBRARY || id === LIBRARY
 // lift lost: never held for good).
 const HELD_MAX_MS = 2000;
 
+// The trackpad's phases (Margin.app tells them: `m-wheel-phase`), the document's: known at all, the fingers down, the
+// momentum after a lift under way. Kept past a runtime (a theme drawn anew makes another): a swap to a space's other
+// theme lands as the swipe's settle ends, its momentum still coming (told once, as it begins); a new runtime that hadn't
+// heard it took that momentum for a swipe and slid on to the next space (2026-12-08, Tirth: "when I swipe one time it
+// slowly swipe 2 spaces ahead/behind"). Heard by the document's own listener, added before any runtime's (each
+// runtime's sees them already told).
+type Phases = { known: boolean, fingers: boolean, momentum: boolean };
+const documentPhases = new WeakMap<Document, Phases>();
+export function wheelPhases(doc: Document): Phases {
+  let phases = documentPhases.get(doc);
+  if (phases) return phases;
+  const own: Phases = { known: false, fingers: false, momentum: false };
+  documentPhases.set(doc, own);
+  doc.addEventListener('m-wheel-phase', (e) => {
+    const phase = (e as CustomEvent).detail?.phase;
+    own.known = true;
+    if (phase === 'mayBegin' || phase === 'began') { own.fingers = true; own.momentum = false; }
+    else if (phase === 'momentum') own.momentum = true;
+    else if (phase === 'momentumEnd') own.momentum = false;
+    else if (phase === 'ended' || phase === 'cancelled') own.fingers = false;
+  });
+  return own;
+}
+
 export function installSwipe(rt: Rt) {
   const { view, doc, container } = rt;
   const tracker = createSpaceSwipe();
@@ -76,9 +100,10 @@ export function installSwipe(rt: Rt) {
     anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springArc> | null, settledAt: number, token: number, blendFrame: number,
     /** The ends (Arc's): `endsArc` the theme asks for them, `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
     endsArc: boolean, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libBase: [number, number] | null, resizing: boolean } | null = null;
-  // The trackpad's phases (Margin.app tells them: `m-wheel-phase`): known at all, the fingers down, the momentum after a
-  // lift under way, and a touch since the last wheel event (the next one starts a new gesture).
-  const phases = { known: false, fingers: false, momentum: false, touched: false };
+  // The trackpad's phases (the document's, `wheelPhases`), and a touch since the last wheel event here (the next one
+  // starts a new gesture; fingers already down as this runtime begins: its first is a new one, never seen here).
+  const phases = wheelPhases(doc);
+  let touched = phases.fingers;
   // The page moved by a slide of ours (the Library's, into Spaces or out), told to the host once for all of them:
   // `sidebar.resizing` on as the first starts moving it, off as the last is over. Each slide said its own before, and
   // the host keeps one: two at once (a trackpad swipe begun during Spaces' slide), the first over turned the live follow
@@ -577,20 +602,13 @@ export function installSwipe(rt: Rt) {
   // The trackpad's phases, from Margin.app (app/shared/host/overlay.ts): the fingers touched (`mayBegin`, `began`),
   // lifted (`ended`) or the gesture was cancelled; its momentum began or ended.
   rt.listen(doc, 'm-wheel-phase', (e: CustomEvent) => {
+    // (`phases` told already, by the document's listener.)
     const phase = e.detail?.phase;
-    phases.known = true;
     if (phase === 'mayBegin' || phase === 'began') {
-      phases.fingers = true;
-      phases.momentum = false;
       // (A touch that comes after the gesture's first events, which were already tracked: the same gesture.)
-      phases.touched = !tracker.tracking(performance.now());
+      touched = !tracker.tracking(performance.now());
       if (swiping?.settling && swiping.arc) catchSettle();
-    } else if (phase === 'momentum') {
-      phases.momentum = true;
-    } else if (phase === 'momentumEnd') {
-      phases.momentum = false;
     } else if (phase === 'ended' || phase === 'cancelled') {
-      phases.fingers = false;
       const at = performance.now();
       // (The lift can be told before the last of its moves is drawn here: let go a frame later, as of the lift.)
       requestAnimationFrame(() => {
@@ -622,8 +640,8 @@ export function installSwipe(rt: Rt) {
     const ends = vm?.spaces.length === 1 && getComputedStyle(el).getPropertyValue('--m-swipe-ends').trim() === 'arc';
     const usable = !!vm?.ready && (vm.spaces.length > 1 || ends) && vm.window.sidebar !== 'hidden' && !rt.busy(api) && !!hit && !scrollsSideways(e, el);
     // (Phases known: a touch starts a new gesture, fingers still down continue it however long they rested.)
-    const fresh = phases.known ? (phases.touched ? true : phases.fingers ? false : undefined) : undefined;
-    phases.touched = false;
+    const fresh = phases.known ? (touched ? true : phases.fingers ? false : undefined) : undefined;
+    touched = false;
     // (The fingers down on a trackpad, told: decided as Arc's, its first move, and no notch rule at its release.)
     const result = tracker.wheel({ deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, mouse: mouseWheel(e), time: e.timeStamp, usable, fresh, decay: !phases.known, precise: phases.known && phases.fingers });
     if (tracker.swiping(e.timeStamp) && e.cancelable) e.preventDefault(); // not the list, not the browser's back/forward

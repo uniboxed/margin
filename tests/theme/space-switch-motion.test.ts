@@ -173,7 +173,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
 // page asks the app for its own picture first): no view transition at all; the cover up before the new theme is drawn,
 // cut out at the card as it moves (from the old card to the new), its circle from the new card's centre (at first the
 // biggest inside the old card) once the card is drawn, and ended every way the switch can end (its motion over, finished
-// at once, the circle alone). A cover that isn't given (Margin for Windows): the view transition, as before.
+// at once, the circle alone). None now (the Mac's "none"): drawn as it is, never a view transition. A cover that isn't
+// given at all (Margin for Windows): the view transition, as before.
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   test(`a switch with the app's cover, in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
@@ -194,13 +195,13 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           return document.querySelector('.page');
         };
         // The app's cover, as the page sees it: its steps logged; the circle grown when the test says (`grow`).
-        w.fake = (give: boolean) => ({
-          show: async () => { w.log.push(['show']); w.up = give; return give; },
+        w.fake = (give: boolean | 'none') => ({
+          show: async () => { w.log.push(['show']); w.up = give === true; return give; },
           cut: (box: any) => { w.log.push(['cut', box && [box.left, box.top, box.width, box.height, ...box.radii]]); },
           reveal: (c: any, ms: number) => { w.log.push(['reveal', c, ms]); return new Promise<boolean>((r) => { w.grow = r; }); },
           end: () => { w.log.push(['end']); w.up = false; },
         });
-        w.begin = (give: boolean, hooks: any = {}) => {
+        w.begin = (give: boolean | 'none', hooks: any = {}) => {
           w.log = []; w.frames = []; w.grow = null;
           w.run = w.motion.moveCard(window, document.querySelector('.page'), {
             draw: async () => w.draw(),
@@ -270,6 +271,15 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         return { cutNone, frame, out: { moved: out.moved, picture: out.picture }, ends: w.log.filter((s: any[]) => s[0] === 'end').length };
       });
       assert.deepEqual(alone, { cutNone: true, frame: false, out: { moved: false, picture: 'cover' }, ends: 1 });
+
+      // ---- the app has no picture now (the Mac's "none"): drawn as it is, never with a view transition ----
+      await page.evaluate(() => (globalThis as any).begin('none'));
+      const none = await page.evaluate(async () => {
+        const w = globalThis as any;
+        const out = await w.run.done;
+        return { out: { moved: out.moved, picture: out.picture }, transitions: w.transitions, steps: w.log.map((s: any[]) => s[0]), frame: !!document.getElementById('m-theme-card'), motion: document.documentElement.hasAttribute('m-theme-motion') };
+      });
+      assert.deepEqual(none, { out: { moved: false, picture: 'none' }, transitions: 0, steps: ['show', 'draw'], frame: false, motion: false });
 
       // ---- no cover given: the view transition, as before ----
       await page.evaluate(() => (globalThis as any).begin(false));

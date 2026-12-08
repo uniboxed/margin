@@ -487,6 +487,36 @@ func hostedScenario() async {
       let coverGone = await until(2, { !c.cover.isUp })
       check("… the theme before pictured by the app's cover, gone once it's over", moved?["picture"] as? String == "cover" && c.cover.shows == coversBefore + 1 && coverGone,
             "\(String(describing: moved?["picture"])) shows \(c.cover.shows - coversBefore) up \(c.cover.isUp)")
+      // ---- several themes sent before the first is drawn (a fast swipe through spaces, 2026-12-08) ----
+      // Back to the theme on screen (the one between not drawn): nothing drawn, nothing pictured, its runtime kept.
+      func skips() async -> [Int] { (await js(c.webView, "const s = marginApp.stats().themesSkipped; return [s.superseded, s.drawn]") as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue } }
+      let skipsBefore = await skips()
+      let n3 = (await swaps()).count
+      let covers3 = c.cover.shows
+      _ = try? await c.webView.callAsyncJavaScript("document.querySelector('.nb').dataset.e2eKept = '1'; marginApp.receive(a); marginApp.receive(b); return true",
+        arguments: ["a": jsonString(["type": "theme", "theme": arcadia]) ?? "", "b": jsonString(["type": "theme", "theme": neo]) ?? ""], in: nil, contentWorld: .page)
+      let skippedBoth = await waitJS(c.webView, "const s = marginApp.stats().themesSkipped; return s.superseded > \(skipsBefore.first ?? 0) && s.drawn > \(skipsBefore.last ?? 0)")
+      let kept = await js(c.webView, "return document.querySelector('.nb')?.dataset.e2eKept === '1' && !document.querySelector('.arcadia')") as? Bool
+      let n3After = (await swaps()).count
+      let skipsAfter = await skips()
+      check("back to the theme on screen before the one between is drawn: neither drawn, nothing pictured, the page as it was",
+            skippedBoth && kept == true && n3After == n3 && c.cover.shows == covers3 && !c.cover.isUp,
+            "skips \(skipsBefore) → \(skipsAfter) kept \(String(describing: kept)) swaps \(n3After - n3) covers \(c.cover.shows - covers3)")
+      // On to a third theme: only the last drawn, from the one on screen, pictured once.
+      if let pixel = pkg("pixel") {
+        let n4 = (await swaps()).count
+        let covers4 = c.cover.shows
+        _ = try? await c.webView.callAsyncJavaScript("marginApp.receive(a); marginApp.receive(b); return true",
+          arguments: ["a": jsonString(["type": "theme", "theme": arcadia]) ?? "", "b": jsonString(["type": "theme", "theme": pixel]) ?? ""], in: nil, contentWorld: .page)
+        _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n4) && marginApp.stats().themeSwaps.at(-1).id === 'pixel'")
+        let gone = await until(2, { !c.cover.isUp })
+        let after4 = await swaps()
+        check("through a theme to another before the first is drawn: only the last drawn, from the one on screen, pictured once",
+              after4.count == n4 + 1 && after4.last?["id"] as? String == "pixel" && after4.last?["picture"] as? String == "cover" && c.cover.shows == covers4 + 1 && gone,
+              "\(after4.suffix(2)) covers \(c.cover.shows - covers4)")
+      } else {
+        check("Pixel's package beside the app's page (dist/webkit/themes/pixel)", false, themes.path)
+      }
       _ = await js(c.webView, "marginApp.setMotion(true); return true")
       await send(["type": "theme", "theme": arcadia])
       _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")

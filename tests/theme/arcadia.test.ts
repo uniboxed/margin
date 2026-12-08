@@ -255,6 +255,42 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
       });
 
+      // A theme drawn anew as a swipe's settle ends (a space with another theme: app/shared/host/overlay.ts swapTheme) makes
+      // another runtime while the trackpad's momentum still comes, told once as it began: none of it a swipe of the new
+      // runtime's (2026-12-08, Tirth: "when I swipe one time it slowly swipe 2 spaces ahead/behind").
+      await t.test('space swipe, a theme drawn anew during its momentum: the new runtime takes none of it for a swipe', async () => {
+        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
+        const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
+        await page.evaluate(() => T.rtWheelPhase('began'));
+        await page.evaluate((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), Math.ceil(width / 20) + 2);
+        await page.evaluate(() => { T.rtWheelPhase('ended'); T.rtWheelPhase('momentum'); });
+        await page.waitForFunction(() => T.rtVmFull().spaceName === 'Work', null, { timeout: scaled(2000) });
+        // (Another runtime, as a theme drawn anew makes one: the trackpad's phases kept, as the page keeps them.)
+        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } }, keepPhases: true }));
+        const before = await page.evaluate(() => T.rtVmFull().spaceName);
+        // The momentum's wheel events, decaying (a flick's, after its lift), each one watched for a swipe.
+        const momentum = Array.from({ length: 24 }, (_, i) => Math.round(40 * 0.9 ** i * 10) / 10);
+        const seen = await page.evaluate(async (d) => {
+          const marks: string[] = [];
+          const root = (window as any).__rt.runtime.view.rootElement() as HTMLElement;
+          const mo = new MutationObserver(() => { const on = root.matches('.m-swiping, .m-settling') ? root : root.querySelector('.m-swiping, .m-settling'); if (on) marks.push(on.className); });
+          mo.observe(root, { attributes: true, subtree: true, attributeFilter: ['class', 'style'] });
+          await T.rtTrackpadRun('.space-title .title', d);
+          await T.rtFrames(10);
+          mo.disconnect();
+          return { marks };
+        }, momentum);
+        assert.deepEqual(seen.marks, [], 'never swiping nor settling');
+        assert.deepEqual(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'setSpace')), [], 'no space asked for');
+        assert.equal(await page.evaluate(() => T.rtVmFull().spaceName), before, 'the same space');
+        // Its momentum over, the fingers again: a swipe as ever.
+        await page.evaluate(() => { T.rtWheelPhase('momentumEnd'); T.rtWheelPhase('began'); });
+        await page.evaluate((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), Math.ceil(width / 20) + 2);
+        await page.evaluate(() => T.rtWheelPhase('ended'));
+        await page.waitForFunction(() => T.rtSent().some(([k]) => k === 'setSpace'), null, { timeout: scaled(2000) });
+        await page.evaluate(() => T.unmountRuntime());
+      });
+
       // A settle caught by the fingers touching again (as Arc and Dia do; 2026-11-20): held where it's drawn, never a jump;
       // nearer the space it headed for, that one shown at once and swiped on from (a third space in two quick swipes);
       // nearer the one it set out from, swiped back there and that space asked back of the copy; a touch with no swipe

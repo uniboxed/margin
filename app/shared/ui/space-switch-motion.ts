@@ -404,10 +404,12 @@ export type MoveHooks = {
 };
 export type MoveRun = { finish(): void, done: Promise<{ moved: boolean, frames: number, drawnMs: number, picture: 'cover' | 'transition' | 'none' }> };
 /** The app's picture of its page (Margin.app on the Mac: ThemeCover.swift, its page's `cover` message): put over the page
- *  as it is (true once it's there; false: none, nothing changed), cut out at a box (the card; null: not cut), gone in a
- *  circle growing from a point once what's drawn under it is on screen (true once it has grown), gone (`end`). */
+ *  as it is (true once it's there; 'none': the app has none now, nothing changed, and the switch is drawn without one,
+ *  never with a view transition; false: the app gives none at all, a view transition instead), cut out at a box (the
+ *  card; null: not cut), gone in a circle growing from a point once what's drawn under it is on screen (true once it
+ *  has grown), gone (`end`). */
 export type Cover = {
-  show(): Promise<boolean>,
+  show(): Promise<boolean | 'none'>,
   cut(box: (Box & { radii: number[] }) | null): void,
   reveal(circle: { x: number, y: number, r0: number, r1: number }, ms: number): Promise<boolean>,
   end(): void,
@@ -438,7 +440,8 @@ export function coverBox(look: CardLook): Box & { radii: number[] } {
  * to our frame (drawn at its look: nothing changes on screen). Then the new theme drawn (`draw`), its card quieted the
  * same, the circle set at its centre; each display frame the card in between: the frame, the picture's cut, and `frame`.
  * At the end (`done`), or at once (`finish`): the frame gone, both cards as their themes draw them, the picture gone.
- * The old theme's picture: the app's cover when it gives one (`cover.show()` true), else the document's view transition.
+ * The old theme's picture: the app's cover when it gives one (`cover.show()` true); none when the app has none now
+ * ('none'); else (no cover from the app at all) the document's view transition.
  */
 export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover: Cover | null = null): MoveRun | null {
   const doc = win.document;
@@ -505,9 +508,10 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     if (picture === 'transition') circleAt(html, from.box, next.box, viewport());
     say(from, 0);
   };
-  const viaCover = async (): Promise<boolean> => {
-    const shown = await cover!.show().catch(() => false);
-    if (!shown) return false;
+  // ('absent': the app gives no cover, a view transition instead; 'none': none now, drawn without a picture.)
+  const viaCover = async (): Promise<'cover' | 'none' | 'absent'> => {
+    const shown = await cover!.show().catch(() => 'none' as const);
+    if (shown !== true) return shown === 'none' ? 'none' : 'absent';
     picture = 'cover';
     cover!.cut(coverBox(from));
     await update();
@@ -525,7 +529,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     } else if (end) {
       say(end, 1);
     }
-    return true;
+    return 'cover';
   };
   const viaTransition = async () => {
     picture = 'transition';
@@ -553,11 +557,10 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
   };
   const done = (async () => {
     try {
-      if (!(cover && await viaCover())) {
-        if (transitions) await viaTransition();
-        // (Neither: the new theme drawn as it is, no motion.)
-        else { picture = 'none'; frame.remove(); await update(); }
-      }
+      const via = cover ? await viaCover() : 'absent';
+      if (via === 'absent' && transitions) await viaTransition();
+      // (No picture: the new theme drawn as it is, no motion.)
+      else if (via !== 'cover') { picture = 'none'; frame.remove(); await update(); }
       return { moved: !!to && picture !== 'none', frames, drawnMs, picture };
     } finally {
       (cut as Animation | null)?.cancel();

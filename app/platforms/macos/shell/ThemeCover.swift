@@ -1,8 +1,9 @@
 // The old theme's picture over Margin's page while a switch to a space with another theme draws the new one under it
 // (app/shared/host/overlay.ts `swapTheme`, app/shared/ui/space-switch-motion.ts): the page asks with its `cover`
 // message (OverlayWebView.swift's bridge), step by step:
-// - `show`: its web view's picture as it is now (WKWebView's own snapshot), put over it, nothing changing on screen.
-//   Answered true once it's there (the page draws the new theme only then); false: none (the page does without).
+// - `show`: its window's picture as it is now (the window server's; else WKWebView's own snapshot), put over its web
+//   view, nothing changing on screen. Answered `true` once it's there (the page draws the new theme only then); "none":
+//   no picture now (the page draws it without one, never with a view transition).
 // - `cut` (a box, its corners): the picture cut out there, where the page card is as it moves (the hosted window and
 //   the card's frame under it show through); none: not cut.
 // - `reveal` (a circle's centre, its radii from and to, a time): the picture gone in a circle growing from there, once
@@ -52,16 +53,24 @@ final class ThemeCover {
 
     private static let noActions: [String: CAAction] = ["path": NSNull(), "contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "frame": NSNull(), "mask": NSNull(), "hidden": NSNull()]
 
-    // The picture over `webView` (in its superview, right above it). `done(true)` once it's on screen.
+    // The picture over `webView` (in its superview, right above it). `done(true)` once it's on screen. The window
+    // server's picture of its window as it's on screen (`windowPicture`: 3-4 ms, nothing of the page's process; its
+    // glass too); else, WebKit's snapshot of the page (55-150 ms, painted again on the page's own thread meanwhile:
+    // measured 2026-12-08, the switch's start that much later).
     func show(over webView: WKWebView, done: @escaping (Bool) -> Void) {
         endNow()
         guard let parent = webView.superview, webView.window != nil, webView.bounds.width > 0, webView.bounds.height > 0 else { return done(false) }
         number += 1
         let mine = number
         self.webView = webView
+        let from = CFAbsoluteTimeGetCurrent()
+        if let cg = ThemeCover.windowPicture(of: webView) {
+            put(cg, over: webView, in: parent, mine: mine)
+            say("theme cover: up in \(ThemeCover.ms(since: from)) ms (\(cg.width)×\(cg.height), its window's picture)")
+            return done(true)
+        }
         let configuration = WKSnapshotConfiguration()
         configuration.afterScreenUpdates = false
-        let from = CFAbsoluteTimeGetCurrent()
         webView.takeSnapshot(with: configuration) { [weak self] image, error in
             MainActor.assumeIsolated {
                 guard let self, mine == self.number else { return done(false) }
@@ -70,36 +79,63 @@ final class ThemeCover {
                     self.say("theme cover: no picture of its page (\(error.map { "\($0.localizedDescription)" } ?? "not in its window")): none")
                     return done(false)
                 }
-                let view = CoverView(frame: webView.frame)
-                view.autoresizingMask = [.width, .height]
-                view.wantsLayer = true
-                CATransaction.begin()
-                CATransaction.setDisableActions(true)
-                view.layer?.addSublayer(self.holder)
-                self.holder.frame = view.bounds
-                self.holder.mask = nil
-                self.picture.frame = view.bounds
-                self.picture.mask = nil
-                self.picture.contentsScale = webView.window?.backingScaleFactor ?? 2
-                self.picture.contents = cg
-                parent.addSubview(view, positioned: .above, relativeTo: webView)
-                CATransaction.commit()
-                CATransaction.flush()
-                self.view = view
-                self.shows += 1
-                // (A page that never ends it: gone on its own. A switch is over within a second; drawing a theme
-                // that's slow, a few.)
-                self.cap = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        guard let self, mine == self.number, self.view != nil else { return }
-                        self.say("theme cover: not ended by its page within 6 s: gone")
-                        self.endNow()
-                    }
-                }
-                self.say("theme cover: up in \(Int((CFAbsoluteTimeGetCurrent() - from) * 1000)) ms (\(cg.width)×\(cg.height))")
+                self.put(cg, over: webView, in: parent, mine: mine)
+                self.say("theme cover: up in \(ThemeCover.ms(since: from)) ms (\(cg.width)×\(cg.height), WebKit's snapshot)")
                 done(true)
             }
         }
+    }
+
+    private static func ms(since from: CFAbsoluteTime) -> Int { Int((CFAbsoluteTimeGetCurrent() - from) * 1000) }
+
+    private func put(_ cg: CGImage, over webView: WKWebView, in parent: NSView, mine: Int) {
+        let view = CoverView(frame: webView.frame)
+        view.autoresizingMask = [.width, .height]
+        view.wantsLayer = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        view.layer?.addSublayer(holder)
+        holder.frame = view.bounds
+        holder.mask = nil
+        holder.isHidden = false
+        picture.frame = view.bounds
+        picture.mask = nil
+        picture.contentsScale = webView.window?.backingScaleFactor ?? 2
+        picture.contents = cg
+        parent.addSubview(view, positioned: .above, relativeTo: webView)
+        CATransaction.commit()
+        CATransaction.flush()
+        self.view = view
+        shows += 1
+        // (A page that never ends it: gone on its own. A switch is over within a second; drawing a theme that's slow, a
+        // few.)
+        cap = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, mine == self.number, self.view != nil else { return }
+                self.say("theme cover: not ended by its page within 6 s: gone")
+                self.endNow()
+            }
+        }
+    }
+
+    // CGWindowListCreateImage (public, its Swift name withdrawn from the SDK since macOS 14: looked up by name). An app's
+    // own window needs no Screen Recording permission.
+    private typealias WindowImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    private static let windowImage: WindowImage? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage").map { unsafeBitCast($0, to: WindowImage.self) }
+
+    // The window server's picture of the web view's window as on screen, at its backing scale, cut to the web view's
+    // frame in it (its see-through parts kept). Nil: none, or not the window's size (WebKit's snapshot instead).
+    static func windowPicture(of webView: WKWebView) -> CGImage? {
+        guard let window = webView.window, window.windowNumber > 0, let windowImage else { return nil }
+        // (This window alone (8), its bounds without its shadow (1), at its best resolution (8).)
+        guard let image = windowImage(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue() else { return nil }
+        let scale = window.backingScaleFactor
+        let size = window.frame.size
+        guard abs(CGFloat(image.width) - size.width * scale) <= 1, abs(CGFloat(image.height) - size.height * scale) <= 1 else { return nil }
+        let r = webView.convert(webView.bounds, to: nil)
+        let crop = CGRect(x: r.minX * scale, y: (size.height - r.maxY) * scale, width: r.width * scale, height: r.height * scale).integral
+        if crop == CGRect(x: 0, y: 0, width: image.width, height: image.height) { return image }
+        return image.cropping(to: crop)
     }
 
     // The picture cut out at `box` (nil: not cut).
