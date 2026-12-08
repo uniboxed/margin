@@ -1191,6 +1191,12 @@ nonisolated extension HostCore {
         call(["type": "redockPromoted", "isApp": isApp, "windowMode": windowMode, "launchedByMargin": launchedByMargin, "docked": docked,
               "promoted": promoted, "openedFromOutside": openedFromOutside])["redock"] as? Bool ?? false
     }
+    // The first of an app's windows Margin doesn't host that's outside Margin (core host/gone.rs `outside_window`):
+    // `windows` each (number, its Spaces or nil: unread), `margin` Margin's Space and the hosted windows' own Spaces.
+    func outsideWindow(_ windows: [(number: Int, spaces: [UInt64]?)], margin: [UInt64]) -> Int? {
+        let list: [[String: Any]] = windows.map { ["number": $0.number, "spaces": $0.spaces.map { $0.map { NSNumber(value: $0) } } ?? NSNull()] }
+        return call(["type": "outsideWindow", "windows": list, "margin": margin.map { NSNumber(value: $0) }])["outside"] as? Int
+    }
     // A host's other windows (core host/leftovers.rs): the replacement for its window (`hostedMain`: still its app's main
     // one; `gone`: closed) among its app's other `mains` (each "number", "place", "onScreen"), and its `leftovers` (each
     // "number", "place", "onScreen", "madeBefore", "accessible", "woken") with whether each may be closed, in the order

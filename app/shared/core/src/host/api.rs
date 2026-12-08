@@ -38,6 +38,14 @@ pub struct ServerWin {
     pub order: usize,
 }
 
+/// One of an app's windows Margin doesn't host, with the Spaces the window server lists it in (absent or null: unread).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SpacedWin {
+    pub number: i64,
+    #[serde(default)]
+    pub spaces: Option<Vec<u64>>,
+}
+
 fn yes() -> bool {
     true
 }
@@ -668,6 +676,12 @@ pub enum Request {
         docked: bool,
         promoted: bool,
         opened_from_outside: bool,
+    },
+    /// The first of an app's windows Margin doesn't host that's outside Margin (gone.rs `outside_window`): its number,
+    /// or null. `margin`: Margin's Space and the hosted windows' own full-screen Spaces.
+    OutsideWindow {
+        windows: Vec<SpacedWin>,
+        margin: Vec<u64>,
     },
 }
 
@@ -1449,6 +1463,10 @@ impl HostCore {
             } => {
                 json!({ "redock": super::gone::redock_promoted(is_app, window_mode, launched_by_margin, docked, promoted, opened_from_outside) })
             }
+            Request::OutsideWindow { windows, margin } => {
+                let list: Vec<(i64, Option<Vec<u64>>)> = windows.into_iter().map(|w| (w.number, w.spaces)).collect();
+                json!({ "outside": super::gone::outside_window(&list, &margin) })
+            }
             Request::Leftovers { hosted_main, gone, mains, leftovers, margin_current, keeps } => {
                 match super::leftovers::leftovers(&leftovers, margin_current, keeps) {
                     Err(super::leftovers::AskKeeps) => json!({ "askKeeps": true }),
@@ -1646,6 +1664,22 @@ mod tests {
         };
         assert_eq!(r(&mut core, true), json!(true));
         assert_eq!(r(&mut core, false), json!(false));
+        let o = |core: &mut HostCore, windows: Value| {
+            call(core, json!({ "type": "outsideWindow", "windows": windows, "margin": [10, 20] }))["outside"].clone()
+        };
+        assert_eq!(o(&mut core, json!([])), Value::Null, "no other window");
+        assert_eq!(
+            o(&mut core, json!([{ "number": 5, "spaces": [] }, { "number": 6, "spaces": [10] }])),
+            Value::Null,
+            "in no Space, in Margin's"
+        );
+        assert_eq!(
+            o(&mut core, json!([{ "number": 5, "spaces": [] }, { "number": 7, "spaces": [1] }])),
+            json!(7),
+            "on a Desktop"
+        );
+        assert_eq!(o(&mut core, json!([{ "number": 8 }])), json!(8), "its Spaces unread");
+        assert_eq!(o(&mut core, json!([{ "number": 9, "spaces": null }])), json!(9), "its Spaces unread (null)");
     }
 
     #[test]

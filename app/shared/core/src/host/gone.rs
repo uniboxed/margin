@@ -92,6 +92,20 @@ pub fn to_margin(is_app: bool, was_parked: bool, parked: bool, front: bool, visi
     is_app && was_parked && parked && front && !visible && !outside
 }
 
+/// The first of an app's windows Margin doesn't host (its `candidates`, each with the Spaces the window server lists it
+/// in: None, unread) that's outside Margin for the person's own open (`to_margin`'s `outside`): in a Space that isn't
+/// Margin's (`margin`: Margin's Space and the hosted windows' own full-screen Spaces), or unread (macOS may go there).
+/// macOS brings forward an app's windows in a Space; one in none (a parked window's private Space isn't listed; one its
+/// app keeps out of sight) takes it nowhere. The real Mac, 2026-12-07 23:46: Notes' 500×500 window AppKit keeps off
+/// screen in no Space, and Music's second 1254×933 one in none, each taken for a window outside Margin: the Dock's click
+/// on either app left to macOS, which showed nothing of it, its item never shown.
+pub fn outside_window(windows: &[(i64, Option<Vec<u64>>)], margin: &[u64]) -> Option<i64> {
+    windows
+        .iter()
+        .find(|(_, spaces)| spaces.as_ref().is_none_or(|list| list.iter().any(|s| !margin.contains(s))))
+        .map(|(number, _)| *number)
+}
+
 /// Whether a host is quit and opened again with no Dock icon, its item shown (Tirth, 2026-12-07): an app's window
 /// (`is_app`) in window mode (`window_mode`: a full-screen one's Space is its own, the Dock never follows it), started
 /// by Margin with none (`launched_by_margin`, not `docked`), that became a Dock app (`promoted`) by the person's own
@@ -140,6 +154,35 @@ mod tests {
         assert!(!to_margin(true, true, true, false, false, false), "another app in front since");
         assert!(!to_margin(true, true, true, true, true, false), "something of it in sight in Margin");
         assert!(!to_margin(true, true, true, true, false, true), "a window of it outside Margin: macOS goes there");
+    }
+
+    #[test]
+    fn only_a_window_in_a_space_that_isnt_margins_is_outside() {
+        let margin = [10, 20];
+        assert_eq!(outside_window(&[], &margin), None, "no other window");
+        assert_eq!(
+            outside_window(&[(5, Some(vec![]))], &margin),
+            None,
+            "in no Space (kept out of sight, or parked): not outside"
+        );
+        assert_eq!(outside_window(&[(5, Some(vec![10]))], &margin), None, "in Margin's Space: not outside");
+        assert_eq!(
+            outside_window(&[(5, Some(vec![20]))], &margin),
+            None,
+            "in a hosted window's own full-screen Space: not outside"
+        );
+        assert_eq!(outside_window(&[(5, Some(vec![1]))], &margin), Some(5), "on a Desktop: outside");
+        assert_eq!(
+            outside_window(&[(5, Some(vec![10, 1]))], &margin),
+            Some(5),
+            "on every Space, a Desktop among them: outside"
+        );
+        assert_eq!(outside_window(&[(5, None)], &margin), Some(5), "its Spaces unread: outside, as before");
+        assert_eq!(
+            outside_window(&[(5, Some(vec![])), (6, Some(vec![10])), (7, Some(vec![3]))], &margin),
+            Some(7),
+            "the first outside one, past those that aren't"
+        );
     }
 
     #[test]

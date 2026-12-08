@@ -7870,9 +7870,21 @@ final class HostEngine {
                 if case .app = host.target { isApp = true }
                 let front = (self.sys.frontProcess() ?? self.sys.frontApp()) == pid
                 let visible = self.hosts.values.contains { $0.pid == pid && $0.phase == .shown }
-                let outside = isApp && front && !visible && !self.hostable(pid: pid) { self.isHosted(window: $0) }.isEmpty
+                // A window of it outside Margin: one Margin doesn't host on a Space that isn't Margin's or a hosted window's
+                // own. One in no Space (an off-screen or helper window, the window server lists none) isn't (real Mac
+                // 2026-12-07: Notes' and Music's such windows left every Dock click to macOS).
+                var outsideNote = ""
+                var outside = false
+                if isApp && front && !visible {
+                    let others = self.hostable(pid: pid) { self.isHosted(window: $0) }.map { (number: $0.number, spaces: self.sys.spaces(window: $0.number)) }
+                    if let n = self.core.outsideWindow(others, margin: [self.marginSpace] + Array(self.ownSpaces)) {
+                        outside = true
+                        let spaces = others.first { $0.number == n }?.spaces
+                        outsideNote = " (window \(n), Spaces \(spaces.map { "\($0)" } ?? "unread"))"
+                    }
+                }
                 guard margin_host_to_margin(isApp, true, host.phase == .parked && host.everShown, front, visible, outside) else {
-                    if outside { Diagnostics.note("host: \(id): its app opened by the person (\(why)) with a window of it outside Margin: left to macOS") }
+                    if outside { Diagnostics.note("host: \(id): its app opened by the person (\(why)) with a window of it outside Margin\(outsideNote): left to macOS") }
                     return
                 }
                 Diagnostics.note("host: \(id): its app opened by the person (\(why)), its window parked: Margin brought in front with it")

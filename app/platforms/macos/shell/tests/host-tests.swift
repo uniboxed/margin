@@ -4987,14 +4987,25 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         w.front = other
         settle()
         check("another app in front by the time it's looked at: nothing", forward() == 1, "\(events)")
-        let n = w.nextWindow
-        w.nextWindow += 1
-        w.wins[n] = FakeHostWorld.Win(pid: p, spaces: [FakeHostWorld.desktop])
-        w.apps[p]?.windows.append(n)
-        w.front = p
-        e.frontChanged(p)
-        settle()
-        check("a window of it outside Margin: left to macOS", forward() == 1, "\(events)")
+        // (Another window of its app, then the person's open of it: Margin's Dock-click path.)
+        func another(in spaces: [UInt64]) {
+            let n = w.nextWindow
+            w.nextWindow += 1
+            w.wins[n] = FakeHostWorld.Win(pid: p, spaces: spaces)
+            w.apps[p]?.windows.append(n)
+            w.front = other
+            e.frontChanged(other)
+            settle()
+            w.front = p
+            e.frontChanged(p)
+            settle()
+        }
+        another(in: []) // (an off-screen or helper window: real Mac 2026-12-07, Notes' and Music's)
+        check("another window of it in no Space (the window server lists none): still brought in front with it", forward() == 2, "\(events)")
+        another(in: [FakeHostWorld.marginSpace])
+        check("another window of it in Margin's own Space: still brought in front with it", forward() == 3, "\(events)")
+        another(in: [FakeHostWorld.desktop])
+        check("a window of it outside Margin: left to macOS", forward() == 3, "\(events)")
         // (Brought in front from another Space, a Desktop: Margin's Space made the current one, its item shown there. The
         // real screen, 2026-12-07: Margin made the front app alone left the display on the Desktop.)
         w.current = FakeHostWorld.desktop
