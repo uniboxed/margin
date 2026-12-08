@@ -19,7 +19,7 @@ const script = harnessScript();
 // Each theme's sidebar: its root, the page's left inset docked, and its
 // width setting's default, bounds and a 50 px drag (snapped to its step).
 const THEMES = [
-  ['neubrutalism', NEO, { root: '.nb', docked: 291, def: 256, min: 200, max: 400, dragged: 306 }],
+  ['neubrutalism', NEO, { root: '.nb', docked: 278, def: 256, min: 200, max: 400, dragged: 306 }],
   ['pixel', PIXEL, { root: '.pixel', docked: 286, def: 252, min: 200, max: 360, dragged: 304 }],
   ['liquid-glass', GLASS, { root: '.lg', docked: 281, def: 264, min: 200, max: 420, dragged: 314 }],
 ] as const;

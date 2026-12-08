@@ -49,7 +49,7 @@
 
       <div class="space-head swipes">
         <h2 class="space-name" m-rename="space">{{space.name}}</h2>
-        <span class="pill">{{space.tabCount}} TABS</span>
+        <span class="space-count">{{space.tabCount}} tabs</span>
       </div>
 
       <div class="tabs swipes" m-scroll="tabs">
@@ -58,16 +58,18 @@
             <m-if test="g.isFolder">
               <div class="folder" m-class:open="{{g.open}}" m-drop="folder">
                 <button class="btn row folder-head" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder">
-                  <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+                  <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
                   <span class="folder-name" m-rename="folder">{{g.name}}</span>
+                  <span class="folder-count">{{g.count}}</span>
                 </button>
                 <m-if test="g.hasShown">
                   <div class="folder-tabs">
                     <m-for each="g.shownFlat" as="t">
                       <m-if test="t.isFolder">
                         <button class="btn row folder-head nested" m-class:open="{{t.open}}" m-style:--depth="{{t.depth}}" m-attr:aria-expanded="{{t.open}}" m-action="folder.toggle" m-arg="{{t.id}}" m-drag="folder" m-drop="folder">
-                          <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+                          <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
                           <span class="folder-name" m-rename="folder">{{t.name}}</span>
+                          <span class="folder-count">{{t.count}}</span>
                         </button>
                         <m-else>
                           <a class="btn row tab pin" title="{{t.title}}" m-class:on="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:drifted="{{t.drifted}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:open="{{t.open}}" m-style:--depth="{{t.depth}}" m-action="pin.open" m-arg="{{t.id}}" m-drag="pin">
@@ -79,7 +81,7 @@
                             <m-if test="t.drifted">
                               <button class="btn reset" title="Reset to pinned URL" aria-label="Reset to pinned URL" m-action="pin.reset" m-arg="{{t.id}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 1 2.2 5.3M4.5 4.5v4h4"></path></svg></button>
                             </m-if>
-                            <m-if test="t.audible"><svg class="ico audible" viewBox="0 0 24 24" role="img" aria-label="Playing audio"><path class="speaker" d="M3.5 9h4l5-4v14l-5-4h-4Z"></path><path d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"></path></svg></m-if>
+                            <m-if test="t.audible"><svg class="ico audible" viewBox="0 0 24 24" role="img" aria-label="Playing audio"><rect x="4" y="4" width="4" height="16" rx="2"></rect><rect x="10" y="4" width="4" height="16" rx="2"></rect><rect x="16" y="4" width="4" height="16" rx="2"></rect></svg></m-if>
                             <m-if test="t.open">
                               <button class="btn close" aria-label="Close tab (stays pinned)" m-action="tab.close" m-arg="{{t.tabId}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"></path></svg></button>
                             </m-if>
@@ -102,7 +104,7 @@
                     <m-if test="g.drifted">
                       <button class="btn reset" title="Reset to pinned URL" aria-label="Reset to pinned URL" m-action="pin.reset" m-arg="{{g.id}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 1 2.2 5.3M4.5 4.5v4h4"></path></svg></button>
                     </m-if>
-                    <m-if test="g.audible"><svg class="ico audible" viewBox="0 0 24 24" role="img" aria-label="Playing audio"><path class="speaker" d="M3.5 9h4l5-4v14l-5-4h-4Z"></path><path d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"></path></svg></m-if>
+                    <m-if test="g.audible"><svg class="ico audible" viewBox="0 0 24 24" role="img" aria-label="Playing audio"><rect x="4" y="4" width="4" height="16" rx="2"></rect><rect x="10" y="4" width="4" height="16" rx="2"></rect><rect x="16" y="4" width="4" height="16" rx="2"></rect></svg></m-if>
                     <m-if test="g.open">
                       <button class="btn close" aria-label="Close tab (stays pinned)" m-action="tab.close" m-arg="{{g.tabId}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"></path></svg></button>
                     </m-if>
@@ -117,13 +119,13 @@
           <div class="divider">
             <span class="dash"></span>
             <m-if test="space.hasToday">
-              <button class="btn push clear" m-action="today.clear">CLEAR ↓</button>
+              <button class="btn push clear" m-action="today.clear">Clear</button>
             </m-if>
           </div>
 
           <button class="btn push new-tab" m-class:on="{{space.newTab.active}}" m-action="tab.new">
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-            <span class="grow left">NEW TAB</span>
+            <span class="grow left">New tab</span>
             <kbd class="kbd">⌘T</kbd>
           </button>
 
@@ -152,7 +154,7 @@
                   <m-else><span class="fav letter" m-style:--fav="{{t.color}}">{{t.letter}}</span></m-else>
                 </m-if>
                 <span class="title" m-rename="tab">{{t.title}}</span>
-                <m-if test="t.audible"><svg class="ico audible" viewBox="0 0 24 24" role="img" aria-label="Playing audio"><path class="speaker" d="M3.5 9h4l5-4v14l-5-4h-4Z"></path><path d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"></path></svg></m-if>
+                <m-if test="t.audible"><svg class="ico audible" viewBox="0 0 24 24" role="img" aria-label="Playing audio"><rect x="4" y="4" width="4" height="16" rx="2"></rect><rect x="10" y="4" width="4" height="16" rx="2"></rect><rect x="16" y="4" width="4" height="16" rx="2"></rect></svg></m-if>
                 <button class="btn close" aria-label="Close tab" m-action="tab.close" m-arg="{{t.id}}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"></path></svg></button>
               </a>
               </m-else>
@@ -183,7 +185,7 @@
             <m-if test="media.canPrev">
               <button class="btn push sq mini-btn" aria-label="Previous track" m-action="media.prev"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12M18 7l-8 5 8 5Z"></path></svg></button>
             </m-if>
-            <button class="btn push sq mini-btn" aria-label="Play or pause" m-action="media.toggle">
+            <button class="btn push sq mini-btn mini-play" aria-label="Play or pause" m-action="media.toggle">
               <m-if test="media.playing">
                 <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"></path></svg>
                 <m-else><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l10 6-10 6Z"></path></svg></m-else>

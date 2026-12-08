@@ -38,7 +38,7 @@ page, and you can pick one, change one or write your own.
 | Theme | Its look |
 |---|---|
 | **Arcadia** (the default) | a gray frame around the page as a rounded card, space chips, pins and tabs, a dark command bar; inspired by Arc |
-| **Neubrutalism** | a dotted ground in the space's color, bordered cards with hard offset shadows |
+| **Neubrutalism** | bordered cards with hard offset shadows on a dotted ground: the space's pale tint in light mode, night ink with the space's color in dark |
 | **Pixel** | an 8-bit game: the PICO-8 palette on a dotted night ground, notched pixel borders, pixel type |
 | **Liquid Glass** | macOS's own glass: a floating glass sidebar, glass capsules and a glass command bar over a soft ground in the space's color (the system's real glass in Margin.app on macOS 26 and later, translucent fills elsewhere) |
 

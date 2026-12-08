@@ -151,7 +151,7 @@ for (const [engineName, engine] of ENGINES) {
             const points = [[l.left + 0.5, l.top + 0.5], [W - l.right - 0.5, l.top + 0.5], [W - l.right - 0.5, H - l.bottom - 0.5], [l.left + 0.5, H - l.bottom - 0.5]];
             const grounds = await ev((ps) => ps.map(([x, y]) => T.rtBackgroundAt(x, y)), points);
             if (id === 'pixel') assert.deepEqual(fills, plain, 'a square card: its corner points are inside it, as before');
-            else if (id === 'neubrutalism') assert.deepEqual(fills, [grounds[0], grounds[1], 'rgb(17, 17, 17)', grounds[3]], 'the ink shadow at the bottom right, Margin\'s ground elsewhere');
+            else if (id === 'neubrutalism') assert.deepEqual(fills, [grounds[0], grounds[1], 'rgb(29, 27, 22)', grounds[3]], 'the ink shadow at the bottom right, Margin\'s ground elsewhere');
             else assert.deepEqual(fills, grounds);
           });
 

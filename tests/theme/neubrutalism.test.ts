@@ -1,13 +1,15 @@
 // Neubrutalism against its board ("Neubrutalism", Main.dc.html)
-// and against Arcadia's parts, in real engines: Playwright's WebKit and
-// Chromium, headless, every network request refused, through the runtime and
-// the mock host. Folder heads without a count; each row's close button, the
+// ("Night ink", NeuNight.dc.html in dark mode) and against Arcadia's parts, in
+// real engines: Playwright's WebKit and Chromium, headless, every network
+// request refused, through the runtime and the mock host. Folder heads as plain
+// rows with their count; each row's close button, the
 // speaker on a row playing sound, the dashed outline on the tab shown while a
 // new tab is on its way; loose pins in a card of their own; the palette's
 // eight rows (then it scrolls, the selected row in view) with the board's
 // tags and each row's icon, inside the window with 200 tabs; "keep the frame
 // when hidden" off, the page edge to edge; nothing painted over the page's box
-// (on screen); and one look in light and dark system modes. `npm run test:theme`.
+// (on screen); and a light look and a dark one, following the system's mode.
+// `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
@@ -25,7 +27,7 @@ declare const __rt: HarnessRt;
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
 const pkg = themeForPage(NEO);
-const INK = '#111111';
+const INK = '#1d1b16';
 const PAGE = '#ff00ff';
 
 // A screenshot's pixels (Playwright's PNGs: 8-bit RGB or RGBA, not interlaced).
@@ -100,11 +102,12 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(r.fonts, [true, true]);
       });
 
-      await t.test('folder heads as the board\'s: a chevron and the name, no count', async () => {
+      await t.test('folder heads as the board\'s: a plain row, a chevron, the name and its count', async () => {
         await mount();
         assert.equal(await count('.folder'), 2);
-        assert.equal(await count('.folder-head .folder-count'), 0);
-        assert.deepEqual(await ev(() => T.rtText('.folder-head')), ['Reading', 'Lisbon']);
+        assert.equal(await count('.folder-head .folder-count'), 2);
+        assert.deepEqual(await ev(() => T.rtText('.folder-head .folder-name')), ['Reading', 'Lisbon']);
+        assert.equal(await computed('.folder-head', 'background-color'), 'rgba(0, 0, 0, 0)', 'no card');
         assert.equal(await count('[m-action], [m-arg], m-for, m-if, m-else'), 0, 'no template syntax left');
       });
 
@@ -166,13 +169,13 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await ev(() => T.rtRefused()), []);
       });
 
-      await t.test('loose pins: the board\'s folder rows in one borderless card, open or not', async () => {
+      await t.test('loose pins: the board\'s folder rows in one borderless, see-through card, open or not', async () => {
         await mount();
         await ev(() => T.rtApply('switchSpace', 'work'));
         assert.equal(await count('.loose-card'), 1);
         assert.equal(await count('.loose-card .tab.pin.open'), 1, 'open in a tab: marked so');
         assert.equal(await count('.loose-card .close'), 1);
-        assert.equal(await computed('.loose-card', 'background-color'), 'rgb(255, 255, 255)');
+        assert.match(await computed('.loose-card', 'background-color') ?? '', /^(rgba\(255, 255, 255, 0\.45\)|color\(srgb 1 1 1 \/ 0\.45\))$/, 'a white wash over the ground');
         assert.equal(await computed('.loose-card', 'border-top-width'), '0px');
         // A second one beside it, not open: the same card, no ×.
         await edit("return { ...s, pins: [...s.pins, { id: 'pin-x', spaceId: 'work', url: 'https://later.example/', title: 'Read later', pos: 99 }] };");
@@ -209,13 +212,13 @@ for (const [name, engine] of ENGINES) {
         const list = (await ev(() => T.rtRect('.palette-rows')))!;
         const on = (await ev(() => T.rtRect('.palette-row.on')))!;
         assert.ok(on.top >= list.top - 1 && on.bottom <= list.bottom + 1, 'the selected row scrolled into view');
-        // Tags: the row's badge, in the space's color, capitals, a 2 px ink border.
+        // Tags: the row's badge, in the space's color, capitals, a thin ink border (1.5 px, whole device pixels on screen).
         const n = await count('.palette-row');
         assert.equal(await count('.palette-row .tag'), n);
         assert.equal(await computed('.palette-row .tag', 'background-color'), 'rgb(255, 210, 63)');
         assert.equal(await computed('.palette-row .tag', 'text-transform'), 'uppercase');
-        assert.equal(await computed('.palette-row .tag', 'border-top-width'), '2px');
-        assert.equal(await computed('.palette-row .tag', 'border-top-color'), 'rgb(17, 17, 17)');
+        assert.ok(['1px', '1.5px'].includes((await computed('.palette-row .tag', 'border-top-width'))!));
+        assert.equal(await computed('.palette-row .tag', 'border-top-color'), 'rgb(29, 27, 22)');
         // Each row's icon box: the site's icon, its letter, or the row's emoji.
         assert.equal(await count('.palette-row .fav'), n);
         assert.ok(await count('.palette-row img.fav') > 0);
@@ -234,12 +237,12 @@ for (const [name, engine] of ENGINES) {
       await t.test('the page\'s box: docked, hidden with the frame, and edge to edge with "keep the frame" off', async () => {
         const at = (o: Record<string, unknown>) => ({ width: 1440, height: 900, windowId: 1, mode: 'fullscreen', ...o });
         await mount();
-        assert.deepEqual(await layout(), at({ left: 291, top: 19, right: 19, bottom: 19, radius: 15 }), '16 + 256 + 16, inside the 3 px border');
+        assert.deepEqual(await layout(), at({ left: 278, top: 12, right: 12, bottom: 12, radius: 12 }), '10 + 256 + 10, inside the 2 px border');
         await mount({ settings: { sidebarPinnedOpen: false } });
-        assert.deepEqual(await layout(), at({ left: 19, top: 19, right: 19, bottom: 19, radius: 15 }), 'hidden, with the frame');
+        assert.deepEqual(await layout(), at({ left: 12, top: 12, right: 12, bottom: 12, radius: 12 }), 'hidden, with the frame');
         await ev(() => T.rtSetUi({ sidebar: 'peek' }));
         await page.waitForTimeout(60);
-        assert.equal((await ev(() => T.rtLayouts())).at(-1)!.left, 19, 'peek moves nothing');
+        assert.equal((await ev(() => T.rtLayouts())).at(-1)!.left, 12, 'peek moves nothing');
         await mount({ settings: { sidebarPinnedOpen: false, frameWhenHidden: false } });
         assert.deepEqual(await layout(), at({ left: 0, top: 0, right: 0, bottom: 0, radius: 0 }), 'no frame: the whole window, square');
         assert.ok(!(await ev(() => T.rtClasses('.nb')))!.includes('framed'));
@@ -247,7 +250,7 @@ for (const [name, engine] of ENGINES) {
         await page.waitForTimeout(60);
         assert.deepEqual((await ev(() => T.rtLayouts())).at(-1), at({ left: 0, top: 0, right: 0, bottom: 0, radius: 0 }), 'and while the sidebar peeks');
         const side = (await ev(() => T.rtRect('.sidebar')))!;
-        assert.deepEqual([side.left, side.top], [16, 16], 'the peeking card still floats in from the edge');
+        assert.deepEqual([side.left, side.top], [10, 10], 'the peeking card still floats in from the edge');
         // Loading with no frame: the stripe along the page's top edge.
         await ev(() => T.rtLoading(true));
         const bar = (await ev(() => T.rtRect('.load-bar')))!;
@@ -255,7 +258,7 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtLoading(false));
         // Docked, the setting changes nothing.
         await mount({ settings: { frameWhenHidden: false } });
-        assert.equal((await layout())!.left, 291);
+        assert.equal((await layout())!.left, 278);
       });
 
       await t.test('a notice, a prompt or the space editor moves nothing: the page keeps its box', async () => {
@@ -295,23 +298,35 @@ for (const [name, engine] of ENGINES) {
           }
           assert.deepEqual(bad.slice(0, 5), [], `${JSON.stringify(settings)}: the page shows through everywhere in its box`);
           if (l.left > 0) {
-            assert.equal(shot.at(l.left + 60, l.top - 2), INK, 'the border above');
-            assert.equal(shot.at(l.left - 2, l.top + 60), INK, 'and at its left');
+            assert.equal(shot.at(l.left + 60, l.top - 1), INK, 'the border above');
+            assert.equal(shot.at(l.left - 1, l.top + 60), INK, 'and at its left');
           }
         }
       });
 
-      await t.test('one look, the board\'s, in light and dark system modes', async () => {
+      await t.test('two looks, the boards\': Soft brutal in light system mode, Night ink in dark', async () => {
         const look = async (scheme: 'light' | 'dark') => {
           await page.emulateMedia({ colorScheme: scheme });
           await mount({ inNewTab: true });
           await ev(() => T.rtSetUi({ settingsOpen: true }));
-          return ev(() => ['.nb', '.tab.on', '.launcher', '.address', '.folder', '.settings-form select', '.settings-form input.toggle'].map((s) => [s, T.rtComputed(s, 'background-color'), T.rtComputed(s, 'color'), T.rtComputed(s, 'color-scheme')]));
+          return Object.fromEntries(await ev(() => ['.nb', '.tab.on', '.space-name', '.space-count', '.address', '.settings-form select'].map((s) => [s, [T.rtComputed(s, 'background-color'), T.rtComputed(s, 'color'), T.rtComputed(s, 'color-scheme')]])));
         };
         const light = await look('light');
-        assert.deepEqual(await look('dark'), light);
-        assert.equal(light[0][3], 'light', 'Margin\'s inputs light too');
+        const dark = await look('dark');
         await page.emulateMedia({ colorScheme: null });
+        // Light: ink on the space's pale ground; the chosen tab a white card; white fields.
+        assert.equal(light['.nb'][1], 'rgb(29, 27, 22)', 'ink');
+        assert.equal(light['.space-count'][1], 'rgb(91, 86, 71)', 'the muted count');
+        assert.deepEqual(light['.tab.on'].slice(0, 2), ['rgb(255, 255, 255)', 'rgb(29, 27, 22)'], 'the chosen tab a white card');
+        assert.equal(light['.address'][0], 'rgb(255, 255, 255)');
+        // Dark: warm white on the night ground; the chosen tab and the space's name in the space's color.
+        assert.equal(dark['.nb'][1], 'rgb(242, 238, 227)');
+        assert.equal(dark['.space-count'][1], 'rgb(169, 163, 151)');
+        assert.equal(dark['.tab.on'][1], 'rgb(22, 21, 26)', 'dark words on the space\'s color');
+        assert.notEqual(dark['.tab.on'][0], light['.tab.on'][0]);
+        assert.equal(dark['.space-name'][1], dark['.tab.on'][0], 'the name in the same color');
+        assert.equal(dark['.address'][0], 'rgb(14, 13, 17)');
+        assert.equal(light['.settings-form select'][2], 'light dark', 'Margin\'s inputs follow the mode');
       });
 
       await t.test('dedicated Settings: its own page, as System Settings (the categories beside the chosen one\'s settings); never under the search field in Margin.app\'s window', async () => {
@@ -340,9 +355,9 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
       });
 
-      // Neubrutalism's own page loader (Margin.app, while an item opens): a cream card, Margin's words in the heavy
-      // type over a chunky bar in the space's color (a thick ink border, a hard offset shadow), a striped block
-      // running along it.
+      // Neubrutalism's own page loader (Margin.app, while an item opens): a white (in dark, night) card, Margin's
+      // words as a small heavy label over a bar in the space's color (a thin ink border, a hard offset shadow), a
+      // striped block running along it.
       await pageLoaderChecks(t, browser, {
         id: 'neubrutalism', dir: NEO, script,
         label: '.opening-label', mark: '.opening-run',
@@ -356,16 +371,17 @@ for (const [name, engine] of ENGINES) {
             shadow: T.rtComputed('.opening-bar', 'box-shadow'), stripes: T.rtComputed('.opening-run', 'background-image'),
             font: T.rtComputed('.opening-label', 'font-family'), size: parseFloat(T.rtComputed('.opening-label', 'font-size') ?? '0'), upper: T.rtComputed('.opening-label', 'text-transform'), ink: T.rtComputed('.opening-label', 'color') }));
           const a = await read();
-          assert.deepEqual(rgba(a.card), [255, 253, 247, 1], 'a cream card');
-          assert.deepEqual([a.border[0], a.border[1], rgba(a.border[2])], ['3px', 'solid', [17, 17, 17, 1]], 'a thick ink border');
-          assert.match(a.shadow ?? '', /6px 6px 0px/, 'a hard offset shadow (no blur)');
+          assert.deepEqual(rgba(a.card), [255, 255, 255, 1], 'a white card');
+          assert.ok(['1px', '1.5px'].includes(a.border[0]!), `a thin border (${a.border[0]})`);
+          assert.deepEqual([a.border[1], rgba(a.border[2])], ['solid', [29, 27, 22, 1]], 'in ink');
+          assert.match(a.shadow ?? '', /3px 3px 0px/, 'a hard offset shadow (no blur)');
           assert.deepEqual(rgba(a.fill), [255, 210, 63, 1], 'the bar in the space\'s color');
           assert.match(a.stripes ?? '', /repeating-linear-gradient/, 'a striped block');
           assert.ok(Math.abs(a.bar.x - a.slot.x) <= 1 && Math.abs(a.bar.y - a.slot.y) <= 1, 'the bar in the card\'s middle');
           assert.ok(a.label.bottom <= a.bar.top - 8 && Math.abs(a.label.x - a.bar.x) <= 1, 'the words over it');
           assert.match(a.font ?? '', /Archivo Black/);
-          assert.deepEqual([a.upper, rgba(a.ink)], ['uppercase', [17, 17, 17, 1]], 'heavy, upper case, ink');
-          assert.ok(a.size >= 28, `large (${a.size}px)`);
+          assert.deepEqual([a.upper, rgba(a.ink)], ['uppercase', [29, 27, 22, 1]], 'heavy, upper case, ink');
+          assert.ok(a.size >= 12 && a.size <= 14, `a small label (${a.size}px)`);
           assert.equal(await ev(() => document.fonts.check('30px "Archivo Black"')), true, 'its bundled font');
           // The block runs along the bar, always inside its border.
           const seen = new Set<number>();
@@ -381,9 +397,10 @@ for (const [name, engine] of ENGINES) {
           await ev(() => T.rtApply('switchSpace', 'personal'));
         },
         looks: [
-          ['Dark Mode: the same look', { colorScheme: 'dark' }, async (_page, ev) => {
-            assert.deepEqual(rgba((await ev(() => T.rtLoader()))!.background), [255, 253, 247, 1]);
-            assert.deepEqual(rgba(await ev(() => T.rtComputed('.opening-label', 'color'))), [17, 17, 17, 1]);
+          ['Dark Mode: Night ink', { colorScheme: 'dark' }, async (_page, ev) => {
+            assert.deepEqual(rgba((await ev(() => T.rtLoader()))!.background), [28, 27, 33, 1]);
+            assert.deepEqual(rgba(await ev(() => T.rtComputed('.opening-label', 'color'))), [242, 238, 227, 1]);
+            assert.deepEqual(rgba(await ev(() => T.rtComputed('.opening-bar', 'border-top-color'))), [0, 0, 0, 1], 'a black border');
           }],
         ],
       });

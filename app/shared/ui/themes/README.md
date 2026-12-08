@@ -336,8 +336,8 @@ only once its page is drawn).
 
 The built-in themes each have a loader of their own, in their own language:
 Arcadia a soft tile in the space's colour with a thin ring turning in it,
-Neubrutalism Margin's words in its heavy type over a chunky bar with a
-striped block running along it, Pixel an hourglass and a meter that fills
+Neubrutalism Margin's words as a small heavy label over a bordered bar
+in the space's colour with a striped block running along it, Pixel an hourglass and a meter that fills
 cell by cell (`steps()`), Liquid Glass one glass capsule on a card lit in
 the space's colour, Material a many-lobed shape turning and breathing in a
 round container (Material 3 Expressive's loading indicator, by transform alone). How they're built, to copy: the `<m-page-loader>` itself
@@ -525,7 +525,7 @@ host. Immutable: rows that didn't change are the same objects.
   `open`, `tabId`, `folderId`, `nested`, `depth`, `drifted`, `rootUrl`.
 - `away` (with `active`): the row is this window's chosen tab, shown live in another window of the profile (two
   windows on one space list the same tabs, and the tab follows the window in front: docs/BROWSER-WINDOWS.md §9). Keep it
-  highlighted, faded: Arcadia and Pixel fade the row, Neubrutalism fades the pressed button. Margin draws the
+  highlighted, faded: Arcadia and Pixel fade the row, Neubrutalism fades the chosen tab's card. Margin draws the
   tab's picture, faded, where its page was.
 - `loading` (a row's, and `tab.loading` for the tab in front): the tab's
   page is loading, its page is being left (a link, ⌘R: before the next page

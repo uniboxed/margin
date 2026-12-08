@@ -4,7 +4,7 @@
   "name": "Neubrutalism",
   "version": "0.1.0",
   "author": "Margin",
-  "description": "Dotted ground in the space's color, bordered cards with hard offset shadows, the page as a rounded card.",
+  "description": "Bordered cards with hard offset shadows on a dotted ground, the page as a rounded card: the space's pale tint in light mode, night ink with the space's color in dark.",
   "licence": "Fonts: SIL Open Font License 1.1, see fonts/OFL-ArchivoBlack.txt and fonts/OFL-SpaceGrotesk.txt",
   "modes": ["fullscreen", "windowed", "inpage"],
   "fonts": [
