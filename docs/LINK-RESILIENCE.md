@@ -274,6 +274,37 @@ runningboardd: …:2578:2578] Set darwin role to: Background
 real PID. Its 1 s timer then ran 13.7, 28.8 and 10.6 s late, while `windows.onFocusChanged` was handled within a
 second.)
 
+**Seen again (2026-12-08, same Safari, two profiles, each with the extension on).** At Safari's start the activity was
+taken once per profile, and neither landed on a process that hosts a background page:
+```
+12:46:21.494 Safari: [PID=0, throttler=0x125084710] ProcessThrottler::Activity::Activity: Starting foreground activity / 'Web Extension background content'
+12:46:21.503 Safari: [PID=0, throttler=0x125085e10] ProcessThrottler::Activity::Activity: Starting foreground activity / 'Web Extension background content'
+12:46:21.503 Safari: 0x125085e10 - [PID=0] ProcessThrottler::didDisconnectFromProcess:
+12:46:21.503 Safari: [PID=0, throttler=0x125085e10] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Web Extension background content'
+12:46:21.576 Safari: 0x125084cd0 - [PID=88863] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=2, backgroundActivities=3)
+12:46:21.640 Safari: 0x125085850 - [PID=88872] ProcessThrottler::setThrottleState: Updating process assertion type to 3 (foregroundActivities=2, backgroundActivities=3)
+12:46:21.935 Safari: 0x125084cd0 - [PID=88863] ProcessThrottler::setThrottleState: Updating process assertion type to 1 (foregroundActivities=0, backgroundActivities=2)
+12:46:22.298 Safari: 0x125085850 - [PID=88872] ProcessThrottler::setThrottleState: Updating process assertion type to 1 (foregroundActivities=0, backgroundActivities=2)
+```
+- **Where the activities went.** Throttler 0x125084710 never connected to a process (no line with a real PID, ever).
+  The 0x125085e10 activity was invalidated with its disconnect, and that throttler later served an ordinary tab's
+  process (88878: `Page Load`, `View is visible`).
+- **The background pages' processes.** 88863 and 88872 are the two WebContent processes launched right then. Neither
+  ever had a view.
+- **Their priority.** Each went to assertion type 1 (Background) within a second and never changed. 58 minutes later
+  `ps -o pri` still read 4 for both, against 31 for a normal process.
+- **Window visibility made no difference.** One late request was sent while a Safari window of that profile was the
+  last thing shown on screen. The extension runs at background priority all the time.
+
+The extension acknowledges each request from its native app the moment it reads it. Over the same day, those
+acknowledgements came late whenever the Mac was busy:
+- 55.8 s and 6.0 s (twice) while another heavy process (a test suite) ran;
+- 2.6–2.8 s just after Safari started;
+- 5.1 s after 8.6 s of switching between apps about 11 times a second.
+
+Once a request was read, the extension's own part was mostly 0.2–0.4 s. During the 55.8 s case it too took 26 s,
+starved throughout. When the Mac is idle the same requests are read in under 100 ms.
+
 **Where:** `Source/WebKit/UIProcess/Extensions/Cocoa/WebExtensionContextCocoa.mm`, lines 2538–2548 at tag
 `WebKit-7625.2.8.11.9`:
 ```
@@ -297,7 +328,10 @@ or have the activity group follow a main-frame process swap (`WebPageProxy::swap
 
 **Impact:** extensions that keep a connection to a native app (WebSocket, native messaging) see their background
 page's work delayed by up to tens of seconds under load or after login, which looks like a hang to the person.
-Extension events still arrive on time, so the extension can't tell it's being throttled.
+Extension events still arrive on time, so the extension can't tell it's being throttled. The process stays at
+background priority for its whole life, whether or not any of Safari's windows are visible. An extension can't raise
+it: in Safari's log, no activity was taken on that process after the start, through tab switches, extension
+events and API calls.
 
 ## 5. Tests (each written failing first, against today's code)
 
