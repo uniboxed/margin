@@ -83,9 +83,12 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       });
       assert.equal(await page.evaluate(() => (globalThis as any).ran), 'started');
       // (The card at its end, CARD_MS on; then the circle well past the new card's top and far from the window's corner:
-      // from 13% to 90% of its way, 0.6 to 3 s of its 4.)
+      // from 13% to 90% of its way, 0.6 to 3 s of its 4: read at 1.6 s of its own time.)
       await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1), null, { timeout: 5000 });
-      await page.waitForTimeout(1100);
+      await page.waitForFunction(() => {
+        const a = document.getAnimations().find((x) => (x.effect as KeyframeEffect | null)?.pseudoElement === '::view-transition-new(root)');
+        return Number(a?.currentTime ?? 0) >= 1600;
+      }, null, { timeout: 5000 });
       const state = await page.evaluate(() => {
         const frame = document.querySelector('#m-theme-card > div');
         const r = frame?.getBoundingClientRect();
@@ -141,15 +144,17 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const w = globalThis as any;
         document.body.className = '';
         w.unmoved = 0;
+        // (Its circle alone said: `unmoved` called, in the transition's update.)
+        w.said = new Promise<void>((r) => { w.wake = r; });
         w.run = w.motion.moveCard(window, document.querySelector('.page'), {
           draw: async () => w.draw(),
           drawn: () => false,
-          unmoved: async () => { w.unmoved++; },
+          unmoved: async () => { w.unmoved++; w.wake(); },
         });
       });
       const alone = await page.evaluate(async () => {
         const w = globalThis as any;
-        await new Promise((r) => setTimeout(r, 300));
+        await w.said;
         const during = { frame: !!document.getElementById('m-theme-card'), unmoved: w.unmoved };
         w.run.finish();
         const out = await w.run.done;
