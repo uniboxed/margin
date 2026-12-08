@@ -24,7 +24,7 @@ const BASE: Record<string, { loosePin: Lefts, folder: Lefts, folderPin: Lefts, s
   arcadia: { loosePin: { row: 8, icon: 18, title: 43 }, folder: { row: 8, icon: 16.5, title: 43 }, folderPin: { row: 24, icon: 34, title: 59 }, step: 16 },
   'liquid-glass': { loosePin: { row: 18, icon: 27, title: 51 }, folder: { row: 18, icon: 43, title: 65 }, folderPin: { row: 32, icon: 41, title: 65 }, step: 14 },
   neubrutalism: { loosePin: { row: 14, icon: 24, title: 50 }, folder: { row: 11, icon: 21, title: 44 }, folderPin: { row: 21, icon: 31, title: 57 }, step: 14 },
-  pixel: { loosePin: { row: 26, icon: 52, title: 78 }, folder: { row: 26, icon: 30, title: 46 }, folderPin: { row: 26, icon: 52, title: 78 }, step: 14 },
+  pixel: { loosePin: { row: 16, icon: 34, title: 59 }, folder: { row: 16, icon: 23.5, title: 41 }, folderPin: { row: 22, icon: 40, title: 65 }, step: 14 }, // (2026-12-08: the light/dark redraw, no panel round the sidebar)
   material: { loosePin: { row: 12, icon: 28, title: 58 }, folder: { row: 12, icon: 28, title: 56 }, folderPin: { row: 32, icon: 48, title: 78 }, step: 20 },
 };
 const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 0.5, `${what}: ${a} (want ${b})`);

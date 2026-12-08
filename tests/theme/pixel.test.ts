@@ -1,13 +1,14 @@
-// Pixel as a theme package (app/shared/ui/themes/pixel/, the "Sidebar ·
-// Pixel / 8-bit" board) in real engines: Playwright's WebKit and Chromium,
-// headless, every network request refused. It loads as a built-in theme with
-// nothing removed and its two fonts from bundled bytes; draws the board's
-// sidebar (WORLD n-1, folders, rows and their states, TODAY, the numbered
-// chips) through the runtime with a mock host; places the page's box (docked,
-// hidden with and without the frame, peek, the width setting); never paints
-// over the page's box (checked on screen, pixel by pixel); caps the palette
-// and drives it from the keyboard; draws every part with Margin's words only;
-// and keeps its cursors still (no blink: 2026-11-29).
+// Pixel as a theme package (app/shared/ui/themes/pixel/: "Paper arcade" light,
+// "Quiet night" dark, 2026-12-08) in real engines: Playwright's WebKit and
+// Chromium, headless, every network request refused. It loads as a built-in
+// theme with nothing removed and its two fonts from bundled bytes; draws the
+// sidebar (the n-1 world tag, folders, rows and their states, TODAY, the
+// numbered chips) through the runtime with a mock host; places the page's box
+// (docked, hidden with and without the frame, peek, the width setting); never
+// paints over the page's box (checked on screen, pixel by pixel); caps the
+// palette and drives it from the keyboard; draws every part with Margin's
+// words only; follows the system's light or dark; and keeps its cursors still
+// at rest (no blink: 2026-11-29).
 // `npm run test:theme`. (Its loading, gestures, notices and behaviors run in
 // feedback.test.ts and behaviors.test.ts with the other themes.)
 import { test } from 'node:test';
@@ -104,11 +105,11 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(r.fonts, [true, true], 'Press Start 2P and Pixelify Sans are ready');
       });
 
-      await t.test('the board\'s sidebar: WORLD 1-1, the name, ×count, folders, rows, TODAY, CLEAR, the numbered chips', async () => {
+      await t.test('the sidebar: the 1-1 world tag, the name, ×count, folders, rows, TODAY, CLEAR, the numbered chips', async () => {
         await mount();
-        assert.deepEqual(await text('.space-head .world'), ['WORLD 1-1']);
+        assert.deepEqual(await text('.space-head .world'), ['1-1']);
         assert.deepEqual(await text('.space-name'), ['Personal']);
-        assert.equal(await ev(() => T.rtComputed('.space-name', 'text-transform')), 'uppercase', 'in capitals, as the board');
+        assert.equal(await ev(() => T.rtComputed('.space-name', 'text-transform')), 'none', 'as it was written, readable');
         assert.deepEqual(await text('.space-head .count'), ['×200']);
         assert.equal(await count('.tab'), 200);
         assert.equal(await count('.folder'), 2);
@@ -125,16 +126,20 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await count('.today .tab .x'), 170, 'every tab has its ×');
         assert.equal(await ev(() => T.rtVisible('.today .tab .x')), false, 'shown on hover only');
         assert.equal(await count('[m-action], [m-arg], m-for, m-if, m-else'), 0, 'no template syntax left');
-        // The board's colors and type.
-        assert.equal(await ev(() => T.rtComputed('.sidebar', 'background-color')), 'rgb(42, 40, 80)');
-        assert.equal(await ev(() => T.rtComputed('.tab.on', 'color')), 'rgb(255, 236, 39)');
-        assert.equal(await ev(() => T.rtComputed('.tab.on', 'background-color')), 'rgb(59, 56, 112)');
-        assert.match((await ev(() => T.rtComputed('.space-name', 'font-family')))!, /Press Start 2P/);
+        // Paper arcade's colours and type (the light look: Playwright's default scheme).
+        assert.equal(await ev(() => T.rtComputed('.sidebar', 'background-color')), 'rgba(0, 0, 0, 0)', 'no panel round the sidebar: straight on the ground');
+        assert.equal(await ev(() => T.rtComputed('.tab.on', 'color')), 'rgb(43, 35, 64)', 'the row shown keeps the ink');
+        assert.equal(await ev(() => T.rtComputed('.tab.on', 'background-color')), 'rgb(255, 255, 255)', 'a white key');
+        assert.match((await ev(() => T.rtComputed('.tab.on', 'box-shadow')))!, /rgb\(43, 35, 64\).*inset/, 'with an ink rim');
+        assert.match((await ev(() => T.rtComputed('.space-name', 'font-family')))!, /Pixelify Sans/);
         assert.match((await ev(() => T.rtComputed('.tab .title', 'font-family')))!, /Pixelify Sans/);
-        assert.equal(await ev(() => T.rtComputed('.space-head .world', 'color')), 'rgb(255, 210, 63)', 'WORLD in the space\'s color');
-        // Another space: WORLD 2-1.
+        assert.equal(await ev(() => T.rtComputed('.tab .title', 'font-size')), '14px', 'titles readable, never the display font');
+        assert.match((await ev(() => T.rtComputed('.space-head .world', 'font-family')))!, /Press Start 2P/, 'the display font for the tiny tag');
+        assert.equal(await ev(() => T.rtComputed('.space-head .world', 'font-size')), '7px');
+        assert.notEqual(await ev(() => T.rtComputed('.space-head .world', 'color')), 'rgb(43, 35, 64)', 'the tag in the space\'s colour, deepened (not the ink)');
+        // Another space: 2-1.
         await ev(() => T.rtApply('switchSpace', 'work'));
-        assert.deepEqual(await text('.space-head .world'), ['WORLD 2-1']);
+        assert.deepEqual(await text('.space-head .world'), ['2-1']);
         assert.deepEqual(await text('.space-name'), ['Work']);
         assert.equal(await count('.chip.on'), 1);
         assert.deepEqual(await ev(() => T.rtAttr('.chip', 'aria-pressed', 1)), 'true');
@@ -144,7 +149,7 @@ for (const [name, engine] of ENGINES) {
         await mount();
         assert.ok(await count('.tab.asleep') > 0);
         assert.equal(await count('.tab.asleep .zz'), await count('.tab.asleep'), 'a "z" on each sleeping row');
-        assert.equal(await ev(() => T.rtComputed('.tab.asleep .title', 'opacity')), '0.55');
+        assert.equal(await ev(() => T.rtComputed('.tab.asleep .title', 'color')), 'rgb(107, 99, 128)', 'dimmed to the secondary ink (4.8:1, still readable)');
         assert.ok(await count('.tab .eq') > 0, 'playing rows: the green bars');
         assert.equal(await count('.tab .eq i'), 3 * await count('.tab .eq'));
         assert.equal(await ev(() => T.rtComputed('.tab .eq i', 'animation-name')), 'px-eq');
@@ -220,11 +225,16 @@ for (const [name, engine] of ENGINES) {
           const bad = [];
           for (let y = l.top; y < 900 - l.bottom; y += 7) for (let x = l.left; x < 1440 - l.right; x += 7) if (shot.at(x, y) !== '#ff00ff') bad.push([x, y, shot.at(x, y)]);
           assert.deepEqual(bad.slice(0, 5), [], `${JSON.stringify(settings)}: the page shows through everywhere in its box`);
-          // Just outside: the light pixel border, and its notched corner the ground.
-          assert.equal(shot.at(l.left + 40, l.top - 2), '#f1f1f1', 'the border above');
-          assert.equal(shot.at(l.left - 2, l.top + 40), '#f1f1f1', 'the border at its left');
-          assert.equal(shot.at(l.left - 2, l.top - 2), '#1d1b33', 'a notched corner: the ground');
-          assert.equal(shot.at(1440 - 6, 450), '#1d1b33', 'the ground in the gutter');
+          // Just outside: the ground above and at its left, a hard stepped shadow (2 px, then 4 px) at its bottom right.
+          const r = 1440 - l.right, b = 900 - l.bottom;
+          assert.equal(shot.at(l.left + 40, l.top - 2), '#f3eee2', 'the ground above');
+          assert.equal(shot.at(l.left - 2, l.top + 40), '#f3eee2', 'the ground at its left');
+          assert.equal(shot.at(l.left + 40, b + 1), '#2b2340', 'the shadow under it');
+          assert.equal(shot.at(r + 1, l.top + 40), '#2b2340', 'the shadow at its right');
+          assert.equal(shot.at(r + 3, l.top + 5), '#2b2340', 'the shadow\'s second step');
+          assert.equal(shot.at(r + 3, l.top + 3), '#f3eee2', 'its stepped corner: the ground');
+          assert.equal(shot.at(l.left + 1, b + 1), '#f3eee2', 'its other stepped corner: the ground');
+          assert.equal(shot.at(1440 - 6, 450), '#f3eee2', 'the ground in the gutter');
         }
       });
 
@@ -269,7 +279,9 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await text('.menu .menu-item'), items, 'each item its label, nothing more');
         assert.equal(await ev(() => T.rtAttr('.menu', 'aria-label')), 'Tab');
         assert.ok(await count('.menu-sep') > 0);
-        assert.equal(await ev(() => T.rtComputed('.menu', 'background-color')), 'rgb(29, 27, 51)', 'a dark box with the light pixel border');
+        assert.equal(await ev(() => T.rtComputed('.menu', 'background-color')), 'rgb(255, 255, 255)', 'a white panel');
+        assert.equal((await ev(() => T.rtComputed('.menu', 'box-shadow')))!.split('rgb').length - 1, 8, 'its notched ink border and notched hard shadow, four hard shadows each');
+        assert.equal(await ev(() => T.rtComputed('.menu', 'clip-path')), 'none', 'no clip (it would cut its shadow)');
         await ev(() => T.rtSetUi({ menu: null }));
 
         await ev(() => T.rtDispatch('space.edit', 'personal'));
@@ -290,7 +302,8 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.rtSetUi({ notice: null }));
         await ev(() => T.rtSetUi({ prompt: { id: 'app', title: 'Install Margin.app', text: 'Margin needs its app on the Mac.', actions: [{ id: 'later', label: 'Later' }, { id: 'ok', label: 'Install', primary: true }] } }));
         assert.deepEqual(await text('.prompt-title, .prompt-text, .prompt button'), ['Install Margin.app', 'Margin needs its app on the Mac.', 'Later', 'Install']);
-        assert.equal(await ev(() => T.rtComputed('.prompt-title', 'color')), 'rgb(255, 236, 39)');
+        assert.equal(await ev(() => T.rtComputed('.prompt-title', 'color')), 'rgb(43, 35, 64)');
+        assert.match((await ev(() => T.rtComputed('.prompt-title', 'font-family')))!, /Press Start 2P/, 'a small label in the display font');
         assert.equal((await ev(() => T.rtLayouts())).at(-1)!.right, 16, 'a prompt moves nothing either');
         await ev(() => T.rtDispatch('prompt.close'));
         assert.equal(await count('.prompt'), 0);
@@ -313,7 +326,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(await count('.settings-form .setting') > 5);
         const options = await ev(() => [...__rt.target.querySelectorAll('.settings-form select option')].map((o) => o.textContent));
         assert.deepEqual(options.slice(0, 3), ['Arcadia', 'Neubrutalism', 'Pixel'], 'Pixel in the theme choice');
-        assert.equal(await ev(() => T.rtComputed('.settings-form select', 'background-color')), 'rgb(11, 10, 26)');
+        assert.equal(await ev(() => T.rtComputed('.settings-form select', 'background-color')), 'rgb(255, 255, 255)');
         assert.equal(await ev(() => T.rtComputed('.settings-form input.toggle', 'appearance')), 'none', 'toggles drawn as pixel boxes');
         assert.ok(await count('.setting-group') > 0);
       });
@@ -342,13 +355,16 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await ev(() => T.rtAnimations().filter((a) => a.name === 'px-blink')), [], 'nothing blinks');
       });
 
-      await t.test('one look, dark, in both system modes', async () => {
+      await t.test('two looks, the system\'s mode choosing: Paper arcade (light) and Quiet night (dark)', async () => {
         const look = async (scheme: 'light' | 'dark') => {
           await page.emulateMedia({ colorScheme: scheme });
           await mount({ inNewTab: true });
           return ev(() => ['.sidebar', '.tab.on', '.launcher', '.address'].map((s) => [T.rtComputed(s, 'background-color'), T.rtComputed(s, 'color')]));
         };
-        assert.deepEqual(await look('light'), await look('dark'));
+        assert.deepEqual(await look('light'), [['rgba(0, 0, 0, 0)', 'rgb(43, 35, 64)'], ['rgb(255, 255, 255)', 'rgb(43, 35, 64)'], ['rgb(243, 238, 226)', 'rgb(43, 35, 64)'], ['rgb(255, 255, 255)', 'rgb(43, 35, 64)']], 'cream ground, ink, white panels');
+        assert.deepEqual(await look('dark'), [['rgba(0, 0, 0, 0)', 'rgb(236, 234, 247)'], ['rgb(45, 42, 82)', 'rgb(236, 234, 247)'], ['rgb(29, 27, 54)', 'rgb(236, 234, 247)'], ['rgb(18, 16, 41)', 'rgb(236, 234, 247)']], 'night ground, light text, darker wells');
+        assert.equal(await ev(() => T.rtComputed('.tab.on', 'box-shadow')), 'none', 'the night\'s row shown: a fill alone');
+        assert.equal(await ev(() => T.rtComputed('.pixel', 'color-scheme')), 'light dark');
         await page.emulateMedia({ colorScheme: null });
         await ev(() => T.unmountRuntime());
       });
@@ -379,7 +395,7 @@ for (const [name, engine] of ENGINES) {
             color: T.rtComputed('.opening-fill', 'background-color'), timing: T.rtComputed('.opening-fill', 'animation-timing-function'), border: T.rtComputed('.opening-frame', 'box-shadow'), radius: T.rtComputed('.opening-frame', 'border-top-left-radius'),
             font: T.rtComputed('.opening-label', 'font-family'), upper: T.rtComputed('.opening-label', 'text-transform'), caret: T.rtComputed('.opening-caret', 'animation-name'), glass: T.rtCount('m-page-loader svg.opening-glass path') }));
           const a = await read();
-          assert.deepEqual(rgba(a.card), [29, 27, 51, 1], 'the night ground');
+          assert.deepEqual(rgba(a.card), [243, 238, 226, 1], 'the cream ground (light)');
           assert.match(a.font ?? '', /Press Start 2P/, 'Margin\'s words in the pixel type');
           assert.equal(a.upper, 'uppercase');
           assert.equal(await ev(() => document.fonts.check('12px "Press Start 2P"')), true, 'its bundled font');
@@ -404,8 +420,8 @@ for (const [name, engine] of ENGINES) {
           assert.ok(widths.size >= 4, `… and filling (${[...widths]})`);
         },
         looks: [
-          ['a light system mode: the same look', { colorScheme: 'light' }, async (_page, ev) => {
-            assert.deepEqual(rgba((await ev(() => T.rtLoader()))!.background), [29, 27, 51, 1]);
+          ['a dark system mode: the night ground', { colorScheme: 'dark' }, async (_page, ev) => {
+            assert.deepEqual(rgba((await ev(() => T.rtLoader()))!.background), [29, 27, 54, 1]);
           }],
         ],
       });
