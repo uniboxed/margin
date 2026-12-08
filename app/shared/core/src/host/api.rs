@@ -659,6 +659,16 @@ pub enum Request {
         launched_by_margin: bool,
         promoted: bool,
     },
+    /// Whether a host made a Dock app by the person's open is quit and opened again with none (gone.rs `redock_promoted`).
+    #[serde(rename_all = "camelCase")]
+    RedockPromoted {
+        is_app: bool,
+        window_mode: bool,
+        launched_by_margin: bool,
+        docked: bool,
+        promoted: bool,
+        opened_from_outside: bool,
+    },
 }
 
 fn quit_end_json(end: super::closing::QuitEnd) -> Value {
@@ -1429,6 +1439,16 @@ impl HostCore {
                 let act = what.map_or(HeardDo::Nothing, |w| heard(w, docked, launched_by_margin, promoted));
                 json!({ "act": match act { HeardDo::OutsideOpen => "outsideOpen", HeardDo::ReadType => "readType", HeardDo::Nothing => "nothing" } })
             }
+            Request::RedockPromoted {
+                is_app,
+                window_mode,
+                launched_by_margin,
+                docked,
+                promoted,
+                opened_from_outside,
+            } => {
+                json!({ "redock": super::gone::redock_promoted(is_app, window_mode, launched_by_margin, docked, promoted, opened_from_outside) })
+            }
             Request::Leftovers { hosted_main, gone, mains, leftovers, margin_current, keeps } => {
                 match super::leftovers::leftovers(&leftovers, margin_current, keeps) {
                     Err(super::leftovers::AskKeeps) => json!({ "askKeeps": true }),
@@ -1616,6 +1636,16 @@ mod tests {
         assert_eq!(h(&mut core, "openRequest"), json!("outsideOpen"));
         assert_eq!(h(&mut core, "typeChanged"), json!("readType"));
         assert_eq!(h(&mut core, "other"), json!("nothing"));
+        let r = |core: &mut HostCore, opened: bool| {
+            call(
+                core,
+                json!({ "type": "redockPromoted", "isApp": true, "windowMode": true, "launchedByMargin": true,
+                        "docked": false, "promoted": true, "openedFromOutside": opened }),
+            )["redock"]
+                .clone()
+        };
+        assert_eq!(r(&mut core, true), json!(true));
+        assert_eq!(r(&mut core, false), json!(false));
     }
 
     #[test]

@@ -163,6 +163,9 @@ final class HostEngine {
         // The visible hosts' order looked at after they're fronted, until the focused one is in front, for this long
         // (then the ones out of place raised once more: `frontVisible`).
         var orderWait = HostCore.wait("orderWait", 0.15)
+        // The person's open of an app: LaunchServices activates it after its notices (the real screen, 2026-12-07
+        // 20:47:00: 58 ms after them), waited for this long at most before the one shown is quit to be opened again.
+        var openActivationWait = 0.5
         // A full-screen window's room above it for its own toolbar window (Safari's, resting just above its window:
         // 52 pt, measured on the real screen), counted in two visible hosts' overlap (`overlapping`). A stacked split's
         // band above a Safari pane is as tall (`SAFARI_TOOLBAR`): its toolbar meets the pane above, never overlaps it.
@@ -1132,7 +1135,9 @@ final class HostEngine {
             guard let host = self.hosts[id] else { return .failed(.window, "not hosted") }
             // (Several visible, or it was in another role: a layout of it alone, the others parked.)
             guard self.alone(id) else { return await self.applyLayout(main: host.target, mainRect: nil, extras: [], focused: nil)[id] ?? .failed(.window, "not laid out") }
-            let r: HostResult = self.shown == id ? .shown(id, placed: await self.place(host)) : await self.bringIn(host, isNew: false)
+            var r: HostResult = self.shown == id ? .shown(id, placed: await self.place(host)) : await self.bringIn(host, isNew: false)
+            // (Quit to have no Dock icon again: opened again as a first open, behind the loader, the one shown before parked.)
+            if case .failed(.redock, _) = r { r = await self.openNow(host.target) }
             self.checkListed("after \(id)'s show")
             return r
         }
@@ -1459,7 +1464,7 @@ final class HostEngine {
         for host in hosts.values {
             // (The process gone: its app quit. kill(pid, 0) alone: a running-app lookup is a LaunchServices request a poll.)
             if !sys.processRuns(pid: host.pid) { appQuit(host.pid); continue }
-            if host.launchedByMargin, !host.promoted, !host.docked, sys.policy(pid: host.pid) == .regular { promote(host, why: "its policy reads regular") }
+            if host.launchedByMargin, !host.promoted, !host.docked, sys.policy(pid: host.pid) == .regular { promote(host, why: "its policy reads regular"); redockShown(host) }
             // (Closed and still listed by the window server, in no Space or off screen: gone at once, as two reads that
             // missed. Its unread reads counted by the core: twice in a row gone, one read can miss mid-transition.)
             let read: HostCore.PollRead = closedByItsApp(host) ? .closed : sys.bounds(window: host.window) == nil ? .unread : .read
@@ -3329,7 +3334,9 @@ final class HostEngine {
         if tilesFor != 0, tilesFor != marginSpace, hosts.values.contains(where: { $0.tile != nil }) { await adoptTiles(from: tilesFor) }
         if let host = hosts[id] {
             if shown == id { return .shown(id, placed: await place(host)) }
-            return await bringIn(host, isNew: false)
+            let result = await bringIn(host, isNew: false)
+            // (Quit to have no Dock icon again: opened again as a first open, below.)
+            guard case .failed(.redock, _) = result, hosts[id] == nil else { return result }
         }
         // A first open: the loading animation in the page area from now, the one shown before parked first so it's
         // seen (shown again if this open fails).
@@ -4204,8 +4211,20 @@ final class HostEngine {
         }
         var closingFrom: Double?
         var closingSaid = false
+        var endedFrom: Double?
         while true {
-            live = liveInstances(of: bundle)
+            let listed = sys.running(bundleId: bundle)
+            live = listed.filter { sys.processRuns(pid: $0.pid) }
+            // (An instance whose process ended still listed (NSWorkspace, its exit's notice not handled yet): LaunchServices
+            // refuses a launch of the app until it isn't, its answer given later (the real Mac, 2026-12-07 20:13:21:
+            // Calculator quit to be opened again with no Dock icon, its launch 21 ms on refused, the open failed 10 s
+            // later). Waited for as an instance still being closed, the core's cap.)
+            let ended = listed.count > live.count
+            if ended, endedFrom == nil { endedFrom = sys.now() }
+            if !ended, let from = endedFrom {
+                endedFrom = nil
+                Diagnostics.note("host: \(id?.description ?? bundle): its ended instance still listed for \(ms(since: from)) ms: started once it wasn't")
+            }
             // (An instance of it whose row's close goes on in the background: that close waited for first, the core's.)
             // (A revealed window's close still going on too: its app may yet be asked to quit by it.)
             let closing = (!closingHosts.isEmpty && live.contains { app in closingHosts.values.contains { $0.pid == app.pid } })
@@ -4215,7 +4234,7 @@ final class HostEngine {
                 closingSaid = true
                 Diagnostics.note("host: \(id?.description ?? bundle): its last instance's close (in the background) waited for \(ms(since: from)) ms")
             }
-            let step = core.launchNext(run, now: sys.now(), live: live.map(\.pid), held: sys.heldModifierKeys(), wanted: wanted?() ?? true, asked: asked, closing: closing)
+            let step = core.launchNext(run, now: sys.now(), live: live.map(\.pid), held: sys.heldModifierKeys(), wanted: wanted?() ?? true, asked: asked, closing: closing || ended)
             let pid = (step["pid"] as? NSNumber).map { pid_t(truncating: $0) }
             switch step["step"] as? String {
             case "wait":
@@ -4359,8 +4378,14 @@ final class HostEngine {
             }
             return await giveUp(host, isNew: isNew, failed, why, previous: nil)
         }
+        // (Made a Dock app by the person's open: quit and opened again with none by the caller, never on a show again of
+        // the one before (`retrying`): nothing would open it again.)
+        if isApp, !retrying, redocks(host) {
+            await redockClose(host, why: "made a Dock app by an open of the person's: opened again with no Dock icon")
+            return .failed(.redock, "made a Dock app by an open of the person's")
+        }
         if isApp, host.mode == .window, await dockForFullScreen(host) == .useless {
-            await closeNow(host.id, why: "given its Dock icon, its window still couldn't go full screen: opened again with none", quiet: true)
+            await redockClose(host, why: "given its Dock icon, its window still couldn't go full screen: opened again with none")
             return .failed(.redock, "its Dock icon didn't let it go full screen")
         }
         switch core.bringIn(host.handle, .route, isNew: isNew, retrying: retrying, preparing: preparing) {
@@ -6989,7 +7014,8 @@ final class HostEngine {
             // (A row's close: whether its app asks something read at each step, Accessibility's word too: what the observed
             // model can't see, a sheet or an alert as macOS 27 draws it.)
             askingNow = exit == .watched ? await isAsking(host) : asking(host)
-            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: askingNow, covered: covered), answer: answer)
+            // (Quiet: a redock, opened again at once.)
+            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: askingNow, covered: covered, reopens: quiet), answer: answer)
             answer = nil
             switch next["step"] as? String {
             case "hide":
@@ -7442,9 +7468,10 @@ final class HostEngine {
 
     // A host's facts for the close's decisions (host/close.rs), as they are now (`sharesApp`, `asking`: the caller's,
     // read when it reads them).
-    private func closeFacts(_ host: Host, sharesApp: Bool = false, asking: Bool = false, covered: Bool = false) -> HostClose.Facts {
+    private func closeFacts(_ host: Host, sharesApp: Bool = false, asking: Bool = false, covered: Bool = false, reopens: Bool = false) -> HostClose.Facts {
         var f: HostClose.Facts = []
         if covered { f.insert(.covered) }
+        if reopens { f.insert(.reopens) }
         if host.launchedByMargin { f.insert(.launchedByMargin) }
         if host.safariWindow != nil { f.insert(.copyWindow) }
         if asking { f.insert(.asking) }
@@ -7786,12 +7813,14 @@ final class HostEngine {
                 Diagnostics.note("host: \(host.id): opened from outside (LaunchServices \(code)): kept hosted")
                 emit(.outsideOpen(host.id))
                 lookBroughtForward(pid, "LaunchServices \(code)")
+                // (Made a Dock app before this open was heard: the one shown is opened again with none now.)
+                if host.promoted { redockShown(host) }
             case "readType":
                 // (LaunchServices' 561 says its type changed, not to what: an iPad app quitting makes itself a background
                 // app first, seen 2026-11-15 with FaceTime, the Dock saying "App background type did not change". A
                 // promotion whose policy reads regular only later is the poll's.)
                 switch sys.policy(pid: pid) {
-                case .regular?: promote(host, why: "LaunchServices \(code)")
+                case .regular?: promote(host, why: "LaunchServices \(code)"); redockShown(host)
                 case let p: Diagnostics.note("host: \(host.id): its type changed (LaunchServices \(code)), now \(p == .prohibited ? "a background app" : p == .accessory ? "still no Dock icon" : "unread")\(quitAsked.contains(pid) ? ", as it quits" : ""): not a Dock app")
                 }
             default: break
@@ -7847,6 +7876,58 @@ final class HostEngine {
         host.promoted = true
         Diagnostics.note("host: \(host.id): now a normal app with a Dock icon (\(why)): kept hosted")
         emit(.promoted(host.id))
+    }
+
+    // A window-mode app Margin started with no Dock icon, made a Dock app by the person's open of it (core host/gone.rs
+    // `redock_promoted`): quit and opened again with none as it's shown. Its type read first when an open of the
+    // person's was heard and it isn't known to be a Dock app yet (LaunchServices' 561 can come after the show begins);
+    // only such a one's is read, a window-mode app's every switch passes here.
+    private func redocks(_ host: Host) -> Bool {
+        if host.outsideOpens > 0, host.launchedByMargin, !host.promoted, !host.docked, host.mode == .window, sys.policy(pid: host.pid) == .regular {
+            promote(host, why: "read as it's shown")
+        }
+        return core.redockPromoted(isApp: true, windowMode: host.mode == .window, launchedByMargin: host.launchedByMargin, docked: host.docked,
+                                   promoted: host.promoted, openedFromOutside: host.outsideOpens > 0)
+    }
+
+    // Closed to be opened again at once with no Dock icon (the caller's open next), unsaid to the session. Margin made
+    // the front app first when its app is: macOS gives the activation to another app as the front one quits, and the
+    // display goes where that one's windows are (the real screen, 2026-12-07 20:36:59: Finder, the Desktop, 0.8 s
+    // there until the new instance was shown).
+    private func redockClose(_ host: Host, why: String) async {
+        if marginWindow != 0, (sys.frontProcess() ?? sys.frontApp()) == host.pid {
+            let taken = makeMarginFront(window: marginWindow)
+            Diagnostics.note("host: \(host.id): its app in front as it's quit to be opened again: Margin made the front app first\(taken ? "" : " (not taken)")")
+        }
+        await closeNow(host.id, why: why, quiet: true)
+    }
+
+    // The one shown alone made a Dock app by the person's open (no show of it follows: it's in sight): quit and opened
+    // again with none now, in the queue, its item shown again behind the loader. A parked one's is at its show (`bringIn`).
+    private func redockShown(_ host: Host) {
+        guard shown == host.id, case .app = host.target, core.redockPromoted(isApp: true, windowMode: host.mode == .window, launchedByMargin: host.launchedByMargin,
+                                                                             docked: host.docked, promoted: host.promoted, openedFromOutside: host.outsideOpens > 0) else { return }
+        let id = host.id
+        Task {
+            await self.serial {
+                guard let host = self.hosts[id], self.shown == id, self.alone(id), self.redocks(host) else { return }
+                // (Opened by the person from another Space, a Desktop: taken to Margin's, where it's shown, as `showSpace`.)
+                if self.marginWindow != 0, self.showSpace(of: self.marginWindow) == false { Diagnostics.note("host: \(id): Margin's Space couldn't be made the current one") }
+                // (The open's own activation of its app comes after LaunchServices' notices: Margin taken in front before
+                // it, the app's quit would give the activation to another app all the same (Finder, the display to the
+                // Desktop: the real screen, 2026-12-07 20:47:00). Margin made the front app, the app's activation waited
+                // for (`openActivationWait` at most: one that came before its notices comes no more), then quit with
+                // Margin made the front app again (`redockClose`).)
+                let front = { (self.sys.frontProcess() ?? self.sys.frontApp()) == host.pid }
+                if self.marginWindow != 0, front() { _ = self.makeMarginFront(window: self.marginWindow) }
+                let t0 = self.sys.now()
+                let came = await self.wait(self.options.openActivationWait, every: self.options.memberEvery) { front() }
+                Diagnostics.note("host: \(id): \(came ? "its activation by the person's open came \(self.ms(since: t0)) ms on" : "no activation of it within \(Int(self.options.openActivationWait * 1000)) ms")")
+                await self.redockClose(host, why: "made a Dock app by an open of the person's while shown: opened again with no Dock icon")
+                let r = await self.openNow(host.target)
+                Diagnostics.note("host: \(id): opened again with no Dock icon: \(r)")
+            }
+        }
     }
 
     private func checkOrphans(_ when: String) {

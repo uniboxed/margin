@@ -60,6 +60,9 @@ pub struct Facts {
     /// Another window of its app's is open in a user Space, not hosted (the person's work in it: another profile's
     /// window in Safari, one they opened in it). Read for a Safari window's host only.
     pub others_open: bool,
+    /// Quit to be opened again at once, its item kept (a redock: with no Dock icon again): its window kept for that
+    /// start, as its app restores it.
+    pub reopens: bool,
 }
 
 impl Facts {
@@ -86,6 +89,7 @@ impl Facts {
             exit_unconfirmed: on(16),
             covered: on(17),
             others_open: on(18),
+            reopens: on(19),
         }
     }
 }
@@ -149,9 +153,11 @@ pub fn quits(f: &Facts) -> bool {
 
 /// Whether its window may be closed by its close button before its quit, asked of its app (does it keep its windows
 /// across a quit: the OS side reads that only when this says so). Never a window Accessibility didn't take a frame
-/// for (it wouldn't press its button either).
+/// for (it wouldn't press its button either), nor one quit to be opened again at once (`reopens`): an app keeping its
+/// windows across a quit would restore none, and start with no window (Calculator, 2026-12-07: 1.5 s, then Margin's
+/// reopen).
 pub fn close_first_asks(quits: bool, f: &Facts) -> bool {
-    quits && f.an_app && !f.copy_window && !f.ax_refused
+    quits && f.an_app && !f.copy_window && !f.ax_refused && !f.reopens
 }
 
 /// Not closed first: a window-mode one and the person's go home.

@@ -56,6 +56,10 @@ fn quit_closed_first_home_and_where_before_the_quit() {
     assert!(!close_first_asks(true, &Facts { ax_refused: true, ..app() }), "its button wouldn't be pressed");
     assert!(!close_first_asks(true, &Facts { copy_window: true, ..app() }));
     assert!(!close_first_asks(true, &Facts { an_app: false, ..app() }));
+    assert!(
+        !close_first_asks(true, &Facts { reopens: true, ..app() }),
+        "quit to be opened again at once: its window kept for that start"
+    );
     assert!(home_after(false, &Facts { window_mode: true, ..app() }));
     assert!(home_after(false, &Facts { person: true, ..app() }));
     assert!(!home_after(true, &Facts { window_mode: true, ..app() }), "closed: nothing to take home");
@@ -109,6 +113,7 @@ fn the_ffis_bits_are_the_fields_in_order() {
     assert!(all.launched_by_margin && all.exit_unconfirmed && all.ax_refused && all.safari);
     assert_eq!(Facts::from_bits(1 << 8), Facts { member: true, ..Facts::default() });
     assert_eq!(Facts::from_bits(1 << 16), Facts { exit_unconfirmed: true, ..Facts::default() });
+    assert_eq!(Facts::from_bits(1 << 19), Facts { reopens: true, ..Facts::default() });
 }
 
 #[test]

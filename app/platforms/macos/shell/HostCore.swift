@@ -999,7 +999,7 @@ nonisolated enum HostClose {
         static let viaCopy = Facts(rawValue: 1 << 9), ownSpace = Facts(rawValue: 1 << 10), person = Facts(rawValue: 1 << 11)
         static let privateSpace = Facts(rawValue: 1 << 12), madeByMargin = Facts(rawValue: 1 << 13), safari = Facts(rawValue: 1 << 14)
         static let axRefused = Facts(rawValue: 1 << 15), exitUnconfirmed = Facts(rawValue: 1 << 16)
-        static let covered = Facts(rawValue: 1 << 17), othersOpen = Facts(rawValue: 1 << 18)
+        static let covered = Facts(rawValue: 1 << 17), othersOpen = Facts(rawValue: 1 << 18), reopens = Facts(rawValue: 1 << 19)
     }
     // How the close waits: a failed open (waited), a row closed (watched), Margin's quit.
     enum Exit: UInt8 { case waited = 0, watched, atQuit }
@@ -1184,6 +1184,12 @@ nonisolated extension HostCore {
     // Heard from outside about a host's process (core host/gone.rs `heard`): "outsideOpen", "readType" or "nothing".
     func heard(_ what: String, docked: Bool, launchedByMargin: Bool, promoted: Bool) -> String {
         call(["type": "heard", "what": what, "docked": docked, "launchedByMargin": launchedByMargin, "promoted": promoted])["act"] as? String ?? "nothing"
+    }
+    // Whether a host made a Dock app by the person's open is quit and opened again with none, its item shown (core
+    // host/gone.rs `redock_promoted`).
+    func redockPromoted(isApp: Bool, windowMode: Bool, launchedByMargin: Bool, docked: Bool, promoted: Bool, openedFromOutside: Bool) -> Bool {
+        call(["type": "redockPromoted", "isApp": isApp, "windowMode": windowMode, "launchedByMargin": launchedByMargin, "docked": docked,
+              "promoted": promoted, "openedFromOutside": openedFromOutside])["redock"] as? Bool ?? false
     }
     // A host's other windows (core host/leftovers.rs): the replacement for its window (`hostedMain`: still its app's main
     // one; `gone`: closed) among its app's other `mains` (each "number", "place", "onScreen"), and its `leftovers` (each

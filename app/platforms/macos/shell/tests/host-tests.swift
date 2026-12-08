@@ -722,13 +722,20 @@ final class FakeHostWorld: HostSystem {
     var listedAfterExit: Set<String> = []
     var stale: [pid_t: HostApp] = [:]
     func clearStale() { stale = [:] }
+    // (`staleFor`: listed that long after its exit, then not (NSWorkspace handles the notice); nil: until `clearStale`.
+    // `refusesWhileListed`: LaunchServices' launch of an app it still lists an ended instance of is refused, its answer
+    // given later (asked, nothing started): the real Mac, 2026-12-07 20:13:21, Calculator's launch 21 ms after its exit.)
+    var staleFor: Double?
+    var staleUntil: [pid_t: Double] = [:]
+    var refusesWhileListed = false
+    private func stillListed(_ pid: pid_t) -> Bool { staleUntil[pid].map { clock < $0 } ?? true }
     func processRuns(pid: pid_t) -> Bool { apps[pid] != nil }
     func launchArguments(pid: pid_t) -> [String]? { apps[pid] == nil ? nil : argumentsOf[pid] ?? [] }
     func running(bundleId: String) -> [HostApp] {
         (apps.values.filter { $0.bundle == bundleId && !lsGone.contains($0.pid) }.map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) }
-            + stale.values.filter { $0.bundleId == bundleId }).sorted { $0.pid < $1.pid }
+            + stale.values.filter { $0.bundleId == bundleId && stillListed($0.pid) }).sorted { $0.pid < $1.pid }
     }
-    func app(pid: pid_t) -> HostApp? { lsGone.contains(pid) || terminating.contains(pid) ? nil : apps[pid].map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) } ?? stale[pid] }
+    func app(pid: pid_t) -> HostApp? { lsGone.contains(pid) || terminating.contains(pid) ? nil : apps[pid].map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) } ?? (stillListed(pid) ? stale[pid] : nil) }
     func policy(pid: pid_t) -> HostPolicy? { apps[pid]?.policy }
     @discardableResult func start(_ bundle: String, policy: HostPolicy, windows: Int) -> pid_t {
         let pid = nextPid
@@ -767,7 +774,8 @@ final class FakeHostWorld: HostSystem {
     func launchDockless(bundleId: String, arguments: [String]) -> Bool {
         calls.append("launch \(bundleId)")
         lastArguments = arguments
-        // (LaunchServices knows an ended process at once: a `stale` listing never stops a launch.)
+        // (A `stale` listing stops a launch only when it's played: `refusesWhileListed`.)
+        if refusesWhileListed, !running(bundleId: bundleId).filter({ apps[$0.pid] == nil }).isEmpty { return true }
         guard !fail.contains("launch"), installed.contains(bundleId), !apps.values.contains(where: { $0.bundle == bundleId && !lsGone.contains($0.pid) }) else { return false }
         let spareCount = spares[bundleId] ?? 0
         let firstSpare = nextWindow
@@ -840,7 +848,10 @@ final class FakeHostWorld: HostSystem {
     func quitNow(_ pid: pid_t) {
         terminating.remove(pid)
         guard let a = apps.removeValue(forKey: pid) else { return }
-        if listedAfterExit.contains(a.bundle) { stale[pid] = HostApp(pid: pid, bundleId: a.bundle, launchedAt: a.launchedAt) }
+        if listedAfterExit.contains(a.bundle) {
+            stale[pid] = HostApp(pid: pid, bundleId: a.bundle, launchedAt: a.launchedAt)
+            if let staleFor { staleUntil[pid] = clock + staleFor }
+        }
         if let n = a.windows.first, let w = wins[n] { saved[a.bundle] = w.frame ?? Self.defaultFrame } // (its frame at quit)
         for n in a.windows { wins[n] = nil }
         for (space, p) in owner where p == pid { tiles[space] = nil; owner[space] = nil }
@@ -3958,6 +3969,67 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         hostRun { await e.close(calculator.id) }
         check("window mode: Calculator closed: back at its own place, then quit; its saved frame as it was", w.frameAtQuit["com.apple.calculator"] == CGRect(x: 400, y: 300, width: 230, height: 408)
               && w.saved["com.apple.calculator"] == CGRect(x: 400, y: 300, width: 230, height: 408) && w.apps[p] == nil && clean(w), "\(w.calls)")
+    }
+    // ---- a window-mode app Margin started with no Dock icon, made a Dock app by the person's open of it (Tirth, 2026-12-07:
+    // the Dock took the display to its Desktop each time it came in front; host/gone.rs `redock_promoted`): quit and
+    // opened again with none, its item shown, unsaid to the session; never one made a Dock app with no open heard ----
+    do {
+        let (w, e, _) = world()
+        _ = wired(e)
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        // (What's queued run: twice over, as the bring-forward tests.)
+        func settle() { for _ in 0..<2 { _ = hostRun { await e.repairCutOrder(0) } } }
+        // (Its quit listed a moment after its exit, a launch meanwhile refused: the real Mac's, 2026-12-07 20:13:21.)
+        w.listedAfterExit = ["com.apple.calculator"]
+        w.staleFor = 0.2
+        w.refusesWhileListed = true
+        _ = open(e, calculator)
+        _ = open(e, notes) // (parked behind another)
+        let p = pid(w, "com.apple.calculator")
+        w.openFromOutside(p)
+        settle()
+        check("redock: the person's open of a parked one heard, its promotion said, nothing quit before its show", events.contains(.promoted(calculator.id)) && w.apps[p] != nil && e.hosts[calculator.id]?.pid == p, "\(events)")
+        w.calls = []
+        events = []
+        let old = window(w, "com.apple.calculator")
+        let r = hostRun { await e.show(calculator.id) }
+        let p2 = pid(w, "com.apple.calculator")
+        check("redock: its window never closed before its quit (kept for its start again: an app keeping its windows restores it)",
+              at(w, "terminate \(p)") >= 0 && !w.calls.contains("close \(old)"), "\(w.calls)")
+        check("redock: shown from parked: quit and started again with no Dock icon, shown in window mode, the one before parked",
+              r == .shown(calculator.id, placed: true) && p2 != p && p2 != 0 && w.apps[p] == nil && w.apps[p2]?.policy == .accessory && e.mode(of: calculator.id) == .window
+              && e.hosts[calculator.id]?.pid == p2 && at(w, "terminate \(p)") >= 0 && at(w, "terminate \(p)") < at(w, "launch com.apple.calculator")
+              && e.hosts[notes.id]?.phase == .parked && clean(w), "\(String(describing: r)) \(w.calls)")
+        check("redock: unsaid to the session (no close, no quit, no failure)", !events.contains { if case .closed = $0 { return true }; if case .quitByUser = $0 { return true }; if case .failed = $0 { return true }; return false }, "\(events)")
+        // (Shown, made a Dock app by the person's open: no show follows, opened again now; its app in front, Margin made
+        // the front app before it's quit (else macOS gives the activation to another app, the display to its windows).)
+        events = []
+        w.front = p2
+        w.activeCalls = []
+        w.current = FakeHostWorld.desktop // (opened from the Desktop: taken to Margin's Space, where it's shown)
+        w.openFromOutside(p2)
+        settle()
+        let p3 = pid(w, "com.apple.calculator")
+        check("redock: the one shown opened from the Desktop: Margin's Space made the current one", w.current == FakeHostWorld.marginSpace, "\(w.calls)")
+        check("redock: its app in front: Margin made the front app before its quit", w.activeCalls.contains("makeFront \(ProcessInfo.processInfo.processIdentifier) \(FakeHostWorld.marginWindow)"), "\(w.activeCalls)")
+        check("redock: the one shown made a Dock app: opened again with none at once, shown", p3 != p2 && p3 != 0 && w.apps[p2] == nil && w.apps[p3]?.policy == .accessory
+              && e.hosts[calculator.id]?.pid == p3 && e.hosts[calculator.id]?.phase == .shown && clean(w), "\(events) \(w.calls)")
+        // (Its activation by the open not seen (one that came before LaunchServices' notices): quit all the same, once
+        // the wait for it is over.)
+        w.front = nil
+        w.openFromOutside(p3)
+        settle()
+        let p4 = pid(w, "com.apple.calculator")
+        check("redock: the one shown, no activation of it seen: opened again after the wait", p4 != p3 && p4 != 0 && w.apps[p4]?.policy == .accessory && e.hosts[calculator.id]?.pid == p4, "\(w.calls)")
+        // (A Dock app with no open of the person's heard: kept as it is, a loop's guard.)
+        w.apps[p4]?.policy = .regular
+        e.poll()
+        settle()
+        _ = hostRun { await e.show(notes.id) }
+        _ = hostRun { await e.show(calculator.id) }
+        check("redock: made a Dock app with no open heard: kept", pid(w, "com.apple.calculator") == p4 && events.contains(.promoted(calculator.id)), "\(events)")
+        hostRun { await e.quitAll() }
     }
     do {
         let (w, e, _) = world()
