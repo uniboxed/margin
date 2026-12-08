@@ -137,6 +137,9 @@ final class HostEngine {
         // An app's full-screen ask with nothing to show for it this long after (no new full-screen Space of its app, its
         // AXFullScreen not on): refused. Asked again once the proper way (on its Desktop, its app in front), then failed.
         var fullScreenRefusal = 1.5
+        // ...its app's activation for that ask again (AXFrontmost: it activates itself) seen at most this long after, its
+        // Desktop then made current if macOS hasn't (the real Mac, 2026-12-07 22:33:36: Notes front 58 ms after its ask).
+        var askAgainFrontWait = 0.5
         // The early path (under the freeze, as the slow one): its new Space listed and reserved at once, so macOS lays the
         // window out at the page area itself; moved in only once macOS has brought the window into that Space (~525 ms
         // after the ask on the real Mac) and switched to it (undone at once; `earlySwitchWait` after the window came
@@ -5143,10 +5146,17 @@ final class HostEngine {
 
     // A full-screen ask macOS refused (neither a full-screen Space of its own nor its AXFullScreen came), asked once
     // more the way a person's would be: its window on its display's Desktop if it's in a full-screen Space (Margin's,
-    // or another's), its app in front (not while it's made ready out of sight, nor as Margin quits), then the ask.
-    // Under a freeze taken anew (the freezer reveals 1.7 s after it was taken: till now it held Margin's loader, all
-    // there is to see). (The Desktop it's on for the ask, moved there or there already; its AXFullScreen read before the
-    // ask.)
+    // or another's), its app in front and that Desktop current (not while it's made ready out of sight, nor as Margin
+    // quits), then the ask. Under a freeze taken anew (the freezer reveals 1.7 s after it was taken: till now it held
+    // Margin's loader, all there is to see). (The Desktop it's on for the ask, moved there or there already; its
+    // AXFullScreen read before the ask.)
+    // Its app in front as `front` brings it: AXFrontmost, the app activating itself. NSRunningApplication's activation
+    // alone is refused while Margin isn't the active app, which it never is with an app shown (its UI is a panel), and an
+    // ask from a Desktop that isn't current is refused too (the Dock's "not the current space", 2026-11-17): the real
+    // Mac, 2026-12-07 22:33:35, Notes (the person's) asked again with Calculator in front, its activation refused, its
+    // Desktop never current, refused; window mode. macOS makes that Desktop current as its app becomes the front one, but
+    // never for an app in front already (Notes again, 22:33:47, refused the same way): made current here then, once its
+    // app's activation is seen (macOS's own switch, to wherever its app's window is, comes first).
     private func askAgainProperly(_ host: Host) async -> (UInt64?, Bool?) {
         if freezeHolds > 0 { sys.reveal(); _ = sys.freeze() }
         let t0 = sys.now()
@@ -5159,12 +5169,19 @@ final class HostEngine {
             host.away = true
             saveMarker()
         }
-        var activated = false
-        if !preparing, !quitting { activated = await sys.activate(pid: host.pid, window: host.window) }
+        let on = moved ?? sys.spaces(window: host.window)?.first { sys.spaceType($0) == ManagedSpace.desktopType }
+        var fronted = false, madeCurrent = false
+        if !preparing, !quitting {
+            _ = await front(host)
+            fronted = await wait(options.askAgainFrontWait, every: options.memberEvery) { self.sys.frontApp() == host.pid }
+            // (Only the Desktop of Margin's display: the one the caller makes Margin's Space current on again after.)
+            if let d = on, d == sys.desktop(onDisplayOf: marginSpace), sys.currentSpace(onDisplayOf: marginSpace) != d, sys.setCurrentSpace(d) {
+                madeCurrent = await wait(0.5) { self.sys.currentSpace(onDisplayOf: self.marginSpace) == d }
+            }
+        }
         let axNow = await sys.isFullScreen(pid: host.pid, window: host.window)
         let taken = await sys.setFullScreen(pid: host.pid, window: host.window, true)
-        Diagnostics.note("host: \(host.id): its full screen refused (no full-screen Space of its own within \(String(format: "%.1f", options.fullScreenRefusal)) s of the ask): \(moved != nil ? "moved out of \(from) onto its Desktop first, " : "")\(activated ? "its app in front, " : "")asked again\(taken ? "" : " (Accessibility didn't take it)") in \(ms(since: t0)) ms")
-        let on = moved ?? sys.spaces(window: host.window)?.first { sys.spaceType($0) == ManagedSpace.desktopType }
+        Diagnostics.note("host: \(host.id): its full screen refused (no full-screen Space of its own within \(String(format: "%.1f", options.fullScreenRefusal)) s of the ask): \(moved != nil ? "moved out of \(from) onto its Desktop first, " : "")\(madeCurrent ? "its Desktop made current, " : "")\(fronted ? "its app in front, " : (preparing || quitting ? "" : "its app not in front within \(Int(options.askAgainFrontWait * 1000)) ms, "))asked again\(taken ? "" : " (Accessibility didn't take it)") in \(ms(since: t0)) ms")
         return (on, axNow)
     }
 
