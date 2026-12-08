@@ -163,6 +163,9 @@ final class HostEngine {
         // The visible hosts' order looked at after they're fronted, until the focused one is in front, for this long
         // (then the ones out of place raised once more: `frontVisible`).
         var orderWait = HostCore.wait("orderWait", 0.15)
+        // The person's open of an app: LaunchServices activates it after its notices (the real screen, 2026-12-07
+        // 20:47:00: 58 ms after them), waited for this long at most before the one shown is quit to be opened again.
+        var openActivationWait = 0.5
         // A full-screen window's room above it for its own toolbar window (Safari's, resting just above its window:
         // 52 pt, measured on the real screen), counted in two visible hosts' overlap (`overlapping`). A stacked split's
         // band above a Safari pane is as tall (`SAFARI_TOOLBAR`): its toolbar meets the pane above, never overlaps it.
@@ -7910,6 +7913,16 @@ final class HostEngine {
                 guard let host = self.hosts[id], self.shown == id, self.alone(id), self.redocks(host) else { return }
                 // (Opened by the person from another Space, a Desktop: taken to Margin's, where it's shown, as `showSpace`.)
                 if self.marginWindow != 0, self.showSpace(of: self.marginWindow) == false { Diagnostics.note("host: \(id): Margin's Space couldn't be made the current one") }
+                // (The open's own activation of its app comes after LaunchServices' notices: Margin taken in front before
+                // it, the app's quit would give the activation to another app all the same (Finder, the display to the
+                // Desktop: the real screen, 2026-12-07 20:47:00). Margin made the front app, the app's activation waited
+                // for (`openActivationWait` at most: one that came before its notices comes no more), then quit with
+                // Margin made the front app again (`redockClose`).)
+                let front = { (self.sys.frontProcess() ?? self.sys.frontApp()) == host.pid }
+                if self.marginWindow != 0, front() { _ = self.makeMarginFront(window: self.marginWindow) }
+                let t0 = self.sys.now()
+                let came = await self.wait(self.options.openActivationWait, every: self.options.memberEvery) { front() }
+                Diagnostics.note("host: \(id): \(came ? "its activation by the person's open came \(self.ms(since: t0)) ms on" : "no activation of it within \(Int(self.options.openActivationWait * 1000)) ms")")
                 await self.redockClose(host, why: "made a Dock app by an open of the person's while shown: opened again with no Dock icon")
                 let r = await self.openNow(host.target)
                 Diagnostics.note("host: \(id): opened again with no Dock icon: \(r)")

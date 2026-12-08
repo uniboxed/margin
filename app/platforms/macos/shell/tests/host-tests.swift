@@ -4015,13 +4015,20 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         check("redock: its app in front: Margin made the front app before its quit", w.activeCalls.contains("makeFront \(ProcessInfo.processInfo.processIdentifier) \(FakeHostWorld.marginWindow)"), "\(w.activeCalls)")
         check("redock: the one shown made a Dock app: opened again with none at once, shown", p3 != p2 && p3 != 0 && w.apps[p2] == nil && w.apps[p3]?.policy == .accessory
               && e.hosts[calculator.id]?.pid == p3 && e.hosts[calculator.id]?.phase == .shown && clean(w), "\(events) \(w.calls)")
+        // (Its activation by the open not seen (one that came before LaunchServices' notices): quit all the same, once
+        // the wait for it is over.)
+        w.front = nil
+        w.openFromOutside(p3)
+        settle()
+        let p4 = pid(w, "com.apple.calculator")
+        check("redock: the one shown, no activation of it seen: opened again after the wait", p4 != p3 && p4 != 0 && w.apps[p4]?.policy == .accessory && e.hosts[calculator.id]?.pid == p4, "\(w.calls)")
         // (A Dock app with no open of the person's heard: kept as it is, a loop's guard.)
-        w.apps[p3]?.policy = .regular
+        w.apps[p4]?.policy = .regular
         e.poll()
         settle()
         _ = hostRun { await e.show(notes.id) }
         _ = hostRun { await e.show(calculator.id) }
-        check("redock: made a Dock app with no open heard: kept", pid(w, "com.apple.calculator") == p3 && events.contains(.promoted(calculator.id)), "\(events)")
+        check("redock: made a Dock app with no open heard: kept", pid(w, "com.apple.calculator") == p4 && events.contains(.promoted(calculator.id)), "\(events)")
         hostRun { await e.quitAll() }
     }
     do {
