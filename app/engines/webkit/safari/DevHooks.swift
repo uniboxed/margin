@@ -51,6 +51,7 @@ protocol DevHookWorld: AnyObject {
     func devUI(_ action: String, arg: String?, done: @escaping (String) -> Void) // a theme action in the front window's page
     func devState(done: @escaping (String) -> Void) // the front page's tab, card and split, in one line
     func devLayout() -> String // the front window's visible hosts (session and engine), in one line
+    func devCollect() -> String // a full garbage collection of Margin's pages' JavaScript (memory measured after it), in one line
 }
 
 // DEV-HOOK: the hook itself.
@@ -146,6 +147,9 @@ final class DevHooks {
                 return say("dev hook: host say state \(asked)")
             }
             if fields["say"] == "layout" { return say("dev hook: layout: \(world.devLayout()) \(asked)") }
+            // `collect`: what's garbage in Margin's pages collected now, so a memory reading counts only what's held
+            // (a theme drawn anew per switch, 2026-12-08: garbage not yet collected looks like a leak).
+            if fields["say"] == "collect" { return say("dev hook: collect: \(world.devCollect()) \(asked)") }
             if let what = fields["say"], what == "field" || what == "spot" || what == "animations" || what == "row" {
                 // (`row`: a tab's row, `arg` its number or its item's id, as `ui` takes it.)
                 let row = what == "row" ? fields["arg"] : nil
@@ -323,6 +327,15 @@ extension Shell: DevHookWorld {
         w.webView.callAsyncJavaScript("return window.marginApp && window.marginApp.devState ? window.marginApp.devState() : 'no hook'", arguments: [:], in: nil, in: .page) { result in
             if case .success(let v) = result, let text = v as? String { done(text) } else { done("no answer from the page") }
         }
+    }
+
+    func devCollect() -> String {
+        guard let w = marginWindows?.front else { return "no Margin window" }
+        let pool = w.webView.configuration.processPool
+        let selector = NSSelectorFromString("_garbageCollectJavaScriptObjectsForTesting")
+        guard pool.responds(to: selector) else { return "not in this WebKit" }
+        _ = pool.perform(selector)
+        return "asked of the page's process (pid \((w.webView.value(forKey: "_webProcessIdentifier") as? NSNumber)?.intValue ?? 0))"
     }
 
     func devLayout() -> String {
