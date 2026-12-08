@@ -4208,8 +4208,20 @@ final class HostEngine {
         }
         var closingFrom: Double?
         var closingSaid = false
+        var endedFrom: Double?
         while true {
-            live = liveInstances(of: bundle)
+            let listed = sys.running(bundleId: bundle)
+            live = listed.filter { sys.processRuns(pid: $0.pid) }
+            // (An instance whose process ended still listed (NSWorkspace, its exit's notice not handled yet): LaunchServices
+            // refuses a launch of the app until it isn't, its answer given later (the real Mac, 2026-12-07 20:13:21:
+            // Calculator quit to be opened again with no Dock icon, its launch 21 ms on refused, the open failed 10 s
+            // later). Waited for as an instance still being closed, the core's cap.)
+            let ended = listed.count > live.count
+            if ended, endedFrom == nil { endedFrom = sys.now() }
+            if !ended, let from = endedFrom {
+                endedFrom = nil
+                Diagnostics.note("host: \(id?.description ?? bundle): its ended instance still listed for \(ms(since: from)) ms: started once it wasn't")
+            }
             // (An instance of it whose row's close goes on in the background: that close waited for first, the core's.)
             // (A revealed window's close still going on too: its app may yet be asked to quit by it.)
             let closing = (!closingHosts.isEmpty && live.contains { app in closingHosts.values.contains { $0.pid == app.pid } })
@@ -4219,7 +4231,7 @@ final class HostEngine {
                 closingSaid = true
                 Diagnostics.note("host: \(id?.description ?? bundle): its last instance's close (in the background) waited for \(ms(since: from)) ms")
             }
-            let step = core.launchNext(run, now: sys.now(), live: live.map(\.pid), held: sys.heldModifierKeys(), wanted: wanted?() ?? true, asked: asked, closing: closing)
+            let step = core.launchNext(run, now: sys.now(), live: live.map(\.pid), held: sys.heldModifierKeys(), wanted: wanted?() ?? true, asked: asked, closing: closing || ended)
             let pid = (step["pid"] as? NSNumber).map { pid_t(truncating: $0) }
             switch step["step"] as? String {
             case "wait":

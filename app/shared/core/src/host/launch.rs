@@ -13,7 +13,8 @@
 //! 2. One running: reused as it is (an app the person opened is never started again or quit).
 //! 3. Else the keys an app reads as it starts (keys.rs) let go first: said, looked at every `keys_every`, `keys` at
 //!    most; given up if the open is no longer wanted, so an app only passed over is never started.
-//! 4. Started (the shell's launch, docked or not: docked.rs), its process listed within `launch`.
+//! 4. Started (the shell's launch, docked or not: docked.rs), its process listed within `launch`; never asked while an
+//!    instance is still being closed (`closing`: one that ended in the run, still listed by the OS), `quit` at most.
 
 use std::collections::VecDeque;
 
@@ -49,7 +50,9 @@ pub struct LaunchFacts {
     /// The launch's answer once `Launch` was done: asked (true) or refused (false); None before.
     pub asked: Option<bool>,
     /// An instance of the app is still being closed: a row's close going on in the background, its window out of
-    /// sight already (closing.rs `Detach`). Never reused or waited for as finishing until that close is over.
+    /// sight already (closing.rs `Detach`). Never reused or waited for as finishing until that close is over. Or one
+    /// whose process ended that the OS still lists (the Mac's NSWorkspace a moment after an exit): LaunchServices
+    /// refuses a launch of the app meanwhile (2026-12-07, Calculator's launch 21 ms after its exit), so none is asked.
     pub closing: bool,
 }
 
@@ -112,7 +115,7 @@ enum Phase {
     Exits,
     Reuse,
     Keys { since: Option<f64>, told: Vec<&'static str> },
-    Launching,
+    Launching { until: Option<f64> },
     Process { until: f64 },
     Done,
 }
@@ -181,7 +184,7 @@ impl LaunchRun {
                     let keys = holding(&f.held);
                     let Some(t0) = *since else {
                         if keys.is_empty() {
-                            self.phase = Phase::Launching;
+                            self.phase = Phase::Launching { until: None };
                             continue;
                         }
                         *since = Some(f.now);
@@ -194,11 +197,11 @@ impl LaunchRun {
                         return LaunchStep::KeysDone(KeysEnd::GivenUp);
                     }
                     if keys.is_empty() {
-                        self.phase = Phase::Launching;
+                        self.phase = Phase::Launching { until: None };
                         return LaunchStep::KeysDone(KeysEnd::LetGo);
                     }
                     if f.now >= t0 + w.keys {
-                        self.phase = Phase::Launching;
+                        self.phase = Phase::Launching { until: None };
                         return LaunchStep::KeysDone(KeysEnd::StillHeld);
                     }
                     if keys != *told {
@@ -207,8 +210,14 @@ impl LaunchRun {
                     }
                     return LaunchStep::Wait { until: t0 + w.keys, every: w.keys_every };
                 }
-                Phase::Launching => match f.asked {
-                    None => return LaunchStep::Launch,
+                Phase::Launching { until } => match f.asked {
+                    None => {
+                        let cap = *until.get_or_insert(f.now + w.quit);
+                        if f.closing && f.now < cap {
+                            return LaunchStep::Wait { until: cap, every: w.every };
+                        }
+                        return LaunchStep::Launch;
+                    }
                     Some(false) => {
                         self.phase = Phase::Done;
                         return LaunchStep::Failed(LaunchFail::NotStarted);
@@ -336,5 +345,29 @@ mod tests {
         let mut r = LaunchRun::new(vec![(9, 0.0)], LaunchWaits::default());
         r.next(&closing(0.0, &[9], true));
         assert_eq!(r.next(&closing(6.0, &[9], false)), LaunchStep::TakeBack(9));
+    }
+
+    #[test]
+    fn never_launched_while_an_ended_instance_is_still_listed() {
+        // (Calculator quit to be opened again (the real Mac, 2026-12-07 20:13:21): its process gone, the OS still listing
+        // it; LaunchServices refuses a launch meanwhile. Waited for, at the start or once its exit is heard in the run.)
+        let closing = |now: f64, live: &[i64], closing: bool| LaunchFacts { closing, ..facts(now, live) };
+        let mut r = LaunchRun::new(Vec::new(), LaunchWaits::default());
+        assert_eq!(r.next(&closing(0.0, &[], true)), LaunchStep::Wait { until: 6.0, every: 0.02 });
+        assert_eq!(r.next(&closing(0.05, &[], false)), LaunchStep::Launch, "no longer listed: started");
+        // (A finishing one's exit heard, still listed: the launch held until it isn't.)
+        let mut r = LaunchRun::new(vec![(9, 0.0)], LaunchWaits::default());
+        assert_eq!(r.next(&closing(0.5, &[], false)), LaunchStep::Exited(9));
+        assert_eq!(
+            r.next(&closing(0.5, &[], true)),
+            LaunchStep::Wait { until: 6.5, every: 0.02 },
+            "listed after its exit"
+        );
+        assert_eq!(r.next(&closing(0.6, &[], false)), LaunchStep::Launch);
+        // (Listed on and on: started at `quit` all the same.)
+        let mut r = LaunchRun::new(Vec::new(), LaunchWaits::default());
+        r.next(&closing(0.0, &[], true));
+        assert_eq!(r.next(&closing(6.0, &[], true)), LaunchStep::Wait { until: 12.0, every: 0.02 });
+        assert_eq!(r.next(&closing(12.0, &[], true)), LaunchStep::Launch);
     }
 }

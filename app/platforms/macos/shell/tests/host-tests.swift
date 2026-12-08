@@ -722,13 +722,20 @@ final class FakeHostWorld: HostSystem {
     var listedAfterExit: Set<String> = []
     var stale: [pid_t: HostApp] = [:]
     func clearStale() { stale = [:] }
+    // (`staleFor`: listed that long after its exit, then not (NSWorkspace handles the notice); nil: until `clearStale`.
+    // `refusesWhileListed`: LaunchServices' launch of an app it still lists an ended instance of is refused, its answer
+    // given later (asked, nothing started): the real Mac, 2026-12-07 20:13:21, Calculator's launch 21 ms after its exit.)
+    var staleFor: Double?
+    var staleUntil: [pid_t: Double] = [:]
+    var refusesWhileListed = false
+    private func stillListed(_ pid: pid_t) -> Bool { staleUntil[pid].map { clock < $0 } ?? true }
     func processRuns(pid: pid_t) -> Bool { apps[pid] != nil }
     func launchArguments(pid: pid_t) -> [String]? { apps[pid] == nil ? nil : argumentsOf[pid] ?? [] }
     func running(bundleId: String) -> [HostApp] {
         (apps.values.filter { $0.bundle == bundleId && !lsGone.contains($0.pid) }.map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) }
-            + stale.values.filter { $0.bundleId == bundleId }).sorted { $0.pid < $1.pid }
+            + stale.values.filter { $0.bundleId == bundleId && stillListed($0.pid) }).sorted { $0.pid < $1.pid }
     }
-    func app(pid: pid_t) -> HostApp? { lsGone.contains(pid) || terminating.contains(pid) ? nil : apps[pid].map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) } ?? stale[pid] }
+    func app(pid: pid_t) -> HostApp? { lsGone.contains(pid) || terminating.contains(pid) ? nil : apps[pid].map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) } ?? (stillListed(pid) ? stale[pid] : nil) }
     func policy(pid: pid_t) -> HostPolicy? { apps[pid]?.policy }
     @discardableResult func start(_ bundle: String, policy: HostPolicy, windows: Int) -> pid_t {
         let pid = nextPid
@@ -767,7 +774,8 @@ final class FakeHostWorld: HostSystem {
     func launchDockless(bundleId: String, arguments: [String]) -> Bool {
         calls.append("launch \(bundleId)")
         lastArguments = arguments
-        // (LaunchServices knows an ended process at once: a `stale` listing never stops a launch.)
+        // (A `stale` listing stops a launch only when it's played: `refusesWhileListed`.)
+        if refusesWhileListed, !running(bundleId: bundleId).filter({ apps[$0.pid] == nil }).isEmpty { return true }
         guard !fail.contains("launch"), installed.contains(bundleId), !apps.values.contains(where: { $0.bundle == bundleId && !lsGone.contains($0.pid) }) else { return false }
         let spareCount = spares[bundleId] ?? 0
         let firstSpare = nextWindow
@@ -840,7 +848,10 @@ final class FakeHostWorld: HostSystem {
     func quitNow(_ pid: pid_t) {
         terminating.remove(pid)
         guard let a = apps.removeValue(forKey: pid) else { return }
-        if listedAfterExit.contains(a.bundle) { stale[pid] = HostApp(pid: pid, bundleId: a.bundle, launchedAt: a.launchedAt) }
+        if listedAfterExit.contains(a.bundle) {
+            stale[pid] = HostApp(pid: pid, bundleId: a.bundle, launchedAt: a.launchedAt)
+            if let staleFor { staleUntil[pid] = clock + staleFor }
+        }
         if let n = a.windows.first, let w = wins[n] { saved[a.bundle] = w.frame ?? Self.defaultFrame } // (its frame at quit)
         for n in a.windows { wins[n] = nil }
         for (space, p) in owner where p == pid { tiles[space] = nil; owner[space] = nil }
@@ -3969,6 +3980,10 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         e.onEvent = { events.append($0) }
         // (What's queued run: twice over, as the bring-forward tests.)
         func settle() { for _ in 0..<2 { _ = hostRun { await e.repairCutOrder(0) } } }
+        // (Its quit listed a moment after its exit, a launch meanwhile refused: the real Mac's, 2026-12-07 20:13:21.)
+        w.listedAfterExit = ["com.apple.calculator"]
+        w.staleFor = 0.2
+        w.refusesWhileListed = true
         _ = open(e, calculator)
         _ = open(e, notes) // (parked behind another)
         let p = pid(w, "com.apple.calculator")
