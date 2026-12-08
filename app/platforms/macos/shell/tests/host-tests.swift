@@ -3959,6 +3959,47 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         check("window mode: Calculator closed: back at its own place, then quit; its saved frame as it was", w.frameAtQuit["com.apple.calculator"] == CGRect(x: 400, y: 300, width: 230, height: 408)
               && w.saved["com.apple.calculator"] == CGRect(x: 400, y: 300, width: 230, height: 408) && w.apps[p] == nil && clean(w), "\(w.calls)")
     }
+    // ---- a window-mode app Margin started with no Dock icon, made a Dock app by the person's open of it (Tirth, 2026-12-07:
+    // the Dock took the display to its Desktop each time it came in front; host/gone.rs `redock_promoted`): quit and
+    // opened again with none, its item shown, unsaid to the session; never one made a Dock app with no open heard ----
+    do {
+        let (w, e, _) = world()
+        _ = wired(e)
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        // (What's queued run: twice over, as the bring-forward tests.)
+        func settle() { for _ in 0..<2 { _ = hostRun { await e.repairCutOrder(0) } } }
+        _ = open(e, calculator)
+        _ = open(e, notes) // (parked behind another)
+        let p = pid(w, "com.apple.calculator")
+        w.openFromOutside(p)
+        settle()
+        check("redock: the person's open of a parked one heard, its promotion said, nothing quit before its show", events.contains(.promoted(calculator.id)) && w.apps[p] != nil && e.hosts[calculator.id]?.pid == p, "\(events)")
+        w.calls = []
+        events = []
+        let r = hostRun { await e.show(calculator.id) }
+        let p2 = pid(w, "com.apple.calculator")
+        check("redock: shown from parked: quit and started again with no Dock icon, shown in window mode, the one before parked",
+              r == .shown(calculator.id, placed: true) && p2 != p && p2 != 0 && w.apps[p] == nil && w.apps[p2]?.policy == .accessory && e.mode(of: calculator.id) == .window
+              && e.hosts[calculator.id]?.pid == p2 && at(w, "terminate \(p)") >= 0 && at(w, "terminate \(p)") < at(w, "launch com.apple.calculator")
+              && e.hosts[notes.id]?.phase == .parked && clean(w), "\(String(describing: r)) \(w.calls)")
+        check("redock: unsaid to the session (no close, no quit, no failure)", !events.contains { if case .closed = $0 { return true }; if case .quitByUser = $0 { return true }; if case .failed = $0 { return true }; return false }, "\(events)")
+        // (Shown, made a Dock app by the person's open: no show follows, opened again now.)
+        events = []
+        w.openFromOutside(p2)
+        settle()
+        let p3 = pid(w, "com.apple.calculator")
+        check("redock: the one shown made a Dock app: opened again with none at once, shown", p3 != p2 && p3 != 0 && w.apps[p2] == nil && w.apps[p3]?.policy == .accessory
+              && e.hosts[calculator.id]?.pid == p3 && e.hosts[calculator.id]?.phase == .shown && clean(w), "\(events) \(w.calls)")
+        // (A Dock app with no open of the person's heard: kept as it is, a loop's guard.)
+        w.apps[p3]?.policy = .regular
+        e.poll()
+        settle()
+        _ = hostRun { await e.show(notes.id) }
+        _ = hostRun { await e.show(calculator.id) }
+        check("redock: made a Dock app with no open heard: kept", pid(w, "com.apple.calculator") == p3 && events.contains(.promoted(calculator.id)), "\(events)")
+        hostRun { await e.quitAll() }
+    }
     do {
         let (w, e, _) = world()
         _ = wired(e)

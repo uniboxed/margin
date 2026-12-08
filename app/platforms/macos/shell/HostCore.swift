@@ -1185,6 +1185,12 @@ nonisolated extension HostCore {
     func heard(_ what: String, docked: Bool, launchedByMargin: Bool, promoted: Bool) -> String {
         call(["type": "heard", "what": what, "docked": docked, "launchedByMargin": launchedByMargin, "promoted": promoted])["act"] as? String ?? "nothing"
     }
+    // Whether a host made a Dock app by the person's open is quit and opened again with none, its item shown (core
+    // host/gone.rs `redock_promoted`).
+    func redockPromoted(isApp: Bool, windowMode: Bool, launchedByMargin: Bool, docked: Bool, promoted: Bool, openedFromOutside: Bool) -> Bool {
+        call(["type": "redockPromoted", "isApp": isApp, "windowMode": windowMode, "launchedByMargin": launchedByMargin, "docked": docked,
+              "promoted": promoted, "openedFromOutside": openedFromOutside])["redock"] as? Bool ?? false
+    }
     // A host's other windows (core host/leftovers.rs): the replacement for its window (`hostedMain`: still its app's main
     // one; `gone`: closed) among its app's other `mains` (each "number", "place", "onScreen"), and its `leftovers` (each
     // "number", "place", "onScreen", "madeBefore", "accessible", "woken") with whether each may be closed, in the order
