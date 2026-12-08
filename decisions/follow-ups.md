@@ -24,3 +24,11 @@ Things to revisit. Remove an item once it's done.
   dropped: undoing the switch (`setCurrentSpace` at once) loops, the Dock following again at each hand-back;
   `SLSManagedDisplayIsAnimating` never reads true during its slide; the Dock binary is stripped Swift. Also left: a
   Margin-started one made a Dock app while it's a pane of a split or a peek is redocked only at its next show alone.
+- **A full-screen ask sometimes refused, and one made where it always is** (2026-12-07,
+  `decisions/2026-12-07-full-screen-ask-again-front.md`). The first ask from Margin's Space was refused for two of the
+  person's apps on the real Mac (Music 15:43:34, Notes 22:33:33), inactive, while the same Notes window took it at
+  15:43:27: why isn't known (the Dock logged nothing; Notes' Accessibility state couldn't be read then). The ask again,
+  its app now really in front and its Desktop current, recovers about 1.5 s later. And a host shown again after a
+  failure is unparked onto its Desktop, which isn't current, so its first ask is always refused there
+  (`placeFullScreenNow`): asking it from Margin's Space, as a first open does, would save that 1.5 s (Safari's, through
+  its copy, goes full screen from its Desktop: never changed for it).

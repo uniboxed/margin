@@ -130,6 +130,10 @@ final class FakeHostWorld: HostSystem {
         calls.append("frontmost \(pid)")
         guard apps[pid] != nil else { return false }
         frontedApps.insert(pid)
+        if frontShowsDesktop, front != pid, current != Self.desktop, wins.values.contains(where: { $0.pid == pid && $0.priv == nil && $0.spaces == [Self.desktop] }) {
+            current = Self.desktop
+            currentSince = clock
+        }
         front = pid
         if !unhideRefused { hidden.remove(pid) } // (activated, an app is unhidden: one that refuses stays hidden)
         return true
@@ -349,6 +353,11 @@ final class FakeHostWorld: HostSystem {
     // space", 2026-11-17), and an app activated whose window is on a Desktop that isn't current makes that Desktop current.
     var currentOnlyFullScreen = false
     var activateShowsDesktop = false
+    // ...or made so only by Accessibility's AXFrontmost (the app activates itself), and only as it becomes the front app:
+    // NSRunningApplication's activation is refused while Margin isn't the active app (macOS's cooperative activation),
+    // and an app in front already switches nothing (the real Mac, 2026-12-07 22:33: Notes, the person's, asked from its
+    // Desktop with Calculator in front, then with itself in front, refused each time, Margin's Space current throughout).
+    var frontShowsDesktop = false
     // Apps whose full-screen window isn't laid out by its Space's reservation (it keeps the display's whole area).
     var noLayout: Set<String> = []
     // Accessibility elements kept by the engine's side gone stale: every frame set through one refused
@@ -5534,6 +5543,32 @@ func refusedFullScreenTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               back == .shown(textEdit.id, placed: true) && e.mode(of: textEdit.id) == .fullScreen && member(w, n) && w.refusedAsks == refusedBefore + 1
               && w.current == FakeHostWorld.marginSpace && took < 3.5 && said(lines, "its app in front, asked again") == 1 && clean(w),
               "\(String(describing: back)) \(took) \(w.current) \(w.refusedAsks) \(lines.all.filter { $0.contains("TextEdit") })")
+        hostRun { await e.quitAll() }
+    }
+    // ---- ...its app's activation by NSRunningApplication refused (Margin not the active app: another app in front), so
+    // only AXFrontmost brings it in front and shows its Desktop; or its app in front already, which switches nothing: its
+    // Desktop made current by Margin. Either way asked there, taken; Margin's Space current at the end (the real Mac,
+    // 2026-12-07 22:33: Notes, the person's, refused from a Desktop that never became current, window mode for good) ----
+    for alreadyFront in [false, true] {
+        let (w, e, _) = world()
+        w.fail = ["fullScreen"]
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        w.fail = []
+        w.currentOnlyFullScreen = true
+        w.frontShowsDesktop = true
+        w.staged = true
+        let p = w.running(bundleId: "com.apple.TextEdit").first?.pid ?? 0
+        w.front = alreadyFront ? p : w.running(bundleId: "com.apple.Notes").first?.pid
+        let refusedBefore = w.refusedAsks
+        let (lines, done) = listen()
+        let back = hostRun { await e.show(textEdit.id) }
+        done()
+        let n = window(w, "com.apple.TextEdit")
+        check("tried again from its Desktop, \(alreadyFront ? "its app in front already (no switch of macOS's): its Desktop made current by Margin" : "another app in front (its activation refused): AXFrontmost brings it in front, its Desktop current"), asked there: taken, full screen at the page area, Margin's Space current at the end",
+              back == .shown(textEdit.id, placed: true) && e.mode(of: textEdit.id) == .fullScreen && member(w, n) && w.refusedAsks == refusedBefore + 1
+              && w.front == p && w.current == FakeHostWorld.marginSpace && said(lines, "its app in front, asked again") == 1 && clean(w),
+              "\(String(describing: back)) \(w.current) front \(String(describing: w.front)) \(w.refusedAsks - refusedBefore) \(lines.all.filter { $0.contains("TextEdit") })")
         hostRun { await e.quitAll() }
     }
     // ---- ...refused there again: window mode, and Margin's Space current again (never left on its Desktop) ----
