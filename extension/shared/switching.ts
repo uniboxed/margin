@@ -217,10 +217,14 @@ export function createSwitching({ onChange, onSlow, failed = () => false, onFail
     if (front && target != null && Number.isInteger(tabId)) start(tabId, request);
     else end();
   }
-  // Hidden (another tab came to the front): over.
-  doc.addEventListener('visibilitychange', () => { if (doc.hidden) end(); });
-  doc.defaultView?.addEventListener('pagehide', () => end());
-  return { start, toFront, end: () => end(), settle, target: () => target };
+  // Hidden (another tab came to the front): over. Its listeners gone with it (`destroy`): the document outlives a
+  // switching (Margin.app's page makes a runtime, and with it one of these, for every theme drawn), and a listener
+  // left on it kept that runtime, its theme and its whole drawing for good (2026-12-08: ~8 MB each theme drawn, Margin's
+  // page at 1 GB after an hour of switches between spaces with other themes).
+  const listening = new AbortController();
+  doc.addEventListener('visibilitychange', () => { if (doc.hidden) end(); }, { signal: listening.signal });
+  doc.defaultView?.addEventListener('pagehide', () => end(), { signal: listening.signal });
+  return { start, toFront, end: () => end(), settle, target: () => target, destroy: () => { end(); listening.abort(); } };
 }
 
 // A chain of next/previous-tab presses: each goes on from the one before for this long, else from the tab in front

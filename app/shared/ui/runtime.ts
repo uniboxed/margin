@@ -1547,7 +1547,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       off();
       for (const b of list) b.destroy?.();
       destroyed = true;
-      switching.end();
+      switching.destroy();
       intents.clear();
       motion.destroy();
       clearTimeout(expiryTimer);
