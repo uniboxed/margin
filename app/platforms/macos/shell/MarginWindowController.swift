@@ -117,6 +117,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private let pages: OverlayPages
     private let options: Options
     private let catcher = CatchView(frame: .zero)
+    // The old theme's picture over its page while a switch draws another theme (ThemeCover.swift; its page's `cover`).
+    private(set) lazy var cover = ThemeCover(say: { [weak self] text in
+        guard let self else { return }
+        Diagnostics.note("Margin's window \(self.id): \(text)")
+    })
 
     private(set) var isReady = false
     private(set) var isShown = false
@@ -588,6 +593,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         barWatch = nil
         pageOutTimer?.invalidate()
         pageOutTimer = nil
+        cover.endNow()
         if let panelOcclusion { NotificationCenter.default.removeObserver(panelOcclusion) }
         panelOcclusion = nil
         pages.bridge.unregister(webView)
@@ -1949,6 +1955,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let due = SessionRules.call(["rule": "pageHidden", "due": true, "closed": isClosed, "out": pageOut, "ready": isReady, "visible": visible(),
                                      "hasKeys": hasKeys, "wantsKeyboard": pageWantsKeyboard, "resizing": pageResizing])
         guard due["takeOut"] as? Bool == true else { return }
+        cover.endNow()
         webView.removeFromSuperview()
         pageOut = true
         pageOuts += 1
@@ -2201,6 +2208,27 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // What the page said (`op`): its body's JSON as the page sent it (`json`: Margin.app's window's page, its hello's
     // `layoutText` and `saidText`), to the core as it comes; a body as an object (a test's, an older page) made JSON
     // first (a layout's report as `geometry`). Each op read and routed by the core (core/page/said.rs), carried out here.
+    // { op: 'cover' }: the old theme's picture over its page, step by step (ThemeCover.swift); the reply: whether it
+    // was done (`show`: up; `reveal`: grown; the others: true).
+    func pageCover(_ body: JSONObject, reply: @escaping (Bool) -> Void) {
+        guard !isClosed, !pageOut else { cover.endNow(); return reply(false) }
+        switch body["step"] as? String {
+        case "show":
+            cover.show(over: webView, done: reply)
+        case "cut":
+            cover.cut(ThemeCover.box(body["box"]))
+            reply(true)
+        case "reveal":
+            let n = { (k: String) -> CGFloat in (body[k] as? NSNumber).map { CGFloat(truncating: $0) }.flatMap { $0.isFinite ? $0 : nil } ?? 0 }
+            cover.reveal(x: n("x"), y: n("y"), r0: n("r0"), r1: n("r1"), ms: Double(n("ms")), done: reply)
+        case "end":
+            cover.end()
+            reply(true)
+        default:
+            reply(false)
+        }
+    }
+
     func pageSaid(_ op: String, _ body: JSONObject) {
         if var text = body["json"] as? String { return text.withUTF8 { said(op, $0) } }
         let data = op == "layout" ? (body["geometry"] as? JSONObject).flatMap { PageLayout.bytes($0) } : jsonText(SessionRules.json(body))
@@ -2313,6 +2341,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         Diagnostics.warn("Margin's window \(id): its page stopped: loading it again")
+        cover.endNow()
         isReady = false
         asked = false
         sidebarResizing(false)

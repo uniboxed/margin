@@ -3,20 +3,27 @@
 // new one's, the hosted window following it live each frame, while the rest of the window turns into the new theme in a
 // circle growing from the card's centre.
 //
-// How it's drawn (app/shared/host/overlay.ts `movingSwap`, its rules in overlay.html): the document's view transition.
-// The old theme is a still picture of the window (`::view-transition-old(root)`), the new one drawn live under it
-// (`::view-transition-new(root)`) and shown in the circle (its clip-path animated by the compositor). The card's own
-// border and shadows are left out of both: a frame element of ours (`#m-theme-card`, its own `view-transition-name`,
-// drawn over both) is the card in between, its look the two themes' mixed by this module. Both pictures are cut out at
-// that card each frame (`::view-transition-image-pair(root)`'s clip-path: `--m-theme-cut`), where the hosted window
-// shows through. The theme's fill shadow (Arcadia's `0 0 0 100vmax var(--frame)`: the colour around the card, under
-// the sidebar) stays on the card, in each picture.
+// How it's drawn (app/shared/host/overlay.ts `movingSwap`): the old theme is a still picture of the window, the new one
+// drawn live under it and shown in the circle. The picture: Margin.app's own on the Mac (`Cover`, ThemeCover.swift: its
+// web view's snapshot over it, the circle and the cut its masks, run by Core Animation), asked first; where the app gives
+// none (Margin for Windows), the document's view transition (`::view-transition-old(root)` over
+// `::view-transition-new(root)`, the circle its clip-path animated by the compositor; its rules in overlay.html). Not
+// WebKit's view transition where there's another way (2026-12-08): WebKit keeps every one's pictures for good (its
+// ViewTransition never lets go of its captured elements, ~46 MB a switch at 1512 × 982; nothing a page does frees them,
+// a garbage collection included), Margin's page at 2.5 GB after a few minutes of switches.
+// The card's own border and shadows are left out of the picture: a frame element of ours (`#m-theme-card`) is the card in
+// between, its look the two themes' mixed by this module (over both pictures with a view transition, its own
+// `view-transition-name`; under the app's cover, seen where it's cut and inside the circle). The picture is cut out at
+// that card each frame (`Cover.cut`; with a view transition `::view-transition-image-pair(root)`'s clip-path), where the
+// hosted window shows through. The theme's fill shadow (Arcadia's `0 0 0 100vmax var(--frame)`: the colour around the
+// card, under the sidebar) stays on the card, in each picture.
 //
 // The page's layout told to the app each frame is the card's in between (the app's live follow: `sidebar.resizing`),
 // so the hosted window is resized with it, as the sidebar's edge drag does (HostEngine.swift `follow`).
 //
-// Cost: one picture of the window for the old theme (the view transition's, freed as it ends), one element's style and
-// one layout report per frame; no layout of the theme's own while it moves (the frame is out of its flow, `contain`ed).
+// Cost: one picture of the window for the old theme (the app's, ~24 MB of Margin.app's own at 1512 × 982 while it's up,
+// let go of as it ends), one element's style, one cut and one layout report per frame; no layout of the theme's own while
+// it moves (the frame is out of its flow, `contain`ed).
 import { springAt, springRest } from './spring.ts';
 import { cutOutAll } from './background.ts';
 
@@ -395,7 +402,16 @@ export type MoveHooks = {
   /** Each frame of the card's (the first at 0, in the update; the last at 1), once it's drawn. */
   frame?(look: CardLook, p: number): void,
 };
-export type MoveRun = { finish(): void, done: Promise<{ moved: boolean, frames: number, drawnMs: number }> };
+export type MoveRun = { finish(): void, done: Promise<{ moved: boolean, frames: number, drawnMs: number, picture: 'cover' | 'transition' | 'none' }> };
+/** The app's picture of its page (Margin.app on the Mac: ThemeCover.swift, its page's `cover` message): put over the page
+ *  as it is (true once it's there; false: none, nothing changed), cut out at a box (the card; null: not cut), gone in a
+ *  circle growing from a point once what's drawn under it is on screen (true once it has grown), gone (`end`). */
+export type Cover = {
+  show(): Promise<boolean>,
+  cut(box: (Box & { radii: number[] }) | null): void,
+  reveal(circle: { x: number, y: number, r0: number, r1: number }, ms: number): Promise<boolean>,
+  end(): void,
+};
 
 /** The card handed over to our frame: its look read, the card quieted, the frame drawn at its look in the page (nothing
  *  changes on screen). Null: the card has no box. `undo`: the card as its theme draws it again (the frame stays). */
@@ -411,18 +427,24 @@ export function handOver(page: HTMLElement): { from: CardLook, frame: HTMLElemen
   return { from, frame, undo: () => { for (const u of undos) u(); } };
 }
 
+/** The card's box and corners, as the app's cover cuts it out (`Cover.cut`). */
+export function coverBox(look: CardLook): Box & { radii: number[] } {
+  return { left: round2(look.box.left), top: round2(look.box.top), width: round2(look.box.width), height: round2(look.box.height), radii: look.radii.map(round2) };
+}
+
 /**
- * A switch with its card's motion (the header has how it's drawn): null when it can't be (no card box, no view
- * transitions), nothing changed. Before the old theme is pictured: its card's border and own shadows left to our frame
- * (drawn at its look: nothing changes on screen). In the update: the new theme drawn (`draw`), its card quieted the same,
- * the circle set at its centre. Then each display frame the card in between: the frame, both pictures' cut (an animation
- * of the pictures' own pair: only it styled again, never the page), and `frame`. At the end (`done`), or at once
- * (`finish`): the frame gone, both cards as their themes draw them, the page's mark gone.
+ * A switch with its card's motion (the header has how it's drawn): null when it can't be (no card box; neither the app's
+ * cover nor view transitions), nothing changed. Before the old theme is pictured: its card's border and own shadows left
+ * to our frame (drawn at its look: nothing changes on screen). Then the new theme drawn (`draw`), its card quieted the
+ * same, the circle set at its centre; each display frame the card in between: the frame, the picture's cut, and `frame`.
+ * At the end (`done`), or at once (`finish`): the frame gone, both cards as their themes draw them, the picture gone.
+ * The old theme's picture: the app's cover when it gives one (`cover.show()` true), else the document's view transition.
  */
-export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks): MoveRun | null {
+export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover: Cover | null = null): MoveRun | null {
   const doc = win.document;
   const html = doc.documentElement;
-  if (typeof (doc as any).startViewTransition !== 'function') return null;
+  const transitions = typeof (doc as any).startViewTransition === 'function';
+  if (!cover && !transitions) return null;
   const handed = handOver(page);
   if (!handed) return null;
   const { from, frame } = handed;
@@ -432,67 +454,117 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks): Move
   const undoOld = () => { if (!oldBack) { oldBack = true; handed.undo(); } };
   const viewport = () => ({ width: win.innerWidth, height: win.innerHeight });
   const began = win.performance.now();
-  motionBegins(html);
-  setVars(html, { '--m-theme-cut': cutAt(from, viewport()) });
   let to: CardLook | null = null;
+  let circle: { x: number, y: number, r0: number, r1: number } | null = null;
   const undoNew: (() => void)[] = [];
   let motion: ReturnType<typeof cardMotion> | null = null;
   let over = false;
   let frames = 0;
   let drawnMs = 0;
   let cut: Animation | null = null;
+  // How the old theme is pictured: the app's cover, the view transition, or (neither came) not at all.
+  let picture: 'cover' | 'transition' | 'none' = 'none';
+  let transition: any = null;
   const say = (look: CardLook, p: number) => {
     drawFrame(frame, look);
-    const path = cutAt(look, viewport());
-    if (cut) { try { (cut.effect as KeyframeEffect).setKeyframes([{ clipPath: path }, { clipPath: path }]); } catch { cut.cancel(); cut = null; } }
-    if (!cut) html.style.setProperty('--m-theme-cut', path);
+    if (picture === 'cover') cover?.cut(coverBox(look));
+    else if (picture === 'transition') {
+      const path = cutAt(look, viewport());
+      if (cut) { try { (cut.effect as KeyframeEffect).setKeyframes([{ clipPath: path }, { clipPath: path }]); } catch { cut.cancel(); cut = null; } }
+      if (!cut) html.style.setProperty('--m-theme-cut', path);
+    }
     frames++;
     hooks.frame?.(look, p);
   };
-  const transition = (doc as any).startViewTransition(async () => {
+  // The new theme drawn, under the picture.
+  const update = async () => {
     const card = await hooks.draw();
     drawnMs = Math.round(win.performance.now() - began);
     undoOld();
     const parts = card ? cardParts(card) : [];
     const looks = parts.map(readCard);
     const next = lookOf(looks);
+    const centre = (box: Box | null) => {
+      const c = { left: viewport().width / 2, top: viewport().height / 2, width: 0, height: 0 };
+      return revealCircle(from.box, box ?? c, viewport());
+    };
     if (!card || !next || hooks.drawn?.(card, from, next) === false) {
       frame.remove();
-      html.style.removeProperty('--m-theme-cut');
-      circleAt(html, from.box, next?.box ?? null, viewport());
+      circle = centre(next?.box ?? null);
+      if (picture === 'cover') cover?.cut(null);
+      else if (picture === 'transition') {
+        html.style.removeProperty('--m-theme-cut');
+        circleAt(html, from.box, next?.box ?? null, viewport());
+      }
       await hooks.unmoved?.();
       return;
     }
     to = next;
     parts.forEach((el, i) => { const l = looks[i]; if (l) undoNew.push(quietCard(el, l)); });
-    circleAt(html, from.box, next.box, viewport());
+    circle = centre(next.box);
+    if (picture === 'transition') circleAt(html, from.box, next.box, viewport());
     say(from, 0);
-  });
-  const done = (async () => {
-    try {
-      await transition.updateCallbackDone.catch(() => {});
-      const end = to as CardLook | null;
-      if (end && !over) {
-        // (From the transition's first frame: the circle's start. Skipped, or over meanwhile: at once to the end.)
-        const started = await transition.ready.then(() => true, () => false);
-        if (started && !over) {
-          try {
-            const path = cutAt(from, viewport());
-            cut = html.animate([{ clipPath: path }, { clipPath: path }], { duration: REVEAL_MS, fill: 'both', pseudoElement: PAIR });
-            // (An engine that doesn't take the pseudo-element would clip the page itself: the variable instead.)
-            if ((cut.effect as KeyframeEffect | null)?.pseudoElement !== PAIR) { cut.cancel(); cut = null; }
-          } catch { cut = null; }
-        }
+  };
+  const viaCover = async (): Promise<boolean> => {
+    const shown = await cover!.show().catch(() => false);
+    if (!shown) return false;
+    picture = 'cover';
+    cover!.cut(coverBox(from));
+    await update();
+    const end = to as CardLook | null;
+    const c = circle as { x: number, y: number, r0: number, r1: number } | null;
+    if (!over && c) {
+      // (The circle once what's drawn under the picture is on screen, the card moving meanwhile.)
+      const grown = cover!.reveal(c, REVEAL_MS).catch(() => false);
+      if (end) {
         motion = cardMotion(win, from, end, say);
-        if (!started || over) motion.finish();
+        if (over) motion.finish();
         await motion.done;
       }
-      await transition.finished.catch(() => {});
-      return { moved: !!end, frames, drawnMs };
+      await grown;
+    } else if (end) {
+      say(end, 1);
+    }
+    return true;
+  };
+  const viaTransition = async () => {
+    picture = 'transition';
+    motionBegins(html);
+    setVars(html, { '--m-theme-cut': cutAt(from, viewport()) });
+    transition = (doc as any).startViewTransition(update);
+    await transition.updateCallbackDone.catch(() => {});
+    const end = to as CardLook | null;
+    if (end && !over) {
+      // (From the transition's first frame: the circle's start. Skipped, or over meanwhile: at once to the end.)
+      const started = await transition.ready.then(() => true, () => false);
+      if (started && !over) {
+        try {
+          const path = cutAt(from, viewport());
+          cut = html.animate([{ clipPath: path }, { clipPath: path }], { duration: REVEAL_MS, fill: 'both', pseudoElement: PAIR });
+          // (An engine that doesn't take the pseudo-element would clip the page itself: the variable instead.)
+          if ((cut.effect as KeyframeEffect | null)?.pseudoElement !== PAIR) { cut.cancel(); cut = null; }
+        } catch { cut = null; }
+      }
+      motion = cardMotion(win, from, end, say);
+      if (!started || over) motion.finish();
+      await motion.done;
+    }
+    await transition.finished.catch(() => {});
+  };
+  const done = (async () => {
+    try {
+      if (!(cover && await viaCover())) {
+        if (transitions) await viaTransition();
+        // (Neither: the new theme drawn as it is, no motion.)
+        else { picture = 'none'; frame.remove(); await update(); }
+      }
+      return { moved: !!to && picture !== 'none', frames, drawnMs, picture };
     } finally {
       (cut as Animation | null)?.cancel();
       frame.remove();
       for (const undo of undoNew) undo();
+      // (Read again: set in the steps above.)
+      if ((picture as string) === 'cover') cover?.end();
       motionOver(html);
       // (Never drawn: the old card as it was.)
       undoOld();
@@ -501,8 +573,9 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks): Move
   return {
     finish() {
       over = true;
-      motion?.finish();
-      try { transition.skipTransition?.(); } catch { /* over already */ }
+      (motion as ReturnType<typeof cardMotion> | null)?.finish();
+      if (picture === 'cover') cover?.end();
+      try { transition?.skipTransition?.(); } catch { /* over already */ }
     },
     done,
   };
