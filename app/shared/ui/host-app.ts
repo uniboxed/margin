@@ -433,7 +433,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -588,6 +588,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let history: HistoryAnswer | null = null;
   let historyAsked = '';
   let layout: Geometry | null = null;
+  // The page's own reports held (a theme switch's motion, app/shared/host/overlay.ts `movingSwap`: its frames are
+  // the layouts said meanwhile, each `{ motion: true }`; the page's measures of the new theme as it's drawn wait).
+  let layoutHeld = false;
   let destroyed = false;
   const listeners = new Set<any>();
   // What Settings offers for this browser (ui/settings-form.ts): the build's
@@ -907,7 +910,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     getState: () => state,
     onState(cb: (state: any) => void) { listeners.add(cb); return () => listeners.delete(cb); },
     send,
-    reportLayout(geometry: Geometry) {
+    /** The page's own layout reports held (on) or not (off): only a report `{ motion: true }` is said meanwhile. */
+    holdLayout(on: boolean) { layoutHeld = on; },
+    get layoutHeld() { return layoutHeld; },
+    reportLayout(geometry: Geometry, { motion = false }: { motion?: boolean } = {}) {
+      if (layoutHeld && !motion) return;
       // Twice for one change (the runtime's own frame, and the page's measure after it): once. Its mode and whether it
       // was measured with the sidebar alone count too (seen 2026-11-15: the window's full-screen layout, at the size
       // the windowed one was already measured at, never reached the app).

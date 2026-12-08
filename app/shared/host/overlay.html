@@ -7,6 +7,14 @@
 <style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;height:100%}
 html[data-reconnecting] body>:not(#margin-reconnecting){opacity:.6;filter:saturate(.6);transition:opacity .2s 1.5s,filter .2s 1.5s}
 ::view-transition-old(root),::view-transition-new(root){animation:none}
+html[m-theme-motion]::view-transition-old(root){animation:m-theme-keep var(--m-theme-ms) linear both}
+html[m-theme-motion]::view-transition-new(root){animation:m-theme-reveal var(--m-theme-ms) var(--m-theme-ease) both}
+html[m-theme-motion]::view-transition-image-pair(root){clip-path:var(--m-theme-cut,none)}
+html[m-theme-motion]::view-transition-group(m-theme-card),html[m-theme-motion]::view-transition-new(m-theme-card){animation:none}
+html[m-theme-motion]::view-transition-old(m-theme-card){animation:none;opacity:0}
+@keyframes m-theme-reveal{from{clip-path:circle(var(--m-theme-r0) at var(--m-theme-x) var(--m-theme-y))}to{clip-path:circle(var(--m-theme-r1) at var(--m-theme-x) var(--m-theme-y))}}
+@keyframes m-theme-keep{from{opacity:1}to{opacity:1}}
+#m-theme-card{position:fixed;box-sizing:border-box;margin:0;padding:0;background:none;pointer-events:none;z-index:2147483646;contain:layout style;view-transition-name:m-theme-card}
 #margin-reconnecting{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:8px 14px;border-radius:8px;font:13px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(30,30,30,.85);pointer-events:none;z-index:2147483647;opacity:0;animation:margin-note .2s 1.5s forwards}@keyframes margin-note{to{opacity:1}}</style>
 <script src="overlay.js" defer></script>
 </head>

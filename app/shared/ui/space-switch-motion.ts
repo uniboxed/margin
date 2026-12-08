@@ -1,0 +1,510 @@
+// A switch to a space with another theme, in Margin.app's own window (Tirth, 2026-12-08; it replaces 2026-11-20's
+// "no animation"): the page card (`<m-page>`) goes from the old theme's place, size, corners, border and shadow to the
+// new one's, the hosted window following it live each frame, while the rest of the window turns into the new theme in a
+// circle growing from the card's centre.
+//
+// How it's drawn (app/shared/host/overlay.ts `movingSwap`, its rules in overlay.html): the document's view transition.
+// The old theme is a still picture of the window (`::view-transition-old(root)`), the new one drawn live under it
+// (`::view-transition-new(root)`) and shown in the circle (its clip-path animated by the compositor). The card's own
+// border and shadows are left out of both: a frame element of ours (`#m-theme-card`, its own `view-transition-name`,
+// drawn over both) is the card in between, its look the two themes' mixed by this module. Both pictures are cut out at
+// that card each frame (`::view-transition-image-pair(root)`'s clip-path: `--m-theme-cut`), where the hosted window
+// shows through. The theme's fill shadow (Arcadia's `0 0 0 100vmax var(--frame)`: the colour around the card, under
+// the sidebar) stays on the card, in each picture.
+//
+// The page's layout told to the app each frame is the card's in between (the app's live follow: `sidebar.resizing`),
+// so the hosted window is resized with it, as the sidebar's edge drag does (HostEngine.swift `follow`).
+//
+// Cost: one picture of the window for the old theme (the view transition's, freed as it ends), one element's style and
+// one layout report per frame; no layout of the theme's own while it moves (the frame is out of its flow, `contain`ed).
+import { springAt, springRest } from './spring.ts';
+import { cutOutAll } from './background.ts';
+
+export type Rgba = [number, number, number, number];
+export type Shadow = { inset: boolean, x: number, y: number, blur: number, spread: number, color: Rgba };
+export type Box = { left: number, top: number, width: number, height: number };
+/** The page card as drawn: its border box in the viewport, its outer corners (top left, clockwise), its border's widths
+ *  and colours (top, right, bottom, left; a colour null where it isn't one this module reads: it steps half way), its
+ *  border's style, its own shadows (null: not read, they step half way) and as drawn, and its fill shadows. */
+export type CardLook = {
+  box: Box, radii: number[], border: number[], colors: (Rgba | null)[], colorText: string[], style: string,
+  shadows: Shadow[] | null, shadowText: string, fillText: string,
+};
+export type Edges = { left: number, top: number, right: number, bottom: number };
+/** The layout the page tells the app (ui/render.ts View.measure, ui/host.ts Geometry): the parts that move. */
+export type MotionLayout = {
+  insets: Edges, radius: number, radii: number[], outer: Edges & { radius: number }, container: { width: number, height: number },
+};
+
+/** The card's spring (docs/ARC-MOTION.md's form: response, damping): critically damped, no overshoot past the new card
+ *  (the hosted window is never asked to be bigger than it), at rest in `CARD_MS`. */
+export const CARD_SPRING = { response: 0.32, damping: 1 } as const;
+export const CARD_MS = Math.round(springRest(CARD_SPRING.response, CARD_SPRING.damping) * 1000);
+/** The circle's time and curve: a little longer than the card's, so the window's far corners turn last. */
+export const REVEAL_MS = Math.max(560, CARD_MS + 80);
+export const REVEAL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
+
+/** The card's progress `ms` after it started: 0 to 1, 1 from `CARD_MS` on. */
+export function cardProgress(ms: number): number {
+  if (!(ms > 0)) return 0;
+  if (ms >= CARD_MS) return 1;
+  return Math.min(1, springAt(CARD_SPRING.response, CARD_SPRING.damping, ms / 1000));
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/** A computed colour (`rgb()`, `rgba()`, `color(srgb …)`, `transparent`) as 0-255 channels and 0-1 alpha; null: another kind. */
+export function parseColor(text: string | null | undefined): Rgba | null {
+  const t = String(text ?? '').trim().toLowerCase();
+  if (t === 'transparent') return [0, 0, 0, 0];
+  const num = (s: string, scale: number) => (s.endsWith('%') ? (parseFloat(s) / 100) * scale : parseFloat(s));
+  let m = /^rgba?\(([^()]*)\)$/.exec(t);
+  if (m) {
+    const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+    if (parts.length !== 3 && parts.length !== 4) return null;
+    const [r, g, b] = parts.slice(0, 3).map((p) => num(p, 255));
+    const a = parts.length === 4 ? num(parts[3], 1) : 1;
+    const out: Rgba = [r, g, b, a];
+    return out.every(Number.isFinite) ? clampRgba(out) : null;
+  }
+  m = /^color\(srgb ([^()]*)\)$/.exec(t);
+  if (m) {
+    const parts = m[1].split(/[\s/]+/).filter(Boolean);
+    if (parts.length !== 3 && parts.length !== 4) return null;
+    const [r, g, b] = parts.slice(0, 3).map((p) => num(p, 1) * 255);
+    const a = parts.length === 4 ? num(parts[3], 1) : 1;
+    const out: Rgba = [r, g, b, a];
+    return out.every(Number.isFinite) ? clampRgba(out) : null;
+  }
+  return null;
+}
+function clampRgba([r, g, b, a]: Rgba): Rgba {
+  const c = (v: number, hi: number) => Math.min(hi, Math.max(0, v));
+  return [c(r, 255), c(g, 255), c(b, 255), c(a, 1)];
+}
+export function rgbaText([r, g, b, a]: Rgba): string {
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${round2(a)})`;
+}
+/** Two colours mixed, their alpha premultiplied (a colour fading in or out keeps its own hue, never greys). */
+export function mixColor(a: Rgba, b: Rgba, t: number): Rgba {
+  const alpha = lerp(a[3], b[3], t);
+  if (alpha <= 0) return [0, 0, 0, 0];
+  const ch = (i: number) => (a[i] * a[3] * (1 - t) + b[i] * b[3] * t) / alpha;
+  return clampRgba([ch(0), ch(1), ch(2), alpha]);
+}
+
+/** The top-level parts of a comma-separated list (commas in brackets kept). */
+function splitTop(text: string): string[] {
+  const out: string[] = [];
+  let depth = 0, from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+    else if (c === ',' && depth === 0) { out.push(text.slice(from, i)); from = i + 1; }
+  }
+  out.push(text.slice(from));
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+/** A computed `box-shadow` as its layers ([] for `none`); null: one this module doesn't read (a colour of another kind). */
+export function parseShadows(text: string | null | undefined): Shadow[] | null {
+  const t = String(text ?? '').trim();
+  if (!t || t === 'none') return [];
+  const out: Shadow[] = [];
+  for (const layer of splitTop(t)) {
+    let rest = layer;
+    let color: Rgba | null = [0, 0, 0, 1];
+    const fn = /(?:rgba?|color)\([^()]*\)|\btransparent\b/i.exec(rest);
+    if (fn) { color = parseColor(fn[0]); rest = rest.slice(0, fn.index) + ' ' + rest.slice(fn.index + fn[0].length); }
+    if (!color) return null;
+    const words = rest.split(/\s+/).filter(Boolean);
+    const inset = words.includes('inset');
+    const lengths = words.filter((w) => w !== 'inset');
+    if (lengths.length < 2 || lengths.length > 4 || !lengths.every((w) => /^-?(?:\d+\.?\d*|\.\d+)(?:px)?$/.test(w))) return null;
+    const [x, y, blur = 0, spread = 0] = lengths.map((w) => parseFloat(w));
+    out.push({ inset, x, y, blur, spread, color });
+  }
+  return out;
+}
+export function shadowText(list: readonly Shadow[]): string {
+  if (!list.length) return 'none';
+  return list.map((s) => `${s.inset ? 'inset ' : ''}${round2(s.x)}px ${round2(s.y)}px ${round2(Math.max(0, s.blur))}px ${round2(s.spread)}px ${rgbaText(s.color)}`).join(', ');
+}
+/** Whether a shadow is a theme's fill (the colour around the card: a spread as big as the window, outside the card). */
+export function isFill(s: Shadow, viewport: { width: number, height: number }): boolean {
+  return !s.inset && s.spread >= Math.max(viewport.width, viewport.height) / 2;
+}
+/** Two shadow lists mixed layer by layer: a layer one has and the other hasn't fades in or out (its colour clear). */
+export function mixShadows(a: readonly Shadow[], b: readonly Shadow[], t: number): Shadow[] | null {
+  const n = Math.max(a.length, b.length);
+  const out: Shadow[] = [];
+  for (let i = 0; i < n; i++) {
+    const sa = a[i] ?? { ...b[i], color: [...b[i].color.slice(0, 3), 0] as Rgba };
+    const sb = b[i] ?? { ...a[i], color: [...a[i].color.slice(0, 3), 0] as Rgba };
+    if (sa.inset !== sb.inset) return null;
+    out.push({ inset: sa.inset, x: lerp(sa.x, sb.x, t), y: lerp(sa.y, sb.y, t), blur: lerp(sa.blur, sb.blur, t), spread: lerp(sa.spread, sb.spread, t), color: mixColor(sa.color, sb.color, t) });
+  }
+  return out;
+}
+
+/** The card between two looks, `t` of the way (0: `a`, 1: `b`). */
+export function mixLook(a: CardLook, b: CardLook, t: number): CardLook {
+  const box = { left: lerp(a.box.left, b.box.left, t), top: lerp(a.box.top, b.box.top, t), width: lerp(a.box.width, b.box.width, t), height: lerp(a.box.height, b.box.height, t) };
+  const colors = a.colors.map((ca, i) => { const cb = b.colors[i]; return ca && cb ? mixColor(ca, cb, t) : null; });
+  const colorText = colors.map((c, i) => (c ? rgbaText(c) : t < 0.5 ? a.colorText[i] : b.colorText[i]));
+  const mixed = a.shadows && b.shadows ? mixShadows(a.shadows, b.shadows, t) : null;
+  return {
+    box,
+    radii: a.radii.map((r, i) => lerp(r, b.radii[i] ?? r, t)),
+    border: a.border.map((w, i) => lerp(w, b.border[i] ?? w, t)),
+    colors,
+    colorText,
+    style: b.style !== 'none' && b.style !== 'hidden' ? b.style : a.style,
+    shadows: mixed,
+    shadowText: mixed ? shadowText(mixed) : t < 0.5 ? a.shadowText : b.shadowText,
+    fillText: t < 0.5 ? a.fillText : b.fillText,
+  };
+}
+
+/** The layout between two (the container the new one's: the window doesn't change in a switch). */
+export function mixLayout(a: MotionLayout, b: MotionLayout, t: number): MotionLayout {
+  const edges = (x: Edges, y: Edges): Edges => ({ left: round2(lerp(x.left, y.left, t)), top: round2(lerp(x.top, y.top, t)), right: round2(lerp(x.right, y.right, t)), bottom: round2(lerp(x.bottom, y.bottom, t)) });
+  return {
+    insets: edges(a.insets, b.insets),
+    radius: round2(lerp(a.radius, b.radius, t)),
+    radii: [0, 1, 2, 3].map((i) => round2(lerp(a.radii[i] ?? a.radius, b.radii[i] ?? b.radius, t))),
+    outer: { ...edges(a.outer, b.outer), radius: round2(lerp(a.outer.radius, b.outer.radius, t)) },
+    container: { ...b.container },
+  };
+}
+
+/** The page area of a layout as a ground hole (`groundHoles`' shape: where the hosted window shows through). */
+export function holeOf(l: MotionLayout): Box & { radii: number[] } {
+  return {
+    left: l.insets.left, top: l.insets.top,
+    width: Math.max(0, l.container.width - l.insets.left - l.insets.right),
+    height: Math.max(0, l.container.height - l.insets.top - l.insets.bottom),
+    radii: [0, 1, 2, 3].map((i) => l.radii[i] ?? l.radius),
+  };
+}
+
+/** The circle the new theme shows in: from the new card's centre, at first the biggest there inside the old card (both
+ *  pictures are cut out at the card: nothing shows changed at its first frame), to the window's farthest corner. */
+export function revealCircle(from: Box, to: Box, viewport: { width: number, height: number }): { x: number, y: number, r0: number, r1: number } {
+  const x = to.left + to.width / 2, y = to.top + to.height / 2;
+  const r0 = Math.max(0, Math.min(x - from.left, from.left + from.width - x, y - from.top, from.top + from.height - y));
+  const corners: [number, number][] = [[0, 0], [viewport.width, 0], [0, viewport.height], [viewport.width, viewport.height]];
+  const r1 = Math.max(...corners.map(([cx, cy]) => Math.hypot(cx - x, cy - y))) + 2;
+  return { x: round2(x), y: round2(y), r0: round2(r0), r1: Math.ceil(r1) };
+}
+
+/** Both pictures' cut at the card (`--m-theme-cut`): the window less the card's border box, its corners rounded. */
+export function cutAt(look: CardLook, viewport: { width: number, height: number }): string {
+  return `path(evenodd, "${cutOutAll(viewport.width, viewport.height, [{ ...look.box, radii: look.radii }])}")`;
+}
+
+// ---- the page ----------------------------------------------------------------------------------------------------------
+
+/** The card's look as drawn now (null: no box). */
+export function readCard(el: Element): CardLook | null {
+  const win = el.ownerDocument.defaultView;
+  if (!win || !el.isConnected) return null;
+  const r = el.getBoundingClientRect();
+  if (!(r.width > 0 && r.height > 0)) return null;
+  const cs = win.getComputedStyle(el);
+  const px = (v: string) => parseFloat(v) || 0;
+  const radius = (v: string) => { const first = String(v ?? '').trim().split(/\s+/)[0] ?? ''; const n = parseFloat(first) || 0; return first.endsWith('%') ? (n / 100) * r.width : n; };
+  const sides = ['Top', 'Right', 'Bottom', 'Left'] as const;
+  const style = cs.borderTopStyle;
+  const drawn = style !== 'none' && style !== 'hidden';
+  const colorText = sides.map((s) => cs.getPropertyValue(`border-${s.toLowerCase()}-color`));
+  const viewport = { width: win.innerWidth, height: win.innerHeight };
+  const all = parseShadows(cs.boxShadow);
+  const shadows = all ? all.filter((s) => !isFill(s, viewport)) : null;
+  const fills = all ? all.filter((s) => isFill(s, viewport)) : null;
+  return {
+    box: { left: r.left, top: r.top, width: r.width, height: r.height },
+    radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(radius),
+    border: sides.map((s) => (drawn ? px(cs.getPropertyValue(`border-${s.toLowerCase()}-width`)) : 0)),
+    colors: colorText.map(parseColor),
+    colorText,
+    style: drawn ? style : 'none',
+    shadows,
+    shadowText: shadows ? shadowText(shadows) : 'none',
+    // (Not read: the card keeps its shadows as drawn, the frame none of its own.)
+    fillText: fills ? shadowText(fills) : String(cs.boxShadow || 'none'),
+  };
+}
+
+/** The page card and what the theme draws exactly on it (Arcadia's and Material's `.card-edge`, the card's shadow):
+ *  its siblings laid out at its box. The card first. */
+export function cardParts(page: Element): HTMLElement[] {
+  const r = page.getBoundingClientRect();
+  const same = (el: Element) => {
+    const b = el.getBoundingClientRect();
+    return Math.abs(b.left - r.left) < 0.5 && Math.abs(b.top - r.top) < 0.5 && Math.abs(b.width - r.width) < 0.5 && Math.abs(b.height - r.height) < 0.5;
+  };
+  const siblings = [...(page.parentElement?.children ?? [])].filter((el) => el !== page && same(el));
+  return [page, ...siblings].filter((el): el is HTMLElement => 'style' in el);
+}
+/** The card's look from its parts (each `readCard`'s, the card's first): its box and fill the card's, its border the first
+ *  part's that draws one, its shadows all of theirs (null: one not read). Null: the card has no box. */
+export function lookOf(looks: (CardLook | null)[]): CardLook | null {
+  const card = looks[0];
+  if (!card) return null;
+  const parts = looks.filter((l): l is CardLook => !!l);
+  const bordered = parts.find((l) => l.style !== 'none') ?? card;
+  const shadows = parts.every((l) => l.shadows) ? parts.flatMap((l) => l.shadows ?? []) : null;
+  return {
+    ...card,
+    border: bordered.border, colors: bordered.colors, colorText: bordered.colorText, style: bordered.style,
+    shadows, shadowText: shadows ? shadowText(shadows) : parts.map((l) => l.shadowText).filter((t) => t !== 'none').join(', ') || 'none',
+  };
+}
+
+/** The card drawn without what the frame draws for it (its border's colour, its own shadows, its outline), its size and
+ *  its fill kept: the theme's layout never moves. Gives back the way to undo it (its inline values as they were). */
+export function quietCard(el: HTMLElement, look: CardLook): () => void {
+  const props = ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'box-shadow', 'outline-color', 'transition'];
+  const had = props.map((p) => [p, el.style.getPropertyValue(p), el.style.getPropertyPriority(p)] as const);
+  for (const p of props.slice(0, 4)) el.style.setProperty(p, 'transparent', 'important');
+  el.style.setProperty('box-shadow', look.fillText, 'important');
+  el.style.setProperty('outline-color', 'transparent', 'important');
+  // (A theme's own transition of them, Neubrutalism's shadow's: none, or the card would fade while it's pictured.)
+  el.style.setProperty('transition', 'none', 'important');
+  const put = ([p, v, prio]: readonly [string, string, string]) => { if (v) el.style.setProperty(p, v, prio); else el.style.removeProperty(p); };
+  // (Back with no transition, read so it's taken, then its own transition: the theme's never runs on our way back, its
+  // shadow fading in after our frame has gone.)
+  return () => {
+    for (const h of had) if (h[0] !== 'transition') put(h);
+    void el.ownerDocument.defaultView?.getComputedStyle(el).boxShadow;
+    for (const h of had) if (h[0] === 'transition') put(h);
+  };
+}
+
+/** The frame's id and name: overlay.html's rules for the view transition name it. */
+export const FRAME_ID = 'm-theme-card';
+
+/** Our frame, the card in between, drawn over both pictures (out of the theme's flow and its pointer): the card's
+ *  border and shadows on a box of its own inside ours, ours grown by the shadows' reach (WebKit pictures an element
+ *  with a view transition name in its border box alone, its shadows past it cut off). */
+export function makeFrame(doc: Document): HTMLElement {
+  const el = doc.createElement('div');
+  el.id = FRAME_ID;
+  el.setAttribute('aria-hidden', 'true');
+  const card = doc.createElement('div');
+  card.style.position = 'absolute';
+  card.style.boxSizing = 'border-box';
+  el.append(card);
+  return el;
+}
+/** How far a look's own shadows reach past its box, at most (a blur's whole radius, a spread, an offset). */
+export function shadowReach(look: CardLook): number {
+  const list = look.shadows ?? parseShadows(look.shadowText) ?? [];
+  const reach = list.filter((s) => !s.inset).map((s) => Math.max(Math.abs(s.x), Math.abs(s.y)) + Math.max(0, s.blur) + Math.max(0, s.spread));
+  // (A look's shadows not read: room for a usual one.)
+  return Math.ceil(Math.max(0, ...reach, look.shadows || list.length || look.shadowText === 'none' ? 0 : 32)) + 2;
+}
+export function drawFrame(el: HTMLElement, look: CardLook) {
+  const m = shadowReach(look);
+  const box = look.box;
+  const s = el.style;
+  s.left = `${round2(box.left - m)}px`;
+  s.top = `${round2(box.top - m)}px`;
+  s.width = `${round2(Math.max(0, box.width) + 2 * m)}px`;
+  s.height = `${round2(Math.max(0, box.height) + 2 * m)}px`;
+  const card = el.firstElementChild as HTMLElement | null;
+  if (!card) return;
+  const c = card.style;
+  c.left = `${m}px`;
+  c.top = `${m}px`;
+  c.width = `${round2(Math.max(0, box.width))}px`;
+  c.height = `${round2(Math.max(0, box.height))}px`;
+  c.borderStyle = look.style === 'none' ? 'solid' : look.style;
+  c.borderWidth = look.border.map((w) => `${round2(Math.max(0, w))}px`).join(' ');
+  c.borderColor = look.style === 'none' ? 'transparent' : look.colorText.join(' ');
+  c.borderRadius = look.radii.map((r) => `${round2(Math.max(0, r))}px`).join(' ');
+  c.boxShadow = look.shadowText;
+}
+
+/**
+ * The card's motion, one frame a display frame (`frame(look, p)`, the last with p = 1): from now until `CARD_MS` on, or
+ * `finish()` (at once to the end: the window resized, another theme). `done` once it's at the end. Its own cap: a page
+ * that gets no frames (its window off screen) ends `CARD_MS` + 500 ms on rather than never.
+ */
+export function cardMotion(win: Window, from: CardLook, to: CardLook, frame: (look: CardLook, p: number) => void): { done: Promise<void>, finish(): void } {
+  let start = -1;
+  let raf = 0;
+  let over = false;
+  let resolve!: () => void;
+  const done = new Promise<void>((r) => { resolve = r; });
+  const end = () => {
+    if (over) return;
+    over = true;
+    if (raf) win.cancelAnimationFrame(raf);
+    clearTimeout(cap);
+    frame(to, 1);
+    resolve();
+  };
+  const step = (now: number) => {
+    raf = 0;
+    if (over) return;
+    if (start < 0) start = now;
+    const p = cardProgress(now - start);
+    if (p >= 1) return end();
+    frame(mixLook(from, to, p), p);
+    raf = win.requestAnimationFrame(step);
+  };
+  const cap = setTimeout(end, CARD_MS + 500);
+  raf = win.requestAnimationFrame(step);
+  return { done, finish: end };
+}
+
+// ---- the switch's run (app/shared/host/overlay.ts) ---------------------------------------------------------------------
+
+/** The page's mark while a switch moves (overlay.html's rules are under it) and the variables they read. */
+export const MOTION_ATTR = 'm-theme-motion';
+const VARS = ['--m-theme-ms', '--m-theme-ease', '--m-theme-cut', '--m-theme-x', '--m-theme-y', '--m-theme-r0', '--m-theme-r1'];
+function setVars(html: HTMLElement, vars: Record<string, string>) { for (const [k, v] of Object.entries(vars)) html.style.setProperty(k, v); }
+/** The page marked for a switch's motion: its circle's time and curve (the circle itself once the new theme's drawn). */
+export function motionBegins(html: HTMLElement) {
+  html.setAttribute(MOTION_ATTR, '');
+  setVars(html, { '--m-theme-ms': `${REVEAL_MS}ms`, '--m-theme-ease': REVEAL_EASE });
+}
+/** The circle set: from `to`'s centre (the new card; null: the window's), `from` the old card (null: `to`). */
+export function circleAt(html: HTMLElement, from: Box | null, to: Box | null, viewport: { width: number, height: number }) {
+  const centre = { left: viewport.width / 2, top: viewport.height / 2, width: 0, height: 0 };
+  const c = revealCircle(from ?? to ?? centre, to ?? centre, viewport);
+  setVars(html, { '--m-theme-x': `${c.x}px`, '--m-theme-y': `${c.y}px`, '--m-theme-r0': `${c.r0}px`, '--m-theme-r1': `${c.r1}px` });
+}
+/** The page's mark and variables gone. */
+export function motionOver(html: HTMLElement) {
+  html.removeAttribute(MOTION_ATTR);
+  for (const k of VARS) html.style.removeProperty(k);
+}
+const PAIR = '::view-transition-image-pair(root)';
+
+export type MoveHooks = {
+  /** The new theme drawn (in the view transition's update); its card (null: none). */
+  draw(): Promise<HTMLElement | null>,
+  /** Its card drawn, before it's quieted (its own look still readable): false, not moved to (the circle alone). */
+  drawn?(card: HTMLElement, from: CardLook, to: CardLook): boolean,
+  /** The circle alone (no card to move to): what's waited for before it's shown. */
+  unmoved?(): Promise<void>,
+  /** Each frame of the card's (the first at 0, in the update; the last at 1), once it's drawn. */
+  frame?(look: CardLook, p: number): void,
+};
+export type MoveRun = { finish(): void, done: Promise<{ moved: boolean, frames: number, drawnMs: number }> };
+
+/** The card handed over to our frame: its look read, the card quieted, the frame drawn at its look in the page (nothing
+ *  changes on screen). Null: the card has no box. `undo`: the card as its theme draws it again (the frame stays). */
+export function handOver(page: HTMLElement): { from: CardLook, frame: HTMLElement, undo(): void } | null {
+  const parts = cardParts(page);
+  const looks = parts.map(readCard);
+  const from = lookOf(looks);
+  if (!from) return null;
+  const undos = parts.flatMap((el, i) => { const l = looks[i]; return l ? [quietCard(el, l)] : []; });
+  const frame = makeFrame(page.ownerDocument);
+  drawFrame(frame, from);
+  page.ownerDocument.documentElement.append(frame);
+  return { from, frame, undo: () => { for (const u of undos) u(); } };
+}
+
+/**
+ * A switch with its card's motion (the header has how it's drawn): null when it can't be (no card box, no view
+ * transitions), nothing changed. Before the old theme is pictured: its card's border and own shadows left to our frame
+ * (drawn at its look: nothing changes on screen). In the update: the new theme drawn (`draw`), its card quieted the same,
+ * the circle set at its centre. Then each display frame the card in between: the frame, both pictures' cut (an animation
+ * of the pictures' own pair: only it styled again, never the page), and `frame`. At the end (`done`), or at once
+ * (`finish`): the frame gone, both cards as their themes draw them, the page's mark gone.
+ */
+export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks): MoveRun | null {
+  const doc = win.document;
+  const html = doc.documentElement;
+  if (typeof (doc as any).startViewTransition !== 'function') return null;
+  const handed = handOver(page);
+  if (!handed) return null;
+  const { from, frame } = handed;
+  // (The old card as its theme draws it again, once: as the new theme is drawn, it's pictured by then; a card the new
+  // theme kept, the same element, is read as the new theme draws it.)
+  let oldBack = false;
+  const undoOld = () => { if (!oldBack) { oldBack = true; handed.undo(); } };
+  const viewport = () => ({ width: win.innerWidth, height: win.innerHeight });
+  const began = win.performance.now();
+  motionBegins(html);
+  setVars(html, { '--m-theme-cut': cutAt(from, viewport()) });
+  let to: CardLook | null = null;
+  const undoNew: (() => void)[] = [];
+  let motion: ReturnType<typeof cardMotion> | null = null;
+  let over = false;
+  let frames = 0;
+  let drawnMs = 0;
+  let cut: Animation | null = null;
+  const say = (look: CardLook, p: number) => {
+    drawFrame(frame, look);
+    const path = cutAt(look, viewport());
+    if (cut) { try { (cut.effect as KeyframeEffect).setKeyframes([{ clipPath: path }, { clipPath: path }]); } catch { cut.cancel(); cut = null; } }
+    if (!cut) html.style.setProperty('--m-theme-cut', path);
+    frames++;
+    hooks.frame?.(look, p);
+  };
+  const transition = (doc as any).startViewTransition(async () => {
+    const card = await hooks.draw();
+    drawnMs = Math.round(win.performance.now() - began);
+    undoOld();
+    const parts = card ? cardParts(card) : [];
+    const looks = parts.map(readCard);
+    const next = lookOf(looks);
+    if (!card || !next || hooks.drawn?.(card, from, next) === false) {
+      frame.remove();
+      html.style.removeProperty('--m-theme-cut');
+      circleAt(html, from.box, next?.box ?? null, viewport());
+      await hooks.unmoved?.();
+      return;
+    }
+    to = next;
+    parts.forEach((el, i) => { const l = looks[i]; if (l) undoNew.push(quietCard(el, l)); });
+    circleAt(html, from.box, next.box, viewport());
+    say(from, 0);
+  });
+  const done = (async () => {
+    try {
+      await transition.updateCallbackDone.catch(() => {});
+      const end = to as CardLook | null;
+      if (end && !over) {
+        // (From the transition's first frame: the circle's start. Skipped, or over meanwhile: at once to the end.)
+        const started = await transition.ready.then(() => true, () => false);
+        if (started && !over) {
+          try {
+            const path = cutAt(from, viewport());
+            cut = html.animate([{ clipPath: path }, { clipPath: path }], { duration: REVEAL_MS, fill: 'both', pseudoElement: PAIR });
+            // (An engine that doesn't take the pseudo-element would clip the page itself: the variable instead.)
+            if ((cut.effect as KeyframeEffect | null)?.pseudoElement !== PAIR) { cut.cancel(); cut = null; }
+          } catch { cut = null; }
+        }
+        motion = cardMotion(win, from, end, say);
+        if (!started || over) motion.finish();
+        await motion.done;
+      }
+      await transition.finished.catch(() => {});
+      return { moved: !!end, frames, drawnMs };
+    } finally {
+      (cut as Animation | null)?.cancel();
+      frame.remove();
+      for (const undo of undoNew) undo();
+      motionOver(html);
+      // (Never drawn: the old card as it was.)
+      undoOld();
+    }
+  })();
+  return {
+    finish() {
+      over = true;
+      motion?.finish();
+      try { transition.skipTransition?.(); } catch { /* over already */ }
+    },
+    done,
+  };
+}
+
