@@ -7011,7 +7011,8 @@ final class HostEngine {
             // (A row's close: whether its app asks something read at each step, Accessibility's word too: what the observed
             // model can't see, a sheet or an alert as macOS 27 draws it.)
             askingNow = exit == .watched ? await isAsking(host) : asking(host)
-            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: askingNow, covered: covered), answer: answer)
+            // (Quiet: a redock, opened again at once.)
+            let next = core.closeNext(run, now: sys.now(), facts: closeFacts(host, sharesApp: sharesApp, asking: askingNow, covered: covered, reopens: quiet), answer: answer)
             answer = nil
             switch next["step"] as? String {
             case "hide":
@@ -7464,9 +7465,10 @@ final class HostEngine {
 
     // A host's facts for the close's decisions (host/close.rs), as they are now (`sharesApp`, `asking`: the caller's,
     // read when it reads them).
-    private func closeFacts(_ host: Host, sharesApp: Bool = false, asking: Bool = false, covered: Bool = false) -> HostClose.Facts {
+    private func closeFacts(_ host: Host, sharesApp: Bool = false, asking: Bool = false, covered: Bool = false, reopens: Bool = false) -> HostClose.Facts {
         var f: HostClose.Facts = []
         if covered { f.insert(.covered) }
+        if reopens { f.insert(.reopens) }
         if host.launchedByMargin { f.insert(.launchedByMargin) }
         if host.safariWindow != nil { f.insert(.copyWindow) }
         if asking { f.insert(.asking) }

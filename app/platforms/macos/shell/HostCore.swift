@@ -999,7 +999,7 @@ nonisolated enum HostClose {
         static let viaCopy = Facts(rawValue: 1 << 9), ownSpace = Facts(rawValue: 1 << 10), person = Facts(rawValue: 1 << 11)
         static let privateSpace = Facts(rawValue: 1 << 12), madeByMargin = Facts(rawValue: 1 << 13), safari = Facts(rawValue: 1 << 14)
         static let axRefused = Facts(rawValue: 1 << 15), exitUnconfirmed = Facts(rawValue: 1 << 16)
-        static let covered = Facts(rawValue: 1 << 17), othersOpen = Facts(rawValue: 1 << 18)
+        static let covered = Facts(rawValue: 1 << 17), othersOpen = Facts(rawValue: 1 << 18), reopens = Facts(rawValue: 1 << 19)
     }
     // How the close waits: a failed open (waited), a row closed (watched), Margin's quit.
     enum Exit: UInt8 { case waited = 0, watched, atQuit }

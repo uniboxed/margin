@@ -3992,8 +3992,11 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         check("redock: the person's open of a parked one heard, its promotion said, nothing quit before its show", events.contains(.promoted(calculator.id)) && w.apps[p] != nil && e.hosts[calculator.id]?.pid == p, "\(events)")
         w.calls = []
         events = []
+        let old = window(w, "com.apple.calculator")
         let r = hostRun { await e.show(calculator.id) }
         let p2 = pid(w, "com.apple.calculator")
+        check("redock: its window never closed before its quit (kept for its start again: an app keeping its windows restores it)",
+              at(w, "terminate \(p)") >= 0 && !w.calls.contains("close \(old)"), "\(w.calls)")
         check("redock: shown from parked: quit and started again with no Dock icon, shown in window mode, the one before parked",
               r == .shown(calculator.id, placed: true) && p2 != p && p2 != 0 && w.apps[p] == nil && w.apps[p2]?.policy == .accessory && e.mode(of: calculator.id) == .window
               && e.hosts[calculator.id]?.pid == p2 && at(w, "terminate \(p)") >= 0 && at(w, "terminate \(p)") < at(w, "launch com.apple.calculator")
