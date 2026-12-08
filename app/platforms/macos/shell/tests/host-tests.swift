@@ -4007,9 +4007,11 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         events = []
         w.front = p2
         w.activeCalls = []
+        w.current = FakeHostWorld.desktop // (opened from the Desktop: taken to Margin's Space, where it's shown)
         w.openFromOutside(p2)
         settle()
         let p3 = pid(w, "com.apple.calculator")
+        check("redock: the one shown opened from the Desktop: Margin's Space made the current one", w.current == FakeHostWorld.marginSpace, "\(w.calls)")
         check("redock: its app in front: Margin made the front app before its quit", w.activeCalls.contains("makeFront \(ProcessInfo.processInfo.processIdentifier) \(FakeHostWorld.marginWindow)"), "\(w.activeCalls)")
         check("redock: the one shown made a Dock app: opened again with none at once, shown", p3 != p2 && p3 != 0 && w.apps[p2] == nil && w.apps[p3]?.policy == .accessory
               && e.hosts[calculator.id]?.pid == p3 && e.hosts[calculator.id]?.phase == .shown && clean(w), "\(events) \(w.calls)")

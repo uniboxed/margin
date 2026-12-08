@@ -7908,6 +7908,8 @@ final class HostEngine {
         Task {
             await self.serial {
                 guard let host = self.hosts[id], self.shown == id, self.alone(id), self.redocks(host) else { return }
+                // (Opened by the person from another Space, a Desktop: taken to Margin's, where it's shown, as `showSpace`.)
+                if self.marginWindow != 0, self.showSpace(of: self.marginWindow) == false { Diagnostics.note("host: \(id): Margin's Space couldn't be made the current one") }
                 await self.redockClose(host, why: "made a Dock app by an open of the person's while shown: opened again with no Dock icon")
                 let r = await self.openNow(host.target)
                 Diagnostics.note("host: \(id): opened again with no Dock icon: \(r)")
