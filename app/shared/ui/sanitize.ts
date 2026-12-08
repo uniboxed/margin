@@ -18,6 +18,7 @@
 // and the whole package (all three, with its files) by ui/theme-loader.ts.
 import { PICKER_ATTRS, PICKER_DIAL, PICKER_FIELD, PICKER_PART, PICKER_SLIDER, PICKER_SLOT } from './picker/elements.ts';
 import { isAction } from './actions.ts';
+import { perText } from '../../../extension/shared/per-text.ts';
 
 export const LIMITS = Object.freeze({
   htmlBytes: 256 * 1024,
@@ -110,7 +111,10 @@ export function isDataUrl(value: unknown, { fonts = false } = {}) {
 // A tab icon from the view model (`m-icon`): only a base64 data: image, the
 // form Margin stores icons in. Checked when the value arrives, not when the
 // theme loads, since the value isn't the theme's.
-export const checkIconUrl = (value: unknown): value is string => typeof value === 'string' && /^data:image\//.test(value) && /;base64,/.test(value) && isDataUrl(value);
+// (Each icon checked once, not each time a row is built or drawn: its whole base64 read by a pattern, every row's at
+// each tab switch, 2026-12-08. The answers past 2 M characters of icons dropped: shared/per-text.ts.)
+const iconChecked = perText((value: string) => /^data:image\//.test(value) && /;base64,/.test(value) && isDataUrl(value), { kept: 2000, chars: 2_000_000 });
+export const checkIconUrl = (value: unknown): value is string => typeof value === 'string' && iconChecked(value);
 
 // The opening item's icon (`pageLoader.icon`: Margin.app's loader, the installed app's icon) binds where an icon
 // does, and only in the loader: an <img>'s `m-icon` (checked as a row's icon, checkIconUrl), or tested (`m-if`,

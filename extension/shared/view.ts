@@ -4,6 +4,7 @@ import type { Favorite, Pin, State } from '../../types/margin';
 import { appIcon, appOfItem } from './apps.ts';
 import type { InstalledApp } from './apps.ts';
 import { boundElsewhere, favoriteScopeOf } from './pinned-rules.ts';
+import { perText } from './per-text.ts';
 
 // A pin's or folder's order (state/model.ts): saved, or its place in the list.
 const posOf = (item: { pos?: number } | null | undefined, i: number): number => (Number.isFinite(item?.pos) ? item!.pos! : i);
@@ -450,14 +451,15 @@ function cycleSpace(state: State, windowId: number, dir: number, from: string | 
 // icon link, the background fetches it once per site and stores it as a
 // data: URL in state.favicons[origin] (see background.ts pageIcon).
 
-function originOf(url: string | null | undefined) {
+// (Each address's origin worked out once: shared/per-text.ts.)
+const originOf = perText(function originOf(url: string | null | undefined) {
   try {
     const u = new URL(url as string); // (none: it throws, and that's caught)
     return /^https?:$/.test(u.protocol) ? u.origin : null;
   } catch {
     return null;
   }
-}
+});
 
 // Best icon among a page's <link rel=…icon…> elements ({rel, href, sizes,
 // type}): a scalable or ~16–64px "icon" first, then any "icon", then
@@ -509,10 +511,11 @@ function hue(text: string) {
   for (const ch of text) h = (h * 31 + ch.codePointAt(0)!) % 360;
   return h;
 }
-function letterAvatar(label: string): { letter: string, color: string } {
+// (Each label's worked out once, shared/per-text.ts: the same object, frozen, for the same label.)
+const letterAvatar = perText((label: string): { letter: string, color: string } => {
   const text = label || '?';
   return { letter: text.charAt(0).toUpperCase(), color: `hsl(${hue(text)} 55% 48%)` };
-}
+});
 
 
 export { normalizeUrl, activeSpaceId, sidebar, withSplits, pinTabId, favoriteTabId, isNewTabPage, isLauncherPage, isPlaceholderPage, liveTabId, guessWindow, revealZone, cycleTab, cycleSpace, originOf, pickIconHref, iconFor, hue, letterAvatar };

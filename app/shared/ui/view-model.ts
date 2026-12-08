@@ -1351,22 +1351,31 @@ function share<T>(next: T, prev: any, memo: Map<any, any>): T {
         if (!byKey) { byKey = new Map(); for (const o of old) { const k = keyOf(o); if (k !== undefined && !byKey.has(k)) byKey.set(k, o); } }
         match = byKey.get(key);
       }
-      items[i] = share(item, match, memo);
+      items[i] = item === null || typeof item !== 'object' ? item : share(item, match, memo);
       if (items[i] !== old[i]) same = false;
     }
     out = same ? old : Object.freeze(items);
   } else {
     const old = prev !== null && typeof prev === 'object' && !Array.isArray(prev) ? prev : null;
     const keys = Object.keys(next);
-    let same = old !== null && Object.keys(old).length === keys.length;
-    const obj: Record<string, unknown> = {};
-    for (const k of keys) {
+    // (The new object made only once a field differs, those before it then the old one's, equal: a row that's the same
+    // as last time, nearly all of them on a tab switch, allocates nothing; a plain value compared here, not passed down.
+    // 2026-12-08: each update walked every row's every field, its own call each, a third of a switch's work with the
+    // JIT off.)
+    let obj: Record<string, unknown> | null = old !== null && Object.keys(old).length === keys.length ? null : {};
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
       const had = old !== null && Object.prototype.hasOwnProperty.call(old, k);
-      const v = share((next as Record<string, unknown>)[k], had ? old[k] : undefined, memo);
+      const nv = (next as Record<string, unknown>)[k];
+      const v = nv === null || typeof nv !== 'object' ? nv : share(nv, had ? old[k] : undefined, memo);
+      if (obj === null) {
+        if (had && old[k] === v) continue;
+        obj = {};
+        for (let j = 0; j < i; j++) obj[keys[j]] = old[keys[j]];
+      }
       obj[k] = v;
-      if (!had || old[k] !== v) same = false;
     }
-    out = same ? old : Object.freeze(obj);
+    out = obj === null ? old : Object.freeze(obj);
   }
   memo.set(next, out);
   return out;
