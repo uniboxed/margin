@@ -846,6 +846,9 @@ impl Core {
             focus.clone()
         };
         self.edit(Field::Shown, |s| s.shown.insert(w, next));
+        // (A card the window drew goes: the split is what it shows now, outside.rs `card_item`.)
+        self.clear_outside(w);
+        self.clear_minimized(w);
         if let Some(r) = self.requested_in(w)
             && (r == main || r == focus)
         {

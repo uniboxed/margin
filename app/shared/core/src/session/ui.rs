@@ -393,22 +393,27 @@ impl Core {
     }
 
     /// Which open items the UI draws as open tabs of the Margin window hosting them (`live`): the items with a page,
-    /// Margin's own pages shown, and the one in front (asked for and not shown yet, else the one shown), by their ids;
+    /// Margin's own pages shown, and the one in front (asked for and not shown yet, else the one whose card the window
+    /// draws: outside.rs `card_item`, else the one shown), by their ids;
     /// of them each the library keeps as a tab in a space (`kept`, the Mac's snapshot's), numbered then. The window
     /// they're drawn in, and its rows; None: none listed (the snapshot drawn as it is).
     pub(crate) fn live_plan(&self, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
-        let (window, front, listed) = self.read(|s| {
+        let carded: Option<i64> = self.outside.borrow().keys().chain(self.minimized.borrow().keys()).min().copied();
+        let (window, front, mut listed) = self.read(|s| {
             let window = s
                 .hosting_window
                 .or_else(|| s.shown.keys().next().copied())
                 .or_else(|| s.requested.keys().next().copied())
+                .or(carded)
                 .unwrap_or(1);
-            let front = s.requested.get(&window).or_else(|| s.shown.get(&window)).cloned();
             let mut listed: BTreeSet<String> = s.open.keys().cloned().collect();
             listed.extend(s.margin_open.iter().cloned());
-            listed.extend(front.iter().cloned());
-            (window, front, listed)
+            (window, s.requested.get(&window).cloned(), listed)
         });
+        // (A card is what its window draws: anything shown since takes it off, host.rs `host` and requests.rs `show_in`;
+        // what's shown there before it stays parked under it.)
+        let front = front.or_else(|| self.card_item(window)).or_else(|| self.shown_in(window));
+        listed.extend(front.iter().cloned());
         if listed.is_empty() {
             return None;
         }
