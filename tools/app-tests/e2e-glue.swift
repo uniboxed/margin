@@ -1198,7 +1198,7 @@ func glueScenario() async {
         c.hosted == calcWindow && c.hole == centredWider && c.ground.hole == inContent(centredWider) && c.pageState == .shown && cardStates().count == statesMark && stillFullScreen() && marginUnreserved(),
         "hole \(String(describing: c.hole)) states \(cardStates().dropFirst(statesMark)) \(c.window.frame)")
   let savedWidth = await js(c.webView, "return getComputedStyle(document.querySelector('.arcadia')).getPropertyValue('--m-sidebar-width').trim()") as? String ?? ""
-  check("resize: the width saved as the theme's own setting (asked of the source), drawn from it", c.asks.contains("updateThemeSettings") && !savedWidth.isEmpty, "\(savedWidth)")
+  check("resize: the width saved as Margin's one sidebar width, every theme's (asked of the source), drawn from it", c.asks.contains("updateSettings") && !savedWidth.isEmpty, "\(savedWidth)")
 
   // A full-screen member parked through that drag (TextEdit, placed for the page area before it): placed when it's next shown.
   mark = world.calls.count

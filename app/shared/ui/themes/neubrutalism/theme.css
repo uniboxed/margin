@@ -476,9 +476,14 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .nb.m-resizing { cursor: col-resize; }
 .nb.m-resizing .sidebar, .nb.m-resizing .page { transition: none; }
 
-/* Swiping between spaces (Margin's m-swipe): the name and the list move with the fingers. */
-.column.m-swiping .swipes { transform: translateX(var(--m-swipe-offset, 0px)); }
-.column.m-settling .swipes { transition: transform .22s var(--ease); }
+/* Swiping between spaces (Margin's m-swipe), with Dia's own feel as Arcadia's (`--m-swipe-feel: dia`: the list at
+   half the fingers' distance, their choice at the lift, its rubber band, a haptic tick in Margin.app as the nearer space
+   changes, a click's or key's switch slid in too): the name and the list move with the fingers; let go, the settle is
+   its spring as Margin's `--m-swipe-settle`, from `--m-swipe-from`, its end held (`forwards`). */
+@keyframes nb-swipe-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+.column { --m-swipe-feel: dia; }
+.column.m-swiping .swipes { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.column.m-settling .swipes { transform: translateX(var(--m-swipe-offset, 0px)); animation: nb-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 
 /* Pressed, dragged, dropped (Margin's m-drag and m-drop). */
 .row.m-pressed { transform: scale(.985); }
@@ -721,7 +726,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .settings-form .actions { display: flex; align-items: center; gap: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .nb, .page, .btn, .chev, .space-name, .column.m-settling .swipes, .picker button, .tile, .archive-row, .editor-emoji, .editor-name, .settings-form input.toggle { transition: none; }
+  .nb, .page, .btn, .chev, .space-name, .picker button, .tile, .archive-row, .editor-emoji, .editor-name, .settings-form input.toggle { transition: none; }
   .btn.loading > .ico { animation: none; }
   .tab.busy .fav, .load-bar.on { animation: none; }
   .audible rect { animation: none; transform: scaleY(.7); }

@@ -517,6 +517,32 @@ func hostedScenario() async {
       } else {
         check("Pixel's package beside the app's page (dist/webkit/themes/pixel)", false, themes.path)
       }
+      // ---- a theme come while the hosted window is on its way (a switch parks the one shown, then shows the next:
+      // 2026-12-09, the circle alone): it waits for the window, at most 300 ms, and its card moves ----
+      do {
+        // (Hosting: an app's window in the page area, as when it's switched from one to another.)
+        let wasHosted = await js(c.webView, "return marginApp.appWindow().pageHosted") as? Bool == true
+        if !wasHosted { await send(["type": "pageHosted", "on": true]) }
+        await send(["type": "hostedFrame", "rect": NSNull()])
+        let n5 = (await swaps()).count
+        let coming = (try? await c.webView.callAsyncJavaScript("""
+          marginApp.receive(theme);
+          const from = performance.now();
+          while (marginApp.stats().themeComing !== 'arcadia') {
+            if (performance.now() - from > deadline) return false;
+            await new Promise((r) => setTimeout(r, 2));
+          }
+          marginApp.receive(frame);
+          return true;
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "frame": jsonString(["type": "hostedFrame", "rect": wide]) ?? "", "deadline": 3000 * slow],
+          in: nil, contentWorld: .page)) as? Bool == true
+        _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n5) && marginApp.stats().themeSwaps.at(-1).id === 'arcadia'")
+        let came = (await swaps()).last
+        _ = await until(2, { !c.cover.isUp })
+        check("a theme come before the hosted window: it waited for the window, and its card moved (not the circle alone)",
+              coming && came?["id"] as? String == "arcadia" && came?["motion"] as? String == "card", "coming \(coming) \(String(describing: came))")
+        if !wasHosted { await send(["type": "pageHosted", "on": false]) }
+      }
       _ = await js(c.webView, "marginApp.setMotion(true); return true")
       await send(["type": "theme", "theme": arcadia])
       _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")

@@ -6,8 +6,9 @@
 // `sidebarMin`…`sidebarMax` (and the setting's own min and max). While
 // dragging, the width is shown at once (the settings' sheet) and the page's
 // new place is reported as it moves (ui/render.ts onLayout); let go, it
-// snaps to the setting's `step` (1 px by default) and is saved through the
-// theme's settings (`updateThemeSettings`, as today). Double-click: back to
+// snaps to the setting's `step` (1 px by default) and is saved as Margin's
+// one sidebar width (`updateSettings` `sharedSidebarWidth`, px: every theme's, as
+// near as each allows; theme-schema.ts themeOwnSettings). Double-click: back to
 // the default. The handle has the class `m-resizing` while dragged, and so
 // does the theme's root. The sidebar grows toward the page: rightward for a
 // theme whose sidebar reveals from the left (theme.json `layout.reveal`),
@@ -30,6 +31,7 @@
 // beside a hosted one (the host marks the theme's root `m-sidebar-fixed`,
 // which hides the handle too: ui/host-app.ts sidebarFixed).
 import type { Rt } from '../runtime.ts';
+import { SHARED_SIDEBAR_WIDTH } from '../theme-schema.ts';
 
 const SETTING = 'sidebarWidth';
 
@@ -76,9 +78,12 @@ export function installResize(rt: Rt) {
     return from + Math.max(0, page - floor);
   };
 
-  const save = (w: number) => {
+  // Saved as Margin's one sidebar width (px), every theme's: a space with another theme keeps it, as near as that theme
+  // allows (theme-schema.ts themeOwnSettings, which lays it over each theme's own settings).
+  const save = (width: number) => {
+    const w = Math.round(width); // (whole px, as every theme reads it)
     rt.setThemeSettings({ [SETTING]: value(w) });
-    void rt.host.send('updateThemeSettings', { themeId: theme.id, patch: { [SETTING]: value(w) } });
+    void rt.host.send('updateSettings', { patch: { [SHARED_SIDEBAR_WIDTH]: w } });
   };
   // The host told a change of the width began, or is over: over only after the page's place at the last width was
   // measured and reported (now, not at the next frame), so what the host does then is done once, for that place.

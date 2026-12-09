@@ -372,12 +372,12 @@ extension Shell: DevHookWorld {
 // DEV-HOOK: the window's side.
 extension MarginWindowController {
     // The sidebar's width set as a drag of its edge that ends there: begun (the session holds the page area's changes),
-    // the theme's own width setting changed, and over once the page has said its layout at that width (0.6 s at most).
+    // Margin's one sidebar width changed (every theme's, as near as each allows: ui/theme-schema.ts themeOwnSettings), and
+    // over once the page has said its layout at that width (0.6 s at most).
     func devResize(to width: Int) -> String? {
-        guard let text = owner?.source.stateText(), let state = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? JSONObject, let theme = (state["settings"] as? JSONObject)?["theme"] as? String ?? Optional("arcadia") else { return "no theme" }
         let before = layout?.left
         owner?.onSidebarResizing?(self, true, false)
-        ask("updateThemeSettings", ["themeId": theme, "patch": ["sidebarWidth": width]])
+        ask("updateSettings", ["patch": ["sharedSidebarWidth": width]])
         let started = Date()
         func finish() {
             if layout?.left == before, Date().timeIntervalSince(started) < 0.6 { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { finish() } }

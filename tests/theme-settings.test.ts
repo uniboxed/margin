@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { settingsFields, saveThemeField, removePrompt, userThemeList, themeText, type SettingsField } from '../app/shared/ui/settings-form.ts';
 import { PREVIEW_MS } from '../app/shared/ui/theme-preview.ts';
 import { readFileSync } from 'node:fs';
+import { themeOwnSettings } from '../app/shared/ui/theme-schema.ts';
 
 const LIST = [{ id: 'mine', name: 'Mine', version: '1.2.0', author: 'Me', bytes: 9 }, { id: 'arcadia', name: 'Fake Arcadia' }, { id: '../x', name: 'Bad' }, { id: 'rtl', name: 'Safe‮txt.exe', version: '1.0.0', author: 'A​B' }];
 const THEME = {
@@ -91,6 +92,33 @@ test('saving a theme\'s own setting: updateThemeSettings for that theme only, ch
   // A field of which only its id matters here.
   assert.equal(saveThemeField({ id: 'theme' } as SettingsField, 'x', THEME), null, 'not a theme setting');
   assert.equal(saveThemeField(f['themeSetting:width'], '320', null), null, 'no theme');
+});
+
+// Margin's one sidebar width (2026-12-09): a space with another theme keeps the sidebar as wide as the space before it.
+test('the sidebar\'s width: Margin\'s one (sharedSidebarWidth), every theme\'s as near as it allows, over its own saved one', () => {
+  const ARC = { settings: { sidebarWidth: { type: 'number', default: 260, min: 160, max: 500 } }, layout: { sidebarMin: 160, sidebarMax: 500 } };
+  const PIX = { settings: { sidebarWidth: { type: 'length', default: '252px', min: 200, max: 360 } }, layout: { sidebarMin: 200, sidebarMax: 360 } };
+  const NONE = { settings: { dense: { type: 'toggle', default: false } } };
+  const themes = { arcadia: { sidebarWidth: 330, tint: 'red' }, pixel: { sidebarWidth: '300px' }, none: { dense: true } };
+  // None set yet: each theme's own as saved.
+  assert.deepEqual(themeOwnSettings({ themes }, ARC, 'arcadia'), { sidebarWidth: 330, tint: 'red' });
+  assert.equal(themeOwnSettings({}, ARC, 'arcadia'), null);
+  // Set: over every theme's own, in its type, within its limits (the setting's and the layout's).
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, ARC, 'arcadia'), { sidebarWidth: 280, tint: 'red' });
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, PIX, 'pixel'), { sidebarWidth: '280px' });
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 480 }, PIX, 'pixel'), { sidebarWidth: '360px' }, 'past its max: its max');
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 170 }, PIX, 'pixel'), { sidebarWidth: '200px' }, 'under its min: its min');
+  assert.deepEqual(themeOwnSettings({ sharedSidebarWidth: 291.6 }, PIX, 'pixel'), { sidebarWidth: '292px' }, 'whole px; none saved of its own');
+  assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: 280 }, NONE, 'none'), { dense: true }, 'a theme without the setting: its own');
+  for (const bad of ['280', '280px', null, NaN, Infinity, {}]) assert.deepEqual(themeOwnSettings({ themes, sharedSidebarWidth: bad }, ARC, 'arcadia'), { sidebarWidth: 330, tint: 'red' }, `not a width: ${String(bad)}`);
+  // Settings shows it as the theme's own, and saves it as Margin's one.
+  const T = { id: 'pixel', name: 'Pixel', ...PIX };
+  const f = byId(settingsFields({ themes, sharedSidebarWidth: 280 }, {}, { theme: T }));
+  assert.equal(f['themeSetting:sidebarWidth'].value, '280');
+  assert.deepEqual(saveThemeField(f['themeSetting:sidebarWidth'], '320', T), { type: 'updateSettings', payload: { patch: { sharedSidebarWidth: 320 } } });
+  assert.equal(saveThemeField(f['themeSetting:sidebarWidth'], '999', T), null, 'over its max: refused');
+  const A = { id: 'arcadia', name: 'Arcadia', ...ARC };
+  assert.deepEqual(saveThemeField(byId(settingsFields({}, {}, { theme: A }))['themeSetting:sidebarWidth'], '300', A), { type: 'updateSettings', payload: { patch: { sharedSidebarWidth: 300 } } });
 });
 
 test('Remove asks first, in Margin\'s words around the theme\'s name', () => {

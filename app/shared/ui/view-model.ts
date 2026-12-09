@@ -110,7 +110,7 @@ export type UiState = {
   sidebarDocked?: boolean,
   pageLoading?: boolean,
   gesture?: { kind: 'pull' | 'swipe', state: 'pulling' | 'armed' | 'done' | 'leaving', progress?: number, direction?: number } | null,
-  theme?: { id: string, name: string, settings: Record<string, any> } | null,
+  theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null,
   /**
    * Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): a swipe past the first space or the sidebar's box
    * button opens it; `section` the rail's one shown (LIBRARY_SECTIONS), `query` its search field's text.

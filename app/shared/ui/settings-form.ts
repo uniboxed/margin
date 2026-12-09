@@ -13,7 +13,7 @@ import * as shortcuts from '../../../extension/shared/shortcuts.ts';
 import { appKeyCommand, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
 import { siteList } from '../../../extension/shared/sleep.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES, USER_THEME_ID } from './themes/packages.ts';
-import { settingValueOk } from './theme-schema.ts';
+import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH, SHARED_SIDEBAR_WIDTH } from './theme-schema.ts';
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
 import { FEEDBACK_NAMES, FEEDBACK_SETTINGS, feedbackSetting } from './picker/feedback.ts';
 
@@ -147,7 +147,7 @@ function field(f: Partial<SettingsField> & { id: string, kind: SettingsField['ki
  * and the form's own state (`ui`: the
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
-export function settingsFields(settings: any, features: any = {}, ui: { os?: string, recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
+export function settingsFields(settings: any, features: any = {}, ui: { os?: string, recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
@@ -554,13 +554,14 @@ export function storeWords(msg: { key?: string, ok?: boolean, message?: unknown,
 }
 
 /** The active theme's own settings (`theme`: the runtime's loaded theme: id, name, its theme.json settings), under "Settings of “Name”". */
-function themeOwnFields(s: Record<string, any>, theme: { id: string; name: string; settings: Record<string, any>; } | null) {
+function themeOwnFields(s: Record<string, any>, theme: { id: string; name: string; settings: Record<string, any>; layout?: Record<string, any> } | null) {
   const out: SettingsField[] = [];
   const specs = theme?.settings && typeof theme.settings === 'object' ? Object.entries(theme.settings) : [];
   // Margin's own width setting (m-resize drags it) is shown as the theme's too.
   if (!theme || !specs.length) return out;
   out.push(field({ id: 'themeSettings', kind: 'group', label: `Settings of “${themeText(theme.name, 40) || theme.id}”` }));
-  const saved = s.themes?.[theme.id] && typeof s.themes[theme.id] === 'object' ? s.themes[theme.id] : {};
+  // (Its own as saved, Margin's one sidebar width over them: theme-schema.ts themeOwnSettings.)
+  const saved = themeOwnSettings(s, theme, theme.id) ?? {};
   for (const [key, spec] of specs.slice(0, 32)) {
     const value = Object.hasOwn(saved, key) && settingValueOk(spec, saved[key]) ? saved[key] : spec.default;
     const base = { id: `${SETTING_PREFIX}${key}`, label: themeText(spec.label, 40) || key, fromTheme: true };
@@ -594,7 +595,11 @@ export function saveThemeField(f: SettingsField, value: any, theme: { id: string
   if (spec.type === 'length') v = `${String(value).trim()}${/[a-z%]+$/.exec(String(spec.default))?.[0] ?? 'px'}`;
   if (spec.type === 'choice') v = spec.choices?.find((c: unknown) => String(c) === String(value));
   if (!settingValueOk(spec, v)) return null;
-  return { type: ('updateThemeSettings' as 'updateThemeSettings'), payload: { themeId: theme.id, patch: { [key]: v } } };
+  // The sidebar's width: Margin's one, every theme's (theme-schema.ts themeOwnSettings), in px.
+  if (key === SIDEBAR_WIDTH && (spec.type === 'number' || /^-?\d+(\.\d+)?px$/.test(String(v)))) {
+    return { type: ('updateSettings' as const), payload: { patch: { [SHARED_SIDEBAR_WIDTH]: parseFloat(String(v)) } } };
+  }
+  return { type: ('updateThemeSettings' as const), payload: { themeId: theme.id, patch: { [key]: v } } };
 }
 
 /** The prompt Remove asks first (in Margin's prompt part). */
