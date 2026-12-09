@@ -747,7 +747,9 @@ Classes and variables Margin sets for you to style:
 - `--m-swipe-bleed: <left> <right>` (px; one value for both) on the `m-swipe` element: how far past its edges a space's
   slide shows (by default it's cut at them). For a sidebar drawn straight on the window's ground, its slot wider than
   the swiping part: out to the window's edge and the page card, so the rows aren't cut short of them, an empty strip
-  each side (Neubrutalism: `var(--frame) var(--gutter)`). Leave it unset where the part is its own panel;
+  each side (Neubrutalism: `var(--frame) var(--gutter)`). Leave it unset where the part is its own panel. The space
+  beside it is drawn one whole slot on (the part and its bleed), each space its own page, and never closer than 16 px
+  to this one's moving parts;
 - Arc's ends: set `--m-swipe-ends: arc` on your `m-swipe` element (with Arc's or Dia's feel) and Margin's swipe reaches
   past the first space to `library` and past the last to Create a Space (docs/ARC-SIDEBAR.md "The ends of the
   spaces"). Toward the Library nothing moves with the fingers: your root has `m-library-swipe` and

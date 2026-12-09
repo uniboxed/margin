@@ -152,7 +152,10 @@ for (const theme of THEMES) {
         await page.waitForFunction(() => T.rtBackground().sets.length === 1, null, { timeout: scaled(3000) });
         at = await hold(0.2);
         const over = await rgba(at.ground);
-        assert.ok(!at.bg && Math.abs(over[3] / 255 - parseFloat(at.p)) < 0.03 && off(over, defaultLanded) <= 3, `the default's ground ${over} at ${at.p} (${defaultLanded})`);
+        // (Its colour as stored, times its alpha: read back at a low alpha one stored level is 255 / alpha apart.)
+        const premul = (c: number[], a: number) => c.slice(0, 3).map((v) => v * a / 255);
+        const offAt = Math.max(...premul(over, over[3]).map((v, i) => Math.abs(v - premul(defaultLanded, over[3])[i])));
+        assert.ok(!at.bg && Math.abs(over[3] / 255 - parseFloat(at.p)) < 0.03 && offAt <= 1.5, `the default's ground ${over} at ${at.p} (${defaultLanded})`);
         await letGo(front);
         await ev((s) => T.rtChange('setBackground', s, null), front);
         await ev(() => T.unmountRuntime());
@@ -175,10 +178,23 @@ for (const theme of THEMES) {
           return { cut, want };
         }, [theme.side, theme.panel, theme.float, out] as const);
         const near = (a: number[] | null, b: number[]) => !!a && Math.abs(a[0] - b[0]) <= 0.5 && Math.abs(a[1] - b[1]) <= 0.5;
+        // (Tirth, 2026-12-09, after: the space coming in drawn right against this one, its tab count against this
+        // one's name, its Clear button against this one's.) Each space its own page: the copy coming in a whole slot
+        // further on, part for part, and at least 16 px clear of this space's parts.
+        const apart = () => ev((side) => {
+          const all = [...document.querySelectorAll(`${side} [data-swipe-pane], ${side} .space-pane, ${side} .swipes`)] as HTMLElement[];
+          const own = all.filter((n) => !n.classList.contains('m-swipe-ghost')).map((n) => n.getBoundingClientRect());
+          const copy = all.filter((n) => n.classList.contains('m-swipe-ghost')).map((n) => n.getBoundingClientRect());
+          return { by: copy.map((c, i) => c.left - own[i].left), gap: Math.min(...copy.map((c) => c.left)) - Math.max(...own.map((o) => o.right)), n: [own.length, copy.length] };
+        }, theme.side);
         const { front } = await mount();
         await hold(0.2);
         const docked = await reach(false);
         assert.ok(near(docked.cut, docked.want), `beside the page: cut at ${JSON.stringify(docked.cut)}, its slot ${JSON.stringify(docked.want)}`);
+        const room = await apart();
+        assert.ok(room.n[0] > 0 && room.n[0] === room.n[1], `this space's parts and the copy's: ${room.n}`);
+        assert.ok(room.by.every((d) => Math.abs(d - room.by[0]) < 0.5) && room.by[0] >= docked.want[1] - docked.want[0] - 0.5, `the copy a whole slot on (${docked.want[1] - docked.want[0]} px): ${room.by}`);
+        assert.ok(room.gap >= 16 - 0.5, `the copy clear of this space: ${room.gap} px`);
         await letGo(front);
         assert.ok(!(await ev((side) => (document.querySelector(side) as HTMLElement).style.clipPath, theme.side)), 'nothing cut once it\'s settled');
         await ev(() => T.unmountRuntime());
