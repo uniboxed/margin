@@ -56,6 +56,9 @@ export const PULL_ARM = 24;
 const PULL_LEAVE_MS = 160;
 // The ends' places among the neighbours: the Library (before the first space), back from it (the space it covers),
 // back from Create a Space (the space it was opened from).
+// The least room between a space's moving parts and its neighbour's beside them (px; Arcadia's own: its sidebar's
+// padding, 8 px each side).
+const SWIPE_GAP = 16;
 const LIBRARY = '\u0000library', LIBRARY_BACK = '\u0000library-back', BACK = '\u0000back';
 const ends = (id: string | null | undefined) => id === LIBRARY || id === LIBRARY_BACK || id === BACK;
 // The trackpad's phases known: a swipe whose fingers are down is let go anyway after this long with no event (its
@@ -338,7 +341,13 @@ export function installSwipe(rt: Rt) {
     const endsArc = arc && getComputedStyle(el).getPropertyValue('--m-swipe-ends').trim() === 'arc';
     const libOpen = endsArc && !!rt.ui.library?.open;
     const creating = endsArc && !libOpen && !!rt.ui.newSpace;
-    swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width: er.width || 1, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
+    // A neighbour one whole slot away (the part and how far its slide shows past it), each space as its own page: as
+    // much room between it and this space as this space has to the slot's edges, never less than SWIPE_GAP (moving
+    // parts as wide as the part, or wider: their shadows).
+    const bleed = bleedOf(el);
+    const span = bases.length ? Math.max(...bases.map((b) => b.left + b.width)) - Math.min(...bases.map((b) => b.left)) : 0;
+    const width = Math.max(er.width + (bleed?.left ?? 0) + (bleed?.right ?? 0), span ? span + SWIPE_GAP : 0) || 1;
+    swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
       panes, bases, ghosts: {}, overflow: el.style.overflow, clip: el.style.clipPath, position, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, detent: 0,
       anchor: typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, origin: 0, rebase: false, caught: false, requested: null, asked: null, spring: null, settledAt: 0, token: 0, blendFrame: 0,
       endsArc, libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false };
@@ -350,7 +359,6 @@ export function installSwipe(rt: Rt) {
     // The neighbours sit outside it until they slide in: cut at its edges, or as far past them as the theme says
     // (`--m-swipe-bleed`: a sidebar drawn straight on the window's ground, its slot reaching the window's edge and the
     // page card, the rows otherwise cut short of them, an empty strip each side).
-    const bleed = bleedOf(el);
     if (bleed) el.style.clipPath = `inset(0px ${-bleed.right}px 0px ${-bleed.left}px)`;
     else el.style.overflow = 'clip';
     el.classList.add('m-swiping');
