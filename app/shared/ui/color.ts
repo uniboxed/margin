@@ -85,6 +85,14 @@ export function oklch(L: number, C: number, h: number): Rgb {
   return { r: clamp01(toGamma(clamp01(lin[0]))), g: clamp01(toGamma(clamp01(lin[1]))), b: clamp01(toGamma(clamp01(lin[2]))) };
 }
 
+/** An OKLCH colour in sRGB as browsers work a CSS `oklch()` sRGB can't show: its channels past 0–1 kept (no gamut
+ *  mapping), so a mix with it (`color-mix(in srgb, …)`) comes out as theirs; clipped only when painted (`rgbToHex`). */
+export function oklchExtended(L: number, C: number, h: number): Rgb {
+  const lin = linearOf(clamp01(L), Math.max(0, C), h);
+  const gamma = (c: number) => Math.sign(c) * toGamma(Math.abs(c));
+  return { r: gamma(lin[0]), g: gamma(lin[1]), b: gamma(lin[2]) };
+}
+
 /** WCAG 2's relative luminance. */
 export function luminance({ r, g, b }: Rgb): number {
   return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
