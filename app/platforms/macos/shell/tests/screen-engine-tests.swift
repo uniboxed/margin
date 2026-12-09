@@ -149,6 +149,38 @@ private func screenLeftFullScreenTests() {
               "\(routes) \(l2.all.filter { $0.contains("TextEdit") }.suffix(6))")
     }
 
+    // ---- its tile read empty for a moment while its window is still full screen in it (the real Mac, 2026-12-08
+    // 19:19:57: Safari's window switched in 46 ms before, the tiles being sized for a theme's new page area; its tile
+    // read empty, taken for a window out of full screen, the tile destroyed under it, then three full-screen asks
+    // failed, 6 s each, behind "Opening Safari…", and the page went back to the launcher): Accessibility reading it
+    // full screen, it hasn't left; its tile kept, sized as usual, nothing asked of it ----
+    do {
+        let (w, e, _) = world()
+        _ = hostRun { await e.open(app: textEdit, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
+        let edit = window(w, "com.apple.TextEdit")
+        w.clock += 5
+        polls(w, e, 4)
+        let tile = w.tileOf(edit)
+        let set = tile != nil && e.hosts[textEdit.id]?.tile == tile && w.wins[edit]?.fullScreen == true
+        let (l, restore) = listen()
+        // (The window server's read of its tile behind its window's move: empty, its rect another page area's.)
+        if let tile {
+            w.tileWindow[tile] = nil
+            w.tileRects[tile] = CGRect(x: 0, y: 0, width: 750, height: 982)
+        }
+        e.hosts[textEdit.id]?.placedPage = nil // (its tile sized for another page area: the reconciler's to size)
+        polls(w, e, 1)
+        if let tile { w.tileWindow[tile] = edit } // (caught up)
+        polls(w, e, 20)
+        restore()
+        check("screen: set up: a tiled host shown, full screen in its tile", set)
+        check("screen: its tile read empty for a moment while Accessibility reads its window full screen: not taken for out of full screen, its tile kept and at the page area, still shown",
+              !l.all.contains { $0.contains("left full screen by itself") } && !l.all.contains { $0.contains("full screen failed") }
+              && e.hosts[textEdit.id]?.tile == tile && w.tileOf(edit) == tile && w.wins[edit]?.fullScreen == true && w.bounds(window: edit) == page
+              && e.shown == textEdit.id && e.hosts[textEdit.id]?.phase == .shown,
+              "\(String(describing: tile)) \(String(describing: e.hosts[textEdit.id]?.tile)) \(String(describing: w.bounds(window: edit))) \(l.all.filter { $0.contains("TextEdit") }.suffix(8))")
+    }
+
     // ---- main of a split: back at its pane's rect, the split kept ----
     do {
         let (w, e, _) = world()
