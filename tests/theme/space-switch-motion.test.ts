@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
+import { elapse } from '../support/wait.ts';
 
 const overlay = readFileSync(new URL('../../app/shared/host/overlay.html', import.meta.url), 'utf8');
 const RULES = overlay.split('\n').filter((l) => /view-transition|m-theme/.test(l)).join('\n');
@@ -252,7 +253,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.evaluate(() => (globalThis as any).begin(true, {}, 'cloth'));
       await page.waitForFunction(() => (globalThis as any).grow, null, { timeout: 5000 });
       // (Frames the card would have moved in by now, were it moving.)
-      await page.waitForTimeout(await page.evaluate(() => (globalThis as any).motion.CARD_MS + 150));
+      await elapse(await page.evaluate(() => (globalThis as any).motion.CARD_MS + 150), 'nothing moves within the time the card would have taken');
       const held = await page.evaluate(() => {
         const w = globalThis as any;
         const frame = document.querySelector('#m-theme-card > div')?.getBoundingClientRect();
