@@ -1,4 +1,4 @@
-# A theme drawn anew has the space's background from its first look; another theme's ground for a light or dark alone
+# A theme drawn anew has the space's background from its first look; another theme's ground for a light or dark alone (`fix/theme-swap-background`, 2026-12-09)
 
 2026-12-09. Tirth: after a swipe from Arcadia to a Neubrutalism space with a background, the ground showed solid first
 and the texture only some time later; and from Pixel to a Material space, nothing changed as it slid in.
