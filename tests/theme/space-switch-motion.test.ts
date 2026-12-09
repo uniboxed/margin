@@ -200,12 +200,12 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         w.fake = (give: boolean | 'none', style?: string) => ({
           show: async () => { w.log.push(['show']); w.up = give === true; return give; },
           cut: (box: any) => { w.log.push(['cut', box && [box.left, box.top, box.width, box.height, ...box.radii]]); },
-          ...(style ? { pick: () => style } : {}),
+          ...(style ? { pick: () => style, underway: () => { w.log.push(['underway']); return new Promise<boolean>((r) => { w.under = r; }); } } : {}),
           reveal: (c: any, ms: number, as?: string) => { w.log.push(['reveal', c, ms, as ?? null]); return new Promise<boolean>((r) => { w.grow = r; }); },
           end: () => { w.log.push(['end']); w.up = false; },
         });
         w.begin = (give: boolean | 'none', hooks: any = {}, style?: string) => {
-          w.log = []; w.frames = []; w.grow = null;
+          w.log = []; w.frames = []; w.grow = null; w.under = null;
           w.run = w.motion.moveCard(window, document.querySelector('.page'), {
             draw: async () => w.draw(),
             frame: (look: any, p: number) => w.frames.push([p, look.box.left, look.box.width]),
@@ -249,35 +249,43 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.deepEqual(after, { ends: 1, frame: false, vars: '', transitions: 0 });
 
       // ---- the old theme taken apart (an effect, longer than the card moves): the card kept at the picture's own until
-      // it's gone, then moved; the circle said as the circle, moving meanwhile as above ----
+      // the effect is under way, then moved while it goes on, over before it ends; the circle said as the circle, moving
+      // meanwhile as above ----
       await page.evaluate(() => (globalThis as any).begin(true, {}, 'cloth'));
-      await page.waitForFunction(() => (globalThis as any).grow, null, { timeout: 5000 });
+      await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
       // (Frames the card would have moved in by now, were it moving.)
       await elapse(await page.evaluate(() => (globalThis as any).motion.CARD_MS + 150), 'nothing moves within the time the card would have taken');
       const held = await page.evaluate(() => {
         const w = globalThis as any;
         const frame = document.querySelector('#m-theme-card > div')?.getBoundingClientRect();
-        return { reveal: w.log.find((s: any[]) => s[0] === 'reveal')?.[3], moved: w.frames.filter(([p]: number[]) => p > 0).length, cuts: w.log.filter((s: any[]) => s[0] === 'cut').map((s: any[]) => s[1]), frame: frame ? [frame.left, frame.top, frame.width, frame.height] : null };
+        return { reveal: w.log.find((s: any[]) => s[0] === 'reveal')?.[3], asked: w.log.map((s: any[]) => s[0]).indexOf('underway') > w.log.map((s: any[]) => s[0]).indexOf('reveal'), moved: w.frames.filter(([p]: number[]) => p > 0).length, cuts: w.log.filter((s: any[]) => s[0] === 'cut').map((s: any[]) => s[1]), frame: frame ? [frame.left, frame.top, frame.width, frame.height] : null };
       });
       assert.equal(held.reveal, 'cloth', 'the reveal told the effect picked');
-      assert.equal(held.moved, 0, 'the card not moved while the picture is taken apart');
+      assert.ok(held.asked, 'asked when it\'s under way, after the reveal');
+      assert.equal(held.moved, 0, 'the card not moved before the effect is under way');
       // (The page's two cards, each draw the other: this run's old one is where it was cut first.)
       const CARDS = [[300, 120, 500, 300, 10, 10, 10, 10], [240, 80, 620, 400, 4, 4, 4, 4]];
       const [old, now] = JSON.stringify(held.cuts[0]) === JSON.stringify(CARDS[0]) ? CARDS : [CARDS[1], CARDS[0]];
       assert.deepEqual(held.cuts[0], old, `cut at one of the cards first: ${JSON.stringify(held.cuts)}`);
       assert.ok(held.cuts.every((c: number[]) => JSON.stringify(c) === JSON.stringify(old)), `cut at the old card only: ${JSON.stringify(held.cuts)}`);
       assert.deepEqual(held.frame, old.slice(0, 4), 'our frame at the old card');
+      // Under way: it moves to the new card, the effect still going (its end not told yet), the cover still up.
+      await page.evaluate(() => (globalThis as any).under(true));
+      await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1), null, { timeout: 5000 });
+      const moved = await page.evaluate(() => { const w = globalThis as any; return { last: w.frames.at(-1), cut: w.log.filter((s: any[]) => s[0] === 'cut').at(-1)[1], ends: w.log.filter((s: any[]) => s[0] === 'end').length }; });
+      assert.deepEqual(moved, { last: [1, now[0], now[2]], cut: now, ends: 0 }, 'moved to the new card while the effect goes on');
       await page.evaluate(() => (globalThis as any).grow(true));
-      const gone = await page.evaluate(async () => { const w = globalThis as any; const out = await w.run.done; return { out: { moved: out.moved, picture: out.picture }, last: w.frames.at(-1), cut: w.log.filter((s: any[]) => s[0] === 'cut').at(-1)[1], ends: w.log.filter((s: any[]) => s[0] === 'end').length }; });
-      assert.deepEqual(gone, { out: { moved: true, picture: 'cover' }, last: [1, now[0], now[2]], cut: now, ends: 1 }, 'moved to the new card once it\'s gone');
+      const gone = await page.evaluate(async () => { const w = globalThis as any; const out = await w.run.done; return { out: { moved: out.moved, picture: out.picture }, ends: w.log.filter((s: any[]) => s[0] === 'end').length }; });
+      assert.deepEqual(gone, { out: { moved: true, picture: 'cover' }, ends: 1 });
       await page.evaluate(() => (globalThis as any).begin(true, {}, 'circle'));
       await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1) && (globalThis as any).grow, null, { timeout: 5000 });
       assert.equal(await page.evaluate(() => (globalThis as any).log.find((s: any[]) => s[0] === 'reveal')?.[3]), 'circle');
+      assert.ok(!(await page.evaluate(() => (globalThis as any).log.some((s: any[]) => s[0] === 'underway'))), 'the circle: moving at once, nothing waited for');
       await page.evaluate(async () => { const w = globalThis as any; w.grow(true); await w.run.done; });
       // (Finished while the picture's taken apart: the cover ended, the card at its end at once.)
       await page.evaluate(() => (globalThis as any).begin(true, {}, 'snap'));
-      await page.waitForFunction(() => (globalThis as any).grow, null, { timeout: 5000 });
-      const cut = await page.evaluate(async () => { const w = globalThis as any; w.run.finish(); w.grow(false); const out = await w.run.done; return { ended: w.log.some((s: any[]) => s[0] === 'end'), last: w.frames.at(-1)?.[0], moved: out.moved }; });
+      await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
+      const cut = await page.evaluate(async () => { const w = globalThis as any; w.run.finish(); w.under(false); w.grow(false); const out = await w.run.done; return { ended: w.log.some((s: any[]) => s[0] === 'end'), last: w.frames.at(-1)?.[0], moved: out.moved }; });
       assert.deepEqual(cut, { ended: true, last: 1, moved: true });
 
       // ---- finished at once while it moves (another switch, the window resized): the cover ended at once ----

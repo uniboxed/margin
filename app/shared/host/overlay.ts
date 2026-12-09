@@ -715,6 +715,7 @@ const appCover: Cover = {
     picked = null;
     return post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms, style: as }).then((grown) => grown === true, () => false);
   },
+  underway: () => post('cover', { step: 'underway' }).then((yes) => yes === true, () => false),
   end: () => { void post('cover', { step: 'end' }).catch(() => {}); },
 };
 const coverAsked = () => !!host?.appWindow;

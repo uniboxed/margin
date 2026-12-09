@@ -34,6 +34,10 @@ func themeCoverTests() {
     check("theme cover: a box's negative size taken as none, its missing corners as square",
           ThemeCover.box(["left": 0, "top": 0, "width": -5, "height": 4] as [String: Any]) == ThemeCover.Box(left: 0, top: 0, width: 0, height: 4, radii: []))
 
+    var told: Bool?
+    ThemeCover(say: { _ in }).whenUnderway { told = $0 }
+    check("theme cover: under way asked with no reveal running: no, at once", told == false, "\(String(describing: told))")
+
     coverEffectTests()
 }
 
@@ -66,6 +70,21 @@ private func pixels(_ image: CGImage) -> [UInt8] {
     return out
 }
 
+// A window's picture as the cover takes it: its ground, a sidebar of rows on the left, the page card cut out.
+private func windowPicture(width: Int, height: Int, card: CGRect) -> CGImage? {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+    ctx.setFillColor(CGColor(srgbRed: 0.95, green: 0.7, blue: 0.3, alpha: 1))
+    ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    ctx.setFillColor(CGColor(srgbRed: 0.1, green: 0.1, blue: 0.2, alpha: 1))
+    for i in 0..<28 { ctx.fill(CGRect(x: 16, y: CGFloat(height) - 40 - CGFloat(i) * 30, width: 260, height: 14)) }
+    for x in stride(from: 4, to: width, by: 16) { for y in stride(from: 4, to: height, by: 16) { ctx.fill(CGRect(x: x, y: y, width: 3, height: 3)) } }
+    ctx.setBlendMode(.clear)
+    ctx.fill(card)
+    return ctx.makeImage()
+}
+
 @MainActor
 func coverEffectTests() {
     // (A Mac with no Metal device: nothing to check, the circle there. One with a device must compile every shader.)
@@ -89,6 +108,24 @@ func coverEffectTests() {
         let left = last.count == source.count ? stride(from: 3, to: last.count, by: 4).filter { last[$0] > 2 }.count : -1
         check("cover effects: \(style.rawValue)'s last frame leaves nothing of it", left == 0, "\(left) pixel(s) left")
         check("cover effects: \(style.rawValue) takes a second or two at most", style.seconds > 0.5 && style.seconds <= 2)
+    }
+    // Each effect's moment the page's card moves (`movesFrom`): the picture visibly coming apart by then, the card's
+    // move (0.32 s, ui/space-switch-motion.ts CARD_MS) over before the effect ends, with time to spare. On a window's
+    // picture (how far each has gone at a moment depends on the size).
+    let card = CGRect(x: 320, y: 16, width: 1104, height: 868)
+    if let window = windowPicture(width: 1440, height: 900, card: card) {
+        let whole = pixels(window)
+        let opaque = stride(from: 0, to: whole.count, by: 4).filter { whole[$0 + 3] > 200 }
+        for style in CoverStyle.allCases {
+            let fx = CoverEffect.make(style: style, image: window, size: CGSize(width: 1440, height: 900), scale: 1,
+                                      origin: CGPoint(x: card.midX, y: 900 - card.midY), inner: card.height / 2, notch: CGPoint(x: 720, y: 0))
+            let at = fx?.snapshot(at: style.movesFrom).map(pixels) ?? []
+            let gone = at.count == whole.count ? Double(opaque.filter { k in (0..<4).contains { abs(Int(at[k + $0]) - Int(whole[k + $0])) > 24 } }.count) / Double(opaque.count) : -1
+            check("cover effects: \(style.rawValue) visibly coming apart as the card moves", gone >= 0.3, String(format: "%.0f%% changed at %.2f", gone * 100, style.movesFrom))
+            check("cover effects: \(style.rawValue) still going as the card's move ends", (1 - style.movesFrom) * style.seconds >= 0.32 + 0.1)
+        }
+    } else {
+        check("cover effects: a window's picture", false)
     }
     check("cover effects: the cloth's hand drawn", HandArt.image(scale: 2).map { $0.width == 280 && $0.height == 420 } ?? false)
     check("cover effects: a style the page names read, another none", CoverStyle(rawValue: "cloth") == .cloth && CoverStyle(rawValue: "circle") == nil && CoverStyle(rawValue: "") == nil)
