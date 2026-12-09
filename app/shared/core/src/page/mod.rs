@@ -194,6 +194,8 @@ pub struct Page {
     // (The next report's buffers: the layout before this one.)
     spare: PageLayout,
     layout_ground: Option<Rgba>,
+    /// The layout's `under` read (its loader's colour), None: not said or not a colour.
+    layout_under: Option<Rgba>,
     hits: Vec<Rect>,
     capture_all: bool,
     full_screen: bool,
@@ -298,6 +300,7 @@ impl Page {
             layout: None,
             spare: PageLayout::default(),
             layout_ground: None,
+            layout_under: None,
             hits: Vec::new(),
             capture_all: false,
             full_screen: false,
@@ -509,6 +512,9 @@ impl Page {
             self.layout.as_ref().is_none_or(|was| was.split != l.split || !same_panes(&was.panes, &l.panes));
         if self.layout.as_ref().is_none_or(|was| was.fills != l.fills) {
             self.layout_ground = fill::ground(&l.fills);
+        }
+        if self.layout.as_ref().is_none_or(|was| was.under != l.under) {
+            self.layout_under = fill::color(&l.under);
         }
         // (The layout before kept as the spare, for the next report's buffers.)
         if let Some(was) = self.layout.replace(l) {
@@ -1003,6 +1009,15 @@ impl Page {
         self.ground = if self.hosting { self.layout_ground } else { None };
         if self.cover.is_some() {
             return self.place_cover_holes(content);
+        }
+        // While an item opens (`loading`) the page draws its loader over the whole page area: the ground under it is the
+        // loader's colour (the layout's `under`), so what shows before the page has drawn it (a frame or two after the
+        // hole closed) is that colour, not the frame's (Neubrutalism's ink: the page area black as a swipe landed on a
+        // space whose tab was still opening, 2026-12-09).
+        if self.hosting && self.state == PageState::Loading {
+            if let Some(under) = self.layout_under {
+                self.ground = Some(under);
+            }
         }
         if self.visible.len() > 1 {
             return self.place_holes(content);

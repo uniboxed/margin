@@ -341,11 +341,13 @@ function measureNow() {
   // (Margin's own window: the colour around the page's rounded corners too, the ground the app puts under the page area.)
   // (A space's background: Margin's ground under the theme, its colour there: runtime.backgroundAt.)
   const fills = host.appWindow ? cornerFill(runtime?.view.pageEl, { ground: runtime ? runtime.backgroundAt : null })?.fills ?? null : null;
-  const key = JSON.stringify([g.insets, g.radius, g.radii, g.container, host.mode, !!host.pageOutside, !!(host as { pageHosted?: boolean }).pageHosted, fills, g.split ?? null, g.panes ?? null]);
+  // (And the colour its loader draws in the page area: the ground there while an item opens, ui/host.ts Geometry `under`.)
+  const under = host.appWindow ? runtime?.pageLoaderColor() ?? null : null;
+  const key = JSON.stringify([g.insets, g.radius, g.radii, g.container, host.mode, !!host.pageOutside, !!(host as { pageHosted?: boolean }).pageHosted, fills, under, g.split ?? null, g.panes ?? null]);
   if (key === lastLayout) return;
   lastLayout = key;
   // (Said as none when the theme draws nothing there: a report that leaves them out keeps the last ones, host-app.ts.)
-  host.reportLayout({ ...g, windowId: host.windowId, mode: host.mode, ...(host.appWindow ? { fills } : {}) });
+  host.reportLayout({ ...g, windowId: host.windowId, mode: host.mode, ...(host.appWindow ? { fills, under } : {}) });
   reportPeekPage();
 }
 
@@ -874,6 +876,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
   let result: unknown = false;
   let to: ReturnType<NonNullable<typeof runtime>['measure']> = null;
   let fills: (string | null)[] | null = null;
+  let under: string | null = null;
   let following = false;
   const run = moveCard(window, page, {
     async draw() {
@@ -892,6 +895,8 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       const a = from.box, b = next.box;
       const grows = b.left <= a.left && b.top <= a.top && b.left + b.width >= a.left + a.width && b.top + b.height >= a.top + a.height;
       fills = grows ? newFills : before.fills ?? newFills;
+      // (The new theme's loader's colour from here: an item still opening is drawn with it under the picture.)
+      under = runtime?.pageLoaderColor() ?? null;
       // The hosted window follows the card's layouts from here, as a drag of the sidebar's edge.
       following = app.perform('sidebar.resizing', { on: true }) === true;
       return true;
@@ -905,7 +910,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       if (slot && hostedBox && !covers(hostedBox, slot)) await hostedCovering(slot, HOSTED_WAIT_MS);
     },
     frame(_look, p) {
-      if (to) app.reportLayout({ ...mixLayout(before, to, p), windowId: app.windowId, mode: app.mode, fills }, { motion: true });
+      if (to) app.reportLayout({ ...mixLayout(before, to, p), windowId: app.windowId, mode: app.mode, fills, under }, { motion: true });
     },
   }, coverAsked() ? appCover : null);
   if (!run) return heldSwap(pkg, true);

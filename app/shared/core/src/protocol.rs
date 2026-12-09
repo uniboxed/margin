@@ -69,6 +69,10 @@ pub struct PageLayout {
     /// What the theme draws around the page area's rounded corners (Margin's own window only: host-app.ts
     /// cornerFill): each corner's colour outside the card (CSS colours, top left clockwise; "": not said), four or none.
     pub fills: Vec<String>,
+    /// What the theme draws in the page area while an item opens (Margin's own window only: its loader's colour,
+    /// ui/runtime.ts loaderColor; a CSS colour of at most 80 Unicode scalars, "": not said). The ground under the page
+    /// area while it's `loading`, so the frames before the page draws its loader are its colour, never the frame's.
+    pub under: String,
     /// A split shown (docs/PEEK-SPLIT.md §4): its id, and each pane's box as Margin's renderer laid it out in `<m-page>`
     /// (`<m-pane>`, in the page's coordinates, top left), in the split's order; none: no split.
     pub split: Option<String>,
@@ -107,7 +111,7 @@ pub const MAX_PANES: usize = 16;
 
 impl PageLayout {
     /// `init?(geometry:)`: from the page's report (`{ insets, radius, radii, container, mode, pageOutside, pageHosted,
-    /// fills, split, panes }`); `None` if it isn't one (insets and a positive size needed). What's past the box is
+    /// fills, under, split, panes }`); `None` if it isn't one (insets and a positive size needed). What's past the box is
     /// read as the Swift read it: a bool as `as? Bool` (a number 1 is one), at most four fills each a string of at
     /// most 80 Unicode scalars (else ""; the Swift counted characters), a split only with 2 to [`MAX_PANES`] panes, each a finite
     /// box with a size and an item of its own.
@@ -142,6 +146,7 @@ impl PageLayout {
                 outside: json::flag(g.get("pageOutside")) == Some(true),
                 hosted: json::flag(g.get("pageHosted")) == Some(true),
                 fills: Self::fills(g),
+                under: json::string(g.get("under")).filter(|s| count(s) <= 80).unwrap_or("").to_owned(),
                 split: None,
                 panes: Vec::new(),
             }

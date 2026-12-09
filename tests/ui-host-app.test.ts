@@ -207,6 +207,20 @@ test("the app host: Margin's own window's layout carries the colour around the p
     [['rgb(156, 157, 161)', 6, 260, false], ['rgb(17, 17, 17)', 6, 260, false], ['rgb(17, 17, 17)', 15, 260, false], ['rgb(17, 17, 17)', 15, 300, false]]);
 });
 
+test("the app host: Margin's own window's layout carries its loader's colour (`under`), kept when a report leaves it out, a new one reaching the app", () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
+  const g = { insets: { left: 260, top: 8, right: 8, bottom: 8 }, radius: 6, radii: [6, 6, 6, 6], outer: { left: 260, top: 8, right: 8, bottom: 8, radius: 6 }, container: { width: 1512, height: 982 }, mode: 'fullscreen', fills: Array(4).fill('rgb(17, 17, 17)') };
+  host.reportLayout({ ...g, under: 'rgb(250, 246, 238)' });
+  host.reportLayout({ ...g, under: 'rgb(250, 246, 238)' }); // (the same: once)
+  // (A report from the runtime's own frame, the box only: the colour as last said.)
+  host.reportLayout({ insets: { ...g.insets, left: 300 }, radius: 6, radii: g.radii, outer: g.outer, container: g.container, mode: 'fullscreen' });
+  host.reportLayout({ ...g, insets: { ...g.insets, left: 300 }, under: 'rgb(255, 255, 255)' }); // (another theme's loader)
+  host.reportLayout({ ...g, insets: { ...g.insets, left: 300 }, under: null }); // (none opaque: none)
+  assert.deepEqual(b.posts.filter((p) => p.op === 'layout').map((p) => [p.geometry.under ?? null, p.geometry.insets.left]),
+    [['rgb(250, 246, 238)', 260], ['rgb(250, 246, 238)', 300], ['rgb(255, 255, 255)', 300], [null, 300]]);
+});
+
 test("the app host in Margin's own window: the page card's state from the app (hello and `pageState`), the name of what's opening only while loading; none over a browser", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
