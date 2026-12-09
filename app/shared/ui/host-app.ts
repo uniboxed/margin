@@ -645,6 +645,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   (platform.features as any).pip = appWindow && platform.os === 'mac';
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
+  // Margin's own pages without WebKit's JavaScript JIT, less memory (Settings › Tabs; the Mac's OverlayJIT).
+  (platform.features as any).saveMemory = appWindow && platform.os === 'mac';
   // Margin as the default browser, the Mac's and Windows' own window (Settings › Browsing; margin-core
   // session/links.rs; docs/LINK-ROUTING.md).
   (platform.features as any).defaultBrowser = appWindow && (platform.os === 'mac' || platform.os === 'win');
