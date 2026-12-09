@@ -206,6 +206,18 @@ export function revealCircle(from: Box, to: Box, viewport: { width: number, heig
   return { x: round2(x), y: round2(y), r0: round2(r0), r1: Math.ceil(r1) };
 }
 
+/** Where the old picture is cut out when the card doesn't move (the circle alone: Margin's own page in the card, a split,
+ *  a window not shown yet): the part of the page card both themes draw it in, its corners the rounder of the two at
+ *  each (the hole never past either card: under it the new theme's card only, the circle and the old theme's look
+ *  outside it, never over the card; Tirth, 2026-12-09). Null: the cards don't overlap (the circle over everything). */
+export function sharedCard(a: Box & { radii?: number[] }, b: Box & { radii?: number[] }): (Box & { radii: number[] }) | null {
+  const left = Math.max(a.left, b.left), top = Math.max(a.top, b.top);
+  const right = Math.min(a.left + a.width, b.left + b.width), bottom = Math.min(a.top + a.height, b.top + b.height);
+  if (!(right - left > 1 && bottom - top > 1)) return null;
+  const radii = [0, 1, 2, 3].map((i) => round2(Math.max(a.radii?.[i] ?? 0, b.radii?.[i] ?? 0)));
+  return { left: round2(left), top: round2(top), width: round2(right - left), height: round2(bottom - top), radii };
+}
+
 /** Both pictures' cut at the card (`--m-theme-cut`): the window less the card's border box, its corners rounded. */
 export function cutAt(look: CardLook, viewport: { width: number, height: number }): string {
   return `path(evenodd, "${cutOutAll(viewport.width, viewport.height, [{ ...look.box, radii: look.radii }])}")`;

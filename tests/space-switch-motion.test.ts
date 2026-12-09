@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CARD_MS, REVEAL_MS, cardProgress, cutAt, holeOf, isFill, lookOf, mixColor, mixLayout, mixLook, mixShadows, parseColor,
-  parseShadows, revealCircle, shadowText, type CardLook, type MotionLayout,
+  parseShadows, revealCircle, sharedCard, shadowText, type CardLook, type MotionLayout,
 } from '../app/shared/ui/space-switch-motion.ts';
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
@@ -155,4 +155,14 @@ test('both pictures\' cut: the window less the card\'s border box, evenodd, its 
   assert.ok(cut.startsWith('path(evenodd, "M0 0H1512V982H0Z'), cut);
   assert.match(cut, /M304 60H1486A4 4 0 0 1 1490 64V956A4 4 0 0 1 1486 960H304A4 4 0 0 1 300 956V64A4 4 0 0 1 304 60Z"\)$/);
   assert.ok(!cutAt(look({ box: { left: 0, top: 0, width: 0, height: 10 } }), VIEW).includes('Z M'));
+});
+
+test('the circle alone cuts the old picture where both themes draw the card (never over the card): their overlap, the rounder corners', () => {
+  const arcadia = { left: 250, top: 8, width: 1254, height: 933, radii: [12, 12, 12, 12] };
+  const neo = { left: 280, top: 4, width: 1220, height: 933, radii: [0, 0, 0, 0] };
+  assert.deepEqual(sharedCard(arcadia, neo), { left: 280, top: 8, width: 1220, height: 929, radii: [12, 12, 12, 12] });
+  assert.deepEqual(sharedCard(neo, arcadia), sharedCard(arcadia, neo), 'either way round');
+  assert.deepEqual(sharedCard(arcadia, arcadia), { ...arcadia });
+  assert.equal(sharedCard(arcadia, { left: 0, top: 0, width: 200, height: 900 }), null, 'apart: no cut, the circle over everything');
+  assert.deepEqual(sharedCard({ left: 0, top: 0, width: 10, height: 10 }, { left: 5, top: 5, width: 10, height: 10 })?.radii, [0, 0, 0, 0], 'no corners given: square');
 });

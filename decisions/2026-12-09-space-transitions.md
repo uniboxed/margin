@@ -23,8 +23,8 @@ camera plateau and removes the cloth. i need you to make a bunch of creative ani
   (shatter), a grid mesh moved by its vertex shader (genie) or by a Verlet cloth on the CPU (40 × 27 particles, its folds
   shaded from how much it bunches, a depth buffer for where it overlaps itself). The shaders compile as text when Margin
   first needs them (~50 ms; the page asks for that, `cover` `warm`, as the cover goes up once a style other than the
-  circle is chosen). The effect isn't cut at the card (the old skin goes over everything as it goes); the circle still
-  is. Where Metal isn't there, or a style isn't known, the circle; with Reduce motion, none (as before).
+  circle is chosen). The effect is cut out at the card as the circle is (Tirth, 2026-12-09: never over the card,
+  only behind it). Where Metal isn't there, or a style isn't known, the circle; with Reduce motion, none (as before).
 - **Cost:** while one runs (1-2 s): the picture's texture (~24 MB at 1512 × 982) and the layer's two drawables (~24 MB
   each), let go of as it ends; nothing kept between switches but the compiled shaders. Snap draws ~165 k small quads a
   frame, the rest a few thousand triangles or one full-window pass.
