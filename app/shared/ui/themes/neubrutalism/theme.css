@@ -48,6 +48,11 @@
 
   --gutter: 10px;
   --frame: var(--gutter); /* the gutter around the page card (0 with "keep the frame" off) */
+  /* Above the card only: a hair (the page gets the height; the page's loader is a stretch of the card's top border, it
+     needs no strip of its own), never more than the frame (0 with it off); the old gutter in a window (below). */
+  --frame-top: min(var(--frame), 2px);
+  /* Where the sidebar's toolbar starts: a little down from the top, as before, whatever the card does. */
+  --side-top: max(var(--frame-top), 8px);
   --edge: 2px; /* the page card's border, whole pixels: engines draw (and Margin measures) a border rounded, the slots placed over the page (loader, launcher, covers) use this value */
   --radius: 14px; /* the page card's corner */
   --sidebar: var(--m-sidebar-width, 256px); /* the sidebarWidth setting (Margin's m-resize) */
@@ -55,7 +60,7 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: var(--frame);
+  padding: var(--frame-top) var(--frame) var(--frame);
   display: flex;
   gap: var(--gutter);
   overflow: hidden;
@@ -164,16 +169,18 @@
   background-size: 18px 18px;
   -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: 0 0, var(--page-left) var(--frame);
-  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--frame)) calc(100% - var(--frame) * 2);
+  -webkit-mask-position: 0 0, var(--page-left) var(--frame-top);
+  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--frame)) calc(100% - var(--frame-top) - var(--frame));
   -webkit-mask-composite: xor;
   mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   mask-repeat: no-repeat;
-  mask-position: 0 0, var(--page-left) var(--frame);
-  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--frame)) calc(100% - var(--frame) * 2);
+  mask-position: 0 0, var(--page-left) var(--frame-top);
+  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--frame)) calc(100% - var(--frame-top) - var(--frame));
   mask-composite: exclude;
 }
 [data-sidebar="hidden"], [data-sidebar="peek"] { --page-left: var(--frame); }
+/* Windowed: the window's rounded corners and its controls at the top left; the card keeps the whole gutter above it. */
+.nb[data-mode="windowed"] { --frame-top: var(--frame); }
 /* "With the sidebar hidden, keep the frame around pages" off: the page fills the window, square, no border; nothing
    drawn around it. */
 .nb:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --frame: 0px; --edge: 0px; --radius: 0px; }
@@ -214,14 +221,16 @@
 /* A tab loading (its row; the tab in front also spins the reload button): its icon breathes, no hover needed. */
 .tab.busy .fav { animation: nb-blink .9s ease-in-out infinite alternate; }
 @keyframes nb-blink { to { opacity: .4; transform: scale(.86); } }
-/* The page in front loading: a thin stripe marching along the gutter above the page. */
-.load-bar { position: absolute; top: calc(var(--gutter) / 2 - 2px); left: calc(var(--page-left) + 18px); right: calc(var(--gutter) + 18px); height: 4px; z-index: 2; pointer-events: none; border-radius: 2px; background: repeating-linear-gradient(-45deg, var(--fg) 0 4px, transparent 4px 8px) 0 0 / 11.3px 100%; opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s linear .2s; }
-/* No frame: along the page's top edge instead. */
-.nb:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .load-bar { top: 0; left: 0; right: 0; height: 3px; border-radius: 0; background-color: var(--accent); }
-.load-bar.on { opacity: 1; visibility: visible; transition: opacity .2s; animation: nb-march .6s linear infinite; }
-@keyframes nb-march { to { background-position: 11.3px 0; } }
+/* The page in front loading ("Hazard edge"): a 180 px stretch of the card's top border, centred on the card, marches in
+   the space's colour and the rim's, 10 px each (paint only: the stripes' position). Exactly over the border (the card's
+   top edge, --edge tall), between its rounded corners; it needs no strip of its own above the card. */
+.load-bar { position: absolute; top: var(--frame-top); left: calc(var(--page-left) + var(--radius)); right: calc(var(--frame) + var(--radius)); width: min(180px, 100% - var(--page-left) - var(--frame) - var(--radius) * 2); height: var(--edge); margin: 0 auto; z-index: 2; pointer-events: none; background: repeating-linear-gradient(90deg, var(--accent) 0 10px, var(--rim) 10px 20px) 0 0 / 20px 100%; opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s linear .2s; }
+/* No frame (no border either): the same stretch along the page's top edge, over it, a pixel taller. */
+.nb:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .load-bar { top: 0; left: 0; right: 0; width: min(180px, 100%); height: 3px; }
+.load-bar.on { opacity: 1; visibility: visible; transition: opacity .2s; animation: nb-march .5s linear infinite; }
+@keyframes nb-march { to { background-position: 20px 0; } }
 /* Over the page, inside its border, under a peeking sidebar: the gestures' badges. */
-.page-over { position: absolute; top: calc(var(--frame) + var(--edge)); right: calc(var(--frame) + var(--edge)); bottom: calc(var(--frame) + var(--edge)); left: calc(var(--page-left) + var(--edge)); z-index: 4; pointer-events: none; overflow: hidden; border-radius: max(0px, var(--radius) - var(--edge)); }
+.page-over { position: absolute; top: calc(var(--frame-top) + var(--edge)); right: calc(var(--frame) + var(--edge)); bottom: calc(var(--frame) + var(--edge)); left: calc(var(--page-left) + var(--edge)); z-index: 4; pointer-events: none; overflow: hidden; border-radius: max(0px, var(--radius) - var(--edge)); }
 .page-over * { pointer-events: none; }
 /* --g: how far the fingers have gone, eased every frame by Margin.app (--gesture-live). The key drops in from the
    edge with them, the bar under its icon fills; armed, it takes the space's colour and presses in (its hard shadow
@@ -246,7 +255,7 @@
 @keyframes nb-gesture-press { from { translate: 0 0; box-shadow: 2px 2px 0 var(--drop); } }
 
 /* The sidebar */
-.sidebar { position: relative; z-index: 2; flex-shrink: 0; width: var(--sidebar); min-height: 0; display: flex; }
+.sidebar { position: relative; z-index: 2; flex-shrink: 0; width: var(--sidebar); min-height: 0; margin-top: calc(var(--side-top) - var(--frame-top)); display: flex; }
 .column { width: var(--sidebar); height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 6px; height: 34px; }
 .window-bar { display: none; }
@@ -380,7 +389,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
    (m-starting, before the first data): the same card and bar, no words. */
 .nb .page-loader {
   position: absolute;
-  top: calc(var(--frame) + var(--edge));
+  top: calc(var(--frame-top) + var(--edge));
   right: calc(var(--frame) + var(--edge));
   bottom: calc(var(--frame) + var(--edge));
   left: calc(var(--page-left) + var(--edge));
@@ -444,7 +453,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 10px); z-index: 6; }
 [data-sidebar="hidden"] .peek-zone { display: block; }
 [data-sidebar="hidden"] .sidebar { width: 0; overflow: hidden; margin-left: calc(-1 * var(--gutter)); }
-[data-sidebar="peek"] .sidebar { position: absolute; left: var(--gutter); top: var(--gutter); bottom: var(--gutter); width: var(--sidebar); z-index: 8; padding: 10px; border: 1.5px solid var(--rim); border-radius: 16px; background: radial-gradient(var(--dots) 1px, transparent 1.2px) 0 0 / 18px 18px var(--ground); box-shadow: 5px 5px 0 var(--card-drop); }
+[data-sidebar="peek"] .sidebar { position: absolute; left: var(--gutter); top: var(--gutter); bottom: var(--gutter); width: var(--sidebar); z-index: 8; margin-top: 0; padding: 10px; border: 1.5px solid var(--rim); border-radius: 16px; background: radial-gradient(var(--dots) 1px, transparent 1.2px) 0 0 / 18px 18px var(--ground); box-shadow: 5px 5px 0 var(--card-drop); }
 [data-sidebar="peek"] .page { margin-left: 0; }
 
 /* Windowed: Margin covers the toolbar, so the theme shows the window's controls and a place to drag the window by. */
@@ -667,7 +676,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 }
 
 /* The new-tab page's launcher, in the page card, and Settings. */
-.launcher-slot { position: absolute; top: calc(var(--frame) + var(--edge)); right: calc(var(--frame) + var(--edge)); bottom: calc(var(--frame) + var(--edge)); left: calc(var(--page-left) + var(--edge)); border-radius: calc(var(--radius) - var(--edge)); overflow: hidden; z-index: 2; }
+.launcher-slot { position: absolute; top: calc(var(--frame-top) + var(--edge)); right: calc(var(--frame) + var(--edge)); bottom: calc(var(--frame) + var(--edge)); left: calc(var(--page-left) + var(--edge)); border-radius: calc(var(--radius) - var(--edge)); overflow: hidden; z-index: 2; }
 .launcher { height: 100%; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 14vh 32px 48px; background: var(--sheet); color: var(--ink); }
 .launcher > * { width: min(600px, 100%); flex: none; }
 .launcher-query { width: 100%; height: 46px; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; font-weight: 500; background: var(--field); color: var(--ink); outline: none; box-shadow: 3px 3px 0 var(--drop); }

@@ -193,13 +193,13 @@ for (const [name, engine] of ENGINES) {
 
       await t.test('the page\'s box: docked beside the 252 px sidebar, 16 px gutters, no radius; the width setting; hidden, peek, no frame', async () => {
         await mount();
-        assert.deepEqual(await layout(), { left: 286, top: 16, right: 16, bottom: 16, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, '16 + 252 + 18');
+        assert.deepEqual(await layout(), { left: 286, top: 8, right: 16, bottom: 16, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, '16 + 252 + 18; 8 above');
         await mount({ settings: { themes: { pixel: { sidebarWidth: '300px' } } } });
         assert.equal((await layout())!.left, 334);
         await mount({ settings: { themes: { pixel: { sidebarWidth: '520px' } } } });
         assert.equal((await layout())!.left, 286, 'out of range: the default');
         await mount({ settings: { sidebarPinnedOpen: false } });
-        assert.deepEqual(await layout(), { left: 16, top: 16, right: 16, bottom: 16, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, 'hidden: the gutter all round');
+        assert.deepEqual(await layout(), { left: 16, top: 8, right: 16, bottom: 16, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, 'hidden: the gutter round it, half of it above');
         assert.equal(await count('.peek-zone'), 1);
         assert.equal(await ev(() => T.rtVisible('.peek-zone')), true);
         await ev(() => T.rtSetUi({ sidebar: 'peek' }));
@@ -212,6 +212,39 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await layout(), { left: 0, top: 0, right: 0, bottom: 0, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, '"keep the frame" off: the whole window');
         await mount({ mode: 'windowed' });
         assert.equal((await layout())!.left, 286, 'windowed: the same box');
+        assert.equal((await layout())!.top, 16, '… with the whole gutter above it (the window\'s corners and controls)');
+      });
+
+      await t.test('the page loading ("Runner"): a 7 x 6 sprite on the card\'s top edge, in a lane of at most 220 px centred on the card, moved by transform; nothing when nothing loads', async () => {
+        for (const settings of [{}, { sidebarPinnedOpen: false }]) {
+          await mount({ settings });
+          const l = await layout();
+          assert.equal(l.top, 8, `${JSON.stringify(settings)}: the card's top 8 px down`);
+          await ev(() => T.rtLoading(false));
+          await page.waitForFunction(() => !T.rtShown('.load-bar'));
+          assert.equal(await ev(() => T.rtVisible('.load-bar')), false, 'nothing loading: hidden');
+          assert.equal(await ev(() => T.rtComputed('.runner', 'animation-name')), 'none', '… and still');
+          await ev(() => T.rtLoading(true));
+          await page.waitForFunction(() => T.rtVisible('.load-bar'));
+          const [lane, card] = await ev(() => [T.rtRect('.load-bar')!, T.rtRect('.page')!]);
+          assert.ok(lane.width > 0 && lane.width <= 220, `a lane of at most 220 px (${lane.width})`);
+          assert.ok(Math.abs(lane.x - card.x) <= 0.5, `centred on the card (${lane.x} on ${card.x})`);
+          assert.equal(lane.bottom, card.top, 'its floor the card\'s top edge');
+          assert.equal(card.top, 8);
+          assert.equal(await ev(() => T.rtComputed('.runner', 'animation-name')), 'px-run');
+          // The sprite: rows 0-5 from its 1 px box's top, the last its feet, on the card's edge; inside the lane.
+          const at = (r: { top: number, left: number }) => {
+            assert.equal(r.top + 6, card.top, 'its feet on the card\'s top edge');
+            assert.ok(r.left >= lane.left && r.left + 7 <= lane.right, `in the lane (${r.left})`);
+          };
+          const first = (await ev(() => T.rtRect('.runner')))!;
+          at(first);
+          // Running: it reaches another place in the lane (the next of its steps), its feet still on the edge.
+          await page.waitForFunction((x) => Math.round(T.rtRect('.runner')!.left) !== x, Math.round(first.left));
+          at((await ev(() => T.rtRect('.runner')))!);
+          await ev(() => T.rtLoading(false));
+        }
+        await mount();
       });
 
       await t.test('never paints over the page\'s box: the ground, its dots and the border all stop at its edge (on screen)', async () => {

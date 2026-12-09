@@ -532,8 +532,8 @@ host. Immutable: rows that didn't change are the same objects.
   arrives), or the site is running a navigation of its own. Draw it where it
   shows without a hover, the sidebar hidden too: Arcadia has a pill in the
   frame's top strip, and its loading rows keep their icons, as Arc's sidebar does; Neubrutalism spins the
-  reload button, marches a stripe along the gutter above the page and blinks
-  a loading row's icon box.
+  reload button, marches a short stretch of the page card's top border (centred on the card, no strip of its own) and
+  blinks a loading row's icon box; Pixel runs a tiny sprite back and forth on the card's top edge.
 - Tab rows also have `open` and `notOpen`. Margin's sidebar is the real list
   of tabs: a tab whose browser tab is gone (its window closed, the browser
   didn't bring it back after a relaunch, or Margin put it to sleep in Safari)

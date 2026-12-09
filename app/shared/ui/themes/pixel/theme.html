@@ -240,9 +240,9 @@
   <m-page-loader class="page-loader"></m-page-loader>
 
   <!-- The page in front loading (its load, the page being left, a site's own
-       navigation): a stepped bar marching along the page card's top border,
-       seen with the sidebar hidden too. -->
-  <div class="load-bar" m-class:on="{{tab.loading}}" aria-hidden="true"></div>
+       navigation): a tiny sprite running back and forth on the page card's top
+       edge, centred over the card, seen with the sidebar hidden too. -->
+  <div class="load-bar" m-class:on="{{tab.loading}}" aria-hidden="true"><span class="runner"></span></div>
 
   <!-- Margin's trackpad gestures on the page (pull to refresh, swipe back and
        forward): a pixel badge over the page that comes in with the fingers and
