@@ -97,7 +97,7 @@ export function installSwipe(rt: Rt) {
   // yet; `requested`: the space asked of the copy for it (at the lift, before the slide is in), `asked` that request
   // (its own switch as it lands takes it, never asking again: ui/runtime.ts switchSpace); `spring` and
   // `settledAt`: the settle under way (its curve, when it began, its `token`: a caught one's end never comes).
-  let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, position: string, overflow: string, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, detent: number,
+  let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, position: string, overflow: string, clip: string, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, detent: number,
     anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springArc> | null, settledAt: number, token: number, blendFrame: number,
     /** The ends (Arc's): `endsArc` the theme asks for them, `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
     endsArc: boolean, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libBase: [number, number] | null, resizing: boolean } | null = null;
@@ -314,6 +314,12 @@ export function installSwipe(rt: Rt) {
     s.detent = detent;
     rt.host.perform?.('haptic.alignment');
   }
+  // How far past the swiping part's left and right edges its slide shows (`--m-swipe-bleed: <left> <right>`, in px;
+  // one value both): none, or nothing past them.
+  function bleedOf(el: HTMLElement) {
+    const [l, r = l] = getComputedStyle(el).getPropertyValue('--m-swipe-bleed').trim().split(/\s+/).map((v) => (/^-?[\d.]+(px)?$/.test(v) ? Math.max(0, parseFloat(v)) : 0));
+    return l || r ? { left: l ?? 0, right: r ?? 0 } : null;
+  }
   function begin(el: HTMLElement) {
     const spaces = rt.vm?.spaces ?? [];
     const at = spaces.findIndex((s) => s.id === rt.vm?.space?.id);
@@ -333,7 +339,7 @@ export function installSwipe(rt: Rt) {
     const libOpen = endsArc && !!rt.ui.library?.open;
     const creating = endsArc && !libOpen && !!rt.ui.newSpace;
     swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width: er.width || 1, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
-      panes, bases, ghosts: {}, overflow: el.style.overflow, position, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, detent: 0,
+      panes, bases, ghosts: {}, overflow: el.style.overflow, clip: el.style.clipPath, position, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, detent: 0,
       anchor: typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, origin: 0, rebase: false, caught: false, requested: null, asked: null, spring: null, settledAt: 0, token: 0, blendFrame: 0,
       endsArc, libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false };
     // (The ends: from the Library, the space it covers the way back; from Create a Space, the space it was opened from;
@@ -341,7 +347,12 @@ export function installSwipe(rt: Rt) {
     if (libOpen) swiping.neighbours = { [-1]: undefined, [1]: LIBRARY_BACK };
     else if (creating) swiping.neighbours = { [-1]: BACK, [1]: undefined };
     else if (endsArc && !swiping.neighbours[-1]) swiping.neighbours[-1] = LIBRARY;
-    el.style.overflow = 'clip'; // the neighbours sit outside it until they slide in
+    // The neighbours sit outside it until they slide in: cut at its edges, or as far past them as the theme says
+    // (`--m-swipe-bleed`: a sidebar drawn straight on the window's ground, its slot reaching the window's edge and the
+    // page card, the rows otherwise cut short of them, an empty strip each side).
+    const bleed = bleedOf(el);
+    if (bleed) el.style.clipPath = `inset(0px ${-bleed.right}px 0px ${-bleed.left}px)`;
+    else el.style.overflow = 'clip';
     el.classList.add('m-swiping');
   }
   // Still "active" this long after a switch it sent (the runtime keeps the space it asked for shown meanwhile:
@@ -365,6 +376,7 @@ export function installSwipe(rt: Rt) {
     s.el.style.removeProperty('--m-swipe-settle');
     s.el.style.removeProperty('--m-swipe-from');
     s.el.style.overflow = s.overflow;
+    s.el.style.clipPath = s.clip;
     s.el.style.position = s.position;
     for (const list of Object.values(s.ghosts)) for (const g of list ?? []) g.remove();
     // (The Library's move of the page over: told after the page's place at its end is measured and reported, now, so

@@ -263,7 +263,8 @@
 
 /* The sidebar */
 .sidebar { position: relative; z-index: 2; flex-shrink: 0; width: var(--sidebar); min-height: 0; margin-top: calc(var(--side-top) - var(--frame-top)); display: flex; }
-.column { width: var(--sidebar); height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+/* (A space's slide shows out to the window's edge and the page card: the sidebar sits on the ground, its slot that wide.) */
+.column { width: var(--sidebar); height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; min-height: 0; --m-swipe-bleed: var(--frame) var(--gutter); }
 .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 6px; height: 34px; }
 .window-bar { display: none; }
 /* The address: a white field with a 2 px shadow (in dark, an inset well with no shadow). */
@@ -460,6 +461,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 10px); z-index: 6; }
 [data-sidebar="hidden"] .peek-zone { display: block; }
 [data-sidebar="hidden"] .sidebar { width: 0; overflow: hidden; margin-left: calc(-1 * var(--gutter)); }
+[data-sidebar="peek"] .column { --m-swipe-bleed: 10px; } /* (floating: out to its panel's border, inside its padding) */
 [data-sidebar="peek"] .sidebar { position: absolute; left: var(--gutter); top: var(--gutter); bottom: var(--gutter); width: var(--sidebar); z-index: 8; margin-top: 0; padding: 10px; border: 1.5px solid var(--rim); border-radius: 16px; background: radial-gradient(var(--dots) 1px, transparent 1.2px) 0 0 / 18px 18px var(--ground); box-shadow: 5px 5px 0 var(--card-drop); }
 [data-sidebar="peek"] .page { margin-left: 0; }
 
