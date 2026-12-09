@@ -44,6 +44,7 @@
 // it's placed again at each layout. A space sliding in (`blend`) is drawn over it as over the window's, the same
 // progress, so the panel's colour changes with the slide too.
 import { SAMPLES, appearanceOf, groundAt, lookOf, underlayOf } from './background-look.ts';
+import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { Appearance, Look, PictureSamples } from './background-look.ts';
 import { rgbCss, rgbToHex } from './color.ts';
 import { checkCssValue } from './sanitize.ts';
@@ -395,7 +396,8 @@ export function createBackground({ doc, container, onChange }: {
      * null with none.
      */
     update(input: BackgroundInput): Appearance | null {
-      const bg = input.background ?? null;
+      // (A light or dark alone draws nothing: the space's appearance is the window's, Margin.app's web view's.)
+      const bg = drawsBackground(input.background) ? input.background : null;
       if (!bg) {
         if (look) revision++;
         dropPreview();
@@ -453,7 +455,7 @@ export function createBackground({ doc, container, onChange }: {
      * (`update`); one that doesn't land goes with `blend(null)`.
      */
     blend(input: BackgroundInput | null, progress: number): boolean {
-      const bg = input?.background ?? null;
+      const bg = drawsBackground(input?.background) ? input!.background! : null;
       if (!input || !bg || !look || !main.current || input.spaceId === shownId) { dropPreview(); return false; }
       const at = lookFor(input, bg);
       if (!preview || preview.spaceId !== input.spaceId) {
@@ -543,7 +545,7 @@ export function createBackground({ doc, container, onChange }: {
     cards(list: { el: HTMLElement, background: SpaceBackground | null, picture: string | null }[], opts: { systemDark: boolean, moreContrast: boolean }) {
       const seen = new Set<HTMLElement>();
       for (const { el, background: bg, picture: pictureAddress } of list) {
-        if (!bg || !el.isConnected) continue;
+        if (!drawsBackground(bg) || !el.isConnected) continue;
         seen.add(el);
         let card = cardGrounds.get(el);
         if (!card) {

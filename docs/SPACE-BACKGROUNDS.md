@@ -167,7 +167,9 @@ background?: {
   - Wrong types fall back to each field's default (`analogous`, 0.5, `grain`, 0, `auto`).
   - Numbers are clamped (and `amount` snapped to 0.05). Colours that aren't `#rrggbb` are dropped, and anything after the third is dropped.
   - An `image` with a malformed id is dropped.
-  - **With no colours and no image, the whole value is absent.**
+  - **With no colours, no image and an `auto` appearance, the whole value is absent.** A `light` or `dark` alone is kept
+    (2026-12-08, decisions/2026-12-08-space-appearance-alone.md): the space's own appearance with nothing drawn, so
+    Edit Theme Color's Light and Dark work before a colour is picked.
 - **Update** uses `theme`'s three-way rule on `renameSpace`'s `background`: an object sets it (after the reading rule), `null` clears it, and anything else leaves it.
 - **`color` stays.** The picker's save sends `color: colors[0]` with the background in the same request, so older builds, the extension's copies and anything that reads `color` keep working. The core doesn't couple the two.
 - **New spaces** start without a background. `createSpace` doesn't copy it from the current space; it does copy `theme`.
@@ -237,7 +239,9 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
 
 ### 3. Appearance per space (built: step 3)
 
-- The effective appearance is the space's own value, or the system's under `auto` (and with no background).
+- The effective appearance is the space's own value, or the system's under `auto` (and with no background). A light
+  or dark alone (no colour, no picture) is the space's own value too: Margin draws no layer for it and sets no
+  `m-background`, and the window's appearance follows it as for any background.
 - **Mac (Margin.app's window):** the core's `Library::space_appearance(window)` (the space found as its theme is:
   the window's, else the first), the FFI's `margin_library_space_appearance` (0 the system's, 1 light, 2 dark),
   `Library.spaceAppearance`, the window source's `spaceAppearance(window:)`; `MarginWindowController.followAppearance`
@@ -249,7 +253,8 @@ it. The code: `app/shared/ui/background.ts` (the layer), `background-look.ts` (w
   them, keep theirs.
 - **Windows:** not yet: Margin's Windows app has no per-space theme or library window yet; its appearance (WebView2's
   `PreferredColorScheme`) comes with those. The extension's overlay over a browser's page stays the system's too.
-- Neubrutalism (fixed light) and Pixel (fixed dark) keep their look. Only the background layer and its palette follow.
+- Every built-in theme has a light and a dark look (Neubrutalism and Pixel since 2026-12-08), so the whole theme
+  follows the space's light or dark in Margin.app's window.
 - Safari's pages aren't affected, and the tooltip says so.
 
 ### 4. The picker: Margin's own component (built: step 4)

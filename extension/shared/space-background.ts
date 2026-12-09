@@ -1,7 +1,9 @@
 // A space's background (M2.9, Edit Theme Color: docs/SPACE-BACKGROUNDS.md), read from anything: colours `#rrggbb`
 // (lowercased, the first three), the rest each its default when it isn't one of its values, numbers clamped to 0–1 and
 // rounded (intensity to 0.01, amount to 0.05, a picture's focus to 0.001), a picture only with a SHA-256 id; null when
-// it has neither a colour nor a picture (none: the theme's own). Keys in this order. margin-core's twin:
+// it has neither a colour nor a picture nor a light or dark of its own (none: the theme's own, in the system's
+// appearance). A light or dark alone is kept: the space's own appearance with nothing drawn (`drawsBackground`), so
+// Edit Theme Color's Light and Dark work before a colour is picked. Keys in this order. margin-core's twin:
 // library/state.rs background_of, which the shared vectors hold to this.
 // Here so the UI (the picker, its action) reads it without loading the model: tests/layering.test.ts. Pure, no browser
 // APIs. state/model.ts takes it from here (one copy).
@@ -25,14 +27,20 @@ export function backgroundOf(v: unknown): SpaceBackground | null {
   const image = bgObject(i) && typeof i.id === 'string' && BG_IMAGE_ID.test(i.id)
     ? { id: i.id, fit: oneOf(BG_FITS, i.fit, 'cover'), focus: (Array.isArray(i.focus) && i.focus.length === 2 ? [unit(i.focus[0], 0.5, 1000), unit(i.focus[1], 0.5, 1000)] : [0.5, 0.5]) as [number, number] }
     : null;
-  if (!colors.length && !image) return null;
+  const appearance = oneOf(BG_APPEARANCES, v.appearance, 'auto');
+  if (!colors.length && !image && appearance === 'auto') return null;
   return {
     colors,
     wheel: oneOf(BG_WHEELS, v.wheel, 'analogous'),
     intensity: unit(v.intensity, 0.5, 100),
     texture: oneOf(BG_TEXTURES, v.texture, 'grain'),
     amount: unit(v.amount, 0, 20),
-    appearance: oneOf(BG_APPEARANCES, v.appearance, 'auto'),
+    appearance,
     ...(image ? { image } : {}),
   };
+}
+
+/** Whether a background is drawn (a colour or a picture): a light or dark alone sets the space's appearance only. */
+export function drawsBackground(bg: SpaceBackground | null | undefined): bg is SpaceBackground {
+  return !!bg && (bg.colors.length > 0 || !!bg.image);
 }

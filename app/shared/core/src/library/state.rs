@@ -83,7 +83,8 @@ pub const BG_FITS: [&str; 3] = ["cover", "contain", "tile"];
 /// rounded. Written (stored and drawn) as `{ colors, wheel, intensity, texture, amount, appearance, image? }`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Background {
-    /// 0–3 lowercase `#rrggbb`, the first the key colour; none only with a picture.
+    /// 0–3 lowercase `#rrggbb`, the first the key colour; none only with a picture, or with a light or dark alone (the
+    /// space's own appearance, nothing drawn).
     pub colors: Vec<Str>,
     pub wheel: &'static str,
     /// 0–1, in hundredths.
@@ -129,7 +130,8 @@ pub fn bg_image_id_ok(s: &str) -> bool {
 }
 
 /// M `backgroundOf(v)`: a background from any value; `None` for what isn't an object, or has neither a colour nor a
-/// picture (the theme's own).
+/// picture nor a light or dark of its own (the theme's own, in the system's appearance). A light or dark alone is kept:
+/// the space's own appearance ([`super::object::Library::space_appearance`]), nothing drawn.
 pub fn background_of(v: Option<&Value>) -> Option<Background> {
     let o = v?.as_object()?;
     let colors: Vec<Str> = o
@@ -152,7 +154,8 @@ pub fn background_of(v: Option<&Value>) -> Option<Background> {
         };
         Some(BackgroundImage { id: id.into(), fit: one_of(i.get("fit"), &BG_FITS, "cover"), focus })
     });
-    if colors.is_empty() && image.is_none() {
+    let appearance = one_of(o.get("appearance"), &BG_APPEARANCES, "auto");
+    if colors.is_empty() && image.is_none() && appearance == "auto" {
         return None;
     }
     Some(Background {
@@ -161,7 +164,7 @@ pub fn background_of(v: Option<&Value>) -> Option<Background> {
         intensity: unit(o.get("intensity"), 0.5, 100.0),
         texture: one_of(o.get("texture"), &BG_TEXTURES, "grain"),
         amount: unit(o.get("amount"), 0.0, 20.0),
-        appearance: one_of(o.get("appearance"), &BG_APPEARANCES, "auto"),
+        appearance,
         image,
     })
 }

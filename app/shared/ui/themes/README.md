@@ -791,7 +791,9 @@ While the space shown has one, Margin sets:
   - `--m-accent`, the key colour as an accent (3:1, for non-text);
   - `--m-hover` and `--m-selected`, translucent fills for a row under the pointer and the row shown.
 
-None of these are set while the space has no background, so `var(--m-fg, <yours>)` falls back to your own. (Don't
+None of these are set while the space has no background, so `var(--m-fg, <yours>)` falls back to your own. A space
+can also have its own light or dark with no colour or picture (Light or Dark picked before a colour): nothing is drawn
+and none of these are set; in Margin.app's window your theme gets it as `prefers-color-scheme`, as with a background. (Don't
 name a setting `bg`, `fg`, `accent`, `hover` or `selected`: its variable would have the same name.)
 
 To take part, under `[m-background]`:

@@ -341,9 +341,18 @@ fn a_space_s_background_as_m_reads_it() {
                      "appearance": "auto", "image": { "id": "0".repeat(64), "fit": "cover", "focus": [0.5, 0.5] } })),
         "a picture alone"
     );
+    assert_eq!(
+        bg(json!({ "colors": [], "appearance": "dark" })),
+        Some(json!({ "colors": [], "wheel": "analogous", "intensity": 0.5, "texture": "grain", "amount": 0,
+                     "appearance": "dark" })),
+        "a light or dark alone (Edit Theme Color's Light or Dark before a colour): the space's own appearance, kept"
+    );
+    assert_eq!(bg(json!({ "appearance": "light" })).unwrap()["appearance"], json!("light"), "no colours at all");
     for v in [
         json!({}),
         json!({ "colors": [], "texture": "dots" }),
+        json!({ "colors": [], "appearance": "auto" }),
+        json!({ "colors": [], "appearance": "Dark" }),
         json!({ "colors": "#111111" }),
         json!({ "image": { "id": "AB".repeat(32) } }),
         json!({ "image": { "id": "a".repeat(63) } }),
@@ -353,7 +362,7 @@ fn a_space_s_background_as_m_reads_it() {
         json!("x"),
         json!(5),
     ] {
-        assert_eq!(bg(v.clone()), None, "{v}: no colour and no picture, or not an object");
+        assert_eq!(bg(v.clone()), None, "{v}: no colour, no picture and no light or dark of its own, or not an object");
     }
     assert!(bg_image_id_ok(&"f".repeat(64)) && !bg_image_id_ok(&"F".repeat(64)) && !bg_image_id_ok(&"g".repeat(64)));
 

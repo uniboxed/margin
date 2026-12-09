@@ -271,6 +271,8 @@ fn the_library_object_through_the_ffi_called_back_into() {
     assert_eq!(appearance(l, 1), 1);
     set(json!({ "colors": ["#123456"], "appearance": "auto" }));
     assert_eq!(appearance(l, 1), 0, "automatic: the system's");
+    set(json!({ "colors": [], "appearance": "dark" }));
+    assert_eq!(appearance(l, 1), 2, "a dark alone (no colour picked yet): dark");
     set(json!(null));
     assert_eq!(appearance(l, 1), 0, "none again");
     assert_eq!(lib_call(l, json!({ "type": "actions" }))["actions"].as_array().map(Vec::len), Some(58));
