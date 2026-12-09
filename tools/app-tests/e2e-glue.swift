@@ -55,6 +55,7 @@ final class GlueHostWorld: HostSystem {
   var nextId: UInt64 = 1000, nextPid: pid_t = 600, nextWindow = 1_500_000_050
   var onAppQuit: ((pid_t) -> Void)?
   var onLaunch: ((String) -> Void)? // (the test's: what Margin's window shows as an app is launched)
+  var onMove: ((Int, UInt64) -> Void)? // (the test's: as a window is moved to a Space, before it is)
   var listsMarginOnly: Bool { fullScreenSpaces == [Self.marginSpace] }
   // All panes active (PanesActive.swift): off unless a scenario turns it on; each record asked for, in order.
   var panesActive = false
@@ -182,6 +183,7 @@ final class GlueHostWorld: HostSystem {
   func reserved(space: UInt64) -> SlotEdges? { reservation[space] ?? .zero }
   func createPrivateSpace() -> UInt64? { let s = nextId; nextId += 1; privates.insert(s); return s }
   func move(window: Int, to space: UInt64) -> Bool {
+    onMove?(window, space)
     guard var w = wins[window] else { return false }
     if privates.contains(space) { w.priv = space } else {
       if w.fullScreen, w.memberFrame == nil, fullScreenSpaces.contains(space) { w.memberFrame = bounds(window: window) } // (a member, at its frame)
@@ -611,6 +613,13 @@ func glueScenario() async {
   check("the sidebar highlights the app's item", lit, rows)
 
   // ---- a typed address: a web item, Safari started with no Dock icon, its copy's window, the tab ----
+  // (As the engine moves the app's window out of Margin's Space for this first open: the page area already covered,
+  // and Margin's window committed since, so no frame shows the app's window gone through a hole still open.)
+  var atPark: (hole: Bool, commits: Int)?
+  let commitsBefore = c.coverCommits
+  world.onMove = { window, space in
+    if window == editWindow, space != GlueHostWorld.marginSpace, atPark == nil { atPark = (c.hole != nil, c.coverCommits) }
+  }
   let since = fake.events.count
   _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'send', type: 'newTab', payload: { url: 'https://example.com/' } }); return true")
   guard await until(10, { fake.first("hostShow", since: since) != nil }) else { return check("a web item: its tab asked of the copy", false, "\(world.calls.suffix(6)) \(session.done.suffix(4))") }
@@ -619,6 +628,9 @@ func glueScenario() async {
   let reqs = fake.all("req", since: since).compactMap { $0["msg"] as? JSONObject }
   let asked = reqs.compactMap { $0["type"] as? String }.filter { $0 != "closeWindow" }
   check("Safari started with no Dock icon, then a window asked of its copy, put in full screen by it, then the item's tab", world.calls.contains("launch \(safariIdentifier)") && asked == ["newWindow", "setWindowState", "hostShow"], "\(asked)")
+  world.onMove = nil
+  check("a first open: the window shown before leaves Margin's Space only once the page area is covered and Margin's window committed (no frame of it gone through the hole)",
+        atPark?.hole == false && (atPark?.commits ?? 0) > commitsBefore, "\(String(describing: atPark)) (commits before \(commitsBefore))")
   // (Tirth, 2026-11-15) a Safari Margin started: the windows it restored are closed; Margin's own one never is.
   var madeId: Int?
   for r in reqs where r["type"] as? String == "setWindowState" {

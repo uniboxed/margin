@@ -677,7 +677,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         Diagnostics.note("Margin's window \(id): \(label == nil ? "loading done" : "loading an app in the page area")")
         if label == nil { readHosted() }
         settlePage()
+        // (A first open: the engine moves the window shown before out of Margin's Space right after saying this, in the
+        // same turn, and the window server moves it at once, while this window's own changes wait for the turn's end.
+        // So the page area's cover is drawn and committed now: no frame shows that window gone through a hole still open
+        // (the backdrop's grey there for a frame as a switch began, 2026-12-09).)
+        if label != nil, hole == nil {
+            panel.displayIfNeeded()
+            CATransaction.flush()
+            coverCommits += 1
+        }
     }
+    // (How many times the page area's cover was committed at once for an open: the tests' count.)
+    private(set) var coverCommits = 0
 
     // An item being shown by the session and not ready yet (its name; nil: it is, or it failed), at the pace the session
     // says (the core's page decides the grace from it): usual, what's drawn stays for the loader's grace and the loader
