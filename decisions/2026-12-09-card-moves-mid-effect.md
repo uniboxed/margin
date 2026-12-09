@@ -14,19 +14,20 @@ sidebar.
 
 Now each effect has the moment it's under way (`CoverStyle.movesFrom`, CoverEffects.swift): about half of a window's
 picture has come apart by then. Read off each effect's own frames on a 1440 × 900 window's picture with a sidebar and
-the card cut out:
+the card cut out. Each run has its own random seed, and snap's and melt's progress differs widely between seeds
+(melt 4–49% at 0.15), so each value is the least of 12 runs (CI caught melt first placed at 0.15):
 
-| effect | `movesFrom` | picture changed by then |
+| effect | `movesFrom` | picture changed by then (least of 12 runs) |
 |---|---|---|
-| snap | 0.2 | 54% |
+| snap | 0.25 | 74% |
 | cloth | 0.3 | 79% |
-| shatter | 0.3 | 57% |
-| burn | 0.5 | 45% |
-| melt | 0.15 | 49% |
+| shatter | 0.3 | 56% |
+| burn | 0.55 | 53% |
+| melt | 0.25 | 50% |
 | genie | 0.2 | 50% |
-| curl | 0.6 | 37% (it holds, then peels fast) |
+| curl | 0.6 | 37% (it holds, then peels fast; later leaves too little time) |
 | pixels | 0.45 | 58% |
-| ripple | 0.45 | 50% |
+| ripple | 0.5 | 60% |
 
 The page asks the cover `underway` after the reveal. The app answers as the effect reaches that moment (the circle as
 it starts growing; false if none is running or the cover went first). The card then moves (0.32 s), cut out of the

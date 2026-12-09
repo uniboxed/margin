@@ -39,21 +39,22 @@ enum CoverStyle: String, CaseIterable {
 
     // When (0 to 1 of `seconds`) about half the picture has come apart, the page's card moves then (ThemeCover
     // `whenUnderway`): after the effect has visibly started, its move (0.32 s) over well before the effect ends. Read
-    // off each effect's own frames (a window-sized picture with a sidebar and the card cut out, the share of it
-    // changed at each 0.05): snap 54% at 0.2, the cloth 79% at 0.3 (its hand comes first), shatter 57% at 0.3, burn 45%
-    // at 0.5, melt 49% at 0.15, genie 50% at 0.2, curl 37% at 0.6 (it holds, then peels fast), pixels 58% at 0.45,
-    // ripple 50% at 0.45. The app's checks hold each to it (tests/theme-cover-tests.swift).
+    // off each effect's own frames (a 1440 × 900 window's picture with a sidebar and the card cut out, the share of it
+    // changed at each 0.05, the least of 12 runs: each run's seed is its own, and snap's and melt's differ most): snap
+    // 74% at 0.25, the cloth 79% at 0.3 (its hand comes first), shatter 56% at 0.3, burn 53% at 0.55, melt 50% at 0.25,
+    // genie 50% at 0.2, curl 37% at 0.6 (it holds, then peels fast; later leaves too little time), pixels 58% at 0.45,
+    // ripple 60% at 0.5. The app's checks hold each to it (tests/theme-cover-tests.swift).
     var movesFrom: Double {
         switch self {
-        case .snap: return 0.2
+        case .snap: return 0.25
         case .cloth: return 0.3
         case .shatter: return 0.3
-        case .burn: return 0.5
-        case .melt: return 0.15
+        case .burn: return 0.55
+        case .melt: return 0.25
         case .genie: return 0.2
         case .curl: return 0.6
         case .pixels: return 0.45
-        case .ripple: return 0.45
+        case .ripple: return 0.5
         }
     }
 }
