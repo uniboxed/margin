@@ -77,6 +77,12 @@ export type Host = {
    * plays its interface sounds (Margin.app on the Mac, M2.9 step 6: Edit Theme Color's ticks); none elsewhere.
    */
   readonly feedbackDevice?: FeedbackDevice | null,
+  /**
+   * The system's light or dark, as the host says it (Margin.app: its web view draws in the shown space's own light or
+   * dark, so the page's media query is that, not the system's); none elsewhere (the page's media query is the system's).
+   * A space that follows the system, drawn beside the shown one (a swipe) or on its Library card, is drawn in it.
+   */
+  readonly systemDark?: boolean | null,
   /** What's typed in the palette, at each change (Margin.app's own window: the engine's suggestions for it, ui/host-app.ts). */
   suggest?(query: string): void,
   /**

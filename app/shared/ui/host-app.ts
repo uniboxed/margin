@@ -449,7 +449,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   warn?: (...args: any[]) => void,
   /** A line for Margin.app's log (a decision worth reading back from the real screen, never per frame). */
   note?: (...args: any[]) => void,
-}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
+}): Host & { readonly platform: Host['platform'] & { app: boolean, features: Record<string, any> }, readonly appWindow: boolean, readonly pageOutside: boolean, readonly pageHosted: boolean, readonly pageSlides: boolean, readonly marginPage: 'settings' | null, readonly pageMinWidth: number, readonly paneMinimums: Record<string, [number, number]>, readonly paneFloors: Record<string, [number, number]>, readonly paneBand: number, readonly hostedFrames: HostedWindowFrame[] | undefined, setHostedFrames(list: HostedWindowFrame[]): void, readonly appMinimums: Record<string, [number, number]>, note(text: string): void, readonly paneLoading: { item: string, name: string, bundleId: string | null } | null, readonly panesCover: { item: string, name: string, bundleId: string | null }[], readonly keysHeld: { keys: string[], app: string | null } | null, readonly panesUnopened: string[], readonly hostChrome: Record<string, HostChromeCovers>, chromeAction(item: string, action: string, title?: string): void, chromeDrawn(item: string): void, readonly pageStuck: string | null, readonly sidebarDocked: boolean, perform(name: string, arg?: any): boolean | undefined, staysOnScreen: boolean, receive(msg: any): void, readonly windows: any[], readonly layout: Geometry | null, holdLayout(on: boolean): void, readonly layoutHeld: boolean, reportLayout(geometry: Geometry, options?: { motion?: boolean }): void, readonly settingsAsked: boolean, readonly pageTabId: number | null, readonly frontTabId: number | null, readonly loading: number[], readonly userThemes: any[], readonly feedbackDevice: FeedbackDevice | null, readonly systemDark: boolean | null, takeFailure(): { type: string, error: string } | null, drawnAfter(seq: unknown): void, destroy(): void } {
   const windowId = Number.isInteger(hello?.windowId) ? hello.windowId : null;
   let raw: Record<string, any> | null = hello?.state && typeof hello.state === 'object' ? hello.state : null;
   let state: any = null;
@@ -663,6 +663,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The device the person's gestures come from, as Margin.app says it (`pointerKind`, M2.9 step 6): Edit Theme
   // Color's ticks (ui/picker/feedback.ts). None until it's said.
   let device: FeedbackDevice | null = null;
+  // The system's light or dark, as Margin.app says it (`systemAppearance`): none until it's said.
+  let systemDark: boolean | null = null;
 
   const rebuild = () => {
     const next = raw ? fromStorage(raw) : null;
@@ -918,6 +920,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get loading() { return [...loading]; },
     // Why the last request failed, if it failed in the last 2 s (taken once).
     get feedbackDevice() { return device; },
+    get systemDark() { return systemDark; },
     takeFailure() {
       const f = failure;
       failure = null;
@@ -1107,6 +1110,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'pointerKind':
           device = deviceOf(msg);
           return;
+        case 'systemAppearance': {
+          const dark = typeof msg.dark === 'boolean' ? msg.dark : null;
+          if (dark === systemDark) return;
+          systemDark = dark;
+          return emit();
+        }
         case 'state':
           raw = msg.state && typeof msg.state === 'object' ? msg.state : null;
           if (Array.isArray(msg.windows)) windows = msg.windows;

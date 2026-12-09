@@ -756,11 +756,19 @@ Classes and variables Margin sets for you to style:
   its part `data-swipe-pane`: a swipe toward the previous space moves it, the space beside it, and takes it away;
 - `--m-space-blend` and `--m-space-blend-color` (the root, while another space slides in: a swipe, or a click's or
   key's slide with Arc's feel): how far it has come as drawn (0 to 1, every frame, on the slide's own curve) and its
-  colour, for a ground that changes with the slide as Arc's does. Mix your space's colour with it, e.g.
-  `color-mix(in oklab, var(--space-color), var(--m-space-blend-color, var(--space-color)) calc(var(--m-space-blend, 0) * 100%))`
-  (Arcadia's `--space-shown`). Both are gone as the space lands (its own colour is then yours). Only a theme whose
-  style sheet names `--m-space-blend` is given them. The copy of the space coming in carries the custom properties
-  its own root is drawn with (its `--space-color`), so it's drawn in its own colours;
+  colour, for a ground that changes with the slide as Arc's does; `--m-space-blend-color` is unset for a space with no
+  colour of its own (use your default then). Mix your ground toward the one coming in, e.g.
+  `color-mix(in oklab, var(--space-color), var(--m-space-blend-color, <your default>) calc(var(--m-space-blend, 0) * 100%))`.
+  With them, `m-space-blend-appearance` (`light` or `dark`): the one coming in's light or dark (its own, or the
+  system's), which can be other than the window's while it slides: draw its ground, and its copy (`.m-swipe-ghost`),
+  in that (Arcadia's `--frame-to` and its copy's rules), and `m-space-blend-past` once it's past halfway (the moment
+  for what doesn't slide to take its light or dark). And while its background is drawn (a space with one, below),
+  `m-space-blend-background` and its palette as `--m-space-blend-bg`, `--m-space-blend-fg`, `--m-space-blend-fg-2`,
+  `--m-space-blend-accent`, `--m-space-blend-hover`, `--m-space-blend-selected` (the `--m-bg` and the rest it will
+  have). All are gone as the space lands (its own colour, light or dark and background are then yours). Only a theme
+  whose style sheet names `--m-space-blend` is given them; only `--m-space-blend` changes frame by frame. The copy of
+  the space coming in carries the custom properties its own root is drawn with (its `--space-color`, when it has
+  one);
 - `--m-menu-x`, `--m-menu-y` (`<m-menu>`), `--m-reveal-zone` (`m-peek`), `--m-page-left`, `--m-page-top`,
   `--m-page-right`, `--m-page-bottom`, `--m-page-radius` (on the root while the preview card is up: the page's place),
   `--m-<setting>` (your settings);
@@ -776,7 +784,10 @@ letting it through.
 
 When another space with one slides in (a swipe, or a click's or key's slide), Margin draws its background over this
 one as far as it has come, and it's the one shown as it lands: nothing for your theme to do. Between a space with one
-and a space without, it changes as the space lands.
+and a space without, for a theme that mixes the space coming in (`--m-space-blend`, above): from a space without, its
+background is drawn whole under your ground (the root has `m-space-blend-background`), and your ground gives way to it
+as far as it has come; toward a space without, your ground (the one coming in's) comes in over the background as far
+as it has come. Arcadia's `--ground` does both. For a theme that doesn't, it changes as the space lands.
 
 While the space shown has one, Margin sets:
 

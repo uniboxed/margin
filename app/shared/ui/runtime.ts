@@ -21,6 +21,7 @@ import type { UiState, ViewModel } from './view-model.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import { View } from './render.ts';
 import { createBackground } from './background.ts';
+import { appearanceOf } from './background-look.ts';
 import type { PageBox } from './background.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
 import { buildViewModel, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
@@ -353,6 +354,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // it's drawn as on the theme's root: `m-background` while there's one, `m-appearance` its light or dark (themes
   // README, "A space's background"). Placed at once the first time (later layouts place it: the view's onLayout).
   const media = (query: string) => !!win.matchMedia?.(query).matches;
+  // The system's light or dark: as the host says it (Margin.app, whose web view draws in the shown space's own light or
+  // dark, which the page's media query then is), else the page's.
+  const systemDark = () => (typeof host.systemDark === 'boolean' ? host.systemDark : media('(prefers-color-scheme: dark)'));
   // A background drawn ahead of the state (rt.previewBackground): `until` null while held.
   let backgroundAhead: { spaceId: string, value: SpaceBackground | null, until: number | null } | null = null;
   function backgroundShown(space: ViewModel['space'] | undefined): SpaceBackground | null {
@@ -376,7 +380,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     background.cards(els.map((el) => {
       const bg = spaces.find((sp) => sp.id === el.dataset.spaceId)?.background ?? null;
       return { el, background: bg, picture: bg?.image ? host.pictureUrl?.(bg.image.id) ?? null : null };
-    }), { systemDark: media('(prefers-color-scheme: dark)'), moreContrast: media('(prefers-contrast: more)') });
+    }), { systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)') });
+  }
+  // The sidebar out over the page (hidden or out: it floats where the layer is cut out for the page card): the background
+  // drawn in the theme's panel too (`m-ground="float"`, ui/background.ts float), the shown space's or one sliding in's.
+  // Looked up only then.
+  function followFloat() {
+    const floating = (background.active() || background.sliding()) && (vm?.window?.sidebar === 'hidden' || vm?.window?.sidebar === 'peek');
+    if (floating && !groundPanel?.isConnected) groundPanel = (view.marked('m-ground', 'float')[0] as HTMLElement | undefined) ?? null;
+    background.float(floating ? groundPanel : null);
   }
   function followBackground() {
     const space = vm?.space;
@@ -385,15 +397,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const before = background.revision();
     const appearance = background.update({
       spaceId: space?.id ?? '', background: shownBackground,
-      systemDark: media('(prefers-color-scheme: dark)'), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
+      systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shownBackground?.image ? host.pictureUrl?.(shownBackground.image.id) ?? null : null,
     });
     if (appearance && !was) background.place(view.measurePageOuter());
-    // The sidebar out over the page (hidden or out: it floats where the layer is cut out for the page card): the
-    // background drawn in the theme's panel too (`m-ground="float"`, ui/background.ts float). Looked up only then.
-    const floating = !!appearance && (vm?.window?.sidebar === 'hidden' || vm?.window?.sidebar === 'peek');
-    if (floating && !groundPanel?.isConnected) groundPanel = (view.marked('m-ground', 'float')[0] as HTMLElement | undefined) ?? null;
-    background.float(floating ? groundPanel : null);
+    followFloat();
     followCards();
     if (background.revision() !== before) onGround?.();
     const root = view.rootElement() as HTMLElement | null;
@@ -429,9 +437,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   // A space sliding in (a swipe's, or a click's or key's slide: behaviors/swipe.ts), as far as it's drawn: Arc changes the
   // space's colour with the slide, frame by frame (docs/ARC-SIDEBAR.md "The space's colour in a switch"). Its background
-  // over the one shown (ui/background.ts blend), and on the theme's root `--m-space-blend` (0 to 1) and
-  // `--m-space-blend-color` (its colour) for a theme that mixes it in (themes README, "A space sliding in"); only a
-  // theme whose style sheet names them is given them (each one a style change of the whole theme, every frame).
+  // over the one shown, or under the theme's ground with none shown (ui/background.ts blend), and on the theme's root,
+  // for a theme that mixes it in (themes README, "A space sliding in"): `--m-space-blend` (0 to 1), `--m-space-blend-color`
+  // (its colour; none for a space with none of its own: the theme's default), `m-space-blend-appearance` (its light or
+  // dark: its own, else the system's; `m-space-blend-past` past halfway), `m-space-blend-background` and its palette (`--m-space-blend-bg` and the rest)
+  // while its background is drawn. Only a theme whose style sheet names `--m-space-blend` is given them; only the
+  // progress changes frame by frame (each change a style change of the whole theme), the rest once for the space.
   const themeBlends = (() => {
     try { return [...(theme.sheet?.cssRules ?? [])].some((r) => r.cssText.includes('--m-space-blend')); } catch { return false; }
   })();
@@ -441,12 +452,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (destroyed) return false;
     const root = view.rootElement() as HTMLElement | null;
     if (!to) {
+      const was = !!blending || background.sliding();
       blending = null;
       background.blend(null, 0);
-      if (root && (root.style.getPropertyValue('--m-space-blend') || root.style.getPropertyValue('--m-space-blend-color'))) {
-        root.style.removeProperty('--m-space-blend');
-        root.style.removeProperty('--m-space-blend-color');
-      }
+      if (was) followFloat();
+      if (root) blendOnRoot(root, null);
       return false;
     }
     if (blending?.id !== to) blending = { id: to, space: spaceView(to)?.space ?? null };
@@ -454,17 +464,40 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!space) return blendSpace(null, 0);
     const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
     const shown = backgroundShown(space);
-    let any = background.blend({
+    const dark = systemDark();
+    const palette = background.blend({
       spaceId: space.id, background: shown,
-      systemDark: media('(prefers-color-scheme: dark)'), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
+      systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
     }, p);
-    if (root && themeBlends && typeof space.color === 'string' && space.color && checkCssValue(space.color)) {
-      if (root.style.getPropertyValue('--m-space-blend-color') !== space.color) root.style.setProperty('--m-space-blend-color', space.color);
-      if (root.style.getPropertyValue('--m-space-blend') !== String(p)) root.style.setProperty('--m-space-blend', String(p));
-      any = true;
+    // (Drawn with none shown: in the panel out over the page too, as the shown one's would be.)
+    if (palette && !background.active()) followFloat();
+    if (!root || !themeBlends) return !!palette;
+    const color = typeof space.color === 'string' && space.color && checkCssValue(space.color) ? space.color : null;
+    blendOnRoot(root, { p, color, appearance: appearanceOf(shown, dark), palette });
+    return true;
+  }
+  // The space sliding in on the theme's root (null: none), each only where it changed.
+  const BLEND_PALETTE = ['bg', 'fg', 'fg-2', 'accent', 'hover', 'selected'];
+  function blendOnRoot(root: HTMLElement, at: { p: number, color: string | null, appearance: 'light' | 'dark', palette: Record<string, string> | null } | null) {
+    const put = (name: string, value: string | null) => {
+      if (value === null ? root.style.getPropertyValue(name) === '' : root.style.getPropertyValue(name) === value) return;
+      if (value === null) root.style.removeProperty(name); else root.style.setProperty(name, value);
+    };
+    const attr = (name: string, value: string | null) => {
+      if (root.getAttribute(name) === value) return;
+      if (value === null) root.removeAttribute(name); else root.setAttribute(name, value);
+    };
+    put('--m-space-blend', at ? String(at.p) : null);
+    put('--m-space-blend-color', at?.color ?? null);
+    attr('m-space-blend-appearance', at?.appearance ?? null);
+    // (Past halfway: what of the theme doesn't slide can take the one coming in's light or dark then.)
+    attr('m-space-blend-past', at && at.p >= 0.5 ? '' : null);
+    for (const k of BLEND_PALETTE) {
+      const v = at?.palette?.[`--m-${k}`];
+      put(`--m-space-blend-${k}`, typeof v === 'string' && checkCssValue(v) ? v : null);
     }
-    return any;
+    attr('m-space-blend-background', at?.palette ? '' : null);
   }
 
   function render() {
