@@ -173,7 +173,8 @@
 
 /* The sidebar: straight on the ground, no panel round it. */
 .sidebar { position: relative; z-index: 2; flex-shrink: 0; width: var(--sidebar); min-height: 0; margin-top: calc(var(--side-top) - var(--frame-top)); display: flex; color: var(--ink); }
-.column { width: var(--sidebar); height: 100%; box-sizing: border-box; padding: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+/* (A space's slide shows out to the window's edge and the page card: the sidebar sits on the ground, its slot that wide.) */
+.column { width: var(--sidebar); height: 100%; box-sizing: border-box; padding: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; --m-swipe-bleed: var(--gutter) var(--gap); }
 .window-bar { display: none; }
 .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 2px; height: 30px; }
 .tool { width: 28px; height: 26px; color: var(--ink-2); }
@@ -318,7 +319,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel[data-sidebar="hidden"] .peek-zone { display: block; }
 .pixel[data-sidebar="hidden"] .sidebar { width: 0; overflow: hidden; margin-left: calc(-1 * var(--gap)); }
 .pixel[data-sidebar="peek"] .sidebar { position: absolute; left: 14px; top: 14px; bottom: 14px; width: var(--sidebar); z-index: 8; margin-top: 0; background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px var(--ground); box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge), 4px 2px 0 var(--shadow), 4px 6px 0 var(--shadow), 2px 4px 0 var(--shadow), 6px 4px 0 var(--shadow); }
-.pixel[data-sidebar="peek"] .column { padding: 10px; }
+.pixel[data-sidebar="peek"] .column { padding: 10px; --m-swipe-bleed: 0px; } /* (floating: the column is its panel, cut at its edge) */
 /* Out over the page with a background shown: a card of the background's one colour (no dots). */
 .pixel[m-background][data-sidebar="peek"] .sidebar { background: var(--m-bg); }
 

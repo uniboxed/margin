@@ -24,12 +24,13 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 const script = harnessScript();
 // Each theme: its package, the element a sideways swipe drags (Margin's m-swipe: the copy goes in it), where the fingers
 // go, the space's name in the part that slides (its copy's and this one's), and the panel out over the page (null: not
-// the ground's colour, Liquid Glass's glass).
+// the ground's colour, Liquid Glass's glass), and the sidebar's own panel when it's beside the page (null: none, on the
+// window's ground).
 const THEMES = [
-  { id: 'neubrutalism', dir: NEO, side: '.column', grip: '.space-name', name: '.space-name', float: '.sidebar' },
-  { id: 'pixel', dir: PIXEL, side: '.column', grip: '.space-name', name: '.space-name', float: '.sidebar' },
-  { id: 'liquid-glass', dir: GLASS, side: '.column', grip: '.space-name', name: '.space-name', float: null },
-  { id: 'material', dir: MATERIAL, side: '.margin-sidebar', grip: '.space-title .title', name: null, float: '.margin-sidebar' },
+  { id: 'neubrutalism', dir: NEO, side: '.column', grip: '.space-name', name: '.space-name', float: '.sidebar', panel: null },
+  { id: 'pixel', dir: PIXEL, side: '.column', grip: '.space-name', name: '.space-name', float: '.sidebar', panel: null },
+  { id: 'liquid-glass', dir: GLASS, side: '.column', grip: '.space-name', name: '.space-name', float: null, panel: '.panel' },
+  { id: 'material', dir: MATERIAL, side: '.margin-sidebar', grip: '.space-title .title', name: null, float: '.margin-sidebar', panel: null },
 ] as const;
 
 for (const theme of THEMES) {
@@ -154,6 +155,41 @@ for (const theme of THEMES) {
         assert.ok(!at.bg && Math.abs(over[3] / 255 - parseFloat(at.p)) < 0.03 && off(over, defaultLanded) <= 3, `the default's ground ${over} at ${at.p} (${defaultLanded})`);
         await letGo(front);
         await ev((s) => T.rtChange('setBackground', s, null), front);
+        await ev(() => T.unmountRuntime());
+      });
+
+      // (Tirth, 2026-12-09: swiping in Neubrutalism, the rows cut short of the window's edge and the page card, an empty
+      // strip each side: the slide was cut at its column's edges, inside the sidebar's slot.)
+      await t.test('the slide shown across the sidebar\'s whole slot: out to the window\'s edge and the page card, or its own panel', async () => {
+        // Where the moving part is cut, left and right (its clip-path's inset, else its overflow's padding box), and
+        // where it should be: beside the page, its own panel's edges or the window's edge and the page card; out over
+        // the page, its panel's inside (its padding box).
+        const reach = (out: boolean) => ev(([side, panel, float, out]) => {
+          const el = document.querySelector(side) as HTMLElement, r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+          const inset = /^inset\(([^)]*)\)/.exec(cs.clipPath);
+          let cut: number[] | null = null;
+          if (inset) { const [t, right = t, , left = right] = inset[1].trim().split(/\s+/).map(parseFloat); cut = [r.left + left, r.right - right]; }
+          else if (cs.overflowX === 'clip' || cs.overflowX === 'hidden') cut = [r.left + el.clientLeft, r.left + el.clientLeft + el.clientWidth];
+          const box = (sel: string, inner: boolean) => { const n = document.querySelector(sel) as HTMLElement, b = n.getBoundingClientRect(); return inner ? [b.left + n.clientLeft, b.left + n.clientLeft + n.clientWidth] : [b.left, b.right]; };
+          const want = out ? box(float!, true) : panel ? box(panel, false) : [0, (window as any).__rt.runtime.view.measurePageOuter().left];
+          return { cut, want };
+        }, [theme.side, theme.panel, theme.float, out] as const);
+        const near = (a: number[] | null, b: number[]) => !!a && Math.abs(a[0] - b[0]) <= 0.5 && Math.abs(a[1] - b[1]) <= 0.5;
+        const { front } = await mount();
+        await hold(0.2);
+        const docked = await reach(false);
+        assert.ok(near(docked.cut, docked.want), `beside the page: cut at ${JSON.stringify(docked.cut)}, its slot ${JSON.stringify(docked.want)}`);
+        await letGo(front);
+        assert.ok(!(await ev((side) => (document.querySelector(side) as HTMLElement).style.clipPath, theme.side)), 'nothing cut once it\'s settled');
+        await ev(() => T.unmountRuntime());
+        if (!theme.float) return;
+        await mount({ sidebarPinnedOpen: false });
+        await ev(() => T.rtSetUi({ sidebar: 'peek' }));
+        await page.waitForFunction((f) => getComputedStyle(document.querySelector(f)!).visibility === 'visible', theme.float);
+        await hold(0.2);
+        const over = await reach(true);
+        assert.ok(near(over.cut, over.want), `out over the page: cut at ${JSON.stringify(over.cut)}, its panel's inside ${JSON.stringify(over.want)}`);
+        await letGo(front);
         await ev(() => T.unmountRuntime());
       });
 
