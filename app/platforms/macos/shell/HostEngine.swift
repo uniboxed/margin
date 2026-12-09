@@ -2363,6 +2363,16 @@ final class HostEngine {
     private func leftFullScreen(_ host: Host) async -> Bool {
         guard hosts[host.id] === host, host.phase == .shown, host.member, host.mode == .fullScreen, isVisible(host.id) else { return false }
         var why = leftFullScreenSign(host)
+        // (The window server's read alone isn't taken while Accessibility reads it full screen: its tile can read empty
+        // for a moment after its window came back into Margin's Space (the real Mac, 2026-12-08 19:19:57: Safari's window
+        // switched in 46 ms before, as the tiles were sized for a theme's new page area; its tile, destroyed under it as a
+        // window out of full screen, left it full screen with no Space of its own: three full-screen asks failed, 6 s
+        // each, behind "Opening Safari…", then the launcher). Left to the next read; out of full screen, Accessibility
+        // reads it so.)
+        if let sign = why, await sys.isFullScreen(pid: host.pid, window: host.window) == true {
+            Diagnostics.note("host: \(host.id): \(sign), while Accessibility reads its window full screen: not taken for out of full screen (read again next time)")
+            return false
+        }
         if why == nil, sys.spaces(window: host.window) == [marginSpace], host.tile.map({ sys.tileWindow($0) != host.window }) ?? true,
            await sys.isFullScreen(pid: host.pid, window: host.window) == false {
             why = "Accessibility reads it out of full screen"
