@@ -40,6 +40,8 @@ struct Said {
     hosted: Option<bool>,
     /// The fills' array's length (its first four in `out.fills`), None: no array.
     fills: Option<usize>,
+    /// The loader's colour said (a string of at most 80 scalars, in `out.under`).
+    under: bool,
     split: bool,
     /// The panes' array: its length, and whether every one so far is one (the first [`MAX_PANES`] in `out.panes`).
     panes: Option<(usize, bool)>,
@@ -73,6 +75,9 @@ impl Said {
         out.hosted = self.hosted == Some(true);
         if self.fills.is_none_or(|n| n < 4) {
             out.fills.clear();
+        }
+        if !self.under {
+            out.under.clear();
         }
         let panes = self.panes.is_some_and(|(n, ok)| (2..=MAX_PANES).contains(&n) && ok && unique(&out.panes[..n]));
         if !(self.split && panes) {
@@ -233,6 +238,7 @@ enum Key {
     Outside,
     Hosted,
     Fills,
+    Under,
     Split,
     Panes,
     Other,
@@ -267,13 +273,14 @@ fn top_key(k: &str) -> u8 {
         "pageOutside" => Key::Outside,
         "pageHosted" => Key::Hosted,
         "fills" => Key::Fills,
+        "under" => Key::Under,
         "split" => Key::Split,
         "panes" => Key::Panes,
         _ => Key::Other,
     }) as u8
 }
 
-const KEYS: [Key; 11] = [
+const KEYS: [Key; 12] = [
     Key::Insets,
     Key::Container,
     Key::Radius,
@@ -282,6 +289,7 @@ const KEYS: [Key; 11] = [
     Key::Outside,
     Key::Hosted,
     Key::Fills,
+    Key::Under,
     Key::Split,
     Key::Panes,
     Key::Other,
@@ -319,6 +327,10 @@ impl<'de> Visitor<'de> for Top<'_> {
                 Key::Outside => said.outside = a.next_value_seed(ScalarSeed)?.flag(),
                 Key::Hosted => said.hosted = a.next_value_seed(ScalarSeed)?.flag(),
                 Key::Fills => said.fills = a.next_value_seed(Fills(&mut out.fills))?,
+                Key::Under => {
+                    let under = &mut out.under;
+                    said.under = a.next_value_seed(text(|s| s.chars().count() <= 80 && (put(under, s), true).1))?;
+                }
                 Key::Split => {
                     let split = &mut out.split;
                     said.split = a.next_value_seed(text(|s| {
@@ -918,7 +930,7 @@ mod tests {
                             (0..n).map(|_| if g.chance(0.9) { g.pane() } else { g.value(2) }).collect();
                         format!("[{}]", parts.join(","))
                     }
-                    "split" | "mode" if g.chance(0.8) => g.text(),
+                    "split" | "mode" | "under" if g.chance(0.8) => g.text(),
                     "pageOutside" | "pageHosted" if g.chance(0.7) => {
                         g.pick(&["true", "false", "1", "0", "1.0", "2", "\"1\""]).to_string()
                     }
@@ -935,6 +947,7 @@ mod tests {
                 "pageOutside",
                 "pageHosted",
                 "fills",
+                "under",
                 "split",
                 "panes",
                 "other",
@@ -957,6 +970,29 @@ mod tests {
                 _ => {}
             }
             s
+        }
+    }
+
+    #[test]
+    fn the_loaders_colour_is_read_as_from_geometry_reads_it() {
+        // (`under`: a string of at most 80 scalars, else none; a key said twice counts as its last; reading a report
+        // without it into a layout that had one clears it.)
+        let base = r#""insets":{"left":260,"top":8,"right":8,"bottom":8},"container":{"width":1512,"height":949}"#;
+        let long = "x".repeat(81);
+        let mut into = PageLayout::default();
+        for (under, want) in [
+            (r#","under":"rgb(240, 236, 228)""#.to_string(), "rgb(240, 236, 228)"),
+            (String::new(), ""),
+            (r#","under":"rgb(1, 2, 3)","under":4"#.to_string(), ""),
+            (r#","under":4,"under":"rgb(1, 2, 3)""#.to_string(), "rgb(1, 2, 3)"),
+            (format!(r#","under":"{long}""#), ""),
+            (r#","under":null"#.to_string(), ""),
+        ] {
+            let r = format!("{{{base}{under}}}");
+            let by_val = by_value(r.as_bytes()).expect("a layout");
+            let got = by_seed(r.as_bytes(), &mut into).expect("a layout");
+            assert_eq!(by_val.under, want, "{r}: from_geometry");
+            assert_eq!(got.under, want, "{r}: read straight");
         }
     }
 

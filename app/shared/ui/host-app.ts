@@ -963,11 +963,15 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       // app/shared/host/overlay.ts measureNow) stays as last said when a report doesn't say it (the runtime's own
       // frame measures the box only: a width being dragged reports from there, and the ground under the page area
       // would lose its colour until the next measure).
-      const kept = appWindow && geometry.fills === undefined && layout?.fills ? { fills: layout.fills } : {};
+      // (Its loader's colour, `under`, the same.)
+      const kept = {
+        ...(appWindow && geometry.fills === undefined && layout?.fills ? { fills: layout.fills } : {}),
+        ...(appWindow && geometry.under === undefined && layout?.under ? { under: layout.under } : {}),
+      };
       // (Whether it was measured hosting, too: the app places a hosted window only by a layout its page drew for hosting,
       // never the launcher's from before, whose sidebar is always docked: 2026-11-20, a hidden sidebar's page area.)
       const next = { ...geometry, ...kept, mode: geometry.mode ?? mode, pageOutside, pageHosted };
-      const key = (g: any) => JSON.stringify([g.insets, g.radius, g.radii ?? null, g.container, g.mode ?? null, !!g.pageOutside, !!g.pageHosted, g.fills ?? null, g.split ?? null, g.panes ?? null]);
+      const key = (g: any) => JSON.stringify([g.insets, g.radius, g.radii ?? null, g.container, g.mode ?? null, !!g.pageOutside, !!g.pageHosted, g.fills ?? null, g.under ?? null, g.split ?? null, g.panes ?? null]);
       if (layout && key(layout) === key(next)) return;
       layout = next;
       void post('layout', layoutText ? { json: JSON.stringify(next) } : { geometry: next }).catch(() => {});

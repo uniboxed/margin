@@ -857,3 +857,39 @@ fn an_app_open_outside_margin_has_its_card_with_open_in_margin() {
     assert!(matches!(p.settle(3.1), Settled::Applied(_)));
     assert_eq!(p.state(), PageState::Loading);
 }
+
+#[test]
+fn while_an_item_opens_the_ground_under_the_page_area_is_its_loaders_colour() {
+    // (2026-12-09: a swipe landed on a space whose tab was still opening, the page area black a frame or two (the
+    // frame's colour, Neubrutalism's ink) before the page drew its loader; the loader's own colour now.)
+    let frame = Some(Rgba { r: 240.0 / 255.0, g: 236.0 / 255.0, b: 228.0 / 255.0, a: 1.0 });
+    let sheet = Some(Rgba { r: 250.0 / 255.0, g: 246.0 / 255.0, b: 238.0 / 255.0, a: 1.0 });
+    let with_under = |under: &str| {
+        let text = String::from_utf8(layout(true)).unwrap();
+        text.replacen(r#""fills":"#, &format!(r#""under":{under},"fills":"#), 1).into_bytes()
+    };
+    let mut p = hosting();
+    assert!(p.set_layout_bytes(&with_under(r#""rgb(250, 246, 238)""#)).taken);
+    p.set_hosted(Some(42));
+    p.set_hosted_frame(Some(PAGE));
+    p.settle(1.0);
+    // Shown: the hole, the frame's colour around it (most corners').
+    let shown = p.place_hole(C);
+    assert_eq!((shown.ground, shown.fill), (Ground::One, frame));
+    // An item opening: no hole, the loader's colour under the page area.
+    p.set_loading(Some("hell"), None);
+    p.settle(2.0);
+    let loading = p.place_hole(C);
+    assert_eq!((loading.ground, loading.fill), (Ground::None, sheet));
+    // Not said, or not a colour: the frame's, as before.
+    assert!(p.set_layout_bytes(&layout(true)).taken);
+    assert_eq!(p.place_hole(C).fill, frame);
+    assert!(p.set_layout_bytes(&with_under(r#""Canvas""#)).taken);
+    assert_eq!(p.place_hole(C).fill, frame);
+    // Shown again: the frame's around the hole, never the loader's.
+    assert!(p.set_layout_bytes(&with_under(r#""rgb(250, 246, 238)""#)).taken);
+    p.set_loading(None, None);
+    p.settle(3.0);
+    assert_eq!(p.state(), PageState::Shown);
+    assert_eq!(p.place_hole(C).fill, frame);
+}

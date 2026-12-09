@@ -567,6 +567,8 @@ const withRuntime = Object.assign(T, {
   rtGroundHoles(list: { left: number, top: number, width: number, height: number, radii: number[] }[] | null) { rt.runtime!.groundHoles(list); },
   rtCornerFillGround() { return cornerFill(rt.target.querySelector('m-page'), { ground: rt.runtime!.backgroundAt }); },
   rtBackgroundAt(x: number, y: number) { return rt.runtime!.backgroundAt(x, y); },
+  // The colour its loader draws in the page area, as Margin.app is told it (the layout's `under`; null: none opaque).
+  rtLoaderColor() { return rt.runtime!.pageLoaderColor(); },
   // Edit Theme Color (M2.9 step 4): its parts (boxes and states: its content is closed), whether it's open and where.
   rtPicker() { return rt.runtime!.pickerParts(); },
   rtPickerTicks() { return rt.runtime!.pickerTicks(); }, // (how many of its ticks played a haptic or a click)

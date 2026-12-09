@@ -1602,6 +1602,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      * is told is around the page's corners (host-app.ts cornerFill's `ground`). Null while the theme's own ground shows.
      */
     backgroundAt: (x: number, y: number) => background.colorAt(x, y),
+    /**
+     * The colour the theme's loader draws in the page area while an item opens (`loaderColor`), as Margin.app takes it:
+     * the ground it puts under the page area while it's `loading` (the frames before this page draws its loader). Null
+     * where none is opaque enough to stand for it (the app keeps the frame's colour there).
+     */
+    pageLoaderColor: (): string | null => {
+      const root = view.rootElement() as HTMLElement | null;
+      const color = root ? loaderColor(root) : 'Canvas';
+      return color === 'Canvas' ? null : color;
+    },
     /** Margin.app's holes (its `groundHoles`): the space's background cut there in place of the page card (ui/background.ts `holes`). */
     groundHoles: (list: readonly PageBox[] | null) => background.holes(list),
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
