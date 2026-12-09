@@ -16,6 +16,7 @@ import { PACKAGE_THEMES, PACKAGE_THEME_NAMES, USER_THEME_ID } from './themes/pac
 import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH, SHARED_SIDEBAR_WIDTH } from './theme-schema.ts';
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
 import { FEEDBACK_NAMES, FEEDBACK_SETTINGS, feedbackSetting } from './picker/feedback.ts';
+import { TRANSITION_NAMES, TRANSITION_SETTINGS, transitionSetting } from './space-transitions.ts';
 
 /**
  * A field of the form. `kind` and one `is…` flag (a theme's m-if tests
@@ -174,6 +175,18 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     value: feedback,
     options: feedbackChoices.map((id) => ({ id, label: f.haptics || id !== 'auto' ? FEEDBACK_NAMES[id] : 'Automatic: a click', selected: id === feedback })),
   }));
+  // How the old theme goes on a switch to a space with another theme (ui/space-transitions.ts): Margin.app's own window
+  // on the Mac (`spaceTransitions`: its cover's effects), with a preview of the one chosen over this window.
+  if (f.spaceTransitions) {
+    const transition = transitionSetting(s.spaceTransition);
+    list.push(field({
+      id: 'spaceTransition', kind: 'choice', label: 'Space transition',
+      help: 'How the old look goes when you switch to a space with another theme. Off with Reduce motion in System Settings.',
+      value: transition,
+      options: TRANSITION_SETTINGS.map((id) => ({ id, label: TRANSITION_NAMES[id], selected: id === transition })),
+    }));
+    list.push(field({ id: 'previewTransition', kind: 'button', label: 'Preview', status: status.previewTransition?.text ?? '', error: !!status.previewTransition?.error }));
+  }
   list.push(field({ id: 'engine', kind: 'info', label: engineText(s, f) }));
   // The engine's suggestions as the command bar is typed in (Margin.app's window: core/session/suggest.rs).
   if (f.appSearch) {

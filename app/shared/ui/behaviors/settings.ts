@@ -8,6 +8,7 @@
 // field records the next key combination pressed in it (Escape cancels;
 // a combination another shortcut has is refused with a word saying which),
 // and Margin's own shortcuts wait meanwhile (`ui.recording`).
+import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
 import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
@@ -180,6 +181,12 @@ export function installSettings(rt: Rt) {
       if (id.startsWith(STORE_TRY) && f) {
         status(id, 'Downloading it…');
         return rt.host.perform?.('theme.store.try', { id: id.slice(STORE_TRY.length) }) === true;
+      }
+      // A space transition's preview (Margin.app on the Mac): the one chosen played over this window as it is.
+      if (id === 'previewTransition' && f) {
+        const chosen = (rt.host.getState()?.settings as { spaceTransition?: unknown } | undefined)?.spaceTransition;
+        void Promise.resolve(rt.host.previewTransition?.(pickTransition(chosen, null))).then((shown) => status('previewTransition', shown === false ? 'Margin couldn’t show it now. Try again with its window in front.' : ''));
+        return true;
       }
       // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }

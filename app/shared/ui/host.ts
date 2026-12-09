@@ -99,6 +99,8 @@ export type Host = {
   searchHistory?(query: string): void,
   forgetHistory?(url: string): void,
   clearHistory?(range: 'hour' | 'today' | 'all'): Promise<number | undefined>,
+  /** A space transition (ui/space-transitions.ts) played over the window as it is (Settings' Preview): false, not shown. */
+  previewTransition?(style: string): Promise<boolean>,
   /** Why the last request failed, if it did just now (taken once): Margin.app's (ui/host-app.ts). */
   takeFailure?(): { type: string, error: string } | null,
   /**
