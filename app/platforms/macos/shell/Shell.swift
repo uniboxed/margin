@@ -78,7 +78,15 @@ final class Shell: ExtensionLinkDelegate {
     let apps: AppWatch
     let shortcuts: AppShortcuts
     private(set) var options: Options
-    lazy var pages = OverlayPages(root: options.root ?? OverlayPages.appRoot, backgrounds: backgrounds) // Margin's windows' page (ShellHosted.swift)
+    // Margin's windows' page (ShellHosted.swift), its JavaScript JIT as Settings › Tabs says at this start (OverlayJIT;
+    // a test's as the app's default, nothing kept of a failure).
+    lazy var pages: OverlayPages = {
+        let failedOn = options.harness ? nil : UserDefaults.standard.string(forKey: OverlayJIT.failedKey)
+        let pages = OverlayPages(root: options.root ?? OverlayPages.appRoot, backgrounds: backgrounds,
+                                 jit: OverlayJIT.want(library.settings(), failedOn: failedOn, build: OverlayJIT.build))
+        if options.harness { pages.markFailed = { _ in } }
+        return pages
+    }()
     var marginWindows: MarginWindows? // made the first time one is opened
     var hostedSettings: DataSetWindowSource? // the settings Margin's windows draw and change (ShellHostedGlue makeHostedSource)
     // (A harness's: its page folder's, when it gives one (dist/app has every built-in's package); none otherwise.)

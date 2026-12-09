@@ -79,6 +79,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     frameRate()
     systemAppearance()
     sharedPageProcess()
+    pagesJIT()
     spaceAppearanceTests() // space-appearance-tests.swift: a space's light or dark, its web view's appearance
     pipPanelTests() // pip-panel-tests.swift: picture in picture's floating panel and its page
     backgroundStoreTests() // background-store-tests.swift: spaces' pictures made, kept, found, pruned and served
@@ -804,4 +805,78 @@ final class FakeRegistrar: HotKeyRegistrar {
     let e = apart.makeWebView(size: NSSize(width: 100, height: 100))
     let f = apart.makeWebView(size: NSSize(width: 100, height: 100))
     check("shared process: MarginSharedPageProcess NO: a process each", load(e) && load(f) && pid(e) != pid(f), "\(pid(e)) \(pid(f))")
+}
+
+// Margin's pages without the JavaScript JIT (OverlayJIT; Settings › Tabs "Use less memory", on unless turned off): the
+// choice from the setting and a failure kept for this macOS; the pool's switch where WebKit has it (macOS 26 and later
+// must), every window's page in it, loading and running its script, the windows still in one process; and the pages'
+// stops counted toward going back to the JIT only with it off, soon after a load, once per stop. The switch is WebKit's
+// own (private): where a macOS drops it, `off` says so, nothing changes, which this lets through ("unavailable").
+@MainActor func pagesJIT() {
+    let b = "Version 27.2 (Build 27C5)"
+    check("pages' JIT: the setting unset: off (less memory)", OverlayJIT.want([:], failedOn: nil, build: b) == .off)
+    check("pages' JIT: turned on again in Settings: on", OverlayJIT.want([OverlayJIT.setting: false], failedOn: nil, build: b) == .on)
+    check("pages' JIT: failed on this macOS: on, said so", OverlayJIT.want([:], failedOn: b, build: b) == .failed)
+    check("pages' JIT: failed on another macOS: tried again", OverlayJIT.want([OverlayJIT.setting: true], failedOn: "Version 27.1 (Build 27B5)", build: b) == .off)
+    check("pages' JIT: turned on in Settings, a failure kept: on, the person's", OverlayJIT.want([OverlayJIT.setting: false], failedOn: b, build: b) == .on)
+
+    let site = FileManager.default.temporaryDirectory.appendingPathComponent("margin-jit-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: site) }
+    try? FileManager.default.createDirectory(at: site, withIntermediateDirectories: true)
+    // (Its script a file of its own: the page's policy runs no inline script.)
+    try? Data("<!doctype html><title>t</title><script src=\"t.js\"></script>".utf8).write(to: site.appendingPathComponent("t.html"))
+    try? Data("let n = 0; for (let i = 0; i < 200000; i++) n += i % 7; document.title = 't' + n;".utf8).write(to: site.appendingPathComponent("t.js"))
+    func pid(_ view: WKWebView) -> Int32 { (view.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value ?? 0 }
+    func ran(_ view: WKWebView) -> Bool {
+        view.load(URLRequest(url: URL(string: "margin-app://app/t.html")!))
+        var done = false
+        let until = Date().addingTimeInterval(10)
+        while !done, Date() < until {
+            view.evaluateJavaScript("document.title === 't599994'") { v, _ in done = (v as? Bool) == true }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        return done && pid(view) != 0
+    }
+    func jitOf(_ pages: OverlayPages) -> Bool? {
+        ((pages.configuration.value(forKey: "processPool") as AnyObject?)?.value(forKey: "_configuration") as? NSObject)?.value(forKey: "JITEnabled") as? Bool
+    }
+
+    let plain = OverlayPages(root: site, sharesProcess: true)
+    check("pages' JIT: the default (a test's pages): on, WebKit's", plain.jit == "on" && jitOf(plain) != false, "\(plain.jit) \(String(describing: jitOf(plain)))")
+    let failedPages = OverlayPages(root: site, sharesProcess: true, jit: .failed)
+    check("pages' JIT: failed on this macOS: on, and said so", failedPages.jit == "failed" && jitOf(failedPages) != false, failedPages.jit)
+
+    let pages = OverlayPages(root: site, sharesProcess: true, jit: .off)
+    check("pages' JIT: off, or unavailable where WebKit has no switch", pages.jit == "off" || pages.jit == "unavailable", pages.jit)
+    if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+        check("pages' JIT: on macOS 26 and later, WebKit has the switch and the pool's JIT is off", pages.jit == "off" && jitOf(pages) == false, "\(pages.jit) \(String(describing: jitOf(pages)))")
+    }
+    let a = pages.makeWebView(size: NSSize(width: 100, height: 100))
+    let c = pages.makeWebView(size: NSSize(width: 100, height: 100))
+    check("pages' JIT: every window's page made in its pool", (a.configuration.value(forKey: "processPool") as AnyObject?) === (pages.configuration.value(forKey: "processPool") as AnyObject?)
+          && (c.configuration.value(forKey: "processPool") as AnyObject?) === (pages.configuration.value(forKey: "processPool") as AnyObject?))
+    let ranA = ran(a), ranC = ran(c)
+    check("pages' JIT: its pages load from Margin's scheme and run their script", ranA && ranC)
+    check("pages' JIT: the windows still in one process", pid(a) == pid(c) && pid(a) != 0, "\(pid(a)) \(pid(c))")
+    pages.forget(a)
+    pages.forget(c)
+
+    // The stops: counted only with the JIT off, soon after a load; one stop of every window's page counts once.
+    var kept: [String] = []
+    pages.markFailed = { kept.append($0) }
+    if pages.jit == "off" {
+        pages.pageStopped(at: 100, sinceLoad: 5)
+        pages.pageStopped(at: 100.5, sinceLoad: 5) // (another window's page, the same stop)
+        check("pages' JIT: one stop (every window's page with it): not yet a failure", kept.isEmpty && !pages.failed)
+        pages.pageStopped(at: 400, sinceLoad: 600) // (long after its load: not the JIT's)
+        check("pages' JIT: a stop long after a load: not counted", kept.isEmpty && !pages.failed)
+        pages.pageStopped(at: 500, sinceLoad: 3)
+        check("pages' JIT: a second stop soon after a load: kept as failed on this macOS", kept == [OverlayJIT.build] && pages.failed, "\(kept)")
+        pages.pageStopped(at: 600, sinceLoad: 3)
+        check("pages' JIT: kept once", kept.count == 1)
+    }
+    var keptOn: [String] = []
+    plain.markFailed = { keptOn.append($0) }
+    for t in [10.0, 20, 30, 40] { plain.pageStopped(at: t, sinceLoad: 1) }
+    check("pages' JIT: with it on, stops never count", keptOn.isEmpty && !plain.failed)
 }

@@ -284,7 +284,13 @@ final class OverlayPages {
      {"trigger":{"url-filter":"^ftp:"},"action":{"type":"block"}}]
     """#
 
-    init(root: URL, backgrounds: BackgroundStore? = nil, sharesProcess: Bool = OverlaySharedProcess.allowed) {
+    // This start's JavaScript JIT for Margin's pages (OverlayJIT), as Settings says it (`pageJIT`): "off", "on" (the
+    // person's), "unavailable" (WebKit has no switch here) or "failed" (they stopped with it off on this macOS).
+    let jit: String
+    // The macOS a JIT-off failure is kept for (OverlayJIT `failedKey`): the app's defaults; a test's own.
+    var markFailed: (String) -> Void = { UserDefaults.standard.set($0, forKey: OverlayJIT.failedKey) }
+
+    init(root: URL, backgrounds: BackgroundStore? = nil, sharesProcess: Bool = OverlaySharedProcess.allowed, jit want: OverlayJIT.Want = .on) {
         self.sharesProcess = sharesProcess
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -302,6 +308,19 @@ final class OverlayPages {
         }
         if UserDefaults.standard.bool(forKey: "MarginFrameProbe") {
             configuration.userContentController.addUserScript(WKUserScript(source: OverlayFrameRate.probe, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .page))
+        }
+        // Settings › Tabs, "Use less memory" (on unless turned off): Margin's pages without WebKit's JavaScript JIT, set on
+        // the one configuration before any web view is made from it (so for the whole run: Settings says it applies the
+        // next time Margin opens).
+        switch want {
+        case .on: jit = "on"
+        case .failed:
+            jit = "failed"
+            Diagnostics.note("Margin's pages' JavaScript JIT: on (its pages stopped with it off on this macOS before)")
+        case .off:
+            let said = OverlayJIT.off(configuration)
+            jit = said == "off" ? "off" : "unavailable"
+            Diagnostics.note("Margin's pages' JavaScript JIT: \(said)")
         }
         self.configuration = configuration
         // (The list WebKit keeps from a launch before, looked up first: compiled only when there's none for these rules,
@@ -382,6 +401,23 @@ final class OverlayPages {
 
     // A web view let go of (its window closed): never the one a new web view is related to.
     func forget(_ webView: WKWebView) { live.remove(webView) }
+
+    // A window's page stopped (its web content process ended: MarginWindowController), `sinceLoad` seconds after it
+    // started loading. With the JIT off, twice soon after a load (OverlayJIT `failsAfter`) and Margin starts with it on
+    // from then on, on this macOS (`markFailed`): its pages stopping at every start would leave no Settings to turn it
+    // back on from. One process is every window's (OverlaySharedProcess), so the stops within `sameStop` of the last
+    // count once; a stop later on (macOS taking memory back from a page left alone, say) doesn't count.
+    private var stops: [Double] = []
+    private(set) var failed = false
+    func pageStopped(at now: Double, sinceLoad: Double) {
+        guard jit == "off", !failed, sinceLoad < OverlayJIT.soonAfter else { return }
+        if let last = stops.last, now - last < OverlayJIT.sameStop { return }
+        stops.append(now)
+        guard stops.count >= OverlayJIT.failsAfter else { return }
+        failed = true
+        markFailed(OverlayJIT.build)
+        Diagnostics.warn("Margin's pages stopped \(stops.count) times soon after loading with the JavaScript JIT off: it's on from Margin's next start on this macOS")
+    }
 }
 
 // Every Margin window's page in one web content process (DECISIONS.md "One page process for Margin's windows"). WebKit
@@ -394,6 +430,54 @@ final class OverlayPages {
 // `webViewWebContentProcessDidTerminate`), all in one new process (measured). Each step is checked, and anything
 // missing or different makes a web view with a process of its own, as before: never an exception (WebKit throws for a
 // related view of another data store or process pool, so both are checked to be the same).
+// Margin's own pages without WebKit's JavaScript JIT (decision 2026-12-09, Settings › Tabs "Use less memory", on unless
+// turned off). Measured off screen (2026-12-08): the page started at 99 MB instead of 113 and peaked at 121-159 MB
+// instead of 214-290 between collections, about half in use (~170 MB against 300-440); its scripts ran about twice as
+// long (a theme drawn in ~140 ms instead of ~60, a key in the palette ~11 ms instead of ~5.5). The switch is a process
+// pool made with a private `_WKProcessPoolConfiguration` whose JIT is off (docs/PRIVATE-APIS.md), set on the
+// configuration every window's web view is made from (one pool: the windows still share one process). Each step is
+// checked; anything missing leaves WebKit's default, the JIT on ("unavailable"). And if the pages stop soon after
+// loading with it off, twice in a run, Margin starts with it on on that macOS from then on (OverlayPages
+// `pageStopped`), until macOS is updated.
+enum OverlayJIT {
+    enum Want: Equatable { case on, off, failed }
+    static let setting = "saveMemory" // (Margin's settings: on unless false)
+    static let stateKey = "pageJIT" // (laid over the settings drawn, never kept: OverlayPages `jit`)
+    static let failedKey = "MarginPagesJITOffFailed" // (the app's defaults: the macOS it failed on)
+    static let soonAfter = 30.0 // a stop this soon after its page started loading counts
+    static let sameStop = 2.0 // ...once for every window whose page went with it
+    static let failsAfter = 2
+    nonisolated static var build: String { ProcessInfo.processInfo.operatingSystemVersionString }
+
+    /// This start's choice: the person's setting (off unless turned on again), on where it failed on this macOS.
+    static func want(_ settings: JSONObject, failedOn: String?, build: String) -> Want {
+        guard settings[setting] as? Bool != false else { return .on }
+        return failedOn == build ? .failed : .off
+    }
+
+    /// The JIT turned off for every web view made from `configuration`: "off", or "on (why)", WebKit's default kept.
+    @MainActor static func off(_ configuration: WKWebViewConfiguration) -> String {
+        let initSel = NSSelectorFromString("_initWithConfiguration:"), allocSel = NSSelectorFromString("alloc")
+        // (The pool's class by name: its own name is deprecated, a warning the app's build refuses.)
+        guard let poolClass = NSClassFromString("WKProcessPool"), let cfgClass = NSClassFromString("_WKProcessPoolConfiguration") as? NSObject.Type,
+              cfgClass.instancesRespond(to: NSSelectorFromString("setJITEnabled:")), cfgClass.instancesRespond(to: NSSelectorFromString("isJITEnabled")),
+              let initMethod = class_getInstanceMethod(poolClass, initSel),
+              method_getTypeEncoding(initMethod).map({ String(cString: $0) }) == "@24@0:8@16",
+              let meta = object_getClass(poolClass) else { return "on (WebKit has no JIT switch here)" }
+        let cfg = cfgClass.init()
+        cfg.setValue(false, forKey: "JITEnabled")
+        guard cfg.value(forKey: "JITEnabled") as? Bool == false else { return "on (the switch didn't turn off)" }
+        typealias Alloc = @convention(c) (AnyClass, Selector) -> Unmanaged<AnyObject>
+        typealias Init = @convention(c) (AnyObject, Selector, AnyObject) -> Unmanaged<AnyObject>
+        // (alloc's object is taken by init, which hands back its own: one retain, the pool's.)
+        let raw = unsafeBitCast(class_getMethodImplementation(meta, allocSel), to: Alloc.self)(poolClass, allocSel)
+        let pool = unsafeBitCast(method_getImplementation(initMethod), to: Init.self)(raw.takeUnretainedValue(), initSel, cfg).takeRetainedValue()
+        guard pool.isKind(of: poolClass) else { return "on (the pool wasn't made)" }
+        configuration.setValue(pool, forKey: "processPool")
+        return "off"
+    }
+}
+
 enum OverlaySharedProcess {
     static let setter = "_setRelatedWebView:"
     nonisolated static var allowed: Bool { UserDefaults.standard.object(forKey: "MarginSharedPageProcess") as? Bool ?? true }

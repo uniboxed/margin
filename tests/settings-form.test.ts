@@ -301,6 +301,39 @@ test('Settings › Browsing (Margin on Windows): open Margin at sign-in, as Wind
   assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'openAtSignIn'), 'elsewhere: never');
 });
 
+test('Settings › Tabs, "Use less memory" (Margin.app\'s window on the Mac: its pages without the JavaScript JIT): on unless turned off, as this start has it; never elsewhere', () => {
+  const mac = { ...SAFARI, saveMemory: true };
+  const f = (settings: Record<string, unknown>) => byId(settingsFields(settings, mac)).saveMemory!;
+  // On by default, this start the same: said to apply at the next start, nothing more.
+  const on = f({ pageJIT: 'off' });
+  assert.equal(on.kind, 'toggle');
+  assert.ok(on.checked && !on.disabled, 'on by default');
+  assert.match(on.label, /^Use less memory for Margin’s sidebar and pages$/);
+  assert.match(on.help, /about half the memory, a little slower when they change\. Applies the next time Margin opens\.$/);
+  assert.equal(f({}).checked, true, 'unsaid by the app (a test\'s): the setting as it is');
+  assert.deepEqual((saveField(on, false, {}) as { payload: { patch: unknown } }).payload.patch, { saveMemory: false });
+  // Turned off (the JIT on) while this start has it on, and the other way: said for the next start.
+  const turnedOff = f({ saveMemory: false, pageJIT: 'off' });
+  assert.ok(!turnedOff.checked && /goes back to the usual amount from its next start\.$/.test(turnedOff.help), turnedOff.help);
+  const turnedOn = f({ saveMemory: true, pageJIT: 'on' });
+  assert.ok(turnedOn.checked && /uses less memory from its next start\.$/.test(turnedOn.help), turnedOn.help);
+  assert.ok(!/next start/.test(f({ saveMemory: false, pageJIT: 'on' }).help), 'off and off: nothing pending');
+  assert.deepEqual((saveField(turnedOff, true, {}) as { payload: { patch: unknown } }).payload.patch, { saveMemory: true });
+  // The app couldn't (no switch on this macOS), or its pages stopped with it: off and can't be turned on, said why.
+  const none = f({ pageJIT: 'unavailable' });
+  assert.ok(none.disabled && !none.checked && /Not available on this version of macOS/.test(none.help), none.help);
+  const failed = f({ saveMemory: true, pageJIT: 'failed' });
+  assert.ok(failed.disabled && !failed.checked && /stopped with it on this version of macOS\. Margin tries it again after macOS is updated\./.test(failed.help), failed.help);
+  assert.equal(saveField(failed, true, {}), null, 'a disabled field saves nothing');
+  // In Tabs, after the sleep fields; never where the app doesn't run its own pages (a browser's Settings, Windows).
+  assert.equal(categoryOf('saveMemory'), 'tabs');
+  assert.deepEqual(settingsFields({}, { ...DISCARDS, saveMemory: true }).map((x) => x.id).filter((id) => categoryOf(id) === 'tabs'), ['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll', 'saveMemory']);
+  assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'saveMemory'));
+  const app = (os: string) => buildViewModel({ state: smallState(), ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'tabs' }, platform: { browser: 'safari', os, features: { ...SAFARI, saveMemory: os === 'mac' } } });
+  assert.ok(app('mac').settingsForm!.fields.some((x) => x.id === 'saveMemory'));
+  assert.ok(!app('win').settingsForm!.fields.some((x) => x.id === 'saveMemory'));
+});
+
 test('Settings › Apps (Margin.app\'s window on the Mac): hide apps from the Dock, on unless turned off; nowhere else', () => {
   const state = { ...smallState(), settings: { ...smallState().settings, theme: 'arcadia' } };
   const vm = (settings: Record<string, unknown>, features: Record<string, unknown>) => buildViewModel({ state: { ...state, settings: { ...state.settings, ...settings } }, ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'apps' }, platform: { browser: 'safari', os: 'mac', features } });

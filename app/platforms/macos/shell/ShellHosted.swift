@@ -162,10 +162,14 @@ final class DataSetWindowSource {
     private(set) var textsMade = 0 // (the tests')
     // (The settings alone: a UI request's, a search's engine and the favorites' scope.)
     var drawnSettings: JSONObject { library.settings(extra: extra) }
-    // (As macOS says it now, never kept.)
+    // This start's JavaScript JIT for Margin's pages, for Settings › Tabs (OverlayPages `jit`; nil: not said, a source a test made).
+    var pageJIT: () -> String? = { nil }
+    // (As macOS says it now, and the pages' JIT as this start has it: never kept.)
     private var extra: JSONObject {
-        guard let on = isDefaultBrowser else { return [:] }
-        return ["defaultBrowser": on]
+        var out: JSONObject = [:]
+        if let on = isDefaultBrowser { out["defaultBrowser"] = on }
+        if let jit = pageJIT() { out[OverlayJIT.stateKey] = jit }
+        return out
     }
 
     // The keys Margin holds, from these settings (the ones Settings shows and edits; the core's `settings_bindings`:

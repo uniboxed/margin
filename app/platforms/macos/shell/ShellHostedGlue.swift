@@ -212,6 +212,8 @@ extension Shell {
         profiles.onKeys = { [weak self] in self?.hostedKeysChanged() }
         // (Margin as macOS's default browser: Settings › Browsing's switch, the core's one question: LINK-ROUTING.md.)
         if !options.harness { profiles.defaultBrowser = .system }
+        // (The pages' JavaScript JIT as this start has it: Settings › Tabs' "Use less memory" says when it differs.)
+        profiles.pageJIT = { [weak self] in self?.pages.jit }
         // The engine looked up at each call: Margin's window (and so this session) is made when Margin is opened by hand,
         // before the private calls are checked and the engine started (seen 2026-11-15: the session kept the stand-in).
         let engine = LateHostEngine { [weak self] in self?.host }

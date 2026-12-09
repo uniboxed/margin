@@ -225,6 +225,11 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     // closes it (each opens again as it's clicked), so there's none to wake.
     if (f.sleepTabs === 'discard') list.push(field({ id: 'wakeAll', kind: 'button', label: 'Wake all sleeping tabs', status: status.wakeAll?.text ?? '', error: !!status.wakeAll?.error }));
   }
+  // Margin's own pages without WebKit's JavaScript JIT (`features.saveMemory`, Margin.app's window on the Mac: its
+  // OverlayJIT), on unless turned off. Set as Margin starts, so a change applies at its next start; `pageJIT` is this
+  // start's, as the app says it (never kept): off, on, unavailable (this macOS has no switch for it) or failed (its
+  // pages stopped with it on this macOS: Margin tries again once macOS is updated).
+  if (f.saveMemory) list.push(saveMemoryField(s));
   if (f.blockGestures) {
     const gestures = s.blockGestures !== false;
     list.push(field({ id: 'blockGestures', kind: 'toggle', label: 'Use Margin’s trackpad gestures instead of Safari’s (no all-tabs pinch, no bounce)', checked: gestures }));
@@ -309,6 +314,26 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   return list;
 }
 
+// Settings › Tabs, "Use less memory" (Margin.app on the Mac): see settingsFields.
+function saveMemoryField(s: any): SettingsField {
+  const now = s.pageJIT;
+  const label = 'Use less memory for Margin’s sidebar and pages';
+  if (now === 'unavailable' || now === 'failed') {
+    return field({
+      id: 'saveMemory', kind: 'toggle', label, checked: false, disabled: true,
+      help: now === 'failed'
+        ? 'Off for now: Margin’s pages stopped with it on this version of macOS. Margin tries it again after macOS is updated.'
+        : 'Not available on this version of macOS: Margin’s sidebar and pages use the usual amount of memory.',
+    });
+  }
+  const on = s.saveMemory !== false;
+  const next = on && now === 'on' ? ' Margin uses less memory from its next start.' : !on && now === 'off' ? ' Margin goes back to the usual amount from its next start.' : '';
+  return field({
+    id: 'saveMemory', kind: 'toggle', label, checked: on,
+    help: `Margin’s sidebar and pages run their scripts without WebKit’s JavaScript compiler: about half the memory, a little slower when they change. Applies the next time Margin opens.${next}`,
+  });
+}
+
 // ---- the Settings tab's categories (Margin.app's margin://settings, the new-tab page's #settings) ----------
 
 /**
@@ -320,7 +345,7 @@ export const SETTINGS_CATEGORIES = Object.freeze([
   { id: 'appearance', label: 'Appearance', help: 'The theme Margin is drawn with, and its own settings.' },
   // Margin.app only (`features.themeStore`): view-model.ts leaves it out elsewhere.
   { id: 'themes', label: 'Themes', help: 'Themes other people made: try one in your window before you install it.' },
-  { id: 'tabs', label: 'Tabs', help: 'When tabs are archived or put to sleep.' },
+  { id: 'tabs', label: 'Tabs', help: 'When tabs are archived or put to sleep, and how much memory Margin uses.' },
   { id: 'browsing', label: 'Browsing', help: 'Searches, gestures and pages.' },
   // Margin.app on the Mac only (`features.appDock`): view-model.ts leaves it out elsewhere.
   { id: 'apps', label: 'Apps', help: 'Apps Margin opens in its window, and its split views.' },
@@ -329,7 +354,7 @@ export const SETTINGS_CATEGORIES = Object.freeze([
 export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
-const TABS_FIELDS = new Set(['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
+const TABS_FIELDS = new Set(['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll', 'saveMemory']);
 const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);

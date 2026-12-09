@@ -379,7 +379,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if options.harness, options.alwaysFullScreen { firstAsked = true; tryFullScreen("its first ask") }
         pages.ready { [weak self] in
             StartTrace.mark("its page asked to load")
-            self?.webView.load(URLRequest(url: OverlaySchemeHandler.page))
+            self?.loadPage()
         }
         guard !options.harness else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + options.showWithin) { [weak self] in self?.show() }
@@ -2355,11 +2355,19 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         Diagnostics.warn("Margin's window \(id): its page stopped: loading it again")
+        let now = ProcessInfo.processInfo.systemUptime
+        pages.pageStopped(at: now, sinceLoad: now - loadAsked) // (soon after its load, with the JIT off: OverlayJIT)
         cover.endNow()
         isReady = false
         asked = false
         sidebarResizing(false)
-        pages.ready { [weak self] in self?.webView.load(URLRequest(url: OverlaySchemeHandler.page)) }
+        pages.ready { [weak self] in self?.loadPage() }
+    }
+    // Its page asked to load (Margin's scheme), and when (the uptime's seconds: OverlayPages `pageStopped`).
+    private var loadAsked = 0.0
+    private func loadPage() {
+        loadAsked = ProcessInfo.processInfo.systemUptime
+        webView.load(URLRequest(url: OverlaySchemeHandler.page))
     }
 }
 
