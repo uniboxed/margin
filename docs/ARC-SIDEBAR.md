@@ -341,6 +341,9 @@ the list's offset with `shift`):
   spring, a click's slide), not a curve or a fade of its own. The space's background (Margin's layer, M2.9) the same:
   the one coming in drawn over as far as it's come, the one shown as it lands, where it used to cross-fade 0.3 s after
   the slide.
+- **As the space coming in will be drawn** (2026-12-08, decisions/2026-12-08-space-blend-own-look.md): toward its own
+  light or dark (a dark space's dark ground, not the light ground with its colour), the theme's default colour for a
+  space with none, and to or from a space with a background the same way; its copy in its own light or dark.
 
 ## Measured in the second session (2026-11-25)
 

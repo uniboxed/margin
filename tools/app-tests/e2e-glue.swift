@@ -1644,7 +1644,7 @@ func multiHoleChecks(_ c: MarginWindowController, page: CGRect, main: Int, bound
   let was = c.hostedBounds
   c.hostedBounds = { n in n == pane ? right : n == card ? cardRect : bounds(n) }
   defer { c.hostedBounds = was }
-  let pushedBefore = c.pushed.count
+  let pushesBefore = c.pushes // (the running count: `pushed` keeps only the last 50)
 
   // ---- a split of two ----
   c.setVisibleHosts([HostShownWindow(window: main, rect: left, role: .main, z: 0, focused: true), HostShownWindow(window: pane, rect: right, role: .pane, z: 1, focused: false)])
@@ -1661,7 +1661,7 @@ func multiHoleChecks(_ c: MarginWindowController, page: CGRect, main: Int, bound
   _ = await until(3) { windowAlpha(c.panel, at: points).map { $0[0] == 0 && $0[1] == 0 && $0[2] == 255 } == true }
   let alpha = windowAlpha(c.panel, at: points)
   check("several hosts: as the window server pictures Margin's window: see-through in both holes, painted in the gap", alpha.map { $0[0] == 0 && $0[1] == 0 && $0[2] == 255 } == true, "\(String(describing: alpha))")
-  let frames = c.pushed.dropFirst(pushedBefore).filter { $0.contains(#""type":"hostedFrames""#) }
+  let frames = c.pushed.suffix(c.pushes - pushesBefore).filter { $0.contains(#""type":"hostedFrames""#) }
   let seen = await js(c.webView, "return marginApp.hostedFrames().map(f => f.role + (f.focused ? '*' : '')).join(',')") as? String
   check("several hosts: their frames pushed to the page beside `hostedFrame` (unchanged), back to front, the page keeping them",
         frames.count == 1 && frames.first?.contains(#""role":"main","focused":true"#) == true && frames.first?.contains(#""role":"pane","focused":false"#) == true && seen == "main*,pane",
@@ -1714,7 +1714,7 @@ func multiHoleChecks(_ c: MarginWindowController, page: CGRect, main: Int, bound
         hello.contains(#""hostedFrames":[{"role":"main","focused":false"#) && hello.contains(#"{"role":"card","focused":true"#), String(hello.prefix(0)))
 
   // ---- The preview card drawn by the real page (Arcadia): where its <m-preview-page> is, for the card's window ----
-  let rectsBefore = c.pushed.count
+  let rectsBefore = c.pushes // (the running count: `pushed` keeps only the last 50, full by now on a long run)
   c.push(#"{"type":"peek","peek":{"url":"https://docs.example.org/guide","title":"The Guide","loading":true}}"#)
   _ = await until(3) { c.cardRect != nil }
   let drawn = c.cardRect ?? .zero
@@ -1735,7 +1735,7 @@ func multiHoleChecks(_ c: MarginWindowController, page: CGRect, main: Int, bound
   check("Preview: in place: the card's page clear (its window shows through), at the same place", clear == "rgba(0, 0, 0, 0)" && c.cardRect == drawn, "\(String(describing: clear)) \(String(describing: c.cardRect))")
   c.push(#"{"type":"peek","peek":null}"#)
   _ = await until(3) { c.cardRect == nil }
-  check("Preview: closed by the app: animated out, then no card page any more (said once)", c.cardRect == nil && c.pushed.count > rectsBefore, "\(String(describing: c.cardRect))")
+  check("Preview: closed by the app: animated out, then no card page any more (said once)", c.cardRect == nil && c.pushes > rectsBefore, "\(String(describing: c.cardRect))")
 
   // ---- one host again ----
   c.setVisibleHosts([])

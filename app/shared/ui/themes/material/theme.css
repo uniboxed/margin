@@ -14,6 +14,39 @@
 
 .m3 {
   --space-color: #6750a4;
+  /* Elevation (M3's two-shadow levels). */
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+  --elev-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+  --elev-3: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 8px 3px rgba(0, 0, 0, 0.15);
+  /* Motion: emphasized, and the Expressive spring for small things. */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --font: "Google Sans Flex", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  /* The sidebarWidth setting (a length), 200–420. */
+  --width: var(--m-sidebar-width, 280px);
+  --pad: 12px;
+  /* The page card: inside the frame, right of the sidebar when it's docked; Material's large corner. */
+  --card-left: var(--width);
+  --card-inset: 8px;
+  --card-radius: 16px;
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--fg);
+  font: 14px/1.43 var(--font);
+  letter-spacing: 0.1px;
+  color-scheme: light dark;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The palette, light (Dark Mode's below), and the roles the template reads, mixed from it. (Also the copy of a space
+   sliding in, .m-swipe-ghost, in that space's own colour and light or dark, and past halfway the rest of the drawer:
+   the end of this file.) */
+.m3, .m3[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar {
   /* The tonal surfaces (M3 surface, surface-container-…): neutral, a little of the seed in them. */
   --surface: color-mix(in srgb, var(--space-color) 4%, #fdfbff);
   --sc-lowest: #ffffff;
@@ -37,20 +70,10 @@
   --inverse-primary: color-mix(in srgb, var(--space-color) 45%, #ffffff);
   --error: #b3261e;
   --scrim: rgba(0, 0, 0, 0.32);
-  /* Elevation (M3's two-shadow levels). */
-  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
-  --elev-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
-  --elev-3: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 8px 3px rgba(0, 0, 0, 0.15);
-  /* Motion: emphasized, and the Expressive spring for small things. */
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --font: "Google Sans Flex", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-
+}
+.m3, .m3[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past] .margin-sidebar {
   /* Arcadia's names for the same roles (the template's rules read these). */
   --frame: var(--sc);
-  /* The sidebarWidth setting (a length), 200–420. */
-  --width: var(--m-sidebar-width, 280px);
-  --pad: 12px;
   --fg: var(--on-surface);
   --muted: var(--on-surface-variant);
   --ink: var(--on-surface);
@@ -76,26 +99,10 @@
   --on-accent: var(--on-primary);
   --drop: var(--primary);
   --danger: var(--error);
-  /* The page card: inside the frame, right of the sidebar when it's docked; Material's large corner. */
-  --card-left: var(--width);
-  --card-inset: 8px;
-  --card-radius: 16px;
-
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  color: var(--fg);
-  font: 14px/1.43 var(--font);
-  letter-spacing: 0.1px;
-  color-scheme: light dark;
-  cursor: default;
-  user-select: none;
-  -webkit-user-select: none;
 }
 @media (prefers-color-scheme: dark) {
   .m3 {
-    --surface: color-mix(in srgb, var(--space-color) 6%, #131217);
+  --surface: color-mix(in srgb, var(--space-color) 6%, #131217);
     --sc-lowest: color-mix(in srgb, var(--space-color) 4%, #0e0d12);
     --sc-low: color-mix(in srgb, var(--space-color) 7%, #1b1a1f);
     --sc: color-mix(in srgb, var(--space-color) 8%, #1f1e24);
@@ -126,7 +133,7 @@
    so a light seed (yellow) still gives a dark, readable primary. (The surfaces stay sRGB mixes: Margin.app reads the
    ground's colour.) */
 @supports (color: oklch(from red l c h)) {
-  .m3 {
+  .m3, .m3[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar {
     --primary: oklch(from var(--space-color) 0.45 min(c, 0.17) h);
     --primary-container: oklch(from var(--space-color) 0.91 min(c, 0.08) h);
     --on-primary-container: oklch(from var(--space-color) 0.27 min(c, 0.12) h);
@@ -146,9 +153,50 @@
     }
   }
 }
+/* The copy of a space sliding in, and past halfway the rest of the drawer, in Dark Mode's palette when that space is
+   dark, whatever the system's: the same values as above (tests/theme/material.test.ts holds them to those). */
+.m3[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar {
+  color-scheme: dark;
+  --surface: color-mix(in srgb, var(--space-color) 6%, #131217);
+  --sc-lowest: color-mix(in srgb, var(--space-color) 4%, #0e0d12);
+  --sc-low: color-mix(in srgb, var(--space-color) 7%, #1b1a1f);
+  --sc: color-mix(in srgb, var(--space-color) 8%, #1f1e24);
+  --sc-high: color-mix(in srgb, var(--space-color) 9%, #2a292f);
+  --sc-highest: color-mix(in srgb, var(--space-color) 10%, #35343a);
+  --on-surface: color-mix(in srgb, var(--space-color) 6%, #e6e1e8);
+  --on-surface-variant: color-mix(in srgb, var(--space-color) 8%, #c9c5cf);
+  --outline: color-mix(in srgb, var(--space-color) 8%, #938f99);
+  --outline-variant: color-mix(in srgb, var(--space-color) 10%, #48464e);
+  --primary: color-mix(in srgb, var(--space-color) 55%, #ffffff);
+  --on-primary: color-mix(in srgb, var(--space-color) 40%, #0b0a10);
+  --primary-container: color-mix(in srgb, var(--space-color) 46%, #1a1820);
+  --on-primary-container: color-mix(in srgb, var(--space-color) 22%, #ffffff);
+  --secondary-container: color-mix(in srgb, var(--space-color) 26%, #3a3840);
+  --on-secondary-container: color-mix(in srgb, var(--space-color) 14%, #f0ebf3);
+  --inverse-surface: color-mix(in srgb, var(--space-color) 6%, #e6e1e8);
+  --inverse-on-surface: color-mix(in srgb, var(--space-color) 6%, #313036);
+  --inverse-primary: color-mix(in srgb, var(--space-color) 72%, #16141c);
+  --error: #f2b8b5;
+  --scrim: rgba(0, 0, 0, 0.5);
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px 1px rgba(0, 0, 0, 0.3);
+  --elev-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 6px 2px rgba(0, 0, 0, 0.3);
+  --elev-3: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 8px 3px rgba(0, 0, 0, 0.3);
+}
+@supports (color: oklch(from red l c h)) {
+  .m3[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar {
+    --primary: oklch(from var(--space-color) 0.82 min(c, 0.12) h);
+    --on-primary: oklch(from var(--space-color) 0.3 min(c, 0.12) h);
+    --primary-container: oklch(from var(--space-color) 0.36 min(c, 0.12) h);
+    --on-primary-container: oklch(from var(--space-color) 0.92 min(c, 0.06) h);
+    --secondary-container: oklch(from var(--space-color) 0.34 min(c, 0.04) h);
+    --on-secondary-container: oklch(from var(--space-color) 0.9 min(c, 0.035) h);
+    --inverse-primary: oklch(from var(--space-color) 0.45 min(c, 0.17) h);
+  }
+}
+.m3[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar { color-scheme: light; }
 /* More contrast: Material's high-contrast scheme, roughly: stronger content colours and outlines. */
 @media (prefers-contrast: more) {
-  .m3 { --on-surface-variant: var(--on-surface); --outline-variant: var(--outline); --outline: var(--on-surface); --active-shadow: inset 0 0 0 1px var(--on-surface); }
+  .m3, .m3[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past] .margin-sidebar { --on-surface-variant: var(--on-surface); --outline-variant: var(--outline); --outline: var(--on-surface); --active-shadow: inset 0 0 0 1px var(--on-surface); }
 }
 /* A space's background (Margin draws it under the theme: the themes README, "A space's background"; the root has
    m-background while one shows, m-appearance its light or dark). The drawer's surface gives way to it: the frame's
@@ -161,7 +209,7 @@
    keep their surfaces, drawn in the page's appearance (the background's in Margin.app's window, the
    system's in the extension's overlay). */
 .m3[m-background] { --frame: var(--m-bg); }
-.m3[m-background] .margin-sidebar {
+.m3[m-background]:not([m-space-blend-past]) .margin-sidebar, .m3[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-background] .margin-sidebar {
   --on-surface: var(--m-fg);
   --on-surface-variant: var(--m-fg-2);
   --fg: var(--m-fg);
@@ -180,7 +228,7 @@
   --field-hover: rgba(255, 255, 255, 0.7);
   --behind: rgba(255, 255, 255, 0.5);
 }
-.m3[m-background][m-appearance="dark"] .margin-sidebar {
+.m3[m-background][m-appearance="dark"]:not([m-space-blend-past]) .margin-sidebar, .m3[m-space-blend-background][m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-background][m-space-blend-appearance="dark"] .margin-sidebar {
   --surface: rgba(255, 255, 255, 0.06);
   --sc-lowest: rgba(255, 255, 255, 0.14);
   --sc-low: rgba(255, 255, 255, 0.05);
@@ -1797,3 +1845,57 @@
 .palette .row-x:hover { background: color-mix(in srgb, var(--on-surface) 12%, transparent); color: var(--on-surface); }
 .palette [aria-selected="true"] .row-x { color: var(--on-secondary-container); }
 .palette [aria-selected="true"] .row-x:hover { background: color-mix(in srgb, var(--on-secondary-container) 14%, transparent); }
+
+/* A space sliding in (a swipe, or a switch with its slide: the themes README, "A space sliding in"). Margin gives the
+   root --m-space-blend (how far it's come, 0 to 1), --m-space-blend-color (its colour; none: the theme's own),
+   m-space-blend-appearance (its light or dark), m-space-blend-past past halfway, and m-space-blend-background with its
+   palette while its background is drawn (under the ground, or over this one's). The frame (the page card's spread, the
+   docked drawer) and the drawer out as a card go from this space's as far as it's come (--ground-now, --float-now: a
+   colour per frame); its copy (.m-swipe-ghost) is in its own colour and light or dark from the start, the rest of the
+   drawer past halfway (above: the palette's rules name both). Nothing here applies at rest. */
+.m3[m-space-blend-appearance] {
+  --space-to: var(--m-space-blend-color, #6750a4);
+  --frame-to: color-mix(in srgb, var(--space-to) 9%, #f3eff6);
+  --float-to: color-mix(in srgb, var(--space-to) 6%, #f8f5fb);
+  --frame-solid-to: var(--frame-to);
+  --ground-now: color-mix(in srgb, var(--frame), var(--frame-to) calc(var(--m-space-blend, 0) * 100%));
+  --float-now: color-mix(in srgb, var(--sc-low), var(--float-to) calc(var(--m-space-blend, 0) * 100%));
+  --divider-now: color-mix(in srgb, var(--frame), var(--frame-solid-to) calc(var(--m-space-blend, 0) * 100%));
+}
+.m3[m-space-blend-appearance="dark"] { --frame-to: color-mix(in srgb, var(--space-to) 8%, #1f1e24); --float-to: color-mix(in srgb, var(--space-to) 7%, #1b1a1f); }
+/* To a background from none: drawn whole under the frame, which gives way to it. From one to none: the frame comes in
+   over it. Both: the backgrounds themselves (Margin's), no frame. What lies over the page (a divider) is the background
+   as one colour, as at rest. */
+.m3[m-space-blend-background] { --frame-solid-to: var(--m-space-blend-bg); }
+.m3:not([m-background])[m-space-blend-background] {
+  --ground-now: color-mix(in srgb, var(--frame) calc((1 - var(--m-space-blend, 0)) * 100%), transparent);
+  --float-now: color-mix(in srgb, var(--sc-low) calc((1 - var(--m-space-blend, 0)) * 100%), transparent);
+}
+.m3[m-background][m-space-blend-appearance]:not([m-space-blend-background]) {
+  --ground-now: color-mix(in srgb, var(--frame-to) calc(var(--m-space-blend, 0) * 100%), transparent);
+  --float-now: color-mix(in srgb, var(--float-to) calc(var(--m-space-blend, 0) * 100%), transparent);
+}
+.m3[m-background][m-space-blend-background] { --ground-now: transparent; }
+/* (Its own rules over this space's, a background's too.) */
+.m3[m-space-blend-appearance] .page, .m3[m-background][m-space-blend-appearance] .page { box-shadow: 0 0 0 100vmax var(--ground-now); }
+.m3[m-space-blend-appearance]:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
+.m3[m-space-blend-appearance]:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar { background: var(--ground-now); }
+.m3[m-space-blend-appearance]:not([m-background]):not([m-space-blend-background]):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: var(--float-now); }
+/* Out over the page while a space slides in to or from one with a background: Margin's copy of the background lies over
+   the drawer's own fill (under its content), so the fill that changes with the slide is painted over that copy. */
+.m3:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--float-now);
+  pointer-events: none;
+}
+.m3[m-space-blend-appearance] m-divider { background: var(--divider-now); }
+/* Its copy in its own colour (none of its own: the theme's); on a background of its own, that background's palette. */
+.m3[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { --space-color: var(--space-to); color: var(--fg); }
+.m3[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-background] .margin-sidebar {
+  --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-accent: var(--m-space-blend-accent); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected);
+  --frame: var(--m-space-blend-bg);
+}

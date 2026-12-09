@@ -1033,3 +1033,72 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .palette-row .row-x svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .palette-row:hover .row-x, .palette-row.on .row-x { visibility: visible; }
 .palette-row .row-x:hover { background: var(--control); color: inherit; }
+
+/* A space sliding in (a swipe, or a switch with its slide: the themes README, "A space sliding in"). Margin gives the
+   root --m-space-blend (how far it's come, 0 to 1), --m-space-blend-color (its colour; none: the theme's own),
+   m-space-blend-appearance (its light or dark), m-space-blend-past past halfway, and m-space-blend-background with its
+   palette while its background is drawn (under the ground, or over this one's). The ground goes from this space's as
+   far as it's come (--ground-now, a colour per frame); its lights fade out as the other space's fade in over them
+   (opacity only, each on a layer of its own while it slides). Its copy beside this one (.m-swipe-ghost) is in its own
+   colour and light or dark from the start (every colour here is light-dark()), the rest of the sidebar past halfway.
+   Nothing here applies at rest. */
+.lg[m-space-blend-appearance] {
+  --space-to: var(--m-space-blend-color, #7a8cff);
+  --space-to-b: var(--space-to);
+  --space-to-c: var(--space-to);
+  --ground-to: color-mix(in srgb, var(--space-to) 13%, #eef0f3);
+  --glow-a-to: color-mix(in srgb, var(--space-to) 74%, #fff);
+  --glow-b-to: color-mix(in srgb, var(--space-to-b) 58%, #fff);
+  --glow-c-to: color-mix(in srgb, var(--space-to-c) 66%, #fff);
+  --ground-now: color-mix(in srgb, var(--ground), var(--ground-to) calc(var(--m-space-blend, 0) * 100%));
+  --float-to: var(--ground-to);
+  --float-now: color-mix(in srgb, var(--ground), var(--float-to) calc(var(--m-space-blend, 0) * 100%));
+}
+@supports (color: oklch(from red l c h)) {
+  .lg[m-space-blend-appearance] { --space-to-b: oklch(from var(--space-to) l c calc(h + 42)); --space-to-c: oklch(from var(--space-to) l c calc(h - 36)); }
+}
+.lg[m-space-blend-appearance="dark"] {
+  --ground-to: color-mix(in srgb, var(--space-to) 12%, #101114);
+  --glow-a-to: color-mix(in srgb, var(--space-to) 62%, #06060a);
+  --glow-b-to: color-mix(in srgb, var(--space-to-b) 50%, #06060a);
+  --glow-c-to: color-mix(in srgb, var(--space-to-c) 56%, #06060a);
+}
+/* To a background from none: drawn whole under the ground, which gives way to it. From one to none: the ground comes in
+   over it. Both: the backgrounds themselves (Margin's), no ground. What lies over the page (a divider) is the
+   background as one colour, as at rest. */
+.lg[m-space-blend-background] { --float-to: var(--m-space-blend-bg); }
+.lg:not([m-background])[m-space-blend-background] { --ground-now: color-mix(in srgb, var(--ground) calc((1 - var(--m-space-blend, 0)) * 100%), transparent); }
+.lg[m-background][m-space-blend-appearance]:not([m-space-blend-background]) { --ground-now: color-mix(in srgb, var(--ground-to) calc(var(--m-space-blend, 0) * 100%), transparent); }
+.lg[m-background][m-space-blend-background] { --ground-now: transparent; }
+/* (Its own rules over this space's, a background's too: the card's spread back while the ground comes in.) */
+.lg[m-space-blend-appearance] .page, .lg[m-background][m-space-blend-appearance] .page { box-shadow: 0 0 0 100vmax var(--ground-now); }
+.lg[m-space-blend-appearance]:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
+.lg[m-space-blend-appearance] .page[m-split] { border-color: var(--float-now); }
+.lg[m-space-blend-appearance] m-divider { background: var(--float-now); }
+/* The lights: this space's going, the other's coming (none to a background: it's the ground then). */
+.lg[m-space-blend-appearance]::before { opacity: calc(1 - var(--m-space-blend, 0)); will-change: opacity; }
+.lg[m-space-blend-appearance]:not([m-space-blend-background])::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--page-left);
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 46% at 8% 2%, var(--glow-a-to) 0, transparent 74%),
+    radial-gradient(105% 40% at 96% 50%, var(--glow-b-to) 0, transparent 72%),
+    radial-gradient(125% 44% at 14% 100%, var(--glow-c-to) 0, transparent 74%);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 62%, transparent 100%);
+  opacity: var(--m-space-blend, 0);
+  will-change: opacity;
+}
+.lg[m-space-blend-appearance]:is([data-sidebar="hidden"], [data-sidebar="peek"])::after { display: none; }
+/* Its copy in its own colour (none of its own: the theme's) and light or dark; past halfway, the rest of the sidebar. */
+.lg[m-space-blend-appearance] .m-swipe-ghost { --space: var(--space-to); }
+.lg[m-space-blend-appearance="light"] .m-swipe-ghost, .lg[m-space-blend-past][m-space-blend-appearance="light"] .sidebar { color-scheme: light; }
+.lg[m-space-blend-appearance="dark"] .m-swipe-ghost, .lg[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar { color-scheme: dark; }
+/* (Its words drawn there, in its own light or dark: what has no colour of its own would take the root's, as resolved there.) */
+.lg[m-space-blend-appearance] .m-swipe-ghost, .lg[m-space-blend-past] .sidebar { color: var(--label); }

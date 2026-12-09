@@ -10,15 +10,28 @@
    fills over the ground. */
 
 .arcadia {
-  --space-color: #6c5ce7;
-  /* The space's colour as drawn: while another space slides in, mixed toward
-     its colour as far as it's come (Margin's --m-space-blend, frame by frame:
-     Arc changes the colour with the slide); the space's own otherwise. */
-  --space-shown: color-mix(in oklab, var(--space-color), var(--m-space-blend-color, var(--space-color)) calc(var(--m-space-blend, 0) * 100%));
+  /* The colour of a space with none of its own. */
+  --space-default: #6c5ce7;
+  --space-color: var(--space-default);
+  /* While another space slides in (Margin's --m-space-blend, 0 to 1, frame by frame: Arc changes the colour with the
+     slide), the one coming in: its colour (--m-space-blend-color; none of its own, the default), its light or dark
+     (m-space-blend-appearance), its background if it has one (m-space-blend-background, --m-space-blend-bg as one
+     colour). The space's colour as drawn: mixed toward the one coming in as far as it's come. */
+  --space-to: var(--m-space-blend-color, var(--space-default));
+  --space-shown: color-mix(in oklab, var(--space-color), var(--space-to) calc(var(--m-space-blend, 0) * 100%));
   /* The ground: the space's colour, soft, over a near-white (near-black in
      Dark Mode). One colour, so the frame (the page card's spread shadow) and
-     the corners Margin.app draws over a hosted window are the sidebar's. */
-  --frame: color-mix(in srgb, var(--space-shown) 30%, #f1f0f3);
+     the corners Margin.app draws over a hosted window are the sidebar's. While
+     a space slides in, the ground mixed toward the one coming in, as it's drawn
+     in its own light or dark (--frame-to). */
+  --base: #f1f0f3;
+  --base-to: var(--base);
+  --frame-own: color-mix(in srgb, var(--space-color) 30%, var(--base));
+  --frame-to: color-mix(in srgb, var(--space-to) 30%, var(--base-to));
+  --frame: color-mix(in srgb, var(--frame-own), var(--frame-to) calc(var(--m-space-blend, 0) * 100%));
+  /* The ground as painted (the page card's spread, the docked sidebar): the frame; clear over a space's background
+     (Margin draws it under the theme), and between the two while a space with one slides in, or out (below). */
+  --ground: var(--frame);
   /* The sidebar's width: the sidebarWidth setting (px), 160–500, step 10. */
   --width: calc(var(--m-sidebar-width, 260) * 1px);
   /* Arc's (docs/ARC-SIDEBAR.md, measured): the sidebar's rows, pills and bars 8 pt from its edges. */
@@ -97,7 +110,7 @@
 }
 @media (prefers-color-scheme: dark) {
   .arcadia {
-    --frame: color-mix(in srgb, var(--space-shown) 30%, #1c1c20);
+    --base: #1c1c20;
     --fg: #f4f3f7;
     --muted: rgba(255, 255, 255, 0.55);
     --ink: #fff;
@@ -132,6 +145,57 @@
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   .arcadia { --muted: rgba(255, 255, 255, 0.8); --border: rgba(255, 255, 255, 0.45); --hover: color-mix(in srgb, #fff 14%, var(--frame)); --active: color-mix(in srgb, #fff 26%, var(--frame)); --active-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); --panel-muted: rgba(255, 255, 255, 0.78); --panel-edge: rgba(255, 255, 255, 0.5); }
 }
+/* A space sliding in (the themes README, "A space sliding in"): the ground mixed toward its own as it's drawn in its
+   light or dark, whichever this window's is now. */
+.arcadia[m-space-blend-appearance="light"] { --base-to: #f1f0f3; }
+.arcadia[m-space-blend-appearance="dark"] { --base-to: #1c1c20; }
+/* Its copy beside this one (Margin's .m-swipe-ghost) in its own colour, light or dark and ground, as it'll be drawn
+   once it lands: its text never dark on the dark ground it slides onto. Past halfway (m-space-blend-past) the rest of
+   the sidebar, what doesn't slide, takes them too. (The same values as the root's above, light and dark:
+   tests/theme/arcadia.test.ts holds them to those.) */
+.arcadia[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { --space-color: var(--space-to); --space-shown: var(--space-to); --frame: var(--frame-to); color: var(--fg); }
+.arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar {
+  --fg: #1c1b20;
+  --muted: rgba(0, 0, 0, 0.5);
+  --ink: #000;
+  --icon: rgba(0, 0, 0, 0.6);
+  --hover: rgba(0, 0, 0, 0.05);
+  --pill: rgba(0, 0, 0, 0.05);
+  --rule: rgba(0, 0, 0, 0.15);
+  --bar-rule: rgba(0, 0, 0, 0.05);
+  --press: rgba(0, 0, 0, 0.07);
+  --field: color-mix(in srgb, #fff 40%, var(--frame));
+  --field-hover: color-mix(in srgb, #fff 55%, var(--frame));
+  --input: rgba(255, 255, 255, 0.65);
+  --active: color-mix(in srgb, #fff 78%, var(--frame));
+  --active-shadow: 0 0.75px 2px rgba(0, 0, 0, 0.2), inset 0 1px 1.5px rgba(255, 255, 255, 0.5);
+  --behind: color-mix(in srgb, #fff 50%, var(--frame));
+  --border: rgba(0, 0, 0, 0.1);
+  --cover: color-mix(in srgb, var(--frame) 55%, #fff);
+}
+.arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar {
+  --fg: #f4f3f7;
+  --muted: rgba(255, 255, 255, 0.55);
+  --ink: #fff;
+  --icon: rgba(255, 255, 255, 0.65);
+  --hover: rgba(255, 255, 255, 0.1);
+  --pill: rgba(255, 255, 255, 0.1);
+  --rule: var(--border);
+  --bar-rule: var(--border);
+  --press: rgba(255, 255, 255, 0.12);
+  --field: color-mix(in srgb, #fff 9%, var(--frame));
+  --field-hover: color-mix(in srgb, #fff 13%, var(--frame));
+  --input: rgba(0, 0, 0, 0.22);
+  --active: color-mix(in srgb, #fff 18%, var(--frame));
+  --active-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --behind: color-mix(in srgb, #fff 10%, var(--frame));
+  --border: rgba(255, 255, 255, 0.12);
+  --cover: color-mix(in srgb, var(--frame) 80%, #000);
+}
+@media (prefers-contrast: more) {
+  .arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar { --muted: rgba(0, 0, 0, 0.74); --border: rgba(0, 0, 0, 0.42); --hover: color-mix(in srgb, #fff 55%, var(--frame)); --active: #fff; --active-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+  .arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar { --muted: rgba(255, 255, 255, 0.8); --border: rgba(255, 255, 255, 0.45); --hover: color-mix(in srgb, #fff 14%, var(--frame)); --active: color-mix(in srgb, #fff 26%, var(--frame)); --active-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
+}
 /* A space's background (Margin draws it under the theme: the themes README, "A space's background"; the root has
    m-background while one shows, m-appearance its light or dark). The ground gives way to it: the frame's spread and
    the docked sidebar are clear. The frame's colour is the background as one colour (--m-bg), for what lies over the
@@ -139,8 +203,16 @@
    docked sidebar, which lies on the background, the text is Margin's palette and the fills are translucent whites,
    as Arcadia's own are over its tint (the menus and panels keep theirs, drawn in the page's appearance: the background's
    in Margin.app's window, the system's in the extension's overlay). */
-.arcadia[m-background] { --frame: var(--m-bg); }
-.arcadia[m-background] .margin-sidebar {
+.arcadia[m-background] { --frame-own: var(--m-bg); --ground: transparent; }
+/* A space sliding in with a background of its own: the frame toward its colour; its copy on it in its palette
+   (Margin's --m-space-blend-fg and the rest, as --m-fg and the rest are this one's). Painted: its background is drawn
+   whole under the ground (Margin's), which gives way to it as far as it's come. */
+.arcadia[m-space-blend-background] { --frame-to: var(--m-space-blend-bg); }
+.arcadia:not([m-background])[m-space-blend-background] { --ground: color-mix(in srgb, var(--frame-own) calc((1 - var(--m-space-blend, 0)) * 100%), transparent); }
+.arcadia[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background] .margin-sidebar { --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected); }
+/* One with none sliding in over a background: its own ground comes in over it as far as it's come. */
+.arcadia[m-background][m-space-blend-appearance]:not([m-space-blend-background]) { --ground: color-mix(in srgb, var(--frame-to) calc(var(--m-space-blend, 0) * 100%), transparent); }
+.arcadia[m-background]:not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background] .margin-sidebar {
   --fg: var(--m-fg);
   --ink: var(--m-fg);
   --muted: var(--m-fg-2);
@@ -151,8 +223,8 @@
   --field-hover: rgba(255, 255, 255, 0.55);
   --behind: rgba(255, 255, 255, 0.5);
 }
-.arcadia[m-background]:not([m-appearance="dark"]) .margin-sidebar { --hover: rgba(0, 0, 0, 0.05); --pill: rgba(0, 0, 0, 0.05); }
-.arcadia[m-background][m-appearance="dark"] .margin-sidebar {
+.arcadia[m-background]:not([m-appearance="dark"]):not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background]:not([m-space-blend-appearance="dark"]) .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background]:not([m-space-blend-appearance="dark"]) .margin-sidebar { --hover: rgba(0, 0, 0, 0.05); --pill: rgba(0, 0, 0, 0.05); }
+.arcadia[m-background][m-appearance="dark"]:not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background][m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background][m-space-blend-appearance="dark"] .margin-sidebar {
   --hover: rgba(255, 255, 255, 0.1);
   --pill: rgba(255, 255, 255, 0.1);
   --field: rgba(255, 255, 255, 0.09);
@@ -184,8 +256,7 @@
   left: var(--card-left);
   border-radius: var(--card-radius);
 }
-.page { box-shadow: 0 0 0 100vmax var(--frame); }
-.arcadia[m-background] .page { box-shadow: none; }
+.page { box-shadow: 0 0 0 100vmax var(--ground); }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
 /* The card's depth, above the sidebar so it also falls on its edge: Arc's one shadow, no hairline (docs/ARC-SIDEBAR.md:
    measured on a white page, a Gaussian of black at 25%, 1 pt down, σ 3 pt; WebKit's blur is a little tighter, so
@@ -343,7 +414,7 @@
   display: flex;
   flex-direction: column;
   padding: 0 var(--pad);
-  background: var(--frame);
+  background: var(--ground);
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
 }
@@ -378,8 +449,18 @@
 @media (prefers-reduced-motion: reduce) { .margin-sidebar { transition: none !important; } }
 /* A space's background: the sidebar on it, clear: docked, the window's background under it; out over the page, the
    same background Margin draws in the panel (m-ground="float": its colours, picture and grain, lined up with the
-   window's). */
-.arcadia[m-background] .margin-sidebar { background: transparent; }
+   window's): --ground, clear. */
+/* Out over the page while a space slides in to or from one with a background: Margin's copy of the background lies over
+   the panel's own fill (under its content), so the ground that changes with the slide is painted over that copy. */
+.arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ground);
+  pointer-events: none;
+}
 
 /* The hover zone that brings a hidden sidebar out (Margin's m-peek). */
 .peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 10px); }

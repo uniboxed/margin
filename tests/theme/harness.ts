@@ -428,6 +428,8 @@ const withRuntime = Object.assign(T, {
     Object.assign(host, { note: (text: string) => { rt.notes.push(text); } });
     // (The device Margin.app says the gestures come from, M2.9 step 6: the page's `__feedbackDevice`, none unless set.)
     Object.defineProperty(host, 'feedbackDevice', { get: () => (window as unknown as { __feedbackDevice?: unknown }).__feedbackDevice ?? null, configurable: true });
+    // (The system's light or dark as Margin.app says it: the page's `__systemDark`, none unless set.)
+    Object.defineProperty(host, 'systemDark', { get: () => (window as unknown as { __systemDark?: boolean }).__systemDark ?? null, configurable: true });
     if (pictures) {
       const w = window as unknown as { __testPicture?: string, __pictureReply?: unknown, __pictureFailure?: { type: string, error: string } | null };
       const send = host.send;

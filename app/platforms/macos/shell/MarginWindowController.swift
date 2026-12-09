@@ -1183,6 +1183,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Its page told the holes as they change (`groundHoles`, the core's: page `ground_holes_message`): a space's background
     // is drawn everywhere but there (ui/background.ts `holes`), never over a hosted window; a switch's freeze waits for
     // the page to draw it, as for the holes' other pushes (a layout push, numbered).
+    // The system's light or dark told to its page (`systemAppearance`), once its page is up and as it changes: the page's
+    // own media query is the shown space's (`followAppearance`), so a space that follows the system, drawn beside it (a
+    // swipe) or on its Library card, is drawn in the system's from this (ui/runtime.ts systemDark).
+    private var systemAppearanceSent: Bool?
+    func saySystemAppearance() {
+        guard asked else { return }
+        let dark = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        guard dark != systemAppearanceSent else { return }
+        systemAppearanceSent = dark
+        push(#"{"type":"systemAppearance","dark":"# + (dark ? "true" : "false") + "}")
+    }
     private var groundHolesSent: String?
     private func sayGroundHoles() {
         let json = core.groundHolesMessage
@@ -2086,6 +2097,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func stateChanged() {
         guard asked, let owner else { return }
         followAppearance()
+        saySystemAppearance()
         let state = owner.source.stateText()
         // (Numbered as a layout push: it draws the row in front and the layout of what's picked, which a pick's hold of
         // the screen waits for, margin-core session/screen.rs.)
@@ -2130,6 +2142,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Not in the hello: said once it's answered, the page up to take it.)
         groundHolesSent = nil
         DispatchQueue.main.async { [weak self] in self?.sayGroundHoles() }
+        systemAppearanceSent = nil
+        DispatchQueue.main.async { [weak self] in self?.saySystemAppearance() }
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
@@ -2458,6 +2472,10 @@ final class MarginWindows {
         screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.displayChanged("the displays changed") } }
         }
+        // The system's light or dark changed: each page told (`saySystemAppearance`; Margin never sets its own app's).
+        appearanceWatch = NSApplication.shared.observe(\.effectiveAppearance, options: []) { [weak self] _, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.saySystemAppearance() } } }
+        }
         // (Margin's menus open, any of them: the menu bar watch keeps the keys while one is.)
         menuObservers = [
             NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.menusTracking += 1 } },
@@ -2482,6 +2500,7 @@ final class MarginWindows {
 
     private var activeObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
+    private var appearanceWatch: NSKeyValueObservation?
     private var menuObservers: [NSObjectProtocol] = []
     private(set) var menusTracking = 0
     private var frontObservers: [NSObjectProtocol] = []

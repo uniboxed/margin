@@ -26,8 +26,9 @@
 // While a space slides in (a swipe, or a click's or key's switch with Arc's feel: ui/behaviors/swipe.ts), its background
 // is drawn over the one shown as far as it has come (`blend`: its opacity the slide's progress, frame by frame), as Arc
 // changes its colour with the slide (docs/ARC-SIDEBAR.md "The space's colour in a switch"); when it lands that set is
-// the one shown (no cross-fade after it). Only between two spaces that both have one (to or from none: at once, as
-// above).
+// the one shown (no cross-fade after it). From a space with none, it's drawn whole under the theme's ground, which
+// gives way to it as far as it's come (the theme's, told by the root's `m-space-blend-background`: the runtime's
+// blendSpace); to one with none, the theme's ground comes in over this layer the same way.
 //
 // A picture (M2.9 step 7): drawn where the host serves it (`picture`: Margin.app's `margin-app://app/background/<id>`;
 // none in a browser's extension, which draws the background without it), as its fit and focus say (cover, contain,
@@ -213,6 +214,8 @@ export function createBackground({ doc, container, onChange }: {
   let lastKey = '';
   let revision = 0; // what's drawn: one more at each change (shown, changed, gone)
   let shownId: string | null = null;
+  // The space the last `update` was for, a background or none (`shownId`: only one with a background).
+  let updatedId: string | null = null;
   let css = '';
   let box: PageBox | null = null;
   // Margin.app's holes (`holes`): where its hosted windows show through; the layer cut there only, so the page card's
@@ -288,10 +291,14 @@ export function createBackground({ doc, container, onChange }: {
 
   // The space sliding in, drawn over the one shown (`blend`): its set, and what it was drawn from.
   // (One set on each surface: the window's, and the panel's copy while the sidebar floats.)
-  let preview: { spaceId: string, sets: Map<object, HTMLElement>, key: string } | null = null;
+  // (`vars`: its palette, `--m-bg` and the rest, for the theme to draw its copy in.)
+  let preview: { spaceId: string, sets: Map<object, HTMLElement>, key: string, vars: Record<string, string> } | null = null;
   function dropPreview() {
-    if (preview) for (const set of preview.sets.values()) set.remove();
+    if (!preview) return;
+    for (const set of preview.sets.values()) set.remove();
     preview = null;
+    // (Drawn under the theme's ground with none shown: the layer hidden again.)
+    if (!look) show(false);
   }
 
   function makeSet() {
@@ -398,15 +405,18 @@ export function createBackground({ doc, container, onChange }: {
     update(input: BackgroundInput): Appearance | null {
       // (A light or dark alone draws nothing: the space's appearance is the window's, Margin.app's web view's.)
       const bg = drawsBackground(input.background) ? input.background : null;
+      const another = input.spaceId !== updatedId;
+      updatedId = input.spaceId;
       if (!bg) {
         if (look) revision++;
-        dropPreview();
+        // (Another space shown: one sliding in goes; the same one drawn again mid-slide keeps it, under its ground.)
+        look = null;
+        if (another || preview?.spaceId === input.spaceId) dropPreview();
         clearLeaving();
         for (const sf of surfaces()) { sf.current?.remove(); sf.current = null; }
-        look = null;
         shownId = null;
         lastKey = '';
-        show(false);
+        show(!!preview);
         if (css) { css = ''; sheet.replaceSync(''); }
         return null;
       }
@@ -417,9 +427,10 @@ export function createBackground({ doc, container, onChange }: {
       if (look && at.key === lastKey) return appearance;
       lastKey = at.key;
       const { look: next, pictureBg } = at.draw();
-      // The space that slid in, its sets drawn over this one already (`blend`): those are the ones shown now, at once.
-      const landed = !!main.current && !!preview && preview.spaceId === input.spaceId && shownId !== input.spaceId;
-      if (preview && !landed) dropPreview();
+      // The space that slid in, its sets drawn over this one (or under the theme's ground) already (`blend`): those are
+      // the ones shown now, at once. (The same space drawn again mid-slide keeps the one sliding in.)
+      const landed = !!preview && preview.spaceId === input.spaceId && shownId !== input.spaceId;
+      if (preview && !landed && another) dropPreview();
       const fade = !landed && !!main.current && shownId !== null && shownId !== input.spaceId && !input.reducedMotion;
       if (landed) {
         clearLeaving();
@@ -450,18 +461,21 @@ export function createBackground({ doc, container, onChange }: {
       return appearance;
     },
     /**
-     * The space sliding in (null: none) drawn over the one shown, `progress` (0 to 1) of the way: its background's
-     * opacity. Only between two spaces with one (else nothing drawn: false). The space it lands on takes that set
-     * (`update`); one that doesn't land goes with `blend(null)`.
+     * The space sliding in (null: none) with a background drawn, `progress` (0 to 1) of the way: over the one shown,
+     * that far (its opacity); with none shown, whole, under the theme's ground, which gives way to it as far as it's
+     * come (the theme's). Its palette (`--m-bg` and the rest), or null when nothing's drawn (none sliding in, or one
+     * with no background). The space it lands on takes that set (`update`); one that doesn't land goes with
+     * `blend(null)`.
      */
-    blend(input: BackgroundInput | null, progress: number): boolean {
+    blend(input: BackgroundInput | null, progress: number): Record<string, string> | null {
       const bg = drawsBackground(input?.background) ? input!.background! : null;
-      if (!input || !bg || !look || !main.current || input.spaceId === shownId) { dropPreview(); return false; }
+      if (!input || !bg || input.spaceId === shownId) { dropPreview(); return null; }
       const at = lookFor(input, bg);
       if (!preview || preview.spaceId !== input.spaceId) {
         dropPreview();
-        preview = { spaceId: input.spaceId, sets: new Map(), key: '' };
+        preview = { spaceId: input.spaceId, sets: new Map(), key: '', vars: {} };
       }
+      const under = !look;
       const on = surfaces();
       // (A surface gone since (the sidebar docked mid-slide): its set went with it.)
       for (const [sf, set] of preview.sets) if (!on.includes(sf as Surface)) { set.remove(); preview.sets.delete(sf); }
@@ -472,9 +486,10 @@ export function createBackground({ doc, container, onChange }: {
         if (!set) {
           set = makeSet();
           // (Its opacity is the slide's, frame by frame: never a transition of its own. A layer of its own while it
-          // slides, so a frame changes only how it's composited, never the page's tiles under the sidebar.)
+          // slides, so a frame changes only how it's composited, never the page's tiles under the sidebar. Under the
+          // theme's ground, whole: nothing of it changes as it slides, the ground over it does.)
           set.style.transition = 'none';
-          set.style.willChange = 'opacity';
+          if (!under) set.style.willChange = 'opacity';
           sf.holder.append(set);
           preview.sets.set(sf, set);
         }
@@ -483,11 +498,19 @@ export function createBackground({ doc, container, onChange }: {
           paint(set, drawn.look, drawn.pictureBg);
         }
       }
+      if (drawn) preview.vars = { ...drawn.look.vars };
       preview.key = at.key;
-      const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
-      for (const set of preview.sets.values()) if (set.style.opacity !== String(p)) set.style.opacity = String(p);
-      return true;
+      const p = under ? 1 : Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
+      const will = under ? '' : 'opacity';
+      for (const set of preview.sets.values()) {
+        if (set.style.opacity !== String(p)) set.style.opacity = String(p);
+        if (set.style.willChange !== will) set.style.willChange = will;
+      }
+      if (under && !shown) { clip(); show(true); }
+      return preview.vars;
     },
+    /** Whether a space sliding in has its background drawn (`blend`). */
+    sliding: () => !!preview,
     /**
      * Margin.app's holes, as it cuts them in its own ground (its `groundHoles`, in the window's pixels; [] none: the
      * whole window drawn), the layer cut there in place of the page card: around a window-mode app's window smaller than
@@ -496,12 +519,12 @@ export function createBackground({ doc, container, onChange }: {
      */
     holes(list: readonly PageBox[] | null) {
       holes = list ? list.map((b) => ({ ...b, radii: [...b.radii] })) : null;
-      if (look) clip();
+      if (look || preview) clip();
     },
     /** Where the page card is (null: no page area: nothing cut out). */
     place(page: PageBox | null) {
       box = page;
-      if (look) clip();
+      if (look || preview) clip();
       placeFloat();
     },
     /**

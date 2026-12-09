@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { sanitizeTemplate, sanitizeCss, guardText, GUARDED_PARTS, TEXT_ATTRS, type CleanElement, type CleanNode, type Removed } from '../app/shared/ui/sanitize.ts';
 import { sanitizeTheme, BUILTIN_THEMES } from '../app/shared/ui/theme-loader.ts';
 import { readTheme } from './theme/package.ts';
+import { builtinThemeCss } from '../scripts/build.ts';
 
 const root = (inner: string) => `<div class="t">${inner}<m-page></m-page></div>`;
 // Every text node and attribute the sanitized tree keeps, inside the
@@ -184,8 +185,9 @@ test('every built-in theme passes the rule with nothing removed (Neubrutalism bi
   assert.ok(BUILTIN_THEMES.includes('neubrutalism'));
   assert.ok(BUILTIN_THEMES.includes('pixel'));
   for (const id of BUILTIN_THEMES) {
+    // (Its style sheet as Margin ships it, minified: decision 2026-12-06, as the security suite reads it.)
     const t = readTheme(fileURLToPath(new URL(`../app/shared/ui/themes/${id}/`, import.meta.url)));
-    const r = sanitizeTheme({ ...t, files: Object.keys(t.files) });
+    const r = sanitizeTheme({ ...t, css: builtinThemeCss(id), files: Object.keys(t.files) });
     assert.deepEqual([r.errors, r.removed], [[], []], id);
   }
 });

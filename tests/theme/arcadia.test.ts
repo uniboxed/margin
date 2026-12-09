@@ -1323,6 +1323,138 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal((await ev(() => T.rtBackground())).sets.length, 1, 'no cross-fade after it');
       });
 
+      // Tirth, 2026-12-08: a space in dark mode slid in with the light ground's colour, and one with no colour of its own
+      // (the theme's default) didn't change the ground at all. The space coming in is drawn as it will be once it lands:
+      // its colour (the default for none), its light or dark (its own, else the system's), its background; its copy's
+      // text in its own; what doesn't slide takes them past halfway. Held part of the way (the fingers resting), each
+      // checked as drawn.
+      await t.test('a space sliding in, drawn as it will be: its own light or dark, the default colour for none, its background from none and none from one; its copy in its own', async () => {
+        await ev(() => T.mountRuntime({ width: 1000, height: 640, container: 'document', mode: 'fullscreen', replies: { setSpace: { shown: null } } }));
+        await page.waitForFunction(() => T.rtLayouts().length > 0);
+        await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+        const ids = await ev(() => [...document.querySelectorAll('.spaces .chip')].map((c) => c.getAttribute('data-space-id')!));
+        const front = (await ev(() => T.rtVmFull())).space as string;
+        const next = ids[ids.indexOf(front) + 1];
+        const width = (await ev(() => T.rtRect('.margin-sidebar')))!.width;
+        // A colour as sRGB bytes and alpha (each engine writes color-mix its own way).
+        const rgba = (css: string) => ev((c) => {
+          const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+          const g = cv.getContext('2d', { willReadFrequently: true })!; g.clearRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1);
+          return [...g.getImageData(0, 0, 1, 1).data];
+        }, css);
+        const off = (a: number[], b: number[]) => Math.max(...a.slice(0, 3).map((v, i) => Math.abs(v - b[i])));
+        const read = () => ev(() => {
+          const r = (window as any).__rt.runtime.view.rootElement() as HTMLElement;
+          const cs = getComputedStyle(r);
+          const ghost = document.querySelector('.margin-sidebar .m-swipe-ghost') as HTMLElement | null;
+          const own = document.querySelector('.margin-sidebar .space-pane:not(.m-swipe-ghost)') as HTMLElement | null;
+          const shadow = getComputedStyle(document.querySelector('.page')!).boxShadow;
+          return {
+            p: r.style.getPropertyValue('--m-space-blend'), color: r.style.getPropertyValue('--m-space-blend-color'),
+            appearance: r.getAttribute('m-space-blend-appearance'), past: r.hasAttribute('m-space-blend-past'), bg: r.hasAttribute('m-space-blend-background'),
+            frameTo: cs.getPropertyValue('--frame-to').trim(), ground: /(rgba?|color|oklab|oklch|lab|lch)\([^)]*\)|transparent/.exec(shadow)?.[0] ?? '',
+            ghost: ghost ? getComputedStyle(ghost).color : null, own: own ? getComputedStyle(own).color : null,
+            bar: getComputedStyle(document.querySelector('.margin-sidebar .address-bar') ?? r).color,
+          };
+        });
+        // Held as far as `f` of the way (Arcadia's Dia feel: half the fingers' distance), the fingers resting, then let go
+        // short of halfway (back to the space it was on) or past it (on to the next).
+        // (Held further: the same fingers, on from where they rest.)
+        let moved = 0;
+        const hold = async (f: number, further = false) => {
+          if (!further) { moved = 0; await ev(() => T.rtWheelPhase('began')); }
+          const steps = Math.round((f * width * 2) / 20);
+          await ev((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), steps - moved);
+          moved = steps;
+          await page.waitForFunction(() => (window as any).__rt.runtime.view.rootElement().style.getPropertyValue('--m-space-blend') !== '', null, { timeout: scaled(2000) });
+          // (The fingers resting a while, as they would to hold it: let go then, it settles to the nearer space, no flick.)
+          await ev(() => T.rtSwipeTrace('.margin-sidebar', 200));
+          return read();
+        };
+        const letGo = async (to: string) => {
+          await ev(() => T.rtWheelPhase('ended'));
+          await page.waitForFunction((s) => (window as any).__rt.runtime.vm.space.id === s && !document.querySelector('.margin-sidebar')!.classList.contains('m-swiping') && !(window as any).__rt.runtime.view.rootElement().hasAttribute('m-space-blend-appearance'), to, { timeout: scaled(3000) });
+        };
+        const groundNow = async () => rgba((await read()).ground);
+        const LIGHT_FG = [28, 27, 32], DARK_FG = [244, 243, 247];
+
+        // 1. A light or dark alone (Dark: no colours drawn): its ground as it'll be drawn in dark, its copy's text light.
+        await ev((s) => T.rtChange('setBackground', s, { colors: [], intensity: 0.5, appearance: 'dark' }), next);
+        const fromLight = await groundNow();
+        let at = await hold(0.3);
+        assert.deepEqual([at.appearance, at.past, at.bg], ['dark', false, false], 'its own dark, short of halfway');
+        assert.ok(off(await rgba(at.ghost!), DARK_FG) <= 1 && off(await rgba(at.own!), LIGHT_FG) <= 1, `its copy's text light, this one's dark: ${at.ghost} ${at.own}`);
+        const darkTo = await rgba(at.frameTo);
+        at = await hold(0.6, true);
+        assert.ok(at.past && off(await rgba(at.own!), DARK_FG) <= 1 && off(await rgba(at.bar), DARK_FG) <= 1, `past halfway, what doesn't slide takes its dark: ${at.own} ${at.bar}`);
+        const mid = await rgba(at.ground);
+        assert.ok(off(mid, fromLight) > 10 && off(mid, darkTo) > 10, `the ground between them (${fromLight} · ${mid} · ${darkTo})`);
+        await letGo(next);
+        // (Margin.app's web view takes the space's dark as it lands: the page's own then.)
+        await page.emulateMedia({ colorScheme: 'dark' });
+        assert.ok(off(await groundNow(), darkTo) <= 2, `the ground it slid toward is the one it lands on (${darkTo} → ${await groundNow()})`);
+        await page.emulateMedia({ colorScheme: 'light' });
+        await ev((s) => T.rtDispatch('space.switch', s), front);
+        await letGo(front);
+
+        // 2. A space with no colour of its own: toward the theme's default, as it lands.
+        await ev((s) => { (window as any).__rt.mock.state.spaces.find((x: any) => x.id === s).color = ''; T.rtChange('setBackground', s, null); }, next);
+        at = await hold(0.6);
+        assert.deepEqual([at.color, at.appearance], ['', 'light'], 'no colour given: the theme\'s default');
+        const defaultTo = await rgba(at.frameTo);
+        assert.ok(off(defaultTo, fromLight) > 6, `the default's ground, not this one's (${defaultTo} vs ${fromLight})`);
+        await letGo(next);
+        assert.ok(off(await groundNow(), defaultTo) <= 2, `landed on it (${await groundNow()} vs ${defaultTo})`);
+        await ev((s) => T.rtDispatch('space.switch', s), front);
+        await letGo(front);
+
+        // 3. A space that follows the system, slid in from one whose own light or dark is the window's: the system's
+        // (Margin.app says it: `systemAppearance`).
+        await ev(() => { (window as any).__systemDark = true; });
+        at = await hold(0.3);
+        assert.equal(at.appearance, 'dark', 'the system\'s dark, though this window draws light');
+        await letGo(front);
+        await ev(() => { delete (window as any).__systemDark; });
+
+        // 4. From none to one with a background: drawn whole under the ground, which gives way to it as far as it's come;
+        // let go short of halfway, gone again.
+        await ev((s) => T.rtChange('setBackground', s, { colors: ['#2a6f97'], intensity: 0.6, texture: 'grain', amount: 0.5, appearance: 'dark' }), next);
+        at = await hold(0.4);
+        assert.ok(at.bg, 'its background drawn');
+        let drawn = await ev(() => T.rtBackground());
+        assert.ok(drawn.shown && drawn.sets.length === 1 && drawn.sets[0].sliding && drawn.sets[0].setOpacity === '1', `whole, under the ground: ${JSON.stringify(drawn.sets.map((x: any) => [x.sliding, x.setOpacity]))}`);
+        const alpha = (await rgba(at.ground))[3] / 255;
+        assert.ok(Math.abs(alpha - (1 - parseFloat(at.p))) < 0.03, `the ground ${alpha} of the way there at ${at.p}`);
+        await letGo(front);
+        drawn = await ev(() => T.rtBackground());
+        assert.ok(!drawn.shown && drawn.sets.length === 0, 'back: nothing drawn');
+
+        // 5. From one with a background to one without: its ground comes in over the background as far as it's come.
+        await ev(([a, b]) => { T.rtChange('setBackground', b, null); T.rtChange('setBackground', a, { colors: ['#e9a23b'], intensity: 0.5, appearance: 'light' }); }, [front, next] as const);
+        await page.waitForFunction(() => T.rtBackground().sets.length === 1, null, { timeout: scaled(3000) });
+        at = await hold(0.4);
+        const over = await rgba(at.ground);
+        assert.ok(!at.bg && Math.abs(over[3] / 255 - parseFloat(at.p)) < 0.03 && off(over, defaultTo) <= 3, `the default's ground ${over} at ${at.p}`);
+        await letGo(front);
+        await ev((s) => T.rtChange('setBackground', s, null), front);
+        await ev(() => T.unmountRuntime());
+      });
+
+      // The copy's light and dark (Arcadia's .m-swipe-ghost rules) are the root's own, value for value.
+      await t.test('the copy of a space sliding in: the same light and dark as the root\'s own', () => {
+        const css = readFileSync(new URL('../../app/shared/ui/themes/arcadia/theme.css', import.meta.url), 'utf8');
+        const decls = (block: string) => new Map([...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().replace(/\s+/g, ' ')]));
+        const block = (start: string) => { const i = css.indexOf(start); assert.ok(i >= 0, start); const open = css.indexOf('{', i); return css.slice(open + 1, css.indexOf('}', open)); };
+        const light = decls(block('.arcadia {\n  /* The colour of a space'));
+        const dark = decls(block('@media (prefers-color-scheme: dark) {\n  .arcadia {'));
+        const ghostLight = decls(block('.arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost,'));
+        const ghostDark = decls(block('.arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost,'));
+        assert.ok(ghostLight.size >= 15 && ghostDark.size >= 15, `${ghostLight.size} ${ghostDark.size}`);
+        for (const [k, v] of ghostLight) assert.equal(v, light.get(k), `light ${k}`);
+        for (const [k, v] of ghostDark) assert.equal(v, dark.get(k), `dark ${k}`);
+        for (const k of dark.keys()) if (!k.startsWith('--panel') && k !== '--danger' && k !== '--base') assert.ok(ghostDark.has(k), `the copy's dark has ${k}`);
+      });
+
       await t.test('a folder folded and unfolded: Arc\'s curves, its pins out from under it (not faded)', async (st) => {
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed' }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);

@@ -107,12 +107,12 @@ func resilienceScenario() async {
   var stalled = true
   reporting(while: { stalled })
   var mark = fake.events.count
-  let pushMark = c.pushed.count
+  let pushMark = c.pushes // (the running count: `pushed` keeps only the last 50)
   _ = library.perform("activateTab", ["windowId": c.id, "tabId": w2])
   _ = await until(1, { c.showingLabel == "Two" })
   let waiting = session.shown[c.id] == w1 && c.showingLabel == "Two"
   // (Its copy slow for `slowSay`, 3 s: the loader says so, "Safari is slow…" drawn by the page over the loader.)
-  let saidSlow = await until(5, { c.pushed.dropFirst(pushMark).contains { $0.contains(#""type":"pageState","state":"loading""#) && $0.contains(#""slow":true"#) } })
+  let saidSlow = await until(5, { c.pushed.suffix(c.pushes - pushMark).contains { $0.contains(#""type":"pageState","state":"loading""#) && $0.contains(#""slow":true"#) } })
   let drawnSlow = await waitJS(c.webView, "return document.querySelector('m-page-slow')?.textContent === 'Safari is slow\\u2026'")
   check("its copy slow for 3 s (no ack): its loader says so, the page drawing \"Safari is slow…\"", saidSlow && drawnSlow, "\(c.pushed.suffix(3))")
   let picked = Date()
