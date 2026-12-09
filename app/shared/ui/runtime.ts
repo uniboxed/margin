@@ -14,7 +14,8 @@
 // or space renamed, Keep open turned on or off, a space switched to, a
 // sidebar width being dragged. Each lasts until the state agrees, or a few
 // seconds (the request failed: back to what the state says).
-import { themeChoices } from './space-theme.ts';
+import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import type { Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
 import type { UiState, ViewModel } from './view-model.ts';
@@ -393,6 +394,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     background.float(floating ? groundPanel : null);
   }
   function followBackground() {
+    // (Another space asked for than the one held on its theme's ground: that ground goes.)
+    if (held && landedOn() !== held) blendSpace(null, 0);
     const space = vm?.space;
     const shownBackground = backgroundShown(space);
     const was = background.active();
@@ -449,11 +452,43 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     try { return [...(theme.sheet?.cssRules ?? [])].some((r) => r.cssText.includes('--m-space-blend')); } catch { return false; }
   })();
   // (The space sliding in, its model built once for the whole slide.)
-  let blending: { id: string, space: ViewModel['space'] | null } | null = null;
+  let blending: { id: string, space: ViewModel['space'] | null, ground?: { dark: boolean, value: ThemeGround | null } } | null = null;
+  // A space of another theme (Margin.app's own window, where each space has its own: ui/space-theme.ts), with none of a
+  // background of its own: that theme's own ground (its colour and texture, ui/theme-grounds.ts) is drawn by Margin
+  // under this one's, which gives way to it as for a space with a background (Tirth, 2026-12-09: the slide went toward
+  // this theme's idea of the space, not the other theme's ground). Null: drawn as this theme draws it (the same theme,
+  // an imported one's, a host without themes per space).
+  function otherGround(id: string, dark: boolean): ThemeGround | null {
+    const features = (host.platform as any)?.features;
+    if (!spaceThemesOn(features)) return null;
+    const state = host.getState();
+    const raw = state?.spaces?.find((sp: any) => sp?.id === id);
+    if (!raw) return null;
+    const other = spaceThemeId(raw, state?.settings, features);
+    if (other === themeInfo.id || !knowsGround(other)) return null;
+    return themeGround(other, typeof raw.color === 'string' ? raw.color : null, dark ? 'dark' : 'light');
+  }
+  // (Worked out once for the slide, again only if the system's light or dark changes meanwhile.)
+  function groundFor(b: NonNullable<typeof blending>, dark: boolean) {
+    if (b.ground?.dark !== dark) b.ground = { dark, value: otherGround(b.id, dark) };
+    return b.ground.value;
+  }
+  // The space a swipe landed on, still drawn on another theme's ground (`otherGround`) until that theme is drawn (this
+  // runtime goes then: app/shared/host/overlay.ts swapTheme), or another space is asked for; null: none.
+  let held: string | null = null;
+  const landedOn = () => pending.space?.spaceId ?? (host.getState() as any)?.activeSpaceByWindow?.[windowId() as number] ?? null;
   function blendSpace(to: string | null, progress: number): boolean {
     if (destroyed) return false;
     const root = view.rootElement() as HTMLElement | null;
     if (!to) {
+      // (Landed on a space of another theme: its ground kept, whole, till its theme is drawn.)
+      if (blending && held !== blending.id && background.groundSliding() && landedOn() === blending.id) {
+        const id = blending.id;
+        blendSpace(id, 1);
+        held = id;
+        return true;
+      }
+      held = null;
       const was = !!blending || background.sliding();
       blending = null;
       background.blend(null, 0);
@@ -461,6 +496,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (root) blendOnRoot(root, null);
       return false;
     }
+    held = null;
     if (blending?.id !== to) blending = { id: to, space: spaceView(to)?.space ?? null };
     const space = blending.space;
     if (!space) return blendSpace(null, 0);
@@ -471,6 +507,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       spaceId: space.id, background: shown,
       systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
+      ground: shown ? null : groundFor(blending, dark),
     }, p);
     // (Drawn with none shown: in the panel out over the page too, as the shown one's would be.)
     if (palette && !background.active()) followFloat();

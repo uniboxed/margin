@@ -765,7 +765,11 @@ Classes and variables Margin sets for you to style:
   for what doesn't slide to take its light or dark). And while its background is drawn (a space with one, below),
   `m-space-blend-background` and its palette as `--m-space-blend-bg`, `--m-space-blend-fg`, `--m-space-blend-fg-2`,
   `--m-space-blend-accent`, `--m-space-blend-hover`, `--m-space-blend-selected` (the `--m-bg` and the rest it will
-  have). All are gone as the space lands (its own colour, light or dark and background are then yours). Only a theme
+  have). In Margin.app's own window, where each space has its own theme, a space of another built-in theme (with no
+  background of its own) slides in the same way: Margin draws that theme's own ground (its colour, dots or lights:
+  `ui/theme-grounds.ts`) whole under yours, the root has `m-space-blend-background` with a palette for it, and your
+  ground gives way to it; as it lands, that ground (and these, as at the end of the slide) stays until its theme is
+  drawn (with Margin's cover and circle). Otherwise all are gone as the space lands (its own colour, light or dark and background are then yours). Only a theme
   whose style sheet names `--m-space-blend` is given them; only `--m-space-blend` changes frame by frame. The copy of
   the space coming in carries the custom properties its own root is drawn with (its `--space-color`, when it has
   one). It lies in your document, under your root: what you mix from the space's colour at the root is resolved

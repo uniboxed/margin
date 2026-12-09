@@ -7,6 +7,7 @@ import { loadTheme, sanitizeTheme, BUILTIN_THEMES } from '../../app/shared/ui/th
 import { createRuntime } from '../../app/shared/ui/runtime.ts';
 import { wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts';
 import { createMockHost } from './mock-host.ts';
+import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
 import { cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, type ActionContext } from '../../app/shared/ui/actions.ts';
 import { MockState } from './view-model.ts';
@@ -568,6 +569,18 @@ const withRuntime = Object.assign(T, {
   // … and what it asked of a host with the system's materials (mountRuntime's `materials`): true on, false off, in order.
   rtMaterials() { return [...rt.materials]; },
   rtPanel() { return { open: rt.runtime!.panelOpen, rect: rt.runtime!.panelRect() }; },
+  // A built-in theme's ground as Margin draws it for a space of another theme sliding in (ui/theme-grounds.ts).
+  themeGround(id: string, color: string | null, appearance: 'light' | 'dark') { return themeGround(id, color, appearance); },
+  // Theme variables as the theme's root resolves them, each as a colour (a probe in the root, its colour the variable).
+  rtColorsOf(names: string[]) {
+    const root = rt.runtime!.view.rootElement();
+    if (!root) return null;
+    const probe = document.createElement('div');
+    root.append(probe);
+    const out = Object.fromEntries(names.map((n) => { probe.style.color = `var(${n})`; return [n, getComputedStyle(probe).color]; }));
+    probe.remove();
+    return out;
+  },
   rtVars(names: string[]) {
     const root = rt.runtime!.view.rootElement();
     if (!root) return null;
