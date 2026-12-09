@@ -143,9 +143,13 @@ test('keys: the proof of work refused when it isn\'t this server\'s, has expired
   assert.match(await errorOf(await post({ challenge: [exp, '1', rand, mac].join('.'), nonce })), /not a challenge this server gives/);
   assert.match(await errorOf(await post({ challenge: [String(Number(exp) + DAY), b, rand, mac].join('.'), nonce })), /not a challenge this server gives/);
   assert.match(await errorOf(await post({ challenge: [exp, b, rand, 'A'.repeat(43)].join('.'), nonce })), /not a challenge this server gives/);
-  // The work done for another key isn't this key's.
+  // The work done for another key isn't this key's. (A nonce that proves it for the first key and not for this one: the
+  // first key's own may prove it for both by chance, one time in 2^bits, and the server rightly takes it then.)
   const b2 = await Install.make(env, clock);
-  assert.match(await errorOf(await b2.request('POST', '/v1/keys', { body: JSON.stringify({ publicKey: b2.publicKey, challenge, nonce }) })),
+  const proves = (key: string, n: number) => leadingZeroBits(createHash('sha256').update(`margin-themes-pow-v1\n${challenge}\n${key}\n${n}`).digest()) >= bits;
+  let theirs = 0;
+  while (!(proves(a.publicKey, theirs) && !proves(b2.publicKey, theirs))) theirs++;
+  assert.match(await errorOf(await b2.request('POST', '/v1/keys', { body: JSON.stringify({ publicKey: b2.publicKey, challenge, nonce: String(theirs) }) })),
     /proof-of-work|nonce/);
   // Asks too little once the server wants more.
   env.POW_BITS = String(bits + 4);
