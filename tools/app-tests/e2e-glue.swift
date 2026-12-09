@@ -656,18 +656,22 @@ func glueScenario() async {
         c.pageStates.count == statesBefore && !holeClosed && c.pageState == .shown && c.hosted == editWindow && c.hole == page,
         "states \(c.pageStates.dropFirst(statesBefore)) closed \(holeClosed)")
   motion("back to the app (a prepared, parked window): in place in \(switchMs) ms on the stand-in, under the loader's 120 ms grace", switchMs < 120, "\(switchMs) ms")
-  // (A show that isn't in place within the grace: the loader, with the item's name, then shown again.)
+  // (A show that isn't in place within the grace: the loader, with the item's name, then shown again. The panel's own
+  // ground meanwhile is the colour the theme's loader draws (the layout's `under`, ui/runtime.ts pageLoaderColor): the
+  // frames before the page draws its loader are that colour, never the frame's. Arcadia's loader is opaque: its own.)
+  let loaderCSS = (await js(c.webView, "return getComputedStyle(document.querySelector('.arcadia > m-page-loader:not([m-default])')).backgroundColor") as? String) ?? ""
+  let loaderGround = PageFill.color(loaderCSS)
   c.setShowing("Slow one")
   let inGrace = c.pageState == .shown && c.hole == page
   c.graceOver()
-  let late = c.pageState == .loading && c.hole == nil && c.panel.backgroundColor == ground && !c.ground.isShown && c.slot == nil && unseq(c.pushed).last == #"{"type":"pageState","state":"loading","label":"Slow one"}"#
+  let late = c.pageState == .loading && c.hole == nil && loaderGround != nil && c.panel.backgroundColor == loaderGround && !c.ground.isShown && c.slot == nil && unseq(c.pushed).last == #"{"type":"pageState","state":"loading","label":"Slow one"}"#
   let lateDrawn = await waitJS(c.webView, "const l = document.querySelector('.arcadia > m-page-loader:not([m-default])'); return document.querySelector('.arcadia')?.getAttribute('m-page-state') === 'loading' && l?.textContent.trim() === 'Opening Slow one…' && getComputedStyle(l).opacity === '1' && getComputedStyle(l).pointerEvents === 'auto'")
   _ = await until(3) { windowAlpha(c.panel, at: holePoints)?.allSatisfy { $0 == 255 } == true }
   let cardAlpha = windowAlpha(c.panel, at: holePoints)
   c.pointerMoved(middle, buttonsDown: false)
   let loadingPointer = c.panel.ignoresMouseEvents
-  check("a show not in place within the grace: what's drawn stays for it, then the page card `loading`: the hole closed at once (the window's own ground whole), the pointer Margin's, the loader drawn with the item's name",
-        inGrace && late && lateDrawn && !loadingPointer, "grace \(inGrace) late \(late) drawn \(lateDrawn) pointer through \(loadingPointer)")
+  check("a show not in place within the grace: what's drawn stays for it, then the page card `loading`: the hole closed at once (the window's own ground whole, the loader's colour), the pointer Margin's, the loader drawn with the item's name",
+        inGrace && late && lateDrawn && !loadingPointer, "grace \(inGrace) late \(late) (loader \(loaderCSS), panel \(c.panel.backgroundColor)) drawn \(lateDrawn) pointer through \(loadingPointer)")
   check("loading, as the window server pictures Margin's window: the page card opaque (alpha 255 across the page area): whatever opens behind it isn't seen", cardAlpha?.allSatisfy { $0 == 255 } == true, "\(String(describing: cardAlpha))")
   c.setShowing(nil)
   let fadeMs = await js(c.webView, "const l = document.querySelector('.arcadia > m-page-loader'); return Math.round(parseFloat(getComputedStyle(l).transitionDuration) * 1000)") as? Int ?? -1

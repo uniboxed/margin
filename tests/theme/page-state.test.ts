@@ -107,13 +107,15 @@ for (const [engineName, engine] of ENGINES) {
           at = await shot();
           const open = inside.filter((p) => px(at, p)[3] < 250);
           assert.deepEqual(open, [], `${id}: loading: the page card opaque everywhere (whatever opens behind it isn't seen)`);
-          // ...and that colour is the one its loader draws over most of the page's place (its edges, its corners: its
-          // words and marks aside), or none is said (the frame's colour kept there, as before).
+          // ...and that colour is the one its loader draws over most of the page's place, or none is said (the frame's
+          // colour kept there, as before): three quarters of the points within 32 of it in each channel (its words and
+          // marks aside, and a theme's own light over it: Liquid Glass's glows in the space's colour tint its card up to
+          // ~50; the frame's ink this replaced was ~220 away).
           if (under != null) {
             const want = /^rgba?\(([^)]*)\)$/.exec(under)?.[1].split(/[\s,/]+/).filter(Boolean).slice(0, 3).map(Number);
             assert.ok(want?.length === 3 && want.every(Number.isFinite), `${id}: the loader's colour said as rgb() (${under})`);
-            const same = inside.filter((p) => { const c = px(at, p); return c.slice(0, 3).every((v, i) => Math.abs(v - want![i]) <= 6); });
-            assert.ok(same.length >= inside.length / 2, `${id}: loading: the loader draws the colour said for it (${under}) at ${same.length} of ${inside.length} points of the page's place`);
+            const same = inside.filter((p) => { const c = px(at, p); return c.slice(0, 3).every((v, i) => Math.abs(v - want![i]) <= 32); });
+            assert.ok(same.length >= inside.length * 0.75, `${id}: loading: the loader draws the colour said for it (${under}) at ${same.length} of ${inside.length} points of the page's place`);
           }
           assert.equal(await ev(() => document.elementsFromPoint(900, 450).length > 0), true);
           const renamed = await ev(() => T.rtPageState('loading', 'Notes'));
