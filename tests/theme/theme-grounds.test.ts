@@ -5,7 +5,11 @@
 // space): from Arcadia to a space of Neubrutalism, Margin's layer draws Neubrutalism's ground under Arcadia's, which
 // gives way to it; landed, it stays till that theme is drawn; another space asked for, it goes.
 // (Tirth, 2026-12-09: the slide to a space of another theme went toward the theme on screen's idea of the space, not to
-// the other theme's own colour and texture.)
+// the other theme's own colour and texture.) From every built-in theme to a space of each other one, with no background
+// or a light or dark alone (no colour, no picture: it slid in from Pixel to Material as nothing changing, Tirth,
+// 2026-12-09), that theme's ground in that light or dark. And each theme drawn anew on a space with a background (a
+// theme swap) starts no transition: its first look is already the background's, nothing fades in from a look without it
+// (Tirth, 2026-12-09: "the background is solid first and sometimes after picks up the texture").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
@@ -20,11 +24,12 @@ const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as c
 const script = harnessScript();
 // Each theme: its package, and the variables its root draws its ground from (the colour, the dots, the lights).
 const THEMES = [
-  { id: 'arcadia', dir: ARCADIA, ground: '--frame', dots: null, lights: null },
-  { id: 'neubrutalism', dir: NEO, ground: '--ground', dots: '--dots', lights: null },
-  { id: 'pixel', dir: PIXEL, ground: '--ground', dots: '--dots', lights: null },
-  { id: 'liquid-glass', dir: GLASS, ground: '--ground', dots: null, lights: ['--glow-a', '--glow-b', '--glow-c'] },
-  { id: 'material', dir: MATERIAL, ground: '--sc', dots: null, lights: null },
+  // (And where a swipe takes hold: what of its sidebar the fingers rest on.)
+  { id: 'arcadia', dir: ARCADIA, ground: '--frame', dots: null, lights: null, grip: '.margin-sidebar' },
+  { id: 'neubrutalism', dir: NEO, ground: '--ground', dots: '--dots', lights: null, grip: '.space-name' },
+  { id: 'pixel', dir: PIXEL, ground: '--ground', dots: '--dots', lights: null, grip: '.space-name' },
+  { id: 'liquid-glass', dir: GLASS, ground: '--ground', dots: null, lights: ['--glow-a', '--glow-b', '--glow-c'], grip: '.space-name' },
+  { id: 'material', dir: MATERIAL, ground: '--sc', dots: null, lights: null, grip: '.space-title .title' },
 ] as const;
 // No colour of its own (the theme's default), a calm one, a bright one far from the defaults.
 const COLORS = ['', '#2a9d8f', '#e63946'];
@@ -75,6 +80,60 @@ for (const [name, engine] of ENGINES) {
         await page.emulateMedia({ colorScheme: 'light' });
       });
     }
+
+    await t.test('from each theme to a space of each other one, no background or a light or dark alone: that theme\'s ground in that light or dark', async () => {
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+      const blend = () => ev(() => Number((window as any).__rt.runtime.view.rootElement().style.getPropertyValue('--m-space-blend') || '0'));
+      const ALONE = [null, { colors: [], intensity: 0.5, texture: 'grain', amount: 0, appearance: 'light' as const }, { colors: [], intensity: 0.5, appearance: 'dark' as const }];
+      for (const from of THEMES) {
+        await ev(([p, id]) => T.loadBuiltin(p, id), [themeForPage(from.dir), from.id] as const);
+        for (const to of THEMES) {
+          if (to.id === from.id) continue;
+          for (const bg of ALONE) {
+            const at = `${from.id} → ${to.id}, ${bg ? `${bg.appearance} alone` : 'no background'}`;
+            // (Drawn anew each time, the theme drawn the one set: the spaces with none of their own are its. The next
+            // space of the other theme, with the background asked for.)
+            const next = await ev(([id, toId, b]) => {
+              T.mountRuntime({ width: 1000, height: 640, container: 'document', mode: 'fullscreen', settings: { theme: id }, replies: { setSpace: { shown: null } }, platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true } } });
+              const st = (window as any).__rt.mock.state;
+              const ids = st.spaces.map((x: any) => x.id as string);
+              const n = ids[ids.indexOf(st.activeSpaceByWindow[1]) + 1];
+              const sp = st.spaces.find((x: any) => x.id === n); sp.color = '#2a9d8f'; sp.theme = toId;
+              T.rtChange('setBackground', n, b);
+              return n as string;
+            }, [from.id, to.id, bg] as const);
+            await page.waitForFunction(() => T.rtLayouts().length > 0);
+            const want = (await ev(([id, a]) => T.themeGround(id, '#2a9d8f', a), [to.id, bg?.appearance ?? 'light'] as const))!;
+            // Held a little way in, the fingers resting.
+            await ev(() => T.rtWheelPhase('began'));
+            for (let i = 0; i < 400 && await blend() < 0.2; i++) await ev((g) => T.rtTrackpadRun(g, [10]), from.grip);
+            assert.ok(await blend() >= 0.2, `${at}: came 0.2 of the way: ${await blend()}`);
+            const sets = (await ev(() => T.rtBackground())).sets as any[];
+            assert.ok(sets.length === 1, `${at}: its ground drawn ${JSON.stringify(sets)} (${next})`);
+            assert.ok(off(await rgba(sets[0].underlay), await rgba(want.color)) <= 1, `${at}: ${sets[0].underlay}, the theme's ${want.color}`);
+            await ev(() => T.rtWheelPhase('ended'));
+          }
+        }
+      }
+      await ev(() => T.unmountRuntime());
+    });
+
+    await t.test('each theme drawn anew on a space with a background starts no transition', async () => {
+      const BACKGROUNDS = [
+        { colors: ['#00976c'], intensity: 0.5, texture: 'denim', amount: 0.25, appearance: 'light' },
+        { colors: ['#3a2f6b'], intensity: 0.5, texture: 'grain', amount: 0.3, appearance: 'dark' },
+      ];
+      for (const theme of THEMES) {
+        for (const bg of BACKGROUNDS) {
+          const started = await ev(async ([p, id, b]) => {
+            await T.loadBuiltin(p, id);
+            T.mountRuntime({ width: 1000, height: 640, container: 'document', mode: 'fullscreen', appWindow: true, prepare: (m) => { m.setBackground(m.state.activeSpaceByWindow[1], b); } });
+            return document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => `${(a as CSSTransition).transitionProperty} on .${((a.effect as KeyframeEffect | null)?.target as Element | null)?.getAttribute('class')?.split(' ')[0]}`);
+          }, [themeForPage(theme.dir), theme.id, bg] as const);
+          assert.deepEqual(started, [], `${theme.id}, ${bg.appearance}: drawn with the background from its first look`);
+        }
+      }
+    });
 
     await t.test('from Arcadia to a space of Neubrutalism: its ground under Arcadia\'s, which gives way; kept as it lands, gone with another space', async () => {
       await ev(([p, id]) => T.loadBuiltin(p, id), [themeForPage(ARCADIA), 'arcadia'] as const);
