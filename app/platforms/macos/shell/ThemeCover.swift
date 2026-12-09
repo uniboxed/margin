@@ -55,6 +55,12 @@ final class ThemeCover {
     private(set) var shows = 0
     private(set) var effects: [String] = [] // (each effect run, by its style: the app's tests read it)
     var isUp: Bool { view != nil }
+    // The screen held still by a freeze (HostSystem's freezer: a hosted window changing Spaces behind it, at most its
+    // watchdog's 1.7 s): nothing drawn meanwhile is seen. A reveal asked meanwhile starts once it's shown again, an effect
+    // under way stops its clock until then: the whole of it is seen, never its last frames alone (2026-12-09: a cloth of
+    // 1.77 s run under a 1.75 s freeze as a Safari window was first opened, its last few frames all that showed).
+    private(set) var held = false
+    private var afterHold: [() -> Void] = []
 
     init(say: @escaping (String) -> Void, haptic: @escaping () -> Void = {}) {
         self.say = say
@@ -191,40 +197,62 @@ final class ThemeCover {
         isUnderway = false
         let mine = number
         ThemeCover.afterPresentation(webView) { [weak self] in
-            guard let self, mine == self.number, let view = self.view else { return }
-            // (Its window not on screen: nothing to see grow; at its end at once.)
-            guard webView.window?.occlusionState.contains(.visible) == true, ms > 0 else {
-                self.holder.isHidden = true
-                self.tellUnderway(true)
-                if let done = self.revealDone { self.revealDone = nil; done(true) }
-                return
-            }
-            if let style, let kind = CoverStyle(rawValue: style), self.runEffect(kind, x: x, y: y, inner: r0, in: view, mine: mine) { return }
-            let size = view.bounds.size
-            let from = ThemeCover.circlePath(x: x, y: y, r: max(0, r0), in: size)
-            let to = ThemeCover.circlePath(x: x, y: y, r: max(0, r1), in: size)
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            self.circleMask.frame = view.bounds
-            self.circleMask.path = to
-            self.holder.mask = self.circleMask
-            let grow = CABasicAnimation(keyPath: "path")
-            grow.fromValue = from
-            grow.toValue = to
-            grow.duration = max(0, ms) / 1000
-            // (The page's REVEAL_EASE, cubic-bezier(0.4, 0, 0.2, 1).)
-            grow.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
-            CATransaction.setCompletionBlock { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self, mine == self.number, let done = self.revealDone else { return }
-                    self.revealDone = nil
-                    done(true)
-                }
-            }
-            self.circleMask.add(grow, forKey: "reveal")
-            CATransaction.commit()
-            self.tellUnderway(true)
+            self?.whenShown { [weak self] in self?.begin(x: x, y: y, r0: r0, r1: r1, ms: ms, style: style, mine: mine, webView: webView) }
         }
+    }
+
+    // `start` now, or once the screen is shown again if a freeze holds it still (`hold`).
+    func whenShown(_ start: @escaping () -> Void) {
+        if held { afterHold.append(start) } else { start() }
+    }
+
+    // Held (true) while a freeze holds the screen still, let go (false) once it's shown again (the shell's, from the freezer's
+    // reports: Margin's own reveal or its watchdog's).
+    func hold(_ on: Bool) {
+        guard on != held else { return }
+        held = on
+        effect?.held = on
+        if isUp { say("theme cover: \(on ? "the screen held still (a freeze): its reveal waits" : "the screen shown again: its reveal goes on")") }
+        guard !on else { return }
+        let waiting = afterHold
+        afterHold = []
+        for start in waiting { start() }
+    }
+
+    private func begin(x: CGFloat, y: CGFloat, r0: CGFloat, r1: CGFloat, ms: Double, style: String?, mine: Int, webView: WKWebView) {
+        guard mine == self.number, let view = self.view else { return }
+        // (Its window not on screen: nothing to see grow; at its end at once.)
+        guard webView.window?.occlusionState.contains(.visible) == true, ms > 0 else {
+            self.holder.isHidden = true
+            self.tellUnderway(true)
+            if let done = self.revealDone { self.revealDone = nil; done(true) }
+            return
+        }
+        if let style, let kind = CoverStyle(rawValue: style), self.runEffect(kind, x: x, y: y, inner: r0, in: view, mine: mine) { return }
+        let size = view.bounds.size
+        let from = ThemeCover.circlePath(x: x, y: y, r: max(0, r0), in: size)
+        let to = ThemeCover.circlePath(x: x, y: y, r: max(0, r1), in: size)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        self.circleMask.frame = view.bounds
+        self.circleMask.path = to
+        self.holder.mask = self.circleMask
+        let grow = CABasicAnimation(keyPath: "path")
+        grow.fromValue = from
+        grow.toValue = to
+        grow.duration = max(0, ms) / 1000
+        // (The page's REVEAL_EASE, cubic-bezier(0.4, 0, 0.2, 1).)
+        grow.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
+        CATransaction.setCompletionBlock { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, mine == self.number, let done = self.revealDone else { return }
+                self.revealDone = nil
+                done(true)
+            }
+        }
+        self.circleMask.add(grow, forKey: "reveal")
+        CATransaction.commit()
+        self.tellUnderway(true)
     }
 
     // The picture taken apart in `kind` (CoverEffects.swift) over it, its own layer hidden as the effect's first frame (the
@@ -238,6 +266,7 @@ final class ThemeCover {
             return false
         }
         effect = fx
+        fx.held = held
         effects.append(kind.rawValue)
         if effects.count > 20 { effects.removeFirst() }
         CATransaction.begin()
@@ -315,6 +344,7 @@ final class ThemeCover {
     // Gone now (another `show`, the window closing, its page gone or out of its window).
     func endNow() {
         number += 1
+        afterHold = [] // (a reveal waiting for the screen is this cover's: gone with it)
         cap?.invalidate()
         cap = nil
         if let done = revealDone { revealDone = nil; done(false) }

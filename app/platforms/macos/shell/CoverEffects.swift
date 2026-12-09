@@ -109,7 +109,7 @@ final class CoverEffect: NSObject {
     private let notch: CGPoint
     private let seed = Float.random(in: 0..<97)
     private var link: CADisplayLink?
-    private var started: CFTimeInterval = 0
+    private var clock = CoverClock()
     private var last: CFTimeInterval = 0
     private var done: ((Bool) -> Void)?
     // Told once, as it reaches `style.movesFrom` (or ends first).
@@ -187,18 +187,26 @@ final class CoverEffect: NSObject {
         if drew { firstShown() }
         CATransaction.commit()
         guard drew else { return finish(false) }
-        started = CACurrentMediaTime()
-        last = started
+        last = CACurrentMediaTime()
+        clock.start(at: last)
         let link = view.displayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
         self.link = link
     }
 
+    // Held (ThemeCover `hold`: the screen held still by a freeze): no frame drawn and its clock stopped meanwhile; let go,
+    // it goes on from where it was.
+    var held: Bool {
+        get { clock.held }
+        set { if newValue { clock.hold(at: CACurrentMediaTime()) } else { clock.letGo(at: CACurrentMediaTime()) } }
+    }
+
     @objc private func tick(_ link: CADisplayLink) {
         let now = link.targetTimestamp
+        if clock.held { last = now; return }
         let dt = min(1.0 / 30, max(1.0 / 240, now - last))
         last = now
-        let t = min(1, (now - started) / style.seconds)
+        let t = min(1, clock.elapsed(at: now) / style.seconds)
         cloth?.step(t: t, dt: dt, duration: style.seconds)
         if !ticked, haptics(at: t) { ticked = true; haptic() }
         if t >= style.movesFrom, let told = underway { underway = nil; told() }
@@ -748,4 +756,24 @@ enum HandArt {
         ctx.strokePath()
         return ctx.makeImage()
     }
+}
+
+// An effect's clock: started at a time, stopped while it's held (the screen held still by a freeze: nothing drawn then
+// is seen) and going on from where it was once it's let go. Seconds on the display's clock.
+struct CoverClock {
+    private(set) var started: CFTimeInterval = 0
+    private var heldAt: CFTimeInterval?
+    var held: Bool { heldAt != nil }
+    mutating func start(at t: CFTimeInterval) {
+        started = t
+        if heldAt != nil { heldAt = t }
+    }
+    mutating func hold(at t: CFTimeInterval) { if heldAt == nil { heldAt = t } }
+    mutating func letGo(at t: CFTimeInterval) {
+        guard let at = heldAt else { return }
+        heldAt = nil
+        started += max(0, t - at)
+    }
+    // The seconds it has run at `t`, those held not counted (as it stood, while held).
+    func elapsed(at t: CFTimeInterval) -> CFTimeInterval { max(0, (heldAt ?? t) - started) }
 }

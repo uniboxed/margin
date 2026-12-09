@@ -828,6 +828,10 @@ final class RealHostSystem: HostSystem {
     private let activator: PaneActivator?
     private let keepsActive: Bool
 
+    // The screen held still by a freeze (true) and shown again (false), as the freezer reports each (a reveal of Margin's
+    // or its watchdog's): Margin's own windows' theme covers hold their reveal meanwhile (ShellHost).
+    var screenHeld: ((Bool) -> Void)?
+
     init(calls: HostPrivate, sky: SkyLight, spaces: SkyLightSpaces, slots: SlotSpaces, freezer: Freezer?,
          sidebarMenu: @escaping () -> SidebarMenu?, keepsActive: Bool = true) {
         activator = calls.hasPanesActive && !PrivateCalls.inTests
@@ -844,6 +848,7 @@ final class RealHostSystem: HostSystem {
             let pid = app.processIdentifier
             MainActor.assumeIsolated { self?.onAppQuit?(pid) }
         }
+        freezer?.delegate = self
     }
 
     deinit {
@@ -1355,5 +1360,16 @@ nonisolated struct PollReads: @unchecked Sendable {
         }
         return PollReads(at: ProcessInfo.processInfo.systemUptime, all: all, onScreen: onScreen,
                          displays: refuses ? nil : sky.managedDisplaySpaces(), spaces: spaces)
+    }
+}
+
+// (The freezer's reports, on the main actor: a freeze held, or revealed by Margin or by its own watchdog.)
+extension RealHostSystem: FreezerDelegate {
+    func freezer(_ freezer: Freezer, reported: FreezeReport) {
+        switch reported {
+        case .froze: screenHeld?(true)
+        case .revealed, .revealFailed: screenHeld?(false)
+        case .freezeFailed: break
+        }
     }
 }
