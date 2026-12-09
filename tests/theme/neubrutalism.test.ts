@@ -237,9 +237,9 @@ for (const [name, engine] of ENGINES) {
       await t.test('the page\'s box: docked, hidden with the frame, and edge to edge with "keep the frame" off', async () => {
         const at = (o: Record<string, unknown>) => ({ width: 1440, height: 900, windowId: 1, mode: 'fullscreen', ...o });
         await mount();
-        assert.deepEqual(await layout(), at({ left: 278, top: 12, right: 12, bottom: 12, radius: 12 }), '10 + 256 + 10, inside the 2 px border');
+        assert.deepEqual(await layout(), at({ left: 278, top: 4, right: 12, bottom: 12, radius: 12 }), '10 + 256 + 10, inside the 2 px border; 2 px above it');
         await mount({ settings: { sidebarPinnedOpen: false } });
-        assert.deepEqual(await layout(), at({ left: 12, top: 12, right: 12, bottom: 12, radius: 12 }), 'hidden, with the frame');
+        assert.deepEqual(await layout(), at({ left: 12, top: 4, right: 12, bottom: 12, radius: 12 }), 'hidden, with the frame');
         await ev(() => T.rtSetUi({ sidebar: 'peek' }));
         await page.waitForTimeout(60);
         assert.equal((await ev(() => T.rtLayouts())).at(-1)!.left, 12, 'peek moves nothing');
@@ -251,14 +251,39 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual((await ev(() => T.rtLayouts())).at(-1), at({ left: 0, top: 0, right: 0, bottom: 0, radius: 0 }), 'and while the sidebar peeks');
         const side = (await ev(() => T.rtRect('.sidebar')))!;
         assert.deepEqual([side.left, side.top], [10, 10], 'the peeking card still floats in from the edge');
-        // Loading with no frame: the stripe along the page's top edge.
+        // Loading with no frame: the stretch along the page's top edge, centred.
         await ev(() => T.rtLoading(true));
         const bar = (await ev(() => T.rtRect('.load-bar')))!;
-        assert.deepEqual([bar.top, bar.left, bar.right], [0, 0, 1440]);
+        assert.deepEqual([bar.top, bar.left, bar.right, bar.height], [0, 630, 810, 3]);
         await ev(() => T.rtLoading(false));
         // Docked, the setting changes nothing.
         await mount({ settings: { frameWhenHidden: false } });
         assert.equal((await layout())!.left, 278);
+      });
+
+      await t.test('the page loading ("Hazard edge"): a stretch of the card\'s top border marching, centred on the card, at most 180 px; nothing when nothing loads; windowed keeps the gutter', async () => {
+        for (const settings of [{}, { sidebarPinnedOpen: false }]) {
+          await mount({ settings });
+          const l = await layout();
+          assert.equal(l.top, 4, `${JSON.stringify(settings)}: the card's top 4 px down (2 px above its border)`);
+          await ev(() => T.rtLoading(false));
+          await page.waitForFunction(() => !T.rtShown('.load-bar'));
+          assert.equal(await ev(() => T.rtVisible('.load-bar')), false, 'nothing loading: hidden');
+          assert.equal(await computed('.load-bar', 'animation-name'), 'none', '… and still');
+          await ev(() => T.rtLoading(true));
+          await page.waitForFunction(() => T.rtVisible('.load-bar'));
+          const [bar, card] = await ev(() => [T.rtRect('.load-bar')!, T.rtRect('.page')!]);
+          assert.ok(bar.width > 0 && bar.width <= 180, `at most 180 px (${bar.width})`);
+          assert.ok(Math.abs(bar.x - card.x) <= 0.5, `centred on the card (${bar.x} on ${card.x})`);
+          assert.deepEqual([bar.top, bar.height], [card.top, 2], 'exactly over the card\'s 2 px top border');
+          assert.equal(card.top, 2);
+          assert.equal(await computed('.load-bar', 'animation-name'), 'nb-march');
+          assert.match((await computed('.load-bar', 'background-image'))!, /repeating-linear-gradient/);
+          await ev(() => T.rtLoading(false));
+        }
+        await mount({ mode: 'windowed' });
+        assert.equal((await layout()).top, 12, 'windowed: the whole gutter above the card (the window\'s corners and controls)');
+        await mount();
       });
 
       await t.test('a notice, a prompt or the space editor moves nothing: the page keeps its box', async () => {

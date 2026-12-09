@@ -42,6 +42,11 @@
   --accent: color-mix(in srgb, var(--space) 50%, #2b2340);
   --accent-ink: color-mix(in srgb, var(--space) 40%, #2b2340);
   --gutter: 16px;
+  /* Above the card only: half the gutter (the page gets the height; the runner, the page's loader, lives in it), never
+     more than the gutter (0 with "keep the frame" off); the whole gutter in a window (below). */
+  --frame-top: min(var(--gutter), 8px);
+  /* Where the sidebar's toolbar starts: a little higher than the gutter, whatever the card does. */
+  --side-top: max(var(--frame-top), 12px);
   --gap: 18px;
   --sidebar: var(--m-sidebar-width, 252px); /* the sidebarWidth setting (Margin's m-resize) */
   --notch: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
@@ -50,7 +55,7 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: var(--gutter);
+  padding: var(--frame-top) var(--gutter) var(--gutter);
   display: flex;
   gap: var(--gap);
   overflow: hidden;
@@ -117,16 +122,18 @@
   background-size: 16px 16px;
   -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: 0 0, var(--page-left) var(--gutter);
-  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--gutter) + 4px) calc(100% - var(--gutter) * 2 + 4px);
+  -webkit-mask-position: 0 0, var(--page-left) var(--frame-top);
+  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--gutter) + 4px) calc(100% - var(--frame-top) - var(--gutter) + 4px);
   -webkit-mask-composite: xor;
   mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   mask-repeat: no-repeat;
-  mask-position: 0 0, var(--page-left) var(--gutter);
-  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--gutter) + 4px) calc(100% - var(--gutter) * 2 + 4px);
+  mask-position: 0 0, var(--page-left) var(--frame-top);
+  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--gutter) + 4px) calc(100% - var(--frame-top) - var(--gutter) + 4px);
   mask-composite: exclude;
 }
 .pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --page-left: var(--gutter); }
+/* Windowed: the window's rounded corners and its controls at the top left; the card keeps the whole gutter above it. */
+.pixel[data-mode="windowed"] { --frame-top: var(--gutter); }
 /* "Keep the frame when hidden" off: the page fills the window, no shadow. */
 .pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --gutter: 0px; }
 .pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
@@ -165,7 +172,7 @@
    block blinks only while the address is pointed at or focused. */
 
 /* The sidebar: straight on the ground, no panel round it. */
-.sidebar { position: relative; z-index: 2; flex-shrink: 0; width: var(--sidebar); min-height: 0; display: flex; color: var(--ink); }
+.sidebar { position: relative; z-index: 2; flex-shrink: 0; width: var(--sidebar); min-height: 0; margin-top: calc(var(--side-top) - var(--frame-top)); display: flex; color: var(--ink); }
 .column { width: var(--sidebar); height: 100%; box-sizing: border-box; padding: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .window-bar { display: none; }
 .toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 2px; height: 30px; }
@@ -290,11 +297,11 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel[m-background] { --ground: var(--m-bg); }
 .pixel[m-background]::before { display: none; }
 .pixel[m-background] .page { box-shadow: 2px 2px 0 var(--shadow), 4px 4px 0 var(--shadow); }
-.pixel[m-background][m-appearance="light"] :is(.sidebar, .page-loader) {
+.pixel[m-background][m-appearance="light"] :is(.sidebar, .page-loader, .load-bar) {
   --panel: #ffffff; --panel-ink: #2b2340; --panel-muted: #6b6380; --well: #ece5d6; --line: #2b2340; --edge: #2b2340; --shadow: #2b2340;
   --on-edge: inset 0 0 0 2px #2b2340, inset 0 -4px 0 rgba(43, 35, 64, .12); --green: #008751; --blue: #2f6fdb; --red: #c42039; --on-red: #ffffff; --focus: #2f6fdb;
 }
-.pixel[m-background][m-appearance="dark"] :is(.sidebar, .page-loader) {
+.pixel[m-background][m-appearance="dark"] :is(.sidebar, .page-loader, .load-bar) {
   --panel: #121029; --panel-ink: #eceaf7; --panel-muted: #9c98c2; --well: #23204a; --line: #35315e; --edge: #48437f; --shadow: #0d0c1f;
   --on-edge: none; --green: #00e436; --blue: #29adff; --red: #ff5c7a; --on-red: #1d1b36; --focus: #ffec27;
 }
@@ -310,7 +317,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .peek-zone { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: var(--m-reveal-zone, 14px); z-index: 6; }
 .pixel[data-sidebar="hidden"] .peek-zone { display: block; }
 .pixel[data-sidebar="hidden"] .sidebar { width: 0; overflow: hidden; margin-left: calc(-1 * var(--gap)); }
-.pixel[data-sidebar="peek"] .sidebar { position: absolute; left: 14px; top: 14px; bottom: 14px; width: var(--sidebar); z-index: 8; background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px var(--ground); box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge), 4px 2px 0 var(--shadow), 4px 6px 0 var(--shadow), 2px 4px 0 var(--shadow), 6px 4px 0 var(--shadow); }
+.pixel[data-sidebar="peek"] .sidebar { position: absolute; left: 14px; top: 14px; bottom: 14px; width: var(--sidebar); z-index: 8; margin-top: 0; background: radial-gradient(var(--dots) 1px, transparent 1px) 0 0 / 16px 16px var(--ground); box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge), 4px 2px 0 var(--shadow), 4px 6px 0 var(--shadow), 2px 4px 0 var(--shadow), 6px 4px 0 var(--shadow); }
 .pixel[data-sidebar="peek"] .column { padding: 10px; }
 /* Out over the page with a background shown: a card of the background's one colour (no dots). */
 .pixel[m-background][data-sidebar="peek"] .sidebar { background: var(--m-bg); }
@@ -362,7 +369,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
    fill, scaled from its left end in steps, and over it the frame, whose bars part the cells. */
 .pixel .page-loader {
   position: absolute;
-  top: var(--gutter);
+  top: var(--frame-top);
   right: var(--gutter);
   bottom: var(--gutter);
   left: var(--page-left);
@@ -428,14 +435,27 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel[m-starting] .today::before { content: ""; height: 28px; margin-bottom: 58px; background: var(--wash-2); box-shadow: 0 29px 0 var(--wash-2), 0 58px 0 var(--wash-2); animation: px-wait 1s steps(2, jump-none) infinite alternate; }
 @keyframes px-wait { to { opacity: .45; } }
 
-/* The page loading: a stepped bar marching along the card's top edge. */
-.load-bar { position: absolute; top: calc(var(--gutter) - 3px); left: var(--page-left); right: var(--gutter); height: 3px; z-index: 4; pointer-events: none; background: repeating-linear-gradient(90deg, var(--accent) 0 12px, transparent 12px 24px) 0 0 / 24px 100%; opacity: 0; visibility: hidden; transition: opacity .2s steps(2), visibility 0s linear .2s; }
-.load-bar.on { opacity: 1; visibility: visible; transition: opacity .2s steps(2); animation: px-march .4s steps(4) infinite; }
-@keyframes px-march { to { background-position: 24px 0; } }
-.pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .load-bar { top: 0; }
+/* The page loading ("Runner"): a tiny sprite, 7 x 6 pixels of one CSS px (box-shadow pixels on a 1 px box: its body
+   in the space's colour, its legs in the edge's), runs back and forth in steps along a 220 px lane centred over the
+   card, its feet on the card's top edge; its legs swap every 0.12 s. Moved by transform only, and only while loading. */
+.load-bar { position: absolute; top: 0; left: var(--page-left); right: var(--gutter); width: min(220px, 100% - var(--page-left) - var(--gutter)); height: var(--frame-top); margin: 0 auto; z-index: 4; pointer-events: none; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .2s steps(2), visibility 0s linear .2s; }
+.load-bar.on { opacity: 1; visibility: visible; transition: opacity .2s steps(2); }
+.runner { position: absolute; left: 2px; bottom: 5px; /* (its feet, the 6th row, on the lane's bottom: the card's top edge) */ width: 1px; height: 1px; box-shadow: 1px 0px var(--accent), 5px 0px var(--accent), 0px 1px var(--accent), 1px 1px var(--accent), 2px 1px var(--accent), 3px 1px var(--accent), 4px 1px var(--accent), 5px 1px var(--accent), 6px 1px var(--accent), 0px 2px var(--accent), 2px 2px var(--accent), 4px 2px var(--accent), 6px 2px var(--accent), 0px 3px var(--accent), 1px 3px var(--accent), 2px 3px var(--accent), 3px 3px var(--accent), 4px 3px var(--accent), 5px 3px var(--accent), 6px 3px var(--accent), 1px 4px var(--accent), 5px 4px var(--accent); }
+.runner::before, .runner::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
+.runner::before { box-shadow: 1px 5px var(--ink), 5px 5px var(--ink); }
+.runner::after { box-shadow: 2px 5px var(--ink), 4px 5px var(--ink); opacity: 0; }
+/* (6 px a step, 36 places from end to end: 2 px in from each end of the lane.) */
+.load-bar.on .runner { animation: px-run 1.7s steps(36, jump-none) infinite alternate; }
+.load-bar.on .runner::before { animation: px-legs .24s steps(1, end) infinite; }
+.load-bar.on .runner::after { animation: px-legs-b .24s steps(1, end) infinite; }
+@keyframes px-run { from { transform: translateX(0); } to { transform: translateX(210px); } }
+@keyframes px-legs { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes px-legs-b { 0% { opacity: 0; } 50%, 100% { opacity: 1; } }
+/* No frame: just inside the page's top edge, over it. */
+.pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .load-bar { width: min(220px, 100%); height: 6px; }
 
 /* Over the page, under a peeking sidebar: the gestures' badges. */
-.page-over { position: absolute; top: var(--gutter); right: var(--gutter); bottom: var(--gutter); left: var(--page-left); z-index: 4; pointer-events: none; overflow: hidden; }
+.page-over { position: absolute; top: var(--frame-top); right: var(--gutter); bottom: var(--gutter); left: var(--page-left); z-index: 4; pointer-events: none; overflow: hidden; }
 .page-over * { pointer-events: none; }
 /* --g: how far the fingers have gone, eased every frame by Margin.app (--gesture-live), snapped to the 3 px grid here,
    so the badge steps in with them like a sprite; its meter fills in four blocks. Armed: the accent, with a two-frame
@@ -636,7 +656,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel m-chrome-buttons { flex-wrap: wrap; gap: 8px; padding-top: 6px; }
 
 /* Margin's new-tab page: a title screen in the page card, and Settings. */
-.launcher-slot { position: absolute; top: var(--gutter); right: var(--gutter); bottom: var(--gutter); left: var(--page-left); overflow: hidden; z-index: 2; }
+.launcher-slot { position: absolute; top: var(--frame-top); right: var(--gutter); bottom: var(--gutter); left: var(--page-left); overflow: hidden; z-index: 2; }
 
 .launcher { height: 100%; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 14vh 32px 48px; background-color: var(--ground); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px; color: var(--ink); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .launcher > * { width: min(600px, 100%); flex: none; }
@@ -694,6 +714,9 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 @media (prefers-reduced-motion: reduce) {
   .tab.busy .fav, .eq i, .load-bar.on, .reload.loading .pix, .address .caret, .launcher-field .caret { animation: none !important; }
   .column.m-settling .swipes, .gesture, .load-bar { transition: none; }
+  /* The runner stands still in the lane's middle, on its first pair of legs. */
+  .load-bar.on .runner, .load-bar.on .runner::before, .load-bar.on .runner::after { animation: none !important; }
+  .load-bar.on .runner { transform: translateX(104px); }
   .gesture, .gesture .pix { animation: none !important; translate: none; }
   /* The page card's meter stands half full, its hourglass still, the skeleton doesn't blink, the card goes at once. */
   .opening-fill, .pixel[m-starting][m-page-state="empty"] .page-loader::before, .pixel > m-startup::before { animation: none; transform: scaleX(.5); }

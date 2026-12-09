@@ -115,7 +115,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await page.evaluate(() => T.rtCount('[m-action], m-for, m-if')), 0);
         // The first layout, once a frame has gone by.
         await page.waitForFunction(() => T.rtLayouts().length > 0);
-        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 12, right: 12, bottom: 12, radius: 12, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' });
+        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 4, right: 12, bottom: 12, radius: 12, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' });
 
         // A state change from the host: one title, one text node and its title attribute.
         const id = (await page.evaluate(() => T.rtTodayIds()))[0];
@@ -181,16 +181,16 @@ for (const [name, engine] of ENGINES) {
         // The sidebar setting goes off in the state: the page's place follows, and is reported.
         await page.evaluate(() => T.rtSettings({ sidebarPinnedOpen: false }));
         await page.waitForFunction(() => T.rtLayouts().at(-1)!.left === 12);
-        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 12, top: 12, right: 12, bottom: 12, radius: 12, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' });
+        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 12, top: 4, right: 12, bottom: 12, radius: 12, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' });
         assert.equal((await page.evaluate(() => T.rtVm())).sidebar, 'hidden');
         // And the window resized, in the document itself.
         await page.evaluate(() => T.mountRuntime({ container: 'document', width: 1280, height: 800 }));
         await page.setViewportSize({ width: 1280, height: 800 });
         await page.waitForFunction(() => T.rtLayouts().some((l) => l.width === 1280));
-        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 12, right: 12, bottom: 12, radius: 12, width: 1280, height: 800, windowId: 1, mode: 'fullscreen' });
+        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 4, right: 12, bottom: 12, radius: 12, width: 1280, height: 800, windowId: 1, mode: 'fullscreen' });
         await page.setViewportSize({ width: 1100, height: 700 });
         await page.waitForFunction(() => T.rtLayouts().some((l) => l.width === 1100));
-        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 12, right: 12, bottom: 12, radius: 12, width: 1100, height: 700, windowId: 1, mode: 'fullscreen' }, 'a resize is reported through the ResizeObserver');
+        assert.deepEqual((await page.evaluate(() => T.rtLayouts())).at(-1), { left: 278, top: 4, right: 12, bottom: 12, radius: 12, width: 1100, height: 700, windowId: 1, mode: 'fullscreen' }, 'a resize is reported through the ResizeObserver');
         await page.evaluate(() => T.unmountRuntime());
         await page.setViewportSize({ width: 1440, height: 900 });
       });
@@ -205,7 +205,7 @@ for (const [name, engine] of ENGINES) {
               const l = (await page.evaluate(() => T.layout()))!;
               rows.push({ size: `${width}×${height}`, container, sidebar, ...l.insets, radius: l.radius, outer: l.outer });
               assert.deepEqual(l.container, { width, height });
-              assert.deepEqual(l.insets, sidebar === 'open' ? { left: 278, top: 12, right: 12, bottom: 12 } : { left: 12, top: 12, right: 12, bottom: 12 }, `${width}×${height} ${container} ${sidebar}`);
+              assert.deepEqual(l.insets, sidebar === 'open' ? { left: 278, top: 4, right: 12, bottom: 12 } : { left: 12, top: 4, right: 12, bottom: 12 }, `${width}×${height} ${container} ${sidebar}`);
               assert.equal(l.radius, 12, 'inner radius: 14 px card, 2 px border');
               assert.equal(l.outer.radius, 14);
             }
