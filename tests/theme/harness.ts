@@ -5,7 +5,7 @@ import { sanitizeCss } from '../../app/shared/ui/sanitize.ts';
 import { buildTemplate, View } from '../../app/shared/ui/render.ts';
 import { loadTheme, sanitizeTheme, BUILTIN_THEMES } from '../../app/shared/ui/theme-loader.ts';
 import { createRuntime } from '../../app/shared/ui/runtime.ts';
-import { wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts';
+import { swipeTimes, wheelPhases } from '../../app/shared/ui/behaviors/swipe.ts';
 import { createMockHost } from './mock-host.ts';
 import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
 import { cornerFill, hitRects, sidebarFixed } from '../../app/shared/ui/host-app.ts';
@@ -898,6 +898,9 @@ const withRuntime = Object.assign(T, {
   rtResizing() { return rt.resizing.slice(); },
   rtDisplay(selector: string) { const el = rt.target.querySelector(selector); return el ? getComputedStyle(el).display : null; },
   rtState() { return rt.mock.state; },
+  // How long fingers resting mid-swipe are held before it's taken as a lift (behaviors/swipe.ts; 2000 ms): a test whose
+  // steps can take longer than that on a loaded Mac stretches it.
+  rtSwipeHeldMax(ms: number) { swipeTimes.heldMaxMs = ms; },
   // A trackpad's sideways scroll over an element: `count` wheel events of
   // `dx` px, 16 ms apart (Playwright's own wheel is a mouse's).
   // A trackpad's phase as Margin.app tells it (app/shared/host/overlay.ts `m-wheel-phase`).

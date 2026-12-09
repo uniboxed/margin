@@ -43,6 +43,10 @@ for (const theme of THEMES) {
       await page.addScriptTag({ content: script });
       const ev = <R, A = undefined>(fn: (a: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as any, arg) as Promise<R>;
       await ev(([p, id]) => T.loadBuiltin(p, id), [themeForPage(theme.dir), theme.id] as const);
+      // (Fingers resting mid-swipe are held 2 s before it's taken as a lift: on a loaded Mac one step here can take longer,
+      // and the swipe let itself go mid-check (CI, 2026-12-09: past halfway at "0.3", nothing blended at "0.6"). Held for
+      // the whole test: these steps say when the fingers lift.)
+      await ev((ms) => T.rtSwipeHeldMax(ms), scaled(120_000));
 
       // A colour as sRGB bytes and alpha (each engine writes color-mix its own way).
       const rgba = (css: string) => ev((c) => {
