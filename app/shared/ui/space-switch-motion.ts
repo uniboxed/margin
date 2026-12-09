@@ -428,6 +428,9 @@ export type Cover = {
   pick?(): string,
   /** The picture gone in `style` (what `pick` chose; without, the cover picks), from the circle's centre. */
   reveal(circle: { x: number, y: number, r0: number, r1: number }, ms: number, style?: string): Promise<boolean>,
+  /** Once the reveal asked last is under way: an effect when about half the picture has come apart (each effect's own
+   *  moment, the app's), the circle as it starts. False: none running, or the cover gone first. */
+  underway?(): Promise<boolean>,
   end(): void,
 };
 
@@ -535,13 +538,15 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     const c = circle as { x: number, y: number, r0: number, r1: number } | null;
     if (!over && c) {
       // (The circle once what's drawn under the picture is on screen, the card moving meanwhile. An effect takes the
-      // picture apart for longer than the card moves (0.85 to 1.9 s): the card keeps its place, the picture's own card,
-      // till the picture's gone, then moves among the new theme's own (its sidebar beside it). Moved meanwhile, it lay
-      // over the old sidebar's picture, or left the old card's picture showing beside it: 2026-12-09, Tirth.)
+      // picture apart for longer (0.85 to 1.9 s), from the picture as it is: the card keeps its place, the picture's
+      // own, until the effect is under way (about half the picture come apart), then moves to its new size, its move
+      // over before the effect ends, the effect cut around it as it goes. Moved at once, it took its new size before
+      // the picture had visibly begun to go, which then went on around the old sidebar; moved once it had all gone, the
+      // new theme was shown around a card not yet in its place: 2026-12-09, Tirth.)
       const style = cover!.pick?.() ?? 'circle';
       const grown = cover!.reveal(c, REVEAL_MS, style).catch(() => false);
       if (end) {
-        if (style !== 'circle') await grown;
+        if (style !== 'circle' && cover!.underway) await cover!.underway().catch(() => false);
         motion = cardMotion(win, from, end, say);
         if (over) motion.finish();
         await motion.done;

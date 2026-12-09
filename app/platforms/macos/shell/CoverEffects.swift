@@ -36,6 +36,27 @@ enum CoverStyle: String, CaseIterable {
         case .ripple: return 1.2
         }
     }
+
+    // When (0 to 1 of `seconds`) about half the picture has come apart, the page's card moves then (ThemeCover
+    // `whenUnderway`): after the effect has visibly started, its move (0.32 s) over well before the effect ends. Read
+    // off each effect's own frames (a 1440 × 900 window's picture with a sidebar and the card cut out, the share of it
+    // changed at each 0.05, the least of 12 runs: each run's seed is its own, and snap's and melt's differ most): snap
+    // 74% at 0.25, the cloth 79% at 0.3 (its hand comes first), shatter 56% at 0.3, burn 53% at 0.55, melt 50% at 0.25,
+    // genie 50% at 0.2, curl 37% at 0.6 (it holds, then peels fast; later leaves too little time), pixels 58% at 0.45,
+    // ripple 60% at 0.5. The app's checks hold each to it (tests/theme-cover-tests.swift).
+    var movesFrom: Double {
+        switch self {
+        case .snap: return 0.25
+        case .cloth: return 0.3
+        case .shatter: return 0.3
+        case .burn: return 0.55
+        case .melt: return 0.25
+        case .genie: return 0.2
+        case .curl: return 0.6
+        case .pixels: return 0.45
+        case .ripple: return 0.5
+        }
+    }
 }
 
 // What the shaders are told each frame (their `U`): points, top left.
@@ -91,6 +112,8 @@ final class CoverEffect: NSObject {
     private var started: CFTimeInterval = 0
     private var last: CFTimeInterval = 0
     private var done: ((Bool) -> Void)?
+    // Told once, as it reaches `style.movesFrom` (or ends first).
+    private var underway: (() -> Void)?
     private var depth: MTLTexture?
     private var mesh: (vertices: MTLBuffer, indices: MTLBuffer, count: Int)?
     private var shards: (buffer: MTLBuffer, count: Int)?
@@ -155,8 +178,9 @@ final class CoverEffect: NSObject {
 
     // Its first frame (the picture as it is) presented with `firstShown` in the same transaction (the picture's own layer
     // hidden there), then frame by frame to its end: `done(true)`; stopped first: `done(false)`.
-    func start(in view: NSView, firstShown: @escaping () -> Void, done: @escaping (Bool) -> Void) {
+    func start(in view: NSView, firstShown: @escaping () -> Void, underway: @escaping () -> Void = {}, done: @escaping (Bool) -> Void) {
         self.done = done
+        self.underway = underway
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let drew = draw(t: 0)
@@ -177,6 +201,7 @@ final class CoverEffect: NSObject {
         let t = min(1, (now - started) / style.seconds)
         cloth?.step(t: t, dt: dt, duration: style.seconds)
         if !ticked, haptics(at: t) { ticked = true; haptic() }
+        if t >= style.movesFrom, let told = underway { underway = nil; told() }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         _ = draw(t: Float(t))
@@ -198,6 +223,7 @@ final class CoverEffect: NSObject {
     private func finish(_ ok: Bool) {
         link?.invalidate()
         link = nil
+        if let told = underway { underway = nil; told() }
         guard let done else { return }
         self.done = nil
         done(ok)

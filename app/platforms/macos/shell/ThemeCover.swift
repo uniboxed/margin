@@ -43,6 +43,10 @@ final class ThemeCover {
     private var number = 0
     private var cap: Timer?
     private var revealDone: ((Bool) -> Void)?
+    // The reveal under way (an effect at its `movesFrom`, the circle as it starts growing), and who waits for it (the
+    // page's `underway` step: its card moves then).
+    private var isUnderway = false
+    private var underwayWaiters: [(Bool) -> Void] = []
     private let say: (String) -> Void
     private let haptic: () -> Void
     // The picture shown (an effect takes it apart) and the effect running, if one is.
@@ -183,12 +187,15 @@ final class ThemeCover {
         guard view != nil, let webView else { return done(false) }
         revealDone?(false)
         revealDone = done
+        tellUnderway(false)
+        isUnderway = false
         let mine = number
         ThemeCover.afterPresentation(webView) { [weak self] in
             guard let self, mine == self.number, let view = self.view else { return }
             // (Its window not on screen: nothing to see grow; at its end at once.)
             guard webView.window?.occlusionState.contains(.visible) == true, ms > 0 else {
                 self.holder.isHidden = true
+                self.tellUnderway(true)
                 if let done = self.revealDone { self.revealDone = nil; done(true) }
                 return
             }
@@ -216,6 +223,7 @@ final class ThemeCover {
             }
             self.circleMask.add(grow, forKey: "reveal")
             CATransaction.commit()
+            self.tellUnderway(true)
         }
     }
 
@@ -244,7 +252,8 @@ final class ThemeCover {
             fx.layer.mask = effectCut
         }
         CATransaction.commit()
-        fx.start(in: view, firstShown: { [weak self] in self?.picture.isHidden = true }) { [weak self] finished in
+        fx.start(in: view, firstShown: { [weak self] in self?.picture.isHidden = true },
+                 underway: { [weak self] in if let self, mine == self.number { self.tellUnderway(true) } }) { [weak self] finished in
             guard let self, mine == self.number else { return }
             self.say("theme cover: \(kind.rawValue) \(finished ? "done" : "stopped") in \(ThemeCover.ms(since: from)) ms, \(fx.frames) frame(s)")
             self.holder.isHidden = true
@@ -278,6 +287,21 @@ final class ThemeCover {
         return CGPoint(x: x, y: 0)
     }
 
+    // `reply(true)` once the reveal is under way (now, if it is), false if none is running or it's gone first.
+    func whenUnderway(_ reply: @escaping (Bool) -> Void) {
+        if isUnderway { return reply(true) }
+        guard revealDone != nil else { return reply(false) }
+        underwayWaiters.append(reply)
+    }
+
+    // The reveal under way (true), or gone without (false): those waiting told.
+    private func tellUnderway(_ yes: Bool) {
+        if yes { isUnderway = true }
+        let waiting = underwayWaiters
+        underwayWaiters = []
+        for reply in waiting { reply(yes) }
+    }
+
     // Gone, once what the page drew last is on screen.
     func end() {
         guard view != nil, let webView else { return endNow() }
@@ -294,6 +318,7 @@ final class ThemeCover {
         cap?.invalidate()
         cap = nil
         if let done = revealDone { revealDone = nil; done(false) }
+        tellUnderway(false)
         dropEffect()
         image = nil
         guard let view else { return }

@@ -2227,7 +2227,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // `layoutText` and `saidText`), to the core as it comes; a body as an object (a test's, an older page) made JSON
     // first (a layout's report as `geometry`). Each op read and routed by the core (core/page/said.rs), carried out here.
     // { op: 'cover' }: the old theme's picture over its page, step by step (ThemeCover.swift); the reply: whether it
-    // was done (`show`: true, up, or "none", no picture now; `reveal`: grown; the others: true).
+    // was done (`show`: true, up, or "none", no picture now; `reveal`: grown; `underway`: the reveal under way, false if
+    // none is or it went first; the others: true).
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void) {
         guard !isClosed, !pageOut else { cover.endNow(); return reply(body["step"] as? String == "show" ? "none" : false) }
         switch body["step"] as? String {
@@ -2239,6 +2240,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case "reveal":
             let n = { (k: String) -> CGFloat in (body[k] as? NSNumber).map { CGFloat(truncating: $0) }.flatMap { $0.isFinite ? $0 : nil } ?? 0 }
             cover.reveal(x: n("x"), y: n("y"), r0: n("r0"), r1: n("r1"), ms: Double(n("ms")), style: body["style"] as? String, done: reply)
+        case "underway":
+            cover.whenUnderway(reply)
         case "warm":
             cover.warm()
             reply(true)
