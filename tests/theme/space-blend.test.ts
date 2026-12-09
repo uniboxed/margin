@@ -96,8 +96,11 @@ for (const theme of THEMES) {
       // first moves a frame late, and lets that one go.)
       const letGo = async (to: string) => { await ev(() => T.rtWheelPhase('ended')); await settled(to); };
       const back = async (front: string) => { await ev((s) => T.rtDispatch('space.switch', s), front); await settled(front); };
-      const groundNow = async () => rgba((await read()).ground);
-      const panelNow = async () => rgba((await read()).panel!);
+      // (A landed ground or panel read once it's drawn: their colours change with a transition as the space lands or the
+      // light and dark change, read mid-way otherwise.)
+      const still = (sel: string | null) => page.waitForFunction((sel) => !(sel ? document.querySelector(sel) : null)?.getAnimations().some((a) => a.playState === 'running'), sel, { timeout: scaled(3000) });
+      const groundNow = async () => { await still('.page'); return rgba((await read()).ground); };
+      const panelNow = async () => { await still(theme.float); return rgba((await read()).panel!); };
       const mount = async (settings: unknown = null) => {
         await ev((s) => T.mountRuntime({ width: 1000, height: 640, container: 'document', mode: 'fullscreen', settings: s as any, replies: { setSpace: { shown: null } } }), settings);
         await page.waitForFunction(() => T.rtLayouts().length > 0);
@@ -185,7 +188,12 @@ for (const theme of THEMES) {
           const all = [...document.querySelectorAll(`${side} [data-swipe-pane], ${side} .space-pane, ${side} .swipes`)] as HTMLElement[];
           const own = all.filter((n) => !n.classList.contains('m-swipe-ghost')).map((n) => n.getBoundingClientRect());
           const copy = all.filter((n) => n.classList.contains('m-swipe-ghost')).map((n) => n.getBoundingClientRect());
-          return { by: copy.map((c, i) => c.left - own[i].left), gap: Math.min(...copy.map((c) => c.left)) - Math.max(...own.map((o) => o.right)), n: [own.length, copy.length] };
+          // (And each copy laid out as its part: the same box, the same room inside it. Tirth, 2026-12-09, after: the
+          // copy's Clear button nearer the page card than this space's, then jumping back as it landed: a padded
+          // part, sized by its content box, drawn wider by its padding.)
+          const ownEl = all.filter((n) => !n.classList.contains('m-swipe-ghost')), copyEl = all.filter((n) => n.classList.contains('m-swipe-ghost'));
+          const sizes = copyEl.map((c, i) => [c.offsetWidth - ownEl[i].offsetWidth, c.offsetHeight - ownEl[i].offsetHeight, c.clientWidth - ownEl[i].clientWidth, c.clientHeight - ownEl[i].clientHeight]);
+          return { by: copy.map((c, i) => c.left - own[i].left), gap: Math.min(...copy.map((c) => c.left)) - Math.max(...own.map((o) => o.right)), n: [own.length, copy.length], sizes };
         }, theme.side);
         const { front } = await mount();
         await hold(0.2);
@@ -195,6 +203,7 @@ for (const theme of THEMES) {
         assert.ok(room.n[0] > 0 && room.n[0] === room.n[1], `this space's parts and the copy's: ${room.n}`);
         assert.ok(room.by.every((d) => Math.abs(d - room.by[0]) < 0.5) && room.by[0] >= docked.want[1] - docked.want[0] - 0.5, `the copy a whole slot on (${docked.want[1] - docked.want[0]} px): ${room.by}`);
         assert.ok(room.gap >= 16 - 0.5, `the copy clear of this space: ${room.gap} px`);
+        assert.ok(room.sizes.every((d) => d.every((v) => v === 0)), `each copy laid out as its part (width, height, inside width, inside height apart): ${JSON.stringify(room.sizes)}`);
         await letGo(front);
         assert.ok(!(await ev((side) => (document.querySelector(side) as HTMLElement).style.clipPath, theme.side)), 'nothing cut once it\'s settled');
         await ev(() => T.unmountRuntime());
