@@ -9,6 +9,7 @@ import { droppedProblem } from '../app/shared/ui/picker/picture.ts';
 import { ACTIONS, BEHAVIOR_ONLY, checkAction, requestFor } from '../app/shared/ui/actions.ts';
 import { SPACE_COLORS } from '../app/shared/ui/behaviors/menu-items.ts';
 import { backgroundOf } from '../extension/state/model.ts';
+import { drawsBackground } from '../extension/shared/space-background.ts';
 import { oklchOf, hexToRgb } from '../app/shared/ui/color.ts';
 
 const near = (a: number, b: number, eps: number) => Math.abs(a - b) <= eps;
@@ -97,6 +98,18 @@ test('picker: the rule switched, a preset (its exact colour), the slider, the di
   assert.deepEqual(backgroundOf(saved), saved, 'saved as the model reads it');
 });
 
+test('picker: Light or Dark before any colour is saved (the space\'s own appearance, nothing drawn); Automatic then clears it', () => {
+  const empty = stateOf(null);
+  assert.deepEqual([empty.colors, empty.appearance], [[], 'auto']);
+  const dark = backgroundFrom(setAppearance(empty, 'dark'));
+  assert.deepEqual(dark, { colors: [], wheel: 'analogous', intensity: 0.5, texture: 'grain', amount: 0, appearance: 'dark' }, 'saved, not dropped');
+  assert.equal(drawsBackground(dark), false, 'nothing drawn for it');
+  assert.equal(stateOf(dark).appearance, 'dark', 'the picker opened again shows it');
+  assert.equal(backgroundFrom(setAppearance(stateOf(dark), 'auto')), null, 'Automatic with no colour: none again');
+  assert.equal(drawsBackground(backgroundFrom(pickPreset(stateOf(dark), SPACE_COLORS[0]))), true, 'a colour then: drawn, in its dark');
+  assert.equal(backgroundFrom(pickPreset(stateOf(dark), SPACE_COLORS[0]))!.appearance, 'dark');
+});
+
 test('picker: a picture (M2.9 step 7): set by its id (fitting as the last one did, at its centre), its fit, removed', () => {
   const ID = 'a'.repeat(64), ID2 = 'b'.repeat(64);
   const none = stateOf(null);
@@ -147,6 +160,7 @@ test('actions: Edit Theme Color opened for a space (a theme\'s button may), its 
   assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: bg, color: '#abcdef' }, ctx), { ok: true });
   assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: null, color: null }, ctx), { ok: true });
   assert.equal(checkAction('space.setBackground', { space: 'a', background: { colors: [] }, color: null }, ctx).ok, false, 'one that reads as none: not a background');
+  assert.deepEqual(checkAction('space.setBackground', { space: 'a', background: { colors: [], appearance: 'dark' }, color: null }, ctx), { ok: true }, 'a light or dark alone: one (the space\'s appearance)');
   assert.equal(checkAction('space.setBackground', { space: 'a', background: [], color: null }, ctx).ok, false);
   assert.equal(checkAction('space.setBackground', { space: 'b', background: null, color: null }, ctx).ok, false);
   assert.deepEqual(requestFor('space.setBackground', { space: 'a', background: bg, color: '#abcdef' }, { state, ui: { windowId: 1 } } as any),

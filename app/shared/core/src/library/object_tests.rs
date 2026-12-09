@@ -204,6 +204,12 @@ fn a_windows_space_theme_and_state() {
     assert_eq!(lib.space_appearance(3), Some("dark"), "its space gone: the first space's");
     lib.apply(&[bg("c", 2, json!("Dark"))], 5.0);
     assert_eq!(lib.space_appearance(1), None, "an odd one: read as automatic");
+    // (A light or dark alone, no colour or picture: Edit Theme Color's Light or Dark before a colour is picked.)
+    let alone = |appearance: &str| json!({ "collection": "spaces", "id": "c", "value": { "name": "c", "order": 2, "background": { "colors": [], "appearance": appearance } } });
+    lib.apply(&[alone("dark")], 5.5);
+    assert_eq!(lib.space_appearance(1), Some("dark"), "a dark alone: dark, no colour needed");
+    lib.apply(&[alone("auto")], 5.7);
+    assert_eq!(lib.space_appearance(1), None, "automatic alone: none, the system's");
     lib.apply(&[space("c", 2, None)], 6.0);
     assert_eq!(lib.space_appearance(1), None, "its background gone: the system's");
 

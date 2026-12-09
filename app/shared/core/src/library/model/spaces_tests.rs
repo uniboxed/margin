@@ -216,6 +216,9 @@ fn a_space_s_background_set_cleared_or_kept() {
     let (null, none) = (json!(null), json!({ "colors": ["nope"] }));
     assert_eq!(set(&next, Arg::Value(&null)).spaces[0].background, None, "null: none, the theme's own");
     assert_eq!(set(&next, Arg::Value(&none)).spaces[0].background, None, "an object with no colour or picture: none");
+    let dark = json!({ "colors": [], "appearance": "dark" });
+    let alone = set(&next, Arg::Value(&dark)).spaces[0].background.clone().expect("a light or dark alone: set");
+    assert_eq!((alone.colors.len(), alone.appearance), (0, "dark"), "its appearance, no colour");
     let made = create_space(&next, "n", Arg::Str("N"), Arg::Undefined, Arg::Undefined, None).unwrap();
     assert_eq!(made.spaces[3].background, None, "a new space: none, whatever the others have");
 }

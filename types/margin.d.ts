@@ -26,7 +26,7 @@ export interface Space {
 }
 /** A space's background, read by state/model.ts backgroundOf (margin-core: library/state.rs background_of). */
 export interface SpaceBackground {
-  /** 0–3 lowercase `#rrggbb`, the first the key colour (none: a picture alone) */
+  /** 0–3 lowercase `#rrggbb`, the first the key colour (none: a picture alone, or a light or dark alone: nothing drawn) */
   colors: string[];
   wheel: 'complementary' | 'analogous';
   /** 0–1, to 2 decimals */

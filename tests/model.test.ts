@@ -55,6 +55,11 @@ test('a space\'s background (M2.9): backgroundOf reads it', () => {
   );
   assert.deepEqual(M.backgroundOf({ colors: ['#ABCDEF'] }), { colors: ['#abcdef'], wheel: 'analogous', intensity: 0.5, texture: 'grain', amount: 0, appearance: 'auto' }, 'a colour alone: the defaults for the rest');
   assert.equal(M.backgroundOf({ colors: [] }), null, 'no colour, no picture: none');
+  assert.equal(M.backgroundOf({ colors: [], appearance: 'auto' }), null, 'no colour, no picture, automatic: none');
+  assert.deepEqual(M.backgroundOf({ colors: [], appearance: 'dark' }), { colors: [], wheel: 'analogous', intensity: 0.5, texture: 'grain', amount: 0, appearance: 'dark' },
+    'a light or dark alone (Edit Theme Color\'s Light or Dark before a colour): kept, the space\'s own appearance');
+  assert.equal(M.backgroundOf({ appearance: 'light' })?.appearance, 'light', 'no colours at all');
+  assert.equal(M.backgroundOf({ colors: [], appearance: 'Dark' }), null, 'an odd appearance: automatic, none');
   assert.equal(M.backgroundOf({ colors: ['x'] }), null, 'no colour of its own: none');
   assert.equal(M.backgroundOf([{ colors: ['#111111'] }]), null, 'not an object');
   assert.deepEqual(M.backgroundOf({ image: { id: 'a'.repeat(64), focus: [2, -0] } })?.image, { id: 'a'.repeat(64), fit: 'cover', focus: [1, 0] }, 'a picture alone; -0 reads as 0');
