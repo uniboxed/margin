@@ -768,7 +768,12 @@ Classes and variables Margin sets for you to style:
   have). All are gone as the space lands (its own colour, light or dark and background are then yours). Only a theme
   whose style sheet names `--m-space-blend` is given them; only `--m-space-blend` changes frame by frame. The copy of
   the space coming in carries the custom properties its own root is drawn with (its `--space-color`, when it has
-  one);
+  one). It lies in your document, under your root: what you mix from the space's colour at the root is resolved
+  there, with this space's, and inherited so; declare it again on `.m-swipe-ghost` (under `m-space-blend-appearance`)
+  for it to take the one coming in's, with its light or dark set (a set kept in `@media (prefers-color-scheme: dark)`
+  needs a copy outside it: the copy's dark isn't the page's), its `color-scheme` (for your `light-dark()`s) and its
+  `color` (inherited as your root resolved it). Every built-in theme does (Arcadia, Neubrutalism, Pixel, Liquid Glass,
+  Material: the end of each one's style sheet, or Arcadia's copy rules); nothing of it applies at rest;
 - `--m-menu-x`, `--m-menu-y` (`<m-menu>`), `--m-reveal-zone` (`m-peek`), `--m-page-left`, `--m-page-top`,
   `--m-page-right`, `--m-page-bottom`, `--m-page-radius` (on the root while the preview card is up: the page's place),
   `--m-<setting>` (your settings);
@@ -787,7 +792,8 @@ one as far as it has come, and it's the one shown as it lands: nothing for your 
 and a space without, for a theme that mixes the space coming in (`--m-space-blend`, above): from a space without, its
 background is drawn whole under your ground (the root has `m-space-blend-background`), and your ground gives way to it
 as far as it has come; toward a space without, your ground (the one coming in's) comes in over the background as far
-as it has come. Arcadia's `--ground` does both. For a theme that doesn't, it changes as the space lands.
+as it has come. Every built-in theme does both (Arcadia's `--ground`, the others' `--ground-now`). For a theme that
+doesn't, it changes as the space lands.
 
 While the space shown has one, Margin sets:
 

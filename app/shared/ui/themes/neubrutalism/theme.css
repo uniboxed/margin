@@ -6,45 +6,14 @@
    in 140–200 ms on transform, shadow and colour. */
 
 .nb {
-  /* The space's colour (the root's m-style), and what's worked out from it (the @supports block below does it in
-     oklch where the engine can: the tint at one lightness whatever the colour, the accent never too dark to read on). */
+  /* The space's colour (the root's m-style); what's worked out from it is in the rule below. */
   --space: #ffd23f;
-  --tint: color-mix(in oklab, var(--space) 45%, #f8f5ec);
-  --tint-strong: color-mix(in oklab, var(--space) 62%, #fff);
-  --accent-hi: color-mix(in oklab, var(--space) 78%, #fff);
   --ease: cubic-bezier(.2, .8, .2, 1);
   --quick: .16s;
 
-  /* Light ("Soft brutal"). Text on the ground (--fg) and on cards (--ink) are the same ink here; lines (--line), the
-     rims that stay ink in dark too (--rim) and hard shadows (--drop) are their own tokens, so that in dark the text
-     turns light while shadows stay near-black. */
+  /* Light ("Soft brutal"): the ground and its dots (the light look's other tokens: the rule below). */
   --ground: var(--tint);
   --dots: rgba(29, 27, 22, .13);
-  --fg: #1d1b16;
-  --fg-2: #5b5647;
-  --ink: #1d1b16;
-  --ink-2: #5b5647;
-  --line: #1d1b16;
-  --line-hover: #1d1b16;
-  --rim: #1d1b16;
-  --drop: #1d1b16;
-  --card-drop: #1d1b16; /* the page card's and the floating sidebar's shadow */
-  --paper: #fff; /* keys and cards */
-  --panel: #fffdf7; /* the floating panels: palette, menus, editor, picker, notices */
-  --sheet: #fff; /* Margin's own pages in the card: launcher, Settings, the loader */
-  --field: #fff;
-  --field-drop: 2px 2px 0 var(--drop);
-  --quiet: #ece8dd;
-  --hover: rgba(255, 255, 255, .55);
-  --panel-hover: rgba(29, 27, 22, .06);
-  --sel-bg: #fff;
-  --sel-fg: #1d1b16;
-  --accent: var(--space);
-  --primary: var(--tint-strong);
-  --on-primary: #1d1b16;
-  --scrim: rgba(29, 27, 22, .3);
-  --danger: #b3261e;
-  --on-danger: #fff;
 
   --gutter: 10px;
   --frame: var(--gutter); /* the gutter around the page card (0 with "keep the frame" off) */
@@ -74,8 +43,47 @@
      gutter with the sidebar hidden. */
   --page-left: calc(var(--frame) + var(--gutter) + var(--sidebar));
 }
+/* What's worked out from the space's colour (the @supports block below does it in oklch where the engine can: the tint
+   at one lightness whatever the colour, the accent never too dark to read on). The copy of a space sliding in
+   (.m-swipe-ghost, its own --space) works it out from its own. */
+.nb, .nb[m-space-blend-appearance] .m-swipe-ghost {
+  --tint: color-mix(in oklab, var(--space) 45%, #f8f5ec);
+  --tint-strong: color-mix(in oklab, var(--space) 62%, #fff);
+  --accent-hi: color-mix(in oklab, var(--space) 78%, #fff);
+}
+/* Light ("Soft brutal"). Text on the ground (--fg) and on cards (--ink) are the same ink here; lines (--line), the
+   rims that stay ink in dark too (--rim) and hard shadows (--drop) are their own tokens, so that in dark the text
+   turns light while shadows stay near-black. Also a space sliding in drawn light (its copy; past halfway, what of the
+   sidebar doesn't slide): "A space sliding in" below. */
+.nb, .nb[m-space-blend-appearance="light"] .m-swipe-ghost, .nb[m-space-blend-past][m-space-blend-appearance="light"] .sidebar {
+  --fg: #1d1b16;
+  --fg-2: #5b5647;
+  --ink: #1d1b16;
+  --ink-2: #5b5647;
+  --line: #1d1b16;
+  --line-hover: #1d1b16;
+  --rim: #1d1b16;
+  --drop: #1d1b16;
+  --card-drop: #1d1b16; /* the page card's and the floating sidebar's shadow */
+  --paper: #fff; /* keys and cards */
+  --panel: #fffdf7; /* the floating panels: palette, menus, editor, picker, notices */
+  --sheet: #fff; /* Margin's own pages in the card: launcher, Settings, the loader */
+  --field: #fff;
+  --field-drop: 2px 2px 0 var(--drop);
+  --quiet: #ece8dd;
+  --hover: rgba(255, 255, 255, .55);
+  --panel-hover: rgba(29, 27, 22, .06);
+  --sel-bg: #fff;
+  --sel-fg: #1d1b16;
+  --accent: var(--space);
+  --primary: var(--tint-strong);
+  --on-primary: #1d1b16;
+  --scrim: rgba(29, 27, 22, .3);
+  --danger: #b3261e;
+  --on-danger: #fff;
+}
 @supports (color: oklch(from red l c h)) {
-  .nb {
+  .nb, .nb[m-space-blend-appearance] .m-swipe-ghost {
     --tint: oklch(from var(--space) 0.9 min(c, 0.1) h);
     --tint-strong: oklch(from var(--space) 0.85 min(c, 0.14) h);
     --accent-hi: oklch(from var(--space) max(l, 0.8) c h);
@@ -113,9 +121,8 @@
     --on-danger: #16151a;
   }
 }
-.nb[m-background][m-appearance="dark"] {
-  --ground: #16151a;
-  --dots: rgba(255, 255, 255, .07);
+.nb[m-background][m-appearance="dark"] { --ground: #16151a; --dots: rgba(255, 255, 255, .07); }
+.nb[m-background][m-appearance="dark"], .nb[m-space-blend-appearance="dark"] .m-swipe-ghost, .nb[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar {
   --fg: #f2eee3;
   --fg-2: #a9a397;
   --ink: #f2eee3;
@@ -148,13 +155,13 @@
 .nb[m-background][m-appearance="dark"] { color-scheme: dark; }
 /* Increase contrast: the secondary text darker (lighter in dark), lines and washes stronger. */
 @media (prefers-contrast: more) {
-  .nb { --fg-2: #3a362c; --ink-2: #3a362c; --hover: rgba(255, 255, 255, .85); --panel-hover: rgba(29, 27, 22, .12); }
+  .nb, .nb[m-space-blend-appearance="light"] .m-swipe-ghost, .nb[m-space-blend-past][m-space-blend-appearance="light"] .sidebar { --fg-2: #3a362c; --ink-2: #3a362c; --hover: rgba(255, 255, 255, .85); --panel-hover: rgba(29, 27, 22, .12); }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   .nb:not([m-background][m-appearance="light"]) { --fg-2: #d6d0c3; --ink-2: #d6d0c3; --line: #7a7688; --line-hover: #9a96a8; --hover: rgba(255, 255, 255, .14); --panel-hover: rgba(255, 255, 255, .14); }
 }
 @media (prefers-contrast: more) {
-  .nb[m-background][m-appearance="dark"] { --fg-2: #d6d0c3; --ink-2: #d6d0c3; --line: #7a7688; --line-hover: #9a96a8; --hover: rgba(255, 255, 255, .14); --panel-hover: rgba(255, 255, 255, .14); }
+  .nb[m-background][m-appearance="dark"], .nb[m-space-blend-appearance="dark"] .m-swipe-ghost, .nb[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar { --fg-2: #d6d0c3; --ink-2: #d6d0c3; --line: #7a7688; --line-hover: #9a96a8; --hover: rgba(255, 255, 255, .14); --panel-hover: rgba(255, 255, 255, .14); }
 }
 
 /* The dotted ground, never under the page: the page shows through Margin's page slot. The colour comes from the
@@ -1034,3 +1041,63 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 @supports (color: oklch(from red l c h)) {
   .nb .tag, .nb .chip, .nb .palette-row .cmd-chip, .nb .mini-art.letter { color: oklch(from var(--on) clamp(0.21, (0.6 - l) * 999, 0.97) 0.01 90); }
 }
+
+/* A space sliding in (a swipe, or a switch with its slide: the themes README, "A space sliding in"). Margin gives the
+   root --m-space-blend (how far it's come, 0 to 1), --m-space-blend-color (its colour; none: the theme's own),
+   m-space-blend-appearance (its light or dark), m-space-blend-past past halfway, and m-space-blend-background with its
+   palette while its background is drawn (under the ground, or over this one's). The ground, its dots and the sidebar
+   out as a card go from this space's as far as it's come (--ground-now, --dots-now, --float-now), the card's spread
+   its colour; nothing else changes frame by frame. Its copy beside this one (.m-swipe-ghost) is in its own colour and
+   look from the start (the tokens above), what doesn't slide past halfway. Nothing here applies at rest. */
+.nb[m-space-blend-appearance] {
+  --space-to: var(--m-space-blend-color, #ffd23f);
+  --ground-to: color-mix(in oklab, var(--space-to) 45%, #f8f5ec);
+  --dots-to: rgba(29, 27, 22, .13);
+  --ground-now: color-mix(in srgb, var(--ground), var(--ground-to) calc(var(--m-space-blend, 0) * 100%));
+  --dots-now: color-mix(in srgb, var(--dots), var(--dots-to) calc(var(--m-space-blend, 0) * 100%));
+  --float-own: var(--ground);
+  --float-to: var(--ground-to);
+  --float-now: color-mix(in srgb, var(--float-own), var(--float-to) calc(var(--m-space-blend, 0) * 100%));
+  --card-off: 4px;
+}
+@supports (color: oklch(from red l c h)) {
+  .nb[m-space-blend-appearance] { --ground-to: oklch(from var(--space-to) 0.9 min(c, 0.1) h); }
+}
+.nb[m-space-blend-appearance="dark"] { --ground-to: #16151a; --dots-to: rgba(255, 255, 255, .07); }
+/* (The card's hard shadow as this space draws it: 5 px in dark.) */
+@media (prefers-color-scheme: dark) {
+  .nb[m-space-blend-appearance]:not([m-background]) { --card-off: 5px; }
+}
+.nb[m-background][m-appearance="dark"][m-space-blend-appearance] { --card-off: 5px; }
+/* To a background from none: drawn whole under the ground, which gives way to it (the dots too). From one to none: the
+   ground comes in over it. Both: the backgrounds themselves (Margin's), no ground. The card out over the page is the
+   background as one colour (--m-bg), as at rest. */
+.nb[m-background][m-space-blend-appearance] { --float-own: var(--m-bg); }
+.nb[m-space-blend-background] { --float-to: var(--m-space-blend-bg); }
+.nb:not([m-background])[m-space-blend-background] {
+  --ground-now: color-mix(in srgb, var(--ground) calc((1 - var(--m-space-blend, 0)) * 100%), transparent);
+  --dots-now: color-mix(in srgb, var(--dots) calc((1 - var(--m-space-blend, 0)) * 100%), transparent);
+}
+.nb[m-background][m-space-blend-appearance]:not([m-space-blend-background]) {
+  --ground-now: color-mix(in srgb, var(--ground-to) calc(var(--m-space-blend, 0) * 100%), transparent);
+  --dots-now: color-mix(in srgb, var(--dots-to) calc(var(--m-space-blend, 0) * 100%), transparent);
+}
+.nb[m-background][m-space-blend-background] { --ground-now: transparent; --dots-now: transparent; }
+/* (Its own rules over this space's, a background's too: the card's spread back while the ground comes in.) */
+.nb[m-space-blend-appearance] .page, .nb[m-background][m-space-blend-appearance] .page { box-shadow: var(--card-off) var(--card-off) 0 var(--card-drop), 0 0 0 100vmax var(--ground-now); transition: none; }
+.nb[m-space-blend-appearance]:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
+.nb[m-space-blend-appearance]:not(.quick-bar-root)::before { display: block; background-image: radial-gradient(var(--dots-now) 1px, transparent 1.2px); }
+.nb[m-space-blend-appearance][data-sidebar="peek"] .sidebar { background: radial-gradient(var(--dots-now) 1px, transparent 1.2px) 0 0 / 18px 18px var(--float-now); }
+.nb[m-space-blend-appearance] .page[m-split] { border-color: var(--float-now); box-shadow: 0 0 #0000, 0 0 0 100vmax var(--ground-now); }
+.nb[m-space-blend-appearance] m-divider { background: var(--float-now); }
+/* Its copy, in its own colour (none of its own: the theme's), light or dark, and its background's palette. */
+.nb[m-space-blend-appearance] .m-swipe-ghost { --space: var(--space-to); }
+/* (Its words in its own light or dark: what has no colour of its own would take the root's, as resolved there.) */
+.nb[m-space-blend-appearance] .m-swipe-ghost, .nb[m-space-blend-past] .sidebar { color: var(--fg); }
+.nb[m-space-blend-appearance="light"] .m-swipe-ghost { color-scheme: light; }
+.nb[m-space-blend-appearance="dark"] .m-swipe-ghost { color-scheme: dark; }
+.nb[m-space-blend-background] .m-swipe-ghost, .nb[m-space-blend-past][m-space-blend-background] .sidebar { --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected); }
+/* The space's name as that space draws it: the ink in light, its colour in dark, Margin's text on a background. */
+.nb[m-space-blend-appearance="light"] .m-swipe-ghost .space-name, .nb[m-space-blend-past][m-space-blend-appearance="light"] .sidebar .space-name { color: var(--fg); }
+.nb[m-space-blend-appearance="dark"] .m-swipe-ghost .space-name, .nb[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar .space-name { color: var(--accent-hi); }
+.nb[m-space-blend-background] .m-swipe-ghost .space-name, .nb[m-space-blend-past][m-space-blend-background] .sidebar .space-name { color: var(--m-fg); }

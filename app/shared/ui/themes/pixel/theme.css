@@ -1022,3 +1022,65 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .palette-row .row-x .pix { width: 7px; height: 7px; fill: currentColor; }
 .palette-row:hover .row-x, .palette-row.on .row-x { visibility: visible; }
 .palette-row .row-x:hover { background: var(--red); color: var(--on-red); }
+
+/* A space sliding in (a swipe, or a switch with its slide: the themes README, "A space sliding in"). Margin gives the
+   root --m-space-blend (how far it's come, 0 to 1), --m-space-blend-color (its colour; none: the theme's own),
+   m-space-blend-appearance (its light or dark), m-space-blend-past past halfway, and m-space-blend-background with its
+   palette while its background is drawn (under the ground, or over this one's). The ground, its dots and the sidebar
+   out as a panel go from this space's as far as it's come (--ground-now, --dots-now, --float-now); nothing else
+   changes frame by frame. Its copy beside this one (.m-swipe-ghost) is in its own colour and look from the start, what
+   doesn't slide past halfway: Paper arcade's and Quiet night's tokens again (the same values as the root's above:
+   tests/theme/pixel.test.ts holds them to those). Nothing here applies at rest. */
+.pixel[m-space-blend-appearance] {
+  --space-to: var(--m-space-blend-color, #00e436);
+  --ground-to: #f3eee2;
+  --dots-to: rgba(43, 35, 64, .11);
+  --ground-now: color-mix(in srgb, var(--ground), var(--ground-to) calc(var(--m-space-blend, 0) * 100%));
+  --dots-now: color-mix(in srgb, var(--dots), var(--dots-to) calc(var(--m-space-blend, 0) * 100%));
+  --float-to: var(--ground-to);
+  --float-now: color-mix(in srgb, var(--ground), var(--float-to) calc(var(--m-space-blend, 0) * 100%));
+}
+.pixel[m-space-blend-appearance="dark"] { --ground-to: #1d1b36; --dots-to: rgba(255, 255, 255, .06); }
+/* To a background from none: drawn whole under the ground, which gives way to it (the dots too). From one to none: the
+   ground comes in over it. Both: the backgrounds themselves (Margin's), no ground. The panel out over the page is the
+   background as one colour (--m-bg, this space's ground then), as at rest. */
+.pixel[m-space-blend-background] { --float-to: var(--m-space-blend-bg); }
+.pixel:not([m-background])[m-space-blend-background] {
+  --ground-now: color-mix(in srgb, var(--ground) calc((1 - var(--m-space-blend, 0)) * 100%), transparent);
+  --dots-now: color-mix(in srgb, var(--dots) calc((1 - var(--m-space-blend, 0)) * 100%), transparent);
+}
+.pixel[m-background][m-space-blend-appearance]:not([m-space-blend-background]) {
+  --ground-now: color-mix(in srgb, var(--ground-to) calc(var(--m-space-blend, 0) * 100%), transparent);
+  --dots-now: color-mix(in srgb, var(--dots-to) calc(var(--m-space-blend, 0) * 100%), transparent);
+}
+.pixel[m-background][m-space-blend-background] { --ground-now: transparent; --dots-now: transparent; }
+/* (Its own rules over this space's, a background's too: the card's spread back while the ground comes in.) */
+.pixel[m-space-blend-appearance] .page, .pixel[m-background][m-space-blend-appearance] .page { box-shadow: 2px 2px 0 var(--shadow), 4px 4px 0 var(--shadow), 0 0 0 100vmax var(--ground-now); }
+.pixel[m-space-blend-appearance]:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
+.pixel[m-space-blend-appearance]::before { display: block; background-image: radial-gradient(var(--dots-now) 1px, transparent 1px); }
+.pixel[m-space-blend-appearance]:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"])::before { display: none; }
+.pixel[m-space-blend-appearance][data-sidebar="peek"] .sidebar { background: radial-gradient(var(--dots-now) 1px, transparent 1px) 0 0 / 16px 16px var(--float-now); }
+.pixel[m-space-blend-appearance] m-divider { background: var(--float-now); }
+/* Its copy in its own colour (none of its own: the theme's). */
+.pixel[m-space-blend-appearance] .m-swipe-ghost { --space: var(--space-to); }
+.pixel[m-space-blend-appearance="light"] .m-swipe-ghost, .pixel[m-space-blend-past][m-space-blend-appearance="light"] .sidebar {
+  color-scheme: light;
+  --paper: #f3eee2; --ink: #2b2340; --ink-2: #4a4262; --head: #2b2340; --muted: #6b6380; --sleep: #6b6380; --panel: #ffffff; --panel-ink: #2b2340; --panel-muted: #6b6380; --well: #ece5d6; --line: #2b2340; --edge: #2b2340; --shadow: #2b2340; --wash: rgba(43, 35, 64, .06); --wash-2: rgba(43, 35, 64, .09); --on: #ffffff; --on-edge: inset 0 0 0 2px #2b2340, inset 0 -4px 0 rgba(43, 35, 64, .12); --green: #008751; --blue: #2f6fdb; --red: #c42039; --on-red: #ffffff; --go: #008751; --on-go: #ffffff; --focus: #2f6fdb; --chip-ink: #1d1b36; --scrim: rgba(43, 35, 64, .2); --accent: color-mix(in srgb, var(--space) 50%, #2b2340); --accent-ink: color-mix(in srgb, var(--space) 40%, #2b2340);
+}
+.pixel[m-space-blend-appearance="dark"] .m-swipe-ghost, .pixel[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar {
+  color-scheme: dark;
+  --paper: #1d1b36; --ink: #eceaf7; --ink-2: #c9c6e6; --head: #ffffff; --muted: #9c98c2; --sleep: #8581ad; --panel: #121029; --panel-ink: #eceaf7; --panel-muted: #9c98c2; --well: #23204a; --line: #35315e; --edge: #48437f; --shadow: #0d0c1f; --wash: rgba(255, 255, 255, .045); --wash-2: rgba(255, 255, 255, .07); --on: #2d2a52; --on-edge: none; --green: #00e436; --blue: #29adff; --red: #ff5c7a; --on-red: #1d1b36; --go: #00e436; --on-go: #1d1b36; --focus: #ffec27; --scrim: rgba(13, 12, 31, .6); --accent: color-mix(in srgb, var(--space) 70%, #ffffff); --accent-ink: color-mix(in srgb, var(--space) 70%, #ffffff);
+}
+@media (prefers-contrast: more) {
+  .pixel[m-space-blend-appearance="light"] .m-swipe-ghost, .pixel[m-space-blend-past][m-space-blend-appearance="light"] .sidebar { --muted: #4a4262; --sleep: #4a4262; --panel-muted: #4a4262; --wash: rgba(43, 35, 64, .1); --wash-2: rgba(43, 35, 64, .14); --accent: var(--accent-ink); }
+  .pixel[m-space-blend-appearance="dark"] .m-swipe-ghost, .pixel[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar { --muted: #c9c6e6; --sleep: #c9c6e6; --panel-muted: #c9c6e6; --line: #6e69a8; --edge: #8a85c4; --wash: rgba(255, 255, 255, .09); --wash-2: rgba(255, 255, 255, .13); --accent: var(--accent-ink); }
+}
+/* On a background of its own: its words in its background's colours (as the sidebar's on one, above); the tab shown
+   with no rim there, its rim back with none. */
+.pixel[m-space-blend-background] .m-swipe-ghost, .pixel[m-space-blend-past][m-space-blend-background] .sidebar {
+  --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-accent: var(--m-space-blend-accent); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected);
+  --ink: var(--m-fg); --ink-2: var(--m-fg); --head: var(--m-fg); --muted: var(--m-fg-2); --sleep: var(--m-fg-2);
+  --wash: var(--m-hover); --wash-2: var(--m-hover); --on: var(--m-selected); --accent: var(--m-accent); --accent-ink: var(--m-fg-2);
+}
+.pixel[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost :is(.tab, .new-tab).on, .pixel[m-space-blend-past]:not([m-space-blend-background]) .sidebar :is(.tab, .new-tab).on { box-shadow: var(--on-edge); }
+.pixel[m-space-blend-background] .m-swipe-ghost :is(.tab, .new-tab).on, .pixel[m-space-blend-past][m-space-blend-background] .sidebar :is(.tab, .new-tab).on { box-shadow: none; }

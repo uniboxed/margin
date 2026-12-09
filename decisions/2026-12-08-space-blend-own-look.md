@@ -23,7 +23,23 @@ space coming in, now follow that space as it will be drawn once it lands.
   sliding in, and for the Library's space cards (which had the same mix-up).
 - **Cost:** no new per-frame work beyond the existing blend (one custom property on the root per frame); the background
   drawn under the ground doesn't change as it slides (no `will-change`, opacity 1), only the ground over it does.
-- Other themes (Neubrutalism, Pixel) don't mix the space coming in (they don't name `--m-space-blend`): unchanged.
+- **Every built-in theme** (Tirth, after the first install: the ground changed sliding from Arcadia to Neubrutalism,
+  never from Neubrutalism to Pixel and on; each space has its own theme, and only Arcadia drew the slide). Neubrutalism,
+  Pixel, Liquid Glass and Material now draw it the same way, in rules that apply only while a space slides in
+  (`[m-space-blend-appearance]`), so nothing changes at rest: the ground round the page card, its dots or lights, the
+  docked sidebar where it's the ground, the sidebar out over the page and a split's divider go from this space's toward
+  the one coming in's as far as it's come (`--ground-now`, `--float-now`), to and from a background as Arcadia's; the
+  copy coming in is in its own colour and light or dark (each theme's tokens declared again on it, its `color-scheme`
+  and `color`, which it would otherwise inherit as the root resolved them), the rest of the sidebar past halfway. Where
+  a theme keeps its dark in a media query (Pixel, Material) the copy's dark is a copy of it, held equal by
+  `tests/theme/space-blend.test.ts`, which also slides each of the four through Arcadia's cases in both engines.
+- **Between two themes** (a space of one theme sliding in over a space of another): while it slides, the space coming in
+  is drawn in the theme on screen (its colour, light or dark and background); as it lands, the theme changes with
+  Margin's own cover and circle reveal, as before.
+- **The app tests' stand-in extension** (`tools/app-tests/fake-extension.mts`) read a built-in's style sheet as written;
+  Arcadia's, now over 256 KB that way, was refused, Arcadia drew as the fallback with its notice over the page card's
+  corner, and the window-picture and pointer checks in `e2e-glue` failed. It now reads it as the build ships it
+  (minified), as the real extension does.
 - **Arcadia's source passes 256 KB** (about 263 KB as written, 215 KB as shipped). Per decision 2026-12-06 the limit is on
   what Margin ships (minified); the last test that sanitized a built-in's source as written
   (`tests/theme-guard.test.ts`, every built-in with nothing removed) now reads it as shipped, as the security suite does.

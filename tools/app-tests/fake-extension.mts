@@ -70,6 +70,7 @@ import { fileURLToPath } from 'node:url';
 import { smallState } from '../../tests/ui/fixtures.ts';
 import { toStorage } from '../../extension/shared/stored.ts';
 import { readThemePackage } from '../../extension/background/theme-package.ts';
+import { builtinThemeCss } from '../../scripts/build.ts';
 
 // What the host and the app send, and a copy's storage: parsed JSON, read field by field where it's used.
 type Msg = Record<string, any>;
@@ -111,8 +112,9 @@ const themes = new Map<string, Msg>();
 async function themeMessage(id: string) {
   if (!themes.has(id)) {
     const dir = fileURLToPath(new URL(`../../app/shared/ui/themes/${id}/`, import.meta.url));
-    // As the extension reads it (background/theme-package.ts ThemeMessage: the files' bytes as base64), from disk.
-    themes.set(id, await readThemePackage(id, { fetchFile: async (p: string) => new Response(readFileSync(dir + p)) }));
+    // As the extension reads it (background/theme-package.ts ThemeMessage: the files' bytes as base64), from disk: its
+    // style sheet as the build ships it (scripts/build.ts builtinThemeCss: minified, as the size limit measures it).
+    themes.set(id, await readThemePackage(id, { fetchFile: async (p: string) => new Response(p === 'theme.css' ? builtinThemeCss(id) : readFileSync(dir + p)) }));
   }
   return themes.get(id);
 }
