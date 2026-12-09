@@ -2694,6 +2694,10 @@ final class MarginWindows {
         paneSceneChanged()
     }
 
+    // The screen held still by a freeze, or shown again (the host system's, from its freezer): each window's theme cover
+    // holds its reveal meanwhile (ThemeCover `hold`).
+    func screenHeld(_ on: Bool) { for c in controllers { c.cover.hold(on) } }
+
     func closeAll() {
         endPaneTap("Margin quits")
         closingAll = true

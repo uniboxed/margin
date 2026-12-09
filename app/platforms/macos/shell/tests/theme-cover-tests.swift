@@ -38,6 +38,43 @@ func themeCoverTests() {
     ThemeCover(say: { _ in }).whenUnderway { told = $0 }
     check("theme cover: under way asked with no reveal running: no, at once", told == false, "\(String(describing: told))")
 
+    // Held by a freeze (the screen still: nothing drawn is seen): a reveal waits for it to be shown again, then starts.
+    let held = ThemeCover(say: { _ in })
+    var started = 0
+    held.whenShown { started += 1 }
+    check("theme cover: not held, a reveal starts at once", started == 1)
+    held.hold(true)
+    held.whenShown { started += 1 }
+    held.hold(true)
+    check("theme cover: held, a reveal waits (held again: still waiting)", started == 1 && held.held)
+    held.hold(false)
+    check("theme cover: shown again, the reveal that waited starts, once", started == 2 && !held.held)
+    held.hold(false)
+    check("theme cover: let go again, nothing more", started == 2)
+    held.hold(true)
+    held.whenShown { started += 1 }
+    held.endNow()
+    held.hold(false)
+    check("theme cover: a reveal waiting goes with its cover (ended meanwhile: never started)", started == 2)
+
+    // An effect's clock stopped while held, going on from where it was.
+    var clock = CoverClock()
+    clock.start(at: 10)
+    check("cover clock: runs from its start", abs(clock.elapsed(at: 10.25) - 0.25) < 1e-9)
+    clock.hold(at: 10.25)
+    clock.hold(at: 10.5)
+    check("cover clock: held, it stands where it was (held twice: from the first)", abs(clock.elapsed(at: 11.5) - 0.25) < 1e-9 && clock.held)
+    clock.letGo(at: 11.95)
+    check("cover clock: let go, it goes on from there (the 1.7 s held not counted)", abs(clock.elapsed(at: 12.05) - 0.35) < 1e-9 && !clock.held)
+    clock.letGo(at: 13)
+    check("cover clock: let go when not held, nothing changes", abs(clock.elapsed(at: 13.05) - 1.35) < 1e-9)
+    var late = CoverClock()
+    late.hold(at: 1)
+    late.start(at: 2)
+    late.letGo(at: 3)
+    check("cover clock: started while held, it runs only from its let go", abs(late.elapsed(at: 3.5) - 0.5) < 1e-9, "\(late.elapsed(at: 3.5))")
+    check("cover clock: never before its start", CoverClock().elapsed(at: -5) == 0)
+
     coverEffectTests()
 }
 

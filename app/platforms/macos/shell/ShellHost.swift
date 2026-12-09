@@ -27,6 +27,7 @@ extension Shell {
         if calls.panesActive, !keepsActive { Diagnostics.note("panes active: off (MarginPanesActive is NO): only a split's focused pane draws active") }
         let system = RealHostSystem(calls: HostPrivate(resolver: resolver, availability: calls), sky: sky, spaces: spaces, slots: SkyLightSlots(sky: sky),
                                     freezer: freezer, sidebarMenu: { [weak self] in self?.sidebarMenu }, keepsActive: keepsActive)
+        system.screenHeld = { [weak self] on in self?.marginWindows?.screenHeld(on) }
         let engine = HostEngine(system: system, marker: hostMarkerURL, observation: RealHostObservation())
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
         engine.options.safariScalingOffSince = SafariScaling.offSince
