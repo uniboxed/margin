@@ -23,6 +23,7 @@ import type { SpaceBackground, State } from '../../../types/margin';
 import { View } from './render.ts';
 import { createBackground } from './background.ts';
 import { appearanceOf } from './background-look.ts';
+import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { PageBox } from './background.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
 import { buildViewModel, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
@@ -405,19 +406,25 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       systemDark: systemDark(), moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shownBackground?.image ? host.pictureUrl?.(shownBackground.image.id) ?? null : null,
     });
+    // The root marked first, before anything here reads the page's layout: a read resolves the theme's styles, and one
+    // made before the mark (the page card measured for the layer, below) gave a theme drawn anew a first look without
+    // the background, which its transitions then went from (Neubrutalism's ground round the card fading out; under a
+    // theme swap's cover WebKit held that fade at its start till Margin's window showed again: the ground solid over
+    // the background, then its texture all at once. Tirth, 2026-12-09).
+    const root = view.rootElement() as HTMLElement | null;
+    if (root) {
+      if (appearance) {
+        if (!root.hasAttribute('m-background')) root.setAttribute('m-background', '');
+        if (root.getAttribute('m-appearance') !== appearance) root.setAttribute('m-appearance', appearance);
+      } else if (root.hasAttribute('m-background') || root.hasAttribute('m-appearance')) {
+        root.removeAttribute('m-background');
+        root.removeAttribute('m-appearance');
+      }
+    }
     if (appearance && !was) background.place(view.measurePageOuter());
     followFloat();
     followCards();
     if (background.revision() !== before) onGround?.();
-    const root = view.rootElement() as HTMLElement | null;
-    if (!root) return;
-    if (appearance) {
-      if (!root.hasAttribute('m-background')) root.setAttribute('m-background', '');
-      if (root.getAttribute('m-appearance') !== appearance) root.setAttribute('m-appearance', appearance);
-    } else if (root.hasAttribute('m-background') || root.hasAttribute('m-appearance')) {
-      root.removeAttribute('m-background');
-      root.removeAttribute('m-appearance');
-    }
   }
   for (const query of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)']) {
     const mq = win.matchMedia?.(query);
@@ -503,11 +510,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
     const shown = backgroundShown(space);
     const dark = systemDark();
+    // (Another theme's ground for a space that draws no background of its own: none, or a light or dark alone (no
+    // colour, no picture: Tirth's Material space, 2026-12-09, slid in as nothing changing). In that light or dark.)
     const palette = background.blend({
       spaceId: space.id, background: shown,
       systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
-      ground: shown ? null : groundFor(blending, dark),
+      ground: drawsBackground(shown) ? null : groundFor(blending, appearanceOf(shown, dark) === 'dark'),
     }, p);
     // (Drawn with none shown: in the panel out over the page too, as the shown one's would be.)
     if (palette && !background.active()) followFloat();
