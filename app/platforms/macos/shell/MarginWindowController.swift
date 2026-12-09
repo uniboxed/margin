@@ -121,6 +121,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) lazy var cover = ThemeCover(say: { [weak self] text in
         guard let self else { return }
         Diagnostics.note("Margin's window \(self.id): \(text)")
+    }, haptic: { [weak self] in
+        // (An effect's tick on the trackpad: the cloth's pinch, a snap, glass cracking. None in the app's tests.)
+        guard let self, !self.options.harness else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
     })
 
     private(set) var isReady = false
@@ -2234,7 +2238,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             reply(true)
         case "reveal":
             let n = { (k: String) -> CGFloat in (body[k] as? NSNumber).map { CGFloat(truncating: $0) }.flatMap { $0.isFinite ? $0 : nil } ?? 0 }
-            cover.reveal(x: n("x"), y: n("y"), r0: n("r0"), r1: n("r1"), ms: Double(n("ms")), done: reply)
+            cover.reveal(x: n("x"), y: n("y"), r0: n("r0"), r1: n("r1"), ms: Double(n("ms")), style: body["style"] as? String, done: reply)
+        case "warm":
+            cover.warm()
+            reply(true)
         case "end":
             cover.end()
             reply(true)

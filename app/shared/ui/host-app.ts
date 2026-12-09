@@ -633,6 +633,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   (platform.features as any).spaceThemes = appWindow;
   // Haptics (Edit Theme Color's ticks, M2.9 step 6): Margin.app's own window on the Mac plays them (`haptic.*`).
   (platform.features as any).haptics = appWindow && platform.os === 'mac';
+  // The space transitions besides the circle (Settings › Appearance; ui/space-transitions.ts): Margin.app's own window on
+  // the Mac takes the old theme's picture apart (its cover's effects, CoverEffects.swift). Windows: the circle.
+  (platform.features as any).spaceTransitions = appWindow && platform.os === 'mac';
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.
@@ -845,6 +848,23 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     },
     /** Settings' Clear History…: the range's visits removed (`today`: since this computer's midnight), the rows kept dropped. */
     clearHistory: (range: 'hour' | 'today' | 'all') => clearHistoryNow(range),
+    /**
+     * Settings' Preview of a space transition: the window's picture put up (the app's cover, ThemeCover.swift), then taken
+     * apart in `style` from the window's middle (the circle from nothing), nothing changed under it; the cover gone at
+     * its end. False: no cover now (its window not on screen) or none here.
+     */
+    async previewTransition(style: string) {
+      if (destroyed || !appWindow || platform.os !== 'mac') return false;
+      const up = await post('cover', { step: 'show' }).catch(() => false);
+      if (up !== true) return false;
+      try {
+        const w = window.innerWidth, h = window.innerHeight;
+        await post('cover', { step: 'warm' }).catch(() => {});
+        return await post('cover', { step: 'reveal', x: w / 2, y: h / 2, r0: 0, r1: Math.ceil(Math.hypot(w, h) / 2) + 2, ms: 560, style }).then((done) => done === true, () => false);
+      } finally {
+        void post('cover', { step: 'end' }).catch(() => {});
+      }
+    },
     /**
      * A row picked in the palette (`key`: what it's learned by) for what was typed: told to the core, which learns it
      * (library/learned.rs, `palettePicked`) and keeps it on this Mac only. Nothing typed: nothing to learn.

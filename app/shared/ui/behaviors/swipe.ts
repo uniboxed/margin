@@ -59,8 +59,9 @@ const PULL_LEAVE_MS = 160;
 const LIBRARY = '\u0000library', LIBRARY_BACK = '\u0000library-back', BACK = '\u0000back';
 const ends = (id: string | null | undefined) => id === LIBRARY || id === LIBRARY_BACK || id === BACK;
 // The trackpad's phases known: a swipe whose fingers are down is let go anyway after this long with no event (its
-// lift lost: never held for good).
-const HELD_MAX_MS = 2000;
+// lift lost: never held for good). Read where it's used: tests whose steps take longer than this under a loaded Mac
+// (the theme tests' held swipes) stretch it (`swipeTimes.heldMaxMs`), so their fingers' rest isn't taken for a lift.
+export const swipeTimes = { heldMaxMs: 2000 };
 
 // The trackpad's phases (Margin.app tells them: `m-wheel-phase`), the document's: known at all, the fingers down, the
 // momentum after a lift under way. Kept past a runtime (a theme drawn anew makes another): a swap to a space's other
@@ -591,9 +592,9 @@ export function installSwipe(rt: Rt) {
   // A caught settle's space kept drawn while the fingers decide (another asked of the copy meanwhile), and settled again
   // from where it's held if no swipe comes of the touch (a lift, a vertical scroll, nothing for HELD_MAX_MS).
   function holdWhileCaught(s: NonNullable<typeof swiping>) {
-    if (s.requested && s.anchor && s.requested !== s.anchor) rt.holdSpace(s.anchor, HELD_MAX_MS + 500);
+    if (s.requested && s.anchor && s.requested !== s.anchor) rt.holdSpace(s.anchor, swipeTimes.heldMaxMs + 500);
     clearTimeout(endTimer);
-    endTimer = setTimeout(() => { if (swiping === s && s.caught && !s.settling) settleAgain(s); }, HELD_MAX_MS);
+    endTimer = setTimeout(() => { if (swiping === s && s.caught && !s.settling) settleAgain(s); }, swipeTimes.heldMaxMs);
   }
   function settleAgain(s: NonNullable<typeof swiping>) {
     settleTo(s, settleArc({ offset: s.shown, velocity: 0, width: s.width, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, 0);
@@ -663,7 +664,7 @@ export function installSwipe(rt: Rt) {
         const end = tracker.end(performance.now());
         if (end.phase === 'release') release(end);
         else if (swiping && !swiping.settling) { if (swiping.caught) settleAgain(swiping); else release({ offset: swiping.base.offset, speed: 0, events: swiping.base.events }); }
-      }, phases.known ? HELD_MAX_MS : SWIPE.GAP_MS + 20);
+      }, phases.known ? swipeTimes.heldMaxMs : SWIPE.GAP_MS + 20);
     } else if (result.phase === 'release') {
       clearTimeout(endTimer);
       release(result);

@@ -39,6 +39,7 @@ import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
 import { circleAt, mixLayout, motionBegins, motionOver, moveCard, revealCircle, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
+import { pickTransition, transitionSetting } from '../ui/space-transitions.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
 const bridge = pickBridge(globalThis);
@@ -136,7 +137,9 @@ const SLOW_MS = 50;
 const SAY_EVERY_MS = 10_000;
 const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]), themeHolding: '', themeComing: '',
   // Themes the app sent that weren't drawn (`swapTheme`): another came after it first, or it's the one drawn already.
-  themesSkipped: { superseded: 0, drawn: 0 } };
+  themesSkipped: { superseded: 0, drawn: 0 },
+  // The transitions asked of the app's cover, each switch's (ui/space-transitions.ts), the last 20.
+  transitions: ([] as string[]) };
 const saidAt = new Map();
 const unsaid = new Map();
 function slow(what: string, ms: number, cause: string) {
@@ -684,11 +687,26 @@ const transitions = () => typeof (document as any).startViewTransition === 'func
  *  first. A view transition's is the way only where the app gives none (Margin for Windows answers false): WebKit keeps
  *  every view transition's pictures for good (~46 MB each at 1512 × 982, nothing the page does frees them), which took
  *  Margin's page to 2.5 GB after a few minutes of switches between spaces with other themes. */
+// The way the old theme goes (Settings › Appearance, "Space transition": ui/space-transitions.ts): the circle, or one of
+// the app's effects (CoverEffects.swift), shuffle never the same one twice running. The app's shaders made once a style
+// other than the circle is chosen, as a cover goes up (while the new theme is drawn), not as the first one is shown.
+let lastTransition: string | null = null;
+let coverWarm = false;
+const transitionChosen = () => (host?.getState()?.settings as { spaceTransition?: unknown } | undefined)?.spaceTransition;
 const appCover: Cover = {
   // (The Mac's answer: true, up; "none", no picture now (never a view transition then). Margin for Windows': false.)
-  show: () => post('cover', { step: 'show' }).then((up) => (up === true ? true : up === 'none' ? 'none' : false), () => 'none' as const),
+  show: () => post('cover', { step: 'show' }).then((up) => {
+    if (up === true && !coverWarm && transitionSetting(transitionChosen()) !== 'circle') { coverWarm = true; void post('cover', { step: 'warm' }).catch(() => {}); }
+    return up === true ? true : up === 'none' ? 'none' : false;
+  }, () => 'none' as const),
   cut: (box) => { void post('cover', { step: 'cut', box }).catch(() => {}); },
-  reveal: (c, ms) => post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms }).then((grown) => grown === true, () => false),
+  reveal: (c, ms) => {
+    const style = pickTransition(transitionChosen(), lastTransition);
+    lastTransition = style;
+    stats.transitions.push(style);
+    if (stats.transitions.length > 20) stats.transitions.shift();
+    return post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms, style }).then((grown) => grown === true, () => false);
+  },
   end: () => { void post('cover', { step: 'end' }).catch(() => {}); },
 };
 const coverAsked = () => !!host?.appWindow;

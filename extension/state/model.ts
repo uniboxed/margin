@@ -55,6 +55,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   // Edit Theme Color's ticks (M2.9 step 6, app/shared/ui/picker/feedback.ts): 'auto' (haptics on a trackpad that
   // plays them in Margin.app, else a click), 'haptics', 'sound' or 'off'. Read where it's used (anything else: auto).
   pickerFeedback: 'auto' as 'auto' | 'haptics' | 'sound' | 'off',
+  // How the old theme goes on a switch to a space with another theme (Settings › Appearance; ui/space-transitions.ts).
+  spaceTransition: 'circle' as 'circle' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'melt' | 'genie' | 'curl' | 'pixels' | 'ripple' | 'shuffle',
   // What Margin looks like (themes/index.ts), and each theme's own settings
   // ({ [themeId]: {...} }; Arcadia: sidebarWidth).
   theme: DEFAULT_THEME,

@@ -1,7 +1,10 @@
 // The theme cover's geometry (ThemeCover.swift), part of tests.swift's run, nothing on screen: the page's boxes read
-// from its message, and the masks' paths in the view's layer (bottom left) from the page's top-left coordinates.
+// from its message, and the masks' paths in the view's layer (bottom left) from the page's top-left coordinates. And its
+// effects (CoverEffects.swift), drawn off screen: every style's shaders compile, its first frame is the picture exactly
+// and its last nothing of it.
 import AppKit
 import Foundation
+import Metal
 
 @MainActor
 func themeCoverTests() {
@@ -30,4 +33,63 @@ func themeCoverTests() {
           && ThemeCover.box(["left": "1", "top": 2, "width": 3, "height": 4] as [String: Any]) == nil && ThemeCover.box(NSNull()) == nil)
     check("theme cover: a box's negative size taken as none, its missing corners as square",
           ThemeCover.box(["left": 0, "top": 0, "width": -5, "height": 4] as [String: Any]) == ThemeCover.Box(left: 0, top: 0, width: 0, height: 4, radii: []))
+
+    coverEffectTests()
+}
+
+// A stand-in for the old theme's picture: a ground with stripes and dots, see-through where the page card is.
+@MainActor
+private func stubPicture(width: Int, height: Int, scale: CGFloat) -> CGImage? {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let ctx = CGContext(data: nil, width: Int(CGFloat(width) * scale), height: Int(CGFloat(height) * scale), bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                              bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+    ctx.scaleBy(x: scale, y: scale)
+    ctx.setFillColor(CGColor(srgbRed: 0.95, green: 0.7, blue: 0.3, alpha: 1))
+    ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    ctx.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.7))
+    for i in 0..<10 { ctx.fill(CGRect(x: 10, y: CGFloat(height) - 30 - CGFloat(i) * 26, width: 90, height: 16)) }
+    ctx.setFillColor(CGColor(srgbRed: 0.1, green: 0.1, blue: 0.2, alpha: 0.4))
+    for x in stride(from: 6, to: width, by: 12) { for y in stride(from: 6, to: height, by: 12) { ctx.fillEllipse(in: CGRect(x: CGFloat(x), y: CGFloat(y), width: 2, height: 2)) } }
+    ctx.setBlendMode(.clear)
+    ctx.fill(CGRect(x: 120, y: 10, width: CGFloat(width) - 130, height: CGFloat(height) - 20))
+    return ctx.makeImage()
+}
+
+@MainActor
+private func pixels(_ image: CGImage) -> [UInt8] {
+    var out = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let ctx = CGContext(data: &out, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4, space: space,
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return out }
+    ctx.setBlendMode(.copy)
+    ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return out
+}
+
+@MainActor
+func coverEffectTests() {
+    // (A Mac with no Metal device: nothing to check, the circle there. One with a device must compile every shader.)
+    guard MTLCreateSystemDefaultDevice() != nil else { return print("note: no Metal device here: the cover's effects not checked") }
+    check("cover effects: the shaders compile", CoverGPU.shared != nil, CoverGPU.compileError ?? "")
+    guard CoverGPU.shared != nil else { return }
+    let w = 360, h = 220, scale: CGFloat = 2
+    guard let picture = stubPicture(width: w, height: h, scale: scale) else { return check("cover effects: a stand-in picture", false) }
+    let source = pixels(picture)
+    for style in CoverStyle.allCases {
+        let fx = CoverEffect.make(style: style, image: picture, size: CGSize(width: w, height: h), scale: scale,
+                                  origin: CGPoint(x: 240, y: 110), inner: 100, notch: CGPoint(x: 180, y: 0))
+        guard let fx else { check("cover effects: \(style.rawValue) made", false); continue }
+        let first = fx.snapshot(at: 0).map(pixels) ?? []
+        let firstOff = first.count == source.count ? stride(from: 0, to: source.count, by: 4).filter { k in (0..<4).contains { abs(Int(first[k + $0]) - Int(source[k + $0])) > 2 } }.count : -1
+        check("cover effects: \(style.rawValue)'s first frame is the picture exactly", firstOff == 0, "\(firstOff) pixel(s) off")
+        let middle = fx.snapshot(at: 0.5).map(pixels) ?? []
+        let moved = middle.count == source.count && stride(from: 0, to: source.count, by: 4).contains { k in (0..<4).contains { abs(Int(middle[k + $0]) - Int(source[k + $0])) > 8 } }
+        check("cover effects: \(style.rawValue) half way, the picture changed", moved)
+        let last = fx.snapshot(at: 1).map(pixels) ?? []
+        let left = last.count == source.count ? stride(from: 3, to: last.count, by: 4).filter { last[$0] > 2 }.count : -1
+        check("cover effects: \(style.rawValue)'s last frame leaves nothing of it", left == 0, "\(left) pixel(s) left")
+        check("cover effects: \(style.rawValue) takes a second or two at most", style.seconds > 0.5 && style.seconds <= 2)
+    }
+    check("cover effects: the cloth's hand drawn", HandArt.image(scale: 2).map { $0.width == 280 && $0.height == 420 } ?? false)
+    check("cover effects: a style the page names read, another none", CoverStyle(rawValue: "cloth") == .cloth && CoverStyle(rawValue: "circle") == nil && CoverStyle(rawValue: "") == nil)
 }

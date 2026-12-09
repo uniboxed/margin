@@ -161,6 +161,22 @@ test('the Settings page\'s categories (Tirth, 2026-11-20): Appearance, Tabs, Bro
   assert.equal(categoryNamed(null), 'appearance');
 });
 
+test('Space transition (Settings › Appearance): offered where Margin.app takes the old theme apart (the Mac\'s window), with a Preview; one not known shown as the circle; saved as chosen', () => {
+  const mac = byId(settingsFields({ spaceTransition: 'cloth' }, { ...SAFARI, spaceTransitions: true }));
+  assert.equal(mac.spaceTransition.kind, 'choice');
+  assert.deepEqual(mac.spaceTransition.options.map((o) => o.id), ['circle', 'snap', 'cloth', 'shatter', 'burn', 'melt', 'genie', 'curl', 'pixels', 'ripple', 'shuffle']);
+  assert.equal(mac.spaceTransition.options.find((o) => o.selected)?.id, 'cloth');
+  assert.equal(mac.previewTransition.kind, 'button');
+  assert.deepEqual([categoryOf('spaceTransition'), categoryOf('previewTransition')], ['appearance', 'appearance']);
+  for (const bad of [undefined, 'fire', 3, null]) assert.equal(byId(settingsFields({ spaceTransition: bad }, { ...SAFARI, spaceTransitions: true })).spaceTransition.value, 'circle', String(bad));
+  const elsewhere = byId(settingsFields({ spaceTransition: 'cloth' }, SAFARI));
+  assert.equal(elsewhere.spaceTransition, undefined, 'not where the app has no effects (a browser\'s overlay, Windows)');
+  assert.equal(elsewhere.previewTransition, undefined);
+  assert.deepEqual((saveField(mac.spaceTransition, 'shuffle', { spaceTransition: 'cloth' }) as Saved).payload.patch, { spaceTransition: 'shuffle' });
+  assert.equal(saveField(mac.spaceTransition, 'fire', {}), null, 'not one Margin has: not saved');
+  assert.equal(saveField(mac.spaceTransition, 'cloth', {}), null, 'the one chosen already: nothing to save');
+});
+
 test('Edit Theme Color\'s ticks (M2.9 step 6): haptics offered only where Margin.app plays them; a value not offered shown as Automatic; saved as chosen', () => {
   const mac = byId(settingsFields({ pickerFeedback: 'haptics' }, { ...SAFARI, haptics: true })).pickerFeedback;
   assert.deepEqual(mac.options.map((o) => [o.id, o.selected]), [['auto', false], ['haptics', true], ['sound', false], ['off', false]]);

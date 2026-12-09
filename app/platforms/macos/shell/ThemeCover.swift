@@ -6,8 +6,13 @@
 //   no picture now (the page draws it without one, never with a view transition).
 // - `cut` (a box, its corners): the picture cut out there, where the page card is as it moves (the hosted window and
 //   the card's frame under it show through); none: not cut.
-// - `reveal` (a circle's centre, its radii from and to, a time): the picture gone in a circle growing from there, once
-//   what the page drew under it is on screen (WebKit's next presentation update). Answered when the circle has grown.
+// - `reveal` (a circle's centre, its radii from and to, a time; a `style`): the picture gone in a circle growing from
+//   there, once what the page drew under it is on screen (WebKit's next presentation update); with a style of
+//   CoverEffects.swift's (Settings › Appearance, "Space transition"), taken apart that way instead, from the same
+//   centre (the card's), uncut (the old theme's skin over everything as it goes), the circle where Metal can't. Answered
+//   when it has gone.
+// - `warm`: the effects' shaders made now (the page asks once a style other than the circle is chosen), so the first
+//   switch doesn't wait for them.
 // - `end`: the picture gone (after the page's next presentation update: what it drew last is on screen first).
 // Before 2026-12-08 the page's own view transition was the picture (WebKit's): each one kept its pictures of the window
 // for good, ~46 MB a switch at 1512 × 982 (WebKit's ViewTransition never lets go of its captured elements; nothing a
@@ -37,11 +42,17 @@ final class ThemeCover {
     private var cap: Timer?
     private var revealDone: ((Bool) -> Void)?
     private let say: (String) -> Void
+    private let haptic: () -> Void
+    // The picture shown (an effect takes it apart) and the effect running, if one is.
+    private var image: CGImage?
+    private var effect: CoverEffect?
     private(set) var shows = 0
+    private(set) var effects: [String] = [] // (each effect run, by its style: the app's tests read it)
     var isUp: Bool { view != nil }
 
-    init(say: @escaping (String) -> Void) {
+    init(say: @escaping (String) -> Void, haptic: @escaping () -> Void = {}) {
         self.say = say
+        self.haptic = haptic
         for layer in [holder, picture] { layer.actions = ThemeCover.noActions }
         circleMask.fillRule = .evenOdd
         cutMask.fillRule = .evenOdd
@@ -102,6 +113,8 @@ final class ThemeCover {
         picture.mask = nil
         picture.contentsScale = webView.window?.backingScaleFactor ?? 2
         picture.contents = cg
+        picture.isHidden = false
+        image = cg
         parent.addSubview(view, positioned: .above, relativeTo: webView)
         CATransaction.commit()
         CATransaction.flush()
@@ -153,9 +166,12 @@ final class ThemeCover {
         CATransaction.commit()
     }
 
-    // The picture gone in a circle at (x, y) from r0 to r1 over `ms`, once the page's drawing under it is on screen.
-    // `done(true)` when it has grown (false: the cover went first).
-    func reveal(x: CGFloat, y: CGFloat, r0: CGFloat, r1: CGFloat, ms: Double, done: @escaping (Bool) -> Void) {
+    // The effects' shaders made (the first effect then needs no wait for them).
+    func warm() { CoverGPU.shared?.warm() }
+
+    // The picture gone in a circle at (x, y) from r0 to r1 over `ms` (or taken apart in `style`, from there), once the
+    // page's drawing under it is on screen. `done(true)` when it has gone (false: the cover went first).
+    func reveal(x: CGFloat, y: CGFloat, r0: CGFloat, r1: CGFloat, ms: Double, style: String? = nil, done: @escaping (Bool) -> Void) {
         guard view != nil, let webView else { return done(false) }
         revealDone?(false)
         revealDone = done
@@ -168,6 +184,7 @@ final class ThemeCover {
                 if let done = self.revealDone { self.revealDone = nil; done(true) }
                 return
             }
+            if let style, let kind = CoverStyle(rawValue: style), self.runEffect(kind, x: x, y: y, inner: r0, in: view, mine: mine) { return }
             let size = view.bounds.size
             let from = ThemeCover.circlePath(x: x, y: y, r: max(0, r0), in: size)
             let to = ThemeCover.circlePath(x: x, y: y, r: max(0, r1), in: size)
@@ -194,6 +211,58 @@ final class ThemeCover {
         }
     }
 
+    // The picture taken apart in `kind` (CoverEffects.swift) over it, its own layer hidden as the effect's first frame (the
+    // picture as it is) is shown; at its end nothing of it left, the reveal answered. False: no effect here (the circle).
+    private func runEffect(_ kind: CoverStyle, x: CGFloat, y: CGFloat, inner: CGFloat, in view: CoverView, mine: Int) -> Bool {
+        guard let image, let scale = view.window?.backingScaleFactor else { return false }
+        let from = CFAbsoluteTimeGetCurrent()
+        guard let fx = CoverEffect.make(style: kind, image: image, size: view.bounds.size, scale: scale, origin: CGPoint(x: x, y: y), inner: inner,
+                                        notch: ThemeCover.notch(in: view), haptic: haptic) else {
+            say("theme cover: no \(kind.rawValue) effect here (no Metal): the circle")
+            return false
+        }
+        effect = fx
+        effects.append(kind.rawValue)
+        if effects.count > 20 { effects.removeFirst() }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        holder.mask = nil
+        holder.addSublayer(fx.layer)
+        fx.layer.frame = view.bounds
+        CATransaction.commit()
+        fx.start(in: view, firstShown: { [weak self] in self?.picture.isHidden = true }) { [weak self] finished in
+            guard let self, mine == self.number else { return }
+            self.say("theme cover: \(kind.rawValue) \(finished ? "done" : "stopped") in \(ThemeCover.ms(since: from)) ms, \(fx.frames) frame(s)")
+            self.holder.isHidden = true
+            self.dropEffect()
+            if let done = self.revealDone { self.revealDone = nil; done(finished) }
+        }
+        return true
+    }
+
+    private func dropEffect() {
+        guard let fx = effect else { return }
+        effect = nil
+        fx.stop()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fx.layer.removeFromSuperlayer()
+        CATransaction.commit()
+    }
+
+    // Where the camera is, at the view's top (its x in the view): the notch's middle when the view's screen has one
+    // under it, else the view's top middle.
+    static func notch(in view: NSView) -> CGPoint {
+        let b = view.bounds
+        var x = b.midX
+        if let window = view.window, let screen = window.screen, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            let middle = window.convertPoint(fromScreen: NSPoint(x: (left.maxX + right.minX) / 2, y: screen.frame.maxY))
+            let p = view.convert(middle, from: nil)
+            if p.x > b.minX + 40 && p.x < b.maxX - 40 { x = p.x }
+        }
+        return CGPoint(x: x, y: 0)
+    }
+
     // Gone, once what the page drew last is on screen.
     func end() {
         guard view != nil, let webView else { return endNow() }
@@ -210,6 +279,8 @@ final class ThemeCover {
         cap?.invalidate()
         cap = nil
         if let done = revealDone { revealDone = nil; done(false) }
+        dropEffect()
+        image = nil
         guard let view else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -218,6 +289,7 @@ final class ThemeCover {
         holder.mask = nil
         picture.mask = nil
         picture.contents = nil
+        picture.isHidden = false
         holder.removeFromSuperlayer()
         CATransaction.commit()
         view.removeFromSuperview()
