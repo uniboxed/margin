@@ -38,7 +38,7 @@ import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
-import { circleAt, mixLayout, motionBegins, motionOver, moveCard, revealCircle, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
+import { circleAt, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
 import { pickTransition, transitionSetting } from '../ui/space-transitions.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
@@ -796,6 +796,10 @@ async function heldSwap(pkg: any, circle: boolean) {
             const to = runtime?.view.measurePageOuter() ?? null;
             const viewport = { width: innerWidth, height: innerHeight };
             const centre = { left: viewport.width / 2, top: viewport.height / 2, width: 0, height: 0 };
+            // (The old picture cut out where both themes draw the card: the circle grows around the card, never over it,
+            // as when the card moves. Before, the circle went over the card too: 2026-12-09, Tirth.)
+            const hole = before && to ? sharedCard(before, to) : null;
+            if (hole) appCover.cut(hole);
             await appCover.reveal(revealCircle(before ?? to ?? centre, to ?? centre, viewport), REVEAL_MS);
           }
           return result;

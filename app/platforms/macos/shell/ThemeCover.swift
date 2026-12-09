@@ -9,7 +9,7 @@
 // - `reveal` (a circle's centre, its radii from and to, a time; a `style`): the picture gone in a circle growing from
 //   there, once what the page drew under it is on screen (WebKit's next presentation update); with a style of
 //   CoverEffects.swift's (Settings › Appearance, "Space transition"), taken apart that way instead, from the same
-//   centre (the card's), uncut (the old theme's skin over everything as it goes), the circle where Metal can't. Answered
+//   centre (the card's), cut out at the card as the picture is (never over the card), the circle where Metal can't. Answered
 //   when it has gone.
 // - `warm`: the effects' shaders made now (the page asks once a style other than the circle is chosen), so the first
 //   switch doesn't wait for them.
@@ -37,6 +37,8 @@ final class ThemeCover {
     private let picture = CALayer()
     private let circleMask = CAShapeLayer()
     private let cutMask = CAShapeLayer()
+    // (The same cut for an effect's layer: a mask is one layer's only.)
+    private let effectCut = CAShapeLayer()
     // Each `show` its own number: a step for one that's gone (ended, replaced) does nothing.
     private var number = 0
     private var cap: Timer?
@@ -56,6 +58,8 @@ final class ThemeCover {
         for layer in [holder, picture] { layer.actions = ThemeCover.noActions }
         circleMask.fillRule = .evenOdd
         cutMask.fillRule = .evenOdd
+        effectCut.fillRule = .evenOdd
+        effectCut.actions = ThemeCover.noActions
         circleMask.actions = ThemeCover.noActions
         cutMask.actions = ThemeCover.noActions
         picture.contentsGravity = .resize
@@ -160,8 +164,12 @@ final class ThemeCover {
             cutMask.frame = view.bounds
             cutMask.path = ThemeCover.cutPath(box, in: view.bounds.size)
             picture.mask = cutMask
+            effectCut.frame = view.bounds
+            effectCut.path = cutMask.path
+            effect?.layer.mask = effectCut
         } else {
             picture.mask = nil
+            effect?.layer.mask = nil
         }
         CATransaction.commit()
     }
@@ -229,6 +237,12 @@ final class ThemeCover {
         holder.mask = nil
         holder.addSublayer(fx.layer)
         fx.layer.frame = view.bounds
+        // (Cut out at the card as the picture is: the effect around the card, never over it.)
+        if picture.mask != nil {
+            effectCut.frame = view.bounds
+            effectCut.path = cutMask.path
+            fx.layer.mask = effectCut
+        }
         CATransaction.commit()
         fx.start(in: view, firstShown: { [weak self] in self?.picture.isHidden = true }) { [weak self] finished in
             guard let self, mine == self.number else { return }
@@ -246,6 +260,7 @@ final class ThemeCover {
         fx.stop()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        fx.layer.mask = nil
         fx.layer.removeFromSuperlayer()
         CATransaction.commit()
     }
