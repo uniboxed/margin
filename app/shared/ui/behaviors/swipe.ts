@@ -156,7 +156,8 @@ export function installSwipe(rt: Rt) {
       copy.classList.add('m-swipe-ghost');
       for (const [name, value] of props) copy.style.setProperty(name, value);
       const b = s.bases[i];
-      Object.assign(copy.style, { position: 'absolute', top: `${b.top}px`, left: `${b.left + Number(dir) * s.width}px`, width: `${b.width}px`, height: `${b.height}px`, margin: '0', pointerEvents: 'none' });
+      // (Its whole box the part's, `b` its border box: a part sized by its content box, padded, drawn as wide.)
+      Object.assign(copy.style, { position: 'absolute', top: `${b.top}px`, left: `${b.left + Number(dir) * s.width}px`, width: `${b.width}px`, height: `${b.height}px`, boxSizing: 'border-box', margin: '0', pointerEvents: 'none' });
       s.el.append(copy);
       copies.push(copy);
     });
