@@ -233,15 +233,15 @@ for (const [name, engine] of ENGINES) {
           assert.equal(card.top, 8);
           assert.equal(await ev(() => T.rtComputed('.runner', 'animation-name')), 'px-run');
           // The sprite: rows 0-5 from its 1 px box's top, the last its feet, on the card's edge; inside the lane.
-          const seen = new Set<number>();
-          for (let i = 0; i < 6; i++) {
-            const r = (await ev(() => T.rtRect('.runner')))!;
+          const at = (r: { top: number, left: number }) => {
             assert.equal(r.top + 6, card.top, 'its feet on the card\'s top edge');
             assert.ok(r.left >= lane.left && r.left + 7 <= lane.right, `in the lane (${r.left})`);
-            seen.add(Math.round(r.left));
-            await page.waitForTimeout(120);
-          }
-          assert.ok(seen.size >= 2, `… and running (${[...seen]})`);
+          };
+          const first = (await ev(() => T.rtRect('.runner')))!;
+          at(first);
+          // Running: it reaches another place in the lane (the next of its steps), its feet still on the edge.
+          await page.waitForFunction((x) => Math.round(T.rtRect('.runner')!.left) !== x, Math.round(first.left));
+          at((await ev(() => T.rtRect('.runner')))!);
           await ev(() => T.rtLoading(false));
         }
         await mount();
