@@ -28,6 +28,7 @@ import { buildViewModel, letGoWords, paletteItems, LIBRARY_SECTIONS } from './vi
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
 import { resolveSettings } from './theme-loader.ts';
+import { themeOwnSettings } from './theme-schema.ts';
 import { menuItems } from './behaviors/menu-items.ts';
 import * as V from '../../../extension/shared/view.ts';
 import { createSwitching, NEW_TAB, opensNewTab } from '../../../extension/shared/switching.ts';
@@ -87,7 +88,7 @@ type Ui = UiState & { palette: NonNullable<UiState['palette']> } & Record<string
 type HostState = ReturnType<Host['getState']>;
 // What each behavior is given (ui/behaviors/): the runtime's parts, and what it does for them (createRuntime).
 export type Rt = {
-  host: Host, theme: LoadedTheme, themeInfo: Readonly<{ id: string, name: string, settings: Record<string, any> }>,
+  host: Host, theme: LoadedTheme, themeInfo: Readonly<{ id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> }>,
   view: View, doc: Document, win: Window & typeof globalThis, container: ShadowRoot | Document,
   /** Margin's pixels per page pixel. */
   scale: () => number,
@@ -292,7 +293,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onRun: stays && onSwitchRun ? (run) => { if (!destroyed) onSwitchRun(run); } : null,
   });
 
-  const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {} });
+  const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {} });
   // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
   let drawsSettingsNav = false;
   // The UI state with what the host knows (its window, tab and mode).
@@ -341,7 +342,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   // The theme's settings: what's saved, with a width being dragged (resize).
   function themeSettings(state: (Partial<State> & Record<string, any>) | null) {
-    const own = state?.settings?.themes?.[theme.id];
+    // (Its own as saved, Margin's one sidebar width over them: theme-schema.ts themeOwnSettings.)
+    const own = themeOwnSettings(state?.settings, theme.manifest, theme.id);
     const p = pending.themeSettings;
     if (p && !p.live) {
       const agrees = Object.entries(p.values).every(([k, v]) => own?.[k] === v);

@@ -341,9 +341,14 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .resizer.m-resizing, .resizer:hover { background: repeating-linear-gradient(to bottom, var(--line) 0 2px, transparent 2px 6px) center / 2px 100% no-repeat; }
 .pixel.m-resizing { cursor: col-resize; }
 
-/* Swiping between spaces (Margin's m-swipe): the header and the list move with the fingers. */
-.column.m-swiping .swipes { transform: translateX(var(--m-swipe-offset, 0px)); }
-.column.m-settling .swipes { transition: transform .2s steps(5); }
+/* Swiping between spaces (Margin's m-swipe), with Dia's own feel as Arcadia's (`--m-swipe-feel: dia`: the list at
+   half the fingers' distance, their choice at the lift, its rubber band, a haptic tick in Margin.app as the nearer space
+   changes, a click's or key's switch slid in too): the header and the list move with the fingers; let go, the settle is
+   its spring as Margin's `--m-swipe-settle`, from `--m-swipe-from`, its end held (`forwards`). */
+@keyframes pixel-swipe-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+.column { --m-swipe-feel: dia; }
+.column.m-swiping .swipes { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.column.m-settling .swipes { transform: translateX(var(--m-swipe-offset, 0px)); animation: pixel-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 
 /* Pressed, dragged, dropped (Margin's m-drag and m-drop). */
 .row.m-pressed { transform: translateY(1px); }
@@ -713,7 +718,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 
 @media (prefers-reduced-motion: reduce) {
   .tab.busy .fav, .eq i, .load-bar.on, .reload.loading .pix, .address .caret, .launcher-field .caret { animation: none !important; }
-  .column.m-settling .swipes, .gesture, .load-bar { transition: none; }
+  .gesture, .load-bar { transition: none; }
   /* The runner stands still in the lane's middle, on its first pair of legs. */
   .load-bar.on .runner, .load-bar.on .runner::before, .load-bar.on .runner::after { animation: none !important; }
   .load-bar.on .runner { transform: translateX(104px); }

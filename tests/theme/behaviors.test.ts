@@ -262,7 +262,7 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         assert.deepEqual(await sent(), [], 'peek sends nothing');
       });
 
-      await t.test('resize: the handle drags the width within the theme\'s bounds, live layouts, saved as the theme\'s setting', async () => {
+      await t.test('resize: the handle drags the width within the theme\'s bounds, live layouts, saved as Margin\'s one width (every theme\'s)', async () => {
         await mount();
         await wait(() => T.rtLayoutsAll().length > 0);
         assert.equal((await ev(() => T.rtLayoutsAll())).at(-1), th.docked);
@@ -275,9 +275,9 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await wait((x) => T.rtLayoutsAll().at(-1) === x, th.docked + 50);
         const live = await ev(() => T.rtLayoutsAll());
         assert.ok(live.filter((l) => l > th.docked && l < th.docked + 50).length >= 1, `layouts while dragging: ${live.join(', ')}`);
-        assert.equal(await lastSent('updateThemeSettings'), null, 'nothing saved while dragging');
+        assert.equal(await lastSent('updateSettings'), null, 'nothing saved while dragging');
         await page.mouse.up();
-        assert.deepEqual(await lastSent('updateThemeSettings'), ['updateThemeSettings', { themeId, patch: { sidebarWidth: `${th.dragged}px` } }]);
+        assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { sharedSidebarWidth: th.dragged } }], 'saved as Margin\'s one width, every theme\'s');
         assert.equal((await vm()).settings.sidebarWidth, `${th.dragged}px`, 'shown before the state says so');
         // Past the theme's maximum (layout.sidebarMax) and minimum.
         const h2 = await rect('.resizer');
@@ -285,18 +285,18 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.down();
         await page.mouse.move(h2.x + 600, h2.y, { steps: 4 });
         await page.mouse.up();
-        assert.deepEqual((await lastSent('updateThemeSettings'))![1].patch, { sidebarWidth: `${th.max}px` });
+        assert.deepEqual((await lastSent('updateSettings'))![1].patch, { sharedSidebarWidth: th.max });
         await wait((x) => T.rtLayoutsAll().at(-1) === x, th.max + gap);
         const h3 = await rect('.resizer');
         await page.mouse.move(h3.x, h3.y);
         await page.mouse.down();
         await page.mouse.move(h3.x - 600, h3.y, { steps: 4 });
         await page.mouse.up();
-        assert.deepEqual((await lastSent('updateThemeSettings'))![1].patch, { sidebarWidth: `${th.min}px` });
+        assert.deepEqual((await lastSent('updateSettings'))![1].patch, { sharedSidebarWidth: th.min });
         // Double-click: the default.
         const h4 = await rect('.resizer');
         await page.mouse.dblclick(h4.x, h4.y);
-        assert.deepEqual((await lastSent('updateThemeSettings'))![1].patch, { sidebarWidth: `${th.def}px` });
+        assert.deepEqual((await lastSent('updateSettings'))![1].patch, { sharedSidebarWidth: th.def });
         await wait((x) => T.rtLayoutsAll().at(-1) === x, th.docked);
       });
 
@@ -322,13 +322,13 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         assert.ok(live.filter((l) => l > th.docked && l < th.docked + 50).length >= 1, `layouts while dragging: ${live.join(', ')}`);
         assert.deepEqual((await ev(() => T.rtResizing())).map(([on]) => on), [true], 'still one word while dragging');
         await page.mouse.up();
-        assert.deepEqual(await lastSent('updateThemeSettings'), ['updateThemeSettings', { themeId, patch: { sidebarWidth: `${th.dragged}px` } }]);
+        assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { sharedSidebarWidth: th.dragged } }], 'saved as Margin\'s one width, every theme\'s');
         assert.deepEqual((await ev(() => T.rtResizing())).at(-1), [false, th.dragged + gap], 'over: told after the page\'s place at the saved width was reported');
         assert.equal((await ev(() => T.rtResizing())).length, 2, 'begun once, over once');
         // Double-click: the default, as one change, its layout reported before the host hears it's over.
         const h2 = await rect('.resizer');
         await page.mouse.dblclick(h2.x, h2.y);
-        assert.deepEqual((await lastSent('updateThemeSettings'))![1].patch, { sidebarWidth: `${th.def}px` });
+        assert.deepEqual((await lastSent('updateSettings'))![1].patch, { sharedSidebarWidth: th.def });
         assert.deepEqual((await ev(() => T.rtResizing())).slice(2).map(([on]) => on), [true, false], 'the reset: begun and over');
         assert.deepEqual((await ev(() => T.rtResizing())).at(-1), [false, th.docked], 'the default\'s layout reported first');
       });

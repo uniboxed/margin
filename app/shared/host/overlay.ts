@@ -26,7 +26,7 @@
 import { createRuntime } from '../ui/runtime.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
 import { loadTheme, encodeStoredTheme } from '../ui/theme-loader.ts';
-import { wantsSystemMaterials } from '../ui/theme-schema.ts';
+import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
@@ -134,7 +134,7 @@ function flushNav() {
 // drawing took. `marginApp.stats()` has the counts (the app's tests read it).
 const SLOW_MS = 50;
 const SAY_EVERY_MS = 10_000;
-const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]), themeHolding: '',
+const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]), themeHolding: '', themeComing: '',
   // Themes the app sent that weren't drawn (`swapTheme`): another came after it first, or it's the one drawn already.
   themesSkipped: { superseded: 0, drawn: 0 } };
 const saidAt = new Map();
@@ -507,7 +507,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false }
     let files: { [k: string]: Uint8Array<ArrayBuffer>; } | null = null;
     try { files = Object.fromEntries(Object.entries(pkg.files ?? {}).map(([p, b64]) => [p, decode(String(b64))])); } catch { why = 'its files aren\'t readable'; }
     if (files) {
-      const read = files, settings = host.getState()?.settings?.themes?.[pkg.id] ?? null;
+      const read = files, settings = ownSettings(pkg);
       loaded = await materials.readTheme(wantsSystemMaterials(pkg.manifest),
         () => loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: read }, { document, settings }));
       if (!loaded.ok) why = `refused: ${(loaded as any).report.errors.length} problem(s) in ${reasonKinds((loaded as any).report.errors)}`;
@@ -521,7 +521,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false }
   if (!fallback && !previewing) themeFailure = null;
   // What a preview puts back: this, Arcadia standing in included.
   // (A preview on screen: never the package drawn, whatever it is.)
-  if (!previewing) { drawn = { pkg, fallback }; drawnSettings = settingsKey(pkg.id); } else drawnSettings = null;
+  if (!previewing) { drawn = { pkg, fallback }; drawnSettings = settingsKey(pkg); } else drawnSettings = null;
   const keep = { ...(runtime ? { palette: runtime.ui.palette, settingsOpen: runtime.ui.settingsOpen, settingsStatus: runtime.ui.settingsStatus } : {}), notice: notices.view(), gesture: gestures.shown };
   watcher.disconnect();
   runtime?.destroy();
@@ -663,6 +663,17 @@ function hostedCovering(slot: Box, ms: number): Promise<boolean> {
     check();
   });
 }
+/** A hosted window said (`hostedFrame`) within `ms`, or one is already; false: none came. */
+function hostedComes(ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (ok: boolean) => { hostedWaiters.delete(check); if (timer) clearTimeout(timer); resolve(ok); };
+    function check() { if (hostedBox) finish(true); }
+    hostedWaiters.add(check);
+    timer = setTimeout(() => finish(false), ms);
+    check();
+  });
+}
 /** The motion's switch (`marginApp.setMotion`: the app's tests turn it off, or on even in a page that's hidden, as
  *  theirs are off every display). */
 let motionOn: boolean | 'always' = true;
@@ -698,6 +709,17 @@ async function swapTheme(pkg: any) {
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
   if (!motionWanted()) return heldSwap(pkg, false);
+  // (An app's window on its way into the page area, the theme here first (a switch parks the one shown, then shows the
+  // next: 2026-12-09, from Notes to a Safari tab, the theme came in the ~50 ms between): waited for, at most
+  // HOSTED_WAIT_MS, so its card moves rather than the circle alone. Not for a page of Margin's own, nothing to wait for.)
+  // (Nor for one that isn't coming: minimized, in another window, out of Margin's.)
+  if (hostedBox == null && host?.pageHosted && !hostedBoxes.length && !['minimized', 'elsewhere', 'outside'].includes(String(host.pageState))) {
+    stats.themeComing = String(pkg?.id ?? ''); // (its id while it waits: the app's tests wait for it)
+    await hostedComes(HOSTED_WAIT_MS);
+    stats.themeComing = '';
+    if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
+    if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
+  }
   const page = runtime?.view.pageEl;
   // (One hosted window, the page drawn whole: the card moves. A split's panes, or a card's window too: the circle alone.)
   const card = hostedBox != null && !hostedBoxes.length && !host?.layout?.panes && page instanceof HTMLElement;
@@ -710,13 +732,23 @@ function skipped(pkg: any, why: 'superseded' | 'drawn') {
 /** The package drawn now, exactly (its files and settings too; not Arcadia standing in for it, nor a runtime gone). */
 function sameAsDrawn(pkg: any): boolean {
   if (!runtime || !drawn || drawn.fallback || !pkg || drawn.pkg?.id !== pkg.id) return false;
-  if (drawnSettings === null || drawnSettings !== settingsKey(pkg.id)) return false;
+  if (drawnSettings === null || drawnSettings !== settingsKey(pkg)) return false;
   try { return drawn.pkg === pkg || JSON.stringify(drawn.pkg) === JSON.stringify(pkg); } catch { return false; }
 }
 /** The theme's settings as its package was drawn with them (`mount`), to say whether drawing it again would differ;
  *  null while a preview is on screen. */
 let drawnSettings: string | null = null;
-const settingsKey = (id: string) => { try { return JSON.stringify(host?.getState()?.settings?.themes?.[id] ?? null); } catch { return null; } };
+/** A package's theme.json as an object (the app sends it as text; checked when it's loaded), kept per package; null: unreadable. */
+const manifests = new WeakMap<object, any>();
+function manifestOf(pkg: any) {
+  if (!pkg || typeof pkg !== 'object') return null;
+  if (typeof pkg.manifest !== 'string') return pkg.manifest ?? null;
+  if (!manifests.has(pkg)) { let m = null; try { m = JSON.parse(pkg.manifest); } catch {} manifests.set(pkg, m); }
+  return manifests.get(pkg);
+}
+/** A theme's own settings as saved, Margin's one sidebar width over them (ui/theme-schema.ts themeOwnSettings). */
+const ownSettings = (pkg: any) => themeOwnSettings(host?.getState()?.settings, manifestOf(pkg), String(pkg?.id ?? ''));
+const settingsKey = (pkg: any) => { try { return JSON.stringify(ownSettings(pkg) ?? null); } catch { return null; } };
 function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: boolean, motion: 'card' | 'circle' | 'none', frames?: number, motionMs?: number, picture: 'cover' | 'transition' | 'none' }, waited: string | null) {
   stats.themeSwaps.push(entry);
   if (stats.themeSwaps.length > 20) stats.themeSwaps.shift();
@@ -1357,7 +1389,7 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
   // The window this page draws for. The app's tests read it.
   windowId: () => host?.windowId ?? null,
   // Drawn in Margin's own window, in which mode, and whether its palette is open (the app's tests read them).
-  appWindow: () => ({ appWindow: !!host?.appWindow, mode: host?.mode ?? null, palette: !!runtime?.paletteOpen }),
+  appWindow: () => ({ appWindow: !!host?.appWindow, mode: host?.mode ?? null, palette: !!runtime?.paletteOpen, pageHosted: !!host?.pageHosted }),
   // The theme the overlay couldn't draw, if it fell back to Arcadia (the app's tests read it).
   themeFailure: () => (themeFailure ? { ...themeFailure } : null),
   // The preview's bar, for the app's tests: what it says, and a press of one of its buttons.

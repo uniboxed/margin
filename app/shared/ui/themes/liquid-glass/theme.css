@@ -410,9 +410,14 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .lg.m-resizing { cursor: col-resize; }
 .lg.m-resizing .sidebar { transition: none; }
 
-/* Swiping between spaces (Margin's m-swipe): the name and the list move with the fingers. */
-.column.m-swiping .swipes { transform: translateX(var(--m-swipe-offset, 0px)); }
-.column.m-settling .swipes { transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+/* Swiping between spaces (Margin's m-swipe), with Dia's own feel as Arcadia's (`--m-swipe-feel: dia`: the list at
+   half the fingers' distance, their choice at the lift, its rubber band, a haptic tick in Margin.app as the nearer space
+   changes, a click's or key's switch slid in too): the name and the list move with the fingers; let go, the settle is
+   its spring as Margin's `--m-swipe-settle`, from `--m-swipe-from`, its end held (`forwards`). */
+@keyframes lg-swipe-settle { from { transform: translateX(var(--m-swipe-from, 0px)); } }
+.column { --m-swipe-feel: dia; }
+.column.m-swiping .swipes { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
+.column.m-settling .swipes { transform: translateX(var(--m-swipe-offset, 0px)); animation: lg-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 
 /* Pressed, dragged, dropped (Margin's m-drag and m-drop). */
 .row.m-pressed { transform: scale(.985); }

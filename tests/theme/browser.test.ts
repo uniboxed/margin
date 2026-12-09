@@ -132,6 +132,8 @@ for (const [name, engine] of ENGINES) {
         const sentNow = async () => (await page.evaluate(() => T.rtSent())).filter(([type]) => !/^(sidebarScroll|setSidebarScroll)$/.test(type));
         await click('.today .tab', 2);
         await click('.chip', 1);
+        // (Its space slid in, as a swipe's, with Dia's feel since 2026-12-09: the clicks after it once it's in.)
+        await page.waitForFunction(() => !T.rtClasses('[m-swipe="spaces"]')?.some((c) => c === 'm-swiping' || c === 'm-settling'));
         await click('.folder-head', 0);
         await click('[aria-label="Back"]');
         await click('.clear');
