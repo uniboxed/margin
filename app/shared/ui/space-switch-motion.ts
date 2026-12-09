@@ -423,7 +423,11 @@ export type MoveRun = { finish(): void, done: Promise<{ moved: boolean, frames: 
 export type Cover = {
   show(): Promise<boolean | 'none'>,
   cut(box: (Box & { radii: number[] }) | null): void,
-  reveal(circle: { x: number, y: number, r0: number, r1: number }, ms: number): Promise<boolean>,
+  /** The transition the next reveal takes the picture away with (ui/space-transitions.ts): 'circle', or an effect that
+   *  takes the picture apart. Without: the circle. */
+  pick?(): string,
+  /** The picture gone in `style` (what `pick` chose; without, the cover picks), from the circle's centre. */
+  reveal(circle: { x: number, y: number, r0: number, r1: number }, ms: number, style?: string): Promise<boolean>,
   end(): void,
 };
 
@@ -530,9 +534,14 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     const end = to as CardLook | null;
     const c = circle as { x: number, y: number, r0: number, r1: number } | null;
     if (!over && c) {
-      // (The circle once what's drawn under the picture is on screen, the card moving meanwhile.)
-      const grown = cover!.reveal(c, REVEAL_MS).catch(() => false);
+      // (The circle once what's drawn under the picture is on screen, the card moving meanwhile. An effect takes the
+      // picture apart for longer than the card moves (0.85 to 1.9 s): the card keeps its place, the picture's own card,
+      // till the picture's gone, then moves among the new theme's own (its sidebar beside it). Moved meanwhile, it lay
+      // over the old sidebar's picture, or left the old card's picture showing beside it: 2026-12-09, Tirth.)
+      const style = cover!.pick?.() ?? 'circle';
+      const grown = cover!.reveal(c, REVEAL_MS, style).catch(() => false);
       if (end) {
+        if (style !== 'circle') await grown;
         motion = cardMotion(win, from, end, say);
         if (over) motion.finish();
         await motion.done;

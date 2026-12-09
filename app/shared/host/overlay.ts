@@ -693,6 +693,15 @@ const transitions = () => typeof (document as any).startViewTransition === 'func
 let lastTransition: string | null = null;
 let coverWarm = false;
 const transitionChosen = () => (host?.getState()?.settings as { spaceTransition?: unknown } | undefined)?.spaceTransition;
+// The transition for the next reveal, chosen once (counted, and kept as the last for Shuffle's next).
+let picked: string | null = null;
+function chooseTransition() {
+  const style = pickTransition(transitionChosen(), lastTransition);
+  lastTransition = style;
+  stats.transitions.push(style);
+  if (stats.transitions.length > 20) stats.transitions.shift();
+  return style;
+}
 const appCover: Cover = {
   // (The Mac's answer: true, up; "none", no picture now (never a view transition then). Margin for Windows': false.)
   show: () => post('cover', { step: 'show' }).then((up) => {
@@ -700,12 +709,11 @@ const appCover: Cover = {
     return up === true ? true : up === 'none' ? 'none' : false;
   }, () => 'none' as const),
   cut: (box) => { void post('cover', { step: 'cut', box }).catch(() => {}); },
-  reveal: (c, ms) => {
-    const style = pickTransition(transitionChosen(), lastTransition);
-    lastTransition = style;
-    stats.transitions.push(style);
-    if (stats.transitions.length > 20) stats.transitions.shift();
-    return post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms, style }).then((grown) => grown === true, () => false);
+  pick: () => (picked = chooseTransition()),
+  reveal: (c, ms, style) => {
+    const as = style ?? picked ?? chooseTransition();
+    picked = null;
+    return post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms, style: as }).then((grown) => grown === true, () => false);
   },
   end: () => { void post('cover', { step: 'end' }).catch(() => {}); },
 };
