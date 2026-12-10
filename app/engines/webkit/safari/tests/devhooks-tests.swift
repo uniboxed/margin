@@ -13,6 +13,7 @@ final class FakeDevWorld: DevHookWorld {
     func devKey(_ name: String) -> String? { hosted.append("key \(name)"); return nil }
     func devSidebar(width: Int) -> String? { hosted.append("sidebar \(width)"); return nil }
     func devDrag(dx: Int, frames: Int, done: @escaping (String) -> Void) -> String? { hosted.append("drag \(dx),\(frames)"); done("dragged \(frames) frames in 0 ms"); return nil }
+    func devSwipe(plan: String, done: @escaping (String) -> Void) -> String? { hosted.append("swipe \(plan)"); done("swiped"); return nil }
     func devFront() -> String { "mechanism level, page shown" }
     func devPage(_ what: String, row: String?, done: @escaping (String) -> Void) { done(what == "field" ? "focused true, length 3, palette true" : "at 120,600") }
     func devUI(_ action: String, arg: String?, done: @escaping (String) -> Void) { done("dispatched: true") }
@@ -52,6 +53,10 @@ func devHooksTests() {
               && hooks.heard(.host, ["key": "quit"]).contains("refused: no such key") && world.hosted.suffix(2) == ["key palette", "key close"], "\(world.hosted)")
         check("dev hook: host sidebar: a width in points, within reason", hooks.heard(.host, ["sidebar": "300"]).contains("host sidebar 300") && hooks.heard(.host, ["sidebar": "9000"]).contains("refused: not a width")
               && hooks.heard(.host, ["sidebar": "wide"]).contains("refused: not a width") && world.hosted.last == "sidebar 300", "\(world.hosted)")
+        check("dev hook: host swipe: a plan of swipes, flicks and waits, within reason, its line once it's over",
+              hooks.heard(.host, ["swipe": "L,w120,r,l"]).contains("host swipe L,w120,r,l") && world.hosted.last == "swipe L,w120,r,l" && hooks.lines.contains { $0.contains("dev hook: swipe: swiped") }
+              && hooks.heard(.host, ["swipe": "L,X"]).contains("refused: not a swipe plan") && hooks.heard(.host, ["swipe": "w9000"]).contains("refused: not a swipe plan")
+              && hooks.heard(.host, ["swipe": ""]).contains("refused: not a swipe plan") && hooks.heard(.host, ["swipe": Array(repeating: "L", count: 25).joined(separator: ",")]).contains("refused: not a swipe plan"), "\(world.hosted)")
         check("dev hook: host drag: a drag of the sidebar's handle in the page (dx, frames), within reason, its line once it's let go",
               hooks.heard(.host, ["drag": "120,90"]).contains("host drag 120,90") && world.hosted.last == "drag 120,90" && hooks.lines.contains { $0.contains("dev hook: drag: dragged 90 frames") }
               && hooks.heard(.host, ["drag": "9000,90"]).contains("refused: not a drag") && hooks.heard(.host, ["drag": "120"]).contains("refused: not a drag") && hooks.heard(.host, ["drag": "-120,0"]).contains("refused: not a drag"), "\(world.hosted)")

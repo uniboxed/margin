@@ -70,6 +70,25 @@ test('materials: a theme is never read with them on for the panel: its want drop
   assert.equal(a.on, true, 'a panel opened after the reading gets them');
 });
 
+test('materials: a theme read but not drawn (a swap given way to a swipe): back as the theme drawn asks, either way', async () => {
+  // Drawn: a theme without them; read: one with them (on as it's read); let go: off again.
+  const a = app();
+  const m = createMaterials(a.ask, a.known);
+  await m.readTheme(false, async () => {});
+  await m.readTheme(true, async () => assert.equal(a.on, true, 'on as its sheet is read'));
+  await m.restore(false);
+  assert.equal(a.on, false, 'off again: the theme drawn has none');
+  // Drawn: one with them; read: one without (off as it's read); let go: on again.
+  await m.readTheme(true, async () => {});
+  await m.readTheme(false, async () => assert.equal(a.on, false, 'off as its sheet is read'));
+  await m.restore(true);
+  assert.equal(a.on, true, 'on again: the theme drawn has them');
+  // As they are already: nothing asked.
+  const asked = a.asks.length;
+  await m.restore(true);
+  assert.equal(a.asks.length, asked);
+});
+
 test('materials: no app (Windows, the extension): nothing turns on, and every ask still resolves', async () => {
   const a = app({ refuse: true });
   const m = createMaterials(a.ask, a.known);

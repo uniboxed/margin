@@ -138,6 +138,9 @@ const SAY_EVERY_MS = 10_000;
 const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]), themeHolding: '', themeComing: '',
   // Themes the app sent that weren't drawn (`swapTheme`): another came after it first, or it's the one drawn already.
   themesSkipped: { superseded: 0, drawn: 0 },
+  // (Swaps given way to a swipe begun before their theme was drawn, tried again once it landed; of them, those whose theme
+  // was read already, then let go: `themesReadUnused`.)
+  themesDeferred: 0, themesReadUnused: 0,
   // The transitions asked of the app's cover, each switch's (ui/space-transitions.ts), the last 20.
   transitions: ([] as string[]) };
 const saidAt = new Map();
@@ -502,7 +505,7 @@ const materials = createMaterials((on) => post('appearance', { system: on }),
  * @param pkg the theme package (background/theme-package.ts ThemeMessage)
  * @param options `fallback`: it's Arcadia standing in (never falls back again)
  */
-async function mount(pkg: any, { fallback = false, preview: previewing = false }: { fallback?: boolean, preview?: boolean } = {}) {
+async function mount(pkg: any, { fallback = false, preview: previewing = false, giveWay = null }: { fallback?: boolean, preview?: boolean, giveWay?: (() => boolean) | null } = {}): Promise<unknown> {
   if (!host) return false;
   const id = typeof pkg?.id === 'string' ? pkg.id : '(no id)';
   let loaded: Awaited<ReturnType<typeof loadTheme>> | null = null;
@@ -522,6 +525,18 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false }
     if (previewing) return previewFailed(`Margin couldn’t draw it: ${why}.`);
     if (fallback) return void log('error', `Arcadia, the fallback theme, couldn't be drawn either (${why})`);
     return fallBack(id, why);
+  }
+  // A swap's theme read, a swipe begun meanwhile (`giveWay`; the input that came while it was read heard first): not
+  // drawn, the runtime the swipe is in kept, the swap tried again once it has landed (DEFERRED). Its fonts go, and the
+  // system's materials are as the theme drawn asks again (reading it set them for it).
+  if (giveWay && loaded?.ok) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (giveWay()) {
+      stats.themesReadUnused++;
+      loaded.unload();
+      void materials.restore(wantsSystemMaterials(drawn?.pkg?.manifest));
+      return DEFERRED;
+    }
   }
   if (!fallback && !previewing) themeFailure = null;
   // What a preview puts back: this, Arcadia standing in included.
@@ -601,16 +616,42 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false }
 // picture to hold it with (no cover, no view transitions): drawn as before, at once.
 const SWIPE_WAIT_MS = 4000;
 const HOSTED_WAIT_MS = 300;
-function swipeLanded(): Promise<void> {
-  const busy = () => { const root = runtime?.view.rootElement(); return !!root && (root.matches('.m-swiping, .m-settling') || !!root.querySelector('.m-swiping, .m-settling')); };
-  if (!busy()) return Promise.resolve();
+// The person's fingers moving on the trackpad over Margin's UI (the app's `wheelPhase`: `began`, its scroll under way,
+// not lifted yet), and when that was last said: a swipe of theirs may be about to begin, a theme isn't drawn meanwhile
+// (`swipeComing`). Fingers only resting (`mayBegin`, no scroll): nothing held for them.
+let fingersMoving = false;
+let fingersSaidAt = 0;
+/** The sidebar sliding: a swipe's slide under way or settling (ui/behaviors/swipe.ts `m-swiping`, `m-settling`). */
+function sliding(): boolean {
+  const root = runtime?.view.rootElement();
+  return !!root && (root.matches('.m-swiping, .m-settling') || !!root.querySelector('.m-swiping, .m-settling'));
+}
+/** A swipe under way (sliding), or the fingers moving on the trackpad. A lift never said: not after SWIPE_WAIT_MS. */
+function swipeComing(): boolean {
+  return sliding() || (fingersMoving && performance.now() - fingersSaidAt < SWIPE_WAIT_MS);
+}
+/** Once no swipe is coming (true), or SWIPE_WAIT_MS on (false: drawn anyway). */
+function swipeLanded(): Promise<boolean> {
+  if (!swipeComing()) return Promise.resolve(true);
   const from = performance.now();
   return new Promise((resolve) => {
     // (Timers, not frames: an overlay off screen gets none.)
-    const check = () => (!busy() || performance.now() - from > SWIPE_WAIT_MS ? resolve() : void setTimeout(check, 30));
+    const check = () => (!swipeComing() ? resolve(true) : performance.now() - from > SWIPE_WAIT_MS ? resolve(false) : void setTimeout(check, 30));
     setTimeout(check, 30);
   });
 }
+/** A swap given up before its theme was drawn (a swipe began meanwhile): tried again once it has landed. */
+const DEFERRED = Symbol('deferred');
+/** The swap under way waited SWIPE_WAIT_MS for a swipe already: it draws its theme now, whatever comes. */
+let swapForced = false;
+/** Whether the swap under way gives way to a swipe begun since it began (`swipeComing`), its theme not drawn yet. */
+const swipeBegunSince = () => !swapForced && swipeComing();
+/** How a swap mounts its theme: given way to a swipe begun while it was read. */
+const SWAP_MOUNT = { giveWay: swipeBegunSince };
+// A swipe begun while a switch's motion is under way (its card moving, the theme before pictured over the window for its
+// circle or effect, up to 1.9 s): the motion at its end at once, the picture gone, so the fingers move the sidebar
+// drawn, never under a picture of it. (After the sidebar's own listener: the swipe it began, if any, is on by then.)
+addEventListener('wheel', () => { if (moving && sliding()) moving.finish(); }, { passive: true });
 type Box = { left: number, top: number, right: number, bottom: number };
 /** The hosted window's bounds in this page, as the app last said them (`hostedFrame`); null: none hosted. */
 let hostedBox: Box | null = null;
@@ -726,7 +767,7 @@ function motionWanted(): boolean {
   return !!motionOn && !!host?.appWindow && (coverAsked() || transitions()) && (motionOn === 'always' || (document.visibilityState === 'visible'
     && !matchMedia('(prefers-reduced-motion: reduce)').matches));
 }
-async function swapTheme(pkg: any) {
+async function swapTheme(pkg: any): Promise<unknown> {
   // Only the last theme the app sent is drawn, from the one on screen: swiped on through several spaces before the
   // first's landed, each one's theme came meanwhile (2026-12-08, Tirth: from the first space's theme to the one stopped
   // at, never through each between). Already drawn, the very same package (back to a space with the theme on screen):
@@ -735,7 +776,20 @@ async function swapTheme(pkg: any) {
   if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
   const other = !!runtime && !!drawn && drawn.pkg?.id !== pkg?.id;
   if (!other) return mount(pkg);
-  await swipeLanded();
+  // Drawn once no swipe is coming: its slide landed and the fingers lifted. A swipe begun before its theme is drawn
+  // (the picture up, the new theme about to be drawn in its place): given way to, the swap tried again once it has
+  // landed (`DEFERRED`). Drawing a theme takes the page 100–280 ms and makes a new sidebar: a swipe under way then was
+  // frozen, then lost with the sidebar it was in, and the next ones went on under the theme's picture (2026-12-09,
+  // Tirth: swiping fast back and forth, it slowed down and stopped between spaces).
+  for (;;) {
+    const out = await swapOnce(pkg);
+    if (out !== DEFERRED) return out;
+    stats.themesDeferred++;
+    log('note', `theme ${JSON.stringify(String(pkg?.id ?? '').slice(0, 64))} not drawn yet: a swipe began first, drawn once it has landed`);
+  }
+}
+async function swapOnce(pkg: any): Promise<unknown> {
+  swapForced = !(await swipeLanded());
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
   if (!motionWanted()) return heldSwap(pkg, false);
@@ -793,7 +847,8 @@ function recordSwap(entry: { id: string, ms: number, waitedMs: number, covered: 
  *  pictured by the app (`appCover`) or, where it gives none, by a view transition. */
 async function heldSwap(pkg: any, circle: boolean) {
   const hold = !!host?.appWindow && hostedBox != null;
-  if (!hold && !circle) return mount(pkg);
+  if (swipeBegunSince()) return DEFERRED;
+  if (!hold && !circle) return mount(pkg, SWAP_MOUNT);
   if (coverAsked()) {
     const from = performance.now();
     const before = circle ? runtime?.view.measurePageOuter() ?? null : null;
@@ -805,7 +860,10 @@ async function heldSwap(pkg: any, circle: boolean) {
       shown = await appCover.show();
       if (shown === true) {
         try {
+          // (A swipe begun while the picture went up: nothing drawn, the picture gone, the swap tried again.)
+          if (swipeBegunSince()) return DEFERRED;
           const { result, waitMs, covered, waited } = await drawHeld(pkg);
+          if (result === DEFERRED) return DEFERRED;
           recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'cover' }, waited);
           if (circle && !cancelled) {
             const to = runtime?.view.measurePageOuter() ?? null;
@@ -826,9 +884,11 @@ async function heldSwap(pkg: any, circle: boolean) {
       if (circle) moving = null;
     }
     // (No picture now: drawn as it is, never with a view transition, which keeps its pictures for good.)
-    if (shown === 'none' || !transitions()) return mount(pkg);
+    if (swipeBegunSince()) return DEFERRED;
+    if (shown === 'none' || !transitions()) return mount(pkg, SWAP_MOUNT);
   }
-  if (!transitions()) return mount(pkg);
+  if (swipeBegunSince()) return DEFERRED;
+  if (!transitions()) return mount(pkg, SWAP_MOUNT);
   let result: unknown = false;
   const from = performance.now();
   let waited: string | null = null;
@@ -841,10 +901,13 @@ async function heldSwap(pkg: any, circle: boolean) {
     transition = (document as any).startViewTransition(async () => {
       const drawn = await drawHeld(pkg);
       ({ result, waitMs, covered, waited } = drawn);
+      if (result === DEFERRED) return;
       if (circle) circleAt(document.documentElement, before, runtime?.view.measurePageOuter() ?? null, { width: innerWidth, height: innerHeight });
     });
     if (circle) moving = { finish: () => transition.skipTransition?.() };
     await transition.updateCallbackDone.catch(() => {});
+    // (Given way to a swipe: nothing changed, nothing to show.)
+    if (result === DEFERRED) { try { transition.skipTransition?.(); } catch { /* over already */ } return DEFERRED; }
     recordSwap({ id: String(pkg?.id ?? ''), ms: Math.round(performance.now() - from), waitedMs: waitMs, covered, motion: circle ? 'circle' : 'none', picture: 'transition' }, waited);
     if (circle) await transition.finished.catch(() => {});
   } finally {
@@ -855,7 +918,8 @@ async function heldSwap(pkg: any, circle: boolean) {
 /** The new theme drawn under the theme before's picture, held for the hosted window: a bigger page area shown once the
  *  window has taken it, at most HOSTED_WAIT_MS. */
 async function drawHeld(pkg: any): Promise<{ result: unknown, waitMs: number, covered: boolean, waited: string | null }> {
-  const result = await mount(pkg);
+  const result = await mount(pkg, SWAP_MOUNT);
+  if (result === DEFERRED) return { result, waitMs: 0, covered: true, waited: null };
   // (The window covers the new slot already, a smaller one: shown at once.)
   const slot = slotBox();
   if (!slot || !hostedBox || covers(hostedBox, slot)) return { result, waitMs: 0, covered: true, waited: null };
@@ -878,13 +942,17 @@ async function movingSwap(pkg: any, page: HTMLElement) {
   const before = app?.layout;
   if (!app || !before) return heldSwap(pkg, true);
   let result: unknown = false;
+  // (A swipe begun while the picture went up: nothing drawn, the picture gone at once, the swap tried again.)
+  let deferred = false;
   let to: ReturnType<NonNullable<typeof runtime>['measure']> = null;
   let fills: (string | null)[] | null = null;
   let under: string | null = null;
   let following = false;
   const run = moveCard(window, page, {
     async draw() {
-      result = await mount(pkg);
+      if (swipeBegunSince()) { deferred = true; return null; }
+      result = await mount(pkg, SWAP_MOUNT);
+      if (result === DEFERRED) { deferred = true; result = false; return null; }
       const el = runtime?.view.pageEl;
       return result && el instanceof HTMLElement ? el : null;
     },
@@ -906,6 +974,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       return true;
     },
     async unmoved() {
+      if (deferred) { run?.finish(); return; }
       app.holdLayout(false);
       lastLayout = '';
       measureNow();
@@ -925,6 +994,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
   const from = performance.now();
   try {
     const out = await run.done;
+    if (deferred) return DEFERRED;
     recordSwap({ id: String(pkg?.id ?? ''), ms: out.drawnMs, waitedMs: 0, covered: true, motion: out.moved ? 'card' : out.picture === 'none' ? 'none' : 'circle', frames: out.frames, motionMs: Math.round(performance.now() - from), picture: out.picture }, null);
   } finally {
     removeEventListener('resize', onResize);
@@ -1365,6 +1435,13 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
     // swipe.ts), which web pages' wheel events don't tell.
     if (msg?.type === 'wheelPhase') {
       const phase = ['mayBegin', 'began', 'ended', 'cancelled', 'momentum', 'momentumEnd'].includes(msg.phase) ? msg.phase : null;
+      if (phase === 'began') {
+        fingersMoving = true;
+        fingersSaidAt = performance.now();
+      } else if (phase === 'ended' || phase === 'cancelled') {
+        fingersMoving = false;
+        fingersSaidAt = performance.now();
+      }
       if (phase) document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase } }));
       return;
     }
@@ -1416,7 +1493,7 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
     if (!vm) return 'no view model';
     const rows = [...(vm.favorites?.items ?? []), ...(vm.space?.pinnedFlat ?? []).filter((p: any) => !p.isFolder), ...(vm.space?.today ?? [])];
     const name = (id: unknown) => { const r = rows.find((x: any) => x.id === id || x.tabId === id); return r ? String(r.title ?? '').slice(0, 24) : String(id); };
-    return JSON.stringify({ space: vm.space?.name, tab: vm.tab ? { id: vm.tab.id, title: String(vm.tab.title ?? '').slice(0, 24) } : null,
+    return JSON.stringify({ space: vm.space?.name, spaceId: vm.space?.id, theme: drawn?.pkg?.id ?? null, tab: vm.tab ? { id: vm.tab.id, title: String(vm.tab.title ?? '').slice(0, 24) } : null,
       today: (vm.space?.today ?? []).map((t: any) => ({ id: t.id, title: String(t.title ?? '').slice(0, 24), active: !!t.active })),
       preview: vm.preview ? { host: vm.preview.host, quickTab: !!vm.preview.isQuickTab, loading: !!vm.preview.loading } : null,
       // (Each pane's `tabId`: its row's number while it's open, what an action on it takes; `id` the split's own name for it.)
