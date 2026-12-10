@@ -59,6 +59,8 @@ let runtime: ReturnType<typeof createRuntime> | null = null;
 let theme: any = null;
 let saidReady = false;
 let mounting: Promise<unknown> = Promise.resolve();
+// The themes the app sent not done with yet (each drawn, skipped, or given way and drawn later): `marginApp.stats()`.
+let swapsPending = 0;
 // Margin's notices and the gestures' feedback, kept here: a runtime made
 // again (another theme) shows them as they are.
 const notices = createAppNotices({
@@ -1239,7 +1241,10 @@ function onMessage(msg: any) {
       pendingTheme = msg.theme;
       // (A switch's motion under way: at its end at once, the next theme drawn after it.)
       moving?.finish();
-      if (host?.getState()) mounting = mounting.then(() => swapTheme(msg.theme));
+      if (host?.getState()) {
+        swapsPending++;
+        mounting = mounting.then(() => swapTheme(msg.theme)).finally(() => { swapsPending--; });
+      }
       return;
     case 'command':
       // The app's keys (app/platforms/macos/shell/Shortcuts.swift, following the Settings shortcuts). None while the
@@ -1473,7 +1478,7 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
   // (With the device the last gesture came from, as the app told it: Edit Theme Color's ticks.)
   /** A switch to another theme with its motion (on, as Margin draws it) or without (the app's tests of the hold). */
   setMotion(on: boolean | 'always') { motionOn = on === 'always' ? 'always' : !!on; },
-  stats: () => ({ ...JSON.parse(JSON.stringify(stats)), device: host?.feedbackDevice ?? null, profileNames: (host?.platform as any)?.features?.profileNames ?? null }),
+  stats: () => ({ ...JSON.parse(JSON.stringify(stats)), themeDrawn: drawn?.pkg?.id ?? null, swapsPending, device: host?.feedbackDevice ?? null, profileNames: (host?.platform as any)?.features?.profileNames ?? null }),
   // DEV-HOOK: an action run as a theme's behaviour would (DevHooks.swift `host { ui }`, the on-screen checks of the preview card
   // and split view), and what the page shows of them: its tab in front, its card, its split. Never addresses.
   devDispatch: (action: string, arg?: unknown) => (runtime ? !!runtime.dispatch(action, arg, 'behavior') : false), // DEV-HOOK
