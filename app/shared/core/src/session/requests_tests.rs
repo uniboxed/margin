@@ -630,6 +630,32 @@ fn a_window_closed_full_screen_and_focused_by_its_copy() {
         s.done().last().map(String::as_str),
         Some(r#"Safari window 90 to full screen by its copy: asked(windowId: 90, state: "fullscreen")"#)
     );
+    // Another item asked for since (a pick that moved on): its full screen still asked, never given up half-way (its window
+    // finishes in its own Space, kept); out of full screen, given up as before.
+    s.core().edit(Field::Requested, |st| st.requested.insert(1, "other".into()));
+    s.core().edit(Field::Showing, |st| st.showing.insert("safari:s-default".into(), "mine".into()));
+    assert!(!s.core().link_wanted("s-default"));
+    let out = s
+        .input(&json!({ "type": "call", "id": 5, "flow": "safariFullScreen", "args": { "windowId": 90, "on": true } }));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { .. } => json!({ "result": { "windowId": 90, "state": "fullscreen", "asked": true } }),
+        c => usual(c),
+    });
+    assert_eq!(kinds(&seen), ["ask setWindowState", "reply"]);
+    let Some(Command::Reply { value, .. }) = seen.last() else { panic!() };
+    assert_eq!(value, &json!(true), "finished: Safari asked");
+    let out = s
+        .input(&json!({ "type": "call", "id": 6, "flow": "safariFullScreen", "args": { "windowId": 90, "on": false } }));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { .. } => json!({ "error": "not linked" }),
+        c => usual(c),
+    });
+    assert_eq!(kinds(&seen), ["reply"]);
+    assert_eq!(
+        s.done().last().map(String::as_str),
+        Some("Safari window 90: normal not asked of its copy (given up (no longer wanted))")
+    );
+    s.core().edit(Field::Requested, |st| st.requested.remove(&1));
     let out = s.input(&json!({ "type": "call", "id": 3, "flow": "safariFocus", "args": { "windowId": 90 } }));
     let seen = pump(&s, &world, out, &mut |c| match c {
         Command::Ask { .. } => json!({ "result": { "focused": 1 } }),
