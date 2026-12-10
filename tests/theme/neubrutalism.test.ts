@@ -237,9 +237,9 @@ for (const [name, engine] of ENGINES) {
       await t.test('the page\'s box: docked, hidden with the frame, and edge to edge with "keep the frame" off', async () => {
         const at = (o: Record<string, unknown>) => ({ width: 1440, height: 900, windowId: 1, mode: 'fullscreen', ...o });
         await mount();
-        assert.deepEqual(await layout(), at({ left: 278, top: 12, right: 12, bottom: 12, radius: 12 }), '10 + 256 + 10, inside the 2 px border; 10 px above it, as at its right and below');
+        assert.deepEqual(await layout(), at({ left: 278, top: 8, right: 12, bottom: 12, radius: 12 }), '10 + 256 + 10, inside the 2 px border; 6 px above it, as shows past its shadow at its right and below');
         await mount({ settings: { sidebarPinnedOpen: false } });
-        assert.deepEqual(await layout(), at({ left: 12, top: 12, right: 12, bottom: 12, radius: 12 }), 'hidden, with the frame');
+        assert.deepEqual(await layout(), at({ left: 12, top: 8, right: 12, bottom: 12, radius: 12 }), 'hidden, with the frame');
         await ev(() => T.rtSetUi({ sidebar: 'peek' }));
         await page.waitForTimeout(60);
         assert.equal((await ev(() => T.rtLayouts())).at(-1)!.left, 12, 'peek moves nothing');
@@ -265,7 +265,7 @@ for (const [name, engine] of ENGINES) {
         for (const settings of [{}, { sidebarPinnedOpen: false }]) {
           await mount({ settings });
           const l = await layout();
-          assert.equal(l.top, 12, `${JSON.stringify(settings)}: the card's top 12 px down (10 px above its border)`);
+          assert.equal(l.top, 8, `${JSON.stringify(settings)}: the card's top 8 px down (6 px above its border)`);
           await ev(() => T.rtLoading(false));
           await page.waitForFunction(() => !T.rtShown('.load-bar'));
           assert.equal(await ev(() => T.rtVisible('.load-bar')), false, 'nothing loading: hidden');
@@ -276,7 +276,7 @@ for (const [name, engine] of ENGINES) {
           assert.ok(bar.width > 0 && bar.width <= 180, `at most 180 px (${bar.width})`);
           assert.ok(Math.abs(bar.x - card.x) <= 0.5, `centred on the card (${bar.x} on ${card.x})`);
           assert.deepEqual([bar.top, bar.height], [card.top, 2], 'exactly over the card\'s 2 px top border');
-          assert.equal(card.top, 10);
+          assert.equal(card.top, 6);
           assert.equal(await computed('.load-bar', 'animation-name'), 'nb-march');
           assert.match((await computed('.load-bar', 'background-image'))!, /repeating-linear-gradient/);
           await ev(() => T.rtLoading(false));

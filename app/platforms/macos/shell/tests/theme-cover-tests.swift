@@ -164,6 +164,5 @@ func coverEffectTests() {
     } else {
         check("cover effects: a window's picture", false)
     }
-    check("cover effects: the cloth's hand drawn", HandArt.image(scale: 2).map { $0.width == 280 && $0.height == 420 } ?? false)
     check("cover effects: a style the page names read, another none", CoverStyle(rawValue: "cloth") == .cloth && CoverStyle(rawValue: "circle") == nil && CoverStyle(rawValue: "") == nil)
 }

@@ -3,7 +3,8 @@
 // app/shared/ui/space-transitions.ts). Each one is the picture itself taken apart, drawn by Metal in a layer over the
 // page where the picture was: its first frame the picture as it is (nothing jumps), its last nothing left of it.
 // - snap: turned to dust, blown off from the left;
-// - cloth: a sheet a hand from the camera (the notch, else the top's middle) pinches and pulls up into it;
+// - cloth: a sheet pinched at the camera (the notch, else the top's middle) and pulled up into it (its hand removed
+//   2026-12-10, Tirth);
 // - shatter: glass cracking from the card, its shards falling;
 // - burn: paper burning away from the card, its edge glowing;
 // - ripple: a drop's rings running out from the card, the picture dissolving behind them.
@@ -35,7 +36,7 @@ enum CoverStyle: String, CaseIterable {
     // `whenUnderway`): after the effect has visibly started, its move (0.32 s) over well before the effect ends. Read
     // off each effect's own frames (a 1440 × 900 window's picture with a sidebar and the card cut out, the share of it
     // changed at each 0.05, the least of 12 runs: each run's seed is its own, and snap's differs most): snap
-    // 74% at 0.25, the cloth 79% at 0.3 (its hand comes first), shatter 56% at 0.3, burn 53% at 0.55, ripple 60% at
+    // 74% at 0.25, the cloth 79% at 0.3 (its pinch comes first), shatter 56% at 0.3, burn 53% at 0.55, ripple 60% at
     // 0.5. The app's checks hold each to it (tests/theme-cover-tests.swift).
     var movesFrom: Double {
         switch self {
@@ -77,14 +78,6 @@ struct CoverShardVertex {
     var bary: SIMD4<Float>
 }
 
-// A rectangle drawn over everything (the cloth's hand, its sleeve): where (points), its texture's or a colour.
-struct CoverSprite {
-    var rect: SIMD4<Float>
-    var color: SIMD4<Float>
-    var solid: Float
-    var pad: SIMD3<Float> = .zero
-}
-
 @MainActor
 final class CoverEffect: NSObject {
     let style: CoverStyle
@@ -107,7 +100,6 @@ final class CoverEffect: NSObject {
     private var mesh: (vertices: MTLBuffer, indices: MTLBuffer, count: Int)?
     private var shards: (buffer: MTLBuffer, count: Int)?
     private var cloth: CoverCloth?
-    private var hand: MTLTexture?
     private var ticked = false
     private let haptic: () -> Void
     private(set) var frames = 0
@@ -147,14 +139,13 @@ final class CoverEffect: NSObject {
         prepare()
     }
 
-    // The style's own parts, made once: its mesh, its shards, its cloth and hand.
+    // The style's own parts, made once: its mesh, its shards, its cloth.
     private func prepare() {
         switch style {
         case .cloth:
             let sim = CoverCloth(size: size, notch: notch)
             cloth = sim
             mesh = gpu.grid(cols: sim.cols - 1, rows: sim.rows - 1, size: size)
-            hand = gpu.handTexture(scale: scale)
             depth = gpu.depthTexture(width: picture.width, height: picture.height)
         case .shatter:
             shards = gpu.shards(size: size, seed: seed)
@@ -296,33 +287,25 @@ final class CoverEffect: NSObject {
             encoder.setVertexBuffer(shards.buffer, offset: 0, index: 1)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: shards.count)
         case .cloth:
-            guard let pipe = gpu.pipeline("f_mesh", vertex: "v_cloth", depth: true), let mesh, let cloth, let sprite = gpu.pipeline("f_sprite", vertex: "v_sprite", depth: true) else { ok = false; break }
+            guard let pipe = gpu.pipeline("f_mesh", vertex: "v_cloth", depth: true), let mesh, let cloth else { ok = false; break }
             cloth.write(into: mesh.vertices)
             encoder.setRenderPipelineState(pipe)
             encoder.setDepthStencilState(gpu.depthState)
             encoder.setVertexBuffer(mesh.vertices, offset: 0, index: 1)
             encoder.drawIndexedPrimitives(type: .triangle, indexCount: mesh.count, indexType: .uint32, indexBuffer: mesh.indices, indexBufferOffset: 0)
-            // The hand and its sleeve over the cloth, always.
-            encoder.setRenderPipelineState(sprite)
-            encoder.setDepthStencilState(gpu.overState)
-            for var s in cloth.sprites() {
-                encoder.setVertexBytes(&s, length: MemoryLayout<CoverSprite>.stride, index: 1)
-                encoder.setFragmentBytes(&s, length: MemoryLayout<CoverSprite>.stride, index: 1)
-                if let hand { encoder.setFragmentTexture(hand, index: 1) }
-                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
-            }
         }
         encoder.endEncoding()
         return ok
     }
 }
 
-// ---- the cloth: a sheet over the window, pinched by a hand from the camera and pulled up into it ----
+// ---- the cloth: a sheet over the window, pinched from the camera and pulled up into it ----
 
 // Verlet, in points (y down): particles on a grid, each pinned to the window until the pull's tension reaches it (a
 // constraint of its stretched past `peel`); constraints that only keep it from stretching (it bunches freely: its folds
-// drawn from how much, `write`). The hand: down from the camera to the sheet's top middle, a pinch, then up into the
-// camera, faster and faster, the sheet after it; near the top it's drawn in toward the camera.
+// drawn from how much, `write`). The pinch (`handAt`, nothing drawn there: the hand that held it removed 2026-12-10,
+// Tirth): down from the camera to the sheet's top middle, a pinch, then up into the camera, faster and faster, the sheet
+// after it; near the top it's drawn in toward the camera.
 @MainActor
 final class CoverCloth {
     static let downUntil = 0.2, pinchAt = 0.22, pullFrom = 0.28
@@ -340,9 +323,8 @@ final class CoverCloth {
     private(set) var handAt: SIMD2<Float>
     private var t: Double = 0
     var time: Double { t }
-    // The hand's art (HandArt): its size in points, its pinch's spot in it.
-    static let handSize = SIMD2<Float>(105, 157.5)
-    static let pinchIn = SIMD2<Float>(52, 141)
+    // How far above the window the pinch starts, coming down (points).
+    static let startAbove: Float = 157.5
 
     init(size: CGSize, notch: CGPoint) {
         self.size = size
@@ -372,7 +354,7 @@ final class CoverCloth {
         }
         links = l
         grab = SIMD2(Float(notch.x), min(h * 0.12, 70))
-        handAt = SIMD2(Float(notch.x), -CoverCloth.handSize.y)
+        handAt = SIMD2(Float(notch.x), -CoverCloth.startAbove)
     }
 
     private static func ease(_ x: Double) -> Double { x * x * (3 - 2 * x) }
@@ -480,18 +462,6 @@ final class CoverCloth {
             }
         }
     }
-
-    // The hand (its pinch at `handAt`, a little closed as it pinches) and its sleeve back up to the camera.
-    func sprites() -> [CoverSprite] {
-        let s = CoverCloth.handSize
-        let closing: Float = t >= CoverCloth.pinchAt ? 0.94 : 1
-        let topLeft = handAt - CoverCloth.pinchIn * SIMD2(1, closing)
-        let handRect = SIMD4<Float>(topLeft.x, topLeft.y, s.x, s.y * closing)
-        // (The sleeve: from above the window down into the hand's own, its width.)
-        let sleeveTop = Float(notch.y) - 400
-        let sleeve = SIMD4<Float>(topLeft.x + 24, sleeveTop, s.x - 48, max(0, topLeft.y + 12 - sleeveTop))
-        return [CoverSprite(rect: sleeve, color: SIMD4(0.05, 0.05, 0.06, 1), solid: 1), CoverSprite(rect: handRect, color: SIMD4(1, 1, 1, 1), solid: 0)]
-    }
 }
 
 // ---- the GPU: one device, queue and shader library for Margin.app, made once (in the background as Margin starts) ----
@@ -505,8 +475,6 @@ final class CoverGPU {
     private let library: MTLLibrary
     private var pipelines: [String: MTLRenderPipelineState] = [:]
     let depthState: MTLDepthStencilState
-    let overState: MTLDepthStencilState
-    private var handArt: (scale: CGFloat, texture: MTLTexture)?
     private(set) static var compileError: String?
 
     private init?() {
@@ -523,12 +491,7 @@ final class CoverGPU {
         d.depthCompareFunction = .lessEqual
         d.isDepthWriteEnabled = true
         guard let depthState = device.makeDepthStencilState(descriptor: d) else { return nil }
-        let o = MTLDepthStencilDescriptor()
-        o.depthCompareFunction = .always
-        o.isDepthWriteEnabled = false
-        guard let overState = device.makeDepthStencilState(descriptor: o) else { return nil }
         self.depthState = depthState
-        self.overState = overState
     }
 
     // A render pipeline of the library's functions, premultiplied alpha over what's under it; made once each.
@@ -561,7 +524,7 @@ final class CoverGPU {
             case .burn, .ripple: _ = pipeline("f_\(style.rawValue)", vertex: "v_full")
             case .snap: _ = pipeline("f_dust", vertex: "v_dust")
             case .shatter: _ = pipeline("f_shard", vertex: "v_shard")
-            case .cloth: _ = pipeline("f_mesh", vertex: "v_cloth", depth: true); _ = pipeline("f_sprite", vertex: "v_sprite", depth: true)
+            case .cloth: _ = pipeline("f_mesh", vertex: "v_cloth", depth: true)
             }
         }
     }
@@ -642,13 +605,6 @@ final class CoverGPU {
         guard let buf = device.makeBuffer(bytes: out, length: out.count * MemoryLayout<CoverShardVertex>.stride, options: .storageModeShared) else { return nil }
         return (buf, out.count)
     }
-
-    func handTexture(scale: CGFloat) -> MTLTexture? {
-        if let art = handArt, art.scale == scale { return art.texture }
-        guard let image = HandArt.image(scale: scale * 0.75), let t = texture(of: image) else { return nil }
-        handArt = (scale, t)
-        return t
-    }
 }
 
 // A small seeded random source (the shards' layout differs each time, the same through one effect).
@@ -663,80 +619,6 @@ struct SplitMix {
         return z ^ (z >> 31)
     }
     mutating func unit() -> Float { Float(next() >> 40) / Float(1 << 24) }
-}
-
-// The cloth's hand: a cartoon glove reaching down, thumb and finger pinching at its bottom, its black sleeve (the camera
-// housing's) above it. Drawn by Core Graphics on a 140 × 210 canvas (y down), its pinch at (69, 188).
-enum HandArt {
-    static func image(scale: CGFloat) -> CGImage? {
-        let w = 140.0, h = 210.0
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(data: nil, width: Int(w * scale), height: Int(h * scale), bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.scaleBy(x: scale, y: -scale)
-        ctx.translateBy(x: 0, y: -h)
-        func capsule(_ a: CGPoint, _ b: CGPoint, _ r: CGFloat) -> CGPath {
-            let p = CGMutablePath()
-            p.move(to: a)
-            p.addLine(to: b)
-            return p.copy(strokingWithWidth: r * 2, lineCap: .round, lineJoin: .round, miterLimit: 1)
-        }
-        let sleeve = CGPath(roundedRect: CGRect(x: 34, y: -40, width: 72, height: 70), cornerWidth: 10, cornerHeight: 10, transform: nil)
-        let cuff = CGPath(roundedRect: CGRect(x: 26, y: 22, width: 88, height: 30), cornerWidth: 14, cornerHeight: 14, transform: nil)
-        let palm = CGPath(roundedRect: CGRect(x: 30, y: 44, width: 82, height: 76), cornerWidth: 32, cornerHeight: 32, transform: nil)
-        let curled = [capsule(CGPoint(x: 96, y: 92), CGPoint(x: 114, y: 96), 9.5), capsule(CGPoint(x: 96, y: 110), CGPoint(x: 112, y: 114), 9.5),
-                      capsule(CGPoint(x: 94, y: 127), CGPoint(x: 106, y: 130), 9)]
-        let index = capsule(CGPoint(x: 82, y: 112), CGPoint(x: 74, y: 180), 10)
-        let thumb = capsule(CGPoint(x: 40, y: 98), CGPoint(x: 64, y: 176), 10.5)
-        let ink = CGColor(srgbRed: 0.13, green: 0.12, blue: 0.16, alpha: 1)
-        let white = CGColor(gray: 0.985, alpha: 1)
-        guard let shade = CGGradient(colorsSpace: space, colors: [CGColor(srgbRed: 0.78, green: 0.8, blue: 0.86, alpha: 0), CGColor(srgbRed: 0.72, green: 0.74, blue: 0.82, alpha: 0.9)] as CFArray,
-                                     locations: [0.45, 1]) else { return nil }
-        ctx.setFillColor(CGColor(srgbRed: 0.05, green: 0.05, blue: 0.06, alpha: 1))
-        ctx.addPath(sleeve)
-        ctx.fillPath()
-        ctx.setStrokeColor(ink)
-        ctx.setLineWidth(6)
-        ctx.setLineJoin(.round)
-        for s in [palm, cuff] + curled { ctx.addPath(s); ctx.strokePath() }
-        for s in [palm] + curled { ctx.addPath(s); ctx.setFillColor(white); ctx.fillPath() }
-        ctx.saveGState()
-        for s in [palm] + curled { ctx.addPath(s) }
-        ctx.clip()
-        ctx.drawLinearGradient(shade, start: CGPoint(x: 30, y: 60), end: CGPoint(x: 120, y: 150), options: [])
-        ctx.restoreGState()
-        ctx.setStrokeColor(ink.copy(alpha: 0.8) ?? ink)
-        ctx.setLineWidth(3)
-        ctx.setLineCap(.round)
-        for s in curled { ctx.addPath(s); ctx.strokePath() }
-        for s in [thumb, index] {
-            ctx.setLineWidth(5)
-            ctx.setStrokeColor(ink)
-            ctx.addPath(s)
-            ctx.strokePath()
-            ctx.addPath(s)
-            ctx.setFillColor(white)
-            ctx.fillPath()
-        }
-        ctx.saveGState()
-        ctx.addPath(index)
-        ctx.addPath(thumb)
-        ctx.clip()
-        ctx.drawLinearGradient(shade, start: CGPoint(x: 40, y: 100), end: CGPoint(x: 100, y: 190), options: [])
-        ctx.restoreGState()
-        ctx.addPath(cuff)
-        ctx.setFillColor(CGColor(gray: 0.95, alpha: 1))
-        ctx.fillPath()
-        ctx.setLineWidth(4.5)
-        ctx.setStrokeColor(ink)
-        ctx.addPath(cuff)
-        ctx.strokePath()
-        ctx.setLineWidth(2.5)
-        for x in [52.0, 70, 88] { ctx.move(to: CGPoint(x: x, y: 27)); ctx.addLine(to: CGPoint(x: x, y: 47)) }
-        ctx.setStrokeColor(ink.copy(alpha: 0.55) ?? ink)
-        ctx.strokePath()
-        return ctx.makeImage()
-    }
 }
 
 // An effect's clock: started at a time, stopped while it's held (the screen held still by a freeze: nothing drawn then
