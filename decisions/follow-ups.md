@@ -36,3 +36,4 @@ Things to revisit. Remove an item once it's done.
   WebKit (Feedback Assistant or bugs.webkit.org) with the measuring page, about 46 MB kept per transition at 1512 × 982
   that nothing a page does frees. When a fixed WebKit ships, the cover could go back to a view transition (its frame over
   the picture again). Also measure Chromium's own (Margin for Windows still uses view transitions for the switch).
+- **A second Safari profile's first window always takes the slow path** (decisions/2026-12-10-slow-full-screen-out-of-sight.md): ~5 s even with no load (no new Space within 1.5 s; full screen only after the ask again with Safari activated at 4 s). Now out of sight under the screen cover; asking with Safari activated the first time could save ~3 s.
