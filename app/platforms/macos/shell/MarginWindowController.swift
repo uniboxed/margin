@@ -2350,10 +2350,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             break
         case .fullScreen:
             toggleFullScreen()
-        case .resizing(let on, let divider):
+        case .resizing(let on, let divider, let keep):
             // The sidebar's width being dragged, or let go (ui/behaviors/resize.ts), or a split's divider
-            // (ui/behaviors/split.ts): the session's (it holds the hosted window's placing, or every pane's follows).
-            sidebarResizing(on, divider: divider)
+            // (ui/behaviors/split.ts), or a theme switch's card moving with a size kept (overlay.ts movingSwap): the
+            // session's (it holds the hosted window's placing, or every pane's follows).
+            sidebarResizing(on, divider: divider, keep: keep)
         case .haptic(let level):
             hapticTick(level: level)
         case .ask(let name, let arg):
@@ -2370,10 +2371,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Its page's word that a change of the sidebar's width began or is over, passed on once each way. A page that
     // goes (closed, its process ended, loaded again) mid-drag: over.
     // `divider`: a split's divider dragged (docs/PEEK-SPLIT.md §4), not the sidebar's edge: the same hold or live follow.
-    private func sidebarResizing(_ on: Bool, divider: Bool = false) {
+    private func sidebarResizing(_ on: Bool, divider: Bool = false, keep: CGSize? = nil) {
         guard on != pageResizing else { return }
         pageResizing = on
-        owner?.onSidebarResizing?(self, on, divider)
+        owner?.onSidebarResizing?(self, on, divider, keep)
     }
 
     // ---- navigation: only overlay.html ----
@@ -2470,7 +2471,7 @@ final class MarginWindows {
     // item of Margin's ran): that app activated again, which it already is (it never stopped being the active app).
     var onFieldClosed: ((MarginWindowController) -> Void)?
     var onOpen: ((MarginWindowController) -> Void)? // a window made, before its page loads (the session: the item it showed last)
-    var onSidebarResizing: ((MarginWindowController, Bool, Bool) -> Void)? // a change of its sidebar's width (or a split's divider: true) began (a drag), or is over
+    var onSidebarResizing: ((MarginWindowController, Bool, Bool, CGSize?) -> Void)? // a change of its sidebar's width (or a split's divider: true) began (a drag), or is over; the size its follow keeps, if any
     var onCounts: ((MarginWindowController) -> Void)? // its sidebar's spaces or numbered rows changed in number (its rowCounts)
     var onDisplay: ((MarginWindowController, CGRect) -> Void)? // its window on another display now (its frame, top left)
     var onNarrowed: ((MarginWindowController) -> Void)? // in full screen while hosting and narrower than its screen (a tile change in its Space)

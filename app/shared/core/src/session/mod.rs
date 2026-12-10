@@ -657,6 +657,9 @@ pub enum Input {
         window: i64,
         on: bool,
         divider: bool,
+        /// The page area's size (page points) the hosted window keeps while it follows, only its place following
+        /// (a theme switch's card motion); None: it follows the page area.
+        keep: Option<(f64, f64)>,
     },
     /// A Margin window's page area changed, read through the ports (a window with no page in the core: the tests').
     PageRect {
@@ -847,6 +850,10 @@ impl Input {
                 window: swift_int(o.get("window")).ok_or("no window")?,
                 on: o.get("on").and_then(Value::as_bool).ok_or("no on")?,
                 divider: o.get("divider").and_then(Value::as_bool) == Some(true),
+                keep: json::object(o.get("keep")).and_then(|k| {
+                    let (w, h) = (json::num(k.get("width"))?, json::num(k.get("height"))?);
+                    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then_some((w, h))
+                }),
             }),
             "pageRect" => Ok(Input::PageRect { window: swift_int(o.get("window")).ok_or("no window")? }),
             "forgetInLayouts" => Ok(Input::ForgetInLayouts { host: s("host").ok_or("no host")?.to_string() }),
@@ -988,6 +995,8 @@ pub(crate) struct Core {
     showing_at: RefCell<std::collections::HashMap<String, String>>,
     resizing: Cell<Option<i64>>,
     following: Cell<bool>,
+    /// The page area's size the one shown keeps while it follows (`SidebarResizing`'s `keep`); None: it follows.
+    keeping: Cell<Option<(f64, f64)>>,
     placing: Cell<bool>,
     /// Hosts asked for (`host`, any window's), counted: a show that waited for its copy outside the queue reads
     /// whether another window's show took the engine meanwhile.
@@ -1083,6 +1092,7 @@ impl Session {
             showing_at: RefCell::default(),
             resizing: Cell::new(None),
             following: Cell::new(false),
+            keeping: Cell::new(None),
             placing: Cell::new(false),
             hosts_asked: Cell::new(0),
             minimized: RefCell::new(std::collections::BTreeMap::new()),
@@ -1424,7 +1434,7 @@ impl Core {
             Input::LoadingForget { window, standing, said, profile } => {
                 self.loading_forget(window, standing, said, profile.as_deref());
             }
-            Input::SidebarResizing { window, on, divider } => self.sidebar_resizing(window, on, divider),
+            Input::SidebarResizing { window, on, divider, keep } => self.sidebar_resizing(window, on, divider, keep),
             Input::PageRect { window } => {
                 self.page_rect_changed(window, &Frame::Ports);
             }

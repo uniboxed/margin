@@ -172,7 +172,26 @@ impl HostRects {
     }
 }
 
+/// A frame's placement with the page area's size kept (`keep`, page points, the whole page area's: the covered strip,
+/// `strip`, below its top, as `hosted_placement` puts it), its top left where the frame's is; as it is with none.
+fn kept(p: Placement, keep: Option<(f64, f64)>, strip: f64) -> Placement {
+    let Some((width, height)) = keep else { return p };
+    let height = height - strip;
+    if height <= 0.0 {
+        return p;
+    }
+    Placement { page: Rect { width, height, ..p.page }, ..p }
+}
+
 impl Frame<'_> {
+    /// The covered strip below the page area's top (page/mod.rs `strip`); 0: none, or no page in the core.
+    fn strip(&self) -> f64 {
+        match self {
+            Frame::Page { page, .. } => page.strip(),
+            Frame::Ports => 0.0,
+        }
+    }
+
     fn placement(&self, c: &Core, w: i64) -> Option<Placement> {
         match self {
             Frame::Page { page, content, display, .. } => page.hosted_placement(*content, *display),
@@ -258,6 +277,7 @@ impl Core {
             && hosting == Some(w)
             && let Some(p) = frame.placement(self, w)
         {
+            let p = kept(p, self.keeping.get(), frame.strip());
             let mut rects = HostRects::default();
             self.pane_host_rects(w, frame, &mut rects);
             self.card_host_rect(w, frame, &mut rects);
@@ -375,12 +395,18 @@ impl Core {
     /// A change of a Margin window's sidebar's width began (a drag of its edge: the page says so at the first change of
     /// the width), or is over (its last layout reported first). Begun: the page area's changes are held from now on
     /// (or followed live: the engine says whether); over: the hosted window placed once, at the page area as it is now.
-    pub(crate) fn sidebar_resizing(&self, w: i64, on: bool, divider: bool) {
+    /// `keep`: the page area's size the one shown keeps while it follows, only its place following each frame (a theme
+    /// switch's card motion, overlay.ts movingSwap: its largest page area). Resized frame by frame, a browser's window
+    /// lays its page out again at each (~50 ms a step in Safari: the page moved in steps, its content shifting and its
+    /// scroll bar shown each time, 2026-12-10, Tirth); kept, it's moved only, and resized at most twice: as it begins
+    /// (to the size kept) and at its end (placed again).
+    pub(crate) fn sidebar_resizing(&self, w: i64, on: bool, divider: bool, keep: Option<(f64, f64)>) {
         if on {
             if self.resizing.get().is_some() {
                 return;
             }
             self.resizing.set(Some(w));
+            self.keeping.set(keep);
             if self.hosting() != Some(w) || self.ports.engine_shown().is_none() {
                 return;
             }
@@ -399,6 +425,7 @@ impl Core {
             return;
         }
         self.resizing.set(None);
+        self.keeping.set(None);
         if self.following.get() {
             self.following.set(false);
             self.ports.dragging(false);
@@ -409,5 +436,27 @@ impl Core {
         }
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move { c.place_again(w).await });
+    }
+}
+
+#[cfg(test)]
+mod kept_tests {
+    use super::*;
+
+    #[test]
+    fn a_follow_with_a_size_kept_moves_its_window_only() {
+        let p = Placement {
+            page: Rect::new(280.0, 41.0, 1222.0, 933.0),
+            area: Rect::new(0.0, 0.0, 1512.0, 982.0),
+            display: Rect::ZERO,
+        };
+        assert_eq!(kept(p, None, 0.0), p, "none kept: the page area as it is");
+        let k = kept(p, Some((1263.0, 936.0)), 0.0);
+        assert_eq!(k.page, Rect::new(280.0, 41.0, 1263.0, 936.0), "its top left the frame's, its size the one kept");
+        assert_eq!((k.area, k.display), (p.area, p.display));
+        // (A covered strip below the page area's top: the size kept is the whole page area's, the strip off it.)
+        let s = Placement { page: Rect::new(280.0, 69.0, 1222.0, 905.0), ..p };
+        assert_eq!(kept(s, Some((1263.0, 936.0)), 28.0).page, Rect::new(280.0, 69.0, 1263.0, 908.0));
+        assert_eq!(kept(s, Some((1263.0, 20.0)), 28.0), s, "nothing left below the strip: as it is");
     }
 }
