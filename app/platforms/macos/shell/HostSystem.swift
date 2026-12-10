@@ -196,6 +196,8 @@ protocol HostSystem: AnyObject {
     // ---- the freeze ----
     func freeze() -> Bool
     func reveal()
+    // Whether the screen is frozen now (its freezer's watchdog reveals it after ~1.7 s by itself).
+    var freezeLive: Bool { get }
 
     // ---- outside opens: LaunchServices' codes for one app ----
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool
@@ -1286,6 +1288,7 @@ final class RealHostSystem: HostSystem {
         if freezer?.isLive == true { CATransaction.flush() }
         freezer?.reveal(.ready)
     }
+    var freezeLive: Bool { freezer?.isLive == true }
 
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool {
         guard listeners[pid] == nil else { return true }

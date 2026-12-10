@@ -3232,6 +3232,12 @@ final class HostEngine {
         freezeHolds = 1
         return true
     }
+    // The screen frozen again under the holds there are, when the freezer's watchdog revealed it meanwhile (a step that
+    // outlasted its ~1.7 s): the next moment frozen for them all, revealed as the last lets go, as before.
+    private func freezeAgain() {
+        guard freezeHolds > 0, !sys.freezeLive else { return }
+        _ = sys.freeze()
+    }
     private func releaseFreeze(_ mine: Bool) {
         guard mine, freezeHolds > 0 else { return }
         freezeHolds -= 1
@@ -5121,6 +5127,9 @@ final class HostEngine {
         let came = await waitUntil(until) {
             space = ownSpace()
             if let s = space {
+                // (Its Space listed as macOS's zoom into it begins: under the freeze from here, the zoom drawn over every
+                // window, the screen cover too, never seen (2026-12-10: ~0.4 s of it after a slow copy's ask).)
+                if !frozen { frozen = self.holdFreeze() } else { self.freezeAgain() }
                 self.undoJump(to: s)
                 if copy { return true }
                 let full = await self.sys.isFullScreen(pid: host.pid, window: host.window)
