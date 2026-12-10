@@ -503,6 +503,43 @@ async function fallBack(id: string, why: string) {
 const materials = createMaterials((on) => post('appearance', { system: on }),
   () => typeof CSS !== 'undefined' && CSS.supports('-apple-visual-effect', '-apple-system-glass-material'));
 
+/** A package's files as bytes (the app sends each as base64). Throws: one isn't readable. */
+const filesOf = (pkg: any): { [k: string]: Uint8Array<ArrayBuffer> } => Object.fromEntries(Object.entries(pkg.files ?? {}).map(([p, b64]) => [p, decode(String(b64))]));
+// The theme the app sent last, read ahead of its swap's `mount` (`readEarly`): from when the app's been asked for the
+// cover, while it puts it up (app/shared/ui/space-switch-motion.ts moveCard), so drawing it is all that's left once it's
+// up (Tirth, 2026-12-10: Settings in a space switched to waits for its theme, and should show at once). Not as it comes:
+// a read takes the page 30-70 ms, a frame of a swipe still under way lost. Its read only: no style sheet adopted, nothing
+// drawn; its fonts are in the document's (its families its own). Taken by the swap's `mount` if it's that package with
+// the same settings; one not taken (another came first, it was drawn already) let go.
+let early: { pkg: any, key: string | null, read: ReturnType<typeof loadTheme> | null } | null = null;
+function readEarly(pkg: any) {
+  if (early?.pkg === pkg) return;
+  dropEarly();
+  if (!pkg || typeof pkg !== 'object' || typeof pkg.id !== 'string' || sameAsDrawn(pkg)) return;
+  early = { pkg, key: settingsKey(pkg), read: null };
+}
+/** The theme to come read now (none: nothing to read, or read already). */
+function startEarly() {
+  const e = early;
+  if (!e || e.read) return;
+  let files: ReturnType<typeof filesOf>;
+  try { files = filesOf(e.pkg); } catch { early = null; return; }
+  e.read = loadTheme({ manifest: e.pkg.manifest, html: e.pkg.html, css: e.pkg.css, files }, { document, settings: ownSettings(e.pkg) });
+  e.read.catch(() => {});
+}
+function takeEarly(pkg: any): ReturnType<typeof loadTheme> | null {
+  const e = early;
+  if (!e || e.pkg !== pkg || !e.read) return null;
+  early = null;
+  // (Its settings changed since: read again with them.)
+  if (e.key !== settingsKey(pkg)) { void e.read.then((l: any) => l?.ok && l.unload(), () => {}); return null; }
+  return e.read;
+}
+function dropEarly() {
+  const e = early;
+  early = null;
+  if (e?.read) void e.read.then((l: any) => l?.ok && l.unload(), () => {});
+}
 /**
  * @param pkg the theme package (background/theme-package.ts ThemeMessage)
  * @param options `fallback`: it's Arcadia standing in (never falls back again)
@@ -514,12 +551,14 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   let why: string | null = null;
   if (!pkg || typeof pkg !== 'object' || typeof pkg.id !== 'string') why = 'no package';
   else {
+    // (Read ahead already while the cover went up, `readEarly`: that read.)
+    const ahead = takeEarly(pkg);
     let files: { [k: string]: Uint8Array<ArrayBuffer>; } | null = null;
-    try { files = Object.fromEntries(Object.entries(pkg.files ?? {}).map(([p, b64]) => [p, decode(String(b64))])); } catch { why = 'its files aren\'t readable'; }
-    if (files) {
+    if (!ahead) { try { files = filesOf(pkg); } catch { why = 'its files aren\'t readable'; } }
+    if (ahead || files) {
       const read = files, settings = ownSettings(pkg);
       loaded = await materials.readTheme(wantsSystemMaterials(pkg.manifest),
-        () => loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: read }, { document, settings }));
+        () => ahead ?? loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: read ?? {} }, { document, settings }));
       if (!loaded.ok) why = `refused: ${(loaded as any).report.errors.length} problem(s) in ${reasonKinds((loaded as any).report.errors)}`;
     }
   }
@@ -641,8 +680,8 @@ function swipeLanded(): Promise<boolean> {
   const from = performance.now();
   return new Promise((resolve) => {
     // (Timers, not frames: an overlay off screen gets none.)
-    const check = () => (!swipeComing() ? resolve(true) : performance.now() - from > SWIPE_WAIT_MS ? resolve(false) : void setTimeout(check, 30));
-    setTimeout(check, 30);
+    const check = () => (!swipeComing() ? resolve(true) : performance.now() - from > SWIPE_WAIT_MS ? resolve(false) : void setTimeout(check, 10));
+    setTimeout(check, 10);
   });
 }
 /** A swap given up before its theme was drawn (a swipe began meanwhile): tried again once it has landed. */
@@ -753,10 +792,10 @@ function chooseTransition() {
 }
 const appCover: Cover = {
   // (The Mac's answer: true, up; "none", no picture now (never a view transition then). Margin for Windows': false.)
-  show: () => post('cover', { step: 'show' }).then((up) => {
+  show: () => { const asked = post('cover', { step: 'show' }); startEarly(); return asked.then((up) => {
     if (up === true && !coverWarm && usesEffects(transitionChosen())) { coverWarm = true; void post('cover', { step: 'warm' }).catch(() => {}); }
     return up === true ? true : up === 'none' ? 'none' : false;
-  }, () => 'none' as const),
+  }, () => 'none' as const); },
   cut: (box) => { void post('cover', { step: 'cut', box }).catch(() => {}); },
   pick: () => (picked = chooseTransition()),
   reveal: (c, ms, style) => {
@@ -818,6 +857,7 @@ async function swapOnce(pkg: any): Promise<unknown> {
   return card ? movingSwap(pkg, page) : heldSwap(pkg, true);
 }
 function skipped(pkg: any, why: 'superseded' | 'drawn') {
+  if (early?.pkg === pkg) dropEarly();
   stats.themesSkipped[why]++;
   log('note', `theme ${JSON.stringify(String(pkg?.id ?? '').slice(0, 64))} not drawn: ${why === 'superseded' ? 'another came after it first' : 'it\'s the one drawn'}`);
 }
@@ -953,6 +993,8 @@ async function movingSwap(pkg: any, page: HTMLElement) {
   let fills: (string | null)[] | null = null;
   let under: string | null = null;
   let following = false;
+  // (The runtime drawing its own ground under it while the card moves: a page of Margin's own in the card.)
+  const grounded: { by: NonNullable<typeof runtime> | null } = { by: null };
   const run = moveCard(window, page, {
     async draw() {
       if (swipeBegunSince()) { deferred = true; return null; }
@@ -974,6 +1016,9 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       fills = grows ? newFills : before.fills ?? newFills;
       // (The new theme's loader's colour from here: an item still opening is drawn with it under the picture.)
       under = runtime?.pageLoaderColor() ?? null;
+      // (A page of Margin's own in the card (Settings, the launcher, a loader), no window of an app's: the new theme's
+      // ground drawn whole under it while the card grows into its new place, never nothing (runtime.ts ownGround).)
+      if (!app.pageHosted && hostedBox == null && runtime?.ownGround(true, newFills?.find((f) => typeof f === 'string') ?? null)) grounded.by = runtime;
       // The hosted window follows the card's layouts from here, as a drag of the sidebar's edge.
       following = app.perform('sidebar.resizing', { on: true }) === true;
       return true;
@@ -1002,6 +1047,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
     if (deferred) return DEFERRED;
     recordSwap({ id: String(pkg?.id ?? ''), ms: out.drawnMs, waitedMs: 0, covered: true, motion: out.moved ? 'card' : out.picture === 'none' ? 'none' : 'circle', frames: out.frames, motionMs: Math.round(performance.now() - from), picture: out.picture }, null);
   } finally {
+    grounded.by?.ownGround(false);
     removeEventListener('resize', onResize);
     if (moving === run) moving = null;
     app.holdLayout(false);
@@ -1245,6 +1291,7 @@ function onMessage(msg: any) {
       // (A switch's motion under way: at its end at once, the next theme drawn after it.)
       moving?.finish();
       if (host?.getState()) {
+        readEarly(msg.theme);
         swapsPending++;
         // (Each swap over: drawn again, so a page waiting for a theme that turned out drawn already isn't left waiting.)
         mounting = mounting.then(() => swapTheme(msg.theme)).finally(() => { swapsPending--; if (!swapsPending) runtime?.render(); });

@@ -933,7 +933,10 @@ function fresh(input: ViewModelInput): ViewModel {
   const settingsPage = !!ui.settingsPage && !themeComing;
   const settingsOpen = !!ui.settingsOpen && !themeComing;
   const bare = !!ui.appWindow && !settingsPage;
-  if (ui.inNewTab || ui.launcherPage) {
+  // (None while the page's space's own theme is to come: its card's empty, not this theme's card with nothing in it, and
+  // the ground drawn there meanwhile is that theme's (ui/runtime.ts groundWhole): Tirth, 2026-12-10, "showing the empty
+  // page of the space first".)
+  if ((ui.inNewTab || ui.launcherPage) && !(themeComing && ui.appWindow)) {
     const tiles = pinned.flatMap((p) => (p.isFolder ? p.pins : [p as PinRow]));
     const all = ui.launcher?.allArchived;
     const shown = all ? archive : archive.slice(0, LAUNCHER_ARCHIVE);
